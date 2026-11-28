@@ -71,8 +71,8 @@ func Modify(lockPath, path string, fn func(current *Archive, read []byte) (*Arch
 // lockPath, as [Modify] does, around the removal alone. The lock orders the
 // removal only with what else takes it, [Modify]'s writes, [CreateFile]'s
 // creations and other removals: an update writes registries and findings
-// files with [WriteFile], which takes no lock. A file that is already gone is no
-// error.
+// files with [WriteFile], which takes no lock. A file that is already gone
+// is no error.
 func RemoveFile(lockPath, name string) error {
 	hook("lock")
 	unlock, err := lockedfile.MutexAt(lockPath).Lock()

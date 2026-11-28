@@ -120,22 +120,23 @@ func noCorpus(fn string) error {
 // path. c is as root.Find finds it, and its directory exists; Create makes
 // testdata/<typ.Dir>/ under it if it is missing. A registry under the
 // module root, in a package with a _test.go file, records c as its
-// package's corpus root and declares typ.Dir, as a corpus type's
-// directory or the corpus of a suite over the raw input, so that
-// package's tests read the case: the path a package passes to
-// hypercase.Root and the one a command passes to root.Find are written
-// apart, and Create checks one against the other. Every update writes the
-// package's registry, so Create works once the package's first update has
-// run. With no case yet, that update fails for each suite the package
-// registers, since the suite applies to no case, and writes the registry
-// still. Create reads every registry under the module root, and each must
-// be valid JSON. Of another corpus root's registry it uses only the
-// head's fields, which name the corpus root; each registry of c it
-// parses whole, in a package with a _test.go file or not. While one of
-// those reads fails, Create writes nothing. project is the project's
-// declaration, as the project registers it: no update creates a case, so
-// while the variable its UpdateVar names is set, Create fails, naming it,
-// and writes nothing.
+// package's corpus root and declares typ.Dir, as a corpus type's directory
+// or the corpus of a suite over the raw input, so that package's tests
+// read the case: the path a package passes to hypercase.Root and the one a
+// command passes to root.Find are written apart, and Create checks one
+// against the other. Of typ, it checks the directory alone, not the Go
+// type: the package's tests read the case as the corpus type they register
+// with that directory. Every update writes the package's registry, so
+// Create works once the package's first update has run. With no case yet,
+// that update fails for each suite the package registers, since the suite
+// applies to no case, and writes the registry still. Create reads every
+// registry under the module root, and each must be valid JSON. Of another
+// corpus root's registry it uses only the head's fields, which name the
+// corpus root; each registry of c it parses whole, in a package with a
+// _test.go file or not. While one of those reads fails, Create writes
+// nothing. project is the project's declaration, as the project registers
+// it: no update creates a case, so while the variable its UpdateVar names
+// is set, Create fails, naming it, and writes nothing.
 //
 // name is the case's name, without .txtar, and follows the naming rule,
 // which no path does. A new case holds only inputs, so every section is
@@ -179,7 +180,9 @@ func Create[T ~struct{ fs.FS }](c root.Corpus, project decl.Project, typ decl.Ty
 		return "", err
 	}
 	dir := c.Dir()
-	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
+	if fi, err := os.Stat(dir); err != nil {
+		return "", fmt.Errorf("finding the corpus root %s: %v.\nPass the corpus root: the module root, or the directory a package passes to hypercase.Root.", dir, err)
+	} else if !fi.IsDir() {
 		return "", fmt.Errorf("the corpus root %s isn't a directory.\nPass the corpus root: the module root, or the directory a package passes to hypercase.Root.", dir)
 	}
 	if len(sections) == 0 {

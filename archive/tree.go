@@ -17,9 +17,10 @@ import (
 //
 // It reads every file of the tree, and refuses what no archive can hold, so
 // that what it returns reads back as the tree: an empty directory; a file
-// that isn't regular, such as a symlink, a device or a socket; and a section
-// that the archive's read-back check finds would read back differently,
-// such as one holding a line shaped like a section marker. It fails on
+// that isn't regular, such as a symlink, a device or a socket; and a file
+// whose data [Holds] or whose section's name [HoldsName] says an archive
+// can't hold as written, such as one holding a line shaped like a section
+// marker. It fails on
 // any error reading the tree. Each refusal and failure is a [*TreeError]
 // naming the path in the tree, and it returns no sections with it.
 func TreeSections(prefix string, tree fs.FS) ([]Section, error) {

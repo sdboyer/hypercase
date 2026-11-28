@@ -118,9 +118,9 @@ func TestCreateConcurrent(t *testing.T) {
 
 // TestCreateRefuses: a name that is a path, or that the naming rule
 // rejects; a section outside in/; no sections, or sections with a problem
-// of form; a corpus root that isn't a directory, and no corpus root; and
-// a corpus type's directory no type can declare: each fails, naming it,
-// and nothing is written.
+// of form; a corpus root that isn't a directory, one that isn't there,
+// and no corpus root; and a corpus type's directory no type can declare:
+// each fails, naming it, and nothing is written.
 func TestCreateRefuses(t *testing.T) {
 	ss := serialize(t, cells)
 	for _, c := range []struct {
@@ -153,6 +153,11 @@ func TestCreateRefuses(t *testing.T) {
 	writeFile(t, file, nil)
 	_, err := Create(corpusIn(t, mod, "corp"), project, sheetType, "twice", ss)
 	fails(t, err, "the corpus root "+file+" isn't a directory")
+	mod = newModule(t)
+	missing := filepath.Join(mod, "corp")
+	_, err = Create(corpusIn(t, mod, "corp"), project, sheetType, "twice", ss)
+	fails(t, err, "finding the corpus root "+missing+": stat "+missing+": no such file or directory.\nPass the corpus root")
+	absent(t, missing)
 	_, err = Create(root.Corpus{}, project, sheetType, "twice", ss)
 	fails(t, err, "Create was given no corpus root.\nFind it with root.Find")
 }
@@ -369,6 +374,25 @@ func TestCreateNoneDeclared(t *testing.T) {
 	}
 }
 
+// TestCreateChecksTheDirectoryAlone: of the corpus type, Create checks
+// the directory, not the Go type. A type of another Go type, with the
+// directory a registry's corpus type declares, passes, and the case is
+// written there.
+func TestCreateChecksTheDirectoryAlone(t *testing.T) {
+	type Grid struct{ fs.FS }
+	mod := newBareModule(t)
+	writeRegistryOf(t, mod, registry.Registry{CorpusRoot: "corp", Types: []registry.Type{{Dir: "sheet", GoType: "example.com/m.Sheet"}}}, true)
+	if err := os.Mkdir(filepath.Join(mod, "corp"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ss := serialize(t, cells)
+	path, err := Create(corpusIn(t, mod, "corp"), project, decl.Type[Grid]{Dir: "sheet"}, "twice", ss)
+	if err != nil {
+		t.Fatalf("Create refused a type of another Go type, with a declared directory: %v", err)
+	}
+	same(t, path, format(ss))
+}
+
 // TestCreateMkdirFails: testdata/sheet/ there as a file fails Create's
 // MkdirAll, naming it. testdata/ there as a file fails it sooner: the walk
 // to the registries looks for testdata/hypercase.json in the corpus root,
@@ -500,13 +524,25 @@ func TestCreateOpenFails(t *testing.T) {
 // empty; TestCreateBesideARemoval is the race that removal loses. A's
 // hook stops waiting for B after a timeout, so a B that can't finish
 // there, as one waiting on a lock A held, fails the test and doesn't
-// hang it.
+// hang it. The hooks are reset once B has returned, or after another
+// timeout, since B reads them.
 func TestCreateFailsBesideAnother(t *testing.T) {
-	t.Cleanup(func() { hooks.AfterMkdir, hooks.AfterTemp = nil, nil })
 	const timeout = 30 * time.Second
+	var started atomic.Bool      // A's hook has started B, so later calls are B's
+	bDone := make(chan struct{}) // closed once B has returned
+	t.Cleanup(func() {
+		// A B still running reads the hooks: it is waited for, for a
+		// bounded time, before they are reset.
+		if started.Load() {
+			select {
+			case <-bDone:
+			case <-time.After(timeout):
+			}
+		}
+		hooks.AfterMkdir, hooks.AfterTemp = nil, nil
+	})
 	corp := newCorpus(t)
 	ss := serialize(t, cells)
-	var started atomic.Bool // A's hook has started B, so later calls are B's
 	var bPath string
 	var bErr error
 	bReturned := false
@@ -514,13 +550,12 @@ func TestCreateFailsBesideAnother(t *testing.T) {
 		if !started.CompareAndSwap(false, true) {
 			return
 		}
-		done := make(chan struct{})
 		go func() {
-			defer close(done)
+			defer close(bDone)
 			bPath, bErr = Create(corp, project, sheetType, "second", ss)
 		}()
 		select {
-		case <-done:
+		case <-bDone:
 			bReturned = true
 		case <-time.After(timeout):
 		}
@@ -558,15 +593,27 @@ func TestCreateFailsBesideAnother(t *testing.T) {
 // which, and doesn't hang it. Only one AfterMkdir call waits, for a
 // bounded time: the first call after A's hook starts B, which is B's,
 // since A is held in that hook until it. So a Create that calls the hook
-// more than once hangs neither.
+// more than once hangs neither. The hooks are reset once B has returned,
+// or after another timeout, since B reads them.
 func TestCreateBesideARemoval(t *testing.T) {
-	t.Cleanup(func() { hooks.AfterMkdir, hooks.AfterTemp = nil, nil })
 	const timeout = 30 * time.Second
+	var started atomic.Bool      // A's hook has started B: the first AfterMkdir call after is B's, since A is held in that hook until it
+	bDone := make(chan struct{}) // closed once B has returned, and set bPath and bErr
+	t.Cleanup(func() {
+		// A B still running reads the hooks: it is waited for, for a
+		// bounded time, before they are reset.
+		if started.Load() {
+			select {
+			case <-bDone:
+			case <-time.After(timeout):
+			}
+		}
+		hooks.AfterMkdir, hooks.AfterTemp = nil, nil
+	})
 	corp := newCorpus(t)
 	ss := serialize(t, cells)
-	var started atomic.Bool // A's hook has started B: the first AfterMkdir call after is B's, since A is held in that hook until it
-	var calls atomic.Int32  // AfterMkdir calls since A's hook started B
-	var gaveUp atomic.Bool  // B's hook stopped waiting for A to fail
+	var calls atomic.Int32 // AfterMkdir calls since A's hook started B
+	var gaveUp atomic.Bool // B's hook stopped waiting for A to fail
 	bFound := make(chan struct{})
 	aFailed := make(chan struct{})
 	hooks.AfterMkdir = func(string) {
@@ -582,8 +629,7 @@ func TestCreateBesideARemoval(t *testing.T) {
 	}
 	var bPath string
 	var bErr error
-	bDone := make(chan struct{}) // closed once B has returned, and set bPath and bErr
-	stopped := ""                // why A's hook stopped waiting, when B never found the directory
+	stopped := "" // why A's hook stopped waiting, when B never found the directory
 	hooks.AfterTemp = func(tmp string) error {
 		if !strings.HasPrefix(filepath.Base(tmp), ".hypercase-tmp-first.txtar-") {
 			return nil
