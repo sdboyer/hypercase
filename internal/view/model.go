@@ -91,8 +91,9 @@ type Package struct {
 	RootPackage bool `json:"rootPackage"`
 	Codes       bool `json:"codes"`
 	Positions   bool `json:"positions"`
-	// Checks are the corpus checks the registry lists, by name: none
-	// before registry format 9, which lists them.
+	// Checks are the corpus checks the registry lists, by name, or, before
+	// registry format 9, which lists them, those whose findings files the
+	// loader read by name, as a test finds them.
 	Checks []Check `json:"checks"`
 }
 

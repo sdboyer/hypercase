@@ -165,8 +165,8 @@ func pkgOf(f found) string { return path.Dir(path.Dir(f.path)) }
 
 // viewPackages returns the packages whose registries record the corpus
 // root, by directory, each with its corpus checks: those its registry
-// lists, and those whose findings files the loader read by name, before
-// registries listed them.
+// lists, and, before registries listed them, those whose findings files
+// the loader read by name, whether it could parse them or not.
 func viewPackages(s *snapshot, regs []found, text func(string) view.Text) []view.Package {
 	out := []view.Package{}
 	for _, f := range regs {
@@ -183,6 +183,11 @@ func viewPackages(s *snapshot, regs []found, text func(string) view.Text) []view
 			}
 		}
 		for k := range s.findings {
+			if k.pkg == pkg {
+				names[k.name] = true
+			}
+		}
+		for k := range s.unread {
 			if k.pkg == pkg {
 				names[k.name] = true
 			}

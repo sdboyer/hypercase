@@ -532,3 +532,39 @@ func checkElements(t *testing.T, page string) {
 		}
 	}
 }
+
+// TestViewChecks: before registries list corpus checks, a package's
+// checks are those whose findings files the loader reads by name, the
+// ones it can't parse among them, unread, with the problem that says why
+// in the view's words.
+func TestViewChecks(t *testing.T) {
+	t.Parallel()
+	g := gittest.New(t)
+	g.Write(findingsModule(8, nil, map[string]string{"codes": "X1\nX2\n", "loops": "X2\nX1\n"}))
+	m := model(t, g, "")
+	want := []view.Check{
+		{Name: "codes", Findings: []string{"X1", "X2"}, Read: true},
+		{Name: "loops"},
+	}
+	if len(m.Packages) != 1 || !reflect.DeepEqual(m.Packages[0].Checks, want) {
+		t.Errorf("the packages are %#v, want one whose checks are %#v", m.Packages, want)
+	}
+	if len(m.Problems) != 1 || m.Problems[0] != (view.Problem{Where: "testdata/checks/loops.txt", Msg: "the findings file isn't as an update writes it: line 2 sorts before line 1. So the view shows none of the check's findings here."}) {
+		t.Errorf("the problems are %+v", m.Problems)
+	}
+}
+
+// TestViewLockFile: a file the run never reads as an archive, because its
+// name breaks the naming rule, is read as one by the loader, as the report
+// reads it at a commit, so an editor's lock file in the working tree, a
+// dangling link named .#<name>.txtar, fails the view. Today's behavior;
+// the view should leave out what the run does (#84).
+func TestViewLockFile(t *testing.T) {
+	t.Parallel()
+	g := gittest.New(t)
+	g.Write(module(map[string]string{"loop": "A loop.\n-- in/sheet/A1 --\n=A1\n-- out/calc/outcome --\naccepted\n"}))
+	if err := os.Symlink("someone@host.1234:1700000000", filepath.Join(g.Dir, "testdata", "sheet", ".#loop.txtar")); err != nil {
+		t.Fatal(err)
+	}
+	fails(t, g, "", 1, []string{"view"}, "hypercase view: testdata/sheet/.#loop.txtar at the working tree is not a regular file, and an archive is one\n")
+}

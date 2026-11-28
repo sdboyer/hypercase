@@ -253,11 +253,14 @@
     return `<td class="${cls.join(' ')}" ${key} title="${esc(title)}">${esc(cell.outcome)}${mk}</td>`;
   }
 
+  // cellFiltered reports whether a filter on cells is set; while none is,
+  // every case is shown, a case with no cell among them.
+  const cellFiltered = () => filter.states.size < STATES.length || filter.frozen || filter.expected || filter.unmet;
   function rowShown(corpus, row, shownCols) {
     if (filter.text && !row.case.includes(filter.text)) return false;
     if (filter.transform && (row.kind !== 'transform' || transformKey(corpus.name, row.name) !== filter.transform)) return false;
     if (filter.property && !row.properties.some(p => p.name === filter.property)) return false;
-    return row.cells.some(cell => cell.present && shownCols.includes(cell.column) && cellMatches(cell));
+    return !cellFiltered() || row.cells.some(cell => cell.present && shownCols.includes(cell.column) && cellMatches(cell));
   }
 
   function renderMatrix() {
