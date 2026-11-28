@@ -34,6 +34,7 @@ import (
 	"github.com/sdboyer/hypercase/decl"
 	"github.com/sdboyer/hypercase/internal/hooks"
 	"github.com/sdboyer/hypercase/internal/registry"
+	"github.com/sdboyer/hypercase/internal/walk"
 	"github.com/sdboyer/hypercase/root"
 )
 
@@ -416,27 +417,31 @@ func read(path string) (*archive.Archive, []archive.Problem, string, error) {
 	return a, a.Check(), abs, nil
 }
 
-// checkPath refuses a path the runner reads no case from: one that isn't
-// testdata/<dir>/<name>.txtar, with a name the naming rule admits. It
-// returns the path made absolute, which names the directories a relative
-// path, such as a bare file name, leaves out.
+// checkPath refuses a path the runner reads no case from, by the rule of
+// an archive of a corpus root, [walk.ArchivePath]: a file
+// testdata/<corpus>/<name>.txtar, where the corpus's directory isn't
+// testdata/checks/ and each name follows the naming rule. It judges the
+// path from its nearest directory named testdata, since it isn't given
+// the corpus root. It returns the path made absolute, which names the
+// directories a relative path, such as a bare file name, leaves out.
 func checkPath(path string) (string, error) {
 	if path == "" {
 		return "", errors.New("the archive's path is empty.\nPass the path of the case's archive.")
-	}
-	name, ok := strings.CutSuffix(filepath.Base(path), ".txtar")
-	if !ok {
-		return "", fmt.Errorf("%s isn't an archive: an archive's file name ends in .txtar.\nName the case's archive.", path)
-	}
-	if !archive.ValidName(name) {
-		return "", fmt.Errorf("%s: the archive's name, %q, breaks the naming rule: %s, so no run reads it.\nRename the archive.", path, name, archive.NameRule)
 	}
 	abs, err := filepath.Abs(path)
 	if err != nil {
 		return "", fmt.Errorf("finding %s: %v.\nName the case's archive.", path, err)
 	}
-	if filepath.Base(filepath.Dir(filepath.Dir(abs))) != "testdata" {
-		return "", fmt.Errorf("%s isn't in a corpus's directory, testdata/<dir>/, so no run reads it.\nName an archive in its corpus's directory.", path)
+	parts := strings.Split(filepath.ToSlash(abs), "/")
+	rel := parts[len(parts)-1]
+	for i := len(parts) - 1; i >= 0; i-- {
+		if parts[i] == "testdata" {
+			rel = strings.Join(parts[i:], "/")
+			break
+		}
+	}
+	if e := walk.ArchivePath(rel); e != nil {
+		return "", fmt.Errorf("%s: %s, so no run reads it as a case.\n%s.", path, e.Reason, e.Fix)
 	}
 	return abs, nil
 }

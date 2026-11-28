@@ -60,9 +60,10 @@ func TestRewriteVariant(t *testing.T) {
 // content holding a line shaped like a section marker, a rewrite that
 // leaves the archive with a problem of form, no sections, an archive
 // outside the corpus root, the path and the variant swapped either way,
-// no corpus root, and a path under the corpus root with no archive to
-// read, or a directory there: each fails, naming it, and the archive is
-// byte-identical.
+// no corpus root, a path under the corpus root with no archive to read,
+// or a directory there, and an archive in testdata/checks/ or in a
+// directory whose name breaks the naming rule: each fails, naming it, and
+// the archive is byte-identical.
 func TestRewriteRefuses(t *testing.T) {
 	corp, path := corpus(t)
 	before := readFile(t, path)
@@ -90,7 +91,7 @@ func TestRewriteRefuses(t *testing.T) {
 	}
 	// The path and the variant swapped: no variant's name is an archive's
 	// path.
-	fails(t, RewriteInputs(corp, project, "cycle", path, section("in/sheet/B1", "1\n")), "cycle isn't an archive")
+	fails(t, RewriteInputs(corp, project, "cycle", path, section("in/sheet/B1", "1\n")), "cycle: it is not under the corpus root's testdata/")
 	same(t, path, before)
 	fails(t, RewriteInputs(corp, project, "", path, section("in/sheet/B1", "1\n")), "the archive's path is empty.\nPass the path of the case's archive.")
 	same(t, path, before)
@@ -106,6 +107,14 @@ func TestRewriteRefuses(t *testing.T) {
 		t.Fatal(err)
 	}
 	fails(t, RewriteInputs(corp, project, dir, "", section("in/sheet/B1", "4\n")), dir+" isn't a file, and an archive is one.\nName the case's archive.")
+	// An archive in testdata/checks/, or in a directory whose name breaks
+	// the naming rule, is no case, and is refused as Load refuses it.
+	for _, rel := range []string{"testdata/checks/twice.txtar", "testdata/Grid/twice.txtar"} {
+		p := filepath.Join(corp.Dir(), filepath.FromSlash(rel))
+		writeFile(t, p, before)
+		fails(t, RewriteInputs(corp, project, p, "", section("in/sheet/B1", "4\n")), p+": ", "so no run reads it as a case.")
+		same(t, p, before)
+	}
 
 	// A variant that only replaces B1, rewritten to hold the base's B1,
 	// has the base's input view.

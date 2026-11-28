@@ -78,7 +78,9 @@ func TestRelativePath(t *testing.T) {
 // TestLoadRefuses: a hand-written archive with an in/params/ tree, or with
 // a top-level name outside the closed set; one that isn't in the type's
 // directory; one whose name breaks the naming rule, or isn't an archive's;
-// one outside testdata/<dir>/; one that can't be read; and an empty path:
+// one outside testdata/<dir>/, directly in testdata/ or below a corpus's
+// directory; one in testdata/checks/, or in a directory whose name breaks
+// the naming rule; one that can't be read; and an empty path:
 // Load refuses each, naming the path.
 func TestLoadRefuses(t *testing.T) {
 	root := t.TempDir()
@@ -95,8 +97,12 @@ func TestLoadRefuses(t *testing.T) {
 		{at("testdata/sheet/typo.txtar", "A typo.\n-- ni/sheet/A1 --\n1\n"), []string{"has problems of form", "ni/sheet/A1: ni is not one of the framework's top-level names"}},
 		{at("testdata/csv/prices.txtar", "A CSV.\n-- in/csv/prices.csv --\n4,6\n"), []string{"is in testdata/csv/, and the corpus type's directory is sheet"}},
 		{at("testdata/sheet/Twice.txtar", "A1.\n-- in/sheet/A1 --\n1\n"), []string{`the archive's name, "Twice", breaks the naming rule`}},
-		{at("testdata/sheet/twice.txt", "A1.\n-- in/sheet/A1 --\n1\n"), []string{"isn't an archive: an archive's file name ends in .txtar"}},
-		{at("sheet/twice.txtar", "A1.\n-- in/sheet/A1 --\n1\n"), []string{"isn't in a corpus's directory, testdata/<dir>/"}},
+		{at("testdata/sheet/twice.txt", "A1.\n-- in/sheet/A1 --\n1\n"), []string{"an archive's file name ends in .txtar, and twice.txt doesn't, so no run reads it as a case."}},
+		{at("sheet/twice.txtar", "A1.\n-- in/sheet/A1 --\n1\n"), []string{"it is not under the corpus root's testdata/"}},
+		{at("testdata/twice.txtar", "A1.\n-- in/sheet/A1 --\n1\n"), []string{"this one is directly in testdata/"}},
+		{at("testdata/sheet/old/twice.txtar", "A1.\n-- in/sheet/A1 --\n1\n"), []string{"this one is below testdata/sheet/"}},
+		{at("testdata/checks/twice.txtar", "A1.\n-- in/sheet/A1 --\n1\n"), []string{"testdata/checks/ holds corpus checks' findings, so no corpus has the directory"}},
+		{at("testdata/Grid/twice.txtar", "A1.\n-- in/sheet/A1 --\n1\n"), []string{`the directory's name, "Grid", breaks the naming rule`}},
 		{filepath.Join(root, "testdata", "sheet", "gone.txtar"), []string{"reading " + filepath.Join(root, "testdata", "sheet", "gone.txtar")}},
 	} {
 		_, err := Load(sheetType, c.path)
@@ -142,7 +148,8 @@ func TestExtractVariant(t *testing.T) {
 // naming it, and creates no dir; so does Extract of looped, which only a
 // transform's variant is, and the message says a transform's variant
 // isn't extracted. So does Extract to a dir whose parent is missing, of an
-// archive Load refuses, and of an empty path, named as such.
+// archive Load refuses, of an empty path, named as such, and of an archive
+// in testdata/checks/ or in a directory whose name breaks the naming rule.
 func TestExtractRefuses(t *testing.T) {
 	_, path := corpus(t)
 	dir := filepath.Join(t.TempDir(), "x")
@@ -173,6 +180,12 @@ func TestExtractRefuses(t *testing.T) {
 	absent(t, dir)
 	fails(t, Extract("", "", dir), "the archive's path is empty.\nPass the path of the case's archive.")
 	absent(t, dir)
+	for _, rel := range []string{"testdata/checks/twice.txtar", "testdata/Grid/twice.txtar"} {
+		p := filepath.Join(root, filepath.FromSlash(rel))
+		writeFile(t, p, twice(t))
+		fails(t, Extract(p, "", dir), p+": ", "so no run reads it as a case.")
+		absent(t, dir)
+	}
 }
 
 // TestExtractNoVariants: Extract of a variant of an archive with no
