@@ -119,7 +119,7 @@ func TestCreateConcurrent(t *testing.T) {
 // TestCreateRefuses: a name that is a path, or that the naming rule
 // rejects; a section outside in/; no sections, or sections with a problem
 // of form; a corpus root that isn't a directory, one that isn't there,
-// and no corpus root; and a corpus type's directory no type can declare:
+// one whose parent is a file, and no corpus root; and a corpus type's directory no type can declare:
 // each fails, naming it, and nothing is written.
 func TestCreateRefuses(t *testing.T) {
 	ss := serialize(t, cells)
@@ -156,8 +156,16 @@ func TestCreateRefuses(t *testing.T) {
 	mod = newModule(t)
 	missing := filepath.Join(mod, "corp")
 	_, err = Create(corpusIn(t, mod, "corp"), project, sheetType, "twice", ss)
-	fails(t, err, "finding the corpus root "+missing+": stat "+missing+": no such file or directory.\nPass the corpus root")
+	fails(t, err, "the corpus root "+missing+" doesn't exist, and a registry records it, so its package's tests read cases under it.\nMake the directory, and create the case again.")
 	absent(t, missing)
+	mod = newBareModule(t)
+	writeRegistry(t, mod, "a/corp")
+	parent := filepath.Join(mod, "a")
+	writeFile(t, parent, nil)
+	under := filepath.Join(parent, "corp")
+	_, err = Create(corpusIn(t, mod, "a/corp"), project, sheetType, "twice", ss)
+	fails(t, err, "finding the corpus root "+under+": stat "+under+": not a directory.\nPass the corpus root")
+	same(t, parent, nil)
 	_, err = Create(root.Corpus{}, project, sheetType, "twice", ss)
 	fails(t, err, "Create was given no corpus root.\nFind it with root.Find")
 }

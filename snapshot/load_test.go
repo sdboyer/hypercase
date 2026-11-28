@@ -54,6 +54,17 @@ func TestLoad(t *testing.T) {
 	sameFiles(t, "the loaded case", files(t, s), map[string]string{"sheet/A1": "=B1*2\n", "sheet/B1": "3\n"})
 }
 
+// TestLoadAnyDirectory: Load isn't given the corpus root, so it takes an
+// archive at testdata/sheet/twice.txtar under a directory in no module,
+// which no registry records and no package's tests read.
+func TestLoadAnyDirectory(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "testdata", "sheet", "twice.txtar")
+	writeFile(t, path, twice(t))
+	if _, err := Load(sheetType, path); err != nil {
+		t.Errorf("Load of an archive under no corpus root: %v", err)
+	}
+}
+
 // TestRelativePath: a path relative to the working directory names the
 // archive as an absolute one does, a bare file name in the archive's own
 // directory included: Load, Extract and RewriteInputs each take it.

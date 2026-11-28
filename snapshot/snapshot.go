@@ -181,7 +181,9 @@ func Create[T ~struct{ fs.FS }](c root.Corpus, project decl.Project, typ decl.Ty
 		return "", err
 	}
 	dir := c.Dir()
-	if fi, err := os.Stat(dir); err != nil {
+	if fi, err := os.Stat(dir); errors.Is(err, fs.ErrNotExist) {
+		return "", fmt.Errorf("the corpus root %s doesn't exist, and a registry records it, so its package's tests read cases under it.\nMake the directory, and create the case again.", dir)
+	} else if err != nil {
 		return "", fmt.Errorf("finding the corpus root %s: %v.\nPass the corpus root: the module root, or the directory a package passes to hypercase.Root.", dir, err)
 	} else if !fi.IsDir() {
 		return "", fmt.Errorf("the corpus root %s isn't a directory.\nPass the corpus root: the module root, or the directory a package passes to hypercase.Root.", dir)
@@ -381,7 +383,9 @@ func checkDir[T ~struct{ fs.FS }](typ decl.Type[T]) error {
 // as a case of typ: one outside testdata/<typ.Dir>/, a file name that
 // isn't <name>.txtar by the naming rule, and an archive with a problem of
 // form, such as an in/params/ tree or a top-level name outside the closed
-// set. Each failure names the path.
+// set. Each failure names the path. Load isn't given the corpus root, so
+// it takes an archive at testdata/<typ.Dir>/<name>.txtar under any
+// directory, whether or not a package's corpus root is that directory.
 func Load[T ~struct{ fs.FS }](typ decl.Type[T], path string) (T, error) {
 	var zero T
 	if err := checkDir(typ); err != nil {
