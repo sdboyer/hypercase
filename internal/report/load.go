@@ -49,8 +49,10 @@ type snapshot struct {
 	cells      map[cellKey]*cellAt
 	gaps       map[cellKey]string // the text of the gaps line that marks a cell
 	// sections holds each archive's sections, by their whole names, which
-	// a range names.
+	// a range names, and archives each archive as parsed, its sections in
+	// their order.
 	sections map[archiveKey]map[string][]byte
+	archives map[archiveKey]*archive.Archive
 	problems []Problem
 	// leftOut holds the cells whose product the report leaves out: those
 	// with a via/<lift>/ section whose lift no registry declares as a
@@ -250,10 +252,11 @@ type found struct {
 // readRegistries reads the registries of a revision's module that record
 // the corpus root, which a snapshot is loaded from. It reads each of a
 // format from registry.Oldest to registry.Format, and refuses another,
-// saying which hypercase reads it. Another corpus root's registry it
-// leaves unread, whatever its format. mod is the module root and root the
-// corpus root, as slash paths from the top of the repository.
-func readRegistries(rev Rev, tree fs.FS, mod, root string) ([]found, error) {
+// saying which hypercase's cmd, the command, reads it. Another corpus
+// root's registry it leaves unread, whatever its format. mod is the module
+// root and root the corpus root, as slash paths from the top of the
+// repository.
+func readRegistries(cmd string, rev Rev, tree fs.FS, mod, root string) ([]found, error) {
 	sub, err := fs.Sub(tree, mod)
 	if err != nil {
 		return nil, err
@@ -275,7 +278,7 @@ func readRegistries(rev Rev, tree fs.FS, mod, root string) ([]found, error) {
 		}
 		g, err := registry.ParseAny(data)
 		if err != nil {
-			return nil, unreadable(p, rev, err)
+			return nil, unreadable(cmd, p, rev, err)
 		}
 		out = append(out, found{path: p, reg: g})
 	}
@@ -283,18 +286,22 @@ func readRegistries(rev Rev, tree fs.FS, mod, root string) ([]found, error) {
 }
 
 // unreadable is the error of a registry that can't be read. One of a newer
-// format says which hypercase reads it, and one older than any report
-// reads says so.
-func unreadable(p string, rev Rev, err error) error {
+// format says which hypercase's cmd, the command, reads it, and one older
+// than any of its revisions reads says so.
+func unreadable(cmd, p string, rev Rev, err error) error {
 	var fe *registry.FormatError
 	switch {
 	case errors.As(err, &fe) && fe.Format < registry.Oldest:
-		return fmt.Errorf("%s at %s holds registry format %d, which no hypercase's report reads: the oldest format a report reads is %d.",
-			p, rev.Name, fe.Format, registry.Oldest)
+		return fmt.Errorf("%s at %s holds registry format %d, which no hypercase's %s reads: the oldest format a %s reads is %d.",
+			p, rev.Name, fe.Format, cmd, cmd, registry.Oldest)
 	case errors.As(err, &fe):
+		where := "in a checkout of " + rev.Name
+		if rev.Commit == "" {
+			where = "in it"
+		}
 		return fmt.Errorf("%s at %s holds registry format %d, and this hypercase reads formats %d to %d.\n"+
-			"Run the report from %s's hypercase, which reads it: in a checkout of %s, run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase.",
-			p, rev.Name, fe.Format, registry.Oldest, registry.Format, rev.Name, rev.Name)
+			"Run the %s from %s's hypercase, which reads it: %s, run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase.",
+			p, rev.Name, fe.Format, registry.Oldest, registry.Format, cmd, rev.Name, where)
 	}
 	return fmt.Errorf("%s at %s can't be read: %w", p, rev.Name, err)
 }
@@ -319,6 +326,7 @@ func load(rev Rev, tree fs.FS, root string, regs []found) (*snapshot, error) {
 		cells:      map[cellKey]*cellAt{},
 		gaps:       map[cellKey]string{},
 		sections:   map[archiveKey]map[string][]byte{},
+		archives:   map[archiveKey]*archive.Archive{},
 		checks:     map[checkKey]string{},
 		findings:   map[checkKey][]string{},
 		unread:     map[checkKey]bool{},
@@ -480,6 +488,7 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 	}
 	sections := map[string][]byte{}
 	s.sections[archiveKey{corpus: corpus, archive: name}] = sections
+	s.archives[archiveKey{corpus: corpus, archive: name}] = a
 	for _, sec := range a.Sections {
 		if _, seen := sections[sec.Name]; seen {
 			return problem(sec.Name, 0, "the section appears twice")

@@ -13,6 +13,9 @@
 // states and each known gap on the cell it marks, linked to its issue; the
 // descriptions of what the registries and archives declare; and the
 // problems it found, where it doesn't pick.
+//
+// It also builds the model of hypercase view, BuildView: one revision, the
+// working tree or a commit, read through the same loader.
 package report
 
 import (
@@ -49,7 +52,8 @@ type Options struct {
 	A, B string
 }
 
-// A Rev is a revision: the name it was given by, and its commit.
+// A Rev is a revision: the name it was given by, and its commit, or, for
+// the working tree a view reads, WorkingTree and "".
 type Rev struct {
 	Name, Commit string
 }
@@ -201,14 +205,14 @@ func Build(opts Options) (*Report, error) {
 			return nil, err
 		}
 	}
-	root, err := corpusRoot(opts.Root, repo.Prefix(), revs, trees)
+	root, err := corpusRoot(command, opts.Root, repo.Prefix(), revs[:], trees[:])
 	if err != nil {
 		return nil, err
 	}
 	var regs [2][]found
 	for i := range revs {
 		if mod, ok := findModule(trees[i], root); ok {
-			if regs[i], err = readRegistries(revs[i], trees[i], mod, root); err != nil {
+			if regs[i], err = readRegistries(command, revs[i], trees[i], mod, root); err != nil {
 				return nil, err
 			}
 		}
@@ -227,15 +231,7 @@ func Build(opts Options) (*Report, error) {
 		}
 	}
 	a, b := snaps[0], snaps[1]
-	links, bad := newLinker(b.links)
-	for _, bl := range bad {
-		regs := b.linkRegs[bl.pattern]
-		verb := "gives"
-		if len(regs) > 1 {
-			verb = "give"
-		}
-		b.problem("", fmt.Sprintf("%s %s the issue link pattern %q, which is not a regular expression (%v), so the report links no text through it.", andList(regs), verb, bl.pattern, bl.err))
-	}
+	links := b.linker(command)
 	r := &Report{A: a.rev, B: b.rev, Root: root}
 	r.Problems = append(slices.Clone(b.problems), a.problems...)
 	// A property's description is B's, or A's where B lists no property of
@@ -257,13 +253,33 @@ func Build(opts Options) (*Report, error) {
 	return r, nil
 }
 
+// command names the report, in what it says.
+const command = "report"
+
+// linker returns the linker of the snapshot's link patterns, and records
+// a problem for each pattern that isn't a regular expression, which links
+// no text in what cmd, the command, shows.
+func (s *snapshot) linker(cmd string) *linker {
+	links, bad := newLinker(s.links)
+	for _, bl := range bad {
+		regs := s.linkRegs[bl.pattern]
+		verb := "gives"
+		if len(regs) > 1 {
+			verb = "give"
+		}
+		s.problem("", fmt.Sprintf("%s %s the issue link pattern %q, which is not a regular expression (%v), so the %s links no text through it.", andList(regs), verb, bl.pattern, bl.err, cmd))
+	}
+	return links
+}
+
 // corpusRoot returns the corpus root, as a slash path from the top of the
-// repository. Given one, it is relative to the directory the report runs
+// repository. Given one, it is relative to the directory the command runs
 // in, whose path from the top is prefix. Without one, it is found as a test
-// finds it, at B, or at A when B has no module there: the corpus root that
-// the registry of the package in that directory records, or else the
-// module root.
-func corpusRoot(given, prefix string, revs [2]Rev, trees [2]fs.FS) (string, error) {
+// finds it, at the last of revs, or at the one before it where that has no
+// module there, and so on: the corpus root that the registry of the
+// package in that directory records, or else the module root. trees are
+// the revisions' trees, and cmd names the command, in what it says.
+func corpusRoot(cmd, given, prefix string, revs []Rev, trees []fs.FS) (string, error) {
 	if given != "" {
 		if filepath.IsAbs(given) {
 			return "", fmt.Errorf("-root %s is an absolute path. Name the corpus root relative to the current directory", given)
@@ -274,7 +290,7 @@ func corpusRoot(given, prefix string, revs [2]Rev, trees [2]fs.FS) (string, erro
 		}
 		return root, nil
 	}
-	for _, i := range []int{1, 0} {
+	for i := len(revs) - 1; i >= 0; i-- {
 		mod, ok := findModule(trees[i], prefix)
 		if !ok {
 			continue
@@ -289,11 +305,15 @@ func corpusRoot(given, prefix string, revs [2]Rev, trees [2]fs.FS) (string, erro
 		}
 		h, err := registry.Peek(data)
 		if err != nil {
-			return "", unreadable(p, revs[i], err)
+			return "", unreadable(cmd, p, revs[i], err)
 		}
 		return path.Join(mod, h.CorpusRoot), nil
 	}
-	return "", fmt.Errorf("no go.mod is in %s or any directory above it, at %s or at %s", prefix, revs[0].Name, revs[1].Name)
+	var names []string
+	for _, r := range revs {
+		names = append(names, r.Name)
+	}
+	return "", fmt.Errorf("no go.mod is in %s or any directory above it, at %s", prefix, strings.Join(names, " or at "))
 }
 
 // findModule returns the module root of a directory in a tree: the nearest
