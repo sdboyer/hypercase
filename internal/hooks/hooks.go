@@ -8,17 +8,19 @@ package hooks
 // comes just before the lock is taken, "locked", "read", "renamed" and
 // "unlock", which comes just before the lock is released. It is called at
 // each step of archive.RemoveFile too: "lock", "locked", "removed" and
+// "unlock"; and of archive.CreateFile: "lock", "locked", "renamed" and
 // "unlock".
 var Modify func(step string)
 
-// AfterTemp, when set, runs in archive.WriteFile and archive.CreateFile
-// once the temp file is written and synced, and before it is renamed over
-// the file, or linked to the new file's name. An error it returns fails
-// the write at that point.
+// AfterTemp, when set, runs in archive.WriteFile once the temp file is
+// written and synced, and before it is renamed over the file, and so in
+// archive.CreateFile, which writes through WriteFile. An error it returns
+// fails the write at that point.
 var AfterTemp func(tmp string) error
 
 // AfterMkdir, when set, runs in snapshot.Create once it has made or found
-// the case's directory, and before it opens the case's temp file there.
+// the case's directory, and before it takes the corpus root's lock to
+// write the case there.
 var AfterMkdir func(dir string)
 
 // ExtractFile, when set, runs in snapshot.Extract once each file is

@@ -143,15 +143,18 @@ func noCorpus(fn string) error {
 // no problem of form, and they read back as written. When any of these
 // fails, nothing is written, and the error names what failed.
 //
-// The case is written with [archive.CreateFile], by a temp file linked to
-// the case's name, so Create never replaces a case, even one another
-// process creates between a check and the write, and no reader sees part
-// of one. A write cut short leaves only a temp file, which blocks no later
-// Create, and which the root-package check reports. A write that fails
-// leaves no file, and keeps the directories Create made for it: a
-// concurrent Create may have found one, and removing it would fail that
-// write. A run reads an empty testdata/<typ.Dir>/ as it reads a missing
-// one.
+// The case is written with [archive.CreateFile], under the corpus root's
+// lock, testdata/.hypercase.lock under the corpus root, which
+// RewriteInputs and every update take too. Under the lock, a case that
+// exists is refused, and otherwise the case is written to a temp file
+// beside it and renamed to its name. So Create never replaces a case,
+// even one another Create makes while this one waits for the lock, and no
+// reader sees part of one. A write cut short leaves only a temp file,
+// which blocks no later Create, and which the root-package check reports.
+// A write that fails leaves no file, and keeps the directories Create
+// made for it: a concurrent Create may have found one, and removing it
+// would fail that write. A run reads an empty testdata/<typ.Dir>/ as it
+// reads a missing one.
 //
 // The comment is left empty, since the description is for a person to
 // write: until they do, the root-package check fails on the case, and an
@@ -201,7 +204,7 @@ func Create[T ~struct{ fs.FS }](c root.Corpus, project decl.Project, typ decl.Ty
 		hooks.AfterMkdir(corpusDir)
 	}
 	file := filepath.Join(corpusDir, name+".txtar")
-	if err := archive.CreateFile(file, data); err != nil {
+	if err := archive.CreateFile(lockPath(dir), file, data); err != nil {
 		if errors.Is(err, fs.ErrExist) {
 			return "", fmt.Errorf("%s exists, and Create never replaces a case.\nName the new case otherwise, or remove the archive first.", file)
 		}
@@ -209,6 +212,10 @@ func Create[T ~struct{ fs.FS }](c root.Corpus, project decl.Project, typ decl.Ty
 	}
 	return file, nil
 }
+
+// lockPath is the path of the lock of the corpus root dir, which Create,
+// RewriteInputs and every update take.
+func lockPath(dir string) string { return filepath.Join(dir, "testdata", archive.LockFile) }
 
 // recorded refuses a corpus root that no registry under its module root,
 // in a package with a _test.go file, records as its package's corpus
@@ -633,7 +640,7 @@ func RewriteInputs(c root.Corpus, project decl.Project, path, variant string, se
 		refused = err
 		return nil, err
 	}
-	err := archive.Modify(filepath.Join(dir, "testdata", archive.LockFile), path, func(current *archive.Archive, read []byte) (*archive.Archive, error) {
+	err := archive.Modify(lockPath(dir), path, func(current *archive.Archive, read []byte) (*archive.Archive, error) {
 		if ps := current.Check(); len(ps) > 0 {
 			return refuse(formError(path, ps))
 		}

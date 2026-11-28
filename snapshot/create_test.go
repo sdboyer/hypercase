@@ -439,10 +439,11 @@ func TestCreateNoPartialFile(t *testing.T) {
 // TestCreateFailsPartWay: a Create whose write fails once the temp file is
 // written leaves neither the case nor the temp file, and keeps
 // testdata/sheet/, whether it made the directories or found them: from an
-// empty corpus root, with testdata/ there, and with both there. The next
-// Create completes.
+// empty corpus root, with testdata/ there, and with both there. The
+// corpus root's lock file stays, as an update leaves it. The next Create
+// completes.
 func TestCreateFailsPartWay(t *testing.T) {
-	want := []string{"testdata", "testdata/sheet"}
+	want := []string{"testdata", "testdata/" + archive.LockFile, "testdata/sheet"}
 	for _, pre := range []string{"", "testdata", "testdata/sheet"} {
 		corp := newCorpus(t)
 		if pre != "" {
@@ -473,40 +474,66 @@ func TestCreateFailsPartWay(t *testing.T) {
 
 // TestCreateOpenFails: a Create whose temp file can't be opened, here
 // because the temp file's name, longer than the case's, is longer than the
-// filesystem holds, writes no file, and keeps the directories it made.
+// filesystem holds, writes no file, and keeps the directories it made and
+// the corpus root's lock file.
 func TestCreateOpenFails(t *testing.T) {
 	corp := newCorpus(t)
 	name := strings.Repeat("a", 240)
 	_, err := Create(corp, project, sheetType, name, serialize(t, cells))
 	fails(t, err, "creating "+filepath.Join(corp.Dir(), "testdata", "sheet", name+".txtar")+": open ", "file name too long")
-	if got, want := dirs(t, corp.Dir()), []string{"testdata", "testdata/sheet"}; !slices.Equal(got, want) {
+	if got, want := dirs(t, corp.Dir()), []string{"testdata", "testdata/" + archive.LockFile, "testdata/sheet"}; !slices.Equal(got, want) {
 		t.Errorf("a Create that couldn't open its temp file left %q, not %q", got, want)
 	}
 }
 
 // TestCreateFailsBesideAnother: a Create, A, that fails after another, B,
 // has run to the end in the directories A made leaves B's case as B
-// wrote it. A's hook runs B once A's temp file is written, then fails A.
-// The directories hold B's case by then, so this holds even of a Create
-// that removes its directories when they are empty; TestCreateBesideARemoval
-// is the race that removal loses.
+// wrote it. A's AfterMkdir hook runs B, once A has made the directories
+// and before A takes the corpus root's lock, and waits for B to return;
+// then A's write fails. The directories hold B's case by then, so this
+// holds even of a Create that removes its directories when they are
+// empty; TestCreateBesideARemoval is the race that removal loses. A's
+// hook stops waiting for B after a timeout, so a B that can't finish
+// there, as one waiting on a lock A held, fails the test and doesn't
+// hang it.
 func TestCreateFailsBesideAnother(t *testing.T) {
+	t.Cleanup(func() { hooks.AfterMkdir, hooks.AfterTemp = nil, nil })
+	const timeout = 30 * time.Second
 	corp := newCorpus(t)
 	ss := serialize(t, cells)
-	aTemp := ".hypercase-tmp-first.txtar-"
+	var started atomic.Bool // A's hook has started B, so later calls are B's
 	var bPath string
 	var bErr error
+	bReturned := false
+	hooks.AfterMkdir = func(string) {
+		if !started.CompareAndSwap(false, true) {
+			return
+		}
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			bPath, bErr = Create(corp, project, sheetType, "second", ss)
+		}()
+		select {
+		case <-done:
+			bReturned = true
+		case <-time.After(timeout):
+		}
+	}
 	hooks.AfterTemp = func(tmp string) error {
-		if !strings.HasPrefix(filepath.Base(tmp), aTemp) {
+		if !strings.HasPrefix(filepath.Base(tmp), ".hypercase-tmp-first.txtar-") {
 			return nil
 		}
-		bPath, bErr = Create(corp, project, sheetType, "second", ss)
 		return errors.New("the disk is full")
 	}
 	_, err := Create(corp, project, sheetType, "first", ss)
-	hooks.AfterTemp = nil
-	if bErr != nil || bPath == "" {
-		t.Fatalf("B, run from A's hook, failed: %v", bErr)
+	switch {
+	case !started.Load():
+		t.Fatalf("A failed before its AfterMkdir hook ran, so B never ran: %v", err)
+	case !bReturned:
+		t.Fatalf("B, run from A's AfterMkdir hook, hadn't returned %v later", timeout)
+	case bErr != nil:
+		t.Fatalf("B, run from A's AfterMkdir hook, failed: %v", bErr)
 	}
 	dir := filepath.Join(corp.Dir(), "testdata", "sheet")
 	fails(t, err, "creating "+filepath.Join(dir, "first.txtar")+": the disk is full.")
