@@ -17,6 +17,7 @@ import (
 	"github.com/sdboyer/hypercase/decl"
 	"github.com/sdboyer/hypercase/internal/diff"
 	"github.com/sdboyer/hypercase/internal/registry"
+	introot "github.com/sdboyer/hypercase/internal/root"
 	"github.com/sdboyer/hypercase/internal/shell"
 	"github.com/sdboyer/hypercase/internal/walk"
 	"github.com/sdboyer/hypercase/root"
@@ -272,13 +273,7 @@ func (r *runner) stripCmd(flag string) string {
 
 // rel returns a path relative to the module root, with slashes, so a
 // message reads the same wherever go test ran.
-func (r *runner) rel(p string) string {
-	rel, err := filepath.Rel(r.moduleRoot, p)
-	if err != nil {
-		return filepath.ToSlash(p)
-	}
-	return filepath.ToSlash(rel)
-}
+func (r *runner) rel(p string) string { return introot.Rel(r.moduleRoot, p) }
 
 // rootName names the corpus root in a message.
 func (r *runner) rootName() string {
