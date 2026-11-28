@@ -638,13 +638,15 @@ func TestViewLockFile(t *testing.T) {
 // TestViewUsedLift: a lift no registry owns, which two packages use, each
 // over its own corpus, runs over both, with both packages' paths, so a
 // cell blocked by a lift on one package's path is blocked as its column
-// predicts.
+// predicts. The rest of its declaration is the first user's registry's,
+// by path, here b's. No registry claims the column, as the loader's
+// problem says, since a lift is claimed by the package that owns it.
 func TestViewUsedLift(t *testing.T) {
 	t.Parallel()
 	const sheet2 = "example.com/m.Sheet2"
 	used := func(corpus string, before ...string) registry.Lift {
 		return registry.Lift{
-			Name: "resolve", Description: "Resolves.", Input: oddSheet, Product: oddA,
+			Name: "resolve", Description: "Resolves " + corpus + ".", Input: oddSheet, Product: oddA,
 			Corpora: []string{corpus}, Paths: []registry.Path{{Corpus: corpus, Lifts: append([]string{}, before...)}},
 			Outputs: []registry.Output{}, ProductFiles: []registry.Output{}, Rejects: []string{},
 		}
@@ -686,8 +688,25 @@ func TestViewUsedLift(t *testing.T) {
 	if want := []string{".", "b"}; c.Owner != "" || !reflect.DeepEqual(c.Users, want) {
 		t.Errorf("resolve's owner is %q and its users %q, want none and %q", c.Owner, c.Users, want)
 	}
+	if got := plainText(c.Description); got != "Resolves sheet2." {
+		t.Errorf("resolve's description is %q, want b's, the first registry by path", got)
+	}
+	var problems []string
+	for _, p := range m.Problems {
+		problems = append(problems, p.Where+": "+p.Msg)
+	}
+	holds(t, "the problems", strings.Join(problems, "\n"), "testdata/sheet/: the directory holds 1 cell of the column resolve, and no registry claims a column of that name over it.")
 	j := slices.IndexFunc(c.EndStates, func(es view.EndState) bool { return es.State == "blocked" && es.Lift == "convert" })
 	if j < 0 || c.EndStates[j].Basis != view.Possible || c.EndStates[j].Cells != 1 {
 		t.Errorf("resolve's end states are %+v, want blocked convert possible, with one cell", c.EndStates)
 	}
+}
+
+// plainText returns linked text's text alone.
+func plainText(t view.Text) string {
+	var b strings.Builder
+	for _, s := range t {
+		b.WriteString(s.Text)
+	}
+	return b.String()
 }

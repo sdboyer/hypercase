@@ -130,6 +130,10 @@ type Type struct {
 	Description Text `json:"description"`
 	// Depth is the most lifts any chain of lifts takes to reach the node
 	// from a node no lift reaches, which orders columns by where they sit.
+	// A chain that comes back to a node it passed through stops there, so
+	// on a cycle of lifts, which a run refuses but a registry can record,
+	// depths are those of a walk from each node in turn, by ID, and a lift
+	// on the cycle can go to a lesser depth.
 	Depth int `json:"depth"`
 	// Packages are those that register a corpus type, by directory. No
 	// package owns a type.
@@ -152,7 +156,10 @@ type Column struct {
 	Description Text   `json:"description"`
 	// Owner is the directory of the package that owns the column, or ""
 	// where none does: a lift that packages only use, or a column no
-	// registry lists. Users are the packages that only use a lift.
+	// registry lists. Users are the packages that only use a lift. A lift
+	// they only use runs over every user's Corpora, with every user's
+	// Paths, and the rest of its declaration is the first user's registry's,
+	// by path.
 	Owner string   `json:"owner"`
 	Users []string `json:"users"`
 	// Conflict records that more than one package claims the column,
