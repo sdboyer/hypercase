@@ -420,10 +420,13 @@ func read(path string) (*archive.Archive, []archive.Problem, string, error) {
 // checkPath refuses a path the runner reads no case from, by the rule of
 // an archive of a corpus root, [walk.ArchivePath]: a file
 // testdata/<corpus>/<name>.txtar, where the corpus's directory isn't
-// testdata/checks/ and each name follows the naming rule. It judges the
-// path from its nearest directory named testdata, since it isn't given
-// the corpus root. It returns the path made absolute, which names the
-// directories a relative path, such as a bare file name, leaves out.
+// testdata/checks/ and each name follows the naming rule. It isn't given
+// the corpus root, so it judges the path's last three elements when the
+// first of them is testdata, as a case's are, corpus testdata/'s among
+// them, and otherwise the path from its nearest directory named testdata,
+// whose refusal says where the archive is. It returns the path made
+// absolute, which names the directories a relative path, such as a bare
+// file name, leaves out.
 func checkPath(path string) (string, error) {
 	if path == "" {
 		return "", errors.New("the archive's path is empty.\nPass the path of the case's archive.")
@@ -434,10 +437,14 @@ func checkPath(path string) (string, error) {
 	}
 	parts := strings.Split(filepath.ToSlash(abs), "/")
 	rel := parts[len(parts)-1]
-	for i := len(parts) - 1; i >= 0; i-- {
-		if parts[i] == "testdata" {
-			rel = strings.Join(parts[i:], "/")
-			break
+	if n := len(parts); n >= 3 && parts[n-3] == "testdata" {
+		rel = strings.Join(parts[n-3:], "/")
+	} else {
+		for i := len(parts) - 1; i >= 0; i-- {
+			if parts[i] == "testdata" {
+				rel = strings.Join(parts[i:], "/")
+				break
+			}
 		}
 	}
 	if e := walk.ArchivePath(rel); e != nil {

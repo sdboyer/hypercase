@@ -12,6 +12,7 @@ import (
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/decl"
 	"github.com/sdboyer/hypercase/internal/hooks"
+	"github.com/sdboyer/hypercase/internal/registry"
 )
 
 // files returns every file of a tree, by path.
@@ -68,6 +69,34 @@ func TestRelativePath(t *testing.T) {
 		}
 		if err := RewriteInputs(corp, project, rel, "", section("in/sheet/B1", "4\n")); err != nil {
 			t.Errorf("RewriteInputs(%q): %v", rel, err)
+		}
+	}
+	if data := readFile(t, path); !bytes.Contains(data, []byte("-- in/sheet/B1 --\n4\n")) {
+		t.Errorf("RewriteInputs didn't rewrite in/sheet/B1:\n%s", data)
+	}
+}
+
+// TestTestdataCorpus: a corpus whose directory is named testdata, which
+// the naming rule admits, holds cases at testdata/testdata/<name>.txtar,
+// and Load, Extract and RewriteInputs each take one, by its absolute path
+// and by relative ones.
+func TestTestdataCorpus(t *testing.T) {
+	typ := decl.Type[Sheet]{Dir: "testdata", Description: sheetType.Description}
+	mod := newBareModule(t)
+	writeRegistryOf(t, mod, registry.Registry{CorpusRoot: "corp", Types: []registry.Type{{Dir: typ.Dir}}}, true)
+	corp := corpusIn(t, mod, "corp")
+	path := filepath.Join(corp.Dir(), "testdata", "testdata", "twice.txtar")
+	writeFile(t, path, twice(t))
+	t.Chdir(filepath.Dir(path))
+	for _, p := range []string{path, "twice.txtar", "../testdata/twice.txtar"} {
+		if _, err := Load(typ, p); err != nil {
+			t.Errorf("Load(%q): %v", p, err)
+		}
+		if err := Extract(p, "", filepath.Join(t.TempDir(), "x")); err != nil {
+			t.Errorf("Extract(%q): %v", p, err)
+		}
+		if err := RewriteInputs(corp, project, p, "", section("in/sheet/B1", "4\n")); err != nil {
+			t.Errorf("RewriteInputs(%q): %v", p, err)
 		}
 	}
 	if data := readFile(t, path); !bytes.Contains(data, []byte("-- in/sheet/B1 --\n4\n")) {
