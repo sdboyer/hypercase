@@ -238,11 +238,12 @@
   function cellHTML(corpus, row, name, cell) {
     const key = sel('cell', row.case, name);
     if (!cell) return '<td class="c none"></td>';
-    if (!cell.present) return `<td class="c none" ${key} title="${esc('a gaps line marks this cell, which doesn’t exist: ' + plain(cell.gap))}"><span class="muted">no cell</span><b class="mk mk-f">F</b></td>`;
+    const isSel = selected && selected.kind === 'cell' && selected.keys[0] === row.case && selected.keys[1] === name;
+    if (!cell.present) return `<td class="c none${isSel ? ' sel' : ''}" ${key} title="${esc('a gaps line marks this cell, which doesn’t exist: ' + plain(cell.gap))}"><span class="muted">no cell</span><b class="mk mk-f">F</b></td>`;
     const cls = ['c', `s-${cell.state}`];
     if (!cellMatches(cell)) cls.push('faded');
     if (unmet(cell)) cls.push('unmet');
-    if (selected && selected.kind === 'cell' && selected.keys[0] === row.case && selected.keys[1] === name) cls.push('sel');
+    if (isSel) cls.push('sel');
     let mk = '';
     if (cell.frozen) mk += '<b class="mk mk-f">F</b>';
     if (unmet(cell)) mk += '<b class="mk mk-u">!</b>';
@@ -362,8 +363,8 @@
   }
 
   function rangeLines(archive, r) {
+    if (r.bad) return `<p class="muted">No lines: ${esc(r.bad)}.</p>`;
     const sec = sections.get(archive).get(r.section);
-    if (sec === undefined) return `<p class="muted">The archive holds no section ${esc(r.section)}.</p>`;
     if (sec.base64) return secPre(sec);
     const ls = lines(sec.data);
     const first = r.start || 1, last = r.end || ls.length;
@@ -398,10 +399,9 @@
     if (cell.product.length) {
       html += '<h4>Product</h4>' + cell.product.map(f => `<details${cell.product.length > 8 ? '' : ' open'}><summary><code>${esc(via + f)}</code></summary>${secPre(secs.get(via + f))}</details>`).join('');
     }
-    // An inputs file the loader leaves out, of a registry format before
-    // inputs files, isn't the cell's.
+    // An inputs file the loader leaves out isn't the cell's.
     const inputs = secs.get(out + 'inputs');
-    if (inputs !== undefined && (cell.inputs || M.ranges)) {
+    if (inputs !== undefined && !inputs.dropped) {
       html += `<h4>Inputs file</h4><details><summary><code>${esc(out + 'inputs')}</code></summary>${secPre(inputs)}</details>`;
     }
     if (cell.inputs) {
@@ -426,6 +426,7 @@
     const { corpus, row } = found;
     const archive = M.archives.find(a => a.path === row.archive);
     const own = (archive ? archive.sections : []).filter(s => {
+      if (s.dropped) return false;
       if (row.prefix) return s.name.startsWith(row.prefix) && !/^(out|via)\//.test(s.name.slice(row.prefix.length));
       return !/^(out|via|variant|transform)\//.test(s.name);
     });

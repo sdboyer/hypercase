@@ -56,6 +56,9 @@ type snapshot struct {
 	// their order.
 	sections map[archiveKey]map[string][]byte
 	archives map[archiveKey]*archive.Archive
+	// dropped holds the sections of each archive that the loader leaves
+	// out, each with a problem that says why, by name.
+	dropped  map[archiveKey]map[string]bool
 	problems []Problem
 	// leftOut holds the cells whose product the report leaves out: those
 	// with a via/<lift>/ section whose lift no registry declares as a
@@ -331,6 +334,7 @@ func load(cmd string, rev Rev, tree fs.FS, root string, regs []found) (*snapshot
 		gaps:       map[cellKey]string{},
 		sections:   map[archiveKey]map[string][]byte{},
 		archives:   map[archiveKey]*archive.Archive{},
+		dropped:    map[archiveKey]map[string]bool{},
 		checks:     map[checkKey]string{},
 		findings:   map[checkKey][]string{},
 		unread:     map[checkKey]bool{},
@@ -478,8 +482,14 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 		withSections[k] = true
 		return caseOf(k)
 	}
+	dropped := map[string]bool{}
+	s.dropped[archiveKey{corpus: corpus, archive: name}] = dropped
+	drop := func(section, msg string) {
+		dropped[section] = true
+		s.problem(p+", "+section, msg)
+	}
 	cantPlace := func(section string) {
-		s.problem(p+", "+section, "the "+s.cmd+" can't place the section in a case or a cell, and leaves it out.")
+		drop(section, "the "+s.cmd+" can't place the section in a case or a cell, and leaves it out.")
 	}
 	cellOf := func(ck cellKey) *cellAt {
 		c := s.cells[ck]
@@ -519,11 +529,11 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 				continue
 			}
 			if file == archive.OutcomeFile && !s.outcomes {
-				s.problem(p+", "+sec.Name, fmt.Sprintf("the section is an outcome file, and registry format %d predates outcome files, so the "+s.cmd+" leaves it out.", s.format))
+				drop(sec.Name, fmt.Sprintf("the section is an outcome file, and registry format %d predates outcome files, so the "+s.cmd+" leaves it out.", s.format))
 				continue
 			}
 			if file == revmap.Name && !s.ranges {
-				s.problem(p+", "+sec.Name, fmt.Sprintf("the section is an inputs file, and registry format %d predates inputs files, so the "+s.cmd+" leaves it out.", s.format))
+				drop(sec.Name, fmt.Sprintf("the section is an inputs file, and registry format %d predates inputs files, so the "+s.cmd+" leaves it out.", s.format))
 				continue
 			}
 			place(k)
@@ -560,7 +570,7 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 				continue
 			}
 			if !s.bytesLifts[corpus][lift] {
-				s.problem(p+", "+sec.Name, fmt.Sprintf("the section is a product of %s, and no registry declares a bytes lift of that name over testdata/%s/, so the "+s.cmd+" leaves it out"+s.also(", and doesn't compare its cell's product")+".", lift, corpus))
+				drop(sec.Name, fmt.Sprintf("the section is a product of %s, and no registry declares a bytes lift of that name over testdata/%s/, so the "+s.cmd+" leaves it out"+s.also(", and doesn't compare its cell's product")+".", lift, corpus))
 				s.leftOut[cellKey{c: k, column: lift}] = true
 				continue
 			}

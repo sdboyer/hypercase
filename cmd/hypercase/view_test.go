@@ -203,7 +203,8 @@ const (
 // registry claims; a gaps line naming a column none has; a section no case
 // or cell holds; a section that isn't UTF-8; text that would end a script
 // element, or open an HTML comment, if it weren't escaped; cells whose
-// outcomes contradict what their cases state, both ways; a suite, calc,
+// outcomes contradict what their cases state, both ways, and one a gaps
+// line marks; an inputs file's range past its section's end; a suite, calc,
 // that consumes the raw input view of the corpus alone, beside the
 // corpus's type; and a cycle of lifts, ab and ba, which a run refuses but
 // a registry records.
@@ -228,6 +229,8 @@ func oddModule(t *testing.T) *gittest.Repo {
 		"loop":       "A loop calc rejects.\n-- in/sheet/A1 --\n=A1\n-- properties --\ncircular\n-- out/calc/outcome --\nrejected X2\n",
 		"loop-taken": "A loop calc accepts, which it rejects.\n-- in/sheet/A1 --\n=A1\n-- properties --\ncircular\n-- out/calc/outcome --\naccepted\n",
 		"refused":    "A cell calc rejects, though its case states nothing calc rejects.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\nrejected X3\n",
+		"loop-known": "A loop calc accepts, which it rejects, as a known gap.\n-- in/sheet/A1 --\n=A1\n-- properties --\ncircular\n-- gaps --\ncalc Rejects a loop. Waits on sheets#9.\n-- out/calc/outcome --\naccepted\n",
+		"past-end":   "An inputs file whose range ends past its section's last line.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\naccepted\n-- out/calc/stdout.txt --\n1\n-- out/calc/inputs --\nstdout.txt\n  in/sheet/A1:1-90\n",
 	})
 	files["testdata/hypercase.json"] = string(reg.Marshal())
 	g := gittest.New(t)
@@ -239,9 +242,11 @@ func oddModule(t *testing.T) *gittest.Repo {
 // archives hold, as they hold it. The corpus's type is its corpus type,
 // not the raw input view calc consumes. On the cycle of lifts, a type's
 // depth is what the walk from each type in turn, by ID, gives it. A cell
-// is unmet where its outcome contradicts its case, either way, and a
-// column no registry declares expects nothing. A section that isn't UTF-8
-// is its bytes' base64. A problem says it is the view's.
+// is unmet where its outcome contradicts its case, either way, but where a
+// gaps line marks it, and a column no registry declares expects nothing.
+// A section that isn't UTF-8 is its bytes' base64, and one the loader
+// can't place is dropped. A range past its section's end says why it
+// shows no lines. A problem says it is the view's.
 func TestViewOdd(t *testing.T) {
 	t.Parallel()
 	m := model(t, oddModule(t), "")
@@ -281,13 +286,69 @@ func TestViewOdd(t *testing.T) {
 			if sec.Base64 && utf8.Valid(data) {
 				t.Errorf("%s's %s is base64, and its bytes are UTF-8", a.Name, sec.Name)
 			}
+			if want := a.Name == "html" && sec.Name == "nowhere/x"; sec.Dropped != want {
+				t.Errorf("%s's %s is dropped: %v, want %v", a.Name, sec.Name, sec.Dropped, want)
+			}
 		}
 	}
 	var problems []string
 	for _, p := range m.Problems {
 		problems = append(problems, p.Where+": "+p.Msg)
 	}
-	holds(t, "the problems", strings.Join(problems, "\n"), "testdata/sheet/html.txtar, nowhere/x: the view can't place the section in a case or a cell, and leaves it out.")
+	var bad []string
+	for _, r := range m.Corpora[0].Rows {
+		for _, c := range r.Cells {
+			for _, mp := range c.Inputs {
+				for _, rg := range mp.Ranges {
+					if rg.Bad != "" {
+						bad = append(bad, r.Case+" "+c.Column+" "+mp.Path+": "+rg.Bad)
+					}
+				}
+			}
+		}
+	}
+	if want := []string{"sheet/past-end calc stdout.txt: in/sheet/A1 has 1 line"}; !reflect.DeepEqual(bad, want) {
+		t.Errorf("the bad ranges are %q, want %q", bad, want)
+	}
+	holds(t, "the problems", strings.Join(problems, "\n"),
+		"testdata/sheet/html.txtar, nowhere/x: the view can't place the section in a case or a cell, and leaves it out.",
+		"testdata/sheet/past-end.txtar, out/calc/inputs: the inputs file maps stdout.txt to in/sheet/A1:1-90, and in/sheet/A1 has 1 line, so the view shows no lines of the range.")
+}
+
+// TestViewOneTypeTwoCorpora: two packages' registries that give one Go
+// type as the corpus type of two corpora, which no package's own
+// registration can, give one type node, of the corpus of the registry
+// first by path, here b's sheet2, and the other corpus no type. Today's behavior: such registries should be
+// refused (#59), and until then the view can't show both.
+func TestViewOneTypeTwoCorpora(t *testing.T) {
+	t.Parallel()
+	reg := moduleRegistry()
+	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: oddSheet, Transforms: []registry.Transform{}}}
+	other := moduleRegistry()
+	other.RootPackage = false
+	other.Types = []registry.Type{{Dir: "sheet2", Description: "Another sheet.", GoType: oddSheet, Transforms: []registry.Transform{}}}
+	other.Suites = []registry.Suite{{Name: "count", Description: "Counts.", Consumes: oddSheet, Corpora: []string{"sheet2"}, Paths: []registry.Path{{Corpus: "sheet2", Lifts: []string{}}}, Outputs: []registry.Output{}, Rejects: []string{}}}
+	files := module(map[string]string{"one": "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\naccepted\n"})
+	files["testdata/hypercase.json"] = string(reg.Marshal())
+	files["b/testdata/hypercase.json"] = string(other.Marshal())
+	files["testdata/sheet2/two.txtar"] = mapped("Another sheet.\n-- in/sheet2/A1 --\n1\n-- out/count/outcome --\naccepted\n")
+	g := gittest.New(t)
+	g.Write(files)
+	m := model(t, g, "")
+	var types, corpora []string
+	for _, ty := range m.Types {
+		types = append(types, ty.ID+" of "+ty.Corpus)
+	}
+	for _, c := range m.Corpora {
+		corpora = append(corpora, c.Name+" of "+c.Type)
+	}
+	if want := []string{"raw:sheet of sheet", oddSheet + " of sheet2"}; !reflect.DeepEqual(types, want) {
+		t.Errorf("the types are %q, want %q", types, want)
+	}
+	if want := []string{"sheet of ", "sheet2 of " + oddSheet}; !reflect.DeepEqual(corpora, want) {
+		t.Errorf("the corpora are %q, want %q", corpora, want)
+	}
+	checkReferences(t, m)
 }
 
 // TestViewReferences: every cell of the model is of a column the model

@@ -327,8 +327,8 @@ type Cell struct {
 	// Unmet records that its outcome says otherwise, as the run's
 	// expected-error check would: rejected with none, or accepted with
 	// some. A panic is never an expected error, and its state says so.
-	// A column no registry alone declares expects nothing, and its cells
-	// are never unmet.
+	// A column no registry alone declares expects nothing, and the run
+	// checks no cell a gaps line marks, so neither's cells are unmet.
 	Expected []string `json:"expected"`
 	Unmet    bool     `json:"unmet"`
 	// Files are its files under out/<column>/, less outcome and inputs,
@@ -352,11 +352,14 @@ type Map struct {
 }
 
 // A Range is lines of one section of the cell's archive: Start and End,
-// from 1, End included, or both 0 for the whole section.
+// from 1, End included, or both 0 for the whole section. Bad says why the
+// view shows no lines of it, where it names a section the archive doesn't
+// hold, or lines its section doesn't, as a problem says too.
 type Range struct {
 	Section string `json:"section"`
 	Start   int    `json:"start"`
 	End     int    `json:"end"`
+	Bad     string `json:"bad,omitempty"`
 }
 
 // An Archive is one archive, by its path from the top of the repository,
@@ -370,11 +373,13 @@ type Archive struct {
 
 // A Section is one section of an archive. Data is its bytes, or, where
 // they aren't UTF-8, which a JSON string can't hold, their base64, and
-// Base64 records that it is.
+// Base64 records that it is. Dropped records that the loader leaves the
+// section out of every case and cell, as a problem says.
 type Section struct {
-	Name   string `json:"name"`
-	Data   string `json:"data"`
-	Base64 bool   `json:"base64,omitempty"`
+	Name    string `json:"name"`
+	Data    string `json:"data"`
+	Base64  bool   `json:"base64,omitempty"`
+	Dropped bool   `json:"dropped,omitempty"`
 }
 
 // JSON returns the model as indented JSON, ending with a newline, with no

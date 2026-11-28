@@ -532,6 +532,7 @@ func viewCorpora(s *snapshot, regs []found, cols map[string]*view.Column, types 
 // each of columns that exists or that a gaps line marks.
 func viewRow(s *snapshot, k caseKey, columns []string, cols map[string]*view.Column, text func(string) view.Text) view.Row {
 	ca := s.cases[k]
+	sections := s.sections[archiveKey{corpus: k.corpus, archive: k.archive}]
 	row := view.Row{
 		Case: k.String(), Archive: ca.path, Prefix: k.prefix(),
 		Kind: [...]string{view.Base, view.HandVariant, view.TransformVariant}[k.kind], Name: k.name,
@@ -563,7 +564,7 @@ func viewRow(s *snapshot, k caseKey, columns []string, cols map[string]*view.Col
 					f := c.inputs.maps[p]
 					mp := view.Map{Path: f.Path, All: f.All, Ranges: []view.Range{}}
 					for _, r := range f.Ranges {
-						mp.Ranges = append(mp.Ranges, view.Range{Section: r.Section, Start: r.Start, End: r.End})
+						mp.Ranges = append(mp.Ranges, view.Range{Section: r.Section, Start: r.Start, End: r.End, Bad: badRange(r, sections)})
 					}
 					cell.Inputs = append(cell.Inputs, mp)
 				}
@@ -579,10 +580,12 @@ func viewRow(s *snapshot, k caseKey, columns []string, cols map[string]*view.Col
 					cell.Expected = append(cell.Expected, st.Name)
 				}
 			}
-			switch cell.State {
-			case archive.Rejected:
+			// The run checks no cell a gaps line marks.
+			switch {
+			case marked:
+			case cell.State == archive.Rejected:
 				cell.Unmet = len(cell.Expected) == 0
-			case archive.Accepted:
+			case cell.State == archive.Accepted:
 				cell.Unmet = len(cell.Expected) > 0
 			}
 		}
@@ -600,7 +603,7 @@ func viewArchives(s *snapshot) []view.Archive {
 	}) {
 		a := view.Archive{Path: s.cases[caseKey{corpus: k.corpus, archive: k.archive}].path, Corpus: k.corpus, Name: k.archive, Sections: []view.Section{}}
 		for _, sec := range s.archives[k].Sections {
-			vs := view.Section{Name: sec.Name, Data: string(sec.Data)}
+			vs := view.Section{Name: sec.Name, Data: string(sec.Data), Dropped: s.dropped[k][sec.Name]}
 			if !utf8.Valid(sec.Data) {
 				vs.Data, vs.Base64 = base64.StdEncoding.EncodeToString(sec.Data), true
 			}
