@@ -186,7 +186,7 @@ func newRunner(t *testing.T) (*runner, bool) {
 	r.pkgDir = wd
 	corpus, err := root.Find(wd, rootRel)
 	if err != nil {
-		t.Errorf("finding the corpus root: %v", err)
+		t.Errorf("finding the module root: %v", err)
 		return nil, false
 	}
 	r.moduleRoot, r.corpusRoot = corpus.Module(), corpus.Dir()
