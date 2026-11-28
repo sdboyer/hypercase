@@ -1,6 +1,7 @@
 package snapshot
 
 import (
+	"bytes"
 	"errors"
 	"io/fs"
 	"maps"
@@ -50,6 +51,28 @@ func TestLoad(t *testing.T) {
 		t.Fatal(err)
 	}
 	sameFiles(t, "the loaded case", files(t, s), map[string]string{"sheet/A1": "=B1*2\n", "sheet/B1": "3\n"})
+}
+
+// TestRelativePath: a path relative to the working directory names the
+// archive as an absolute one does, a bare file name in the archive's own
+// directory included: Load, Extract and RewriteInputs each take it.
+func TestRelativePath(t *testing.T) {
+	corp, path := corpus(t)
+	t.Chdir(filepath.Dir(path))
+	for _, rel := range []string{"twice.txtar", "./twice.txtar", "../sheet/twice.txtar"} {
+		if _, err := Load(sheetType, rel); err != nil {
+			t.Errorf("Load(%q): %v", rel, err)
+		}
+		if err := Extract(rel, "", filepath.Join(t.TempDir(), "x")); err != nil {
+			t.Errorf("Extract(%q): %v", rel, err)
+		}
+		if err := RewriteInputs(corp, project, rel, "", section("in/sheet/B1", "4\n")); err != nil {
+			t.Errorf("RewriteInputs(%q): %v", rel, err)
+		}
+	}
+	if data := readFile(t, path); !bytes.Contains(data, []byte("-- in/sheet/B1 --\n4\n")) {
+		t.Errorf("RewriteInputs didn't rewrite in/sheet/B1:\n%s", data)
+	}
 }
 
 // TestLoadRefuses: a hand-written archive with an in/params/ tree, or with

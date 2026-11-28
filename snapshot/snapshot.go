@@ -147,9 +147,11 @@ func noCorpus(fn string) error {
 // lock, testdata/.hypercase.lock under the corpus root, which
 // RewriteInputs and every update take too. Under the lock, a case that
 // exists is refused, and otherwise the case is written to a temp file
-// beside it and renamed to its name. So Create never replaces a case,
-// even one another Create makes while this one waits for the lock, and no
-// reader sees part of one. A write cut short leaves only a temp file,
+// beside it and renamed to its name. So Create never replaces a case that
+// is there when it takes the lock, one another Create made while it
+// waited included, and no reader sees part of one. A writer that takes no
+// lock, such as a person's editor, is outside that order: a case it
+// writes after Create looked is replaced. A write cut short leaves only a temp file,
 // which blocks no later Create, and which the root-package check reports.
 // A write that fails leaves no file, and keeps the directories Create
 // made for it: a concurrent Create may have found one, and removing it
@@ -381,14 +383,14 @@ func Load[T ~struct{ fs.FS }](typ decl.Type[T], path string) (T, error) {
 	if err := checkDir(typ); err != nil {
 		return zero, err
 	}
-	a, ps, err := read(path)
+	a, ps, abs, err := read(path)
 	if err != nil {
 		return zero, err
 	}
 	if len(ps) > 0 {
 		return zero, formError(path, ps)
 	}
-	if dir := filepath.Base(filepath.Dir(path)); dir != typ.Dir {
+	if dir := filepath.Base(filepath.Dir(abs)); dir != typ.Dir {
 		return zero, fmt.Errorf("%s is in testdata/%s/, and the corpus type's directory is %s, so no run reads it as a case of that type.\nLoad it through the corpus type of its directory.", path, dir, typ.Dir)
 	}
 	return T(struct{ fs.FS }{a.View()}), nil
@@ -396,40 +398,44 @@ func Load[T ~struct{ fs.FS }](typ decl.Type[T], path string) (T, error) {
 
 // read reads the archive at path, as the runner reads one: a file
 // testdata/<dir>/<name>.txtar, whose name follows the naming rule. It
-// returns the archive and its problems of form, or why it can't read it.
-func read(path string) (*archive.Archive, []archive.Problem, error) {
-	if err := checkPath(path); err != nil {
-		return nil, nil, err
+// returns the archive, its problems of form and the path made absolute,
+// or why it can't read it.
+func read(path string) (*archive.Archive, []archive.Problem, string, error) {
+	abs, err := checkPath(path)
+	if err != nil {
+		return nil, nil, "", err
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, nil, fmt.Errorf("reading %s: %v.\nName an archive that exists, and that can be read.", path, err)
+		return nil, nil, "", fmt.Errorf("reading %s: %v.\nName an archive that exists, and that can be read.", path, err)
 	}
 	a := archive.Parse(data)
-	return a, a.Check(), nil
+	return a, a.Check(), abs, nil
 }
 
 // checkPath refuses a path the runner reads no case from: one that isn't
-// testdata/<dir>/<name>.txtar, with a name the naming rule admits.
-func checkPath(path string) error {
+// testdata/<dir>/<name>.txtar, with a name the naming rule admits. It
+// returns the path made absolute, which names the directories a relative
+// path, such as a bare file name, leaves out.
+func checkPath(path string) (string, error) {
 	if path == "" {
-		return errors.New("the archive's path is empty.\nPass the path of the case's archive.")
+		return "", errors.New("the archive's path is empty.\nPass the path of the case's archive.")
 	}
 	name, ok := strings.CutSuffix(filepath.Base(path), ".txtar")
 	if !ok {
-		return fmt.Errorf("%s isn't an archive: an archive's file name ends in .txtar.\nName the case's archive.", path)
+		return "", fmt.Errorf("%s isn't an archive: an archive's file name ends in .txtar.\nName the case's archive.", path)
 	}
 	if !archive.ValidName(name) {
-		return fmt.Errorf("%s: the archive's name, %q, breaks the naming rule: %s, so no run reads it.\nRename the archive.", path, name, archive.NameRule)
+		return "", fmt.Errorf("%s: the archive's name, %q, breaks the naming rule: %s, so no run reads it.\nRename the archive.", path, name, archive.NameRule)
 	}
 	abs, err := filepath.Abs(path)
 	if err != nil {
-		return fmt.Errorf("finding %s: %v.\nName the case's archive.", path, err)
+		return "", fmt.Errorf("finding %s: %v.\nName the case's archive.", path, err)
 	}
 	if filepath.Base(filepath.Dir(filepath.Dir(abs))) != "testdata" {
-		return fmt.Errorf("%s isn't in a corpus's directory, testdata/<dir>/, so no run reads it.\nName an archive in its corpus's directory.", path)
+		return "", fmt.Errorf("%s isn't in a corpus's directory, testdata/<dir>/, so no run reads it.\nName an archive in its corpus's directory.", path)
 	}
-	return nil
+	return abs, nil
 }
 
 func formError(path string, ps []archive.Problem) error {
@@ -458,7 +464,7 @@ func problemList(ps []archive.Problem) string {
 // back what it wrote, and a write that fails part-way, or files that read
 // back otherwise, as on a filesystem that folds names, remove dir.
 func Extract(path, variant, dir string) error {
-	a, ps, err := read(path)
+	a, ps, _, err := read(path)
 	if err != nil {
 		return err
 	}
@@ -596,8 +602,9 @@ func writeView(view fs.FS, dir string) error {
 // archive, renames it over the archive, and releases the lock. Each
 // refusal writes nothing: a project with no UpdateVar; no corpus root; a
 // section outside in/, named twice, or that an archive can't hold; an
-// archive outside testdata/<dir>/ under the corpus root, or
-// one with a problem of form, before or after the rewrite; one that isn't
+// archive outside testdata/<dir>/ under the corpus root, a path there
+// with no archive to read, or an archive with a problem of form, before
+// or after the rewrite; one that isn't
 // in the form an update writes, since rewriting it would change other
 // bytes; a variant it lacks, and a transform's variant, whose inputs are
 // update-written; and a section it lacks. A write that fails leaves the
@@ -675,17 +682,30 @@ func RewriteInputs(c root.Corpus, project decl.Project, path, variant string, se
 
 // checkUnder refuses an archive that isn't in a corpus directory of the
 // corpus root dir, dir/testdata/<corpus>/, since dir's lock covers no
-// other.
+// other, and a path where no archive can be read.
 func checkUnder(dir, path string) error {
-	if err := checkPath(path); err != nil {
+	abs, err := checkPath(path)
+	if err != nil {
 		return err
 	}
-	want, err := os.Stat(filepath.Join(dir, "testdata"))
-	if err == nil {
-		var got fs.FileInfo
-		if got, err = os.Stat(filepath.Dir(filepath.Dir(path))); err == nil && os.SameFile(want, got) {
-			return nil
-		}
+	if !sameFile(filepath.Join(dir, "testdata"), filepath.Dir(filepath.Dir(abs))) {
+		return fmt.Errorf("%s isn't in a corpus's directory under %s, testdata/<dir>/, so the corpus root's lock doesn't cover it.\nPass the corpus root the archive is under.", path, dir)
 	}
-	return fmt.Errorf("%s isn't in a corpus's directory under %s, testdata/<dir>/, so the corpus root's lock doesn't cover it.\nPass the corpus root the archive is under.", path, dir)
+	if fi, err := os.Stat(abs); err != nil {
+		return fmt.Errorf("reading %s: %v.\nName an archive that exists, and that can be read.", path, err)
+	} else if !fi.Mode().IsRegular() {
+		return fmt.Errorf("%s isn't a file, and an archive is one.\nName the case's archive.", path)
+	}
+	return nil
+}
+
+// sameFile reports whether a and b name one file, which each can be
+// stat'ed.
+func sameFile(a, b string) bool {
+	fa, err := os.Stat(a)
+	if err != nil {
+		return false
+	}
+	fb, err := os.Stat(b)
+	return err == nil && os.SameFile(fa, fb)
 }

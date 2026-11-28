@@ -60,7 +60,8 @@ func TestRewriteVariant(t *testing.T) {
 // content holding a line shaped like a section marker, a rewrite that
 // leaves the archive with a problem of form, no sections, an archive
 // outside the corpus root, the path and the variant swapped either way,
-// and no corpus root: each fails, naming it, and the archive is
+// no corpus root, and a path under the corpus root with no archive to
+// read, or a directory there: each fails, naming it, and the archive is
 // byte-identical.
 func TestRewriteRefuses(t *testing.T) {
 	corp, path := corpus(t)
@@ -95,6 +96,16 @@ func TestRewriteRefuses(t *testing.T) {
 	same(t, path, before)
 	fails(t, RewriteInputs(root.Corpus{}, project, path, "", section("in/sheet/B1", "4\n")), "RewriteInputs was given no corpus root.\nFind it with root.Find")
 	same(t, path, before)
+	// A path under the corpus root where no archive can be read is refused
+	// as such, not as a write that failed.
+	gone := filepath.Join(filepath.Dir(path), "gone.txtar")
+	fails(t, RewriteInputs(corp, project, gone, "", section("in/sheet/B1", "4\n")), "reading "+gone+": ", "no such file or directory.\nName an archive that exists, and that can be read.")
+	absent(t, gone)
+	dir := filepath.Join(filepath.Dir(path), "dir.txtar")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	fails(t, RewriteInputs(corp, project, dir, "", section("in/sheet/B1", "4\n")), dir+" isn't a file, and an archive is one.\nName the case's archive.")
 
 	// A variant that only replaces B1, rewritten to hold the base's B1,
 	// has the base's input view.

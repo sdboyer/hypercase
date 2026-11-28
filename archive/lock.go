@@ -104,7 +104,9 @@ func RemoveFile(lockPath, name string) error {
 // The lock orders the creation with what else takes it: other creations,
 // [Modify]'s writes and [RemoveFile]'s removals. So two creations of one
 // name never both write it, and a file another creation made while this
-// one waited for the lock is refused.
+// one waited for the lock is refused. A writer that takes no lock is
+// outside that order: a file it puts at the name after the check is
+// replaced.
 func CreateFile(lockPath, name string, data []byte) error {
 	hook("lock")
 	unlock, err := lockedfile.MutexAt(lockPath).Lock()

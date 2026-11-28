@@ -384,6 +384,26 @@ func TestCreateFileCutShort(t *testing.T) {
 	}
 }
 
+// TestCreateFileOutsideWriter: the lock orders CreateFile only with what
+// takes it. A file that a writer taking no lock puts at the name after
+// CreateFile looked for it, here from the hook once the temp file is
+// written, is replaced, and CreateFile returns no error.
+func TestCreateFileOutsideWriter(t *testing.T) {
+	dir := t.TempDir()
+	lock := filepath.Join(dir, LockFile)
+	name := filepath.Join(dir, "new.txtar")
+	hooks.AfterTemp = func(string) error { return os.WriteFile(name, []byte("A person's case.\n"), 0o644) }
+	err := CreateFile(lock, name, []byte("A case.\n"))
+	hooks.AfterTemp = nil
+	if err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(name); string(data) != "A case.\n" {
+		t.Errorf("the file holds %q, not what CreateFile wrote", data)
+	}
+	noTemps(t, dir)
+}
+
 // noTemps fails the test if dir holds a temp file.
 func noTemps(t *testing.T, dir string) {
 	t.Helper()

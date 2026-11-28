@@ -475,9 +475,14 @@ func TestCreateFailsPartWay(t *testing.T) {
 // TestCreateOpenFails: a Create whose temp file can't be opened, here
 // because the temp file's name, longer than the case's, is longer than the
 // filesystem holds, writes no file, and keeps the directories it made and
-// the corpus root's lock file.
+// the corpus root's lock file. A filesystem that holds a name of 300
+// bytes skips it, since there the open doesn't fail.
 func TestCreateOpenFails(t *testing.T) {
 	corp := newCorpus(t)
+	if f, err := os.Create(filepath.Join(corp.Dir(), strings.Repeat("a", 300))); err == nil {
+		f.Close()
+		t.Skip("the filesystem holds a name of 300 bytes, so the temp file's open doesn't fail")
+	}
 	name := strings.Repeat("a", 240)
 	_, err := Create(corp, project, sheetType, name, serialize(t, cells))
 	fails(t, err, "creating "+filepath.Join(corp.Dir(), "testdata", "sheet", name+".txtar")+": open ", "file name too long")
