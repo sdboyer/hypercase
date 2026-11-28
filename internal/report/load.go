@@ -303,7 +303,7 @@ func unreadable(cmd, p string, rev Rev, err error) error {
 	case errors.As(err, &fe):
 		where := "in a checkout of " + rev.Name
 		if rev.Commit == "" {
-			where = "in it"
+			where = "in " + rev.Name
 		}
 		return fmt.Errorf("%s at %s holds registry format %d, and this hypercase reads formats %d to %d.\n"+
 			"Run the %s from %s's hypercase, which reads it: %s, run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase.",
@@ -642,6 +642,16 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 				}
 			}
 			s.problem(p+", "+strings.Join(dirs, " and "), "the cell has "+has+" and no outcome file. A cell exists where its outcome file does, so the "+s.cmd+" shows no cell here.")
+			out := ck.c.prefix() + archive.Out + "/" + ck.column + "/"
+			for f := range c.files {
+				dropped[out+f] = true
+			}
+			if c.inputs != nil {
+				dropped[out+revmap.Name] = true
+			}
+			for f := range c.product {
+				dropped[ck.c.prefix()+archive.Via+"/"+ck.column+"/"+f] = true
+			}
 			delete(s.cells, ck)
 		}
 		if s.ranges {
@@ -715,6 +725,7 @@ func (s *snapshot) checkInputs(p string, ck cellKey, c *cellAt) {
 		return
 	case !c.ran():
 		s.problem(dir+revmap.Name, fmt.Sprintf("the cell is %s, and a cell that didn't run has no inputs file, so the "+s.cmd+" shows no ranges from it.", c.outcome.State))
+		s.dropped[archiveKey{corpus: ck.c.corpus, archive: ck.c.archive}][ck.c.prefix()+archive.Out+"/"+ck.column+"/"+revmap.Name] = true
 		c.inputs.maps = nil
 		return
 	case c.inputs.maps == nil:

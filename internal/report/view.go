@@ -338,7 +338,7 @@ func viewColumns(s *snapshot, regs []found, text func(string) view.Text) (map[st
 				}
 			}
 		case len(ds) > 0:
-			d = &ds[0] // a lift that packages only use: the first registry's entry
+			d = &ds[0] // a lift that packages only use: the first registry's entry, with every one's corpora and paths
 		}
 		if d == nil {
 			c.Corpora = slices.Sorted(maps.Keys(named[n]))
@@ -375,6 +375,33 @@ func viewColumns(s *snapshot, regs []found, text func(string) view.Text) (map[st
 		c.Bytes = l.Bytes
 		c.Corpora = append(c.Corpora, l.Corpora...)
 		c.Paths = paths(d.f, l.Paths)
+		if !claimed {
+			// No registry owns the lift, and each that uses it lists the
+			// corpora whose types reach its input in its package, each
+			// with its path, so the column runs over all of them.
+			corpora := map[string]bool{}
+			c.Paths = nil
+			for _, x := range ds {
+				for _, cp := range x.lift.Corpora {
+					corpora[cp] = true
+				}
+				for _, p := range paths(x.f, x.lift.Paths) {
+					if c.Paths == nil {
+						c.Paths = []view.Path{}
+					}
+					if !slices.ContainsFunc(c.Paths, func(q view.Path) bool { return q.Corpus == p.Corpus && slices.Equal(q.Lifts, p.Lifts) }) {
+						c.Paths = append(c.Paths, p)
+					}
+				}
+				if c.Paths == nil && x.f.reg.Format >= registry.PathsFormat {
+					c.Paths = []view.Path{}
+				}
+			}
+			c.Corpora = slices.Sorted(maps.Keys(corpora))
+			slices.SortFunc(c.Paths, func(a, b view.Path) int {
+				return cmp.Or(cmp.Compare(a.Corpus, b.Corpus), slices.Compare(a.Lifts, b.Lifts))
+			})
+		}
 		c.Rejects = append(c.Rejects, l.Rejects...)
 		c.Outputs = outputs(l.Outputs)
 		c.ProductFiles = outputs(l.ProductFiles)
