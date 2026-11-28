@@ -4,6 +4,7 @@
 //
 //	hypercase report [-root dir] [-text] <a> <b>
 //	hypercase strip [-root dir] [-column name] [-transform name] [-frozen]
+//	hypercase view [-root dir] [-rev rev] [-json]
 //
 // report compares two git revisions of a corpus root, read from the
 // repository's object store, never the working tree. A cell exists at a
@@ -91,6 +92,37 @@
 // place, the current directory's under -root included, and removes a
 // registry there that records the corpus root, and the package's findings
 // file, through the link (#57).
+//
+// view writes one HTML page on stdout for one revision of a corpus root:
+// the working tree, as the files on disk hold it, committed or not, or,
+// with -rev, the commit a revision names, read from the repository's object
+// store. It reads what report reads at a revision, through the same
+// loader. The page holds its model as JSON, with its script and style sheet
+// inline, and loads nothing. It has three panes. The graph shows the
+// registries' types, each lift as an edge from the type it consumes to the
+// one it gives, each suite on the type it consumes, and each corpus's
+// transforms on its type, each lift, suite and transform marked with the
+// colour of the package that owns it, and each lift and suite with the
+// properties it rejects. The matrix shows
+// each corpus: a row for each case, hand-written variant and transform's
+// variant, and a column for each lift, then each suite, each cell with its
+// outcome, marked where a gaps line marks it and where the case states a
+// property the column rejects, and filtered by outcome, mark, property,
+// case and column. Selecting a cell lights its column's path of lifts from
+// the cell's corpus in the graph. The third pane shows what is selected: a
+// column's declarations and its end states, every outcome its registry
+// says its cells can reach and every one they do reach, each with how many
+// cells reach it; a cell's files, its inputs file and the input lines its
+// ranges point at; or a case, a type, a transform, a property or a
+// package. With -json, view writes the model instead: the page's whole
+// input, for a tool to read.
+//
+// view's -root names the corpus root as report's does, at the one revision
+// view reads. view exits 0 when it writes the page or the model, 2 for a
+// usage error: an unknown flag or an argument; and 1, with the cause on
+// stderr, when it runs outside a git repository, -rev names no commit, no
+// registry records the corpus root, or a registry is of a format this
+// hypercase doesn't read.
 package main
 
 import (
@@ -101,6 +133,7 @@ import (
 	"os"
 
 	"github.com/sdboyer/hypercase/internal/report"
+	"github.com/sdboyer/hypercase/internal/view/page"
 )
 
 func main() {
@@ -110,7 +143,8 @@ func main() {
 const (
 	reportUsage = `hypercase report [-root dir] [-text] <a> <b>`
 	stripUsage  = `hypercase strip [-root dir] [-column name] [-transform name] [-frozen]`
-	usage       = "usage: " + reportUsage + "\n       " + stripUsage
+	viewUsage   = `hypercase view [-root dir] [-rev rev] [-json]`
+	usage       = "usage: " + reportUsage + "\n       " + stripUsage + "\n       " + viewUsage
 )
 
 // run runs the command in dir, with git's environment env, or this
@@ -126,6 +160,8 @@ func run(dir string, env []string, args []string, stdout, stderr io.Writer) int 
 		return runReport(dir, env, args[1:], stdout, stderr)
 	case "strip":
 		return runStrip(dir, args[1:], stdout, stderr)
+	case "view":
+		return runView(dir, env, args[1:], stdout, stderr)
 	}
 	fmt.Fprintf(stderr, "hypercase: no command %q\n%s\n", args[0], usage)
 	return 2
@@ -162,6 +198,43 @@ func runReport(dir string, env []string, args []string, stdout, stderr io.Writer
 	}
 	if err != nil {
 		fmt.Fprintf(stderr, "hypercase report: writing the report: %v\n", err)
+		return 1
+	}
+	return 0
+}
+
+func runView(dir string, env []string, args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("view", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	fs.Usage = func() {
+		fmt.Fprintln(stderr, "usage: "+viewUsage)
+		fs.PrintDefaults()
+	}
+	root := fs.String("root", "", "the corpus root, relative to the current directory")
+	rev := fs.String("rev", "", "the revision to show, instead of the working tree")
+	asJSON := fs.Bool("json", false, "write the page's model as JSON instead of the page")
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	if fs.NArg() != 0 {
+		fmt.Fprintf(stderr, "hypercase view takes no arguments, and was given %d; name a revision with -rev.\nusage: %s\n", fs.NArg(), viewUsage)
+		return 2
+	}
+	m, err := report.BuildView(report.ViewOptions{Dir: dir, Env: env, Root: *root, Rev: *rev})
+	if err != nil {
+		fmt.Fprintf(stderr, "hypercase view: %v\n", err)
+		return 1
+	}
+	if *asJSON {
+		_, err = stdout.Write(m.JSON())
+	} else {
+		err = page.Write(stdout, m)
+	}
+	if err != nil {
+		fmt.Fprintf(stderr, "hypercase view: writing the view: %v\n", err)
 		return 1
 	}
 	return 0

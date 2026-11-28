@@ -28,6 +28,21 @@ A matrix of cases × columns shows, in the change that causes it, how that
 change moves other parts' outputs. txtar is only how a case is stored, not
 the point.
 
+## Commands
+
+`cmd/hypercase` is the command line a person runs over a project's corpus:
+
+- `hypercase report <a> <b>` compares two git revisions of a corpus root,
+  and writes what changed, ranked, as one HTML page.
+- `hypercase strip` removes update-written sections from a corpus root's
+  archives, for the next update to write again.
+- `hypercase view` writes one HTML page for one revision of a corpus root:
+  the graph of its types, lifts and suites, the matrix of each corpus, and
+  what each column declares.
+
+Each one's reference is the command's package documentation,
+`go doc ./cmd/hypercase`.
+
 ## Status
 
 In design. The spec is a walkthrough, `WALKTHROUGH.md`, committed whole
