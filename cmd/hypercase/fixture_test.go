@@ -12,12 +12,18 @@ import (
 // the walkthrough's report: the archive ratio added, and a cycle worded
 // cycle: A1 -> B1 -> A1. It adds what the walkthrough's sample leaves out:
 // a cell whose outcome changes alone, one whose outcome and files change
-// together, and an archive removed. It holds no Go source: the report
-// reads registries and archives only.
+// together, an archive removed, and a hand-written variant whose cells
+// panicked and were skipped, so the matrix shows every state; and the
+// toy's corpus check codes, whose findings gain the code the changed
+// division reaches. It holds no Go source: the report reads registries,
+// archives and findings files only.
 
 const sheetsLink = "https://example.com/sheets/issues/$1"
 
-func sheetsRegistries(link string) map[string]string {
+// sheetsRegistries returns the fixture's go.mod and registries, with
+// link as its issue link pattern's URL, and the findings of its corpus
+// check codes.
+func sheetsRegistries(link, codes string) map[string]string {
 	links := []registry.IssueLink{{Pattern: `sheets#(\d+)`, URL: link}}
 	props := []registry.Property{
 		{Name: "circular", Description: "Some cell's formula refers back to itself, directly or through other cells."},
@@ -25,42 +31,58 @@ func sheetsRegistries(link string) map[string]string {
 		{Name: "malformed", Description: "Some cell holds neither a number nor a formula."},
 	}
 	sheet := registry.Type{Dir: "sheet", Description: "A sheet: one file per cell, under sheet/, named for the cell.", GoType: "example.com/sheets/sheetcorpus.Sheet"}
+	looped := registry.Transform{Name: "looped", Description: "Makes A1 refer to itself, so the sheet has a cycle.", Gives: []string{"circular"}}
+	sheet.Transforms = []registry.Transform{looped}
+	owner := sheet
+	looped.Owned = true
+	owner.Transforms = []registry.Transform{looped}
 	const parsed, graph = "*example.com/sheets/sheet.Parsed", "*example.com/sheets/sheet.Graph"
 	corpora := []string{"sheet"}
-	parse := registry.Lift{Name: "parse", Description: "Parses every cell.", Input: sheet.GoType, Product: parsed, Owned: true, Corpora: corpora, Rejects: []string{"malformed"}}
-	resolve := registry.Lift{Name: "resolve", Description: "Orders the cells so that each comes after the cells it refers to.", Input: parsed, Product: graph, Owned: true, Corpora: corpora, Rejects: []string{"circular", "dangling"}}
+	// path is a column's path from the sheet, through lifts.
+	path := func(lifts ...string) []registry.Path { return []registry.Path{{Corpus: "sheet", Lifts: lifts}} }
+	errorTxt := []registry.Output{{Pattern: "error.txt", Description: "The error, and each line it points at.", Inputs: registry.InputsPositions}}
+	parse := registry.Lift{Name: "parse", Description: "Parses every cell.", Input: sheet.GoType, Product: parsed, Owned: true, Corpora: corpora, Paths: path(), Outputs: errorTxt, Rejects: []string{"malformed"}}
+	resolve := registry.Lift{Name: "resolve", Description: "Orders the cells so that each comes after the cells it refers to.", Input: parsed, Product: graph, Owned: true, Corpora: corpora, Paths: path("parse"), Outputs: errorTxt, Rejects: []string{"circular", "dangling"}}
 	used := parse
 	used.Owned = false
-	suite := func(name, desc, consumes string, rejects ...string) registry.Suite {
-		return registry.Suite{Name: name, Description: desc, Consumes: consumes, Corpora: corpora, Rejects: rejects}
+	suite := func(name, desc, consumes string, paths []registry.Path, output registry.Output, rejects ...string) registry.Suite {
+		return registry.Suite{Name: name, Description: desc, Consumes: consumes, Corpora: corpora, Paths: paths,
+			Outputs: []registry.Output{output}, Rejects: rejects}
 	}
+	evaluate := suite("evaluate", "Evaluates every cell of the sheet.", graph, path("resolve", "parse"),
+		registry.Output{Pattern: "values.txt", Description: "Each cell's value, one per line, in cell order.", Inputs: registry.InputsFunc})
+	evaluate.Classifier = &registry.Classifier{Name: "div-zero", Description: "Adds div-zero when some cell divides by zero."}
 	return map[string]string{
 		"go.mod": "module example.com/sheets\n\ngo 1.27\n",
 		"step09/testdata/hypercase.json": string(registry.Registry{
-			UpdateVar: "SHEETS_UPDATE_GOLDEN", CorpusRoot: "step09", RootPackage: true,
-			IssueLinks: links, Properties: props, Types: []registry.Type{sheet},
+			UpdateVar: "SHEETS_UPDATE_GOLDEN", CorpusRoot: "step09", RootPackage: true, Codes: true, Positions: true,
+			IssueLinks: links, Properties: props, Types: []registry.Type{owner},
 			Lifts:  []registry.Lift{parse, resolve},
-			Suites: []registry.Suite{suite("evaluate", "Evaluates every cell of the sheet.", graph)},
+			Suites: []registry.Suite{evaluate},
+			Checks: []registry.Check{{Name: "codes", Description: "Every code the formula evaluator defines is the code of some rejected cell."}},
 		}.Marshal()),
+		"step09/testdata/checks/codes.txt": codes,
 		"step09/format/testdata/hypercase.json": string(registry.Registry{
-			UpdateVar: "SHEETS_UPDATE_GOLDEN", CorpusRoot: "step09", IssueLinks: links, Properties: props, Types: []registry.Type{sheet},
-			Lifts:  []registry.Lift{used},
-			Suites: []registry.Suite{suite("format", "Prints each formula back in canonical form.", parsed)},
+			UpdateVar: "SHEETS_UPDATE_GOLDEN", CorpusRoot: "step09", Codes: true, Positions: true, IssueLinks: links, Properties: props, Types: []registry.Type{sheet},
+			Lifts: []registry.Lift{used},
+			Suites: []registry.Suite{suite("format", "Prints each formula back in canonical form.", parsed, path("parse"),
+				registry.Output{Pattern: "formulas.txt", Description: "Each formula, in canonical form, one per line.", Inputs: registry.InputsFunc})},
 		}.Marshal()),
 		"step09/cli/testdata/hypercase.json": string(registry.Registry{
-			UpdateVar: "SHEETS_UPDATE_GOLDEN", CorpusRoot: "step09", IssueLinks: links, Properties: props, Types: []registry.Type{sheet},
-			Suites: []registry.Suite{suite("calc", "Runs the calc command on the sheet; see sheets#12.", sheet.GoType, "circular", "dangling", "malformed")},
+			UpdateVar: "SHEETS_UPDATE_GOLDEN", CorpusRoot: "step09", Codes: true, Positions: true, IssueLinks: links, Properties: props, Types: []registry.Type{sheet},
+			Suites: []registry.Suite{suite("calc", "Runs the calc command on the sheet; see sheets#12.", sheet.GoType, path(),
+				registry.Output{Pattern: "stdout.txt", Description: "What calc prints: each cell's value, as one CSV line.", Inputs: registry.InputsAll}, "circular", "dangling", "malformed")},
 		}.Marshal()),
 	}
 }
 
 const sheetDir = "step09/testdata/sheet/"
 
-// sheets makes the fixture, and returns the repository and its two
-// commits.
+// sheets makes the fixture, each archive with the inputs files of mapped,
+// and returns the repository and its two commits.
 func sheets(t testing.TB) (g *gittest.Repo, a, b string) {
 	g = gittest.New(t)
-	files := sheetsRegistries("https://old.example.com/$1")
+	files := sheetsRegistries("https://old.example.com/$1", "S101\nS201\n")
 	for name, data := range map[string]string{
 		"loop.txtar":     loopA,
 		"twice.txtar":    twiceA,
@@ -68,19 +90,19 @@ func sheets(t testing.TB) (g *gittest.Repo, a, b string) {
 		"div.txtar":      divA,
 		"blank.txtar":    blank,
 	} {
-		files[sheetDir+name] = data
+		files[sheetDir+name] = mapped(data)
 	}
 	g.Write(files)
 	a = g.Commit("a")
 
-	files = sheetsRegistries(sheetsLink)
+	files = sheetsRegistries(sheetsLink, "S101\nS201\nS202\n")
 	for name, data := range map[string]string{
 		"loop.txtar":  loopB,
 		"twice.txtar": twiceB,
 		"div.txtar":   divB,
 		"ratio.txtar": ratio,
 	} {
-		files[sheetDir+name] = data
+		files[sheetDir+name] = mapped(data)
 	}
 	g.Write(files)
 	g.Remove(sheetDir + "blank.txtar")
@@ -242,6 +264,20 @@ calc A negative number is valid. Waits on sheets#3.
 A1: unexpected "-"
 -- out/evaluate/outcome --
 rejected S101
+-- variant/positive/about --
+A1 is 3, which every column reads.
+-- variant/positive/in/sheet/A1 --
+3
+-- variant/positive/out/calc/error.txt --
+runtime error: index out of range [1] with length 1
+-- variant/positive/out/calc/outcome --
+panicked
+-- variant/positive/out/evaluate/outcome --
+accepted
+-- variant/positive/out/evaluate/values.txt --
+A1 3
+-- variant/positive/out/format/outcome --
+skipped no formulas
 `
 
 const divA = `C1 divides A1 by B1, which is zero.

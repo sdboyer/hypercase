@@ -1,0 +1,195 @@
+{
+  "format": 9,
+  "updateVar": "FIXTURE_UPDATE_GOLDEN",
+  "corpusRoot": ".",
+  "rootPackage": true,
+  "codes": false,
+  "positions": true,
+  "issueLinks": [],
+  "properties": [
+    {
+      "name": "circular",
+      "description": "Some cell's formula refers back to itself, directly or through other cells."
+    },
+    {
+      "name": "dangling",
+      "description": "Some formula refers to a cell the sheet doesn't have."
+    },
+    {
+      "name": "malformed",
+      "description": "Some cell holds neither a number nor a formula."
+    },
+    {
+      "name": "unterminated",
+      "description": "The export holds a quoted field it never closes."
+    }
+  ],
+  "types": [
+    {
+      "dir": "export",
+      "description": "Exports, whose import/ tree says what the importer makes of them.",
+      "goType": "github.com/sdboyer/hypercase_test.Export",
+      "transforms": []
+    },
+    {
+      "dir": "grid",
+      "description": "Trees of instructions, in a grid.",
+      "goType": "github.com/sdboyer/hypercase_test.Grid",
+      "transforms": []
+    },
+    {
+      "dir": "script",
+      "description": "Trees of instructions, under in/<tree>/, that the fixtures' columns follow.",
+      "goType": "github.com/sdboyer/hypercase_test.Script",
+      "transforms": []
+    }
+  ],
+  "lifts": [
+    {
+      "name": "export",
+      "description": "Exports the grid, as its export/ tree says.",
+      "input": "github.com/sdboyer/hypercase_test.Grid",
+      "product": "github.com/sdboyer/hypercase_test.Export",
+      "owned": true,
+      "bytes": true,
+      "corpora": [
+        "grid"
+      ],
+      "paths": [
+        {
+          "corpus": "grid",
+          "lifts": []
+        }
+      ],
+      "outputs": [
+        {
+          "pattern": "error.txt",
+          "description": "Why the exporter rejects the grid.",
+          "inputs": "positions"
+        }
+      ],
+      "productFiles": [
+        {
+          "pattern": "import/out/quote/*",
+          "description": "What import makes as its product's quote/ tree.",
+          "inputs": "func"
+        }
+      ],
+      "rejects": [
+        "unterminated"
+      ]
+    },
+    {
+      "name": "import",
+      "description": "Imports the export as a script, as its import/ tree says.",
+      "input": "github.com/sdboyer/hypercase_test.Export",
+      "product": "github.com/sdboyer/hypercase_test.Script",
+      "owned": true,
+      "bytes": true,
+      "corpora": [
+        "export",
+        "grid"
+      ],
+      "paths": [
+        {
+          "corpus": "export",
+          "lifts": []
+        },
+        {
+          "corpus": "grid",
+          "lifts": [
+            "export"
+          ]
+        }
+      ],
+      "outputs": [
+        {
+          "pattern": "error.txt",
+          "description": "Why the importer rejects the export.",
+          "inputs": "positions"
+        }
+      ],
+      "productFiles": [
+        {
+          "pattern": "evaluate/*",
+          "description": "What evaluate does, as a script's evaluate/ tree says.",
+          "inputs": "func"
+        },
+        {
+          "pattern": "evaluate/out/*",
+          "description": "An output evaluate returns.",
+          "inputs": "func"
+        },
+        {
+          "pattern": "inputs/*",
+          "description": "A tree named as a cell's inputs file is.",
+          "inputs": "func"
+        },
+        {
+          "pattern": "names/*",
+          "description": "Files named as a cell's own files are.",
+          "inputs": "func"
+        },
+        {
+          "pattern": "parse/*",
+          "description": "What parse does, as a script's parse/ tree says.",
+          "inputs": "func"
+        },
+        {
+          "pattern": "quote/*",
+          "description": "What a renderer of errors quotes.",
+          "inputs": "func"
+        },
+        {
+          "pattern": "resolve/*",
+          "description": "What resolve does, as a script's resolve/ tree says.",
+          "inputs": "func"
+        }
+      ],
+      "rejects": [
+        "unterminated"
+      ]
+    }
+  ],
+  "suites": [
+    {
+      "name": "list",
+      "description": "Lists the files of the script's input view, with their bytes.",
+      "consumes": "github.com/sdboyer/hypercase_test.Script",
+      "corpora": [
+        "export",
+        "grid",
+        "script"
+      ],
+      "paths": [
+        {
+          "corpus": "export",
+          "lifts": [
+            "import"
+          ]
+        },
+        {
+          "corpus": "grid",
+          "lifts": [
+            "import",
+            "export"
+          ]
+        },
+        {
+          "corpus": "script",
+          "lifts": []
+        }
+      ],
+      "outputs": [
+        {
+          "pattern": "files.txt",
+          "description": "How many files the view holds, then each one's path and bytes, quoted.",
+          "inputs": "func"
+        }
+      ],
+      "rejects": [],
+      "classifier": null
+    }
+  ],
+  "checks": []
+}

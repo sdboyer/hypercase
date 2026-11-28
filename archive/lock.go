@@ -2,6 +2,8 @@ package archive
 
 import (
 	"bytes"
+	"errors"
+	"io/fs"
 	"os"
 
 	"github.com/rogpeppe/go-internal/lockedfile"
@@ -25,8 +27,8 @@ func hook(step string) {
 // Modify is a read-modify-write of the archive at path, under the lock on
 // the file at lockPath: it takes the lock, re-reads the archive, and calls
 // fn with what it read, parsed and as the bytes it was parsed from. It
-// writes the archive fn returns with [Write], by
-// temp file and rename, and only then releases the lock. When fn returns
+// writes the archive fn returns with [Write], by temp file and rename, and
+// only then releases the lock. When fn returns
 // nil, or an archive whose bytes are those read, nothing is written. An
 // error from fn is returned, and nothing is written.
 //
@@ -61,5 +63,29 @@ func Modify(lockPath, path string, fn func(current *Archive, read []byte) (*Arch
 		return err
 	}
 	hook("renamed")
+	return nil
+}
+
+// RemoveFile removes the named file while it holds the lock on the file at
+// lockPath, as [Modify] does, around the removal alone. The lock orders the
+// removal only with what else takes it, [Modify]'s writes and other
+// removals: an update writes registries and findings files with
+// [WriteFile], which takes no lock. A file that is already gone is no
+// error.
+func RemoveFile(lockPath, name string) error {
+	hook("lock")
+	unlock, err := lockedfile.MutexAt(lockPath).Lock()
+	if err != nil {
+		return err
+	}
+	defer func() {
+		hook("unlock")
+		unlock()
+	}()
+	hook("locked")
+	if err := os.Remove(name); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	hook("removed")
 	return nil
 }

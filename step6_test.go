@@ -12,8 +12,9 @@ import (
 
 // hasSections checks an archive holds each section, with its bytes, and
 // lacks each section whose name starts with one in lacking, but a cell's
-// outcome, which every cell has: lacking out/evaluate/ says the cell holds
-// nothing but its outcome.
+// outcome, which every cell has, and the sections it holds: lacking
+// out/evaluate/ says the cell holds nothing but its outcome and what want
+// names in it.
 func (s *sandbox) hasSections(rel string, want map[string]string, lacking ...string) {
 	s.t.Helper()
 	data := s.read(rel)
@@ -24,7 +25,7 @@ func (s *sandbox) hasSections(rel string, want map[string]string, lacking ...str
 	}
 	for _, name := range lacking {
 		for _, sec := range archive.Parse(data).Sections {
-			if strings.HasPrefix(sec.Name, name) && !isOutcome(sec.Name) {
+			if _, wanted := want[sec.Name]; strings.HasPrefix(sec.Name, name) && !isOutcome(sec.Name) && !wanted {
 				s.t.Errorf("%s holds %s, and shouldn't:\n%s", rel, name, data)
 				break
 			}
@@ -60,6 +61,7 @@ func TestLadder(t *testing.T) {
 		"out/resolve/error.txt": "A1 -> A1: cycle\n",
 		"out/format/trail.txt":  "parse\n",
 		"out/evaluate/outcome":  "blocked resolve\n",
+		"out/parse/inputs":      "",
 		"out/parse/outcome":     "accepted\n",
 	}, "out/evaluate/", "out/parse/")
 	s.hasSections("testdata/script/both.txtar", map[string]string{"out/parse/error.txt": "D1: not a number\n", "out/resolve/outcome": "blocked parse\n"}, "out/resolve/")
@@ -118,8 +120,8 @@ func TestCellOrder(t *testing.T) {
 // product it shares makes them differ.
 func TestTwoOrders(t *testing.T) {
 	t.Parallel()
-	for _, fixture := range []string{"ladder", "lift-errors", "render"} {
-		reg := map[string]string{"ladder": "ladder", "lift-errors": "ladder", "render": "ladder-render"}[fixture]
+	for _, fixture := range []string{"ladder", "lift-errors", "render", "chain", "chain-past"} {
+		reg := map[string]string{"ladder": "ladder", "lift-errors": "ladder", "render": "ladder-render", "chain": "chain", "chain-past": "chain-past"}[fixture]
 		forward, reverse := newSandbox(t, fixture), newSandbox(t, fixture)
 		forward.update(reg)
 		reverse.runEnv("", reg, []string{fixtureUpdate + "=1", reverseEnv + "=1"})
@@ -229,6 +231,11 @@ func TestPaths(t *testing.T) {
 		s.lacks(r, "--- PASS: TestCorpus/")
 	}
 	s.passes(s.update("split-second"))
+	// ladder blocks the cells of evaluate that direct let run, so their
+	// inputs files are orphans, for a person to delete.
+	for _, a := range []string{"both", "loop"} {
+		s.edit("testdata/script/"+a+".txtar", "delete the inputs of evaluate's cell, which ladder blocks", drop("out/evaluate/inputs"))
+	}
 	s.passes(s.update("ladder"))
 	r := s.normal("cycle")
 	s.fails(r, "*hypercase_test.Graph, which the lift back and the suite evaluate consume, is reached through the cycle resolve, back, so by more than one path:\n  hypercase_test.Script → parse → *hypercase_test.Parsed → resolve → *hypercase_test.Graph")
@@ -261,7 +268,7 @@ func TestLiftNoProduct(t *testing.T) {
 	s := newSandbox(t, "no-product")
 	none := s.read("testdata/script/none.txtar")
 	marked := s.read("testdata/script/marked.txtar")
-	const noProduct = "pick: Picks the script's view, as its pick/ tree says.\npick returned no product and no error, so the cell has no outcome.\nFix the lift: it returns its product, or an error that says why it has none. Returning neither is never an expected error, and an update writes nothing for this cell."
+	const noProduct = "pick: Picks the script's view, as its pick/ tree says.\npick returned no product and no error, so the cell has no outcome.\nFix the lift: it returns its product, or an error that says why it has none. Returning neither is never an expected error. An update writes nothing for this cell."
 	want := []string{
 		"script/none: pick returns no product.\n" + noProduct,
 		"script/marked: pick returns no product, and a gaps line marks its cell.\n" + noProduct,
@@ -298,7 +305,7 @@ func TestLiftRefusals(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "ladder")
 	for _, tt := range []struct{ reg, want string }{
-		{"fs-product", "panic: hypercase: the lift copy's product, hypercase_test.Other, is a corpus type, and this hypercase doesn't run lifts whose product is a corpus type. Make the product a stage, a type that isn't a named fs.FS wrapper."},
+		{"fs-product", "panic: hypercase: the lift copy's product, hypercase_test.Other, is a corpus type, and the lift gives Run. Give it Jenny in place of Run: the files the jenny generates from the input are the product's input view."},
 		{"jenny-lift", "panic: hypercase: the lift parse gives a Jenny, which makes a product that is a corpus type, and its product is *hypercase_test.Parsed. Give it Run, which makes the product."},
 		{"lift-no-run", "panic: hypercase: the lift parse has no Run. Give it the function that makes its product."},
 		{"lift-bad-output", `panic: hypercase: the lift parse declares an output with the pattern "values.txt", which matches neither error.txt nor stderr.txt, the only files a lift's cell writes. Remove the declaration.`},

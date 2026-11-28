@@ -6,7 +6,9 @@ package hooks
 
 // Modify, when set, is called at each step of archive.Modify: "lock", which
 // comes just before the lock is taken, "locked", "read", "renamed" and
-// "unlock", which comes just before the lock is released.
+// "unlock", which comes just before the lock is released. It is called at
+// each step of archive.RemoveFile too: "lock", "locked", "removed" and
+// "unlock".
 var Modify func(step string)
 
 // AfterTemp, when set, runs in archive.WriteFile and archive.CreateFile

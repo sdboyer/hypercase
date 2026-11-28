@@ -37,18 +37,26 @@ PASS
 $ cat testdata/script/six.txtar
 -- in/calc/out/values.txt --
 6
+-- out/calc/inputs --
+values.txt
+  in/calc/out/values.txt
 -- out/calc/outcome --
 accepted
 -- out/calc/values.txt --
 6
+-- out/evaluate/inputs --
 -- out/evaluate/outcome --
 accepted
+-- out/format/inputs --
+trail.txt
 -- out/format/outcome --
 accepted
 -- out/format/trail.txt --
 parse
+-- out/parse/inputs --
 -- out/parse/outcome --
 accepted
+-- out/resolve/inputs --
 -- out/resolve/outcome --
 accepted
 $ go test  # ladder

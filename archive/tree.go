@@ -1,7 +1,6 @@
 package archive
 
 import (
-	"errors"
 	"fmt"
 	"io/fs"
 	"path"
@@ -55,7 +54,7 @@ func TreeSections(prefix string, tree fs.FS) ([]Section, error) {
 			return &TreeError{Path: p, Err: err}
 		}
 		if err := HoldsName(s.Name); err != nil {
-			return &TreeError{Path: p, Err: fmt.Errorf("its section's name, %q, can't be held in an archive: %v", s.Name, err)}
+			return &TreeError{Path: p, Err: fmt.Errorf("its section, %q, can't be held in an archive: %v", s.Name, err)}
 		}
 		ss = append(ss, s)
 		return nil
@@ -82,23 +81,6 @@ type TreeError struct {
 func (e *TreeError) Error() string { return e.Path + ": " + e.Err.Error() }
 
 func (e *TreeError) Unwrap() error { return e.Err }
-
-// HoldsName reports why a section of the given name can't be held in an
-// archive, or nil when it can: a section's name is read from its marker
-// line, trimmed of white space, so it reads back as written only when it
-// is not empty, holds no newline, and neither starts nor ends with white
-// space.
-func HoldsName(name string) error {
-	switch {
-	case name == "":
-		return errors.New("it is empty, and a marker line with no name starts no section")
-	case strings.Contains(name, "\n"):
-		return errors.New("it holds a newline, which ends the marker line that names a section")
-	case strings.TrimSpace(name) != name:
-		return errors.New("it starts or ends with white space, which reading the marker line trims")
-	}
-	return nil
-}
 
 // kindOf names the kind of a file that isn't regular.
 func kindOf(m fs.FileMode) string {

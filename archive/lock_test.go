@@ -3,6 +3,8 @@ package archive
 import (
 	"bytes"
 	"errors"
+	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -136,5 +138,53 @@ func TestModifyWritesNothing(t *testing.T) {
 	}
 	if err := Modify(lock, name, func(a *Archive, _ []byte) (*Archive, error) { return a, nil }); err != nil {
 		t.Error(err)
+	}
+}
+
+// TestRemoveFile: RemoveFile removes the file while it holds the lock, and
+// another writer, B, that asks for the lock once it is held gets it only
+// after the removal. A file already gone is no error.
+func TestRemoveFile(t *testing.T) {
+	name, lock := modifyFixture(t)
+	var (
+		mu    sync.Mutex
+		steps []string
+	)
+	record := func(s string) {
+		mu.Lock()
+		steps = append(steps, s)
+		mu.Unlock()
+	}
+	held := make(chan *lockedfile.File, 1)
+	hooks.Modify = func(step string) {
+		record("A " + step)
+		if step == "locked" {
+			go func() {
+				f, err := lockedfile.OpenFile(lock, os.O_RDWR|os.O_CREATE, 0o666)
+				if err != nil {
+					t.Error(err)
+				}
+				_, statErr := os.Stat(name)
+				record(fmt.Sprintf("B locked, the file gone: %v", errors.Is(statErr, fs.ErrNotExist)))
+				held <- f
+			}()
+		}
+	}
+	err := RemoveFile(lock, name)
+	hooks.Modify = nil
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f := <-held; f != nil {
+		f.Close()
+	}
+	mu.Lock()
+	got := slices.Clone(steps)
+	mu.Unlock()
+	if want := []string{"A lock", "A locked", "A removed", "A unlock", "B locked, the file gone: true"}; !slices.Equal(got, want) {
+		t.Errorf("the steps ran in the order %q, not %q", got, want)
+	}
+	if err := RemoveFile(lock, name); err != nil {
+		t.Errorf("removing a file already gone: %v", err)
 	}
 }

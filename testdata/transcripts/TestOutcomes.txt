@@ -24,6 +24,9 @@ $ cat testdata/script/accepted.txtar
 echo prints a value.
 -- in/do/out/values.txt --
 A1 6
+-- out/echo/inputs --
+values.txt
+  in/do/out/values.txt
 -- out/echo/outcome --
 accepted
 -- out/echo/values.txt --
@@ -36,6 +39,8 @@ codes S2,S1,S2
 circular
 -- out/echo/error.txt --
 codes S2,S1,S2
+-- out/echo/inputs --
+error.txt
 -- out/echo/outcome --
 rejected S1 S2
 $ cat testdata/script/skipped.txtar
@@ -53,15 +58,18 @@ codes S1
 circular
 -- out/echo/error.txt --
 codes S1
+-- out/echo/inputs --
+error.txt
 -- out/echo/outcome --
 rejected S1; saw-error
 $ cat testdata/hypercase.json
 {
-  "format": 5,
+  "format": 9,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
   "codes": true,
+  "positions": true,
   "issueLinks": [],
   "properties": [
     {
@@ -86,34 +94,47 @@ $ cat testdata/hypercase.json
       "corpora": [
         "script"
       ],
+      "paths": [
+        {
+          "corpus": "script",
+          "lifts": []
+        }
+      ],
       "outputs": [
         {
           "pattern": "?.txt",
-          "description": "A file the case's instructions name with one letter."
+          "description": "A file the case's instructions name with one letter.",
+          "inputs": "func"
         },
         {
           "pattern": "archive.txt",
-          "description": "The archive's name, as the run received it."
+          "description": "The archive's name, as the run received it.",
+          "inputs": "func"
         },
         {
           "pattern": "dir.txt",
-          "description": "The path of a temp dir the run made."
+          "description": "The path of a temp dir the run made.",
+          "inputs": "func"
         },
         {
           "pattern": "error.txt",
-          "description": "The error the case's instructions give."
+          "description": "The error the case's instructions give.",
+          "inputs": "positions"
         },
         {
           "pattern": "stderr.txt",
-          "description": "What the case's instructions write to stderr."
+          "description": "What the case's instructions write to stderr.",
+          "inputs": "func"
         },
         {
           "pattern": "stdout.txt",
-          "description": "What the case's instructions write to stdout."
+          "description": "What the case's instructions write to stdout.",
+          "inputs": "func"
         },
         {
           "pattern": "values.txt",
-          "description": "The values the case's instructions give."
+          "description": "The values the case's instructions give.",
+          "inputs": "func"
         }
       ],
       "rejects": [
@@ -124,7 +145,8 @@ $ cat testdata/hypercase.json
         "description": "Gives the detail the case's cl/ tree says."
       }
     }
-  ]
+  ],
+  "checks": []
 }
 $ go test  # outcomes
     script/skipped: echo's probe says the case isn't for it: the case is for no one

@@ -1,12 +1,18 @@
 // Package report builds hypercase report: what changed in a corpus root
 // between two git revisions, read from the repository's object store.
 //
-// It reads registries and archives, never Go source, and works from the
-// cells' committed outcomes alone. It ranks the changes: changed outcomes
+// It reads registries, archives and corpus checks' findings files, never
+// Go source, and works from the cells' committed outcomes alone: a cell
+// exists at a revision when its outcome file does. It shows each corpus
+// check whose findings changed, and ranks the changes: changed outcomes
 // first, then cells that appeared, then cells that disappeared, then cells
-// whose files changed under the same outcome. And it shows the matrix of
+// whose files changed under the same outcome, then cells whose inputs file
+// alone changed, each with a line diff of its files, what changed in their
+// reverse maps, and the input lines they come from. It shows the matrix of
 // each corpus at the second revision, each case with the properties it
-// states and each known gap on the cell it marks, linked to its issue.
+// states and each known gap on the cell it marks, linked to its issue; the
+// descriptions of what the registries and archives declare; and the
+// problems it found, where it doesn't pick.
 package report
 
 import (
@@ -20,8 +26,11 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sdboyer/hypercase/archive"
+	"github.com/sdboyer/hypercase/internal/diff"
 	"github.com/sdboyer/hypercase/internal/gitfs"
 	"github.com/sdboyer/hypercase/internal/registry"
+	"github.com/sdboyer/hypercase/internal/revmap"
 )
 
 // Options are what a report is asked for.
@@ -30,9 +39,11 @@ type Options struct {
 	Dir string
 	// Env is git's environment, or nil for this process's.
 	Env []string
-	// Root is the corpus root, relative to Dir. When it is empty, the
-	// corpus root is found as a test finds it: the one the registry of the
-	// package in Dir records, or else the module root.
+	// Root is the corpus root, relative to Dir and inside the repository;
+	// an absolute path is refused. When it is empty, the corpus root is
+	// found as a test finds it: the one the registry of the package in Dir
+	// records, at B, or at A where B has no module there, or, with no
+	// registry there, the module root, from any directory of the module.
 	Root string
 	// A and B are the revisions to compare.
 	A, B string
@@ -49,11 +60,43 @@ type Report struct {
 	// Root is the corpus root, as a slash path from the top of the
 	// repository.
 	Root string
+	// Problems are what the report found that it can't show as it is: at
+	// B, then at A.
+	Problems []Problem
+	// Findings are the corpus checks whose findings changed, by package,
+	// then check.
+	Findings []FindingsChange
 	// Changes are the cells that changed, in rank order, and within a rank
 	// by case, then column.
 	Changes []Change
+	// Unranged is the revision whose cells commit no inputs files, since
+	// its registries predate registry.InputsFormat, when the other's
+	// don't, or nil. The report shows no ranges there, and ranks no cell on
+	// its inputs file.
+	Unranged *Unranged
 	// Matrices are the corpora at B, by name.
 	Matrices []Matrix
+	// Corpora describe each corpus at B or at A, by name, and Properties
+	// each property, by name.
+	Corpora    []Corpus
+	Properties []Described
+}
+
+// An Unranged revision is one whose registries predate inputs files: its
+// name, and its newest registry's format.
+type Unranged struct {
+	At     string
+	Format int
+}
+
+// A Problem is what the report found at one revision that it can't show
+// as it is. The report shows the problem, and doesn't pick.
+type Problem struct {
+	At string // the revision's name
+	// Where is the file, then the section and line in it, from the top of
+	// the repository, or "" for the corpus root as a whole.
+	Where string
+	Msg   string
 }
 
 // A Rank is a class of change to a cell.
@@ -64,10 +107,11 @@ const (
 	Appeared                   // the cell is only at B
 	Disappeared                // the cell is only at A
 	BytesChanged               // another of its files differs, under the same outcome
+	RangesChanged              // its inputs file alone differs, under the same outcome
 )
 
 func (r Rank) String() string {
-	return [...]string{"outcome changed", "appeared", "disappeared", "bytes changed"}[r]
+	return [...]string{"outcome changed", "appeared", "disappeared", "bytes changed", "ranges changed"}[r]
 }
 
 // A Change is one cell's change.
@@ -76,10 +120,12 @@ type Change struct {
 	Case   string
 	Column string
 	// Before and After are the outcome at A and at B, as the outcome file
-	// holds it less its newline, or "" where the cell isn't.
+	// holds it less its newline, Unknown where the cell's state is, or ""
+	// where the cell isn't.
 	Before, After string
 	// Files are the cell's other files that were added, changed or removed,
-	// by path.
+	// or whose reverse maps alone changed, by path, then, for a bytes
+	// lift's cell, its product's, by path. Its inputs file is none of them.
 	Files []FileChange
 	// Properties are what the case states, at B, or at A for a cell that
 	// disappeared.
@@ -90,19 +136,53 @@ type Change struct {
 }
 
 // A FileChange is one file of a cell that changed, by its path under the
-// column's directory.
+// column's directory, or, for a file of a bytes lift's product, by its
+// path from the case's via/, as via/<lift>/<path>: its bytes, with a line
+// diff from A to B, or its reverse map alone.
 type FileChange struct {
 	Path string
-	How  string // added, changed or removed
+	How  string // added, changed or removed, or RangesOnly
+	// Diff is the line diff, and Added and Removed count its lines only at
+	// B and only at A. Unaligned records that the diff left out a stretch
+	// it can't align, so Added and Removed don't count the file's change.
+	Diff           []diff.Line
+	Added, Removed int
+	Unaligned      bool
+	// Ranges are what changed in the file's reverse map, where both
+	// revisions map it: the lines of the map at A that B's lacks, then
+	// those of B's that A's lacks.
+	Ranges []RangeLine
+	// Inputs are the input lines the file comes from, or nil where the
+	// page shows none: where no revision it shows maps the file, or each
+	// range it maps names lines the archive doesn't hold.
+	Inputs *Inputs
 }
 
-// A Property is a property a case states.
+// RangesOnly is how a file changed whose bytes are the same at both
+// revisions, and whose reverse map isn't.
+const RangesOnly = "ranges changed"
+
+// A RangeLine is a line of a file's reverse map that one revision's map
+// holds and the other's lacks: Kind is '-' for A's and '+' for B's, and
+// Text is the line as the inputs file writes it, less its indent.
+type RangeLine struct {
+	Kind byte
+	Text string
+}
+
+// A Property is a property a case states, with its description at B, or
+// at A for a property B lacks. How is "" for what the case's own
+// properties section states, and Given or Kept for what a transform's
+// variant states.
 type Property struct {
 	Name        string
 	Description Text
+	How         string
 }
 
-// Build reads both revisions and compares them.
+// Build reads both revisions and compares them. It reads every registry
+// of the corpus root at both, and refuses one of a format it doesn't read,
+// before it reads anything else.
 func Build(opts Options) (*Report, error) {
 	repo, err := gitfs.Open(opts.Dir, opts.Env)
 	if err != nil {
@@ -125,24 +205,55 @@ func Build(opts Options) (*Report, error) {
 	if err != nil {
 		return nil, err
 	}
+	var regs [2][]found
+	for i := range revs {
+		if mod, ok := findModule(trees[i], root); ok {
+			if regs[i], err = readRegistries(revs[i], trees[i], mod, root); err != nil {
+				return nil, err
+			}
+		}
+	}
+	const advice = "Name the corpus root with -root, relative to the current directory, or run the report from the directory of a package that registers it"
+	switch {
+	case len(regs[0]) == 0 && len(regs[1]) == 0:
+		return nil, fmt.Errorf("no registry records the corpus root %s, at %s or at %s.\n%s", root, revs[0].Name, revs[1].Name, advice)
+	case len(regs[1]) == 0:
+		return nil, fmt.Errorf("no registry records the corpus root %s at %s, though some do at %s, and the report shows the corpus at its second revision.\n%s", root, revs[1].Name, revs[0].Name, advice)
+	}
 	var snaps [2]*snapshot
 	for i := range revs {
-		mod, _ := findModule(trees[i], root)
-		if snaps[i], err = load(revs[i], trees[i], mod, root); err != nil {
+		if snaps[i], err = load(revs[i], trees[i], root, regs[i]); err != nil {
 			return nil, err
 		}
 	}
 	a, b := snaps[0], snaps[1]
-	if a.regs == 0 && b.regs == 0 {
-		return nil, fmt.Errorf("no registry records the corpus root %s, at %s or at %s.\nName the corpus root with -root, relative to the current directory, or run the report from the directory of a package that registers it", root, a.rev.Name, b.rev.Name)
-	}
-	links, err := newLinker(b.links)
-	if err != nil {
-		return nil, fmt.Errorf("the registries at %s: %w", b.rev.Name, err)
+	links, bad := newLinker(b.links)
+	for _, bl := range bad {
+		regs := b.linkRegs[bl.pattern]
+		verb := "gives"
+		if len(regs) > 1 {
+			verb = "give"
+		}
+		b.problem("", fmt.Sprintf("%s %s the issue link pattern %q, which is not a regular expression (%v), so the report links no text through it.", andList(regs), verb, bl.pattern, bl.err))
 	}
 	r := &Report{A: a.rev, B: b.rev, Root: root}
-	r.Changes = changes(a, b, links)
-	r.Matrices = matrices(b, r.Changes, links)
+	r.Problems = append(slices.Clone(b.problems), a.problems...)
+	// A property's description is B's, or A's where B lists no property of
+	// its name.
+	props := maps.Clone(a.props)
+	maps.Copy(props, b.props)
+	r.Findings = findingsChanges(a, b, links)
+	r.Changes = changes(a, b, props, links)
+	switch {
+	// A has no registries where it predates the project's use of
+	// hypercase, and then no cells, and so no ranges to lack.
+	case !a.ranges && b.ranges && len(regs[0]) > 0:
+		r.Unranged = &Unranged{At: a.rev.Name, Format: a.format}
+	case a.ranges && !b.ranges:
+		r.Unranged = &Unranged{At: b.rev.Name, Format: b.format}
+	}
+	r.Matrices = matrices(b, r.Changes, props, links)
+	r.Corpora, r.Properties = describe(a, b, links)
 	return r, nil
 }
 
@@ -199,8 +310,13 @@ func findModule(tree fs.FS, dir string) (string, bool) {
 }
 
 // changes compares every cell of the two snapshots, and ranks those that
-// changed.
-func changes(a, b *snapshot, links *linker) []Change {
+// changed. A cell whose state is unknown at either revision has no outcome
+// to compare, so it ranks on its files alone when it is at both, and one
+// whose product either revision leaves out has no product to compare. A
+// cell whose files are the same ranks on its inputs file, byte for byte,
+// where both revisions commit inputs files, less the maps of a product
+// either revision leaves out. props holds each property's description.
+func changes(a, b *snapshot, props map[string]string, links *linker) []Change {
 	keys := map[cellKey]bool{}
 	for k := range a.cells {
 		keys[k] = true
@@ -208,11 +324,7 @@ func changes(a, b *snapshot, links *linker) []Change {
 	for k := range b.cells {
 		keys[k] = true
 	}
-	sorted := make([]cellKey, 0, len(keys))
-	for k := range keys {
-		sorted = append(sorted, k)
-	}
-	slices.SortFunc(sorted, cellKey.compare)
+	sorted := slices.SortedFunc(maps.Keys(keys), cellKey.compare)
 
 	var out []Change
 	for _, k := range sorted {
@@ -221,20 +333,29 @@ func changes(a, b *snapshot, links *linker) []Change {
 		at := b
 		switch {
 		case ca == nil:
-			ch.Rank, ch.After = Appeared, cb.outcomeLine()
+			ch.Rank, ch.After = Appeared, cb.line
 		case cb == nil:
-			ch.Rank, ch.Before = Disappeared, ca.outcomeLine()
+			ch.Rank, ch.Before = Disappeared, ca.line
 			at = a
-		case !bytes.Equal(ca.outcome, cb.outcome):
-			ch.Rank, ch.Before, ch.After = OutcomeChanged, ca.outcomeLine(), cb.outcomeLine()
+		case ca.known && cb.known && ca.line != cb.line:
+			ch.Rank, ch.Before, ch.After = OutcomeChanged, ca.line, cb.line
 		default:
-			ch.Rank, ch.Before, ch.After = BytesChanged, ca.outcomeLine(), cb.outcomeLine()
+			ch.Rank, ch.Before, ch.After = BytesChanged, ca.line, cb.line
 		}
-		ch.Files = fileChanges(ca, cb)
-		if ch.Rank == BytesChanged && len(ch.Files) == 0 {
-			continue
+		leftOut := a.leftOut[k] || b.leftOut[k]
+		ch.Files = fileChanges([2]*snapshot{a, b}, k, !leftOut)
+		onceDiffs(ch.Files)
+		if ch.Rank == BytesChanged && !slices.ContainsFunc(ch.Files, func(f FileChange) bool { return f.How != RangesOnly }) {
+			var product string
+			if leftOut {
+				product = archive.Via + "/" + k.column + "/"
+			}
+			if !a.ranges || !b.ranges || inputsEqual(ca.inputs, cb.inputs, product) {
+				continue
+			}
+			ch.Rank = RangesChanged
 		}
-		ch.Properties = at.properties(k.c, links)
+		ch.Properties = at.properties(k.c, props, links)
 		if text, ok := at.gaps[k]; ok {
 			ch.Gap = links.text(text)
 		}
@@ -244,16 +365,43 @@ func changes(a, b *snapshot, links *linker) []Change {
 	return out
 }
 
-// fileChanges returns a cell's files, other than its outcome, that differ
-// between two revisions, by path. Either cell may be nil.
-func fileChanges(a, b *cellAt) []FileChange {
-	var fa, fb map[string][]byte
-	if a != nil {
-		fa = a.files
+// inputsEqual reports whether two revisions' inputs files of a cell are
+// the same: both absent, or both present with the same bytes, less the
+// maps of the files under product, where product isn't "".
+func inputsEqual(a, b *inputsAt, product string) bool {
+	if a == nil || b == nil {
+		return a == b
 	}
-	if b != nil {
-		fb = b.files
+	return bytes.Equal(a.less(product), b.less(product))
+}
+
+// fileChanges returns a cell's files, other than its outcome and its inputs
+// file, that differ between two revisions, or whose reverse maps alone
+// do, by path, then its product's, by path, each with its diff and its
+// input lines, when products says to compare them. snaps are the
+// revisions, either of which may lack the cell.
+func fileChanges(snaps [2]*snapshot, k cellKey, products bool) []FileChange {
+	cells := [2]*cellAt{snaps[0].cells[k], snaps[1].cells[k]}
+	var files, product [2]map[string][]byte
+	for i, c := range cells {
+		if c != nil {
+			files[i], product[i] = c.files, c.product
+		}
 	}
+	if !products {
+		product = [2]map[string][]byte{}
+	}
+	return append(changedFiles(snaps, cells, k, files, ""), changedFiles(snaps, cells, k, product, archive.Via+"/"+k.column+"/")...)
+}
+
+// changedFiles returns the files that differ between two revisions' sets
+// of a cell's files, or whose reverse maps alone do, by path, each with
+// its diff, what changed in its map and its input lines, and each path
+// after the prefix, which is also the path its map is under. Either cell
+// may be nil.
+func changedFiles(snaps [2]*snapshot, cells [2]*cellAt, k cellKey, set [2]map[string][]byte, prefix string) []FileChange {
+	ca, cb := cells[0], cells[1]
+	fa, fb := set[0], set[1]
 	paths := map[string]bool{}
 	for p := range fa {
 		paths[p] = true
@@ -265,27 +413,60 @@ func fileChanges(a, b *cellAt) []FileChange {
 	for _, p := range slices.Sorted(maps.Keys(paths)) {
 		da, inA := fa[p]
 		db, inB := fb[p]
+		fc := FileChange{Path: prefix + p}
+		if inA && inB {
+			fc.Ranges = rangeChanges(ca.mapOf(fc.Path), cb.mapOf(fc.Path))
+		}
 		switch {
 		case !inA:
-			out = append(out, FileChange{Path: p, How: "added"})
+			fc.How = "added"
 		case !inB:
-			out = append(out, FileChange{Path: p, How: "removed"})
+			fc.How = "removed"
 		case !bytes.Equal(da, db):
-			out = append(out, FileChange{Path: p, How: "changed"})
+			fc.How = "changed"
+		case len(fc.Ranges) > 0:
+			fc.How = RangesOnly
+		default:
+			continue
 		}
+		if fc.How != RangesOnly {
+			fc.Diff, fc.Added, fc.Removed, fc.Unaligned = lineDiff(da, db)
+		}
+		fc.Inputs = inputsOf(snaps, cells, k, fc, [2]bool{inA, inB})
+		out = append(out, fc)
 	}
 	return out
 }
 
-// properties returns what a case states, each with its description.
-func (s *snapshot) properties(k caseKey, links *linker) []Property {
+// rangeChanges returns the lines of a file's reverse map at A that B's
+// lacks, then those of B's that A's lacks, each in its map's order, or nil
+// unless both maps are given. The maps are canonical, so neither holds a
+// line twice, and they are equal exactly when no line is returned.
+func rangeChanges(a, b *revmap.File) []RangeLine {
+	if a == nil || b == nil {
+		return nil
+	}
+	var out []RangeLine
+	la, lb := a.Lines(), b.Lines()
+	for _, l := range only(la, lb) {
+		out = append(out, RangeLine{Kind: '-', Text: l})
+	}
+	for _, l := range only(lb, la) {
+		out = append(out, RangeLine{Kind: '+', Text: l})
+	}
+	return out
+}
+
+// properties returns what a case states, each with its description from
+// props.
+func (s *snapshot) properties(k caseKey, props map[string]string, links *linker) []Property {
 	c := s.cases[k]
 	if c == nil {
 		return nil
 	}
 	var out []Property
-	for _, name := range c.properties {
-		out = append(out, Property{Name: name, Description: links.text(s.props[name])})
+	for _, st := range c.properties {
+		out = append(out, Property{Name: st.name, Description: links.text(props[st.name]), How: st.how})
 	}
 	return out
 }

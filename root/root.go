@@ -4,11 +4,11 @@
 package root
 
 import (
-	"errors"
 	"fmt"
 	"io/fs"
-	"os"
 	"path/filepath"
+
+	"github.com/sdboyer/hypercase/internal/root"
 )
 
 // A Corpus is a corpus root, as [Find] finds it: the module root, and the
@@ -28,7 +28,7 @@ func Find(dir, rel string) (Corpus, error) {
 	if !fs.ValidPath(rel) {
 		return Corpus{}, fmt.Errorf("the corpus root %q isn't a slash path relative to the module root, such as walkthrough/step05", rel)
 	}
-	m, err := module(dir)
+	m, err := root.Module(dir)
 	if err != nil {
 		return Corpus{}, err
 	}
@@ -44,22 +44,3 @@ func (c Corpus) Module() string { return c.module }
 // Rel returns the corpus root's path relative to the module root, as a
 // package passes it to hypercase.Root: "." for the module root itself.
 func (c Corpus) Rel() string { return c.rel }
-
-// module returns the module root: the nearest directory, from dir upward,
-// that holds a go.mod.
-func module(dir string) (string, error) {
-	dir, err := filepath.Abs(dir)
-	if err != nil {
-		return "", err
-	}
-	for d := dir; ; d = filepath.Dir(d) {
-		if _, err := os.Stat(filepath.Join(d, "go.mod")); err == nil {
-			return d, nil
-		} else if !errors.Is(err, os.ErrNotExist) {
-			return "", err
-		}
-		if filepath.Dir(d) == d {
-			return "", fmt.Errorf("no go.mod in %s or any directory above it", dir)
-		}
-	}
-}

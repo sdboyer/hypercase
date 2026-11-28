@@ -2,10 +2,14 @@ package hypercase_test
 
 import (
 	"bytes"
+	"maps"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/sdboyer/hypercase/archive"
+	"github.com/sdboyer/hypercase/internal/registry"
 )
 
 // Step 8: outcomes, Codes, classifiers and corpus checks.
@@ -87,7 +91,7 @@ func TestOutcomeFailures(t *testing.T) {
 	clPanic := s.read("testdata/script/cl-panic.txtar")
 	s.edit("testdata/script/cl-panic.txtar", "commit a values.txt the run no longer gives", set("out/echo/values.txt", "A1 7\n"))
 	r = s.normal("outcomes")
-	s.fails(r, "script/cl-panic: The classifier panics.\n    echo: Does what the case's do/ tree says.\n    echo's classifier steered panicked: classifier boom\n    Fix the classifier. An update writes nothing for this cell.\n    out/echo/values.txt differs (-golden +got):\n    - A1 7\n    + A1 6\n    An update writes nothing for this cell until the problems above are fixed.")
+	s.fails(r, "script/cl-panic: The classifier panics.\n    echo: Does what the case's do/ tree says.\n    echo's classifier steered panicked: classifier boom\n    Fix the classifier. An update writes nothing for this cell.\n    out/echo/values.txt differs (-golden +got):\n    - A1 7\n    + A1 6\n    Fix the problems above first. An update writes nothing for this cell.")
 	s.lacks(r, "has no golden", "If the change is intended")
 	s.write("testdata/script/cl-panic.txtar", clPanic, "restore the cell")
 
@@ -143,7 +147,7 @@ func TestOutcomeFailures(t *testing.T) {
 	committed = s.read(clError)
 	for _, update := range []bool{false, true} {
 		r := s.run(".", "outcomes", update)
-		s.fails(r, frozen+"    out/echo/values.txt differs (-committed +got):\n    - A1 7\n    + A1 6\n    The problems above keep an update from writing this cell, and so does the known gap's line while it freezes the cell.")
+		s.fails(r, frozen+"    out/echo/values.txt differs (-committed +got):\n    - A1 7\n    + A1 6\n    Fix the problems above. An update writes nothing for this cell, which a gaps line freezes.")
 		s.lacks(r, "the next update writes")
 	}
 	s.same(clError, committed)
@@ -151,7 +155,7 @@ func TestOutcomeFailures(t *testing.T) {
 	committed = s.read(clError)
 	for _, update := range []bool{false, true} {
 		r := s.run(".", "outcomes", update)
-		s.fails(r, frozen+"    out/echo/values.txt is new\n    The problems above keep an update from writing this cell, and so does the known gap's line while it freezes the cell.")
+		s.fails(r, frozen+"    out/echo/values.txt is new\n    Fix the problems above. An update writes nothing for this cell, which a gaps line freezes.")
 		s.lacks(r, "the next update writes")
 	}
 	s.same(clError, committed)
@@ -162,7 +166,7 @@ func TestOutcomeFailures(t *testing.T) {
 	committed = s.read(clError)
 	for _, update := range []bool{false, true} {
 		r := s.run(".", "outcomes", update)
-		s.fails(r, frozen+"    out/echo/g.txt is no longer produced\n    The problems above keep an update from writing this cell, and so does the known gap's line while it freezes the cell.")
+		s.fails(r, frozen+"    out/echo/g.txt is no longer produced\n    Fix the problems above. An update writes nothing for this cell, which a gaps line freezes.")
 		s.lacks(r, "the next update writes")
 	}
 	s.same(clError, committed)
@@ -200,7 +204,7 @@ func TestFrozenOutcome(t *testing.T) {
 	const negative = "testdata/script/negative.txtar"
 	before := s.read(negative)
 	s.edit(negative, "drop the frozen cell's outcome, as before outcomes were written", drop("out/echo/outcome"))
-	s.fails(s.normal("rejects"), "script/negative: A1 is a negative number, which the code wrongly rejects.\n    echo: Does what the case's do/ tree says.\n    The cell is frozen by its known gap, gaps line 1: \"echo A negative number is valid, and evaluates to itself. Waits on sheets#3.\"\n    Its committed files match the run, and it has no out/echo/outcome, which every cell has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the outcome and changes nothing else.")
+	s.fails(s.normal("rejects"), "script/negative: A1 is a negative number, which the code wrongly rejects.\n    echo: Does what the case's do/ tree says.\n    The cell is frozen by its known gap, gaps line 1: \"echo A negative number is valid, and evaluates to itself. Waits on sheets#3.\"\n    Its committed files match the run, and it has no out/echo/outcome, which every cell that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the outcome and changes nothing else.")
 	s.passes(s.update("rejects"))
 	s.same(negative, before)
 
@@ -212,7 +216,7 @@ func TestFrozenOutcome(t *testing.T) {
 	want := "Its committed files record today's behavior, and the run now produces different ones:\n    out/echo/error.txt differs (-committed +got):"
 	r := s.normal("rejects")
 	s.fails(r, want)
-	s.lacks(r, "which every cell has")
+	s.lacks(r, "which every cell that ran has")
 	s.fails(s.update("rejects"), want)
 	s.same(negative, edited)
 
@@ -228,11 +232,51 @@ func TestFrozenOutcome(t *testing.T) {
 	undeclared := "out/echo/zz.undeclared is not declared.\n    Declare it in echo's Outputs, with a description, or fix the code. An update writes nothing for this cell."
 	r = s.update("rejects")
 	s.fails(r, undeclared)
-	s.lacks(r, "which every cell has")
+	s.lacks(r, "which every cell that ran has")
 	s.same(negative, edited)
 	r = s.normal("rejects")
 	s.fails(r, undeclared)
-	s.lacks(r, "which every cell has")
+	s.lacks(r, "which every cell that ran has")
+	s.done()
+}
+
+// TestFrozenOutcomeCodes: a project that starts supplying Codes changes the
+// outcome of each rejected cell whose error Codes gives a code, a frozen
+// one included. The frozen cell fails, and the update writes nothing for
+// it, until a person deletes its outcome: the next update adds it, and
+// changes nothing else. A frozen rejected cell whose error Codes gives no
+// code keeps its outcome.
+func TestFrozenOutcomeCodes(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "gaps")
+	const negative = "testdata/script/negative.txtar"
+	original := s.read(negative)
+	s.remove("testdata/script/other-column.txtar", "remove the case whose gaps line fails every normal run")
+	s.edit(negative, "give the frozen cell an error that Codes, once supplied, gives the code S1", func(a *archive.Archive) {
+		set("in/do/error", "codes S1\n")(a)
+		set("out/echo/error.txt", "codes S1\n")(a)
+	})
+	edited := s.read(negative)
+	s.passes(s.update("rejects"))
+	s.same(negative, edited)
+	s.passes(s.normal("rejects"))
+
+	want := "Its committed files record today's behavior, and the run now produces different ones:\n    out/echo/outcome differs (-committed +got):"
+	s.fails(s.update("rejects-codes"), want)
+	s.same(negative, edited)
+	s.fails(s.normal("rejects-codes"), want)
+
+	s.edit(negative, "drop the frozen cell's outcome", drop("out/echo/outcome"))
+	files := s.snapshot()
+	a := archive.Parse(edited)
+	set("out/echo/outcome", "rejected S1\n")(a)
+	files[negative] = a.Format()
+	s.passes(s.update("rejects-codes"))
+	s.unchanged(files)
+	s.passes(s.normal("rejects-codes"))
+
+	s.write(negative, original, "restore the frozen cell, whose error Codes gives no code")
+	s.passes(s.normal("rejects-codes"))
 	s.done()
 }
 
@@ -249,8 +293,8 @@ func TestFrozenVariantOutcome(t *testing.T) {
 		drop("transform/looped/out/echo/outcome")(a)
 	})
 	s.fails(s.normal("check-gaps"),
-		"script/loop/variant/neg: A1 is a negative number, which the code wrongly rejects.\n    echo: Does what the case's do/ tree says.\n    The cell is frozen by its known gap, variant/neg/gaps line 1: \"echo A negative number is valid, and evaluates to itself. Waits on sheets#3.\"\n    Its committed files match the run, and it has no variant/neg/out/echo/outcome, which every cell has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the outcome and changes nothing else.",
-		"script/loop/transform/looped: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    echo: Does what the case's do/ tree says.\n    The cell is frozen by its known gap, gaps line 1: \"transform/looped echo A cycle's error starts with the cell where it starts. Waits on sheets#4.\"\n    Its committed files match the run, and it has no transform/looped/out/echo/outcome, which every cell has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the outcome and changes nothing else.")
+		"script/loop/variant/neg: A1 is a negative number, which the code wrongly rejects.\n    echo: Does what the case's do/ tree says.\n    The cell is frozen by its known gap, variant/neg/gaps line 1: \"echo A negative number is valid, and evaluates to itself. Waits on sheets#3.\"\n    Its committed files match the run, and it has no variant/neg/out/echo/outcome, which every cell that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the outcome and changes nothing else.",
+		"script/loop/transform/looped: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    echo: Does what the case's do/ tree says.\n    The cell is frozen by its known gap, gaps line 1: \"transform/looped echo A cycle's error starts with the cell where it starts. Waits on sheets#4.\"\n    Its committed files match the run, and it has no transform/looped/out/echo/outcome, which every cell that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the outcome and changes nothing else.")
 	s.passes(s.update("check-gaps"))
 	s.same(loop, before)
 	s.passes(s.normal("check-gaps"))
@@ -390,6 +434,112 @@ func TestBlockedTransformVariant(t *testing.T) {
 	s.done()
 }
 
+// TestBlockedStaleTransformVariant: a normal run reads a transform's
+// variant's committed inputs, and an update what the transform makes. When
+// they differ, a cell the committed inputs block may be one the update
+// runs: the normal run stages the variant as the update does, and when the
+// update runs the cell, says so, of its outcome and its files (#44). Here
+// upper's committed inputs hold a resolve/error that upper doesn't make.
+func TestBlockedStaleTransformVariant(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "transforms")
+	s.remove("testdata/script/errs.txtar", "leave twice, whose cases the lifts run on as they should")
+	s.remove("testdata/script/garbled.txtar", "leave twice, whose cases the lifts run on as they should")
+	s.edit(twice, "evaluate writes a file", set("in/evaluate/out/values.txt", "a1 six\n"))
+	s.passes(s.update("tr-ladder-eval"))
+	clean := s.read(twice)
+	s.edit(twice, "upper's committed inputs hold a resolve/error upper doesn't make", insert("transform/upper/in/resolve/error", "A1 -> A1: cycle\n", "transform/upper/out/"))
+	why := "it runs the variant on what upper makes now, where a normal run reads the inputs the archive holds"
+	r := s.normal("tr-ladder-eval")
+	s.fails(r,
+		"upper's variant of the base differs from its committed inputs:\ntransform/upper/in/resolve/error is no longer made",
+		"transform/upper/out/evaluate/outcome differs (-golden +got):\n- accepted\n+ blocked resolve\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: "+why+". What it writes for the cell, if anything, is its run's.",
+		"transform/upper/out/evaluate/values.txt is recorded, and the cell is blocked: the lift resolve, on evaluate's path, failed on the case.\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: "+why+". Delete nothing by hand before it has run.")
+	s.lacks(r, "delete the section by hand")
+	s.passes(s.update("tr-ladder-eval"))
+	s.same(twice, clean)
+	s.done()
+}
+
+// TestOrphanStaleTransformVariant: as TestBlockedStaleTransformVariant,
+// for a cell that runs on the committed inputs, and no longer produces a
+// file it commits, which its run on what the transform makes, in the
+// update, still writes. Here a stale delete hides the evaluate/out/
+// values.txt that upper's variant keeps from the base.
+func TestOrphanStaleTransformVariant(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "transforms")
+	s.remove("testdata/script/errs.txtar", "leave twice, whose cases the lifts run on as they should")
+	s.remove("testdata/script/garbled.txtar", "leave twice, whose cases the lifts run on as they should")
+	s.edit(twice, "evaluate writes a file", set("in/evaluate/out/values.txt", "a1 six\n"))
+	s.passes(s.update("tr-ladder-eval"))
+	clean := s.read(twice)
+	s.edit(twice, "a stale delete hides evaluate/out/values.txt from upper's variant", insert("transform/upper/delete", "evaluate/out/values.txt\n", "transform/upper/out/"))
+	r := s.normal("tr-ladder-eval")
+	s.fails(r,
+		"upper's variant of the base differs from its committed inputs:\ntransform/upper/delete is no longer made",
+		"transform/upper/out/evaluate/values.txt is an output the run no longer produces.\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate on another value than this run: it runs the variant on what upper makes now, where a normal run reads the inputs the archive holds. Its run may still write the file: delete nothing by hand before it has run.")
+	s.lacks(r, "delete the section by hand")
+	s.passes(s.update("tr-ladder-eval"))
+	s.same(twice, clean)
+	s.done()
+}
+
+// TestOrphanSameViewTransformVariant: committed inputs that differ from
+// what the transform makes only in a delete line naming a path the base
+// lacks give the input view the transform makes, so the update runs each
+// cell on the value the normal run does, and a file the cell no longer
+// produces is its orphan in both. Here such a delete line sits beside a
+// stray file in evaluate's cell of upper's variant.
+func TestOrphanSameViewTransformVariant(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "transforms")
+	s.remove("testdata/script/errs.txtar", "leave twice, whose cases the lifts run on as they should")
+	s.remove("testdata/script/garbled.txtar", "leave twice, whose cases the lifts run on as they should")
+	s.edit(twice, "evaluate writes a file", set("in/evaluate/out/values.txt", "a1 six\n"))
+	s.passes(s.update("tr-ladder-eval"))
+	s.edit(twice, "upper's committed inputs delete a path the base lacks, and evaluate's cell of upper's variant commits a stray file", func(a *archive.Archive) {
+		insert("transform/upper/delete", "nothing/here\n", "transform/upper/out/")(a)
+		insert("transform/upper/out/evaluate/stray.txt", "a stray\n", "transform/upper/out/evaluate/values.txt")(a)
+	})
+	orphan := "transform/upper/out/evaluate/stray.txt is an output the run no longer produces.\nIf the run should still write it, fix the code. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place."
+	r := s.normal("tr-ladder-eval")
+	s.fails(r,
+		"upper's variant of the base differs from its committed inputs:\ntransform/upper/delete is no longer made",
+		orphan)
+	s.lacks(r, "on another value")
+	s.fails(s.update("tr-ladder-eval"), orphan)
+	s.hasSections(twice, map[string]string{"transform/upper/out/evaluate/stray.txt": "a stray\n"}, "transform/upper/delete")
+	s.done()
+}
+
+// TestSkippedStaleTransformVariant: as TestBlockedStaleTransformVariant,
+// for a cell whose probe says no on the committed inputs, where the
+// update's probe reads what the transform makes. Here upper's committed
+// inputs hold an evaluate/probe that upper doesn't make, so the normal
+// run's probe says the case isn't for evaluate, and the update runs
+// evaluate.
+func TestSkippedStaleTransformVariant(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "transforms")
+	s.remove("testdata/script/errs.txtar", "leave twice, whose cases the lifts run on as they should")
+	s.remove("testdata/script/garbled.txtar", "leave twice, whose cases the lifts run on as they should")
+	s.edit(twice, "evaluate writes a file", set("in/evaluate/out/values.txt", "a1 six\n"))
+	s.passes(s.update("tr-ladder-eval"))
+	clean := s.read(twice)
+	s.edit(twice, "upper's committed inputs hold an evaluate/probe upper doesn't make", insert("transform/upper/in/evaluate/probe", "a stale reason\n", "transform/upper/out/"))
+	runs := "FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: it runs the variant on what upper makes now, where a normal run reads the inputs the archive holds."
+	r := s.normal("tr-ladder-eval")
+	s.fails(r,
+		"upper's variant of the base differs from its committed inputs:\ntransform/upper/in/evaluate/probe is no longer made",
+		"transform/upper/out/evaluate/outcome differs (-golden +got):\n- accepted\n+ skipped a stale reason\n"+runs+" What it writes for the cell, if anything, is its run's.",
+		"transform/upper/out/evaluate/values.txt is recorded, and evaluate's probe says the case isn't for it: a stale reason\n"+runs+" Delete nothing by hand before it has run.")
+	s.lacks(r, "delete the section by hand")
+	s.passes(s.update("tr-ladder-eval"))
+	s.same(twice, clean)
+	s.done()
+}
+
 // TestChecks: a corpus check reads every cell over the corpus root, from
 // the committed files, whichever package owns the column, and its
 // findings are a golden: sorted, each once, written by an update and
@@ -506,6 +656,124 @@ func TestCheckGaps(t *testing.T) {
 		s.write(p, before, "restore the line")
 	}
 	s.passes(s.normal("check-gaps"))
+	s.done()
+}
+
+// columnPaths returns the paths a registry records for its column of the
+// given kind, suite or lift, and name.
+func (s *sandbox) columnPaths(reg, kind, name string) []registry.Path {
+	s.t.Helper()
+	g, err := registry.Parse(s.read(reg))
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	if kind == "lift" {
+		if i := slices.IndexFunc(g.Lifts, func(l registry.Lift) bool { return l.Name == name }); i >= 0 {
+			return g.Lifts[i].Paths
+		}
+	} else if i := slices.IndexFunc(g.Suites, func(c registry.Suite) bool { return c.Name == name }); i >= 0 {
+		return g.Suites[i].Paths
+	}
+	s.t.Fatalf("%s records no %s %s", reg, kind, name)
+	return nil
+}
+
+// wantPaths checks the paths a registry records for each column, by its
+// kind and name, as "<kind> <name>".
+func (s *sandbox) wantPaths(reg string, want map[string][]registry.Path) {
+	s.t.Helper()
+	for _, col := range slices.Sorted(maps.Keys(want)) {
+		kind, name, _ := strings.Cut(col, " ")
+		if got := s.columnPaths(reg, kind, name); !reflect.DeepEqual(got, want[col]) {
+			s.t.Errorf("%s records the paths of the %s as %+v, want %+v", reg, col, got, want[col])
+		}
+	}
+}
+
+// TestCheckPaths: a cell carries the path of lifts its column's input
+// passes through from the cell's corpus type, nearest the column first,
+// and none for a column that consumes its corpus type. The update records
+// a column's path from each of its corpora in its registry entry, which a
+// normal run compares like a golden, and a check reads the path there, as
+// the registry commits it. So a column over two corpus types has a path
+// from each, and each of its cells the one from the cell's corpus type. No
+// check sees a path another changed.
+func TestCheckPaths(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "two-types")
+	s.passes(s.update("two-types-paths"))
+	s.passes(s.normal("two-types-paths"))
+	const reg, findings = "testdata/hypercase.json", "testdata/checks/paths.txt"
+	s.cat(findings)
+	const want = "grid format: through grid-parse\ngrid grid-parse: through no lift\nscript format: through parse\nscript parse: through no lift\n"
+	if got := string(s.read(findings)); got != want {
+		t.Errorf("the cells' paths are\n%s\nwant\n%s", got, want)
+	}
+	if got := string(s.read("testdata/checks/alters-paths.txt")); got != "" {
+		t.Errorf("alters-paths found %q, want nothing", got)
+	}
+	s.wantPaths(reg, map[string][]registry.Path{
+		"suite format":    {{Corpus: "grid", Lifts: []string{"grid-parse"}}, {Corpus: "script", Lifts: []string{"parse"}}},
+		"lift grid-parse": {{Corpus: "grid", Lifts: []string{}}},
+		"lift parse":      {{Corpus: "script", Lifts: []string{}}},
+	})
+
+	// A path the registry records by hand fails a normal run, which
+	// compares the registry like a golden, and the check reads it: format's
+	// cells of a script are built through grid-parse, which has none.
+	clean := s.read(reg)
+	g, err := registry.Parse(clean)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.Suites[slices.IndexFunc(g.Suites, func(c registry.Suite) bool { return c.Name == "format" })].Paths[1].Lifts = []string{"grid-parse"}
+	s.write(reg, g.Marshal(), "record format's path from script as grid-parse's, by hand")
+	s.fails(s.normal("two-types-paths"),
+		"testdata/hypercase.json differs from what the package registers (-committed +registered):",
+		"-             \"grid-parse\"\n+             \"parse\"",
+		"testdata/checks/paths.txt, the corpus check paths's findings, differs (-golden +got):",
+		"- script format: through parse\n+ script format: grid-parse has no cell of script/a\n+ script format: through grid-parse")
+	s.write(reg, clean, "restore it")
+	s.passes(s.normal("two-types-paths"))
+	s.done()
+}
+
+// TestCheckPathGaps: a check that makes a page of evaluate's cells holds
+// back, by each cell's Path, a cell built through a lift's cell that a
+// gaps line marks, as well as a cell a gaps line marks. The line freezes
+// the lift's cell, and the lift's product still reaches evaluate's cell,
+// which runs on it. A line on a column off evaluate's path holds nothing
+// back, and nor does a line on another case.
+func TestCheckPathGaps(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "ladder")
+	gapped := func(name string, cols ...string) {
+		var gaps strings.Builder
+		for _, c := range cols {
+			gaps.WriteString(c + " The script is one " + c + " should treat otherwise. Waits on sheets#5.\n")
+		}
+		s.write("testdata/script/"+name+".txtar", []byte("A script every column accepts, and a gaps line marks the cells of "+strings.Join(cols, " and ")+".\n-- in/evaluate/out/values.txt --\nevaluate 1\n-- gaps --\n"+gaps.String()),
+			"a script whose cells of "+strings.Join(cols, " and ")+" a gaps line marks")
+	}
+	for _, c := range []string{"parse", "resolve", "evaluate", "format", "calc"} {
+		gapped("gapped-"+c, c)
+	}
+	gapped("gapped-both", "parse", "resolve")
+	s.passes(s.update("ladder-page"))
+	s.passes(s.normal("ladder-page"))
+	const findings = "testdata/checks/page.txt"
+	s.cat(findings)
+	const want = "script/fine: shown\n" +
+		"script/gapped-both: held back, built through the known gaps of resolve, parse\n" +
+		"script/gapped-calc: shown\n" +
+		"script/gapped-evaluate: held back, a known gap\n" +
+		"script/gapped-format: shown\n" +
+		"script/gapped-parse: held back, built through the known gaps of parse\n" +
+		"script/gapped-resolve: held back, built through the known gaps of resolve\n" +
+		"script/noisy: shown\n"
+	if got := string(s.read(findings)); got != want {
+		t.Errorf("the page is\n%s\nwant\n%s", got, want)
+	}
 	s.done()
 }
 

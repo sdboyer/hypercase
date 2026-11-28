@@ -23,6 +23,7 @@ func (r *runner) ownRegistry() registry.Registry {
 		CorpusRoot:  r.rootRel,
 		RootPackage: r.rootPackage,
 		Codes:       r.codes != nil,
+		Positions:   r.positions != nil,
 	}
 	for _, l := range r.issueLinks {
 		g.IssueLinks = append(g.IssueLinks, registry.IssueLink{Pattern: l.Pattern, URL: l.URL})
@@ -46,14 +47,17 @@ func (r *runner) ownRegistry() registry.Registry {
 	}
 	for _, l := range r.lifts {
 		g.Lifts = append(g.Lifts, registry.Lift{
-			Name:        l.name,
-			Description: l.description,
-			Input:       goTypeName(l.in),
-			Product:     goTypeName(l.out),
-			Owned:       l.owned,
-			Corpora:     r.corpora[l.name],
-			Outputs:     registryOutputs(l.outputs),
-			Rejects:     propertyNames(l.rejects),
+			Name:         l.name,
+			Description:  l.description,
+			Input:        goTypeName(l.in),
+			Product:      goTypeName(l.out),
+			Owned:        l.owned,
+			Bytes:        l.bytes,
+			Corpora:      r.corpora[l.name],
+			Paths:        r.paths[l.name],
+			Outputs:      registryOutputs(l.outputs),
+			ProductFiles: registryOutputs(l.product),
+			Rejects:      propertyNames(l.rejects),
 		})
 	}
 	for _, c := range r.columns {
@@ -69,6 +73,7 @@ func (r *runner) ownRegistry() registry.Registry {
 			Description: c.description,
 			Consumes:    consumes,
 			Corpora:     r.corpora[c.name],
+			Paths:       r.paths[c.name],
 			Outputs:     registryOutputs(c.outputs),
 			Rejects:     propertyNames(c.rejects),
 		}
@@ -77,15 +82,27 @@ func (r *runner) ownRegistry() registry.Registry {
 		}
 		g.Suites = append(g.Suites, s)
 	}
+	for _, c := range r.checks {
+		g.Checks = append(g.Checks, registry.Check{Name: c.Name, Description: c.Description})
+	}
 	return g
 }
 
 func registryOutputs(os []decl.Output) []registry.Output {
 	var out []registry.Output
 	for _, o := range os {
-		out = append(out, registry.Output{Pattern: o.Pattern, Description: o.Description})
+		out = append(out, registry.Output{Pattern: o.Pattern, Description: o.Description, Inputs: recordedInputs[stated(o.Inputs)]})
 	}
 	return out
+}
+
+// recordedInputs is what a registry records of each statement an Inputs
+// makes. Registration refuses statesOther.
+var recordedInputs = map[statement]string{
+	statesNone:      registry.InputsNone,
+	statesFunc:      registry.InputsFunc,
+	statesAll:       registry.InputsAll,
+	statesPositions: registry.InputsPositions,
 }
 
 func propertyNames(ps []decl.Property) []string {

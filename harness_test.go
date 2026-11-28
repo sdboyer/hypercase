@@ -8,6 +8,7 @@ import (
 	"maps"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -15,6 +16,7 @@ import (
 	"testing"
 
 	"github.com/sdboyer/hypercase/internal/diff"
+	"golang.org/x/mod/module"
 )
 
 // The self-tests run hypercase on fixtures, small archives under
@@ -33,8 +35,12 @@ import (
 const (
 	fixtureEnv     = "HYPERCASE_SELFTEST"
 	reverseEnv     = "HYPERCASE_SELFTEST_REVERSE"
+	observeEnv     = "HYPERCASE_SELFTEST_OBSERVE"
 	fixtureUpdate  = "FIXTURE_UPDATE_GOLDEN"
 	transcriptsVar = "HYPERCASE_UPDATE_GOLDEN"
+	// hooksEnv, set to a file's path, has the child record the views its
+	// project's Positions receives (recordingViews).
+	hooksEnv = "HYPERCASE_SELFTEST_HOOKS"
 )
 
 func init() {
@@ -56,7 +62,25 @@ func init() {
 		register, ok = outcomeRegistrations[name]
 	}
 	if !ok {
+		register, ok = chainRegistrations[name]
+	}
+	if !ok {
+		register, ok = topologyRegistration(name)
+	}
+	if !ok {
+		register, ok = cycleRegistrations[name]
+	}
+	if !ok {
+		register, ok = stripRegistrations[name]
+	}
+	if !ok {
+		register, ok = inputsRegistrations[name]
+	}
+	if !ok {
 		panic("selftest: no registration named " + name)
+	}
+	if p := os.Getenv(hooksEnv); p != "" {
+		project = recordingViews(project, p)
 	}
 	register()
 }
@@ -165,6 +189,13 @@ func (s *sandbox) runEnv(pkg, registration string, extra []string, args ...strin
 // and records them in the order given.
 func (s *sandbox) parallel(runs ...childRun) []result {
 	s.t.Helper()
+	results := s.execParallel(runs...)
+	s.recordAll(runs, results)
+	return results
+}
+
+// execParallel runs several children at once, and records nothing.
+func (s *sandbox) execParallel(runs ...childRun) []result {
 	results := make([]result, len(runs))
 	done := make(chan struct{})
 	for i, c := range runs {
@@ -176,10 +207,14 @@ func (s *sandbox) parallel(runs ...childRun) []result {
 	for range runs {
 		<-done
 	}
+	return results
+}
+
+// recordAll records the children of a parallel run, in the order given.
+func (s *sandbox) recordAll(runs []childRun, results []result) {
 	for i, c := range runs {
 		s.record(c.pkg, c.registration, c.env(), nil, results[i])
 	}
-	return results
 }
 
 // A childRun is one child of a parallel run.
@@ -198,26 +233,59 @@ func (c childRun) env() []string {
 // exec runs the child, and returns its normalized output and exit code.
 // It only reports a failure to start it, so it can run on any goroutine.
 func (s *sandbox) exec(pkg, registration string, extra []string, args ...string) result {
-	cmd := exec.Command(os.Args[0], append([]string{"-test.run=^TestCorpus$", "-test.v", "-test.count=1"}, args...)...)
-	cmd.Dir = filepath.Join(s.dir, pkg)
+	r := s.execRaw(pkg, registration, extra, args...)
+	return result{out: s.shown(r), code: r.code}
+}
+
+// A rawResult is what one child run left: its output as the child wrote
+// it, its exit code, and what kept it from starting, if anything did.
+type rawResult struct {
+	out  []byte
+	code int
+	err  error
+}
+
+func (r rawResult) ok() bool { return r.code == 0 }
+
+// shown is a child's output, normalized, as exec gives it.
+func (s *sandbox) shown(r rawResult) string {
+	out := s.normalize(r.out)
+	if r.err != nil {
+		out += fmt.Sprintf("running the child: %v\n", r.err)
+	}
+	return out
+}
+
+// childEnv is this process's environment for a child, less what would
+// steer it: the self-tests' and the updates' variables, GOFLAGS and PWD.
+func childEnv() []string {
 	var env []string
 	for _, kv := range os.Environ() {
 		k, _, _ := strings.Cut(kv, "=")
-		if k != fixtureEnv && k != reverseEnv && k != fixtureUpdate && k != transcriptsVar && k != "GOFLAGS" && k != "PWD" {
+		if k != fixtureEnv && k != reverseEnv && k != observeEnv && k != hooksEnv && k != fixtureUpdate && k != transcriptsVar && k != "GOFLAGS" && k != "PWD" {
 			env = append(env, kv)
 		}
 	}
+	return env
+}
+
+// execRaw runs the child, as exec does, and returns what it left, its
+// output as the child wrote it, for a caller that shows it only on a
+// failure.
+func (s *sandbox) execRaw(pkg, registration string, extra []string, args ...string) rawResult {
+	cmd := exec.Command(os.Args[0], append([]string{"-test.run=^TestCorpus$", "-test.v", "-test.count=1"}, args...)...)
+	cmd.Dir = filepath.Join(s.dir, pkg)
+	env := childEnv()
 	env = append(env, fixtureEnv+"="+registration)
 	env = append(env, extra...)
 	cmd.Env = env
 	out, err := cmd.CombinedOutput()
-	r := result{out: s.normalize(out)}
+	r := rawResult{out: out}
 	var exit *exec.ExitError
 	if errors.As(err, &exit) {
 		r.code = exit.ExitCode()
 	} else if err != nil {
-		r.code = -1
-		r.out += fmt.Sprintf("running the child: %v\n", err)
+		r.code, r.err = -1, err
 	}
 	return r
 }
@@ -435,11 +503,17 @@ func (s *sandbox) same(rel string, before []byte) {
 	}
 }
 
-// done compares the transcript with its golden.
+// done compares the transcript with its golden. The golden is named from
+// the test, and a module zip can't hold a file whose path
+// module.CheckFilePath refuses, so a test whose golden would be one fails
+// before the golden is read or written.
 func (s *sandbox) done() {
 	s.t.Helper()
-	name := strings.ReplaceAll(s.t.Name(), "/", "-") + ".txt"
-	golden := filepath.Join("testdata", "transcripts", name)
+	rel := path.Join("testdata", "transcripts", strings.ReplaceAll(s.t.Name(), "/", "-")+".txt")
+	if err := module.CheckFilePath(rel); err != nil {
+		s.t.Fatalf("%s can't be in a module zip: %v.\nA transcript is named from its test: rename the subtest, %s.", rel, ruleError(err), s.t.Name())
+	}
+	golden := filepath.FromSlash(rel)
 	got := []byte(s.transcript.String())
 	if os.Getenv(transcriptsVar) == "1" {
 		if err := os.MkdirAll(filepath.Dir(golden), 0o755); err != nil {

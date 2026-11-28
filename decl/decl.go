@@ -31,12 +31,69 @@ type Project struct {
 	// or newline.
 	// Without Codes, a rejected cell carries no codes.
 	Codes func(err error) []string
+	// Positions finds where in the cell's input view an error that a
+	// column's function returned points: the ranges of an error.txt whose
+	// declaration states FromPositions. It receives that view, the one
+	// RenderError receives, so it can read what turns a position into a
+	// path in the view, such as a file that names the root the error's
+	// positions are under. It may be called for such an error.txt on any
+	// run of its cell, so it is a function of its arguments alone. Every
+	// package that registers such a declaration, owned or used, supplies
+	// it. A panic's error.txt has no error to give it, and so no ranges.
+	Positions func(in fs.FS, err error) []Range
 	// IssueLinks link the text that names an issue, in a gaps line or a
 	// description, to the issue: one per issue tracker the project's gaps
 	// lines name. The registry records them, and hypercase report reads
 	// them from there.
 	IssueLinks []IssueLink
 }
+
+// A Range is a span of lines in one file of a cell's input view: the view
+// RenderError receives, the case's input view with its variant's overlay
+// laid over it, or, past a bytes lift, the last one's product.
+type Range struct {
+	// Path is the file's slash path in the view: sheet/A1.
+	Path string
+	// Start and End are the span's first and last lines, counted from 1,
+	// End included. Start and End both 0 is the whole file.
+	Start, End int
+}
+
+// Inputs says where an output declaration's files come from, in the
+// cell's input view: an InputsFunc, which maps each file to its ranges;
+// AllInputs, which says each file depends on the whole view; or, on a
+// declaration whose pattern is error.txt, FromPositions. Nothing else
+// implements it.
+type Inputs interface{ inputs() }
+
+// An InputsFunc maps one output file, by its path under the column's
+// directory, or, for a bytes lift's product, by its path in the product,
+// to the ranges of the cell's input view it comes from. It receives that
+// view, the one RenderError receives, which past a bytes lift is the last
+// one's product; for a bytes lift's own declarations, it is the lift's
+// input view. It is called for each file of each run of the cell, so it
+// is a function of its arguments alone. An error.txt declaration takes no
+// InputsFunc.
+type InputsFunc func(in fs.FS, path string) ([]Range, error)
+
+func (InputsFunc) inputs() {}
+
+// inputsKind is the kind of AllInputs and FromPositions, which a
+// declaration states in place of a function.
+type inputsKind int
+
+func (inputsKind) inputs() {}
+
+const (
+	// AllInputs states that each of the declaration's files depends on the
+	// whole input view. It is the explicit escape from a map, and the
+	// cell's inputs file says so of each file.
+	AllInputs inputsKind = 1
+	// FromPositions states that an error.txt's ranges are where the
+	// project's Positions says the error points. Only a declaration whose
+	// pattern is exactly error.txt states it.
+	FromPositions inputsKind = 2
+)
 
 // An IssueLink links text that names an issue to the issue. Each match of
 // Pattern, in a gaps line or a description, links to the URL that the
@@ -99,33 +156,93 @@ type Transform[T ~struct{ fs.FS }] struct {
 }
 
 // A Lift is a registered function from one type to the next: from a corpus
-// type or a stage to a stage, the type the lift reaches. Each lift is a
-// column, so a case the lift rejects is tested once, at the lift. Its cell
-// files go under out/<Name>/: error.txt when its function returns an error,
-// and stderr.txt when it writes to stderr.
+// type or a stage to the type the lift reaches, a stage or another corpus
+// type. Each lift is a column, so a case the lift rejects is tested once,
+// at the lift. Its cell files go under out/<Name>/: error.txt when its
+// function returns an error, and stderr.txt when it writes to stderr.
+//
+// A lift whose product is a corpus type is a bytes lift. Its product is
+// the files it makes, that type's input view, and they are committed in
+// the case's archive under via/<Name>/, laid out as the type's in/ would
+// be: via/<Name>/sheet/A1 is sheet/A1 in the view its readers get. A
+// normal run gives the columns past it the committed product, and an
+// update the product the lift makes.
 type Lift[In, Out any] struct {
-	// Name is the column's name, and names its directory, out/<Name>/.
-	// Lifts and suites share one name space.
+	// Name is the column's name, and names its directory, out/<Name>/, and
+	// a bytes lift's product's, via/<Name>/. Lifts and suites share one
+	// name space.
 	Name string
 	// Description says what the lift does. It is required.
 	Description string
 	// Outputs declares error.txt and stderr.txt, as a suite declares its
-	// outputs, each with a description.
+	// outputs, each with a description. A bytes lift's cell writes no
+	// stderr.txt, since its jenny has no stderr, so it declares error.txt
+	// alone.
 	Outputs []Output
+	// Product declares a bytes lift's product's files, by their paths in
+	// its input view, as Outputs declares the cell's files: sheet/*. Each
+	// file is in a tree, a top-level directory of the view, and the tree
+	// params is reserved, as in every input view. A file no declaration
+	// matches fails the lift's cell, and so does one that two match. A lift
+	// whose product isn't a corpus type declares none.
+	Product []Output
 	// Rejects lists the properties the lift rejects. Its cell is expected
 	// to err exactly when its case states one of them.
 	Rejects []Property
-	// Run makes the product from the input. It receives the archive's
-	// name, the typed input and a writer for stderr, and the error it
-	// returns is its rejection. It takes no testing.TB, so a command can
-	// call it too. Its product is read-only to the columns that read it.
+	// Run makes the product from the input, for a lift whose product is a
+	// stage. It receives the archive's name, the typed input and a writer
+	// for stderr, and the error it returns is its rejection. It takes no
+	// testing.TB, so a command can call it too. Its product is read-only
+	// to the columns that read it.
 	Run func(archive string, in In, stderr io.Writer) (Out, error)
-	// Jenny makes a product that is a corpus type, a named fs.FS wrapper:
-	// the files it generates from the input are the product's input view.
-	// Such a lift gives Jenny in place of Run. This hypercase refuses a
-	// lift whose product is a corpus type, so no lift gives Jenny yet.
+	// Jenny makes a bytes lift's product, in place of Run: the files it
+	// generates from the input are the product's input view, by their
+	// paths in it. An error it returns is the lift's rejection when
+	// [Reject] marks all of it: each error the returned one wraps or joins,
+	// down to those that wrap none, is one Reject made or below one, as
+	// Unwrap finds them. Any other error is a fault of the jenny, jenny's
+	// own included, such as two files at one path, and so is a rejection
+	// joined with a fault, as jenny's Pipeline joins its jennies' errors:
+	// it fails the lift's cell, and no update writes the cell.
 	Jenny jenny.Jenny[In]
 }
+
+// Reject marks err as a bytes lift's rejection of its input, for the
+// lift's jenny to return. A jenny's error has two sources, the jenny's
+// generator and jenny itself, and only an error Reject marks all of is a
+// rejection, so jenny's own fault, alone or joined with a rejection, is
+// no rejection. But Reject marks all of err, whatever it holds: a
+// generator that runs a jenny of its own and returns that jenny's error
+// marked has jenny's faults in it, such as two files at one path,
+// recorded as its rejection. Mark only what the generator rejects.
+//
+// The framework finds the marks through Unwrap() error and
+// Unwrap() []error alone, never through an error's own As or Is method.
+// So an error that reaches the errors it holds through As, and not
+// through Unwrap, is a fault, however many of them Reject marks.
+// go-multierror's is such an error when it holds two or more: its Unwrap
+// gives a chain, and each chain's Unwrap gives the chain of the rest,
+// never an error the chain holds, down to the last, which wraps none.
+// Holding one error, its Unwrap gives that error, so one error Reject
+// marks is a rejection there. When the generator rejects the input with
+// an error that holds others, mark that error whole, with Reject. An
+// error reached through more than 100 Unwrap calls, as in an error whose
+// Unwrap leads back to itself, makes the whole error a fault.
+//
+// The rejection's text is err's, and it wraps err, so errors.As reaches
+// err through it. Reject returns nil for a nil err.
+func Reject(err error) error {
+	if err == nil {
+		return nil
+	}
+	return &rejection{err}
+}
+
+// A rejection is an error Reject marks.
+type rejection struct{ err error }
+
+func (r *rejection) Error() string { return r.err.Error() }
+func (r *rejection) Unwrap() error { return r.err }
 
 // A Property is a named fact about a case, such as circular: a sheet in
 // which some formula refers back to itself. A case states the properties it
@@ -150,4 +267,10 @@ type Output struct {
 	Pattern string
 	// Description says what the files hold. It is required.
 	Description string
+	// Inputs says where in the cell's input view the files come from: a
+	// map, an InputsFunc; AllInputs; or, for error.txt, FromPositions or
+	// AllInputs. It is required: a declaration that states none fails the
+	// run. The cell's inputs file, out/<column>/inputs, records what it
+	// gives for each file.
+	Inputs Inputs
 }

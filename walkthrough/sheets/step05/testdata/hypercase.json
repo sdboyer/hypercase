@@ -1,9 +1,10 @@
 {
-  "format": 5,
+  "format": 9,
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "corpusRoot": "step05",
   "rootPackage": true,
   "codes": false,
+  "positions": true,
   "issueLinks": [],
   "properties": [
     {
@@ -29,14 +30,22 @@
       "corpora": [
         "sheet"
       ],
+      "paths": [
+        {
+          "corpus": "sheet",
+          "lifts": []
+        }
+      ],
       "outputs": [
         {
           "pattern": "error.txt",
-          "description": "Why the sheet can't be evaluated."
+          "description": "Why the sheet can't be evaluated.",
+          "inputs": "positions"
         },
         {
           "pattern": "values.txt",
-          "description": "Each cell's value, one per line, in cell order."
+          "description": "Each cell's value, one per line, in cell order.",
+          "inputs": "func"
         }
       ],
       "rejects": [
@@ -46,5 +55,6 @@
       ],
       "classifier": null
     }
-  ]
+  ],
+  "checks": []
 }

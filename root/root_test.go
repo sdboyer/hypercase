@@ -6,37 +6,6 @@ import (
 	"testing"
 )
 
-// TestModule: the module root is the nearest directory, from the one
-// given upward, that holds a go.mod, a nested module's included.
-func TestModule(t *testing.T) {
-	dir := t.TempDir()
-	deep := filepath.Join(dir, "a", "b", "c")
-	nested := filepath.Join(dir, "a", "nested", "d")
-	for _, d := range []string{deep, nested} {
-		if err := os.MkdirAll(d, 0o755); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for _, m := range []string{dir, filepath.Join(dir, "a", "nested")} {
-		if err := os.WriteFile(filepath.Join(m, "go.mod"), []byte("module x\n"), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for _, tt := range []struct{ from, want string }{
-		{deep, dir},
-		{dir, dir},
-		{nested, filepath.Join(dir, "a", "nested")},
-	} {
-		got, err := module(tt.from)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got, _ := filepath.EvalSymlinks(got); got != mustEval(t, tt.want) {
-			t.Errorf("module(%s) = %s, want %s", tt.from, got, tt.want)
-		}
-	}
-}
-
 // TestFind: the corpus root is the module root found from the directory,
 // with the package's corpus root, relative to it, under it: Find returns
 // both, and the path as passed. A path that isn't a slash path relative

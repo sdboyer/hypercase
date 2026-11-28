@@ -22,7 +22,7 @@ $ go test  # ladder-a
     the corpus directory script has two different corpus types:
           .: github.com/sdboyer/hypercase_test.Script: "Trees of instructions, under in/<tree>/, that the fixtures' columns follow."
           ./b: github.com/sdboyer/hypercase_test.Grid: "A grid, in the script directory."
-        An archive's directory gives its type. Declare the type once, in a package the others import, and register that declaration.
+        An archive's directory gives its type. Declare the type once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
     what ran, in order:
         parse ran on x
         resolve ran on x
@@ -43,7 +43,7 @@ $ go test  # ladder-a
     the corpus directory script has two different corpus types:
           .: github.com/sdboyer/hypercase_test.Script: "Trees of instructions, under in/<tree>/, that the fixtures' columns follow."
           ./b: github.com/sdboyer/hypercase_test.Grid: "A grid, in the script directory."
-        An archive's directory gives its type. Declare the type once, in a package the others import, and register that declaration.
+        An archive's directory gives its type. Declare the type once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
     what ran, in order:
         parse ran on x
         resolve ran on x
@@ -67,8 +67,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # ladder-b-grid-other
 FAIL
 [exit 1]
 $ go test  # ladder-a
-    testdata/script/x.txtar: no registry claims out/outline/outcome and out/outline/values.txt: no column named outline runs over the corpus script.
-        If a column should write them, register the column. If not, delete them by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves them in place.
+    testdata/script/x.txtar: no registry claims out/outline/inputs, out/outline/outcome and out/outline/values.txt: no column named outline runs over the corpus script.
+        If a column should write them, register the column. If not, run hypercase strip -root . -column outline at the module root. It removes outline's sections from every archive under the module-root corpus, but a frozen cell's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
     what ran, in order:
         parse ran on x
         resolve ran on x
