@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"encoding/xml"
 	"errors"
@@ -15,6 +16,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/sdboyer/hypercase/internal/gittest"
 	"github.com/sdboyer/hypercase/internal/registry"
@@ -138,8 +140,9 @@ func TestViewRoot(t *testing.T) {
 }
 
 // TestViewUsage: a command line view doesn't take exits 2, and a revision
-// that names no commit, or a directory outside a repository, exits 1, each
-// saying why.
+// that names no commit, a directory outside a repository, a registry of a
+// newer format and an archive whose outcome file holds no outcome each
+// exit 1, saying why.
 func TestViewUsage(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
@@ -155,23 +158,30 @@ func TestViewUsage(t *testing.T) {
 	fails(t, outside, "", 1, []string{"view"}, "hypercase view: git rev-parse: fatal: not a git repository")
 	g.Write(map[string]string{"step11/testdata/hypercase.json": fmt.Sprintf(`{"format": %d, "corpusRoot": "."}`+"\n", registry.Format+1)})
 	fails(t, g, "step11", 1, []string{"view"}, fmt.Sprintf("hypercase view: step11/testdata/hypercase.json at the working tree holds registry format %d, and this hypercase reads formats %d to %d.\nRun the view from the working tree's hypercase, which reads it: in it, run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase.\n", registry.Format+1, registry.Oldest, registry.Format))
+	bad := gittest.New(t)
+	bad.Write(module(map[string]string{"bad": "A cell whose outcome file holds no outcome.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\nbogus\n"}))
+	fails(t, bad, "", 1, []string{"view"}, "hypercase view: testdata/sheet/bad.txtar at the working tree: out/calc/outcome: an outcome starts with its state")
 	g.Commit("a newer registry")
 	fails(t, g, "step11", 1, []string{"view", "-rev", "HEAD"}, "Run the view from HEAD's hypercase, which reads it: in a checkout of HEAD, run the same command")
 }
 
 // TestViewDeterministic: one revision gives the same model and the same
-// page, byte for byte, however often it is read.
+// page, byte for byte, however often it is read. The odd module's is read
+// ten times, since what map order would move there, the type of a corpus
+// a raw suite runs over alone and the depths of a cycle of lifts, could
+// come out the same a few times by chance.
 func TestViewDeterministic(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
 	odd := oddModule(t)
 	for _, tt := range []struct {
-		g   *gittest.Repo
-		dir string
-	}{{g, "step11"}, {odd, ""}} {
+		g     *gittest.Repo
+		dir   string
+		times int
+	}{{g, "step11", 3}, {odd, "", 10}} {
 		for _, args := range [][]string{{"view", "-json"}, {"view"}} {
 			first := ok(t, tt.g, tt.dir, args...)
-			for range 2 {
+			for range tt.times - 1 {
 				if ok(t, tt.g, tt.dir, args...) != first {
 					t.Fatalf("hypercase %s gave other bytes the second time", strings.Join(args, " "))
 				}
@@ -180,19 +190,104 @@ func TestViewDeterministic(t *testing.T) {
 	}
 }
 
+// Go types of the odd module: its corpus type, and the two stages a cycle
+// of lifts goes between.
+const (
+	oddSheet = "sheets.example.com/m.Sheet"
+	oddA     = "example.com/m.A"
+	oddB     = "example.com/m.B"
+)
+
 // oddModule makes a repository whose corpus holds what the registries
-// don't account for: a column no registry claims, a gaps line naming a
-// column none has, and text that would end a script element, or open an
-// HTML comment, if it weren't escaped.
+// don't account for, and what the model must hold as it is: a column no
+// registry claims; a gaps line naming a column none has; a section no case
+// or cell holds; a section that isn't UTF-8; text that would end a script
+// element, or open an HTML comment, if it weren't escaped; cells whose
+// outcomes contradict what their cases state, both ways; a suite, calc,
+// that consumes the raw input view of the corpus alone, beside the
+// corpus's type; and a cycle of lifts, ab and ba, which a run refuses but
+// a registry records.
 func oddModule(t *testing.T) *gittest.Repo {
 	t.Helper()
+	reg := moduleRegistry()
+	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: oddSheet, Transforms: []registry.Transform{}}}
+	reg.Suites[0].Rejects = []string{"circular"}
+	lift := func(name, from, to string, before ...string) registry.Lift {
+		return registry.Lift{
+			Name: name, Description: "Lifts " + from + ".", Input: from, Product: to, Owned: true,
+			Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet", Lifts: append([]string{}, before...)}},
+			Outputs: []registry.Output{}, ProductFiles: []registry.Output{}, Rejects: []string{},
+		}
+	}
+	reg.Lifts = []registry.Lift{lift("parse", oddSheet, oddA), lift("ab", oddA, oddB, "parse"), lift("ba", oddB, oddA, "ab", "parse")}
+	files := module(map[string]string{
+		"ghost":      "A case with a column nobody claims.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\naccepted\n-- out/ghost/outcome --\nrejected X1\n",
+		"gaps":       "A case whose gaps line names no column.\n-- in/sheet/A1 --\n1\n-- gaps --\nnowhere Waits on sheets#9.\n-- out/calc/outcome --\naccepted\n-- out/evaluate/outcome --\nskipped no formulas\n",
+		"html":       "</script><script>alert(1)</script> and <!-- in a description.\n-- in/sheet/A1 --\n</script>\n-- nowhere/x --\n</style><!--\n-- out/calc/outcome --\naccepted\n",
+		"binary":     "A cell that isn't UTF-8.\n-- in/sheet/A1 --\n\xff\xfe\n-- out/calc/outcome --\naccepted\n",
+		"loop":       "A loop calc rejects.\n-- in/sheet/A1 --\n=A1\n-- properties --\ncircular\n-- out/calc/outcome --\nrejected X2\n",
+		"loop-taken": "A loop calc accepts, which it rejects.\n-- in/sheet/A1 --\n=A1\n-- properties --\ncircular\n-- out/calc/outcome --\naccepted\n",
+		"refused":    "A cell calc rejects, though its case states nothing calc rejects.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\nrejected X3\n",
+	})
+	files["testdata/hypercase.json"] = string(reg.Marshal())
 	g := gittest.New(t)
-	g.Write(module(map[string]string{
-		"ghost": "A case with a column nobody claims.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\naccepted\n-- out/ghost/outcome --\nrejected X1\n",
-		"gaps":  "A case whose gaps line names no column.\n-- in/sheet/A1 --\n1\n-- gaps --\nnowhere Waits on sheets#9.\n-- out/calc/outcome --\naccepted\n-- out/evaluate/outcome --\nskipped no formulas\n",
-		"html":  "</script><script>alert(1)</script> and <!-- in a description.\n-- in/sheet/A1 --\n</script>\n-- out/calc/outcome --\naccepted\n-- out/calc/stdout.txt --\n</style><!--\n",
-	}))
+	g.Write(files)
 	return g
+}
+
+// TestViewOdd: the odd module's model holds what its registries and
+// archives hold, as they hold it. The corpus's type is its corpus type,
+// not the raw input view calc consumes. On the cycle of lifts, a type's
+// depth is what the walk from each type in turn, by ID, gives it. A cell
+// is unmet where its outcome contradicts its case, either way, and a
+// column no registry declares expects nothing. A section that isn't UTF-8
+// is its bytes' base64. A problem says it is the view's.
+func TestViewOdd(t *testing.T) {
+	t.Parallel()
+	m := model(t, oddModule(t), "")
+	if len(m.Corpora) != 1 || m.Corpora[0].Type != oddSheet {
+		t.Errorf("the corpora are %+v, want one, sheet, of the type %s", m.Corpora, oddSheet)
+	}
+	depths := map[string]int{}
+	for _, ty := range m.Types {
+		depths[ty.ID] = ty.Depth
+	}
+	if want := map[string]int{oddA: 2, oddB: 1, oddSheet: 0, "raw:sheet": 0}; !reflect.DeepEqual(depths, want) {
+		t.Errorf("the types' depths are %v, want %v", depths, want)
+	}
+	unmet := map[string]bool{}
+	for _, r := range m.Corpora[0].Rows {
+		for _, c := range r.Cells {
+			if c.Unmet {
+				unmet[r.Case+" "+c.Column] = true
+			}
+		}
+	}
+	if want := map[string]bool{"sheet/loop-taken calc": true, "sheet/refused calc": true}; !reflect.DeepEqual(unmet, want) {
+		t.Errorf("the unmet cells are %v, want %v", unmet, want)
+	}
+	for _, a := range m.Archives {
+		for _, sec := range a.Sections {
+			data := []byte(sec.Data)
+			if sec.Base64 {
+				var err error
+				if data, err = base64.StdEncoding.DecodeString(sec.Data); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if a.Name == "binary" && sec.Name == "in/sheet/A1" && (!sec.Base64 || string(data) != "\xff\xfe\n") {
+				t.Errorf("binary's in/sheet/A1 is %+v, want the base64 of its bytes", sec)
+			}
+			if sec.Base64 && utf8.Valid(data) {
+				t.Errorf("%s's %s is base64, and its bytes are UTF-8", a.Name, sec.Name)
+			}
+		}
+	}
+	var problems []string
+	for _, p := range m.Problems {
+		problems = append(problems, p.Where+": "+p.Msg)
+	}
+	holds(t, "the problems", strings.Join(problems, "\n"), "testdata/sheet/html.txtar, nowhere/x: the view can't place the section in a case or a cell, and leaves it out.")
 }
 
 // TestViewReferences: every cell of the model is of a column the model

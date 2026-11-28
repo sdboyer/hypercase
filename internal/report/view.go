@@ -2,6 +2,7 @@ package report
 
 import (
 	"cmp"
+	"encoding/base64"
 	"fmt"
 	"io/fs"
 	"maps"
@@ -9,6 +10,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/gitfs"
@@ -82,11 +84,11 @@ func BuildView(opts ViewOptions) (*view.Model, error) {
 		return nil, fmt.Errorf("no registry records the corpus root %s at %s.\n"+
 			"Name the corpus root with -root, relative to the current directory, or run the view from the directory of a package that registers it", root, rev.Name)
 	}
-	s, err := load(rev, tree, root, regs)
+	s, err := load(viewCommand, rev, tree, root, regs)
 	if err != nil {
 		return nil, err
 	}
-	return newModel(s, regs, s.linker(viewCommand)), nil
+	return newModel(s, regs, s.linker()), nil
 }
 
 // newModel returns the model of a snapshot, loaded from regs. Every list
@@ -412,7 +414,9 @@ func viewTypes(s *snapshot, regs []found, cols map[string]*view.Column, text fun
 		}
 	}
 	// A type's depth is the most lifts any chain takes to reach it. A chain
-	// that comes back to a type it passed through stops there.
+	// that comes back to a type it passed through stops there, so on a
+	// cycle of lifts, which fails a run but can be committed, depths depend
+	// on where the walk starts: at each type in turn, by ID.
 	depth := map[string]int{}
 	visiting := map[string]bool{}
 	var walk func(id string) int
@@ -433,7 +437,8 @@ func viewTypes(s *snapshot, regs []found, cols map[string]*view.Column, text fun
 		return d
 	}
 	out := map[string]view.Type{}
-	for id, t := range types {
+	for _, id := range slices.Sorted(maps.Keys(types)) {
+		t := types[id]
 		t.Depth = walk(id)
 		slices.Sort(t.Packages)
 		out[id] = *t
@@ -455,9 +460,12 @@ func viewCorpora(s *snapshot, regs []found, cols map[string]*view.Column, types 
 			}
 		}
 	}
-	typeOf := map[string]string{} // corpus → its type node's ID
-	for id, t := range types {
-		if t.Corpus != "" {
+	// typeOf is each corpus's type node: its corpus type, not the raw input
+	// view a suite over it alone consumes; where registries give a corpus
+	// two types, the first by ID.
+	typeOf := map[string]string{}
+	for _, id := range slices.Sorted(maps.Keys(types)) {
+		if t := types[id]; t.Corpus != "" && !t.Raw && typeOf[t.Corpus] == "" {
 			typeOf[t.Corpus] = id
 		}
 	}
@@ -566,6 +574,12 @@ func viewRow(s *snapshot, k caseKey, columns []string, cols map[string]*view.Col
 					cell.Expected = append(cell.Expected, st.Name)
 				}
 			}
+			switch cell.State {
+			case archive.Rejected:
+				cell.Unmet = len(cell.Expected) == 0
+			case archive.Accepted:
+				cell.Unmet = len(cell.Expected) > 0
+			}
 		}
 		row.Cells = append(row.Cells, cell)
 	}
@@ -581,7 +595,11 @@ func viewArchives(s *snapshot) []view.Archive {
 	}) {
 		a := view.Archive{Path: s.cases[caseKey{corpus: k.corpus, archive: k.archive}].path, Corpus: k.corpus, Name: k.archive, Sections: []view.Section{}}
 		for _, sec := range s.archives[k].Sections {
-			a.Sections = append(a.Sections, view.Section{Name: sec.Name, Data: string(sec.Data)})
+			vs := view.Section{Name: sec.Name, Data: string(sec.Data)}
+			if !utf8.Valid(sec.Data) {
+				vs.Data, vs.Base64 = base64.StdEncoding.EncodeToString(sec.Data), true
+			}
+			a.Sections = append(a.Sections, vs)
 		}
 		out = append(out, a)
 	}

@@ -95,34 +95,36 @@
 //
 // view writes one HTML page on stdout for one revision of a corpus root:
 // the working tree, as the files on disk hold it, committed or not, or,
-// with -rev, the commit a revision names, read from the repository's object
-// store. It reads what report reads at a revision, through the same
-// loader. The page holds its model as JSON, with its script and style sheet
-// inline, and loads nothing. It has three panes. The graph shows the
+// with -rev, the commit a revision names, read from the repository's
+// object store. It reads what report reads at a revision, through the same
+// loader. The page holds its model as JSON, with its script and style
+// sheet inline, and loads nothing. It has three panes. The graph shows the
 // registries' types, each lift as an edge from the type it consumes to the
 // one it gives, each suite on the type it consumes, and each corpus's
 // transforms on its type, each lift, suite and transform marked with the
 // colour of the package that owns it, and each lift and suite with the
-// properties it rejects. The matrix shows
-// each corpus: a row for each case, hand-written variant and transform's
-// variant, and a column for each lift, then each suite, each cell with its
-// outcome, marked where a gaps line marks it and where the case states a
-// property the column rejects, and filtered by outcome, mark, property,
-// case and column. Selecting a cell lights its column's path of lifts from
-// the cell's corpus in the graph. The third pane shows what is selected: a
-// column's declarations and its end states, every outcome its registry
-// says its cells can reach and every one they do reach, each with how many
-// cells reach it; a cell's files, its inputs file and the input lines its
-// ranges point at; or a case, a type, a transform, a property or a
-// package. With -json, view writes the model instead: the page's whole
-// input, for a tool to read.
+// properties it rejects. The matrix shows each corpus: a row for each
+// case, hand-written variant and transform's variant, and a column for
+// each lift, then each suite, each cell with its outcome, marked where a
+// gaps line marks it, where the case states a property the column rejects,
+// and where the outcome contradicts that, either way, and filtered by
+// outcome, mark, property, transform, case and column. Selecting a cell
+// lights its column's path of lifts from the cell's corpus in the graph.
+// The third pane shows what is selected: a column's declarations and its
+// end states, every outcome its registry says its cells can reach and
+// every one they do reach, each with how many cells reach it; a cell's
+// files, its inputs file and the input lines its ranges point at; or a
+// case, a type, a transform, a property or a package. With -json, view
+// writes the model instead: the page's whole input, for a tool to read.
 //
 // view's -root names the corpus root as report's does, at the one revision
 // view reads. view exits 0 when it writes the page or the model, 2 for a
 // usage error: an unknown flag or an argument; and 1, with the cause on
-// stderr, when it runs outside a git repository, -rev names no commit, no
-// registry records the corpus root, or a registry is of a format this
-// hypercase doesn't read.
+// stderr, when it can't build the model: when it runs outside a git
+// repository, -rev names no commit, no registry records the corpus root, a
+// registry is of a format this hypercase doesn't read, or a file it reads
+// can't be read or parsed, as an archive whose outcome file holds no
+// outcome can't.
 package main
 
 import (

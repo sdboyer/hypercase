@@ -323,7 +323,13 @@ type Cell struct {
 	Frozen bool `json:"frozen"`
 	// Expected are the properties the case states that the column
 	// rejects: the cell is expected to err exactly when there are any.
+	// Unmet records that its outcome says otherwise, as the run's
+	// expected-error check would: rejected with none, or accepted with
+	// some. A panic is never an expected error, and its state says so.
+	// A column no registry alone declares expects nothing, and its cells
+	// are never unmet.
 	Expected []string `json:"expected"`
+	Unmet    bool     `json:"unmet"`
 	// Files are its files under out/<column>/, less outcome and inputs,
 	// and Product a bytes lift's product's under via/<column>/, each by
 	// path.
@@ -361,10 +367,13 @@ type Archive struct {
 	Sections []Section `json:"sections"`
 }
 
-// A Section is one section of an archive.
+// A Section is one section of an archive. Data is its bytes, or, where
+// they aren't UTF-8, which a JSON string can't hold, their base64, and
+// Base64 records that it is.
 type Section struct {
-	Name string `json:"name"`
-	Data string `json:"data"`
+	Name   string `json:"name"`
+	Data   string `json:"data"`
+	Base64 bool   `json:"base64,omitempty"`
 }
 
 // JSON returns the model as indented JSON, ending with a newline, with no

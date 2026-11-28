@@ -44,6 +44,16 @@ func (k checkKey) compare(o checkKey) int {
 	return strings.Compare(k.name, o.name)
 }
 
+// noFindings is what a command shows of a check's findings that it can't
+// read, whose findings are its: no change in them, for the report, which
+// compares them, and none of them, for the view.
+func (s *snapshot) noFindings(its string) string {
+	if s.cmd == command {
+		return "no change in " + its + " findings"
+	}
+	return "none of " + its + " findings"
+}
+
 // readFindings reads the findings files of each package whose registry
 // the snapshot reads, in its testdata/checks/. From registry.ChecksFormat
 // on, a registry lists its package's checks, each with its description,
@@ -84,9 +94,9 @@ func (s *snapshot) readFindings(tree fs.FS, regs []found) error {
 				files[name] = true
 			case listed && txt && owns[name]:
 				irregular[name] = true
-				problem(path.Join(dir, e.Name()), fmt.Sprintf("%s lists the corpus check %s, and this isn't a regular file, as the findings file an update writes for it is. So the report shows no change in its findings here.", f.path, name))
+				problem(path.Join(dir, e.Name()), fmt.Sprintf("%s lists the corpus check %s, and this isn't a regular file, as the findings file an update writes for it is. So the "+s.cmd+" shows "+s.noFindings("its")+" here.", f.path, name))
 			case listed:
-				problem(path.Join(dir, e.Name()), fmt.Sprintf("the file is the findings of no corpus check %s lists, so the report leaves it out.", f.path))
+				problem(path.Join(dir, e.Name()), fmt.Sprintf("the file is the findings of no corpus check %s lists, so the "+s.cmd+" leaves it out.", f.path))
 			}
 		}
 		for _, c := range f.reg.Checks {
@@ -95,7 +105,7 @@ func (s *snapshot) readFindings(tree fs.FS, regs []found) error {
 			}
 			s.unread[checkKey{pkg: pkg, name: c.Name}] = true
 			if !irregular[c.Name] {
-				problem(path.Join(dir, c.Name+".txt"), fmt.Sprintf("%s lists the corpus check %s, and the package has no findings file for it, which an update writes for each check it lists. So the report shows no change in its findings here.", f.path, c.Name))
+				problem(path.Join(dir, c.Name+".txt"), fmt.Sprintf("%s lists the corpus check %s, and the package has no findings file for it, which an update writes for each check it lists. So the "+s.cmd+" shows "+s.noFindings("its")+" here.", f.path, c.Name))
 			}
 		}
 		for _, name := range slices.Sorted(maps.Keys(files)) {
@@ -108,7 +118,7 @@ func (s *snapshot) readFindings(tree fs.FS, regs []found) error {
 			findings, why := parseFindings(data)
 			if why != "" {
 				s.unread[k] = true
-				problem(p, fmt.Sprintf("the findings file isn't as an update writes it: %s. So the report shows no change in the check's findings here.", why))
+				problem(p, fmt.Sprintf("the findings file isn't as an update writes it: %s. So the "+s.cmd+" shows "+s.noFindings("the check's")+" here.", why))
 				continue
 			}
 			s.findings[k] = findings

@@ -33,7 +33,7 @@
   const props = new Map(M.properties.map(p => [p.name, p]));
   const pkgs = new Map(M.packages.map((p, i) => [p.dir, Object.assign({ index: i }, p)]));
   const corpora = new Map(M.corpora.map(c => [c.name, c]));
-  const sections = new Map(M.archives.map(a => [a.path, new Map(a.sections.map(s => [s.name, s.data]))]));
+  const sections = new Map(M.archives.map(a => [a.path, new Map(a.sections.map(s => [s.name, s]))]));
   const rows = new Map(); // case → {corpus, row}
   for (const c of M.corpora) for (const r of c.rows) rows.set(r.case, { corpus: c, row: r });
   const suitesOn = new Map(); // type id → suites
@@ -172,7 +172,9 @@
 
   // highlight marks what a selection touches in the graph, and dims the
   // rest, or clears it when given nothing.
+  let lit = []; // the graph keys the selection lights, kept across redraws
   function highlight(keys) {
+    lit = keys;
     const g = document.getElementById('graph');
     g.querySelectorAll('.hl').forEach(el => el.classList.remove('hl'));
     g.classList.toggle('dim', keys.length > 0);
@@ -198,7 +200,9 @@
 
   // ---- filters and matrix ----
   const STATES = ['accepted', 'rejected', 'blocked', 'skipped', 'panicked', 'unknown'];
-  const filter = { states: new Set(STATES), frozen: false, expected: false, unmet: false, hidden: new Set(), property: '', text: '' };
+  const filter = { states: new Set(STATES), frozen: false, expected: false, unmet: false, hidden: new Set(), property: '', transform: '', text: '' };
+  // transformKey is a transform's value in the transform filter.
+  const transformKey = (corpus, name) => JSON.stringify([corpus, name]);
   let selected = null; // {kind, keys}
 
   function renderFilters() {
@@ -209,9 +213,10 @@
       `<label><input type="checkbox" data-f="expected"> expected to err</label>` +
       `<label><input type="checkbox" data-f="unmet"> expectation unmet</label></fieldset>` +
       `<fieldset><legend>property</legend><select data-f="property"><option value="">any</option>${M.properties.map(p => `<option>${esc(p.name)}</option>`).join('')}</select></fieldset>` +
+      (M.corpora.some(c => c.transforms.length) ? `<fieldset><legend>transform’s variants</legend><select data-f="transform"><option value="">any case</option>${M.corpora.flatMap(c => c.transforms.map(tr => `<option value="${esc(transformKey(c.name, tr.name))}">${esc(c.name + ': ' + tr.name)}</option>`)).join('')}</select></fieldset>` : '') +
       `<fieldset><legend>case</legend><input type="search" data-f="text" placeholder="name contains"></fieldset>` +
       `<fieldset><legend>columns</legend><details class="cols-filter"><summary>${allCols.length} shown</summary>${allCols.map(n => `<label><input type="checkbox" data-f="col" value="${esc(n)}" checked> ${esc(n)}</label>`).join(' ')}</details></fieldset>` +
-      '<div class="legend"><span><b class="mk mk-f">F</b> frozen by a gaps line</span><span><b class="mk mk-e">E</b> expected to err: the case states a property the column rejects</span><span><b class="mk mk-u">!</b> expected to err, and it doesn’t</span><span><i>italic</i> column header: a lift</span></div>';
+      '<div class="legend"><span><b class="mk mk-f">F</b> frozen by a gaps line</span><span><b class="mk mk-e">E</b> expected to err: the case states a property the column rejects</span><span><b class="mk mk-u">!</b> expectation unmet: accepted though expected to err, or rejected though not</span><span><i>italic</i> column header: a lift</span></div>';
     document.getElementById('filters').addEventListener('input', e => {
       const t = e.target, f = t.dataset.f;
       if (f === 'state') t.checked ? filter.states.add(t.value) : filter.states.delete(t.value);
@@ -220,13 +225,13 @@
         document.querySelector('.cols-filter summary').textContent = `${allCols.length - filter.hidden.size} shown`;
       } else if (f === 'frozen' || f === 'expected' || f === 'unmet') filter[f] = t.checked;
       else if (f === 'property') filter.property = t.value;
+      else if (f === 'transform') filter.transform = t.value;
       else if (f === 'text') filter.text = t.value;
       renderMatrix();
     });
   }
 
-  // unmet reports whether a cell is expected to err, and ran without erring.
-  const unmet = cell => cell.expected.length > 0 && (cell.state === 'accepted' || cell.state === 'panicked');
+  const unmet = cell => cell.unmet;
   const cellMatches = cell => filter.states.has(cell.state) &&
     (!filter.frozen || cell.frozen) && (!filter.expected || cell.expected.length > 0) && (!filter.unmet || unmet(cell));
 
@@ -240,15 +245,17 @@
     if (selected && selected.kind === 'cell' && selected.keys[0] === row.case && selected.keys[1] === name) cls.push('sel');
     let mk = '';
     if (cell.frozen) mk += '<b class="mk mk-f">F</b>';
-    if (cell.expected.length) mk += unmet(cell) ? '<b class="mk mk-u">!</b>' : '<b class="mk mk-e">E</b>';
+    if (unmet(cell)) mk += '<b class="mk mk-u">!</b>';
+    else if (cell.expected.length) mk += '<b class="mk mk-e">E</b>';
     let title = cell.outcome;
     if (cell.frozen) title += `\nfrozen: ${plain(cell.gap)}`;
     if (cell.expected.length) title += `\nexpected to err: ${cell.expected.join(', ')}`;
     return `<td class="${cls.join(' ')}" ${key} title="${esc(title)}">${esc(cell.outcome)}${mk}</td>`;
   }
 
-  function rowShown(row, shownCols) {
+  function rowShown(corpus, row, shownCols) {
     if (filter.text && !row.case.includes(filter.text)) return false;
+    if (filter.transform && (row.kind !== 'transform' || transformKey(corpus.name, row.name) !== filter.transform)) return false;
     if (filter.property && !row.properties.some(p => p.name === filter.property)) return false;
     return row.cells.some(cell => cell.present && shownCols.includes(cell.column) && cellMatches(cell));
   }
@@ -257,7 +264,7 @@
     let html = '';
     for (const corpus of M.corpora) {
       const shownCols = corpus.columns.filter(n => !filter.hidden.has(n));
-      const shown = corpus.rows.filter(r => rowShown(r, shownCols));
+      const shown = corpus.rows.filter(r => rowShown(corpus, r, shownCols));
       html += `<section class="grid"><h3><span class="chip" ${corpus.type ? sel('type', corpus.type) : ''}>testdata/${esc(corpus.name)}/</span> <small>${shown.length} of ${corpus.rows.length} cases</small></h3>`;
       if (!shown.length) { html += '<p class="muted">No case matches the filters.</p></section>'; continue; }
       html += '<table class="matrix"><thead><tr><th class="case">case</th>';
@@ -284,6 +291,10 @@
   // ---- selected ----
   const dl = pairs => '<dl>' + pairs.filter(p => p).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('') + '</dl>';
   const pre = data => `<pre>${esc(data)}</pre>`;
+  // secPre shows a section's text, or, for bytes that aren't UTF-8, which
+  // the model holds as base64, how many there are.
+  const secPre = s => !s ? pre('') : s.base64
+    ? `<p class="muted">${atob(s.data).length} bytes that aren’t UTF-8, not shown.</p>` : pre(s.data);
   const outcomeChip = cell => `<span class="outcome s-${esc(cell.state)}" style="background:var(--${esc(cell.state)});color:var(--${esc(cell.state)}-fg)">${esc(cell.outcome)}</span>`;
   const STATEMENT = {
     func: 'its ranges come from a function',
@@ -348,9 +359,10 @@
   }
 
   function rangeLines(archive, r) {
-    const data = sections.get(archive).get(r.section);
-    if (data === undefined) return `<p class="muted">The archive holds no section ${esc(r.section)}.</p>`;
-    const ls = lines(data);
+    const sec = sections.get(archive).get(r.section);
+    if (sec === undefined) return `<p class="muted">The archive holds no section ${esc(r.section)}.</p>`;
+    if (sec.base64) return secPre(sec);
+    const ls = lines(sec.data);
     const first = r.start || 1, last = r.end || ls.length;
     const cap = 60, out = [];
     for (let n = first; n <= Math.min(last, first + cap - 1, ls.length); n++) out.push(`<span class="ln">${String(n).padStart(4)}  </span>${esc(ls[n - 1])}`);
@@ -372,19 +384,22 @@
     let html = head + dl([
       ['outcome', cell.present ? outcomeChip(cell) : '<span class="muted">no outcome file: the cell doesn’t exist</span>'],
       cell.gap && ['known gap', `${cell.frozen ? '<b>frozen</b>: ' : ''}${text(cell.gap)}`],
-      ['expected to err', cell.expected.length ? cell.expected.map(propChip).join(' ') + (unmet(cell) ? ' <b class="mk mk-u">!</b> it doesn’t' : '') : '<span class="muted">no: the case states nothing the column rejects</span>'],
+      ['expected to err', (cell.expected.length ? cell.expected.map(propChip).join(' ') : '<span class="muted">no: the case states nothing the column rejects</span>') +
+        (unmet(cell) ? ` <b class="mk mk-u">!</b> ${cell.expected.length ? 'it doesn’t err' : 'it errs'}` : '')],
       ['case', `<span class="chip" ${sel('case', caseName)}>${esc(caseName)}</span> ${text(row.description)}`],
       ['archive', `<code>${esc(row.archive)}</code>`],
     ]);
     if (files.length) {
-      html += '<h4>Files</h4>' + files.map(f => `<details open><summary><code>${esc(out + f)}</code></summary>${pre(secs.get(out + f) || '')}</details>`).join('');
+      html += '<h4>Files</h4>' + files.map(f => `<details open><summary><code>${esc(out + f)}</code></summary>${secPre(secs.get(out + f))}</details>`).join('');
     }
     if (cell.product.length) {
-      html += '<h4>Product</h4>' + cell.product.map(f => `<details${cell.product.length > 8 ? '' : ' open'}><summary><code>${esc(via + f)}</code></summary>${pre(secs.get(via + f) || '')}</details>`).join('');
+      html += '<h4>Product</h4>' + cell.product.map(f => `<details${cell.product.length > 8 ? '' : ' open'}><summary><code>${esc(via + f)}</code></summary>${secPre(secs.get(via + f))}</details>`).join('');
     }
+    // An inputs file the loader leaves out, of a registry format before
+    // inputs files, isn't the cell's.
     const inputs = secs.get(out + 'inputs');
-    if (inputs !== undefined) {
-      html += `<h4>Inputs file</h4><details><summary><code>${esc(out + 'inputs')}</code></summary>${pre(inputs)}</details>`;
+    if (inputs !== undefined && (cell.inputs || M.ranges)) {
+      html += `<h4>Inputs file</h4><details><summary><code>${esc(out + 'inputs')}</code></summary>${secPre(inputs)}</details>`;
     }
     if (cell.inputs) {
       html += '<h4>Input lines</h4>';
@@ -420,7 +435,7 @@
         ['cells', row.cells.map(c => `<span class="chip" ${sel('cell', caseName, c.column)}>${esc(c.column)}: ${esc(c.outcome || 'no cell')}</span>`).join(' ')],
       ]) +
       (row.prefix ? '<p class="muted">A variant’s inputs are the base’s, with its own laid over them and its deletions removed.</p>' : '') +
-      '<h4>Sections</h4>' + (own.length ? own.map(s => `<details open><summary><code>${esc(s.name)}</code></summary>${pre(s.data)}</details>`).join('') : '<p class="muted">none</p>');
+      '<h4>Sections</h4>' + (own.length ? own.map(s => `<details open><summary><code>${esc(s.name)}</code></summary>${secPre(s)}</details>`).join('') : '<p class="muted">none</p>');
   }
 
   function typeDetail(id) {
@@ -459,7 +474,7 @@
         ['gives', tr.gives.map(propChip).join(' ') || '<span class="muted">nothing</span>'],
         ['keeps', tr.keeps.map(propChip).join(' ') || '<span class="muted">nothing</span>'],
         ['probe', tr.probe ? 'yes' : 'no'],
-        ['variants', `${variants.length} <button class="link" data-filter-text="/transform/${esc(name)}">show their rows</button>`],
+        ['variants', `${variants.length} <button class="link" data-filter-transform="${esc(transformKey(corpusName, name))}">show their rows</button>`],
       ]);
   }
 
@@ -542,11 +557,11 @@
   }
 
   document.addEventListener('click', e => {
-    const t = e.target.closest('[data-sel],[data-filter-text],[data-filter-property]');
+    const t = e.target.closest('[data-sel],[data-filter-transform],[data-filter-property]');
     if (!t || e.target.closest('a')) return;
-    if (t.dataset.filterText !== undefined) {
-      const input = document.querySelector('[data-f="text"]');
-      input.value = filter.text = t.dataset.filterText;
+    if (t.dataset.filterTransform !== undefined) {
+      const s = document.querySelector('[data-f="transform"]');
+      s.value = filter.transform = t.dataset.filterTransform;
       renderMatrix();
       return;
     }
@@ -566,5 +581,5 @@
   renderFilters();
   renderMatrix();
   document.getElementById('detail').innerHTML = overview();
-  window.addEventListener('resize', drawEdges);
+  window.addEventListener('resize', () => { drawEdges(); highlight(lit); });
 })();

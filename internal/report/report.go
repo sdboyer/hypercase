@@ -226,12 +226,12 @@ func Build(opts Options) (*Report, error) {
 	}
 	var snaps [2]*snapshot
 	for i := range revs {
-		if snaps[i], err = load(revs[i], trees[i], root, regs[i]); err != nil {
+		if snaps[i], err = load(command, revs[i], trees[i], root, regs[i]); err != nil {
 			return nil, err
 		}
 	}
 	a, b := snaps[0], snaps[1]
-	links := b.linker(command)
+	links := b.linker()
 	r := &Report{A: a.rev, B: b.rev, Root: root}
 	r.Problems = append(slices.Clone(b.problems), a.problems...)
 	// A property's description is B's, or A's where B lists no property of
@@ -258,8 +258,8 @@ const command = "report"
 
 // linker returns the linker of the snapshot's link patterns, and records
 // a problem for each pattern that isn't a regular expression, which links
-// no text in what cmd, the command, shows.
-func (s *snapshot) linker(cmd string) *linker {
+// no text in what the snapshot's command shows.
+func (s *snapshot) linker() *linker {
 	links, bad := newLinker(s.links)
 	for _, bl := range bad {
 		regs := s.linkRegs[bl.pattern]
@@ -267,7 +267,7 @@ func (s *snapshot) linker(cmd string) *linker {
 		if len(regs) > 1 {
 			verb = "give"
 		}
-		s.problem("", fmt.Sprintf("%s %s the issue link pattern %q, which is not a regular expression (%v), so the %s links no text through it.", andList(regs), verb, bl.pattern, bl.err, cmd))
+		s.problem("", fmt.Sprintf("%s %s the issue link pattern %q, which is not a regular expression (%v), so the %s links no text through it.", andList(regs), verb, bl.pattern, bl.err, s.cmd))
 	}
 	return links
 }
