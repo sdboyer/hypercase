@@ -266,7 +266,7 @@ func (r *runner) readCells(found []registry.Found) ([]Cell, error) {
 		}
 		g, err := registry.Parse(data)
 		if err != nil {
-			return nil, &unreadableRegistry{r.rel(f.Path), r.rel(f.Pkg), hasTestFile(f.Pkg), err}
+			return nil, &unreadableRegistry{r.rel(f.Path), r.rel(f.Pkg), registry.HasTestFile(f.Pkg), err}
 		}
 		pkg := r.pkgName(f.Pkg)
 		// Parse refuses paths that aren't one from each corpus, so each
@@ -391,7 +391,7 @@ func gapTexts(transform string, gaps []archive.Gap) map[string]string {
 
 // An unreadableRegistry is a registry readCells can't read, by its path
 // and its package's directory, relative to the module root, whether the
-// directory holds a _test.go file, as hasTestFile reports it, and why.
+// directory holds a _test.go file, as registry.HasTestFile reports it, and why.
 type unreadableRegistry struct {
 	path, dir string
 	tested    bool

@@ -164,7 +164,7 @@ func Archive(root, path string, sel Selection) (Result, error) {
 	}
 	var r Result
 	var refused error
-	err := archive.Modify(lockPath(root), path, func(a *archive.Archive) (*archive.Archive, error) {
+	err := archive.Modify(lockPath(root), path, func(a *archive.Archive, _ []byte) (*archive.Archive, error) {
 		if refused = CheckForm(a); refused != nil {
 			return nil, refused
 		}
@@ -204,7 +204,7 @@ func Remove(root, path string, names []string) error {
 		return nil
 	}
 	var refused error
-	err := archive.Modify(lockPath(root), path, func(a *archive.Archive) (*archive.Archive, error) {
+	err := archive.Modify(lockPath(root), path, func(a *archive.Archive, _ []byte) (*archive.Archive, error) {
 		if refused = CheckForm(a); refused != nil {
 			return nil, refused
 		}
