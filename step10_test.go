@@ -109,7 +109,7 @@ func TestChain(t *testing.T) {
 	s.hasSections("testdata/hypercase.json", map[string]string{})
 	reg := string(s.read("testdata/hypercase.json"))
 	for _, want := range []string{
-		`"format": 9,`,
+		`"format": 10,`,
 		"\"name\": \"import\",\n      \"description\": \"Imports the export as a script, as its import/ tree says.\",\n      \"input\": \"github.com/sdboyer/hypercase_test.Export\",\n      \"product\": \"github.com/sdboyer/hypercase_test.Script\",\n      \"owned\": true,\n      \"bytes\": true,",
 		"\"productFiles\": [\n        {\n          \"pattern\": \"evaluate/*\",",
 		"\"rejects\": [\n        \"unterminated\"\n      ]",
@@ -1623,8 +1623,11 @@ func TestChainSharedProjects(t *testing.T) {
 		for _, r := range s.parallel(childRun{"", "chain-a", true}, childRun{"b", "chain-b", true}) {
 			s.passes(r)
 		}
-		s.write("testdata/export/faulty.txtar", []byte("import's jenny fails on the export, with an error decl.Reject doesn't mark.\n-- in/import/fail --\nthe generator's error\n"), "an export on which import's jenny faults")
-		s.write("testdata/export/stray.txtar", []byte("import makes a file its Product doesn't declare.\n-- in/import/out/stray/x --\nx\n"), "an export of which import makes an undeclared file")
+		// louder declines both exports, which make no output of evaluate,
+		// and each archive records it as louder's owner's update writes it.
+		const declined = "-- transform/louder/declined --\nthe export makes no output of evaluate\n"
+		s.write("testdata/export/faulty.txtar", []byte("import's jenny fails on the export, with an error decl.Reject doesn't mark.\n-- in/import/fail --\nthe generator's error\n"+declined), "an export on which import's jenny faults")
+		s.write("testdata/export/stray.txtar", []byte("import makes a file its Product doesn't declare.\n-- in/import/out/stray/x --\nx\n"+declined), "an export of which import makes an undeclared file")
 		before := s.snapshot()
 		heldBack := func(name, about, col, desc string) string {
 			return "export/" + name + ": " + about + "\n" + col + ": " + desc + "\nThe cell of the lift import, on " + col + "'s path, has a problem, which that cell reports, in the package that owns it."

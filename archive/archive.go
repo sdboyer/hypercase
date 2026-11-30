@@ -343,11 +343,11 @@ func (a *Archive) HandWrittenSections() []Section {
 // then via/ and out/, each sorted by name. Each hand-written variant
 // follows, in the order written, laid out the same way. Each transform's
 // variant comes last, by the transform's name: in/ sorted by name, then
-// delete, then via/ and out/, each sorted by name. Where a section goes
-// depends only on names and on the hand-written sections, never on where it
-// sat.
+// delete, then declined, then via/ and out/, each sorted by name. Where a
+// section goes depends only on names and on the hand-written sections,
+// never on where it sat.
 func (a *Archive) Place() *Archive {
-	type group struct{ hand, in, del, via, out []Section }
+	type group struct{ hand, in, del, declined, via, out []Section }
 	groups := map[string]*group{}
 	var transforms []string
 	for _, s := range a.Sections {
@@ -372,6 +372,8 @@ func (a *Archive) Place() *Archive {
 			g.in = append(g.in, s)
 		case rest == Delete:
 			g.del = append(g.del, s)
+		case kind == Transform && rest == Declined:
+			g.declined = append(g.declined, s)
 		case top == Via:
 			g.via = append(g.via, s)
 		default:
@@ -395,7 +397,7 @@ func (a *Archive) Place() *Archive {
 		for _, ss := range [][]Section{g.in, g.via, g.out} {
 			slices.SortStableFunc(ss, byName)
 		}
-		for _, ss := range [][]Section{g.hand, g.in, g.del, g.via, g.out} {
+		for _, ss := range [][]Section{g.hand, g.in, g.del, g.declined, g.via, g.out} {
 			p.Sections = append(p.Sections, ss...)
 		}
 	}

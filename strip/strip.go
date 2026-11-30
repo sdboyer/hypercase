@@ -33,9 +33,9 @@ type Selection struct {
 	// variant/<name>/ and transform/<name>/. "" is every column.
 	Column string
 	// Transform limits it to the sections under transform/<Transform>/:
-	// its in/…, its delete, and its cells' sections. Given with Column, it
-	// limits it to the column's sections under that transform's variant.
-	// "" is no limit by transform.
+	// its in/…, its delete, its declined, and its cells' sections. Given
+	// with Column, it limits it to the column's sections under that
+	// transform's variant. "" is no limit by transform.
 	Transform string
 	// Frozen strips frozen cells' sections too.
 	Frozen bool

@@ -187,7 +187,8 @@ func TestExtractVariant(t *testing.T) {
 // leaves it as it was. Extract of a variant the archive lacks fails,
 // naming it, and creates no dir; so does Extract of looped, which only a
 // transform's variant is, and the message says a transform's variant
-// isn't extracted. So does Extract to a dir whose parent is missing, of an
+// isn't extracted, and of a transform's variant whose decline the archive
+// records, and the message says the transform declines the base. So does Extract to a dir whose parent is missing, of an
 // archive Load refuses, of an empty path, named as such, and of an archive
 // in testdata/checks/ or in a directory whose name breaks the naming rule.
 func TestExtractRefuses(t *testing.T) {
@@ -208,6 +209,11 @@ func TestExtractRefuses(t *testing.T) {
 		fails(t, Extract(path, c.variant, dir), c.want)
 		absent(t, dir)
 	}
+	declined := filepath.Join(t.TempDir(), "testdata", "sheet", "last-row.txtar")
+	writeFile(t, declined, []byte("A1048576 is on the last row.\n-- in/sheet/A1048576 --\n1\n-- transform/renamed/declined --\nA1048576 is on the last row, so it can't move down\n"))
+	dir = filepath.Join(t.TempDir(), "x")
+	fails(t, Extract(declined, "renamed", dir), declined+" has no variant/renamed/, and transform/renamed/declined records that the transform declines the base, so the archive holds no variant of it.\nName the base, with no variant, or a hand-written variant.")
+	absent(t, dir)
 	dir = filepath.Join(t.TempDir(), "no", "x")
 	fails(t, Extract(path, "", dir), "creating "+dir)
 	absent(t, dir)

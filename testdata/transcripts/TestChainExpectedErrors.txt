@@ -531,7 +531,11 @@ $ go test  # chain
         resolve returned an error, but the case states no property resolve rejects:
           A1 -> A1: cycle
         Fix the code, or state the property on the case and in resolve's Rejects.
-    export/looped/transform/louder: louder declines the base: the export makes no output of evaluate
+    export/looped/transform/louder: Uppercases every file under import/out/evaluate/out/.
+        transform/louder/declined differs (-golden +got):
+        - the base states circular, which louder neither gives nor keeps
+        + the export makes no output of evaluate
+        If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
     export/names/transform/louder: louder declines the base: the export makes no output of evaluate
     export/prices/variant/unclosed: evaluate is blocked: testdata/export/prices.txtar, variant/unclosed/out/import/outcome, records the lift import's outcome as "rejected".
     export/prices/variant/unclosed: list is blocked: testdata/export/prices.txtar, variant/unclosed/out/import/outcome, records the lift import's outcome as "rejected".
@@ -587,7 +591,7 @@ $ go test  # chain
             --- PASS: TestCorpus/export/looped/list
             --- PASS: TestCorpus/export/looped/parse
             --- FAIL: TestCorpus/export/looped/resolve
-            --- SKIP: TestCorpus/export/looped/transform/louder
+            --- FAIL: TestCorpus/export/looped/transform/louder
         --- PASS: TestCorpus/export/names
             --- PASS: TestCorpus/export/names/evaluate
             --- PASS: TestCorpus/export/names/import
@@ -636,7 +640,11 @@ $ go test  # chain
         resolve returned an error, but the case states no property resolve rejects:
           A1 -> A1: cycle
         Fix the code, or state the property on the case and in resolve's Rejects.
-    export/looped/transform/louder: louder declines the base: the export makes no output of evaluate
+    export/looped/transform/louder: Uppercases every file under import/out/evaluate/out/.
+        transform/louder/declined differs (-golden +got):
+        - the base states circular, which louder neither gives nor keeps
+        + the export makes no output of evaluate
+        If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
     export/names/transform/louder: louder declines the base: the export makes no output of evaluate
     export/prices/variant/unclosed: An unclosed quote, which the importer rejects.
         evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
@@ -695,7 +703,7 @@ $ go test  # chain
             --- PASS: TestCorpus/export/looped/list
             --- PASS: TestCorpus/export/looped/parse
             --- FAIL: TestCorpus/export/looped/resolve
-            --- SKIP: TestCorpus/export/looped/transform/louder
+            --- FAIL: TestCorpus/export/looped/transform/louder
         --- PASS: TestCorpus/export/names
             --- PASS: TestCorpus/export/names/evaluate
             --- PASS: TestCorpus/export/names/import
