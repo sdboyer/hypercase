@@ -150,10 +150,10 @@ func isFile(name string) bool {
 // extension of the file's name, or as plain text where chroma has none or
 // the name has no extension, with its lines numbered: one for each line
 // feed, as an inputs file's ranges count them. A carriage return shows as
-// ␍ and a NUL as ␀, each in a span of class ControlClass, since a lexer
-// could make a carriage return a line feed and the page's HTML parser
-// would make it a line break, or drop a NUL. A lexer that errs or panics
-// on the file is an error.
+// ␍ and a NUL as ␀, each in a span of class ControlClass, apart from
+// those glyphs in the file, since a lexer could make a carriage return a
+// line feed and the page's HTML parser would make it a line break, or drop
+// a NUL. A lexer that errs or panics on the file is an error.
 func Highlight(name, data string) (out string, err error) {
 	lexer := lexers.Get("plaintext")
 	if ext := path.Ext(name); ext != "" {
@@ -166,9 +166,13 @@ func Highlight(name, data string) (out string, err error) {
 			err = fmt.Errorf("chroma's %s lexer panicked: %v", lexer.Config().Name, r)
 		}
 	}()
-	// The marks replace the bytes before the lexer runs, as a lexer of
-	// embedded languages tokenises them with options of its own.
-	data = strings.NewReplacer("\r", "␍", "\x00", "␀").Replace(data)
+	// Before the lexer runs, as a lexer of embedded languages tokenises
+	// with options of its own, each carriage return and NUL is replaced by
+	// a rune the file doesn't hold, which the formatted file's marks then
+	// replace.
+	cr := unused(data, 0xE000)
+	nul := unused(data, cr+1)
+	data = strings.NewReplacer("\r", string(cr), "\x00", string(nul)).Replace(data)
 	it, err := chroma.Coalesce(lexer).Tokenise(&chroma.TokeniseOptions{State: "root"}, data)
 	if err != nil {
 		return "", fmt.Errorf("chroma's %s lexer: %w", lexer.Config().Name, err)
@@ -177,14 +181,25 @@ func Highlight(name, data string) (out string, err error) {
 	if err := formatter.Format(&b, styles.Get(lightStyle), it); err != nil {
 		return "", fmt.Errorf("chroma's %s lexer: %w", lexer.Config().Name, err)
 	}
-	return marks.Replace(b.String()), nil
+	// A lexer can take the runes for an error token, which they aren't.
+	runes := regexp.QuoteMeta(string(cr) + string(nul))
+	h := regexp.MustCompile(`<span class="err">([`+runes+`]+)</span>`).ReplaceAllString(b.String(), "$1")
+	marks := strings.NewReplacer(string(cr), `<span class="`+ControlClass+`">␍</span>`, string(nul), `<span class="`+ControlClass+`">␀</span>`)
+	return marks.Replace(h), nil
+}
+
+// unused returns the first rune from one on that a file doesn't hold.
+func unused(data string, from rune) rune {
+	r := from
+	for strings.ContainsRune(data, r) {
+		r++
+	}
+	return r
 }
 
 // ControlClass is the class of the span that shows a carriage return or a
 // NUL in a highlighted file.
 const ControlClass = "ctl"
-
-var marks = strings.NewReplacer("␍", `<span class="`+ControlClass+`">␍</span>`, "␀", `<span class="`+ControlClass+`">␀</span>`)
 
 // rule matches a rule of chroma's style sheet: its selectors, then its
 // declarations.

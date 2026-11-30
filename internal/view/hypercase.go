@@ -12,8 +12,8 @@ import (
 // A Matrix is the revision's hypercases, laid out as a page shows them. Its
 // rows are inputs, archives' bases, grouped by their corpus's type; its
 // columns are tests, every suite and lift, grouped by the type each
-// consumes. Both kinds of group are in lift order, so the tests a type
-// can't reach lie together, and so do the types that can't reach a test.
+// consumes. Both kinds of group are in lift order, so each chain of lifts
+// stays together.
 //
 // Where an input meets a test is a hypercase: the cases the test ran on the
 // input's variants. A hypercase holds only its own cases. Each of its axes
@@ -81,8 +81,8 @@ type Reach struct {
 	// ByType records that the row group's type is the column group's, or a
 	// chain of lifts goes from the one to the other, or the column group's
 	// is the raw input view of one of the row group's corpora; or that a
-	// lift two registries claim runs over one of the corpora, so what lies
-	// past it isn't known.
+	// column two registries claim, which may be a lift, runs over one of the
+	// corpora, so what lies past it isn't known.
 	ByType bool `json:"byType"`
 	// Paths are the distinct paths of lifts that the column group's tests
 	// record from the row group's corpora, each nearest the tests first,
@@ -155,9 +155,10 @@ const (
 	// ByType is a test whose type no chain of lifts reaches from the
 	// corpus's.
 	ByType = "type"
-	// NotRun is a test whose type the corpus's reaches, or whose type the
-	// model doesn't know, as for a column no registry lists or two claim,
-	// and that doesn't run over the corpus.
+	// NotRun is a test whose type the corpus's reaches, or may reach past
+	// a column two registries claim, or whose type the model doesn't know,
+	// as for a column no registry lists or two claim, and that doesn't run
+	// over the corpus.
 	NotRun = "corpus"
 )
 
@@ -170,8 +171,9 @@ const (
 	MarkFrozen = "frozen"
 	// MarkMet is one whose every case meets its expectation.
 	MarkMet = "met"
-	// MarkUnknown is one with a case of a revision from before outcome
-	// files, and none unmet or frozen.
+	// MarkUnknown is one with no case unmet or frozen and some case whose
+	// expectation isn't known: of a revision from before outcome files, or
+	// under a test no registry alone declares, which expects nothing.
 	MarkUnknown = "unknown"
 )
 
@@ -186,8 +188,9 @@ const (
 	// reaches the test.
 	StandCut = "cut"
 	// StandNoOutcome is one with no outcome under a test the corpus
-	// reaches: a column no registry lists, or a gaps line that marks a cell
-	// that doesn't exist.
+	// reaches: an update has yet to write its cell, as for a variant or a
+	// test added since or an archive strip stripped; or the column is one
+	// no registry lists, or a gaps line marks a cell that doesn't exist.
 	StandNoOutcome = "nooutcome"
 	// StandDeclined is a perturbation that declined the base, and so made
 	// no variant.
@@ -341,9 +344,9 @@ type graph struct {
 	// reaches holds, for each type, the types it reaches through lifts, its
 	// own among them.
 	reaches map[string]map[string]bool
-	// unknown holds the corpus types of the corpora a lift that two
-	// registries claim runs over: the model has no edge of the lift, so
-	// what they reach past it isn't known.
+	// unknown holds the corpus types of the corpora a column that two
+	// registries claim runs over: it may be a lift, of which the model has
+	// no edge, so what they reach past it isn't known.
 	unknown map[string]bool
 }
 
@@ -370,8 +373,10 @@ func newGraph(m *Model) graph {
 	for _, c := range m.Corpora {
 		typeOf[c.Name] = c.Type
 	}
+	// The model gives a column two registries claim the kind of the first,
+	// so any of them may be a lift.
 	for _, c := range m.Columns {
-		if c.Kind == Lift && c.Conflict {
+		if c.Conflict {
 			for _, corpus := range c.Corpora {
 				g.unknown[typeOf[corpus]] = true
 			}
@@ -460,9 +465,10 @@ func newGraph(m *Model) graph {
 // byType reports whether a corpus reaches a test's type through lifts:
 // its type is the test's, or reaches it, or the test consumes the
 // corpus's raw input view, or the raw input view of several corpora,
-// which every corpus has. Where a lift two registries claim runs over the
-// corpus, it reports true for every test whose type the model knows: what
-// the corpus reaches past that lift isn't known.
+// which every corpus has. Where a column two registries claim runs over
+// the corpus, it reports true for every test whose type the model knows:
+// the column may be a lift, and what the corpus reaches past it isn't
+// known.
 func (g graph) byType(c Corpus, test string) bool {
 	t := g.consumes[test]
 	return t != "" && (g.reaches[c.Type][t] || t == rawID(c.Name) || t == registry.RawInput || g.unknown[c.Type])
@@ -650,7 +656,9 @@ func newHypercase(g graph, corpus Corpus, in Input, vrows []*Row, test string, c
 		}
 		return h
 	}
-	unknown := false
+	// A column no registry alone declares expects nothing, so no case of
+	// it is known to meet its expectation.
+	unknown := col.Kind == "" || col.Conflict
 	keys := map[string]bool{} // the keys of the variants that exist
 	exist := 0
 	for i, v := range in.Variants {

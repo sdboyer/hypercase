@@ -57,15 +57,17 @@ func TestHighlight(t *testing.T) {
 
 // TestHighlightCR: a file's lines are numbered by its line feeds, as an
 // inputs file's ranges count them, so a carriage return, alone or before a
-// line feed, starts no line, and shows as ␍.
+// line feed, starts no line, and shows as ␍, in its own span and in no
+// error token, since it is none.
 func TestHighlightCR(t *testing.T) {
 	for name, data := range map[string]string{
 		// A file of its lexer's own language, and two whose lexers hand
 		// part of the file to another's: a code fence, a script block.
-		"in/sheet/x.csv":      "a,b\r\nc\rd\n",
-		"in/doc/README.md":    "# T\n\n```go\npackage x\rvar y = 1\r\n```\nafter\n",
-		"in/ui/App.svelte":    "<script lang=\"ts\">\r\nlet a = 1;\r</script>\n",
-		"out/format/sheet.go": "package sheet\r\n\r\n",
+		"in/sheet/x.csv":       "a,b\r\nc\rd\n",
+		"out/calc/values.json": "{\"A1\": 1,\r\n \"B1\": 2}\r\n",
+		"in/doc/README.md":     "# T\n\n```go\npackage x\rvar y = 1\r\n```\nafter\n",
+		"in/ui/App.svelte":     "<script lang=\"ts\">\r\nlet a = 1;\r</script>\n",
+		"out/format/sheet.go":  "package sheet\r\n\r\n",
 	} {
 		got, err := Highlight(name, data)
 		if err != nil {
@@ -77,6 +79,29 @@ func TestHighlightCR(t *testing.T) {
 		if n, want := strings.Count(got, `<span class="`+ControlClass+`">␍</span>`), strings.Count(data, "\r"); strings.Contains(got, "\r") || n != want {
 			t.Errorf("%s: %d carriage returns show as ␍ in their own span, want %d:\n%q", name, n, want, got)
 		}
+		if strings.Contains(got, `<span class="err"><span class="`+ControlClass+`">`) {
+			t.Errorf("%s: a carriage return shows as an error token:\n%q", name, got)
+		}
+	}
+}
+
+// TestHighlightGlyphs: a file that holds the glyphs ␍ and ␀ shows them as
+// text, apart from a carriage return and a NUL, and from the runes that
+// stand in for them while the lexer runs.
+func TestHighlightGlyphs(t *testing.T) {
+	glyphs, err := Highlight("in/a.txt", "press ␍ or ␀ \ue000\ue001\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bytes, err := Highlight("in/a.txt", "press \r or \x00 \ue000\ue001\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(glyphs, `class="`+ControlClass+`"`) || !strings.Contains(glyphs, "press ␍ or ␀ \ue000\ue001") {
+		t.Errorf("the glyphs show as control characters:\n%q", glyphs)
+	}
+	if strings.Count(bytes, `class="`+ControlClass+`"`) != 2 || !strings.Contains(bytes, "\ue000\ue001") {
+		t.Errorf("a carriage return and a NUL don't each show marked, apart from the runes the file holds:\n%q", bytes)
 	}
 }
 

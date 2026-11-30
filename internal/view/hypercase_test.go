@@ -665,11 +665,11 @@ func TestNewMatrixOrderRaw(t *testing.T) {
 	// The view leaves its corpus type a root, which sorts by its own ID
 	// among the roots, before raw: and after it.
 	m = &Model{
-		Types:   []Type{{ID: "example.com/a.A", Corpus: "a"}, {ID: "zz.Z", Corpus: "z"}, {ID: "raw:a", Corpus: "a", Raw: true}},
+		Types:   []Type{{ID: "example.com/a.A", Corpus: "a"}, {ID: "m.M", Corpus: "m"}, {ID: "zz.Z", Corpus: "z"}, {ID: "raw:a", Corpus: "a", Raw: true}},
 		Columns: []Column{{Name: "lint", Kind: Suite, Consumes: "raw:a"}},
-		Corpora: []Corpus{{Name: "a", Type: "example.com/a.A"}, {Name: "z", Type: "zz.Z"}},
+		Corpora: []Corpus{{Name: "a", Type: "example.com/a.A"}, {Name: "m", Type: "m.M"}, {Name: "z", Type: "zz.Z"}},
 	}
-	if got, want := NewMatrix(m).Order, []string{"raw:a", "example.com/a.A", "zz.Z"}; !reflect.DeepEqual(got, want) {
+	if got, want := NewMatrix(m).Order, []string{"raw:a", "example.com/a.A", "m.M", "zz.Z"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("lift order %v, want %v", got, want)
 	}
 }
@@ -686,12 +686,28 @@ func TestNewMatrixEmpty(t *testing.T) {
 	}
 }
 
-// TestNewMatrixConflict: a lift that two registries claim has no types in
-// the model, so what the corpora it runs over reach past it isn't known:
-// a test such a corpus doesn't run is not run there, not unreached by
-// type, and its type's row group may reach every column group of a known
-// type.
+// TestNewMatrixConflict: a column that two registries claim, with the
+// kind of either, may be a lift, of which the model has no types, so what
+// the corpora it runs over reach past it isn't known: a test such a corpus
+// doesn't run is not run there, not unreached by type, and its type's row
+// group may reach every column group of a known type. The column expects
+// nothing, so its cases' expectations aren't known.
 func TestNewMatrixConflict(t *testing.T) {
+	for _, kind := range []string{Lift, Suite} {
+		model := sheets()
+		for i, c := range model.Columns {
+			if c.Name == "parse" {
+				model.Columns[i] = Column{Name: "parse", Kind: kind, Conflict: true, Corpora: []string{"csv", "sheet"}}
+			}
+		}
+		m := NewMatrix(model)
+		if h := hypercase(t, m, pricesA, "format"); h.Unreached != NotRun {
+			t.Errorf("parse a conflicted %s: prices × format is unreached %q, want %q", kind, h.Unreached, NotRun)
+		}
+		if h := hypercase(t, m, divideA, "parse"); h.Mark != MarkUnknown {
+			t.Errorf("parse a conflicted %s: divide × parse is marked %q, want %q", kind, h.Mark, MarkUnknown)
+		}
+	}
 	model := sheets()
 	for i, c := range model.Columns {
 		if c.Name == "parse" {
@@ -699,9 +715,6 @@ func TestNewMatrixConflict(t *testing.T) {
 		}
 	}
 	m := NewMatrix(model)
-	if h := hypercase(t, m, pricesA, "format"); h.Unreached != NotRun {
-		t.Errorf("prices × format is unreached %q, want %q", h.Unreached, NotRun)
-	}
 	for _, g := range m.Rows {
 		if g.Type != "CSV" && g.Type != "Sheet" {
 			continue
@@ -790,10 +803,35 @@ func TestCompareGaps(t *testing.T) {
 func TestCompareDeclinedFormat(t *testing.T) {
 	base := sheets()
 	base.Format = 9
-	if ch := Compare(base, sheets()); len(ch.Hypercases)+len(ch.Gone) != 0 {
-		t.Errorf("format 9 to 10, with no other change, changes %+v", ch)
+	if ch := Compare(base, sheets()); len(ch.Hypercases)+len(ch.Gone) != 0 || ch.BaseFormat != 9 {
+		t.Errorf("format 9 to 10, with no other change, changes %+v, want none, from format 9", ch)
 	}
-	if ch := Compare(sheets(), base); len(ch.Hypercases)+len(ch.Gone) != 0 {
-		t.Errorf("format 10 to 9, with no other change, changes %+v", ch)
+	if ch := Compare(sheets(), base); len(ch.Hypercases)+len(ch.Gone) != 0 || ch.BaseFormat != 10 {
+		t.Errorf("format 10 to 9, with no other change, changes %+v, want none, from format 10", ch)
+	}
+}
+
+// TestCompareGoneTests: the tests only the base has are by name, whatever
+// their order in its matrix.
+func TestCompareGoneTests(t *testing.T) {
+	head := sheets()
+	head.Columns = slices.DeleteFunc(head.Columns, func(c Column) bool { return c.Name == "gridparse" || c.Name == "evaluate" })
+	for i := range head.Corpora {
+		head.Corpora[i].Columns = slices.DeleteFunc(head.Corpora[i].Columns, func(c string) bool { return c == "gridparse" || c == "evaluate" })
+	}
+	if got, want := Compare(sheets(), head).Tests, []string{"evaluate", "gridparse"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("tests only the base has %v, want %v", got, want)
+	}
+}
+
+// TestNewMatrixUndeclaredMark: a case under a column no registry lists,
+// which expects nothing, isn't known to meet its expectation.
+func TestNewMatrixUndeclaredMark(t *testing.T) {
+	model := sheets()
+	model.Columns = append(model.Columns, Column{Name: "ghost"})
+	model.Corpora[0].Columns = append(model.Corpora[0].Columns, "ghost")
+	model.Corpora[0].Rows[0].Cells = append(model.Corpora[0].Rows[0].Cells, Cell{Column: "ghost", Present: true, Outcome: "rejected", State: "rejected", Expected: []string{}, Files: []string{}, Product: []string{}})
+	if h := hypercase(t, NewMatrix(model), pricesA, "ghost"); h.Cases != 1 || h.Mark != MarkUnknown {
+		t.Errorf("prices × ghost: %d cases, marked %q, want 1, %q", h.Cases, h.Mark, MarkUnknown)
 	}
 }
