@@ -548,7 +548,7 @@ func handWritten(path string, a *archive.Archive, variant string) (archive.Varia
 		}
 	}
 	if _, declined := a.Section(archive.Transform + "/" + variant + "/" + archive.Declined); transform && declined && !inputs {
-		return archive.VariantCase{}, fmt.Errorf("%s has no variant/%s/, and transform/%s/declined records that the transform declines the base, so it makes no variant to extract.\nExtract the base, or name a hand-written variant.", path, variant, variant)
+		return archive.VariantCase{}, fmt.Errorf("%s has no variant/%s/, and transform/%s/declined records that the transform declines the base, so the archive holds no variant of it.\nName the base, with no variant, or a hand-written variant.", path, variant, variant)
 	}
 	if transform {
 		return archive.VariantCase{}, fmt.Errorf("%s has no variant/%s/, only transform/%s/, and a transform's variant isn't extracted: its inputs are what the transform makes, which an update writes.\nExtract the base, or name a hand-written variant.", path, variant, variant)

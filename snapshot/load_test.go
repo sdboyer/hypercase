@@ -212,7 +212,7 @@ func TestExtractRefuses(t *testing.T) {
 	declined := filepath.Join(t.TempDir(), "testdata", "sheet", "last-row.txtar")
 	writeFile(t, declined, []byte("A1048576 is on the last row.\n-- in/sheet/A1048576 --\n1\n-- transform/renamed/declined --\nA1048576 is on the last row, so it can't move down\n"))
 	dir = filepath.Join(t.TempDir(), "x")
-	fails(t, Extract(declined, "renamed", dir), declined+" has no variant/renamed/, and transform/renamed/declined records that the transform declines the base, so it makes no variant to extract.\nExtract the base, or name a hand-written variant.")
+	fails(t, Extract(declined, "renamed", dir), declined+" has no variant/renamed/, and transform/renamed/declined records that the transform declines the base, so the archive holds no variant of it.\nName the base, with no variant, or a hand-written variant.")
 	absent(t, dir)
 	dir = filepath.Join(t.TempDir(), "no", "x")
 	fails(t, Extract(path, "", dir), "creating "+dir)

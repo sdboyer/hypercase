@@ -56,7 +56,8 @@ func TestRewriteVariant(t *testing.T) {
 }
 
 // TestRewriteRefuses: a name the archive lacks, one outside in/, one
-// passed twice, a variant the archive lacks, a transform's variant,
+// passed twice, a variant the archive lacks, a transform's variant, one
+// whose decline the archive records,
 // content holding a line shaped like a section marker, a rewrite that
 // leaves the archive with a problem of form, no sections, an archive
 // outside the corpus root, the path and the variant swapped either way,
@@ -89,6 +90,13 @@ func TestRewriteRefuses(t *testing.T) {
 		fails(t, RewriteInputs(c.corp, project, path, c.variant, c.sections), c.want)
 		same(t, path, before)
 	}
+	// A transform's variant whose decline the archive records holds no
+	// inputs to rewrite, and the refusal says so.
+	declined := filepath.Join(filepath.Dir(path), "last-row.txtar")
+	writeFile(t, declined, []byte("A1048576 is on the last row.\n-- in/sheet/A1048576 --\n1\n-- transform/renamed/declined --\nA1048576 is on the last row, so it can't move down\n"))
+	declinedBefore := readFile(t, declined)
+	fails(t, RewriteInputs(corp, project, declined, "renamed", section("in/sheet/A1048576", "2\n")), declined+" has no variant/renamed/, and transform/renamed/declined records that the transform declines the base, so the archive holds no variant of it.\nName the base, with no variant, or a hand-written variant.")
+	same(t, declined, declinedBefore)
 	// The path and the variant swapped: no variant's name is an archive's
 	// path.
 	fails(t, RewriteInputs(corp, project, "cycle", path, section("in/sheet/B1", "1\n")), "cycle: it is not under the corpus root's testdata/")

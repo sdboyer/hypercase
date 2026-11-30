@@ -632,9 +632,17 @@ func TestChecks(t *testing.T) {
 	}
 	s.write(twice, before, "remove the transform's cells")
 	s.edit(twice, "state a property each transform declines", insert("properties", "malformed\n", "out/"))
-	declined := "can't read its cells: testdata/script/twice.txtar holds transform/looped, and looped declines the base: the base states malformed, which looped neither gives nor keeps. The archive doesn't record the decline, which the update of the package that owns looped writes\n    Fix what the message names. No check runs, and an update writes no findings."
+	declined := "can't read its cells: testdata/script/twice.txtar holds transform/looped, and looped declines the base: the base states malformed, which looped neither gives nor keeps. The archive doesn't record the decline: the update of the package that owns looped records it\n    Fix what the message names. No check runs, and an update writes no findings."
 	s.fails(s.normal("tr-checks"), "the corpus check alters "+declined, "the corpus check cells "+declined, "the corpus check unsorted "+declined)
 	s.same("testdata/checks/cells.txt", findings)
+	// A declined section beside the variant's inputs records no decline
+	// either, and the failure says so.
+	unrecorded := s.read(twice)
+	s.edit(twice, "write a declined section beside looped's inputs", insert("transform/looped/declined", "the base states malformed, which looped neither gives nor keeps\n", "transform/looped/out/"))
+	beside := "can't read its cells: testdata/script/twice.txtar holds transform/looped, and looped declines the base: the base states malformed, which looped neither gives nor keeps. The archive's declined section sits beside the variant's inputs, so it records no decline: the update of the package that owns looped records it\n    Fix what the message names. No check runs, and an update writes no findings."
+	s.fails(s.normal("tr-checks"), "the corpus check alters "+beside, "the corpus check cells "+beside, "the corpus check unsorted "+beside)
+	s.same("testdata/checks/cells.txt", findings)
+	s.write(twice, unrecorded, "remove the section")
 	// The update records each decline, so the checks read the cells, and
 	// a variant whose decline the archive records has none: its cells'
 	// sections are orphans, which the run fails on until a person deletes

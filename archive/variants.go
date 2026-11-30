@@ -34,8 +34,9 @@ type VariantCase struct {
 	// that lists no path. A VariantCase made otherwise has none.
 	emptyDelete bool
 	// Inputs records that the archive holds the variant's in/ or delete. A
-	// transform's variant without them is one its transform no longer
-	// makes, whose outputs are left.
+	// transform's variant without them is one its transform doesn't make:
+	// the archive holds its declined section, which records why, or the
+	// outputs it left, or both.
 	Inputs bool
 	// About, Properties and Gaps are a hand-written variant's own. A
 	// transform's variant has none of them.

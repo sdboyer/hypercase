@@ -167,6 +167,44 @@ func TestRecognition(t *testing.T) {
 	}
 }
 
+// TestDeclined: a transform's declined section is update-written, so
+// strip removes it with no selection and with its transform's, and leaves
+// it for a column's.
+func TestDeclined(t *testing.T) {
+	t.Parallel()
+	const data = `A1 refers to B1048576, on the sheet's last row.
+-- in/sheet/A1 --
+=B1048576
+-- out/evaluate/outcome --
+rejected
+-- transform/looped/declined --
+the base states dangling, which looped neither gives nor keeps
+-- transform/renamed/declined --
+A1: B1048576 is on the last row, so it can't move down
+`
+	for _, tt := range []struct {
+		sel  Selection
+		want []string
+	}{
+		{Selection{}, []string{"out/evaluate/outcome", "transform/looped/declined", "transform/renamed/declined"}},
+		{Selection{Transform: "looped"}, []string{"transform/looped/declined"}},
+		{Selection{Column: "evaluate"}, []string{"out/evaluate/outcome"}},
+	} {
+		root := corpusRoot(t, map[string]string{"sheet/last-row-ref.txtar": data})
+		p := filepath.Join(root, "testdata", "sheet", "last-row-ref.txtar")
+		r, err := Archive(root, p, tt.sel)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(r.Removed, tt.want) {
+			t.Errorf("Archive with %+v removed %q, not %q", tt.sel, r.Removed, tt.want)
+		}
+		if err := stripped(archive.Parse([]byte(data)), read(t, p), tt.want); err != nil {
+			t.Errorf("Archive with %+v: %v", tt.sel, err)
+		}
+	}
+}
+
 // TestFinalNewline: an archive whose last section has no final newline
 // reads as though it had one, as txtar reads every archive. Stripping it
 // leaves that section's bytes as they read, and writes the archive in

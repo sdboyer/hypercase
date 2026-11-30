@@ -1078,12 +1078,13 @@ The root package's registry, `step05/testdata/hypercase.json`, holds the
 update variable, the corpus root, that the package runs the root-package
 check, that the project supplies `Positions`, the properties it registers,
 and `evaluate`: the type it consumes, `io/fs.FS`, its corpora, its path
-from each, whether it has a probe, its outputs, each with what its `Inputs`
-states, and what it rejects. Step 11 explains `positions` and `inputs`. Its `types` and
-`lifts` stay empty until step 6, as do the `lifts` of `evaluate`'s path,
-and `issueLinks` until step 9. `codes`, whether the project supplies
-`Codes`, stays `false`, `evaluate`'s `classifier` stays `null`, and
-`checks`, the package's corpus checks, stays empty, until step 8:
+from each, whether it has a probe, its outputs, each with what its
+`Inputs` states, and what it rejects. Step 11 explains `positions` and
+`inputs`. Its `types` and `lifts` stay empty until step 6, as do the
+`lifts` of `evaluate`'s path, and `issueLinks` until step 9. `codes`,
+whether the project supplies `Codes`, stays `false`, `evaluate`'s
+`classifier` stays `null`, and `checks`, the package's corpus checks,
+stays empty, until step 8:
 
 <!-- source: walkthrough/sheets/step05/testdata/hypercase.json -->
 ```json
@@ -2283,12 +2284,13 @@ whether each has a probe, and whether the package owns it.
 - The root-package check fails on a transform that a package with tests
   lists in a corpus type and no package owns (step 5's rule for packages
   with no tests), and on one that two own.
-- The package that owns a transform writes its `in/…` and `delete`, and
-  judges them against what the transform makes. When the transform makes
-  the variant, every package's normal run fails it if its committed `in/…`
-  and `delete` make no input view, such as an empty `delete` or one that
-  lists a path twice, and runs none of its cells. Each column's owner
-  writes and judges that column's cells on the variant.
+- The package that owns a transform writes its `in/…` and `delete`, or
+  its `declined`, and judges them against what the transform makes, or
+  against why it declines the base. When the transform makes the variant,
+  every package's normal run fails it if its committed `in/…` and
+  `delete` make no input view, such as an empty `delete` or one that lists
+  a path twice, and runs none of its cells. Each column's owner writes and
+  judges that column's cells on the variant.
 
 **Known gaps in a transform's variant.** A known gap in a cell of a
 transform's variant is a line in the base's `gaps` section that names the
@@ -2826,10 +2828,11 @@ S202
   package uses included, one path from each corpus it runs over, each
   corpus once and in their order, or whose path names the column itself,
   a lift the registry doesn't list or one lift twice, or names a lift for
-  a suite over the raw input view. So does one whose `"inputs"`, for an output or a product
-  file, names no statement of `Inputs`, or one registration refuses there
-  (step 11), and one that lists a corpus check twice, or gives no list of
-  them. The root-package check fails on such a registry too. Where the
+  a suite over the raw input view. So does one whose `"inputs"`, for an
+  output or a product file, names no statement of `Inputs`, or one
+  registration refuses there (step 11), and one that lists a corpus check
+  twice, or gives no list of them. The root-package check fails on such a
+  registry too. Where the
   package has a `_test.go` file, both say to run the update, which writes
   its registry; where it has none, both say to delete the registry, which
   no update writes.
@@ -3041,10 +3044,11 @@ the same outcome.
   `outcome` at a revision whose registries predate `outcome` files, which it
   leaves out unread; a transform's `declined` section at a revision whose
   registries predate format 10, which it leaves out; a transform's variant
-  whose transform no corpus type lists; and a link pattern at `<b>` that is not a regular expression, which
-  links nothing. A `properties` or `gaps` section it can't parse, an
-  `outcome` section it can't parse at a revision of format 5 or later, and a
-  section an archive holds twice, each fail the report.
+  whose transform no corpus type lists; and a link pattern at `<b>` that
+  is not a regular expression, which links nothing. A `properties` or
+  `gaps` section it can't parse, an `outcome` section it can't parse at a
+  revision of format 5 or later, and a section an archive holds twice,
+  each fail the report.
 - hypercase's own CI runs the report over the toy on each pull request, from
   its merge base to its head, once per corpus root, and keeps the pages.
 - Step 11 adds a fifth rank, ranges changed, the input lines beside each
