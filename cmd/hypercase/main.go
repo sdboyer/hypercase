@@ -97,27 +97,35 @@
 // the working tree, as the files on disk hold it, committed or not, or,
 // with -rev, the commit a revision names, read from the repository's
 // object store. It reads what report reads at a revision, through the same
-// loader. The page holds its model as JSON, with its script and style
-// sheet inline, and loads nothing. Its matrix has a row for each input, an
-// archive's base, grouped by corpus, and a column for each test, every
-// lift and suite. Where an input meets a test its corpus reaches is a
-// hypercase: the cases the test ran on the input's siblings, the base, its
-// hand-written variants and its transforms' variants. Each shows how many
-// cases it holds, marked unmet where one contradicts its expectation or
-// panicked, else frozen where a gaps line freezes one, else met; siblings
-// the test's probe skipped are counted apart, as n/a. A sibling that a
-// lift on the test's path rejected is no case of the hypercase. Selecting
-// a hypercase lists its cases, each with its outcome, its expectation and
-// its known gap, and the siblings that aren't among them, and why: cut by
-// a lift, which links to the lift's own hypercase; or never made, by a
-// transform whose gate or probe declined the base. Selecting an input
-// shows its siblings and their outcomes at each lift; a test, what it
-// declares and the tests whose input it makes; a case, its files and the
-// input lines they come from. With -base, the page also shows what changed
-// in each hypercase since that revision: cases added and removed, with
-// why, and cases whose outcome, expectation, known gap, files or inputs
-// file changed. With -json, view writes the model instead: the page's
-// whole input, for a tool to read.
+// loader. The page holds its model as JSON, the files of its cases
+// highlighted, and its script and style sheet inline, and loads nothing.
+// Its matrix has a row for each input, an archive's base, grouped by its
+// corpus's type, and a column for each test, every lift and suite, grouped
+// by the type it consumes, both in lift order, so the tests a type can't
+// reach lie together. Where an input meets a test its corpus reaches is a
+// hypercase: the cases the test ran on the input's variants, its base, its
+// hand-written variants and its perturbations' variants. Each shows how
+// many cases it holds, marked unmet where one contradicts its expectation
+// or panicked, else frozen where a gaps line freezes one, else met;
+// variants the test's probe skipped are counted apart, as n/a. An input's
+// variants and its paths expand into rows below it, and a test's variants
+// into columns beside it, each axis showing how many members it has, and
+// the input's and the test's totals stay. A variant that is no case of a
+// hypercase says why: cut by a lift on the test's path, which points to
+// the lift's cell in its row; skipped by the probe; or a perturbation
+// that declined the base, with the reason the archive records from
+// registry format 10 on. Cells next to each other that hold no case for
+// the same reason show as one. A switch picks what a click on a hypercase
+// does: expand every one of its axes, only those with more than one
+// member, or list its cases. Another shows one variant, such as a
+// perturbation, in every input that has it. Selecting a case shows its
+// files: its input, its error and its outputs, each highlighted, and the
+// input lines each output comes from. With -base, the page also shows
+// what changed in each hypercase since that revision: cases added and
+// removed, with why, cases whose outcome, expectation, known gap, files or
+// inputs file changed, and the variants only that revision has.
+// With -json, view writes the model instead: the page's whole input, for a
+// tool to read.
 //
 // view's -root names the corpus root as report's does, at each revision
 // view reads. view exits 0 when it writes the page or the model, 2 for a

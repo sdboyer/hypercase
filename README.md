@@ -37,9 +37,10 @@ the point.
 - `hypercase strip` removes update-written sections from a corpus root's
   archives, for the next update to write again.
 - `hypercase view` writes one HTML page for one revision of a corpus root:
-  a matrix of its inputs against its tests, each meeting a hypercase that
-  expands into its cases and into why the input's other siblings aren't
-  among them, and, with `-base`, what changed in each since another
+  a matrix of its inputs against its tests, grouped by type, whose rows
+  expand into each input's variants and whose columns expand into each
+  test's, with each case's files and why each variant that is no case
+  isn't, and, with `-base`, what changed in each hypercase since another
   revision.
 
 Each one's reference is the command's package documentation,

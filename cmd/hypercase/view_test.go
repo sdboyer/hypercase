@@ -560,8 +560,8 @@ func TestViewPage(t *testing.T) {
 			if !strings.HasPrefix(page, "<!doctype html>\n") || !strings.HasSuffix(page, "</html>\n") {
 				t.Fatalf("the page is not one HTML document:\n%.300s", page)
 			}
-			if n, m := strings.Count(page, "</script>"), strings.Count(page, "</style>"); n != 2 || m != 1 {
-				t.Errorf("the page ends %d script elements and %d style elements, and holds 2 and 1", n, m)
+			if n, m := strings.Count(page, "</script>"), strings.Count(page, "</style>"); n != 3 || m != 1 {
+				t.Errorf("the page ends %d script elements and %d style elements, and holds 3 and 1", n, m)
 			}
 			lacks(t, "the page", page, " src=", "<link", "@import", "fetch(", "XMLHttpRequest", "<iframe", "<!--")
 			if u := regexp.MustCompile(`url\(\s*['"]?[^#'"\s]`).FindString(page); u != "" {
@@ -631,7 +631,7 @@ func checkElements(t *testing.T, page string) {
 	if len(stack) > 0 {
 		t.Errorf("the page leaves %v open", stack)
 	}
-	for _, id := range []string{"top", "filters", "matrix", "legend", "detail", "model"} {
+	for _, id := range []string{"top", "controls", "matrix", "legend", "detail", "pop", "model", "files"} {
 		if !ids[id] {
 			t.Errorf("the page has no element with the id %s", id)
 		}
