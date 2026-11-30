@@ -836,7 +836,7 @@ share one corpus root.
 
 Each function or command under test is a suite, in a package of its own,
 and the packages share one corpus root. A **probe** decides whether a case
-is for the suite.
+is for the suite: whether the suite can ever apply to it.
 
 Packages over one corpus root share its archives, and each writes only its
 own columns' sections. The package that registers `hypercase.RootPackage()`
@@ -1338,6 +1338,19 @@ or rejects different properties. One suite per command or function under
 test, and one declared output per class of thing it writes. Trade-off:
 outputs that change together are judged together, at the cost of one cell
 failing when any of a suite's outputs changes.
+
+**When to probe**: when the suite can never apply to the case. The matrix
+pairs every suite with every case of its corpus, so some cells have nothing
+to test: a sheet with no formulas gives `format` nothing to print. Never
+skip a case the suite will cover later, or one it should reject. If the code
+under test should err on the case, it is an expected error (step 4): the
+case states a property the suite rejects. If the suite gets the case wrong
+today, it is a known gap (step 4): a `gaps` line freezes the cell and names
+the issue it waits on. Every run judges both: the first must err, and the
+second fails when its files change. A skipped cell runs nothing, so nothing
+checks the code on its case. Trade-off: a skip always means there is
+nothing to test, at the cost of a `gaps` line, and the issue it names, for
+each case a suite gets wrong today, where one probe could skip them all.
 
 ## 6. Corpus types and lifts
 
