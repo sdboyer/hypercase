@@ -290,6 +290,14 @@ func TestParseAny(t *testing.T) {
 	if g, err := ParseAny(now.Marshal()); err != nil || !bytes.Equal(g.Marshal(), now.Marshal()) || len(g.Checks) != 1 || g.Suites[0].Probe == nil || !*g.Suites[0].Probe {
 		t.Errorf("format %d: got %+v, %v", Format, g, err)
 	}
+	// Today's behavior: Marshal writes today's format whatever the
+	// registry holds, so a format 9 registry, which records no probe,
+	// marshals to bytes Parse refuses. Waits on sdboyer/hypercase#96.
+	if g, err := ParseAny([]byte(v9)); err != nil {
+		t.Errorf("format 9: %v", err)
+	} else if _, err := Parse(g.Marshal()); err == nil || !strings.Contains(err.Error(), "the registry doesn't say whether the suite calc has a probe") {
+		t.Errorf("Parse of a format 9 registry, marshaled: got %v, want a refusal of its suite's null probe", err)
+	}
 
 	for _, tt := range []struct{ data, want string }{
 		{strings.Replace(v3, `"goType": "example.com/m.Sheet"}`, `"goType": "example.com/m.Sheet", "transforms": []}`, 1), "it is not a registry: it holds format 3, and types[].transforms, which format 4 added"},
