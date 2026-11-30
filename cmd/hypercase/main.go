@@ -4,7 +4,7 @@
 //
 //	hypercase report [-root dir] [-text] <a> <b>
 //	hypercase strip [-root dir] [-column name] [-transform name] [-frozen]
-//	hypercase view [-root dir] [-rev rev] [-json]
+//	hypercase view [-root dir] [-rev rev] [-base rev] [-json]
 //
 // report compares two git revisions of a corpus root, read from the
 // repository's object store, never the working tree. A cell exists at a
@@ -98,33 +98,35 @@
 // with -rev, the commit a revision names, read from the repository's
 // object store. It reads what report reads at a revision, through the same
 // loader. The page holds its model as JSON, with its script and style
-// sheet inline, and loads nothing. It has three panes. The graph shows the
-// registries' types, each lift as an edge from the type it consumes to the
-// one it gives, each suite on the type it consumes, and each corpus's
-// transforms on its type, each lift, suite and transform marked with the
-// colour of the package that owns it, and each lift and suite with the
-// properties it rejects. The matrix shows each corpus: a row for each
-// case, hand-written variant and transform's variant, and a column for
-// each lift, then each suite, each cell with its outcome, marked where a
-// gaps line marks it, where the case states a property the column rejects,
-// and where the outcome contradicts that, either way, and filtered by
-// outcome, mark, property, transform, case and column. Selecting a cell
-// lights its column's path of lifts from the cell's corpus in the graph.
-// The third pane shows what is selected: a column's declarations and its
-// end states, every outcome its registry says its cells can reach and
-// every one they do reach, each with how many cells reach it; a cell's
-// files, its inputs file and the input lines its ranges point at; or a
-// case, a type, a transform, a property or a package. With -json, view
-// writes the model instead: the page's whole input, for a tool to read.
+// sheet inline, and loads nothing. Its matrix has a row for each input, an
+// archive's base, grouped by corpus, and a column for each test, every
+// lift and suite. Where an input meets a test its corpus reaches is a
+// hypercase: the cases the test ran on the input's siblings, the base, its
+// hand-written variants and its transforms' variants. Each shows how many
+// cases it holds, marked unmet where one contradicts its expectation or
+// panicked, else frozen where a gaps line freezes one, else met; siblings
+// the test's probe skipped are counted apart, as n/a. A sibling that a
+// lift on the test's path rejected is no case of the hypercase. Selecting
+// a hypercase lists its cases, each with its outcome, its expectation and
+// its known gap, and the siblings that aren't among them, and why: cut by
+// a lift, which links to the lift's own hypercase; or never made, by a
+// transform whose gate or probe declined the base. Selecting an input
+// shows its siblings and their outcomes at each lift; a test, what it
+// declares and the tests whose input it makes; a case, its files and the
+// input lines they come from. With -base, the page also shows what changed
+// in each hypercase since that revision: cases added and removed, with
+// why, and cases whose outcome, expectation, known gap, files or inputs
+// file changed. With -json, view writes the model instead: the page's
+// whole input, for a tool to read.
 //
-// view's -root names the corpus root as report's does, at the one revision
+// view's -root names the corpus root as report's does, at each revision
 // view reads. view exits 0 when it writes the page or the model, 2 for a
 // usage error: an unknown flag or an argument; and 1, with the cause on
 // stderr, when it can't build the model: when it runs outside a git
-// repository, -rev names no commit, no registry records the corpus root, a
-// registry is of a format this hypercase doesn't read, or a file it reads
-// can't be read or parsed, as an archive whose outcome file holds no
-// outcome can't.
+// repository, -rev or -base names no commit, no registry records the
+// corpus root at a revision it reads, a registry is of a format this
+// hypercase doesn't read, or a file it reads can't be read or parsed, as
+// an archive whose outcome file holds no outcome can't.
 package main
 
 import (
@@ -135,6 +137,7 @@ import (
 	"os"
 
 	"github.com/sdboyer/hypercase/internal/report"
+	"github.com/sdboyer/hypercase/internal/view"
 	"github.com/sdboyer/hypercase/internal/view/page"
 )
 
@@ -145,7 +148,7 @@ func main() {
 const (
 	reportUsage = `hypercase report [-root dir] [-text] <a> <b>`
 	stripUsage  = `hypercase strip [-root dir] [-column name] [-transform name] [-frozen]`
-	viewUsage   = `hypercase view [-root dir] [-rev rev] [-json]`
+	viewUsage   = `hypercase view [-root dir] [-rev rev] [-base rev] [-json]`
 	usage       = "usage: " + reportUsage + "\n       " + stripUsage + "\n       " + viewUsage
 )
 
@@ -214,6 +217,7 @@ func runView(dir string, env []string, args []string, stdout, stderr io.Writer) 
 	}
 	root := fs.String("root", "", "the corpus root, relative to the current directory")
 	rev := fs.String("rev", "", "the revision to show, instead of the working tree")
+	base := fs.String("base", "", "a revision to compare with: the page then shows what changed since it")
 	asJSON := fs.Bool("json", false, "write the page's model as JSON instead of the page")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -229,6 +233,14 @@ func runView(dir string, env []string, args []string, stdout, stderr io.Writer) 
 	if err != nil {
 		fmt.Fprintf(stderr, "hypercase view: %v\n", err)
 		return 1
+	}
+	if *base != "" {
+		b, err := report.BuildView(report.ViewOptions{Dir: dir, Env: env, Root: *root, Rev: *base})
+		if err != nil {
+			fmt.Fprintf(stderr, "hypercase view: %v\n", err)
+			return 1
+		}
+		m.Changes = view.Compare(b, m)
 	}
 	if *asJSON {
 		_, err = stdout.Write(m.JSON())

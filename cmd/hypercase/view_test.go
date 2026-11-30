@@ -120,6 +120,44 @@ func TestViewWorkingTree(t *testing.T) {
 	}
 }
 
+// TestViewBase: with -base, the model holds what changed in each
+// hypercase since that revision, naming it: an input only the working tree
+// has gives its hypercase a case that appears. Without -base, the model
+// holds no changes, and the page's title names one revision.
+func TestViewBase(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	commit := g.Commit("the toy")
+	g.Write(map[string]string{"step11/testdata/sheet/fresh.txtar": "Not committed.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\naccepted\n"})
+	if m := model(t, g, "step11"); m.Changes != nil {
+		t.Errorf("without -base, the model holds changes: %+v", m.Changes)
+	}
+	m := model(t, g, "step11", "-base", "HEAD")
+	if m.Changes == nil {
+		t.Fatal("with -base, the model holds no changes")
+	}
+	if want := (view.Rev{Name: "HEAD", Commit: commit}); m.Changes.Base != want {
+		t.Errorf("the changes' base is %+v, want %+v", m.Changes.Base, want)
+	}
+	var found *view.MemberChange
+	for _, h := range m.Changes.Hypercases {
+		if h.Archive != "step11/testdata/sheet/fresh.txtar" || h.Test != "calc" {
+			continue
+		}
+		for i := range h.Members {
+			if h.Members[i].Case == "sheet/fresh" {
+				found = &h.Members[i]
+			}
+		}
+	}
+	if found == nil || found.From != view.StandNone || found.To != view.StandCase || found.ToOutcome != "accepted" {
+		t.Errorf("fresh × calc's change is %+v, want sheet/fresh appearing as an accepted case", found)
+	}
+	if page := ok(t, g, "step11", "view", "-base", "HEAD"); !strings.Contains(page, "<title>hypercase view: HEAD to the working tree</title>") {
+		t.Errorf("the page's title doesn't name both revisions:\n%.400s", page)
+	}
+}
+
 // TestViewRoot: the view finds the corpus root as the report does: -root,
 // relative to the current directory, or the one the registry of the
 // package in it records.
@@ -146,11 +184,12 @@ func TestViewRoot(t *testing.T) {
 func TestViewUsage(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
-	const usage = "usage: hypercase view [-root dir] [-rev rev] [-json]"
+	const usage = "usage: hypercase view [-root dir] [-rev rev] [-base rev] [-json]"
 	fails(t, g, "step11", 2, []string{"view", "HEAD"}, "hypercase view takes no arguments, and was given 1; name a revision with -rev.", usage)
 	fails(t, g, "step11", 2, []string{"view", "-nope"}, "flag provided but not defined: -nope", usage)
 	fails(t, g, "step11", 1, []string{"view", "-rev", "nope"}, "hypercase view: nope names no commit in this repository\n")
 	fails(t, g, "step11", 1, []string{"view", "-rev", "--all"}, "hypercase view: --all names no commit in this repository\n")
+	fails(t, g, "step11", 1, []string{"view", "-base", "nope"}, "hypercase view: nope names no commit in this repository\n")
 	if r := hypercase(t, g, "step11", "view", "-h"); r.code != 0 || r.stdout != "" {
 		t.Errorf("view -h: exit %d, stdout %q", r.code, r.stdout)
 	}
@@ -592,7 +631,7 @@ func checkElements(t *testing.T, page string) {
 	if len(stack) > 0 {
 		t.Errorf("the page leaves %v open", stack)
 	}
-	for _, id := range []string{"top", "graph", "filters", "matrix", "detail", "model"} {
+	for _, id := range []string{"top", "filters", "matrix", "legend", "detail", "model"} {
 		if !ids[id] {
 			t.Errorf("the page has no element with the id %s", id)
 		}
