@@ -119,8 +119,8 @@
 // does: expand every one of its axes, only those with more than one
 // member, or list its cases. Another shows one variant, such as a
 // perturbation, in every input that has it. Selecting a case shows its
-// files: its input, its error and its outputs, each highlighted, and the
-// input lines each output comes from. With -base, the page also shows
+// files: its input, its error and its outputs, each highlighted, with
+// the ranges of input lines each output comes from. With -base, the page also shows
 // what changed in each hypercase since that revision: cases added and
 // removed, with why, cases whose outcome, expectation, known gap, files or
 // inputs file changed, and the variants only that revision has.

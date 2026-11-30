@@ -206,10 +206,18 @@
   function cellFor(row, col) {
     const input = row.input;
     const h = input.hypercases[testAt.get(col.test)];
-    if (h.unreached) return { kind: 'unreached', h, key: h.key };
     if (row.kind === 'gone') {
       const m = memberChanges.get(hkey(input.archive, col.test) + '\u0000' + row.gone.case);
+      if (h.unreached && !m) return { kind: 'unreached', h, key: h.key };
       return { kind: 'gone', h, m, key: '' };
+    }
+    if (h.unreached) {
+      // A hypercase the head doesn't reach, whose cases the base had, is
+      // where those cases went.
+      const hk = hkey(input.archive, col.test);
+      const ch = C && S.view === 'changes' && (row.v === null ? changes.get(hk) : memberChanges.get(hk + '\u0000' + input.variants[row.v].case));
+      if (ch) return { kind: 'lost', h, change: ch, key: '' };
+      return { kind: 'unreached', h, key: h.key };
     }
     if (row.kind === 'path') {
       // A path row stands, in each column group, for the group's path at
@@ -223,7 +231,7 @@
       const c = lifts && h.paths && !h.paths.some(p => sameLifts(p.lifts, lifts))
         ? { kind: 'nottaken', h, lifts, key: 'nottaken\u0000' + input.archive + '\u0000' + row.v + '\u0000' + q + '\u0000' + col.g }
         : held(row, col, h);
-      if (n < row.np && row.p >= q) c.key = ['paths', input.archive, row.v, col.g, c.key || col.test + '\u0000' + col.tv].join('\u0000');
+      if (n < row.np && row.p >= Math.max(n, 1) - 1) c.key = ['paths', input.archive, row.v, col.g, q, c.key || col.test + '\u0000' + col.tv].join('\u0000');
       return c;
     }
     return held(row, col, h);
@@ -297,6 +305,13 @@
     switch (c.kind) {
       case 'unreached': return { cls: 'u', body: `<span class="whytext">${why(c, span)}</span>`, title };
       case 'nottaken': return { cls: 'abs st-nottaken', body: `${pathText(c.lifts)}: not a path of ${esc(row.input.corpus)}`, title: title + ': the path is another corpus’s of the type' };
+      case 'lost': {
+        const m = c.change;
+        const body = row.v === null
+          ? `<span class="del">−${tally(m).del}</span> <span class="muted">unreached now</span>`
+          : `<span class="del">−</span> <span class="muted">${esc(STAND[m.from] || m.from)}${m.fromOutcome ? ` <code>${esc(m.fromOutcome)}</code>` : ''}</span>`;
+        return { cls: 'gone changed', body, title: title + `: ${C.base.name} reached this test from the input, and this revision doesn’t` };
+      }
       case 'gone': {
         const m = c.m;
         if (!m) return { cls: 'gone', body: '', title };
@@ -613,12 +628,16 @@
     const out = row.prefix + 'out/' + test + '/';
     const via = row.prefix + 'via/' + test + '/';
     const maps = new Map((cell.inputs || []).map(m => [m.path, m]));
+    const shown = new Set();
+    const lines = m => {
+      if (m.all) return 'all of its input';
+      if (!m.ranges.length) return 'no input line';
+      return m.ranges.map(r => `<code>${esc(r.section)}${r.start ? `:${r.start}-${r.end}` : ''}</code>${r.bad ? ` <span class="muted">(${esc(r.bad)})</span>` : ''}`).join(', ');
+    };
     const from = p => {
+      shown.add(p);
       const m = maps.get(p);
-      if (!m) return '';
-      if (m.all) return '<div class="from">comes from all of its input</div>';
-      if (!m.ranges.length) return '<div class="from">comes from no input line</div>';
-      return '<div class="from">comes from ' + m.ranges.map(r => `<code>${esc(r.section)}${r.start ? `:${r.start}-${r.end}` : ''}</code>${r.bad ? ` <span class="muted">(${esc(r.bad)})</span>` : ''}`).join(', ') + '</div>';
+      return m ? `<div class="from">comes from ${lines(m)}</div>` : '';
     };
     if (cell.files.includes('error.txt')) html += '<h4>Error</h4>' + fileHTML(archive, out + 'error.txt', out + 'error.txt', mark(out + 'error.txt')) + from('error.txt');
     const outputs = cell.files.filter(x => x !== 'error.txt');
@@ -627,6 +646,8 @@
         cell.product.map(x => fileHTML(archive, via + x, via + x, mark(via + x)) + from('via/' + test + '/' + x)).join('');
     }
     if (!cell.files.length && !cell.product.length) html += '<p class="muted">The case wrote no files.</p>';
+    const unmatched = (cell.inputs || []).filter(m => !shown.has(m.path));
+    if (unmatched.length) html += '<h4>Inputs entries for no file</h4>' + unmatched.map(m => `<div class="from"><code>${esc(m.path)}</code> comes from ${lines(m)}</div>`).join('');
     return html;
   }
   function renderPanel() {

@@ -88,8 +88,9 @@ func TestFiles(t *testing.T) {
 }
 
 // TestChromaCSS: the dark style's rules apply under the page's dark theme
-// alone, after a rule that takes every token back to the text's color, so
-// no light rule colors a token the dark style leaves alone; neither style
+// alone, after a rule that takes every token back to the text's color and
+// background, so no light rule colors a token the dark style leaves
+// alone, as the light style's background of an error token; neither style
 // gives a file a background.
 func TestChromaCSS(t *testing.T) {
 	css := chromaCSS()
@@ -99,8 +100,11 @@ func TestChromaCSS(t *testing.T) {
 	}
 	const scope = `:root:not([data-theme="light"]) `
 	lines := strings.Split(strings.TrimSuffix(dark, "}\n"), "\n")
-	if lines[0] != scope+".chroma span { color: inherit; font-weight: inherit; font-style: inherit; }" {
-		t.Errorf("the dark theme starts %q, not by taking tokens back to the text's color", lines[0])
+	if lines[0] != scope+".chroma span { color: inherit; background: none; font-weight: inherit; font-style: inherit; }" {
+		t.Errorf("the dark theme starts %q, not by taking tokens back to the text's color and background", lines[0])
+	}
+	if i := strings.Index(light, ".chroma .err {"); i < 0 || !strings.Contains(strings.SplitN(light[i:], "\n", 2)[0], "background-color") {
+		t.Errorf("the light style no longer gives an error token a background, which the dark theme's first rule takes away:\n%s", light)
 	}
 	for _, l := range lines {
 		if l != "" && !strings.HasPrefix(l, scope) {

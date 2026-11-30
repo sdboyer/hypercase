@@ -4,6 +4,8 @@ import (
 	"maps"
 	"slices"
 	"strings"
+
+	"github.com/sdboyer/hypercase/internal/registry"
 )
 
 // A Matrix is the revision's hypercases, laid out as a page shows them. Its
@@ -434,10 +436,11 @@ func newGraph(m *Model) graph {
 
 // byType reports whether a corpus reaches a test's type through lifts:
 // its type is the test's, or reaches it, or the test consumes the
-// corpus's raw input view.
+// corpus's raw input view, or the raw input view of several corpora,
+// which every corpus has.
 func (g graph) byType(c Corpus, test string) bool {
 	t := g.consumes[test]
-	return t != "" && (g.reaches[c.Type][t] || t == rawID(c.Name))
+	return t != "" && (g.reaches[c.Type][t] || t == rawID(c.Name) || t == registry.RawInput)
 }
 
 // rawID is the ID of the type node of a corpus's raw input view.

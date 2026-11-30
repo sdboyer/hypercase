@@ -4,6 +4,8 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+
+	"github.com/sdboyer/hypercase/internal/registry"
 )
 
 // The archives of the sheets model.
@@ -528,5 +530,32 @@ func TestCompareDeclinedReason(t *testing.T) {
 	if len(got) != 1 || got[0].Case != "sheet/loop/transform/looped" || got[0].From != StandDeclined || got[0].To != StandDeclined ||
 		got[0].FromDeclined != "the base states dangling, which looped neither gives nor keeps" || got[0].ToDeclined != "A1 already refers to itself" {
 		t.Errorf("loop × calc's changes %+v, want looped's declined reason changed", got)
+	}
+}
+
+// TestNewMatrixRawInputSuite: a suite over the raw input view of more than
+// one corpus, whose type is the raw input view itself, is reached by type
+// from every corpus, since each has a raw input view; a corpus it doesn't
+// run over doesn't reach it because it doesn't run there.
+func TestNewMatrixRawInputSuite(t *testing.T) {
+	model := sheets()
+	model.Types = append(model.Types, Type{ID: registry.RawInput})
+	model.Columns = append(model.Columns, Column{Name: "lint", Kind: Suite, Consumes: registry.RawInput, Paths: []Path{{Corpus: "csv", Lifts: []string{}}, {Corpus: "sheet", Lifts: []string{}}}})
+	model.Corpora[0].Columns = append(model.Corpora[0].Columns, "lint")
+	model.Corpora[2].Columns = append(model.Corpora[2].Columns, "lint")
+	m := NewMatrix(model)
+	ci := slices.IndexFunc(m.Columns, func(cg ColumnGroup) bool { return cg.Type == registry.RawInput })
+	if ci < 0 {
+		t.Fatalf("no column group of %s in %+v", registry.RawInput, m.Columns)
+	}
+	for _, g := range m.Rows {
+		if !g.Reach[ci].ByType {
+			t.Errorf("%s doesn't reach %s by type", g.Type, registry.RawInput)
+		}
+	}
+	want := Hypercase{Test: "lint", Unreached: NotRun, Paths: []Path{}, Members: []Member{{Standing: StandUnreached, Key: mergeKey(StandUnreached, NotRun, "grid")}},
+		Key: mergeKey(StandUnreached, NotRun, "grid")}
+	if got := hypercase(t, m, wideA, "lint"); !reflect.DeepEqual(got, want) {
+		t.Errorf("wide × lint:\n got %+v\nwant %+v", got, want)
 	}
 }

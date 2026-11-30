@@ -188,11 +188,12 @@ func chromaCSS() string {
 		}
 	}
 	rules(lightStyle, "")
-	// The dark style leaves some tokens to the text's color, where the
-	// light style's rules would color them for a light background, so the
-	// dark theme first takes every token back to the text's color.
+	// The dark style leaves some tokens to the text's color and
+	// background, where the light style's rules would color them for a
+	// light background, so the dark theme first takes every token back to
+	// the text's.
 	b.WriteString("@media (prefers-color-scheme: dark) {\n")
-	b.WriteString(`:root:not([data-theme="light"]) .chroma span { color: inherit; font-weight: inherit; font-style: inherit; }` + "\n")
+	b.WriteString(`:root:not([data-theme="light"]) .chroma span { color: inherit; background: none; font-weight: inherit; font-style: inherit; }` + "\n")
 	rules(darkStyle, `:root:not([data-theme="light"]) `)
 	b.WriteString("}\n")
 	return b.String()
