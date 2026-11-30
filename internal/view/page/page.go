@@ -11,6 +11,7 @@ package page
 import (
 	_ "embed"
 	"encoding/json"
+	"fmt"
 	"html"
 	"io"
 	"path"
@@ -56,7 +57,11 @@ func Write(w io.Writer, m *view.Model) error {
 	if err != nil {
 		return err
 	}
-	files, err := json.Marshal(Files(m))
+	fs, err := Files(m)
+	if err != nil {
+		return err
+	}
+	files, err := json.Marshal(fs)
 	if err != nil {
 		return err
 	}
@@ -103,8 +108,8 @@ func Write(w io.Writer, m *view.Model) error {
 // each file of a variant's input, under in/, and each file of a cell,
 // under out/<column>/ and via/<lift>/, but its outcome and inputs files,
 // which hold no output. A section that isn't UTF-8, or that the loader
-// dropped, is left out.
-func Files(m *view.Model) map[string]map[string]string {
+// dropped, is left out. A file a lexer fails on is an error, naming it.
+func Files(m *view.Model) (map[string]map[string]string, error) {
 	out := map[string]map[string]string{}
 	for _, a := range m.Archives {
 		secs := map[string]string{}
@@ -112,11 +117,15 @@ func Files(m *view.Model) map[string]map[string]string {
 			if s.Dropped || s.Base64 || !isFile(s.Name) {
 				continue
 			}
-			secs[s.Name] = Highlight(s.Name, s.Data)
+			h, err := Highlight(s.Name, s.Data)
+			if err != nil {
+				return nil, fmt.Errorf("%s, section %s: %w", a.Path, s.Name, err)
+			}
+			secs[s.Name] = h
 		}
 		out[a.Path] = secs
 	}
-	return out
+	return out, nil
 }
 
 // isFile reports whether a section is a file a case shows.
@@ -139,24 +148,31 @@ func isFile(name string) bool {
 
 // Highlight returns a file's HTML, highlighted by chroma's lexer for the
 // extension of the file's name, or as plain text where chroma has none or
-// the name has no extension, with its lines numbered.
-func Highlight(name, data string) string {
+// the name has no extension, with its lines numbered: one for each line
+// feed, as an inputs file's ranges count them. A carriage return is kept,
+// and shows as ␍, since the page's HTML parser would make it a line
+// break. A lexer that errs or panics on the file is an error.
+func Highlight(name, data string) (out string, err error) {
 	lexer := lexers.Get("plaintext")
 	if ext := path.Ext(name); ext != "" {
 		if l := lexers.Match("file" + ext); l != nil {
 			lexer = l
 		}
 	}
-	var b strings.Builder
-	it, err := chroma.Coalesce(lexer).Tokenise(nil, data)
-	if err == nil {
-		err = formatter.Format(&b, styles.Get(lightStyle), it)
-	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("chroma's %s lexer panicked: %v", lexer.Config().Name, r)
+		}
+	}()
+	it, err := chroma.Coalesce(lexer).Tokenise(&chroma.TokeniseOptions{State: "root"}, data)
 	if err != nil {
-		// A lexer that fails on a file leaves it plain.
-		return `<pre class="chroma"><code>` + html.EscapeString(data) + `</code></pre>`
+		return "", fmt.Errorf("chroma's %s lexer: %w", lexer.Config().Name, err)
 	}
-	return b.String()
+	var b strings.Builder
+	if err := formatter.Format(&b, styles.Get(lightStyle), it); err != nil {
+		return "", fmt.Errorf("chroma's %s lexer: %w", lexer.Config().Name, err)
+	}
+	return strings.ReplaceAll(b.String(), "\r", "␍"), nil
 }
 
 // rule matches a rule of chroma's style sheet: its selectors, then its

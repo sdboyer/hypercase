@@ -1,6 +1,7 @@
 package view
 
 import (
+	"encoding/base64"
 	"maps"
 	"slices"
 	"strings"
@@ -32,8 +33,8 @@ type Matrix struct {
 	// ID first.
 	Order []string `json:"order"`
 	// Columns are the column groups: one for each type some test consumes,
-	// in lift order, then one whose Type is "" for the tests no registry
-	// lists.
+	// in lift order, then one whose Type is "" for the tests whose type the
+	// model doesn't know: a column no registry lists, or one two claim.
 	Columns []ColumnGroup `json:"columns"`
 	// Tests are the groups' tests, in their order: every test some corpus
 	// reaches, each once.
@@ -97,9 +98,9 @@ type Input struct {
 	// Variants are the input's variant axis: the base, then its
 	// hand-written variants, in the corpus's row order, then the corpus
 	// type's perturbations, by name, each the variant it made, or the
-	// perturbation's having declined the base. A perturbation's variant
-	// that no corpus type lists, which the loader names a problem, is
-	// among them, by name.
+	// perturbation's having declined the base, or its variant's missing. A
+	// perturbation's variant that no corpus type lists, which the loader
+	// names a problem, is among them, by name.
 	Variants []Variant `json:"variants"`
 	// Hypercases are one for each of the matrix's tests, in its order.
 	Hypercases []Hypercase `json:"hypercases"`
@@ -108,30 +109,32 @@ type Input struct {
 // A Variant is one member of an input's variant axis.
 type Variant struct {
 	// Case is its case's name, as Row.Case gives it, or, for a perturbation
-	// that declined the base, the name its variant would have.
+	// that made no variant, the name its variant would have.
 	Case string `json:"case"`
 	// Kind is Base, HandVariant or TransformVariant, and Name a variant's
 	// name.
 	Kind string `json:"kind"`
 	Name string `json:"name,omitempty"`
-	// Declined is why a perturbation made no variant of the base, or nil
-	// for a variant that exists.
+	// Declined is why a perturbation declined the base, as the archive
+	// records it from registry format 10 on, or nil. Missing records a
+	// perturbation of which the archive holds neither a variant nor a
+	// recorded decline: from format 10, a variant an update has yet to
+	// make, or that a strip removed; before it, one that may have declined
+	// the base, which no archive of those formats records.
 	Declined *Declined `json:"declined,omitempty"`
+	Missing  bool      `json:"missing,omitempty"`
 	// Input is the variant's input view, by path, as a run makes it: the
 	// base's in/ sections with its own laid over them, less each path its
 	// delete section lists. Deleted are the base's paths the view lacks.
-	// Both are empty for a perturbation that declined the base.
+	// Both are empty for a perturbation that made no variant.
 	Input   []InputFile `json:"input"`
 	Deleted []string    `json:"deleted"`
 }
 
 // A Declined perturbation is one that made no variant of a base.
 type Declined struct {
-	// Reason is the line of the archive's transform/<name>/declined
-	// section: the probe's reason, or the property gate's. It is "" where
-	// the archive holds no such section: before registry format 10, which
-	// commits it, or where the transform's owner's run fails on its
-	// absence.
+	// Reason is the text of the archive's transform/<name>/declined
+	// section, trimmed: the probe's reason, or the property gate's.
 	Reason string `json:"reason"`
 }
 
@@ -185,6 +188,9 @@ const (
 	// StandDeclined is a perturbation that declined the base, and so made
 	// no variant.
 	StandDeclined = "declined"
+	// StandMissing is a perturbation whose variant is missing, as
+	// Variant.Missing says.
+	StandMissing = "missing"
 	// StandUnreached is any member of a hypercase whose corpus doesn't
 	// reach its test.
 	StandUnreached = "unreached"
@@ -224,11 +230,12 @@ type Hypercase struct {
 // A Member is one variant's standing in a hypercase.
 type Member struct {
 	// Standing is one of StandCase, StandNA, StandCut, StandNoOutcome,
-	// StandDeclined and StandUnreached.
+	// StandDeclined, StandMissing and StandUnreached.
 	Standing string `json:"standing"`
 	// Reason is the lift that cut the variant, the reason the test's probe
-	// skipped it, or the reason the perturbation declined the base, as its
-	// Declined gives it.
+	// skipped it, the reason the perturbation declined the base, as its
+	// Declined gives it, or, for a variant with no outcome, the text of the
+	// gaps line that marks the cell, if one does.
 	Reason string `json:"reason,omitempty"`
 	// Key is the member's merge key: cells of a page that are next to each
 	// other and have the same key show as one. A case has none, so every
@@ -283,16 +290,7 @@ func NewMatrix(m *Model) *Matrix {
 	for _, c := range m.Columns {
 		cols[c.Name] = c
 	}
-	sections := map[string]map[string]Section{}
-	for _, a := range m.Archives {
-		s := map[string]Section{}
-		for _, sec := range a.Sections {
-			if !sec.Dropped {
-				s[sec.Name] = sec
-			}
-		}
-		sections[a.Path] = s
-	}
+	sections := sectionsOf(m)
 	corporaOf := map[string][]Corpus{}
 	for _, c := range m.Corpora {
 		corporaOf[c.Type] = append(corporaOf[c.Type], c)
@@ -310,7 +308,7 @@ func NewMatrix(m *Model) *Matrix {
 			rg.Reach = append(rg.Reach, reach(g, cs, cg, cols))
 		}
 		for _, c := range cs {
-			rg.Inputs = append(rg.Inputs, newInputs(g, c, mx.Tests, cols, sections)...)
+			rg.Inputs = append(rg.Inputs, newInputs(g, m.Format, c, mx.Tests, cols, sections)...)
 		}
 		mx.Rows = append(mx.Rows, rg)
 	}
@@ -334,7 +332,7 @@ func testRank(c Column, at map[string]int) int {
 type graph struct {
 	order []string
 	// consumes is each column's type: a suite's, the type a lift goes from,
-	// or "" for a column no registry lists.
+	// or "" for a column no registry lists, or that two claim.
 	consumes map[string]string
 	// reaches holds, for each type, the types it reaches through lifts, its
 	// own among them.
@@ -361,7 +359,8 @@ func newGraph(m *Model) graph {
 		}
 	}
 	// The order walks lifts, and from a corpus's raw input view to its
-	// corpus type, which no lift does, so the view comes just before it.
+	// corpus type, which no lift does, so the view comes before it; then
+	// each view moves to just before its type.
 	next := map[string][]string{}
 	into := map[string]bool{}
 	for from, tos := range lifts {
@@ -414,8 +413,24 @@ func newGraph(m *Model) graph {
 			roots = append(roots, id)
 		}
 	}
-	g.order = append([]string{}, from(roots)...)
-	g.order = append(g.order, from(ids)...)
+	order := append(from(roots), from(ids)...)
+	// A raw input view has no successor but its corpus type, so moving it
+	// to just before the type keeps the order topological.
+	rawOf := map[string][]string{}
+	moved := map[string]bool{}
+	for _, t := range m.Types {
+		if to := typeOf[t.Corpus]; t.Raw && known[to] {
+			rawOf[to] = append(rawOf[to], t.ID)
+			moved[t.ID] = true
+		}
+	}
+	for _, id := range order {
+		if !moved[id] {
+			slices.Sort(rawOf[id])
+			g.order = append(g.order, rawOf[id]...)
+			g.order = append(g.order, id)
+		}
+	}
 
 	for _, id := range ids {
 		r := map[string]bool{}
@@ -478,7 +493,7 @@ func reach(g graph, corpora []Corpus, cg ColumnGroup, cols map[string]Column) Re
 
 // newInputs returns a corpus's inputs, one for each archive, in the order
 // of its rows.
-func newInputs(g graph, corpus Corpus, tests []string, cols map[string]Column, sections map[string]map[string]Section) []Input {
+func newInputs(g graph, format int, corpus Corpus, tests []string, cols map[string]Column, sections map[string]map[string]Section) []Input {
 	byArchive := map[string][]Row{}
 	var order []string
 	for _, r := range corpus.Rows {
@@ -489,12 +504,12 @@ func newInputs(g graph, corpus Corpus, tests []string, cols map[string]Column, s
 	}
 	var out []Input
 	for _, a := range order {
-		out = append(out, newInput(g, corpus, byArchive[a], tests, cols, sections[a]))
+		out = append(out, newInput(g, format, corpus, byArchive[a], tests, cols, sections[a]))
 	}
 	return out
 }
 
-func newInput(g graph, corpus Corpus, rows []Row, tests []string, cols map[string]Column, secs map[string]Section) Input {
+func newInput(g graph, format int, corpus Corpus, rows []Row, tests []string, cols map[string]Column, secs map[string]Section) Input {
 	in := Input{Corpus: corpus.Name, Archive: rows[0].Archive, Name: archiveName(rows[0].Archive), Variants: []Variant{}, Hypercases: []Hypercase{}}
 	var base *Row
 	made := map[string]*Row{}
@@ -507,7 +522,7 @@ func newInput(g graph, corpus Corpus, rows []Row, tests []string, cols map[strin
 		}
 	}
 	// vrows are the rows of the variants, in the order of Variants: nil for
-	// a perturbation that declined the base.
+	// a perturbation that made no variant.
 	var vrows []*Row
 	add := func(r *Row) {
 		in.Variants = append(in.Variants, newVariant(r, secs))
@@ -533,11 +548,13 @@ func newInput(g graph, corpus Corpus, rows []Row, tests []string, cols map[strin
 		if base == nil {
 			continue
 		}
-		in.Variants = append(in.Variants, Variant{
-			Case: base.Case + "/" + TransformVariant + "/" + name, Kind: TransformVariant, Name: name,
-			Declined: &Declined{Reason: strings.TrimSpace(secs[TransformVariant+"/"+name+"/declined"].Data)},
-			Input:    []InputFile{}, Deleted: []string{},
-		})
+		v := Variant{Case: base.Case + "/" + TransformVariant + "/" + name, Kind: TransformVariant, Name: name, Input: []InputFile{}, Deleted: []string{}}
+		if d, ok := secs[TransformVariant+"/"+name+"/declined"]; ok && format >= registry.DeclinedFormat {
+			v.Declined = &Declined{Reason: strings.TrimSpace(sectionText(d))}
+		} else {
+			v.Missing = true
+		}
+		in.Variants = append(in.Variants, v)
 		vrows = append(vrows, nil)
 	}
 	for _, t := range tests {
@@ -564,7 +581,7 @@ func newVariant(r *Row, secs map[string]Section) Variant {
 				files[p] = name
 			}
 		}
-		if d := secs[r.Prefix+"delete"].Data; d != "" {
+		if d := sectionText(secs[r.Prefix+"delete"]); d != "" {
 			for _, line := range strings.Split(strings.TrimSuffix(d, "\n"), "\n") {
 				delete(files, line)
 			}
@@ -579,6 +596,20 @@ func newVariant(r *Row, secs map[string]Section) Variant {
 		}
 	}
 	return v
+}
+
+// sectionText is a section's text: its bytes, decoded where the model
+// holds them as base64 for not being UTF-8, with each byte that isn't
+// UTF-8 shown as U+FFFD.
+func sectionText(s Section) string {
+	if !s.Base64 {
+		return s.Data
+	}
+	b, err := base64.StdEncoding.DecodeString(s.Data)
+	if err != nil {
+		panic("view: a section's base64 doesn't decode: " + err.Error()) // the loader writes it
+	}
+	return strings.ToValidUTF8(string(b), "\uFFFD")
 }
 
 // archiveName is an archive's name: its path's last element, less .txtar.
@@ -615,7 +646,11 @@ func newHypercase(g graph, corpus Corpus, in Input, vrows []*Row, test string, c
 	for i, v := range in.Variants {
 		r := vrows[i]
 		if r == nil {
-			h.Members = append(h.Members, Member{Standing: StandDeclined, Reason: v.Declined.Reason, Key: mergeKey(StandDeclined, v.Declined.Reason, in.Archive)})
+			if v.Declined != nil {
+				h.Members = append(h.Members, Member{Standing: StandDeclined, Reason: v.Declined.Reason, Key: mergeKey(StandDeclined, v.Declined.Reason, in.Archive)})
+			} else {
+				h.Members = append(h.Members, Member{Standing: StandMissing, Key: mergeKey(StandMissing, in.Archive)})
+			}
 			continue
 		}
 		exist++
@@ -623,7 +658,8 @@ func newHypercase(g graph, corpus Corpus, in Input, vrows []*Row, test string, c
 		cell, ok := cellAt(*r, test)
 		switch {
 		case !ok || !cell.Present:
-			mb = Member{Standing: StandNoOutcome, Key: mergeKey(StandNoOutcome, in.Archive)}
+			gap := plainText(cell.Gap)
+			mb = Member{Standing: StandNoOutcome, Reason: gap, Key: mergeKey(StandNoOutcome, gap, in.Archive)}
 		case cell.State == "blocked":
 			mb = Member{Standing: StandCut, Reason: cell.Detail, Key: mergeKey(StandCut, cell.Detail, in.Archive)}
 		case cell.State == "skipped":

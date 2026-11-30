@@ -1,11 +1,15 @@
 package page
 
 import (
+	"errors"
 	"reflect"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/alecthomas/chroma/v2"
+	"github.com/alecthomas/chroma/v2/lexers"
 
 	"github.com/sdboyer/hypercase/internal/view"
 )
@@ -24,7 +28,10 @@ func TestHighlight(t *testing.T) {
 		{"out/calc/values.json", "{\"A1\": 1}\n", `<span class="nt">&#34;A1&#34;</span>`},
 		{"in/sheet/style.yaml", "A1: bold\n", `<span class="nt">A1</span>`},
 	} {
-		got := Highlight(tt.name, tt.data)
+		got, err := Highlight(tt.name, tt.data)
+		if err != nil {
+			t.Fatalf("%s: %v", tt.name, err)
+		}
 		if !strings.Contains(got, tt.token) {
 			t.Errorf("%s isn't highlighted as its extension says, with %s:\n%s", tt.name, tt.token, got)
 		}
@@ -33,7 +40,10 @@ func TestHighlight(t *testing.T) {
 		}
 	}
 	for _, name := range []string{"in/sheet/A1", "out/calc/stdout.zzz", "out/calc/error.txt"} {
-		got := Highlight(name, "package <x> & y: 1\n")
+		got, err := Highlight(name, "package <x> & y: 1\n")
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
 		for _, m := range regexp.MustCompile(`class="([^"]*)"`).FindAllStringSubmatch(got, -1) {
 			if !slices.Contains([]string{"chroma", "line", "ln", "cl"}, m[1]) {
 				t.Errorf("%s has a token of class %s, where it should be plain text:\n%s", name, m[1], got)
@@ -41,6 +51,61 @@ func TestHighlight(t *testing.T) {
 		}
 		if !strings.Contains(got, "package &lt;x&gt; &amp; y: 1") {
 			t.Errorf("%s's text isn't escaped as plain text:\n%s", name, got)
+		}
+	}
+}
+
+// TestHighlightCR: a file's lines are numbered by its line feeds, as an
+// inputs file's ranges count them, so a carriage return, alone or before a
+// line feed, starts no line, and shows as ␍.
+func TestHighlightCR(t *testing.T) {
+	got, err := Highlight("in/sheet/x.csv", "a,b\r\nc\rd\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(got, `<span class="ln">`); n != 2 {
+		t.Errorf("%d numbered lines, want 2:\n%s", n, got)
+	}
+	if strings.Contains(got, "\r") || strings.Count(got, "␍") != 2 {
+		t.Errorf("the carriage returns don't each show as ␍:\n%q", got)
+	}
+}
+
+// A badLexer fails on every file of its extension: by panicking, or by
+// returning an error.
+type badLexer struct {
+	ext    string
+	panics bool
+}
+
+func (l badLexer) Config() *chroma.Config {
+	return &chroma.Config{Name: "bad" + l.ext, Filenames: []string{"*." + l.ext}}
+}
+
+func (l badLexer) Tokenise(*chroma.TokeniseOptions, string) (chroma.Iterator, error) {
+	if l.panics {
+		panic("a lexer's bug")
+	}
+	return nil, errors.New("a lexer's error")
+}
+func (l badLexer) SetRegistry(*chroma.LexerRegistry) chroma.Lexer { return l }
+func (l badLexer) SetAnalyser(func(string) float32) chroma.Lexer  { return l }
+func (badLexer) AnalyseText(string) float32                       { return 0 }
+
+var _, _ = lexers.Register(badLexer{"hcpanic", true}), lexers.Register(badLexer{"hcerror", false})
+
+// TestHighlightFails: a file whose lexer panics or errs is an error that
+// names the lexer, and, from Files, the archive and the section, not a
+// file shown some other way.
+func TestHighlightFails(t *testing.T) {
+	for _, ext := range []string{"hcpanic", "hcerror"} {
+		name := "out/calc/x." + ext
+		if _, err := Highlight(name, "a\n"); err == nil || !strings.Contains(err.Error(), "bad"+ext) {
+			t.Errorf("%s: %v, want an error naming its lexer", name, err)
+		}
+		_, err := Files(&view.Model{Archives: []view.Archive{{Path: "testdata/sheet/a.txtar", Sections: []view.Section{{Name: name, Data: "a\n"}}}}})
+		if err == nil || !strings.Contains(err.Error(), "testdata/sheet/a.txtar, section "+name) {
+			t.Errorf("Files with %s: %v, want an error naming the archive and the section", name, err)
 		}
 	}
 }
@@ -70,7 +135,10 @@ func TestFiles(t *testing.T) {
 		{Name: "out/calc/data.bin", Data: "AAEC", Base64: true},
 		{Name: "out/calc/dropped.txt", Data: "x\n", Dropped: true},
 	}
-	files := Files(&view.Model{Archives: []view.Archive{{Path: "testdata/sheet/a.txtar", Sections: sections}}})
+	files, err := Files(&view.Model{Archives: []view.Archive{{Path: "testdata/sheet/a.txtar", Sections: sections}}})
+	if err != nil {
+		t.Fatal(err)
+	}
 	var got []string
 	for _, s := range sections {
 		if _, ok := files["testdata/sheet/a.txtar"][s.Name]; ok {

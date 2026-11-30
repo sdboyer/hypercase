@@ -25,8 +25,10 @@ const (
 // perturbations: looped, which gives circular and keeps nothing; renamed,
 // which keeps circular; and spill, which keeps dangling. divide has a
 // hand-written variant, broken, and looped's variant; renamed declined it,
-// as its declined section says, and spill declined it with no section.
-// loop has only its base, and empty's base is malformed, so parse cuts it.
+// as its declined section says, and spill's variant is missing: neither it
+// nor a declined section is there. loop has only its base, and looped
+// declined it. empty's base is malformed, so parse cuts it, and looped
+// and renamed declined it for one reason.
 // The grid corpus's wide has a gaps line on an evaluate cell that doesn't
 // exist.
 func sheets() *Model {
@@ -125,6 +127,10 @@ func sheets() *Model {
 			{Path: loopA, Sections: []Section{
 				{Name: "in/sheet/A1", Data: "=A1\n"},
 				{Name: "transform/looped/declined", Data: "the base states dangling, which looped neither gives nor keeps\n"},
+			}},
+			{Path: emptyA, Sections: []Section{
+				{Name: "transform/looped/declined", Data: "the sheet has no cells\n"},
+				{Name: "transform/renamed/declined", Data: "the sheet has no cells\n"},
 			}},
 		},
 	}
@@ -282,9 +288,9 @@ func TestNewMatrixNoPaths(t *testing.T) {
 
 // TestNewMatrixVariants: an input's variant axis is its base, its
 // hand-written variants, then every perturbation of its type, by name,
-// made or declined, with the reason its declined section gives, or none
-// where it has no section; each variant's input view is the base's with
-// its own in/ laid over it and its delete applied.
+// made, declined with the reason its declined section gives, or missing
+// where the archive has neither; each variant's input view is the base's
+// with its own in/ laid over it and its delete applied.
 func TestNewMatrixVariants(t *testing.T) {
 	m := NewMatrix(sheets())
 	divide := input(t, m, divideA)
@@ -294,7 +300,7 @@ func TestNewMatrixVariants(t *testing.T) {
 		{Case: "sheet/divide/variant/broken", Kind: HandVariant, Name: "broken", Input: append(slices.Clone(base), InputFile{Path: "sheet/C1", Section: "variant/broken/in/sheet/C1"}), Deleted: []string{}},
 		{Case: "sheet/divide/transform/looped", Kind: TransformVariant, Name: "looped", Input: []InputFile{{Path: "sheet/A1", Section: "transform/looped/in/sheet/A1"}}, Deleted: []string{"sheet/B1"}},
 		{Case: "sheet/divide/transform/renamed", Kind: TransformVariant, Name: "renamed", Declined: &Declined{Reason: "A1048576 is on the last row, so it can't move down"}, Input: []InputFile{}, Deleted: []string{}},
-		{Case: "sheet/divide/transform/spill", Kind: TransformVariant, Name: "spill", Declined: &Declined{}, Input: []InputFile{}, Deleted: []string{}},
+		{Case: "sheet/divide/transform/spill", Kind: TransformVariant, Name: "spill", Missing: true, Input: []InputFile{}, Deleted: []string{}},
 	}
 	if !reflect.DeepEqual(divide.Variants, want) {
 		t.Errorf("divide's variants\n got %+v\nwant %+v", divide.Variants, want)
@@ -302,13 +308,16 @@ func TestNewMatrixVariants(t *testing.T) {
 	var loop []string
 	for _, v := range input(t, m, loopA).Variants {
 		reason := ""
-		if v.Declined != nil {
+		switch {
+		case v.Declined != nil:
 			reason = "declined: " + v.Declined.Reason
+		case v.Missing:
+			reason = "missing"
 		}
 		loop = append(loop, v.Case+" "+reason)
 	}
 	wantLoop := []string{"sheet/loop ", "sheet/loop/transform/looped declined: the base states dangling, which looped neither gives nor keeps",
-		"sheet/loop/transform/renamed declined: ", "sheet/loop/transform/spill declined: "}
+		"sheet/loop/transform/renamed missing", "sheet/loop/transform/spill missing"}
 	if !reflect.DeepEqual(loop, wantLoop) {
 		t.Errorf("loop's variants %q, want %q", loop, wantLoop)
 	}
@@ -318,15 +327,17 @@ func TestNewMatrixVariants(t *testing.T) {
 // of its input: a case, or why it is none, cut by a lift, skipped by the
 // probe, declined, with no outcome, or unreached, by type or because the
 // test doesn't run over the corpus; with the cases counted and marked, and
-// the n/a counted apart; and each with a key of its standing and reason,
-// so two perturbations that declined the base for one reason share one.
+// the n/a counted apart; a variant with no outcome with the text of the
+// gaps line that marks it; and each with a key of its standing and
+// reason, so two perturbations that declined the base for one reason share
+// one; a panicked case marks its hypercase unmet.
 func TestNewMatrixHypercases(t *testing.T) {
 	m := NewMatrix(sheets())
-	const renamed, spill = "A1048576 is on the last row, so it can't move down", ""
+	const renamed = "A1048576 is on the last row, so it can't move down"
 	declinedAt := func(archive string) []Member {
 		return []Member{
 			{Standing: StandDeclined, Reason: renamed, Key: mergeKey(StandDeclined, renamed, archive)},
-			{Standing: StandDeclined, Reason: spill, Key: mergeKey(StandDeclined, spill, archive)},
+			{Standing: StandMissing, Key: mergeKey(StandMissing, archive)},
 		}
 	}
 	unreached := func(why, about string, n int) []Member {
@@ -354,19 +365,26 @@ func TestNewMatrixHypercases(t *testing.T) {
 		{loopA, "calc", Hypercase{Test: "calc", Paths: sheetPath(),
 			Members: []Member{{Standing: StandCase},
 				{Standing: StandDeclined, Reason: "the base states dangling, which looped neither gives nor keeps", Key: mergeKey(StandDeclined, "the base states dangling, which looped neither gives nor keeps", loopA)},
-				{Standing: StandDeclined, Key: mergeKey(StandDeclined, "", loopA)},
-				{Standing: StandDeclined, Key: mergeKey(StandDeclined, "", loopA)}},
+				{Standing: StandMissing, Key: mergeKey(StandMissing, loopA)},
+				{Standing: StandMissing, Key: mergeKey(StandMissing, loopA)}},
+			Cases: 1, Mark: MarkUnmet, Unmet: 1}},
+		{loopA, "format", Hypercase{Test: "format", Paths: sheetPath("parse"),
+			Members: []Member{{Standing: StandCase},
+				{Standing: StandDeclined, Reason: "the base states dangling, which looped neither gives nor keeps", Key: mergeKey(StandDeclined, "the base states dangling, which looped neither gives nor keeps", loopA)},
+				{Standing: StandMissing, Key: mergeKey(StandMissing, loopA)},
+				{Standing: StandMissing, Key: mergeKey(StandMissing, loopA)}},
 			Cases: 1, Mark: MarkUnmet, Unmet: 1}},
 		{emptyA, "evaluate", Hypercase{Test: "evaluate", Paths: sheetPath("resolve", "parse"),
 			Members: []Member{{Standing: StandCut, Reason: "parse", Key: mergeKey(StandCut, "parse", emptyA)},
-				{Standing: StandDeclined, Key: mergeKey(StandDeclined, "", emptyA)},
-				{Standing: StandDeclined, Key: mergeKey(StandDeclined, "", emptyA)},
-				{Standing: StandDeclined, Key: mergeKey(StandDeclined, "", emptyA)}},
+				{Standing: StandDeclined, Reason: "the sheet has no cells", Key: mergeKey(StandDeclined, "the sheet has no cells", emptyA)},
+				{Standing: StandDeclined, Reason: "the sheet has no cells", Key: mergeKey(StandDeclined, "the sheet has no cells", emptyA)},
+				{Standing: StandMissing, Key: mergeKey(StandMissing, emptyA)}},
 			Key: mergeKey(StandCut, "parse", emptyA)}},
 		{pricesA, "format", Hypercase{Test: "format", Unreached: NotRun, Paths: []Path{}, Members: unreached(NotRun, "csv", 1), Key: mergeKey(StandUnreached, NotRun, "csv")}},
 		{pricesA, "count", Hypercase{Test: "count", Unreached: ByType, Paths: []Path{}, Members: unreached(ByType, "CSV", 1), Key: mergeKey(StandUnreached, ByType, "CSV")}},
 		{wideA, "evaluate", Hypercase{Test: "evaluate", Paths: []Path{{Corpus: "grid", Lifts: []string{"gridparse"}}},
-			Members: []Member{{Standing: StandNoOutcome, Key: mergeKey(StandNoOutcome, wideA)}}, Key: mergeKey(StandNoOutcome, wideA)}},
+			Members: []Member{{Standing: StandNoOutcome, Reason: "evaluate should run on wide (#4)", Key: mergeKey(StandNoOutcome, "evaluate should run on wide (#4)", wideA)}},
+			Key:     mergeKey(StandNoOutcome, "evaluate should run on wide (#4)", wideA)}},
 	} {
 		if got := hypercase(t, m, tt.archive, tt.test); !reflect.DeepEqual(got, tt.want) {
 			t.Errorf("%s × %s:\n got %+v\nwant %+v", tt.archive, tt.test, got, tt.want)
@@ -577,5 +595,82 @@ func TestCompareGoneDeclined(t *testing.T) {
 	}
 	if want := []GoneVariant{{Archive: divideA, Case: "sheet/divide/transform/spill", Kind: TransformVariant, Name: "spill"}}; !reflect.DeepEqual(gone, want) {
 		t.Errorf("divide's gone variants %+v, want %+v", gone, want)
+	}
+}
+
+// TestNewMatrixDeclinedFormat: before registry format 10 no archive
+// records a decline, so a declined section there, which the loader names
+// a problem, gives no reason: the perturbation's variant is missing.
+func TestNewMatrixDeclinedFormat(t *testing.T) {
+	model := sheets()
+	model.Format = 9
+	renamed := input(t, NewMatrix(model), divideA).Variants[3]
+	if renamed.Declined != nil || !renamed.Missing {
+		t.Errorf("renamed at format 9: %+v, want missing, with no reason", renamed)
+	}
+}
+
+// TestNewMatrixDeclinedNotUTF8: a declined reason that isn't UTF-8, which
+// the model holds as base64, is its text, each byte that isn't UTF-8 shown
+// as U+FFFD.
+func TestNewMatrixDeclinedNotUTF8(t *testing.T) {
+	model := sheets()
+	for i, s := range model.Archives[0].Sections {
+		if s.Name == "transform/renamed/declined" {
+			model.Archives[0].Sections[i] = Section{Name: s.Name, Data: "bWFnaWMgiVBORwo=", Base64: true} // "magic \x89PNG\n"
+		}
+	}
+	if got := input(t, NewMatrix(model), divideA).Variants[3].Declined; got == nil || got.Reason != "magic �PNG" {
+		t.Errorf("renamed's decline %+v, want the reason magic �PNG", got)
+	}
+}
+
+// TestNewMatrixOrderRaw: a corpus's raw input view comes just before its
+// corpus type, even where a type no lift reaches sorts after the view and
+// reaches the corpus type through lifts.
+func TestNewMatrixOrderRaw(t *testing.T) {
+	m := &Model{
+		Types: []Type{{ID: "x.CSV", Corpus: "csv"}, {ID: "x.Sheet", Corpus: "sheet"}, {ID: "raw:sheet", Corpus: "sheet", Raw: true}},
+		Columns: []Column{
+			{Name: "import", Kind: Lift, From: "x.CSV", To: "x.Sheet"},
+			{Name: "lint", Kind: Suite, Consumes: "raw:sheet"},
+		},
+		Corpora: []Corpus{{Name: "csv", Type: "x.CSV"}, {Name: "sheet", Type: "x.Sheet"}},
+	}
+	if got, want := NewMatrix(m).Order, []string{"x.CSV", "raw:sheet", "x.Sheet"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("lift order %v, want %v", got, want)
+	}
+}
+
+// TestCompareGaps: a gaps line whose text changed is a member change, on a
+// cell that exists and on one it marks that doesn't.
+func TestCompareGaps(t *testing.T) {
+	head := sheets()
+	head.Corpora[2].Rows[2].Cells[1].Gap = Text{{Text: "resolve misses the cycle (#10)"}}
+	head.Corpora[1].Rows[0].Cells[2].Gap = Text{{Text: "evaluate should run on wide (#5)"}}
+	got := map[string]MemberChange{}
+	for _, h := range Compare(sheets(), head).Hypercases {
+		for _, m := range h.Members {
+			got[m.Case+" "+h.Test] = m
+		}
+	}
+	for k, want := range map[string][2]string{
+		"sheet/divide/transform/looped resolve": {"resolve misses the cycle (#9)", "resolve misses the cycle (#10)"},
+		"grid/wide evaluate":                    {"evaluate should run on wide (#4)", "evaluate should run on wide (#5)"},
+	} {
+		if m, ok := got[k]; !ok || !m.Gap || m.FromGap != want[0] || m.ToGap != want[1] {
+			t.Errorf("%s: %+v, want its known gap changed from %q to %q", k, m, want[0], want[1])
+		}
+	}
+}
+
+// TestCompareDeclinedFormat: against a base from before registry format
+// 10, which records no decline, a perturbation the head records as
+// declined is no change, and neither is its reason.
+func TestCompareDeclinedFormat(t *testing.T) {
+	base := sheets()
+	base.Format = 9
+	if ch := Compare(base, sheets()); len(ch.Hypercases)+len(ch.Gone) != 0 {
+		t.Errorf("format 9 to 10, with no other change, changes %+v", ch)
 	}
 }

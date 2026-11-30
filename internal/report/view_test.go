@@ -12,7 +12,8 @@ import (
 
 // endStateColumns are columns of each kind a model holds: declared, as a
 // suite or a lift, with or without error.txt among its outputs, with paths
-// that hold lifts, paths that hold none, or none recorded; claimed by two
+// that hold lifts, paths that hold none, or none recorded, and, for a
+// suite, with a probe, without one, or with none recorded; claimed by two
 // registries; and named only by cells.
 func endStateColumns() []view.Column {
 	var cols []view.Column
@@ -22,7 +23,13 @@ func endStateColumns() []view.Column {
 	}{{view.Suite, false}, {view.Lift, false}, {view.Suite, true}, {"", false}} {
 		for _, outputs := range [][]view.Output{nil, {{Pattern: "error.txt"}}, {{Pattern: "*.txt"}}, {{Pattern: "values.txt"}}} {
 			for _, paths := range [][]view.Path{nil, {{Corpus: "a", Lifts: []string{}}}, {{Corpus: "a", Lifts: []string{"r", "q", "p"}}, {Corpus: "b", Lifts: []string{"p"}}}} {
-				cols = append(cols, view.Column{Name: "c", Kind: kind.kind, Conflict: kind.conflict, Outputs: outputs, Paths: paths})
+				probes := []*bool{nil}
+				if kind.kind == view.Suite && !kind.conflict {
+					probes = append(probes, new(true), new(false))
+				}
+				for _, probe := range probes {
+					cols = append(cols, view.Column{Name: "c", Kind: kind.kind, Conflict: kind.conflict, Outputs: outputs, Paths: paths, Probe: probe})
+				}
 			}
 		}
 	}
@@ -88,8 +95,12 @@ func TestEndStatesGenerated(t *testing.T) {
 			for _, l := range onPaths {
 				m[key(view.EndState{State: archive.Blocked, Lift: l})] = view.Possible
 			}
-			if c.Kind == view.Suite {
+			switch {
+			case c.Kind != view.Suite:
+			case c.Probe == nil:
 				m[key(view.EndState{State: archive.Skipped})] = view.Unrecorded
+			case *c.Probe:
+				m[key(view.EndState{State: archive.Skipped})] = view.Possible
 			}
 			return m
 		}

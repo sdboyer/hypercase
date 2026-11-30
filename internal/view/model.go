@@ -2,7 +2,8 @@
 // root, as its registries and archives commit it, in a form that any page
 // or tool can read without the report's loader. The report package builds
 // a Model, and package page renders one as a static page; a Model's JSON
-// is the whole of what the page reads.
+// is the whole of what the page reads, but the highlighting of its
+// sections, which package page derives from it.
 //
 // Every field is derived from registries and cells: one revision's, and,
 // for Changes, a base revision's as well. Nothing in a Model is written by
@@ -233,10 +234,12 @@ type Classifier struct {
 const (
 	// Possible is a state the registries say a cell can reach: accepted
 	// and panicked always; rejected for a column that declares error.txt;
-	// blocked by each lift on its paths.
+	// blocked by each lift on its paths; skipped for a suite whose registry
+	// records a probe.
 	Possible = "possible"
 	// Unrecorded is a state the registries don't say whether a cell can
-	// reach: skipped, for a suite, whose probe no registry records.
+	// reach: skipped, for a suite whose registry doesn't record whether it
+	// has a probe, before registry format 10.
 	Unrecorded = "unrecorded"
 	// Reached is a state known only because some cell reaches it: a
 	// rejected cell's code, since no registry lists the codes a column can

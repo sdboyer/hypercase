@@ -656,8 +656,9 @@ const errorFile = "error.txt"
 // panicked, by any cell; rejected, where it declares error.txt, since a
 // cell that errs with none declared fails, and no update writes it, and
 // with each set of codes some cell reaches, since no registry lists the
-// codes; blocked by each lift on its paths; and, for a suite, skipped,
-// whose probe no registry records. A state a cell reaches that the
+// codes; blocked by each lift on its paths; and, for a suite, skipped
+// where its registry records a probe, or unrecorded where it doesn't say,
+// before registry format 10. A state a cell reaches that the
 // registry says none can is unpredicted. A column that no registry
 // declares, or that two claim, predicts nothing, and each state a cell of
 // it reaches is reached.
@@ -720,8 +721,12 @@ func endStates(c *view.Column, cells []view.Cell, codes bool) []view.EndState {
 				return cell.State == archive.Blocked && cell.Detail == l
 			})
 		}
-		if c.Kind == view.Suite {
-			add(view.EndState{State: archive.Skipped, Basis: view.Unrecorded}, state(archive.Skipped))
+		if c.Kind == view.Suite && (c.Probe == nil || *c.Probe) {
+			basis := view.Possible
+			if c.Probe == nil {
+				basis = view.Unrecorded
+			}
+			add(view.EndState{State: archive.Skipped, Basis: basis}, state(archive.Skipped))
 		}
 		add(view.EndState{State: archive.Panicked, Basis: view.Possible}, state(archive.Panicked))
 	}

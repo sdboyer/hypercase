@@ -297,11 +297,6 @@
           "cells": 3
         },
         {
-          "state": "skipped",
-          "basis": "unrecorded",
-          "cells": 0
-        },
-        {
           "state": "panicked",
           "basis": "possible",
           "cells": 0
@@ -393,11 +388,6 @@
           "cells": 14
         },
         {
-          "state": "skipped",
-          "basis": "unrecorded",
-          "cells": 0
-        },
-        {
           "state": "panicked",
           "basis": "possible",
           "cells": 0
@@ -475,7 +465,7 @@
         },
         {
           "state": "skipped",
-          "basis": "unrecorded",
+          "basis": "possible",
           "cells": 0
         },
         {

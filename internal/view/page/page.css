@@ -90,7 +90,7 @@ header { padding: 8px 16px; border-bottom: 1px solid var(--line); display: flex;
 header h1 { font-size: 15px; margin: 0; }
 header .stat { color: var(--muted); }
 #controls { padding: 6px 16px; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; color: var(--muted); }
-#controls label { display: inline-flex; gap: 6px; align-items: center; }
+#controls .ctl, #controls label { display: inline-flex; gap: 6px; align-items: center; }
 .toggle { display: inline-flex; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
 .toggle button { background: var(--bg); border: 0; border-left: 1px solid var(--line); padding: 1px 8px; cursor: pointer; color: var(--fg); }
 .toggle button:first-child { border-left: 0; }
@@ -128,7 +128,8 @@ button.ax.open { background: var(--hl); border-color: var(--hl); color: #fff; }
 button.ax.open .muted { color: inherit; opacity: .8; }
 
 /* Row headers, in one column, indented by level */
-table.hx th.rh { position: sticky; left: 0; z-index: 1; background: var(--bg); font-weight: normal; border-left: 1px solid var(--line); max-width: 360px; overflow: hidden; text-overflow: ellipsis; }
+table.hx th.rh { position: sticky; left: 0; z-index: 1; background: var(--bg); font-weight: normal; border-left: 1px solid var(--line); }
+table.hx th.rh > button.name { display: inline-block; max-width: 260px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 table.hx th.rh .axes { margin-left: 8px; }
 table.hx th.lvl1 { padding-left: 22px; }
 table.hx th.lvl2 { padding-left: 40px; }
@@ -158,6 +159,7 @@ table.hx td.u .whytext { display: inline-block; max-width: 240px; background: va
 table.hx td.abs { font-size: 11px; color: var(--muted); white-space: normal; }
 table.hx td.st-cut { background: var(--cut); }
 table.hx td.st-declined { background: var(--declined); font-style: italic; }
+table.hx td.st-missing { font-style: italic; }
 table.hx td.st-nottaken { background: var(--cut); color: var(--muted); }
 table.hx td.st-na .why { margin-left: 3px; }
 table.hx td.gone { color: var(--muted); font-size: 11px; }
