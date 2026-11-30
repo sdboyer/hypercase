@@ -1209,11 +1209,13 @@ var claimChecks = map[string]claimCheck{
 			return ""
 		}
 		got, ok := section(u.after, c.cl.Writes)
-		// Why the transform declines the base: one line a declined section
-		// holds, where the update ran none of the variant's cells.
+		// Why the transform declines the base, as the note gives it: one
+		// line a declined section holds, where the update ran none of the
+		// variant's cells.
 		if c.n.Prefix != "" && c.cl.Writes == c.n.Prefix+archive.Declined {
-			if !ok || archive.CheckDeclined(strings.TrimSuffix(got, "\n")) != nil || !strings.HasSuffix(got, "\n") {
-				return fmt.Sprintf("the closing says the update writes %s, and the archive has %q", c.cl.Writes, got)
+			_, why, found := strings.Cut(c.n.Body, " declines the base: ")
+			if !ok || !found || got != why+"\n" || archive.CheckDeclined(why) != nil {
+				return fmt.Sprintf("the closing says the update writes %s, with the reason the note gives, %q, and the archive has %q", c.cl.Writes, why, got)
 			}
 			for k, o := range u.cells {
 				if k.pkg == c.n.Pkg && k.c == c.n.Case && k.prefix == c.n.Prefix && o.Ran {

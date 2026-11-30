@@ -520,6 +520,38 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-checks
 FAIL
 [exit 1]
 $ rm testdata/script/broken.txtar  # remove the broken archive
+$ edit testdata/script/twice.txtar  # write a declined section beside looped's inputs
+$ go test  # tr-checks
+    script/errs/transform/looped: looped declines the base: the base's do/ tree already errs
+    script/garbled/transform/looped: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/transform/upper: upper declines the base: the base states malformed, which upper neither gives nor keeps
+    script/twice/transform/looped: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
+        transform/looped/declined is written, and looped doesn't decline the base: it makes its variant.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which removes it, and read the diff before committing.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/transform/looped
+            --- PASS: TestCorpus/script/errs/transform/upper
+                --- PASS: TestCorpus/script/errs/transform/upper/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/transform/looped
+            --- SKIP: TestCorpus/script/garbled/transform/upper
+        --- FAIL: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- FAIL: TestCorpus/script/twice/transform/looped
+                --- PASS: TestCorpus/script/twice/transform/looped/echo
+            --- PASS: TestCorpus/script/twice/transform/upper
+                --- PASS: TestCorpus/script/twice/transform/upper/echo
+    --- PASS: TestCorpus/checks
+        --- PASS: TestCorpus/checks/alters
+        --- PASS: TestCorpus/checks/cells
+        --- PASS: TestCorpus/checks/unsorted
+FAIL
+[exit 1]
+$ edit testdata/script/twice.txtar  # remove the section
 $ edit testdata/script/twice.txtar  # leave the cells of a transform no corpus type lists
 $ go test  # tr-checks
     testdata/script/twice.txtar: no registry claims transform/gone/out/echo/outcome: no corpus type of testdata/script/ lists a transform named gone.

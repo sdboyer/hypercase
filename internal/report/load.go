@@ -447,7 +447,9 @@ func load(rev Rev, tree fs.FS, root string, regs []found) (*snapshot, error) {
 // bytes lift's product, to the lift's cell. A transform's declined
 // section, from registry.DeclinedFormat on, says why the transform
 // declines the base, and it places it in no case: the report doesn't show
-// it. A section it can't place is a problem. From registry.OutcomeFormat
+// it, and the section is a problem only where no corpus type lists the
+// transform and the archive holds no other section of its variant. A
+// section it can't place is a problem. From registry.OutcomeFormat
 // on, so is a cell with no outcome file, which doesn't exist; before it,
 // an outcome file is, and the case's cells are those of [cellAt]. It reads
 // what a case states and what a cell's outcome is with the archive
@@ -457,6 +459,7 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 	baseKey := caseKey{corpus: corpus, archive: name, kind: base}
 	s.cases[baseKey] = &caseAt{path: p, description: strings.TrimSpace(string(a.Comment))}
 	var transforms []caseKey           // the archive's transforms' variants
+	var declined []caseKey             // the variants whose declined section the archive holds
 	withSections := map[caseKey]bool{} // the cases a section is placed in
 	var cells []cellKey                // the archive's cells, in the order met
 	caseOf := func(k caseKey) *caseAt {
@@ -563,6 +566,7 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 			// An input, or a variant's deleted inputs.
 			place(k)
 		case kind == archive.Transform && rest == archive.Declined && s.declines:
+			declined = append(declined, k)
 		case kind == archive.Transform && rest == archive.Declined:
 			s.problem(p+", "+sec.Name, fmt.Sprintf("the section says why a transform declines the base, and registry format %d predates declined sections, so the report leaves it out.", s.format))
 		case kind == archive.Variant && rest == archive.About:
@@ -661,6 +665,11 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 	var baseStates []string
 	for _, st := range s.cases[baseKey].properties {
 		baseStates = append(baseStates, st.name)
+	}
+	for _, k := range declined {
+		if _, listed := s.transforms[corpus][k.name]; !listed && !withSections[k] {
+			s.problem(p+", "+k.prefix(), fmt.Sprintf("no corpus type of testdata/%s/ lists the transform %s, and the archive records that it declines the base.", corpus, k.name))
+		}
 	}
 	for _, k := range transforms {
 		tr, ok := s.transforms[corpus][k.name]

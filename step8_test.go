@@ -609,6 +609,17 @@ func TestChecks(t *testing.T) {
 	s.same("testdata/checks/cells.txt", findings)
 	s.remove("testdata/script/broken.txtar", "remove the broken archive")
 
+	// A declined section beside the variant's inputs records no decline:
+	// the checks read the variant's cells as committed, and the owner's
+	// run fails on the section.
+	settled := s.read(twice)
+	s.edit(twice, "write a declined section beside looped's inputs", insert("transform/looped/declined", "x\n", "transform/looped/out/"))
+	r = s.normal("tr-checks")
+	s.fails(r, "transform/looped/declined is written, and looped doesn't decline the base: it makes its variant.")
+	s.lacks(r, "the corpus check cells's findings, differs")
+	s.same("testdata/checks/cells.txt", findings)
+	s.write(twice, settled, "remove the section")
+
 	// So does a transform's variant whose properties can't be known: one
 	// no corpus type lists, or one its transform declines for the
 	// properties the base states, where the archive records no decline.

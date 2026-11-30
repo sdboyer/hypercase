@@ -2075,8 +2075,8 @@ accepted
 accepted
 ```
 
-Where a transform declines a base, its variant is one section,
-`transform/<name>/declined`, which says why.
+Where a transform declines a base, the update writes one section in place
+of the variant's inputs, `transform/<name>/declined`, which says why.
 `testdata/sheet/last-row-ref.txtar` states `dangling`, which `looped`
 neither gives nor keeps, and `renamed`'s probe declines it, since its
 reference is on the last row:
@@ -2819,21 +2819,22 @@ S202
   transform. An archive that can't be read fails every check of the
   package, and an update writes no findings. So does a transform's variant
   whose properties can't be known: one no corpus type lists, or one its
-  transform declines for the properties the base states, where the archive
-  holds no `declined` section for it. So does a registry that lists a
+  transform declines for the properties the base states, unless the
+  archive records the decline (below). So does a registry that lists a
   suite or a lift name twice, or doesn't give each column, a lift the
   package uses included, one path from each corpus it runs over, each
-  corpus once and in their order, or whose path names the column itself, a
-  lift the registry doesn't list or one lift twice, or names a lift for a
-  suite over the raw input view. So does one whose `"inputs"`, for an output or a product
+  corpus once and in their order, or whose path names the column itself,
+  a lift the registry doesn't list or one lift twice, or names a lift for
+  a suite over the raw input view. So does one whose `"inputs"`, for an output or a product
   file, names no statement of `Inputs`, or one registration refuses there
   (step 11), and one that lists a corpus check twice, or gives no list of
   them. The root-package check fails on such a registry too. Where the
   package has a `_test.go` file, both say to run the update, which writes
   its registry; where it has none, both say to delete the registry, which
   no update writes.
-- A transform's variant whose `declined` section the archive holds has no
-  cells: its transform declines the base.
+- An archive records a transform's decline when it holds the variant's
+  `declined` section and none of its `in/…` or `delete`. Such a variant
+  has no cells.
 - A check reads the cells as they are committed when it runs. The module's
   update runs packages at once, so a check can run before another package
   writes its cells: its findings can take a second update to settle, and a
