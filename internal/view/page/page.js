@@ -18,12 +18,16 @@
     ? `<a href="${esc(seg.url)}" target="_blank" rel="noopener">${esc(seg.text)}</a>`
     : esc(seg.text)).join('');
   const plain = t => (t || []).map(seg => seg.text).join('');
+  // shortType names a type node: a raw input view by its corpus, and a Go
+  // type with each package path in it cut to its last element, or whole
+  // where that names two types alike.
+  const cutPaths = t => t.replace(/(?:[\w.~%+-]+\/)+/g, '');
+  const shortCount = new Map();
+  for (const t of X.order) shortCount.set(cutPaths(t), (shortCount.get(cutPaths(t)) || 0) + 1);
   const shortType = t => {
     if (!t) return 'no type';
     if (t.startsWith('raw:')) return `raw input of ${t.slice(4)}`;
-    const star = t.startsWith('*') ? '*' : '';
-    const s = t.replace(/^\*/, '');
-    return star + s.slice(s.lastIndexOf('/') + 1);
+    return shortCount.get(cutPaths(t)) > 1 ? t : cutPaths(t);
   };
   const plural = (n, one, many) => `${n} ${n === 1 ? one : (many || one + 's')}`;
   const data = (name, v) => `data-${name}="${esc(JSON.stringify(v))}"`;
@@ -58,6 +62,11 @@
   // made reports whether a variant exists: not a perturbation that
   // declined the base, or whose variant is missing.
   const made = v => !v.declined && !v.missing;
+  // inputLabel names an input: by its archive's name, and its corpus too
+  // where its row group holds more than one corpus, whose names can repeat.
+  const inputLabel = input => X.rows[inputs.get(input.archive).g].corpora.length > 1 ? `${input.corpus}/${input.name}` : input.name;
+  // declinedText is a perturbation's reason for declining the base.
+  const declinedText = reason => reason ? `<span class="why">${esc(reason)}</span>` : '<span class="why muted">its declined section gives no reason</span>';
   // missingN counts perturbations with no variant and no recorded decline,
   // which before registry format 10 may have declined.
   const missingN = n => M.format < 10 ? `${n} without a variant` : `${n} missing`;
@@ -84,15 +93,18 @@
       if (h.act && Array.isArray(h.act.cell)) act = h.act;
     }
   } catch (e) { /* a hash this page didn't write */ }
-  // isCase reports whether a selection names a case of this model: an
-  // input's variant that is a member of a test's hypercase as a case.
-  const isCase = sel => {
+  // isShown reports whether a selection names what the panel shows: an
+  // input's variant that is a member of a test's hypercase as a case, or,
+  // with no test, a variant that exists.
+  const isShown = sel => {
     const f = Array.isArray(sel) && sel.length === 3 && inputs.get(sel[0]);
     const vi = f ? f.input.variants.findIndex(v => v.case === sel[1]) : -1;
-    if (vi < 0 || !testAt.has(sel[2])) return false;
+    if (vi < 0) return false;
+    if (sel[2] === '') return made(f.input.variants[vi]);
+    if (!testAt.has(sel[2])) return false;
     return f.input.hypercases[testAt.get(sel[2])].members[vi].standing === 'case' && !!cellOf(sel[1], sel[2]);
   };
-  if (!isCase(S.sel)) S.sel = null;
+  if (!isShown(S.sel)) S.sel = null;
   const remember = () => {
     const h = { view: S.view, mode: S.mode, click: S.click, vo: [...S.vo], po: [...S.po], to: [...S.to], align: S.align, sel: S.sel, pop: S.pop };
     try { history.replaceState(null, '', '#' + encodeURIComponent(JSON.stringify(h))); } catch (e) { /* history this page can't write */ }
@@ -279,7 +291,7 @@
     const h = c.h;
     if (c.kind === 'unreached') {
       const g = X.rows[span.row.g];
-      const types = [...new Set(span.cols.map(col => shortType(X.columns[col.g].type)))];
+      const types = [...new Set(span.cols.map(col => X.columns[col.g].type))].map(shortType);
       if (h.unreached === 'type') return `unreached: no chain of lifts goes from ${esc(shortType(g.type))} to ${types.map(t => `<code>${esc(t)}</code>`).join(', ')}`;
       return `unreached: ${new Set(span.cols.map(col => col.test)).size === 1 ? 'this test doesn’t' : 'these tests don’t'} run over ${esc(span.row.input.corpus)}`;
     }
@@ -288,7 +300,7 @@
     switch (m.standing) {
       case 'cut': return `cut at <button class="link" ${data('cut', m.reason)}>${esc(m.reason)}</button>`;
       case 'na': return `n/a <span class="why">${esc(m.reason)}</span>`;
-      case 'declined': return `declined: <span class="why">${esc(m.reason)}</span>`;
+      case 'declined': return `declined: ${declinedText(m.reason)}`;
       case 'missing': return missingWhy();
       case 'nooutcome': return 'no outcome' + (m.reason ? `: known gap <span class="why">${esc(m.reason)}</span>` : '');
     }
@@ -304,19 +316,22 @@
     return 'missing: <span class="why muted">the archive holds neither its variant nor a declined section; an update makes one</span>';
   }
   const SHORT = { accepted: 'accepted', rejected: 'rejected', panicked: 'panicked', unknown: '?' };
-  function caseBody(cell) {
+  // caseBody is a case's mark and its outcome: its state, its codes and
+  // its detail, which a matrix cell cuts short.
+  function caseBody(cell, cut) {
     let mark = 'met';
     if (cell.frozen) mark = 'frozen';
     else if (cell.unmet || cell.state === 'panicked') mark = 'unmet';
     else if (cell.state === 'unknown') mark = 'unknown';
     const codes = (cell.codes || []).join(' ');
-    return { mark, html: `<span class="dot"></span><code class="o s-${esc(cell.state)}">${esc(SHORT[cell.state] || cell.state)}${codes ? ' ' + esc(codes) : ''}</code>` };
+    const detail = cell.detail ? (cut ? ` <span class="det" title="${esc(cell.detail)}">${esc(cell.detail)}</span>` : ' ' + esc(cell.detail)) : '';
+    return { mark, html: `<span class="dot"></span><code class="o s-${esc(cell.state)}">${esc(SHORT[cell.state] || cell.state)}${codes ? ' ' + esc(codes) : ''}${detail}</code>` };
   }
   // cellTitle names what a cell spans: its inputs, their variants, and its
   // tests.
   function cellTitle(span, c) {
     const list = (xs, one) => xs.length === 1 ? xs[0] : `${plural(xs.length, one)} (${xs.join(', ')})`;
-    const ins = [...new Set(span.rows.map(r => r.input.name))];
+    const ins = [...new Map(span.rows.map(r => [r.input.archive, inputLabel(r.input)])).values()];
     const vs = [...new Set(span.rows.map(r => r.kind === 'gone' ? variantLabel(r.gone) : r.v !== null ? variantLabel(r.input.variants[r.v]) : null).filter(x => x !== null))];
     const ts = [...new Set(span.cols.map(col => col.test))];
     let t = `${list(ins, 'input')}${vs.length ? ' · ' + list(vs, 'variant') : ''} × ${list(ts, 'test')}`;
@@ -335,20 +350,20 @@
         const m = c.change;
         const body = row.v === null
           ? `${tally(m).del ? `<span class="del">−${tally(m).del}</span> ` : ''}<span class="muted">unreached now</span>`
-          : `<span class="del">−</span> <span class="muted">${esc(STAND[m.from] || m.from)}${m.fromOutcome ? ` <code>${esc(m.fromOutcome)}</code>` : ''}</span>`;
+          : `<span class="del">−</span> <span class="muted">${esc(fromStand(m.from))}${m.fromOutcome ? ` <code>${esc(m.fromOutcome)}</code>` : ''}</span>`;
         return { cls: 'gone changed', body, title: title + `: ${C.base.name} reached this test from the input, and this revision doesn’t` };
       }
       case 'gone': {
         const m = c.m;
         if (!m) return { cls: 'gone', body: '', title };
-        return { cls: 'gone', body: `<span class="del">−</span> <span class="muted">${esc(STAND[m.from] || m.from)}${m.fromOutcome ? ` <code>${esc(m.fromOutcome)}</code>` : ''}</span>`, title: title + ': only ' + C.base.name + ' has this variant' };
+        return { cls: 'gone', body: `<span class="del">−</span> <span class="muted">${esc(fromStand(m.from))}${m.fromOutcome ? ` <code>${esc(m.fromOutcome)}</code>` : ''}</span>`, title: title + ': only ' + C.base.name + ' has this variant' };
       }
       case 'member': {
         const m = c.m;
         let body, cls;
         if (m.standing === 'case') {
           const cell = cellOf(c.v.case, col.test);
-          const b = caseBody(cell);
+          const b = caseBody(cell, true);
           body = b.html; cls = `case m-${b.mark}`;
         } else {
           body = why(c, span); cls = `abs st-${m.standing}`;
@@ -380,6 +395,7 @@
           if (!parts.length) parts.push(`<span class="muted">${plural(t.other, 'variant')} changed</span>`);
           body = parts.join(' ');
           cls = 'agg changed';
+          if (parts.length && t.other) return { cls, body, title: title + totalTitle(h) + ` · ${plural(t.other, 'variant')} that ${t.other === 1 ? 'is' : 'are'} no case at either revision changed` };
         } else if (C && S.view === 'changes') cls += ' dim';
         return { cls, body, title: title + totalTitle(h) };
       }
@@ -387,6 +403,8 @@
     return { cls: '', body: '', title };
   }
   const STAND = { case: 'case', na: 'n/a', cut: 'cut', nooutcome: 'no outcome', declined: 'declined', missing: M.format < 10 ? 'no variant' : 'missing', none: 'absent', unreached: 'unreached' };
+  // fromStand words a standing at the base, by the base's format.
+  const fromStand = s => s === 'missing' && C ? (C.baseFormat < 10 ? 'no variant' : 'missing') : (STAND[s] || s);
   function totalTitle(h) {
     return `: ${plural(h.cases, 'case')}` + (h.frozen ? ` · ${h.frozen} frozen` : '') + (h.unmet ? ` · ${h.unmet} unmet` : '') + (h.na ? ` · ${h.na} n/a, not counted` : '');
   }
@@ -397,11 +415,11 @@
   }
   function changeText(m) {
     const out = [];
-    if (m.from !== m.to) out.push(`${STAND[m.from] || m.from} → ${STAND[m.to] || m.to}`);
+    if (m.from !== m.to) out.push(`${fromStand(m.from)} → ${STAND[m.to] || m.to}`);
     if (m.fromOutcome !== m.toOutcome && m.fromOutcome && m.toOutcome) out.push(`${m.fromOutcome} → ${m.toOutcome}`);
     if (m.expected) out.push(`expected to err for ${m.fromExpected.join(', ') || 'nothing'} → ${m.toExpected.join(', ') || 'nothing'}`);
     if (m.gap) out.push(!m.fromGap ? `known gap added: ${m.toGap}` : !m.toGap ? `known gap removed: ${m.fromGap}` : `known gap now: ${m.toGap}`);
-    if (m.from === 'declined' && m.to === 'declined' && m.fromDeclined !== m.toDeclined) out.push(`declined, for ${m.fromDeclined || 'no committed reason'} → ${m.toDeclined || 'no committed reason'}`);
+    if (m.declined) out.push(m.fromDeclined === m.toDeclined ? 'the bytes of its declined section' : `declined, for ${m.fromDeclined || 'no reason given'} → ${m.toDeclined || 'no reason given'}`);
     if (m.files.length) out.push('bytes of ' + m.files.join(', '));
     if (m.inputs) out.push('its inputs file');
     return out.join('; ');
@@ -476,10 +494,10 @@
         const c = grid[i][j];
         const { cls, body, title } = cellHTML(r, col, c, sp);
         const sel = S.sel && c.kind === 'member' && c.m.standing === 'case' && S.sel[1] === c.v.case && S.sel[2] === col.test ? ' sel' : '';
-        const acts = c.kind === 'total' || (c.kind === 'member' && c.m.standing === 'case');
+        const acts = !!clickAction(r, col, c, sp.cols);
         // A total's tint gives way to an unreached or absent cell's look.
         const sub = (col.total || r.total) && !/^(u|abs)\b/.test(cls) ? ' sub' : '';
-        html += `<td class="c ${cls}${sub}${sel}"${sp.rs > 1 ? ` rowspan="${sp.rs}"` : ''}${sp.cs > 1 ? ` colspan="${sp.cs}"` : ''} data-rc="${i},${j}"${acts ? ' tabindex="0"' : ''} title="${esc(title)}">${body}</td>`;
+        html += `<td class="c ${cls}${sub}${sel}${acts ? ' act' : ''}"${sp.rs > 1 ? ` rowspan="${sp.rs}"` : ''}${sp.cs > 1 ? ` colspan="${sp.cs}"` : ''} data-rc="${i},${j}"${acts ? ' tabindex="0"' : ''} title="${esc(title)}">${body}</td>`;
       });
       html += '</tr>';
     });
@@ -515,7 +533,7 @@
       const nv = input.variants.length, nd = input.variants.filter(v => v.declined).length, nm = input.variants.filter(v => v.missing).length;
       const np = pathExtent(r.g);
       const vo = S.vo.has(input.archive), po = np > 0 && S.po.has(input.archive);
-      return `<th class="rh lvl0"><button class="name" ${data('pop', ['input', input.archive])} title="${esc(input.name)}">${esc(input.name)}</button>` +
+      return `<th class="rh lvl0"><button class="name" ${data('pop', ['input', input.archive])} title="${esc(inputLabel(input))}">${esc(inputLabel(input))}</button>` +
         `<span class="axes"><button class="ax${vo ? ' open' : ''}" data-act="vo" ${data('k', input.archive)} title="the input’s variants: the base, its hand-written variants and its perturbations">${vo ? '▾' : '▸'} ${plural(nv, 'variant')}${nd || nm ? ` <span class="muted">(${[nd && `${nd} declined`, nm && missingN(nm)].filter(Boolean).join(', ')})</span>` : ''}</button>` +
         (np ? `<button class="ax${po ? ' open' : ''}" data-act="po" ${data('k', input.archive)} title="the paths from the input’s type to each column group’s, at most ${np}">${po ? '▾' : '▸'} ${plural(np, 'path')}</button>` : '') + '</span></th>';
     }
@@ -524,8 +542,10 @@
     const v = input.variants[r.v];
     const row = rows.get(v.case);
     const states = row ? row.properties.map(p => esc(p.name)).join(', ') : '';
-    const head = r.aligned ? `<button class="name" ${data('pop', ['input', input.archive])}>${esc(input.name)}</button> ` : '';
-    return `<th class="rh ${r.aligned ? 'lvl0' : 'lvl1'}${made(v) ? '' : ' declined'}">${head}<span class="kind">${esc(KIND_SHORT[v.kind])}</span> ${v.kind === 'base' ? '' : esc(v.name)}` +
+    const head = r.aligned ? `<button class="name" ${data('pop', ['input', input.archive])}>${esc(inputLabel(input))}</button> ` : '';
+    const label = `<span class="kind">${esc(KIND_SHORT[v.kind])}</span> ${v.kind === 'base' ? '' : esc(v.name)}`;
+    const name = made(v) && row ? `<button class="link plain vname" ${data('open', [input.archive, v.case, ''])} title="its input">${label}</button>` : label;
+    return `<th class="rh ${r.aligned ? 'lvl0' : 'lvl1'}${made(v) ? '' : ' declined'}">${head}${name}` +
       (states ? ` <span class="props" title="the properties it states">${states}</span>` : '') + '</th>';
   }
 
@@ -544,12 +564,14 @@
     if (!f) return '';
     const input = f.input;
     const base = rows.get(input.variants[0].case);
-    return `<h3>${esc(input.name)} <span class="badge">input</span></h3><p>${text(base && base.description)}</p>` +
+    return `<h3>${esc(inputLabel(input))} <span class="badge">input</span></h3><p>${text(base && base.description)}</p>` +
       dl([['archive', `<code>${esc(archive)}</code>`], ['corpus', `${esc(input.corpus)} <span class="muted">${esc(shortType(X.rows[f.g].type))}</span>`]]) +
       '<h4>Variants</h4><table><tr><th>variant</th><th>kind</th><th>states</th></tr>' + input.variants.map(v => {
         const r = rows.get(v.case);
         const props = r ? r.properties.map(p => esc(p.name) + (p.how ? ` <span class="muted">${esc(p.how)}</span>` : '')).join(', ') : '';
-        return `<tr><td>${esc(variantLabel(v))}</td><td>${esc(KIND[v.kind])}</td><td>${v.declined ? `declined: <span class="why">${esc(v.declined.reason)}</span>` : v.missing ? missingWhy() : props}${r && r.kind !== 'base' && r.description ? `<div class="muted">${text(r.description)}</div>` : ''}</td></tr>`;
+        const tr = v.kind === 'transform' ? ((corpora.get(input.corpus) || {}).transforms || []).find(x => x.name === v.name) : null;
+        const decl = tr ? `<div class="muted">${text(tr.description)}</div><div class="muted">gives ${tr.gives.map(esc).join(', ') || 'nothing'}; keeps ${tr.keeps.map(esc).join(', ') || 'nothing'}${tr.probe ? '; has a probe' : ''}</div>` : '';
+        return `<tr><td>${esc(variantLabel(v))}</td><td>${esc(KIND[v.kind])}</td><td>${v.declined ? `declined: ${declinedText(v.declined.reason)}` : v.missing ? missingWhy() : props}${r && r.kind !== 'base' && r.description ? `<div class="muted">${text(r.description)}</div>` : ''}${decl}</td></tr>`;
       }).join('') + '</table>';
   }
   function testPop(name) {
@@ -589,19 +611,27 @@
     let html = '';
     for (const test of tests) {
       const h = f.input.hypercases[testAt.get(test)];
-      html += `<h3>${esc(f.input.name)} × ${esc(test)}</h3><p class="muted">${h.unreached ? 'unreached' : totalTitle(h).slice(2)}</p><ul class="drill">`;
+      html += `<h3>${esc(inputLabel(f.input))} × ${esc(test)}</h3><p class="muted">${h.unreached ? 'unreached' : totalTitle(h).slice(2)}</p><ul class="drill">`;
+      // In the changes view, each member shows its change, and the
+      // variants only the base has are listed after.
+      const mc = c => C && S.view === 'changes' ? memberChanges.get(hkey(archive, test) + '\u0000' + c) : null;
       f.input.variants.forEach((v, i) => {
-        const m = h.members[i];
+        const m = h.members[i], ch = mc(v.case);
+        const badge = ch ? changeBadge(ch) : '';
         if (m.standing === 'case') {
           const b = caseBody(cellOf(v.case, test));
-          html += `<li class="m-${b.mark}"><button class="link plain" ${data('open', [archive, v.case, test])}>${esc(variantLabel(v))}</button> ${b.html}</li>`;
+          html += `<li class="m-${b.mark}">${badge}<button class="link plain" ${data('open', [archive, v.case, test])}>${esc(variantLabel(v))}</button> ${b.html}</li>`;
           return;
         }
-        const why = m.standing === 'cut' ? `cut at ${esc(m.reason)}` : m.standing === 'declined' ? `declined: ${esc(m.reason)}` :
+        const why = m.standing === 'cut' ? `cut at ${esc(m.reason)}` : m.standing === 'declined' ? `declined: ${declinedText(m.reason)}` :
           m.standing === 'missing' ? missingWhy() : m.standing === 'nooutcome' && m.reason ? `no outcome: known gap ${esc(m.reason)}` :
           (STAND[m.standing] || m.standing) + (m.reason ? `, ${esc(m.reason)}` : '');
-        html += `<li class="muted">${esc(variantLabel(v))}: ${why}</li>`;
+        html += `<li class="${ch ? '' : 'muted'}">${badge}${esc(variantLabel(v))}: ${why}</li>`;
       });
+      if (C && S.view === 'changes') for (const gv of gone.get(archive) || []) {
+        const ch = mc(gv.case);
+        if (ch) html += `<li>${changeBadge(ch)}${esc(variantLabel(gv))}: <span class="muted">only ${esc(C.base.name)} has it, ${esc(fromStand(ch.from))}${ch.fromOutcome ? ` <code>${esc(ch.fromOutcome)}</code>` : ''}</span></li>`;
+      }
       html += '</ul>';
     }
     return html;
@@ -638,12 +668,34 @@
     else body = (F[archive] || {})[section] || '<p class="muted">not shown</p>';
     return `<details${closed ? '' : ' open'}><summary><code>${esc(label)}</code>${extra || ''}</summary>${body}</details>`;
   }
+  // inputHTML is a variant's input view: each file, marked where the
+  // variant's own replaces the base's, and the base's paths it deletes.
+  function inputHTML(archive, v, row) {
+    let html = `<h4>Input <span class="muted">${plural(v.input.length, 'file')}</span></h4>`;
+    const own = row.prefix;
+    // Many files start closed, so the case's error and outputs show too.
+    html += v.input.map(x => fileHTML(archive, x.section, x.path, own && x.section.startsWith(own) ? ` <span class="badge">the ${esc(KIND[v.kind])}’s</span>` : '', v.input.length > 4)).join('');
+    if (v.deleted.length) html += `<p class="muted">Deleted from the base: ${v.deleted.map(p => `<code>${esc(p)}</code>`).join(', ')}</p>`;
+    return html;
+  }
+  const CLOSE = '<button class="link close" data-close="1" title="close">×</button>';
+  // variantHTML is a variant's panel, with no test: its input view, which
+  // every test it reaches reads.
+  function variantHTML(archive, caseName) {
+    const f = inputs.get(archive);
+    const v = f && f.input.variants.find(x => x.case === caseName);
+    const row = rows.get(caseName);
+    if (!v || !row || !made(v)) return `<div class="casehead">${CLOSE}<p class="muted">No such variant.</p></div>`;
+    return `<div class="casehead">${CLOSE}<h3>${esc(inputLabel(f.input))} <span class="muted">·</span> ${esc(variantLabel(v))}</h3>` +
+      `<p class="muted">${esc(KIND[v.kind])}: its input, as each test it reaches reads it</p></div>` + inputHTML(archive, v, row);
+  }
   function caseHTML(archive, caseName, test) {
+    if (test === '') return variantHTML(archive, caseName);
     const f = inputs.get(archive);
     const row = rows.get(caseName);
     const cell = cellOf(caseName, test);
     const v = f && f.input.variants.find(x => x.case === caseName);
-    if (!row || !cell || !v || !testAt.has(test)) return '<div class="casehead"><button class="link close" data-close="1" title="close">×</button><p class="muted">No such case.</p></div>';
+    if (!row || !cell || !v || !testAt.has(test)) return `<div class="casehead">${CLOSE}<p class="muted">No such case.</p></div>`;
     const h = f.input.hypercases[testAt.get(test)];
     const mc = C ? memberChanges.get(hkey(archive, test) + '\u0000' + caseName) : null;
     const b = caseBody(cell);
@@ -652,8 +704,8 @@
     else expectation = '<span class="muted">expected to pass</span>';
     if (cell.state === 'panicked' && !cell.frozen) expectation += ' <b class="bad">panicked: never expected</b>';
     else if (cell.unmet) expectation += ` <b class="bad">unmet: it ${cell.expected.length ? 'didn’t err' : 'erred'}</b>`;
-    let html = `<div class="casehead"><button class="link close" data-close="1" title="close">×</button>` +
-      `<h3>${esc(f.input.name)} <span class="muted">·</span> ${esc(variantLabel(v))} <span class="muted">×</span> ${esc(test)}</h3>` +
+    let html = `<div class="casehead">${CLOSE}` +
+      `<h3>${esc(inputLabel(f.input))} <span class="muted">·</span> ${esc(variantLabel(v))} <span class="muted">×</span> ${esc(test)}</h3>` +
       `<p class="m-${b.mark}">${b.html}</p>` +
       dl([
         ['expectation', expectation],
@@ -663,11 +715,7 @@
       ]) + '</div>';
     const changed = new Set(mc && S.view === 'changes' ? mc.files : []);
     const mark = s => changed.has(s) ? ` <span class="chg">changed since ${esc(C.base.name)}</span>` : '';
-    html += `<h4>Input <span class="muted">${plural(v.input.length, 'file')}</span></h4>`;
-    const own = row.prefix;
-    // Many files start closed, so the case's error and outputs show too.
-    html += v.input.map(x => fileHTML(archive, x.section, x.path, own && x.section.startsWith(own) ? ` <span class="badge">the ${esc(KIND[v.kind])}’s</span>` : '', v.input.length > 4)).join('');
-    if (v.deleted.length) html += `<p class="muted">Deleted from the base: ${v.deleted.map(p => `<code>${esc(p)}</code>`).join(', ')}</p>`;
+    html += inputHTML(archive, v, row);
     const out = row.prefix + 'out/' + test + '/';
     const via = row.prefix + 'via/' + test + '/';
     const maps = new Map((cell.inputs || []).map(m => [m.path, m]));
@@ -766,31 +814,29 @@
       ...names.map(name => ({ set: S.to, k: name, n: tests.find(x => x.t.name === name).t.variants.length })),
     ];
   }
-  // cellClick does what a click on a cell does; cols are the columns of
-  // the cell, more than one where it merges cells of several tests.
-  function cellClick(r, col, c, cols = [col]) {
-    const names = [...new Set(cols.map(x => x.test))];
-    if (c.kind === 'member') {
-      if (c.m.standing === 'case') { S.sel = [r.input.archive, c.v.case, col.test]; render(); }
-      return;
-    }
-    if (c.kind !== 'total') return;
+  // clickAction returns what a click on a cell does, or null where it does
+  // nothing; cols are the columns of the cell, more than one where it
+  // merges cells of several tests. A cell it returns an action for takes
+  // the keyboard's focus and shows a pointer.
+  function clickAction(r, col, c, cols) {
+    if (c.kind === 'member') return c.m.standing === 'case' ? () => { S.sel = [r.input.archive, c.v.case, col.test]; render(); } : null;
+    if (c.kind !== 'total') return null;
     const archive = r.input.archive;
+    const names = [...new Set(cols.map(x => x.test))];
+    const only = c.h.members.findIndex(m => m.standing === 'case');
+    const openOnly = () => { S.sel = [archive, r.input.variants[only].case, col.test]; render(); };
     if (S.click === 'drill') {
-      const only = c.h.members.findIndex(m => m.standing === 'case');
-      if (c.h.cases === 1 && !c.h.na) { S.sel = [archive, r.input.variants[only].case, col.test]; render(); return; }
-      openPop(['drill', archive, ...names], cellElement(r, col));
-      return;
+      // A changed hypercase lists its members, to show the changes.
+      if (c.h.cases === 1 && !c.h.na && !c.change) return openOnly;
+      return () => openPop(['drill', archive, ...names], cellElement(r, col));
     }
     const want = axesOf(r.input, r.g, cols).filter(a => S.click === 'all' ? a.n >= 1 : a.n > 1);
-    if (!want.length) {
-      const only = c.h.members.findIndex(m => m.standing === 'case');
-      if (c.h.cases === 1) { S.sel = [archive, r.input.variants[only].case, col.test]; render(); }
-      return;
-    }
-    const open = want.every(a => a.set.has(a.k));
-    for (const a of want) { if (open) a.set.delete(a.k); else a.set.add(a.k); }
-    render();
+    if (!want.length) return c.h.cases === 1 ? openOnly : null;
+    return () => {
+      const open = want.every(a => a.set.has(a.k));
+      for (const a of want) { if (open) a.set.delete(a.k); else a.set.add(a.k); }
+      render();
+    };
   }
   function cellElement(r, col) {
     if (!layout) return null;
@@ -859,7 +905,8 @@
     const td = t.closest('td[data-rc]');
     if (td && layout) {
       const [i, j] = td.dataset.rc.split(',').map(Number);
-      cellClick(layout.drows[i], layout.dcols[j], layout.grid[i][j], layout.span[i][j].cols);
+      const f = clickAction(layout.drows[i], layout.dcols[j], layout.grid[i][j], layout.span[i][j].cols);
+      if (f) f();
     }
   });
   // A cell a click acts on takes the keyboard's focus, and Enter or Space
@@ -875,6 +922,7 @@
   });
   document.getElementById('pop').addEventListener('toggle', e => { if (e.newState === 'closed') { S.pop = null; remember(); } });
 
+  if (S.align && !alignOptions().some(o => o.k === S.align)) S.align = '';
   render();
   if (act) {
     const [archive, test] = act.cell;
@@ -892,5 +940,6 @@
       anchor = r && col ? cellElement(r, col) : null;
     }
     openPop(S.pop, anchor);
+    if (!document.getElementById('pop').matches(':popover-open')) { S.pop = null; remember(); }
   }
 })();

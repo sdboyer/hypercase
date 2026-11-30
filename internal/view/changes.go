@@ -8,9 +8,14 @@ import (
 
 // Changes are what changed in a model's hypercases since another
 // revision, its base: for each hypercase, at either revision, each variant
-// whose standing in it, outcome, expectation, known gap or files differ.
+// whose standing in it, outcome, expectation, known gap, declined section,
+// files or inputs file differ.
 type Changes struct {
 	Base Rev `json:"base"`
+	// BaseFormat is the base's registry format, by which its standings
+	// read: before format 10, a perturbation with no variant may have
+	// declined the base.
+	BaseFormat int `json:"baseFormat"`
 	// Hypercases are the hypercases with a change, in the head's order of
 	// row groups, inputs and tests, then those only the base has, in its.
 	Hypercases []HypercaseChange `json:"hypercases"`
@@ -22,7 +27,7 @@ type Changes struct {
 	// declined.
 	Gone []GoneVariant `json:"gone"`
 	// Inputs and Tests are those the base has and the head doesn't: the
-	// inputs by archive path, the tests by name.
+	// inputs by archive path, sorted, the tests by name.
 	Inputs []string `json:"inputs"`
 	Tests  []string `json:"tests"`
 }
@@ -67,10 +72,12 @@ type MemberChange struct {
 	FromGap      string   `json:"fromGap"`
 	ToGap        string   `json:"toGap"`
 	// FromDeclined and ToDeclined are, where it is a perturbation that
-	// declined the base, the reason its archive gives there, where both
-	// revisions are of registry format 10 or later, which record it.
+	// declined the base, which a variant is only from registry format 10,
+	// the reason its archive gives there. Declined records that it declined the base at both and its declined
+	// section's bytes differ, though the reasons, as text, can read alike.
 	FromDeclined string `json:"fromDeclined"`
 	ToDeclined   string `json:"toDeclined"`
+	Declined     bool   `json:"declined"`
 	// Files are its files under out/<test>/ and via/<test>/ whose bytes
 	// differ, or that only one revision has, by section name, sorted.
 	// Inputs records that its inputs file differs, or only one revision
@@ -92,7 +99,7 @@ type side struct {
 // Compare returns what changed in head since base. A hypercase whose
 // corpus doesn't reach its test is no hypercase there.
 func Compare(base, head *Model) *Changes {
-	ch := &Changes{Base: base.Rev, Hypercases: []HypercaseChange{}, Gone: []GoneVariant{}, Inputs: []string{}, Tests: []string{}}
+	ch := &Changes{Base: base.Rev, BaseFormat: base.Format, Hypercases: []HypercaseChange{}, Gone: []GoneVariant{}, Inputs: []string{}, Tests: []string{}}
 	bm, hm := NewMatrix(base), NewMatrix(head)
 	bs, hs := side{format: base.Format, rows: rowsByCase(base), secs: sectionsOf(base)}, side{format: head.Format, rows: rowsByCase(head), secs: sectionsOf(head)}
 	type key struct{ corpus, archive, test string }
@@ -189,11 +196,13 @@ func Compare(base, head *Model) *Changes {
 			}
 		}
 	}
+	slices.Sort(ch.Inputs)
 	for _, t := range bm.Tests {
 		if !htests[t] {
 			ch.Tests = append(ch.Tests, t)
 		}
 	}
+	slices.Sort(ch.Tests)
 	return ch
 }
 
@@ -263,15 +272,20 @@ func memberChange(variant, test string, b, h side) (MemberChange, bool) {
 		mc.Expected = !slices.Equal(mc.FromExpected, mc.ToExpected)
 	}
 	mc.Gap = mc.FromGap != mc.ToGap
-	// Before registry format 10 no archive records a decline's reason, so
-	// a reason that appears with it is no change.
-	if b.format >= registry.DeclinedFormat && h.format >= registry.DeclinedFormat {
-		if from == StandDeclined {
-			mc.FromDeclined = b.h.Members[variantOf(b.input, variant)].Reason
-		}
-		if to == StandDeclined {
-			mc.ToDeclined = h.h.Members[variantOf(h.input, variant)].Reason
-		}
+	// A variant is declined only from registry format 10, which records
+	// why.
+	if from == StandDeclined {
+		mc.FromDeclined = b.h.Members[variantOf(b.input, variant)].Reason
+	}
+	if to == StandDeclined {
+		mc.ToDeclined = h.h.Members[variantOf(h.input, variant)].Reason
+	}
+	if from == StandDeclined && to == StandDeclined {
+		// The reasons are text, in which different bytes that aren't UTF-8
+		// read alike, so the sections' bytes are compared.
+		name := TransformVariant + "/" + mc.Name + "/declined"
+		bs, hs := b.secs[b.input.Archive][name], h.secs[h.input.Archive][name]
+		mc.Declined = bs.Data != hs.Data || bs.Base64 != hs.Base64
 	}
 	if brow != nil && hrow != nil {
 		mc.Files = changedFiles(test, *brow, *hrow, bcell, hcell, b.secs, h.secs)
@@ -287,7 +301,7 @@ func memberChange(variant, test string, b, h side) (MemberChange, bool) {
 		noVariant := func(s string) bool { return s == StandDeclined || s == StandMissing }
 		same = same || noVariant(from) && noVariant(to)
 	}
-	changed := !same || mc.FromOutcome != mc.ToOutcome || mc.Expected || mc.Gap || mc.FromDeclined != mc.ToDeclined || len(mc.Files) > 0 || mc.Inputs
+	changed := !same || mc.FromOutcome != mc.ToOutcome || mc.Expected || mc.Gap || mc.Declined || len(mc.Files) > 0 || mc.Inputs
 	return mc, changed
 }
 

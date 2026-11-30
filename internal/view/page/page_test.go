@@ -59,15 +59,36 @@ func TestHighlight(t *testing.T) {
 // inputs file's ranges count them, so a carriage return, alone or before a
 // line feed, starts no line, and shows as ␍.
 func TestHighlightCR(t *testing.T) {
-	got, err := Highlight("in/sheet/x.csv", "a,b\r\nc\rd\n")
+	for name, data := range map[string]string{
+		// A file of its lexer's own language, and two whose lexers hand
+		// part of the file to another's: a code fence, a script block.
+		"in/sheet/x.csv":      "a,b\r\nc\rd\n",
+		"in/doc/README.md":    "# T\n\n```go\npackage x\rvar y = 1\r\n```\nafter\n",
+		"in/ui/App.svelte":    "<script lang=\"ts\">\r\nlet a = 1;\r</script>\n",
+		"out/format/sheet.go": "package sheet\r\n\r\n",
+	} {
+		got, err := Highlight(name, data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n, want := strings.Count(got, `<span class="ln">`), strings.Count(data, "\n"); n != want {
+			t.Errorf("%s: %d numbered lines, want %d:\n%s", name, n, want, got)
+		}
+		if n, want := strings.Count(got, `<span class="`+ControlClass+`">␍</span>`), strings.Count(data, "\r"); strings.Contains(got, "\r") || n != want {
+			t.Errorf("%s: %d carriage returns show as ␍ in their own span, want %d:\n%q", name, n, want, got)
+		}
+	}
+}
+
+// TestHighlightNUL: a NUL, which the page's HTML parser would drop, shows
+// as ␀ in its own span.
+func TestHighlightNUL(t *testing.T) {
+	got, err := Highlight("in/csv/loop.csv", "=B1\x00,=A1\n")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := strings.Count(got, `<span class="ln">`); n != 2 {
-		t.Errorf("%d numbered lines, want 2:\n%s", n, got)
-	}
-	if strings.Contains(got, "\r") || strings.Count(got, "␍") != 2 {
-		t.Errorf("the carriage returns don't each show as ␍:\n%q", got)
+	if strings.Contains(got, "\x00") || !strings.Contains(got, `<span class="`+ControlClass+`">␀</span>`) {
+		t.Errorf("the NUL doesn't show as ␀:\n%q", got)
 	}
 }
 
@@ -103,9 +124,15 @@ func TestHighlightFails(t *testing.T) {
 		if _, err := Highlight(name, "a\n"); err == nil || !strings.Contains(err.Error(), "bad"+ext) {
 			t.Errorf("%s: %v, want an error naming its lexer", name, err)
 		}
-		_, err := Files(&view.Model{Archives: []view.Archive{{Path: "testdata/sheet/a.txtar", Sections: []view.Section{{Name: name, Data: "a\n"}}}}})
+		m := &view.Model{Archives: []view.Archive{{Path: "testdata/sheet/a.txtar", Sections: []view.Section{{Name: name, Data: "a\n"}}}}}
+		_, err := Files(m)
 		if err == nil || !strings.Contains(err.Error(), "testdata/sheet/a.txtar, section "+name) {
 			t.Errorf("Files with %s: %v, want an error naming the archive and the section", name, err)
+		}
+		m.Matrix = view.NewMatrix(m)
+		var b strings.Builder
+		if err := Write(&b, m); err == nil || !strings.Contains(err.Error(), "section "+name) {
+			t.Errorf("Write with %s: %v, want Files' error", name, err)
 		}
 	}
 }

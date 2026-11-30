@@ -146,14 +146,14 @@ table.hx tr.total > th.rh, table.hx td.c.sub { background: var(--sub); }
 
 /* Cells */
 table.hx td.c { min-width: 76px; font-variant-numeric: tabular-nums; vertical-align: middle; }
-table.hx td.agg, table.hx td.case { cursor: pointer; }
+table.hx td.act { cursor: pointer; }
 table.hx td.c .dot, #legend .dot, .drill .dot, .casehead .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
 .m-met .dot, .dot.m-met { background: var(--met); }
 .m-frozen .dot, .dot.m-frozen { background: var(--frozen); }
 .m-unmet .dot, .dot.m-unmet { background: var(--unmet); }
 .m-unknown .dot, .dot.m-unknown { background: var(--shared); }
 table.hx td.agg .nac { color: var(--muted); margin-left: 4px; font-size: 11px; }
-table.hx td.agg.none { cursor: pointer; }
+table.hx td.case .det { display: inline-block; max-width: 14ch; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 table.hx td.u { background: repeating-linear-gradient(135deg, var(--hatch) 0 4px, transparent 4px 8px); color: var(--muted); font-size: 11px; text-align: center; white-space: normal; }
 table.hx td.u .whytext { display: inline-block; max-width: 240px; background: var(--bg); padding: 1px 6px; border-radius: 3px; }
 table.hx td.abs { font-size: 11px; color: var(--muted); white-space: normal; }
@@ -198,3 +198,6 @@ code.s-unknown { background: var(--unknown); color: var(--unknown-fg); }
 #detail .chroma .line { display: block; }
 #detail .chroma .ln { color: var(--muted); }
 #detail .from { color: var(--muted); font-size: 11px; margin: 0 0 8px; }
+.chroma span.ctl { color: var(--muted) !important; }
+button.link.vname { color: inherit; }
+button.link.vname:hover { text-decoration: underline; }

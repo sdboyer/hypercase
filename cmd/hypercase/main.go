@@ -95,50 +95,56 @@
 //
 // view writes one HTML page on stdout for one revision of a corpus root:
 // the working tree, as the files on disk hold it, committed or not, or,
-// with -rev, the commit a revision names, read from the repository's
-// object store. It reads what report reads at a revision, through the same
-// loader. The page holds its model as JSON, the files of its cases
-// highlighted, and its script and style sheet inline, and loads nothing.
-// Its matrix has a row for each input, an archive's base, grouped by its
-// corpus's type, and a column for each test, every lift and suite, grouped
-// by the type it consumes, both in lift order, so the tests a type can't
-// reach lie together. Where an input meets a test its corpus reaches is a
-// hypercase: the cases the test ran on the input's variants, its base, its
-// hand-written variants and its perturbations' variants. Each shows how
-// many cases it holds, marked unmet where one contradicts its expectation
-// or panicked, else frozen where a gaps line freezes one, else met;
-// variants the test's probe skipped are counted apart, as n/a. An input's
-// variants and its paths expand into rows below it, and a test's variants
-// into columns beside it, each axis showing how many members it has, and
-// the input's and the test's totals stay. A variant that is no case of a
-// hypercase says why: cut by a lift on the test's path, which points to
-// the lift's cell in its row; skipped by the probe; or a perturbation
-// that declined the base, with the reason the archive records from
-// registry format 10 on. Cells next to each other that hold no case for
-// the same reason show as one. A switch picks what a click on a hypercase
-// does: expand every one of its axes, only those with more than one
-// member, or list each of its variants, as a case or with why it is none.
-// Under the second, a hypercase with no such axis, and under the third,
-// one whose only variant to reach the test is its one case, opens that
-// case. Another switch shows one variant, such as a perturbation, in
-// every input that has it. Selecting a case shows its files: its input,
-// its error and its outputs, each highlighted, with the ranges of input
-// lines each output comes from. With -base, the page also shows what
-// changed in each hypercase since that revision: cases added and removed,
-// with why, cases whose outcome, expectation, known gap, files or inputs
-// file changed, and the variants only that revision has. With -json, view
-// writes the model instead, the page's whole input but the files'
-// highlighting, which the page derives from the model's sections, for a
-// tool to read.
+// with -rev, the commit a revision names, read from the repository's object
+// store. It reads what report reads at a revision, through the same loader.
+// The page holds its model as JSON, the files of its cases highlighted, and
+// its script and style sheet inline, and loads nothing. Its matrix has a
+// row for each input, an archive's base, grouped by its corpus's type, and
+// a column for each test, every lift and suite, grouped by the type it
+// consumes, both in lift order, so the tests a type can't reach lie
+// together. Where an input meets a test its corpus reaches is a hypercase:
+// the cases the test ran on the input's variants, its base, its
+// hand-written variants and its perturbations' variants, a perturbation
+// being a transform of its corpus's type, as the page calls one. Each shows
+// how many cases it holds, marked unmet where one contradicts its
+// expectation or panicked, else frozen where a gaps line freezes one, else
+// met; variants the test's probe skipped are counted apart, as n/a. An
+// input's variants and its paths expand into rows below it, and a test's
+// variants into columns beside it, each axis showing how many members it
+// has, and the input's and the test's totals stay. A variant that is no
+// case of a hypercase says why: cut by a lift on the test's path, which
+// points to the lift's cell in its row; skipped by the probe; no outcome,
+// with the known gap that marks the cell, if one does; or a perturbation's
+// that made no variant: one that declined the base, with the reason the
+// archive records from registry format 10 on, or, with neither a variant
+// nor a declined section, missing from format 10 and with no variant before
+// it, when no archive recorded a decline. Cells next to each other that
+// hold no case for the same reason show as one. A switch picks what a click
+// on a hypercase does: expand every one of its axes, only those with more
+// than one member, or list each of its variants, as a case or with why it
+// is none. Under the second, a hypercase with no such axis, and under the
+// third, one whose only variant to reach the test is its one case, opens
+// that case. Another switch shows one variant, such as a perturbation's, in
+// every input that has it. Selecting a case shows its files: its input, its
+// error and its outputs, each highlighted, with the ranges of input lines
+// each output comes from. Selecting a variant's name shows its input. With
+// -base, the page also shows what changed in each hypercase since that
+// revision: variants whose standing in it changed, cases added and removed
+// among them, with why, variants whose outcome, expectation, known gap,
+// declined section, files or inputs file changed, and the variants only
+// that revision has. With -json, view writes the model instead, the page's
+// whole input but the files' highlighting, which the page derives from the
+// model's sections, for a tool to read.
 //
 // view's -root names the corpus root as report's does, at each revision
 // view reads. view exits 0 when it writes the page or the model, 2 for a
 // usage error: an unknown flag or an argument; and 1, with the cause on
 // stderr, when it can't build the model: when it runs outside a git
-// repository, -rev or -base names no commit, no registry records the
-// corpus root at a revision it reads, a registry is of a format this
-// hypercase doesn't read, or a file it reads can't be read or parsed, as
-// an archive whose outcome file holds no outcome can't.
+// repository, -rev or -base names no commit, no registry records the corpus
+// root at a revision it reads, a registry is of a format this hypercase
+// doesn't read, or a file it reads can't be read or parsed, as an archive
+// whose outcome file holds no outcome can't; or, writing the page, when the
+// highlighter's lexer for a file it shows errs or panics.
 package main
 
 import (

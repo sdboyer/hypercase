@@ -1,6 +1,8 @@
 package view
 
 import (
+	"encoding/base64"
+	"encoding/json"
 	"reflect"
 	"slices"
 	"testing"
@@ -392,11 +394,12 @@ func TestNewMatrixHypercases(t *testing.T) {
 	}
 }
 
-// TestCompare: a variant that appears, one a lift now cuts, a perturbation
-// that now declines the base, an outcome, an expectation, a known gap and
-// a file's bytes that change are each a member change of their hypercase,
-// and a hypercase with none isn't listed; a hand-written variant only the
-// base has is gone, and an input and a test only the base has are named.
+// TestCompare: a variant that appears, a perturbation that no longer
+// declines the base, a case a lift now cuts, whose known gap goes, an
+// outcome, an expectation, an inputs file and a file's bytes that change
+// are each a member change of their hypercase, and a hypercase with none
+// isn't listed; a hand-written variant only the base has is gone, and an
+// input and a test only the base has are named.
 func TestCompare(t *testing.T) {
 	base, head := sheets(), sheets()
 	sheet := &head.Corpora[2]
@@ -424,9 +427,13 @@ func TestCompare(t *testing.T) {
 	bsheet := &base.Corpora[2]
 	bsheet.Rows = slices.Delete(bsheet.Rows, 2, 3)
 	base.Archives[0].Sections = append(base.Archives[0].Sections, Section{Name: "transform/looped/declined", Data: "A1 already refers to itself\n"})
+	// At the base, resolve ran on divide's base, with a known gap; at the
+	// head, parse cuts it.
+	base.Corpora[2].Rows[0].Cells[1].Gap = Text{{Text: "resolve is slow on divide (#3)"}}
+	sheet.Rows[0].Cells[1] = Cell{Column: "resolve", Present: true, Outcome: "blocked parse", State: "blocked", Detail: "parse", Expected: []string{}}
 
 	ch := Compare(base, head)
-	if want := []string{emptyA, wideA}; !reflect.DeepEqual(ch.Inputs, want) {
+	if want := []string{wideA, emptyA}; !reflect.DeepEqual(ch.Inputs, want) {
 		t.Errorf("inputs only the base has %v, want %v", ch.Inputs, want)
 	}
 	if want := []string{"count", "gridparse"}; !reflect.DeepEqual(ch.Tests, want) {
@@ -458,6 +465,9 @@ func TestCompare(t *testing.T) {
 	}
 	if m := member(divideA, "format", "sheet/divide/transform/looped"); m == nil || m.From != StandDeclined || m.To != StandCase || len(m.Files) != 0 {
 		t.Errorf("looped under format: %+v, want declined → case, with no file compared", m)
+	}
+	if m := member(divideA, "resolve", "sheet/divide"); m == nil || m.From != StandCase || m.To != StandCut || !m.Gap || m.FromGap != "resolve is slow on divide (#3)" || m.ToGap != "" {
+		t.Errorf("divide under resolve: %+v, want case → cut, its known gap gone", m)
 	}
 	if m := member(loopA, "calc", "sheet/loop"); m == nil || !m.Expected || !reflect.DeepEqual(m.FromExpected, []string{"circular"}) || len(m.ToExpected) != 0 {
 		t.Errorf("loop under calc: %+v, want its expectation changed from circular to nothing", m)
@@ -531,6 +541,17 @@ func TestNewMatrixVariantView(t *testing.T) {
 	if want := []string{"sheet/A1"}; !reflect.DeepEqual(looped.Deleted, want) {
 		t.Errorf("looped deletes %q, want %q", looped.Deleted, want)
 	}
+	// A delete section that isn't UTF-8, held as base64, deletes the
+	// lines that are.
+	for i, s := range model.Archives[0].Sections {
+		if s.Name == "transform/looped/delete" {
+			model.Archives[0].Sections[i] = Section{Name: s.Name, Data: base64.StdEncoding.EncodeToString([]byte("sheet/B1\n\xff\n")), Base64: true}
+		}
+	}
+	looped = input(t, NewMatrix(model), divideA).Variants[2]
+	if want := []string{"sheet/B1"}; !reflect.DeepEqual(looped.Deleted, want) {
+		t.Errorf("looped, with a delete section that isn't UTF-8, deletes %q, want %q", looped.Deleted, want)
+	}
 }
 
 // TestCompareDeclinedReason: a perturbation that declines the base at both
@@ -585,7 +606,8 @@ func TestNewMatrixRawInputSuite(t *testing.T) {
 func TestCompareGoneDeclined(t *testing.T) {
 	head := sheets()
 	sheet := &head.Corpora[2]
-	sheet.Transforms = slices.DeleteFunc(sheet.Transforms, func(tr Transform) bool { return tr.Name == "spill" })
+	sheet.Transforms = slices.DeleteFunc(sheet.Transforms, func(tr Transform) bool { return tr.Name == "renamed" })
+	head.Archives[0].Sections = slices.DeleteFunc(head.Archives[0].Sections, func(s Section) bool { return s.Name == "transform/renamed/declined" })
 	ch := Compare(sheets(), head)
 	var gone []GoneVariant
 	for _, g := range ch.Gone {
@@ -593,7 +615,7 @@ func TestCompareGoneDeclined(t *testing.T) {
 			gone = append(gone, g)
 		}
 	}
-	if want := []GoneVariant{{Archive: divideA, Case: "sheet/divide/transform/spill", Kind: TransformVariant, Name: "spill"}}; !reflect.DeepEqual(gone, want) {
+	if want := []GoneVariant{{Archive: divideA, Case: "sheet/divide/transform/renamed", Kind: TransformVariant, Name: "renamed"}}; !reflect.DeepEqual(gone, want) {
 		t.Errorf("divide's gone variants %+v, want %+v", gone, want)
 	}
 }
@@ -611,8 +633,8 @@ func TestNewMatrixDeclinedFormat(t *testing.T) {
 }
 
 // TestNewMatrixDeclinedNotUTF8: a declined reason that isn't UTF-8, which
-// the model holds as base64, is its text, each byte that isn't UTF-8 shown
-// as U+FFFD.
+// the model holds as base64, is its text, each run of bytes that isn't
+// UTF-8 shown as one U+FFFD.
 func TestNewMatrixDeclinedNotUTF8(t *testing.T) {
 	model := sheets()
 	for i, s := range model.Archives[0].Sections {
@@ -639,6 +661,104 @@ func TestNewMatrixOrderRaw(t *testing.T) {
 	}
 	if got, want := NewMatrix(m).Order, []string{"x.CSV", "raw:sheet", "x.Sheet"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("lift order %v, want %v", got, want)
+	}
+	// The view leaves its corpus type a root, which sorts by its own ID
+	// among the roots, before raw: and after it.
+	m = &Model{
+		Types:   []Type{{ID: "example.com/a.A", Corpus: "a"}, {ID: "zz.Z", Corpus: "z"}, {ID: "raw:a", Corpus: "a", Raw: true}},
+		Columns: []Column{{Name: "lint", Kind: Suite, Consumes: "raw:a"}},
+		Corpora: []Corpus{{Name: "a", Type: "example.com/a.A"}, {Name: "z", Type: "zz.Z"}},
+	}
+	if got, want := NewMatrix(m).Order, []string{"raw:a", "example.com/a.A", "zz.Z"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("lift order %v, want %v", got, want)
+	}
+}
+
+// TestNewMatrixEmpty: a model with no types has an empty lift order, a
+// list in its JSON as every list of the model is.
+func TestNewMatrixEmpty(t *testing.T) {
+	data, err := json.Marshal(NewMatrix(&Model{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `{"order":[],"columns":[],"tests":[],"rows":[]}`; string(data) != want {
+		t.Errorf("an empty model's matrix %s, want %s", data, want)
+	}
+}
+
+// TestNewMatrixConflict: a lift that two registries claim has no types in
+// the model, so what the corpora it runs over reach past it isn't known:
+// a test such a corpus doesn't run is not run there, not unreached by
+// type, and its type's row group may reach every column group of a known
+// type.
+func TestNewMatrixConflict(t *testing.T) {
+	model := sheets()
+	for i, c := range model.Columns {
+		if c.Name == "parse" {
+			model.Columns[i] = Column{Name: "parse", Kind: Lift, Conflict: true, Corpora: []string{"csv", "sheet"}}
+		}
+	}
+	m := NewMatrix(model)
+	if h := hypercase(t, m, pricesA, "format"); h.Unreached != NotRun {
+		t.Errorf("prices × format is unreached %q, want %q", h.Unreached, NotRun)
+	}
+	for _, g := range m.Rows {
+		if g.Type != "CSV" && g.Type != "Sheet" {
+			continue
+		}
+		for i, r := range g.Reach {
+			if m.Columns[i].Type != "" && !r.ByType {
+				t.Errorf("%s doesn't reach %s by type, though what it reaches past parse isn't known", g.Type, m.Columns[i].Type)
+			}
+		}
+	}
+	if h := hypercase(t, m, wideA, "calc"); h.Unreached != ByType {
+		t.Errorf("wide × calc is unreached %q, want %q: parse doesn't run over grid", h.Unreached, ByType)
+	}
+}
+
+// TestCompareDeclinedBytes: a declined reason whose bytes changed is a
+// member change, though its bytes that aren't UTF-8 read alike as text.
+func TestCompareDeclinedBytes(t *testing.T) {
+	model := func(reason string) *Model {
+		m := sheets()
+		for i, s := range m.Archives[0].Sections {
+			if s.Name == "transform/renamed/declined" {
+				m.Archives[0].Sections[i] = Section{Name: s.Name, Data: base64.StdEncoding.EncodeToString([]byte(reason)), Base64: true}
+			}
+		}
+		return m
+	}
+	var got []MemberChange
+	for _, h := range Compare(model("starts with \xff\xfe\n"), model("starts with \xfe\n")).Hypercases {
+		if h.Archive == divideA && h.Test == "calc" {
+			got = h.Members
+		}
+	}
+	if len(got) != 1 || got[0].Case != "sheet/divide/transform/renamed" || !got[0].Declined || got[0].FromDeclined != got[0].ToDeclined {
+		t.Errorf("divide × calc's changes %+v, want renamed's declined section changed, its text alike", got)
+	}
+}
+
+// TestCompareNowDeclined: a perturbation that made a variant at the base
+// and declines the base at the head is a member change from a case to
+// declined, with the head's reason.
+func TestCompareNowDeclined(t *testing.T) {
+	base := sheets()
+	base.Corpora[2].Rows = append(base.Corpora[2].Rows, Row{Case: "sheet/loop/transform/looped", Archive: loopA, Prefix: "transform/looped/", Kind: TransformVariant, Name: "looped", Properties: []Stated{}, Cells: []Cell{
+		{Column: "calc", Present: true, Outcome: "accepted", State: "accepted", Expected: []string{}},
+	}})
+	base.Archives[1].Sections = base.Archives[1].Sections[:1]
+	var got *MemberChange
+	for _, h := range Compare(base, sheets()).Hypercases {
+		for _, m := range h.Members {
+			if h.Archive == loopA && h.Test == "calc" && m.Case == "sheet/loop/transform/looped" {
+				got = &m
+			}
+		}
+	}
+	if got == nil || got.From != StandCase || got.To != StandDeclined || got.FromOutcome != "accepted" || got.ToDeclined != "the base states dangling, which looped neither gives nor keeps" {
+		t.Errorf("looped under calc: %+v, want case → declined", got)
 	}
 }
 
@@ -672,5 +792,8 @@ func TestCompareDeclinedFormat(t *testing.T) {
 	base.Format = 9
 	if ch := Compare(base, sheets()); len(ch.Hypercases)+len(ch.Gone) != 0 {
 		t.Errorf("format 9 to 10, with no other change, changes %+v", ch)
+	}
+	if ch := Compare(sheets(), base); len(ch.Hypercases)+len(ch.Gone) != 0 {
+		t.Errorf("format 10 to 9, with no other change, changes %+v", ch)
 	}
 }

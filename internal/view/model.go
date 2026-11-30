@@ -246,8 +246,10 @@ const (
 	// give.
 	Reached = "reached"
 	// Unpredicted is a state some cell reaches though the registries say
-	// none can: rejected with no error.txt declared, blocked by a lift on
-	// none of its paths, skipped in a lift's column.
+	// none can: rejected with no error.txt declared, rejected with codes
+	// where the project supplies none, blocked by a lift on none of its
+	// paths, skipped in a lift's column or, from registry format 10, in a
+	// suite's whose registry records that it has no probe.
 	Unpredicted = "unpredicted"
 )
 

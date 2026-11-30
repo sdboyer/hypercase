@@ -22,7 +22,8 @@ import (
 // test's variants as columns; and the paths from the input's type to the
 // test's, for each pair of a row group and a column group. A member that
 // is no case of the hypercase stands in it with a reason: cut by a lift on
-// the path, skipped by the test's probe, or declined.
+// the path, skipped by the test's probe, declined, missing, or with no
+// outcome.
 type Matrix struct {
 	// Order is every type node in lift order: a topological order of the
 	// lift graph, depth first from each type no lift reaches, by ID, so each
@@ -30,7 +31,8 @@ type Matrix struct {
 	// just before its corpus type. On a cycle of lifts, which a run refuses
 	// but a registry can record, the types no walk from such a type reaches
 	// come last, in the reverse of a postorder walk from each in turn, last
-	// ID first.
+	// ID first. A lift that two registries claim has no types in the model,
+	// so the graph has no edge of it.
 	Order []string `json:"order"`
 	// Columns are the column groups: one for each type some test consumes,
 	// in lift order, then one whose Type is "" for the tests whose type the
@@ -78,7 +80,9 @@ type RowGroup struct {
 type Reach struct {
 	// ByType records that the row group's type is the column group's, or a
 	// chain of lifts goes from the one to the other, or the column group's
-	// is the raw input view of one of the row group's corpora.
+	// is the raw input view of one of the row group's corpora; or that a
+	// lift two registries claim runs over one of the corpora, so what lies
+	// past it isn't known.
 	ByType bool `json:"byType"`
 	// Paths are the distinct paths of lifts that the column group's tests
 	// record from the row group's corpora, each nearest the tests first,
@@ -337,10 +341,14 @@ type graph struct {
 	// reaches holds, for each type, the types it reaches through lifts, its
 	// own among them.
 	reaches map[string]map[string]bool
+	// unknown holds the corpus types of the corpora a lift that two
+	// registries claim runs over: the model has no edge of the lift, so
+	// what they reach past it isn't known.
+	unknown map[string]bool
 }
 
 func newGraph(m *Model) graph {
-	g := graph{consumes: map[string]string{}, reaches: map[string]map[string]bool{}}
+	g := graph{order: []string{}, consumes: map[string]string{}, reaches: map[string]map[string]bool{}, unknown: map[string]bool{}}
 	known := map[string]bool{}
 	for _, t := range m.Types {
 		known[t.ID] = true
@@ -358,24 +366,24 @@ func newGraph(m *Model) graph {
 			}
 		}
 	}
-	// The order walks lifts, and from a corpus's raw input view to its
-	// corpus type, which no lift does, so the view comes before it; then
-	// each view moves to just before its type.
+	typeOf := map[string]string{}
+	for _, c := range m.Corpora {
+		typeOf[c.Name] = c.Type
+	}
+	for _, c := range m.Columns {
+		if c.Kind == Lift && c.Conflict {
+			for _, corpus := range c.Corpora {
+				g.unknown[typeOf[corpus]] = true
+			}
+		}
+	}
+	// The order walks lifts; no lift goes to a raw input view, so each is
+	// a root, and moves after to just before its corpus type.
 	next := map[string][]string{}
 	into := map[string]bool{}
 	for from, tos := range lifts {
 		next[from] = slices.Clone(tos)
 		for _, to := range tos {
-			into[to] = true
-		}
-	}
-	typeOf := map[string]string{}
-	for _, c := range m.Corpora {
-		typeOf[c.Name] = c.Type
-	}
-	for _, t := range m.Types {
-		if to := typeOf[t.Corpus]; t.Raw && known[to] && !slices.Contains(next[t.ID], to) {
-			next[t.ID] = append(next[t.ID], to)
 			into[to] = true
 		}
 	}
@@ -452,10 +460,12 @@ func newGraph(m *Model) graph {
 // byType reports whether a corpus reaches a test's type through lifts:
 // its type is the test's, or reaches it, or the test consumes the
 // corpus's raw input view, or the raw input view of several corpora,
-// which every corpus has.
+// which every corpus has. Where a lift two registries claim runs over the
+// corpus, it reports true for every test whose type the model knows: what
+// the corpus reaches past that lift isn't known.
 func (g graph) byType(c Corpus, test string) bool {
 	t := g.consumes[test]
-	return t != "" && (g.reaches[c.Type][t] || t == rawID(c.Name) || t == registry.RawInput)
+	return t != "" && (g.reaches[c.Type][t] || t == rawID(c.Name) || t == registry.RawInput || g.unknown[c.Type])
 }
 
 // rawID is the ID of the type node of a corpus's raw input view.
@@ -599,8 +609,8 @@ func newVariant(r *Row, secs map[string]Section) Variant {
 }
 
 // sectionText is a section's text: its bytes, decoded where the model
-// holds them as base64 for not being UTF-8, with each byte that isn't
-// UTF-8 shown as U+FFFD.
+// holds them as base64 for not being UTF-8, with each run of bytes that
+// isn't UTF-8 shown as one U+FFFD.
 func sectionText(s Section) string {
 	if !s.Base64 {
 		return s.Data
