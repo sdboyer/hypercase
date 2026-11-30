@@ -353,7 +353,7 @@ func (r *runner) readCells(found []registry.Found) ([]Cell, error) {
 					}
 					var neither []string
 					if c.properties, neither = registry.VariantProperties(tr.Gives, tr.Keeps, stated); len(neither) > 0 {
-						return nil, fmt.Errorf("%s holds %s, and %s declines the base: the base states %s, which %s neither gives nor keeps", r.rel(p), v.Case(), v.Name, andList(neither), v.Name)
+						return nil, fmt.Errorf("%s holds %s, and %s declines the base: the base states %s, which %s neither gives nor keeps. The archive doesn't record the decline, which the update of the package that owns %s writes", r.rel(p), v.Case(), v.Name, andList(neither), v.Name, v.Name)
 					}
 				}
 				cases = append(cases, c)

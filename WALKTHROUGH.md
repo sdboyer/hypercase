@@ -2166,7 +2166,8 @@ whether each has a probe, and whether the package owns it.
   declined automatically, with that as the reason.
 - Its probe decides from the input only: it receives the base's input view,
   never property names or the archive's name, and gives a reason when it
-  declines: one line, not empty, with no space at either end.
+  declines: one line, not empty, with no space at either end, and not
+  shaped like a section marker, such as `-- x --`.
 - Its `Jenny` makes the variant's input view from the base's: the files it
   generates are the variant's whole input view, by their paths in it, such
   as `sheet/A1`. It receives the base alone, not the archive's name.

@@ -915,7 +915,7 @@ func TestTransformFailures(t *testing.T) {
 		"script/nest/transform/poke: Adds do/out/p.txt.\n    poke made an input view no file tree holds: it holds tr/nest, and tr/nest/x below it.\n    Fix its jenny.",
 		"script/probe-panic/transform/poke: Adds do/out/p.txt.\n    poke's probe panicked on the base: probe boom\n    Fix the probe.",
 		"script/probe-none/transform/poke: Adds do/out/p.txt.\n    poke's probe said the base isn't for it, and gave no reason.\n    Fix the probe: when it says no, it says why.",
-		"script/probe-lines/transform/poke: Adds do/out/p.txt.\n    poke's probe said the base isn't for it, with a reason a declined section can't hold: \"the base is\\ntoo small\" can't be held in a declined section: a reason is one line, not empty, with no space at either end\n    Fix the probe.",
+		"script/probe-lines/transform/poke: Adds do/out/p.txt.\n    poke's probe said the base isn't for it, and \"the base is\\ntoo small\" can't be held in a declined section: a reason is one line, not empty, with no space at either end\n    Fix the probe.",
 	}
 	s.fails(s.update("poke"), want...)
 	s.fails(s.normal("poke"), append(want, "script/probe-no/transform/poke: poke declines the base: the base is too small")...)

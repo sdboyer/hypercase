@@ -1217,10 +1217,15 @@ var claimChecks = map[string]claimCheck{
 			if !ok || !found || got != why+"\n" || archive.CheckDeclined(why) != nil {
 				return fmt.Sprintf("the closing says the update writes %s, with the reason the note gives, %q, and the archive has %q", c.cl.Writes, why, got)
 			}
+			var ran []string
 			for k, o := range u.cells {
 				if k.pkg == c.n.Pkg && k.c == c.n.Case && k.prefix == c.n.Prefix && o.Ran {
-					return fmt.Sprintf("the closing says the update writes %s, and the update ran %s's cell", c.cl.Writes, k.col)
+					ran = append(ran, k.col)
 				}
+			}
+			if len(ran) > 0 {
+				slices.Sort(ran)
+				return fmt.Sprintf("the closing says the update writes %s, and the update ran the variant's cells of %v", c.cl.Writes, ran)
 			}
 			return ""
 		}

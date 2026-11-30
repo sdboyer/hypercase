@@ -19,7 +19,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # poke
         poke panicked on the base: boom
         Fix its jenny.
     script/probe-lines/transform/poke: Adds do/out/p.txt.
-        poke's probe said the base isn't for it, with a reason a declined section can't hold: "the base is\ntoo small" can't be held in a declined section: a reason is one line, not empty, with no space at either end
+        poke's probe said the base isn't for it, and "the base is\ntoo small" can't be held in a declined section: a reason is one line, not empty, with no space at either end
         Fix the probe.
     script/probe-no/transform/poke: poke declines the base: the base is too small
     script/probe-none/transform/poke: Adds do/out/p.txt.
@@ -84,7 +84,7 @@ $ go test  # poke
         poke panicked on the base: boom
         Fix its jenny.
     script/probe-lines/transform/poke: Adds do/out/p.txt.
-        poke's probe said the base isn't for it, with a reason a declined section can't hold: "the base is\ntoo small" can't be held in a declined section: a reason is one line, not empty, with no space at either end
+        poke's probe said the base isn't for it, and "the base is\ntoo small" can't be held in a declined section: a reason is one line, not empty, with no space at either end
         Fix the probe.
     script/probe-no/transform/poke: poke declines the base: the base is too small
     script/probe-none/transform/poke: Adds do/out/p.txt.

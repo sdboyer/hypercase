@@ -242,7 +242,7 @@ func (r *runner) makeVariant(v *plannedVariant, base archive.Base, view fs.FS) {
 			return
 		case !ok:
 			if err := archive.CheckDeclined(why); err != nil {
-				v.problem, v.fix = fmt.Sprintf("%s's probe said the base isn't for it, with a reason a declined section can't hold: %v", tr.name, err), "Fix the probe."
+				v.problem, v.fix = fmt.Sprintf("%s's probe said the base isn't for it, and %v", tr.name, err), "Fix the probe."
 				return
 			}
 			v.declined = why

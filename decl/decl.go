@@ -147,7 +147,8 @@ type Transform[T ~struct{ fs.FS }] struct {
 	Keeps []Property
 	// Probe decides from the base's input view alone whether the transform
 	// makes a variant of it. When it says no, it gives the reason: one
-	// line, not empty, with no space at either end. A transform with no
+	// line, not empty, with no space at either end, and not shaped like an
+	// archive's section marker, such as "-- x --". A transform with no
 	// probe makes a variant of every base it doesn't decline for its
 	// properties.
 	Probe func(base T) (why string, ok bool)
