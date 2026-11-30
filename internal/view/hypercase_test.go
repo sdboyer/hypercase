@@ -318,14 +318,15 @@ func TestNewMatrixVariants(t *testing.T) {
 // of its input: a case, or why it is none, cut by a lift, skipped by the
 // probe, declined, with no outcome, or unreached, by type or because the
 // test doesn't run over the corpus; with the cases counted and marked, and
-// the n/a counted apart.
+// the n/a counted apart; and each with a key of its standing and reason,
+// so two perturbations that declined the base for one reason share one.
 func TestNewMatrixHypercases(t *testing.T) {
 	m := NewMatrix(sheets())
 	const renamed, spill = "A1048576 is on the last row, so it can't move down", ""
 	declinedAt := func(archive string) []Member {
 		return []Member{
-			{Standing: StandDeclined, Reason: renamed, Key: mergeKey(StandDeclined, "renamed", archive)},
-			{Standing: StandDeclined, Reason: spill, Key: mergeKey(StandDeclined, "spill", archive)},
+			{Standing: StandDeclined, Reason: renamed, Key: mergeKey(StandDeclined, renamed, archive)},
+			{Standing: StandDeclined, Reason: spill, Key: mergeKey(StandDeclined, spill, archive)},
 		}
 	}
 	unreached := func(why, about string, n int) []Member {
@@ -352,15 +353,15 @@ func TestNewMatrixHypercases(t *testing.T) {
 		{divideA, "import", Hypercase{Test: "import", Unreached: ByType, Paths: []Path{}, Members: unreached(ByType, "Sheet", 5), Key: mergeKey(StandUnreached, ByType, "Sheet")}},
 		{loopA, "calc", Hypercase{Test: "calc", Paths: sheetPath(),
 			Members: []Member{{Standing: StandCase},
-				{Standing: StandDeclined, Reason: "the base states dangling, which looped neither gives nor keeps", Key: mergeKey(StandDeclined, "looped", loopA)},
-				{Standing: StandDeclined, Key: mergeKey(StandDeclined, "renamed", loopA)},
-				{Standing: StandDeclined, Key: mergeKey(StandDeclined, "spill", loopA)}},
+				{Standing: StandDeclined, Reason: "the base states dangling, which looped neither gives nor keeps", Key: mergeKey(StandDeclined, "the base states dangling, which looped neither gives nor keeps", loopA)},
+				{Standing: StandDeclined, Key: mergeKey(StandDeclined, "", loopA)},
+				{Standing: StandDeclined, Key: mergeKey(StandDeclined, "", loopA)}},
 			Cases: 1, Mark: MarkUnmet, Unmet: 1}},
 		{emptyA, "evaluate", Hypercase{Test: "evaluate", Paths: sheetPath("resolve", "parse"),
 			Members: []Member{{Standing: StandCut, Reason: "parse", Key: mergeKey(StandCut, "parse", emptyA)},
-				{Standing: StandDeclined, Key: mergeKey(StandDeclined, "looped", emptyA)},
-				{Standing: StandDeclined, Key: mergeKey(StandDeclined, "renamed", emptyA)},
-				{Standing: StandDeclined, Key: mergeKey(StandDeclined, "spill", emptyA)}},
+				{Standing: StandDeclined, Key: mergeKey(StandDeclined, "", emptyA)},
+				{Standing: StandDeclined, Key: mergeKey(StandDeclined, "", emptyA)},
+				{Standing: StandDeclined, Key: mergeKey(StandDeclined, "", emptyA)}},
 			Key: mergeKey(StandCut, "parse", emptyA)}},
 		{pricesA, "format", Hypercase{Test: "format", Unreached: NotRun, Paths: []Path{}, Members: unreached(NotRun, "csv", 1), Key: mergeKey(StandUnreached, NotRun, "csv")}},
 		{pricesA, "count", Hypercase{Test: "count", Unreached: ByType, Paths: []Path{}, Members: unreached(ByType, "CSV", 1), Key: mergeKey(StandUnreached, ByType, "CSV")}},
@@ -557,5 +558,24 @@ func TestNewMatrixRawInputSuite(t *testing.T) {
 		Key: mergeKey(StandUnreached, NotRun, "grid")}
 	if got := hypercase(t, m, wideA, "lint"); !reflect.DeepEqual(got, want) {
 		t.Errorf("wide × lint:\n got %+v\nwant %+v", got, want)
+	}
+}
+
+// TestCompareGoneDeclined: a perturbation that declined the base at the
+// base revision, and that the head's type no longer has, is gone, so the
+// page has a row for its change.
+func TestCompareGoneDeclined(t *testing.T) {
+	head := sheets()
+	sheet := &head.Corpora[2]
+	sheet.Transforms = slices.DeleteFunc(sheet.Transforms, func(tr Transform) bool { return tr.Name == "spill" })
+	ch := Compare(sheets(), head)
+	var gone []GoneVariant
+	for _, g := range ch.Gone {
+		if g.Archive == divideA {
+			gone = append(gone, g)
+		}
+	}
+	if want := []GoneVariant{{Archive: divideA, Case: "sheet/divide/transform/spill", Kind: TransformVariant, Name: "spill"}}; !reflect.DeepEqual(gone, want) {
+		t.Errorf("divide's gone variants %+v, want %+v", gone, want)
 	}
 }

@@ -13,9 +13,11 @@ type Changes struct {
 	// row groups, inputs and tests, then those only the base has, in its.
 	Hypercases []HypercaseChange `json:"hypercases"`
 	// Gone are the variants of the head's inputs that only the base has,
-	// in the head's order of inputs, then the base's order of variants. A
-	// perturbation that declined the base at the head is no such variant:
-	// the head has it, declined.
+	// in the head's order of inputs, then the base's order of variants,
+	// with a perturbation that declined the base at the base among them
+	// where the head has no such perturbation. A perturbation that
+	// declined the base at the head is no such variant: the head has it,
+	// declined.
 	Gone []GoneVariant `json:"gone"`
 	// Inputs and Tests are those the base has and the head doesn't: the
 	// inputs by archive path, the tests by name.
@@ -166,7 +168,7 @@ func Compare(base, head *Model) *Changes {
 				continue
 			}
 			for _, v := range bin.Variants {
-				if v.Declined == nil && variantOf(&in, v.Case) < 0 {
+				if variantOf(&in, v.Case) < 0 {
 					ch.Gone = append(ch.Gone, GoneVariant{Archive: in.Archive, Case: v.Case, Kind: v.Kind, Name: v.Name})
 				}
 			}

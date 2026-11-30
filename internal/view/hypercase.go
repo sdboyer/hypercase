@@ -615,7 +615,7 @@ func newHypercase(g graph, corpus Corpus, in Input, vrows []*Row, test string, c
 	for i, v := range in.Variants {
 		r := vrows[i]
 		if r == nil {
-			h.Members = append(h.Members, Member{Standing: StandDeclined, Reason: v.Declined.Reason, Key: mergeKey(StandDeclined, v.Name, in.Archive)})
+			h.Members = append(h.Members, Member{Standing: StandDeclined, Reason: v.Declined.Reason, Key: mergeKey(StandDeclined, v.Declined.Reason, in.Archive)})
 			continue
 		}
 		exist++

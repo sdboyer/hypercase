@@ -162,7 +162,7 @@ table.hx td.st-nottaken { background: var(--cut); color: var(--muted); }
 table.hx td.st-na .why { margin-left: 3px; }
 table.hx td.gone { color: var(--muted); font-size: 11px; }
 table.hx td.dim { opacity: .4; }
-table.hx td.sel { outline: 2px solid var(--hl); outline-offset: -2px; }
+table.hx td.sel, table.hx td[tabindex]:focus-visible { outline: 2px solid var(--hl); outline-offset: -2px; }
 table.hx td.flash { outline: 3px solid var(--flash); outline-offset: -3px; }
 table.hx th.gone { color: var(--muted); }
 code.o { padding: 0 4px; border-radius: 3px; font-size: 11px; }

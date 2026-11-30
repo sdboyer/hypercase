@@ -117,14 +117,18 @@
 // registry format 10 on. Cells next to each other that hold no case for
 // the same reason show as one. A switch picks what a click on a hypercase
 // does: expand every one of its axes, only those with more than one
-// member, or list its cases. Another shows one variant, such as a
-// perturbation, in every input that has it. Selecting a case shows its
-// files: its input, its error and its outputs, each highlighted, with
-// the ranges of input lines each output comes from. With -base, the page also shows
-// what changed in each hypercase since that revision: cases added and
-// removed, with why, cases whose outcome, expectation, known gap, files or
-// inputs file changed, and the variants only that revision has.
-// With -json, view writes the model instead: the page's whole input, for a
+// member, or list each of its variants, as a case or with why it is none.
+// Under the second, a hypercase with no such axis, and under the third,
+// one whose only variant to reach the test is its one case, opens that
+// case. Another switch shows one variant, such as a perturbation, in
+// every input that has it. Selecting a case shows its files: its input,
+// its error and its outputs, each highlighted, with the ranges of input
+// lines each output comes from. With -base, the page also shows what
+// changed in each hypercase since that revision: cases added and removed,
+// with why, cases whose outcome, expectation, known gap, files or inputs
+// file changed, and the variants only that revision has. With -json, view
+// writes the model instead, the page's whole input but the files'
+// highlighting, which the page derives from the model's sections, for a
 // tool to read.
 //
 // view's -root names the corpus root as report's does, at each revision

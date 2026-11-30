@@ -2,9 +2,10 @@
 // embedded as JSON, the files of its cases highlighted, and the script and
 // style sheet that render them, inline. The page loads nothing, so it works
 // opened from disk and kept as a CI artifact. It reads nothing but the
-// model, which is its whole interface: another page or tool can render the
-// same model. The highlighting is done here, when the page is written, so
-// the page's script only places it.
+// model and the highlighting of the model's sections, which Files derives
+// from the model: another page or tool can render the same model. The
+// highlighting is done here, when the page is written, so the page's
+// script only places it.
 package page
 
 import (

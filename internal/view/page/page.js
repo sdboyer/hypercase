@@ -308,7 +308,7 @@
       case 'lost': {
         const m = c.change;
         const body = row.v === null
-          ? `<span class="del">−${tally(m).del}</span> <span class="muted">unreached now</span>`
+          ? `${tally(m).del ? `<span class="del">−${tally(m).del}</span> ` : ''}<span class="muted">unreached now</span>`
           : `<span class="del">−</span> <span class="muted">${esc(STAND[m.from] || m.from)}${m.fromOutcome ? ` <code>${esc(m.fromOutcome)}</code>` : ''}</span>`;
         return { cls: 'gone changed', body, title: title + `: ${C.base.name} reached this test from the input, and this revision doesn’t` };
       }
@@ -450,7 +450,8 @@
         const c = grid[i][j];
         const { cls, body, title } = cellHTML(r, col, c, sp);
         const sel = S.sel && c.kind === 'member' && c.m.standing === 'case' && S.sel[1] === c.v.case && S.sel[2] === col.test ? ' sel' : '';
-        html += `<td class="c ${cls}${col.total || r.total ? ' sub' : ''}${sel}"${sp.rs > 1 ? ` rowspan="${sp.rs}"` : ''}${sp.cs > 1 ? ` colspan="${sp.cs}"` : ''} data-rc="${i},${j}" title="${esc(title)}">${body}</td>`;
+        const acts = c.kind === 'total' || (c.kind === 'member' && c.m.standing === 'case');
+        html += `<td class="c ${cls}${col.total || r.total ? ' sub' : ''}${sel}"${sp.rs > 1 ? ` rowspan="${sp.rs}"` : ''}${sp.cs > 1 ? ` colspan="${sp.cs}"` : ''} data-rc="${i},${j}"${acts ? ' tabindex="0"' : ''} title="${esc(title)}">${body}</td>`;
       });
       html += '</tr>';
     });
@@ -551,26 +552,36 @@
       (declared ? `<h4>Outputs</h4>${outs(c.outputs, '')}` : '') +
       (c.bytes ? `<h4>Product</h4>${outs(c.productFiles, 'via/' + c.name + '/')}` : '');
   }
-  function drillPop(archive, test) {
+  // drillPop lists the members of an input's hypercases under one or more
+  // tests, those of one merged cell: each case, and why each other
+  // variant is none.
+  function drillPop(archive, tests) {
     const f = inputs.get(archive);
-    if (!f || !testAt.has(test)) return '';
-    const h = f.input.hypercases[testAt.get(test)];
-    let html = `<h3>${esc(f.input.name)} × ${esc(test)}</h3><p class="muted">${totalTitle(h).slice(2)}</p><ul class="drill">`;
-    if (!h.cases && !h.na) html += '<li class="muted">No variant reaches the test: the cells of the input’s row say why.</li>';
-    f.input.variants.forEach((v, i) => {
-      const m = h.members[i];
-      if (m.standing === 'case') {
-        const b = caseBody(cellOf(v.case, test));
-        html += `<li class="m-${b.mark}"><button class="link plain" ${data('open', [archive, v.case, test])}>${esc(variantLabel(v))}</button> ${b.html}</li>`;
-      } else if (m.standing === 'na') html += `<li class="muted">${esc(variantLabel(v))}: n/a, ${esc(m.reason)}</li>`;
-    });
-    return html + '</ul>';
+    if (!f || !tests.length || !tests.every(t => testAt.has(t))) return '';
+    let html = '';
+    for (const test of tests) {
+      const h = f.input.hypercases[testAt.get(test)];
+      html += `<h3>${esc(f.input.name)} × ${esc(test)}</h3><p class="muted">${h.unreached ? 'unreached' : totalTitle(h).slice(2)}</p><ul class="drill">`;
+      f.input.variants.forEach((v, i) => {
+        const m = h.members[i];
+        if (m.standing === 'case') {
+          const b = caseBody(cellOf(v.case, test));
+          html += `<li class="m-${b.mark}"><button class="link plain" ${data('open', [archive, v.case, test])}>${esc(variantLabel(v))}</button> ${b.html}</li>`;
+          return;
+        }
+        const why = m.standing === 'cut' ? `cut at ${esc(m.reason)}` : m.standing === 'declined' ? `declined: ${declinedWhy(m.reason)}` :
+          (STAND[m.standing] || m.standing) + (m.reason ? `, ${esc(m.reason)}` : '');
+        html += `<li class="muted">${esc(variantLabel(v))}: ${why}</li>`;
+      });
+      html += '</ul>';
+    }
+    return html;
   }
   function problemsPop() {
     return '<h3>Problems</h3><p class="muted">What the loader found that it can’t show as it is.</p><ul>' +
       M.problems.map(p => `<li>${p.where ? `<code>${esc(p.where)}</code>: ` : ''}${esc(p.msg)}</li>`).join('') + '</ul>';
   }
-  const POPS = { input: k => inputPop(k[0]), test: k => testPop(k[0]), drill: k => drillPop(k[0], k[1]), problems: () => problemsPop() };
+  const POPS = { input: k => inputPop(k[0]), test: k => testPop(k[0]), drill: k => drillPop(k[0], k.slice(1)), problems: () => problemsPop() };
   function openPop(key, anchor) {
     const pop = document.getElementById('pop');
     const body = POPS[key[0]] ? POPS[key[0]](key.slice(1)) : '';
@@ -601,6 +612,7 @@
     const cell = cellOf(caseName, test);
     if (!f || !row || !cell) return '<p class="muted">No such case.</p>';
     const v = f.input.variants.find(x => x.case === caseName);
+    if (!v || !testAt.has(test)) return '<p class="muted">No such case.</p>';
     const h = f.input.hypercases[testAt.get(test)];
     const mc = C ? memberChanges.get(hkey(archive, test) + '\u0000' + caseName) : null;
     const b = caseBody(cell);
@@ -669,16 +681,19 @@
   const toggle = (set, k) => { if (set.has(k)) set.delete(k); else set.add(k); };
   // axesOf lists a hypercase's axes, each with its members' count and
   // whether the matrix shows it open.
-  function axesOf(input, g, test) {
-    const t = tests.find(x => x.t.name === test).t;
-    const np = pathExtent(g);
+  // axesOf returns the axes of an input's hypercases under some tests: its
+  // variants, its paths, and each test's variants.
+  function axesOf(input, g, names) {
     return [
       { set: S.vo, k: input.archive, n: input.variants.length },
-      { set: S.po, k: input.archive, n: np },
-      { set: S.to, k: test, n: t.variants.length },
+      { set: S.po, k: input.archive, n: pathExtent(g) },
+      ...names.map(name => ({ set: S.to, k: name, n: tests.find(x => x.t.name === name).t.variants.length })),
     ];
   }
-  function cellClick(r, col, c) {
+  // cellClick does what a click on a cell does; cols are the columns of
+  // the cell, more than one where it merges cells of several tests.
+  function cellClick(r, col, c, cols = [col]) {
+    const names = [...new Set(cols.map(x => x.test))];
     if (c.kind === 'member') {
       if (c.m.standing === 'case') { S.sel = [r.input.archive, c.v.case, col.test]; render(); }
       return;
@@ -688,10 +703,10 @@
     if (S.click === 'drill') {
       const only = c.h.members.findIndex(m => m.standing === 'case');
       if (c.h.cases === 1 && !c.h.na) { S.sel = [archive, r.input.variants[only].case, col.test]; render(); return; }
-      openPop(['drill', archive, col.test], cellElement(r, col));
+      openPop(['drill', archive, ...names], cellElement(r, col));
       return;
     }
-    const want = axesOf(r.input, r.g, col.test).filter(a => S.click === 'all' ? a.n >= 1 : a.n > 1);
+    const want = axesOf(r.input, r.g, names).filter(a => S.click === 'all' ? a.n >= 1 : a.n > 1);
     if (!want.length) {
       const only = c.h.members.findIndex(m => m.standing === 'case');
       if (c.h.cases === 1) { S.sel = [archive, r.input.variants[only].case, col.test]; render(); }
@@ -761,8 +776,16 @@
     const td = t.closest('td[data-rc]');
     if (td && layout) {
       const [i, j] = td.dataset.rc.split(',').map(Number);
-      cellClick(layout.drows[i], layout.dcols[j], layout.grid[i][j]);
+      cellClick(layout.drows[i], layout.dcols[j], layout.grid[i][j], layout.span[i][j].cols);
     }
+  });
+  // A cell a click acts on takes the keyboard's focus, and Enter or Space
+  // acts on it as a click does.
+  document.addEventListener('keydown', e => {
+    const td = e.target.closest && e.target.closest('td[data-rc]');
+    if (!td || (e.key !== 'Enter' && e.key !== ' ')) return;
+    e.preventDefault();
+    td.click();
   });
   document.addEventListener('input', e => {
     if (e.target.dataset.f === 'align') { S.align = e.target.value; render(); }
@@ -774,7 +797,8 @@
     const [archive, test] = act.cell;
     const r = layout.drows.find(x => x.kind === 'input' && x.input.archive === archive);
     const col = layout.dcols.find(x => x.test === test && x.tv === null);
-    if (r && col) cellClick(r, col, cellFor(r, col));
+    const td = r && col ? cellElement(r, col) : null;
+    if (td) td.click();
   }
   if (S.pop) {
     const key = JSON.stringify(S.pop);
