@@ -245,8 +245,11 @@ func (r *runner) orphanFindings(t *testing.T) {
 // written, then its transforms' by name, then column. A registry or an
 // archive that can't be read, or a cell's outcome, is an error, and so is
 // a transform's variant whose properties can't be known: one no corpus
-// type lists, or one its transform declines. A registry that registry.Parse
-// refuses is an *unreadableRegistry.
+// type lists, or one its transform declines by the properties the base
+// states, where the archive records no decline. A transform's variant
+// whose declined section the archive holds has no cells: its transform
+// declines the base. A registry that registry.Parse refuses is an
+// *unreadableRegistry.
 func (r *runner) readCells(found []registry.Found) ([]Cell, error) {
 	// A col is a column over one corpus, and its path from the corpus.
 	type col struct {
@@ -344,6 +347,9 @@ func (r *runner) readCells(found []registry.Found) ([]Cell, error) {
 					tr, ok := transforms[corpus][v.Name]
 					if !ok {
 						return nil, fmt.Errorf("%s holds %s, and no corpus type of testdata/%s/ lists a transform named %s", r.rel(p), v.Case(), corpus, v.Name)
+					}
+					if _, declined := a.Section(v.Prefix() + archive.Declined); declined {
+						continue
 					}
 					var neither []string
 					if c.properties, neither = registry.VariantProperties(tr.Gives, tr.Keeps, stated); len(neither) > 0 {

@@ -30,10 +30,12 @@ const olderData = `{"format": 1, "updateVar": "X", "corpusRoot": "step05", "root
 // marshaled; one of another format, older or newer, is a FormatError that
 // names it; and what is no registry is refused as none. Marshal sorts a
 // column's paths by corpus, and keeps each path's lifts in their order,
-// the nearest to the column first, writing none as [], and sorts the
-// corpus checks by name. A registry the update couldn't have written is
-// refused: one whose paths it couldn't have planned, that records an
-// Inputs registration refuses, or that lists a corpus check twice.
+// the nearest to the column first, writing none as [], sorts the corpus
+// checks by name, and records whether each suite has a probe. A registry
+// the update couldn't have written is refused: one whose paths it
+// couldn't have planned, that records an Inputs registration refuses,
+// that lists a corpus check twice, or that doesn't say whether a suite
+// has a probe.
 func TestParse(t *testing.T) {
 	now := parseNow()
 	got, err := Parse(now.Marshal())
@@ -49,6 +51,9 @@ func TestParse(t *testing.T) {
 	}
 	if want := []Check{{Name: "codes", Description: "Lists the codes."}, {Name: "rejected", Description: "Lists the rejected cells."}}; !slices.Equal(got.Checks, want) {
 		t.Errorf("the corpus checks are written as %+v, want %+v", got.Checks, want)
+	}
+	if p, q := got.Suites[0].Probe, got.Suites[1].Probe; p == nil || !*p || q == nil || *q || !bytes.Contains(now.Marshal(), []byte(`"probe": true,`)) || !bytes.Contains(now.Marshal(), []byte(`"probe": false,`)) {
+		t.Errorf("the suites' probes are written as %v and %v, and the registry as\n%s", p, q, now.Marshal())
 	}
 	wantPaths := []Path{{Corpus: "csv", Lifts: []string{"resolve", "parse", "import"}}, {Corpus: "sheet", Lifts: []string{"resolve", "parse"}}}
 	if ps := got.Suites[1].Paths; !reflect.DeepEqual(ps, wantPaths) {
@@ -124,7 +129,7 @@ func parseNow() Registry {
 			{Name: "looped", Description: "Loops.", Gives: []string{"circular"}, Owned: true},
 		}}},
 		Suites: []Suite{{
-			Name: "calc", Description: "Runs calc.", Consumes: RawInput, Corpora: []string{"sheet"}, Paths: []Path{{Corpus: "sheet"}},
+			Name: "calc", Description: "Runs calc.", Consumes: RawInput, Corpora: []string{"sheet"}, Paths: []Path{{Corpus: "sheet"}}, Probe: new(true),
 			Outputs: []Output{
 				{Pattern: "stdout.txt", Description: "What it prints.", Inputs: InputsFunc},
 				{Pattern: "error.txt", Description: "Why it fails.", Inputs: InputsPositions},
@@ -132,7 +137,7 @@ func parseNow() Registry {
 			Rejects: []string{"circular"},
 		}, {
 			Name: "evaluate", Description: "Evaluates.", Consumes: "*example.com/m.Graph", Corpora: []string{"sheet", "csv"},
-			Paths: []Path{{Corpus: "sheet", Lifts: []string{"resolve", "parse"}}, {Corpus: "csv", Lifts: []string{"resolve", "parse", "import"}}},
+			Paths: []Path{{Corpus: "sheet", Lifts: []string{"resolve", "parse"}}, {Corpus: "csv", Lifts: []string{"resolve", "parse", "import"}}}, Probe: new(false),
 			Outputs: []Output{
 				{Pattern: "values.txt", Description: "The values.", Inputs: InputsNone},
 				{Pattern: "e*", Description: "Its e files.", Inputs: InputsAll},
@@ -182,6 +187,7 @@ var byHand = []struct {
 	{func(r *Registry) { r.Lifts[1].Outputs[0].Inputs = InputsFunc }, `the lift parse declares the output error.txt with inputs "func", and the pattern matches error.txt,`},
 	{func(r *Registry) { r.Checks = nil }, "the registry gives no list of corpus checks, where a registry lists each corpus check its package registers, and an empty list for none"},
 	{func(r *Registry) { r.Checks = append(r.Checks, Check{Name: "codes", Description: "Lists them again."}) }, "the registry lists the corpus check codes twice, where each corpus check a package registers has a name of its own"},
+	{func(r *Registry) { r.Suites[1].Probe = nil }, "the registry doesn't say whether the suite evaluate has a probe, where a registry records it for each suite"},
 }
 
 // TestParseAny: a registry of each format from Oldest to Format reads in
@@ -234,6 +240,10 @@ func TestParseAny(t *testing.T) {
 	v8 = strings.Replace(v8, `"description": "Why it fails."}`, `"description": "Why it fails.", "inputs": "all"}`, 1)
 	v8 = strings.Replace(v8, `"description": "A cell."}`, `"description": "A cell.", "inputs": "func"}`, 1)
 	v8 = strings.Replace(v8, `"description": "What it prints."}`, `"description": "What it prints.", "inputs": "all"}`, 1)
+	// A format 9 registry, which lists its corpus checks, but doesn't say
+	// whether its suite has a probe.
+	v9 := strings.Replace(v8, `"format": 8`, `"format": 9`, 1)
+	v9 = strings.Replace(v9, `"rootPackage": true,`, `"rootPackage": true, "checks": [],`, 1)
 	for _, tt := range []struct {
 		data              string
 		format            int
@@ -245,6 +255,7 @@ func TestParseAny(t *testing.T) {
 		{v6, 6, 1, 1},
 		{v7, 7, 1, 1},
 		{v8, 8, 1, 1},
+		{v9, 9, 1, 1},
 	} {
 		g, err := ParseAny([]byte(tt.data))
 		if err != nil {
@@ -263,7 +274,8 @@ func TestParseAny(t *testing.T) {
 			tt.format < 7 && (g.Suites[0].Paths != nil || slices.ContainsFunc(g.Lifts, func(l Lift) bool { return l.Paths != nil })) ||
 			tt.format >= 7 && (len(g.Suites[0].Paths) != 1 || len(outputs) != 2) ||
 			g.Positions || slices.ContainsFunc(append(outputs, g.Suites[0].Outputs...), func(o Output) bool { return (o.Inputs != "") != (tt.format >= 8) }) ||
-			g.Checks != nil {
+			(g.Checks != nil) != (tt.format >= 9) ||
+			g.Suites[0].Probe != nil {
 			t.Errorf("format %d reads as %+v", tt.format, g)
 		}
 		if _, err := Parse([]byte(tt.data)); !errors.As(err, new(*FormatError)) {
@@ -271,11 +283,11 @@ func TestParseAny(t *testing.T) {
 		}
 	}
 	now := Registry{CorpusRoot: ".", Codes: true, Positions: true, Suites: []Suite{{Name: "evaluate", Classifier: &Classifier{Name: "div-zero", Description: "Divides by zero."},
-		Corpora: []string{"csv"}, Paths: []Path{{Corpus: "csv", Lifts: []string{"import"}}},
+		Corpora: []string{"csv"}, Paths: []Path{{Corpus: "csv", Lifts: []string{"import"}}}, Probe: new(true),
 		Outputs: []Output{{Pattern: "error.txt", Description: "Why it fails.", Inputs: InputsPositions}}}},
 		Lifts:  []Lift{{Name: "import", Bytes: true, ProductFiles: []Output{{Pattern: "sheet/*", Description: "A cell.", Inputs: InputsFunc}}, Corpora: []string{"csv"}, Paths: []Path{{Corpus: "csv"}}}},
 		Checks: []Check{{Name: "codes", Description: "Lists the codes."}}}
-	if g, err := ParseAny(now.Marshal()); err != nil || !bytes.Equal(g.Marshal(), now.Marshal()) || len(g.Checks) != 1 {
+	if g, err := ParseAny(now.Marshal()); err != nil || !bytes.Equal(g.Marshal(), now.Marshal()) || len(g.Checks) != 1 || g.Suites[0].Probe == nil || !*g.Suites[0].Probe {
 		t.Errorf("format %d: got %+v, %v", Format, g, err)
 	}
 
@@ -296,6 +308,10 @@ func TestParseAny(t *testing.T) {
 		{strings.Replace(v8, `"rootPackage": true,`, `"rootPackage": true, "checks": null,`, 1), "it is not a registry: it holds format 8, and checks, which format 9 added"},
 		// v8, at format 9, holds no "checks" key.
 		{strings.Replace(v8, `"format": 8`, `"format": 9`, 1), "the registry gives no list of corpus checks, where a registry lists each corpus check its package registers, and an empty list for none"},
+		{strings.Replace(v9, `"consumes": "io/fs.FS",`, `"consumes": "io/fs.FS", "probe": false,`, 1), "it is not a registry: it holds format 9, and suites[].probe, which format 10 added"},
+		{strings.Replace(v9, `"consumes": "io/fs.FS",`, `"consumes": "io/fs.FS", "probe": null,`, 1), "it is not a registry: it holds format 9, and suites[].probe, which format 10 added"},
+		// v9, at format 10, doesn't say whether its suite has a probe.
+		{strings.Replace(v9, `"format": 9`, `"format": 10`, 1), "the registry doesn't say whether the suite calc has a probe, where a registry records it for each suite"},
 		{strings.Replace(v4, `"rejects": ["circular"]}`, `"rejects": ["circular"], "later": 1}`, 1), `it is not a registry: json: unknown field "later"`},
 		// Registration has refused a second column of one name, and
 		// listed each corpus a column runs over once, since format 3.
@@ -432,13 +448,14 @@ const keysVar = "HYPERCASE_UPDATE_GOLDEN"
 // holds today's format, a change to its keys is a new format, which only
 // the person changing them knows, so no update rewrites the sum.
 var frozenKeys = map[int]string{
-	3: "5de45696f0737fd8e97d96e72ad6d26e45ab1daac642f49933226e152e590760",
-	4: "504994ef22efd44b15d7ac406d4f8d1be76d1c6c4ebc07a8451d89fd9f1c1e95",
-	5: "ee647b477b5596ed4f4377538de3840c72a76c139300f735db39d12b15b2f3ed",
-	6: "8296bfb2da3b7ab45e4e249079e81a8f51cc23de8fb2a204e4632029c3e662e4",
-	7: "10ed6d7e887c1f6afc455f8de8f6cbdc4c1184ee7e34ba900faced74b4fbcd3f",
-	8: "814db4c29a8ee83244465ac6dcda61e31eb7609e36400a01c96c9b71e740790e",
-	9: "ca550388eaeffc7e48d45af5036c875b605122fe53c7a1edf9abcf166e1e9fb6",
+	3:  "5de45696f0737fd8e97d96e72ad6d26e45ab1daac642f49933226e152e590760",
+	4:  "504994ef22efd44b15d7ac406d4f8d1be76d1c6c4ebc07a8451d89fd9f1c1e95",
+	5:  "ee647b477b5596ed4f4377538de3840c72a76c139300f735db39d12b15b2f3ed",
+	6:  "8296bfb2da3b7ab45e4e249079e81a8f51cc23de8fb2a204e4632029c3e662e4",
+	7:  "10ed6d7e887c1f6afc455f8de8f6cbdc4c1184ee7e34ba900faced74b4fbcd3f",
+	8:  "814db4c29a8ee83244465ac6dcda61e31eb7609e36400a01c96c9b71e740790e",
+	9:  "ca550388eaeffc7e48d45af5036c875b605122fe53c7a1edf9abcf166e1e9fb6",
+	10: "a7e1ef0aecee6137901956bde5192323ed111a67859c8eb751abb12a074e94b9",
 }
 
 // TestFormatKeys: testdata/keys-<N>.txt holds the key paths of a registry

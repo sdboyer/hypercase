@@ -118,6 +118,7 @@ $ go test  # lift-nodesc
         -           ]
         -         }
         -       ],
+        -       "probe": true,
         -       "outputs": [
         -         {
         -           "pattern": "?.txt",
@@ -173,6 +174,7 @@ $ go test  # lift-nodesc
         -           ]
         -         }
         -       ],
+        -       "probe": true,
         -       "outputs": [
         -         {
         -           "pattern": "?.txt",
@@ -209,9 +211,7 @@ $ go test  # lift-nodesc
         -           "description": "The trail of the parsed script, as the suite received it.",
         -           "inputs": "func"
         -         },
-        -         {
-        -           "pattern": "values.txt",
-          ... (8 more lines of diff)
+          ... (10 more lines of diff)
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
     script/both: The script is malformed and circular. parse rejects it, so resolve's cell is blocked, and nothing expects it to err.
         calc: Does what the case's calc/ tree says.

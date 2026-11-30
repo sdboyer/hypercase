@@ -599,6 +599,8 @@ $ go test  # tr-checks
     script/twice/transform/looped: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
         transform/looped/in/do/error and transform/looped/in/resolve/error are written, and looped declines the base: the base states malformed, which looped neither gives nor keeps
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to remove them.
+        transform/looped/declined has no golden, and looped declines the base: the base states malformed, which looped neither gives nor keeps
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
         transform/looped/out/echo/error.txt is recorded, and looped declines the base: the base states malformed, which looped neither gives nor keeps
         If the transform should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         transform/looped/out/echo/inputs is recorded, and looped declines the base: the base states malformed, which looped neither gives nor keeps
@@ -610,6 +612,8 @@ $ go test  # tr-checks
     script/twice/transform/upper: Uppercases every file under do/out/.
         transform/upper/in/do/out/values.txt is written, and upper declines the base: the base states malformed, which upper neither gives nor keeps
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to remove them.
+        transform/upper/declined has no golden, and upper declines the base: the base states malformed, which upper neither gives nor keeps
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
         transform/upper/out/echo/inputs is recorded, and upper declines the base: the base states malformed, which upper neither gives nor keeps
         If the transform should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         transform/upper/out/echo/outcome is recorded, and upper declines the base: the base states malformed, which upper neither gives nor keeps
@@ -664,12 +668,6 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-checks
         If the transform should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         transform/upper/out/echo/values.txt is recorded, and upper declines the base: the base states malformed, which upper neither gives nor keeps
         If the transform should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    the corpus check alters can't read its cells: testdata/script/twice.txtar holds transform/looped, and looped declines the base: the base states malformed, which looped neither gives nor keeps
-        Fix what the message names. No check runs, and an update writes no findings.
-    the corpus check cells can't read its cells: testdata/script/twice.txtar holds transform/looped, and looped declines the base: the base states malformed, which looped neither gives nor keeps
-        Fix what the message names. No check runs, and an update writes no findings.
-    the corpus check unsorted can't read its cells: testdata/script/twice.txtar holds transform/looped, and looped declines the base: the base states malformed, which looped neither gives nor keeps
-        Fix what the message names. No check runs, and an update writes no findings.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- PASS: TestCorpus/script/errs
@@ -685,9 +683,9 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-checks
             --- PASS: TestCorpus/script/twice/echo
             --- FAIL: TestCorpus/script/twice/transform/looped
             --- FAIL: TestCorpus/script/twice/transform/upper
-    --- FAIL: TestCorpus/checks
-        --- FAIL: TestCorpus/checks/alters
-        --- FAIL: TestCorpus/checks/cells
-        --- FAIL: TestCorpus/checks/unsorted
+    --- PASS: TestCorpus/checks
+        --- PASS: TestCorpus/checks/alters
+        --- PASS: TestCorpus/checks/cells
+        --- PASS: TestCorpus/checks/unsorted
 FAIL
 [exit 1]

@@ -1078,8 +1078,8 @@ The root package's registry, `step05/testdata/hypercase.json`, holds the
 update variable, the corpus root, that the package runs the root-package
 check, that the project supplies `Positions`, the properties it registers,
 and `evaluate`: the type it consumes, `io/fs.FS`, its corpora, its path
-from each, its outputs, each with what its `Inputs` states, and what it
-rejects. Step 11 explains `positions` and `inputs`. Its `types` and
+from each, whether it has a probe, its outputs, each with what its `Inputs`
+states, and what it rejects. Step 11 explains `positions` and `inputs`. Its `types` and
 `lifts` stay empty until step 6, as do the `lifts` of `evaluate`'s path,
 and `issueLinks` until step 9. `codes`, whether the project supplies
 `Codes`, stays `false`, `evaluate`'s `classifier` stays `null`, and
@@ -1088,7 +1088,7 @@ and `issueLinks` until step 9. `codes`, whether the project supplies
 <!-- source: walkthrough/sheets/step05/testdata/hypercase.json -->
 ```json
 {
-  "format": 9,
+  "format": 10,
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "corpusRoot": "step05",
   "rootPackage": true,
@@ -1125,6 +1125,7 @@ and `issueLinks` until step 9. `codes`, whether the project supplies
           "lifts": []
         }
       ],
+      "probe": false,
       "outputs": [
         {
           "pattern": "error.txt",
@@ -1148,6 +1149,9 @@ and `issueLinks` until step 9. `codes`, whether the project supplies
   "checks": []
 }
 ```
+
+`evaluate` has no probe, so its `probe` is `false`. `format`'s registry,
+`step05/format/testdata/hypercase.json`, records `"probe": true`.
 
 ### Rules
 
@@ -1200,11 +1204,11 @@ and `issueLinks` until step 9. `codes`, whether the project supplies
 
 - It lists everything the package registers, its corpus checks (step 8)
   included, each with its description, and for each column the type it
-  consumes, the corpora it runs over, its path from each (step 6), its
-  declared outputs, each with what its `Inputs` states (step 11), and the
-  properties it rejects. It records the package's corpus root, whether
-  the project supplies `Positions` (step 11), and whether the package runs
-  the root-package check.
+  consumes, the corpora it runs over, its path from each (step 6), for a
+  suite whether it has a probe, its declared outputs, each with what its
+  `Inputs` states (step 11), and the properties it rejects. It records
+  the package's corpus root, whether the project supplies `Positions`
+  (step 11), and whether the package runs the root-package check.
 - It records the name of the project's update variable, for a tool to print
   the update command. No tool reads it yet.
 - It carries a format version, which changes on any change to what the
@@ -2071,6 +2075,53 @@ accepted
 accepted
 ```
 
+Where a transform declines a base, its variant is one section,
+`transform/<name>/declined`, which says why.
+`testdata/sheet/last-row-ref.txtar` states `dangling`, which `looped`
+neither gives nor keeps, and `renamed`'s probe declines it, since its
+reference is on the last row:
+
+<!-- source: walkthrough/sheets/step07/testdata/sheet/last-row-ref.txtar -->
+```
+A1 refers to B1048576, on the sheet's last row, which the sheet lacks.
+-- in/sheet/A1 --
+=B1048576
+-- properties --
+dangling
+-- out/calc/error.txt --
+A1: B1048576 doesn't exist
+  sheet/A1:1: =B1048576
+-- out/calc/inputs --
+error.txt
+  in/sheet/A1:1-1
+-- out/calc/outcome --
+rejected
+-- out/evaluate/outcome --
+blocked resolve
+-- out/format/formulas.txt --
+A1 =B1048576
+-- out/format/inputs --
+formulas.txt
+  in/sheet/A1
+-- out/format/outcome --
+accepted
+-- out/parse/inputs --
+-- out/parse/outcome --
+accepted
+-- out/resolve/error.txt --
+A1: B1048576 doesn't exist
+  sheet/A1:1: =B1048576
+-- out/resolve/inputs --
+error.txt
+  in/sheet/A1:1-1
+-- out/resolve/outcome --
+rejected
+-- transform/looped/declined --
+the base states dangling, which looped neither gives nor keeps
+-- transform/renamed/declined --
+A1: B1048576 is on the last row, so it can't move down
+```
+
 `hypercase.json` gains each corpus type's transforms, with `Gives`, `Keeps`,
 whether each has a probe, and whether the package owns it.
 
@@ -2108,14 +2159,14 @@ whether each has a probe, and whether the package owns it.
   variant's inputs from the base. It is part of its corpus type's
   declaration, so every package that runs the type has it.
 - Every section of its variant is update-written: `in/**`, `delete`,
-  `out/**` and `via/**`. It has no hand-written section.
+  `declined`, `out/**` and `via/**`. It has no hand-written section.
 - It states `Gives` and `Keeps`. Its variant's properties are its `Gives`,
   plus each `Keeps` property the base states.
 - A base that states a property the transform neither gives nor keeps is
   declined automatically, with that as the reason.
 - Its probe decides from the input only: it receives the base's input view,
   never property names or the archive's name, and gives a reason when it
-  declines.
+  declines: one line, not empty, with no space at either end.
 - Its `Jenny` makes the variant's input view from the base's: the files it
   generates are the variant's whole input view, by their paths in it, such
   as `sheet/A1`. It receives the base alone, not the archive's name.
@@ -2126,10 +2177,11 @@ whether each has a probe, and whether the package owns it.
   case runs, naming the property.
 - A transform can fail on a base: its jenny errs or panics, or makes a view
   equal to the base's, or one that no archive or file tree can hold, or its
-  probe panics, or declines without a reason. The variant then fails in
-  every run of the package that owns the transform, naming the failure, and
-  no cell runs on it. Every other package skips the variant, saying that
-  the owner reports why.
+  probe panics, or declines without a reason, or with one a `declined`
+  section can't hold. The variant then fails in every run of the package
+  that owns the transform, naming the failure, and no cell runs on it.
+  Every other package skips the variant, saying that the owner reports
+  why.
 - `looped` makes the first cell refer to itself and gives `circular`, so
   `resolve` is expected to err on every `looped` variant with nothing written
   by hand. `renamed` moves every cell one row down, rewriting each reference,
@@ -2148,6 +2200,13 @@ whether each has a probe, and whether the package owns it.
 - It is materialized. An update writes `transform/<name>/in/…` and
   `transform/<name>/delete`, and the owner's normal run checks them like
   goldens.
+- So is a decline. Where the transform declines the base, the owner's
+  update writes `transform/<name>/declined`, one line: the probe's reason
+  as the probe gives it, or, where the base states properties the
+  transform neither gives nor keeps, `the base states <properties>, which
+  <transform> neither gives nor keeps`. The owner's normal run compares it
+  like a golden, so a missing section fails, and so does one edited by
+  hand.
 - Every package's update runs the variant's cells on what the transform
   makes, and every normal run on the committed sections. What an update
   writes depends only on the inputs and the code, so one pass of the
@@ -2205,13 +2264,17 @@ whether each has a probe, and whether the package owns it.
   message's advice its own. Sections that give the same input view, as a
   `delete` line naming a path the base lacks does, run every cell on the
   same value in both runs.
-- An update replaces a transform's `in/…` and `delete` whole: a file the
-  transform no longer produces is removed, and the removal shows in the diff.
+- An update replaces a transform's `in/…`, `delete` and `declined` whole: a
+  file the transform no longer produces is removed, and the removal shows
+  in the diff.
 - When a transform no longer applies to a base, no cell runs on its
   variant. Its owner's normal run fails on any `in/…` and `delete` the
   archive still holds for it, whether or not they make an input view, and
-  its update removes them. What remains under `transform/<name>/out/` is
-  each column's orphan.
+  its update replaces them with `declined`. What remains under
+  `transform/<name>/out/` is each column's orphan.
+- When a transform applies again to a base it declined, its owner's normal
+  run fails on the `declined` section, and its update replaces the section
+  with the variant's `in/…` and `delete`.
 - A transform nobody registers any more leaves sections nothing claims. The
   root-package check reports them, and names `hypercase strip -root <dir>
   -transform <name>`, then the update, as it does for a removed suite
@@ -2332,7 +2395,8 @@ blocked parse
 2. Each hand-written variant, in the order written: its hand-written
    sections, then its update-written sections, sorted the same way.
 3. Each transform's variant, by transform name: its inputs (`in/…`, then
-   `delete`), then `via/…`, then `out/…`, each sorted by name.
+   `delete`), then `declined`, then `via/…`, then `out/…`, each sorted by
+   name.
 
 | Hand-written, never touched by an update | Update-written |
 |---|---|
@@ -2360,6 +2424,8 @@ possible later expansion.
 - One mechanical change across a corpus. Every sheet that `looped` doesn't
   decline gains a `looped` row in every column, and each of its `resolve`
   cells is expected to err, with nothing written by hand.
+- Why a transform declines a base, in the base's archive: `last-row-ref`'s
+  reference is on the last row, so `renamed` has no row to move it to.
 - What a transform claims, checked. Had `renamed` broken a base's cycle,
   `resolve`'s cell on its variant would fail as one that didn't err.
 
@@ -2753,18 +2819,21 @@ S202
   transform. An archive that can't be read fails every check of the
   package, and an update writes no findings. So does a transform's variant
   whose properties can't be known: one no corpus type lists, or one its
-  transform declines. So does a registry that lists a suite or a lift name
-  twice, or doesn't give each column, a lift the package uses included,
-  one path from each corpus it runs over, each corpus once and in their
-  order, or whose path names the column itself, a lift the registry
-  doesn't list or one lift twice, or names a lift for a suite over the raw
-  input view. So does one whose `"inputs"`, for an output or a product
+  transform declines for the properties the base states, where the archive
+  holds no `declined` section for it. So does a registry that lists a
+  suite or a lift name twice, or doesn't give each column, a lift the
+  package uses included, one path from each corpus it runs over, each
+  corpus once and in their order, or whose path names the column itself, a
+  lift the registry doesn't list or one lift twice, or names a lift for a
+  suite over the raw input view. So does one whose `"inputs"`, for an output or a product
   file, names no statement of `Inputs`, or one registration refuses there
   (step 11), and one that lists a corpus check twice, or gives no list of
   them. The root-package check fails on such a registry too. Where the
   package has a `_test.go` file, both say to run the update, which writes
   its registry; where it has none, both say to delete the registry, which
   no update writes.
+- A transform's variant whose `declined` section the archive holds has no
+  cells: its transform declines the base.
 - A check reads the cells as they are committed when it runs. The module's
   update runs packages at once, so a check can run before another package
   writes its cells: its findings can take a second update to settle, and a
@@ -2898,6 +2967,10 @@ error.txt
 rejected S101
 -- out/resolve/outcome --
 blocked parse
+-- transform/looped/declined --
+the base states malformed, which looped neither gives nor keeps
+-- transform/renamed/declined --
+the base states malformed, which renamed neither gives nor keeps
 ```
 
 and at `<b>`, each `error.txt` starts `notes: not the name of a cell`, under
@@ -2928,15 +3001,17 @@ the same outcome.
   older format that holds what a later format added is refused too, and so
   is one its format's update couldn't have written, as a check refuses one
   of today's (step 8): by its names and corpora at every format, its paths
-  from format 7, its `"inputs"` from format 8, and from format 9 its
+  from format 7, its `"inputs"` from format 8, from format 9 its
   `checks`, which the registry lists, empty where its package registers
-  none, each check once.
+  none, each check once, and from format 10 each suite's `probe`, which
+  the registry records for each suite.
 - A cell exists at a revision when its `outcome` file does, from registry
   format 5 on. A changed cell takes the first of these ranks that applies:
   outcome changed, at both revisions; appeared, at `<b>` only; disappeared,
   at `<a>` only; bytes changed, under the same outcome, when another of its
   files is added, changed or removed. A change to a case's description,
-  inputs, properties or `gaps` lines alone ranks no cell.
+  inputs, properties or `gaps` lines alone ranks no cell, and neither does
+  a transform's `declined` section, which the report doesn't show.
 - Registry formats 3 and 4 predate `outcome` files, and a cell that wrote no
   file committed none. At a revision whose newest registry is of such a
   format, every case that runs has a cell under every column the registries
@@ -2962,8 +3037,9 @@ the same outcome.
   transform, no registry has; a section it can't place in a case or a cell;
   a cell with files and no `outcome`, whose files it leaves out; an
   `outcome` at a revision whose registries predate `outcome` files, which it
-  leaves out unread; a transform's variant whose transform no corpus type
-  lists; and a link pattern at `<b>` that is not a regular expression, which
+  leaves out unread; a transform's `declined` section at a revision whose
+  registries predate format 10, which it leaves out; a transform's variant
+  whose transform no corpus type lists; and a link pattern at `<b>` that is not a regular expression, which
   links nothing. A `properties` or `gaps` section it can't parse, an
   `outcome` section it can't parse at a revision of format 5 or later, and a
   section an archive holds twice, each fail the report.

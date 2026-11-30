@@ -1,5 +1,5 @@
 {
-  "format": 9,
+  "format": 10,
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "corpusRoot": "step05",
   "rootPackage": true,
@@ -36,6 +36,7 @@
           "lifts": []
         }
       ],
+      "probe": false,
       "outputs": [
         {
           "pattern": "error.txt",

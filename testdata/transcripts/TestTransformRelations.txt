@@ -85,7 +85,9 @@ $ go test  # tr-no-description
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
         out/echo/values.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-    script/errs/transform/looped: looped declines the base: the base's do/ tree already errs
+    script/errs/transform/looped: 
+        transform/looped/declined has no golden, and looped declines the base: the base's do/ tree already errs
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     script/garbled: A case that states malformed, which no transform gives or keeps.
         echo: Does what the case's do/ tree says.
         out/echo/inputs has no golden.
@@ -94,7 +96,9 @@ $ go test  # tr-no-description
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
         out/echo/values.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-    script/garbled/transform/looped: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/transform/looped: 
+        transform/looped/declined has no golden, and looped declines the base: the base states malformed, which looped neither gives nor keeps
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     script/twice: echo prints a1 six.
         echo: Does what the case's do/ tree says.
         out/echo/inputs has no golden.
@@ -120,10 +124,10 @@ $ go test  # tr-no-description
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/errs
             --- FAIL: TestCorpus/script/errs/echo
-            --- SKIP: TestCorpus/script/errs/transform/looped
+            --- FAIL: TestCorpus/script/errs/transform/looped
         --- FAIL: TestCorpus/script/garbled
             --- FAIL: TestCorpus/script/garbled/echo
-            --- SKIP: TestCorpus/script/garbled/transform/looped
+            --- FAIL: TestCorpus/script/garbled/transform/looped
         --- FAIL: TestCorpus/script/twice
             --- FAIL: TestCorpus/script/twice/echo
             --- FAIL: TestCorpus/script/twice/transform/looped

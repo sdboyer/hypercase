@@ -1,4 +1,14 @@
 $ go test -run=TestCorpus/script/no$/  # probe-none
+    testdata/hypercase.json differs from what the package registers (-committed +registered):
+                    "lifts": []
+                  }
+                ],
+        -       "probe": true,
+        +       "probe": false,
+                "outputs": [
+                  {
+                    "pattern": "?.txt",
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
     script/no: The probe says no, and the cell is skipped, though the case states a property echo rejects.
         echo: Does what the case's do/ tree says.
         echo returned no error, but the case states circular, which echo rejects.

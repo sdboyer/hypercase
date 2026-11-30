@@ -241,6 +241,10 @@ func (r *runner) makeVariant(v *plannedVariant, base archive.Base, view fs.FS) {
 			v.problem, v.fix = fmt.Sprintf("%s's probe said the base isn't for it, and gave no reason.", tr.name), "Fix the probe: when it says no, it says why."
 			return
 		case !ok:
+			if err := archive.CheckDeclined(why); err != nil {
+				v.problem, v.fix = fmt.Sprintf("%s's probe said the base isn't for it, with a reason a declined section can't hold: %v", tr.name, err), "Fix the probe."
+				return
+			}
 			v.declined = why
 			return
 		}
@@ -294,6 +298,18 @@ func (r *runner) makeVariant(v *plannedVariant, base archive.Base, view fs.FS) {
 		return
 	}
 	v.made, v.sections = files, sections
+}
+
+// declinedSection is the section that records why a transform declines
+// the base: transform/<name>/declined.
+func (v *plannedVariant) declinedSection() string {
+	return archive.Transform + "/" + v.name + "/" + archive.Declined
+}
+
+// declinedData is what the variant's declined section holds: the reason
+// the transform declines the base, as one line.
+func (v *plannedVariant) declinedData() []byte {
+	return []byte(v.declined + "\n")
 }
 
 // inputs returns the committed sections that record a transform's
@@ -429,7 +445,9 @@ func holdsExactly(view fs.FS, files map[string][]byte) bool {
 }
 
 // judgeInputs compares a transform's committed inputs with those it made,
-// as goldens, in the package that owns it. An update writes them whole.
+// as goldens, in the package that owns it, and fails on a declined section
+// the archive holds for the variant, which the transform makes. An update
+// writes the inputs whole, in place of the declined section.
 func (r *runner) judgeInputs(t *testing.T, c *aCase, pc plannedCase, v *plannedVariant, w *caseWrites) {
 	t.Helper()
 	if r.update {
@@ -437,6 +455,9 @@ func (r *runner) judgeInputs(t *testing.T, c *aCase, pc plannedCase, v *plannedV
 		return
 	}
 	var ns notes
+	if _, ok := pc.a.Section(v.declinedSection()); ok {
+		ns.add(aboutInputs, fmt.Sprintf("%s is written, and %s doesn't decline the base: it makes its variant.", v.declinedSection(), v.name), closing{claims: claims{Removes: v.declinedSection()}})
+	}
 	if !v.committed.Inputs {
 		ns.add(aboutInputs, fmt.Sprintf("%s's variant of the base isn't written: the archive holds none of its inputs.", v.name), closing{claims: claims{WritesInputs: v.name}})
 	} else if d := v.inputDiffs(pc.a); d != "" {
@@ -448,22 +469,31 @@ func (r *runner) judgeInputs(t *testing.T, c *aCase, pc plannedCase, v *plannedV
 }
 
 // declined finishes a transform's variant that the transform declines:
-// no cell runs. Its owner's update removes the variant's inputs, and what
-// is left under transform/<name>/out/ is each column's orphan. A bytes
-// lift has no product on the variant, so its owner's update removes the
-// committed one, which other cells read, unless a gaps line marks its cell.
+// no cell runs. Its owner's update replaces the variant's inputs with its
+// declined section, which says why, and its owner's normal run compares
+// the section as it does an outcome. What is left under
+// transform/<name>/out/ is each column's orphan. A bytes lift has no
+// product on the variant, so its owner's update removes the committed one,
+// which other cells read, unless a gaps line marks its cell.
 func (r *runner) declined(t *testing.T, c *aCase, p *plan, pc plannedCase, v *plannedVariant, owner bool, w *caseWrites) {
 	t.Helper()
 	var ns notes
-	if owner {
-		if r.update {
-			w.replaceInputs(v.name, nil)
-		} else if ins := v.inputs(pc.a); len(ins) > 0 {
+	switch {
+	case owner && r.update:
+		w.replaceInputs(v.name, []archive.Section{{Name: v.declinedSection(), Data: v.declinedData()}})
+	case owner:
+		if ins := v.inputs(pc.a); len(ins) > 0 {
 			var names []string
 			for _, s := range ins {
 				names = append(names, s.Name)
 			}
 			ns.add(aboutInputs, fmt.Sprintf("%s %s written, and %s declines the base: %s", andList(names), isAre(len(names)), v.name, v.declined), closing{claims: claims{RemovesInputs: v.name}})
+		}
+		switch g, ok := pc.a.Section(v.declinedSection()); {
+		case !ok:
+			ns.add(aboutInputs, fmt.Sprintf("%s has no golden, and %s declines the base: %s", v.declinedSection(), v.name, v.declined), closing{claims: claims{Writes: v.declinedSection()}})
+		case !bytes.Equal(g, v.declinedData()):
+			ns.add(aboutInputs, fmt.Sprintf("%s differs (-golden +got):\n%s", v.declinedSection(), strings.TrimSuffix(diff.Lines(g, v.declinedData()), "\n")), closing{advice: fmt.Sprintf("If the change is intended, run %s and read the diff before committing.", r.updateCmd())})
 		}
 	}
 	for _, col := range p.cols {

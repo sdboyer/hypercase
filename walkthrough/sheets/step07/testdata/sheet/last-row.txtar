@@ -31,3 +31,7 @@ error.txt
   in/sheet/A1048576:1-1
 -- out/resolve/outcome --
 rejected
+-- transform/looped/declined --
+A1048576 already refers to itself
+-- transform/renamed/declined --
+A1048576 is on the last row, so it can't move down

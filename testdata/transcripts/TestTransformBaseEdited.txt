@@ -90,6 +90,7 @@ $ go test  # trim
 PASS
 $ edit testdata/script/twice.txtar  # drop trim's variant, which the next registrations don't list
 $ edit testdata/script/errs.txtar  # drop trim's variant, which the next registrations don't list
+$ edit testdata/script/garbled.txtar  # drop trim's variant, which the next registrations don't list
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # transforms
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/errs/transform/looped: looped declines the base: the base's do/ tree already errs
@@ -134,6 +135,8 @@ $ go test  # transforms
     script/twice/transform/looped: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
         transform/looped/in/do/error and transform/looped/in/resolve/error are written, and looped declines the base: the base's do/ tree already errs
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to remove them.
+        transform/looped/declined has no golden, and looped declines the base: the base's do/ tree already errs
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
         transform/looped/out/echo/error.txt is recorded, and looped declines the base: the base's do/ tree already errs
         If the transform should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         transform/looped/out/echo/inputs is recorded, and looped declines the base: the base's do/ tree already errs

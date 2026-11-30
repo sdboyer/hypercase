@@ -398,7 +398,7 @@ func TestOutcomeClash(t *testing.T) {
 
 // TestVariantOutcomes: a variant's cells have outcomes too, under its
 // prefix. A transform's variant the transform declines has no cells, so
-// no outcome.
+// no outcome: the archive holds its declined section alone.
 func TestVariantOutcomes(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "transforms")
@@ -408,7 +408,7 @@ func TestVariantOutcomes(t *testing.T) {
 		"transform/looped/out/echo/outcome": "rejected\n",
 		"transform/upper/out/echo/outcome":  "accepted\n",
 	})
-	s.hasSections("testdata/script/errs.txtar", map[string]string{"transform/upper/out/echo/outcome": "rejected\n"}, "transform/looped/")
+	s.hasSections("testdata/script/errs.txtar", map[string]string{"transform/upper/out/echo/outcome": "rejected\n", "transform/looped/declined": "the base's do/ tree already errs\n"}, "transform/looped/")
 	s.done()
 }
 
@@ -610,7 +610,8 @@ func TestChecks(t *testing.T) {
 	s.remove("testdata/script/broken.txtar", "remove the broken archive")
 
 	// So does a transform's variant whose properties can't be known: one
-	// no corpus type lists, or one its transform declines.
+	// no corpus type lists, or one its transform declines for the
+	// properties the base states, where the archive records no decline.
 	before := s.read(twice)
 	s.edit(twice, "leave the cells of a transform no corpus type lists", insert("transform/gone/out/echo/outcome", "accepted\n", "transform/looped/"))
 	gone := "can't read its cells: testdata/script/twice.txtar holds transform/gone, and no corpus type of testdata/script/ lists a transform named gone\n    Fix what the message names. No check runs, and an update writes no findings."
@@ -621,9 +622,21 @@ func TestChecks(t *testing.T) {
 	s.write(twice, before, "remove the transform's cells")
 	s.edit(twice, "state a property each transform declines", insert("properties", "malformed\n", "out/"))
 	declined := "can't read its cells: testdata/script/twice.txtar holds transform/looped, and looped declines the base: the base states malformed, which looped neither gives nor keeps\n    Fix what the message names. No check runs, and an update writes no findings."
-	for _, update := range []bool{false, true} {
-		s.fails(s.run(".", "tr-checks", update), "the corpus check alters "+declined, "the corpus check cells "+declined, "the corpus check unsorted "+declined)
-		s.same("testdata/checks/cells.txt", findings)
+	s.fails(s.normal("tr-checks"), "the corpus check alters "+declined, "the corpus check cells "+declined, "the corpus check unsorted "+declined)
+	s.same("testdata/checks/cells.txt", findings)
+	// The update records each decline, so the checks read the cells, and
+	// a variant whose decline the archive records has none: its cells'
+	// sections are orphans, which the run fails on until a person deletes
+	// them.
+	r = s.update("tr-checks")
+	s.fails(r, "transform/looped/out/echo/outcome is recorded, and looped declines the base: the base states malformed, which looped neither gives nor keeps")
+	s.lacks(r, "can't read its cells")
+	s.hasSections(twice, map[string]string{
+		"transform/looped/declined": "the base states malformed, which looped neither gives nor keeps\n",
+		"transform/upper/declined":  "the base states malformed, which upper neither gives nor keeps\n",
+	})
+	if cells := string(s.read("testdata/checks/cells.txt")); strings.Contains(cells, "script/twice/transform/") || !strings.Contains(cells, "script/twice echo:") {
+		t.Errorf("the cells check should list twice's base cell, and none of its declined variants:\n%s", cells)
 	}
 	s.done()
 }

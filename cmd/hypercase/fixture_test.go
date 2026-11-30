@@ -46,7 +46,7 @@ func sheetsRegistries(link, codes string) map[string]string {
 	used := parse
 	used.Owned = false
 	suite := func(name, desc, consumes string, paths []registry.Path, output registry.Output, rejects ...string) registry.Suite {
-		return registry.Suite{Name: name, Description: desc, Consumes: consumes, Corpora: corpora, Paths: paths,
+		return registry.Suite{Name: name, Description: desc, Consumes: consumes, Corpora: corpora, Paths: paths, Probe: new(false),
 			Outputs: []registry.Output{output}, Rejects: rejects}
 	}
 	evaluate := suite("evaluate", "Evaluates every cell of the sheet.", graph, path("resolve", "parse"),

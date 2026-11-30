@@ -31,6 +31,8 @@ error.txt
   in/sheet/A1:1-1
 -- out/resolve/outcome --
 rejected
+-- transform/looped/declined --
+the base states dangling, which looped neither gives nor keeps
 -- transform/renamed/in/sheet/A2 --
 =B2+1
 -- transform/renamed/delete --

@@ -333,7 +333,7 @@ func TestCreateUndeclaredDir(t *testing.T) {
 		t.Errorf("a refused Create wrote %q", got)
 	}
 
-	writeRegistryOf(t, filepath.Join(corp.Module(), "raw"), registry.Registry{CorpusRoot: "corp", Suites: []registry.Suite{{Name: "count", Consumes: registry.RawInput, Corpora: []string{"undeclared"}, Paths: []registry.Path{{Corpus: "undeclared"}}}}}, true)
+	writeRegistryOf(t, filepath.Join(corp.Module(), "raw"), registry.Registry{CorpusRoot: "corp", Suites: []registry.Suite{{Name: "count", Consumes: registry.RawInput, Corpora: []string{"undeclared"}, Paths: []registry.Path{{Corpus: "undeclared"}}, Probe: new(false)}}}, true)
 	if _, err := Create(corp, project, decl.Type[Sheet]{Dir: "undeclared"}, "twice", ss); err != nil {
 		t.Errorf("Create refused a raw-input suite's corpus: %v", err)
 	}
@@ -343,8 +343,8 @@ func TestCreateUndeclaredDir(t *testing.T) {
 	declare := "so no test would read the case: the registries in packages with tests declare corp/testdata/sheet/, corp/testdata/undeclared/." + fromModule
 	fails(t, err, `the directory corp/testdata/loose/, of the corpus root "corp", is declared only by a registry in a package with no _test.go file, stale/testdata/hypercase.json, `+declare+"Restore the package's tests, or pass the corpus type a package with tests registers.")
 	writeRegistryOf(t, filepath.Join(corp.Module(), "tally"), registry.Registry{CorpusRoot: "corp", Suites: []registry.Suite{
-		{Name: "count", Consumes: registry.RawInput, Corpora: []string{"loose"}, Paths: []registry.Path{{Corpus: "loose"}}},
-		{Name: "tally", Consumes: registry.RawInput, Corpora: []string{"loose"}, Paths: []registry.Path{{Corpus: "loose"}}},
+		{Name: "count", Consumes: registry.RawInput, Corpora: []string{"loose"}, Paths: []registry.Path{{Corpus: "loose"}}, Probe: new(false)},
+		{Name: "tally", Consumes: registry.RawInput, Corpora: []string{"loose"}, Paths: []registry.Path{{Corpus: "loose"}}, Probe: new(false)},
 	}}, false)
 	_, err = Create(corp, project, decl.Type[Sheet]{Dir: "loose"}, "twice", ss)
 	fails(t, err, `the directory corp/testdata/loose/, of the corpus root "corp", is declared only by registries in packages with no _test.go file, stale/testdata/hypercase.json, tally/testdata/hypercase.json, `+declare+"Restore the tests of one of those packages and restore or delete the others' registries, or pass the corpus type a package with tests registers.")

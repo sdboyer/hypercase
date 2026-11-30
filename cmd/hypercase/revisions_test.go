@@ -347,3 +347,27 @@ func TestPreOutcomeTransforms(t *testing.T) {
 	holds(t, "the problems at format 4", section(t, page, `<section id="problems">`, "</section>"),
 		"<li><code>"+root+"/testdata/sheet/blank.txtar, transform/gone/</code>: no corpus type of testdata/sheet/ lists the transform gone, so the report can&#39;t say what its variant states.</li>")
 }
+
+// TestDeclinedSection: from registry.DeclinedFormat on, a transform's
+// declined section says the transform makes no variant of the base, so
+// the report places it in no case, shows no row for the variant, and
+// finds no problem. At a revision whose registries predate it, the
+// section is a problem, and left out.
+func TestDeclinedSection(t *testing.T) {
+	t.Parallel()
+	arch := map[string]string{"x": "A case.\n-- out/calc/outcome --\naccepted\n-- transform/looped/declined --\nthe base's first cell already refers to itself\n"}
+	older := module(arch)
+	older["testdata/hypercase.json"] = registryAt(moduleRegistry(), registry.InputsFormat)
+	g := gittest.New(t)
+	c := revisions(t, g, older, module(arch))
+	want := "problems\n  at " + c[0] + "\n" +
+		"    testdata/sheet/x.txtar, transform/looped/declined: the section says why a transform declines the base, and registry format 8 predates declined sections, so the report leaves it out.\n"
+	if got := ok(t, g, "", "report", "-text", c[0], c[1]); got != want {
+		t.Errorf("from format %d to %d, the report is:\n%s\nwant:\n%s", registry.InputsFormat, registry.Format, got, want)
+	}
+	page := ok(t, g, "", "report", c[0], c[1])
+	lacks(t, "the matrix", section(t, page, `<section class="matrix" id="corpus-sheet">`, "</section>"), "transform/looped")
+	if got := ok(t, g, "", "report", "-text", c[1], c[1]); got != "" {
+		t.Errorf("at format %d alone, the report is:\n%s\nwant nothing", registry.Format, got)
+	}
+}

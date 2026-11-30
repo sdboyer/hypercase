@@ -54,8 +54,10 @@ const (
 	aboutFrozen
 	// aboutInputs is the committed inputs of a transform's variant, which
 	// differ from what the transform makes, are invalid or missing, or are
-	// written where the transform declines the base. Such a note is about
-	// no one cell.
+	// written where the transform declines the base; or its declined
+	// section, which is missing or differs where the transform declines
+	// the base, or is written where it makes the variant. Such a note is
+	// about no one cell.
 	aboutInputs
 )
 

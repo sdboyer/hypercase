@@ -13,9 +13,10 @@ import (
 
 // registryAt returns a registry's bytes at an older format than today's,
 // up to registry.InputsFormat: what Marshal writes, less
-// the keys the formats after it added. registry.ChecksFormat added the
-// corpus checks, and registry.InputsFormat the project's Positions and
-// each output declaration's Inputs.
+// the keys the formats after it added. registry.SuiteProbeFormat added
+// each suite's probe, registry.ChecksFormat the corpus checks, and
+// registry.InputsFormat the project's Positions and each output
+// declaration's Inputs.
 func registryAt(r registry.Registry, format int) string {
 	if format > registry.InputsFormat {
 		panic(fmt.Sprintf("registryAt writes formats up to %d, not %d", registry.InputsFormat, format))
@@ -26,6 +27,10 @@ func registryAt(r registry.Registry, format int) string {
 	}
 	v["format"] = format
 	delete(v, "checks")
+	suites, _ := v["suites"].([]any)
+	for _, s := range suites {
+		delete(s.(map[string]any), "probe")
+	}
 	if format < registry.InputsFormat {
 		delete(v, "positions")
 		for _, list := range []string{"suites", "lifts"} {

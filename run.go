@@ -617,8 +617,10 @@ type caseWrites struct {
 	products []string // the prefixes of the products' sections, via/<lift>/ after a case's prefix
 }
 
-// replaceInputs replaces a transform's inputs, its in/ and delete, with
-// the given sections: a file it no longer makes is removed.
+// replaceInputs replaces a transform's inputs, its in/ and delete, and its
+// declined section, with the given sections: a file it no longer makes is
+// removed, and so is the declined section of a transform that makes its
+// variant, or the inputs of one that declines the base.
 func (w *caseWrites) replaceInputs(name string, sections []archive.Section) {
 	w.replace = append(w.replace, name)
 	for _, s := range sections {
@@ -649,7 +651,7 @@ func (w *caseWrites) replaced(section string) bool {
 	if kind != archive.Transform || !slices.Contains(w.replace, name) {
 		return false
 	}
-	return strings.HasPrefix(rest, archive.In+"/") || rest == archive.Delete
+	return strings.HasPrefix(rest, archive.In+"/") || rest == archive.Delete || rest == archive.Declined
 }
 
 var errChanged = errors.New("the archive's hand-written sections changed")
