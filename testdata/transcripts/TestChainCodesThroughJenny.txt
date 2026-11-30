@@ -130,6 +130,8 @@ blocked import
 blocked import
 -- out/resolve/outcome --
 blocked import
+-- transform/louder/declined --
+the export makes no output of evaluate
 $ go test  # chain-codes
     export/coded: evaluate is blocked: testdata/export/coded.txtar, out/import/outcome, records the lift import's outcome as "rejected C101".
     export/coded: list is blocked: testdata/export/coded.txtar, out/import/outcome, records the lift import's outcome as "rejected C101".

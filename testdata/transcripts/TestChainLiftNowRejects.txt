@@ -249,6 +249,8 @@ blocked import
 -- out/resolve/inputs --
 -- out/resolve/outcome --
 blocked import
+-- transform/louder/declined --
+the export makes no output of evaluate
 $ go test  # chain
     export/empty/transform/louder: louder declines the base: the export makes no output of evaluate
     export/looped: evaluate is blocked: the lift resolve failed on the case, and testdata/export/looped.txtar, out/resolve/error.txt, records its error.

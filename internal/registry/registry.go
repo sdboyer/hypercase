@@ -23,7 +23,7 @@ import (
 
 // Format is the version of what a registry holds. It changes on any change
 // to that.
-const Format = 9
+const Format = 10
 
 // Name is a registry's file name, in its package's testdata/ directory.
 const Name = "hypercase.json"
@@ -162,7 +162,11 @@ type Suite struct {
 	Corpora []string `json:"corpora"`
 	// Paths are the paths of lifts the suite's input passes through, one
 	// from each of Corpora.
-	Paths   []Path   `json:"paths"`
+	Paths []Path `json:"paths"`
+	// Probe records whether the suite has a probe. It is nil in a registry
+	// of a format before SuiteProbeFormat, which records none: a reader
+	// takes such a suite's probe as unknown, not as absent.
+	Probe   *bool    `json:"probe"`
 	Outputs []Output `json:"outputs"`
 	// Rejects names the properties the suite rejects.
 	Rejects []string `json:"rejects"`
@@ -258,7 +262,9 @@ func BytesLifts(regs []*Registry) map[string]map[string]bool {
 
 // Marshal returns the registry's bytes: indented JSON, ending with a
 // newline, with every list sorted, so the bytes depend only on what was
-// registered.
+// registered. It writes today's format, which records whether each suite
+// has a probe: a suite whose Probe is nil is written with a null probe,
+// which Parse refuses.
 func (r Registry) Marshal() []byte {
 	r.Format = Format
 	r.IssueLinks = sorted(r.IssueLinks, func(l IssueLink) string { return l.Pattern + "\x00" + l.URL })
@@ -339,8 +345,9 @@ func (e *FormatError) Error() string {
 // from each, in their order, and name only lifts the registry lists, each
 // once, never the column itself, and none for a suite over the raw input
 // view; each output declaration records one of the statements of Inputs,
-// in a place registration admits it; and it lists its corpus checks, an
-// empty list for none, each under a name of its own.
+// in a place registration admits it; it lists its corpus checks, an
+// empty list for none, each under a name of its own; and it records
+// whether each suite has a probe.
 func Parse(data []byte) (*Registry, error) {
 	var head struct {
 		Format int `json:"format"`
@@ -370,8 +377,8 @@ func Parse(data []byte) (*Registry, error) {
 // has refused a second column, or lift, of one name since format 3, and
 // planned a column over each corpus once: no test holds that, but main's
 // history does, read commit by commit from format 3 on. Format 7 added the
-// paths, format 8 the statements of Inputs, and format 9 the corpus
-// checks.
+// paths, format 8 the statements of Inputs, format 9 the corpus checks,
+// and format 10 each suite's probe.
 var parseChecks = []struct {
 	format int
 	check  func(*Registry) error
@@ -382,6 +389,7 @@ var parseChecks = []struct {
 	{8, (*Registry).checkInputs},
 	{9, (*Registry).checkChecksListed},
 	{9, (*Registry).checkCheckNames},
+	{10, (*Registry).checkSuiteProbes},
 }
 
 // check reports the first of parseChecks that holds of the registry's
@@ -504,6 +512,17 @@ func (r *Registry) checkChecksListed() error {
 	return nil
 }
 
+// checkSuiteProbes reports the first suite of which the registry doesn't
+// say whether it has a probe, which the update records for each suite.
+func (r *Registry) checkSuiteProbes() error {
+	for _, s := range r.Suites {
+		if s.Probe == nil {
+			return fmt.Errorf("the registry doesn't say whether the suite %s has a probe, where a registry records it for each suite", s.Name)
+		}
+	}
+	return nil
+}
+
 // checkCheckNames reports the first corpus check the registry lists
 // twice: registration refuses a second check of one name in a package.
 func (r *Registry) checkCheckNames() error {
@@ -611,6 +630,18 @@ const InputsFormat = 8
 // check's findings only by their files' names.
 const ChecksFormat = 9
 
+// SuiteProbeFormat is the first format version whose registries record
+// whether each suite has a probe. Before it, whether a suite has one is
+// unknown: a cell its probe skipped shows that it has one, and nothing
+// shows that it has none.
+const SuiteProbeFormat = 10
+
+// DeclinedFormat is the first format version whose revisions commit why a
+// transform declines a base, in the section transform/<name>/declined.
+// Before it, a base a transform declines holds no section of the
+// transform's, and nothing committed says why.
+const DeclinedFormat = 10
+
 // added is what each format version added to the one before it, by the
 // key that holds it, which a registry of an older format doesn't hold.
 // Format 4 added each corpus type's transforms, format 5 whether the
@@ -618,9 +649,10 @@ const ChecksFormat = 9
 // each lift is a bytes lift and its product's declarations, format 7 each
 // lift's and suite's path from each of its corpora, format 8 whether the
 // project supplies Positions and what each output declaration's Inputs
-// states, and format 9 the corpus checks the package registers. None
-// changed what an earlier key holds. Each format's keys are in
-// testdata/keys-<N>.txt, which TestFormatKeys checks the table against.
+// states, format 9 the corpus checks the package registers, and format 10
+// whether each suite has a probe. None changed what an earlier key holds.
+// Each format's keys are in testdata/keys-<N>.txt, which TestFormatKeys
+// checks the table against.
 var added = []struct {
 	format int
 	key    string
@@ -662,6 +694,9 @@ var added = []struct {
 		return slices.ContainsFunc(p.Suites, func(s suitePresence) bool { return holdsInputs(s.Outputs) })
 	}},
 	{9, "checks", func(p presence) bool { return p.Checks != nil }},
+	{10, "suites[].probe", func(p presence) bool {
+		return slices.ContainsFunc(p.Suites, func(s suitePresence) bool { return s.Probe != nil })
+	}},
 }
 
 // presence records which keys that a later format added a registry
@@ -690,6 +725,7 @@ type suitePresence struct {
 	Classifier json.RawMessage  `json:"classifier"`
 	Outputs    []outputPresence `json:"outputs"`
 	Paths      json.RawMessage  `json:"paths"`
+	Probe      json.RawMessage  `json:"probe"`
 }
 
 type outputPresence struct {
@@ -746,6 +782,34 @@ func ParseAny(data []byte) (*Registry, error) {
 // Corpora, with no corpus type.
 const RawInput = "io/fs.FS"
 
+// A Declaration is a corpus directory a registry declares, under the
+// corpus root's testdata/.
+type Declaration struct {
+	Dir string
+	// Type is the corpus type whose Dir it is, or nil for the corpus of a
+	// suite over the raw input.
+	Type *Type
+}
+
+// Declarations returns the corpus directories r declares: the corpora of
+// each suite over the raw input, in the suites' order, then each corpus
+// type's Dir, in the types' order. It is the one rule of what a registry
+// declares, which the root-package check and snapshot.Create share.
+func (r *Registry) Declarations() []Declaration {
+	var ds []Declaration
+	for _, s := range r.Suites {
+		if s.Consumes == RawInput {
+			for _, d := range s.Corpora {
+				ds = append(ds, Declaration{Dir: d})
+			}
+		}
+	}
+	for i := range r.Types {
+		ds = append(ds, Declaration{Dir: r.Types[i].Dir, Type: &r.Types[i]})
+	}
+	return ds
+}
+
 // A Head is what every format of a registry holds, read without its
 // format's version.
 type Head struct {
@@ -798,6 +862,24 @@ func Find(moduleRoot string) ([]Found, error) {
 		found = append(found, Found{Path: filepath.Join(dir, "testdata", Name), Pkg: dir})
 	}
 	return found, err
+}
+
+// HasTestFile reports whether dir holds a file whose name ends in
+// _test.go, and doesn't start with _ or ., the names Go ignores. It reads
+// no build constraints, so a file they exclude still counts. A registry in
+// a package with no such file records what no test runs.
+func HasTestFile(dir string) bool {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return false
+	}
+	for _, e := range entries {
+		name := e.Name()
+		if !e.IsDir() && strings.HasSuffix(name, "_test.go") && !strings.HasPrefix(name, "_") && !strings.HasPrefix(name, ".") {
+			return true
+		}
+	}
+	return false
 }
 
 // FindFS is [Find] over a file system whose root is the module root, such

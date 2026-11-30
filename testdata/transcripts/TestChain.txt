@@ -303,6 +303,8 @@ accepted
 -- out/resolve/inputs --
 -- out/resolve/outcome --
 accepted
+-- transform/louder/declined --
+the export makes no output of evaluate
 $ cat testdata/export/empty.txtar
 import makes no file of this export, so its product is empty, and list reads an empty view.
 -- in/import/note --
@@ -325,9 +327,11 @@ accepted
 -- out/resolve/inputs --
 -- out/resolve/outcome --
 accepted
+-- transform/louder/declined --
+the export makes no output of evaluate
 $ cat testdata/hypercase.json
 {
-  "format": 9,
+  "format": 10,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -553,6 +557,7 @@ $ cat testdata/hypercase.json
           ]
         }
       ],
+      "probe": true,
       "outputs": [
         {
           "pattern": "?.txt",
@@ -613,6 +618,7 @@ $ cat testdata/hypercase.json
           "lifts": []
         }
       ],
+      "probe": false,
       "outputs": [
         {
           "pattern": "files.txt",

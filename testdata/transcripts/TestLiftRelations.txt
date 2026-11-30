@@ -23,7 +23,7 @@ FAIL
 [exit 1]
 $ cat testdata/hypercase.json
 {
-  "format": 9,
+  "format": 10,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -59,6 +59,7 @@ $ cat testdata/hypercase.json
           "lifts": []
         }
       ],
+      "probe": false,
       "outputs": [
         {
           "pattern": "?.txt",

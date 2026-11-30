@@ -4,7 +4,7 @@
     "commit": ""
   },
   "root": "step11",
-  "format": 9,
+  "format": 10,
   "outcomes": true,
   "paths": true,
   "ranges": true,
@@ -13,7 +13,7 @@
     {
       "dir": "step11",
       "registry": "step11/testdata/hypercase.json",
-      "format": 9,
+      "format": 10,
       "rootPackage": true,
       "codes": true,
       "positions": true,
@@ -40,7 +40,7 @@
     {
       "dir": "step11/cli",
       "registry": "step11/cli/testdata/hypercase.json",
-      "format": 9,
+      "format": 10,
       "rootPackage": false,
       "codes": true,
       "positions": true,
@@ -49,7 +49,7 @@
     {
       "dir": "step11/format",
       "registry": "step11/format/testdata/hypercase.json",
-      "format": 9,
+      "format": 10,
       "rootPackage": false,
       "codes": true,
       "positions": true,
@@ -5842,6 +5842,14 @@
         {
           "name": "out/resolve/outcome",
           "data": "blocked parse\n"
+        },
+        {
+          "name": "transform/looped/declined",
+          "data": "the base states malformed, which looped neither gives nor keeps\n"
+        },
+        {
+          "name": "transform/renamed/declined",
+          "data": "the base states malformed, which renamed neither gives nor keeps\n"
         }
       ]
     },
@@ -5901,6 +5909,14 @@
         {
           "name": "out/resolve/outcome",
           "data": "blocked parse\n"
+        },
+        {
+          "name": "transform/looped/declined",
+          "data": "the base states malformed, which looped neither gives nor keeps\n"
+        },
+        {
+          "name": "transform/renamed/declined",
+          "data": "the base states malformed, which renamed neither gives nor keeps\n"
         }
       ]
     },
@@ -6163,6 +6179,14 @@
         {
           "name": "out/resolve/outcome",
           "data": "rejected S202\n"
+        },
+        {
+          "name": "transform/looped/declined",
+          "data": "the base states dangling, which looped neither gives nor keeps\n"
+        },
+        {
+          "name": "transform/renamed/declined",
+          "data": "A1: B1048576 is on the last row, so it can't move down\n"
         }
       ]
     },
@@ -6226,6 +6250,14 @@
         {
           "name": "out/resolve/outcome",
           "data": "rejected S201\n"
+        },
+        {
+          "name": "transform/looped/declined",
+          "data": "A1048576 already refers to itself\n"
+        },
+        {
+          "name": "transform/renamed/declined",
+          "data": "A1048576 is on the last row, so it can't move down\n"
         }
       ]
     },
@@ -6468,6 +6500,10 @@
         {
           "name": "out/resolve/outcome",
           "data": "rejected S202\n"
+        },
+        {
+          "name": "transform/looped/declined",
+          "data": "the base states dangling, which looped neither gives nor keeps\n"
         },
         {
           "name": "transform/renamed/in/sheet/A2",
@@ -6726,6 +6762,14 @@
         {
           "name": "out/resolve/outcome",
           "data": "blocked parse\n"
+        },
+        {
+          "name": "transform/looped/declined",
+          "data": "the base states malformed, which looped neither gives nor keeps\n"
+        },
+        {
+          "name": "transform/renamed/declined",
+          "data": "the base states malformed, which renamed neither gives nor keeps\n"
         }
       ]
     },
@@ -6781,6 +6825,14 @@
         {
           "name": "out/resolve/outcome",
           "data": "blocked parse\n"
+        },
+        {
+          "name": "transform/looped/declined",
+          "data": "the base states malformed, which looped neither gives nor keeps\n"
+        },
+        {
+          "name": "transform/renamed/declined",
+          "data": "the base states malformed, which renamed neither gives nor keeps\n"
         }
       ]
     },
@@ -7035,6 +7087,14 @@
         {
           "name": "out/resolve/outcome",
           "data": "blocked parse\n"
+        },
+        {
+          "name": "transform/looped/declined",
+          "data": "the base states malformed, which looped neither gives nor keeps\n"
+        },
+        {
+          "name": "transform/renamed/declined",
+          "data": "the base states malformed, which renamed neither gives nor keeps\n"
         }
       ]
     },

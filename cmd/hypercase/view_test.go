@@ -371,7 +371,7 @@ func TestViewOneTypeTwoCorpora(t *testing.T) {
 	other := moduleRegistry()
 	other.RootPackage = false
 	other.Types = []registry.Type{{Dir: "sheet2", Description: "Another sheet.", GoType: oddSheet, Transforms: []registry.Transform{}}}
-	other.Suites = []registry.Suite{{Name: "count", Description: "Counts.", Consumes: oddSheet, Corpora: []string{"sheet2"}, Paths: []registry.Path{{Corpus: "sheet2", Lifts: []string{}}}, Outputs: []registry.Output{}, Rejects: []string{}}}
+	other.Suites = []registry.Suite{{Name: "count", Description: "Counts.", Consumes: oddSheet, Corpora: []string{"sheet2"}, Paths: []registry.Path{{Corpus: "sheet2", Lifts: []string{}}}, Probe: new(false), Outputs: []registry.Output{}, Rejects: []string{}}}
 	files := module(map[string]string{"one": "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\naccepted\n"})
 	files["testdata/hypercase.json"] = string(reg.Marshal())
 	files["b/testdata/hypercase.json"] = string(other.Marshal())

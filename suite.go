@@ -42,7 +42,9 @@ type Suite[T any] struct {
 	// Probe decides whether a case is for the suite, from the value of the
 	// type it consumes alone. When it says no, it gives the reason, and the
 	// cell is skipped: it runs nothing. A suite with no probe is for every
-	// case.
+	// case. A probe says no only to a case the suite can never apply to. A
+	// case the suite should reject states a property Rejects lists, and one
+	// it gets wrong today is a known gap, a line in the case's gaps section.
 	Probe func(in T) (why string, ok bool)
 	// Outputs declares every file the suite's cells may write, stdout.txt,
 	// stderr.txt and error.txt included. A file no declaration matches fails

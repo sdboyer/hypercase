@@ -1,5 +1,5 @@
 {
-  "format": 9,
+  "format": 10,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -43,6 +43,7 @@
           "lifts": []
         }
       ],
+      "probe": false,
       "outputs": [
         {
           "pattern": "?.txt",

@@ -120,6 +120,8 @@ $ go test  # chain
     export/prices/transform/louder: Uppercases every file under import/out/evaluate/out/.
         transform/louder/in/import/out/evaluate/out/values.txt is written, and louder declines the base: the export makes no output of evaluate
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to remove them.
+        transform/louder/declined has no golden, and louder declines the base: the export makes no output of evaluate
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
         transform/louder/out/evaluate/inputs is recorded, and louder declines the base: the export makes no output of evaluate
         If the transform should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         transform/louder/out/evaluate/outcome is recorded, and louder declines the base: the export makes no output of evaluate

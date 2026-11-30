@@ -185,7 +185,7 @@ func productRegistry() registry.Registry {
 			ProductFiles: []registry.Output{{Pattern: "sheet/*", Description: "One file per cell, as a sheet's in/sheet/ holds them.", Inputs: registry.InputsFunc}},
 		}},
 		Suites: []registry.Suite{{Name: "calc", Description: "Runs calc.", Consumes: sheet.GoType, Corpora: []string{"csv", "sheet"},
-			Paths: []registry.Path{{Corpus: "csv", Lifts: []string{"import"}}, {Corpus: "sheet"}}}},
+			Paths: []registry.Path{{Corpus: "csv", Lifts: []string{"import"}}, {Corpus: "sheet"}}, Probe: new(false)}},
 	}
 }
 

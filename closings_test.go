@@ -1209,6 +1209,26 @@ var claimChecks = map[string]claimCheck{
 			return ""
 		}
 		got, ok := section(u.after, c.cl.Writes)
+		// Why the transform declines the base, as the note gives it: one
+		// line a declined section holds, where the update ran none of the
+		// variant's cells.
+		if c.n.Prefix != "" && c.cl.Writes == c.n.Prefix+archive.Declined {
+			_, why, found := strings.Cut(c.n.Body, " declines the base: ")
+			if !ok || !found || got != why+"\n" || archive.CheckDeclined(why) != nil {
+				return fmt.Sprintf("the closing says the update writes %s, with the reason the note gives, %q, and the archive has %q", c.cl.Writes, why, got)
+			}
+			var ran []string
+			for k, o := range u.cells {
+				if k.pkg == c.n.Pkg && k.c == c.n.Case && k.prefix == c.n.Prefix && o.Ran {
+					ran = append(ran, k.col)
+				}
+			}
+			if len(ran) > 0 {
+				slices.Sort(ran)
+				return fmt.Sprintf("the closing says the update writes %s, and the update ran the variant's cells of %v", c.cl.Writes, ran)
+			}
+			return ""
+		}
 		// A file of the cell's, or of its bytes lift's product.
 		want, made := "", false
 		if rel, ok := strings.CutPrefix(c.cl.Writes, c.n.Prefix+"out/"+c.n.Column+"/"); ok {
