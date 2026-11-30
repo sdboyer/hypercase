@@ -26,7 +26,8 @@ type Matrix struct {
 	// chain of lifts stays together. The raw input view of a corpus comes
 	// just before its corpus type. On a cycle of lifts, which a run refuses
 	// but a registry can record, the types no walk from such a type reaches
-	// come last, depth first from each in turn, by ID.
+	// come last, in the reverse of a postorder walk from each in turn, last
+	// ID first.
 	Order []string `json:"order"`
 	// Columns are the column groups: one for each type some test consumes,
 	// in lift order, then one whose Type is "" for the tests no registry
@@ -114,10 +115,10 @@ type Variant struct {
 	// Declined is why a perturbation made no variant of the base, or nil
 	// for a variant that exists.
 	Declined *Declined `json:"declined,omitempty"`
-	// Input is the variant's input view, by path: the base's in/ sections,
-	// less the paths its delete section lists, with its own in/ sections
-	// laid over them. Deleted are the paths its delete section lists. Both
-	// are empty for a perturbation that declined the base.
+	// Input is the variant's input view, by path, as a run makes it: the
+	// base's in/ sections with its own laid over them, less each path its
+	// delete section lists. Deleted are the base's paths the view lacks.
+	// Both are empty for a perturbation that declined the base.
 	Input   []InputFile `json:"input"`
 	Deleted []string    `json:"deleted"`
 }
@@ -145,8 +146,9 @@ const (
 	// ByType is a test whose type no chain of lifts reaches from the
 	// corpus's.
 	ByType = "type"
-	// NotRun is a test whose type the corpus's reaches, or that no registry
-	// lists, and that doesn't run over the corpus.
+	// NotRun is a test whose type the corpus's reaches, or whose type the
+	// model doesn't know, as for a column no registry lists or two claim,
+	// and that doesn't run over the corpus.
 	NotRun = "corpus"
 )
 
@@ -550,21 +552,28 @@ func newVariant(r *Row, secs map[string]Section) Variant {
 			files[p] = name
 		}
 	}
+	base := maps.Clone(files)
 	if r.Prefix != "" {
-		for line := range strings.Lines(secs[r.Prefix+"delete"].Data) {
-			if line = strings.TrimSpace(line); line != "" {
-				v.Deleted = append(v.Deleted, line)
-				delete(files, line)
-			}
-		}
+		// As a run makes a variant's view: its in/ laid over the base's,
+		// then each line of its delete section, as written, removed.
 		for name := range secs {
 			if p, ok := strings.CutPrefix(name, r.Prefix+"in/"); ok {
 				files[p] = name
 			}
 		}
+		if d := secs[r.Prefix+"delete"].Data; d != "" {
+			for _, line := range strings.Split(strings.TrimSuffix(d, "\n"), "\n") {
+				delete(files, line)
+			}
+		}
 	}
 	for _, p := range slices.Sorted(maps.Keys(files)) {
 		v.Input = append(v.Input, InputFile{Path: p, Section: files[p]})
+	}
+	for _, p := range slices.Sorted(maps.Keys(base)) {
+		if _, ok := files[p]; !ok {
+			v.Deleted = append(v.Deleted, p)
+		}
 	}
 	return v
 }
@@ -589,7 +598,7 @@ func newHypercase(g graph, corpus Corpus, in Input, vrows []*Row, test string, c
 	}
 	if !slices.Contains(corpus.Columns, test) {
 		h.Unreached, h.Key = NotRun, mergeKey(StandUnreached, NotRun, corpus.Name)
-		if !g.byType(corpus, test) {
+		if g.consumes[test] != "" && !g.byType(corpus, test) {
 			h.Unreached, h.Key = ByType, mergeKey(StandUnreached, ByType, corpus.Type)
 		}
 		for range in.Variants {

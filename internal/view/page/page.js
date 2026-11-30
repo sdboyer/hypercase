@@ -55,9 +55,11 @@
   const KIND_SHORT = { base: 'base', variant: 'hand-written', transform: 'perturbation' };
   const variantLabel = v => v.kind === 'base' ? 'base' : v.name;
   const alignKey = v => v.kind === 'base' ? 'base' : v.kind + '/' + v.name;
-  // pathExtent is the most paths any column group has from a row group:
-  // the number of path rows under each variant.
-  const pathExtent = g => Math.max(1, ...X.rows[g].reach.map(r => (r.paths || []).length));
+  // pathExtent is the extent of a row group's path axis: the most paths
+  // any column group has from it, the number of path rows under each
+  // variant; 0 where no registry records paths, before format 7.
+  const pathExtent = g => Math.max(0, ...X.rows[g].reach.map(r => (r.paths || []).length));
+  const sameLifts = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
   const reached = (g, ci) => X.rows[g].reach[ci];
 
   // ---- state, kept in the location's hash ----
@@ -77,7 +79,7 @@
     }
   } catch (e) { /* a hash this page didn't write */ }
   const remember = () => {
-    const h = { view: S.view, mode: S.mode, click: S.click, vo: [...S.vo], po: [...S.po], to: [...S.to], align: S.align, sel: S.sel };
+    const h = { view: S.view, mode: S.mode, click: S.click, vo: [...S.vo], po: [...S.po], to: [...S.to], align: S.align, sel: S.sel, pop: S.pop };
     try { history.replaceState(null, '', '#' + encodeURIComponent(JSON.stringify(h))); } catch (e) { /* history this page can't write */ }
   };
 
@@ -170,8 +172,8 @@
           if (vi >= 0) out.push({ kind: 'variant', g: gi, input, v: vi, p: null, aligned: true });
           continue;
         }
-        const vOpen = S.vo.has(input.archive), pOpen = S.po.has(input.archive);
         const np = pathExtent(gi);
+        const vOpen = S.vo.has(input.archive), pOpen = np > 0 && S.po.has(input.archive);
         out.push({ kind: 'input', g: gi, input, v: null, p: null, total: vOpen || pOpen });
         if (vOpen) {
           input.variants.forEach((v, vi) => {
@@ -209,14 +211,27 @@
       const m = memberChanges.get(hkey(input.archive, col.test) + '\u0000' + row.gone.case);
       return { kind: 'gone', h, m, key: '' };
     }
-    const leaf = row.v !== null;
-    const reach = reached(row.g, col.g);
-    // A path row in a column group with fewer paths than the row's place
-    // shows as one cell with the row above it.
-    if (row.kind === 'path' && reach.paths && row.p >= Math.max(1, reach.paths.length)) {
-      return { kind: 'pathmerge', h, key: 'pathmerge\u0000' + input.archive + '\u0000' + row.v + '\u0000' + col.test + '\u0000' + (col.tv === null ? '' : col.tv) };
+    if (row.kind === 'path') {
+      // A path row stands, in each column group, for the group's path at
+      // its place; where the group has fewer paths, the rows from its last
+      // path on show as one cell. A path of another corpus of the type is
+      // none of this input's.
+      const reach = reached(row.g, col.g);
+      const n = (reach.paths || []).length;
+      const q = Math.min(row.p, Math.max(n, 1) - 1);
+      const lifts = n ? reach.paths[q] : null;
+      const c = lifts && h.paths && !h.paths.some(p => sameLifts(p.lifts, lifts))
+        ? { kind: 'nottaken', h, lifts, key: 'nottaken\u0000' + input.archive + '\u0000' + row.v + '\u0000' + q + '\u0000' + col.g }
+        : held(row, col, h);
+      if (n < row.np && row.p >= q) c.key = ['paths', input.archive, row.v, col.g, c.key || col.test + '\u0000' + col.tv].join('\u0000');
+      return c;
     }
-    if (leaf) {
+    return held(row, col, h);
+  }
+  // held returns what an input's or a variant's row holds under a column.
+  function held(row, col, h) {
+    const input = row.input;
+    if (row.v !== null) {
       const v = input.variants[row.v];
       const m = h.members[row.v];
       const c = { kind: 'member', h, v, m, key: m.key || '' };
@@ -281,7 +296,7 @@
     const title = cellTitle(row, col, c);
     switch (c.kind) {
       case 'unreached': return { cls: 'u', body: `<span class="whytext">${why(c, span)}</span>`, title };
-      case 'pathmerge': return { cls: 'pm', body: '', title: title + ': one path in this column group' };
+      case 'nottaken': return { cls: 'abs st-nottaken', body: `${pathText(c.lifts)}: not a path of ${esc(row.input.corpus)}`, title: title + ': the path is another corpus’s of the type' };
       case 'gone': {
         const m = c.m;
         if (!m) return { cls: 'gone', body: '', title };
@@ -345,6 +360,7 @@
     if (m.fromOutcome !== m.toOutcome && m.fromOutcome && m.toOutcome) out.push(`${m.fromOutcome} → ${m.toOutcome}`);
     if (m.expected) out.push(`expected to err for ${m.fromExpected.join(', ') || 'nothing'} → ${m.toExpected.join(', ') || 'nothing'}`);
     if (m.gap) out.push(!m.fromGap ? `known gap added: ${m.toGap}` : !m.toGap ? `known gap removed: ${m.fromGap}` : `known gap now: ${m.toGap}`);
+    if (m.from === 'declined' && m.to === 'declined' && m.fromDeclined !== m.toDeclined) out.push(`declined, for ${m.fromDeclined || 'no committed reason'} → ${m.toDeclined || 'no committed reason'}`);
     if (m.files.length) out.push('bytes of ' + m.files.join(', '));
     if (m.inputs) out.push('its inputs file');
     return out.join('; ');
@@ -453,11 +469,11 @@
     const input = r.input;
     if (r.kind === 'input') {
       const nv = input.variants.length, nd = input.variants.filter(v => v.declined).length;
-      const np = Math.max(...X.rows[r.g].reach.map(x => (x.paths || []).length), 0);
-      const vo = S.vo.has(input.archive), po = S.po.has(input.archive);
+      const np = pathExtent(r.g);
+      const vo = S.vo.has(input.archive), po = np > 0 && S.po.has(input.archive);
       return `<th class="rh lvl0"><button class="name" ${data('pop', ['input', input.archive])}>${esc(input.name)}</button>` +
         `<span class="axes"><button class="ax${vo ? ' open' : ''}" data-act="vo" ${data('k', input.archive)} title="the input’s variants: the base, its hand-written variants and its perturbations">${vo ? '▾' : '▸'} ${plural(nv, 'variant')}${nd ? ` <span class="muted">(${nd} declined)</span>` : ''}</button>` +
-        `<button class="ax${po ? ' open' : ''}" data-act="po" ${data('k', input.archive)} title="the paths from the input’s type to each column group’s, at most ${np}">${po ? '▾' : '▸'} ${plural(np, 'path')}</button></span></th>`;
+        (np ? `<button class="ax${po ? ' open' : ''}" data-act="po" ${data('k', input.archive)} title="the paths from the input’s type to each column group’s, at most ${np}">${po ? '▾' : '▸'} ${plural(np, 'path')}</button>` : '') + '</span></th>';
     }
     if (r.kind === 'path') return `<th class="rh ${r.v === null ? 'lvl1' : 'lvl2'}"><span class="muted">path ${r.p + 1} of ${r.np}</span></th>`;
     if (r.kind === 'gone') return `<th class="rh lvl1 gone"><span class="kind">${esc(KIND_SHORT[r.gone.kind] || r.gone.kind)}</span> ${esc(r.gone.kind === 'base' ? 'base' : r.gone.name)} <span class="del">only ${esc(C.base.name)}</span></th>`;
@@ -522,7 +538,7 @@
   }
   function drillPop(archive, test) {
     const f = inputs.get(archive);
-    if (!f) return '';
+    if (!f || !testAt.has(test)) return '';
     const h = f.input.hypercases[testAt.get(test)];
     let html = `<h3>${esc(f.input.name)} × ${esc(test)}</h3><p class="muted">${totalTitle(h).slice(2)}</p><ul class="drill">`;
     if (!h.cases && !h.na) html += '<li class="muted">No variant reaches the test: the cells of the input’s row say why.</li>';
@@ -545,8 +561,9 @@
     const body = POPS[key[0]] ? POPS[key[0]](key.slice(1)) : '';
     if (!body || !anchor) return;
     pop.innerHTML = body;
-    S.pop = key;
     if (pop.matches(':popover-open')) pop.hidePopover();
+    S.pop = key;
+    remember();
     pop.showPopover();
     const r = anchor.getBoundingClientRect();
     const w = pop.offsetWidth, hgt = pop.offsetHeight;
@@ -633,7 +650,7 @@
   // whether the matrix shows it open.
   function axesOf(input, g, test) {
     const t = tests.find(x => x.t.name === test).t;
-    const np = Math.max(...X.rows[g].reach.map(x => (x.paths || []).length), 0);
+    const np = pathExtent(g);
     return [
       { set: S.vo, k: input.archive, n: input.variants.length },
       { set: S.po, k: input.archive, n: np },
@@ -729,7 +746,7 @@
   document.addEventListener('input', e => {
     if (e.target.dataset.f === 'align') { S.align = e.target.value; render(); }
   });
-  document.getElementById('pop').addEventListener('toggle', e => { if (e.newState === 'closed') S.pop = null; });
+  document.getElementById('pop').addEventListener('toggle', e => { if (e.newState === 'closed') { S.pop = null; remember(); } });
 
   render();
   if (act) {

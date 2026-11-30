@@ -158,6 +158,7 @@ table.hx td.u .whytext { display: inline-block; max-width: 240px; background: va
 table.hx td.abs { font-size: 11px; color: var(--muted); white-space: normal; }
 table.hx td.st-cut { background: var(--cut); }
 table.hx td.st-declined { background: var(--declined); font-style: italic; }
+table.hx td.st-nottaken { background: var(--cut); color: var(--muted); }
 table.hx td.st-na .why { margin-left: 3px; }
 table.hx td.gone { color: var(--muted); font-size: 11px; }
 table.hx td.dim { opacity: .4; }

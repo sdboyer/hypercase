@@ -474,3 +474,59 @@ func TestCompare(t *testing.T) {
 		t.Errorf("a revision compared with itself changes %+v", same)
 	}
 }
+
+// TestNewMatrixUntypedTest: a test whose type the model doesn't know, as
+// for a column no registry lists that the sheet corpus's cells name, is
+// unreached by a corpus that doesn't run it because it doesn't run there,
+// not by type: no type is known to reach.
+func TestNewMatrixUntypedTest(t *testing.T) {
+	model := sheets()
+	model.Columns = append(model.Columns, Column{Name: "orphan"})
+	model.Corpora[2].Columns = append(model.Corpora[2].Columns, "orphan")
+	m := NewMatrix(model)
+	want := Hypercase{Test: "orphan", Unreached: NotRun, Members: []Member{{Standing: StandUnreached, Key: mergeKey(StandUnreached, NotRun, "csv")}},
+		Key: mergeKey(StandUnreached, NotRun, "csv")}
+	if got := hypercase(t, m, pricesA, "orphan"); !reflect.DeepEqual(got, want) {
+		t.Errorf("prices × orphan:\n got %+v\nwant %+v", got, want)
+	}
+}
+
+// TestNewMatrixVariantView: a variant's input view is made as a run makes
+// it: its in/ laid over the base's, then its delete section's lines
+// removed, each as written, so a path it both writes and deletes is gone,
+// and a line with a trailing space deletes nothing; Deleted are the base's
+// paths the view lacks.
+func TestNewMatrixVariantView(t *testing.T) {
+	model := sheets()
+	for i, s := range model.Archives[0].Sections {
+		if s.Name == "transform/looped/delete" {
+			model.Archives[0].Sections[i].Data = "sheet/B1 \nsheet/A1\n"
+		}
+	}
+	looped := input(t, NewMatrix(model), divideA).Variants[2]
+	if want := []InputFile{{Path: "sheet/B1", Section: "in/sheet/B1"}}; !reflect.DeepEqual(looped.Input, want) {
+		t.Errorf("looped's input view %+v, want %+v", looped.Input, want)
+	}
+	if want := []string{"sheet/A1"}; !reflect.DeepEqual(looped.Deleted, want) {
+		t.Errorf("looped deletes %q, want %q", looped.Deleted, want)
+	}
+}
+
+// TestCompareDeclinedReason: a perturbation that declines the base at both
+// revisions, for a reason that changed, is a member change, with both
+// reasons.
+func TestCompareDeclinedReason(t *testing.T) {
+	head := sheets()
+	head.Archives[1].Sections[1].Data = "A1 already refers to itself\n"
+	ch := Compare(sheets(), head)
+	var got []MemberChange
+	for _, h := range ch.Hypercases {
+		if h.Archive == loopA && h.Test == "calc" {
+			got = h.Members
+		}
+	}
+	if len(got) != 1 || got[0].Case != "sheet/loop/transform/looped" || got[0].From != StandDeclined || got[0].To != StandDeclined ||
+		got[0].FromDeclined != "the base states dangling, which looped neither gives nor keeps" || got[0].ToDeclined != "A1 already refers to itself" {
+		t.Errorf("loop × calc's changes %+v, want looped's declined reason changed", got)
+	}
+}

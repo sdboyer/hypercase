@@ -62,6 +62,10 @@ type MemberChange struct {
 	Gap          bool     `json:"gap"`
 	FromGap      string   `json:"fromGap"`
 	ToGap        string   `json:"toGap"`
+	// FromDeclined and ToDeclined are, where it is a perturbation that
+	// declined the base, the reason its archive gives there.
+	FromDeclined string `json:"fromDeclined"`
+	ToDeclined   string `json:"toDeclined"`
 	// Files are its files under out/<test>/ and via/<test>/ whose bytes
 	// differ, or that only one revision has, by section name, sorted.
 	// Inputs records that its inputs file differs, or only one revision
@@ -247,13 +251,19 @@ func memberChange(variant, test string, b, h side) (MemberChange, bool) {
 		mc.Expected = !slices.Equal(mc.FromExpected, mc.ToExpected)
 	}
 	mc.Gap = mc.FromGap != mc.ToGap
+	if from == StandDeclined {
+		mc.FromDeclined = b.h.Members[variantOf(b.input, variant)].Reason
+	}
+	if to == StandDeclined {
+		mc.ToDeclined = h.h.Members[variantOf(h.input, variant)].Reason
+	}
 	if brow != nil && hrow != nil {
 		mc.Files = changedFiles(test, *brow, *hrow, bcell, hcell, b.secs, h.secs)
 		bin, bok := b.secs[brow.Archive][brow.Prefix+"out/"+test+"/inputs"]
 		hin, hok := h.secs[hrow.Archive][hrow.Prefix+"out/"+test+"/inputs"]
 		mc.Inputs = bok != hok || bin.Data != hin.Data
 	}
-	changed := from != to || mc.FromOutcome != mc.ToOutcome || mc.Expected || mc.Gap || len(mc.Files) > 0 || mc.Inputs
+	changed := from != to || mc.FromOutcome != mc.ToOutcome || mc.Expected || mc.Gap || mc.FromDeclined != mc.ToDeclined || len(mc.Files) > 0 || mc.Inputs
 	return mc, changed
 }
 
