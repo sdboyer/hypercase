@@ -192,6 +192,11 @@ type Column struct {
 	// 7, which records them.
 	Paths   []Path   `json:"paths"`
 	Rejects []string `json:"rejects"`
+	// Probe records whether a suite has a probe, or is nil where no
+	// registry says: for a suite before registry format 10, which records
+	// it, for a lift, which has none, and for a column no registry
+	// declares alone.
+	Probe *bool `json:"probe"`
 	// Outputs are the column's output declarations, and ProductFiles a
 	// bytes lift's product's, each by its path under via/<lift>/.
 	Outputs      []Output    `json:"outputs"`

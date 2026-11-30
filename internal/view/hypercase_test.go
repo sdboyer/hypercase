@@ -2,14 +2,31 @@ package view
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 )
 
-// sheets is a model of a small sheets corpus: parse, a lift, then
-// evaluate and format, two suites, over testdata/sheet/; looped gives
-// circular and keeps nothing, renamed keeps circular and has a probe, and
-// spill has neither and makes no variant; and a second corpus, grid,
-// whose lift gridparse reaches the type evaluate consumes.
+// The archives of the sheets model.
+const (
+	pricesA = "testdata/csv/prices.txtar"
+	divideA = "testdata/sheet/divide.txtar"
+	loopA   = "testdata/sheet/loop.txtar"
+	emptyA  = "testdata/sheet/empty.txtar"
+	wideA   = "testdata/grid/wide.txtar"
+)
+
+// sheets is a model of a small sheets project. Its lifts go from CSV to
+// Sheet (import), Sheet to Parsed (parse), Parsed to Graph (resolve), and
+// Grid to Graph (gridparse); calc consumes Sheet, format Parsed, evaluate
+// Graph, and count the raw input view of the grid corpus. The csv corpus
+// runs import, calc and parse alone. The sheet corpus's type has three
+// perturbations: looped, which gives circular and keeps nothing; renamed,
+// which keeps circular; and spill, which keeps dangling. divide has a
+// hand-written variant, broken, and looped's variant; renamed declined it,
+// as its declined section says, and spill declined it with no section.
+// loop has only its base, and empty's base is malformed, so parse cuts it.
+// The grid corpus's wide has a gaps line on an evaluate cell that doesn't
+// exist.
 func sheets() *Model {
 	cell := func(col, state, detail string) Cell {
 		outcome := state
@@ -22,211 +39,409 @@ func sheets() *Model {
 	unmet := func(c Cell) Cell { c.Unmet = true; return c }
 	frozen := func(c Cell, gap string) Cell { c.Frozen, c.Gap = true, Text{{Text: gap}}; return c }
 	withFiles := func(c Cell, files ...string) Cell { c.Files = files; return c }
-	path := func(corpus string, lifts ...string) []Path { return []Path{{Corpus: corpus, Lifts: lifts}} }
+	path := func(corpus string, lifts ...string) Path {
+		return Path{Corpus: corpus, Lifts: append([]string{}, lifts...)}
+	}
 	return &Model{
+		Format: 10,
+		Types: []Type{
+			{ID: "CSV", Corpus: "csv"}, {ID: "Grid", Corpus: "grid"}, {ID: "Sheet", Corpus: "sheet"},
+			{ID: "Graph"}, {ID: "Parsed"}, {ID: "raw:grid", Corpus: "grid", Raw: true},
+		},
 		Columns: []Column{
-			{Name: "evaluate", Kind: Suite, Paths: append(path("sheet", "parse"), path("grid", "gridparse")...)},
-			{Name: "format", Kind: Suite, Paths: path("sheet", "parse")},
-			{Name: "gridparse", Kind: Lift, Paths: path("grid")},
-			{Name: "parse", Kind: Lift, Paths: path("sheet")},
+			{Name: "calc", Kind: Suite, Consumes: "Sheet", Paths: []Path{path("csv", "import"), path("sheet")}},
+			{Name: "count", Kind: Suite, Consumes: "raw:grid", Paths: []Path{path("grid")}},
+			{Name: "evaluate", Kind: Suite, Consumes: "Graph", Paths: []Path{path("grid", "gridparse"), path("sheet", "resolve", "parse")}},
+			{Name: "format", Kind: Suite, Consumes: "Parsed", Paths: []Path{path("sheet", "parse")}},
+			{Name: "gridparse", Kind: Lift, From: "Grid", To: "Graph", Paths: []Path{path("grid")}},
+			{Name: "import", Kind: Lift, From: "CSV", To: "Sheet", Paths: []Path{path("csv")}},
+			{Name: "parse", Kind: Lift, From: "Sheet", To: "Parsed", Paths: []Path{path("csv", "import"), path("sheet")}},
+			{Name: "resolve", Kind: Lift, From: "Parsed", To: "Graph", Paths: []Path{path("sheet", "parse")}},
 		},
 		Corpora: []Corpus{
 			{
-				Name: "sheet",
+				Name: "csv", Type: "CSV", Transforms: []Transform{},
+				Columns: []string{"import", "parse", "calc"},
+				Rows: []Row{
+					{Case: "csv/prices", Archive: pricesA, Kind: Base, Properties: []Stated{}, Cells: []Cell{
+						cell("import", "accepted", ""), cell("parse", "accepted", ""), cell("calc", "accepted", ""),
+					}},
+				},
+			},
+			{
+				Name: "grid", Type: "Grid", Transforms: []Transform{},
+				Columns: []string{"gridparse", "count", "evaluate"},
+				Rows: []Row{
+					{Case: "grid/wide", Archive: wideA, Kind: Base, Properties: []Stated{}, Cells: []Cell{
+						cell("gridparse", "accepted", ""), cell("count", "accepted", ""),
+						{Column: "evaluate", Gap: Text{{Text: "evaluate should run on wide (#4)"}}, Codes: []string{}, Expected: []string{}, Files: []string{}, Product: []string{}},
+					}},
+				},
+			},
+			{
+				Name: "sheet", Type: "Sheet",
 				Transforms: []Transform{
 					{Name: "looped", Gives: []string{"circular"}, Keeps: []string{}},
 					{Name: "renamed", Gives: []string{}, Keeps: []string{"circular"}, Probe: true},
 					{Name: "spill", Gives: []string{}, Keeps: []string{"dangling"}},
 				},
-				Columns: []string{"parse", "evaluate", "format"},
+				Columns: []string{"parse", "resolve", "calc", "format", "evaluate"},
 				Rows: []Row{
-					{Case: "sheet/divide", Archive: "testdata/sheet/divide.txtar", Kind: Base, Properties: []Stated{}, Cells: []Cell{
-						cell("parse", "accepted", ""), cell("evaluate", "accepted", ""), cell("format", "skipped", "no formulas"),
+					{Case: "sheet/divide", Archive: divideA, Kind: Base, Properties: []Stated{}, Cells: []Cell{
+						cell("parse", "accepted", ""), cell("resolve", "accepted", ""), cell("calc", "accepted", ""),
+						cell("format", "skipped", "no formulas"), cell("evaluate", "accepted", ""),
 					}},
-					{Case: "sheet/divide/variant/broken", Archive: "testdata/sheet/divide.txtar", Prefix: "variant/broken/", Kind: HandVariant, Name: "broken", Properties: []Stated{{Name: "malformed"}}, Cells: []Cell{
-						expect(cell("parse", "rejected", ""), "malformed"), cell("evaluate", "blocked", "parse"), cell("format", "blocked", "parse"),
+					{Case: "sheet/divide/variant/broken", Archive: divideA, Prefix: "variant/broken/", Kind: HandVariant, Name: "broken", Properties: []Stated{{Name: "malformed"}}, Cells: []Cell{
+						expect(cell("parse", "rejected", ""), "malformed"), cell("resolve", "blocked", "parse"), expect(cell("calc", "rejected", ""), "malformed"),
+						cell("format", "blocked", "parse"), cell("evaluate", "blocked", "parse"),
 					}},
-					{Case: "sheet/divide/transform/looped", Archive: "testdata/sheet/divide.txtar", Prefix: "transform/looped/", Kind: TransformVariant, Name: "looped", Properties: []Stated{{Name: "circular", How: "given"}}, Cells: []Cell{
-						cell("parse", "accepted", ""), frozen(cell("evaluate", "accepted", ""), "evaluate misses the cycle (#9)"), withFiles(cell("format", "accepted", ""), "formulas.txt"),
+					{Case: "sheet/divide/transform/looped", Archive: divideA, Prefix: "transform/looped/", Kind: TransformVariant, Name: "looped", Properties: []Stated{{Name: "circular", How: "given"}}, Cells: []Cell{
+						cell("parse", "accepted", ""), frozen(cell("resolve", "accepted", ""), "resolve misses the cycle (#9)"), cell("calc", "accepted", ""),
+						withFiles(cell("format", "accepted", ""), "formulas.txt"), cell("evaluate", "accepted", ""),
 					}},
-					{Case: "sheet/loop", Archive: "testdata/sheet/loop.txtar", Kind: Base, Properties: []Stated{{Name: "circular"}, {Name: "dangling"}}, Cells: []Cell{
-						cell("parse", "accepted", ""), unmet(expect(cell("evaluate", "accepted", ""), "circular")), cell("format", "panicked", ""),
+					{Case: "sheet/loop", Archive: loopA, Kind: Base, Properties: []Stated{{Name: "circular"}, {Name: "dangling"}}, Cells: []Cell{
+						cell("parse", "accepted", ""), expect(cell("resolve", "rejected", ""), "circular"), unmet(expect(cell("calc", "accepted", ""), "circular")),
+						cell("format", "panicked", ""), cell("evaluate", "blocked", "resolve"),
 					}},
-					{Case: "sheet/empty", Archive: "testdata/sheet/empty.txtar", Kind: Base, Properties: []Stated{{Name: "malformed"}}, Cells: []Cell{
-						expect(cell("parse", "rejected", ""), "malformed"), cell("evaluate", "blocked", "parse"), cell("format", "blocked", "parse"),
-					}},
-				},
-			},
-			{
-				Name:    "grid",
-				Columns: []string{"gridparse", "evaluate"},
-				Rows: []Row{
-					{Case: "grid/wide", Archive: "testdata/grid/wide.txtar", Kind: Base, Properties: []Stated{}, Cells: []Cell{
-						cell("gridparse", "accepted", ""), cell("evaluate", "accepted", ""),
+					{Case: "sheet/empty", Archive: emptyA, Kind: Base, Properties: []Stated{{Name: "malformed"}}, Cells: []Cell{
+						expect(cell("parse", "rejected", ""), "malformed"), cell("resolve", "blocked", "parse"), expect(cell("calc", "rejected", ""), "malformed"),
+						cell("format", "blocked", "parse"), cell("evaluate", "blocked", "parse"),
 					}},
 				},
 			},
 		},
 		Archives: []Archive{
-			{Path: "testdata/sheet/divide.txtar", Sections: []Section{{Name: "transform/looped/out/format/formulas.txt", Data: "A1 =B1/C1\n"}}},
+			{Path: divideA, Sections: []Section{
+				{Name: "in/sheet/A1", Data: "=B1/C1\n"},
+				{Name: "in/sheet/B1", Data: "4\n"},
+				{Name: "variant/broken/in/sheet/C1", Data: "=\n"},
+				{Name: "transform/looped/in/sheet/A1", Data: "=A1\n"},
+				{Name: "transform/looped/delete", Data: "sheet/B1\n"},
+				{Name: "transform/looped/out/format/formulas.txt", Data: "A1 =A1\n"},
+				{Name: "transform/renamed/declined", Data: "A1048576 is on the last row, so it can't move down\n"},
+			}},
+			{Path: loopA, Sections: []Section{
+				{Name: "in/sheet/A1", Data: "=A1\n"},
+				{Name: "transform/looped/declined", Data: "the base states dangling, which looped neither gives nor keeps\n"},
+			}},
 		},
 	}
 }
 
-// TestNewMatrix: a row for each archive's base, with its siblings; a
-// hypercase for each test its corpus reaches, holding only the cases its
-// test ran, with the siblings it skipped and those a lift cut apart; the
-// transforms that made no variant, and why; and every test once, in the
-// corpora's order.
-func TestNewMatrix(t *testing.T) {
+// input returns the matrix's input of an archive.
+func input(t *testing.T, m *Matrix, archive string) Input {
+	t.Helper()
+	for _, g := range m.Rows {
+		for _, in := range g.Inputs {
+			if in.Archive == archive {
+				return in
+			}
+		}
+	}
+	t.Fatalf("no input of %s", archive)
+	return Input{}
+}
+
+// hypercase returns an input's hypercase under a test.
+func hypercase(t *testing.T, m *Matrix, archive, test string) Hypercase {
+	t.Helper()
+	in := input(t, m, archive)
+	i := slices.Index(m.Tests, test)
+	if i < 0 || len(in.Hypercases) != len(m.Tests) {
+		t.Fatalf("%s has %d hypercases, and the matrix %d tests, %s among them at %d", archive, len(in.Hypercases), len(m.Tests), test, i)
+	}
+	return in.Hypercases[i]
+}
+
+// TestNewMatrixOrder: rows grouped by corpus type and columns by the type
+// each test consumes, both in lift order, a staircase: depth first from
+// each type no lift reaches, by ID, so the chain CSV, Sheet, Parsed stays
+// together, the grid corpus's raw input view comes just before its type,
+// and Graph, which both chains reach, comes after both; in a column group,
+// suites, then lifts; each test with one variant, itself.
+func TestNewMatrixOrder(t *testing.T) {
 	m := NewMatrix(sheets())
-	if want := []string{"parse", "evaluate", "format", "gridparse"}; !reflect.DeepEqual(m.Tests, want) {
+	if want := []string{"CSV", "Sheet", "Parsed", "raw:grid", "Grid", "Graph"}; !reflect.DeepEqual(m.Order, want) {
+		t.Errorf("lift order %v, want %v", m.Order, want)
+	}
+	var groups [][]string
+	for _, cg := range m.Columns {
+		g := []string{cg.Type}
+		for _, tt := range cg.Tests {
+			g = append(g, tt.Name)
+			if !reflect.DeepEqual(tt.Variants, []string{tt.Name}) {
+				t.Errorf("%s's variants %v, want only itself", tt.Name, tt.Variants)
+			}
+		}
+		groups = append(groups, g)
+	}
+	want := [][]string{{"CSV", "import"}, {"Sheet", "calc", "parse"}, {"Parsed", "format", "resolve"}, {"raw:grid", "count"}, {"Grid", "gridparse"}, {"Graph", "evaluate"}}
+	if !reflect.DeepEqual(groups, want) {
+		t.Errorf("column groups %v, want %v", groups, want)
+	}
+	if want := []string{"import", "calc", "parse", "format", "resolve", "count", "gridparse", "evaluate"}; !reflect.DeepEqual(m.Tests, want) {
 		t.Errorf("tests %v, want %v", m.Tests, want)
 	}
-	if len(m.Blocks) != 2 || m.Blocks[0].Corpus != "sheet" || m.Blocks[1].Corpus != "grid" {
-		t.Fatalf("blocks %+v, want sheet then grid", m.Blocks)
-	}
-	if want := []string{"gridparse", "evaluate"}; !reflect.DeepEqual(m.Blocks[1].Reaches, want) {
-		t.Errorf("grid reaches %v, want %v", m.Blocks[1].Reaches, want)
-	}
-	sheet := m.Blocks[0]
-	if len(sheet.Inputs) != 3 {
-		t.Fatalf("%d inputs in sheet, want 3: one per archive", len(sheet.Inputs))
-	}
-	divide := sheet.Inputs[0]
-	if divide.Name != "divide" || !reflect.DeepEqual(divide.Siblings, []string{"sheet/divide", "sheet/divide/variant/broken", "sheet/divide/transform/looped"}) {
-		t.Errorf("divide is %q with siblings %v", divide.Name, divide.Siblings)
-	}
-	wantDeclined := []Declined{{Transform: "renamed", By: ByProbe}, {Transform: "spill", By: Unexplained}}
-	if !reflect.DeepEqual(divide.Declined, wantDeclined) {
-		t.Errorf("divide's declined %+v, want %+v", divide.Declined, wantDeclined)
-	}
-	loop := sheet.Inputs[1]
-	wantDeclined = []Declined{{Transform: "looped", By: ByGate, Names: []string{"dangling"}}, {Transform: "renamed", By: ByGate, Names: []string{"dangling"}}, {Transform: "spill", By: ByGate, Names: []string{"circular"}}}
-	if !reflect.DeepEqual(loop.Declined, wantDeclined) {
-		t.Errorf("loop's declined %+v, want %+v: the gate names each property it neither gives nor keeps, and decides before the probe", loop.Declined, wantDeclined)
-	}
-
-	for _, tt := range []struct {
-		input, test string
-		want        Hypercase
-	}{
-		{"divide", "parse", Hypercase{Test: "parse", Paths: []Path{{Corpus: "sheet"}},
-			Cases: []string{"sheet/divide", "sheet/divide/variant/broken", "sheet/divide/transform/looped"}, NA: []string{}, Cut: []Cut{}, NoOutcome: []string{}, Mark: MarkMet}},
-		{"divide", "evaluate", Hypercase{Test: "evaluate", Paths: []Path{{Corpus: "sheet", Lifts: []string{"parse"}}},
-			Cases: []string{"sheet/divide", "sheet/divide/transform/looped"}, NA: []string{}, Cut: []Cut{{Case: "sheet/divide/variant/broken", Lift: "parse"}}, NoOutcome: []string{}, Mark: MarkFrozen, Frozen: 1}},
-		{"divide", "format", Hypercase{Test: "format", Paths: []Path{{Corpus: "sheet", Lifts: []string{"parse"}}},
-			Cases: []string{"sheet/divide/transform/looped"}, NA: []string{"sheet/divide"}, Cut: []Cut{{Case: "sheet/divide/variant/broken", Lift: "parse"}}, NoOutcome: []string{}, Mark: MarkMet}},
-		{"loop", "evaluate", Hypercase{Test: "evaluate", Paths: []Path{{Corpus: "sheet", Lifts: []string{"parse"}}},
-			Cases: []string{"sheet/loop"}, NA: []string{}, Cut: []Cut{}, NoOutcome: []string{}, Mark: MarkUnmet, Unmet: 1}},
-		{"loop", "format", Hypercase{Test: "format", Paths: []Path{{Corpus: "sheet", Lifts: []string{"parse"}}},
-			Cases: []string{"sheet/loop"}, NA: []string{}, Cut: []Cut{}, NoOutcome: []string{}, Mark: MarkUnmet, Unmet: 1}},
-		{"empty", "evaluate", Hypercase{Test: "evaluate", Paths: []Path{{Corpus: "sheet", Lifts: []string{"parse"}}},
-			Cases: []string{}, NA: []string{}, Cut: []Cut{{Case: "sheet/empty", Lift: "parse"}}, NoOutcome: []string{}}},
-	} {
-		var got *Hypercase
-		for _, in := range sheet.Inputs {
-			if in.Name != tt.input {
-				continue
-			}
-			for i := range in.Hypercases {
-				if in.Hypercases[i].Test == tt.test {
-					got = &in.Hypercases[i]
-				}
-			}
-		}
-		if got == nil {
-			t.Errorf("%s has no hypercase under %s", tt.input, tt.test)
-			continue
-		}
-		if !reflect.DeepEqual(*got, tt.want) {
-			t.Errorf("%s × %s:\n got %+v\nwant %+v", tt.input, tt.test, *got, tt.want)
+	var rows []string
+	for _, g := range m.Rows {
+		rows = append(rows, g.Type)
+		for _, in := range g.Inputs {
+			rows = append(rows, in.Name)
 		}
 	}
-	grid := m.Blocks[1].Inputs[0].Hypercases[1]
-	if want := []Path{{Corpus: "grid", Lifts: []string{"gridparse"}}}; grid.Test != "evaluate" || !reflect.DeepEqual(grid.Paths, want) {
-		t.Errorf("wide × %s has paths %v, want only the grid corpus's, %v", grid.Test, grid.Paths, want)
+	if want := []string{"CSV", "prices", "Sheet", "divide", "loop", "empty", "Grid", "wide"}; !reflect.DeepEqual(rows, want) {
+		t.Errorf("row groups and inputs %v, want %v", rows, want)
 	}
 }
 
-// TestNewMatrixNoPaths: before registry format 7, a test records no
-// paths, and its hypercases have none, apart from a test that has no path
-// from their corpus.
+// TestNewMatrixOrderCycle: on a cycle of lifts, which a run refuses but a
+// registry can record, the types no walk from a root reaches come after
+// the rest, and every type is in the order once.
+func TestNewMatrixOrderCycle(t *testing.T) {
+	m := &Model{
+		Types: []Type{{ID: "A"}, {ID: "B"}, {ID: "R"}, {ID: "S"}},
+		Columns: []Column{
+			{Name: "ab", Kind: Lift, From: "A", To: "B"},
+			{Name: "ba", Kind: Lift, From: "B", To: "A"},
+			{Name: "rs", Kind: Lift, From: "R", To: "S"},
+		},
+	}
+	if got, want := NewMatrix(m).Order, []string{"R", "S", "B", "A"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("lift order %v, want %v", got, want)
+	}
+}
+
+// TestNewMatrixReach: each row group's reach of each column group, the
+// path axis of its hypercases: whether its type reaches the group's, and
+// the distinct paths the group's tests record from its corpora, none
+// where no test runs over them.
+func TestNewMatrixReach(t *testing.T) {
+	m := NewMatrix(sheets())
+	reaches := map[string][]Reach{}
+	for _, g := range m.Rows {
+		reaches[g.Type] = g.Reach
+	}
+	none := [][]string{}
+	want := map[string][]Reach{
+		"CSV": {{true, [][]string{{}}}, {true, [][]string{{"import"}}}, {true, none}, {false, none}, {false, none}, {true, none}},
+		"Sheet": {{false, none}, {true, [][]string{{}}}, {true, [][]string{{"parse"}}}, {false, none}, {false, none},
+			{true, [][]string{{"resolve", "parse"}}}},
+		"Grid": {{false, none}, {false, none}, {false, none}, {true, [][]string{{}}}, {true, [][]string{{}}}, {true, [][]string{{"gridparse"}}}},
+	}
+	if !reflect.DeepEqual(reaches, want) {
+		t.Errorf("reaches\n got %v\nwant %v", reaches, want)
+	}
+}
+
+// TestNewMatrixTwoPaths: the path axis's extent is what the tests record,
+// not one by assumption: two corpora of one type whose paths to a test
+// differ give the pair two paths.
+func TestNewMatrixTwoPaths(t *testing.T) {
+	model := sheets()
+	model.Corpora = append(model.Corpora, Corpus{Name: "sheet2", Type: "Sheet", Transforms: []Transform{}, Columns: []string{"format"}, Rows: []Row{}})
+	for i := range model.Columns {
+		if c := &model.Columns[i]; c.Name == "format" {
+			c.Paths = append(c.Paths, Path{Corpus: "sheet2", Lifts: []string{"reparse"}})
+		}
+	}
+	m := NewMatrix(model)
+	for _, g := range m.Rows {
+		if g.Type != "Sheet" {
+			continue
+		}
+		if want := []string{"sheet", "sheet2"}; !reflect.DeepEqual(g.Corpora, want) {
+			t.Errorf("Sheet's corpora %v, want %v", g.Corpora, want)
+		}
+		if want := [][]string{{"parse"}, {"reparse"}}; !reflect.DeepEqual(g.Reach[2].Paths, want) {
+			t.Errorf("Sheet's paths to Parsed %v, want %v", g.Reach[2].Paths, want)
+		}
+	}
+}
+
+// TestNewMatrixNoPaths: before registry format 7, no test records paths,
+// so no reach has paths, nor any hypercase.
 func TestNewMatrixNoPaths(t *testing.T) {
 	model := sheets()
 	for i := range model.Columns {
 		model.Columns[i].Paths = nil
 	}
-	h := NewMatrix(model).Blocks[0].Inputs[0].Hypercases[1]
-	if h.Paths != nil {
-		t.Errorf("%s's paths %v without recorded paths, want nil", h.Test, h.Paths)
+	m := NewMatrix(model)
+	for _, g := range m.Rows {
+		for _, r := range g.Reach {
+			if r.Paths != nil {
+				t.Errorf("%s reaches with paths %v without recorded paths, want nil", g.Type, r.Paths)
+			}
+		}
+	}
+	if h := hypercase(t, m, divideA, "evaluate"); h.Paths != nil {
+		t.Errorf("divide × evaluate's paths %v without recorded paths, want nil", h.Paths)
 	}
 }
 
-// TestCompare: a sibling that appears, one a lift now cuts, an outcome,
-// an expectation, a known gap and a file's bytes that change are each a
-// member change of their hypercase, and a hypercase with none isn't
-// listed; an input and a test only the base has are named.
+// TestNewMatrixVariants: an input's variant axis is its base, its
+// hand-written variants, then every perturbation of its type, by name,
+// made or declined, with the reason its declined section gives, or none
+// where it has no section; each variant's input view is the base's with
+// its own in/ laid over it and its delete applied.
+func TestNewMatrixVariants(t *testing.T) {
+	m := NewMatrix(sheets())
+	divide := input(t, m, divideA)
+	base := []InputFile{{Path: "sheet/A1", Section: "in/sheet/A1"}, {Path: "sheet/B1", Section: "in/sheet/B1"}}
+	want := []Variant{
+		{Case: "sheet/divide", Kind: Base, Input: base, Deleted: []string{}},
+		{Case: "sheet/divide/variant/broken", Kind: HandVariant, Name: "broken", Input: append(slices.Clone(base), InputFile{Path: "sheet/C1", Section: "variant/broken/in/sheet/C1"}), Deleted: []string{}},
+		{Case: "sheet/divide/transform/looped", Kind: TransformVariant, Name: "looped", Input: []InputFile{{Path: "sheet/A1", Section: "transform/looped/in/sheet/A1"}}, Deleted: []string{"sheet/B1"}},
+		{Case: "sheet/divide/transform/renamed", Kind: TransformVariant, Name: "renamed", Declined: &Declined{Reason: "A1048576 is on the last row, so it can't move down"}, Input: []InputFile{}, Deleted: []string{}},
+		{Case: "sheet/divide/transform/spill", Kind: TransformVariant, Name: "spill", Declined: &Declined{}, Input: []InputFile{}, Deleted: []string{}},
+	}
+	if !reflect.DeepEqual(divide.Variants, want) {
+		t.Errorf("divide's variants\n got %+v\nwant %+v", divide.Variants, want)
+	}
+	var loop []string
+	for _, v := range input(t, m, loopA).Variants {
+		reason := ""
+		if v.Declined != nil {
+			reason = "declined: " + v.Declined.Reason
+		}
+		loop = append(loop, v.Case+" "+reason)
+	}
+	wantLoop := []string{"sheet/loop ", "sheet/loop/transform/looped declined: the base states dangling, which looped neither gives nor keeps",
+		"sheet/loop/transform/renamed declined: ", "sheet/loop/transform/spill declined: "}
+	if !reflect.DeepEqual(loop, wantLoop) {
+		t.Errorf("loop's variants %q, want %q", loop, wantLoop)
+	}
+}
+
+// TestNewMatrixHypercases: each hypercase holds a member for each variant
+// of its input: a case, or why it is none, cut by a lift, skipped by the
+// probe, declined, with no outcome, or unreached, by type or because the
+// test doesn't run over the corpus; with the cases counted and marked, and
+// the n/a counted apart.
+func TestNewMatrixHypercases(t *testing.T) {
+	m := NewMatrix(sheets())
+	const renamed, spill = "A1048576 is on the last row, so it can't move down", ""
+	declinedAt := func(archive string) []Member {
+		return []Member{
+			{Standing: StandDeclined, Reason: renamed, Key: mergeKey(StandDeclined, "renamed", archive)},
+			{Standing: StandDeclined, Reason: spill, Key: mergeKey(StandDeclined, "spill", archive)},
+		}
+	}
+	unreached := func(why, about string, n int) []Member {
+		var ms []Member
+		for range n {
+			ms = append(ms, Member{Standing: StandUnreached, Key: mergeKey(StandUnreached, why, about)})
+		}
+		return ms
+	}
+	sheetPath := func(lifts ...string) []Path { return []Path{{Corpus: "sheet", Lifts: append([]string{}, lifts...)}} }
+	for _, tt := range []struct {
+		archive, test string
+		want          Hypercase
+	}{
+		{divideA, "format", Hypercase{Test: "format", Paths: sheetPath("parse"),
+			Members: append([]Member{
+				{Standing: StandNA, Reason: "no formulas", Key: mergeKey(StandNA, "no formulas", divideA)},
+				{Standing: StandCut, Reason: "parse", Key: mergeKey(StandCut, "parse", divideA)},
+				{Standing: StandCase},
+			}, declinedAt(divideA)...),
+			Cases: 1, NA: 1, Mark: MarkMet}},
+		{divideA, "resolve", Hypercase{Test: "resolve", Paths: sheetPath("parse"), Cases: 2, Mark: MarkFrozen, Frozen: 1,
+			Members: append([]Member{{Standing: StandCase}, {Standing: StandCut, Reason: "parse", Key: mergeKey(StandCut, "parse", divideA)}, {Standing: StandCase}}, declinedAt(divideA)...)}},
+		{divideA, "import", Hypercase{Test: "import", Unreached: ByType, Paths: []Path{}, Members: unreached(ByType, "Sheet", 5), Key: mergeKey(StandUnreached, ByType, "Sheet")}},
+		{loopA, "calc", Hypercase{Test: "calc", Paths: sheetPath(),
+			Members: []Member{{Standing: StandCase},
+				{Standing: StandDeclined, Reason: "the base states dangling, which looped neither gives nor keeps", Key: mergeKey(StandDeclined, "looped", loopA)},
+				{Standing: StandDeclined, Key: mergeKey(StandDeclined, "renamed", loopA)},
+				{Standing: StandDeclined, Key: mergeKey(StandDeclined, "spill", loopA)}},
+			Cases: 1, Mark: MarkUnmet, Unmet: 1}},
+		{emptyA, "evaluate", Hypercase{Test: "evaluate", Paths: sheetPath("resolve", "parse"),
+			Members: []Member{{Standing: StandCut, Reason: "parse", Key: mergeKey(StandCut, "parse", emptyA)},
+				{Standing: StandDeclined, Key: mergeKey(StandDeclined, "looped", emptyA)},
+				{Standing: StandDeclined, Key: mergeKey(StandDeclined, "renamed", emptyA)},
+				{Standing: StandDeclined, Key: mergeKey(StandDeclined, "spill", emptyA)}},
+			Key: mergeKey(StandCut, "parse", emptyA)}},
+		{pricesA, "format", Hypercase{Test: "format", Unreached: NotRun, Paths: []Path{}, Members: unreached(NotRun, "csv", 1), Key: mergeKey(StandUnreached, NotRun, "csv")}},
+		{pricesA, "count", Hypercase{Test: "count", Unreached: ByType, Paths: []Path{}, Members: unreached(ByType, "CSV", 1), Key: mergeKey(StandUnreached, ByType, "CSV")}},
+		{wideA, "evaluate", Hypercase{Test: "evaluate", Paths: []Path{{Corpus: "grid", Lifts: []string{"gridparse"}}},
+			Members: []Member{{Standing: StandNoOutcome, Key: mergeKey(StandNoOutcome, wideA)}}, Key: mergeKey(StandNoOutcome, wideA)}},
+	} {
+		if got := hypercase(t, m, tt.archive, tt.test); !reflect.DeepEqual(got, tt.want) {
+			t.Errorf("%s × %s:\n got %+v\nwant %+v", tt.archive, tt.test, got, tt.want)
+		}
+	}
+}
+
+// TestCompare: a variant that appears, one a lift now cuts, a perturbation
+// that now declines the base, an outcome, an expectation, a known gap and
+// a file's bytes that change are each a member change of their hypercase,
+// and a hypercase with none isn't listed; a hand-written variant only the
+// base has is gone, and an input and a test only the base has are named.
 func TestCompare(t *testing.T) {
 	base, head := sheets(), sheets()
-	sheet := &head.Corpora[0]
-	// A new hand-written variant of divide.
-	sheet.Rows = append(sheet.Rows[:2:2], append([]Row{{Case: "sheet/divide/variant/wide", Archive: "testdata/sheet/divide.txtar", Prefix: "variant/wide/", Kind: HandVariant, Name: "wide", Properties: []Stated{}, Cells: []Cell{
+	sheet := &head.Corpora[2]
+	// A new hand-written variant of divide, in place of broken.
+	sheet.Rows[1] = Row{Case: "sheet/divide/variant/wide", Archive: divideA, Prefix: "variant/wide/", Kind: HandVariant, Name: "wide", Properties: []Stated{}, Cells: []Cell{
 		{Column: "parse", Present: true, Outcome: "accepted", State: "accepted", Expected: []string{}},
-		{Column: "evaluate", Present: true, Outcome: "accepted", State: "accepted", Expected: []string{}},
+		{Column: "resolve", Present: true, Outcome: "accepted", State: "accepted", Expected: []string{}},
+		{Column: "calc", Present: true, Outcome: "accepted", State: "accepted", Expected: []string{}},
 		{Column: "format", Present: true, Outcome: "accepted", State: "accepted", Expected: []string{}},
-	}}}, sheet.Rows[2:]...)...)
-	looped := &sheet.Rows[3]
-	looped.Cells[1].Frozen, looped.Cells[1].Gap = false, nil                                                                // evaluate's gap goes
+		{Column: "evaluate", Present: true, Outcome: "accepted", State: "accepted", Expected: []string{}},
+	}}
+	looped := &sheet.Rows[2]
 	looped.Cells[0] = Cell{Column: "parse", Present: true, Outcome: "rejected P1", State: "rejected", Expected: []string{}} // parse now rejects it
-	looped.Cells[1] = Cell{Column: "evaluate", Present: true, Outcome: "blocked parse", State: "blocked", Detail: "parse", Expected: []string{}}
-	loop := &sheet.Rows[4]
-	loop.Cells[1].Expected = []string{}
-	loop.Cells[1].Unmet = false
-	head.Archives[0].Sections[0].Data = "A1 =B1/C1 \n"
-	head.Archives = append(head.Archives, Archive{Path: "testdata/sheet/loop.txtar", Sections: []Section{{Name: "out/parse/inputs", Data: "1-2\n"}}})
-	// empty goes, and so does gridparse's corpus.
-	sheet.Rows = sheet.Rows[:5]
-	head.Corpora = head.Corpora[:1]
-	head.Columns = head.Columns[:2]
-	head.Columns = append(head.Columns, base.Columns[3])
+	looped.Cells[1] = Cell{Column: "resolve", Present: true, Outcome: "blocked parse", State: "blocked", Detail: "parse", Expected: []string{}}
+	loop := &sheet.Rows[3]
+	loop.Cells[2].Expected = []string{}
+	loop.Cells[2].Unmet = false
+	head.Archives[0].Sections[5].Data = "A1 =A1 \n"
+	head.Archives[1].Sections = append(head.Archives[1].Sections, Section{Name: "out/parse/inputs", Data: "1-2\n"})
+	// empty goes, and so does the grid corpus, with its tests.
+	sheet.Rows = sheet.Rows[:4]
+	head.Corpora = []Corpus{head.Corpora[0], *sheet}
+	head.Columns = slices.DeleteFunc(head.Columns, func(c Column) bool { return c.Name == "count" || c.Name == "gridparse" })
+	// At the base, divide's looped variant doesn't exist: looped declined it.
+	bsheet := &base.Corpora[2]
+	bsheet.Rows = slices.Delete(bsheet.Rows, 2, 3)
+	base.Archives[0].Sections = append(base.Archives[0].Sections, Section{Name: "transform/looped/declined", Data: "A1 already refers to itself\n"})
 
 	ch := Compare(base, head)
-	if want := []string{"testdata/sheet/empty.txtar", "testdata/grid/wide.txtar"}; !reflect.DeepEqual(ch.Inputs, want) {
+	if want := []string{emptyA, wideA}; !reflect.DeepEqual(ch.Inputs, want) {
 		t.Errorf("inputs only the base has %v, want %v", ch.Inputs, want)
 	}
-	if want := []string{"gridparse"}; !reflect.DeepEqual(ch.Tests, want) {
+	if want := []string{"count", "gridparse"}; !reflect.DeepEqual(ch.Tests, want) {
 		t.Errorf("tests only the base has %v, want %v", ch.Tests, want)
+	}
+	if want := []GoneVariant{{Archive: divideA, Case: "sheet/divide/variant/broken", Kind: HandVariant, Name: "broken"}}; !reflect.DeepEqual(ch.Gone, want) {
+		t.Errorf("gone %+v, want %+v", ch.Gone, want)
 	}
 	got := map[[2]string][]MemberChange{}
 	for _, h := range ch.Hypercases {
 		got[[2]string{h.Archive, h.Test}] = h.Members
 	}
-	member := func(archive, test, sibling string) *MemberChange {
+	member := func(archive, test, variant string) *MemberChange {
 		for _, m := range got[[2]string{archive, test}] {
-			if m.Case == sibling {
+			if m.Case == variant {
 				return &m
 			}
 		}
 		return nil
 	}
-	const divide, loopA = "testdata/sheet/divide.txtar", "testdata/sheet/loop.txtar"
-	if m := member(divide, "evaluate", "sheet/divide/variant/wide"); m == nil || m.From != StandNone || m.To != StandCase || m.ToOutcome != "accepted" {
+	if m := member(divideA, "evaluate", "sheet/divide/variant/wide"); m == nil || m.From != StandNone || m.To != StandCase || m.ToOutcome != "accepted" {
 		t.Errorf("the new variant under evaluate: %+v, want none → case, accepted", m)
 	}
-	if m := member(divide, "evaluate", "sheet/divide/transform/looped"); m == nil || m.From != StandCase || m.To != StandCut || !m.Gap || m.FromGap == "" || m.ToGap != "" {
-		t.Errorf("looped under evaluate: %+v, want case → cut, its gap gone", m)
+	if m := member(divideA, "evaluate", "sheet/divide/variant/broken"); m == nil || m.From != StandCut || m.To != StandNone || m.Kind != HandVariant {
+		t.Errorf("the gone variant under evaluate: %+v, want cut → none", m)
 	}
-	if m := member(divide, "parse", "sheet/divide/transform/looped"); m == nil || m.FromOutcome != "accepted" || m.ToOutcome != "rejected P1" || m.From != StandCase || m.To != StandCase {
-		t.Errorf("looped under parse: %+v, want accepted → rejected P1", m)
+	if m := member(divideA, "resolve", "sheet/divide/transform/looped"); m == nil || m.From != StandDeclined || m.To != StandCut || m.FromOutcome != "" || m.ToOutcome != "blocked parse" {
+		t.Errorf("looped under resolve: %+v, want declined → cut", m)
 	}
-	if m := member(divide, "format", "sheet/divide/transform/looped"); m == nil || !reflect.DeepEqual(m.Files, []string{"transform/looped/out/format/formulas.txt"}) {
-		t.Errorf("looped under format: %+v, want its formulas.txt changed", m)
+	if m := member(divideA, "format", "sheet/divide/transform/looped"); m == nil || m.From != StandDeclined || m.To != StandCase || len(m.Files) != 0 {
+		t.Errorf("looped under format: %+v, want declined → case, with no file compared", m)
 	}
-	if m := member(loopA, "evaluate", "sheet/loop"); m == nil || !m.Expected || !reflect.DeepEqual(m.FromExpected, []string{"circular"}) || len(m.ToExpected) != 0 {
-		t.Errorf("loop under evaluate: %+v, want its expectation changed from circular to nothing", m)
+	if m := member(loopA, "calc", "sheet/loop"); m == nil || !m.Expected || !reflect.DeepEqual(m.FromExpected, []string{"circular"}) || len(m.ToExpected) != 0 {
+		t.Errorf("loop under calc: %+v, want its expectation changed from circular to nothing", m)
 	}
-	if m := member("testdata/sheet/empty.txtar", "parse", "sheet/empty"); m == nil || m.From != StandCase || m.To != StandNone {
+	if m := member(emptyA, "parse", "sheet/empty"); m == nil || m.From != StandCase || m.To != StandNone {
 		t.Errorf("empty under parse: %+v, want case → none", m)
 	}
 	if m := member(loopA, "parse", "sheet/loop"); m == nil || !m.Inputs || len(m.Files) != 0 || m.FromOutcome != m.ToOutcome {
@@ -235,7 +450,27 @@ func TestCompare(t *testing.T) {
 	if _, ok := got[[2]string{loopA, "format"}]; ok {
 		t.Errorf("loop × format is listed, though nothing in it changed: %+v", got[[2]string{loopA, "format"}])
 	}
-	if same := Compare(base, sheets()); len(same.Hypercases)+len(same.Inputs)+len(same.Tests) != 0 {
+	if _, ok := got[[2]string{divideA, "import"}]; ok {
+		t.Errorf("divide × import is listed, though sheet reaches import at neither revision")
+	}
+
+	// The head against the base it changed from, with the head's own
+	// looped variant: only its files and outcome move.
+	files := sheets()
+	files.Archives[0].Sections[5].Data = "A1 =A1 \n"
+	files.Corpora[2].Rows[2].Cells[0] = Cell{Column: "parse", Present: true, Outcome: "rejected P1", State: "rejected", Expected: []string{}}
+	ch = Compare(sheets(), files)
+	got = map[[2]string][]MemberChange{}
+	for _, h := range ch.Hypercases {
+		got[[2]string{h.Archive, h.Test}] = h.Members
+	}
+	if m := member(divideA, "format", "sheet/divide/transform/looped"); m == nil || !reflect.DeepEqual(m.Files, []string{"transform/looped/out/format/formulas.txt"}) {
+		t.Errorf("looped under format: %+v, want its formulas.txt changed", m)
+	}
+	if m := member(divideA, "parse", "sheet/divide/transform/looped"); m == nil || m.FromOutcome != "accepted" || m.ToOutcome != "rejected P1" || m.From != StandCase || m.To != StandCase {
+		t.Errorf("looped under parse: %+v, want accepted → rejected P1", m)
+	}
+	if same := Compare(base, base); len(same.Hypercases)+len(same.Gone)+len(same.Inputs)+len(same.Tests) != 0 {
 		t.Errorf("a revision compared with itself changes %+v", same)
 	}
 }

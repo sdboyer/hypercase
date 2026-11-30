@@ -5,13 +5,18 @@ import (
 )
 
 // Changes are what changed in a model's hypercases since another
-// revision, its base: for each hypercase, at either revision, each sibling
+// revision, its base: for each hypercase, at either revision, each variant
 // whose standing in it, outcome, expectation, known gap or files differ.
 type Changes struct {
 	Base Rev `json:"base"`
 	// Hypercases are the hypercases with a change, in the head's order of
-	// corpora, inputs and tests, then those only the base has, in its.
+	// row groups, inputs and tests, then those only the base has, in its.
 	Hypercases []HypercaseChange `json:"hypercases"`
+	// Gone are the variants of the head's inputs that only the base has,
+	// in the head's order of inputs, then the base's order of variants. A
+	// perturbation that declined the base at the head is no such variant:
+	// the head has it, declined.
+	Gone []GoneVariant `json:"gone"`
 	// Inputs and Tests are those the base has and the head doesn't: the
 	// inputs by archive path, the tests by name.
 	Inputs []string `json:"inputs"`
@@ -26,32 +31,24 @@ type HypercaseChange struct {
 	Members []MemberChange `json:"members"`
 }
 
-// A sibling's standing in a hypercase.
-const (
-	// StandCase is a sibling the test ran.
-	StandCase = "case"
-	// StandNA is one the test's probe skipped.
-	StandNA = "na"
-	// StandCut is one a lift on the path rejected.
-	StandCut = "cut"
-	// StandNoOutcome is one with no outcome under the test.
-	StandNoOutcome = "nooutcome"
-	// StandNone is no such sibling, or no such hypercase: the archive, its
-	// variant or the test doesn't exist at that revision, or the corpus
-	// doesn't reach the test there.
-	StandNone = "none"
-)
+// A GoneVariant is a variant of an input that only the base has.
+type GoneVariant struct {
+	Archive string `json:"archive"`
+	Case    string `json:"case"`
+	Kind    string `json:"kind"`
+	Name    string `json:"name,omitempty"`
+}
 
-// A MemberChange is one sibling of a hypercase that changed.
+// A MemberChange is one variant of a hypercase that changed.
 type MemberChange struct {
-	// Case is the sibling, by Row.Case, and Kind and Name its kind and a
-	// variant's name, from whichever revision has it, the head first.
+	// Case is the variant, by Variant.Case, and Kind and Name its kind and
+	// name, from whichever revision has it, the head first.
 	Case string `json:"case"`
 	Kind string `json:"kind"`
 	Name string `json:"name,omitempty"`
-	// From and To are its standing at the base and at the head, and
-	// FromOutcome and ToOutcome its outcome there, or "" where it has
-	// none.
+	// From and To are its standing at the base and at the head: one of a
+	// Member's standings but StandUnreached, or StandNone. FromOutcome and
+	// ToOutcome are its outcome there, or "" where it has none.
 	From        string `json:"from"`
 	To          string `json:"to"`
 	FromOutcome string `json:"fromOutcome"`
@@ -82,9 +79,10 @@ type side struct {
 	secs  map[string]map[string]Section
 }
 
-// Compare returns what changed in head since base.
+// Compare returns what changed in head since base. A hypercase whose
+// corpus doesn't reach its test is no hypercase there.
 func Compare(base, head *Model) *Changes {
-	ch := &Changes{Base: base.Rev, Hypercases: []HypercaseChange{}, Inputs: []string{}, Tests: []string{}}
+	ch := &Changes{Base: base.Rev, Hypercases: []HypercaseChange{}, Gone: []GoneVariant{}, Inputs: []string{}, Tests: []string{}}
 	bm, hm := NewMatrix(base), NewMatrix(head)
 	bs, hs := side{rows: rowsByCase(base), secs: sectionsOf(base)}, side{rows: rowsByCase(head), secs: sectionsOf(head)}
 	type key struct{ corpus, archive, test string }
@@ -93,40 +91,45 @@ func Compare(base, head *Model) *Changes {
 		input *Input
 		h     *Hypercase
 	}
-	collect := func(mx *Matrix) ([]entry, map[key]entry) {
+	collect := func(mx *Matrix) ([]entry, map[key]entry, map[string]*Input) {
 		var list []entry
 		byKey := map[key]entry{}
-		for bi := range mx.Blocks {
-			b := &mx.Blocks[bi]
-			for ii := range b.Inputs {
-				in := &b.Inputs[ii]
+		inputs := map[string]*Input{}
+		for gi := range mx.Rows {
+			g := &mx.Rows[gi]
+			for ii := range g.Inputs {
+				in := &g.Inputs[ii]
+				inputs[in.Archive] = in
 				for hi := range in.Hypercases {
-					e := entry{key{b.Corpus, in.Archive, in.Hypercases[hi].Test}, in, &in.Hypercases[hi]}
+					if in.Hypercases[hi].Unreached != "" {
+						continue
+					}
+					e := entry{key{in.Corpus, in.Archive, in.Hypercases[hi].Test}, in, &in.Hypercases[hi]}
 					list = append(list, e)
 					byKey[e.key] = e
 				}
 			}
 		}
-		return list, byKey
+		return list, byKey, inputs
 	}
-	blist, bkeys := collect(bm)
-	hlist, hkeys := collect(hm)
+	blist, bkeys, binputs := collect(bm)
+	hlist, hkeys, hinputs := collect(hm)
 	compare := func(k key, b, h side) {
-		var siblings []string
+		var variants []string
 		seen := map[string]bool{}
 		for _, s := range []side{h, b} {
 			if s.input == nil {
 				continue
 			}
-			for _, c := range s.input.Siblings {
-				if !seen[c] {
-					seen[c] = true
-					siblings = append(siblings, c)
+			for _, v := range s.input.Variants {
+				if !seen[v.Case] {
+					seen[v.Case] = true
+					variants = append(variants, v.Case)
 				}
 			}
 		}
 		hc := HypercaseChange{Corpus: k.corpus, Archive: k.archive, Test: k.test, Members: []MemberChange{}}
-		for _, c := range siblings {
+		for _, c := range variants {
 			if mc, ok := memberChange(c, k.test, b, h); ok {
 				hc.Members = append(hc.Members, mc)
 			}
@@ -152,18 +155,26 @@ func Compare(base, head *Model) *Changes {
 		b.input, b.h = e.input, e.h
 		compare(e.key, b, hs)
 	}
-	harchives, htests := map[string]bool{}, map[string]bool{}
-	for _, b := range hm.Blocks {
-		for _, in := range b.Inputs {
-			harchives[in.Archive] = true
+	for _, g := range hm.Rows {
+		for _, in := range g.Inputs {
+			bin := binputs[in.Archive]
+			if bin == nil {
+				continue
+			}
+			for _, v := range bin.Variants {
+				if v.Declined == nil && variantOf(&in, v.Case) < 0 {
+					ch.Gone = append(ch.Gone, GoneVariant{Archive: in.Archive, Case: v.Case, Kind: v.Kind, Name: v.Name})
+				}
+			}
 		}
 	}
+	htests := map[string]bool{}
 	for _, t := range hm.Tests {
 		htests[t] = true
 	}
-	for _, b := range bm.Blocks {
-		for _, in := range b.Inputs {
-			if !harchives[in.Archive] {
+	for _, g := range bm.Rows {
+		for _, in := range g.Inputs {
+			if hinputs[in.Archive] == nil {
 				ch.Inputs = append(ch.Inputs, in.Archive)
 			}
 		}
@@ -176,38 +187,45 @@ func Compare(base, head *Model) *Changes {
 	return ch
 }
 
-// standingOf is a sibling's standing in one side's hypercase, and its row
-// and cell there, where it has them.
-func standingOf(s side, sibling, test string) (string, *Row, *Cell) {
-	if s.h == nil || !slices.Contains(s.input.Siblings, sibling) {
-		return StandNone, nil, nil
-	}
-	row := s.rows[sibling]
-	cell, ok := cellAt(row, test)
-	var cp *Cell
-	if ok {
-		cp = &cell
-	}
-	switch {
-	case slices.Contains(s.h.Cases, sibling):
-		return StandCase, &row, cp
-	case slices.Contains(s.h.NA, sibling):
-		return StandNA, &row, cp
-	case slices.ContainsFunc(s.h.Cut, func(c Cut) bool { return c.Case == sibling }):
-		return StandCut, &row, cp
-	}
-	return StandNoOutcome, &row, cp
+// variantOf returns the index of a variant among an input's, or -1.
+func variantOf(in *Input, c string) int {
+	return slices.IndexFunc(in.Variants, func(v Variant) bool { return v.Case == c })
 }
 
-func memberChange(sibling, test string, b, h side) (MemberChange, bool) {
-	from, brow, bcell := standingOf(b, sibling, test)
-	to, hrow, hcell := standingOf(h, sibling, test)
-	mc := MemberChange{Case: sibling, From: from, To: to, FromExpected: []string{}, ToExpected: []string{}, Files: []string{}}
-	switch {
-	case hrow != nil:
-		mc.Kind, mc.Name = hrow.Kind, hrow.Name
-	case brow != nil:
-		mc.Kind, mc.Name = brow.Kind, brow.Name
+// standingOf is a variant's standing in one side's hypercase, and its row
+// and cell there, where it has them.
+func standingOf(s side, variant, test string) (string, *Row, *Cell) {
+	if s.h == nil {
+		return StandNone, nil, nil
+	}
+	i := variantOf(s.input, variant)
+	if i < 0 {
+		return StandNone, nil, nil
+	}
+	standing := s.h.Members[i].Standing
+	row, ok := s.rows[variant]
+	if !ok || standing == StandDeclined {
+		return standing, nil, nil
+	}
+	var cp *Cell
+	if cell, ok := cellAt(row, test); ok {
+		cp = &cell
+	}
+	return standing, &row, cp
+}
+
+func memberChange(variant, test string, b, h side) (MemberChange, bool) {
+	from, brow, bcell := standingOf(b, variant, test)
+	to, hrow, hcell := standingOf(h, variant, test)
+	mc := MemberChange{Case: variant, From: from, To: to, FromExpected: []string{}, ToExpected: []string{}, Files: []string{}}
+	for _, s := range []side{h, b} {
+		if s.input == nil {
+			continue
+		}
+		if i := variantOf(s.input, variant); i >= 0 {
+			mc.Kind, mc.Name = s.input.Variants[i].Kind, s.input.Variants[i].Name
+			break
+		}
 	}
 	if bcell != nil && bcell.Present {
 		mc.FromOutcome = bcell.Outcome

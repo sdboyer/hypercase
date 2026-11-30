@@ -358,6 +358,7 @@ func viewColumns(s *snapshot, regs []found, text func(string) view.Text) (map[st
 			c.Corpora = append(c.Corpora, su.Corpora...)
 			c.Paths = paths(d.f, su.Paths)
 			c.Rejects = append(c.Rejects, su.Rejects...)
+			c.Probe = su.Probe
 			c.Outputs = outputs(su.Outputs)
 			if cl := su.Classifier; cl != nil {
 				c.Classifier = &view.Classifier{Name: cl.Name, Description: text(cl.Description)}
