@@ -7341,5 +7341,2571 @@
         }
       ]
     }
-  ]
+  ],
+  "matrix": {
+    "tests": [
+      "import",
+      "parse",
+      "resolve",
+      "calc",
+      "format",
+      "evaluate"
+    ],
+    "blocks": [
+      {
+        "corpus": "csv",
+        "reaches": [
+          "import",
+          "parse",
+          "resolve",
+          "calc",
+          "format",
+          "evaluate"
+        ],
+        "inputs": [
+          {
+            "archive": "step11/testdata/csv/loop.txtar",
+            "name": "loop",
+            "siblings": [
+              "csv/loop"
+            ],
+            "declined": [],
+            "hypercases": [
+              {
+                "test": "import",
+                "paths": [
+                  {
+                    "corpus": "csv",
+                    "lifts": []
+                  }
+                ],
+                "cases": [
+                  "csv/loop"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "parse",
+                "paths": [
+                  {
+                    "corpus": "csv",
+                    "lifts": [
+                      "import"
+                    ]
+                  }
+                ],
+                "cases": [
+                  "csv/loop"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "resolve",
+                "paths": [
+                  {
+                    "corpus": "csv",
+                    "lifts": [
+                      "parse",
+                      "import"
+                    ]
+                  }
+                ],
+                "cases": [
+                  "csv/loop"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "calc",
+                "paths": [
+                  {
+                    "corpus": "csv",
+                    "lifts": [
+                      "import"
+                    ]
+                  }
+                ],
+                "cases": [
+                  "csv/loop"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "format",
+                "paths": [
+                  {
+                    "corpus": "csv",
+                    "lifts": [
+                      "parse",
+                      "import"
+                    ]
+                  }
+                ],
+                "cases": [
+                  "csv/loop"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "evaluate",
+                "paths": [
+                  {
+                    "corpus": "csv",
+                    "lifts": [
+                      "resolve",
+                      "parse",
+                      "import"
+                    ]
+                  }
+                ],
+                "cases": [],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "csv/loop",
+                    "lift": "resolve"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "",
+                "unmet": 0,
+                "frozen": 0
+              }
+            ]
+          },
+          {
+            "archive": "step11/testdata/csv/open-quote.txtar",
+            "name": "open-quote",
+            "siblings": [
+              "csv/open-quote"
+            ],
+            "declined": [],
+            "hypercases": [
+              {
+                "test": "import",
+                "paths": [
+                  {
+                    "corpus": "csv",
+                    "lifts": []
+                  }
+                ],
+                "cases": [
+                  "csv/open-quote"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "parse",
+                "paths": [
+                  {
+                    "corpus": "csv",
+                    "lifts": [
+                      "import"
+                    ]
+                  }
+                ],
+                "cases": [],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "csv/open-quote",
+                    "lift": "import"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "resolve",
+                "paths": [
+                  {
+                    "corpus": "csv",
+                    "lifts": [
+                      "parse",
+                      "import"
+                    ]
+                  }
+                ],
+                "cases": [],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "csv/open-quote",
+                    "lift": "import"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "calc",
+                "paths": [
+                  {
+                    "corpus": "csv",
+                    "lifts": [
+                      "import"
+                    ]
+                  }
+                ],
+                "cases": [],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "csv/open-quote",
+                    "lift": "import"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "format",
+                "paths": [
+                  {
+                    "corpus": "csv",
+                    "lifts": [
+                      "parse",
+                      "import"
+                    ]
+                  }
+                ],
+                "cases": [],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "csv/open-quote",
+                    "lift": "import"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "evaluate",
+                "paths": [
+                  {
+                    "corpus": "csv",
+                    "lifts": [
+                      "resolve",
+                      "parse",
+                      "import"
+                    ]
+                  }
+                ],
+                "cases": [],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "csv/open-quote",
+                    "lift": "import"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "",
+                "unmet": 0,
+                "frozen": 0
+              }
+            ]
+          },
+          {
+            "archive": "step11/testdata/csv/past-xfd.txtar",
+            "name": "past-xfd",
+            "siblings": [
+              "csv/past-xfd"
+            ],
+            "declined": [],
+            "hypercases": [
+              {
+                "test": "import",
+                "paths": [
+                  {
+                    "corpus": "csv",
+                    "lifts": []
+                  }
+                ],
+                "cases": [
+                  "csv/past-xfd"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "parse",
+                "paths": [
+                  {
+                    "corpus": "csv",
+                    "lifts": [
+                      "import"
+                    ]
+                  }
+                ],
+                "cases": [],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "csv/past-xfd",
+                    "lift": "import"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "resolve",
+                "paths": [
+                  {
+                    "corpus": "csv",
+                    "lifts": [
+                      "parse",
+                      "import"
+                    ]
+                  }
+                ],
+                "cases": [],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "csv/past-xfd",
+                    "lift": "import"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "calc",
+                "paths": [
+                  {
+                    "corpus": "csv",
+                    "lifts": [
+                      "import"
+                    ]
+                  }
+                ],
+                "cases": [],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "csv/past-xfd",
+                    "lift": "import"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "format",
+                "paths": [
+                  {
+                    "corpus": "csv",
+                    "lifts": [
+                      "parse",
+                      "import"
+                    ]
+                  }
+                ],
+                "cases": [],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "csv/past-xfd",
+                    "lift": "import"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "evaluate",
+                "paths": [
+                  {
+                    "corpus": "csv",
+                    "lifts": [
+                      "resolve",
+                      "parse",
+                      "import"
+                    ]
+                  }
+                ],
+                "cases": [],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "csv/past-xfd",
+                    "lift": "import"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "",
+                "unmet": 0,
+                "frozen": 0
+              }
+            ]
+          },
+          {
+            "archive": "step11/testdata/csv/prices.txtar",
+            "name": "prices",
+            "siblings": [
+              "csv/prices"
+            ],
+            "declined": [],
+            "hypercases": [
+              {
+                "test": "import",
+                "paths": [
+                  {
+                    "corpus": "csv",
+                    "lifts": []
+                  }
+                ],
+                "cases": [
+                  "csv/prices"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "parse",
+                "paths": [
+                  {
+                    "corpus": "csv",
+                    "lifts": [
+                      "import"
+                    ]
+                  }
+                ],
+                "cases": [
+                  "csv/prices"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "resolve",
+                "paths": [
+                  {
+                    "corpus": "csv",
+                    "lifts": [
+                      "parse",
+                      "import"
+                    ]
+                  }
+                ],
+                "cases": [
+                  "csv/prices"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "calc",
+                "paths": [
+                  {
+                    "corpus": "csv",
+                    "lifts": [
+                      "import"
+                    ]
+                  }
+                ],
+                "cases": [
+                  "csv/prices"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "format",
+                "paths": [
+                  {
+                    "corpus": "csv",
+                    "lifts": [
+                      "parse",
+                      "import"
+                    ]
+                  }
+                ],
+                "cases": [
+                  "csv/prices"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "evaluate",
+                "paths": [
+                  {
+                    "corpus": "csv",
+                    "lifts": [
+                      "resolve",
+                      "parse",
+                      "import"
+                    ]
+                  }
+                ],
+                "cases": [
+                  "csv/prices"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              }
+            ]
+          },
+          {
+            "archive": "step11/testdata/csv/stray-quote.txtar",
+            "name": "stray-quote",
+            "siblings": [
+              "csv/stray-quote"
+            ],
+            "declined": [],
+            "hypercases": [
+              {
+                "test": "import",
+                "paths": [
+                  {
+                    "corpus": "csv",
+                    "lifts": []
+                  }
+                ],
+                "cases": [
+                  "csv/stray-quote"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "parse",
+                "paths": [
+                  {
+                    "corpus": "csv",
+                    "lifts": [
+                      "import"
+                    ]
+                  }
+                ],
+                "cases": [],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "csv/stray-quote",
+                    "lift": "import"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "resolve",
+                "paths": [
+                  {
+                    "corpus": "csv",
+                    "lifts": [
+                      "parse",
+                      "import"
+                    ]
+                  }
+                ],
+                "cases": [],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "csv/stray-quote",
+                    "lift": "import"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "calc",
+                "paths": [
+                  {
+                    "corpus": "csv",
+                    "lifts": [
+                      "import"
+                    ]
+                  }
+                ],
+                "cases": [],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "csv/stray-quote",
+                    "lift": "import"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "format",
+                "paths": [
+                  {
+                    "corpus": "csv",
+                    "lifts": [
+                      "parse",
+                      "import"
+                    ]
+                  }
+                ],
+                "cases": [],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "csv/stray-quote",
+                    "lift": "import"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "evaluate",
+                "paths": [
+                  {
+                    "corpus": "csv",
+                    "lifts": [
+                      "resolve",
+                      "parse",
+                      "import"
+                    ]
+                  }
+                ],
+                "cases": [],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "csv/stray-quote",
+                    "lift": "import"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "",
+                "unmet": 0,
+                "frozen": 0
+              }
+            ]
+          },
+          {
+            "archive": "step11/testdata/csv/wrapped.txtar",
+            "name": "wrapped",
+            "siblings": [
+              "csv/wrapped"
+            ],
+            "declined": [],
+            "hypercases": [
+              {
+                "test": "import",
+                "paths": [
+                  {
+                    "corpus": "csv",
+                    "lifts": []
+                  }
+                ],
+                "cases": [
+                  "csv/wrapped"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "parse",
+                "paths": [
+                  {
+                    "corpus": "csv",
+                    "lifts": [
+                      "import"
+                    ]
+                  }
+                ],
+                "cases": [
+                  "csv/wrapped"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "resolve",
+                "paths": [
+                  {
+                    "corpus": "csv",
+                    "lifts": [
+                      "parse",
+                      "import"
+                    ]
+                  }
+                ],
+                "cases": [],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "csv/wrapped",
+                    "lift": "parse"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "calc",
+                "paths": [
+                  {
+                    "corpus": "csv",
+                    "lifts": [
+                      "import"
+                    ]
+                  }
+                ],
+                "cases": [
+                  "csv/wrapped"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "format",
+                "paths": [
+                  {
+                    "corpus": "csv",
+                    "lifts": [
+                      "parse",
+                      "import"
+                    ]
+                  }
+                ],
+                "cases": [],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "csv/wrapped",
+                    "lift": "parse"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "evaluate",
+                "paths": [
+                  {
+                    "corpus": "csv",
+                    "lifts": [
+                      "resolve",
+                      "parse",
+                      "import"
+                    ]
+                  }
+                ],
+                "cases": [],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "csv/wrapped",
+                    "lift": "parse"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "",
+                "unmet": 0,
+                "frozen": 0
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "corpus": "sheet",
+        "reaches": [
+          "parse",
+          "resolve",
+          "calc",
+          "format",
+          "evaluate"
+        ],
+        "inputs": [
+          {
+            "archive": "step11/testdata/sheet/blank.txtar",
+            "name": "blank",
+            "siblings": [
+              "sheet/blank"
+            ],
+            "declined": [
+              {
+                "transform": "looped",
+                "by": "gate",
+                "names": [
+                  "malformed"
+                ]
+              },
+              {
+                "transform": "renamed",
+                "by": "gate",
+                "names": [
+                  "malformed"
+                ]
+              }
+            ],
+            "hypercases": [
+              {
+                "test": "parse",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": []
+                  }
+                ],
+                "cases": [
+                  "sheet/blank"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "resolve",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": [
+                      "parse"
+                    ]
+                  }
+                ],
+                "cases": [],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "sheet/blank",
+                    "lift": "parse"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "calc",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": []
+                  }
+                ],
+                "cases": [
+                  "sheet/blank"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "format",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": [
+                      "parse"
+                    ]
+                  }
+                ],
+                "cases": [],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "sheet/blank",
+                    "lift": "parse"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "evaluate",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": [
+                      "resolve",
+                      "parse"
+                    ]
+                  }
+                ],
+                "cases": [],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "sheet/blank",
+                    "lift": "parse"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "",
+                "unmet": 0,
+                "frozen": 0
+              }
+            ]
+          },
+          {
+            "archive": "step11/testdata/sheet/directory.txtar",
+            "name": "directory",
+            "siblings": [
+              "sheet/directory"
+            ],
+            "declined": [
+              {
+                "transform": "looped",
+                "by": "gate",
+                "names": [
+                  "malformed"
+                ]
+              },
+              {
+                "transform": "renamed",
+                "by": "gate",
+                "names": [
+                  "malformed"
+                ]
+              }
+            ],
+            "hypercases": [
+              {
+                "test": "parse",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": []
+                  }
+                ],
+                "cases": [
+                  "sheet/directory"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "resolve",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": [
+                      "parse"
+                    ]
+                  }
+                ],
+                "cases": [],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "sheet/directory",
+                    "lift": "parse"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "calc",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": []
+                  }
+                ],
+                "cases": [
+                  "sheet/directory"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "format",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": [
+                      "parse"
+                    ]
+                  }
+                ],
+                "cases": [],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "sheet/directory",
+                    "lift": "parse"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "evaluate",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": [
+                      "resolve",
+                      "parse"
+                    ]
+                  }
+                ],
+                "cases": [],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "sheet/directory",
+                    "lift": "parse"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "",
+                "unmet": 0,
+                "frozen": 0
+              }
+            ]
+          },
+          {
+            "archive": "step11/testdata/sheet/divide.txtar",
+            "name": "divide",
+            "siblings": [
+              "sheet/divide",
+              "sheet/divide/transform/looped",
+              "sheet/divide/transform/renamed"
+            ],
+            "declined": [],
+            "hypercases": [
+              {
+                "test": "parse",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": []
+                  }
+                ],
+                "cases": [
+                  "sheet/divide",
+                  "sheet/divide/transform/looped",
+                  "sheet/divide/transform/renamed"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "resolve",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": [
+                      "parse"
+                    ]
+                  }
+                ],
+                "cases": [
+                  "sheet/divide",
+                  "sheet/divide/transform/looped",
+                  "sheet/divide/transform/renamed"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "calc",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": []
+                  }
+                ],
+                "cases": [
+                  "sheet/divide",
+                  "sheet/divide/transform/looped",
+                  "sheet/divide/transform/renamed"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "format",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": [
+                      "parse"
+                    ]
+                  }
+                ],
+                "cases": [
+                  "sheet/divide",
+                  "sheet/divide/transform/looped",
+                  "sheet/divide/transform/renamed"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "evaluate",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": [
+                      "resolve",
+                      "parse"
+                    ]
+                  }
+                ],
+                "cases": [
+                  "sheet/divide",
+                  "sheet/divide/transform/renamed"
+                ],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "sheet/divide/transform/looped",
+                    "lift": "resolve"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              }
+            ]
+          },
+          {
+            "archive": "step11/testdata/sheet/last-row.txtar",
+            "name": "last-row",
+            "siblings": [
+              "sheet/last-row"
+            ],
+            "declined": [
+              {
+                "transform": "looped",
+                "by": "probe"
+              },
+              {
+                "transform": "renamed",
+                "by": "probe"
+              }
+            ],
+            "hypercases": [
+              {
+                "test": "parse",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": []
+                  }
+                ],
+                "cases": [
+                  "sheet/last-row"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "resolve",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": [
+                      "parse"
+                    ]
+                  }
+                ],
+                "cases": [
+                  "sheet/last-row"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "calc",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": []
+                  }
+                ],
+                "cases": [
+                  "sheet/last-row"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "format",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": [
+                      "parse"
+                    ]
+                  }
+                ],
+                "cases": [
+                  "sheet/last-row"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "evaluate",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": [
+                      "resolve",
+                      "parse"
+                    ]
+                  }
+                ],
+                "cases": [],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "sheet/last-row",
+                    "lift": "resolve"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "",
+                "unmet": 0,
+                "frozen": 0
+              }
+            ]
+          },
+          {
+            "archive": "step11/testdata/sheet/last-row-ref.txtar",
+            "name": "last-row-ref",
+            "siblings": [
+              "sheet/last-row-ref"
+            ],
+            "declined": [
+              {
+                "transform": "looped",
+                "by": "gate",
+                "names": [
+                  "dangling"
+                ]
+              },
+              {
+                "transform": "renamed",
+                "by": "probe"
+              }
+            ],
+            "hypercases": [
+              {
+                "test": "parse",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": []
+                  }
+                ],
+                "cases": [
+                  "sheet/last-row-ref"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "resolve",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": [
+                      "parse"
+                    ]
+                  }
+                ],
+                "cases": [
+                  "sheet/last-row-ref"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "calc",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": []
+                  }
+                ],
+                "cases": [
+                  "sheet/last-row-ref"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "format",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": [
+                      "parse"
+                    ]
+                  }
+                ],
+                "cases": [
+                  "sheet/last-row-ref"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "evaluate",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": [
+                      "resolve",
+                      "parse"
+                    ]
+                  }
+                ],
+                "cases": [],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "sheet/last-row-ref",
+                    "lift": "resolve"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "",
+                "unmet": 0,
+                "frozen": 0
+              }
+            ]
+          },
+          {
+            "archive": "step11/testdata/sheet/loop.txtar",
+            "name": "loop",
+            "siblings": [
+              "sheet/loop",
+              "sheet/loop/transform/looped",
+              "sheet/loop/transform/renamed"
+            ],
+            "declined": [],
+            "hypercases": [
+              {
+                "test": "parse",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": []
+                  }
+                ],
+                "cases": [
+                  "sheet/loop",
+                  "sheet/loop/transform/looped",
+                  "sheet/loop/transform/renamed"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "resolve",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": [
+                      "parse"
+                    ]
+                  }
+                ],
+                "cases": [
+                  "sheet/loop",
+                  "sheet/loop/transform/looped",
+                  "sheet/loop/transform/renamed"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "calc",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": []
+                  }
+                ],
+                "cases": [
+                  "sheet/loop",
+                  "sheet/loop/transform/looped",
+                  "sheet/loop/transform/renamed"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "format",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": [
+                      "parse"
+                    ]
+                  }
+                ],
+                "cases": [
+                  "sheet/loop",
+                  "sheet/loop/transform/looped",
+                  "sheet/loop/transform/renamed"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "evaluate",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": [
+                      "resolve",
+                      "parse"
+                    ]
+                  }
+                ],
+                "cases": [],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "sheet/loop",
+                    "lift": "resolve"
+                  },
+                  {
+                    "case": "sheet/loop/transform/looped",
+                    "lift": "resolve"
+                  },
+                  {
+                    "case": "sheet/loop/transform/renamed",
+                    "lift": "resolve"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "",
+                "unmet": 0,
+                "frozen": 0
+              }
+            ]
+          },
+          {
+            "archive": "step11/testdata/sheet/missing.txtar",
+            "name": "missing",
+            "siblings": [
+              "sheet/missing",
+              "sheet/missing/transform/renamed"
+            ],
+            "declined": [
+              {
+                "transform": "looped",
+                "by": "gate",
+                "names": [
+                  "dangling"
+                ]
+              }
+            ],
+            "hypercases": [
+              {
+                "test": "parse",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": []
+                  }
+                ],
+                "cases": [
+                  "sheet/missing",
+                  "sheet/missing/transform/renamed"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "resolve",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": [
+                      "parse"
+                    ]
+                  }
+                ],
+                "cases": [
+                  "sheet/missing",
+                  "sheet/missing/transform/renamed"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "calc",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": []
+                  }
+                ],
+                "cases": [
+                  "sheet/missing",
+                  "sheet/missing/transform/renamed"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "format",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": [
+                      "parse"
+                    ]
+                  }
+                ],
+                "cases": [
+                  "sheet/missing",
+                  "sheet/missing/transform/renamed"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "evaluate",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": [
+                      "resolve",
+                      "parse"
+                    ]
+                  }
+                ],
+                "cases": [],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "sheet/missing",
+                    "lift": "resolve"
+                  },
+                  {
+                    "case": "sheet/missing/transform/renamed",
+                    "lift": "resolve"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "",
+                "unmet": 0,
+                "frozen": 0
+              }
+            ]
+          },
+          {
+            "archive": "step11/testdata/sheet/negative.txtar",
+            "name": "negative",
+            "siblings": [
+              "sheet/negative",
+              "sheet/negative/transform/looped",
+              "sheet/negative/transform/renamed"
+            ],
+            "declined": [],
+            "hypercases": [
+              {
+                "test": "parse",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": []
+                  }
+                ],
+                "cases": [
+                  "sheet/negative",
+                  "sheet/negative/transform/looped",
+                  "sheet/negative/transform/renamed"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "frozen",
+                "unmet": 0,
+                "frozen": 2
+              },
+              {
+                "test": "resolve",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": [
+                      "parse"
+                    ]
+                  }
+                ],
+                "cases": [
+                  "sheet/negative/transform/looped"
+                ],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "sheet/negative",
+                    "lift": "parse"
+                  },
+                  {
+                    "case": "sheet/negative/transform/renamed",
+                    "lift": "parse"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "calc",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": []
+                  }
+                ],
+                "cases": [
+                  "sheet/negative",
+                  "sheet/negative/transform/looped",
+                  "sheet/negative/transform/renamed"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "frozen",
+                "unmet": 0,
+                "frozen": 2
+              },
+              {
+                "test": "format",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": [
+                      "parse"
+                    ]
+                  }
+                ],
+                "cases": [
+                  "sheet/negative/transform/looped"
+                ],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "sheet/negative",
+                    "lift": "parse"
+                  },
+                  {
+                    "case": "sheet/negative/transform/renamed",
+                    "lift": "parse"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "evaluate",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": [
+                      "resolve",
+                      "parse"
+                    ]
+                  }
+                ],
+                "cases": [],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "sheet/negative",
+                    "lift": "parse"
+                  },
+                  {
+                    "case": "sheet/negative/transform/looped",
+                    "lift": "resolve"
+                  },
+                  {
+                    "case": "sheet/negative/transform/renamed",
+                    "lift": "parse"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "",
+                "unmet": 0,
+                "frozen": 0
+              }
+            ]
+          },
+          {
+            "archive": "step11/testdata/sheet/notes.txtar",
+            "name": "notes",
+            "siblings": [
+              "sheet/notes"
+            ],
+            "declined": [
+              {
+                "transform": "looped",
+                "by": "gate",
+                "names": [
+                  "malformed"
+                ]
+              },
+              {
+                "transform": "renamed",
+                "by": "gate",
+                "names": [
+                  "malformed"
+                ]
+              }
+            ],
+            "hypercases": [
+              {
+                "test": "parse",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": []
+                  }
+                ],
+                "cases": [
+                  "sheet/notes"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "resolve",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": [
+                      "parse"
+                    ]
+                  }
+                ],
+                "cases": [],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "sheet/notes",
+                    "lift": "parse"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "calc",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": []
+                  }
+                ],
+                "cases": [
+                  "sheet/notes"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "format",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": [
+                      "parse"
+                    ]
+                  }
+                ],
+                "cases": [],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "sheet/notes",
+                    "lift": "parse"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "evaluate",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": [
+                      "resolve",
+                      "parse"
+                    ]
+                  }
+                ],
+                "cases": [],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "sheet/notes",
+                    "lift": "parse"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "",
+                "unmet": 0,
+                "frozen": 0
+              }
+            ]
+          },
+          {
+            "archive": "step11/testdata/sheet/notes-directory.txtar",
+            "name": "notes-directory",
+            "siblings": [
+              "sheet/notes-directory"
+            ],
+            "declined": [
+              {
+                "transform": "looped",
+                "by": "gate",
+                "names": [
+                  "malformed"
+                ]
+              },
+              {
+                "transform": "renamed",
+                "by": "gate",
+                "names": [
+                  "malformed"
+                ]
+              }
+            ],
+            "hypercases": [
+              {
+                "test": "parse",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": []
+                  }
+                ],
+                "cases": [
+                  "sheet/notes-directory"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "resolve",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": [
+                      "parse"
+                    ]
+                  }
+                ],
+                "cases": [],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "sheet/notes-directory",
+                    "lift": "parse"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "calc",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": []
+                  }
+                ],
+                "cases": [
+                  "sheet/notes-directory"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "format",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": [
+                      "parse"
+                    ]
+                  }
+                ],
+                "cases": [],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "sheet/notes-directory",
+                    "lift": "parse"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "evaluate",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": [
+                      "resolve",
+                      "parse"
+                    ]
+                  }
+                ],
+                "cases": [],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "sheet/notes-directory",
+                    "lift": "parse"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "",
+                "unmet": 0,
+                "frozen": 0
+              }
+            ]
+          },
+          {
+            "archive": "step11/testdata/sheet/prices.txtar",
+            "name": "prices",
+            "siblings": [
+              "sheet/prices",
+              "sheet/prices/transform/looped",
+              "sheet/prices/transform/renamed"
+            ],
+            "declined": [],
+            "hypercases": [
+              {
+                "test": "parse",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": []
+                  }
+                ],
+                "cases": [
+                  "sheet/prices",
+                  "sheet/prices/transform/looped",
+                  "sheet/prices/transform/renamed"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "resolve",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": [
+                      "parse"
+                    ]
+                  }
+                ],
+                "cases": [
+                  "sheet/prices",
+                  "sheet/prices/transform/looped",
+                  "sheet/prices/transform/renamed"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "calc",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": []
+                  }
+                ],
+                "cases": [
+                  "sheet/prices",
+                  "sheet/prices/transform/looped",
+                  "sheet/prices/transform/renamed"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "format",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": [
+                      "parse"
+                    ]
+                  }
+                ],
+                "cases": [
+                  "sheet/prices",
+                  "sheet/prices/transform/looped",
+                  "sheet/prices/transform/renamed"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "evaluate",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": [
+                      "resolve",
+                      "parse"
+                    ]
+                  }
+                ],
+                "cases": [
+                  "sheet/prices",
+                  "sheet/prices/transform/renamed"
+                ],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "sheet/prices/transform/looped",
+                    "lift": "resolve"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              }
+            ]
+          },
+          {
+            "archive": "step11/testdata/sheet/stray.txtar",
+            "name": "stray",
+            "siblings": [
+              "sheet/stray"
+            ],
+            "declined": [
+              {
+                "transform": "looped",
+                "by": "gate",
+                "names": [
+                  "malformed"
+                ]
+              },
+              {
+                "transform": "renamed",
+                "by": "gate",
+                "names": [
+                  "malformed"
+                ]
+              }
+            ],
+            "hypercases": [
+              {
+                "test": "parse",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": []
+                  }
+                ],
+                "cases": [
+                  "sheet/stray"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "resolve",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": [
+                      "parse"
+                    ]
+                  }
+                ],
+                "cases": [],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "sheet/stray",
+                    "lift": "parse"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "calc",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": []
+                  }
+                ],
+                "cases": [
+                  "sheet/stray"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "format",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": [
+                      "parse"
+                    ]
+                  }
+                ],
+                "cases": [],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "sheet/stray",
+                    "lift": "parse"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "evaluate",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": [
+                      "resolve",
+                      "parse"
+                    ]
+                  }
+                ],
+                "cases": [],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "sheet/stray",
+                    "lift": "parse"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "",
+                "unmet": 0,
+                "frozen": 0
+              }
+            ]
+          },
+          {
+            "archive": "step11/testdata/sheet/twice.txtar",
+            "name": "twice",
+            "siblings": [
+              "sheet/twice",
+              "sheet/twice/variant/cycle",
+              "sheet/twice/variant/missing",
+              "sheet/twice/transform/looped",
+              "sheet/twice/transform/renamed"
+            ],
+            "declined": [],
+            "hypercases": [
+              {
+                "test": "parse",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": []
+                  }
+                ],
+                "cases": [
+                  "sheet/twice",
+                  "sheet/twice/variant/cycle",
+                  "sheet/twice/variant/missing",
+                  "sheet/twice/transform/looped",
+                  "sheet/twice/transform/renamed"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "resolve",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": [
+                      "parse"
+                    ]
+                  }
+                ],
+                "cases": [
+                  "sheet/twice",
+                  "sheet/twice/variant/cycle",
+                  "sheet/twice/variant/missing",
+                  "sheet/twice/transform/looped",
+                  "sheet/twice/transform/renamed"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "calc",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": []
+                  }
+                ],
+                "cases": [
+                  "sheet/twice",
+                  "sheet/twice/variant/cycle",
+                  "sheet/twice/variant/missing",
+                  "sheet/twice/transform/looped",
+                  "sheet/twice/transform/renamed"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "format",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": [
+                      "parse"
+                    ]
+                  }
+                ],
+                "cases": [
+                  "sheet/twice",
+                  "sheet/twice/variant/cycle",
+                  "sheet/twice/variant/missing",
+                  "sheet/twice/transform/looped",
+                  "sheet/twice/transform/renamed"
+                ],
+                "na": [],
+                "cut": [],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              },
+              {
+                "test": "evaluate",
+                "paths": [
+                  {
+                    "corpus": "sheet",
+                    "lifts": [
+                      "resolve",
+                      "parse"
+                    ]
+                  }
+                ],
+                "cases": [
+                  "sheet/twice",
+                  "sheet/twice/transform/renamed"
+                ],
+                "na": [],
+                "cut": [
+                  {
+                    "case": "sheet/twice/variant/cycle",
+                    "lift": "resolve"
+                  },
+                  {
+                    "case": "sheet/twice/variant/missing",
+                    "lift": "resolve"
+                  },
+                  {
+                    "case": "sheet/twice/transform/looped",
+                    "lift": "resolve"
+                  }
+                ],
+                "noOutcome": [],
+                "mark": "met",
+                "unmet": 0,
+                "frozen": 0
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
 }

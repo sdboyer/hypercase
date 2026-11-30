@@ -4,9 +4,10 @@
 // a Model, and package page renders one as a static page; a Model's JSON
 // is the whole of what the page reads.
 //
-// Every field is derived from registries and cells. Nothing in a Model is
-// written by hand, and nothing in it depends on map iteration order, so one
-// revision gives one Model, and one Model gives the same bytes.
+// Every field is derived from registries and cells: one revision's, and,
+// for Changes, a base revision's as well. Nothing in a Model is written by
+// hand, and nothing in it depends on map iteration order, so one revision
+// gives one Model, and one Model gives the same bytes.
 package view
 
 import (
@@ -50,6 +51,12 @@ type Model struct {
 	// Archives are the archives of the corpora, by path, each with its
 	// sections, which cells' files, cases' inputs and ranges name.
 	Archives []Archive `json:"archives"`
+	// Matrix is the corpora's hypercases, derived from the rest of the
+	// model by NewMatrix.
+	Matrix *Matrix `json:"matrix"`
+	// Changes are what changed in the hypercases since a base revision,
+	// for a view asked to compare two, and nil for one that isn't.
+	Changes *Changes `json:"changes,omitempty"`
 }
 
 // A Rev is a revision: the name it was given by, and its commit, or "" for
