@@ -1122,12 +1122,18 @@
     if (!hs.some(x => x.want.length)) return open === 1 ? openOnly : null;
     return () => {
       const shut = hs.every(x => x.want.every(a => ownAxis(S.ho.get(hkey(archive, x.test)) || '', a, archive)));
+      const set = (k, o) => { if (o) S.ho.set(k, o); else S.ho.delete(k); };
       for (const x of hs) {
         const k = hkey(archive, x.test);
         let o = S.ho.get(k) || '';
-        // Closing its variants closes its paths, which would open them.
-        for (const a of x.want) o = shut ? o.replace(a, '').replace(a === 'v' ? 'p' : a, '') : o.includes(a) ? o : o + a;
-        if (o) S.ho.set(k, o); else S.ho.delete(k);
+        for (const a of x.want) o = shut ? o.replace(a, '') : o.includes(a) ? o : o + a;
+        set(k, o);
+      }
+      // Closing a hypercase's variants closes its paths where they would
+      // open its variants again: where the input's variant rows still show.
+      if (shut) for (const x of hs) {
+        const k = hkey(archive, x.test), o = S.ho.get(k) || '';
+        if (x.want.includes('v') && o.includes('p') && axisShown('v', archive)) set(k, o.replace('p', ''));
       }
       render();
     };
