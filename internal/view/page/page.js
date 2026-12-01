@@ -360,8 +360,8 @@
   // its paths and not its variants, and under each variant where it opens
   // both; it folds over the other's rows. One that shows its paths under
   // its input shows the variants' rows below them as one empty cell, so
-  // its total doesn't show twice, unless they continue its last path's
-  // cell, as an unreached hypercase's do.
+  // its total doesn't show twice, unless they continue its input's cell
+  // down every path row, as an unreached hypercase's do.
   // sub marks a total of an axis whose rows or columns show the
   // hypercase's members.
   function cellFor(row, col) {
@@ -380,10 +380,11 @@
     const k = (col.total || col.tv !== null) && !ax.t ? { g: col.g, test: col.test, tv: null } : col;
     const c = cellAt(r, k);
     if (away) {
-      const last = cellAt({ kind: 'path', g: row.g, input, v: null, p: pathExtent(row.g) - 1, np: pathExtent(row.g) }, k);
-      if (!c.key || c.key !== last.key) return { kind: 'away', h: c.h, key: ['away', input.archive, col.test, k.tv, !!k.total].join('\u0000'), sub: false };
+      const np = pathExtent(row.g);
+      const down = Array.from({ length: np }, (_, p) => cellAt({ kind: 'path', g: row.g, input, v: null, p, np }, k).key);
+      if (!c.key || down.some(x => x !== c.key)) return { kind: 'away', h: c.h, key: ['away', input.archive, col.test, k.tv, !!k.total].join('\u0000'), sub: false };
     }
-    if (!c.key) c.key = ['fold', input.archive, col.test, r.kind, r.v, r.p, k.tv, !!k.total].join('\u0000');
+    if (!c.key) c.key = ['fold', input.archive, col.test, r.kind, r.v, r.p, r.gone && r.gone.case, k.tv, !!k.total].join('\u0000');
     c.sub = (k === col && col.total && ax.t) || (r === row && ((row.kind === 'input' && ((row.vOpen && ax.v) || (row.pOnly && ax.p && !ax.v))) || (row.kind === 'variant' && row.total && ax.p)));
     return c;
   }
@@ -1149,7 +1150,9 @@
     return () => {
       // It toggles the clicks of the hypercases it picks axes of alone: it
       // opens those axes, or, where they are all open, closes every axis a
-      // click opened for them, as under another switch.
+      // click opened for them, as under another switch. One it picks no
+      // axis of keeps its clicks, though a click on a cell of its own alone
+      // would close them.
       const picked = hs.filter(x => x.want.length);
       const shut = picked.every(x => x.want.every(a => (S.ho.get(hkey(archive, x.test)) || '').includes(a)));
       for (const x of picked) {
