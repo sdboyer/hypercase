@@ -1,10 +1,6 @@
 package view
 
-import (
-	"slices"
-
-	"github.com/sdboyer/hypercase/internal/registry"
-)
+import "slices"
 
 // Changes are what changed in a model's hypercases since another
 // revision, its base: for each hypercase, at either revision, each variant
@@ -12,10 +8,6 @@ import (
 // files or inputs file differ.
 type Changes struct {
 	Base Rev `json:"base"`
-	// BaseFormat is the base's registry format, by which its standings
-	// read: before format 10, a perturbation with no variant may have
-	// declined the base.
-	BaseFormat int `json:"baseFormat"`
 	// Hypercases are the hypercases with a change, in the head's order of
 	// row groups, inputs and tests, then those only the base has, in its.
 	Hypercases []HypercaseChange `json:"hypercases"`
@@ -73,8 +65,9 @@ type MemberChange struct {
 	ToGap        string   `json:"toGap"`
 	// FromDeclined and ToDeclined are, where it is a perturbation that
 	// declined the base, which a variant is only from registry format 10,
-	// the reason its archive gives there. Declined records that it declined the base at both and its declined
-	// section's bytes differ, though the reasons, as text, can read alike.
+	// the reason its archive gives there. Declined records that it
+	// declined the base at both and its declined section's bytes differ,
+	// though the reasons, as text, can read alike.
 	FromDeclined string `json:"fromDeclined"`
 	ToDeclined   string `json:"toDeclined"`
 	Declined     bool   `json:"declined"`
@@ -89,19 +82,18 @@ type MemberChange struct {
 // A side is one revision's hypercase, its input and the model's rows and
 // sections, for Compare.
 type side struct {
-	format int
-	input  *Input
-	h      *Hypercase
-	rows   map[string]Row
-	secs   map[string]map[string]Section
+	input *Input
+	h     *Hypercase
+	rows  map[string]Row
+	secs  map[string]map[string]Section
 }
 
 // Compare returns what changed in head since base. A hypercase whose
 // corpus doesn't reach its test is no hypercase there.
 func Compare(base, head *Model) *Changes {
-	ch := &Changes{Base: base.Rev, BaseFormat: base.Format, Hypercases: []HypercaseChange{}, Gone: []GoneVariant{}, Inputs: []string{}, Tests: []string{}}
+	ch := &Changes{Base: base.Rev, Hypercases: []HypercaseChange{}, Gone: []GoneVariant{}, Inputs: []string{}, Tests: []string{}}
 	bm, hm := NewMatrix(base), NewMatrix(head)
-	bs, hs := side{format: base.Format, rows: rowsByCase(base), secs: sectionsOf(base)}, side{format: head.Format, rows: rowsByCase(head), secs: sectionsOf(head)}
+	bs, hs := side{rows: rowsByCase(base), secs: sectionsOf(base)}, side{rows: rowsByCase(head), secs: sectionsOf(head)}
 	type key struct{ corpus, archive, test string }
 	type entry struct {
 		key
@@ -206,6 +198,12 @@ func Compare(base, head *Model) *Changes {
 	return ch
 }
 
+// noVariant reports whether a standing is a perturbation's that made no
+// variant.
+func noVariant(s string) bool {
+	return s == StandDeclined || s == StandMissing || s == StandUnrecorded
+}
+
 // variantOf returns the index of a variant among an input's, or -1.
 func variantOf(in *Input, c string) int {
 	return slices.IndexFunc(in.Variants, func(v Variant) bool { return v.Case == c })
@@ -223,7 +221,7 @@ func standingOf(s side, variant, test string) (string, *Row, *Cell) {
 	}
 	standing := s.h.Members[i].Standing
 	row, ok := s.rows[variant]
-	if !ok || standing == StandDeclined || standing == StandMissing {
+	if !ok || noVariant(standing) {
 		return standing, nil, nil
 	}
 	var cp *Cell
@@ -293,14 +291,10 @@ func memberChange(variant, test string, b, h side) (MemberChange, bool) {
 		hin, hok := h.secs[hrow.Archive][hrow.Prefix+"out/"+test+"/inputs"]
 		mc.Inputs = bok != hok || bin.Data != hin.Data
 	}
-	same := from == to
-	// Before format 10 a perturbation that made no variant may have
-	// declined the base, which no archive records, so against such a
-	// revision, declined and missing are one standing.
-	if b.format < registry.DeclinedFormat || h.format < registry.DeclinedFormat {
-		noVariant := func(s string) bool { return s == StandDeclined || s == StandMissing }
-		same = same || noVariant(from) && noVariant(to)
-	}
+	// A perturbation with no recorded decline may have declined the base,
+	// so against it, every standing of a perturbation that made no variant
+	// is the same.
+	same := from == to || noVariant(from) && noVariant(to) && (from == StandUnrecorded || to == StandUnrecorded)
 	changed := !same || mc.FromOutcome != mc.ToOutcome || mc.Expected || mc.Gap || mc.Declined || len(mc.Files) > 0 || mc.Inputs
 	return mc, changed
 }

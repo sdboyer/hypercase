@@ -135,6 +135,7 @@ table.hx th.lvl1 { padding-left: 22px; }
 table.hx th.lvl2 { padding-left: 40px; }
 table.hx th.rh .kind { font-size: 11px; color: var(--muted); }
 table.hx th.rh .props { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 0 5px; }
+table.hx th.rh .vname, table.hx th.rh .props { display: inline-block; max-width: 200px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 table.hx th.rh.declined { color: var(--muted); font-style: italic; }
 table.hx tr.r-group th, table.hx tr.r-group td { background: var(--panel); padding-top: 9px; }
 table.hx tr.r-group th.grp { font-weight: 600; }
@@ -159,7 +160,7 @@ table.hx td.u .whytext { display: inline-block; max-width: 240px; background: va
 table.hx td.abs { font-size: 11px; color: var(--muted); white-space: normal; }
 table.hx td.st-cut { background: var(--cut); }
 table.hx td.st-declined { background: var(--declined); font-style: italic; }
-table.hx td.st-missing { font-style: italic; }
+table.hx td.st-missing, table.hx td.st-unrecorded { font-style: italic; }
 table.hx td.st-nottaken { background: var(--cut); color: var(--muted); }
 table.hx td.st-na .why { margin-left: 3px; }
 table.hx td.gone { color: var(--muted); font-size: 11px; }
@@ -189,6 +190,7 @@ code.s-unknown { background: var(--unknown); color: var(--unknown-fg); }
 #pop td, #pop th { border-bottom: 1px solid var(--line); padding: 3px 6px; text-align: left; vertical-align: top; }
 #pop ul.drill { list-style: none; padding-left: 0; margin: 4px 0; }
 #pop ul.drill li { margin: 3px 0; }
+#pop ul.drill .since { font-size: 11px; color: var(--muted); margin-left: 1.4em; }
 
 /* One case's files */
 #detail .casehead { position: relative; }

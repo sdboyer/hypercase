@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/sdboyer/hypercase/internal/registry"
@@ -32,7 +33,8 @@ const (
 // declined it. empty's base is malformed, so parse cuts it, and looped
 // and renamed declined it for one reason.
 // The grid corpus's wide has a gaps line on an evaluate cell that doesn't
-// exist.
+// exist. One package, sheets, at registry format 10, owns the
+// perturbations.
 func sheets() *Model {
 	cell := func(col, state, detail string) Cell {
 		outcome := state
@@ -49,20 +51,21 @@ func sheets() *Model {
 		return Path{Corpus: corpus, Lifts: append([]string{}, lifts...)}
 	}
 	return &Model{
-		Format: 10,
+		Format:   10,
+		Packages: []Package{{Dir: "sheets", Format: 10}},
 		Types: []Type{
 			{ID: "CSV", Corpus: "csv"}, {ID: "Grid", Corpus: "grid"}, {ID: "Sheet", Corpus: "sheet"},
 			{ID: "Graph"}, {ID: "Parsed"}, {ID: "raw:grid", Corpus: "grid", Raw: true},
 		},
 		Columns: []Column{
-			{Name: "calc", Kind: Suite, Consumes: "Sheet", Paths: []Path{path("csv", "import"), path("sheet")}},
-			{Name: "count", Kind: Suite, Consumes: "raw:grid", Paths: []Path{path("grid")}},
-			{Name: "evaluate", Kind: Suite, Consumes: "Graph", Paths: []Path{path("grid", "gridparse"), path("sheet", "resolve", "parse")}},
-			{Name: "format", Kind: Suite, Consumes: "Parsed", Paths: []Path{path("sheet", "parse")}},
-			{Name: "gridparse", Kind: Lift, From: "Grid", To: "Graph", Paths: []Path{path("grid")}},
-			{Name: "import", Kind: Lift, From: "CSV", To: "Sheet", Paths: []Path{path("csv")}},
-			{Name: "parse", Kind: Lift, From: "Sheet", To: "Parsed", Paths: []Path{path("csv", "import"), path("sheet")}},
-			{Name: "resolve", Kind: Lift, From: "Parsed", To: "Graph", Paths: []Path{path("sheet", "parse")}},
+			{Name: "calc", Kind: Suite, Consumes: "Sheet", Corpora: []string{"csv", "sheet"}, Paths: []Path{path("csv", "import"), path("sheet")}},
+			{Name: "count", Kind: Suite, Consumes: "raw:grid", Corpora: []string{"grid"}, Paths: []Path{path("grid")}},
+			{Name: "evaluate", Kind: Suite, Consumes: "Graph", Corpora: []string{"grid", "sheet"}, Paths: []Path{path("grid", "gridparse"), path("sheet", "resolve", "parse")}},
+			{Name: "format", Kind: Suite, Consumes: "Parsed", Corpora: []string{"sheet"}, Paths: []Path{path("sheet", "parse")}},
+			{Name: "gridparse", Kind: Lift, From: "Grid", To: "Graph", Corpora: []string{"grid"}, Paths: []Path{path("grid")}},
+			{Name: "import", Kind: Lift, From: "CSV", To: "Sheet", Corpora: []string{"csv"}, Paths: []Path{path("csv")}},
+			{Name: "parse", Kind: Lift, From: "Sheet", To: "Parsed", Corpora: []string{"csv", "sheet"}, Paths: []Path{path("csv", "import"), path("sheet")}},
+			{Name: "resolve", Kind: Lift, From: "Parsed", To: "Graph", Corpora: []string{"sheet"}, Paths: []Path{path("sheet", "parse")}},
 		},
 		Corpora: []Corpus{
 			{
@@ -87,9 +90,9 @@ func sheets() *Model {
 			{
 				Name: "sheet", Type: "Sheet",
 				Transforms: []Transform{
-					{Name: "looped", Gives: []string{"circular"}, Keeps: []string{}},
-					{Name: "renamed", Gives: []string{}, Keeps: []string{"circular"}, Probe: true},
-					{Name: "spill", Gives: []string{}, Keeps: []string{"dangling"}},
+					{Name: "looped", Gives: []string{"circular"}, Keeps: []string{}, Owner: "sheets"},
+					{Name: "renamed", Gives: []string{}, Keeps: []string{"circular"}, Probe: true, Owner: "sheets"},
+					{Name: "spill", Gives: []string{}, Keeps: []string{"dangling"}, Owner: "sheets"},
 				},
 				Columns: []string{"parse", "resolve", "calc", "format", "evaluate"},
 				Rows: []Row{
@@ -269,17 +272,37 @@ func TestNewMatrixTwoPaths(t *testing.T) {
 }
 
 // TestNewMatrixNoPaths: before registry format 7, no test records paths,
-// so no reach has paths, nor any hypercase.
+// so no reach of a column group whose tests run over the row group's
+// corpora has paths, nor any hypercase; a reach of a group none of whose
+// tests runs over them has none.
 func TestNewMatrixNoPaths(t *testing.T) {
 	model := sheets()
 	for i := range model.Columns {
 		model.Columns[i].Paths = nil
 	}
 	m := NewMatrix(model)
+	over := map[[2]string]bool{} // a corpus type, a column group's type → a test of the group runs over a corpus of the type
+	for _, c := range model.Columns {
+		for _, corpus := range c.Corpora {
+			for _, cp := range model.Corpora {
+				if cp.Name == corpus {
+					for _, cg := range m.Columns {
+						if slices.ContainsFunc(cg.Tests, func(t Test) bool { return t.Name == c.Name }) {
+							over[[2]string{cp.Type, cg.Type}] = true
+						}
+					}
+				}
+			}
+		}
+	}
 	for _, g := range m.Rows {
-		for _, r := range g.Reach {
-			if r.Paths != nil {
-				t.Errorf("%s reaches with paths %v without recorded paths, want nil", g.Type, r.Paths)
+		for ci, r := range g.Reach {
+			if over[[2]string{g.Type, m.Columns[ci].Type}] {
+				if r.Paths != nil {
+					t.Errorf("%s reaches %s with paths %v without recorded paths, want nil", g.Type, m.Columns[ci].Type, r.Paths)
+				}
+			} else if r.Paths == nil || len(r.Paths) != 0 {
+				t.Errorf("%s reaches %s with paths %#v, where no test runs over its corpora, want none", g.Type, m.Columns[ci].Type, r.Paths)
 			}
 		}
 	}
@@ -622,13 +645,36 @@ func TestCompareGoneDeclined(t *testing.T) {
 
 // TestNewMatrixDeclinedFormat: before registry format 10 no archive
 // records a decline, so a declined section there, which the loader names
-// a problem, gives no reason: the perturbation's variant is missing.
+// a problem, gives no reason, and a perturbation with no variant has no
+// recorded decline.
 func TestNewMatrixDeclinedFormat(t *testing.T) {
 	model := sheets()
-	model.Format = 9
-	renamed := input(t, NewMatrix(model), divideA).Variants[3]
-	if renamed.Declined != nil || !renamed.Missing {
-		t.Errorf("renamed at format 9: %+v, want missing, with no reason", renamed)
+	model.Format, model.Packages[0].Format = 9, 9
+	in := input(t, NewMatrix(model), divideA)
+	for _, v := range in.Variants[3:] {
+		if v.Declined != nil || v.Missing || !v.Unrecorded {
+			t.Errorf("%s at format 9: %+v, want no recorded decline", v.Name, v)
+		}
+	}
+	if got := hypercase(t, NewMatrix(model), divideA, "parse").Members[4].Standing; got != StandUnrecorded {
+		t.Errorf("spill under parse at format 9: %s, want %s", got, StandUnrecorded)
+	}
+}
+
+// TestNewMatrixOwnerFormat: whether a perturbation with no variant
+// recorded a decline is its owner's registry's format, which its update
+// writes, whatever the newest registry's: of a revision committed partway
+// through an upgrade, and of a perturbation no package owns.
+func TestNewMatrixOwnerFormat(t *testing.T) {
+	model := sheets()
+	model.Packages = []Package{{Dir: "cli", Format: 10}, {Dir: "sheets", Format: 9}}
+	if spill := input(t, NewMatrix(model), divideA).Variants[4]; spill.Missing || !spill.Unrecorded {
+		t.Errorf("spill, owned at format 9 beside a registry at 10: %+v, want no recorded decline", spill)
+	}
+	model = sheets()
+	model.Corpora[2].Transforms[2].Owner = ""
+	if spill := input(t, NewMatrix(model), divideA).Variants[4]; spill.Missing || !spill.Unrecorded {
+		t.Errorf("spill, owned by no package: %+v, want no recorded decline", spill)
 	}
 }
 
@@ -799,15 +845,104 @@ func TestCompareGaps(t *testing.T) {
 
 // TestCompareDeclinedFormat: against a base from before registry format
 // 10, which records no decline, a perturbation the head records as
-// declined is no change, and neither is its reason.
+// declined, or as missing, is no change, and neither is its reason.
 func TestCompareDeclinedFormat(t *testing.T) {
 	base := sheets()
-	base.Format = 9
-	if ch := Compare(base, sheets()); len(ch.Hypercases)+len(ch.Gone) != 0 || ch.BaseFormat != 9 {
-		t.Errorf("format 9 to 10, with no other change, changes %+v, want none, from format 9", ch)
+	base.Format, base.Packages[0].Format = 9, 9
+	if ch := Compare(base, sheets()); len(ch.Hypercases)+len(ch.Gone) != 0 {
+		t.Errorf("format 9 to 10, with no other change, changes %+v, want none", ch)
 	}
-	if ch := Compare(sheets(), base); len(ch.Hypercases)+len(ch.Gone) != 0 || ch.BaseFormat != 10 {
-		t.Errorf("format 10 to 9, with no other change, changes %+v, want none, from format 10", ch)
+	if ch := Compare(sheets(), base); len(ch.Hypercases)+len(ch.Gone) != 0 {
+		t.Errorf("format 10 to 9, with no other change, changes %+v, want none", ch)
+	}
+}
+
+// TestComparePartialFormat: against a base committed partway through an
+// upgrade to format 10, with another package's registry at 10 and the
+// perturbations' owner's still at 9, which wrote no declined section, the
+// declines the owner's update then records are no change.
+func TestComparePartialFormat(t *testing.T) {
+	base := sheets()
+	base.Packages = []Package{{Dir: "cli", Format: 10}, {Dir: "sheets", Format: 9}}
+	for i := range base.Archives {
+		base.Archives[i].Sections = slices.DeleteFunc(base.Archives[i].Sections, func(s Section) bool { return strings.HasSuffix(s.Name, "/declined") })
+	}
+	head := sheets()
+	head.Packages = []Package{{Dir: "cli", Format: 10}, {Dir: "sheets", Format: 10}}
+	if ch := Compare(base, head); len(ch.Hypercases)+len(ch.Gone) != 0 {
+		t.Errorf("the owner's upgrade to format 10 changes %+v, want none", ch.Hypercases)
+	}
+}
+
+// TestNewMatrixMixedPaths: where one test of a column group records no
+// paths, as a registry before format 7 doesn't, and runs over a row
+// group's corpus, the group's paths from it aren't known, whatever the
+// group's other tests record; where no test of the group runs over the
+// corpora, the group has no path from them.
+func TestNewMatrixMixedPaths(t *testing.T) {
+	model := sheets()
+	for i, c := range model.Columns {
+		if c.Name == "resolve" {
+			model.Columns[i].Corpora, model.Columns[i].Paths = []string{"csv", "sheet"}, nil
+		}
+	}
+	model.Corpora[0].Columns = append(model.Corpora[0].Columns, "resolve")
+	mx := NewMatrix(model)
+	parsed := slices.IndexFunc(mx.Columns, func(g ColumnGroup) bool { return g.Type == "Parsed" })
+	for _, g := range mx.Rows {
+		got := g.Reach[parsed].Paths
+		switch g.Type {
+		case "CSV", "Sheet":
+			if got != nil {
+				t.Errorf("%s's paths to Parsed %v, want nil: resolve runs over it and records none", g.Type, got)
+			}
+		case "Grid":
+			if got == nil || len(got) != 0 {
+				t.Errorf("Grid's paths to Parsed %#v, want none: no test of the group runs over grid", got)
+			}
+		}
+	}
+}
+
+// TestNewMatrixStrayGap: a gaps line in one input's archive under a test
+// that doesn't run over its corpus reaches that input alone; the
+// corpus's other inputs stay unreached.
+func TestNewMatrixStrayGap(t *testing.T) {
+	model := sheets()
+	sheet := &model.Corpora[2]
+	sheet.Columns = append(sheet.Columns, "import")
+	sheet.Rows[0].Cells = append(sheet.Rows[0].Cells, Cell{Column: "import", Gap: Text{{Text: "import should read a sheet too (#7)"}}, Codes: []string{}, Expected: []string{}, Files: []string{}, Product: []string{}})
+	mx := NewMatrix(model)
+	if h := hypercase(t, mx, divideA, "import"); h.Unreached != "" || h.Members[0].Standing != StandNoOutcome || h.Members[0].Reason != "import should read a sheet too (#7)" {
+		t.Errorf("divide × import: %+v, want reached, its base with no outcome and the known gap", h)
+	}
+	for _, a := range []string{loopA, emptyA} {
+		if h := hypercase(t, mx, a, "import"); h.Unreached != ByType {
+			t.Errorf("%s × import: unreached %q, want %q", a, h.Unreached, ByType)
+		}
+	}
+}
+
+// TestNewMatrixConflictTypeless: a column two registries claim over one
+// corpus with no type leaves what another such corpus reaches known.
+func TestNewMatrixConflictTypeless(t *testing.T) {
+	m := &Model{
+		Types: []Type{{ID: "Sheet", Corpus: "sheet"}},
+		Columns: []Column{
+			{Name: "calc", Kind: Suite, Consumes: "Sheet", Corpora: []string{"sheet"}},
+			{Name: "dup", Kind: Suite, Conflict: true, Corpora: []string{"z1"}},
+		},
+		Corpora: []Corpus{
+			{Name: "sheet", Type: "Sheet", Columns: []string{"calc"}, Rows: []Row{{Case: "sheet/a", Archive: "testdata/sheet/a.txtar", Kind: Base}}},
+			{Name: "z1", Columns: []string{"dup"}, Rows: []Row{{Case: "z1/b", Archive: "testdata/z1/b.txtar", Kind: Base}}},
+			{Name: "z2", Rows: []Row{{Case: "z2/c", Archive: "testdata/z2/c.txtar", Kind: Base}}},
+		},
+	}
+	mx := NewMatrix(m)
+	for archive, want := range map[string]string{"testdata/z1/b.txtar": NotRun, "testdata/z2/c.txtar": ByType} {
+		if got := hypercase(t, mx, archive, "calc").Unreached; got != want {
+			t.Errorf("%s × calc: unreached %q, want %q", archive, got, want)
+		}
 	}
 }
 

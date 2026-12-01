@@ -17,6 +17,7 @@ import (
 	"path"
 	"regexp"
 	"strings"
+	"sync"
 
 	"github.com/alecthomas/chroma/v2"
 	chromahtml "github.com/alecthomas/chroma/v2/formatters/html"
@@ -148,44 +149,132 @@ func isFile(name string) bool {
 
 // Highlight returns a file's HTML, highlighted by chroma's lexer for the
 // extension of the file's name, or as plain text where chroma has none or
-// the name has no extension, with its lines numbered: one for each line
-// feed, as an inputs file's ranges count them. A carriage return shows as
-// ␍ and a NUL as ␀, each in a span of class ControlClass, apart from
-// those glyphs in the file, since a lexer could make a carriage return a
-// line feed and the page's HTML parser would make it a line break, or drop
-// a NUL. A lexer that errs or panics on the file is an error.
+// the name has no extension, with its lines numbered as an inputs file's
+// ranges count them: a line ends at a line feed, or at the end of a file
+// with none. A carriage return shows as ␍ and a NUL as ␀, each in a span
+// of class ControlClass, apart from those glyphs in the file, since a
+// lexer could make a carriage return a line feed and the page's HTML
+// parser would make it a line break, or drop a NUL. The lexer reads each
+// CRLF as a line feed, so a file with CRLF line ends highlights as its
+// form with LF ones does. A lexer that errs or panics on the file, or
+// whose tokens don't hold the file's text, is an error.
 func Highlight(name, data string) (out string, err error) {
-	lexer := lexers.Get("plaintext")
-	if ext := path.Ext(name); ext != "" {
-		if l := lexers.Match("file" + ext); l != nil {
-			lexer = l
-		}
-	}
+	lexer := lexerFor(name)
 	defer func() {
 		if r := recover(); r != nil {
 			err = fmt.Errorf("chroma's %s lexer panicked: %v", lexer.Config().Name, r)
 		}
 	}()
-	// Before the lexer runs, as a lexer of embedded languages tokenises
-	// with options of its own, each carriage return and NUL is replaced by
-	// a rune the file doesn't hold, which the formatted file's marks then
-	// replace.
-	cr := unused(data, 0xE000)
-	nul := unused(data, cr+1)
-	data = strings.NewReplacer("\r", string(cr), "\x00", string(nul)).Replace(data)
-	it, err := chroma.Coalesce(lexer).Tokenise(&chroma.TokeniseOptions{State: "root"}, data)
+	// The lexer reads the file with each CRLF's carriage return taken out,
+	// and each other carriage return and each NUL replaced by a rune the
+	// file doesn't hold, before it runs, as a lexer of embedded languages
+	// tokenises with options of its own. The formatted file's marks then
+	// replace those runes.
+	crRune := unused(data, 0xE000)
+	cr, nul := string(crRune), string(unused(data, crRune+1))
+	var lexed strings.Builder
+	var crs []int // where in lexed each CRLF's line feed is
+	for i := 0; i < len(data); i++ {
+		switch c := data[i]; {
+		case c == '\r' && i+1 < len(data) && data[i+1] == '\n':
+			crs = append(crs, lexed.Len())
+		case c == '\r':
+			lexed.WriteString(cr)
+		case c == 0:
+			lexed.WriteString(nul)
+		default:
+			lexed.WriteByte(c)
+		}
+	}
+	it, err := chroma.Coalesce(lexer).Tokenise(&chroma.TokeniseOptions{State: "root"}, lexed.String())
+	if err != nil {
+		return "", fmt.Errorf("chroma's %s lexer: %w", lexer.Config().Name, err)
+	}
+	toks, err := restore(it.Tokens(), lexed.String(), crs, cr, nul)
 	if err != nil {
 		return "", fmt.Errorf("chroma's %s lexer: %w", lexer.Config().Name, err)
 	}
 	var b strings.Builder
-	if err := formatter.Format(&b, styles.Get(lightStyle), it); err != nil {
+	if err := formatter.Format(&b, styles.Get(lightStyle), chroma.Literator(toks...)); err != nil {
 		return "", fmt.Errorf("chroma's %s lexer: %w", lexer.Config().Name, err)
 	}
-	// A lexer can take the runes for an error token, which they aren't.
-	runes := regexp.QuoteMeta(string(cr) + string(nul))
-	h := regexp.MustCompile(`<span class="err">([`+runes+`]+)</span>`).ReplaceAllString(b.String(), "$1")
-	marks := strings.NewReplacer(string(cr), `<span class="`+ControlClass+`">␍</span>`, string(nul), `<span class="`+ControlClass+`">␀</span>`)
-	return marks.Replace(h), nil
+	marks := strings.NewReplacer(cr, `<span class="`+ControlClass+`">␍</span>`, nul, `<span class="`+ControlClass+`">␀</span>`)
+	return marks.Replace(b.String()), nil
+}
+
+// restore returns a lexer's tokens of the text it read as the file holds
+// them: with each CRLF's carriage return put back before its line feed,
+// as the rune cr, and with each of the runes that stand for a carriage
+// return or a NUL in a token of plain text of its own, so no class of the
+// lexer's lands on one. A lexer of embedded languages can add a line feed
+// to the end of an embedded block, which the text doesn't hold, and
+// restore drops it. Tokens whose text is otherwise not the text read are
+// an error.
+func restore(toks []chroma.Token, text string, crs []int, cr, nul string) ([]chroma.Token, error) {
+	var out []chroma.Token
+	i := 0 // where in text the tokens have reached
+	for _, t := range toks {
+		var piece strings.Builder
+		flush := func() {
+			if piece.Len() > 0 {
+				out = append(out, chroma.Token{Type: t.Type, Value: piece.String()})
+				piece.Reset()
+			}
+		}
+		plain := func(s string) {
+			flush()
+			out = append(out, chroma.Token{Type: chroma.Text, Value: s})
+		}
+		for j := 0; j < len(t.Value); {
+			v := t.Value[j:]
+			switch {
+			case i < len(text) && strings.HasPrefix(v, cr) && strings.HasPrefix(text[i:], cr):
+				plain(cr)
+				i, j = i+len(cr), j+len(cr)
+			case i < len(text) && strings.HasPrefix(v, nul) && strings.HasPrefix(text[i:], nul):
+				plain(nul)
+				i, j = i+len(nul), j+len(nul)
+			case i < len(text) && v[0] == text[i]:
+				if len(crs) > 0 && crs[0] == i {
+					plain(cr)
+					crs = crs[1:]
+				}
+				piece.WriteByte(v[0])
+				i, j = i+1, j+1
+			case v[0] == '\n':
+				j++
+			default:
+				return nil, fmt.Errorf("its tokens differ from the file at byte %d", i)
+			}
+		}
+		flush()
+	}
+	if i != len(text) {
+		return nil, fmt.Errorf("its tokens end at byte %d of the file's %d", i, len(text))
+	}
+	return out, nil
+}
+
+// lexerOf holds the lexer for each extension a file's name has had, as
+// choosing one scans every lexer's patterns.
+var lexerOf sync.Map
+
+// lexerFor returns chroma's lexer for the extension of a file's name, or
+// its plain text lexer where chroma has none or the name has no
+// extension.
+func lexerFor(name string) chroma.Lexer {
+	ext := path.Ext(name)
+	if l, ok := lexerOf.Load(ext); ok {
+		return l.(chroma.Lexer)
+	}
+	lexer := lexers.Get("plaintext")
+	if ext != "" {
+		if l := lexers.Match("file" + ext); l != nil {
+			lexer = l
+		}
+	}
+	lexerOf.Store(ext, lexer)
+	return lexer
 }
 
 // unused returns the first rune from one on that a file doesn't hold.

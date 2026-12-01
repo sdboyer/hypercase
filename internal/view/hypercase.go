@@ -22,8 +22,8 @@ import (
 // test's variants as columns; and the paths from the input's type to the
 // test's, for each pair of a row group and a column group. A member that
 // is no case of the hypercase stands in it with a reason: cut by a lift on
-// the path, skipped by the test's probe, declined, missing, or with no
-// outcome.
+// the path, skipped by the test's probe, declined, missing, with no variant
+// and no recorded decline, or with no outcome.
 type Matrix struct {
 	// Order is every type node in lift order: a topological order of the
 	// lift graph, depth first from each type no lift reaches, by ID, so each
@@ -86,9 +86,10 @@ type Reach struct {
 	ByType bool `json:"byType"`
 	// Paths are the distinct paths of lifts that the column group's tests
 	// record from the row group's corpora, each nearest the tests first,
-	// sorted: none where no test runs over any of the corpora, and nil
-	// where no test of the group records paths, before registry format 7.
-	// A path from a test's own type has no lifts.
+	// sorted: none where no test of the group runs over any of the corpora,
+	// and nil where one that does records no paths, as a test of a registry
+	// from before format 7 doesn't. A path from a test's own type has no
+	// lifts.
 	Paths [][]string `json:"paths"`
 }
 
@@ -120,13 +121,16 @@ type Variant struct {
 	Kind string `json:"kind"`
 	Name string `json:"name,omitempty"`
 	// Declined is why a perturbation declined the base, as the archive
-	// records it from registry format 10 on, or nil. Missing records a
-	// perturbation of which the archive holds neither a variant nor a
-	// recorded decline: from format 10, a variant an update has yet to
-	// make, or that a strip removed; before it, one that may have declined
-	// the base, which no archive of those formats records.
-	Declined *Declined `json:"declined,omitempty"`
-	Missing  bool      `json:"missing,omitempty"`
+	// records it from registry format 10 on, or nil. Missing and
+	// Unrecorded record a perturbation of which the archive holds neither
+	// a variant nor a recorded decline. Missing is one whose owner's
+	// registry, which its package's update writes, is of format 10 or
+	// newer: a variant an update has yet to make, or that a strip removed.
+	// Unrecorded is one whose owner's registry is older, or that no
+	// package owns, so no archive records whether it declined the base.
+	Declined   *Declined `json:"declined,omitempty"`
+	Missing    bool      `json:"missing,omitempty"`
+	Unrecorded bool      `json:"unrecorded,omitempty"`
 	// Input is the variant's input view, by path, as a run makes it: the
 	// base's in/ sections with its own laid over them, less each path its
 	// delete section lists. Deleted are the base's paths the view lacks.
@@ -158,7 +162,10 @@ const (
 	// NotRun is a test whose type the corpus's reaches, or may reach past
 	// a column two registries claim, or whose type the model doesn't know,
 	// as for a column no registry lists or two claim, and that doesn't run
-	// over the corpus.
+	// over the corpus. Under a test that doesn't run over the corpus, an
+	// input whose own archive has a cell, or a gaps line, of the test is
+	// reached, with no outcome where the cell doesn't exist, and the
+	// corpus's other inputs aren't.
 	NotRun = "corpus"
 )
 
@@ -198,6 +205,9 @@ const (
 	// StandMissing is a perturbation whose variant is missing, as
 	// Variant.Missing says.
 	StandMissing = "missing"
+	// StandUnrecorded is a perturbation with no variant and no recorded
+	// decline, as Variant.Unrecorded says.
+	StandUnrecorded = "unrecorded"
 	// StandUnreached is any member of a hypercase whose corpus doesn't
 	// reach its test.
 	StandUnreached = "unreached"
@@ -237,7 +247,7 @@ type Hypercase struct {
 // A Member is one variant's standing in a hypercase.
 type Member struct {
 	// Standing is one of StandCase, StandNA, StandCut, StandNoOutcome,
-	// StandDeclined, StandMissing and StandUnreached.
+	// StandDeclined, StandMissing, StandUnrecorded and StandUnreached.
 	Standing string `json:"standing"`
 	// Reason is the lift that cut the variant, the reason the test's probe
 	// skipped it, the reason the perturbation declined the base, as its
@@ -298,6 +308,10 @@ func NewMatrix(m *Model) *Matrix {
 		cols[c.Name] = c
 	}
 	sections := sectionsOf(m)
+	formats := map[string]int{} // a package's directory → its registry's format
+	for _, p := range m.Packages {
+		formats[p.Dir] = p.Format
+	}
 	corporaOf := map[string][]Corpus{}
 	for _, c := range m.Corpora {
 		corporaOf[c.Type] = append(corporaOf[c.Type], c)
@@ -315,7 +329,7 @@ func NewMatrix(m *Model) *Matrix {
 			rg.Reach = append(rg.Reach, reach(g, cs, cg, cols))
 		}
 		for _, c := range cs {
-			rg.Inputs = append(rg.Inputs, newInputs(g, m.Format, c, mx.Tests, cols, sections)...)
+			rg.Inputs = append(rg.Inputs, newInputs(g, m.Format, formats, c, mx.Tests, cols, sections)...)
 		}
 		mx.Rows = append(mx.Rows, rg)
 	}
@@ -344,9 +358,9 @@ type graph struct {
 	// reaches holds, for each type, the types it reaches through lifts, its
 	// own among them.
 	reaches map[string]map[string]bool
-	// unknown holds the corpus types of the corpora a column that two
-	// registries claim runs over: it may be a lift, of which the model has
-	// no edge, so what they reach past it isn't known.
+	// unknown holds the corpora a column that two registries claim runs
+	// over: it may be a lift, of which the model has no edge, so what they
+	// reach past it isn't known.
 	unknown map[string]bool
 }
 
@@ -378,7 +392,7 @@ func newGraph(m *Model) graph {
 	for _, c := range m.Columns {
 		if c.Conflict {
 			for _, corpus := range c.Corpora {
-				g.unknown[typeOf[corpus]] = true
+				g.unknown[corpus] = true
 			}
 		}
 	}
@@ -471,7 +485,7 @@ func newGraph(m *Model) graph {
 // known.
 func (g graph) byType(c Corpus, test string) bool {
 	t := g.consumes[test]
-	return t != "" && (g.reaches[c.Type][t] || t == rawID(c.Name) || t == registry.RawInput || g.unknown[c.Type])
+	return t != "" && (g.reaches[c.Type][t] || t == rawID(c.Name) || t == registry.RawInput || g.unknown[c.Name])
 }
 
 // rawID is the ID of the type node of a corpus's raw input view.
@@ -485,16 +499,23 @@ func reach(g graph, corpora []Corpus, cg ColumnGroup, cols map[string]Column) Re
 			r.ByType = r.ByType || g.byType(c, t.Name)
 		}
 	}
+	of := func(name string) bool {
+		return slices.ContainsFunc(corpora, func(c Corpus) bool { return c.Name == name })
+	}
+	r.Paths = [][]string{}
 	for _, t := range cg.Tests {
-		ps := cols[t.Name].Paths
-		if ps == nil {
+		col := cols[t.Name]
+		if !slices.ContainsFunc(col.Corpora, of) {
 			continue
 		}
-		if r.Paths == nil {
-			r.Paths = [][]string{}
+		if col.Paths == nil {
+			// A test over the corpora records no paths, so the group's
+			// paths from them aren't known.
+			r.Paths = nil
+			return r
 		}
-		for _, p := range ps {
-			if !slices.ContainsFunc(corpora, func(c Corpus) bool { return c.Name == p.Corpus }) {
+		for _, p := range col.Paths {
+			if !of(p.Corpus) {
 				continue
 			}
 			lifts := append([]string{}, p.Lifts...)
@@ -509,7 +530,7 @@ func reach(g graph, corpora []Corpus, cg ColumnGroup, cols map[string]Column) Re
 
 // newInputs returns a corpus's inputs, one for each archive, in the order
 // of its rows.
-func newInputs(g graph, format int, corpus Corpus, tests []string, cols map[string]Column, sections map[string]map[string]Section) []Input {
+func newInputs(g graph, format int, formats map[string]int, corpus Corpus, tests []string, cols map[string]Column, sections map[string]map[string]Section) []Input {
 	byArchive := map[string][]Row{}
 	var order []string
 	for _, r := range corpus.Rows {
@@ -520,12 +541,12 @@ func newInputs(g graph, format int, corpus Corpus, tests []string, cols map[stri
 	}
 	var out []Input
 	for _, a := range order {
-		out = append(out, newInput(g, format, corpus, byArchive[a], tests, cols, sections[a]))
+		out = append(out, newInput(g, format, formats, corpus, byArchive[a], tests, cols, sections[a]))
 	}
 	return out
 }
 
-func newInput(g graph, format int, corpus Corpus, rows []Row, tests []string, cols map[string]Column, secs map[string]Section) Input {
+func newInput(g graph, format int, formats map[string]int, corpus Corpus, rows []Row, tests []string, cols map[string]Column, secs map[string]Section) Input {
 	in := Input{Corpus: corpus.Name, Archive: rows[0].Archive, Name: archiveName(rows[0].Archive), Variants: []Variant{}, Hypercases: []Hypercase{}}
 	var base *Row
 	made := map[string]*Row{}
@@ -550,8 +571,10 @@ func newInput(g graph, format int, corpus Corpus, rows []Row, tests []string, co
 		}
 	}
 	names := map[string]bool{}
+	owner := map[string]string{}
 	for _, tr := range corpus.Transforms {
 		names[tr.Name] = true
+		owner[tr.Name] = tr.Owner
 	}
 	for name := range made {
 		names[name] = true
@@ -565,10 +588,16 @@ func newInput(g graph, format int, corpus Corpus, rows []Row, tests []string, co
 			continue
 		}
 		v := Variant{Case: base.Case + "/" + TransformVariant + "/" + name, Kind: TransformVariant, Name: name, Input: []InputFile{}, Deleted: []string{}}
-		if d, ok := secs[TransformVariant+"/"+name+"/declined"]; ok && format >= registry.DeclinedFormat {
+		// The loader reads a declined section where the newest registry is
+		// of format 10 or newer; only the owner's update writes one.
+		d, ok := secs[TransformVariant+"/"+name+"/declined"]
+		switch o := owner[name]; {
+		case ok && format >= registry.DeclinedFormat:
 			v.Declined = &Declined{Reason: strings.TrimSpace(sectionText(d))}
-		} else {
+		case o != "" && formats[o] >= registry.DeclinedFormat:
 			v.Missing = true
+		default:
+			v.Unrecorded = true
 		}
 		in.Variants = append(in.Variants, v)
 		vrows = append(vrows, nil)
@@ -646,7 +675,20 @@ func newHypercase(g graph, corpus Corpus, in Input, vrows []*Row, test string, c
 			}
 		}
 	}
-	if !slices.Contains(corpus.Columns, test) {
+	// A test runs over the corpora its column lists; under one that
+	// doesn't run over the corpus, only an input whose own archive has a
+	// cell or a gaps line of it reaches it.
+	reached := slices.Contains(corpus.Columns, test)
+	if reached && !slices.Contains(col.Corpora, corpus.Name) {
+		reached = slices.ContainsFunc(vrows, func(r *Row) bool {
+			if r == nil {
+				return false
+			}
+			_, ok := cellAt(*r, test)
+			return ok
+		})
+	}
+	if !reached {
 		h.Unreached, h.Key = NotRun, mergeKey(StandUnreached, NotRun, corpus.Name)
 		if g.consumes[test] != "" && !g.byType(corpus, test) {
 			h.Unreached, h.Key = ByType, mergeKey(StandUnreached, ByType, corpus.Type)
@@ -664,10 +706,13 @@ func newHypercase(g graph, corpus Corpus, in Input, vrows []*Row, test string, c
 	for i, v := range in.Variants {
 		r := vrows[i]
 		if r == nil {
-			if v.Declined != nil {
+			switch {
+			case v.Declined != nil:
 				h.Members = append(h.Members, Member{Standing: StandDeclined, Reason: v.Declined.Reason, Key: mergeKey(StandDeclined, v.Declined.Reason, in.Archive)})
-			} else {
+			case v.Missing:
 				h.Members = append(h.Members, Member{Standing: StandMissing, Key: mergeKey(StandMissing, in.Archive)})
+			default:
+				h.Members = append(h.Members, Member{Standing: StandUnrecorded, Key: mergeKey(StandUnrecorded, in.Archive)})
 			}
 			continue
 		}

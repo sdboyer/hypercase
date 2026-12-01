@@ -2,6 +2,7 @@ package page
 
 import (
 	"errors"
+	"html"
 	"reflect"
 	"regexp"
 	"slices"
@@ -85,6 +86,107 @@ func TestHighlightCR(t *testing.T) {
 	}
 }
 
+// TestHighlightCRLF: a file with CRLF line ends highlights as its form
+// with LF ones does, each of its carriage returns shown as ␍ before its
+// line feed, in files whose lexers stumble on a character they don't
+// expect and those that hand part of a file to another lexer.
+func TestHighlightCRLF(t *testing.T) {
+	for name, lf := range map[string]string{
+		"in/app.properties":   "key=value\nempty\n",
+		"in/a.scss":           "$c: red;\na { color: $c; }\n",
+		"in/README.md":        "# T\n\n```go\npackage x\n```\nafter\n",
+		"in/a.json":           "{\"a\": 1}x\n",
+		"in/CMakeLists.cmake": "project(x)\nadd_executable(x a.c)\n",
+		"in/ui/App.svelte":    "<script lang=\"ts\">\nlet a = 1;\n</script>\n<p>{a}</p>\n",
+		"in/x.csv":            "a,b\nc,d\n",
+	} {
+		lfHTML, err := Highlight(name, lf)
+		if err != nil {
+			t.Fatal(err)
+		}
+		crlfHTML, err := Highlight(name, strings.ReplaceAll(lf, "\n", "\r\n"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		lfText, lfClasses := shown(lfHTML)
+		crlfText, crlfClasses := shown(crlfHTML)
+		if crlfText != strings.ReplaceAll(lf, "\n", "␍\n") {
+			t.Errorf("%s with CRLF line ends shows %q, want each carriage return as ␍ before its line feed", name, crlfText)
+			continue
+		}
+		var classes []string
+		for _, c := range crlfClasses {
+			if c != ControlClass {
+				classes = append(classes, c)
+			}
+		}
+		if n := len(crlfClasses) - len(classes); n != len("␍")*strings.Count(lf, "\n") {
+			t.Errorf("%s: %d bytes in spans of class %s, want each ␍'s", name, n, ControlClass)
+		}
+		if lfText != strings.ReplaceAll(crlfText, "␍", "") || !slices.Equal(classes, lfClasses) {
+			t.Errorf("%s highlights with CRLF line ends unlike with LF ones:\n%q\n%q", name, crlfHTML, lfHTML)
+		}
+	}
+}
+
+// TestHighlightEmbedded: a lexer that hands an embedded block to another
+// lexer can add a line feed to its end, which the file doesn't hold; the
+// file shows as it is, with its own lines.
+func TestHighlightEmbedded(t *testing.T) {
+	const data = "<script lang=\"ts\">let n = 1; // count</script>\n<p>{n}</p>\n"
+	got, err := Highlight("in/ui/App.svelte", data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text, _ := shown(got); text != data || strings.Count(got, `<span class="ln">`) != 2 {
+		t.Errorf("the file shows as %q, in %d lines, want %q, in 2:\n%s", text, strings.Count(got, `<span class="ln">`), data, got)
+	}
+}
+
+// shown returns the text a highlighted file shows, less its line numbers,
+// and the class of the innermost span each byte of it is in.
+func shown(h string) (string, []string) {
+	var text strings.Builder
+	var classes, stack []string
+	class := regexp.MustCompile(`class="([^"]*)"`)
+	for h != "" {
+		switch {
+		case strings.HasPrefix(h, "<span"):
+			end := strings.IndexByte(h, '>')
+			cls := ""
+			if m := class.FindStringSubmatch(h[:end]); m != nil {
+				cls = m[1]
+			}
+			stack = append(stack, cls)
+			h = h[end+1:]
+		case strings.HasPrefix(h, "</span>"):
+			stack = stack[:len(stack)-1]
+			h = h[len("</span>"):]
+		case strings.HasPrefix(h, "<"):
+			h = h[strings.IndexByte(h, '>')+1:]
+		default:
+			n := strings.IndexByte(h, '<')
+			if n < 0 {
+				n = len(h)
+			}
+			s := html.UnescapeString(h[:n])
+			h = h[n:]
+			if slices.Contains(stack, "ln") {
+				continue
+			}
+			cls := ""
+			if len(stack) > 0 {
+				cls = stack[len(stack)-1]
+			}
+			text.WriteString(s)
+			for range len(s) {
+				classes = append(classes, cls)
+			}
+		}
+	}
+	return text.String(), classes
+}
+
 // TestHighlightGlyphs: a file that holds the glyphs ␍ and ␀ shows them as
 // text, apart from a carriage return and a NUL, and from the runes that
 // stand in for them while the lexer runs.
@@ -117,20 +219,23 @@ func TestHighlightNUL(t *testing.T) {
 	}
 }
 
-// A badLexer fails on every file of its extension: by panicking, or by
-// returning an error.
+// A badLexer fails on every file of its extension: by panicking, by
+// returning an error, or by returning tokens that leave out the file's
+// first byte.
 type badLexer struct {
-	ext    string
-	panics bool
+	ext, fails string
 }
 
 func (l badLexer) Config() *chroma.Config {
 	return &chroma.Config{Name: "bad" + l.ext, Filenames: []string{"*." + l.ext}}
 }
 
-func (l badLexer) Tokenise(*chroma.TokeniseOptions, string) (chroma.Iterator, error) {
-	if l.panics {
+func (l badLexer) Tokenise(_ *chroma.TokeniseOptions, text string) (chroma.Iterator, error) {
+	switch l.fails {
+	case "panic":
 		panic("a lexer's bug")
+	case "drop":
+		return chroma.Literator(chroma.Token{Type: chroma.Text, Value: text[1:]}), nil
 	}
 	return nil, errors.New("a lexer's error")
 }
@@ -138,13 +243,14 @@ func (l badLexer) SetRegistry(*chroma.LexerRegistry) chroma.Lexer { return l }
 func (l badLexer) SetAnalyser(func(string) float32) chroma.Lexer  { return l }
 func (badLexer) AnalyseText(string) float32                       { return 0 }
 
-var _, _ = lexers.Register(badLexer{"hcpanic", true}), lexers.Register(badLexer{"hcerror", false})
+var _, _, _ = lexers.Register(badLexer{"hcpanic", "panic"}), lexers.Register(badLexer{"hcerror", "error"}), lexers.Register(badLexer{"hcdrop", "drop"})
 
-// TestHighlightFails: a file whose lexer panics or errs is an error that
-// names the lexer, and, from Files, the archive and the section, not a
-// file shown some other way.
+// TestHighlightFails: a file whose lexer panics, errs, or gives tokens
+// that don't hold the file's text is an error that names the lexer, and,
+// from Files, the archive and the section, not a file shown some other
+// way.
 func TestHighlightFails(t *testing.T) {
-	for _, ext := range []string{"hcpanic", "hcerror"} {
+	for _, ext := range []string{"hcpanic", "hcerror", "hcdrop"} {
 		name := "out/calc/x." + ext
 		if _, err := Highlight(name, "a\n"); err == nil || !strings.Contains(err.Error(), "bad"+ext) {
 			t.Errorf("%s: %v, want an error naming its lexer", name, err)
