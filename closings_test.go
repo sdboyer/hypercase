@@ -979,10 +979,9 @@ var claimChecks = map[string]claimCheck{
 	// last of them, and this run's cell took what the archive commits for
 	// it. At an outcome other than accepted, lifting stops before the cell,
 	// at the lift a stopped one names, or at the lift itself. An accepted
-	// one gives its
-	// product, which is the cell's input view, or which a lift past it
-	// fails on: one that isn't a bytes lift, and isn't the lift the
-	// update fails before them.
+	// one gives its product, which is the cell's input view, or which a
+	// lift past it fails on: one that isn't a bytes lift, and isn't the
+	// lift the update fails before them.
 	"Reads": {check: func(c *noteCheck, u *updated) string {
 		var want string
 		reached := slices.ContainsFunc(u.cell.Path, func(l string) bool { return u.lifts[liftKey{c.n.Pkg, c.n.Case, l}] })

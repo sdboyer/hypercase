@@ -3562,9 +3562,10 @@ lift.
   the committed `via/` bytes, so churn upstream fails only the upstream
   column, and only the package that owns the lift runs it, in the lift's own
   cell. A downstream column takes `stopped` from the lift's committed
-  `outcome`: at any outcome but `accepted`, or none, lifting stops there. A
-  lift that is `accepted` with no product files gives its readers an empty
-  view.
+  `outcome`. Where that outcome is `stopped <lift>`, the downstream cell's
+  names the same lift, as the record has it. At any other outcome but
+  `accepted`, or none, lifting stops at the bytes lift itself. A lift that
+  is `accepted` with no product files gives its readers an empty view.
 - A cell past a bytes lift may run in the update on another value than in
   a normal run, since the update reruns every lift on its path, or be
   skipped, stopped or failed there otherwise. When the update runs the
