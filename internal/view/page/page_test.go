@@ -534,7 +534,6 @@ func TestStyleContrast(t *testing.T) {
 	}
 }
 
-// contrast is WCAG's contrast ratio of two colors, each #rgb or #rrggbb.
 // rgb returns a hex color's channels, each from 0 to 1.
 func rgb(t *testing.T, c string) [3]float64 {
 	t.Helper()
@@ -569,6 +568,7 @@ func hue(t *testing.T, c string) float64 {
 	return math.Mod(h*60+360, 360)
 }
 
+// contrast is WCAG's contrast ratio of two colors, each #rgb or #rrggbb.
 func contrast(t *testing.T, a, b string) float64 {
 	t.Helper()
 	lum := func(c string) float64 {

@@ -260,12 +260,10 @@
   // ---- the layout: the columns and rows the matrix shows ----
   // openAxes returns the axes open for one hypercase: those its input's
   // or its test's header opens, and those a click on the hypercase opened
-  // for it alone. Paths sit under variants where an input's variant rows
-  // show, so a hypercase whose paths are open shows its variants there.
+  // for it alone.
   function openAxes(archive, test) {
     const o = S.ho.get(hkey(archive, test)) || '';
-    const p = S.po.has(archive) || o.includes('p');
-    return { v: S.vo.has(archive) || o.includes('v') || (p && axisShown('v', archive)), p, t: S.to.has(test) || o.includes('t') };
+    return { v: S.vo.has(archive) || o.includes('v'), p: S.po.has(archive) || o.includes('p'), t: S.to.has(test) || o.includes('t') };
   }
   // ofAxis reports whether a hypercase's key is of an input's axis, its
   // variants or paths, or of a test's, its variants.
@@ -348,7 +346,10 @@
   // columns show for another hypercase's open axis, one whose axis is
   // closed shows as one cell over them: each of its cells there holds what
   // the row or column it folds into holds, keyed so the merge rule makes
-  // them one. sub marks a total of an axis the hypercase opens.
+  // them one. Paths sit under variants where an input's variant rows show,
+  // so there a hypercase whose variants are closed shows as one cell, its
+  // paths open or not. sub marks a total of an axis whose rows or columns
+  // show the hypercase's members.
   function cellFor(row, col) {
     const input = row.input;
     const ax = openAxes(input.archive, col.test);
@@ -360,7 +361,7 @@
     const k = (col.total || col.tv !== null) && !ax.t ? { g: col.g, test: col.test, tv: null } : col;
     const c = cellAt(r, k);
     if (!c.key) c.key = ['fold', input.archive, col.test, r.kind, r.v, r.p, k.tv, !!k.total].join('\u0000');
-    c.sub = (k === col && col.total && ax.t) || (r === row && ((row.kind === 'input' && ((row.vOpen && ax.v) || (row.pOpen && ax.p))) || (row.kind === 'variant' && row.total && ax.p)));
+    c.sub = (k === col && col.total && ax.t) || (r === row && ((row.kind === 'input' && (row.vOpen ? ax.v : row.pOpen && ax.p)) || (row.kind === 'variant' && row.total && ax.p)));
     return c;
   }
   // cellAt returns what one row holds under one column: a hypercase's
