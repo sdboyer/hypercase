@@ -399,7 +399,9 @@ func viewColumns(s *snapshot, regs []found, text func(string) view.Text) (map[st
 					c.Paths = []view.Path{}
 				}
 			}
-			c.Corpora = slices.Sorted(maps.Keys(corpora))
+			// Each may list none, and the page reads the column's corpora
+			// as a list.
+			c.Corpora = append([]string{}, slices.Sorted(maps.Keys(corpora))...)
 			slices.SortFunc(c.Paths, func(a, b view.Path) int {
 				return cmp.Or(cmp.Compare(a.Corpus, b.Corpus), slices.Compare(a.Lifts, b.Lifts))
 			})

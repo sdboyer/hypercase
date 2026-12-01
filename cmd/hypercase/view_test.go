@@ -780,6 +780,45 @@ func TestViewStrayGap(t *testing.T) {
 	}
 }
 
+// TestViewUnownedLiftNoCorpus: a lift no package owns, which every
+// registry that uses it lists over no corpus, is a column over a list of
+// no corpora, not over none, as the page reads it.
+func TestViewUnownedLiftNoCorpus(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	edits := map[string]string{}
+	for _, p := range []string{"step11/testdata/hypercase.json", "step11/cli/testdata/hypercase.json", "step11/format/testdata/hypercase.json"} {
+		data, err := os.ReadFile(filepath.Join(toyDir, filepath.FromSlash(p)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var reg map[string]any
+		if err := json.Unmarshal(data, &reg); err != nil {
+			t.Fatal(err)
+		}
+		found := false
+		for _, l := range reg["lifts"].([]any) {
+			if l := l.(map[string]any); l["name"] == "import" {
+				l["owned"], l["corpora"], l["paths"], found = false, []any{}, []any{}, true
+			}
+		}
+		if !found {
+			t.Fatalf("%s lists no lift import", p)
+		}
+		out, err := json.Marshal(reg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		edits[p] = string(out)
+	}
+	g.Write(edits)
+	m := model(t, g, "step11")
+	i := slices.IndexFunc(m.Columns, func(c view.Column) bool { return c.Name == "import" })
+	if i < 0 || m.Columns[i].Owner != "" || m.Columns[i].Corpora == nil || len(m.Columns[i].Corpora) != 0 {
+		t.Fatalf("the model's columns %+v, want import, which no package owns, over a list of no corpora", m.Columns)
+	}
+}
+
 // plainText returns linked text's text alone.
 func plainText(t view.Text) string {
 	var b strings.Builder

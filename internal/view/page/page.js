@@ -19,22 +19,33 @@
     : esc(seg.text)).join('');
   const plain = t => (t || []).map(seg => seg.text).join('');
   // shortType names a type node: a raw input view by its corpus, and a Go
-  // type with each package path in it cut away, or, where that names two
-  // types alike, cut to the fewest last elements that tell them apart.
-  const cutTo = (t, k) => t.replace(/(?:[\w.~%+-]+\/)+/g, p => k ? p.split('/').slice(0, -1).slice(-k).join('/') + '/' : '');
-  const shortOf = new Map(); // a type → its short name
-  const alike = new Map(); // a type cut to its name → the types it names
-  for (const t of X.order) { const c = cutTo(t, 0); if (!alike.has(c)) alike.set(c, []); alike.get(c).push(t); }
-  for (const ts of alike.values()) {
-    for (let k = ts.length > 1 ? 1 : 0; ; k++) {
-      const names = ts.map(t => cutTo(t, k));
-      if (new Set(names).size === ts.length || names.every((n, i) => n === ts[i])) { ts.forEach((t, i) => shortOf.set(t, names[i])); break; }
+  // type with each package path in it cut away, but where two of the
+  // named types in the model's types, inside a pointer or a type argument
+  // too, would then read alike: each of those is cut to the fewest last
+  // elements of its path that tell it from the others.
+  const QUALIFIED = /(?:[\w.~%+-]+\/)*[\w.~%+-]*\.\w+/g; // a named type, with its package's path
+  const cutTo = (q, k) => { const e = q.split('/'); return e.slice(Math.max(0, e.length - 1 - k)).join('/'); };
+  const shortOf = new Map(); // a named type → its short name
+  const alike = new Map(); // a named type cut to its name → the named types it names
+  for (const t of X.order) {
+    if (t.startsWith('raw:')) continue;
+    for (const q of t.match(QUALIFIED) || []) {
+      const c = cutTo(q, 0);
+      if (!alike.has(c)) alike.set(c, new Set());
+      alike.get(c).add(q);
+    }
+  }
+  for (const set of alike.values()) {
+    const qs = [...set];
+    for (let k = qs.length > 1 ? 1 : 0; ; k++) {
+      const names = qs.map(q => cutTo(q, k));
+      if (new Set(names).size === qs.length || names.every((n, i) => n === qs[i])) { qs.forEach((q, i) => shortOf.set(q, names[i])); break; }
     }
   }
   const shortType = t => {
     if (!t) return 'no type';
     if (t.startsWith('raw:')) return `raw input of ${t.slice(4)}`;
-    return shortOf.get(t) || cutTo(t, 0);
+    return t.replace(QUALIFIED, q => shortOf.get(q) || cutTo(q, 0));
   };
   const plural = (n, one, many) => `${n} ${n === 1 ? one : (many || one + 's')}`;
   const data = (name, v) => `data-${name}="${esc(JSON.stringify(v))}"`;
@@ -419,8 +430,10 @@
         if (h.cases) {
           body = `<span class="dot"></span><span class="n">${h.cases}</span>${h.na ? `<span class="nac">· ${h.na} n/a</span>` : ''}`;
           cls = `agg m-${h.mark}`;
-        } else if (h.key) {
-          body = why({ ...c, row }, span); cls = `abs st-${firstMember({ ...c, row }).standing}`;
+        } else if (h.standing) {
+          // Its variants hold no case for one reason, which it gives; it
+          // shows apart where the page opens them.
+          body = why({ ...c, row }, span); cls = `abs st-${h.standing}`;
         } else {
           const n = {};
           h.members.forEach((m, i) => { if (made(row.input.variants[i])) n[m.standing] = (n[m.standing] || 0) + 1; });
@@ -781,7 +794,7 @@
       `<p class="m-${b.mark}">${b.html}</p>` +
       dl([
         ['expectation', expectation],
-        cell.gap && ['known gap', `${cell.frozen ? '<span class="frozen">frozen</span> ' : ''}${text(cell.gap)}`],
+        cell.gap && ['known gap', `${b.mark === 'frozen' ? '<span class="frozen">frozen</span> ' : ''}${text(cell.gap)}`],
         h.paths && h.paths.length && ['path', h.paths.map(p => pathText(p.lifts)).join('; ')],
         mc && S.view === 'changes' && [`since ${C.base.name}`, esc(changeText(mc))],
       ]) + '</div>';
@@ -802,13 +815,23 @@
       const m = maps.get(p);
       return m ? `<div class="from">comes from ${lines(m)}</div>` : '';
     };
-    if (cell.files.includes('error.txt')) html += '<h4>Error</h4>' + fileHTML(archive, out + 'error.txt', out + 'error.txt', mark(out + 'error.txt')) + from('error.txt');
-    const outputs = cell.files.filter(x => x !== 'error.txt');
-    if (outputs.length || cell.product.length) {
-      html += '<h4>Outputs</h4>' + outputs.map(x => fileHTML(archive, out + x, out + x, mark(out + x)) + from(x)).join('') +
+    // A cell that ran nothing, one the probe skipped or a lift cut, has
+    // files only where an earlier run left them, each of which the run
+    // fails.
+    const ran = cell.state !== 'skipped' && cell.state !== 'blocked';
+    if (!ran && (cell.files.length || cell.product.length)) {
+      html += '<h4>Files left beside it <span class="muted">the test didn’t run, so the run fails each</span></h4>' +
+        cell.files.map(x => fileHTML(archive, out + x, out + x, mark(out + x)) + from(x)).join('') +
         cell.product.map(x => fileHTML(archive, via + x, via + x, mark(via + x)) + from('via/' + test + '/' + x)).join('');
+    } else if (ran) {
+      if (cell.files.includes('error.txt')) html += '<h4>Error</h4>' + fileHTML(archive, out + 'error.txt', out + 'error.txt', mark(out + 'error.txt')) + from('error.txt');
+      const outputs = cell.files.filter(x => x !== 'error.txt');
+      if (outputs.length || cell.product.length) {
+        html += '<h4>Outputs</h4>' + outputs.map(x => fileHTML(archive, out + x, out + x, mark(out + x)) + from(x)).join('') +
+          cell.product.map(x => fileHTML(archive, via + x, via + x, mark(via + x)) + from('via/' + test + '/' + x)).join('');
+      }
+      if (!cell.files.length && !cell.product.length) html += '<p class="muted">The case wrote no files.</p>';
     }
-    if (!cell.files.length && !cell.product.length) html += '<p class="muted">The case wrote no files.</p>';
     const unmatched = (cell.inputs || []).filter(m => !shown.has(m.path));
     if (unmatched.length) html += '<h4>Inputs entries for no file</h4>' + unmatched.map(m => `<div class="from"><code>${esc(m.path)}</code> comes from ${lines(m)}</div>`).join('');
     // A range can name a section the panel shows nowhere above, such as a
@@ -853,9 +876,12 @@
     const opened = renderPanel();
     remember();
     if (f) refocus(f);
-    // The panel narrows the matrix, so its case's cell comes into view.
+    // Beside the matrix, the panel narrows it, so its case's cell comes
+    // into view; below it, on a narrow page, the panel comes into view.
     const sel = opened && document.querySelector('#matrix td.sel');
     if (sel) scrollToCell(sel);
+    const detail = document.getElementById('detail');
+    if (opened && detail.getBoundingClientRect().top >= document.getElementById('matrix-pane').getBoundingClientRect().bottom) detail.scrollIntoView({ block: 'start' });
   }
   // focusOf names the focused element by what it stands for, not by the
   // element, which a render replaces: its part of the page, its cell's
@@ -917,15 +943,16 @@
     if (c.kind !== 'total') return null;
     const archive = r.input.archive;
     const names = [...new Set(cols.map(x => x.test))];
-    // only is the hypercase's one member whose cell the panel shows, where
-    // it has one.
-    const open = c.h.members.filter(opens).length;
-    const only = c.h.members.findIndex(opens);
+    // only is the hypercase's one variant to reach the test, a case or one
+    // the probe skipped, where it has one.
+    const reachedIt = m => m.standing === 'case' || m.standing === 'na';
+    const open = c.h.members.filter(reachedIt).length;
+    const only = c.h.members.findIndex(reachedIt);
     const openOnly = () => { S.sel = [archive, r.input.variants[only].case, col.test]; render(); };
     if (S.click === 'drill') {
-      // A hypercase whose only variant to reach the test is that member
-      // opens it; one that changed lists its members, to show the changes.
-      if (open === 1 && c.h.members.every(m => opens(m) || ['cut', 'declined', 'missing', 'unrecorded'].includes(m.standing)) && !c.change) return openOnly;
+      // A hypercase whose only variant to reach the test is that one opens
+      // it; one that changed lists its members, to show the changes.
+      if (open === 1 && c.h.members.every(m => reachedIt(m) || ['cut', 'declined', 'missing', 'unrecorded'].includes(m.standing)) && !c.change) return openOnly;
       return () => openPop(['drill', archive, ...names], cellElement(r, col));
     }
     const want = axesOf(r.input, r.g, cols).filter(a => S.click === 'all' ? a.n >= 1 : a.n > 1);
@@ -1008,12 +1035,12 @@
     if (t.closest('[data-close]')) {
       // The focus goes back to what stands for the panel in the matrix:
       // its variant's name, its case's cell, or its input's name, or else
-      // the matrix's first name; and the matrix scrolls to it.
+      // the matrix's first input's name; and the matrix scrolls to it.
       const key = JSON.stringify(S.sel), input = JSON.stringify(['input', S.sel[0]]);
       const back = [...document.querySelectorAll('#matrix [data-open]')].find(x => x.dataset.open === key) ||
         document.querySelector('#matrix td.sel[tabindex]') ||
         [...document.querySelectorAll('#matrix [data-pop]')].find(x => x.dataset.pop === input) ||
-        document.querySelector('#matrix button.name');
+        document.querySelector('#matrix th.rh button.name');
       const f = back ? focusOf(back) : null;
       S.sel = null;
       render();

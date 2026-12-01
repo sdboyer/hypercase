@@ -142,11 +142,13 @@
 // input lines each output comes from. Selecting a variant's name shows its
 // input. With -base, the page also shows what changed in each hypercase
 // since that revision: variants whose standing in it changed, cases added
-// and removed among them, with why, variants whose outcome, expectation,
-// known gap, declined section, files or inputs file changed, and the
-// variants only that revision has. With -json, view writes the model
-// instead, the page's whole input but the files' highlighting, which the
-// page derives from the model's sections, for a tool to read.
+// and removed among them, with why, a perturbation that made no variant at
+// either revision counting as unchanged where either couldn't record
+// whether it declined the base, variants whose outcome, expectation, known
+// gap, declined section, files or inputs file changed, and the variants
+// only that revision has. With -json, view writes the model instead, the
+// page's whole input but the files' highlighting, which the page derives
+// from the model's sections, for a tool to read.
 //
 // view's -root names the corpus root as report's does, at each revision
 // view reads. view exits 0 when it writes the page or the model, 2 for a

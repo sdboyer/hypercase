@@ -5,7 +5,9 @@ import "slices"
 // Changes are what changed in a model's hypercases since another
 // revision, its base: for each hypercase, at either revision, each variant
 // whose standing in it, outcome, expectation, known gap, declined section,
-// files or inputs file differ.
+// files or inputs file differ. Where either revision's registry couldn't
+// record whether a perturbation declined the base (StandUnrecorded), the
+// perturbation's standings that made no variant count as the same.
 type Changes struct {
 	Base Rev `json:"base"`
 	// Hypercases are the hypercases with a change, in the head's order of

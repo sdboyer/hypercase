@@ -241,9 +241,16 @@ type Hypercase struct {
 	Mark   string `json:"mark"`
 	Unmet  int    `json:"unmet"`
 	Frozen int    `json:"frozen"`
+	// Standing and Reason are, where the test reaches the input and the
+	// hypercase holds no case, the standing and the reason every variant
+	// that exists has, when they all have the same ones, which a page
+	// words the hypercase by; otherwise "".
+	Standing string `json:"standing,omitempty"`
+	Reason   string `json:"reason,omitempty"`
 	// Key is the hypercase's merge key, as Member.Key is a member's: where
 	// it holds no case, the key every variant that exists has, when they
-	// all have the same one; otherwise "".
+	// all have the same one; otherwise "". So a hypercase whose variants
+	// a page opens has none, though it may have a Standing.
 	Key string `json:"key,omitempty"`
 }
 
@@ -512,8 +519,9 @@ func reach(g graph, corpora []Corpus, cg ColumnGroup, cols map[string]Column) Re
 	}
 	r.Paths = [][]string{}
 	for _, t := range cg.Tests {
+		// A column no registry lists runs over no corpus.
 		col := cols[t.Name]
-		if !slices.ContainsFunc(col.Corpora, of) {
+		if col.Kind == "" || !slices.ContainsFunc(col.Corpora, of) {
 			continue
 		}
 		// A test over the corpora that records no path from one of them,
@@ -718,7 +726,8 @@ func newHypercase(g graph, corpus Corpus, in Input, vrows []*Row, test string, c
 	// A column no registry alone declares expects nothing, so no case of
 	// it is known to meet its expectation.
 	unknown := col.Kind == "" || col.Conflict
-	keys := map[string]bool{} // the keys of the variants that exist
+	keys := map[string]bool{}    // the keys of the variants that exist
+	whys := map[[2]string]bool{} // and their standings and reasons
 	exist := 0
 	for i, v := range in.Variants {
 		r := vrows[i]
@@ -766,11 +775,17 @@ func newHypercase(g graph, corpus Corpus, in Input, vrows []*Row, test string, c
 			}
 		}
 		keys[mb.Key] = true
+		whys[[2]string{mb.Standing, mb.Reason}] = true
 		h.Members = append(h.Members, mb)
 	}
 	if h.Cases == 0 && exist > 0 && len(keys) == 1 {
 		for k := range keys {
 			h.Key = k
+		}
+	}
+	if h.Cases == 0 && len(whys) == 1 {
+		for w := range whys {
+			h.Standing, h.Reason = w[0], w[1]
 		}
 	}
 	switch {

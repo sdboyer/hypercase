@@ -321,6 +321,45 @@ func TestHighlightFails(t *testing.T) {
 	}
 }
 
+// An lfLexer adds a line feed before each rune of the private use area,
+// such as one that stands for a carriage return or a NUL, as a lexer of
+// embedded languages can add one before a block's end.
+type lfLexer struct{}
+
+func (lfLexer) Config() *chroma.Config {
+	return &chroma.Config{Name: "lf", Filenames: []string{"*.hclf"}}
+}
+func (lfLexer) Tokenise(_ *chroma.TokeniseOptions, text string) (chroma.Iterator, error) {
+	var b strings.Builder
+	for _, r := range text {
+		if r >= 0xE000 && r <= 0xF8FF {
+			b.WriteByte('\n')
+		}
+		b.WriteRune(r)
+	}
+	return chroma.Literator(chroma.Token{Type: chroma.Text, Value: b.String()}), nil
+}
+func (l lfLexer) SetRegistry(*chroma.LexerRegistry) chroma.Lexer { return l }
+func (l lfLexer) SetAnalyser(func(string) float32) chroma.Lexer  { return l }
+func (lfLexer) AnalyseText(string) float32                       { return 0 }
+
+var _ = lexers.Register(lfLexer{})
+
+// TestHighlightAddedLineFeed: a line feed a lexer adds before a lone
+// carriage return or a NUL is dropped, as one it adds anywhere else is.
+func TestHighlightAddedLineFeed(t *testing.T) {
+	for _, tt := range []struct{ data, want string }{{"a\rb", "a␍b"}, {"a\x00b", "a␀b"}} {
+		got, err := Highlight("in/a.hclf", tt.data)
+		if err != nil {
+			t.Errorf("%q: %v", tt.data, err)
+			continue
+		}
+		if text, _ := shown(got); text != tt.want {
+			t.Errorf("%q shows as %q, want %q", tt.data, text, tt.want)
+		}
+	}
+}
+
 // TestHighlightWhere: where tokens differ from a file, the error names
 // the byte of the file, which a carriage return of a CRLF, which the lexer
 // doesn't read, and the runes that stand in for a carriage return or a
@@ -332,6 +371,8 @@ func TestHighlightWhere(t *testing.T) {
 		{"in/a.hcdrop", "\r\n\r\n", "end at byte 2 of the file's 4"},
 		{"in/a.hcswap", "a\r", "differ from the file at byte 1"},
 		{"in/a.hcswap", "a\x00", "differ from the file at byte 1"},
+		{"in/a.hcswap", "\r\na\r", "differ from the file at byte 3"},
+		{"in/a.hcswap", "\x00a\r", "differ from the file at byte 2"},
 	} {
 		if _, err := Highlight(tt.name, tt.data); err == nil || !strings.Contains(err.Error(), tt.want) {
 			t.Errorf("%s of %q: %v, want an error whose tokens %s", tt.name, tt.data, err, tt.want)

@@ -405,12 +405,13 @@ func TestNewMatrixHypercases(t *testing.T) {
 				{Standing: StandDeclined, Reason: "the sheet has no cells", Key: mergeKey(StandDeclined, "the sheet has no cells", emptyA)},
 				{Standing: StandDeclined, Reason: "the sheet has no cells", Key: mergeKey(StandDeclined, "the sheet has no cells", emptyA)},
 				{Standing: StandMissing, Key: mergeKey(StandMissing, emptyA)}},
-			Key: mergeKey(StandCut, "parse", emptyA)}},
+			Standing: StandCut, Reason: "parse", Key: mergeKey(StandCut, "parse", emptyA)}},
 		{pricesA, "format", Hypercase{Test: "format", Unreached: NotRun, Paths: []Path{}, Members: unreached(NotRun, "csv", 1), Key: mergeKey(StandUnreached, NotRun, "csv")}},
 		{pricesA, "count", Hypercase{Test: "count", Unreached: ByType, Paths: []Path{}, Members: unreached(ByType, "CSV", 1), Key: mergeKey(StandUnreached, ByType, "CSV")}},
 		{wideA, "evaluate", Hypercase{Test: "evaluate", Paths: []Path{{Corpus: "grid", Lifts: []string{"gridparse"}}},
-			Members: []Member{{Standing: StandNoOutcome, Reason: "evaluate should run on wide (#4)", Key: mergeKey(StandNoOutcome, "evaluate should run on wide (#4)", wideA)}},
-			Key:     mergeKey(StandNoOutcome, "evaluate should run on wide (#4)", wideA)}},
+			Members:  []Member{{Standing: StandNoOutcome, Reason: "evaluate should run on wide (#4)", Key: mergeKey(StandNoOutcome, "evaluate should run on wide (#4)", wideA)}},
+			Standing: StandNoOutcome, Reason: "evaluate should run on wide (#4)",
+			Key: mergeKey(StandNoOutcome, "evaluate should run on wide (#4)", wideA)}},
 	} {
 		if got := hypercase(t, m, tt.archive, tt.test); !reflect.DeepEqual(got, tt.want) {
 			t.Errorf("%s × %s:\n got %+v\nwant %+v", tt.archive, tt.test, got, tt.want)
@@ -875,6 +876,26 @@ func TestComparePartialFormat(t *testing.T) {
 	}
 }
 
+// TestCompareMissingDeclined: where both revisions record declines, a
+// perturbation missing at the base that declined the base at the head
+// changed standing.
+func TestCompareMissingDeclined(t *testing.T) {
+	base := sheets()
+	for i := range base.Archives {
+		base.Archives[i].Sections = slices.DeleteFunc(base.Archives[i].Sections, func(s Section) bool { return strings.HasSuffix(s.Name, "/declined") })
+	}
+	ch := Compare(base, sheets())
+	found := false
+	for _, h := range ch.Hypercases {
+		for _, m := range h.Members {
+			found = found || m.From == StandMissing && m.To == StandDeclined
+		}
+	}
+	if !found {
+		t.Errorf("declined sections added at format 10 change %+v, want a perturbation missing at the base and declined at the head", ch.Hypercases)
+	}
+}
+
 // TestNewMatrixMixedPaths: where one test of a column group records no
 // paths, as a registry before format 7 doesn't, and runs over a row
 // group's corpus, the group's paths from it aren't known, whatever the
@@ -931,8 +952,16 @@ func TestNewMatrixStrayGap(t *testing.T) {
 	sheet.Columns = append(sheet.Columns, "evalute")
 	sheet.Rows[0].Cells = append(sheet.Rows[0].Cells, Cell{Column: "evalute", Gap: Text{{Text: "a mistyped test"}}, Codes: []string{}, Expected: []string{}, Files: []string{}, Product: []string{}})
 	mx = NewMatrix(model)
-	if h := hypercase(t, mx, divideA, "evalute"); h.Unreached != "" || h.Members[0].Standing != StandNoOutcome {
-		t.Errorf("divide × evalute: %+v, want reached, its base with no outcome", h)
+	// It runs over no corpus, so it has no path from one, known or not.
+	if h := hypercase(t, mx, divideA, "evalute"); h.Unreached != "" || h.Members[0].Standing != StandNoOutcome || h.Paths == nil || len(h.Paths) != 0 {
+		t.Errorf("divide × evalute: %+v, want reached, its base with no outcome, and no path", h)
+	}
+	gi := slices.IndexFunc(mx.Columns, func(g ColumnGroup) bool {
+		return slices.ContainsFunc(g.Tests, func(t Test) bool { return t.Name == "evalute" })
+	})
+	ri := slices.IndexFunc(mx.Rows, func(g RowGroup) bool { return g.Type == "Sheet" })
+	if r := mx.Rows[ri].Reach[gi]; r.Paths == nil || len(r.Paths) != 0 {
+		t.Errorf("the Sheet group's reach of evalute's group: %+v, want no path", r)
 	}
 	for _, a := range []string{loopA, emptyA} {
 		if h := hypercase(t, mx, a, "evalute"); h.Unreached != NotRun {
@@ -959,23 +988,41 @@ func TestNewMatrixOpens(t *testing.T) {
 		if c.Column == "resolve" {
 			sheet.Rows[1].Cells[i].Files = []string{"stray.txt"}
 		}
+		if c.Column == "format" {
+			sheet.Rows[1].Cells[i].Product = []string{"graph.txt"}
+		}
+	}
+	for i, c := range sheet.Rows[2].Cells {
+		if c.Column == "format" {
+			sheet.Rows[2].Cells[i].State, sheet.Rows[2].Cells[i].Detail = "skipped", "no formulas"
+		}
+	}
+	for i, c := range sheet.Rows[4].Cells {
+		if c.Column == "evaluate" {
+			sheet.Rows[4].Cells[i].Gap = Text{{Text: "evaluate should see the empty sheet (#9)"}}
+		}
 	}
 	mx := NewMatrix(model)
 	for _, tt := range []struct {
 		test  string
 		i     int
 		opens bool
-	}{{"format", 0, true}, {"format", 1, false}, {"format", 2, true}, {"evaluate", 1, true}, {"resolve", 1, true}, {"calc", 0, true}} {
+	}{{"format", 0, true}, {"format", 1, true}, {"format", 2, true}, {"evaluate", 1, true}, {"resolve", 1, true}, {"calc", 0, true}} {
 		m := hypercase(t, mx, divideA, tt.test).Members[tt.i]
 		if m.Opens != tt.opens || (m.Opens && m.Key != "") || (!m.Opens && m.Key == "") {
 			t.Errorf("divide × %s, variant %d: %+v, want opens %v, with a key only where it doesn't", tt.test, tt.i, m, tt.opens)
 		}
 	}
-	for _, a := range []string{loopA, emptyA} {
-		m := hypercase(t, mx, a, "evaluate").Members[0]
-		if m.Standing != StandCut || m.Opens || m.Key == "" {
-			t.Errorf("%s × evaluate's base: %+v, want cut, with a key", a, m)
-		}
+	if m := hypercase(t, mx, loopA, "evaluate").Members[0]; m.Standing != StandCut || m.Opens || m.Key == "" {
+		t.Errorf("loop × evaluate's base: %+v, want cut, with a key", m)
+	}
+	// A hypercase of no case whose variants a page opens has no key, and
+	// the standing they share, if they share one.
+	if h := hypercase(t, mx, emptyA, "evaluate"); !h.Members[0].Opens || h.Key != "" || h.Standing != StandCut || h.Reason != "parse" {
+		t.Errorf("empty × evaluate, its base cut at parse with a gaps line: %+v, want no key, and cut at parse", h)
+	}
+	if h := hypercase(t, mx, divideA, "format"); h.Cases != 0 || h.Key != "" || h.Standing != "" || h.Reason != "" {
+		t.Errorf("divide × format, of two variants skipped and one cut: %+v, want no case, no key, and no standing", h)
 	}
 }
 
