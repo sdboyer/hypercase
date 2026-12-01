@@ -359,8 +359,8 @@
   // them one. A hypercase shows its paths under its input where it opens
   // its paths and not its variants, and under each variant where it opens
   // both; it folds over the other's rows. One that shows its paths under
-  // its input, whose total the variants' rows below them don't touch,
-  // shows those rows as one empty cell, so its total doesn't show twice.
+  // its input shows the variants' rows below them as one empty cell,
+  // whatever its cells merge with, so its total shows once.
   // sub marks a total of an axis whose rows or columns show the
   // hypercase's members.
   function cellFor(row, col) {
@@ -378,12 +378,7 @@
     }
     const k = (col.total || col.tv !== null) && !ax.t ? { g: col.g, test: col.test, tv: null } : col;
     const c = cellAt(r, k);
-    // Only a cell whose key its last path row under the input shares, as an
-    // unreached one's, merges with the input's rows above.
-    if (away) {
-      const last = cellAt({ kind: 'path', g: row.g, input, v: null, p: pathExtent(row.g) - 1, np: pathExtent(row.g) }, k);
-      if (!c.key || c.key !== last.key) return { kind: 'away', h: c.h, key: ['away', input.archive, col.test, k.tv, !!k.total].join('\u0000'), sub: false };
-    }
+    if (away) return { kind: 'away', h: c.h, key: ['away', input.archive, col.test, k.tv, !!k.total].join('\u0000'), sub: false };
     if (!c.key) c.key = ['fold', input.archive, col.test, r.kind, r.v, r.p, k.tv, !!k.total].join('\u0000');
     c.sub = (k === col && col.total && ax.t) || (r === row && ((row.kind === 'input' && ((row.vOpen && ax.v) || (row.pOnly && ax.p && !ax.v))) || (row.kind === 'variant' && row.total && ax.p)));
     return c;
@@ -1136,18 +1131,22 @@
     // axis a header opens for every hypercase is none a click toggles.
     const byHeader = (a, test) => a === 't' ? S.to.has(test) : (a === 'v' ? S.vo : S.po).has(archive);
     const hs = axesOf(r.input, r.g, cols).map(x => ({ test: x.test, want: x.axes.filter(([a, n]) => (S.click === 'all' ? n >= 1 : n > 1) && !byHeader(a, x.test)).map(([a]) => a) }));
-    // Where the switch picks no axis, a click closes the axes a click under
-    // another switch opened, where one shows that no header opens.
-    if (!hs.some(x => x.want.length) && hs.some(x => [...(S.ho.get(hkey(archive, x.test)) || '')].some(a => !byHeader(a, x.test)))) return () => { for (const x of hs) S.ho.delete(hkey(archive, x.test)); render(); };
+    // For a hypercase the switch picks no axis of, a click closes the axes
+    // a click under another switch opened, where one shows that no header
+    // opens.
+    const stray = hs.filter(x => !x.want.length && [...(S.ho.get(hkey(archive, x.test)) || '')].some(a => !byHeader(a, x.test)));
+    const unstray = () => { for (const x of stray) S.ho.delete(hkey(archive, x.test)); };
+    if (!hs.some(x => x.want.length) && stray.length) return () => { unstray(); render(); };
     // With no axis to expand, a hypercase that changed lists its members,
     // as the third switch does, to show the changes, and one that didn't
     // opens its one member's cell, where the panel shows it.
     if (!hs.some(x => x.want.length) && c.change) return () => openPop(['drill', archive, ...names], cellElement(r, col));
     if (!hs.some(x => x.want.length)) return open === 1 ? openOnly : null;
     return () => {
-      // It toggles the clicks of the hypercases it picks axes of alone: it
-      // opens those axes, or, where they are all open, closes every axis a
-      // click opened for them, as under another switch.
+      // It toggles the clicks of the hypercases it picks axes of: it opens
+      // those axes, or, where they are all open, closes every axis a click
+      // opened for them, as under another switch. It closes the others' as
+      // above.
       const picked = hs.filter(x => x.want.length);
       const shut = picked.every(x => x.want.every(a => (S.ho.get(hkey(archive, x.test)) || '').includes(a)));
       for (const x of picked) {
@@ -1156,6 +1155,7 @@
         for (const a of x.want) if (!o.includes(a)) o += a;
         if (shut) S.ho.delete(k); else S.ho.set(k, o);
       }
+      unstray();
       render();
     };
   }
