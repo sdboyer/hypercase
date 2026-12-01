@@ -297,7 +297,7 @@ func memberChange(variant, test string, b, h side) (MemberChange, bool) {
 		// which is still a file of the cell, so its bytes are compared.
 		bin, bok := b.all[brow.Archive][brow.Prefix+"out/"+test+"/inputs"]
 		hin, hok := h.all[hrow.Archive][hrow.Prefix+"out/"+test+"/inputs"]
-		mc.Inputs = bok != hok || bin.Data != hin.Data
+		mc.Inputs = bok != hok || bin.Data != hin.Data || bin.Base64 != hin.Base64
 	}
 	// A perturbation with no recorded decline may have declined the base,
 	// so against it, every standing of a perturbation that made no variant

@@ -1005,6 +1005,26 @@ func TestCompareNotRunInputs(t *testing.T) {
 	}
 }
 
+// TestCompareInputsBase64: an inputs file whose bytes aren't UTF-8, which
+// the model holds as their base64, isn't the same as one whose text reads
+// as that base64.
+func TestCompareInputsBase64(t *testing.T) {
+	base, head := sheets(), sheets()
+	base.Archives[0].Sections = append(base.Archives[0].Sections, Section{Name: "out/calc/inputs", Data: "AAEC"})
+	head.Archives[0].Sections = append(head.Archives[0].Sections, Section{Name: "out/calc/inputs", Data: "AAEC", Base64: true})
+	var got *MemberChange
+	for _, h := range Compare(base, head).Hypercases {
+		for _, m := range h.Members {
+			if h.Archive == divideA && h.Test == "calc" && m.Case == "sheet/divide" {
+				got = &m
+			}
+		}
+	}
+	if got == nil || !got.Inputs {
+		t.Errorf("divide × calc's inputs file, text at the base and bytes at the head: %+v, want its inputs file changed", got)
+	}
+}
+
 // TestNewMatrixMixedPaths: where one test of a column group records no
 // paths, as a registry before format 7 doesn't, and runs over a row
 // group's corpus, the group's paths from it aren't known, whatever the
