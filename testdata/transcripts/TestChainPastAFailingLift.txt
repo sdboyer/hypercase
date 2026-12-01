@@ -56,11 +56,11 @@ error.txt
 -- out/unpack/outcome --
 rejected
 $ go test  # chain-past
-    export/stuck: lifting stopped at unpack: testdata/export/stuck.txtar, out/repack/outcome, records the outcome of the lift repack, on evaluate's path, as "stopped unpack".
-    export/stuck: lifting stopped at unpack: testdata/export/stuck.txtar, out/repack/outcome, records the outcome of the lift repack, on list's path, as "stopped unpack".
-    export/stuck: lifting stopped at unpack: testdata/export/stuck.txtar, out/repack/outcome, records the outcome of the lift repack, on parse's path, as "stopped unpack".
+    export/stuck: lifting stopped at repack, on evaluate's path, where testdata/export/stuck.txtar, out/repack/outcome, records the lift's outcome as "stopped unpack".
+    export/stuck: lifting stopped at repack, on list's path, where testdata/export/stuck.txtar, out/repack/outcome, records the lift's outcome as "stopped unpack".
+    export/stuck: lifting stopped at repack, on parse's path, where testdata/export/stuck.txtar, out/repack/outcome, records the lift's outcome as "stopped unpack".
     export/stuck: lifting stopped at unpack, on repack's path, where the lift failed on the case, and testdata/export/stuck.txtar, out/unpack/error.txt, records its error.
-    export/stuck: lifting stopped at unpack: testdata/export/stuck.txtar, out/repack/outcome, records the outcome of the lift repack, on resolve's path, as "stopped unpack".
+    export/stuck: lifting stopped at repack, on resolve's path, where testdata/export/stuck.txtar, out/repack/outcome, records the lift's outcome as "stopped unpack".
     what ran, in order:
         parse ran on packed
         resolve ran on packed
@@ -110,11 +110,11 @@ $ go test  # chain-past
         - accepted
         + rejected
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
-    export/stuck: lifting stopped at unpack: testdata/export/stuck.txtar, out/repack/outcome, records the outcome of the lift repack, on evaluate's path, as "stopped unpack".
-    export/stuck: lifting stopped at unpack: testdata/export/stuck.txtar, out/repack/outcome, records the outcome of the lift repack, on list's path, as "stopped unpack".
-    export/stuck: lifting stopped at unpack: testdata/export/stuck.txtar, out/repack/outcome, records the outcome of the lift repack, on parse's path, as "stopped unpack".
+    export/stuck: lifting stopped at repack, on evaluate's path, where testdata/export/stuck.txtar, out/repack/outcome, records the lift's outcome as "stopped unpack".
+    export/stuck: lifting stopped at repack, on list's path, where testdata/export/stuck.txtar, out/repack/outcome, records the lift's outcome as "stopped unpack".
+    export/stuck: lifting stopped at repack, on parse's path, where testdata/export/stuck.txtar, out/repack/outcome, records the lift's outcome as "stopped unpack".
     export/stuck: lifting stopped at unpack, on repack's path, where the lift failed on the case, and testdata/export/stuck.txtar, out/unpack/error.txt, records its error.
-    export/stuck: lifting stopped at unpack: testdata/export/stuck.txtar, out/repack/outcome, records the outcome of the lift repack, on resolve's path, as "stopped unpack".
+    export/stuck: lifting stopped at repack, on resolve's path, where testdata/export/stuck.txtar, out/repack/outcome, records the lift's outcome as "stopped unpack".
     what ran, in order:
         parse ran on packed
         resolve ran on packed

@@ -1236,8 +1236,6 @@ func (r *runner) stopped(t *testing.T, c *aCase, header string, col *column, b *
 	switch {
 	case b.missing:
 		t.Skipf("%s: lifting stopped at %s, on %s's path, where %s holds no %s, the lift's outcome, which the cells past it read in a normal run.", c.name, b.lift.name, col.name, r.rel(c.path), b.outcome)
-	case b.outcome != "" && b.failed != b.lift.name:
-		t.Skipf("%s: lifting stopped at %s: %s, %s, records the outcome of the lift %s, on %s's path, as %q.", c.name, b.failed, r.rel(c.path), b.outcome, b.lift.name, col.name, b.committed)
 	case b.outcome != "":
 		t.Skipf("%s: lifting stopped at %s, on %s's path, where %s, %s, records the lift's outcome as %q.", c.name, b.lift.name, col.name, r.rel(c.path), b.outcome, b.committed)
 	case c.state.runs[b.lift].out.noProduct:
@@ -1248,12 +1246,9 @@ func (r *runner) stopped(t *testing.T, c *aCase, header string, col *column, b *
 }
 
 // why says, in a message about a cell, where lifting stopped before it,
-// and why. Where a bytes lift's committed outcome says lifting stopped at
-// a lift before it, lifting stopped there, as that outcome records.
+// and why.
 func (b *stoppage) why(col *column) string {
 	switch {
-	case b.outcome != "" && b.failed != b.lift.name:
-		return fmt.Sprintf("lifting stopped at %s: the lift %s, on %s's path, has the committed outcome %q, in %s", b.failed, b.lift.name, col.name, b.committed, b.outcome)
 	case b.missing:
 		return fmt.Sprintf("lifting stopped at %s, on %s's path, where the lift has no committed outcome, %s, which a normal run reads", b.lift.name, col.name, b.outcome)
 	case b.outcome != "":

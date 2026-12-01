@@ -65,6 +65,7 @@ func TestArchiveForm(t *testing.T) {
 		{"empty", head + "-- out/calc/outcome --\n-- out/calc/stdout.txt --\n1\n", "out/calc/outcome: an outcome is one line, ending with a newline"},
 		{"two lines", head + "-- out/calc/outcome --\naccepted\naccepted\n", "out/calc/outcome: an outcome is one line, ending with a newline"},
 		{"no state", head + "-- out/calc/outcome --\nfine\n", `out/calc/outcome: an outcome starts with its state, one of accepted, rejected, panicked, stopped, skipped, not "fine"`},
+		{"the word blocked, which no outcome states", head + "-- out/calc/outcome --\nblocked parse\n", `out/calc/outcome: an outcome starts with its state, one of accepted, rejected, panicked, stopped, skipped, not "blocked"`},
 		{"panicked with detail", head + "-- out/calc/outcome --\npanicked boom\n", "out/calc/outcome: panicked stands alone"},
 		{"stopped at nothing", head + "-- out/calc/outcome --\nstopped\n", "out/calc/outcome: stopped is followed by the lift where lifting stopped"},
 		{"skipped for no reason", head + "-- out/calc/outcome --\nskipped\n", "out/calc/outcome: skipped is followed by the probe's reason"},
