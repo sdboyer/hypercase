@@ -118,9 +118,9 @@ type claims struct {
 	// that the update reaches.
 	Reruns string `json:"reruns,omitempty"`
 	// Reads names the last bytes lift on the cell's path, whose outcome
-	// and product this run reads from the archive, where the update blocks
-	// the cell by a lift before every bytes lift there, so it reaches none
-	// of them, and stages no variant.
+	// and product this run reads from the archive, where, in the update,
+	// lifting stops at a lift before every bytes lift there, so it reaches
+	// none of them, and stages no variant.
 	Reads string `json:"reads,omitempty"`
 	// Unwritten names the bytes lift on the cell's path whose cell the
 	// update writes nothing for, as a problem of the cell keeps it from
@@ -289,14 +289,14 @@ func (st *staging) close(n note) (string, claims) {
 	case st.otherwise:
 		c = st.tail(n)
 		c.claims.Does, c.claims.Another = fateWords(st.f), st.f.runs() && st.ran
-		if b := st.f.block; b != nil && b.broken {
+		if b := st.f.stop; b != nil && b.broken {
 			c.claims.Unwritten = b.lift.name
 		}
 		if st.reran != nil {
 			c.claims.Reruns = st.reran.name
 		} else if st.c.state.made == nil {
-			// The update reaches no bytes lift on the cell's path, so a lift
-			// before them all blocks the cell there, and this run differs
+			// The update reaches no bytes lift on the cell's path, so lifting
+			// stops there at a lift before them all, and this run differs
 			// from it by reading the last one's outcome and product.
 			c.claims.Reads = st.last.name
 		}
@@ -315,13 +315,13 @@ func (st *staging) close(n note) (string, claims) {
 func (st *staging) tail(n note) closing {
 	u := st.r.updateCmd()
 	f := st.f
-	if f.block != nil && f.block.broken {
+	if f.stop != nil && f.stop.broken {
 		// The update writes nothing for the cell, past the lift whose cell
 		// it writes nothing for: what is left to do is that cell's.
 		if n.kind == aboutOrphan || n.kind == aboutProductOrphan {
-			return closing{advice: fmt.Sprintf("Fix what %s's cell reports, and delete nothing by hand before %s has run.", f.block.lift.name, u)}
+			return closing{advice: fmt.Sprintf("Fix what %s's cell reports, and delete nothing by hand before %s has run.", f.stop.lift.name, u)}
 		}
-		return closing{advice: fmt.Sprintf("Fix what %s's cell reports.", f.block.lift.name)}
+		return closing{advice: fmt.Sprintf("Fix what %s's cell reports.", f.stop.lift.name)}
 	}
 	switch n.kind {
 	case aboutOutcome:
@@ -363,14 +363,14 @@ func (st *staging) tail(n note) closing {
 		case f.runs():
 			return closing{advice: "Delete nothing by hand before it has run."}
 		}
-		// A lift's column has no probe, so the update blocks the lift, and
-		// replaces its product with none.
+		// A lift's column has no probe, so lifting stops before the lift in
+		// the update, which replaces its product with none.
 		return closing{claims: claims{Removes: n.file}}
 	case aboutGap:
 		switch {
 		case f.skip != "":
 			return closing{advice: "Remove the line, or fix the probe."}
-		case f.block != nil:
+		case f.stop != nil:
 			return closing{advice: fmt.Sprintf("Remove the line, or fix the lift or %s.", st.c.inputsAt())}
 		}
 	}
@@ -389,14 +389,14 @@ func (st *staging) faultWrites() claims {
 	return cl
 }
 
-// writesOutcome is what the update writes for a cell it skips or blocks
-// otherwise than this run: that outcome. tail gives the closing past a
-// lift whose cell the update writes nothing for.
+// writesOutcome is what the update writes for a cell it skips, or before
+// which lifting stops, otherwise than this run: that outcome. tail gives
+// the closing past a lift whose cell the update writes nothing for.
 func (st *staging) writesOutcome() claims {
 	if st.f.skip != "" {
 		return st.writes(archive.Outcome{State: archive.Skipped, Detail: st.f.skip})
 	}
-	return st.writes(archive.Outcome{State: archive.Blocked, Detail: st.f.block.failed})
+	return st.writes(archive.Outcome{State: archive.Stopped, Detail: st.f.stop.failed})
 }
 
 // writes claims the update writes the outcome o for the cell, and whether
@@ -593,17 +593,17 @@ func (st *staging) does(cl claims) string {
 			panic(fmt.Sprintf("hypercase: an update that writes nothing for a cell past the lift %s, whose claims say it reruns %q, and writes nothing for the cell of %q", detail, cl.Reruns, cl.Unwritten))
 		}
 		return fmt.Sprintf("%s writes nothing for %s: %s, and it writes nothing for the cell of the lift %s, on %s's path.", u, col, how, detail, col)
-	case fateBlocked:
-		// The update runs every lift on the cell's path, so a lift that
-		// blocks the cell there failed on the case. One that fails before
+	case fateStopped:
+		// The update runs every lift on the cell's path, so the lift where
+		// lifting stops there failed on the case. One that fails before
 		// every bytes lift on the path, with no variant, leaves the update
 		// nothing it stages otherwise than this run: what differs is the
 		// outcome and product of the last one, which this run reads from
 		// the archive, as Reads names it.
 		if cl.Reads != "" {
-			return fmt.Sprintf("%s blocks %s: the lift %s, on %s's path, failed on the case, before %s, whose outcome and product a normal run reads from the archive.", u, col, detail, col, cl.Reads)
+			return fmt.Sprintf("%s doesn't run %s: lifting stopped at %s, on %s's path, where the lift failed on the case, before %s, whose outcome and product a normal run reads from the archive.", u, col, detail, col, cl.Reads)
 		}
-		return fmt.Sprintf("%s blocks %s: %s, and the lift %s, on %s's path, failed on the case.", u, col, how, detail, col)
+		return fmt.Sprintf("%s doesn't run %s: %s, and lifting stopped at %s, on %s's path, where the lift failed on the case.", u, col, how, detail, col)
 	}
 	panic(fmt.Sprintf("hypercase: no words for what an update does with a cell, %q", cl.Does))
 }
@@ -611,24 +611,24 @@ func (st *staging) does(cl claims) string {
 // The first word of each kind of fate, as fateWords words it.
 const (
 	fateRuns     = "runs"
-	fateBlocked  = "blocked"
+	fateStopped  = "stopped"
 	fateBroken   = "broken"
 	fateSkipped  = "skipped"
 	fatePanicked = "panicked"
 	fateFault    = "fault"
 )
 
-// fateWords words a fate: runs, blocked <lift>, broken <lift>, skipped
+// fateWords words a fate: runs, stopped <lift>, broken <lift>, skipped
 // <why>, panicked <fault> or fault <fault>. It panics on a fate its words
 // don't hold whole, one whose fields no one kind of fate gives.
 func fateWords(f updateFate) string {
 	var words string
 	var whole updateFate
 	switch {
-	case f.block != nil && f.block.broken:
-		words, whole = fateBroken+" "+f.block.lift.name, updateFate{block: f.block}
-	case f.block != nil:
-		words, whole = fateBlocked+" "+f.block.failed, updateFate{block: f.block}
+	case f.stop != nil && f.stop.broken:
+		words, whole = fateBroken+" "+f.stop.lift.name, updateFate{stop: f.stop}
+	case f.stop != nil:
+		words, whole = fateStopped+" "+f.stop.failed, updateFate{stop: f.stop}
 	case f.skip != "":
 		words, whole = fateSkipped+" "+f.skip, updateFate{skip: f.skip}
 	case f.panicked:

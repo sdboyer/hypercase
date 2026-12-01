@@ -488,10 +488,10 @@
     else if (cell.unmet || cell.state === 'panicked') mark = 'unmet';
     else if (cell.state === 'unknown' || !declared(cell.column)) mark = 'unknown';
     const codes = (cell.codes || []).join(' ');
-    // The detail of an outcome that says blocked is a lift's name; any
+    // The detail of an outcome that says stopped is a lift's name; any
     // other's is the project's prose, which a matrix cell shortens.
     let detail = '';
-    if (cell.detail && cell.state === 'blocked') detail = ' ' + nm(cell.detail);
+    if (cell.detail && cell.state === 'stopped') detail = ' ' + nm(cell.detail);
     else if (cell.detail) detail = short ? ` <span class="det prose" title="${esc(cell.detail)}">${esc(cell.detail)}</span>` : ' ' + prose(esc(cell.detail));
     return { mark, html: `<span class="dot"></span>${fw(SHORT[cell.state] || cell.state, 's-' + cell.state)}${codes ? ' ' + nm(codes) : ''}${detail}` };
   }
@@ -928,7 +928,7 @@
     const b = caseBody(cell, false, ran);
     let expectation;
     if (cell.state === 'skipped' && !ran) expectation = fw('n/a', '', 'the test’s probe skipped it, so it is n/a, and not counted');
-    else if (cell.state === 'blocked') expectation = `${fw('stopped at')} ${nm(cell.detail)}`;
+    else if (cell.state === 'stopped') expectation = `${fw('stopped at')} ${nm(cell.detail)}`;
     else if (!declared(test)) expectation = fw('none', '', 'no registry alone declares the test');
     else if (cell.expected.length) expectation = `${fw('expected to err', '', `it states ${cell.expected.join(', ')}, which ${test} rejects`)} ${cell.expected.map(nm).join(', ')}`;
     else expectation = fw('expected to pass');
@@ -964,7 +964,7 @@
       return m ? `<div class="from">${fw('comes from')} ${lines(m)}</div>` : '';
     };
     if (!ran) {
-      const kept = cell.state === 'blocked' && cell.gap ? cell.product : [];
+      const kept = cell.state === 'stopped' && cell.gap ? cell.product : [];
       const failed = cell.product.filter(x => !kept.includes(x));
       if (cell.files.length || failed.length) {
         html += `<h4>${fw('files left beside it')} ${fw('run fails each', 'bad', 'the test didn’t run, so the run fails each')}</h4>` +

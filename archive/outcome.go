@@ -17,13 +17,13 @@ const (
 	Accepted = "accepted"
 	Rejected = "rejected"
 	Panicked = "panicked"
-	Blocked  = "blocked"
+	Stopped  = "stopped"
 	Skipped  = "skipped"
 )
 
 // States are the states an outcome may have, in the order a reader meets
 // them.
-var States = []string{Accepted, Rejected, Panicked, Blocked, Skipped}
+var States = []string{Accepted, Rejected, Panicked, Stopped, Skipped}
 
 // An Outcome is the code's verdict on a cell's case, as its outcome file
 // holds it.
@@ -34,9 +34,9 @@ type Outcome struct {
 	// Every other state has none.
 	Codes []string
 	// Detail is what follows the state: a classifier's detail, for an
-	// accepted or a rejected cell; the lift that failed, for a blocked
-	// one; the probe's reason, for a skipped one. A panicked cell has
-	// none.
+	// accepted or a rejected cell; the lift where lifting stopped, for a
+	// stopped one; the probe's reason, for a skipped one. A panicked cell
+	// has none.
 	Detail string
 }
 
@@ -50,7 +50,7 @@ type Outcome struct {
 //	rejected <code>; <detail>
 //	rejected; <detail>
 //	panicked
-//	blocked <lift>
+//	stopped <lift>
 //	skipped <reason>
 func (o Outcome) Format() []byte {
 	var b strings.Builder
@@ -96,10 +96,10 @@ func (o Outcome) Check() error {
 	switch {
 	case o.State == Panicked && o.Detail != "":
 		return errors.New("panicked stands alone")
-	case o.State == Blocked && o.Detail == "":
-		return errors.New("blocked is followed by the lift that failed")
-	case o.State == Blocked && !ValidName(o.Detail):
-		return fmt.Errorf("blocked is followed by the lift that failed, and %q is no lift's name", o.Detail)
+	case o.State == Stopped && o.Detail == "":
+		return errors.New("stopped is followed by the lift where lifting stopped")
+	case o.State == Stopped && !ValidName(o.Detail):
+		return fmt.Errorf("stopped is followed by the lift where lifting stopped, and %q is no lift's name", o.Detail)
 	case o.State == Skipped && o.Detail == "":
 		return errors.New("skipped is followed by the probe's reason")
 	}

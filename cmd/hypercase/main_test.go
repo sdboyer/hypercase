@@ -99,7 +99,7 @@ func mapped(data string) string {
 			switch file {
 			case archive.OutcomeFile:
 				o, err := archive.ParseOutcome(s.Data)
-				c.ran = err == nil && o.State != archive.Skipped && o.State != archive.Blocked
+				c.ran = err == nil && o.State != archive.Skipped && o.State != archive.Stopped
 			case revmap.Name:
 				c.has = true
 			default:

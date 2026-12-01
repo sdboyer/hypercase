@@ -756,7 +756,7 @@ func newHypercase(g graph, corpus Corpus, in Input, vrows []*Row, test string, c
 		case !ok || !cell.Present:
 			gap := plainText(cell.Gap)
 			mb = Member{Standing: StandNoOutcome, Reason: gap, Key: mergeKey(StandNoOutcome, gap, in.Archive)}
-		case cell.State == "blocked":
+		case cell.State == "stopped":
 			mb = Member{Standing: StandStopped, Reason: cell.Detail, Key: mergeKey(StandStopped, cell.Detail, in.Archive)}
 			if len(cell.Gap) > 0 || len(cell.Files) > 0 || len(cell.Product) > 0 {
 				mb.Key, mb.Opens = "", true

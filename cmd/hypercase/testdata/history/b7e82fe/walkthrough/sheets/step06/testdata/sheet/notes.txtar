@@ -11,13 +11,13 @@ notes: not a cell name
 -- out/calc/outcome --
 rejected
 -- out/evaluate/outcome --
-blocked parse
+stopped parse
 -- out/format/outcome --
-blocked parse
+stopped parse
 -- out/parse/error.txt --
 notes: not a cell name
   sheet/notes
 -- out/parse/outcome --
 rejected
 -- out/resolve/outcome --
-blocked parse
+stopped parse

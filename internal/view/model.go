@@ -244,7 +244,7 @@ type Classifier struct {
 const (
 	// Possible is a state the registries say a cell can reach: accepted
 	// and panicked always; rejected for a column that declares error.txt;
-	// blocked by each lift on its paths; skipped for a suite whose registry
+	// stopped at each lift on its paths; skipped for a suite whose registry
 	// records a probe.
 	Possible = "possible"
 	// Unrecorded is a state the registries don't say whether a cell can
@@ -257,7 +257,7 @@ const (
 	Reached = "reached"
 	// Unpredicted is a state some cell reaches though the registries say
 	// none can: rejected with no error.txt declared, rejected with codes
-	// where the project supplies none, blocked by a lift on none of its
+	// where the project supplies none, stopped at a lift on none of its
 	// paths, skipped in a lift's column or, from registry format 10, in a
 	// suite's whose registry records that it has no probe.
 	Unpredicted = "unpredicted"
@@ -267,7 +267,7 @@ const (
 type EndState struct {
 	// State is an outcome's state, or unknown for the cells of a revision
 	// from before outcome files. Codes are a rejected cell's codes, where
-	// the state is that set of codes', and Lift a blocked cell's lift. Each
+	// the state is that set of codes', and Lift a stopped cell's lift. Each
 	// cell reaches one end state.
 	State string   `json:"state"`
 	Codes []string `json:"codes,omitempty"`

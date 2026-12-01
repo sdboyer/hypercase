@@ -5,8 +5,8 @@ A1: not a number
 -- out/calc/outcome --
 accepted
 -- out/evaluate/outcome --
-blocked parse
+stopped parse
 -- out/format/outcome --
-blocked parse
+stopped parse
 -- out/resolve/outcome --
-blocked parse
+stopped parse

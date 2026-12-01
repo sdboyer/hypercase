@@ -18,9 +18,9 @@ error.txt
 -- out/calc/outcome --
 rejected S101
 -- out/evaluate/outcome --
-blocked parse
+stopped parse
 -- out/format/outcome --
-blocked parse
+stopped parse
 -- out/import/inputs --
 via/import/sheet/A1
   in/csv/wrapped.csv:1-1
@@ -37,4 +37,4 @@ error.txt
 -- out/parse/outcome --
 rejected S101
 -- out/resolve/outcome --
-blocked parse
+stopped parse

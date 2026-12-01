@@ -7,7 +7,7 @@ circular
 -- out/calc/outcome --
 accepted
 -- out/evaluate/outcome --
-blocked resolve
+stopped resolve
 -- out/evaluate/values.txt --
 evaluate 1
 -- out/format/inputs --

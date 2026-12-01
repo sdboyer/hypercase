@@ -9,8 +9,8 @@
   --accepted-fg: #1d5c25;
   --rejected: #fbe7d3;
   --rejected-fg: #8a4206;
-  --blocked: #ececea;
-  --blocked-fg: #55554f;
+  --stopped: #ececea;
+  --stopped-fg: #55554f;
   --skipped: #f3f3f8;
   --skipped-fg: #6a6a85;
   --panicked: #f8d4d4;
@@ -22,8 +22,8 @@
   --frozen: #9a6a0e;
   --unmet: #c42b2b;
   --hatch: #e9e8e3;
-  --stopped: #f1f0ec;
-  --declined: #f6f1e4;
+  --st-stopped: #f1f0ec;
+  --st-declined: #f6f1e4;
   --sub: #efeee8;
   --add: #1d6d34;
   --del: #a12222;
@@ -52,8 +52,8 @@
     --accepted-fg: #9ad7a2;
     --rejected: #3d2a17;
     --rejected-fg: #f1b77d;
-    --blocked: #2a2a28;
-    --blocked-fg: #b5b4ad;
+    --stopped: #2a2a28;
+    --stopped-fg: #b5b4ad;
     --skipped: #25253a;
     --skipped-fg: #b1b1d6;
     --panicked: #4a1c1c;
@@ -65,8 +65,8 @@
     --frozen: #e6ab3c;
     --unmet: #ff6b6b;
     --hatch: #262624;
-    --stopped: #222220;
-    --declined: #2a2618;
+    --st-stopped: #222220;
+    --st-declined: #2a2618;
     --sub: #24241f;
     --add: #7fd99a;
     --del: #ff9d9d;
@@ -92,7 +92,7 @@ body { margin: 0; background: var(--bg); color: var(--fg); font: 13px/1.4 system
 .fw.chg { background: var(--frozen-bg); color: var(--frozen-fg); }
 .fw.s-accepted { background: var(--accepted); color: var(--accepted-fg); }
 .fw.s-rejected { background: var(--rejected); color: var(--rejected-fg); }
-.fw.s-blocked { background: var(--blocked); color: var(--blocked-fg); }
+.fw.s-stopped { background: var(--stopped); color: var(--stopped-fg); }
 .fw.s-skipped { background: var(--skipped); color: var(--skipped-fg); }
 .fw.s-unknown { background: var(--unknown); color: var(--unknown-fg); }
 /* The project's names are monospace; its prose is set in a serif. */
@@ -191,9 +191,9 @@ table.hx td .prose { font-size: 12px; }
 table.hx td.u { background: repeating-linear-gradient(135deg, var(--hatch) 0 4px, transparent 4px 8px); color: var(--muted); font-size: 11px; text-align: center; white-space: normal; }
 table.hx td.u .whytext { display: inline-block; max-width: 240px; background: var(--bg); padding: 1px 6px; border-radius: 3px; }
 table.hx td.abs { color: var(--muted); white-space: normal; }
-table.hx td.st-stopped { background: var(--stopped); }
-table.hx td.st-declined { background: var(--declined); }
-table.hx td.st-nottaken { background: var(--stopped); color: var(--muted); }
+table.hx td.st-stopped { background: var(--st-stopped); }
+table.hx td.st-declined { background: var(--st-declined); }
+table.hx td.st-nottaken { background: var(--st-stopped); color: var(--muted); }
 table.hx td.gone { color: var(--muted); }
 /* A dimmed cell fades its body alone, so its outline, as a flash, a selection or the keyboard's focus draws it, keeps its contrast. */
 table.hx td.dim > .cb { opacity: .4; }

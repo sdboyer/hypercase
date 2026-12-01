@@ -73,7 +73,7 @@ $ go test ./b  # ladder-b
 PASS
 $ edit testdata/script/bad.txtar  # a case parse wrongly rejects
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # ladder-b
-    script/bad: outline is blocked: the lift parse failed on the case, and testdata/script/bad.txtar, out/parse/error.txt, records its error.
+    script/bad: lifting stopped at parse, on outline's path, where the lift failed on the case, and testdata/script/bad.txtar, out/parse/error.txt, records its error.
     what ran, in order:
         parse ran on bad
         parse ran on x
@@ -87,7 +87,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # ladder-b
             --- PASS: TestCorpus/script/x/outline
 PASS
 $ go test ./b  # ladder-b
-    script/bad: outline is blocked: the lift parse failed on the case, and testdata/script/bad.txtar, out/parse/error.txt, records its error.
+    script/bad: lifting stopped at parse, on outline's path, where the lift failed on the case, and testdata/script/bad.txtar, out/parse/error.txt, records its error.
     what ran, in order:
         parse ran on bad
         parse ran on x
@@ -142,13 +142,13 @@ FAIL
 [exit 1]
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder-a
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    script/bad: evaluate is blocked: the lift parse failed on the case, and testdata/script/bad.txtar, out/parse/error.txt, records its error.
+    script/bad: lifting stopped at parse, on evaluate's path, where the lift failed on the case, and testdata/script/bad.txtar, out/parse/error.txt, records its error.
     script/bad: parse rejects the script, and nothing says it should.
         parse: Parses the script, as its parse/ tree says.
         parse returned an error, but the case states no property parse rejects:
           A1: not a number
         Fix the code, or state the property on the case and in parse's Rejects.
-    script/bad: resolve is blocked: the lift parse failed on the case, and testdata/script/bad.txtar, out/parse/error.txt, records its error.
+    script/bad: lifting stopped at parse, on resolve's path, where the lift failed on the case, and testdata/script/bad.txtar, out/parse/error.txt, records its error.
     what ran, in order:
         parse ran on bad
         parse ran on x

@@ -171,9 +171,10 @@ func TestFormats(t *testing.T) {
 
 // history reads the files of one of hypercase's own commits that
 // testdata/history holds: the sheets toy's registries and archives, and
-// its go.mod, as the commit has them. 20e9646 is main before the format
-// that added outcome files, at format 4, and b7e82fe the merge that added
-// them, at format 5.
+// its go.mod, as the commit has them, but that each outcome of a cell
+// before which lifting stopped says stopped, the state's word now.
+// 20e9646 is main before the format that added outcome files, at format
+// 4, and b7e82fe the merge that added them, at format 5.
 func history(t *testing.T, commit string) map[string]string {
 	t.Helper()
 	fsys := os.DirFS(filepath.Join("testdata", "history", commit))
@@ -245,7 +246,7 @@ func TestOutcomeBoundary(t *testing.T) {
 	const divide = "walkthrough/sheets/step06/testdata/sheet/divide.txtar"
 	a, b := history(t, "20e9646"), history(t, "b7e82fe")
 	a[blank] = strings.Replace(a[blank], "-- out/calc/error.txt --\nA1: not a number", "-- out/calc/error.txt --\nA1 is not a number", 1)
-	a[blank] = strings.Replace(a[blank], "-- out/parse/error.txt --", "-- out/format/outcome --\nblocked parse\n-- out/parse/error.txt --", 1)
+	a[blank] = strings.Replace(a[blank], "-- out/parse/error.txt --", "-- out/format/outcome --\nstopped parse\n-- out/parse/error.txt --", 1)
 	a[divide] += "-- out/format/outcome --\nfine\n"
 	delete(a, "walkthrough/sheets/step06/testdata/sheet/notes.txtar")
 	delete(b, "walkthrough/sheets/step06/testdata/sheet/stray.txtar")
@@ -258,10 +259,10 @@ func TestOutcomeBoundary(t *testing.T) {
 		"    " + divide + ", out/format/outcome: the section is an outcome file, and registry format 4 predates outcome files, so the report leaves it out.\n"
 	want := problems + "appeared\n" +
 		"  sheet/notes calc: rejected\n    error.txt added\n" +
-		"  sheet/notes evaluate: blocked parse\n" +
-		"  sheet/notes format: blocked parse\n" +
+		"  sheet/notes evaluate: stopped parse\n" +
+		"  sheet/notes format: stopped parse\n" +
 		"  sheet/notes parse: rejected\n    error.txt added\n" +
-		"  sheet/notes resolve: blocked parse\n" +
+		"  sheet/notes resolve: stopped parse\n" +
 		"disappeared\n" +
 		"  sheet/stray calc: unknown\n    error.txt removed\n" +
 		"  sheet/stray evaluate: unknown\n" +
@@ -281,10 +282,10 @@ func TestOutcomeBoundary(t *testing.T) {
 		"  sheet/stray resolve: unknown\n" +
 		"disappeared\n" +
 		"  sheet/notes calc: rejected\n    error.txt removed\n" +
-		"  sheet/notes evaluate: blocked parse\n" +
-		"  sheet/notes format: blocked parse\n" +
+		"  sheet/notes evaluate: stopped parse\n" +
+		"  sheet/notes format: stopped parse\n" +
 		"  sheet/notes parse: rejected\n    error.txt removed\n" +
-		"  sheet/notes resolve: blocked parse\n" +
+		"  sheet/notes resolve: stopped parse\n" +
 		"bytes changed\n  sheet/blank calc: rejected -> unknown\n    error.txt changed\n"
 	if backward != want {
 		t.Errorf("from format 5 to 4, the report is:\n%s\nwant:\n%s", backward, want)

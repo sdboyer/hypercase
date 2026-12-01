@@ -13,9 +13,9 @@ error.txt
 -- out/calc/outcome --
 rejected
 -- out/evaluate/outcome --
-blocked parse
+stopped parse
 -- out/format/outcome --
-blocked parse
+stopped parse
 -- out/parse/error.txt --
 A1: unexpected "-"
   sheet/A1:1: -3
@@ -25,4 +25,4 @@ error.txt
 -- out/parse/outcome --
 rejected
 -- out/resolve/outcome --
-blocked parse
+stopped parse
