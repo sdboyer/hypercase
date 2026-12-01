@@ -764,7 +764,12 @@ func (s *snapshot) checkInputs(p string, ck cellKey, c *cellAt) {
 	dir := p + ", " + ck.c.prefix() + archive.Out + "/" + ck.column + "/"
 	switch {
 	case c.inputs == nil && s.runs(ck, c):
-		s.problem(dir, fmt.Sprintf("the cell is %s, and has no inputs file, which every cell that ran has from registry format %d on. So the "+s.cmd+" shows no ranges for its files.", c.outcome.State, registry.InputsFormat))
+		// A cell skipped in a column with no probe is one the run runs.
+		state := c.outcome.State
+		if !c.ran() {
+			state += " in a column with no probe, which runs it"
+		}
+		s.problem(dir, fmt.Sprintf("the cell is %s, and has no inputs file, which every cell that ran has from registry format %d on. So the "+s.cmd+" shows no ranges for its files.", state, registry.InputsFormat))
 		return
 	case c.inputs == nil:
 		return

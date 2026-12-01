@@ -865,7 +865,7 @@ func TestViewNotRunInputs(t *testing.T) {
 
 // TestViewNoProbeSkippedNoInputs: a cell whose outcome says skipped in a
 // column with no probe, which the run runs, and that has no inputs file,
-// is reported as every cell that ran with none is.
+// is reported as every cell that ran with none is, saying why it runs.
 func TestViewNoProbeSkippedNoInputs(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
@@ -883,12 +883,13 @@ func TestViewNoProbeSkippedNoInputs(t *testing.T) {
 	}
 	g.Write(map[string]string{loop: string(a.Format())})
 	m := model(t, g, "step11")
+	const want = "the cell is skipped in a column with no probe, which runs it, and has no inputs file, which every cell that ran has from registry format 8 on. So the view shows no ranges for its files."
 	for _, p := range m.Problems {
-		if p.Where == loop+", out/import/" && strings.Contains(p.Msg, "has no inputs file") {
+		if p.Where == loop+", out/import/" && p.Msg == want {
 			return
 		}
 	}
-	t.Errorf("no problem of csv/loop × import's missing inputs file among %+v", m.Problems)
+	t.Errorf("no problem %q of csv/loop × import among %+v", want, m.Problems)
 }
 
 // TestViewNoProbeSkipped: an outcome that says skipped in a column with

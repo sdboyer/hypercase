@@ -2,11 +2,14 @@ package report
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/sdboyer/hypercase/archive"
+	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/view"
 )
 
@@ -194,5 +197,58 @@ func TestSnapshotNoProbe(t *testing.T) {
 	skipped := &cellAt{known: true, outcome: archive.Outcome{State: archive.Skipped}}
 	if !s.runs(cellKey{column: "lift"}, skipped) || s.runs(cellKey{column: "probed"}, skipped) {
 		t.Error("a skipped cell runs in a column that skips nothing alone")
+	}
+}
+
+// TestNoProbeAgrees: the loader's rule of which columns skip nothing,
+// which decides the files and inputs maps of a skipped cell, and the
+// model's, Column.NoProbe, which decides whether it is unmet and a case,
+// agree on every column, over registries that declare it as an owned
+// lift, a lift packages only use, a suite with a probe, one with none,
+// and one of a format that records neither, alone or claimed by two.
+func TestNoProbeAgrees(t *testing.T) {
+	sheet := []string{"sheet"}
+	paths := []registry.Path{{Corpus: "sheet"}}
+	lift := func(name string, owned bool) registry.Lift {
+		return registry.Lift{Name: name, Description: "Lifts.", Input: "a.In", Product: "a.Out", Owned: owned, Corpora: sheet, Paths: paths}
+	}
+	suite := func(name string, probe *bool) registry.Suite {
+		return registry.Suite{Name: name, Description: "Runs.", Consumes: registry.RawInput, Corpora: sheet, Paths: paths, Probe: probe}
+	}
+	a := &registry.Registry{
+		Format: registry.Format,
+		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet."}},
+		Lifts:  []registry.Lift{lift("owned", true), lift("used", false), lift("both", true), lift("twice", true), lift("ownedused", true)},
+		Suites: []registry.Suite{suite("probed", new(true)), suite("unprobed", new(false)), suite("claimed", new(false))},
+	}
+	b := &registry.Registry{
+		Format: registry.Format,
+		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet."}},
+		Lifts:  []registry.Lift{lift("twice", true), lift("ownedused", false), lift("usedtwice", false)},
+		Suites: []registry.Suite{suite("both", new(false)), suite("claimed", new(false))},
+	}
+	old := &registry.Registry{
+		Format: registry.SuiteProbeFormat - 1,
+		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet."}},
+		Lifts:  []registry.Lift{lift("usedtwice", false)},
+		Suites: []registry.Suite{suite("unrecorded", nil)},
+	}
+	regs := []found{{path: "a/testdata/hypercase.json", reg: a}, {path: "b/testdata/hypercase.json", reg: b}, {path: "c/testdata/hypercase.json", reg: old}}
+	s, err := load(command, Rev{Name: "a"}, fstest.MapFS{}, ".", regs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cols, _ := viewColumns(s, regs, func(string) view.Text { return nil })
+	want := map[string]bool{
+		"owned": true, "used": true, "ownedused": true, "usedtwice": true, "unprobed": true,
+		"probed": false, "unrecorded": false, "both": false, "twice": false, "claimed": false,
+	}
+	if len(cols) != len(want) {
+		t.Fatalf("the columns are %v, want %v", slices.Sorted(maps.Keys(cols)), slices.Sorted(maps.Keys(want)))
+	}
+	for name, c := range cols {
+		if c.NoProbe() != s.noProbe(name) || c.NoProbe() != want[name] {
+			t.Errorf("%s: the model's NoProbe is %v and the loader's %v, want %v", name, c.NoProbe(), s.noProbe(name), want[name])
+		}
 	}
 }
