@@ -260,11 +260,14 @@
   // ---- the layout: the columns and rows the matrix shows ----
   // openAxes returns the axes open for one hypercase: those its input's
   // or its test's header opens, and those a click on the hypercase opened
-  // for it alone.
+  // for it alone, with its variants where a click opened its paths and
+  // its input's variant rows show, since its paths sit under them there.
   function openAxes(archive, test) {
     const o = S.ho.get(hkey(archive, test)) || '';
-    return { v: S.vo.has(archive) || o.includes('v'), p: S.po.has(archive) || o.includes('p'), t: S.to.has(test) || o.includes('t') };
+    return { v: S.vo.has(archive) || ownAxis(o, 'v', archive), p: S.po.has(archive) || o.includes('p'), t: S.to.has(test) || o.includes('t') };
   }
+  // ownAxis reports whether a hypercase's clicks, o, open an axis for it.
+  const ownAxis = (o, a, archive) => o.includes(a) || (a === 'v' && o.includes('p') && axisShown('v', archive));
   // ofAxis reports whether a hypercase's key is of an input's axis, its
   // variants or paths, or of a test's, its variants.
   const ofAxis = (hk, axis, k) => axis === 't' ? hk.endsWith('\u0000' + k) : hk.startsWith(k + '\u0000');
@@ -347,8 +350,8 @@
   // closed shows as one cell over them: each of its cells there holds what
   // the row or column it folds into holds, keyed so the merge rule makes
   // them one. Paths sit under variants where an input's variant rows show,
-  // so there a hypercase whose variants are closed shows as one cell, its
-  // paths open or not. sub marks a total of an axis whose rows or columns
+  // so there a hypercase whose variants are closed shows as one cell. sub
+  // marks a total of an axis whose rows or columns
   // show the hypercase's members.
   function cellFor(row, col) {
     const input = row.input;
@@ -356,7 +359,8 @@
     let r = row;
     if (!row.aligned) {
       if (r.kind === 'path' && !ax.p) r = r.v === null ? { kind: 'input', g: r.g, input, v: null, p: null } : { kind: 'variant', g: r.g, input, v: r.v, p: null };
-      if (r.v !== null && !ax.v) r = { kind: 'input', g: r.g, input, v: null, p: null };
+      const ofVariants = r.kind === 'variant' || r.kind === 'gone' || (r.kind === 'path' && r.v !== null);
+      if (ofVariants && !ax.v) r = { kind: 'input', g: r.g, input, v: null, p: null };
     }
     const k = (col.total || col.tv !== null) && !ax.t ? { g: col.g, test: col.test, tv: null } : col;
     const c = cellAt(r, k);
@@ -1110,24 +1114,19 @@
     // A click opens or closes the axes of the cell's hypercases alone; an
     // axis a header opens for every hypercase is none a click toggles.
     const byHeader = (a, test) => a === 't' ? S.to.has(test) : (a === 'v' ? S.vo : S.po).has(archive);
-    // Where the input's variant rows show, paths sit under them, so a
-    // click that opens a hypercase's paths opens its variants too.
-    const hs = axesOf(r.input, r.g, cols).map(x => {
-      const want = x.axes.filter(([a, n]) => (S.click === 'all' ? n >= 1 : n > 1) && !byHeader(a, x.test)).map(([a]) => a);
-      if (want.includes('p') && !want.includes('v') && !byHeader('v', x.test) && axisShown('v', archive)) want.push('v');
-      return { test: x.test, want };
-    });
+    const hs = axesOf(r.input, r.g, cols).map(x => ({ test: x.test, want: x.axes.filter(([a, n]) => (S.click === 'all' ? n >= 1 : n > 1) && !byHeader(a, x.test)).map(([a]) => a) }));
     // With no axis to expand, a hypercase that changed lists its members,
     // as the third switch does, to show the changes, and one that didn't
     // opens its one member's cell, where the panel shows it.
     if (!hs.some(x => x.want.length) && c.change) return () => openPop(['drill', archive, ...names], cellElement(r, col));
     if (!hs.some(x => x.want.length)) return open === 1 ? openOnly : null;
     return () => {
-      const shut = hs.every(x => x.want.every(a => (S.ho.get(hkey(archive, x.test)) || '').includes(a)));
+      const shut = hs.every(x => x.want.every(a => ownAxis(S.ho.get(hkey(archive, x.test)) || '', a, archive)));
       for (const x of hs) {
         const k = hkey(archive, x.test);
         let o = S.ho.get(k) || '';
-        for (const a of x.want) o = shut ? o.replace(a, '') : o.includes(a) ? o : o + a;
+        // Closing its variants closes its paths, which would open them.
+        for (const a of x.want) o = shut ? o.replace(a, '').replace(a === 'v' ? 'p' : a, '') : o.includes(a) ? o : o + a;
         if (o) S.ho.set(k, o); else S.ho.delete(k);
       }
       render();

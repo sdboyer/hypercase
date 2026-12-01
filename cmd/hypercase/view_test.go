@@ -863,9 +863,9 @@ func TestViewNotRunInputs(t *testing.T) {
 	}
 }
 
-// TestViewNoProbeSkippedNoInputs: a cell whose outcome says skipped in a
-// column with no probe, which the run runs, and that has no inputs file,
-// is reported as every cell that ran with none is, saying why it runs.
+// TestViewNoProbeSkippedNoInputs: a cell whose outcome says skipped, in a
+// column that skips no case, and that has no inputs file, is reported as
+// one a run runs, which has one, with why the run runs it.
 func TestViewNoProbeSkippedNoInputs(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
