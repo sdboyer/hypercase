@@ -135,7 +135,7 @@ table.hx th.lvl1 { padding-left: 22px; }
 table.hx th.lvl2 { padding-left: 40px; }
 table.hx th.rh .kind { font-size: 11px; color: var(--muted); }
 table.hx th.rh .props { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 0 5px; }
-table.hx th.rh .vname, table.hx th.rh .props { display: inline-block; max-width: 200px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+table.hx th.rh .vname, table.hx th.rh .props, table.hx th.rh .corpora { display: inline-block; max-width: 200px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 table.hx th.rh.declined { color: var(--muted); font-style: italic; }
 table.hx tr.r-group th, table.hx tr.r-group td { background: var(--panel); padding-top: 9px; }
 table.hx tr.r-group th.grp { font-weight: 600; }
@@ -153,6 +153,7 @@ table.hx td.c .dot, #legend .dot, .drill .dot, .casehead .dot { display: inline-
 .m-frozen .dot, .dot.m-frozen { background: var(--frozen); }
 .m-unmet .dot, .dot.m-unmet { background: var(--unmet); }
 .m-unknown .dot, .dot.m-unknown { background: var(--shared); }
+.m-na .dot { display: none; }
 table.hx td.agg .nac { color: var(--muted); margin-left: 4px; font-size: 11px; }
 table.hx td.case .det { display: inline-block; max-width: 14ch; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 table.hx td.u { background: repeating-linear-gradient(135deg, var(--hatch) 0 4px, transparent 4px 8px); color: var(--muted); font-size: 11px; text-align: center; white-space: normal; }

@@ -63,6 +63,10 @@
   // declined the base, whose variant is missing, or that has no variant
   // and no recorded decline.
   const made = v => !v.declined && !v.missing && !v.unrecorded;
+  // opens reports whether the panel shows a member's cell: a case's, or
+  // one the test's probe skipped, whose cell exists, with its known gap
+  // and any files left beside it.
+  const opens = m => m.standing === 'case' || m.standing === 'na';
   // declared reports whether one registry alone declares a test, so its
   // cases have expectations.
   const declared = test => { const c = cols.get(test); return !!c && !!c.kind && !c.conflict; };
@@ -98,15 +102,15 @@
     }
   } catch (e) { /* a hash this page didn't write */ }
   // isShown reports whether a selection names what the panel shows: an
-  // input's variant that is a member of a test's hypercase as a case, or,
-  // with no test, a variant that exists.
+  // input's variant that is a member of a test's hypercase whose cell the
+  // panel shows, or, with no test, a variant that exists.
   const isShown = sel => {
     const f = Array.isArray(sel) && sel.length === 3 && inputs.get(sel[0]);
     const vi = f ? f.input.variants.findIndex(v => v.case === sel[1]) : -1;
     if (vi < 0) return false;
     if (sel[2] === '') return made(f.input.variants[vi]);
     if (!testAt.has(sel[2])) return false;
-    return f.input.hypercases[testAt.get(sel[2])].members[vi].standing === 'case' && !!cellOf(sel[1], sel[2]);
+    return opens(f.input.hypercases[testAt.get(sel[2])].members[vi]) && !!cellOf(sel[1], sel[2]);
   };
   if (!isShown(S.sel)) S.sel = null;
   const remember = () => {
@@ -257,7 +261,8 @@
       // where those cases went.
       const hk = hkey(input.archive, col.test);
       const ch = C && S.view === 'changes' && (row.v === null ? changes.get(hk) : memberChanges.get(hk + '\u0000' + input.variants[row.v].case));
-      if (ch) return { kind: 'lost', h, change: ch, key: '' };
+      // It shows as one with its own path rows.
+      if (ch) return { kind: 'lost', h, change: ch, key: ['lost', input.archive, row.v, col.test, col.tv].join('\u0000') };
       return { kind: 'unreached', h, key: h.key };
     }
     if (row.kind === 'path') {
@@ -270,7 +275,10 @@
       const q = Math.min(row.p, Math.max(n, 1) - 1);
       const lifts = n ? reach.paths[q] : null;
       let c;
-      if (lifts && h.paths && !h.paths.some(p => sameLifts(p.lifts, lifts))) {
+      // A hypercase with no path known from its corpus, as one a cell of a
+      // test that doesn't run over the corpus reaches, holds its cases in
+      // each path row.
+      if (lifts && h.paths && h.paths.length && !h.paths.some(p => sameLifts(p.lifts, lifts))) {
         // other: another test of the group takes the path from this input.
         const other = X.columns[col.g].tests.some(t => (input.hypercases[testAt.get(t.name)].paths || []).some(p => sameLifts(p.lifts, lifts)));
         c = { kind: 'nottaken', h, lifts, other, key: ['nottaken', input.archive, row.v, q, col.g, other].join('\u0000') };
@@ -344,6 +352,7 @@
   function caseBody(cell, cut) {
     let mark = 'met';
     if (cell.frozen) mark = 'frozen';
+    else if (cell.state === 'skipped') mark = 'na';
     else if (cell.unmet || cell.state === 'panicked') mark = 'unmet';
     else if (cell.state === 'unknown' || !declared(cell.column)) mark = 'unknown';
     const codes = (cell.codes || []).join(' ');
@@ -517,7 +526,7 @@
         const { cls, body, title } = cellHTML(r, col, c, sp);
         // The panel's case is outlined in its variant's row, or, where the
         // input's variants are closed, in the input's.
-        const sel = S.sel && S.sel[2] === col.test && (c.kind === 'member' ? c.m.standing === 'case' && S.sel[1] === c.v.case
+        const sel = S.sel && S.sel[2] === col.test && (c.kind === 'member' ? opens(c.m) && S.sel[1] === c.v.case
           : c.kind === 'total' && r.kind === 'input' && S.sel[0] === r.input.archive && !S.vo.has(r.input.archive)) ? ' sel' : '';
         const acts = !!clickAction(r, col, c, sp.cols);
         // A total's tint gives way to an unreached or absent cell's look.
@@ -540,7 +549,7 @@
     const g = X.rows[r.g];
     const has = i => i.variants.some(v => alignKey(v) === S.align) || (C && S.view === 'changes' && (gone.get(i.archive) || []).some(v => alignKey(v) === S.align));
     const n = S.mode === 'align' && S.align ? `${g.inputs.filter(has).length} of ${g.inputs.length} inputs` : plural(g.inputs.length, 'input');
-    let html = `<tr class="r-group"><th class="rh grp" title="${esc(g.type)}">${esc(shortType(g.type))} <span class="muted">${g.corpora.map(esc).join(', ')} · ${n}</span></th>`;
+    let html = `<tr class="r-group"><th class="rh grp" title="${esc(g.type)}">${esc(shortType(g.type))} <span class="muted"><span class="corpora" title="${esc(g.corpora.join(', '))}">${g.corpora.map(esc).join(', ')}</span> · ${n}</span></th>`;
     X.columns.forEach((cg, ci) => {
       const w = dcols.filter(c => c.g === ci).length;
       const rc = g.reach[ci];
@@ -564,7 +573,7 @@
         (np ? `<button class="ax${po ? ' open' : ''}" data-act="po" ${data('k', input.archive)} title="the paths from the input’s type to each column group’s, at most ${np}">${po ? '▾' : '▸'} ${plural(np, 'path')}</button>` : '') + '</span></th>';
     }
     if (r.kind === 'path') return `<th class="rh ${r.v === null ? 'lvl1' : 'lvl2'}"><span class="muted">path ${r.p + 1} of ${r.np}</span></th>`;
-    if (r.kind === 'gone') return `<th class="rh ${r.aligned ? 'lvl0' : 'lvl1'} gone">${r.aligned ? `<button class="name" ${data('pop', ['input', input.archive])}>${esc(inputLabel(input))}</button> ` : ''}<span class="kind">${esc(KIND_SHORT[r.gone.kind] || r.gone.kind)}</span> ${esc(r.gone.kind === 'base' ? 'base' : r.gone.name)} <span class="del">only ${esc(C.base.name)}</span></th>`;
+    if (r.kind === 'gone') return `<th class="rh ${r.aligned ? 'lvl0' : 'lvl1'} gone">${r.aligned ? `<button class="name" ${data('pop', ['input', input.archive])}>${esc(inputLabel(input))}</button> ` : ''}<span class="kind">${esc(KIND_SHORT[r.gone.kind] || r.gone.kind)}</span> <span class="vname" title="${esc(variantLabel(r.gone))}">${esc(variantLabel(r.gone))}</span> <span class="del vname" title="only ${esc(C.base.name)} has it">only ${esc(C.base.name)}</span></th>`;
     const v = input.variants[r.v];
     const row = rows.get(v.case);
     const states = row ? row.properties.map(p => p.name).join(', ') : '';
@@ -657,10 +666,11 @@
           html += `<li class="m-${b.mark}">${badge}<button class="link plain" ${data('open', [archive, v.case, test])}>${esc(variantLabel(v))}</button> ${b.html}${since(ch)}</li>`;
           return;
         }
+        const label = opens(m) ? `<button class="link plain" ${data('open', [archive, v.case, test])}>${esc(variantLabel(v))}</button>` : esc(variantLabel(v));
         const why = m.standing === 'cut' ? `cut at ${esc(m.reason)}` : m.standing === 'declined' ? `declined: ${declinedText(m.reason)}` :
           m.standing === 'missing' || m.standing === 'unrecorded' ? noVariantWhy(m.standing, f.input.corpus, v.name) : m.standing === 'nooutcome' && m.reason ? `no outcome: known gap ${esc(m.reason)}` :
           standText(m.standing) + (m.reason ? `, ${esc(m.reason)}` : '');
-        html += `<li class="${ch ? '' : 'muted'}">${badge}${esc(variantLabel(v))}: ${why}${since(ch)}</li>`;
+        html += `<li class="${ch ? '' : 'muted'}">${badge}${label}: ${why}${since(ch)}</li>`;
       });
       if (C && S.view === 'changes') for (const gv of gone.get(archive) || []) {
         const ch = mc(gv.case);
@@ -744,7 +754,8 @@
     const mc = C ? memberChanges.get(hkey(archive, test) + '\u0000' + caseName) : null;
     const b = caseBody(cell);
     let expectation;
-    if (!declared(test)) expectation = '<span class="muted">none: no registry alone declares the test</span>';
+    if (cell.state === 'skipped') expectation = '<span class="muted">none: the test’s probe skipped it, so it is n/a, and not counted</span>';
+    else if (!declared(test)) expectation = '<span class="muted">none: no registry alone declares the test</span>';
     else if (cell.expected.length) expectation = `expected to err: it states ${cell.expected.map(n => `<b>${esc(n)}</b>`).join(', ')}, which ${esc(test)} rejects`;
     else expectation = '<span class="muted">expected to pass</span>';
     if (cell.state === 'panicked' && !cell.frozen) expectation += ' <b class="bad">panicked: never expected</b>';
@@ -880,7 +891,7 @@
   // merges cells of several tests. A cell it returns an action for takes
   // the keyboard's focus and shows a pointer.
   function clickAction(r, col, c, cols) {
-    if (c.kind === 'member') return c.m.standing === 'case' ? () => { S.sel = [r.input.archive, c.v.case, col.test]; render(); } : null;
+    if (c.kind === 'member') return opens(c.m) ? () => { S.sel = [r.input.archive, c.v.case, col.test]; render(); } : null;
     if (c.kind !== 'total') return null;
     const archive = r.input.archive;
     const names = [...new Set(cols.map(x => x.test))];
@@ -926,13 +937,17 @@
   // scrollToCell scrolls the matrix to an element of it. The row headers
   // and the column headers stick, so a cell under them is out of view,
   // though scrollIntoView counts it as in view.
+  // A row header sticks at the left alone and a column header at the top
+  // alone, so each is under the other's sticky part on that axis only.
+  // The padding goes once used, so the browser's own scrolling of a
+  // focused header doesn't count it hidden under itself.
   function scrollToCell(el) {
     const pane = document.getElementById('matrix-pane'), box = pane.getBoundingClientRect();
     const rh = document.querySelector('#matrix th.rh'), head = document.querySelector('#matrix thead');
-    const sticky = el.closest('th.rh, thead');
-    pane.style.scrollPaddingLeft = (rh && !sticky ? rh.getBoundingClientRect().right - box.left : 0) + 'px';
-    pane.style.scrollPaddingTop = (head && !sticky ? head.getBoundingClientRect().bottom - box.top : 0) + 'px';
+    pane.style.scrollPaddingLeft = (rh && !el.closest('th.rh') ? rh.getBoundingClientRect().right - box.left : 0) + 'px';
+    pane.style.scrollPaddingTop = (head && !el.closest('thead') ? head.getBoundingClientRect().bottom - box.top : 0) + 'px';
     el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    pane.style.scrollPaddingLeft = pane.style.scrollPaddingTop = '';
   }
 
   document.addEventListener('click', e => {
@@ -965,7 +980,17 @@
     if (p) { openPop(JSON.parse(p.dataset.pop), p); return; }
     const o = t.closest('[data-open]');
     if (o) { S.sel = JSON.parse(o.dataset.open); document.getElementById('pop').hidePopover(); render(); return; }
-    if (t.closest('[data-close]')) { S.sel = null; render(); return; }
+    if (t.closest('[data-close]')) {
+      // The focus goes back to what stands for the panel in the matrix:
+      // its variant's name, or its case's cell.
+      const key = JSON.stringify(S.sel);
+      const back = [...document.querySelectorAll('#matrix [data-open]')].find(x => x.dataset.open === key) || document.querySelector('#matrix td.sel');
+      const f = back ? focusOf(back) : null;
+      S.sel = null;
+      render();
+      if (f) refocus(f);
+      return;
+    }
     const cut = t.closest('[data-cut]');
     if (cut) { flashCut(cut.closest('td'), JSON.parse(cut.dataset.cut)); return; }
     const td = t.closest('td[data-rc]');

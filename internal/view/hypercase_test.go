@@ -905,8 +905,10 @@ func TestNewMatrixMixedPaths(t *testing.T) {
 }
 
 // TestNewMatrixStrayGap: a gaps line in one input's archive under a test
-// that doesn't run over its corpus reaches that input alone; the
-// corpus's other inputs stay unreached.
+// that doesn't run over its corpus, or that no registry lists, reaches
+// that input alone; the corpus's other inputs stay unreached. The loader
+// gives a column no registry lists the corpora its cells and gaps lines
+// name.
 func TestNewMatrixStrayGap(t *testing.T) {
 	model := sheets()
 	sheet := &model.Corpora[2]
@@ -920,6 +922,71 @@ func TestNewMatrixStrayGap(t *testing.T) {
 		if h := hypercase(t, mx, a, "import"); h.Unreached != ByType {
 			t.Errorf("%s × import: unreached %q, want %q", a, h.Unreached, ByType)
 		}
+	}
+
+	model = sheets()
+	model.Columns = append(model.Columns, Column{Name: "evalute", Corpora: []string{"sheet"}})
+	sheet = &model.Corpora[2]
+	sheet.Columns = append(sheet.Columns, "evalute")
+	sheet.Rows[0].Cells = append(sheet.Rows[0].Cells, Cell{Column: "evalute", Gap: Text{{Text: "a mistyped test"}}, Codes: []string{}, Expected: []string{}, Files: []string{}, Product: []string{}})
+	mx = NewMatrix(model)
+	if h := hypercase(t, mx, divideA, "evalute"); h.Unreached != "" || h.Members[0].Standing != StandNoOutcome {
+		t.Errorf("divide × evalute: %+v, want reached, its base with no outcome", h)
+	}
+	for _, a := range []string{loopA, emptyA} {
+		if h := hypercase(t, mx, a, "evalute"); h.Unreached != NotRun {
+			t.Errorf("%s × evalute: unreached %q, want %q", a, h.Unreached, NotRun)
+		}
+	}
+}
+
+// TestNewMatrixUnrecordedOwners: perturbations of no recorded decline
+// show as one only where one owner's registry is the reason for both,
+// since the page names the owner.
+func TestNewMatrixUnrecordedOwners(t *testing.T) {
+	for _, renamedOwner := range []string{"cli", ""} {
+		model := sheets()
+		model.Format = 9
+		model.Packages = []Package{{Dir: "cli", Format: 9}, {Dir: "sheets", Format: 9}}
+		model.Corpora[2].Transforms[1].Owner = renamedOwner
+		h := hypercase(t, NewMatrix(model), divideA, "parse")
+		renamed, spill := h.Members[3], h.Members[4]
+		if renamed.Standing != StandUnrecorded || spill.Standing != StandUnrecorded || renamed.Key == spill.Key {
+			t.Errorf("renamed, owned by %q, and spill, by sheets: %+v and %+v, want of no recorded decline, with different keys", renamedOwner, renamed, spill)
+		}
+	}
+	model := sheets()
+	model.Format, model.Packages[0].Format = 9, 9
+	if h := hypercase(t, NewMatrix(model), divideA, "parse"); h.Members[3].Key != h.Members[4].Key {
+		t.Errorf("renamed and spill, both owned by sheets: keys %q and %q, want one", h.Members[3].Key, h.Members[4].Key)
+	}
+}
+
+// TestNewMatrixPartialPaths: a test over two corpora that records a path
+// from one alone, as the loader merges a lift's users of formats before
+// and after 7, leaves its paths from the other unknown, for its row
+// group and for its hypercases there.
+func TestNewMatrixPartialPaths(t *testing.T) {
+	model := sheets()
+	for i, c := range model.Columns {
+		if c.Name == "resolve" {
+			model.Columns[i].Corpora = []string{"csv", "sheet"}
+			model.Columns[i].Paths = []Path{{Corpus: "csv", Lifts: []string{"parse", "import"}}}
+		}
+	}
+	model.Corpora[0].Columns = append(model.Corpora[0].Columns, "resolve")
+	mx := NewMatrix(model)
+	parsed := slices.IndexFunc(mx.Columns, func(g ColumnGroup) bool { return g.Type == "Parsed" })
+	for _, g := range mx.Rows {
+		if g.Type == "Sheet" && g.Reach[parsed].Paths != nil {
+			t.Errorf("Sheet's paths to Parsed %v, want nil: resolve runs over sheet and records no path from it", g.Reach[parsed].Paths)
+		}
+	}
+	if h := hypercase(t, mx, divideA, "resolve"); h.Paths != nil {
+		t.Errorf("divide × resolve's paths %#v, want nil", h.Paths)
+	}
+	if h := hypercase(t, mx, pricesA, "resolve"); len(h.Paths) != 1 {
+		t.Errorf("prices × resolve's paths %#v, want its one", h.Paths)
 	}
 }
 
@@ -963,7 +1030,7 @@ func TestCompareGoneTests(t *testing.T) {
 // which expects nothing, isn't known to meet its expectation.
 func TestNewMatrixUndeclaredMark(t *testing.T) {
 	model := sheets()
-	model.Columns = append(model.Columns, Column{Name: "ghost"})
+	model.Columns = append(model.Columns, Column{Name: "ghost", Corpora: []string{"csv"}})
 	model.Corpora[0].Columns = append(model.Corpora[0].Columns, "ghost")
 	model.Corpora[0].Rows[0].Cells = append(model.Corpora[0].Rows[0].Cells, Cell{Column: "ghost", Present: true, Outcome: "rejected", State: "rejected", Expected: []string{}, Files: []string{}, Product: []string{}})
 	if h := hypercase(t, NewMatrix(model), pricesA, "ghost"); h.Cases != 1 || h.Mark != MarkUnknown {

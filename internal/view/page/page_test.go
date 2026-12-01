@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/alecthomas/chroma/v2"
@@ -93,7 +94,7 @@ func TestHighlightCR(t *testing.T) {
 func TestHighlightCRLF(t *testing.T) {
 	for name, lf := range map[string]string{
 		"in/app.properties":   "key=value\nempty\n",
-		"in/a.scss":           "$c: red;\na { color: $c; }\n",
+		"in/a.scss":           "$w: 1px;\n.a {\n  width: $w;\n}\n",
 		"in/README.md":        "# T\n\n```go\npackage x\n```\nafter\n",
 		"in/a.json":           "{\"a\": 1}x\n",
 		"in/CMakeLists.cmake": "project(x)\nadd_executable(x a.c)\n",
@@ -144,7 +145,7 @@ func TestHighlightEmbedded(t *testing.T) {
 }
 
 // shown returns the text a highlighted file shows, less its line numbers,
-// and the class of the innermost span each byte of it is in.
+// and the classes of the spans each byte of it is in, but a line's.
 func shown(h string) (string, []string) {
 	var text strings.Builder
 	var classes, stack []string
@@ -174,10 +175,13 @@ func shown(h string) (string, []string) {
 			if slices.Contains(stack, "ln") {
 				continue
 			}
-			cls := ""
-			if len(stack) > 0 {
-				cls = stack[len(stack)-1]
+			var spans []string
+			for _, c := range stack {
+				if c != "line" && c != "cl" {
+					spans = append(spans, c)
+				}
 			}
+			cls := strings.Join(spans, " ")
 			text.WriteString(s)
 			for range len(s) {
 				classes = append(classes, cls)
@@ -208,20 +212,62 @@ func TestHighlightGlyphs(t *testing.T) {
 }
 
 // TestHighlightNUL: a NUL, which the page's HTML parser would drop, shows
-// as ␀ in its own span.
+// as ␀ in its own span, in no token of the lexer's, though a lexer can
+// take it for an error.
 func TestHighlightNUL(t *testing.T) {
-	got, err := Highlight("in/csv/loop.csv", "=B1\x00,=A1\n")
-	if err != nil {
+	for name, data := range map[string]string{
+		"in/csv/loop.csv":      "=B1\x00,=A1\n",
+		"out/calc/values.json": "{\"A1\": 1}\x00\n",
+	} {
+		got, err := Highlight(name, data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		text, classes := shown(got)
+		i := strings.Index(text, "␀")
+		if strings.Contains(got, "\x00") || i < 0 || classes[i] != ControlClass {
+			t.Errorf("%s: the NUL doesn't show as ␀ in its own span alone:\n%q", name, got)
+		}
+	}
+}
+
+// A countLexer counts the reads of its configuration, which choosing a
+// lexer for a file's name makes.
+type countLexer struct{}
+
+var countReads atomic.Int64
+
+func (countLexer) Config() *chroma.Config {
+	countReads.Add(1)
+	return &chroma.Config{Name: "count", Filenames: []string{"*.hccount"}}
+}
+func (countLexer) Tokenise(_ *chroma.TokeniseOptions, text string) (chroma.Iterator, error) {
+	return chroma.Literator(chroma.Token{Type: chroma.Text, Value: text}), nil
+}
+func (l countLexer) SetRegistry(*chroma.LexerRegistry) chroma.Lexer { return l }
+func (l countLexer) SetAnalyser(func(string) float32) chroma.Lexer  { return l }
+func (countLexer) AnalyseText(string) float32                       { return 0 }
+
+var _ = lexers.Register(countLexer{})
+
+// TestHighlightLexerOnce: the lexer for an extension is chosen once, as
+// choosing one reads every lexer's configuration.
+func TestHighlightLexerOnce(t *testing.T) {
+	if _, err := Highlight("in/a.hccount", "a\n"); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(got, "\x00") || !strings.Contains(got, `<span class="`+ControlClass+`">␀</span>`) {
-		t.Errorf("the NUL doesn't show as ␀:\n%q", got)
+	before := countReads.Load()
+	if _, err := Highlight("in/b.hccount", "b\n"); err != nil {
+		t.Fatal(err)
+	}
+	if n := countReads.Load() - before; n != 0 {
+		t.Errorf("a second file of the extension read the lexers' configurations %d times, want none", n)
 	}
 }
 
 // A badLexer fails on every file of its extension: by panicking, by
 // returning an error, or by returning tokens that leave out the file's
-// first byte.
+// first byte, that add one before it, or that change its last.
 type badLexer struct {
 	ext, fails string
 }
@@ -236,6 +282,10 @@ func (l badLexer) Tokenise(_ *chroma.TokeniseOptions, text string) (chroma.Itera
 		panic("a lexer's bug")
 	case "drop":
 		return chroma.Literator(chroma.Token{Type: chroma.Text, Value: text[1:]}), nil
+	case "add":
+		return chroma.Literator(chroma.Token{Type: chroma.Text, Value: "x" + text}), nil
+	case "swap":
+		return chroma.Literator(chroma.Token{Type: chroma.Text, Value: text[:len(text)-1] + "y"}), nil
 	}
 	return nil, errors.New("a lexer's error")
 }
@@ -243,14 +293,17 @@ func (l badLexer) SetRegistry(*chroma.LexerRegistry) chroma.Lexer { return l }
 func (l badLexer) SetAnalyser(func(string) float32) chroma.Lexer  { return l }
 func (badLexer) AnalyseText(string) float32                       { return 0 }
 
-var _, _, _ = lexers.Register(badLexer{"hcpanic", "panic"}), lexers.Register(badLexer{"hcerror", "error"}), lexers.Register(badLexer{"hcdrop", "drop"})
+var _ = []chroma.Lexer{
+	lexers.Register(badLexer{"hcpanic", "panic"}), lexers.Register(badLexer{"hcerror", "error"}),
+	lexers.Register(badLexer{"hcdrop", "drop"}), lexers.Register(badLexer{"hcadd", "add"}), lexers.Register(badLexer{"hcswap", "swap"}),
+}
 
 // TestHighlightFails: a file whose lexer panics, errs, or gives tokens
 // that don't hold the file's text is an error that names the lexer, and,
 // from Files, the archive and the section, not a file shown some other
 // way.
 func TestHighlightFails(t *testing.T) {
-	for _, ext := range []string{"hcpanic", "hcerror", "hcdrop"} {
+	for _, ext := range []string{"hcpanic", "hcerror", "hcdrop", "hcadd", "hcswap"} {
 		name := "out/calc/x." + ext
 		if _, err := Highlight(name, "a\n"); err == nil || !strings.Contains(err.Error(), "bad"+ext) {
 			t.Errorf("%s: %v, want an error naming its lexer", name, err)
@@ -264,6 +317,21 @@ func TestHighlightFails(t *testing.T) {
 		var b strings.Builder
 		if err := Write(&b, m); err == nil || !strings.Contains(err.Error(), "section "+name) {
 			t.Errorf("Write with %s: %v, want Files' error", name, err)
+		}
+	}
+}
+
+// TestHighlightWhere: where tokens differ from a file, the error names
+// the byte of the file, which a carriage return of a CRLF, which the lexer
+// doesn't read, and the runes that stand in for a carriage return or a
+// NUL, which are longer, would move.
+func TestHighlightWhere(t *testing.T) {
+	for _, tt := range []struct{ name, data, want string }{
+		{"in/a.hcswap", "a\r\n\x00\rb", "differ from the file at byte 5"},
+		{"in/a.hcdrop", "a\r\n", "end at byte 0 of the file's 3"},
+	} {
+		if _, err := Highlight(tt.name, tt.data); err == nil || !strings.Contains(err.Error(), tt.want) {
+			t.Errorf("%s of %q: %v, want an error whose tokens %s", tt.name, tt.data, err, tt.want)
 		}
 	}
 }

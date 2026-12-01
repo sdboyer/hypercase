@@ -87,9 +87,9 @@ type Reach struct {
 	// Paths are the distinct paths of lifts that the column group's tests
 	// record from the row group's corpora, each nearest the tests first,
 	// sorted: none where no test of the group runs over any of the corpora,
-	// and nil where one that does records no paths, as a test of a registry
-	// from before format 7 doesn't. A path from a test's own type has no
-	// lifts.
+	// and nil where one that does records no path from one it runs over, as
+	// a test of a registry from before format 7 doesn't. A path from a
+	// test's own type has no lifts.
 	Paths [][]string `json:"paths"`
 }
 
@@ -224,8 +224,10 @@ type Hypercase struct {
 	// NotRun, or "" where it does.
 	Unreached string `json:"unreached,omitempty"`
 	// Paths are the lifts the test's input passes through from the input's
-	// corpus, as the test's Paths give them, nearest the test first; nil
-	// before registry format 7, which records them.
+	// corpus, as the test's Paths give them, nearest the test first: none
+	// where the test doesn't run over the corpus, and nil where it does and
+	// records no path from it, as a test of a registry from before format
+	// 7, which records them, doesn't.
 	Paths []Path `json:"paths"`
 	// Members are each variant's standing in the hypercase, in the order of
 	// the input's Variants, under the test's one variant.
@@ -259,7 +261,8 @@ type Member struct {
 	// case shows apart. Any other member's key is its standing and its
 	// reason, with what the reason is about: the corpus's type for a test
 	// it doesn't reach by type, the corpus for one that doesn't run over
-	// it, and otherwise the input.
+	// it, and otherwise the input, with, for a perturbation of no recorded
+	// decline, its owner, whom its reason names.
 	Key string `json:"key,omitempty"`
 }
 
@@ -508,11 +511,14 @@ func reach(g graph, corpora []Corpus, cg ColumnGroup, cols map[string]Column) Re
 		if !slices.ContainsFunc(col.Corpora, of) {
 			continue
 		}
-		if col.Paths == nil {
-			// A test over the corpora records no paths, so the group's
-			// paths from them aren't known.
-			r.Paths = nil
-			return r
+		// A test over the corpora that records no path from one of them,
+		// as one of a registry from before format 7 doesn't, leaves the
+		// group's paths from them unknown.
+		for _, c := range corpora {
+			if slices.Contains(col.Corpora, c.Name) && !slices.ContainsFunc(col.Paths, func(p Path) bool { return p.Corpus == c.Name }) {
+				r.Paths = nil
+				return r
+			}
 		}
 		for _, p := range col.Paths {
 			if !of(p.Corpus) {
@@ -674,12 +680,16 @@ func newHypercase(g graph, corpus Corpus, in Input, vrows []*Row, test string, c
 				h.Paths = append(h.Paths, p)
 			}
 		}
+		if len(h.Paths) == 0 && slices.Contains(col.Corpora, corpus.Name) {
+			h.Paths = nil
+		}
 	}
 	// A test runs over the corpora its column lists; under one that
-	// doesn't run over the corpus, only an input whose own archive has a
-	// cell or a gaps line of it reaches it.
+	// doesn't run over the corpus, or that no registry lists, whose
+	// corpora are those its cells and gaps lines name, only an input whose
+	// own archive has a cell or a gaps line of it reaches it.
 	reached := slices.Contains(corpus.Columns, test)
-	if reached && !slices.Contains(col.Corpora, corpus.Name) {
+	if reached && (col.Kind == "" || !slices.Contains(col.Corpora, corpus.Name)) {
 		reached = slices.ContainsFunc(vrows, func(r *Row) bool {
 			if r == nil {
 				return false
@@ -712,7 +722,12 @@ func newHypercase(g graph, corpus Corpus, in Input, vrows []*Row, test string, c
 			case v.Missing:
 				h.Members = append(h.Members, Member{Standing: StandMissing, Key: mergeKey(StandMissing, in.Archive)})
 			default:
-				h.Members = append(h.Members, Member{Standing: StandUnrecorded, Key: mergeKey(StandUnrecorded, in.Archive)})
+				// Its reason names its owner, so the key does.
+				var owner string
+				if i := slices.IndexFunc(corpus.Transforms, func(tr Transform) bool { return tr.Name == v.Name }); i >= 0 {
+					owner = corpus.Transforms[i].Owner
+				}
+				h.Members = append(h.Members, Member{Standing: StandUnrecorded, Key: mergeKey(StandUnrecorded, owner, in.Archive)})
 			}
 			continue
 		}

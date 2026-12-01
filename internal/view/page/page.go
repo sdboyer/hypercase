@@ -190,7 +190,7 @@ func Highlight(name, data string) (out string, err error) {
 	if err != nil {
 		return "", fmt.Errorf("chroma's %s lexer: %w", lexer.Config().Name, err)
 	}
-	toks, err := restore(it.Tokens(), lexed.String(), crs, cr, nul)
+	toks, err := restore(it.Tokens(), lexed.String(), len(data), crs, cr, nul)
 	if err != nil {
 		return "", fmt.Errorf("chroma's %s lexer: %w", lexer.Config().Name, err)
 	}
@@ -209,10 +209,10 @@ func Highlight(name, data string) (out string, err error) {
 // lexer's lands on one. A lexer of embedded languages can add a line feed
 // to the end of an embedded block, which the text doesn't hold, and
 // restore drops it. Tokens whose text is otherwise not the text read are
-// an error.
-func restore(toks []chroma.Token, text string, crs []int, cr, nul string) ([]chroma.Token, error) {
+// an error, which names where in the file, of n bytes, they differ.
+func restore(toks []chroma.Token, text string, n int, crs []int, cr, nul string) ([]chroma.Token, error) {
 	var out []chroma.Token
-	i := 0 // where in text the tokens have reached
+	i, at := 0, 0 // where in text, and in the file, the tokens have reached
 	for _, t := range toks {
 		var piece strings.Builder
 		flush := func() {
@@ -230,27 +230,28 @@ func restore(toks []chroma.Token, text string, crs []int, cr, nul string) ([]chr
 			switch {
 			case i < len(text) && strings.HasPrefix(v, cr) && strings.HasPrefix(text[i:], cr):
 				plain(cr)
-				i, j = i+len(cr), j+len(cr)
+				i, j, at = i+len(cr), j+len(cr), at+1
 			case i < len(text) && strings.HasPrefix(v, nul) && strings.HasPrefix(text[i:], nul):
 				plain(nul)
-				i, j = i+len(nul), j+len(nul)
+				i, j, at = i+len(nul), j+len(nul), at+1
 			case i < len(text) && v[0] == text[i]:
 				if len(crs) > 0 && crs[0] == i {
 					plain(cr)
 					crs = crs[1:]
+					at++
 				}
 				piece.WriteByte(v[0])
-				i, j = i+1, j+1
+				i, j, at = i+1, j+1, at+1
 			case v[0] == '\n':
 				j++
 			default:
-				return nil, fmt.Errorf("its tokens differ from the file at byte %d", i)
+				return nil, fmt.Errorf("its tokens differ from the file at byte %d", at)
 			}
 		}
 		flush()
 	}
 	if i != len(text) {
-		return nil, fmt.Errorf("its tokens end at byte %d of the file's %d", i, len(text))
+		return nil, fmt.Errorf("its tokens end at byte %d of the file's %d", at, n)
 	}
 	return out, nil
 }

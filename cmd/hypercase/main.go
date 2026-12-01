@@ -124,23 +124,26 @@
 // perturbation, as no archive then records a decline. Under a test that
 // doesn't run over an input's corpus, a cell or a gaps line in the input's
 // archive reaches it alone. Cells next to each other that hold no case for
-// the same reason show as one. A switch picks what a click on a hypercase
-// does: expand every one of its axes, only those with more than one member,
-// or list each of its variants, as a case or with why it is none. Under the
-// second, a hypercase with no such axis, and under the third, one whose
-// only variant to reach the test is its one case, opens that case, unless
-// the changes view shows the hypercase changed, where the third lists its
-// variants with their changes. Another switch shows one variant, such as a
-// perturbation's, in every input that has it. Selecting a case shows its
-// files: its input, its error and its outputs, each highlighted, with the
-// ranges of input lines each output comes from. Selecting a variant's name
-// shows its input. With -base, the page also shows what changed in each
-// hypercase since that revision: variants whose standing in it changed,
-// cases added and removed among them, with why, variants whose outcome,
-// expectation, known gap, declined section, files or inputs file changed,
-// and the variants only that revision has. With -json, view writes the
-// model instead, the page's whole input but the files' highlighting, which
-// the page derives from the model's sections, for a tool to read.
+// the same reason show as one: an input's, among its variants and its
+// paths, and, under tests its corpus doesn't reach, a corpus's inputs, and,
+// where no chain of lifts goes to the tests, a type's corpora. A switch
+// picks what a click on a hypercase does: expand every one of its axes,
+// only those with more than one member, or list each of its variants, as a
+// case or with why it is none. Under the second, a hypercase with no such
+// axis, and under the third, one whose only variant to reach the test is
+// its one case, opens that case, unless the changes view shows the
+// hypercase changed, where the third lists its variants with their changes.
+// Another switch shows one variant, such as a perturbation's, in every
+// input that has it. Selecting a case, or a variant the probe skipped,
+// shows its files: its input, its error and its outputs, each highlighted,
+// with the ranges of input lines each output comes from. Selecting a
+// variant's name shows its input. With -base, the page also shows what
+// changed in each hypercase since that revision: variants whose standing in
+// it changed, cases added and removed among them, with why, variants whose
+// outcome, expectation, known gap, declined section, files or inputs file
+// changed, and the variants only that revision has. With -json, view writes
+// the model instead, the page's whole input but the files' highlighting,
+// which the page derives from the model's sections, for a tool to read.
 //
 // view's -root names the corpus root as report's does, at each revision
 // view reads. view exits 0 when it writes the page or the model, 2 for a
