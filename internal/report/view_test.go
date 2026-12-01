@@ -172,3 +172,27 @@ func TestEndStatesGenerated(t *testing.T) {
 		}
 	}
 }
+
+// TestSnapshotNoProbe: a column skips nothing where one registry alone
+// claims it with no probe, as a lift or as a suite whose registry records
+// none, or where it is a lift no registry owns; not where two registries
+// claim it, the first claim has a probe, or no registry declares it.
+func TestSnapshotNoProbe(t *testing.T) {
+	s := &snapshot{
+		columns: map[string]*column{
+			"lift":     {noProbe: true, registries: []string{"a"}},
+			"probed":   {registries: []string{"a"}},
+			"conflict": {noProbe: true, conflict: true, registries: []string{"a", "b"}},
+		},
+		usedLifts: map[string]bool{"used": true},
+	}
+	for name, want := range map[string]bool{"lift": true, "probed": false, "conflict": false, "used": true, "nobody": false} {
+		if got := s.noProbe(name); got != want {
+			t.Errorf("noProbe(%q) = %v, want %v", name, got, want)
+		}
+	}
+	skipped := &cellAt{known: true, outcome: archive.Outcome{State: archive.Skipped}}
+	if !s.runs(cellKey{column: "lift"}, skipped) || s.runs(cellKey{column: "probed"}, skipped) {
+		t.Error("a skipped cell runs in a column that skips nothing alone")
+	}
+}

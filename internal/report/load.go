@@ -51,9 +51,12 @@ type snapshot struct {
 	// bytesLifts holds the names of the bytes lifts any registry declares
 	// over each corpus, whose cells commit a product under via/<lift>/.
 	bytesLifts map[string]map[string]bool
-	cases      map[caseKey]*caseAt
-	cells      map[cellKey]*cellAt
-	gaps       map[cellKey]string // the text of the gaps line that marks a cell
+	// usedLifts holds the names of the lifts some registry declares that
+	// no registry owns, which skip nothing, as every lift.
+	usedLifts map[string]bool
+	cases     map[caseKey]*caseAt
+	cells     map[cellKey]*cellAt
+	gaps      map[cellKey]string // the text of the gaps line that marks a cell
 	// sections holds each archive's sections, by their whole names, which
 	// a range names, and archives each archive as parsed, its sections in
 	// their order.
@@ -99,6 +102,10 @@ type column struct {
 	// description, outputs or classifier.
 	registries []string
 	conflict   bool
+	// noProbe records that the first registry that claims the column
+	// declares it with no probe: as a lift, or as a suite whose registry
+	// records that it has none.
+	noProbe bool
 }
 
 // column returns the column of the name that the registries claim over
@@ -231,6 +238,23 @@ func (c *cellAt) ran() bool {
 	return c.known && c.outcome.State != archive.Skipped && c.outcome.State != archive.Blocked
 }
 
+// noProbe reports whether a column skips nothing, as view.Column.NoProbe
+// does: one registry alone claims it, as a lift or as a suite whose
+// registry records no probe, or it is a lift that no registry owns.
+func (s *snapshot) noProbe(name string) bool {
+	if c, ok := s.columns[name]; ok {
+		return !c.conflict && c.noProbe
+	}
+	return s.usedLifts[name]
+}
+
+// runs reports whether a run runs a cell: one that ran, or one whose
+// outcome says skipped in a column that skips nothing, which the run runs
+// and whose outcome it fails.
+func (s *snapshot) runs(ck cellKey, c *cellAt) bool {
+	return c.ran() || (c.known && c.outcome.State == archive.Skipped && s.noProbe(ck.column))
+}
+
 // mapOf returns the reverse map of one of the cell's files, by its path
 // under out/<column>/, or as via/<column>/<path> for its product's, or nil
 // where the cell's inputs file gives none: where the cell has none, the
@@ -331,6 +355,7 @@ func load(cmd string, rev Rev, tree fs.FS, root string, regs []found) (*snapshot
 		transforms: map[string]map[string]registry.Transform{},
 		owned:      map[string]map[string]bool{},
 		bytesLifts: map[string]map[string]bool{},
+		usedLifts:  map[string]bool{},
 		leftOut:    map[cellKey]bool{},
 		cases:      map[caseKey]*caseAt{},
 		cells:      map[cellKey]*cellAt{},
@@ -378,10 +403,10 @@ func load(cmd string, rev Rev, tree fs.FS, root string, regs []found) (*snapshot
 				s.owned[ty.Dir][tr.Name] = s.owned[ty.Dir][tr.Name] || tr.Owned
 			}
 		}
-		claim := func(name, description string, outputs []registry.Output, classifier *registry.Classifier, corpora []string) {
+		claim := func(name, description string, outputs []registry.Output, classifier *registry.Classifier, corpora []string, noProbe bool) {
 			c := s.columns[name]
 			if c == nil {
-				c = &column{description: description, outputs: outputs, classifier: classifier, corpora: map[string]bool{}, positions: g.Positions}
+				c = &column{description: description, outputs: outputs, classifier: classifier, corpora: map[string]bool{}, positions: g.Positions, noProbe: noProbe}
 				s.columns[name] = c
 			}
 			if !slices.Contains(c.registries, f.path) {
@@ -393,7 +418,7 @@ func load(cmd string, rev Rev, tree fs.FS, root string, regs []found) (*snapshot
 			}
 		}
 		for _, suite := range g.Suites {
-			claim(suite.Name, suite.Description, suite.Outputs, suite.Classifier, suite.Corpora)
+			claim(suite.Name, suite.Description, suite.Outputs, suite.Classifier, suite.Corpora, suite.Probe != nil && !*suite.Probe)
 		}
 		for _, l := range g.Lifts {
 			if l.Bytes {
@@ -412,7 +437,9 @@ func load(cmd string, rev Rev, tree fs.FS, root string, regs []found) (*snapshot
 				for _, o := range l.ProductFiles {
 					outputs = append(outputs, registry.Output{Pattern: archive.Via + "/" + l.Name + "/" + o.Pattern, Description: o.Description, Inputs: o.Inputs})
 				}
-				claim(l.Name, l.Description, outputs, nil, l.Corpora)
+				claim(l.Name, l.Description, outputs, nil, l.Corpora, true)
+			} else {
+				s.usedLifts[l.Name] = true
 			}
 		}
 	}
@@ -726,8 +753,8 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 
 // checkInputs records a problem for each way a cell's inputs file
 // disagrees with the cell, at a revision whose cells commit inputs files:
-// a cell that ran and has none; one beside a cell that didn't run, whose
-// maps the report shows none of; and, in one the report reads, each file
+// a cell the run runs (snapshot.runs) and has none; one beside a cell it
+// doesn't run, whose maps the report shows none of; and, in one the report reads, each file
 // it maps that the cell lacks, each of the cell's files it doesn't map,
 // and each range that names a section the archive doesn't hold, or lines
 // past its last. A product's files are mapped as via/<column>/<path>,
@@ -736,12 +763,12 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 func (s *snapshot) checkInputs(p string, ck cellKey, c *cellAt) {
 	dir := p + ", " + ck.c.prefix() + archive.Out + "/" + ck.column + "/"
 	switch {
-	case c.inputs == nil && c.ran():
+	case c.inputs == nil && s.runs(ck, c):
 		s.problem(dir, fmt.Sprintf("the cell is %s, and has no inputs file, which every cell that ran has from registry format %d on. So the "+s.cmd+" shows no ranges for its files.", c.outcome.State, registry.InputsFormat))
 		return
 	case c.inputs == nil:
 		return
-	case !c.ran():
+	case !s.runs(ck, c):
 		s.problem(dir+revmap.Name, fmt.Sprintf("the cell is %s, and a cell that didn't run has no inputs file, so the "+s.cmd+" shows no ranges from it.", c.outcome.State))
 		s.dropped[archiveKey{corpus: ck.c.corpus, archive: ck.c.archive}][ck.c.prefix()+archive.Out+"/"+ck.column+"/"+revmap.Name] = true
 		c.inputs.maps = nil

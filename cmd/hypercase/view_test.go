@@ -18,6 +18,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
+	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/gittest"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/revmap"
@@ -862,11 +863,10 @@ func TestViewNotRunInputs(t *testing.T) {
 	}
 }
 
-// TestViewNoProbeSkipped: an outcome that says skipped under a lift, which
-// has no probe, is one the run runs and fails: the cell is unmet, its
-// member a case, and its inputs file one the run reads, not a file it
-// fails.
-func TestViewNoProbeSkipped(t *testing.T) {
+// TestViewNoProbeSkippedNoInputs: a cell whose outcome says skipped in a
+// column with no probe, which the run runs, and that has no inputs file,
+// is reported as every cell that ran with none is.
+func TestViewNoProbeSkippedNoInputs(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
 	const loop = "step11/testdata/csv/loop.txtar"
@@ -875,39 +875,86 @@ func TestViewNoProbeSkipped(t *testing.T) {
 		t.Fatal(err)
 	}
 	edited := strings.Replace(string(data), "-- out/import/outcome --\naccepted\n", "-- out/import/outcome --\nskipped no formulas\n", 1)
-	if edited == string(data) {
-		t.Fatal("csv/loop.txtar's import outcome isn't accepted")
+	a := archive.Parse([]byte(edited))
+	n := len(a.Sections)
+	a.Sections = slices.DeleteFunc(a.Sections, func(s archive.Section) bool { return s.Name == "out/import/inputs" })
+	if edited == string(data) || len(a.Sections) != n-1 {
+		t.Fatal("csv/loop.txtar's import outcome isn't accepted, or it has no inputs file")
 	}
-	g.Write(map[string]string{loop: edited})
+	g.Write(map[string]string{loop: string(a.Format())})
 	m := model(t, g, "step11")
-	found := false
-	for _, c := range m.Corpora {
-		for _, r := range c.Rows {
-			if r.Case != "csv/loop" {
-				continue
+	for _, p := range m.Problems {
+		if p.Where == loop+", out/import/" && strings.Contains(p.Msg, "has no inputs file") {
+			return
+		}
+	}
+	t.Errorf("no problem of csv/loop × import's missing inputs file among %+v", m.Problems)
+}
+
+// TestViewNoProbeSkipped: an outcome that says skipped in a column with
+// no probe, a lift or a suite whose registry records none, is one the run
+// runs and fails: the cell is unmet, its member a case, and its inputs
+// file one the run reads, not a file it fails, whose maps the model
+// holds, and of which the loader records no problem.
+func TestViewNoProbeSkipped(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct{ archive, column, from string }{
+		{"step11/testdata/csv/loop.txtar", "import", "accepted"},
+		{"step11/testdata/sheet/prices.txtar", "evaluate", "accepted"},
+	} {
+		t.Run(tt.column, func(t *testing.T) {
+			t.Parallel()
+			g := toy(t)
+			data, err := os.ReadFile(filepath.Join(toyDir, filepath.FromSlash(tt.archive)))
+			if err != nil {
+				t.Fatal(err)
 			}
-			for _, cell := range r.Cells {
-				if cell.Column == "import" {
-					found = true
-					if cell.State != "skipped" || !cell.Unmet || slices.Contains(cell.Files, "inputs") {
-						t.Errorf("csv/loop × import %+v, want skipped, unmet, and no inputs file among its files", cell)
+			head := "-- out/" + tt.column + "/outcome --\n"
+			edited := strings.Replace(string(data), head+tt.from+"\n", head+"skipped no formulas\n", 1)
+			if edited == string(data) {
+				t.Fatalf("%s's %s outcome isn't %s", tt.archive, tt.column, tt.from)
+			}
+			g.Write(map[string]string{tt.archive: edited})
+			m := model(t, g, "step11")
+			found := false
+			for _, c := range m.Corpora {
+				for _, r := range c.Rows {
+					for _, cell := range r.Cells {
+						if r.Archive == tt.archive && r.Prefix == "" && cell.Column == tt.column {
+							found = true
+							if cell.State != "skipped" || !cell.Unmet || slices.Contains(cell.Files, "inputs") || cell.Inputs == nil {
+								t.Errorf("%+v, want skipped, unmet, no inputs file among its files, and its inputs file's maps", cell)
+							}
+						}
 					}
 				}
 			}
-		}
-	}
-	if !found {
-		t.Fatal("no csv/loop × import cell")
-	}
-	at := slices.Index(m.Matrix.Tests, "import")
-	for _, g := range m.Matrix.Rows {
-		for _, in := range g.Inputs {
-			if in.Archive == loop {
-				if h := in.Hypercases[at]; h.Members[0].Standing != view.StandCase || h.Unmet != 1 || h.NA != 0 {
-					t.Errorf("csv/loop × import %+v, want an unmet case", h)
+			if !found {
+				t.Fatal("no such cell")
+			}
+			for _, p := range m.Problems {
+				if strings.HasPrefix(p.Where, tt.archive+", ") && strings.Contains(p.Where, "out/"+tt.column+"/inputs") {
+					t.Errorf("the loader records a problem of the cell's inputs file: %+v", p)
 				}
 			}
-		}
+			for _, a := range m.Archives {
+				for _, sec := range a.Sections {
+					if a.Path == tt.archive && sec.Name == "out/"+tt.column+"/inputs" && sec.Dropped {
+						t.Error("the loader drops the cell's inputs file")
+					}
+				}
+			}
+			at := slices.Index(m.Matrix.Tests, tt.column)
+			for _, g := range m.Matrix.Rows {
+				for _, in := range g.Inputs {
+					if in.Archive == tt.archive {
+						if h := in.Hypercases[at]; h.Members[0].Standing != view.StandCase || h.Unmet != 1 || h.NA != 0 {
+							t.Errorf("its hypercase %+v, want an unmet case", h)
+						}
+					}
+				}
+			}
+		})
 	}
 }
 

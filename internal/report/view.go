@@ -589,12 +589,10 @@ func viewRow(s *snapshot, k caseKey, columns []string, cols map[string]*view.Col
 				cell.Codes = append(cell.Codes, c.outcome.Codes...)
 			}
 			cell.Files = list(slices.Sorted(maps.Keys(c.files)))
-			// A cell that didn't run has no inputs file, so one committed
-			// beside it is a file the run fails, as each of its others is.
-			// A column with no probe runs a case its outcome says it
-			// skipped.
-			ranNothing := !c.ran() && !(c.known && c.outcome.State == archive.Skipped && cols[col].NoProbe())
-			if c.inputs != nil && ranNothing {
+			// A cell the run doesn't run has no inputs file, so one
+			// committed beside it is a file the run fails, as each of its
+			// others is.
+			if c.inputs != nil && !s.runs(ck, c) {
 				cell.Files = append(cell.Files, revmap.Name)
 				slices.Sort(cell.Files)
 			}
