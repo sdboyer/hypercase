@@ -7541,7 +7541,8 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
                 "cases": 1,
@@ -7562,7 +7563,8 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
                 "cases": 1,
@@ -7583,7 +7585,8 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
                 "cases": 1,
@@ -7605,7 +7608,8 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
                 "cases": 1,
@@ -7627,7 +7631,8 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
                 "cases": 1,
@@ -7692,7 +7697,8 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
                 "cases": 1,
@@ -7855,7 +7861,8 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
                 "cases": 1,
@@ -8018,7 +8025,8 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
                 "cases": 1,
@@ -8039,7 +8047,8 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
                 "cases": 1,
@@ -8060,7 +8069,8 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
                 "cases": 1,
@@ -8082,7 +8092,8 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
                 "cases": 1,
@@ -8104,7 +8115,8 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
                 "cases": 1,
@@ -8127,7 +8139,8 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
                 "cases": 1,
@@ -8166,7 +8179,8 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
                 "cases": 1,
@@ -8329,7 +8343,8 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
                 "cases": 1,
@@ -8350,7 +8365,8 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
                 "cases": 1,
@@ -8371,7 +8387,8 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
                 "cases": 1,
@@ -8572,7 +8589,8 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
                     "standing": "declined",
@@ -8601,7 +8619,8 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
                     "standing": "declined",
@@ -8806,7 +8825,8 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
                     "standing": "declined",
@@ -8835,7 +8855,8 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
                     "standing": "declined",
@@ -9064,13 +9085,16 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
                 "cases": 3,
@@ -9089,13 +9113,16 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
                 "cases": 3,
@@ -9116,13 +9143,16 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
                 "cases": 3,
@@ -9143,13 +9173,16 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
                 "cases": 3,
@@ -9171,7 +9204,8 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
                     "standing": "cut",
@@ -9179,7 +9213,8 @@
                     "key": "cut\u0000resolve\u0000step11/testdata/sheet/divide.txtar"
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
                 "cases": 2,
@@ -9263,7 +9298,8 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
                     "standing": "declined",
@@ -9292,7 +9328,8 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
                     "standing": "declined",
@@ -9323,7 +9360,8 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
                     "standing": "declined",
@@ -9354,7 +9392,8 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
                     "standing": "declined",
@@ -9483,7 +9522,8 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
                     "standing": "declined",
@@ -9512,7 +9552,8 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
                     "standing": "declined",
@@ -9543,7 +9584,8 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
                     "standing": "declined",
@@ -9574,7 +9616,8 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
                     "standing": "declined",
@@ -9722,13 +9765,16 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
                 "cases": 3,
@@ -9747,13 +9793,16 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
                 "cases": 3,
@@ -9774,13 +9823,16 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
                 "cases": 3,
@@ -9801,13 +9853,16 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
                 "cases": 3,
@@ -9930,7 +9985,8 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
                     "standing": "declined",
@@ -9938,7 +9994,8 @@
                     "key": "declined\u0000the base states dangling, which looped neither gives nor keeps\u0000step11/testdata/sheet/missing.txtar"
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
                 "cases": 2,
@@ -9957,7 +10014,8 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
                     "standing": "declined",
@@ -9965,7 +10023,8 @@
                     "key": "declined\u0000the base states dangling, which looped neither gives nor keeps\u0000step11/testdata/sheet/missing.txtar"
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
                 "cases": 2,
@@ -9986,7 +10045,8 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
                     "standing": "declined",
@@ -9994,7 +10054,8 @@
                     "key": "declined\u0000the base states dangling, which looped neither gives nor keeps\u0000step11/testdata/sheet/missing.txtar"
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
                 "cases": 2,
@@ -10015,7 +10076,8 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
                     "standing": "declined",
@@ -10023,7 +10085,8 @@
                     "key": "declined\u0000the base states dangling, which looped neither gives nor keeps\u0000step11/testdata/sheet/missing.txtar"
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
                 "cases": 2,
@@ -10148,13 +10211,16 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
                 "cases": 3,
@@ -10173,13 +10239,16 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
                 "cases": 3,
@@ -10205,7 +10274,8 @@
                     "key": "cut\u0000parse\u0000step11/testdata/sheet/negative.txtar"
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
                     "standing": "cut",
@@ -10236,7 +10306,8 @@
                     "key": "cut\u0000parse\u0000step11/testdata/sheet/negative.txtar"
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
                     "standing": "cut",
@@ -10363,7 +10434,8 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
                     "standing": "declined",
@@ -10392,7 +10464,8 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
                     "standing": "declined",
@@ -10593,7 +10666,8 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
                     "standing": "declined",
@@ -10622,7 +10696,8 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
                     "standing": "declined",
@@ -10851,13 +10926,16 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
                 "cases": 3,
@@ -10876,13 +10954,16 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
                 "cases": 3,
@@ -10903,13 +10984,16 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
                 "cases": 3,
@@ -10930,13 +11014,16 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
                 "cases": 3,
@@ -10958,7 +11045,8 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
                     "standing": "cut",
@@ -10966,7 +11054,8 @@
                     "key": "cut\u0000resolve\u0000step11/testdata/sheet/prices.txtar"
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
                 "cases": 2,
@@ -11062,7 +11151,8 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
                     "standing": "declined",
@@ -11091,7 +11181,8 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
                     "standing": "declined",
@@ -11345,19 +11436,24 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
                 "cases": 5,
@@ -11376,19 +11472,24 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
                 "cases": 5,
@@ -11409,19 +11510,24 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
                 "cases": 5,
@@ -11442,19 +11548,24 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
                 "cases": 5,
@@ -11476,7 +11587,8 @@
                 ],
                 "members": [
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   },
                   {
                     "standing": "cut",
@@ -11494,7 +11606,8 @@
                     "key": "cut\u0000resolve\u0000step11/testdata/sheet/twice.txtar"
                   },
                   {
-                    "standing": "case"
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
                 "cases": 2,

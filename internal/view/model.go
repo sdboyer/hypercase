@@ -186,7 +186,9 @@ type Column struct {
 	// Bytes records a bytes lift, whose product is committed under
 	// via/<lift>/.
 	Bytes bool `json:"bytes"`
-	// Corpora are the corpus directories the column runs over.
+	// Corpora are the corpus directories the column runs over, or, for a
+	// column no registry lists, which runs over none, those its cells and
+	// gaps lines name.
 	Corpora []string `json:"corpora"`
 	// Paths are the lifts the column's input passes through from each of
 	// its corpora, nearest the column first, or nil before registry format

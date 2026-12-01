@@ -227,7 +227,8 @@ type Hypercase struct {
 	// corpus, as the test's Paths give them, nearest the test first: none
 	// where the test doesn't run over the corpus, and nil where it does and
 	// records no path from it, as a test of a registry from before format
-	// 7, which records them, doesn't.
+	// 7, which records them, doesn't, or a column two registries claim,
+	// whose paths the model leaves out.
 	Paths []Path `json:"paths"`
 	// Members are each variant's standing in the hypercase, in the order of
 	// the input's Variants, under the test's one variant.
@@ -257,13 +258,17 @@ type Member struct {
 	// gaps line that marks the cell, if one does.
 	Reason string `json:"reason,omitempty"`
 	// Key is the member's merge key: cells of a page that are next to each
-	// other and have the same key show as one. A case has none, so every
-	// case shows apart. Any other member's key is its standing and its
+	// other and have the same key show as one. A member a page opens has
+	// none, so each shows apart. Any other member's key is its standing and its
 	// reason, with what the reason is about: the corpus's type for a test
 	// it doesn't reach by type, the corpus for one that doesn't run over
 	// it, and otherwise the input, with, for a perturbation of no recorded
 	// decline, its owner, whom its reason names.
 	Key string `json:"key,omitempty"`
+	// Opens records that a page opens the member's cell, to show its
+	// files: a case's, one the test's probe skipped, and a cut one whose
+	// cell a gaps line marks or holds files, which nothing else shows.
+	Opens bool `json:"opens,omitempty"`
 }
 
 // NewMatrix returns the matrix of a model's types, columns, corpora and
@@ -673,23 +678,25 @@ func mergeKey(parts ...string) string { return strings.Join(parts, "\x00") }
 
 func newHypercase(g graph, corpus Corpus, in Input, vrows []*Row, test string, col Column) Hypercase {
 	h := Hypercase{Test: test, Members: []Member{}}
-	if col.Paths != nil {
+	// A test runs over the corpora its column lists. A column no registry
+	// lists runs over none: its corpora are those its cells and gaps lines
+	// name.
+	over := slices.Contains(col.Corpora, corpus.Name) && col.Kind != ""
+	if col.Paths != nil || !over {
 		h.Paths = []Path{}
 		for _, p := range col.Paths {
 			if p.Corpus == corpus.Name {
 				h.Paths = append(h.Paths, p)
 			}
 		}
-		if len(h.Paths) == 0 && slices.Contains(col.Corpora, corpus.Name) {
+		if len(h.Paths) == 0 && over {
 			h.Paths = nil
 		}
 	}
-	// A test runs over the corpora its column lists; under one that
-	// doesn't run over the corpus, or that no registry lists, whose
-	// corpora are those its cells and gaps lines name, only an input whose
+	// Under a test that doesn't run over the corpus, only an input whose
 	// own archive has a cell or a gaps line of it reaches it.
 	reached := slices.Contains(corpus.Columns, test)
-	if reached && (col.Kind == "" || !slices.Contains(col.Corpora, corpus.Name)) {
+	if reached && !over {
 		reached = slices.ContainsFunc(vrows, func(r *Row) bool {
 			if r == nil {
 				return false
@@ -740,11 +747,14 @@ func newHypercase(g graph, corpus Corpus, in Input, vrows []*Row, test string, c
 			mb = Member{Standing: StandNoOutcome, Reason: gap, Key: mergeKey(StandNoOutcome, gap, in.Archive)}
 		case cell.State == "blocked":
 			mb = Member{Standing: StandCut, Reason: cell.Detail, Key: mergeKey(StandCut, cell.Detail, in.Archive)}
+			if len(cell.Gap) > 0 || len(cell.Files) > 0 || len(cell.Product) > 0 {
+				mb.Key, mb.Opens = "", true
+			}
 		case cell.State == "skipped":
-			mb = Member{Standing: StandNA, Reason: cell.Detail, Key: mergeKey(StandNA, cell.Detail, in.Archive)}
+			mb = Member{Standing: StandNA, Reason: cell.Detail, Opens: true}
 			h.NA++
 		default:
-			mb = Member{Standing: StandCase}
+			mb = Member{Standing: StandCase, Opens: true}
 			h.Cases++
 			switch {
 			case cell.Frozen:

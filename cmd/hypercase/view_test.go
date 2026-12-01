@@ -741,6 +741,45 @@ func TestViewUsedLift(t *testing.T) {
 	}
 }
 
+// TestViewStrayGap: a gaps line naming a test no registry lists, as a
+// mistyped name does, gives its column the corpus the line lies in, and
+// reaches its own input alone; the corpus's other inputs are unreached,
+// as by a test that doesn't run over it.
+func TestViewStrayGap(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	const divide = "step11/testdata/sheet/divide.txtar"
+	data, err := os.ReadFile(filepath.Join(toyDir, filepath.FromSlash(divide)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	edited := strings.Replace(string(data), "-- out/calc/inputs --", "-- gaps --\nevalute Waits on sheets#7.\n-- out/calc/inputs --", 1)
+	if edited == string(data) {
+		t.Fatal("divide.txtar has no out/calc/inputs section to put the gaps line before")
+	}
+	g.Write(map[string]string{divide: edited})
+	m := model(t, g, "step11")
+	i := slices.IndexFunc(m.Columns, func(c view.Column) bool { return c.Name == "evalute" })
+	if i < 0 || m.Columns[i].Kind != "" || !reflect.DeepEqual(m.Columns[i].Corpora, []string{"sheet"}) {
+		t.Fatalf("the model's columns %+v, want evalute, which no registry lists, over sheet", m.Columns)
+	}
+	at := slices.Index(m.Matrix.Tests, "evalute")
+	for _, g := range m.Matrix.Rows {
+		for _, in := range g.Inputs {
+			if in.Corpus != "sheet" {
+				continue
+			}
+			want := view.NotRun
+			if in.Archive == divide {
+				want = ""
+			}
+			if got := in.Hypercases[at].Unreached; got != want {
+				t.Errorf("%s × evalute: unreached %q, want %q", in.Name, got, want)
+			}
+		}
+	}
+}
+
 // plainText returns linked text's text alone.
 func plainText(t view.Text) string {
 	var b strings.Builder

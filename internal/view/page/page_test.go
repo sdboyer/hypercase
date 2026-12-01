@@ -98,7 +98,7 @@ func TestHighlightCRLF(t *testing.T) {
 		"in/README.md":        "# T\n\n```go\npackage x\n```\nafter\n",
 		"in/a.json":           "{\"a\": 1}x\n",
 		"in/CMakeLists.cmake": "project(x)\nadd_executable(x a.c)\n",
-		"in/ui/App.svelte":    "<script lang=\"ts\">\nlet a = 1;\n</script>\n<p>{a}</p>\n",
+		"in/ui/App.svelte":    "<script lang=\"ts\">\n// c\nlet a = 1;\n</script>\n<p>{a}</p>\n",
 		"in/x.csv":            "a,b\nc,d\n",
 	} {
 		lfHTML, err := Highlight(name, lf)
@@ -329,6 +329,9 @@ func TestHighlightWhere(t *testing.T) {
 	for _, tt := range []struct{ name, data, want string }{
 		{"in/a.hcswap", "a\r\n\x00\rb", "differ from the file at byte 5"},
 		{"in/a.hcdrop", "a\r\n", "end at byte 0 of the file's 3"},
+		{"in/a.hcdrop", "\r\n\r\n", "end at byte 2 of the file's 4"},
+		{"in/a.hcswap", "a\r", "differ from the file at byte 1"},
+		{"in/a.hcswap", "a\x00", "differ from the file at byte 1"},
 	} {
 		if _, err := Highlight(tt.name, tt.data); err == nil || !strings.Contains(err.Error(), tt.want) {
 			t.Errorf("%s of %q: %v, want an error whose tokens %s", tt.name, tt.data, err, tt.want)

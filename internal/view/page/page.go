@@ -234,6 +234,10 @@ func restore(toks []chroma.Token, text string, n int, crs []int, cr, nul string)
 			case i < len(text) && strings.HasPrefix(v, nul) && strings.HasPrefix(text[i:], nul):
 				plain(nul)
 				i, j, at = i+len(nul), j+len(nul), at+1
+			case i < len(text) && v[0] != '\n' && (strings.HasPrefix(text[i:], cr) || strings.HasPrefix(text[i:], nul)):
+				// Tokens that hold part of a stand-in differ from the file
+				// at its carriage return or NUL.
+				return nil, fmt.Errorf("its tokens differ from the file at byte %d", at)
 			case i < len(text) && v[0] == text[i]:
 				if len(crs) > 0 && crs[0] == i {
 					plain(cr)

@@ -353,9 +353,10 @@ func TestNewMatrixVariants(t *testing.T) {
 // probe, declined, with no outcome, or unreached, by type or because the
 // test doesn't run over the corpus; with the cases counted and marked, and
 // the n/a counted apart; a variant with no outcome with the text of the
-// gaps line that marks it; and each with a key of its standing and
-// reason, so two perturbations that declined the base for one reason share
-// one; a panicked case marks its hypercase unmet.
+// gaps line that marks it; and each but a case and an n/a, which a page
+// opens, with a key of its standing and reason, so two perturbations that
+// declined the base for one reason share one; a panicked case marks its
+// hypercase unmet.
 func TestNewMatrixHypercases(t *testing.T) {
 	m := NewMatrix(sheets())
 	const renamed = "A1048576 is on the last row, so it can't move down"
@@ -379,22 +380,22 @@ func TestNewMatrixHypercases(t *testing.T) {
 	}{
 		{divideA, "format", Hypercase{Test: "format", Paths: sheetPath("parse"),
 			Members: append([]Member{
-				{Standing: StandNA, Reason: "no formulas", Key: mergeKey(StandNA, "no formulas", divideA)},
+				{Standing: StandNA, Reason: "no formulas", Opens: true},
 				{Standing: StandCut, Reason: "parse", Key: mergeKey(StandCut, "parse", divideA)},
-				{Standing: StandCase},
+				{Standing: StandCase, Opens: true},
 			}, declinedAt(divideA)...),
 			Cases: 1, NA: 1, Mark: MarkMet}},
 		{divideA, "resolve", Hypercase{Test: "resolve", Paths: sheetPath("parse"), Cases: 2, Mark: MarkFrozen, Frozen: 1,
-			Members: append([]Member{{Standing: StandCase}, {Standing: StandCut, Reason: "parse", Key: mergeKey(StandCut, "parse", divideA)}, {Standing: StandCase}}, declinedAt(divideA)...)}},
+			Members: append([]Member{{Standing: StandCase, Opens: true}, {Standing: StandCut, Reason: "parse", Key: mergeKey(StandCut, "parse", divideA)}, {Standing: StandCase, Opens: true}}, declinedAt(divideA)...)}},
 		{divideA, "import", Hypercase{Test: "import", Unreached: ByType, Paths: []Path{}, Members: unreached(ByType, "Sheet", 5), Key: mergeKey(StandUnreached, ByType, "Sheet")}},
 		{loopA, "calc", Hypercase{Test: "calc", Paths: sheetPath(),
-			Members: []Member{{Standing: StandCase},
+			Members: []Member{{Standing: StandCase, Opens: true},
 				{Standing: StandDeclined, Reason: "the base states dangling, which looped neither gives nor keeps", Key: mergeKey(StandDeclined, "the base states dangling, which looped neither gives nor keeps", loopA)},
 				{Standing: StandMissing, Key: mergeKey(StandMissing, loopA)},
 				{Standing: StandMissing, Key: mergeKey(StandMissing, loopA)}},
 			Cases: 1, Mark: MarkUnmet, Unmet: 1}},
 		{loopA, "format", Hypercase{Test: "format", Paths: sheetPath("parse"),
-			Members: []Member{{Standing: StandCase},
+			Members: []Member{{Standing: StandCase, Opens: true},
 				{Standing: StandDeclined, Reason: "the base states dangling, which looped neither gives nor keeps", Key: mergeKey(StandDeclined, "the base states dangling, which looped neither gives nor keeps", loopA)},
 				{Standing: StandMissing, Key: mergeKey(StandMissing, loopA)},
 				{Standing: StandMissing, Key: mergeKey(StandMissing, loopA)}},
@@ -535,10 +536,10 @@ func TestCompare(t *testing.T) {
 // not by type: no type is known to reach.
 func TestNewMatrixUntypedTest(t *testing.T) {
 	model := sheets()
-	model.Columns = append(model.Columns, Column{Name: "orphan"})
+	model.Columns = append(model.Columns, Column{Name: "orphan", Corpora: []string{"sheet"}})
 	model.Corpora[2].Columns = append(model.Corpora[2].Columns, "orphan")
 	m := NewMatrix(model)
-	want := Hypercase{Test: "orphan", Unreached: NotRun, Members: []Member{{Standing: StandUnreached, Key: mergeKey(StandUnreached, NotRun, "csv")}},
+	want := Hypercase{Test: "orphan", Unreached: NotRun, Paths: []Path{}, Members: []Member{{Standing: StandUnreached, Key: mergeKey(StandUnreached, NotRun, "csv")}},
 		Key: mergeKey(StandUnreached, NotRun, "csv")}
 	if got := hypercase(t, m, pricesA, "orphan"); !reflect.DeepEqual(got, want) {
 		t.Errorf("prices × orphan:\n got %+v\nwant %+v", got, want)
@@ -940,6 +941,44 @@ func TestNewMatrixStrayGap(t *testing.T) {
 	}
 }
 
+// TestNewMatrixOpens: a page opens a case's cell, one the probe skipped,
+// and a cut one that a gaps line marks or that holds files, each apart;
+// other cut cells show as one.
+func TestNewMatrixOpens(t *testing.T) {
+	model := sheets()
+	sheet := &model.Corpora[2]
+	for i, c := range sheet.Rows[0].Cells {
+		if c.Column == "format" {
+			sheet.Rows[0].Cells[i].Gap, sheet.Rows[0].Cells[i].Frozen = Text{{Text: "the probe should not skip divide (#9)"}}, true
+		}
+	}
+	for i, c := range sheet.Rows[1].Cells {
+		if c.Column == "evaluate" {
+			sheet.Rows[1].Cells[i].Gap = Text{{Text: "evaluate should see the broken cell (#9)"}}
+		}
+		if c.Column == "resolve" {
+			sheet.Rows[1].Cells[i].Files = []string{"stray.txt"}
+		}
+	}
+	mx := NewMatrix(model)
+	for _, tt := range []struct {
+		test  string
+		i     int
+		opens bool
+	}{{"format", 0, true}, {"format", 1, false}, {"format", 2, true}, {"evaluate", 1, true}, {"resolve", 1, true}, {"calc", 0, true}} {
+		m := hypercase(t, mx, divideA, tt.test).Members[tt.i]
+		if m.Opens != tt.opens || (m.Opens && m.Key != "") || (!m.Opens && m.Key == "") {
+			t.Errorf("divide × %s, variant %d: %+v, want opens %v, with a key only where it doesn't", tt.test, tt.i, m, tt.opens)
+		}
+	}
+	for _, a := range []string{loopA, emptyA} {
+		m := hypercase(t, mx, a, "evaluate").Members[0]
+		if m.Standing != StandCut || m.Opens || m.Key == "" {
+			t.Errorf("%s × evaluate's base: %+v, want cut, with a key", a, m)
+		}
+	}
+}
+
 // TestNewMatrixUnrecordedOwners: perturbations of no recorded decline
 // show as one only where one owner's registry is the reason for both,
 // since the page names the owner.
@@ -963,8 +1002,7 @@ func TestNewMatrixUnrecordedOwners(t *testing.T) {
 }
 
 // TestNewMatrixPartialPaths: a test over two corpora that records a path
-// from one alone, as the loader merges a lift's users of formats before
-// and after 7, leaves its paths from the other unknown, for its row
+// from one alone leaves its paths from the other unknown, for its row
 // group and for its hypercases there.
 func TestNewMatrixPartialPaths(t *testing.T) {
 	model := sheets()
