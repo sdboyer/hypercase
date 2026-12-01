@@ -697,6 +697,7 @@ var messageSites = map[string][]messageSite{
 	},
 	"runner.stopped": {
 		{"Skipf", "%s: lifting stopped at %s, on %s's path, where %s holds no %s, the lift's outcome, which the cells past it read in a normal run.", "a cell before which lifting stopped at a lift with no committed outcome, which it skips: it fails nothing"},
+		{"Skipf", "%s: the lift %s, on %s's path, has the committed outcome %q, in %s, %s, which records that lifting stopped at %s.", "a cell past a bytes lift whose committed outcome records that lifting stopped at another lift, which it skips: it fails nothing"},
 		{"Skipf", "%s: lifting stopped at %s, on %s's path, where %s, %s, records the lift's outcome as %q.", "a cell before which lifting stopped at a bytes lift by its committed outcome, which it skips: it fails nothing"},
 		{"Skipf", "%s: lifting stopped at %s, on %s's path, where the lift failed on the case: it returned no product and no error.", "a cell before which lifting stopped at a lift with no product and no error, which it skips: it fails nothing"},
 		{"Skipf", "%s: lifting stopped at %s, on %s's path, where the lift failed on the case, and %s, %s, records its error.", "a cell before which lifting stopped at a lift whose committed error matches, which it skips: it fails nothing"},

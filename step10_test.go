@@ -242,7 +242,7 @@ func TestChainPastAFailingLift(t *testing.T) {
 	s.passes(n)
 	s.contains(n,
 		"export/stuck: lifting stopped at unpack, on repack's path, where the lift failed on the case, and testdata/export/stuck.txtar, out/unpack/error.txt, records its error.",
-		"export/stuck: lifting stopped at repack, on evaluate's path, where testdata/export/stuck.txtar, out/repack/outcome, records the lift's outcome as \"stopped unpack\".")
+		"export/stuck: the lift repack, on evaluate's path, has the committed outcome \"stopped unpack\", in testdata/export/stuck.txtar, out/repack/outcome, which records that lifting stopped at unpack.")
 
 	// A bytes lift before which lifting newly stops has no product: its
 	// committed one fails its column, and the update removes it.
@@ -331,21 +331,32 @@ func TestChainTwice(t *testing.T) {
 	s.fails(s.normal("chain-twice"),
 		"out/export/outcome differs (-golden +got):\n- rejected\n+ accepted",
 		"via/import/quote/A1 is recorded, and lifting stopped at export, on import's path, where the lift has the committed outcome \"rejected\", in out/export/outcome, so import has no product in this run."+updateRuns("import", "export"),
-		"out/list/files.txt is recorded, and lifting stopped at import, on list's path, where the lift has the committed outcome \"stopped export\", in out/import/outcome."+updateRuns("list", "import"))
+		"out/list/files.txt is recorded, and the lift import, on list's path, has the committed outcome \"stopped export\", in out/import/outcome, which records that lifting stopped at export."+updateRuns("list", "import"))
 	s.passes(s.update("chain-twice"))
 	s.same(sheet, clean)
 
-	// import's committed outcome names, by hand, no lift on list's path.
+	// import's committed outcome is edited to name foo, which is no lift.
 	// Lifting stops before list at import, whose committed outcome the run
-	// reads, and the message quotes that outcome rather than taking the
-	// lift it names for where lifting stopped. The update reruns import.
-	s.edit(sheet, "import's committed outcome names no lift on list's path, by hand", set("out/import/outcome", "stopped foo\n"))
-	n := s.normal("chain-twice")
-	s.fails(n,
+	// reads, and list's outcome and messages name foo, as that outcome
+	// records: nothing checks the lift it names against the path (#100).
+	// The update reruns import.
+	s.edit(sheet, "import's committed outcome names no lift, by hand", set("out/import/outcome", "stopped foo\n"))
+	s.fails(s.normal("chain-twice"),
 		"out/import/outcome differs (-golden +got):\n- stopped foo\n+ accepted",
 		"out/list/outcome differs (-golden +got):\n- accepted\n+ stopped foo",
-		"out/list/files.txt is recorded, and lifting stopped at import, on list's path, where the lift has the committed outcome \"stopped foo\", in out/import/outcome."+updateRuns("list", "import"))
-	s.lacks(n, "stopped at foo")
+		"out/list/files.txt is recorded, and the lift import, on list's path, has the committed outcome \"stopped foo\", in out/import/outcome, which records that lifting stopped at foo."+updateRuns("list", "import"))
+	s.passes(s.update("chain-twice"))
+	s.same(sheet, clean)
+
+	// import's committed outcome says blocked, which is no outcome's state.
+	// It doesn't parse, so lifting stops before list at import itself, as
+	// list's outcome says, and the message quotes the committed outcome.
+	// The update reruns import.
+	s.edit(sheet, "import's committed outcome says blocked, by hand", set("out/import/outcome", "blocked export\n"))
+	s.fails(s.normal("chain-twice"),
+		"out/import/outcome differs (-golden +got):\n- blocked export\n+ accepted",
+		"out/list/outcome differs (-golden +got):\n- accepted\n+ stopped import",
+		"out/list/files.txt is recorded, and lifting stopped at import, on list's path, where the lift has the committed outcome \"blocked export\", in out/import/outcome."+updateRuns("list", "import"))
 	s.passes(s.update("chain-twice"))
 	s.same(sheet, clean)
 	s.done()
@@ -392,7 +403,7 @@ func TestChainTwiceShared(t *testing.T) {
 		drop("out/export/error.txt")(a)
 	})
 	b := s.run("b", "chain-twice-b", false)
-	s.fails(b, "out/list/files.txt is recorded, and lifting stopped at import, on list's path, where the lift has the committed outcome \"stopped export\", in out/import/outcome.\nOnly the package that owns export runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads export's outcome and product from the archive. Delete nothing by hand before it has run.")
+	s.fails(b, "out/list/files.txt is recorded, and the lift import, on list's path, has the committed outcome \"stopped export\", in out/import/outcome, which records that lifting stopped at export.\nOnly the package that owns export runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads export's outcome and product from the archive. Delete nothing by hand before it has run.")
 	s.lacks(b, "export ran")
 	update()
 	s.same(sheet, clean)
