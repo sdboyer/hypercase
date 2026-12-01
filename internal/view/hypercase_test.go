@@ -30,7 +30,7 @@ const (
 // hand-written variant, broken, and looped's variant; renamed declined it,
 // as its declined section says, and spill's variant is missing: neither it
 // nor a declined section is there. loop has only its base, and looped
-// declined it. empty's base is malformed, so parse cuts it, and looped
+// declined it. empty's base is malformed, so lifting stops at parse, and looped
 // and renamed declined it for one reason.
 // The grid corpus's wide has a gaps line on an evaluate cell that doesn't
 // exist. One package, sheets, at registry format 10, owns the
@@ -349,7 +349,7 @@ func TestNewMatrixVariants(t *testing.T) {
 }
 
 // TestNewMatrixHypercases: each hypercase holds a member for each variant
-// of its input: a case, or why it is none, cut by a lift, skipped by the
+// of its input: a case, or why it is none, stopped at a lift, skipped by the
 // probe, declined, with no outcome, or unreached, by type or because the
 // test doesn't run over the corpus; with the cases counted and marked, and
 // the n/a counted apart; a variant with no outcome with the text of the
@@ -381,12 +381,12 @@ func TestNewMatrixHypercases(t *testing.T) {
 		{divideA, "format", Hypercase{Test: "format", Paths: sheetPath("parse"),
 			Members: append([]Member{
 				{Standing: StandNA, Reason: "no formulas", Opens: true},
-				{Standing: StandCut, Reason: "parse", Key: mergeKey(StandCut, "parse", divideA)},
+				{Standing: StandStopped, Reason: "parse", Key: mergeKey(StandStopped, "parse", divideA)},
 				{Standing: StandCase, Opens: true},
 			}, declinedAt(divideA)...),
 			Cases: 1, NA: 1, Mark: MarkMet}},
 		{divideA, "resolve", Hypercase{Test: "resolve", Paths: sheetPath("parse"), Cases: 2, Mark: MarkFrozen, Frozen: 1,
-			Members: append([]Member{{Standing: StandCase, Opens: true}, {Standing: StandCut, Reason: "parse", Key: mergeKey(StandCut, "parse", divideA)}, {Standing: StandCase, Opens: true}}, declinedAt(divideA)...)}},
+			Members: append([]Member{{Standing: StandCase, Opens: true}, {Standing: StandStopped, Reason: "parse", Key: mergeKey(StandStopped, "parse", divideA)}, {Standing: StandCase, Opens: true}}, declinedAt(divideA)...)}},
 		{divideA, "import", Hypercase{Test: "import", Unreached: ByType, Paths: []Path{}, Members: unreached(ByType, "Sheet", 5), Key: mergeKey(StandUnreached, ByType, "Sheet")}},
 		{loopA, "calc", Hypercase{Test: "calc", Paths: sheetPath(),
 			Members: []Member{{Standing: StandCase, Opens: true},
@@ -401,11 +401,11 @@ func TestNewMatrixHypercases(t *testing.T) {
 				{Standing: StandMissing, Key: mergeKey(StandMissing, loopA)}},
 			Cases: 1, Mark: MarkUnmet, Unmet: 1}},
 		{emptyA, "evaluate", Hypercase{Test: "evaluate", Paths: sheetPath("resolve", "parse"),
-			Members: []Member{{Standing: StandCut, Reason: "parse", Key: mergeKey(StandCut, "parse", emptyA)},
+			Members: []Member{{Standing: StandStopped, Reason: "parse", Key: mergeKey(StandStopped, "parse", emptyA)},
 				{Standing: StandDeclined, Reason: "the sheet has no cells", Key: mergeKey(StandDeclined, "the sheet has no cells", emptyA)},
 				{Standing: StandDeclined, Reason: "the sheet has no cells", Key: mergeKey(StandDeclined, "the sheet has no cells", emptyA)},
 				{Standing: StandMissing, Key: mergeKey(StandMissing, emptyA)}},
-			Standing: StandCut, Reason: "parse", Key: mergeKey(StandCut, "parse", emptyA)}},
+			Standing: StandStopped, Reason: "parse", Key: mergeKey(StandStopped, "parse", emptyA)}},
 		{pricesA, "format", Hypercase{Test: "format", Unreached: NotRun, Paths: []Path{}, Members: unreached(NotRun, "csv", 1), Key: mergeKey(StandUnreached, NotRun, "csv")}},
 		{pricesA, "count", Hypercase{Test: "count", Unreached: ByType, Paths: []Path{}, Members: unreached(ByType, "CSV", 1), Key: mergeKey(StandUnreached, ByType, "CSV")}},
 		{wideA, "evaluate", Hypercase{Test: "evaluate", Paths: []Path{{Corpus: "grid", Lifts: []string{"gridparse"}}},
@@ -420,7 +420,7 @@ func TestNewMatrixHypercases(t *testing.T) {
 }
 
 // TestCompare: a variant that appears, a perturbation that no longer
-// declines the base, a case a lift now cuts, whose known gap goes, an
+// declines the base, a case where lifting now stops, whose known gap goes, an
 // outcome, an expectation, an inputs file and a file's bytes that change
 // are each a member change of their hypercase, and a hypercase with none
 // isn't listed; a hand-written variant only the base has is gone, and an
@@ -453,7 +453,7 @@ func TestCompare(t *testing.T) {
 	bsheet.Rows = slices.Delete(bsheet.Rows, 2, 3)
 	base.Archives[0].Sections = append(base.Archives[0].Sections, Section{Name: "transform/looped/declined", Data: "A1 already refers to itself\n"})
 	// At the base, resolve ran on divide's base, with a known gap; at the
-	// head, parse cuts it.
+	// head, lifting stops at parse.
 	base.Corpora[2].Rows[0].Cells[1].Gap = Text{{Text: "resolve is slow on divide (#3)"}}
 	sheet.Rows[0].Cells[1] = Cell{Column: "resolve", Present: true, Outcome: "blocked parse", State: "blocked", Detail: "parse", Expected: []string{}}
 
@@ -482,17 +482,17 @@ func TestCompare(t *testing.T) {
 	if m := member(divideA, "evaluate", "sheet/divide/variant/wide"); m == nil || m.From != StandNone || m.To != StandCase || m.ToOutcome != "accepted" {
 		t.Errorf("the new variant under evaluate: %+v, want none → case, accepted", m)
 	}
-	if m := member(divideA, "evaluate", "sheet/divide/variant/broken"); m == nil || m.From != StandCut || m.To != StandNone || m.Kind != HandVariant {
-		t.Errorf("the gone variant under evaluate: %+v, want cut → none", m)
+	if m := member(divideA, "evaluate", "sheet/divide/variant/broken"); m == nil || m.From != StandStopped || m.To != StandNone || m.Kind != HandVariant {
+		t.Errorf("the gone variant under evaluate: %+v, want stopped → none", m)
 	}
-	if m := member(divideA, "resolve", "sheet/divide/transform/looped"); m == nil || m.From != StandDeclined || m.To != StandCut || m.FromOutcome != "" || m.ToOutcome != "blocked parse" {
-		t.Errorf("looped under resolve: %+v, want declined → cut", m)
+	if m := member(divideA, "resolve", "sheet/divide/transform/looped"); m == nil || m.From != StandDeclined || m.To != StandStopped || m.FromOutcome != "" || m.ToOutcome != "blocked parse" {
+		t.Errorf("looped under resolve: %+v, want declined → stopped", m)
 	}
 	if m := member(divideA, "format", "sheet/divide/transform/looped"); m == nil || m.From != StandDeclined || m.To != StandCase || len(m.Files) != 0 {
 		t.Errorf("looped under format: %+v, want declined → case, with no file compared", m)
 	}
-	if m := member(divideA, "resolve", "sheet/divide"); m == nil || m.From != StandCase || m.To != StandCut || !m.Gap || m.FromGap != "resolve is slow on divide (#3)" || m.ToGap != "" {
-		t.Errorf("divide under resolve: %+v, want case → cut, its known gap gone", m)
+	if m := member(divideA, "resolve", "sheet/divide"); m == nil || m.From != StandCase || m.To != StandStopped || !m.Gap || m.FromGap != "resolve is slow on divide (#3)" || m.ToGap != "" {
+		t.Errorf("divide under resolve: %+v, want case → stopped, its known gap gone", m)
 	}
 	if m := member(loopA, "calc", "sheet/loop"); m == nil || !m.Expected || !reflect.DeepEqual(m.FromExpected, []string{"circular"}) || len(m.ToExpected) != 0 {
 		t.Errorf("loop under calc: %+v, want its expectation changed from circular to nothing", m)
@@ -992,8 +992,8 @@ func TestNewMatrixStrayGap(t *testing.T) {
 }
 
 // TestNewMatrixOpens: a page opens a case's cell, one the probe skipped,
-// and a cut one that a gaps line marks or that holds files, each apart;
-// other cut cells show as one.
+// and a stopped one that a gaps line marks or that holds files, each
+// apart; other stopped cells show as one.
 func TestNewMatrixOpens(t *testing.T) {
 	model := sheets()
 	sheet := &model.Corpora[2]
@@ -1039,19 +1039,19 @@ func TestNewMatrixOpens(t *testing.T) {
 			t.Errorf("divide × %s, variant %d: %+v, want opens %v, with a key only where it doesn't", tt.test, tt.i, m, tt.opens)
 		}
 	}
-	if m := hypercase(t, mx, loopA, "evaluate").Members[0]; m.Standing != StandCut || m.Opens || m.Key == "" {
-		t.Errorf("loop × evaluate's base: %+v, want cut, with a key", m)
+	if m := hypercase(t, mx, loopA, "evaluate").Members[0]; m.Standing != StandStopped || m.Opens || m.Key == "" {
+		t.Errorf("loop × evaluate's base: %+v, want stopped, with a key", m)
 	}
 	// A hypercase of no case whose variants a page opens has no key, and
 	// the standing they share, if they share one.
-	if h := hypercase(t, mx, emptyA, "evaluate"); !h.Members[0].Opens || h.Key != "" || h.Standing != StandCut || h.Reason != "parse" {
-		t.Errorf("empty × evaluate, its base cut at parse with a gaps line: %+v, want no key, and cut at parse", h)
+	if h := hypercase(t, mx, emptyA, "evaluate"); !h.Members[0].Opens || h.Key != "" || h.Standing != StandStopped || h.Reason != "parse" {
+		t.Errorf("empty × evaluate, its base stopped at parse with a gaps line: %+v, want no key, and stopped at parse", h)
 	}
 	if h := hypercase(t, mx, loopA, "format"); h.Key != "" || h.Standing != StandNA || h.Reason != "no formulas" {
 		t.Errorf("loop × format, its one variant that exists skipped: %+v, want no key, and n/a for no formulas", h)
 	}
 	if h := hypercase(t, mx, divideA, "format"); h.Cases != 0 || h.Key != "" || h.Standing != "" || h.Reason != "" {
-		t.Errorf("divide × format, of two variants skipped and one cut: %+v, want no case, no key, and no standing", h)
+		t.Errorf("divide × format, of two variants skipped and one stopped: %+v, want no case, no key, and no standing", h)
 	}
 }
 

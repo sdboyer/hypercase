@@ -113,14 +113,14 @@
 // skipped are counted apart, as n/a. An input's variants and its paths
 // expand into rows below it, and a test's variants into columns beside it,
 // each axis showing how many members it has, and the input's and the test's
-// totals stay. A variant that is no case of a hypercase says why: cut by a
-// lift on the test's path, which points to the lift's cell in its row;
-// skipped by the probe; no outcome, with the known gap that marks the cell,
-// if one does; or a perturbation's that made no variant: one that declined
-// the base, with the reason the archive records from registry format 10 on,
-// or, with neither a variant nor a declined section, missing where the
-// registry of the package that owns the perturbation is of format 10 or
-// newer, and with no variant where it is older or no package owns the
+// totals stay. A variant that is no case of a hypercase says why: lifting
+// stopped at a lift on the test's path, which points to the lift's cell in
+// its row; skipped by the probe; no outcome, with the known gap that marks
+// the cell, if one does; or a perturbation's that made no variant: one that
+// declined the base, with the reason the archive records from registry
+// format 10 on, or, with neither a variant nor a declined section, missing
+// where the registry of the package that owns the perturbation is of format
+// 10 or newer, and with no variant where it is older or no package owns the
 // perturbation, as no archive then records a decline. Under a test that
 // doesn't run over an input's corpus, a cell or a gaps line in the input's
 // archive reaches it alone. Cells next to each other that hold no case for
@@ -138,26 +138,26 @@
 // perturbation's, in every input that has it. Selecting a case opens its
 // cell, which shows its known gap and its files: its input, its error and
 // its outputs, each highlighted, with the ranges of input lines each output
-// comes from. Selecting a variant the probe skipped, or a cut one whose
-// cell a gaps line marks or holds files, opens its cell too, which ran
-// nothing: it shows the gaps line and the files an earlier run left beside
-// it, each of which the run fails, but for a blocked bytes lift's product
-// that a gaps line marks, which it keeps. Selecting a variant's name shows
-// its input; an input's name, its archive, its corpus and its variants,
-// with each perturbation's description and what it gives and keeps; a
-// test's name, what its registry declares of it: its owner, the type it
-// consumes, its paths, what it rejects, its probe and the reasons it gave,
-// and its outputs; and the page's problems, what the loader found that it
-// can't show as it is. With -base, the page also shows what changed in each
-// hypercase since that revision: variants whose standing in it changed,
-// cases added and removed among them, with why, a perturbation that made no
-// variant at either revision counting as unchanged where either couldn't
-// record whether it declined the base, variants whose outcome, expectation,
-// known gap, declined section, files or inputs file changed, and the
-// variants and perturbations only that revision has. With -json, view
-// writes the model instead, the page's whole input but the files'
-// highlighting, which the page derives from the model's sections, for a
-// tool to read.
+// comes from. Selecting a variant the probe skipped, or one where lifting
+// stopped whose cell a gaps line marks or holds files, opens its cell too,
+// which ran nothing: it shows the gaps line and the files an earlier run
+// left beside it, each of which the run fails, but for the product of a
+// bytes lift where lifting stopped, which it keeps where a gaps line marks
+// the cell. Selecting a variant's name shows its input; an input's name,
+// its archive, its corpus and its variants, with each perturbation's
+// description and what it gives and keeps; a test's name, what its registry
+// declares of it: its owner, the type it consumes, its paths, what it
+// rejects, its probe and the reasons it gave, and its outputs; and the
+// page's problems, what the loader found that it can't show as it is. With
+// -base, the page also shows what changed in each hypercase since that
+// revision: variants whose standing in it changed, cases added and removed
+// among them, with why, a perturbation that made no variant at either
+// revision counting as unchanged where either couldn't record whether it
+// declined the base, variants whose outcome, expectation, known gap,
+// declined section, files or inputs file changed, and the variants and
+// perturbations only that revision has. With -json, view writes the model
+// instead, the page's whole input but the files' highlighting, which the
+// page derives from the model's sections, for a tool to read.
 //
 // view's -root names the corpus root as report's does, at each revision
 // view reads. view exits 0 when it writes the page or the model, 2 for a

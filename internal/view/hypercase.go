@@ -21,8 +21,8 @@ import (
 // included, with the perturbations that declined the base, as rows; the
 // test's variants as columns; and the paths from the input's type to the
 // test's, for each pair of a row group and a column group. A member that
-// is no case of the hypercase stands in it with a reason: cut by a lift on
-// the path, skipped by the test's probe, declined, missing, with no variant
+// is no case of the hypercase stands in it with a reason: stopped, where
+// lifting stopped at a lift on the path, skipped by the test's probe, declined, missing, with no variant
 // and no recorded decline, or with no outcome.
 type Matrix struct {
 	// Order is every type node in lift order: a topological order of the
@@ -191,9 +191,9 @@ const (
 	// StandNA is one the test's probe skipped: reached, and not for the
 	// test.
 	StandNA = "na"
-	// StandCut is one a lift on the path rejected, so no input of its
-	// reaches the test.
-	StandCut = "cut"
+	// StandStopped is one where lifting stopped: a lift on the path
+	// rejected it, so no input of its reaches the test.
+	StandStopped = "stopped"
 	// StandNoOutcome is one with no outcome under a test the corpus
 	// reaches: an update has yet to write its cell, as for a variant or a
 	// test added since or an archive strip stripped; or the column is one
@@ -256,10 +256,10 @@ type Hypercase struct {
 
 // A Member is one variant's standing in a hypercase.
 type Member struct {
-	// Standing is one of StandCase, StandNA, StandCut, StandNoOutcome,
+	// Standing is one of StandCase, StandNA, StandStopped, StandNoOutcome,
 	// StandDeclined, StandMissing, StandUnrecorded and StandUnreached.
 	Standing string `json:"standing"`
-	// Reason is the lift that cut the variant, the reason the test's probe
+	// Reason is the lift lifting stopped at, the reason the test's probe
 	// skipped it, the reason the perturbation declined the base, as its
 	// Declined gives it, or, for a variant with no outcome, the text of the
 	// gaps line that marks the cell, if one does.
@@ -273,7 +273,7 @@ type Member struct {
 	// decline, its owner, whom its reason names.
 	Key string `json:"key,omitempty"`
 	// Opens records that a page opens the member's cell, to show its
-	// files: a case's, one the test's probe skipped, and a cut one whose
+	// files: a case's, one the test's probe skipped, and a stopped one whose
 	// cell a gaps line marks or holds files, which nothing else shows.
 	Opens bool `json:"opens,omitempty"`
 }
@@ -755,7 +755,7 @@ func newHypercase(g graph, corpus Corpus, in Input, vrows []*Row, test string, c
 			gap := plainText(cell.Gap)
 			mb = Member{Standing: StandNoOutcome, Reason: gap, Key: mergeKey(StandNoOutcome, gap, in.Archive)}
 		case cell.State == "blocked":
-			mb = Member{Standing: StandCut, Reason: cell.Detail, Key: mergeKey(StandCut, cell.Detail, in.Archive)}
+			mb = Member{Standing: StandStopped, Reason: cell.Detail, Key: mergeKey(StandStopped, cell.Detail, in.Archive)}
 			if len(cell.Gap) > 0 || len(cell.Files) > 0 || len(cell.Product) > 0 {
 				mb.Key, mb.Opens = "", true
 			}

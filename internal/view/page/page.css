@@ -23,7 +23,7 @@
   --frozen: #c98a12;
   --unmet: #c42b2b;
   --hatch: #e9e8e3;
-  --cut: #f1f0ec;
+  --stopped: #f1f0ec;
   --declined: #f6f1e4;
   --sub: #efeee8;
   --add: #1d6d34;
@@ -58,7 +58,7 @@
     --frozen: #e6ab3c;
     --unmet: #ff6b6b;
     --hatch: #262624;
-    --cut: #222220;
+    --stopped: #222220;
     --declined: #2a2618;
     --sub: #24241f;
     --add: #7fd99a;
@@ -163,10 +163,10 @@ table.hx td.case .det { display: inline-block; max-width: 14ch; overflow: hidden
 table.hx td.u { background: repeating-linear-gradient(135deg, var(--hatch) 0 4px, transparent 4px 8px); color: var(--muted); font-size: 11px; text-align: center; white-space: normal; }
 table.hx td.u .whytext { display: inline-block; max-width: 240px; background: var(--bg); padding: 1px 6px; border-radius: 3px; }
 table.hx td.abs { font-size: 11px; color: var(--muted); white-space: normal; }
-table.hx td.st-cut { background: var(--cut); }
+table.hx td.st-stopped { background: var(--stopped); }
 table.hx td.st-declined { background: var(--declined); font-style: italic; }
 table.hx td.st-missing, table.hx td.st-unrecorded { font-style: italic; }
-table.hx td.st-nottaken { background: var(--cut); color: var(--muted); }
+table.hx td.st-nottaken { background: var(--stopped); color: var(--muted); }
 table.hx td.st-na .why { margin-left: 3px; }
 table.hx td.gone { color: var(--muted); font-size: 11px; }
 table.hx td.dim { opacity: .4; }

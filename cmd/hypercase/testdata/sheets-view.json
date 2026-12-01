@@ -7655,9 +7655,9 @@
                 ],
                 "members": [
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "resolve",
-                    "key": "cut\u0000resolve\u0000step11/testdata/csv/loop.txtar"
+                    "key": "stopped\u0000resolve\u0000step11/testdata/csv/loop.txtar"
                   }
                 ],
                 "cases": 0,
@@ -7665,9 +7665,9 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "standing": "cut",
+                "standing": "stopped",
                 "reason": "resolve",
-                "key": "cut\u0000resolve\u0000step11/testdata/csv/loop.txtar"
+                "key": "stopped\u0000resolve\u0000step11/testdata/csv/loop.txtar"
               }
             ]
           },
@@ -7721,9 +7721,9 @@
                 ],
                 "members": [
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "import",
-                    "key": "cut\u0000import\u0000step11/testdata/csv/open-quote.txtar"
+                    "key": "stopped\u0000import\u0000step11/testdata/csv/open-quote.txtar"
                   }
                 ],
                 "cases": 0,
@@ -7731,9 +7731,9 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "standing": "cut",
+                "standing": "stopped",
                 "reason": "import",
-                "key": "cut\u0000import\u0000step11/testdata/csv/open-quote.txtar"
+                "key": "stopped\u0000import\u0000step11/testdata/csv/open-quote.txtar"
               },
               {
                 "test": "parse",
@@ -7747,9 +7747,9 @@
                 ],
                 "members": [
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "import",
-                    "key": "cut\u0000import\u0000step11/testdata/csv/open-quote.txtar"
+                    "key": "stopped\u0000import\u0000step11/testdata/csv/open-quote.txtar"
                   }
                 ],
                 "cases": 0,
@@ -7757,9 +7757,9 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "standing": "cut",
+                "standing": "stopped",
                 "reason": "import",
-                "key": "cut\u0000import\u0000step11/testdata/csv/open-quote.txtar"
+                "key": "stopped\u0000import\u0000step11/testdata/csv/open-quote.txtar"
               },
               {
                 "test": "format",
@@ -7774,9 +7774,9 @@
                 ],
                 "members": [
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "import",
-                    "key": "cut\u0000import\u0000step11/testdata/csv/open-quote.txtar"
+                    "key": "stopped\u0000import\u0000step11/testdata/csv/open-quote.txtar"
                   }
                 ],
                 "cases": 0,
@@ -7784,9 +7784,9 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "standing": "cut",
+                "standing": "stopped",
                 "reason": "import",
-                "key": "cut\u0000import\u0000step11/testdata/csv/open-quote.txtar"
+                "key": "stopped\u0000import\u0000step11/testdata/csv/open-quote.txtar"
               },
               {
                 "test": "resolve",
@@ -7801,9 +7801,9 @@
                 ],
                 "members": [
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "import",
-                    "key": "cut\u0000import\u0000step11/testdata/csv/open-quote.txtar"
+                    "key": "stopped\u0000import\u0000step11/testdata/csv/open-quote.txtar"
                   }
                 ],
                 "cases": 0,
@@ -7811,9 +7811,9 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "standing": "cut",
+                "standing": "stopped",
                 "reason": "import",
-                "key": "cut\u0000import\u0000step11/testdata/csv/open-quote.txtar"
+                "key": "stopped\u0000import\u0000step11/testdata/csv/open-quote.txtar"
               },
               {
                 "test": "evaluate",
@@ -7829,9 +7829,9 @@
                 ],
                 "members": [
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "import",
-                    "key": "cut\u0000import\u0000step11/testdata/csv/open-quote.txtar"
+                    "key": "stopped\u0000import\u0000step11/testdata/csv/open-quote.txtar"
                   }
                 ],
                 "cases": 0,
@@ -7839,9 +7839,9 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "standing": "cut",
+                "standing": "stopped",
                 "reason": "import",
-                "key": "cut\u0000import\u0000step11/testdata/csv/open-quote.txtar"
+                "key": "stopped\u0000import\u0000step11/testdata/csv/open-quote.txtar"
               }
             ]
           },
@@ -7895,9 +7895,9 @@
                 ],
                 "members": [
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "import",
-                    "key": "cut\u0000import\u0000step11/testdata/csv/past-xfd.txtar"
+                    "key": "stopped\u0000import\u0000step11/testdata/csv/past-xfd.txtar"
                   }
                 ],
                 "cases": 0,
@@ -7905,9 +7905,9 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "standing": "cut",
+                "standing": "stopped",
                 "reason": "import",
-                "key": "cut\u0000import\u0000step11/testdata/csv/past-xfd.txtar"
+                "key": "stopped\u0000import\u0000step11/testdata/csv/past-xfd.txtar"
               },
               {
                 "test": "parse",
@@ -7921,9 +7921,9 @@
                 ],
                 "members": [
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "import",
-                    "key": "cut\u0000import\u0000step11/testdata/csv/past-xfd.txtar"
+                    "key": "stopped\u0000import\u0000step11/testdata/csv/past-xfd.txtar"
                   }
                 ],
                 "cases": 0,
@@ -7931,9 +7931,9 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "standing": "cut",
+                "standing": "stopped",
                 "reason": "import",
-                "key": "cut\u0000import\u0000step11/testdata/csv/past-xfd.txtar"
+                "key": "stopped\u0000import\u0000step11/testdata/csv/past-xfd.txtar"
               },
               {
                 "test": "format",
@@ -7948,9 +7948,9 @@
                 ],
                 "members": [
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "import",
-                    "key": "cut\u0000import\u0000step11/testdata/csv/past-xfd.txtar"
+                    "key": "stopped\u0000import\u0000step11/testdata/csv/past-xfd.txtar"
                   }
                 ],
                 "cases": 0,
@@ -7958,9 +7958,9 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "standing": "cut",
+                "standing": "stopped",
                 "reason": "import",
-                "key": "cut\u0000import\u0000step11/testdata/csv/past-xfd.txtar"
+                "key": "stopped\u0000import\u0000step11/testdata/csv/past-xfd.txtar"
               },
               {
                 "test": "resolve",
@@ -7975,9 +7975,9 @@
                 ],
                 "members": [
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "import",
-                    "key": "cut\u0000import\u0000step11/testdata/csv/past-xfd.txtar"
+                    "key": "stopped\u0000import\u0000step11/testdata/csv/past-xfd.txtar"
                   }
                 ],
                 "cases": 0,
@@ -7985,9 +7985,9 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "standing": "cut",
+                "standing": "stopped",
                 "reason": "import",
-                "key": "cut\u0000import\u0000step11/testdata/csv/past-xfd.txtar"
+                "key": "stopped\u0000import\u0000step11/testdata/csv/past-xfd.txtar"
               },
               {
                 "test": "evaluate",
@@ -8003,9 +8003,9 @@
                 ],
                 "members": [
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "import",
-                    "key": "cut\u0000import\u0000step11/testdata/csv/past-xfd.txtar"
+                    "key": "stopped\u0000import\u0000step11/testdata/csv/past-xfd.txtar"
                   }
                 ],
                 "cases": 0,
@@ -8013,9 +8013,9 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "standing": "cut",
+                "standing": "stopped",
                 "reason": "import",
-                "key": "cut\u0000import\u0000step11/testdata/csv/past-xfd.txtar"
+                "key": "stopped\u0000import\u0000step11/testdata/csv/past-xfd.txtar"
               }
             ]
           },
@@ -8223,9 +8223,9 @@
                 ],
                 "members": [
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "import",
-                    "key": "cut\u0000import\u0000step11/testdata/csv/stray-quote.txtar"
+                    "key": "stopped\u0000import\u0000step11/testdata/csv/stray-quote.txtar"
                   }
                 ],
                 "cases": 0,
@@ -8233,9 +8233,9 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "standing": "cut",
+                "standing": "stopped",
                 "reason": "import",
-                "key": "cut\u0000import\u0000step11/testdata/csv/stray-quote.txtar"
+                "key": "stopped\u0000import\u0000step11/testdata/csv/stray-quote.txtar"
               },
               {
                 "test": "parse",
@@ -8249,9 +8249,9 @@
                 ],
                 "members": [
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "import",
-                    "key": "cut\u0000import\u0000step11/testdata/csv/stray-quote.txtar"
+                    "key": "stopped\u0000import\u0000step11/testdata/csv/stray-quote.txtar"
                   }
                 ],
                 "cases": 0,
@@ -8259,9 +8259,9 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "standing": "cut",
+                "standing": "stopped",
                 "reason": "import",
-                "key": "cut\u0000import\u0000step11/testdata/csv/stray-quote.txtar"
+                "key": "stopped\u0000import\u0000step11/testdata/csv/stray-quote.txtar"
               },
               {
                 "test": "format",
@@ -8276,9 +8276,9 @@
                 ],
                 "members": [
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "import",
-                    "key": "cut\u0000import\u0000step11/testdata/csv/stray-quote.txtar"
+                    "key": "stopped\u0000import\u0000step11/testdata/csv/stray-quote.txtar"
                   }
                 ],
                 "cases": 0,
@@ -8286,9 +8286,9 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "standing": "cut",
+                "standing": "stopped",
                 "reason": "import",
-                "key": "cut\u0000import\u0000step11/testdata/csv/stray-quote.txtar"
+                "key": "stopped\u0000import\u0000step11/testdata/csv/stray-quote.txtar"
               },
               {
                 "test": "resolve",
@@ -8303,9 +8303,9 @@
                 ],
                 "members": [
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "import",
-                    "key": "cut\u0000import\u0000step11/testdata/csv/stray-quote.txtar"
+                    "key": "stopped\u0000import\u0000step11/testdata/csv/stray-quote.txtar"
                   }
                 ],
                 "cases": 0,
@@ -8313,9 +8313,9 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "standing": "cut",
+                "standing": "stopped",
                 "reason": "import",
-                "key": "cut\u0000import\u0000step11/testdata/csv/stray-quote.txtar"
+                "key": "stopped\u0000import\u0000step11/testdata/csv/stray-quote.txtar"
               },
               {
                 "test": "evaluate",
@@ -8331,9 +8331,9 @@
                 ],
                 "members": [
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "import",
-                    "key": "cut\u0000import\u0000step11/testdata/csv/stray-quote.txtar"
+                    "key": "stopped\u0000import\u0000step11/testdata/csv/stray-quote.txtar"
                   }
                 ],
                 "cases": 0,
@@ -8341,9 +8341,9 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "standing": "cut",
+                "standing": "stopped",
                 "reason": "import",
-                "key": "cut\u0000import\u0000step11/testdata/csv/stray-quote.txtar"
+                "key": "stopped\u0000import\u0000step11/testdata/csv/stray-quote.txtar"
               }
             ]
           },
@@ -8442,9 +8442,9 @@
                 ],
                 "members": [
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "parse",
-                    "key": "cut\u0000parse\u0000step11/testdata/csv/wrapped.txtar"
+                    "key": "stopped\u0000parse\u0000step11/testdata/csv/wrapped.txtar"
                   }
                 ],
                 "cases": 0,
@@ -8452,9 +8452,9 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "standing": "cut",
+                "standing": "stopped",
                 "reason": "parse",
-                "key": "cut\u0000parse\u0000step11/testdata/csv/wrapped.txtar"
+                "key": "stopped\u0000parse\u0000step11/testdata/csv/wrapped.txtar"
               },
               {
                 "test": "resolve",
@@ -8469,9 +8469,9 @@
                 ],
                 "members": [
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "parse",
-                    "key": "cut\u0000parse\u0000step11/testdata/csv/wrapped.txtar"
+                    "key": "stopped\u0000parse\u0000step11/testdata/csv/wrapped.txtar"
                   }
                 ],
                 "cases": 0,
@@ -8479,9 +8479,9 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "standing": "cut",
+                "standing": "stopped",
                 "reason": "parse",
-                "key": "cut\u0000parse\u0000step11/testdata/csv/wrapped.txtar"
+                "key": "stopped\u0000parse\u0000step11/testdata/csv/wrapped.txtar"
               },
               {
                 "test": "evaluate",
@@ -8497,9 +8497,9 @@
                 ],
                 "members": [
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "parse",
-                    "key": "cut\u0000parse\u0000step11/testdata/csv/wrapped.txtar"
+                    "key": "stopped\u0000parse\u0000step11/testdata/csv/wrapped.txtar"
                   }
                 ],
                 "cases": 0,
@@ -8507,9 +8507,9 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "standing": "cut",
+                "standing": "stopped",
                 "reason": "parse",
-                "key": "cut\u0000parse\u0000step11/testdata/csv/wrapped.txtar"
+                "key": "stopped\u0000parse\u0000step11/testdata/csv/wrapped.txtar"
               }
             ]
           }
@@ -8689,9 +8689,9 @@
                 ],
                 "members": [
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "parse",
-                    "key": "cut\u0000parse\u0000step11/testdata/sheet/blank.txtar"
+                    "key": "stopped\u0000parse\u0000step11/testdata/sheet/blank.txtar"
                   },
                   {
                     "standing": "declined",
@@ -8709,9 +8709,9 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "standing": "cut",
+                "standing": "stopped",
                 "reason": "parse",
-                "key": "cut\u0000parse\u0000step11/testdata/sheet/blank.txtar"
+                "key": "stopped\u0000parse\u0000step11/testdata/sheet/blank.txtar"
               },
               {
                 "test": "resolve",
@@ -8725,9 +8725,9 @@
                 ],
                 "members": [
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "parse",
-                    "key": "cut\u0000parse\u0000step11/testdata/sheet/blank.txtar"
+                    "key": "stopped\u0000parse\u0000step11/testdata/sheet/blank.txtar"
                   },
                   {
                     "standing": "declined",
@@ -8745,9 +8745,9 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "standing": "cut",
+                "standing": "stopped",
                 "reason": "parse",
-                "key": "cut\u0000parse\u0000step11/testdata/sheet/blank.txtar"
+                "key": "stopped\u0000parse\u0000step11/testdata/sheet/blank.txtar"
               },
               {
                 "test": "evaluate",
@@ -8762,9 +8762,9 @@
                 ],
                 "members": [
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "parse",
-                    "key": "cut\u0000parse\u0000step11/testdata/sheet/blank.txtar"
+                    "key": "stopped\u0000parse\u0000step11/testdata/sheet/blank.txtar"
                   },
                   {
                     "standing": "declined",
@@ -8782,9 +8782,9 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "standing": "cut",
+                "standing": "stopped",
                 "reason": "parse",
-                "key": "cut\u0000parse\u0000step11/testdata/sheet/blank.txtar"
+                "key": "stopped\u0000parse\u0000step11/testdata/sheet/blank.txtar"
               }
             ]
           },
@@ -8931,9 +8931,9 @@
                 ],
                 "members": [
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "parse",
-                    "key": "cut\u0000parse\u0000step11/testdata/sheet/directory.txtar"
+                    "key": "stopped\u0000parse\u0000step11/testdata/sheet/directory.txtar"
                   },
                   {
                     "standing": "declined",
@@ -8951,9 +8951,9 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "standing": "cut",
+                "standing": "stopped",
                 "reason": "parse",
-                "key": "cut\u0000parse\u0000step11/testdata/sheet/directory.txtar"
+                "key": "stopped\u0000parse\u0000step11/testdata/sheet/directory.txtar"
               },
               {
                 "test": "resolve",
@@ -8967,9 +8967,9 @@
                 ],
                 "members": [
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "parse",
-                    "key": "cut\u0000parse\u0000step11/testdata/sheet/directory.txtar"
+                    "key": "stopped\u0000parse\u0000step11/testdata/sheet/directory.txtar"
                   },
                   {
                     "standing": "declined",
@@ -8987,9 +8987,9 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "standing": "cut",
+                "standing": "stopped",
                 "reason": "parse",
-                "key": "cut\u0000parse\u0000step11/testdata/sheet/directory.txtar"
+                "key": "stopped\u0000parse\u0000step11/testdata/sheet/directory.txtar"
               },
               {
                 "test": "evaluate",
@@ -9004,9 +9004,9 @@
                 ],
                 "members": [
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "parse",
-                    "key": "cut\u0000parse\u0000step11/testdata/sheet/directory.txtar"
+                    "key": "stopped\u0000parse\u0000step11/testdata/sheet/directory.txtar"
                   },
                   {
                     "standing": "declined",
@@ -9024,9 +9024,9 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "standing": "cut",
+                "standing": "stopped",
                 "reason": "parse",
-                "key": "cut\u0000parse\u0000step11/testdata/sheet/directory.txtar"
+                "key": "stopped\u0000parse\u0000step11/testdata/sheet/directory.txtar"
               }
             ]
           },
@@ -9258,9 +9258,9 @@
                     "opens": true
                   },
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "resolve",
-                    "key": "cut\u0000resolve\u0000step11/testdata/sheet/divide.txtar"
+                    "key": "stopped\u0000resolve\u0000step11/testdata/sheet/divide.txtar"
                   },
                   {
                     "standing": "case",
@@ -9475,9 +9475,9 @@
                 ],
                 "members": [
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "resolve",
-                    "key": "cut\u0000resolve\u0000step11/testdata/sheet/last-row.txtar"
+                    "key": "stopped\u0000resolve\u0000step11/testdata/sheet/last-row.txtar"
                   },
                   {
                     "standing": "declined",
@@ -9495,9 +9495,9 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "standing": "cut",
+                "standing": "stopped",
                 "reason": "resolve",
-                "key": "cut\u0000resolve\u0000step11/testdata/sheet/last-row.txtar"
+                "key": "stopped\u0000resolve\u0000step11/testdata/sheet/last-row.txtar"
               }
             ]
           },
@@ -9701,9 +9701,9 @@
                 ],
                 "members": [
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "resolve",
-                    "key": "cut\u0000resolve\u0000step11/testdata/sheet/last-row-ref.txtar"
+                    "key": "stopped\u0000resolve\u0000step11/testdata/sheet/last-row-ref.txtar"
                   },
                   {
                     "standing": "declined",
@@ -9721,9 +9721,9 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "standing": "cut",
+                "standing": "stopped",
                 "reason": "resolve",
-                "key": "cut\u0000resolve\u0000step11/testdata/sheet/last-row-ref.txtar"
+                "key": "stopped\u0000resolve\u0000step11/testdata/sheet/last-row-ref.txtar"
               }
             ]
           },
@@ -9938,19 +9938,19 @@
                 ],
                 "members": [
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "resolve",
-                    "key": "cut\u0000resolve\u0000step11/testdata/sheet/loop.txtar"
+                    "key": "stopped\u0000resolve\u0000step11/testdata/sheet/loop.txtar"
                   },
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "resolve",
-                    "key": "cut\u0000resolve\u0000step11/testdata/sheet/loop.txtar"
+                    "key": "stopped\u0000resolve\u0000step11/testdata/sheet/loop.txtar"
                   },
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "resolve",
-                    "key": "cut\u0000resolve\u0000step11/testdata/sheet/loop.txtar"
+                    "key": "stopped\u0000resolve\u0000step11/testdata/sheet/loop.txtar"
                   }
                 ],
                 "cases": 0,
@@ -9958,9 +9958,9 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "standing": "cut",
+                "standing": "stopped",
                 "reason": "resolve",
-                "key": "cut\u0000resolve\u0000step11/testdata/sheet/loop.txtar"
+                "key": "stopped\u0000resolve\u0000step11/testdata/sheet/loop.txtar"
               }
             ]
           },
@@ -10164,9 +10164,9 @@
                 ],
                 "members": [
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "resolve",
-                    "key": "cut\u0000resolve\u0000step11/testdata/sheet/missing.txtar"
+                    "key": "stopped\u0000resolve\u0000step11/testdata/sheet/missing.txtar"
                   },
                   {
                     "standing": "declined",
@@ -10174,9 +10174,9 @@
                     "key": "declined\u0000the base states dangling, which looped neither gives nor keeps\u0000step11/testdata/sheet/missing.txtar"
                   },
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "resolve",
-                    "key": "cut\u0000resolve\u0000step11/testdata/sheet/missing.txtar"
+                    "key": "stopped\u0000resolve\u0000step11/testdata/sheet/missing.txtar"
                   }
                 ],
                 "cases": 0,
@@ -10184,9 +10184,9 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "standing": "cut",
+                "standing": "stopped",
                 "reason": "resolve",
-                "key": "cut\u0000resolve\u0000step11/testdata/sheet/missing.txtar"
+                "key": "stopped\u0000resolve\u0000step11/testdata/sheet/missing.txtar"
               }
             ]
           },
@@ -10327,18 +10327,18 @@
                 ],
                 "members": [
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "parse",
-                    "key": "cut\u0000parse\u0000step11/testdata/sheet/negative.txtar"
+                    "key": "stopped\u0000parse\u0000step11/testdata/sheet/negative.txtar"
                   },
                   {
                     "standing": "case",
                     "opens": true
                   },
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "parse",
-                    "key": "cut\u0000parse\u0000step11/testdata/sheet/negative.txtar"
+                    "key": "stopped\u0000parse\u0000step11/testdata/sheet/negative.txtar"
                   }
                 ],
                 "cases": 1,
@@ -10359,18 +10359,18 @@
                 ],
                 "members": [
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "parse",
-                    "key": "cut\u0000parse\u0000step11/testdata/sheet/negative.txtar"
+                    "key": "stopped\u0000parse\u0000step11/testdata/sheet/negative.txtar"
                   },
                   {
                     "standing": "case",
                     "opens": true
                   },
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "parse",
-                    "key": "cut\u0000parse\u0000step11/testdata/sheet/negative.txtar"
+                    "key": "stopped\u0000parse\u0000step11/testdata/sheet/negative.txtar"
                   }
                 ],
                 "cases": 1,
@@ -10392,19 +10392,19 @@
                 ],
                 "members": [
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "parse",
-                    "key": "cut\u0000parse\u0000step11/testdata/sheet/negative.txtar"
+                    "key": "stopped\u0000parse\u0000step11/testdata/sheet/negative.txtar"
                   },
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "resolve",
-                    "key": "cut\u0000resolve\u0000step11/testdata/sheet/negative.txtar"
+                    "key": "stopped\u0000resolve\u0000step11/testdata/sheet/negative.txtar"
                   },
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "parse",
-                    "key": "cut\u0000parse\u0000step11/testdata/sheet/negative.txtar"
+                    "key": "stopped\u0000parse\u0000step11/testdata/sheet/negative.txtar"
                   }
                 ],
                 "cases": 0,
@@ -10554,9 +10554,9 @@
                 ],
                 "members": [
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "parse",
-                    "key": "cut\u0000parse\u0000step11/testdata/sheet/notes.txtar"
+                    "key": "stopped\u0000parse\u0000step11/testdata/sheet/notes.txtar"
                   },
                   {
                     "standing": "declined",
@@ -10574,9 +10574,9 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "standing": "cut",
+                "standing": "stopped",
                 "reason": "parse",
-                "key": "cut\u0000parse\u0000step11/testdata/sheet/notes.txtar"
+                "key": "stopped\u0000parse\u0000step11/testdata/sheet/notes.txtar"
               },
               {
                 "test": "resolve",
@@ -10590,9 +10590,9 @@
                 ],
                 "members": [
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "parse",
-                    "key": "cut\u0000parse\u0000step11/testdata/sheet/notes.txtar"
+                    "key": "stopped\u0000parse\u0000step11/testdata/sheet/notes.txtar"
                   },
                   {
                     "standing": "declined",
@@ -10610,9 +10610,9 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "standing": "cut",
+                "standing": "stopped",
                 "reason": "parse",
-                "key": "cut\u0000parse\u0000step11/testdata/sheet/notes.txtar"
+                "key": "stopped\u0000parse\u0000step11/testdata/sheet/notes.txtar"
               },
               {
                 "test": "evaluate",
@@ -10627,9 +10627,9 @@
                 ],
                 "members": [
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "parse",
-                    "key": "cut\u0000parse\u0000step11/testdata/sheet/notes.txtar"
+                    "key": "stopped\u0000parse\u0000step11/testdata/sheet/notes.txtar"
                   },
                   {
                     "standing": "declined",
@@ -10647,9 +10647,9 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "standing": "cut",
+                "standing": "stopped",
                 "reason": "parse",
-                "key": "cut\u0000parse\u0000step11/testdata/sheet/notes.txtar"
+                "key": "stopped\u0000parse\u0000step11/testdata/sheet/notes.txtar"
               }
             ]
           },
@@ -10792,9 +10792,9 @@
                 ],
                 "members": [
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "parse",
-                    "key": "cut\u0000parse\u0000step11/testdata/sheet/notes-directory.txtar"
+                    "key": "stopped\u0000parse\u0000step11/testdata/sheet/notes-directory.txtar"
                   },
                   {
                     "standing": "declined",
@@ -10812,9 +10812,9 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "standing": "cut",
+                "standing": "stopped",
                 "reason": "parse",
-                "key": "cut\u0000parse\u0000step11/testdata/sheet/notes-directory.txtar"
+                "key": "stopped\u0000parse\u0000step11/testdata/sheet/notes-directory.txtar"
               },
               {
                 "test": "resolve",
@@ -10828,9 +10828,9 @@
                 ],
                 "members": [
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "parse",
-                    "key": "cut\u0000parse\u0000step11/testdata/sheet/notes-directory.txtar"
+                    "key": "stopped\u0000parse\u0000step11/testdata/sheet/notes-directory.txtar"
                   },
                   {
                     "standing": "declined",
@@ -10848,9 +10848,9 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "standing": "cut",
+                "standing": "stopped",
                 "reason": "parse",
-                "key": "cut\u0000parse\u0000step11/testdata/sheet/notes-directory.txtar"
+                "key": "stopped\u0000parse\u0000step11/testdata/sheet/notes-directory.txtar"
               },
               {
                 "test": "evaluate",
@@ -10865,9 +10865,9 @@
                 ],
                 "members": [
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "parse",
-                    "key": "cut\u0000parse\u0000step11/testdata/sheet/notes-directory.txtar"
+                    "key": "stopped\u0000parse\u0000step11/testdata/sheet/notes-directory.txtar"
                   },
                   {
                     "standing": "declined",
@@ -10885,9 +10885,9 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "standing": "cut",
+                "standing": "stopped",
                 "reason": "parse",
-                "key": "cut\u0000parse\u0000step11/testdata/sheet/notes-directory.txtar"
+                "key": "stopped\u0000parse\u0000step11/testdata/sheet/notes-directory.txtar"
               }
             ]
           },
@@ -11119,9 +11119,9 @@
                     "opens": true
                   },
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "resolve",
-                    "key": "cut\u0000resolve\u0000step11/testdata/sheet/prices.txtar"
+                    "key": "stopped\u0000resolve\u0000step11/testdata/sheet/prices.txtar"
                   },
                   {
                     "standing": "case",
@@ -11283,9 +11283,9 @@
                 ],
                 "members": [
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "parse",
-                    "key": "cut\u0000parse\u0000step11/testdata/sheet/stray.txtar"
+                    "key": "stopped\u0000parse\u0000step11/testdata/sheet/stray.txtar"
                   },
                   {
                     "standing": "declined",
@@ -11303,9 +11303,9 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "standing": "cut",
+                "standing": "stopped",
                 "reason": "parse",
-                "key": "cut\u0000parse\u0000step11/testdata/sheet/stray.txtar"
+                "key": "stopped\u0000parse\u0000step11/testdata/sheet/stray.txtar"
               },
               {
                 "test": "resolve",
@@ -11319,9 +11319,9 @@
                 ],
                 "members": [
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "parse",
-                    "key": "cut\u0000parse\u0000step11/testdata/sheet/stray.txtar"
+                    "key": "stopped\u0000parse\u0000step11/testdata/sheet/stray.txtar"
                   },
                   {
                     "standing": "declined",
@@ -11339,9 +11339,9 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "standing": "cut",
+                "standing": "stopped",
                 "reason": "parse",
-                "key": "cut\u0000parse\u0000step11/testdata/sheet/stray.txtar"
+                "key": "stopped\u0000parse\u0000step11/testdata/sheet/stray.txtar"
               },
               {
                 "test": "evaluate",
@@ -11356,9 +11356,9 @@
                 ],
                 "members": [
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "parse",
-                    "key": "cut\u0000parse\u0000step11/testdata/sheet/stray.txtar"
+                    "key": "stopped\u0000parse\u0000step11/testdata/sheet/stray.txtar"
                   },
                   {
                     "standing": "declined",
@@ -11376,9 +11376,9 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "standing": "cut",
+                "standing": "stopped",
                 "reason": "parse",
-                "key": "cut\u0000parse\u0000step11/testdata/sheet/stray.txtar"
+                "key": "stopped\u0000parse\u0000step11/testdata/sheet/stray.txtar"
               }
             ]
           },
@@ -11667,19 +11667,19 @@
                     "opens": true
                   },
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "resolve",
-                    "key": "cut\u0000resolve\u0000step11/testdata/sheet/twice.txtar"
+                    "key": "stopped\u0000resolve\u0000step11/testdata/sheet/twice.txtar"
                   },
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "resolve",
-                    "key": "cut\u0000resolve\u0000step11/testdata/sheet/twice.txtar"
+                    "key": "stopped\u0000resolve\u0000step11/testdata/sheet/twice.txtar"
                   },
                   {
-                    "standing": "cut",
+                    "standing": "stopped",
                     "reason": "resolve",
-                    "key": "cut\u0000resolve\u0000step11/testdata/sheet/twice.txtar"
+                    "key": "stopped\u0000resolve\u0000step11/testdata/sheet/twice.txtar"
                   },
                   {
                     "standing": "case",

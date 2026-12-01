@@ -90,7 +90,7 @@
   // and no recorded decline.
   const made = v => !v.declined && !v.missing && !v.unrecorded;
   // opens reports whether the panel shows a member's cell, as the model
-  // says: a case's, one the test's probe skipped, or a cut one's that a
+  // says: a case's, one the test's probe skipped, or a stopped one's that a
   // gaps line marks or that holds files.
   const opens = m => !!m.opens;
   // declared reports whether one registry alone declares a test, so its
@@ -352,7 +352,7 @@
     const m = c.kind === 'member' ? c.m : firstMember(c);
     if (!m) return '';
     switch (m.standing) {
-      case 'cut': return `cut at <button class="link" ${data('cut', m.reason)}>${esc(m.reason)}</button>`;
+      case 'stopped': return `lifting stopped at <button class="link" ${data('stopped', m.reason)}>${esc(m.reason)}</button>`;
       case 'na': return `n/a <span class="why">${esc(m.reason)}</span>`;
       case 'declined': return `declined: ${declinedText(m.reason)}`;
       case 'missing': case 'unrecorded': return noVariantWhy(m.standing, span.row.input.corpus, c.v.name);
@@ -379,8 +379,8 @@
   }
   const SHORT = { accepted: 'accepted', rejected: 'rejected', panicked: 'panicked', unknown: '?' };
   // caseBody is a case's mark and its outcome: its state, its codes and
-  // its detail, which a matrix cell cuts short.
-  function caseBody(cell, cut) {
+  // its detail, which a matrix cell shortens.
+  function caseBody(cell, short) {
     let mark = 'met';
     if (cell.state === 'skipped' || cell.state === 'blocked') mark = 'nocase';
     else if (cell.frozen) mark = 'frozen';
@@ -390,7 +390,7 @@
     // As its outcome file spells it, a rejected outcome's detail follows a
     // semicolon, so it reads apart from a code.
     const sep = cell.state === 'rejected' ? ';' : '';
-    const detail = cell.detail ? (cut ? `${sep} <span class="det" title="${esc(cell.detail)}">${esc(cell.detail)}</span>` : sep + ' ' + esc(cell.detail)) : '';
+    const detail = cell.detail ? (short ? `${sep} <span class="det" title="${esc(cell.detail)}">${esc(cell.detail)}</span>` : sep + ' ' + esc(cell.detail)) : '';
     return { mark, html: `<span class="dot"></span><code class="o s-${esc(cell.state)}">${esc(SHORT[cell.state] || cell.state)}${codes ? ' ' + esc(codes) : ''}${detail}</code>` };
   }
   // cellTitle names what a cell spans: its inputs, their variants, and its
@@ -471,7 +471,7 @@
     }
     return { cls: '', body: '', title };
   }
-  const STAND = { case: 'case', na: 'n/a', cut: 'cut', nooutcome: 'no outcome', declined: 'declined', missing: 'missing', unrecorded: 'no variant', none: 'absent', unreached: 'unreached' };
+  const STAND = { case: 'case', na: 'n/a', stopped: 'stopped', nooutcome: 'no outcome', declined: 'declined', missing: 'missing', unrecorded: 'no variant', none: 'absent', unreached: 'unreached' };
   const standText = s => STAND[s] || s;
   function totalTitle(h) {
     return `: ${plural(h.cases, 'case')}` + (h.frozen ? ` · ${h.frozen} frozen` : '') + (h.unmet ? ` · ${h.unmet} unmet` : '') + (h.na ? ` · ${h.na} n/a, not counted` : '');
@@ -707,7 +707,7 @@
           return;
         }
         const label = opens(m) ? `<button class="link plain" ${data('open', [archive, v.case, test])}>${esc(variantLabel(v))}</button>` : esc(variantLabel(v));
-        const why = m.standing === 'cut' ? `cut at ${esc(m.reason)}` : m.standing === 'declined' ? `declined: ${declinedText(m.reason)}` :
+        const why = m.standing === 'stopped' ? `lifting stopped at ${esc(m.reason)}` : m.standing === 'declined' ? `declined: ${declinedText(m.reason)}` :
           m.standing === 'missing' || m.standing === 'unrecorded' ? noVariantWhy(m.standing, f.input.corpus, v.name) : m.standing === 'nooutcome' && m.reason ? `no outcome: known gap ${text(cellOf(v.case, test).gap)}` :
           standText(m.standing) + (m.reason ? `, ${esc(m.reason)}` : '');
         html += `<li class="${ch ? '' : 'muted'}">${badge}${label}: ${why}${since(ch)}</li>`;
@@ -796,13 +796,14 @@
     const h = f.input.hypercases[testAt.get(test)];
     const mc = C ? memberChanges.get(hkey(archive, test) + '\u0000' + caseName) : null;
     const b = caseBody(cell);
-    // A cell that ran nothing, one the probe skipped or a lift cut, has no
+    // A cell that ran nothing, one the probe skipped or one where lifting
+    // stopped, has no
     // case to freeze: the run fails a gaps line that marks it, and each
     // file an earlier run left beside it.
     const ran = cell.state !== 'skipped' && cell.state !== 'blocked';
     let expectation;
     if (cell.state === 'skipped') expectation = '<span class="muted">none: the test’s probe skipped it, so it is n/a, and not counted</span>';
-    else if (cell.state === 'blocked') expectation = `<span class="muted">none: ${esc(cell.detail)}, a lift on its path, cut it, so the test didn’t run</span>`;
+    else if (cell.state === 'blocked') expectation = `<span class="muted">none: lifting stopped at ${esc(cell.detail)}, a lift on its path, so the test didn’t run</span>`;
     else if (!declared(test)) expectation = '<span class="muted">none: no registry alone declares the test</span>';
     else if (cell.expected.length) expectation = `expected to err: it states ${cell.expected.map(n => `<b>${esc(n)}</b>`).join(', ')}, which ${esc(test)} rejects`;
     else expectation = '<span class="muted">expected to pass</span>';
@@ -835,8 +836,9 @@
       const m = maps.get(p);
       return m ? `<div class="from">comes from ${lines(m)}</div>` : '';
     };
-    // Of a blocked bytes lift's product, the run fails each file where no
-    // gaps line marks the cell, and keeps it where one does.
+    // Of the product of a bytes lift where lifting stopped, the run fails
+    // each file where no gaps line marks the cell, and keeps it where one
+    // does.
     if (!ran) {
       const failed = cell.state === 'blocked' && !cell.gap ? cell.product : [];
       const kept = cell.product.filter(x => !failed.includes(x));
@@ -983,7 +985,7 @@
     if (S.click === 'drill') {
       // A hypercase whose only variant to reach the test is that one opens
       // it; one that changed lists its members, to show the changes.
-      if (open === 1 && c.h.members.every(m => reachedIt(m) || ['cut', 'declined', 'missing', 'unrecorded'].includes(m.standing)) && !c.change) return openOnly;
+      if (open === 1 && c.h.members.every(m => reachedIt(m) || ['stopped', 'declined', 'missing', 'unrecorded'].includes(m.standing)) && !c.change) return openOnly;
       return () => openPop(['drill', archive, ...names], cellElement(r, col));
     }
     const want = axesOf(r.input, r.g, cols).filter(a => S.click === 'all' ? a.n >= 1 : a.n > 1);
@@ -1006,8 +1008,8 @@
     }
     return null;
   }
-  // flashCut marks the lift's cells in the rows a cut cell spans.
-  function flashCut(td, lift) {
+  // flashStopped marks the lift's cells in the rows a stopped cell spans.
+  function flashStopped(td, lift) {
     const [i, j] = td.dataset.rc.split(',').map(Number);
     const sp = layout.span[i][j];
     document.querySelectorAll('td.flash').forEach(x => x.classList.remove('flash'));
@@ -1083,8 +1085,8 @@
       if (document.activeElement && document.activeElement.closest('#matrix')) scrollToCell(document.activeElement);
       return;
     }
-    const cut = t.closest('[data-cut]');
-    if (cut) { flashCut(cut.closest('td'), JSON.parse(cut.dataset.cut)); return; }
+    const stopped = t.closest('[data-stopped]');
+    if (stopped) { flashStopped(stopped.closest('td'), JSON.parse(stopped.dataset.stopped)); return; }
     const td = t.closest('td[data-rc]');
     if (td && layout) {
       const [i, j] = td.dataset.rc.split(',').map(Number);
