@@ -491,7 +491,7 @@ func TestCompare(t *testing.T) {
 	if m := member(divideA, "format", "sheet/divide/transform/looped"); m == nil || m.From != StandDeclined || m.To != StandCase || len(m.Files) != 0 {
 		t.Errorf("looped under format: %+v, want declined → case, with no file compared", m)
 	}
-	if m := member(divideA, "resolve", "sheet/divide"); m == nil || m.From != StandCase || m.To != StandStopped || !m.Gap || m.FromGap != "resolve is slow on divide (#3)" || m.ToGap != "" {
+	if m := member(divideA, "resolve", "sheet/divide"); m == nil || m.From != StandCase || m.To != StandStopped || !m.Gap || plainText(m.FromGap) != "resolve is slow on divide (#3)" || plainText(m.ToGap) != "" {
 		t.Errorf("divide under resolve: %+v, want case → stopped, its known gap gone", m)
 	}
 	if m := member(loopA, "calc", "sheet/loop"); m == nil || !m.Expected || !reflect.DeepEqual(m.FromExpected, []string{"circular"}) || len(m.ToExpected) != 0 {
@@ -845,10 +845,11 @@ func TestCompareNowDeclined(t *testing.T) {
 }
 
 // TestCompareGaps: a gaps line whose text changed is a member change, on a
-// cell that exists and on one it marks that doesn't.
+// cell that exists and on one it marks that doesn't, with its links; one
+// whose links alone changed is none.
 func TestCompareGaps(t *testing.T) {
 	head := sheets()
-	head.Corpora[2].Rows[2].Cells[1].Gap = Text{{Text: "resolve misses the cycle (#10)"}}
+	head.Corpora[2].Rows[2].Cells[1].Gap = Text{{Text: "resolve misses the cycle ("}, {Text: "#10", URL: "https://example.com/sheets/issues/10"}, {Text: ")"}}
 	head.Corpora[1].Rows[0].Cells[2].Gap = Text{{Text: "evaluate should run on wide (#5)"}}
 	got := map[string]MemberChange{}
 	for _, h := range Compare(sheets(), head).Hypercases {
@@ -860,9 +861,17 @@ func TestCompareGaps(t *testing.T) {
 		"sheet/divide/transform/looped resolve": {"resolve misses the cycle (#9)", "resolve misses the cycle (#10)"},
 		"grid/wide evaluate":                    {"evaluate should run on wide (#4)", "evaluate should run on wide (#5)"},
 	} {
-		if m, ok := got[k]; !ok || !m.Gap || m.FromGap != want[0] || m.ToGap != want[1] {
+		if m, ok := got[k]; !ok || !m.Gap || plainText(m.FromGap) != want[0] || plainText(m.ToGap) != want[1] {
 			t.Errorf("%s: %+v, want its known gap changed from %q to %q", k, m, want[0], want[1])
 		}
+	}
+	if m := got["sheet/divide/transform/looped resolve"]; len(m.ToGap) != 3 || m.ToGap[1].URL != "https://example.com/sheets/issues/10" {
+		t.Errorf("looped under resolve: its gap now %+v, want it with its link", m.ToGap)
+	}
+	head = sheets()
+	head.Corpora[2].Rows[2].Cells[1].Gap = Text{{Text: "resolve misses the cycle ("}, {Text: "#9", URL: "https://example.com/sheets/issues/9"}, {Text: ")"}}
+	if ch := Compare(sheets(), head); len(ch.Hypercases) != 0 {
+		t.Errorf("a gaps line whose links alone changed: %+v, want no change", ch.Hypercases)
 	}
 }
 

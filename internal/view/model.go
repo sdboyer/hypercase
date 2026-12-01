@@ -357,9 +357,9 @@ type Cell struct {
 	// checks no cell a gaps line marks, so neither's cells are unmet.
 	Expected []string `json:"expected"`
 	Unmet    bool     `json:"unmet"`
-	// Files are its files under out/<column>/, less outcome and inputs,
-	// and Product a bytes lift's product's under via/<column>/, each by
-	// path.
+	// Files are its files under out/<column>/, less outcome and, for a
+	// cell that ran, inputs, which a cell that didn't run has none of, and
+	// Product a bytes lift's product's under via/<column>/, each by path.
 	Files   []string `json:"files"`
 	Product []string `json:"product"`
 	// Inputs is its inputs file, where it has one that parses: the

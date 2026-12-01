@@ -819,6 +819,47 @@ func TestViewUnownedLiftNoCorpus(t *testing.T) {
 	}
 }
 
+// TestViewNotRunInputs: an inputs file an earlier run left beside a cell
+// that didn't run is among the cell's files, which the run fails, so the
+// page opens the cell to show it.
+func TestViewNotRunInputs(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	const openQuote = "step11/testdata/csv/open-quote.txtar"
+	data, err := os.ReadFile(filepath.Join(toyDir, filepath.FromSlash(openQuote)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	edited := strings.Replace(string(data), "-- out/calc/outcome --", "-- out/calc/inputs --\n-- out/calc/outcome --", 1)
+	if edited == string(data) {
+		t.Fatal("open-quote.txtar has no out/calc/outcome section to put an inputs file before")
+	}
+	g.Write(map[string]string{openQuote: edited})
+	m := model(t, g, "step11")
+	for _, c := range m.Corpora {
+		for _, r := range c.Rows {
+			if r.Case != "csv/open-quote" {
+				continue
+			}
+			for _, cell := range r.Cells {
+				if cell.Column == "calc" && !slices.Contains(cell.Files, "inputs") {
+					t.Errorf("open-quote × calc's files %v, want its inputs file among them", cell.Files)
+				}
+			}
+		}
+	}
+	at := slices.Index(m.Matrix.Tests, "calc")
+	for _, g := range m.Matrix.Rows {
+		for _, in := range g.Inputs {
+			if in.Archive == openQuote {
+				if mb := in.Hypercases[at].Members[0]; !mb.Opens || mb.Standing != view.StandStopped {
+					t.Errorf("open-quote × calc's base %+v, want stopped, and opened", mb)
+				}
+			}
+		}
+	}
+}
+
 // plainText returns linked text's text alone.
 func plainText(t view.Text) string {
 	var b strings.Builder

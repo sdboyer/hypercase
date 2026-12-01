@@ -3,9 +3,11 @@ package page
 import (
 	"errors"
 	"html"
+	"math"
 	"reflect"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -384,7 +386,8 @@ func TestHighlightWhere(t *testing.T) {
 // the semicolon after a status value it doesn't name, so a page that shows
 // such a file fails, as for any lexer whose tokens don't hold the file's
 // text. When chroma's lexer holds the text, this fails, and the file
-// highlights.
+// highlights. Whether a lexer that drops text fails the page is a decision
+// raised in #98.
 func TestHighlightDevicetreeDrops(t *testing.T) {
 	for _, tt := range []struct{ data, want string }{
 		{"/ {\n\tstatus = \"ok\";\n};\n", "differ from the file at byte 18"},
@@ -449,6 +452,86 @@ func TestFiles(t *testing.T) {
 // alone, after a rule that takes every token back to the text's color and
 // background, so no light rule colors a token the dark style leaves
 // alone, as the light style's background of an error token; neither style
+// TestStyleContrast: in each theme, the marks a reader acts on meet WCAG's
+// contrast: text on the highlight 4.5:1, the frozen label 4.5:1 on the
+// panel and its dot 3:1 on the matrix, and a flashed cell's outline 3:1,
+// on a dimmed cell too; and the rules draw them with those colors.
+func TestStyleContrast(t *testing.T) {
+	tokens := func(block string) map[string]string {
+		out := map[string]string{}
+		for _, m := range regexp.MustCompile(`--([\w-]+):\s*(#[0-9a-fA-F]{3,6});`).FindAllStringSubmatch(block, -1) {
+			out[m[1]] = m[2]
+		}
+		return out
+	}
+	light, dark, ok := strings.Cut(style, "@media (prefers-color-scheme: dark) {")
+	if !ok {
+		t.Fatal("the style sheet has no dark theme")
+	}
+	dark, _, _ = strings.Cut(dark, "\n}\n")
+	themes := map[string]map[string]string{"light": tokens(light[:strings.Index(light, "}")]), "dark": tokens(dark)}
+	for name, tk := range themes {
+		for _, c := range []struct {
+			fg, bg string
+			min    float64
+		}{
+			{"on-hl", "hl", 4.5},
+			{"frozen", "panel", 4.5}, {"frozen", "bg", 3}, {"frozen", "sub", 3},
+			{"flash", "bg", 3}, {"flash", "sub", 3}, {"flash", "stopped", 3},
+		} {
+			if r := contrast(t, tk[c.fg], tk[c.bg]); r < c.min {
+				t.Errorf("%s theme: --%s (%s) on --%s (%s) is %.2f:1, want %.1f:1", name, c.fg, tk[c.fg], c.bg, tk[c.bg], r, c.min)
+			}
+		}
+	}
+	for _, rule := range []struct{ sel, want, not string }{
+		{"button.ax.open {", "color: var(--on-hl)", ""},
+		{".toggle button.on {", "color: var(--on-hl)", ""},
+		{"button.ax.open .muted {", "", "opacity"},
+		{"table.hx td.flash {", "var(--flash)", ""},
+		{".frozen {", "color: var(--frozen)", ""},
+		{"table.hx td.dim.flash, table.hx td.dim.sel, table.hx td.dim:focus-visible {", "opacity: 1", ""},
+	} {
+		i := strings.Index(style, "\n"+rule.sel)
+		if i < 0 {
+			t.Errorf("the style sheet has no rule %q", rule.sel)
+			continue
+		}
+		body, _, _ := strings.Cut(style[i+1:], "}")
+		if rule.want != "" && !strings.Contains(body, rule.want) || rule.not != "" && strings.Contains(body, rule.not) {
+			t.Errorf("%s}: want %q in it and no %q", body, rule.want, rule.not)
+		}
+	}
+}
+
+// contrast is WCAG's contrast ratio of two colors, each #rgb or #rrggbb.
+func contrast(t *testing.T, a, b string) float64 {
+	t.Helper()
+	lum := func(c string) float64 {
+		c = strings.TrimPrefix(c, "#")
+		if len(c) == 3 {
+			c = string([]byte{c[0], c[0], c[1], c[1], c[2], c[2]})
+		}
+		v, err := strconv.ParseUint(c, 16, 32)
+		if len(c) != 6 || err != nil {
+			t.Fatalf("%q is no color", c)
+		}
+		ch := func(x uint64) float64 {
+			s := float64(x) / 255
+			if s <= 0.03928 {
+				return s / 12.92
+			}
+			return math.Pow((s+0.055)/1.055, 2.4)
+		}
+		return 0.2126*ch(v>>16&0xff) + 0.7152*ch(v>>8&0xff) + 0.0722*ch(v&0xff)
+	}
+	la, lb := lum(a), lum(b)
+	if la < lb {
+		la, lb = lb, la
+	}
+	return (la + 0.05) / (lb + 0.05)
+}
+
 // gives a file a background.
 func TestChromaCSS(t *testing.T) {
 	css := chromaCSS()

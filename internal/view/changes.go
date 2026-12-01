@@ -60,13 +60,13 @@ type MemberChange struct {
 	ToOutcome   string `json:"toOutcome"`
 	// Expected records that the properties it is expected to err for
 	// differ, between FromExpected and ToExpected; Gap that its gaps
-	// line's text differs, between FromGap and ToGap.
+	// line's text differs, between FromGap and ToGap, each with its links.
 	Expected     bool     `json:"expected"`
 	FromExpected []string `json:"fromExpected"`
 	ToExpected   []string `json:"toExpected"`
 	Gap          bool     `json:"gap"`
-	FromGap      string   `json:"fromGap"`
-	ToGap        string   `json:"toGap"`
+	FromGap      Text     `json:"fromGap"`
+	ToGap        Text     `json:"toGap"`
 	// FromDeclined and ToDeclined are, where it is a perturbation that
 	// declined the base, which a variant is only from registry format 10,
 	// the reason its archive gives there. Declined records that it
@@ -238,7 +238,7 @@ func standingOf(s side, variant, test string) (string, *Row, *Cell) {
 func memberChange(variant, test string, b, h side) (MemberChange, bool) {
 	from, brow, bcell := standingOf(b, variant, test)
 	to, hrow, hcell := standingOf(h, variant, test)
-	mc := MemberChange{Case: variant, From: from, To: to, FromExpected: []string{}, ToExpected: []string{}, Files: []string{}}
+	mc := MemberChange{Case: variant, From: from, To: to, FromExpected: []string{}, ToExpected: []string{}, FromGap: Text{}, ToGap: Text{}, Files: []string{}}
 	for _, s := range []side{h, b} {
 		if s.input == nil {
 			continue
@@ -250,11 +250,11 @@ func memberChange(variant, test string, b, h side) (MemberChange, bool) {
 	}
 	// A gaps line can mark a cell that doesn't exist, so a cell's gap is
 	// compared whether it is present or not.
-	if bcell != nil {
-		mc.FromGap = plainText(bcell.Gap)
+	if bcell != nil && bcell.Gap != nil {
+		mc.FromGap = bcell.Gap
 	}
-	if hcell != nil {
-		mc.ToGap = plainText(hcell.Gap)
+	if hcell != nil && hcell.Gap != nil {
+		mc.ToGap = hcell.Gap
 	}
 	if bcell != nil && bcell.Present {
 		mc.FromOutcome = bcell.Outcome
@@ -273,7 +273,7 @@ func memberChange(variant, test string, b, h side) (MemberChange, bool) {
 	if from == StandCase && to == StandCase {
 		mc.Expected = !slices.Equal(mc.FromExpected, mc.ToExpected)
 	}
-	mc.Gap = mc.FromGap != mc.ToGap
+	mc.Gap = plainText(mc.FromGap) != plainText(mc.ToGap)
 	// A variant is declined only from registry format 10, which records
 	// why.
 	if from == StandDeclined {

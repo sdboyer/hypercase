@@ -15,6 +15,7 @@ import (
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/gitfs"
 	"github.com/sdboyer/hypercase/internal/registry"
+	"github.com/sdboyer/hypercase/internal/revmap"
 	"github.com/sdboyer/hypercase/internal/view"
 )
 
@@ -588,6 +589,12 @@ func viewRow(s *snapshot, k caseKey, columns []string, cols map[string]*view.Col
 				cell.Codes = append(cell.Codes, c.outcome.Codes...)
 			}
 			cell.Files = list(slices.Sorted(maps.Keys(c.files)))
+			// A cell that didn't run has no inputs file, so one committed
+			// beside it is a file the run fails, as each of its others is.
+			if c.inputs != nil && !c.ran() {
+				cell.Files = append(cell.Files, revmap.Name)
+				slices.Sort(cell.Files)
+			}
 			cell.Product = list(slices.Sorted(maps.Keys(c.product)))
 			if c.inputs != nil && c.inputs.maps != nil {
 				cell.Inputs = []view.Map{}

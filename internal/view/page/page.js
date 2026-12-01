@@ -20,18 +20,37 @@
   const plain = t => (t || []).map(seg => seg.text).join('');
   // shortType names a type node: a raw input view by its corpus, and a Go
   // type with each package path in it cut to its last element, but where
-  // two of the named types the model's types spell with their paths,
-  // inside a pointer or a type argument too, would then read alike: each
-  // of those keeps the fewest last elements of its path that tell it from
-  // the others. A type spelled with its package's name alone, as an
-  // element of a map's or a slice's type is, stays as it is.
-  const QUALIFIED = /(?:[\p{L}\p{N}_.~%+-]+\/)+[\p{L}\p{N}_.~%+-]*\.[\p{L}_][\p{L}\p{Nd}_]*/gu; // a named type, with its package's path
+  // two of the named types the model's types spell with their paths would
+  // then read alike: each of those keeps the fewest last elements of its
+  // path that tell it from the others. A registry spells a named type by
+  // its package's path, as time.Time or example.com/sheet.Graph, behind
+  // any pointers and slices and in a generic type's arguments, where a
+  // dot in the path's last element is escaped as %2e; and spells a map's,
+  // an array's, a channel's or a function's types by their packages'
+  // names alone, which stay as they are.
+  const NAMED = /(?:[\p{L}\p{N}_.~%+-]+\/)*[\p{L}\p{N}_.~%+-]*\.[\p{L}_][\p{L}\p{Nd}_]*/gu; // a named type and what qualifies it
+  // namedIn returns a type's named types, each with whether it is spelled
+  // by its package's path.
+  const namedIn = t => {
+    const out = [];
+    const open = []; // the brackets open where the scan is: true for a generic type's arguments
+    let at = 0;
+    for (const m of t.matchAll(NAMED)) {
+      for (let i = at; i < m.index; i++) { if (t[i] === '[') open.push(false); else if (t[i] === ']') open.pop(); }
+      const path = /^(?:\*|\[\])*$/.test(t.slice(0, m.index)) || open.includes(true);
+      out.push({ q: path ? m[0].replace(/%2e/gi, '.') : m[0], start: m.index, end: m.index + m[0].length, path });
+      at = m.index + m[0].length;
+      if (t[at] === '[') { open.push(true); at++; }
+    }
+    return out;
+  };
   const cutTo = (q, k) => { const e = q.split('/'); return e.slice(Math.max(0, e.length - 1 - k)).join('/'); };
   const shortOf = new Map(); // a named type → its short name
   const alike = new Map(); // a named type cut to its name → the named types it names
   for (const t of X.order) {
     if (t.startsWith('raw:')) continue;
-    for (const q of t.match(QUALIFIED) || []) {
+    for (const { q, path } of namedIn(t)) {
+      if (!path) continue;
       const c = cutTo(q, 0);
       if (!alike.has(c)) alike.set(c, new Set());
       alike.get(c).add(q);
@@ -49,7 +68,12 @@
   const shortType = t => {
     if (!t) return 'no type';
     if (t.startsWith('raw:')) return `raw input of ${t.slice(4)}`;
-    return t.replace(QUALIFIED, q => shortOf.get(q) || cutTo(q, 0));
+    let out = '', at = 0;
+    for (const n of namedIn(t)) {
+      out += t.slice(at, n.start) + (n.path ? shortOf.get(n.q) || cutTo(n.q, 0) : n.q);
+      at = n.end;
+    }
+    return out + t.slice(at);
   };
   const plural = (n, one, many) => `${n} ${n === 1 ? one : (many || one + 's')}`;
   const data = (name, v) => `data-${name}="${esc(JSON.stringify(v))}"`;
@@ -416,14 +440,14 @@
         const m = c.change;
         const body = row.v === null
           ? `${tally(m).del ? `<span class="del">−${tally(m).del}</span> ` : ''}<span class="muted">unreached now</span>`
-          : `${changeBadge(m)}<span class="muted">${esc(standText(m.from))}${m.fromOutcome ? ` <code>${esc(m.fromOutcome)}</code>` : ''}</span>`;
+          : `${changeBadge(m)}<span class="muted">${fromHTML(m)}</span>`;
         return { cls: 'gone changed', body, title: title + `: ${C.base.name} reached this test from the input, and this revision doesn’t` };
       }
       case 'gone': {
         const m = c.m;
         if (!m) return { cls: 'gone', body: '', title };
         const none = ['declined', 'missing', 'unrecorded'].includes(m.from);
-        return { cls: 'gone', body: `${changeBadge(m)}<span class="muted">${esc(standText(m.from))}${m.fromOutcome ? ` <code>${esc(m.fromOutcome)}</code>` : ''}</span>`, title: title + ': only ' + C.base.name + (none ? ' has this perturbation, which made no variant there' : ' has this variant') };
+        return { cls: 'gone', body: `${changeBadge(m)}<span class="muted">${fromHTML(m)}</span>`, title: title + ': only ' + C.base.name + (none ? ' has this perturbation, which made no variant there' : ' has this variant') };
       }
       case 'member': {
         const m = c.m;
@@ -481,17 +505,31 @@
     const sym = { add: '+', del: '−', chg: '~' }[cls];
     return `<span class="${cls}" title="${esc(changeText(m))}">${sym}</span> `;
   }
-  function changeText(m) {
+  // changeText says what changed of a member, as plain text; changeHTML
+  // as HTML, with a gaps line's links. A gaps line on a cell that ran
+  // nothing, which the run fails, isn't a known gap.
+  const changeText = m => changeWords(m, false);
+  const changeHTML = m => changeWords(m, true);
+  function changeWords(m, html) {
+    const e = html ? esc : String;
+    const gap = g => html ? text(g) : plain(g);
+    const ranNothing = s => s === 'na' || s === 'stopped';
+    const kind = s => ranNothing(s) ? 'gaps line' : 'known gap';
+    const fails = s => ranNothing(s) ? ', which the run fails, as the cell ran nothing' : '';
     const out = [];
-    if (m.from !== m.to) out.push(`${standText(m.from)} → ${standText(m.to)}`);
-    if (m.fromOutcome !== m.toOutcome && m.fromOutcome && m.toOutcome) out.push(`${m.fromOutcome} → ${m.toOutcome}`);
-    if (m.expected) out.push(`expected to err for ${m.fromExpected.join(', ') || 'nothing'} → ${m.toExpected.join(', ') || 'nothing'}`);
-    if (m.gap) out.push(!m.fromGap ? `known gap added: ${m.toGap}` : !m.toGap ? `known gap removed: ${m.fromGap}` : `known gap now: ${m.toGap}`);
-    if (m.declined) out.push(m.fromDeclined === m.toDeclined ? 'the bytes of its declined section' : `declined, for ${m.fromDeclined || 'no reason given'} → ${m.toDeclined || 'no reason given'}`);
-    if (m.files.length) out.push('bytes of ' + m.files.join(', '));
+    if (m.from !== m.to) out.push(e(`${standText(m.from)} → ${standText(m.to)}`));
+    if (m.fromOutcome !== m.toOutcome && m.fromOutcome && m.toOutcome) out.push(e(`${m.fromOutcome} → ${m.toOutcome}`));
+    if (m.expected) out.push(e(`expected to err for ${m.fromExpected.join(', ') || 'nothing'} → ${m.toExpected.join(', ') || 'nothing'}`));
+    if (m.gap) out.push(!plain(m.fromGap) ? `${kind(m.to)} added${fails(m.to)}: ${gap(m.toGap)}` : !plain(m.toGap) ? `${kind(m.from)} removed: ${gap(m.fromGap)}` : `${kind(m.to)} now${fails(m.to)}: ${gap(m.toGap)}`);
+    if (m.declined) out.push(m.fromDeclined === m.toDeclined ? 'the bytes of its declined section' : e(`declined, for ${m.fromDeclined || 'no reason given'} → ${m.toDeclined || 'no reason given'}`));
+    if (m.files.length) out.push(e('bytes of ' + m.files.join(', ')));
     if (m.inputs) out.push('its inputs file');
     return out.join('; ');
   }
+  // fromHTML says what a member was at the base: its standing and its
+  // outcome, or the reason it declined the base.
+  const fromHTML = m => m.from === 'declined' && m.fromDeclined ? `declined: ${declinedText(m.fromDeclined)}`
+    : `${esc(standText(m.from))}${m.fromOutcome ? ` <code>${esc(m.fromOutcome)}</code>` : ''}`;
 
   // ---- the matrix ----
   let layout = null; // the rows, columns and cells last rendered
@@ -697,7 +735,7 @@
       // In the changes view, each member shows its change, in words, and
       // the variants only the base has are listed after.
       const mc = c => C && S.view === 'changes' ? memberChanges.get(hkey(archive, test) + '\u0000' + c) : null;
-      const since = ch => ch ? `<div class="since">${esc(changeText(ch))}</div>` : '';
+      const since = ch => ch ? `<div class="since">${changeHTML(ch)}</div>` : '';
       f.input.variants.forEach((v, i) => {
         const m = h.members[i], ch = mc(v.case);
         const badge = ch ? changeBadge(ch) : '';
@@ -714,7 +752,7 @@
       });
       if (C && S.view === 'changes') for (const gv of gone.get(archive) || []) {
         const ch = mc(gv.case);
-        if (ch) html += `<li>${changeBadge(ch)}${esc(variantLabel(gv))}: <span class="muted">only ${esc(C.base.name)} has it, ${esc(standText(ch.from))}${ch.fromOutcome ? ` <code>${esc(ch.fromOutcome)}</code>` : ''}</span>${since(ch)}</li>`;
+        if (ch) html += `<li>${changeBadge(ch)}${esc(variantLabel(gv))}: <span class="muted">only ${esc(C.base.name)} has it, ${fromHTML(ch)}</span>${since(ch)}</li>`;
       }
       html += '</ul>';
     }
@@ -797,12 +835,18 @@
     const mc = C ? memberChanges.get(hkey(archive, test) + '\u0000' + caseName) : null;
     const b = caseBody(cell);
     // A cell that ran nothing, one the probe skipped or one where lifting
-    // stopped, has no
-    // case to freeze: the run fails a gaps line that marks it, and each
-    // file an earlier run left beside it.
-    const ran = cell.state !== 'skipped' && cell.state !== 'blocked';
+    // stopped, has no case to freeze: the run fails a gaps line that marks
+    // it, and each file an earlier run left beside it, but for a bytes
+    // lift's product where lifting stopped before the lift and a gaps line
+    // marks the cell, which the run keeps. A column with no probe, a lift
+    // or a suite whose registry records none, skips nothing: there the run
+    // runs the test, fails the outcome, and compares each file.
+    const column = cols.get(test);
+    const noProbe = column && (column.kind === 'lift' || column.probe === false);
+    const ran = cell.state !== 'blocked' && (cell.state !== 'skipped' || noProbe);
     let expectation;
-    if (cell.state === 'skipped') expectation = '<span class="muted">none: the test’s probe skipped it, so it is n/a, and not counted</span>';
+    if (cell.state === 'skipped' && noProbe) expectation = `<span class="muted">none: its outcome says a probe skipped it, but ${column.kind === 'lift' ? 'a lift has none' : 'the suite has none'}, so the run runs the test and fails the outcome</span>`;
+    else if (cell.state === 'skipped') expectation = '<span class="muted">none: the test’s probe skipped it, so it is n/a, and not counted</span>';
     else if (cell.state === 'blocked') expectation = `<span class="muted">none: lifting stopped at ${esc(cell.detail)}, a lift on its path, so the test didn’t run</span>`;
     else if (!declared(test)) expectation = '<span class="muted">none: no registry alone declares the test</span>';
     else if (cell.expected.length) expectation = `expected to err: it states ${cell.expected.map(n => `<b>${esc(n)}</b>`).join(', ')}, which ${esc(test)} rejects`;
@@ -817,7 +861,7 @@
         cell.gap && ran && ['known gap', `${b.mark === 'frozen' ? '<span class="frozen">frozen</span> ' : ''}${text(cell.gap)}`],
         cell.gap && !ran && ['gaps line', `${text(cell.gap)}<div class="muted">The cell ran nothing, so the run fails this line.</div>`],
         h.paths && h.paths.length && ['path', h.paths.map(p => pathText(p.lifts)).join('; ')],
-        mc && S.view === 'changes' && [`since ${C.base.name}`, esc(changeText(mc))],
+        mc && S.view === 'changes' && [`since ${C.base.name}`, changeHTML(mc)],
       ]) + '</div>';
     const changed = new Set(mc && S.view === 'changes' ? mc.files : []);
     const mark = s => changed.has(s) ? ` <span class="chg">changed since ${esc(C.base.name)}</span>` : '';
@@ -836,12 +880,9 @@
       const m = maps.get(p);
       return m ? `<div class="from">comes from ${lines(m)}</div>` : '';
     };
-    // Of the product of a bytes lift where lifting stopped, the run fails
-    // each file where no gaps line marks the cell, and keeps it where one
-    // does.
     if (!ran) {
-      const failed = cell.state === 'blocked' && !cell.gap ? cell.product : [];
-      const kept = cell.product.filter(x => !failed.includes(x));
+      const kept = cell.state === 'blocked' && cell.gap ? cell.product : [];
+      const failed = cell.product.filter(x => !kept.includes(x));
       if (cell.files.length || failed.length) {
         html += '<h4>Files left beside it <span class="muted">the test didn’t run, so the run fails each</span></h4>' +
           cell.files.map(x => fileHTML(archive, out + x, out + x, mark(out + x)) + from(x)).join('') +
@@ -976,21 +1017,25 @@
     if (c.kind !== 'total') return null;
     const archive = r.input.archive;
     const names = [...new Set(cols.map(x => x.test))];
-    // only is the hypercase's one variant to reach the test, a case or one
-    // the probe skipped, where it has one.
-    const reachedIt = m => m.standing === 'case' || m.standing === 'na';
-    const open = c.h.members.filter(reachedIt).length;
-    const only = c.h.members.findIndex(reachedIt);
+    // only is the hypercase's one member whose cell the panel shows, where
+    // it has one.
+    const open = c.h.members.filter(opens).length;
+    const only = c.h.members.findIndex(opens);
     const openOnly = () => { S.sel = [archive, r.input.variants[only].case, col.test]; reveal = true; render(); };
     if (S.click === 'drill') {
-      // A hypercase whose only variant to reach the test is that one opens
-      // it; one that changed lists its members, to show the changes.
-      if (open === 1 && c.h.members.every(m => reachedIt(m) || ['stopped', 'declined', 'missing', 'unrecorded'].includes(m.standing)) && !c.change) return openOnly;
+      // A hypercase whose only cell to open is its one case, or its one
+      // variant the probe skipped, every other variant stopped or making
+      // none, opens it; one that changed lists its members, to show the
+      // changes.
+      const lone = open === 1 && ['case', 'na'].includes(c.h.members[only].standing) &&
+        c.h.members.every(m => opens(m) || ['stopped', 'declined', 'missing', 'unrecorded'].includes(m.standing));
+      if (lone && !c.change) return openOnly;
       return () => openPop(['drill', archive, ...names], cellElement(r, col));
     }
     const want = axesOf(r.input, r.g, cols).filter(a => S.click === 'all' ? a.n >= 1 : a.n > 1);
     // With no axis to expand, a hypercase that changed lists its members,
-    // as the third switch does, to show the changes.
+    // as the third switch does, to show the changes, and one that didn't
+    // opens its one member's cell, where the panel shows it.
     if (!want.length && c.change) return () => openPop(['drill', archive, ...names], cellElement(r, col));
     if (!want.length) return open === 1 ? openOnly : null;
     return () => {
