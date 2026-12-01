@@ -926,6 +926,85 @@ func TestCompareMissingDeclined(t *testing.T) {
 	}
 }
 
+// TestColumnNoProbe: a column a registry declares alone with no probe is
+// a lift, or a suite of a registry that records it has none; one with a
+// probe, one of a registry that doesn't say, and one two registries claim
+// aren't.
+func TestColumnNoProbe(t *testing.T) {
+	yes, no := true, false
+	for _, tt := range []struct {
+		col  Column
+		want bool
+	}{
+		{Column{Kind: Lift}, true},
+		{Column{Kind: Suite, Probe: &no}, true},
+		{Column{Kind: Suite, Probe: &yes}, false},
+		{Column{Kind: Suite}, false},
+		{Column{Kind: Lift, Conflict: true}, false},
+		{Column{}, false},
+	} {
+		if got := tt.col.NoProbe(); got != tt.want {
+			t.Errorf("%+v: NoProbe %v, want %v", tt.col, got, tt.want)
+		}
+	}
+}
+
+// TestNewMatrixNoProbeSkipped: a cell whose outcome says skipped in a
+// column with no probe is a case the run fails, not n/a; in one whose
+// registry doesn't say, it is n/a.
+func TestNewMatrixNoProbeSkipped(t *testing.T) {
+	model := sheets()
+	for i, c := range model.Corpora[2].Rows[0].Cells {
+		if c.Column == "parse" {
+			model.Corpora[2].Rows[0].Cells[i].State, model.Corpora[2].Rows[0].Cells[i].Detail, model.Corpora[2].Rows[0].Cells[i].Unmet = "skipped", "no formulas", true
+		}
+	}
+	h := hypercase(t, NewMatrix(model), divideA, "parse")
+	if m := h.Members[0]; m.Standing != StandCase || !m.Opens || h.NA != 0 || h.Unmet != 1 || h.Mark != MarkUnmet {
+		t.Errorf("divide × parse, its base skipped under a lift: %+v, want an unmet case", h)
+	}
+	model = sheets()
+	for i, c := range model.Corpora[2].Rows[0].Cells {
+		if c.Column == "calc" {
+			model.Corpora[2].Rows[0].Cells[i].State, model.Corpora[2].Rows[0].Cells[i].Detail = "skipped", "no formulas"
+		}
+	}
+	if h := hypercase(t, NewMatrix(model), divideA, "calc"); h.Members[0].Standing != StandNA || h.NA != 1 {
+		t.Errorf("divide × calc, its base skipped under a suite whose registry records no probe: %+v, want n/a", h)
+	}
+}
+
+// TestCompareNotRunInputs: an inputs file the loader drops beside a cell
+// that didn't run is compared by its bytes, with the inputs file of the
+// cell at the other revision, whichever revision didn't run it, and isn't
+// one of the member's changed files.
+func TestCompareNotRunInputs(t *testing.T) {
+	ran := sheets()
+	ran.Archives[0].Sections = append(ran.Archives[0].Sections, Section{Name: "out/resolve/inputs", Data: "A1 1-1\n"})
+	for _, data := range []string{"A1 1-1\n", "A1 1-2\n"} {
+		notRun := sheets()
+		for i, c := range notRun.Corpora[2].Rows[0].Cells {
+			if c.Column == "resolve" {
+				notRun.Corpora[2].Rows[0].Cells[i] = Cell{Column: "resolve", Present: true, Outcome: "blocked parse", State: "blocked", Detail: "parse", Codes: []string{}, Expected: []string{}, Files: []string{"inputs"}, Product: []string{}}
+			}
+		}
+		notRun.Archives[0].Sections = append(notRun.Archives[0].Sections, Section{Name: "out/resolve/inputs", Data: data, Dropped: true})
+		for _, pair := range [][2]*Model{{ran, notRun}, {notRun, ran}} {
+			var got *MemberChange
+			for _, h := range Compare(pair[0], pair[1]).Hypercases {
+				for _, m := range h.Members {
+					if h.Archive == divideA && h.Test == "resolve" && m.Case == "sheet/divide" {
+						got = &m
+					}
+				}
+			}
+			if got == nil || got.Inputs != (data != "A1 1-1\n") || slices.ContainsFunc(got.Files, func(f string) bool { return strings.HasSuffix(f, "/inputs") }) {
+				t.Errorf("a dropped inputs file %q, base not run %v: %+v, want its inputs file changed only where its bytes did, and among no changed files", data, pair[0] == notRun, got)
+			}
+		}
+	}
+}
+
 // TestNewMatrixMixedPaths: where one test of a column group records no
 // paths, as a registry before format 7 doesn't, and runs over a row
 // group's corpus, the group's paths from it aren't known, whatever the

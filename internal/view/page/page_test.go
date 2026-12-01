@@ -448,14 +448,11 @@ func TestFiles(t *testing.T) {
 	}
 }
 
-// TestChromaCSS: the dark style's rules apply under the page's dark theme
-// alone, after a rule that takes every token back to the text's color and
-// background, so no light rule colors a token the dark style leaves
-// alone, as the light style's background of an error token; neither style
 // TestStyleContrast: in each theme, the marks a reader acts on meet WCAG's
 // contrast: text on the highlight 4.5:1, the frozen label 4.5:1 on the
-// panel and its dot 3:1 on the matrix, and a flashed cell's outline 3:1,
-// on a dimmed cell too; and the rules draw them with those colors.
+// panel and its dot 3:1 on the matrix, and a flashed cell's outline 3:1;
+// the rules draw them with those colors; and a dimmed cell fades its body
+// alone, so no opacity fades its outline.
 func TestStyleContrast(t *testing.T) {
 	tokens := func(block string) map[string]string {
 		out := map[string]string{}
@@ -490,7 +487,7 @@ func TestStyleContrast(t *testing.T) {
 		{"button.ax.open .muted {", "", "opacity"},
 		{"table.hx td.flash {", "var(--flash)", ""},
 		{".frozen {", "color: var(--frozen)", ""},
-		{"table.hx td.dim.flash, table.hx td.dim.sel, table.hx td.dim:focus-visible {", "opacity: 1", ""},
+		{"table.hx td.dim > .cb {", "opacity: .4", ""},
 	} {
 		i := strings.Index(style, "\n"+rule.sel)
 		if i < 0 {
@@ -501,6 +498,9 @@ func TestStyleContrast(t *testing.T) {
 		if rule.want != "" && !strings.Contains(body, rule.want) || rule.not != "" && strings.Contains(body, rule.not) {
 			t.Errorf("%s}: want %q in it and no %q", body, rule.want, rule.not)
 		}
+	}
+	if m := regexp.MustCompile(`td\.dim[^>{}]*\{[^}]*opacity[^}]*\}`).FindString(style); m != "" {
+		t.Errorf("%s: an opacity on a dimmed cell fades its outline too", m)
 	}
 }
 
@@ -532,6 +532,10 @@ func contrast(t *testing.T, a, b string) float64 {
 	return (la + 0.05) / (lb + 0.05)
 }
 
+// TestChromaCSS: the dark style's rules apply under the page's dark theme
+// alone, after a rule that takes every token back to the text's color and
+// background, so no light rule colors a token the dark style leaves
+// alone, as the light style's background of an error token; neither style
 // gives a file a background.
 func TestChromaCSS(t *testing.T) {
 	css := chromaCSS()

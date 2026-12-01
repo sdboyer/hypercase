@@ -172,7 +172,8 @@ const (
 // The marks of a hypercase, from its own cases alone.
 const (
 	// MarkUnmet is a hypercase with a case whose outcome contradicts its
-	// expectation, or that panicked, and that no gaps line freezes.
+	// expectation, that panicked, or that says skipped in a column with no
+	// probe (Column.NoProbe), and that no gaps line freezes.
 	MarkUnmet = "unmet"
 	// MarkFrozen is one with no unmet case and some frozen case.
 	MarkFrozen = "frozen"
@@ -189,7 +190,8 @@ const (
 	// StandCase is a variant the test ran: a case of the hypercase.
 	StandCase = "case"
 	// StandNA is one the test's probe skipped: reached, and not for the
-	// test.
+	// test. One whose outcome says skipped in a column with no probe is a
+	// case, unmet, since the run runs it.
 	StandNA = "na"
 	// StandStopped is one where lifting stopped: a lift on the path
 	// rejected it, so no input of its reaches the test.
@@ -759,7 +761,7 @@ func newHypercase(g graph, corpus Corpus, in Input, vrows []*Row, test string, c
 			if len(cell.Gap) > 0 || len(cell.Files) > 0 || len(cell.Product) > 0 {
 				mb.Key, mb.Opens = "", true
 			}
-		case cell.State == "skipped":
+		case cell.State == "skipped" && !col.NoProbe():
 			mb = Member{Standing: StandNA, Reason: cell.Detail, Opens: true}
 			h.NA++
 		default:

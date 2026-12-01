@@ -169,9 +169,8 @@ table.hx td.st-missing, table.hx td.st-unrecorded { font-style: italic; }
 table.hx td.st-nottaken { background: var(--stopped); color: var(--muted); }
 table.hx td.st-na .why { margin-left: 3px; }
 table.hx td.gone { color: var(--muted); font-size: 11px; }
-table.hx td.dim { opacity: .4; }
-/* A dimmed cell's outline, as a flash, a selection or the keyboard's focus draws it, keeps its contrast. */
-table.hx td.dim.flash, table.hx td.dim.sel, table.hx td.dim:focus-visible { opacity: 1; }
+/* A dimmed cell fades its body alone, so its outline, as a flash, a selection or the keyboard's focus draws it, keeps its contrast. */
+table.hx td.dim > .cb { opacity: .4; }
 table.hx td.sel, table.hx td[tabindex]:focus-visible { outline: 2px solid var(--hl); outline-offset: -2px; }
 table.hx td.flash { outline: 3px solid var(--flash); outline-offset: -3px; }
 table.hx th.gone { color: var(--muted); }

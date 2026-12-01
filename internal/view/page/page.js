@@ -402,11 +402,12 @@
       : 'no package owns it, so no archive records whether it declined the base') + '</span>';
   }
   const SHORT = { accepted: 'accepted', rejected: 'rejected', panicked: 'panicked', unknown: '?' };
-  // caseBody is a case's mark and its outcome: its state, its codes and
-  // its detail, which a matrix cell shortens.
-  function caseBody(cell, short) {
+  // caseBody is a cell's mark and its outcome: its state, its codes and
+  // its detail, which a matrix cell shortens. A cell that ran nothing has
+  // no case, so no mark.
+  function caseBody(cell, short, ran) {
     let mark = 'met';
-    if (cell.state === 'skipped' || cell.state === 'blocked') mark = 'nocase';
+    if (!ran) mark = 'nocase';
     else if (cell.frozen) mark = 'frozen';
     else if (cell.unmet || cell.state === 'panicked') mark = 'unmet';
     else if (cell.state === 'unknown' || !declared(cell.column)) mark = 'unknown';
@@ -454,13 +455,13 @@
         let body, cls;
         if (m.standing === 'case') {
           const cell = cellOf(c.v.case, col.test);
-          const b = caseBody(cell, true);
+          const b = caseBody(cell, true, true);
           body = b.html; cls = `case m-${b.mark}`;
         } else {
           body = why(c, span); cls = `abs st-${m.standing}`;
         }
         if (c.change) { body = changeBadge(c.change) + body; cls += ' changed'; }
-        else if (C && S.view === 'changes') cls += ' dim';
+        else if (C && S.view === 'changes') { body = `<span class="cb">${body}</span>`; cls += ' dim'; }
         return { cls, body, title };
       }
       case 'total': {
@@ -489,7 +490,7 @@
           body = parts.join(' ');
           cls = 'agg changed';
           if (parts.length && t.other) return { cls, body, title: title + totalTitle(h) + ` · ${plural(t.other, 'variant')} that ${t.other === 1 ? 'is' : 'are'} no case at either revision changed` };
-        } else if (C && S.view === 'changes') cls += ' dim';
+        } else if (C && S.view === 'changes') { body = `<span class="cb">${body}</span>`; cls += ' dim'; }
         return { cls, body, title: title + totalTitle(h) };
       }
     }
@@ -528,7 +529,7 @@
   }
   // fromHTML says what a member was at the base: its standing and its
   // outcome, or the reason it declined the base.
-  const fromHTML = m => m.from === 'declined' && m.fromDeclined ? `declined: ${declinedText(m.fromDeclined)}`
+  const fromHTML = m => m.from === 'declined' ? `declined: ${declinedText(m.fromDeclined)}`
     : `${esc(standText(m.from))}${m.fromOutcome ? ` <code>${esc(m.fromOutcome)}</code>` : ''}`;
 
   // ---- the matrix ----
@@ -740,7 +741,7 @@
         const m = h.members[i], ch = mc(v.case);
         const badge = ch ? changeBadge(ch) : '';
         if (m.standing === 'case') {
-          const b = caseBody(cellOf(v.case, test));
+          const b = caseBody(cellOf(v.case, test), false, true);
           html += `<li class="m-${b.mark}">${badge}<button class="link plain" ${data('open', [archive, v.case, test])}>${esc(variantLabel(v))}</button> ${b.html}${since(ch)}</li>`;
           return;
         }
@@ -833,25 +834,23 @@
     if (!row || !cell || !v || !testAt.has(test)) return `<div class="casehead">${CLOSE}<p class="muted">No such case.</p></div>`;
     const h = f.input.hypercases[testAt.get(test)];
     const mc = C ? memberChanges.get(hkey(archive, test) + '\u0000' + caseName) : null;
-    const b = caseBody(cell);
     // A cell that ran nothing, one the probe skipped or one where lifting
     // stopped, has no case to freeze: the run fails a gaps line that marks
     // it, and each file an earlier run left beside it, but for a bytes
     // lift's product where lifting stopped before the lift and a gaps line
-    // marks the cell, which the run keeps. A column with no probe, a lift
-    // or a suite whose registry records none, skips nothing: there the run
-    // runs the test, fails the outcome, and compares each file.
-    const column = cols.get(test);
-    const noProbe = column && (column.kind === 'lift' || column.probe === false);
-    const ran = cell.state !== 'blocked' && (cell.state !== 'skipped' || noProbe);
+    // marks the cell, which the run keeps. A column with no probe skips
+    // nothing, so the model counts a case there whose outcome says skipped:
+    // the run runs the test, fails the outcome, and compares each file.
+    const ran = h.members[f.input.variants.indexOf(v)].standing === 'case';
+    const b = caseBody(cell, false, ran);
     let expectation;
-    if (cell.state === 'skipped' && noProbe) expectation = `<span class="muted">none: its outcome says a probe skipped it, but ${column.kind === 'lift' ? 'a lift has none' : 'the suite has none'}, so the run runs the test and fails the outcome</span>`;
-    else if (cell.state === 'skipped') expectation = '<span class="muted">none: the test’s probe skipped it, so it is n/a, and not counted</span>';
+    if (cell.state === 'skipped' && !ran) expectation = '<span class="muted">none: the test’s probe skipped it, so it is n/a, and not counted</span>';
     else if (cell.state === 'blocked') expectation = `<span class="muted">none: lifting stopped at ${esc(cell.detail)}, a lift on its path, so the test didn’t run</span>`;
     else if (!declared(test)) expectation = '<span class="muted">none: no registry alone declares the test</span>';
     else if (cell.expected.length) expectation = `expected to err: it states ${cell.expected.map(n => `<b>${esc(n)}</b>`).join(', ')}, which ${esc(test)} rejects`;
     else expectation = '<span class="muted">expected to pass</span>';
-    if (cell.state === 'panicked' && !cell.frozen) expectation += ' <b class="bad">panicked: never expected</b>';
+    if (cell.state === 'skipped' && ran) expectation += `${cell.unmet ? ' <b class="bad">unmet</b>' : ''}<div class="muted">Its outcome says a probe skipped it, but ${cols.get(test).kind === 'lift' ? 'a lift has none' : 'the suite has none'}, so the run runs the test and fails the outcome.</div>`;
+    else if (cell.state === 'panicked' && !cell.frozen) expectation += ' <b class="bad">panicked: never expected</b>';
     else if (cell.unmet) expectation += ` <b class="bad">unmet: it ${cell.expected.length ? 'didn’t err' : 'erred'}</b>`;
     let html = `<div class="casehead">${CLOSE}` +
       `<h3>${esc(inputLabel(f.input))} <span class="muted">·</span> ${esc(variantLabel(v))} <span class="muted">×</span> ${esc(test)}</h3>` +
@@ -863,11 +862,12 @@
         h.paths && h.paths.length && ['path', h.paths.map(p => pathText(p.lifts)).join('; ')],
         mc && S.view === 'changes' && [`since ${C.base.name}`, changeHTML(mc)],
       ]) + '</div>';
-    const changed = new Set(mc && S.view === 'changes' ? mc.files : []);
-    const mark = s => changed.has(s) ? ` <span class="chg">changed since ${esc(C.base.name)}</span>` : '';
-    html += inputHTML(archive, v, row);
     const out = row.prefix + 'out/' + test + '/';
     const via = row.prefix + 'via/' + test + '/';
+    const changed = new Set(mc && S.view === 'changes' ? mc.files : []);
+    if (mc && S.view === 'changes' && mc.inputs) changed.add(out + 'inputs');
+    const mark = s => changed.has(s) ? ` <span class="chg">changed since ${esc(C.base.name)}</span>` : '';
+    html += inputHTML(archive, v, row);
     const maps = new Map((cell.inputs || []).map(m => [m.path, m]));
     const shown = new Set();
     const lines = m => {

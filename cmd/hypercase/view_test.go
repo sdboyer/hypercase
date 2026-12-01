@@ -244,15 +244,17 @@ const (
 // element, or open an HTML comment, if it weren't escaped; cells whose
 // outcomes contradict what their cases state, both ways, and one a gaps
 // line marks; an inputs file's range past its section's end; a cell with
-// no outcome file, and one that didn't run with an inputs file; a suite, calc,
-// that consumes the raw input view of the corpus alone, beside the
-// corpus's type; and a cycle of lifts, ab and ba, which a run refuses but
-// a registry records.
+// no outcome file, and one its suite's probe skipped with an inputs file;
+// a suite, calc, that consumes the raw input view of the corpus alone,
+// beside the corpus's type; and a cycle of lifts, ab and ba, which a run
+// refuses but a registry records. Its suites have probes, so a cell whose
+// outcome says skipped ran nothing.
 func oddModule(t *testing.T) *gittest.Repo {
 	t.Helper()
 	reg := moduleRegistry()
 	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: oddSheet, Transforms: []registry.Transform{}}}
 	reg.Suites[0].Rejects = []string{"circular"}
+	reg.Suites[0].Probe, reg.Suites[1].Probe = new(true), new(true)
 	lift := func(name, from, to string, before ...string) registry.Lift {
 		return registry.Lift{
 			Name: name, Description: "Lifts " + from + ".", Input: from, Product: to, Owned: true,
@@ -272,7 +274,7 @@ func oddModule(t *testing.T) *gittest.Repo {
 		"loop-known": "A loop calc accepts, which it rejects, as a known gap.\n-- in/sheet/A1 --\n=A1\n-- properties --\ncircular\n-- gaps --\ncalc Rejects a loop. Waits on sheets#9.\n-- out/calc/outcome --\naccepted\n",
 		"past-end":   "An inputs file whose range ends past its section's last line.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\naccepted\n-- out/calc/stdout.txt --\n1\n-- out/calc/inputs --\nstdout.txt\n  in/sheet/A1:1-90\n",
 		"no-outcome": "A cell with a file and no outcome file.\n-- in/sheet/A1 --\n1\n-- out/calc/stdout.txt --\n1\n",
-		"idle":       "A cell that didn't run, with an inputs file.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\nskipped no formulas\n-- out/calc/inputs --\n",
+		"idle":       "A cell the probe skipped, with an inputs file.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\nskipped no formulas\n-- out/calc/inputs --\n",
 	})
 	files["testdata/hypercase.json"] = string(reg.Marshal())
 	g := gittest.New(t)
@@ -854,6 +856,55 @@ func TestViewNotRunInputs(t *testing.T) {
 			if in.Archive == openQuote {
 				if mb := in.Hypercases[at].Members[0]; !mb.Opens || mb.Standing != view.StandStopped {
 					t.Errorf("open-quote × calc's base %+v, want stopped, and opened", mb)
+				}
+			}
+		}
+	}
+}
+
+// TestViewNoProbeSkipped: an outcome that says skipped under a lift, which
+// has no probe, is one the run runs and fails: the cell is unmet, its
+// member a case, and its inputs file one the run reads, not a file it
+// fails.
+func TestViewNoProbeSkipped(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	const loop = "step11/testdata/csv/loop.txtar"
+	data, err := os.ReadFile(filepath.Join(toyDir, filepath.FromSlash(loop)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	edited := strings.Replace(string(data), "-- out/import/outcome --\naccepted\n", "-- out/import/outcome --\nskipped no formulas\n", 1)
+	if edited == string(data) {
+		t.Fatal("csv/loop.txtar's import outcome isn't accepted")
+	}
+	g.Write(map[string]string{loop: edited})
+	m := model(t, g, "step11")
+	found := false
+	for _, c := range m.Corpora {
+		for _, r := range c.Rows {
+			if r.Case != "csv/loop" {
+				continue
+			}
+			for _, cell := range r.Cells {
+				if cell.Column == "import" {
+					found = true
+					if cell.State != "skipped" || !cell.Unmet || slices.Contains(cell.Files, "inputs") {
+						t.Errorf("csv/loop × import %+v, want skipped, unmet, and no inputs file among its files", cell)
+					}
+				}
+			}
+		}
+	}
+	if !found {
+		t.Fatal("no csv/loop × import cell")
+	}
+	at := slices.Index(m.Matrix.Tests, "import")
+	for _, g := range m.Matrix.Rows {
+		for _, in := range g.Inputs {
+			if in.Archive == loop {
+				if h := in.Hypercases[at]; h.Members[0].Standing != view.StandCase || h.Unmet != 1 || h.NA != 0 {
+					t.Errorf("csv/loop × import %+v, want an unmet case", h)
 				}
 			}
 		}

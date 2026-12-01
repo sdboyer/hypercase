@@ -210,6 +210,14 @@ type Column struct {
 	EndStates []EndState `json:"endStates"`
 }
 
+// NoProbe reports whether a registry declares the column alone and says
+// it has no probe: a lift, or a suite of a registry from format 10 on that
+// records none. No case of such a column is skipped, so the run runs it
+// on a case whose outcome says skipped, and fails that outcome.
+func (c Column) NoProbe() bool {
+	return !c.Conflict && (c.Kind == Lift || c.Kind == Suite && c.Probe != nil && !*c.Probe)
+}
+
 // A Path is the lifts a column's input passes through from one corpus,
 // nearest the column first.
 type Path struct {
@@ -350,7 +358,8 @@ type Cell struct {
 	Frozen bool `json:"frozen"`
 	// Expected are the properties the case states that the column
 	// rejects: the cell is expected to err exactly when there are any.
-	// Unmet records that its outcome says otherwise, as the run's
+	// Unmet records that its outcome says otherwise, or says skipped in a
+	// column with no probe (Column.NoProbe), as the run's
 	// expected-error check would: rejected with none, or accepted with
 	// some. A panic is never an expected error, and its state says so.
 	// A column no registry alone declares expects nothing, and the run

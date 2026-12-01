@@ -90,6 +90,8 @@ type side struct {
 	h     *Hypercase
 	rows  map[string]Row
 	secs  map[string]map[string]Section
+	// all are every section, those the loader dropped among them.
+	all map[string]map[string]Section
 }
 
 // Compare returns what changed in head since base. A hypercase whose
@@ -97,7 +99,7 @@ type side struct {
 func Compare(base, head *Model) *Changes {
 	ch := &Changes{Base: base.Rev, Hypercases: []HypercaseChange{}, Gone: []GoneVariant{}, Inputs: []string{}, Tests: []string{}}
 	bm, hm := NewMatrix(base), NewMatrix(head)
-	bs, hs := side{rows: rowsByCase(base), secs: sectionsOf(base)}, side{rows: rowsByCase(head), secs: sectionsOf(head)}
+	bs, hs := side{rows: rowsByCase(base), secs: sectionsOf(base), all: allSections(base)}, side{rows: rowsByCase(head), secs: sectionsOf(head), all: allSections(head)}
 	type key struct{ corpus, archive, test string }
 	type entry struct {
 		key
@@ -291,8 +293,10 @@ func memberChange(variant, test string, b, h side) (MemberChange, bool) {
 	}
 	if brow != nil && hrow != nil {
 		mc.Files = changedFiles(test, *brow, *hrow, bcell, hcell, b.secs, h.secs)
-		bin, bok := b.secs[brow.Archive][brow.Prefix+"out/"+test+"/inputs"]
-		hin, hok := h.secs[hrow.Archive][hrow.Prefix+"out/"+test+"/inputs"]
+		// The loader drops an inputs file beside a cell that didn't run,
+		// which is still a file of the cell, so its bytes are compared.
+		bin, bok := b.all[brow.Archive][brow.Prefix+"out/"+test+"/inputs"]
+		hin, hok := h.all[hrow.Archive][hrow.Prefix+"out/"+test+"/inputs"]
 		mc.Inputs = bok != hok || bin.Data != hin.Data
 	}
 	// A perturbation with no recorded decline may have declined the base,
@@ -306,7 +310,8 @@ func memberChange(variant, test string, b, h side) (MemberChange, bool) {
 // changedFiles lists the sections of a cell's files, under out/<test>/
 // and via/<test>/, whose bytes differ between two revisions, or that only
 // one has. The outcome and inputs files are left out: the outcome is
-// compared as an outcome, and the inputs file holds no output.
+// compared as an outcome, and the inputs file, which a cell that didn't
+// run lists among its files, by MemberChange.Inputs.
 func changedFiles(test string, brow, hrow Row, bcell, hcell *Cell, bsecs, hsecs map[string]map[string]Section) []string {
 	names := map[string]bool{}
 	add := func(row Row, cell *Cell) {
@@ -314,7 +319,9 @@ func changedFiles(test string, brow, hrow Row, bcell, hcell *Cell, bsecs, hsecs 
 			return
 		}
 		for _, f := range cell.Files {
-			names[row.Prefix+"out/"+test+"/"+f] = true
+			if f != "inputs" {
+				names[row.Prefix+"out/"+test+"/"+f] = true
+			}
 		}
 		for _, f := range cell.Product {
 			names[row.Prefix+"via/"+test+"/"+f] = true
@@ -355,6 +362,20 @@ func sectionsOf(m *Model) map[string]map[string]Section {
 			if !sec.Dropped {
 				s[sec.Name] = sec
 			}
+		}
+		secs[a.Path] = s
+	}
+	return secs
+}
+
+// allSections indexes every section of a model's archives, by archive
+// path and name, those the loader dropped among them.
+func allSections(m *Model) map[string]map[string]Section {
+	secs := map[string]map[string]Section{}
+	for _, a := range m.Archives {
+		s := map[string]Section{}
+		for _, sec := range a.Sections {
+			s[sec.Name] = sec
 		}
 		secs[a.Path] = s
 	}
