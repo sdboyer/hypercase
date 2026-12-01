@@ -136,7 +136,7 @@
   const reached = (g, ci) => X.rows[g].reach[ci];
 
   // ---- state, kept in the location's hash ----
-  const S = { view: 'state', mode: 'expand', click: 'all', vo: new Set(), po: new Set(), to: new Set(), align: '', sel: null, pop: null };
+  const S = { view: 'state', mode: 'expand', click: 'all', vo: new Set(), po: new Set(), to: new Set(), ho: new Map(), align: '', sel: null, pop: null };
   let act = null; // a click the hash asks the page to make once, as it loads
   try {
     const h = JSON.parse(decodeURIComponent(location.hash.slice(1)) || 'null');
@@ -145,6 +145,7 @@
       if (h.mode === 'expand' || h.mode === 'align') S.mode = h.mode;
       if (['all', 'multi', 'drill'].includes(h.click)) S.click = h.click;
       for (const k of ['vo', 'po', 'to']) if (Array.isArray(h[k])) S[k] = new Set(h[k]);
+      if (Array.isArray(h.ho)) for (const x of h.ho) if (Array.isArray(x) && x.length === 3) S.ho.set(hkey(x[0], x[1]), String(x[2]));
       if (typeof h.align === 'string') S.align = h.align;
       if (Array.isArray(h.sel)) S.sel = h.sel;
       if (Array.isArray(h.pop)) S.pop = h.pop;
@@ -164,7 +165,7 @@
   };
   if (!isShown(S.sel)) S.sel = null;
   const remember = () => {
-    const h = { view: S.view, mode: S.mode, click: S.click, vo: [...S.vo], po: [...S.po], to: [...S.to], align: S.align, sel: S.sel, pop: S.pop };
+    const h = { view: S.view, mode: S.mode, click: S.click, vo: [...S.vo], po: [...S.po], to: [...S.to], ho: [...S.ho].map(([k, o]) => [...k.split('\u0000'), o]), align: S.align, sel: S.sel, pop: S.pop };
     try { history.replaceState(null, '', '#' + encodeURIComponent(JSON.stringify(h))); } catch (e) { /* history this page can't write */ }
   };
 
@@ -238,12 +239,38 @@
   }
 
   // ---- the layout: the columns and rows the matrix shows ----
-  // A column is a test, or, where its variant axis is open, its total and
-  // each of its variants.
+  // openAxes returns the axes open for one hypercase: those its input's
+  // or its test's header opens, and those a click on the hypercase opened
+  // for it alone.
+  function openAxes(archive, test) {
+    const o = S.ho.get(hkey(archive, test)) || '';
+    return { v: S.vo.has(archive) || o.includes('v'), p: S.po.has(archive) || o.includes('p'), t: S.to.has(test) || o.includes('t') };
+  }
+  // ofAxis reports whether a hypercase's key is of an input's axis, its
+  // variants or paths, or of a test's, its variants.
+  const ofAxis = (hk, axis, k) => axis === 't' ? hk.endsWith('\u0000' + k) : hk.startsWith(k + '\u0000');
+  // axisShown reports whether some hypercase opens an axis of an input or
+  // a test, so its rows or columns show.
+  function axisShown(axis, k) {
+    if ({ v: S.vo, p: S.po, t: S.to }[axis].has(k)) return true;
+    for (const [hk, o] of S.ho) if (o.includes(axis) && ofAxis(hk, axis, k)) return true;
+    return false;
+  }
+  // closeAxis closes an axis of an input or a test where clicks opened it
+  // for one hypercase, or, with no k, every one's.
+  function closeAxis(axis, k) {
+    for (const [hk, o] of [...S.ho]) {
+      if (!o.includes(axis) || (k !== undefined && !ofAxis(hk, axis, k))) continue;
+      const n = o.replace(axis, '');
+      if (n) S.ho.set(hk, n); else S.ho.delete(hk);
+    }
+  }
+  // A column is a test, or, where a hypercase opens its variant axis, its
+  // total and each of its variants.
   function displayColumns() {
     const out = [];
     for (const { g, t } of tests) {
-      if (S.to.has(t.name)) {
+      if (axisShown('t', t.name)) {
         out.push({ g, test: t.name, tv: null, total: true });
         t.variants.forEach((v, vi) => out.push({ g, test: t.name, tv: vi }));
       } else out.push({ g, test: t.name, tv: null });
@@ -268,8 +295,8 @@
           continue;
         }
         const np = pathExtent(gi);
-        const vOpen = S.vo.has(input.archive), pOpen = np > 0 && S.po.has(input.archive);
-        out.push({ kind: 'input', g: gi, input, v: null, p: null, total: vOpen || pOpen });
+        const vOpen = axisShown('v', input.archive), pOpen = np > 0 && axisShown('p', input.archive);
+        out.push({ kind: 'input', g: gi, input, v: null, p: null, total: vOpen || pOpen, vOpen, pOpen });
         if (vOpen) {
           input.variants.forEach((v, vi) => {
             out.push({ kind: 'variant', g: gi, input, v: vi, p: null, total: pOpen && made(v) });
@@ -296,9 +323,28 @@
     }
     return t;
   }
-  // cellFor returns what one row shows under one column: a hypercase's
-  // total, one member, or why it holds nothing, with its merge key.
+  // cellFor returns what one row shows under one column. Where rows or
+  // columns show for another hypercase's open axis, one whose axis is
+  // closed shows as one cell over them: each of its cells there holds what
+  // the row or column it folds into holds, keyed so the merge rule makes
+  // them one. sub marks a total of an axis the hypercase opens.
   function cellFor(row, col) {
+    const input = row.input;
+    const ax = openAxes(input.archive, col.test);
+    let r = row;
+    if (!row.aligned) {
+      if (r.kind === 'path' && !ax.p) r = r.v === null ? { kind: 'input', g: r.g, input, v: null, p: null } : { kind: 'variant', g: r.g, input, v: r.v, p: null };
+      if (r.kind !== 'input' && !ax.v) r = { kind: 'input', g: r.g, input, v: null, p: null };
+    }
+    const k = (col.total || col.tv !== null) && !ax.t ? { g: col.g, test: col.test, tv: null } : col;
+    const c = cellAt(r, k);
+    if (!c.key) c.key = ['fold', input.archive, col.test, r.kind, r.v, r.p, k.tv, !!k.total].join('\u0000');
+    c.sub = (k === col && col.total && ax.t) || (r === row && ((row.kind === 'input' && ((row.vOpen && ax.v) || (row.pOpen && ax.p))) || (row.kind === 'variant' && row.total && ax.p)));
+    return c;
+  }
+  // cellAt returns what one row holds under one column: a hypercase's
+  // total, one member, or why it holds nothing, with its merge key.
+  function cellAt(row, col) {
     const input = row.input;
     const h = input.hypercases[testAt.get(col.test)];
     if (row.kind === 'gone') {
@@ -575,10 +621,10 @@
     html += '</tr><tr>';
     for (const { t } of tests) {
       const c = cols.get(t.name) || {};
-      const open = S.to.has(t.name);
+      const open = S.to.has(t.name), shown = axisShown('t', t.name);
       const tag = c.kind === 'lift' ? '<span class="tag">lift</span>' : '';
       const toggle = `<button class="ax${open ? ' open' : ''}" data-act="to" ${data('k', t.name)} title="the test’s variants: its base, and no mutant, which no format records">${open ? '▾' : '▸'} ${plural(t.variants.length, 'variant')}</button>`;
-      html += open
+      html += shown
         ? `<th class="test" colspan="${1 + t.variants.length}"><button class="name" ${data('pop', ['test', t.name])}>${esc(t.name)}</button>${tag}<div>${toggle}</div></th>`
         : `<th class="test" rowspan="${anyTV ? 2 : 1}"><button class="name" ${data('pop', ['test', t.name])}>${esc(t.name)}</button>${tag}<div>${toggle}</div></th>`;
     }
@@ -586,7 +632,7 @@
     if (anyTV) {
       html += '<tr>';
       for (const { t } of tests) {
-        if (!S.to.has(t.name)) continue;
+        if (!axisShown('t', t.name)) continue;
         html += `<th class="tv total" title="every variant of ${esc(t.name)}">total</th>` + t.variants.map(v => `<th class="tv">${v === t.name ? 'base' : esc(v)}</th>`).join('');
       }
       html += '</tr>';
@@ -603,10 +649,10 @@
         // The panel's case is outlined in its variant's row, or, where the
         // input's variants are closed, in the input's.
         const sel = S.sel && S.sel[2] === col.test && (c.kind === 'member' ? opens(c.m) && S.sel[1] === c.v.case
-          : c.kind === 'total' && r.kind === 'input' && S.sel[0] === r.input.archive && !S.vo.has(r.input.archive)) ? ' sel' : '';
+          : c.kind === 'total' && r.kind === 'input' && S.sel[0] === r.input.archive && !openAxes(r.input.archive, col.test).v) ? ' sel' : '';
         const acts = !!clickAction(r, col, c, sp.cols);
         // A total's tint gives way to an unreached or absent cell's look.
-        const sub = (col.total || r.total) && !/^(u|abs)\b/.test(cls) ? ' sub' : '';
+        const sub = c.sub && !/^(u|abs)\b/.test(cls) ? ' sub' : '';
         html += `<td class="c ${cls}${sub}${sel}${acts ? ' act' : ''}"${sp.rs > 1 ? ` rowspan="${sp.rs}"` : ''}${sp.cs > 1 ? ` colspan="${sp.cs}"` : ''} data-rc="${i},${j}"${acts ? ' tabindex="0"' : ''} title="${esc(title)}">${body}</td>`;
       });
       html += '</tr>';
@@ -996,17 +1042,14 @@
 
   // ---- what clicks do ----
   const toggle = (set, k) => { if (set.has(k)) set.delete(k); else set.add(k); };
-  // axesOf returns the axes of an input's hypercases under some columns:
-  // its variants, its paths under those columns' groups, and each test's
-  // variants.
+  // axesOf returns, for each hypercase of an input under some columns, its
+  // axes, each with how many members it has: the input's variants, its
+  // paths under the test's group, and the test's variants.
   function axesOf(input, g, cols) {
-    const names = [...new Set(cols.map(x => x.test))];
-    const paths = Math.max(0, ...[...new Set(cols.map(x => x.g))].map(ci => (reached(g, ci).paths || []).length));
-    return [
-      { set: S.vo, k: input.archive, n: input.variants.length },
-      { set: S.po, k: input.archive, n: paths },
-      ...names.map(name => ({ set: S.to, k: name, n: tests.find(x => x.t.name === name).t.variants.length })),
-    ];
+    return [...new Map(cols.map(x => [x.test, x])).values()].map(x => ({
+      test: x.test,
+      axes: [['v', input.variants.length], ['p', (reached(g, x.g).paths || []).length], ['t', tests.find(y => y.t.name === x.test).t.variants.length]],
+    }));
   }
   // clickAction returns what a click on a cell does, or null where it does
   // nothing; cols are the columns of the cell, more than one where it
@@ -1032,15 +1075,21 @@
       if (lone && !c.change) return openOnly;
       return () => openPop(['drill', archive, ...names], cellElement(r, col));
     }
-    const want = axesOf(r.input, r.g, cols).filter(a => S.click === 'all' ? a.n >= 1 : a.n > 1);
+    // A click opens the axes of the cell's hypercases alone.
+    const hs = axesOf(r.input, r.g, cols).map(x => ({ test: x.test, want: x.axes.filter(([, n]) => S.click === 'all' ? n >= 1 : n > 1).map(([a]) => a) }));
     // With no axis to expand, a hypercase that changed lists its members,
     // as the third switch does, to show the changes, and one that didn't
     // opens its one member's cell, where the panel shows it.
-    if (!want.length && c.change) return () => openPop(['drill', archive, ...names], cellElement(r, col));
-    if (!want.length) return open === 1 ? openOnly : null;
+    if (!hs.some(x => x.want.length) && c.change) return () => openPop(['drill', archive, ...names], cellElement(r, col));
+    if (!hs.some(x => x.want.length)) return open === 1 ? openOnly : null;
     return () => {
-      const open = want.every(a => a.set.has(a.k));
-      for (const a of want) { if (open) a.set.delete(a.k); else a.set.add(a.k); }
+      const shut = hs.every(x => x.want.every(a => openAxes(archive, x.test)[a]));
+      for (const x of hs) {
+        const k = hkey(archive, x.test);
+        let o = S.ho.get(k) || '';
+        for (const a of x.want) o = shut ? o.replace(a, '') : o.includes(a) ? o : o + a;
+        if (o) S.ho.set(k, o); else S.ho.delete(k);
+      }
       render();
     };
   }
@@ -1100,6 +1149,7 @@
     if (lv) {
       const set = S[lv.dataset.level];
       set.clear();
+      if (lv.dataset.v !== '1') closeAxis({ vo: 'v', po: 'p', to: 't' }[lv.dataset.level]);
       if (lv.dataset.v === '1') {
         if (lv.dataset.level === 'to') for (const x of X.tests) set.add(x);
         else for (const g of X.rows) for (const i of g.inputs) set.add(i.archive);
@@ -1108,7 +1158,14 @@
       return;
     }
     const a = t.closest('[data-act]');
-    if (a) { toggle(S[a.dataset.act], JSON.parse(a.dataset.k)); render(); return; }
+    if (a) {
+      const k = JSON.parse(a.dataset.k);
+      // A header that closes its axis closes it where clicks opened it too.
+      if (S[a.dataset.act].has(k)) closeAxis({ vo: 'v', po: 'p', to: 't' }[a.dataset.act], k);
+      toggle(S[a.dataset.act], k);
+      render();
+      return;
+    }
     const p = t.closest('[data-pop]');
     if (p) { openPop(JSON.parse(p.dataset.pop), p); return; }
     const o = t.closest('[data-open]');
