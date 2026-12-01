@@ -378,9 +378,12 @@
     }
     const k = (col.total || col.tv !== null) && !ax.t ? { g: col.g, test: col.test, tv: null } : col;
     const c = cellAt(r, k);
-    // A cell with a key of its own, as an unreached or a stopped one, merges
-    // with the input's rows above by it.
-    if (away && !c.key) return { kind: 'away', h: c.h, key: ['away', input.archive, col.test, k.tv, !!k.total].join('\u0000'), sub: false };
+    // Only a cell whose key its last path row under the input shares, as an
+    // unreached one's, merges with the input's rows above.
+    if (away) {
+      const last = cellAt({ kind: 'path', g: row.g, input, v: null, p: pathExtent(row.g) - 1, np: pathExtent(row.g) }, k);
+      if (!c.key || c.key !== last.key) return { kind: 'away', h: c.h, key: ['away', input.archive, col.test, k.tv, !!k.total].join('\u0000'), sub: false };
+    }
     if (!c.key) c.key = ['fold', input.archive, col.test, r.kind, r.v, r.p, k.tv, !!k.total].join('\u0000');
     c.sub = (k === col && col.total && ax.t) || (r === row && ((row.kind === 'input' && ((row.vOpen && ax.v) || (row.pOnly && ax.p && !ax.v))) || (row.kind === 'variant' && row.total && ax.p)));
     return c;
@@ -528,7 +531,7 @@
     const title = cellTitle(span, c);
     switch (c.kind) {
       case 'unreached': return { cls: 'u', body: `<span class="whytext">${why(c, span)}</span>`, title: title + ': unreached: ' + unreachedWhy(c, span) };
-      case 'away': return { cls: 'away', body: '', title };
+      case 'away': return { cls: 'away', body: '', title: title + ': its total and its paths are above' };
       case 'nottaken': return c.other
         ? { cls: 'abs st-nottaken', body: `${pathText(c.lifts)} ${fw('another test’s')}`, title: title + ': another test of the group takes this path from the input' }
         : { cls: 'abs st-nottaken', body: `${pathText(c.lifts)} ${fw('not a path of')} ${nm(row.input.corpus)}`, title: title + ': no test of the group takes this path from the input; a test takes it from another corpus of the type' };
@@ -1136,14 +1139,18 @@
     // With no axis to expand, a hypercase that changed lists its members,
     // as the third switch does, to show the changes, and one that didn't
     // opens its one member's cell, where the panel shows it.
+    // A click picks no axis under one switch that a click under another
+    // opened; it closes them.
+    if (!hs.some(x => x.want.length) && hs.some(x => S.ho.has(hkey(archive, x.test)))) return () => { for (const x of hs) S.ho.delete(hkey(archive, x.test)); render(); };
     if (!hs.some(x => x.want.length) && c.change) return () => openPop(['drill', archive, ...names], cellElement(r, col));
     if (!hs.some(x => x.want.length)) return open === 1 ? openOnly : null;
     return () => {
-      // It toggles the hypercases' own clicks alone: it opens the axes the
-      // switch picks, or, where they are all open, closes every axis a
+      // It toggles the clicks of the hypercases it picks axes of alone: it
+      // opens those axes, or, where they are all open, closes every axis a
       // click opened for them, as under another switch.
-      const shut = hs.every(x => x.want.every(a => (S.ho.get(hkey(archive, x.test)) || '').includes(a)));
-      for (const x of hs) {
+      const picked = hs.filter(x => x.want.length);
+      const shut = picked.every(x => x.want.every(a => (S.ho.get(hkey(archive, x.test)) || '').includes(a)));
+      for (const x of picked) {
         const k = hkey(archive, x.test);
         let o = S.ho.get(k) || '';
         for (const a of x.want) if (!o.includes(a)) o += a;
