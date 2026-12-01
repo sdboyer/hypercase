@@ -359,8 +359,9 @@
   // them one. A hypercase shows its paths under its input where it opens
   // its paths and not its variants, and under each variant where it opens
   // both; it folds over the other's rows. One that shows its paths under
-  // its input shows the variants' rows below them as one empty cell,
-  // whatever its cells merge with, so its total shows once.
+  // its input shows the variants' rows below them as one empty cell, so
+  // its total doesn't show twice, unless they continue its last path's
+  // cell, as an unreached hypercase's do.
   // sub marks a total of an axis whose rows or columns show the
   // hypercase's members.
   function cellFor(row, col) {
@@ -378,7 +379,10 @@
     }
     const k = (col.total || col.tv !== null) && !ax.t ? { g: col.g, test: col.test, tv: null } : col;
     const c = cellAt(r, k);
-    if (away) return { kind: 'away', h: c.h, key: ['away', input.archive, col.test, k.tv, !!k.total].join('\u0000'), sub: false };
+    if (away) {
+      const last = cellAt({ kind: 'path', g: row.g, input, v: null, p: pathExtent(row.g) - 1, np: pathExtent(row.g) }, k);
+      if (!c.key || c.key !== last.key) return { kind: 'away', h: c.h, key: ['away', input.archive, col.test, k.tv, !!k.total].join('\u0000'), sub: false };
+    }
     if (!c.key) c.key = ['fold', input.archive, col.test, r.kind, r.v, r.p, k.tv, !!k.total].join('\u0000');
     c.sub = (k === col && col.total && ax.t) || (r === row && ((row.kind === 'input' && ((row.vOpen && ax.v) || (row.pOnly && ax.p && !ax.v))) || (row.kind === 'variant' && row.total && ax.p)));
     return c;
@@ -639,27 +643,29 @@
     const drows = displayRows();
     const anyTV = dcols.some(c => c.tv !== null);
     const grid = drows.map(r => r.kind === 'group' ? null : dcols.map(c => cellFor(r, c)));
-    // One merge rule: next to each other, cells with the same key show as
-    // one, rectangle by rectangle, from the top left.
+    // One merge rule: in a column, a run of cells with the same key shows
+    // as one, and, next to each other, runs with the same key over the same
+    // rows show as one. A column's runs depend on its cells alone, so no
+    // neighbour's rows cut a hypercase's cell in two. run is the height of
+    // the run a cell starts, or 0 for one that continues the cell above.
+    const run = drows.map(() => dcols.map(() => 0));
+    for (let j = 0; j < dcols.length; j++) for (let i = 0; i < drows.length; i++) {
+      if (!grid[i]) continue;
+      const k = grid[i][j].key;
+      if (k && grid[i - 1] && grid[i - 1][j].key === k) continue;
+      let n = 1;
+      if (k) while (grid[i + n] && grid[i + n][j].key === k) n++;
+      run[i][j] = n;
+    }
     const span = drows.map(() => dcols.map(() => null));
     const covered = drows.map(() => dcols.map(() => false));
     for (let i = 0; i < drows.length; i++) {
       if (!grid[i]) continue;
       for (let j = 0; j < dcols.length; j++) {
-        if (covered[i][j]) continue;
-        const k = grid[i][j].key;
-        let w = 1, hgt = 1;
-        if (k) {
-          while (j + w < dcols.length && !covered[i][j + w] && grid[i][j + w].key === k) w++;
-          for (;;) {
-            const n = i + hgt;
-            if (n >= drows.length || !grid[n]) break;
-            let ok = true;
-            for (let x = j; x < j + w; x++) if (covered[n][x] || grid[n][x].key !== k) { ok = false; break; }
-            if (!ok) break;
-            hgt++;
-          }
-        }
+        if (covered[i][j] || !run[i][j]) continue;
+        const k = grid[i][j].key, hgt = run[i][j];
+        let w = 1;
+        if (k) while (j + w < dcols.length && !covered[i][j + w] && grid[i][j + w].key === k && run[i][j + w] === hgt) w++;
         for (let a = i; a < i + hgt; a++) for (let b = j; b < j + w; b++) covered[a][b] = true;
         span[i][j] = { rs: hgt, cs: w, row: drows[i], rows: drows.slice(i, i + hgt), cols: dcols.slice(j, j + w) };
       }
@@ -1131,22 +1137,19 @@
     // axis a header opens for every hypercase is none a click toggles.
     const byHeader = (a, test) => a === 't' ? S.to.has(test) : (a === 'v' ? S.vo : S.po).has(archive);
     const hs = axesOf(r.input, r.g, cols).map(x => ({ test: x.test, want: x.axes.filter(([a, n]) => (S.click === 'all' ? n >= 1 : n > 1) && !byHeader(a, x.test)).map(([a]) => a) }));
-    // For a hypercase the switch picks no axis of, a click closes the axes
-    // a click under another switch opened, where one shows that no header
+    // Where the switch picks no axis, a click closes every axis a click
+    // under another switch opened, where one of them shows that no header
     // opens.
-    const stray = hs.filter(x => !x.want.length && [...(S.ho.get(hkey(archive, x.test)) || '')].some(a => !byHeader(a, x.test)));
-    const unstray = () => { for (const x of stray) S.ho.delete(hkey(archive, x.test)); };
-    if (!hs.some(x => x.want.length) && stray.length) return () => { unstray(); render(); };
+    if (!hs.some(x => x.want.length) && hs.some(x => [...(S.ho.get(hkey(archive, x.test)) || '')].some(a => !byHeader(a, x.test)))) return () => { for (const x of hs) S.ho.delete(hkey(archive, x.test)); render(); };
     // With no axis to expand, a hypercase that changed lists its members,
     // as the third switch does, to show the changes, and one that didn't
     // opens its one member's cell, where the panel shows it.
     if (!hs.some(x => x.want.length) && c.change) return () => openPop(['drill', archive, ...names], cellElement(r, col));
     if (!hs.some(x => x.want.length)) return open === 1 ? openOnly : null;
     return () => {
-      // It toggles the clicks of the hypercases it picks axes of: it opens
-      // those axes, or, where they are all open, closes every axis a click
-      // opened for them, as under another switch. It closes the others' as
-      // above.
+      // It toggles the clicks of the hypercases it picks axes of alone: it
+      // opens those axes, or, where they are all open, closes every axis a
+      // click opened for them, as under another switch.
       const picked = hs.filter(x => x.want.length);
       const shut = picked.every(x => x.want.every(a => (S.ho.get(hkey(archive, x.test)) || '').includes(a)));
       for (const x of picked) {
@@ -1155,7 +1158,6 @@
         for (const a of x.want) if (!o.includes(a)) o += a;
         if (shut) S.ho.delete(k); else S.ho.set(k, o);
       }
-      unstray();
       render();
     };
   }
