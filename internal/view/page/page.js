@@ -1136,12 +1136,12 @@
     // axis a header opens for every hypercase is none a click toggles.
     const byHeader = (a, test) => a === 't' ? S.to.has(test) : (a === 'v' ? S.vo : S.po).has(archive);
     const hs = axesOf(r.input, r.g, cols).map(x => ({ test: x.test, want: x.axes.filter(([a, n]) => (S.click === 'all' ? n >= 1 : n > 1) && !byHeader(a, x.test)).map(([a]) => a) }));
+    // Where the switch picks no axis, a click closes the axes a click under
+    // another switch opened, where one shows that no header opens.
+    if (!hs.some(x => x.want.length) && hs.some(x => [...(S.ho.get(hkey(archive, x.test)) || '')].some(a => !byHeader(a, x.test)))) return () => { for (const x of hs) S.ho.delete(hkey(archive, x.test)); render(); };
     // With no axis to expand, a hypercase that changed lists its members,
     // as the third switch does, to show the changes, and one that didn't
     // opens its one member's cell, where the panel shows it.
-    // A click picks no axis under one switch that a click under another
-    // opened; it closes them.
-    if (!hs.some(x => x.want.length) && hs.some(x => S.ho.has(hkey(archive, x.test)))) return () => { for (const x of hs) S.ho.delete(hkey(archive, x.test)); render(); };
     if (!hs.some(x => x.want.length) && c.change) return () => openPop(['drill', archive, ...names], cellElement(r, col));
     if (!hs.some(x => x.want.length)) return open === 1 ? openOnly : null;
     return () => {
