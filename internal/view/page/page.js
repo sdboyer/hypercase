@@ -356,7 +356,7 @@
     let r = row;
     if (!row.aligned) {
       if (r.kind === 'path' && !ax.p) r = r.v === null ? { kind: 'input', g: r.g, input, v: null, p: null } : { kind: 'variant', g: r.g, input, v: r.v, p: null };
-      if (r.kind !== 'input' && !ax.v) r = { kind: 'input', g: r.g, input, v: null, p: null };
+      if (r.v !== null && !ax.v) r = { kind: 'input', g: r.g, input, v: null, p: null };
     }
     const k = (col.total || col.tv !== null) && !ax.t ? { g: col.g, test: col.test, tv: null } : col;
     const c = cellAt(r, k);
@@ -1110,7 +1110,13 @@
     // A click opens or closes the axes of the cell's hypercases alone; an
     // axis a header opens for every hypercase is none a click toggles.
     const byHeader = (a, test) => a === 't' ? S.to.has(test) : (a === 'v' ? S.vo : S.po).has(archive);
-    const hs = axesOf(r.input, r.g, cols).map(x => ({ test: x.test, want: x.axes.filter(([a, n]) => (S.click === 'all' ? n >= 1 : n > 1) && !byHeader(a, x.test)).map(([a]) => a) }));
+    // Where the input's variant rows show, paths sit under them, so a
+    // click that opens a hypercase's paths opens its variants too.
+    const hs = axesOf(r.input, r.g, cols).map(x => {
+      const want = x.axes.filter(([a, n]) => (S.click === 'all' ? n >= 1 : n > 1) && !byHeader(a, x.test)).map(([a]) => a);
+      if (want.includes('p') && !want.includes('v') && !byHeader('v', x.test) && axisShown('v', archive)) want.push('v');
+      return { test: x.test, want };
+    });
     // With no axis to expand, a hypercase that changed lists its members,
     // as the third switch does, to show the changes, and one that didn't
     // opens its one member's cell, where the panel shows it.
