@@ -19,11 +19,13 @@
     : esc(seg.text)).join('');
   const plain = t => (t || []).map(seg => seg.text).join('');
   // shortType names a type node: a raw input view by its corpus, and a Go
-  // type with each package path in it cut away, but where two of the
-  // named types in the model's types, inside a pointer or a type argument
-  // too, would then read alike: each of those is cut to the fewest last
-  // elements of its path that tell it from the others.
-  const QUALIFIED = /(?:[\w.~%+-]+\/)*[\w.~%+-]*\.\w+/g; // a named type, with its package's path
+  // type with each package path in it cut to its last element, but where
+  // two of the named types the model's types spell with their paths,
+  // inside a pointer or a type argument too, would then read alike: each
+  // of those keeps the fewest last elements of its path that tell it from
+  // the others. A type spelled with its package's name alone, as an
+  // element of a map's or a slice's type is, stays as it is.
+  const QUALIFIED = /(?:[\p{L}\p{N}_.~%+-]+\/)+[\p{L}\p{N}_.~%+-]*\.[\p{L}_][\p{L}\p{Nd}_]*/gu; // a named type, with its package's path
   const cutTo = (q, k) => { const e = q.split('/'); return e.slice(Math.max(0, e.length - 1 - k)).join('/'); };
   const shortOf = new Map(); // a named type → its short name
   const alike = new Map(); // a named type cut to its name → the named types it names
@@ -37,9 +39,11 @@
   }
   for (const set of alike.values()) {
     const qs = [...set];
-    for (let k = qs.length > 1 ? 1 : 0; ; k++) {
-      const names = qs.map(q => cutTo(q, k));
-      if (new Set(names).size === qs.length || names.every((n, i) => n === qs[i])) { qs.forEach((q, i) => shortOf.set(q, names[i])); break; }
+    for (const q of qs) {
+      const others = qs.filter(o => o !== q);
+      let k = 0;
+      while (cutTo(q, k) !== q && others.some(o => cutTo(o, k) === cutTo(q, k))) k++;
+      shortOf.set(q, cutTo(q, k));
     }
   }
   const shortType = t => {
@@ -75,7 +79,11 @@
   if (C) for (const v of C.gone) { if (!gone.has(v.archive)) gone.set(v.archive, []); gone.get(v.archive).push(v); }
   const KIND = { base: 'base', variant: 'hand-written variant', transform: 'perturbation' };
   const KIND_SHORT = { base: 'base', variant: 'hand-written', transform: 'perturbation' };
-  const variantLabel = v => v.kind === 'base' ? 'base' : v.name;
+  // variantLabel names a variant by its kind and its name, since a
+  // hand-written variant and a perturbation can share a name; variantName
+  // by its name alone, beside its kind.
+  const variantLabel = v => v.kind === 'base' ? 'base' : `${KIND_SHORT[v.kind] || v.kind} ${v.name}`;
+  const variantName = v => v.kind === 'base' ? 'base' : v.name;
   const alignKey = v => v.kind === 'base' ? 'base' : v.kind + '/' + v.name;
   // made reports whether a variant exists: not a perturbation that
   // declined the base, whose variant is missing, or that has no variant
@@ -348,7 +356,10 @@
       case 'na': return `n/a <span class="why">${esc(m.reason)}</span>`;
       case 'declined': return `declined: ${declinedText(m.reason)}`;
       case 'missing': case 'unrecorded': return noVariantWhy(m.standing, span.row.input.corpus, c.v.name);
-      case 'nooutcome': return 'no outcome' + (m.reason ? `: known gap <span class="why">${esc(m.reason)}</span>` : '');
+      case 'nooutcome': {
+        const v = c.kind === 'member' ? c.v : c.row.input.variants[c.h.members.indexOf(m)];
+        return 'no outcome' + (m.reason ? `: known gap <span class="why">${text(cellOf(v.case, span.cols[0].test).gap)}</span>` : '');
+      }
     }
     return '';
   }
@@ -376,7 +387,10 @@
     else if (cell.unmet || cell.state === 'panicked') mark = 'unmet';
     else if (cell.state === 'unknown' || !declared(cell.column)) mark = 'unknown';
     const codes = (cell.codes || []).join(' ');
-    const detail = cell.detail ? (cut ? ` <span class="det" title="${esc(cell.detail)}">${esc(cell.detail)}</span>` : ' ' + esc(cell.detail)) : '';
+    // As its outcome file spells it, a rejected outcome's detail follows a
+    // semicolon, so it reads apart from a code.
+    const sep = cell.state === 'rejected' ? ';' : '';
+    const detail = cell.detail ? (cut ? `${sep} <span class="det" title="${esc(cell.detail)}">${esc(cell.detail)}</span>` : sep + ' ' + esc(cell.detail)) : '';
     return { mark, html: `<span class="dot"></span><code class="o s-${esc(cell.state)}">${esc(SHORT[cell.state] || cell.state)}${codes ? ' ' + esc(codes) : ''}${detail}</code>` };
   }
   // cellTitle names what a cell spans: its inputs, their variants, and its
@@ -408,7 +422,8 @@
       case 'gone': {
         const m = c.m;
         if (!m) return { cls: 'gone', body: '', title };
-        return { cls: 'gone', body: `${changeBadge(m)}<span class="muted">${esc(standText(m.from))}${m.fromOutcome ? ` <code>${esc(m.fromOutcome)}</code>` : ''}</span>`, title: title + ': only ' + C.base.name + ' has this variant' };
+        const none = ['declined', 'missing', 'unrecorded'].includes(m.from);
+        return { cls: 'gone', body: `${changeBadge(m)}<span class="muted">${esc(standText(m.from))}${m.fromOutcome ? ` <code>${esc(m.fromOutcome)}</code>` : ''}</span>`, title: title + ': only ' + C.base.name + (none ? ' has this perturbation, which made no variant there' : ' has this variant') };
       }
       case 'member': {
         const m = c.m;
@@ -431,8 +446,8 @@
           body = `<span class="dot"></span><span class="n">${h.cases}</span>${h.na ? `<span class="nac">· ${h.na} n/a</span>` : ''}`;
           cls = `agg m-${h.mark}`;
         } else if (h.standing) {
-          // Its variants hold no case for one reason, which it gives; it
-          // shows apart where the page opens them.
+          // Its variants that exist hold no case for one reason, which it
+          // gives; it shows apart where the page opens them.
           body = why({ ...c, row }, span); cls = `abs st-${h.standing}`;
         } else {
           const n = {};
@@ -595,7 +610,7 @@
         (np ? `<button class="ax${po ? ' open' : ''}" data-act="po" ${data('k', input.archive)} title="the paths from the input’s type to each column group’s, at most ${np}">${po ? '▾' : '▸'} ${plural(np, 'path')}</button>` : '') + '</span></th>';
     }
     if (r.kind === 'path') return `<th class="rh ${r.v === null ? 'lvl1' : 'lvl2'}"><span class="muted">path ${r.p + 1} of ${r.np}</span></th>`;
-    if (r.kind === 'gone') return `<th class="rh ${r.aligned ? 'lvl0' : 'lvl1'} gone">${r.aligned ? `<button class="name" ${data('pop', ['input', input.archive])}>${esc(inputLabel(input))}</button> ` : ''}<span class="kind">${esc(KIND_SHORT[r.gone.kind] || r.gone.kind)}</span> <span class="vname" title="${esc(variantLabel(r.gone))}">${esc(variantLabel(r.gone))}</span> <span class="del vname" title="only ${esc(C.base.name)} has it">only ${esc(C.base.name)}</span></th>`;
+    if (r.kind === 'gone') return `<th class="rh ${r.aligned ? 'lvl0' : 'lvl1'} gone">${r.aligned ? `<button class="name" ${data('pop', ['input', input.archive])}>${esc(inputLabel(input))}</button> ` : ''}<span class="kind">${esc(KIND_SHORT[r.gone.kind] || r.gone.kind)}</span> <span class="vname" title="${esc(variantName(r.gone))}">${esc(variantName(r.gone))}</span> <span class="del vname" title="only ${esc(C.base.name)} has it">only ${esc(C.base.name)}</span></th>`;
     const v = input.variants[r.v];
     const row = rows.get(v.case);
     const states = row ? row.properties.map(p => p.name).join(', ') : '';
@@ -628,7 +643,7 @@
         const props = r ? r.properties.map(p => esc(p.name) + (p.how ? ` <span class="muted">${esc(p.how)}</span>` : '')).join(', ') : '';
         const tr = v.kind === 'transform' ? ((corpora.get(input.corpus) || {}).transforms || []).find(x => x.name === v.name) : null;
         const decl = tr ? `<div class="muted">${text(tr.description)}</div><div class="muted">gives ${tr.gives.map(esc).join(', ') || 'nothing'}; keeps ${tr.keeps.map(esc).join(', ') || 'nothing'}${tr.probe ? '; has a probe' : ''}</div>` : '';
-        return `<tr><td>${esc(variantLabel(v))}</td><td>${esc(KIND[v.kind])}</td><td>${v.declined ? `declined: ${declinedText(v.declined.reason)}` : v.missing || v.unrecorded ? noVariantWhy(v.missing ? 'missing' : 'unrecorded', input.corpus, v.name) : props}${r && r.kind !== 'base' && r.description ? `<div class="muted">${text(r.description)}</div>` : ''}${decl}</td></tr>`;
+        return `<tr><td>${esc(variantName(v))}</td><td>${esc(KIND[v.kind])}</td><td>${v.declined ? `declined: ${declinedText(v.declined.reason)}` : v.missing || v.unrecorded ? noVariantWhy(v.missing ? 'missing' : 'unrecorded', input.corpus, v.name) : props}${r && r.kind !== 'base' && r.description ? `<div class="muted">${text(r.description)}</div>` : ''}${decl}</td></tr>`;
       }).join('') + '</table>';
   }
   function testPop(name) {
@@ -693,7 +708,7 @@
         }
         const label = opens(m) ? `<button class="link plain" ${data('open', [archive, v.case, test])}>${esc(variantLabel(v))}</button>` : esc(variantLabel(v));
         const why = m.standing === 'cut' ? `cut at ${esc(m.reason)}` : m.standing === 'declined' ? `declined: ${declinedText(m.reason)}` :
-          m.standing === 'missing' || m.standing === 'unrecorded' ? noVariantWhy(m.standing, f.input.corpus, v.name) : m.standing === 'nooutcome' && m.reason ? `no outcome: known gap ${esc(m.reason)}` :
+          m.standing === 'missing' || m.standing === 'unrecorded' ? noVariantWhy(m.standing, f.input.corpus, v.name) : m.standing === 'nooutcome' && m.reason ? `no outcome: known gap ${text(cellOf(v.case, test).gap)}` :
           standText(m.standing) + (m.reason ? `, ${esc(m.reason)}` : '');
         html += `<li class="${ch ? '' : 'muted'}">${badge}${label}: ${why}${since(ch)}</li>`;
       });
@@ -781,6 +796,10 @@
     const h = f.input.hypercases[testAt.get(test)];
     const mc = C ? memberChanges.get(hkey(archive, test) + '\u0000' + caseName) : null;
     const b = caseBody(cell);
+    // A cell that ran nothing, one the probe skipped or a lift cut, has no
+    // case to freeze: the run fails a gaps line that marks it, and each
+    // file an earlier run left beside it.
+    const ran = cell.state !== 'skipped' && cell.state !== 'blocked';
     let expectation;
     if (cell.state === 'skipped') expectation = '<span class="muted">none: the test’s probe skipped it, so it is n/a, and not counted</span>';
     else if (cell.state === 'blocked') expectation = `<span class="muted">none: ${esc(cell.detail)}, a lift on its path, cut it, so the test didn’t run</span>`;
@@ -794,7 +813,8 @@
       `<p class="m-${b.mark}">${b.html}</p>` +
       dl([
         ['expectation', expectation],
-        cell.gap && ['known gap', `${b.mark === 'frozen' ? '<span class="frozen">frozen</span> ' : ''}${text(cell.gap)}`],
+        cell.gap && ran && ['known gap', `${b.mark === 'frozen' ? '<span class="frozen">frozen</span> ' : ''}${text(cell.gap)}`],
+        cell.gap && !ran && ['gaps line', `${text(cell.gap)}<div class="muted">The cell ran nothing, so the run fails this line.</div>`],
         h.paths && h.paths.length && ['path', h.paths.map(p => pathText(p.lifts)).join('; ')],
         mc && S.view === 'changes' && [`since ${C.base.name}`, esc(changeText(mc))],
       ]) + '</div>';
@@ -815,15 +835,21 @@
       const m = maps.get(p);
       return m ? `<div class="from">comes from ${lines(m)}</div>` : '';
     };
-    // A cell that ran nothing, one the probe skipped or a lift cut, has
-    // files only where an earlier run left them, each of which the run
-    // fails.
-    const ran = cell.state !== 'skipped' && cell.state !== 'blocked';
-    if (!ran && (cell.files.length || cell.product.length)) {
-      html += '<h4>Files left beside it <span class="muted">the test didn’t run, so the run fails each</span></h4>' +
-        cell.files.map(x => fileHTML(archive, out + x, out + x, mark(out + x)) + from(x)).join('') +
-        cell.product.map(x => fileHTML(archive, via + x, via + x, mark(via + x)) + from('via/' + test + '/' + x)).join('');
-    } else if (ran) {
+    // Of a blocked bytes lift's product, the run fails each file where no
+    // gaps line marks the cell, and keeps it where one does.
+    if (!ran) {
+      const failed = cell.state === 'blocked' && !cell.gap ? cell.product : [];
+      const kept = cell.product.filter(x => !failed.includes(x));
+      if (cell.files.length || failed.length) {
+        html += '<h4>Files left beside it <span class="muted">the test didn’t run, so the run fails each</span></h4>' +
+          cell.files.map(x => fileHTML(archive, out + x, out + x, mark(out + x)) + from(x)).join('') +
+          failed.map(x => fileHTML(archive, via + x, via + x, mark(via + x)) + from('via/' + test + '/' + x)).join('');
+      }
+      if (kept.length) {
+        html += '<h4>Product kept beside it <span class="muted">a gaps line marks the cell, so the run keeps it</span></h4>' +
+          kept.map(x => fileHTML(archive, via + x, via + x, mark(via + x)) + from('via/' + test + '/' + x)).join('');
+      }
+    } else {
       if (cell.files.includes('error.txt')) html += '<h4>Error</h4>' + fileHTML(archive, out + 'error.txt', out + 'error.txt', mark(out + 'error.txt')) + from('error.txt');
       const outputs = cell.files.filter(x => x !== 'error.txt');
       if (outputs.length || cell.product.length) {
@@ -846,6 +872,9 @@
   // changes, so a matrix action keeps the files the reader opened or
   // closed and scrolled; a new case shows from its head.
   let panelOf = { sel: undefined, view: undefined };
+  // reveal records that a reader selected a case, which render brings
+  // into view where the panel is below the matrix.
+  let reveal = false;
   // It returns whether it shows a case it didn't show before.
   function renderPanel() {
     const has = !!S.sel;
@@ -877,11 +906,13 @@
     remember();
     if (f) refocus(f);
     // Beside the matrix, the panel narrows it, so its case's cell comes
-    // into view; below it, on a narrow page, the panel comes into view.
+    // into view; below it, on a narrow page, the panel comes into view,
+    // and does again whenever a reader selects its case.
     const sel = opened && document.querySelector('#matrix td.sel');
     if (sel) scrollToCell(sel);
     const detail = document.getElementById('detail');
-    if (opened && detail.getBoundingClientRect().top >= document.getElementById('matrix-pane').getBoundingClientRect().bottom) detail.scrollIntoView({ block: 'start' });
+    if ((opened || reveal) && S.sel && detail.getBoundingClientRect().top >= document.getElementById('matrix-pane').getBoundingClientRect().bottom) detail.scrollIntoView({ block: 'start' });
+    reveal = false;
   }
   // focusOf names the focused element by what it stands for, not by the
   // element, which a render replaces: its part of the page, its cell's
@@ -939,7 +970,7 @@
   // merges cells of several tests. A cell it returns an action for takes
   // the keyboard's focus and shows a pointer.
   function clickAction(r, col, c, cols) {
-    if (c.kind === 'member') return opens(c.m) ? () => { S.sel = [r.input.archive, c.v.case, col.test]; render(); } : null;
+    if (c.kind === 'member') return opens(c.m) ? () => { S.sel = [r.input.archive, c.v.case, col.test]; reveal = true; render(); } : null;
     if (c.kind !== 'total') return null;
     const archive = r.input.archive;
     const names = [...new Set(cols.map(x => x.test))];
@@ -948,7 +979,7 @@
     const reachedIt = m => m.standing === 'case' || m.standing === 'na';
     const open = c.h.members.filter(reachedIt).length;
     const only = c.h.members.findIndex(reachedIt);
-    const openOnly = () => { S.sel = [archive, r.input.variants[only].case, col.test]; render(); };
+    const openOnly = () => { S.sel = [archive, r.input.variants[only].case, col.test]; reveal = true; render(); };
     if (S.click === 'drill') {
       // A hypercase whose only variant to reach the test is that one opens
       // it; one that changed lists its members, to show the changes.
@@ -956,6 +987,9 @@
       return () => openPop(['drill', archive, ...names], cellElement(r, col));
     }
     const want = axesOf(r.input, r.g, cols).filter(a => S.click === 'all' ? a.n >= 1 : a.n > 1);
+    // With no axis to expand, a hypercase that changed lists its members,
+    // as the third switch does, to show the changes.
+    if (!want.length && c.change) return () => openPop(['drill', archive, ...names], cellElement(r, col));
     if (!want.length) return open === 1 ? openOnly : null;
     return () => {
       const open = want.every(a => a.set.has(a.k));
@@ -1031,16 +1065,17 @@
     const p = t.closest('[data-pop]');
     if (p) { openPop(JSON.parse(p.dataset.pop), p); return; }
     const o = t.closest('[data-open]');
-    if (o) { S.sel = JSON.parse(o.dataset.open); document.getElementById('pop').hidePopover(); render(); return; }
+    if (o) { S.sel = JSON.parse(o.dataset.open); reveal = true; document.getElementById('pop').hidePopover(); render(); return; }
     if (t.closest('[data-close]')) {
       // The focus goes back to what stands for the panel in the matrix:
       // its variant's name, its case's cell, or its input's name, or else
-      // the matrix's first input's name; and the matrix scrolls to it.
+      // the matrix's first input's name, or, with none, its first test's;
+      // and the matrix scrolls to it.
       const key = JSON.stringify(S.sel), input = JSON.stringify(['input', S.sel[0]]);
       const back = [...document.querySelectorAll('#matrix [data-open]')].find(x => x.dataset.open === key) ||
         document.querySelector('#matrix td.sel[tabindex]') ||
         [...document.querySelectorAll('#matrix [data-pop]')].find(x => x.dataset.pop === input) ||
-        document.querySelector('#matrix th.rh button.name');
+        document.querySelector('#matrix th.rh button.name') || document.querySelector('#matrix button.name');
       const f = back ? focusOf(back) : null;
       S.sel = null;
       render();

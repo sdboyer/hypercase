@@ -380,6 +380,26 @@ func TestHighlightWhere(t *testing.T) {
 	}
 }
 
+// TestHighlightDevicetreeDrops: chroma v2.27.0's Devicetree lexer drops
+// the semicolon after a status value it doesn't name, so a page that shows
+// such a file fails, as for any lexer whose tokens don't hold the file's
+// text. When chroma's lexer holds the text, this fails, and the file
+// highlights.
+func TestHighlightDevicetreeDrops(t *testing.T) {
+	for _, tt := range []struct{ data, want string }{
+		{"/ {\n\tstatus = \"ok\";\n};\n", "differ from the file at byte 18"},
+		{"/ {\n\tstatus = \"okay\";\n};\n", ""},
+	} {
+		_, err := Highlight("in/board.dts", tt.data)
+		if tt.want == "" && err != nil {
+			t.Errorf("%q: %v, want none", tt.data, err)
+		}
+		if tt.want != "" && (err == nil || !strings.Contains(err.Error(), tt.want)) {
+			t.Errorf("%q: %v, want an error whose tokens %s", tt.data, err, tt.want)
+		}
+	}
+}
+
 // TestFiles: the files a page holds are each variant's input files and
 // each cell's outputs, under out/ and via/, but its outcome and inputs
 // files; no other section, and none that isn't UTF-8 or that the loader

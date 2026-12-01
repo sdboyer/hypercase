@@ -15,10 +15,11 @@ type Changes struct {
 	Hypercases []HypercaseChange `json:"hypercases"`
 	// Gone are the variants of the head's inputs that only the base has,
 	// in the head's order of inputs, then the base's order of variants,
-	// with a perturbation that declined the base at the base among them
-	// where the head has no such perturbation. A perturbation that
-	// declined the base at the head is no such variant: the head has it,
-	// declined.
+	// with a perturbation that made no variant at the base among them
+	// (one that declined the base, one whose variant was missing, or one
+	// of no recorded decline) where the head has no such perturbation. A
+	// perturbation that made no variant at the head is no such variant:
+	// the head has it.
 	Gone []GoneVariant `json:"gone"`
 	// Inputs and Tests are those the base has and the head doesn't: the
 	// inputs by archive path, sorted, the tests by name.
@@ -34,7 +35,8 @@ type HypercaseChange struct {
 	Members []MemberChange `json:"members"`
 }
 
-// A GoneVariant is a variant of an input that only the base has.
+// A GoneVariant is a variant of an input that only the base has, or a
+// perturbation only the base has that made no variant there.
 type GoneVariant struct {
 	Archive string `json:"archive"`
 	Case    string `json:"case"`

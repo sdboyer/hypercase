@@ -605,7 +605,7 @@ func TestCompareDeclinedReason(t *testing.T) {
 func TestNewMatrixRawInputSuite(t *testing.T) {
 	model := sheets()
 	model.Types = append(model.Types, Type{ID: registry.RawInput})
-	model.Columns = append(model.Columns, Column{Name: "lint", Kind: Suite, Consumes: registry.RawInput, Paths: []Path{{Corpus: "csv", Lifts: []string{}}, {Corpus: "sheet", Lifts: []string{}}}})
+	model.Columns = append(model.Columns, Column{Name: "lint", Kind: Suite, Consumes: registry.RawInput, Corpora: []string{"csv", "sheet"}, Paths: []Path{{Corpus: "csv", Lifts: []string{}}, {Corpus: "sheet", Lifts: []string{}}}})
 	model.Corpora[0].Columns = append(model.Corpora[0].Columns, "lint")
 	model.Corpora[2].Columns = append(model.Corpora[2].Columns, "lint")
 	m := NewMatrix(model)
@@ -622,6 +622,11 @@ func TestNewMatrixRawInputSuite(t *testing.T) {
 		Key: mergeKey(StandUnreached, NotRun, "grid")}
 	if got := hypercase(t, m, wideA, "lint"); !reflect.DeepEqual(got, want) {
 		t.Errorf("wide × lint:\n got %+v\nwant %+v", got, want)
+	}
+	for _, a := range []string{pricesA, divideA} {
+		if h := hypercase(t, m, a, "lint"); h.Unreached != "" {
+			t.Errorf("%s × lint: unreached %q, want reached", a, h.Unreached)
+		}
 	}
 }
 
@@ -642,6 +647,22 @@ func TestCompareGoneDeclined(t *testing.T) {
 	}
 	if want := []GoneVariant{{Archive: divideA, Case: "sheet/divide/transform/renamed", Kind: TransformVariant, Name: "renamed"}}; !reflect.DeepEqual(gone, want) {
 		t.Errorf("divide's gone variants %+v, want %+v", gone, want)
+	}
+}
+
+// TestCompareGoneNoVariant: a perturbation that made no variant at the
+// base, missing there or of no recorded decline, and that the head's type
+// no longer has, is gone too.
+func TestCompareGoneNoVariant(t *testing.T) {
+	for _, format := range []int{10, 9} {
+		base := sheets()
+		base.Format, base.Packages[0].Format = format, format
+		head := sheets()
+		head.Corpora[2].Transforms = slices.DeleteFunc(head.Corpora[2].Transforms, func(tr Transform) bool { return tr.Name == "spill" })
+		ch := Compare(base, head)
+		if !slices.Contains(ch.Gone, GoneVariant{Archive: divideA, Case: "sheet/divide/transform/spill", Kind: TransformVariant, Name: "spill"}) {
+			t.Errorf("base at format %d: gone %+v, want divide's spill, which made no variant there", format, ch.Gone)
+		}
 	}
 }
 
@@ -997,6 +1018,11 @@ func TestNewMatrixOpens(t *testing.T) {
 			sheet.Rows[2].Cells[i].State, sheet.Rows[2].Cells[i].Detail = "skipped", "no formulas"
 		}
 	}
+	for i, c := range sheet.Rows[3].Cells {
+		if c.Column == "format" {
+			sheet.Rows[3].Cells[i].State, sheet.Rows[3].Cells[i].Detail = "skipped", "no formulas"
+		}
+	}
 	for i, c := range sheet.Rows[4].Cells {
 		if c.Column == "evaluate" {
 			sheet.Rows[4].Cells[i].Gap = Text{{Text: "evaluate should see the empty sheet (#9)"}}
@@ -1020,6 +1046,9 @@ func TestNewMatrixOpens(t *testing.T) {
 	// the standing they share, if they share one.
 	if h := hypercase(t, mx, emptyA, "evaluate"); !h.Members[0].Opens || h.Key != "" || h.Standing != StandCut || h.Reason != "parse" {
 		t.Errorf("empty × evaluate, its base cut at parse with a gaps line: %+v, want no key, and cut at parse", h)
+	}
+	if h := hypercase(t, mx, loopA, "format"); h.Key != "" || h.Standing != StandNA || h.Reason != "no formulas" {
+		t.Errorf("loop × format, its one variant that exists skipped: %+v, want no key, and n/a for no formulas", h)
 	}
 	if h := hypercase(t, mx, divideA, "format"); h.Cases != 0 || h.Key != "" || h.Standing != "" || h.Reason != "" {
 		t.Errorf("divide × format, of two variants skipped and one cut: %+v, want no case, no key, and no standing", h)

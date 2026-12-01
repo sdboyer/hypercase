@@ -133,22 +133,31 @@
 // it is none. Under the second, a hypercase with no such axis, and under
 // the third, one whose only variant to reach the test is its one case, or
 // its one variant the probe skipped, opens that cell, unless the changes
-// view shows the hypercase changed, where the third lists its variants with
+// view shows the hypercase changed, where either lists its variants with
 // their changes. Another switch shows one variant, such as a
-// perturbation's, in every input that has it. Selecting a case, a variant
-// the probe skipped, or a cut one whose cell a gaps line marks or holds
-// files, opens its cell, which shows its known gap and its files: its
-// input, its error and its outputs, each highlighted, with the ranges of
-// input lines each output comes from. Selecting a variant's name shows its
-// input. With -base, the page also shows what changed in each hypercase
-// since that revision: variants whose standing in it changed, cases added
-// and removed among them, with why, a perturbation that made no variant at
-// either revision counting as unchanged where either couldn't record
-// whether it declined the base, variants whose outcome, expectation, known
-// gap, declined section, files or inputs file changed, and the variants
-// only that revision has. With -json, view writes the model instead, the
-// page's whole input but the files' highlighting, which the page derives
-// from the model's sections, for a tool to read.
+// perturbation's, in every input that has it. Selecting a case opens its
+// cell, which shows its known gap and its files: its input, its error and
+// its outputs, each highlighted, with the ranges of input lines each output
+// comes from. Selecting a variant the probe skipped, or a cut one whose
+// cell a gaps line marks or holds files, opens its cell too, which ran
+// nothing: it shows the gaps line and the files an earlier run left beside
+// it, each of which the run fails, but for a blocked bytes lift's product
+// that a gaps line marks, which it keeps. Selecting a variant's name shows
+// its input; an input's name, its archive, its corpus and its variants,
+// with each perturbation's description and what it gives and keeps; a
+// test's name, what its registry declares of it: its owner, the type it
+// consumes, its paths, what it rejects, its probe and the reasons it gave,
+// and its outputs; and the page's problems, what the loader found that it
+// can't show as it is. With -base, the page also shows what changed in each
+// hypercase since that revision: variants whose standing in it changed,
+// cases added and removed among them, with why, a perturbation that made no
+// variant at either revision counting as unchanged where either couldn't
+// record whether it declined the base, variants whose outcome, expectation,
+// known gap, declined section, files or inputs file changed, and the
+// variants and perturbations only that revision has. With -json, view
+// writes the model instead, the page's whole input but the files'
+// highlighting, which the page derives from the model's sections, for a
+// tool to read.
 //
 // view's -root names the corpus root as report's does, at each revision
 // view reads. view exits 0 when it writes the page or the model, 2 for a
