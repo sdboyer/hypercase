@@ -51,7 +51,7 @@ error.txt
 -- transform/looped/out/calc/outcome --
 rejected S201
 -- transform/looped/out/evaluate/outcome --
-blocked resolve
+stopped resolve
 -- transform/looped/out/format/formulas.txt --
 A1 =A1
 -- transform/looped/out/format/inputs --

@@ -711,14 +711,14 @@ func setSection(a *archive.Archive, name string, data []byte) {
 // cellResult is what a cell leaves for its case's update.
 type cellResult struct {
 	// fate is the cell's fate in this run, as updateFate words the
-	// update's: blocked, skipped, failed by its probe, or run.
+	// update's: stopped, skipped, failed by its probe, or run.
 	fate     updateFate
 	ran      bool
 	writable bool              // whether an update writes the cell's files
 	files    map[string][]byte // the cell's outputs, by path under out/<column>/
 	// onValue records that the cell ran on a value: its run, or its
 	// lift's, past its probe, if it has one. origin is the input view the
-	// value comes from, or nil where a lift on the cell's path blocks it.
+	// value comes from, or nil where lifting stops on the cell's path.
 	onValue bool
 	origin  *origin
 	// via records that an update that writes the cell replaces its bytes
@@ -782,7 +782,7 @@ func (r *runner) runCell(t *testing.T, c *aCase, col *column, res *cellResult) {
 	res.origin = from
 	if by != nil {
 		st.applied++
-		res.fate = updateFate{block: by}
+		res.fate = updateFate{stop: by}
 		if by.broken {
 			// Only an update runs a bytes lift past which it finds this.
 			var ns notes
@@ -792,7 +792,7 @@ func (r *runner) runCell(t *testing.T, c *aCase, col *column, res *cellResult) {
 			report(t, header, ns, r.staging(c, col, res.fate, false, cf.frozen(marked), nil))
 			return
 		}
-		r.blocked(t, c, header, col, by, gap, marked, cf, res)
+		r.stopped(t, c, header, col, by, gap, marked, cf, res)
 		return
 	}
 
@@ -1195,26 +1195,26 @@ func (r *runner) probeFailed(t *testing.T, c *aCase, header string, col *column,
 	report(t, header, ns, stg)
 }
 
-// blocked finishes a cell that a lift on its path blocked, by failing on
-// the case, in this run or as the archive commits it. The cell runs
-// nothing, so it isn't checked for an expected error; its outcome is its
-// one file, and its other committed files are orphans. A blocked bytes
-// lift has no product, so its owner's update removes the committed one,
-// which other cells read.
-func (r *runner) blocked(t *testing.T, c *aCase, header string, col *column, b *blockage, gap archive.Gap, marked bool, cf cellFiles, res *cellResult) {
+// stopped finishes a cell before which lifting stopped, at a lift on its
+// path that failed on the case, in this run or as the archive commits it.
+// The cell runs nothing, so it isn't checked for an expected error; its
+// outcome is its one file, and its other committed files are orphans. A
+// bytes lift before which lifting stopped has no product, so its owner's
+// update removes the committed one, which other cells read.
+func (r *runner) stopped(t *testing.T, c *aCase, header string, col *column, b *stoppage, gap archive.Gap, marked bool, cf cellFiles, res *cellResult) {
 	var ns notes
 	why := b.why(col)
 	goldens := cf.goldens
 	if marked {
-		ns.add(aboutGap, fmt.Sprintf("%s marks the cell, and the cell is blocked: %s, so the cell runs nothing.", c.gapAt(gap), why), closing{advice: fmt.Sprintf("Remove the line, or fix the lift or %s.", c.inputsAt())})
+		ns.add(aboutGap, fmt.Sprintf("%s marks the cell, and %s, so the cell runs nothing.", c.gapAt(gap), why), closing{advice: fmt.Sprintf("Remove the line, or fix the lift or %s.", c.inputsAt())})
 	}
 	frozen := cf.frozen(marked)
-	o := archive.Outcome{State: archive.Blocked, Detail: b.failed}
+	o := archive.Outcome{State: archive.Stopped, Detail: b.failed}
 	r.ranNothing(&ns, c, col, o, frozen, goldens, res)
 	for _, p := range slices.Sorted(maps.Keys(goldens)) {
 		if p != outcomeFile {
 			ns.addFile(aboutOrphan, c.out(col.name, p),
-				fmt.Sprintf("%s is recorded, and the cell is blocked: %s.", c.out(col.name, p), why),
+				fmt.Sprintf("%s is recorded, and %s.", c.out(col.name, p), why),
 				closing{fmt.Sprintf("If the cell should run, fix the lift or %s. If not, delete the section by hand;", c.inputsAt()), claims{Leaves: c.out(col.name, p)}})
 		}
 	}
@@ -1224,7 +1224,7 @@ func (r *runner) blocked(t *testing.T, c *aCase, header string, col *column, b *
 			dir := col.lift.viaDir(c.prefix)
 			for _, p := range slices.Sorted(maps.Keys(cf.product)) {
 				ns.addFile(aboutProductOrphan, dir+p,
-					fmt.Sprintf("%s is recorded, and %s is blocked: %s, so it has no product in this run.", dir+p, col.name, why),
+					fmt.Sprintf("%s is recorded, and %s, so %s has no product in this run.", dir+p, why, col.name),
 					closing{claims: claims{Removes: dir + p}})
 			}
 		}
@@ -1235,25 +1235,31 @@ func (r *runner) blocked(t *testing.T, c *aCase, header string, col *column, b *
 	}
 	switch {
 	case b.missing:
-		t.Skipf("%s: %s is blocked: %s holds no %s, the outcome of the lift %s, which the cells past it read in a normal run.", c.name, col.name, r.rel(c.path), b.outcome, b.lift.name)
+		t.Skipf("%s: lifting stopped at %s, on %s's path, where %s holds no %s, the lift's outcome, which the cells past it read in a normal run.", c.name, b.lift.name, col.name, r.rel(c.path), b.outcome)
+	case b.outcome != "" && b.failed != b.lift.name:
+		t.Skipf("%s: lifting stopped at %s: %s, %s, records the outcome of the lift %s, on %s's path, as %q.", c.name, b.failed, r.rel(c.path), b.outcome, b.lift.name, col.name, b.committed)
 	case b.outcome != "":
-		t.Skipf("%s: %s is blocked: %s, %s, records the lift %s's outcome as %q.", c.name, col.name, r.rel(c.path), b.outcome, b.lift.name, b.committed)
+		t.Skipf("%s: lifting stopped at %s, on %s's path, where %s, %s, records the lift's outcome as %q.", c.name, b.lift.name, col.name, r.rel(c.path), b.outcome, b.committed)
 	case c.state.runs[b.lift].out.noProduct:
-		t.Skipf("%s: %s is blocked: the lift %s failed on the case: it returned no product and no error.", c.name, col.name, b.failed)
+		t.Skipf("%s: lifting stopped at %s, on %s's path, where the lift failed on the case: it returned no product and no error.", c.name, b.failed, col.name)
 	default:
-		t.Skipf("%s: %s is blocked: the lift %s failed on the case, and %s, %s, records its error.", c.name, col.name, b.failed, r.rel(c.path), c.out(b.failed, errorFile))
+		t.Skipf("%s: lifting stopped at %s, on %s's path, where the lift failed on the case, and %s, %s, records its error.", c.name, b.failed, col.name, r.rel(c.path), c.out(b.failed, errorFile))
 	}
 }
 
-// why says, in a message about a cell, what blocks it.
-func (b *blockage) why(col *column) string {
+// why says, in a message about a cell, where lifting stopped before it,
+// and why. Where a bytes lift's committed outcome says lifting stopped at
+// a lift before it, lifting stopped there, as that outcome records.
+func (b *stoppage) why(col *column) string {
 	switch {
+	case b.outcome != "" && b.failed != b.lift.name:
+		return fmt.Sprintf("lifting stopped at %s: the lift %s, on %s's path, has the committed outcome %q, in %s", b.failed, b.lift.name, col.name, b.committed, b.outcome)
 	case b.missing:
-		return fmt.Sprintf("the lift %s, on %s's path, has no committed outcome, %s, which a normal run reads", b.lift.name, col.name, b.outcome)
+		return fmt.Sprintf("lifting stopped at %s, on %s's path, where the lift has no committed outcome, %s, which a normal run reads", b.lift.name, col.name, b.outcome)
 	case b.outcome != "":
-		return fmt.Sprintf("the lift %s, on %s's path, has the committed outcome %q, in %s", b.lift.name, col.name, b.committed, b.outcome)
+		return fmt.Sprintf("lifting stopped at %s, on %s's path, where the lift has the committed outcome %q, in %s", b.lift.name, col.name, b.committed, b.outcome)
 	}
-	return fmt.Sprintf("the lift %s, on %s's path, failed on the case", b.failed, col.name)
+	return fmt.Sprintf("lifting stopped at %s, on %s's path, where the lift failed on the case", b.failed, col.name)
 }
 
 // ranNothing records the outcome of a cell that ran nothing, its one file:

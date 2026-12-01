@@ -53,18 +53,18 @@ func TestLadder(t *testing.T) {
 		"out/parse/error.txt":  "D1: not a number or a formula: \"total\"\n",
 		"out/parse/outcome":    "rejected\n",
 		"out/calc/error.txt":   "D1: not a number or a formula: \"total\"\n",
-		"out/evaluate/outcome": "blocked parse\n",
-		"out/format/outcome":   "blocked parse\n",
-		"out/resolve/outcome":  "blocked parse\n",
+		"out/evaluate/outcome": "stopped parse\n",
+		"out/format/outcome":   "stopped parse\n",
+		"out/resolve/outcome":  "stopped parse\n",
 	}, "out/evaluate/", "out/format/", "out/resolve/")
 	s.hasSections("testdata/script/loop.txtar", map[string]string{
 		"out/resolve/error.txt": "A1 -> A1: cycle\n",
 		"out/format/trail.txt":  "parse\n",
-		"out/evaluate/outcome":  "blocked resolve\n",
+		"out/evaluate/outcome":  "stopped resolve\n",
 		"out/parse/inputs":      "",
 		"out/parse/outcome":     "accepted\n",
 	}, "out/evaluate/", "out/parse/")
-	s.hasSections("testdata/script/both.txtar", map[string]string{"out/parse/error.txt": "D1: not a number\n", "out/resolve/outcome": "blocked parse\n"}, "out/resolve/")
+	s.hasSections("testdata/script/both.txtar", map[string]string{"out/parse/error.txt": "D1: not a number\n", "out/resolve/outcome": "stopped parse\n"}, "out/resolve/")
 	s.hasSections("testdata/script/noisy.txtar", map[string]string{"out/parse/stderr.txt": "parse: a warning\n"}, "out/parse/error.txt")
 	// A lift and a suite's run receive the archive's name.
 	s.hasSections("testdata/script/fine.txtar", map[string]string{
@@ -79,16 +79,17 @@ func TestLadder(t *testing.T) {
 		"--- PASS: TestCorpus/script/stray/calc",
 		"--- PASS: TestCorpus/script/stray/parse",
 		"--- SKIP: TestCorpus/script/stray/evaluate",
-		"script/stray: evaluate is blocked: the lift parse failed on the case, and testdata/script/stray.txtar, out/parse/error.txt, records its error.",
-		"script/stray: format is blocked: the lift parse failed on the case",
-		"script/stray: resolve is blocked: the lift parse failed on the case",
-		"script/loop: evaluate is blocked: the lift resolve failed on the case, and testdata/script/loop.txtar, out/resolve/error.txt, records its error.",
+		"script/stray: lifting stopped at parse, on evaluate's path, where the lift failed on the case, and testdata/script/stray.txtar, out/parse/error.txt, records its error.",
+		"script/stray: lifting stopped at parse, on format's path, where the lift failed on the case",
+		"script/stray: lifting stopped at parse, on resolve's path, where the lift failed on the case",
+		"script/loop: lifting stopped at resolve, on evaluate's path, where the lift failed on the case, and testdata/script/loop.txtar, out/resolve/error.txt, records its error.",
 		"--- PASS: TestCorpus/script/loop/format",
 		"--- PASS: TestCorpus/script/loop/resolve",
-		// Blocked, resolve's cell isn't checked for the error both states.
-		"script/both: resolve is blocked: the lift parse failed on the case",
+		// Lifting stopped before it, so resolve's cell isn't checked for the
+		// error both states.
+		"script/both: lifting stopped at parse, on resolve's path, where the lift failed on the case",
 	)
-	// A blocked suite's probe isn't called.
+	// The probe of a suite before which lifting stopped isn't called.
 	s.lacks(r, "evaluate's probe says no")
 	s.done()
 }
@@ -153,33 +154,34 @@ func equalSnapshots(a, b map[string][]byte) bool {
 }
 
 // TestLiftExpectedErrors: the expected-error check judges a lift's cell as
-// it does a suite's, and leaves a blocked cell unchecked.
+// it does a suite's, and leaves a cell before which lifting stopped
+// unchecked.
 func TestLiftExpectedErrors(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "lift-errors")
 	gapped := s.read("testdata/script/gapped.txtar")
 	panicsGapped := s.read("testdata/script/panics-gapped.txtar")
-	orphan := s.read("testdata/script/blocked-orphan.txtar")
+	orphan := s.read("testdata/script/stopped-orphan.txtar")
 	unstated := "script/unstated: parse rejects a script that states nothing.\nparse: Parses the script, as its parse/ tree says.\nparse returned an error, but the case states no property parse rejects:\n  A1: not a number\nFix the code, or state the property on the case and in parse's Rejects."
 	quiet := "parse returned no error, but the case states malformed, which parse rejects."
-	blockedGap := "gaps, line 1, marks the cell, and the cell is blocked: the lift resolve, on evaluate's path, failed on the case, so the cell runs nothing.\nRemove the line, or fix the lift or the case."
-	blockedOrphan := "out/evaluate/values.txt is recorded, and the cell is blocked: the lift resolve, on evaluate's path, failed on the case.\nIf the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place."
+	stoppedGap := "gaps, line 1, marks the cell, and lifting stopped at resolve, on evaluate's path, where the lift failed on the case, so the cell runs nothing.\nRemove the line, or fix the lift or the case."
+	stoppedOrphan := "out/evaluate/values.txt is recorded, and lifting stopped at resolve, on evaluate's path, where the lift failed on the case.\nIf the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place."
 	panics := "parse panicked: parse: boom\nFix the code. A panic is never an expected error."
 	for _, update := range []bool{false, true} {
 		r := s.run("", "ladder", update)
-		s.fails(r, unstated, quiet, blockedGap, blockedOrphan, panics,
+		s.fails(r, unstated, quiet, stoppedGap, stoppedOrphan, panics,
 			"--- PASS: TestCorpus/script/gapped/parse",
 			"--- PASS: TestCorpus/script/panics-gapped/parse",
-			"script/panics: evaluate is blocked: the lift parse failed on the case")
+			"script/panics: lifting stopped at parse, on evaluate's path, where the lift failed on the case")
 		s.lacks(r, "--- FAIL: TestCorpus/script/gapped/", "--- FAIL: TestCorpus/script/panics-gapped/")
 	}
 	// The update writes parse's error, keeps the frozen cells' files, and
-	// leaves the blocked cell's orphan in place.
+	// leaves the orphan of the cell before which lifting stopped in place.
 	s.hasSections("testdata/script/unstated.txtar", map[string]string{"out/parse/error.txt": "A1: not a number\n"})
 	s.hasSections("testdata/script/panics.txtar", map[string]string{"out/parse/error.txt": "parse: boom\n"})
 	s.same("testdata/script/gapped.txtar", gapped)
 	s.same("testdata/script/panics-gapped.txtar", panicsGapped)
-	s.same("testdata/script/blocked-orphan.txtar", orphan)
+	s.same("testdata/script/stopped-orphan.txtar", orphan)
 
 	// The frozen cell fails once its error text changes.
 	s.write("testdata/script/gapped.txtar", bytes.Replace(gapped, []byte("-- in/parse/error --\nA1: wrongly rejected\n"), []byte("-- in/parse/error --\nA1: wrongly rejected, reworded\n"), 1), "parse's wrong error is reworded")
@@ -231,10 +233,10 @@ func TestPaths(t *testing.T) {
 		s.lacks(r, "--- PASS: TestCorpus/")
 	}
 	s.passes(s.update("split-second"))
-	// ladder blocks the cells of evaluate that direct let run, so their
-	// inputs files are orphans, for a person to delete.
+	// Under ladder, lifting stops before the cells of evaluate that direct
+	// let run, so their inputs files are orphans, for a person to delete.
 	for _, a := range []string{"both", "loop"} {
-		s.edit("testdata/script/"+a+".txtar", "delete the inputs of evaluate's cell, which ladder blocks", drop("out/evaluate/inputs"))
+		s.edit("testdata/script/"+a+".txtar", "delete the inputs of evaluate's cell, before which lifting stops under ladder", drop("out/evaluate/inputs"))
 	}
 	s.passes(s.update("ladder"))
 	r := s.normal("cycle")
@@ -260,8 +262,8 @@ func TestTwoCorpusTypes(t *testing.T) {
 }
 
 // TestLiftNoProduct: a lift that returns no product and no error fails at
-// its own cell, and blocks the columns over its product, whose type is an
-// interface: a suite with a probe, and a lift. Its cell fails whether or
+// its own cell, and lifting stops there, before the columns over its
+// product, whose type is an interface: a suite with a probe, and a lift. Its cell fails whether or
 // not a gaps line marks it: it has no outcome, so no verdict to freeze.
 func TestLiftNoProduct(t *testing.T) {
 	t.Parallel()
@@ -274,9 +276,9 @@ func TestLiftNoProduct(t *testing.T) {
 		"script/marked: pick returns no product, and a gaps line marks its cell.\n" + noProduct,
 		"--- FAIL: TestCorpus/script/marked/pick",
 		"--- SKIP: TestCorpus/script/marked/walk",
-		"script/none: walk is blocked: the lift pick failed on the case: it returned no product and no error.",
-		"script/none: unpick is blocked: the lift pick failed on the case: it returned no product and no error.",
-		"script/none: format is blocked: the lift pick failed on the case: it returned no product and no error.",
+		"script/none: lifting stopped at pick, on walk's path, where the lift failed on the case: it returned no product and no error.",
+		"script/none: lifting stopped at pick, on unpick's path, where the lift failed on the case: it returned no product and no error.",
+		"script/none: lifting stopped at pick, on format's path, where the lift failed on the case: it returned no product and no error.",
 		"--- FAIL: TestCorpus/script/none/pick",
 		"--- SKIP: TestCorpus/script/none/walk",
 		"--- SKIP: TestCorpus/script/none/unpick",

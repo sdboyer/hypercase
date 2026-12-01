@@ -124,7 +124,7 @@ A1 -> B1 -> A1: cycle
 -- out/calc/outcome --
 rejected S201
 -- out/evaluate/outcome --
-blocked resolve
+stopped resolve
 -- out/format/formulas.txt --
 A1 =B1
 B1 =A1
@@ -154,7 +154,7 @@ cycle: A1 -> B1 -> A1
 -- out/calc/outcome --
 rejected S201
 -- out/evaluate/outcome --
-blocked resolve
+stopped resolve
 -- out/format/formulas.txt --
 A1 =B1
 B1 =A1
@@ -203,7 +203,7 @@ circular
 `
 
 const twiceTail = `-- variant/cycle/out/evaluate/outcome --
-blocked resolve
+stopped resolve
 -- variant/cycle/out/format/formulas.txt --
 A1 =B1 * 2
 B1 =A1

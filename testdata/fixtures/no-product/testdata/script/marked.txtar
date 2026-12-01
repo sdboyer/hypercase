@@ -5,8 +5,8 @@ A1 6
 -- gaps --
 pick The lift picks the script. Waits on sheets#14.
 -- out/format/outcome --
-blocked pick
+stopped pick
 -- out/unpick/outcome --
-blocked pick
+stopped pick
 -- out/walk/outcome --
-blocked pick
+stopped pick

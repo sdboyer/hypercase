@@ -20,12 +20,12 @@ func TestUse(t *testing.T) {
 
 	// parse errs where no property says it should. Its owner fails; b
 	// neither judges nor writes parse's cell, drops what parse writes to
-	// stderr, and its cell past parse is blocked.
+	// stderr, and lifting stops at parse, before its cell past it.
 	s.write("testdata/script/bad.txtar", []byte("parse rejects the script, and nothing says it should.\n-- in/parse/error --\nA1: not a number\n-- in/parse/stderr --\nparse: a warning\n-- in/outline/out/values.txt --\noutline 2\n"), "a case parse wrongly rejects")
 	b := s.run("b", "ladder-b", true)
 	s.passes(b)
-	s.contains(b, "script/bad: outline is blocked: the lift parse failed on the case, and testdata/script/bad.txtar, out/parse/error.txt, records its error.")
-	s.hasSections("testdata/script/bad.txtar", map[string]string{"out/outline/outcome": "blocked parse\n"}, "out/")
+	s.contains(b, "script/bad: lifting stopped at parse, on outline's path, where the lift failed on the case, and testdata/script/bad.txtar, out/parse/error.txt, records its error.")
+	s.hasSections("testdata/script/bad.txtar", map[string]string{"out/outline/outcome": "stopped parse\n"}, "out/")
 	s.passes(s.run("b", "ladder-b", false))
 	s.fails(s.normal("ladder-a"), "parse returned an error, but the case states no property parse rejects:")
 	// The owner's update fails on the cell too, and writes it.

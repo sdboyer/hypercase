@@ -341,7 +341,7 @@ func TestFrozenOutcomeStaleInputs(t *testing.T) {
 	s.done()
 }
 
-// TestFrozenRanNothing: a skipped or blocked cell that a gaps line marks,
+// TestFrozenRanNothing: a skipped or stopped cell that a gaps line marks,
 // with committed files, is frozen like any other: an update leaves its
 // outcome as committed, though the cell now runs nothing.
 func TestFrozenRanNothing(t *testing.T) {
@@ -363,22 +363,22 @@ func TestFrozenRanNothing(t *testing.T) {
 		s.lacks(r, "out/echo/outcome differs")
 		s.done()
 	})
-	t.Run("blocked", func(t *testing.T) {
+	t.Run("stopped", func(t *testing.T) {
 		t.Parallel()
 		s := newSandbox(t, "transforms")
 		s.remove("testdata/script/errs.txtar", "leave twice, whose cases the lifts run on as they should")
 		s.remove("testdata/script/garbled.txtar", "leave twice, whose cases the lifts run on as they should")
 		s.passes(s.update("tr-ladder-eval"))
-		s.edit(twice, "mark looped's blocked cell, and record another outcome for it", func(a *archive.Archive) {
+		s.edit(twice, "mark looped's stopped cell, and record another outcome for it", func(a *archive.Archive) {
 			insert("gaps", "transform/looped evaluate Waits on sheets#9.\n", "out/")(a)
 			set("transform/looped/out/evaluate/outcome", "accepted\n")(a)
 		})
 		before := s.read(twice)
-		blocked := "gaps, line 1, marks the cell, and the cell is blocked: the lift resolve, on evaluate's path, failed on the case, so the cell runs nothing."
-		s.fails(s.update("tr-ladder-eval"), blocked)
+		stopped := "gaps, line 1, marks the cell, and lifting stopped at resolve, on evaluate's path, where the lift failed on the case, so the cell runs nothing."
+		s.fails(s.update("tr-ladder-eval"), stopped)
 		s.same(twice, before)
 		r := s.normal("tr-ladder-eval")
-		s.fails(r, blocked)
+		s.fails(r, stopped)
 		s.lacks(r, "transform/looped/out/evaluate/outcome differs")
 		s.done()
 	})
@@ -412,35 +412,36 @@ func TestVariantOutcomes(t *testing.T) {
 	s.done()
 }
 
-// TestBlockedTransformVariant: a blocked cell of a transform's variant
+// TestStoppedTransformVariant: a stopped cell of a transform's variant
 // says to fix the lift or the transform's jenny, which makes the
 // variant's inputs, where a case's says to fix the case.
-func TestBlockedTransformVariant(t *testing.T) {
+func TestStoppedTransformVariant(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "transforms")
 	s.remove("testdata/script/errs.txtar", "leave twice, whose cases the lifts run on as they should")
 	s.remove("testdata/script/garbled.txtar", "leave twice, whose cases the lifts run on as they should")
 	s.passes(s.update("tr-ladder-eval"))
-	s.hasSections(twice, map[string]string{"transform/looped/out/evaluate/outcome": "blocked resolve\n"})
-	s.edit(twice, "mark looped's blocked cell, and record a file for it", func(a *archive.Archive) {
+	s.hasSections(twice, map[string]string{"transform/looped/out/evaluate/outcome": "stopped resolve\n"})
+	s.edit(twice, "mark looped's stopped cell, and record a file for it", func(a *archive.Archive) {
 		insert("gaps", "transform/looped evaluate Waits on sheets#9.\n", "out/")(a)
 		insert("transform/looped/out/evaluate/a.txt", "a\n", "transform/looped/out/evaluate/outcome")(a)
 	})
 	r := s.normal("tr-ladder-eval")
 	s.fails(r,
-		"gaps, line 1, marks the cell, and the cell is blocked: the lift resolve, on evaluate's path, failed on the case, so the cell runs nothing.\n    Remove the line, or fix the lift or looped's jenny, which makes the variant.",
-		"transform/looped/out/evaluate/a.txt is recorded, and the cell is blocked: the lift resolve, on evaluate's path, failed on the case.\n    If the cell should run, fix the lift or looped's jenny, which makes the variant. If not, delete the section by hand;")
+		"gaps, line 1, marks the cell, and lifting stopped at resolve, on evaluate's path, where the lift failed on the case, so the cell runs nothing.\n    Remove the line, or fix the lift or looped's jenny, which makes the variant.",
+		"transform/looped/out/evaluate/a.txt is recorded, and lifting stopped at resolve, on evaluate's path, where the lift failed on the case.\n    If the cell should run, fix the lift or looped's jenny, which makes the variant. If not, delete the section by hand;")
 	s.lacks(r, "fix the lift or the case", "out of their place")
 	s.done()
 }
 
-// TestBlockedStaleTransformVariant: a normal run reads a transform's
+// TestStoppedStaleTransformVariant: a normal run reads a transform's
 // variant's committed inputs, and an update what the transform makes. When
-// they differ, a cell the committed inputs block may be one the update
-// runs: the normal run stages the variant as the update does, and when the
-// update runs the cell, says so, of its outcome and its files (#44). Here
-// upper's committed inputs hold a resolve/error that upper doesn't make.
-func TestBlockedStaleTransformVariant(t *testing.T) {
+// they differ, a cell before which lifting stops on the committed inputs
+// may be one the update runs: the normal run stages the variant as the
+// update does, and when the update runs the cell, says so, of its outcome
+// and its files (#44). Here upper's committed inputs hold a resolve/error
+// that upper doesn't make.
+func TestStoppedStaleTransformVariant(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "transforms")
 	s.remove("testdata/script/errs.txtar", "leave twice, whose cases the lifts run on as they should")
@@ -453,15 +454,15 @@ func TestBlockedStaleTransformVariant(t *testing.T) {
 	r := s.normal("tr-ladder-eval")
 	s.fails(r,
 		"upper's variant of the base differs from its committed inputs:\ntransform/upper/in/resolve/error is no longer made",
-		"transform/upper/out/evaluate/outcome differs (-golden +got):\n- accepted\n+ blocked resolve\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: "+why+". What it writes for the cell, if anything, is its run's.",
-		"transform/upper/out/evaluate/values.txt is recorded, and the cell is blocked: the lift resolve, on evaluate's path, failed on the case.\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: "+why+". Delete nothing by hand before it has run.")
+		"transform/upper/out/evaluate/outcome differs (-golden +got):\n- accepted\n+ stopped resolve\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: "+why+". What it writes for the cell, if anything, is its run's.",
+		"transform/upper/out/evaluate/values.txt is recorded, and lifting stopped at resolve, on evaluate's path, where the lift failed on the case.\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: "+why+". Delete nothing by hand before it has run.")
 	s.lacks(r, "delete the section by hand")
 	s.passes(s.update("tr-ladder-eval"))
 	s.same(twice, clean)
 	s.done()
 }
 
-// TestOrphanStaleTransformVariant: as TestBlockedStaleTransformVariant,
+// TestOrphanStaleTransformVariant: as TestStoppedStaleTransformVariant,
 // for a cell that runs on the committed inputs, and no longer produces a
 // file it commits, which its run on what the transform makes, in the
 // update, still writes. Here a stale delete hides the evaluate/out/
@@ -513,7 +514,7 @@ func TestOrphanSameViewTransformVariant(t *testing.T) {
 	s.done()
 }
 
-// TestSkippedStaleTransformVariant: as TestBlockedStaleTransformVariant,
+// TestSkippedStaleTransformVariant: as TestStoppedStaleTransformVariant,
 // for a cell whose probe says no on the committed inputs, where the
 // update's probe reads what the transform makes. Here upper's committed
 // inputs hold an evaluate/probe that upper doesn't make, so the normal

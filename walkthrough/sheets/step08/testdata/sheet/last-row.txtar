@@ -12,7 +12,7 @@ error.txt
 -- out/calc/outcome --
 rejected S201
 -- out/evaluate/outcome --
-blocked resolve
+stopped resolve
 -- out/format/formulas.txt --
 A1048576 =A1048576
 -- out/format/inputs --

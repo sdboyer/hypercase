@@ -1,4 +1,4 @@
-resolve rejects the script, and a gaps line names evaluate, which resolve blocks.
+resolve rejects the script, and a gaps line names evaluate, before which lifting stops at resolve.
 -- in/resolve/error --
 A1 -> A1: cycle
 -- properties --
@@ -9,7 +9,7 @@ evaluate prints A1 wrongly. Waits on sheets#4.
 -- out/calc/outcome --
 accepted
 -- out/evaluate/outcome --
-blocked resolve
+stopped resolve
 -- out/format/inputs --
 trail.txt
 -- out/format/outcome --

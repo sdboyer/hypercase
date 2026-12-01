@@ -372,11 +372,11 @@ func (r *runner) runVariant(t *testing.T, p *plan, pc plannedCase, v *plannedVar
 			r.judgeInputs(t, c, pc, v, w)
 		}
 		c.setView(r, p, overlayOrigin(view, c.prefix, v.committed.Overlay))
-		// A cell the inputs block may be one the update, which stages the
-		// variant on what the transform makes, runs. Inputs that differ
-		// only in a delete line naming a path the base lacks give the same
-		// view, on which the update runs each cell as this run does, so no
-		// failure is theirs.
+		// A cell before which lifting stops on the inputs may be one the
+		// update, which stages the variant on what the transform makes,
+		// runs. Inputs that differ only in a delete line naming a path the
+		// base lacks give the same view, on which the update runs each cell
+		// as this run does, so no failure is theirs.
 		if diffs = v.inputDiffs(pc.a); diffs != "" && !holdsExactly(view, v.made) {
 			c.state.made = madeOrigin(v, c.prefix)
 			stale = !owner

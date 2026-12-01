@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>hypercase report: 43b06113d5c975382d637009fcaa2a45293f8068 to f86db3936c31e5870f8f0c8d90908cc85ad6f822</title>
+<title>hypercase report: 3ae5f7d36ab40e34bd0c67e5c78f3ba4456871f5 to add2052dc59a662092695c4de1e8128c678b62aa</title>
 <style>
 :root {
   color-scheme: light dark;
   --bg: #fdfdfc; --fg: #1d1d1b; --muted: #6b6b66; --line: #deddd8; --head: #f3f2ee;
-  --accepted: #e3f1e4; --rejected: #fbecd6; --panicked: #f8dcdc; --blocked: #e9e4f3; --skipped: #ecebe8;
+  --accepted: #e3f1e4; --rejected: #fbecd6; --panicked: #f8dcdc; --stopped: #e9e4f3; --skipped: #ecebe8;
   --changed: #c0392b; --appeared: #1f7a3f; --bytes: #9a6b00; --ranges: #2f7f86; --link: #1f5fa8;
   --add: #e3f1e4; --del: #f8dcdc;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #171716; --fg: #e8e7e3; --muted: #a09f99; --line: #3a3936; --head: #22221f;
-    --accepted: #1f3a24; --rejected: #44341a; --panicked: #4a2222; --blocked: #322b45; --skipped: #2b2a27;
+    --accepted: #1f3a24; --rejected: #44341a; --panicked: #4a2222; --stopped: #322b45; --skipped: #2b2a27;
     --changed: #ff7b6b; --appeared: #6fd08f; --bytes: #e0b24a; --ranges: #6cc4c9; --link: #8cbcff;
     --add: #1f3a24; --del: #4a2222;
   }
@@ -47,7 +47,7 @@ li.change { padding: 6px 0; border-bottom: 1px solid var(--line); }
 .s-accepted .outcome, .outcome.s-accepted { background: var(--accepted); }
 .s-rejected .outcome, .outcome.s-rejected { background: var(--rejected); }
 .s-panicked .outcome, .outcome.s-panicked { background: var(--panicked); }
-.s-blocked .outcome, .outcome.s-blocked { background: var(--blocked); }
+.s-stopped .outcome, .outcome.s-stopped { background: var(--stopped); }
 .s-skipped .outcome, .outcome.s-skipped { background: var(--skipped); }
 .outcome.s-unknown { font-style: italic; color: var(--muted); }
 .arrow { color: var(--muted); }
@@ -80,7 +80,7 @@ td.cell { min-width: 120px; }
 td.s-accepted { background: var(--accepted); }
 td.s-rejected { background: var(--rejected); }
 td.s-panicked { background: var(--panicked); }
-td.s-blocked { background: var(--blocked); }
+td.s-stopped { background: var(--stopped); }
 td.s-skipped { background: var(--skipped); }
 td.s-unknown .outcome { font-style: italic; color: var(--muted); }
 td.cell .outcome { background: transparent; padding: 0; }
@@ -101,7 +101,7 @@ ul.outputs { padding-left: 18px; }
 <body>
 <header>
 <h1>hypercase report</h1>
-<p class="revs"><span class="rev">43b06113d5c975382d637009fcaa2a45293f8068</span> <code>43b06113d5c9</code> to <span class="rev">f86db3936c31e5870f8f0c8d90908cc85ad6f822</span> <code>f86db3936c31</code>, over the corpus root <code>step09</code></p>
+<p class="revs"><span class="rev">3ae5f7d36ab40e34bd0c67e5c78f3ba4456871f5</span> <code>3ae5f7d36ab4</code> to <span class="rev">add2052dc59a662092695c4de1e8128c678b62aa</span> <code>add2052dc59a</code>, over the corpus root <code>step09</code></p>
 </header>
 <main>
 <section id="changes">
@@ -121,12 +121,12 @@ ul.outputs { padding-left: 18px; }
 <li class="added"><details><summary><code>error.txt</code> added <span class="stat"><span class="add">+1</span> <span class="del">-0</span></span></summary>
 <pre class="diff"><span class="add">&#43; C1: division by zero</span></pre></details>
 <details class="inputs"><summary>input lines</summary>
-<p class="map">At <span class="rev">f86db3936c31e5870f8f0c8d90908cc85ad6f822</span>: no ranges.</p>
+<p class="map">At <span class="rev">add2052dc59a662092695c4de1e8128c678b62aa</span>: no ranges.</p>
 </details></li>
 <li class="removed"><details><summary><code>stdout.txt</code> removed <span class="stat"><span class="add">+0</span> <span class="del">-1</span></span></summary>
 <pre class="diff"><span class="del">- 1,0,#DIV/0!</span></pre></details>
 <details class="inputs"><summary>input lines</summary>
-<p class="map">At <span class="rev">43b06113d5c975382d637009fcaa2a45293f8068</span>: no ranges.</p>
+<p class="map">At <span class="rev">3ae5f7d36ab40e34bd0c67e5c78f3ba4456871f5</span>: no ranges.</p>
 </details></li>
 </ul>
 </li>
@@ -142,7 +142,7 @@ ul.outputs { padding-left: 18px; }
 <li class="added"><details><summary><code>stdout.txt</code> added <span class="stat"><span class="add">+1</span> <span class="del">-0</span></span></summary>
 <pre class="diff"><span class="add">&#43; 0.25,1,4</span></pre></details>
 <details class="inputs"><summary>input lines</summary>
-<p class="map">At <span class="rev">f86db3936c31e5870f8f0c8d90908cc85ad6f822</span>: no ranges.</p>
+<p class="map">At <span class="rev">add2052dc59a662092695c4de1e8128c678b62aa</span>: no ranges.</p>
 </details></li>
 </ul>
 </li>
@@ -152,7 +152,7 @@ ul.outputs { padding-left: 18px; }
 <li class="added"><details><summary><code>values.txt</code> added <span class="stat"><span class="add">+3</span> <span class="del">-0</span></span></summary>
 <pre class="diff"><span class="add">&#43; A1 0.25</span><span class="add">&#43; B1 1</span><span class="add">&#43; C1 4</span></pre></details>
 <details class="inputs"><summary>input lines</summary>
-<p class="map">At <span class="rev">f86db3936c31e5870f8f0c8d90908cc85ad6f822</span>: no ranges.</p>
+<p class="map">At <span class="rev">add2052dc59a662092695c4de1e8128c678b62aa</span>: no ranges.</p>
 </details></li>
 </ul>
 </li>
@@ -162,7 +162,7 @@ ul.outputs { padding-left: 18px; }
 <li class="added"><details><summary><code>formulas.txt</code> added <span class="stat"><span class="add">+1</span> <span class="del">-0</span></span></summary>
 <pre class="diff"><span class="add">&#43; A1 =B1 / C1</span></pre></details>
 <details class="inputs"><summary>input lines</summary>
-<p class="map">At <span class="rev">f86db3936c31e5870f8f0c8d90908cc85ad6f822</span>: no ranges.</p>
+<p class="map">At <span class="rev">add2052dc59a662092695c4de1e8128c678b62aa</span>: no ranges.</p>
 </details></li>
 </ul>
 </li>
@@ -190,7 +190,7 @@ ul.outputs { padding-left: 18px; }
 <li class="changed"><details><summary><code>error.txt</code> changed <span class="stat"><span class="add">+1</span> <span class="del">-1</span></span></summary>
 <pre class="diff"><span class="del">- A1 -&gt; B1 -&gt; A1: cycle</span><span class="add">&#43; cycle: A1 -&gt; B1 -&gt; A1</span><span class="ctx">    sheet/A1:1: =B1</span><span class="ctx">    sheet/B1:1: =A1</span></pre></details>
 <details class="inputs"><summary>input lines</summary>
-<p class="map">At <span class="rev">f86db3936c31e5870f8f0c8d90908cc85ad6f822</span>: no ranges.</p>
+<p class="map">At <span class="rev">add2052dc59a662092695c4de1e8128c678b62aa</span>: no ranges.</p>
 </details></li>
 </ul>
 </li>
@@ -200,7 +200,7 @@ ul.outputs { padding-left: 18px; }
 <li class="changed"><details><summary><code>error.txt</code> changed <span class="stat"><span class="add">+1</span> <span class="del">-1</span></span></summary>
 <pre class="diff"><span class="del">- A1 -&gt; B1 -&gt; A1: cycle</span><span class="add">&#43; cycle: A1 -&gt; B1 -&gt; A1</span><span class="ctx">    sheet/A1:1: =B1</span><span class="ctx">    sheet/B1:1: =A1</span></pre></details>
 <details class="inputs"><summary>input lines</summary>
-<p class="map">At <span class="rev">f86db3936c31e5870f8f0c8d90908cc85ad6f822</span>: no ranges.</p>
+<p class="map">At <span class="rev">add2052dc59a662092695c4de1e8128c678b62aa</span>: no ranges.</p>
 </details></li>
 </ul>
 </li>
@@ -210,7 +210,7 @@ ul.outputs { padding-left: 18px; }
 <li class="changed"><details><summary><code>error.txt</code> changed <span class="stat"><span class="add">+1</span> <span class="del">-1</span></span></summary>
 <pre class="diff"><span class="del">- A1 -&gt; B1 -&gt; A1: cycle</span><span class="add">&#43; cycle: A1 -&gt; B1 -&gt; A1</span><span class="ctx">    sheet/A1:1: =B1*2</span><span class="ctx">    sheet/B1:1: =A1</span></pre></details>
 <details class="inputs"><summary>input lines</summary>
-<p class="map">At <span class="rev">f86db3936c31e5870f8f0c8d90908cc85ad6f822</span>: no ranges.</p>
+<p class="map">At <span class="rev">add2052dc59a662092695c4de1e8128c678b62aa</span>: no ranges.</p>
 </details></li>
 </ul>
 </li>
@@ -220,7 +220,7 @@ ul.outputs { padding-left: 18px; }
 <li class="changed"><details><summary><code>error.txt</code> changed <span class="stat"><span class="add">+1</span> <span class="del">-1</span></span></summary>
 <pre class="diff"><span class="del">- A1 -&gt; B1 -&gt; A1: cycle</span><span class="add">&#43; cycle: A1 -&gt; B1 -&gt; A1</span><span class="ctx">    sheet/A1:1: =B1*2</span><span class="ctx">    sheet/B1:1: =A1</span></pre></details>
 <details class="inputs"><summary>input lines</summary>
-<p class="map">At <span class="rev">f86db3936c31e5870f8f0c8d90908cc85ad6f822</span>: no ranges.</p>
+<p class="map">At <span class="rev">add2052dc59a662092695c4de1e8128c678b62aa</span>: no ranges.</p>
 </details></li>
 </ul>
 </li>
@@ -246,7 +246,7 @@ ul.outputs { padding-left: 18px; }
 <tr>
 <th scope="row"><span class="case">sheet/loop</span> <span class="props"><span class="prop" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span><div class="desc">A1 and B1 refer to each other.</div></th>
 <td class="cell s-rejected bytes-changed"><span class="outcome">rejected S201</span> <span class="badge">bytes changed</span></td>
-<td class="cell s-blocked"><span class="outcome">blocked resolve</span></td>
+<td class="cell s-stopped"><span class="outcome">stopped resolve</span></td>
 <td class="cell s-accepted"><span class="outcome">accepted</span></td>
 <td class="cell s-accepted"><span class="outcome">accepted</span></td>
 <td class="cell s-rejected bytes-changed"><span class="outcome">rejected S201</span> <span class="badge">bytes changed</span></td>
@@ -286,7 +286,7 @@ ul.outputs { padding-left: 18px; }
 <tr>
 <th scope="row"><span class="case">sheet/twice/variant/cycle</span> <span class="props"><span class="prop" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span><div class="desc">B1 refers back to A1, so the sheet has a cycle.</div></th>
 <td class="cell s-rejected bytes-changed"><span class="outcome">rejected S201</span> <span class="badge">bytes changed</span></td>
-<td class="cell s-blocked"><span class="outcome">blocked resolve</span></td>
+<td class="cell s-stopped"><span class="outcome">stopped resolve</span></td>
 <td class="cell s-accepted"><span class="outcome">accepted</span></td>
 <td class="cell s-accepted"><span class="outcome">accepted</span></td>
 <td class="cell s-rejected bytes-changed"><span class="outcome">rejected S201</span> <span class="badge">bytes changed</span></td>
@@ -320,7 +320,7 @@ ul.outputs { padding-left: 18px; }
 <dl class="transforms">
 <dt>looped</dt><dd>Makes A1 refer to itself, so the sheet has a cycle.<p>Gives <span class="prop">circular</span>.</p></dd>
 </dl>
-<h4>Cases only at <span class="rev">43b06113d5c975382d637009fcaa2a45293f8068</span></h4>
+<h4>Cases only at <span class="rev">3ae5f7d36ab40e34bd0c67e5c78f3ba4456871f5</span></h4>
 <dl class="cases">
 <dt><span class="case">sheet/blank</span></dt><dd>A1 is empty.</dd>
 </dl>

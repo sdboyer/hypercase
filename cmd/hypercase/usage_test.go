@@ -64,9 +64,9 @@ func TestArchiveForm(t *testing.T) {
 	for _, tt := range []struct{ name, archive, want string }{
 		{"empty", head + "-- out/calc/outcome --\n-- out/calc/stdout.txt --\n1\n", "out/calc/outcome: an outcome is one line, ending with a newline"},
 		{"two lines", head + "-- out/calc/outcome --\naccepted\naccepted\n", "out/calc/outcome: an outcome is one line, ending with a newline"},
-		{"no state", head + "-- out/calc/outcome --\nfine\n", `out/calc/outcome: an outcome starts with its state, one of accepted, rejected, panicked, blocked, skipped, not "fine"`},
+		{"no state", head + "-- out/calc/outcome --\nfine\n", `out/calc/outcome: an outcome starts with its state, one of accepted, rejected, panicked, stopped, skipped, not "fine"`},
 		{"panicked with detail", head + "-- out/calc/outcome --\npanicked boom\n", "out/calc/outcome: panicked stands alone"},
-		{"blocked by nothing", head + "-- out/calc/outcome --\nblocked\n", "out/calc/outcome: blocked is followed by the lift that failed"},
+		{"stopped at nothing", head + "-- out/calc/outcome --\nstopped\n", "out/calc/outcome: stopped is followed by the lift where lifting stopped"},
 		{"skipped for no reason", head + "-- out/calc/outcome --\nskipped\n", "out/calc/outcome: skipped is followed by the probe's reason"},
 		{"codes out of order", head + "-- out/calc/outcome --\nrejected S2 S1\n", "out/calc/outcome: a rejected outcome's codes are sorted byte by byte, each once, and S1 follows S2"},
 		{"a detail with a space at its end", head + "-- out/calc/outcome --\naccepted div-zero \n", `out/calc/outcome: "div-zero " can't be held in an outcome: it is one line, not empty, with no space at either end`},

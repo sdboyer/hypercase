@@ -571,12 +571,6 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "the suite %s applies to no case: %s no archive whose cells run. A suite that applies to no case checks nothing. Add a case it applies to.", "a suite with no archive whose cells run"},
 		{"Errorf", "the suite %s applies to no case: its probe says no to every case of %s. A suite that applies to no case checks nothing. Add a case it applies to, or fix the probe.", "a suite whose probe says no to every case"},
 	},
-	"runner.blocked": {
-		{"Skipf", "%s: %s is blocked: %s holds no %s, the outcome of the lift %s, which the cells past it read in a normal run.", "a cell that a lift's missing committed outcome blocks, which it skips: it fails nothing"},
-		{"Skipf", "%s: %s is blocked: %s, %s, records the lift %s's outcome as %q.", "a cell that a lift's committed outcome blocks, which it skips: it fails nothing"},
-		{"Skipf", "%s: %s is blocked: the lift %s failed on the case: it returned no product and no error.", "a cell that a lift with no product and no error blocks, which it skips: it fails nothing"},
-		{"Skipf", "%s: %s is blocked: the lift %s failed on the case, and %s, %s, records its error.", "a cell that a lift whose committed error matches blocks, which it skips: it fails nothing"},
-	},
 	"runner.checkArchive": {
 		{"Errorf", "%s is no archive a run reads: %s. %s.", "an archive hypercase strip refuses by its path, such as by its name, in the root-package check"},
 		{"Errorf", "reading %s: %v", "an archive that can't be read, in the root-package check"},
@@ -700,6 +694,13 @@ var messageSites = map[string][]messageSite{
 	},
 	"runner.skipped": {
 		{"Skipf", "%s: %s's probe says the case isn't for it: %s", "a cell whose probe says the case isn't for it, with no note, which it skips: it fails nothing"},
+	},
+	"runner.stopped": {
+		{"Skipf", "%s: lifting stopped at %s, on %s's path, where %s holds no %s, the lift's outcome, which the cells past it read in a normal run.", "a cell before which lifting stopped at a lift with no committed outcome, which it skips: it fails nothing"},
+		{"Skipf", "%s: lifting stopped at %s: %s, %s, records the outcome of the lift %s, on %s's path, as %q.", "a cell before which lifting stopped at the lift a bytes lift's committed outcome names, which it skips: it fails nothing"},
+		{"Skipf", "%s: lifting stopped at %s, on %s's path, where %s, %s, records the lift's outcome as %q.", "a cell before which lifting stopped at a bytes lift by its committed outcome, which it skips: it fails nothing"},
+		{"Skipf", "%s: lifting stopped at %s, on %s's path, where the lift failed on the case: it returned no product and no error.", "a cell before which lifting stopped at a lift with no product and no error, which it skips: it fails nothing"},
+		{"Skipf", "%s: lifting stopped at %s, on %s's path, where the lift failed on the case, and %s, %s, records its error.", "a cell before which lifting stopped at a lift whose committed error matches, which it skips: it fails nothing"},
 	},
 	"runner.usedPaths": {
 		{"Errorf", "the lift %s is used by %s on the path %s, and %s, which owns it, doesn't run it over testdata/%s/, so no package writes its cells of that corpus's cases, which %s's cells past it are built through. A package that uses a lift reaches it from each corpus by the path the lift's owner does: either %s runs %s over testdata/%s/ by that path, or %s doesn't reach %s from testdata/%s/. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run %s, which rewrites the registry of every package with tests.", "a lift used from a corpus its owner doesn't run it over, in the root-package check"},

@@ -20,13 +20,13 @@ func TestPageStates(t *testing.T) {
 		reg.Suites = append(reg.Suites, registry.Suite{Name: name, Description: "Runs " + name + ".", Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)})
 	}
 	files := module(map[string]string{"x": "A case.\n-- in/sheet/A1 --\n1\n" +
-		"-- out/calc/outcome --\naccepted div-zero\n-- out/evaluate/outcome --\nblocked resolve\n-- out/format/outcome --\nskipped no formulas\n" +
+		"-- out/calc/outcome --\naccepted div-zero\n-- out/evaluate/outcome --\nstopped resolve\n-- out/format/outcome --\nskipped no formulas\n" +
 		"-- out/parse/error.txt --\nruntime error: index out of range\n-- out/parse/outcome --\npanicked\n-- out/resolve/outcome --\nrejected S201 S202\n"})
 	files["testdata/hypercase.json"] = string(reg.Marshal())
 	g := gittest.New(t)
 	c := revisions(t, g, module(nil), files)
 	_, cells := matrixRow(t, ok(t, g, "", "report", c[0], c[1]), "sheet", "sheet/x")
-	for i, want := range []string{"accepted div-zero", "blocked resolve", "skipped no formulas", "panicked", "rejected S201 S202"} {
+	for i, want := range []string{"accepted div-zero", "stopped resolve", "skipped no formulas", "panicked", "rejected S201 S202"} {
 		state, _, _ := strings.Cut(want, " ")
 		holds(t, "x's "+state+" cell", cells[i], `class="cell s-`+state+` appeared"><span class="outcome">`+want+`</span>`)
 	}
