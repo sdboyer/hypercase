@@ -448,11 +448,14 @@ func TestFiles(t *testing.T) {
 	}
 }
 
-// TestStyleContrast: in each theme, the marks a reader acts on meet WCAG's
-// contrast: text on the highlight 4.5:1, the frozen label 4.5:1 on the
-// panel and its dot 3:1 on the matrix, and a flashed cell's outline 3:1;
-// the rules draw them with those colors; and a dimmed cell fades its body
-// alone, so no opacity fades its outline.
+// TestStyleContrast: in each theme, the page's marks meet WCAG's
+// contrast: the act color, which draws whatever a click acts on, 4.5:1 on
+// each background a cell or the panel has, and its text 4.5:1 on it; a
+// chip's text 4.5:1 on its own background, each state's and standing's
+// too; the frozen dot 3:1 on the matrix; and a flashed cell's outline 3:1.
+// The rules draw them with those colors, chips in capitals; no rule draws
+// in the act color what a click doesn't act on; and a dimmed cell fades
+// its body alone, so no opacity fades its outline.
 func TestStyleContrast(t *testing.T) {
 	tokens := func(block string) map[string]string {
 		out := map[string]string{}
@@ -472,8 +475,11 @@ func TestStyleContrast(t *testing.T) {
 			fg, bg string
 			min    float64
 		}{
-			{"on-hl", "hl", 4.5},
-			{"frozen", "panel", 4.5}, {"frozen", "bg", 3}, {"frozen", "sub", 3},
+			{"act", "bg", 4.5}, {"act", "panel", 4.5}, {"act", "sub", 4.5}, {"act", "stopped", 4.5}, {"act", "declined", 4.5}, {"on-act", "act", 4.5},
+			{"fw-fg", "fw-bg", 4.5}, {"frozen-fg", "frozen-bg", 4.5}, {"panicked-fg", "panicked", 4.5},
+			{"accepted-fg", "accepted", 4.5}, {"rejected-fg", "rejected", 4.5}, {"blocked-fg", "blocked", 4.5},
+			{"skipped-fg", "skipped", 4.5}, {"unknown-fg", "unknown", 4.5},
+			{"frozen", "bg", 3}, {"frozen", "sub", 3},
 			{"flash", "bg", 3}, {"flash", "sub", 3}, {"flash", "stopped", 3},
 		} {
 			if r := contrast(t, tk[c.fg], tk[c.bg]); r < c.min {
@@ -482,11 +488,12 @@ func TestStyleContrast(t *testing.T) {
 		}
 	}
 	for _, rule := range []struct{ sel, want, not string }{
-		{"button.ax.open {", "color: var(--on-hl)", ""},
-		{".toggle button.on {", "color: var(--on-hl)", ""},
-		{"button.ax.open .muted {", "", "opacity"},
+		{"button.ax.open {", "color: var(--on-act)", ""},
+		{".toggle button.on {", "color: var(--on-act)", ""},
 		{"table.hx td.flash {", "var(--flash)", ""},
-		{".frozen {", "color: var(--frozen)", ""},
+		{".fw {", "text-transform: uppercase", ""},
+		{".fw.frozen {", "color: var(--frozen-fg)", ""},
+		{"table.hx td.act::after {", "var(--act)", ""},
 		{"table.hx td.dim > .cb {", "opacity: .4", ""},
 	} {
 		i := strings.Index(style, "\n"+rule.sel)
@@ -501,6 +508,21 @@ func TestStyleContrast(t *testing.T) {
 	}
 	if m := regexp.MustCompile(`td\.dim[^>{}]*\{[^}]*opacity[^}]*\}`).FindString(style); m != "" {
 		t.Errorf("%s: an opacity on a dimmed cell fades its outline too", m)
+	}
+	acts := regexp.MustCompile(`(^|[\s>])(button|a)\b|summary|td\.act|\.toggle|\.level`)
+	for _, m := range regexp.MustCompile(`([^{}]+)\{([^{}]*)\}`).FindAllStringSubmatch(style, -1) {
+		if !strings.Contains(m[2], "var(--act") {
+			continue
+		}
+		sels := m[1]
+		if i := strings.LastIndex(sels, "*/"); i >= 0 {
+			sels = sels[i+2:]
+		}
+		for _, sel := range strings.Split(sels, ",") {
+			if sel = strings.TrimSpace(sel); !acts.MatchString(sel) {
+				t.Errorf("%s draws in the act color, and a click doesn't act on it", sel)
+			}
+		}
 	}
 }
 
