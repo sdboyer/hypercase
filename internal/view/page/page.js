@@ -143,7 +143,7 @@
   // where its row group holds more than one corpus, whose names can repeat.
   const inputLabel = input => X.rows[inputs.get(input.archive).g].corpora.length > 1 ? `${input.corpus}/${input.name}` : input.name;
   // declinedText is a perturbation's reason for declining the base.
-  const declinedText = reason => prose(esc(reason || ''));
+  const declinedText = reason => reason ? prose(esc(reason)) : fw('no reason', '', 'its declined section gives no reason');
   // noVariantN counts an input's, or an option's, perturbations that made
   // no variant, by why.
   const noVariantN = (declined, missing, unrecorded) => [declined && `${declined} declined`, missing && `${missing} missing`, unrecorded && `${unrecorded} without a variant`].filter(Boolean).join(', ');
@@ -260,10 +260,12 @@
   // ---- the layout: the columns and rows the matrix shows ----
   // openAxes returns the axes open for one hypercase: those its input's
   // or its test's header opens, and those a click on the hypercase opened
-  // for it alone.
+  // for it alone. Paths sit under variants where an input's variant rows
+  // show, so a hypercase whose paths are open shows its variants there.
   function openAxes(archive, test) {
     const o = S.ho.get(hkey(archive, test)) || '';
-    return { v: S.vo.has(archive) || o.includes('v'), p: S.po.has(archive) || o.includes('p'), t: S.to.has(test) || o.includes('t') };
+    const p = S.po.has(archive) || o.includes('p');
+    return { v: S.vo.has(archive) || o.includes('v') || (p && axisShown('v', archive)), p, t: S.to.has(test) || o.includes('t') };
   }
   // ofAxis reports whether a hypercase's key is of an input's axis, its
   // variants or paths, or of a test's, its variants.
@@ -652,7 +654,7 @@
     html += '</tr><tr>';
     for (const { t } of tests) {
       const c = cols.get(t.name) || {};
-      const open = S.to.has(t.name), shown = axisShown('t', t.name);
+      const open = axisShown('t', t.name), shown = open;
       const tag = c.kind === 'lift' ? ' ' + fw('lift') : '';
       const toggle = `<button class="ax${open ? ' open' : ''}" data-act="to" ${data('k', t.name)} title="the test’s variants: its base, and no mutant, which no format records">${open ? '▾' : '▸'} ${plural(t.variants.length, 'variant')}</button>`;
       html += shown
@@ -720,7 +722,7 @@
     if (r.kind === 'input') {
       const nv = input.variants.length, nd = input.variants.filter(v => v.declined).length, nmiss = input.variants.filter(v => v.missing).length, nu = input.variants.filter(v => v.unrecorded).length;
       const np = pathExtent(r.g);
-      const vo = S.vo.has(input.archive), po = np > 0 && S.po.has(input.archive);
+      const vo = axisShown('v', input.archive), po = np > 0 && axisShown('p', input.archive);
       return `<th class="rh lvl0"><button class="name" ${data('pop', ['input', input.archive])} title="${esc(inputLabel(input))}">${esc(inputLabel(input))}</button>` +
         `<span class="axes"><button class="ax${vo ? ' open' : ''}" data-act="vo" ${data('k', input.archive)} title="the input’s variants: the base, its hand-written variants and its perturbations">${vo ? '▾' : '▸'} ${plural(nv, 'variant')}${nd || nmiss || nu ? ` · ${noVariantN(nd, nmiss, nu)}` : ''}</button>` +
         (np ? `<button class="ax${po ? ' open' : ''}" data-act="po" ${data('k', input.archive)} title="the paths from the input’s type to each column group’s, at most ${np}">${po ? '▾' : '▸'} ${plural(np, 'path')}</button>` : '') + '</span></th>';
@@ -1071,7 +1073,6 @@
   }
 
   // ---- what clicks do ----
-  const toggle = (set, k) => { if (set.has(k)) set.delete(k); else set.add(k); };
   // axesOf returns, for each hypercase of an input under some columns, its
   // axes, each with how many members it has: the input's variants, its
   // paths under the test's group, and the test's variants.
@@ -1105,15 +1106,17 @@
       if (lone && !c.change) return openOnly;
       return () => openPop(['drill', archive, ...names], cellElement(r, col));
     }
-    // A click opens the axes of the cell's hypercases alone.
-    const hs = axesOf(r.input, r.g, cols).map(x => ({ test: x.test, want: x.axes.filter(([, n]) => S.click === 'all' ? n >= 1 : n > 1).map(([a]) => a) }));
+    // A click opens or closes the axes of the cell's hypercases alone; an
+    // axis a header opens for every hypercase is none a click toggles.
+    const byHeader = (a, test) => a === 't' ? S.to.has(test) : (a === 'v' ? S.vo : S.po).has(archive);
+    const hs = axesOf(r.input, r.g, cols).map(x => ({ test: x.test, want: x.axes.filter(([a, n]) => (S.click === 'all' ? n >= 1 : n > 1) && !byHeader(a, x.test)).map(([a]) => a) }));
     // With no axis to expand, a hypercase that changed lists its members,
     // as the third switch does, to show the changes, and one that didn't
     // opens its one member's cell, where the panel shows it.
     if (!hs.some(x => x.want.length) && c.change) return () => openPop(['drill', archive, ...names], cellElement(r, col));
     if (!hs.some(x => x.want.length)) return open === 1 ? openOnly : null;
     return () => {
-      const shut = hs.every(x => x.want.every(a => openAxes(archive, x.test)[a]));
+      const shut = hs.every(x => x.want.every(a => (S.ho.get(hkey(archive, x.test)) || '').includes(a)));
       for (const x of hs) {
         const k = hkey(archive, x.test);
         let o = S.ho.get(k) || '';
@@ -1189,10 +1192,10 @@
     }
     const a = t.closest('[data-act]');
     if (a) {
-      const k = JSON.parse(a.dataset.k);
-      // A header that closes its axis closes it where clicks opened it too.
-      if (S[a.dataset.act].has(k)) closeAxis({ vo: 'v', po: 'p', to: 't' }[a.dataset.act], k);
-      toggle(S[a.dataset.act], k);
+      const k = JSON.parse(a.dataset.k), axis = { vo: 'v', po: 'p', to: 't' }[a.dataset.act];
+      // A handle shows its axis open wherever some hypercase opens it, and
+      // closes it there too.
+      if (axisShown(axis, k)) { S[a.dataset.act].delete(k); closeAxis(axis, k); } else S[a.dataset.act].add(k);
       render();
       return;
     }

@@ -4,7 +4,7 @@
   --fg: #1d1d1b;
   --muted: #6b6b66;
   --line: #deddd8;
-  --hl: #2463eb;
+  --hl: #b0289f;
   --accepted: #e3f3e3;
   --accepted-fg: #1d5c25;
   --rejected: #fbe7d3;
@@ -47,7 +47,7 @@
     --fg: #e8e7e2;
     --muted: #a09f98;
     --line: #3a3a36;
-    --hl: #6b9bff;
+    --hl: #e27ad9;
     --accepted: #1d3320;
     --accepted-fg: #9ad7a2;
     --rejected: #3d2a17;
@@ -197,6 +197,7 @@ table.hx td.st-nottaken { background: var(--stopped); color: var(--muted); }
 table.hx td.gone { color: var(--muted); }
 /* A dimmed cell fades its body alone, so its outline, as a flash, a selection or the keyboard's focus draws it, keeps its contrast. */
 table.hx td.dim > .cb { opacity: .4; }
+/* The selected cell, and the keyboard's focus, are outlined in a hue of their own, apart from the act color. */
 table.hx td.sel, table.hx td[tabindex]:focus-visible { outline: 2px solid var(--hl); outline-offset: -2px; }
 table.hx td.flash { outline: 3px solid var(--flash); outline-offset: -3px; }
 table.hx th.gone { color: var(--muted); }

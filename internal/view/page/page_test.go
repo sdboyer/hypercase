@@ -452,7 +452,8 @@ func TestFiles(t *testing.T) {
 // contrast: the act color, which draws whatever a click acts on, 4.5:1 on
 // each background a cell or the panel has, and its text 4.5:1 on it; a
 // chip's text 4.5:1 on its own background, each state's and standing's
-// too; the frozen dot 3:1 on the matrix; and a flashed cell's outline 3:1.
+// too; the frozen dot 3:1 on the matrix; and a selected or flashed cell's
+// outline 3:1, the selection's 60° of hue at least from the act color.
 // The rules draw them with those colors, chips in capitals; no rule draws
 // in the act color what a click doesn't act on; and a dimmed cell fades
 // its body alone, so no opacity fades its outline.
@@ -480,6 +481,7 @@ func TestStyleContrast(t *testing.T) {
 			{"accepted-fg", "accepted", 4.5}, {"rejected-fg", "rejected", 4.5}, {"blocked-fg", "blocked", 4.5},
 			{"skipped-fg", "skipped", 4.5}, {"unknown-fg", "unknown", 4.5},
 			{"frozen", "bg", 3}, {"frozen", "sub", 3},
+			{"hl", "bg", 3}, {"hl", "sub", 3}, {"hl", "stopped", 3}, {"hl", "declined", 3},
 			{"flash", "bg", 3}, {"flash", "sub", 3}, {"flash", "stopped", 3},
 		} {
 			if r := contrast(t, tk[c.fg], tk[c.bg]); r < c.min {
@@ -509,6 +511,12 @@ func TestStyleContrast(t *testing.T) {
 	if m := regexp.MustCompile(`td\.dim[^>{}]*\{[^}]*opacity[^}]*\}`).FindString(style); m != "" {
 		t.Errorf("%s: an opacity on a dimmed cell fades its outline too", m)
 	}
+	for name, tk := range themes {
+		d := math.Abs(hue(t, tk["hl"]) - hue(t, tk["act"]))
+		if d = min(d, 360-d); d < 60 {
+			t.Errorf("%s theme: the selection's outline, %s, is %.0f° of hue from the act color, %s, want 60° at least", name, tk["hl"], d, tk["act"])
+		}
+	}
 	acts := regexp.MustCompile(`(^|[\s>])(button|a)\b|summary|td\.act|\.toggle|\.level`)
 	for _, m := range regexp.MustCompile(`([^{}]+)\{([^{}]*)\}`).FindAllStringSubmatch(style, -1) {
 		if !strings.Contains(m[2], "var(--act") {
@@ -527,25 +535,51 @@ func TestStyleContrast(t *testing.T) {
 }
 
 // contrast is WCAG's contrast ratio of two colors, each #rgb or #rrggbb.
+// rgb returns a hex color's channels, each from 0 to 1.
+func rgb(t *testing.T, c string) [3]float64 {
+	t.Helper()
+	c = strings.TrimPrefix(c, "#")
+	if len(c) == 3 {
+		c = string([]byte{c[0], c[0], c[1], c[1], c[2], c[2]})
+	}
+	v, err := strconv.ParseUint(c, 16, 32)
+	if len(c) != 6 || err != nil {
+		t.Fatalf("%q is no color", c)
+	}
+	return [3]float64{float64(v>>16&0xff) / 255, float64(v>>8&0xff) / 255, float64(v&0xff) / 255}
+}
+
+// hue returns a hex color's hue, in degrees.
+func hue(t *testing.T, c string) float64 {
+	t.Helper()
+	ch := rgb(t, c)
+	r, g, b := ch[0], ch[1], ch[2]
+	hi, lo := max(r, g, b), min(r, g, b)
+	var h float64
+	switch d := hi - lo; {
+	case d == 0:
+		return 0
+	case hi == r:
+		h = math.Mod((g-b)/d, 6)
+	case hi == g:
+		h = (b-r)/d + 2
+	default:
+		h = (r-g)/d + 4
+	}
+	return math.Mod(h*60+360, 360)
+}
+
 func contrast(t *testing.T, a, b string) float64 {
 	t.Helper()
 	lum := func(c string) float64 {
-		c = strings.TrimPrefix(c, "#")
-		if len(c) == 3 {
-			c = string([]byte{c[0], c[0], c[1], c[1], c[2], c[2]})
-		}
-		v, err := strconv.ParseUint(c, 16, 32)
-		if len(c) != 6 || err != nil {
-			t.Fatalf("%q is no color", c)
-		}
-		ch := func(x uint64) float64 {
-			s := float64(x) / 255
+		ch := func(s float64) float64 {
 			if s <= 0.03928 {
 				return s / 12.92
 			}
 			return math.Pow((s+0.055)/1.055, 2.4)
 		}
-		return 0.2126*ch(v>>16&0xff) + 0.7152*ch(v>>8&0xff) + 0.0722*ch(v&0xff)
+		v := rgb(t, c)
+		return 0.2126*ch(v[0]) + 0.7152*ch(v[1]) + 0.0722*ch(v[2])
 	}
 	la, lb := lum(a), lum(b)
 	if la < lb {
