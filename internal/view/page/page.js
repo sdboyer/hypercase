@@ -164,7 +164,12 @@
       if (h.mode === 'expand' || h.mode === 'align') S.mode = h.mode;
       if (['all', 'multi', 'drill'].includes(h.click)) S.click = h.click;
       for (const k of ['vo', 'po', 'to']) if (Array.isArray(h[k])) S[k] = new Set(h[k]);
-      if (Array.isArray(h.ho)) for (const x of h.ho) if (Array.isArray(x) && x.length === 3) S.ho.set(hkey(x[0], x[1]), String(x[2]));
+      // A hypercase's clicks are kept only for an input and a test the
+      // revision has, each axis once, so the rows and the handles agree.
+      if (Array.isArray(h.ho)) for (const x of h.ho) {
+        const o = Array.isArray(x) && x.length === 3 && inputs.has(x[0]) && testAt.has(x[1]) ? [...new Set(String(x[2]))].filter(a => 'vpt'.includes(a)).join('') : '';
+        if (o) S.ho.set(hkey(x[0], x[1]), o);
+      }
       if (typeof h.align === 'string') S.align = h.align;
       if (Array.isArray(h.sel)) S.sel = h.sel;
       if (Array.isArray(h.pop)) S.pop = h.pop;
@@ -353,23 +358,29 @@
   // the row or column it folds into holds, keyed so the merge rule makes
   // them one. A hypercase shows its paths under its input where it opens
   // its paths and not its variants, and under each variant where it opens
-  // both; it folds over the other's rows. sub marks a total of an axis
-  // whose rows or columns show the hypercase's members.
+  // both; it folds over the other's rows. One that shows its paths under
+  // its input, whose total the variants' rows below them don't touch,
+  // shows those rows as one empty cell, so its total doesn't show twice.
+  // sub marks a total of an axis whose rows or columns show the
+  // hypercase's members.
   function cellFor(row, col) {
     const input = row.input;
     const ax = openAxes(input.archive, col.test);
-    let r = row;
+    let r = row, away = false;
     if (!row.aligned) {
       const inputRow = { kind: 'input', g: r.g, input, v: null, p: null };
       if (r.kind === 'path' && r.v === null) {
         if (!ax.p || ax.v) r = inputRow;
       } else if (r.kind === 'variant' || r.kind === 'gone' || r.kind === 'path') {
-        if (!ax.v) r = inputRow;
+        if (!ax.v) { r = inputRow; away = ax.p && pathExtent(row.g) > 0; }
         else if (r.kind === 'path' && !ax.p) r = { kind: 'variant', g: r.g, input, v: r.v, p: null };
       }
     }
     const k = (col.total || col.tv !== null) && !ax.t ? { g: col.g, test: col.test, tv: null } : col;
     const c = cellAt(r, k);
+    // A cell with a key of its own, as an unreached or a stopped one, merges
+    // with the input's rows above by it.
+    if (away && !c.key) return { kind: 'away', h: c.h, key: ['away', input.archive, col.test, k.tv, !!k.total].join('\u0000'), sub: false };
     if (!c.key) c.key = ['fold', input.archive, col.test, r.kind, r.v, r.p, k.tv, !!k.total].join('\u0000');
     c.sub = (k === col && col.total && ax.t) || (r === row && ((row.kind === 'input' && ((row.vOpen && ax.v) || (row.pOnly && ax.p && !ax.v))) || (row.kind === 'variant' && row.total && ax.p)));
     return c;
@@ -517,6 +528,7 @@
     const title = cellTitle(span, c);
     switch (c.kind) {
       case 'unreached': return { cls: 'u', body: `<span class="whytext">${why(c, span)}</span>`, title: title + ': unreached: ' + unreachedWhy(c, span) };
+      case 'away': return { cls: 'away', body: '', title };
       case 'nottaken': return c.other
         ? { cls: 'abs st-nottaken', body: `${pathText(c.lifts)} ${fw('another test’s')}`, title: title + ': another test of the group takes this path from the input' }
         : { cls: 'abs st-nottaken', body: `${pathText(c.lifts)} ${fw('not a path of')} ${nm(row.input.corpus)}`, title: title + ': no test of the group takes this path from the input; a test takes it from another corpus of the type' };
@@ -1127,13 +1139,15 @@
     if (!hs.some(x => x.want.length) && c.change) return () => openPop(['drill', archive, ...names], cellElement(r, col));
     if (!hs.some(x => x.want.length)) return open === 1 ? openOnly : null;
     return () => {
-      // It toggles the hypercases' own clicks alone, each axis by itself.
+      // It toggles the hypercases' own clicks alone: it opens the axes the
+      // switch picks, or, where they are all open, closes every axis a
+      // click opened for them, as under another switch.
       const shut = hs.every(x => x.want.every(a => (S.ho.get(hkey(archive, x.test)) || '').includes(a)));
       for (const x of hs) {
         const k = hkey(archive, x.test);
         let o = S.ho.get(k) || '';
-        for (const a of x.want) o = shut ? o.replace(a, '') : o.includes(a) ? o : o + a;
-        if (o) S.ho.set(k, o); else S.ho.delete(k);
+        for (const a of x.want) if (!o.includes(a)) o += a;
+        if (shut) S.ho.delete(k); else S.ho.set(k, o);
       }
       render();
     };
