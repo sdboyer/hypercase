@@ -497,9 +497,10 @@ func topologyGrids() []closingGrid {
 // run on archives of their own, each of which the first update writes,
 // with t's variant. One that adds l1's error to the base's t/add/ tree
 // makes l1 reject what t makes, which the update stages the variant on,
-// and not the inputs the archive holds for it: the update blocks the
-// variant's cells past l1 before every bytes lift on their paths. Each is
-// crossed with an edit of what the archive commits for the variant.
+// and not the inputs the archive holds for it: in the update, lifting
+// stops at l1, before the variant's cells past it and every bytes lift on
+// their paths. Each is crossed with an edit of what the archive commits
+// for the variant.
 func transformGrid() closingGrid {
 	tp := topology{kinds: "NB", owners: "aaa", transform: true}
 	g := closingGrid{name: tp.name(), archive: "testdata/top0/base.txtar", pkgs: []childRun{{pkg: "", registration: tp.registration('a')}}}

@@ -1524,18 +1524,18 @@ on raw input: `hypercase.Suite[sheetcorpus.Sheet]`, with its outputs and
 - The step 3 to 5 examples run as written: a `hypercase.Suite[fs.FS]` that
   names its `Corpus` runs over that directory's raw input views, with no
   corpus type. No archive moves.
-- A malformed input's error moves to the lift that rejects it. The cells
-  past that lift are blocked, and write no outputs, only the `outcome` step
-  8 adds, `blocked parse`. So their old outputs are orphans until a person
-  removes them: `stray`'s `out/evaluate/error.txt` and
+- A malformed input's error moves to the lift that rejects it. Lifting
+  stops at that lift, and the cells past it write no outputs, only the
+  `outcome` step 8 adds, `stopped parse`. So their old outputs are orphans
+  until a person removes them: `stray`'s `out/evaluate/error.txt` and
   `out/format/error.txt`.
 - A known gap moves with its error. `parse` now errs on `negative`'s `-3`,
-  so `evaluate`, past it, is blocked, and a `gaps` line naming a column that
-  didn't run fails. A person changes `negative`'s `evaluate` line to name
-  `parse`, and removes `out/evaluate/error.txt`, an orphan beside `stray`'s.
-  `calc`'s cell stays frozen, and its `error.txt` now differs, since
-  `RenderError` quotes the input, so a person deletes that file and the next
-  update writes it.
+  so lifting stops there, before `evaluate`, and a `gaps` line naming a
+  column that didn't run fails. A person changes `negative`'s `evaluate`
+  line to name `parse`, and removes `out/evaluate/error.txt`, an orphan
+  beside `stray`'s. `calc`'s cell stays frozen, and its `error.txt` now
+  differs, since `RenderError` quotes the input, so a person deletes that
+  file and the next update writes it.
 - `error.txt` holds what `RenderError` writes. Two new archives show its
   other form, an error about a file as a whole, which names only the file.
   `notes` holds a file under `in/sheet/` that is not a cell, and its error
@@ -1573,9 +1573,9 @@ error.txt
 -- out/calc/outcome --
 rejected
 -- out/evaluate/outcome --
-blocked parse
+stopped parse
 -- out/format/outcome --
-blocked parse
+stopped parse
 -- out/parse/error.txt --
 D1: not a number or a formula: "total"
   sheet/D1:1: total
@@ -1585,7 +1585,7 @@ error.txt
 -- out/parse/outcome --
 rejected
 -- out/resolve/outcome --
-blocked parse
+stopped parse
 ```
 
 `testdata/sheet/negative.txtar`:
@@ -1607,9 +1607,9 @@ error.txt
 -- out/calc/outcome --
 rejected
 -- out/evaluate/outcome --
-blocked parse
+stopped parse
 -- out/format/outcome --
-blocked parse
+stopped parse
 -- out/parse/error.txt --
 A1: unexpected "-"
   sheet/A1:1: -3
@@ -1619,7 +1619,7 @@ error.txt
 -- out/parse/outcome --
 rejected
 -- out/resolve/outcome --
-blocked parse
+stopped parse
 ```
 
 ### Rules
@@ -1725,12 +1725,12 @@ package owns every column it registers.
   - Where a way holds already, a registry is stale, and the failure says
     so. The update, which rewrites the registries, ends it.
 
-**Blocked cells.**
+**Where lifting stops.**
 
-- When a lift on a cell's path fails, the cell is **blocked**: it writes no
-  outputs, only its `outcome` from step 8 on, and its old outputs are
-  orphans.
-- A blocked cell is not checked for an expected error, because it did not
+- When a lift on a cell's path fails, lifting stops there, and the cell is
+  **stopped** at that lift: it writes no outputs, only its `outcome` from
+  step 8 on, and its old outputs are orphans.
+- A stopped cell is not checked for an expected error, because it did not
   run. So a case that is invalid in more than one way states each property,
   the first lift to meet one rejects the case, and nothing is expected of
   the cells past it.
@@ -1894,8 +1894,8 @@ func init() {
 ### How the files change
 
 Archives gain variants. `testdata/sheet/twice.txtar` has two hand-written
-variants and both transforms' variants. `evaluate` is blocked on every
-variant but `transform/renamed`:
+variants and both transforms' variants. Lifting stops before `evaluate` on
+every variant but `transform/renamed`:
 
 <!-- source: walkthrough/sheets/step07/testdata/sheet/twice.txtar -->
 ```
@@ -1950,7 +1950,7 @@ error.txt
 -- variant/cycle/out/calc/outcome --
 rejected
 -- variant/cycle/out/evaluate/outcome --
-blocked resolve
+stopped resolve
 -- variant/cycle/out/format/formulas.txt --
 A1 =B1 * 2
 B1 =A1
@@ -1988,7 +1988,7 @@ error.txt
 -- variant/missing/out/calc/outcome --
 rejected
 -- variant/missing/out/evaluate/outcome --
-blocked resolve
+stopped resolve
 -- variant/missing/out/format/formulas.txt --
 A1 =B1 * 2
 -- variant/missing/out/format/inputs --
@@ -2018,7 +2018,7 @@ error.txt
 -- transform/looped/out/calc/outcome --
 rejected
 -- transform/looped/out/evaluate/outcome --
-blocked resolve
+stopped resolve
 -- transform/looped/out/format/formulas.txt --
 A1 =A1
 -- transform/looped/out/format/inputs --
@@ -2098,7 +2098,7 @@ error.txt
 -- out/calc/outcome --
 rejected
 -- out/evaluate/outcome --
-blocked resolve
+stopped resolve
 -- out/format/formulas.txt --
 A1 =B1048576
 -- out/format/inputs --
@@ -2232,35 +2232,36 @@ whether each has a probe, and whether the package owns it.
   what the transform makes, and names the module's update.
 - When the committed sections give another input view than the one the
   transform makes, the update may do otherwise with a cell than a normal
-  run: run it on another value, or skip, block or fail it otherwise. A
-  normal run stages the variant on what the transform makes, as the update
-  does, to tell, and runs the cell's probe, if it has one, on what that
-  reaches. Where the update does otherwise, every message about the cell
-  ends with what it does: that it runs the cell, on another value than the
-  normal run where the normal run ran it; skips it, and why; blocks it,
-  and by which lift; or fails it, and how its probe fails, a panic among
-  them. What follows depends on what the message is about:
+  run: run it on another value, or skip it, stop lifting before it, or fail
+  it otherwise. A normal run stages the variant on what the transform makes,
+  as the update does, to tell, and runs the cell's probe, if it has one, on
+  what that reaches. Where the update does otherwise, every message about
+  the cell ends with what it does: that it runs the cell, on another value
+  than the normal run where the normal run ran it; skips it, and why;
+  doesn't run it, and at which lift lifting stopped; or fails it, and how
+  its probe fails, a panic among them. What follows depends on what the
+  message is about:
   - the cell's run, a panic or an error the case doesn't expect among
     them, a file it makes, or a frozen cell's files: to run the update,
     fix what it reports, and read the diff before committing;
-  - a probe that says no with no reason, or with one an outcome can't
-    hold, and, from step 8 on, the cell's outcome: what the update writes
-    for the cell. That is its run's, if anything, where it runs the cell;
-    from step 8 on, the outcome it writes where it skips or blocks it; and
-    where its probe fails, `panicked`, with the panic in `error.txt`, for
-    a probe that panics, and nothing for one that says no with no reason,
-    or with one an outcome can't hold. On the outcome, it adds that the
-    probe needs fixing;
+  - a probe that says no with no reason, or with one an outcome can't hold,
+    and, from step 8 on, the cell's outcome: what the update writes for the
+    cell. That is its run's, if anything, where it runs the cell; from step
+    8 on, the outcome it writes where it skips it or lifting stops before
+    it; and where its probe fails, `panicked`, with the panic in
+    `error.txt`, for a probe that panics, and nothing for one that says no
+    with no reason, or with one an outcome can't hold. On the outcome, it
+    adds that the probe needs fixing;
   - a file the cell commits and doesn't produce: where the update runs the
     cell, to delete nothing by hand before it has run, since its run may
-    still write the file; where it skips or blocks it, to fix the probe,
-    or the lift or the transform's jenny, or to delete the section by
-    hand, which the update leaves in place; where its probe fails, to fix
-    the probe;
-  - a `gaps` line on a cell that runs nothing: where the update skips or
-    blocks it, to remove the line, or fix the probe, or the lift or the
-    transform's jenny; otherwise, to run the update, fix what it reports,
-    and read the diff before committing.
+    still write the file; where it skips it or lifting stops before it, to
+    fix the probe, or the lift or the transform's jenny, or to delete the
+    section by hand, which the update leaves in place; where its probe
+    fails, to fix the probe;
+  - a `gaps` line on a cell that runs nothing: where the update skips it or
+    lifting stops before it, to remove the line, or fix the probe, or the
+    lift or the transform's jenny; otherwise, to run the update, fix what it
+    reports, and read the diff before committing.
 
   Only where the update does with the cell what the normal run does is a
   message's advice its own. Sections that give the same input view, as a
@@ -2320,9 +2321,9 @@ error.txt
 -- out/calc/outcome --
 rejected
 -- out/evaluate/outcome --
-blocked parse
+stopped parse
 -- out/format/outcome --
-blocked parse
+stopped parse
 -- out/parse/error.txt --
 A1: unexpected "-"
   sheet/A1:1: -3
@@ -2332,7 +2333,7 @@ error.txt
 -- out/parse/outcome --
 rejected
 -- out/resolve/outcome --
-blocked parse
+stopped parse
 -- transform/looped/in/sheet/A1 --
 =A1
 -- transform/looped/out/calc/error.txt --
@@ -2344,7 +2345,7 @@ error.txt
 -- transform/looped/out/calc/outcome --
 rejected
 -- transform/looped/out/evaluate/outcome --
-blocked resolve
+stopped resolve
 -- transform/looped/out/format/formulas.txt --
 A1 =A1
 -- transform/looped/out/format/inputs --
@@ -2376,9 +2377,9 @@ error.txt
 -- transform/renamed/out/calc/outcome --
 rejected
 -- transform/renamed/out/evaluate/outcome --
-blocked parse
+stopped parse
 -- transform/renamed/out/format/outcome --
-blocked parse
+stopped parse
 -- transform/renamed/out/parse/error.txt --
 A2: unexpected "-"
   sheet/A2:1: -3
@@ -2388,7 +2389,7 @@ error.txt
 -- transform/renamed/out/parse/outcome --
 rejected
 -- transform/renamed/out/resolve/outcome --
-blocked parse
+stopped parse
 ```
 
 **Section order, whole.**
@@ -2448,7 +2449,8 @@ the committed sections, not where they are written.
 A cell passes or fails on its files, and its files don't say what the code
 did. A rejected cell and an accepted one both pass, and a reader tells them
 apart by reading `error.txt`. Nothing records that a cell was skipped, or
-which lift blocked it, and nothing asserts anything across cells.
+at which lift lifting stopped before it, and nothing asserts anything
+across cells.
 
 ### What the author writes
 
@@ -2522,7 +2524,7 @@ var evaluate = hypercase.Suite[*sheet.Graph]{
 
 ### How the files change
 
-Every cell has an `outcome` file, skipped and blocked cells included. The
+Every cell has an `outcome` file, skipped and stopped cells included. The
 archives shown in steps 3 to 7 have them too: they come from their examples,
 which today's updates write. Their projects supply no `Codes`, so their
 rejected cells carry none.
@@ -2587,7 +2589,7 @@ error.txt
 -- transform/looped/out/calc/outcome --
 rejected S201
 -- transform/looped/out/evaluate/outcome --
-blocked resolve
+stopped resolve
 -- transform/looped/out/format/formulas.txt --
 A1 =A1
 -- transform/looped/out/format/inputs --
@@ -2656,7 +2658,7 @@ accepted
 
 A sheet with no formulas has `format`'s outcome `skipped no formulas`, as
 step 5's `negative` shows. From step 6 it needs to parse as well, since
-`format` reads `parse`'s product: step 6's `negative` has `blocked parse`
+`format` reads `parse`'s product: step 6's `negative` has `stopped parse`
 there.
 
 `Codes` changes the outcome of every rejected cell whose error it gives a
@@ -2681,7 +2683,7 @@ lists `codes`.
   framework writes it and compares it byte for byte. A cell that can't
   have one fails, as below.
 - It holds the code's verdict, not the test's: `accepted`,
-  `rejected <codes>`, `panicked`, `blocked <lift>` or `skipped <why>`. The
+  `rejected <codes>`, `panicked`, `stopped <lift>` or `skipped <why>`. The
   first word is the state, and the rest is detail.
 - The project may supply `Codes func(err error) []string`, which gives a
   rejected cell its codes. Without it, a rejected cell carries none.
@@ -2689,13 +2691,13 @@ lists `codes`.
   outcome: `accepted div-zero`. It can't change the state, and runs only on
   cells that ran. An error or a panic in a classifier fails the cell, and the
   update then writes nothing for that cell: an update is atomic per cell.
-- Skipped and blocked cells write an outcome, and their other committed
+- Skipped and stopped cells write an outcome, and their other committed
   files are orphans. A frozen one keeps the files it has, outcome
   included: its `gaps` line fails it already.
 - A lift whose function returns neither a product nor an error gives its
   cell no outcome, since the code gave no verdict. The cell fails, an
-  update writes nothing for it, and the cells on the lift's product are
-  `blocked`.
+  update writes nothing for it, and lifting stops there, so the cells on the
+  lift's product are `stopped`.
 - A cell with no outcome fails whether or not a `gaps` line marks it: the
   line freezes a cell's files, its outcome among them, and such a cell has
   none. That holds for the lift's cell above, and for a cell whose
@@ -2722,8 +2724,9 @@ lists `codes`.
   space. A rejected cell with no codes is `rejected` alone. A classifier's
   detail follows the codes after a semicolon and a space:
   `rejected S201; <detail>`.
-- `blocked`, then the lift that failed: the first lift on the column's path
-  to fail, whether or not it is the lift whose product the column consumes.
+- `stopped`, then the lift where lifting stopped: the first lift on the
+  column's path to fail, whether or not it is the lift whose product the
+  column consumes.
 - `skipped`, then the probe's reason.
 - `panicked`, alone.
 - A code holds no space, semicolon, carriage return or newline. A reason or
@@ -2859,7 +2862,7 @@ S202
 ### What can now be seen
 
 - The code's verdict on every cell, as a file: `divide`'s `looped` variant
-  is `blocked resolve` in `evaluate`, and `rejected S201` in `resolve`.
+  is `stopped resolve` in `evaluate`, and `rejected S201` in `resolve`.
 - A change moves a cell on two axes. An outcome that changes is a different
   verdict; bytes that change under one outcome are a different rendering of
   the same verdict.
@@ -2959,9 +2962,9 @@ error.txt
 -- out/calc/outcome --
 rejected S101
 -- out/evaluate/outcome --
-blocked parse
+stopped parse
 -- out/format/outcome --
-blocked parse
+stopped parse
 -- out/parse/error.txt --
 notes: not a cell name
   sheet/notes
@@ -2971,7 +2974,7 @@ error.txt
 -- out/parse/outcome --
 rejected S101
 -- out/resolve/outcome --
-blocked parse
+stopped parse
 -- transform/looped/declined --
 the base states malformed, which looped neither gives nor keeps
 -- transform/renamed/declined --
@@ -3124,19 +3127,19 @@ outcome changed
 appeared
   sheet/empty calc: rejected S101
     error.txt added
-  sheet/empty evaluate: blocked parse
-  sheet/empty format: blocked parse
+  sheet/empty evaluate: stopped parse
+  sheet/empty format: stopped parse
   sheet/empty parse: rejected S101
     error.txt added
-  sheet/empty resolve: blocked parse
+  sheet/empty resolve: stopped parse
 disappeared
   sheet/blank calc: rejected S101
     error.txt removed
-  sheet/blank evaluate: blocked parse
-  sheet/blank format: blocked parse
+  sheet/blank evaluate: stopped parse
+  sheet/blank format: stopped parse
   sheet/blank parse: rejected S101
     error.txt removed
-  sheet/blank resolve: blocked parse
+  sheet/blank resolve: stopped parse
 bytes changed
   sheet/notes calc: rejected S101
     error.txt changed
@@ -3361,8 +3364,8 @@ accepted
 accepted
 ```
 
-`testdata/csv/open-quote.txtar`. Every column past `import` is blocked by
-it:
+`testdata/csv/open-quote.txtar`. Lifting stops at `import`, before every
+column past it:
 
 <!-- source: walkthrough/sheets/step10/testdata/csv/open-quote.txtar -->
 ```
@@ -3372,11 +3375,11 @@ A quoted field that never closes.
 -- properties --
 unterminated
 -- out/calc/outcome --
-blocked import
+stopped import
 -- out/evaluate/outcome --
-blocked import
+stopped import
 -- out/format/outcome --
-blocked import
+stopped import
 -- out/import/error.txt --
 import: line 1: quote never closes
   csv/open-quote.csv:1: 4,"six,=A1+B1
@@ -3386,9 +3389,9 @@ error.txt
 -- out/import/outcome --
 rejected C101
 -- out/parse/outcome --
-blocked import
+stopped import
 -- out/resolve/outcome --
-blocked import
+stopped import
 ```
 
 A jenny's error starts with the jenny's name, so `import`'s `error.txt` starts
@@ -3398,7 +3401,7 @@ A jenny's error starts with the jenny's name, so `import`'s `error.txt` starts
 `testdata/csv/stray-quote.txtar` states `stray-quote`, for a quote inside an
 unquoted field, and `testdata/csv/past-xfd.txtar` states `out-of-range`, for
 a field in column 16385, one past XFD. `import` rejects them as `C102` and
-`C103`, and every column past it is `blocked import`, as for `open-quote`.
+`C103`, and every column past it is `stopped import`, as for `open-quote`.
 So some CSV reaches each of the importer's codes, and the `codes` check's
 findings, `testdata/checks/codes.txt`, list them beside the evaluator's:
 
@@ -3439,7 +3442,7 @@ error.txt
 -- out/calc/outcome --
 rejected S201
 -- out/evaluate/outcome --
-blocked resolve
+stopped resolve
 -- out/format/formulas.txt --
 A1 =B1
 B1 =A1
@@ -3548,22 +3551,24 @@ lift.
 - `out/` holds only terminal outputs: nothing downstream reads from it.
 - The update of the package that owns the lift replaces `via/<lift>/…`
   whole, at every level: a file the lift no longer produces is removed, and
-  the removal shows in the diff. A lift that fails on the case or is
-  blocked, or whose variant's transform declines the base, has no product,
-  and the update removes its `via/<lift>/`. That package's normal run fails
-  on what remains there, and says to run the update, unless the update
-  runs the lift on another value, past another bytes lift, as below.
+  the removal shows in the diff. A lift that fails on the case or before
+  which lifting stops, or whose variant's transform declines the base, has
+  no product, and the update removes its `via/<lift>/`. That package's
+  normal run fails on what remains there, and says to run the update, unless
+  the update runs the lift on another value, past another bytes lift, as
+  below.
 - In an update, the cells past the lift read the product it makes in that
-  run, in every package. In a normal run, every package's cells past it
-  read the committed `via/` bytes, so churn upstream fails only the
-  upstream column, and only the package that owns the lift runs it, in the
-  lift's own cell. A downstream column takes `blocked` from the lift's
-  committed `outcome`: any outcome but `accepted`, or none, blocks it. A
-  lift that is `accepted` with no product files gives its readers an empty
-  view.
+  run, in every package. In a normal run, every package's cells past it read
+  the committed `via/` bytes, so churn upstream fails only the upstream
+  column, and only the package that owns the lift runs it, in the lift's own
+  cell. A downstream column takes `stopped` from the lift's committed
+  `outcome`. Where that outcome is `stopped <lift>`, the downstream cell's
+  names the same lift, as the record has it. At any other outcome but
+  `accepted`, or none, lifting stops at the bytes lift itself. A lift that
+  is `accepted` with no product files gives its readers an empty view.
 - A cell past a bytes lift may run in the update on another value than in
   a normal run, since the update reruns every lift on its path, or be
-  skipped, blocked or failed there otherwise. When the update runs the
+  skipped, stopped or failed there otherwise. When the update runs the
   cell, the cell's committed files, a bytes lift's product among them, are
   no orphans, and what the update writes for the cell, if anything, is its
   run's. A normal run of a package that owns every bytes lift on the
@@ -3601,13 +3606,13 @@ lift.
 - A bytes lift past another bytes lift is such a cell too: in a normal run
   of the package that owns both, it runs on the earlier lift's committed
   product, and its update reruns it on what the earlier lift makes. A file
-  of its committed product that its normal run doesn't make, because the
-  run made another product or failed on the case, is one the update may
-  still make. The normal run says what the update does with the lift's
-  cell: if it runs the lift, to delete nothing by hand before it has run;
-  if it blocks the lift, that it removes the file; if it writes nothing for
-  the earlier lift's cell, to fix what that cell reports, and delete
-  nothing by hand before the update has run.
+  of its committed product that its normal run doesn't make, because the run
+  made another product or failed on the case, is one the update may still
+  make. The normal run says what the update does with the lift's cell: if it
+  runs the lift, to delete nothing by hand before it has run; if lifting
+  stops before the lift, that it removes the file; if it writes nothing for
+  the earlier lift's cell, to fix what that cell reports, and delete nothing
+  by hand before the update has run.
 - A bytes lift's frozen cell includes its `via/` product: no update writes
   it, and a product that differs from what the lift makes fails the cell,
   in every run. An update writes the cells past it from what the lift makes
@@ -3685,7 +3690,7 @@ lift.
   `import`'s cell, and fails `import`'s column alone until the update; the
   columns downstream read the committed sheet.
 - Where a chained input stops: `open-quote`, `stray-quote` and `past-xfd`
-  at `import`, with every column past it `blocked import`.
+  at `import`, with every column past it `stopped import`.
 - Every code the importer defines, reached by some CSV: if no CSV reaches
   `C102` any more, the `codes` check fails.
 - A CSV and a hand-written sheet with the same cells side by side in the
@@ -3905,9 +3910,9 @@ error.txt
 -- out/calc/outcome --
 rejected S101
 -- out/evaluate/outcome --
-blocked parse
+stopped parse
 -- out/format/outcome --
-blocked parse
+stopped parse
 -- out/import/inputs --
 via/import/sheet/A1
   in/csv/wrapped.csv:1-1
@@ -3924,14 +3929,14 @@ error.txt
 -- out/parse/outcome --
 rejected S101
 -- out/resolve/outcome --
-blocked parse
+stopped parse
 ```
 
 `parse`'s and `calc`'s `error.txt` point at line 2 of the product's
 `sheet/B1`, `via/import/sheet/B1:2-2`. `import`'s own `out/import/inputs`,
 with no files of its own to list, maps each product file, named by its
 section, to the CSV lines its field spans: `B1`'s spans lines 1 and 2. The
-cells blocked at `parse` have no `inputs`.
+cells stopped at `parse` have no `inputs`.
 
 **The `inputs` format** (proposed).
 
@@ -3980,19 +3985,19 @@ outcome changed
 appeared
   sheet/empty calc: rejected S101
     error.txt added
-  sheet/empty evaluate: blocked parse
-  sheet/empty format: blocked parse
+  sheet/empty evaluate: stopped parse
+  sheet/empty format: stopped parse
   sheet/empty parse: rejected S101
     error.txt added
-  sheet/empty resolve: blocked parse
+  sheet/empty resolve: stopped parse
 disappeared
   sheet/blank calc: rejected S101
     error.txt removed
-  sheet/blank evaluate: blocked parse
-  sheet/blank format: blocked parse
+  sheet/blank evaluate: stopped parse
+  sheet/blank format: stopped parse
   sheet/blank parse: rejected S101
     error.txt removed
-  sheet/blank resolve: blocked parse
+  sheet/blank resolve: stopped parse
 bytes changed
   csv/wrapped calc: rejected S101
     error.txt changed
@@ -4107,7 +4112,7 @@ of `via/import/sheet/B1` at `<a>`, and line 2 of `via/import/sheet/A1` at
   or removes an `inputs` the cell has. So an edit that shifts lines a
   frozen cell maps fails that cell until a person deletes its files.
   Whole-file ranges never shift.
-- An `inputs` beside a skipped or blocked cell is an orphan, as any output
+- An `inputs` beside a skipped or stopped cell is an orphan, as any output
   the run no longer produces is (step 3), until a person removes it.
 - `hypercase strip` removes `inputs` with its column, keeps it with a
   frozen cell, and removes it under `-frozen`. Stripping a bytes lift's
@@ -4231,7 +4236,7 @@ reason, so no prediction about cycles can be made from either.
 
 - `resolve` is P: a matching cell is `rejected`, and a mismatching one
   `accepted`. Its `Rejects` entry already states the first half.
-- `evaluate` is P: a matching cell is `blocked resolve`.
+- `evaluate` is P: a matching cell is `stopped resolve`.
 - `format` is neutral: both cases of a pair, a sheet with formulas and no
   cycle and its `looped` variant, have the same outcome.
 

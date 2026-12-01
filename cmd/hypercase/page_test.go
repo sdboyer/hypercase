@@ -118,7 +118,7 @@ func TestPageMatrix(t *testing.T) {
 
 	_, cells := matrixRow(t, page, "sheet", "sheet/loop")
 	holds(t, "loop's calc", cells[0], `class="cell s-rejected bytes-changed"`, "rejected S201")
-	holds(t, "loop's evaluate", cells[1], `class="cell s-blocked"`, "blocked resolve")
+	holds(t, "loop's evaluate", cells[1], `class="cell s-stopped"`, "stopped resolve")
 	_, cells = matrixRow(t, page, "sheet", "sheet/div")
 	holds(t, "div's evaluate", cells[1], `class="cell s-accepted outcome-changed"`, "accepted div-zero")
 	holds(t, "div's format", cells[2], `class="cell s-empty"`)

@@ -4,11 +4,11 @@ A quoted field that never closes.
 -- properties --
 unterminated
 -- out/calc/outcome --
-blocked import
+stopped import
 -- out/evaluate/outcome --
-blocked import
+stopped import
 -- out/format/outcome --
-blocked import
+stopped import
 -- out/import/error.txt --
 import: line 1: quote never closes
   csv/open-quote.csv:1: 4,"six,=A1+B1
@@ -18,6 +18,6 @@ error.txt
 -- out/import/outcome --
 rejected C101
 -- out/parse/outcome --
-blocked import
+stopped import
 -- out/resolve/outcome --
-blocked import
+stopped import

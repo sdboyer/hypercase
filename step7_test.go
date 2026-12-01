@@ -438,8 +438,8 @@ func TestTransformGaps(t *testing.T) {
 }
 
 // TestTransformLifts: a lift is a column on every variant too: resolve
-// errs on each of looped's variants, which give circular, and a variant
-// parse rejects blocks the cells past it.
+// errs on each of looped's variants, which give circular, and lifting
+// stops at parse, on a variant it rejects, before the cells past it.
 func TestTransformLifts(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "transforms")
@@ -452,7 +452,7 @@ func TestTransformLifts(t *testing.T) {
 	})
 	r := s.update("tr-ladder")
 	s.passes(r)
-	s.contains(r, "script/twice/variant/bad: resolve is blocked: the lift parse failed on the case, and testdata/script/twice.txtar, variant/bad/out/parse/error.txt, records its error.")
+	s.contains(r, "script/twice/variant/bad: lifting stopped at parse, on resolve's path, where the lift failed on the case, and testdata/script/twice.txtar, variant/bad/out/parse/error.txt, records its error.")
 	s.hasSections(twice, map[string]string{
 		"variant/bad/out/parse/error.txt":        "A1: not a number\n",
 		"transform/looped/out/resolve/error.txt": "A1 -> A1: cycle\n",

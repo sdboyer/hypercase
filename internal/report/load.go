@@ -220,7 +220,7 @@ func (in *inputsAt) less(prefix string) []byte {
 // ran reports whether the cell ran: whether it is accepted, rejected or
 // panicked, and so has an inputs file from registry.InputsFormat on.
 func (c *cellAt) ran() bool {
-	return c.known && c.outcome.State != archive.Skipped && c.outcome.State != archive.Blocked
+	return c.known && c.outcome.State != archive.Skipped && c.outcome.State != archive.Stopped
 }
 
 // mapOf returns the reverse map of one of the cell's files, by its path

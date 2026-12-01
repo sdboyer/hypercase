@@ -1,8 +1,8 @@
 $ edit testdata/export/quoted.txtar  # an export import rejects, on whose error projectRender panics
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-a
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    export/quoted: parse is blocked: the lift import failed on the case, and testdata/export/quoted.txtar, out/import/error.txt, records its error.
-    export/quoted: resolve is blocked: the lift import failed on the case, and testdata/export/quoted.txtar, out/import/error.txt, records its error.
+    export/quoted: lifting stopped at import, on parse's path, where the lift failed on the case, and testdata/export/quoted.txtar, out/import/error.txt, records its error.
+    export/quoted: lifting stopped at import, on resolve's path, where the lift failed on the case, and testdata/export/quoted.txtar, out/import/error.txt, records its error.
     export/quoted/transform/louder: louder declines the base: the export makes no output of evaluate
     what ran, in order:
         import ran
@@ -30,8 +30,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-a
     --- PASS: TestCorpus/script
 PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # chain-b-render
-    export/quoted: evaluate is blocked: the lift import failed on the case, and testdata/export/quoted.txtar, out/import/error.txt, records its error.
-    export/quoted: list is blocked: the lift import failed on the case, and testdata/export/quoted.txtar, out/import/error.txt, records its error.
+    export/quoted: lifting stopped at import, on evaluate's path, where the lift failed on the case, and testdata/export/quoted.txtar, out/import/error.txt, records its error.
+    export/quoted: lifting stopped at import, on list's path, where the lift failed on the case, and testdata/export/quoted.txtar, out/import/error.txt, records its error.
     export/quoted/transform/louder: louder declines the base: the export makes no output of evaluate
     what ran, in order:
         import ran
@@ -60,8 +60,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # chain-b-render
     --- PASS: TestCorpus/script
 PASS
 $ go test  # chain-a
-    export/quoted: parse is blocked: testdata/export/quoted.txtar, out/import/outcome, records the lift import's outcome as "rejected".
-    export/quoted: resolve is blocked: testdata/export/quoted.txtar, out/import/outcome, records the lift import's outcome as "rejected".
+    export/quoted: lifting stopped at import, on parse's path, where testdata/export/quoted.txtar, out/import/outcome, records the lift's outcome as "rejected".
+    export/quoted: lifting stopped at import, on resolve's path, where testdata/export/quoted.txtar, out/import/outcome, records the lift's outcome as "rejected".
     export/quoted/transform/louder: louder declines the base: the export makes no output of evaluate
     what ran, in order:
         import ran
@@ -89,8 +89,8 @@ $ go test  # chain-a
     --- PASS: TestCorpus/script
 PASS
 $ go test ./b  # chain-b-render
-    export/quoted: evaluate is blocked: testdata/export/quoted.txtar, out/import/outcome, records the lift import's outcome as "rejected".
-    export/quoted: list is blocked: testdata/export/quoted.txtar, out/import/outcome, records the lift import's outcome as "rejected".
+    export/quoted: lifting stopped at import, on evaluate's path, where testdata/export/quoted.txtar, out/import/outcome, records the lift's outcome as "rejected".
+    export/quoted: lifting stopped at import, on list's path, where testdata/export/quoted.txtar, out/import/outcome, records the lift's outcome as "rejected".
     export/quoted/transform/louder: louder declines the base: the export makes no output of evaluate
     what ran, in order:
         parse ran on prices

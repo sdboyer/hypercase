@@ -180,7 +180,7 @@ func TestInputsFaults(t *testing.T) {
 		s.write(finder, data, "a case whose parse cell's Positions panics")
 		want := "The project's Positions panicked on parse's error: the finder panicked\n    Fix Positions. An update writes nothing for this cell."
 		s.fails(s.update("ladder"), want)
-		s.hasSections(finder, map[string]string{"out/calc/outcome": "accepted\n", "out/resolve/outcome": "blocked parse\n"})
+		s.hasSections(finder, map[string]string{"out/calc/outcome": "accepted\n", "out/resolve/outcome": "stopped parse\n"})
 		if strings.Contains(string(s.read(finder)), "-- out/parse/") {
 			t.Errorf("the update wrote parse's cell, whose Positions panicked")
 		}
@@ -296,7 +296,7 @@ func TestInputsShared(t *testing.T) {
 // lift's cell under any Project, and its own Positions is no part of that.
 // Here Positions panics on import's error in both packages: the owner's
 // update writes nothing for import's cell, whose committed outcome stays
-// accepted, and b's writes its cells past import as blocked by it, as it
+// accepted, and b's writes its cells past import as stopped at it, as it
 // does when the owner's renderer panics.
 func TestInputsPositionsOfAnotherPackage(t *testing.T) {
 	t.Parallel()
@@ -310,11 +310,11 @@ func TestInputsPositionsOfAnotherPackage(t *testing.T) {
 		insert("in/import/error", "line 1: unclosed quote\nat panic the finder panicked\n", "in/import/out/")(a)
 	})
 	s.fails(s.update("chain-a"), "The project's Positions panicked on import's error: the finder panicked\n    Fix Positions. An update writes nothing for this cell.")
-	s.fails(s.run("b", "chain-b", true), "out/list/files.txt is recorded, and the cell is blocked: the lift import, on list's path, failed on the case.")
+	s.fails(s.run("b", "chain-b", true), "out/list/files.txt is recorded, and lifting stopped at import, on list's path, where the lift failed on the case.")
 	s.hasSections(prices, map[string]string{
 		"out/import/outcome":   "accepted\n",
-		"out/evaluate/outcome": "blocked import\n",
-		"out/list/outcome":     "blocked import\n",
+		"out/evaluate/outcome": "stopped import\n",
+		"out/list/outcome":     "stopped import\n",
 	})
 	s.done()
 }

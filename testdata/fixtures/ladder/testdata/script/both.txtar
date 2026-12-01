@@ -1,4 +1,4 @@
-The script is malformed and circular. parse rejects it, so resolve's cell is blocked, and nothing expects it to err.
+The script is malformed and circular. parse rejects it, so lifting stops before resolve's cell, and nothing expects it to err.
 -- in/parse/error --
 D1: not a number
 -- in/resolve/error --
@@ -9,8 +9,8 @@ D1: not a number
 malformed
 circular
 -- out/evaluate/outcome --
-blocked parse
+stopped parse
 -- out/format/outcome --
-blocked parse
+stopped parse
 -- out/resolve/outcome --
-blocked parse
+stopped parse

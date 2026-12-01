@@ -49,7 +49,7 @@ error.txt
 -- variant/cycle/out/calc/outcome --
 rejected
 -- variant/cycle/out/evaluate/outcome --
-blocked resolve
+stopped resolve
 -- variant/cycle/out/format/formulas.txt --
 A1 =B1 * 2
 B1 =A1
@@ -87,7 +87,7 @@ error.txt
 -- variant/missing/out/calc/outcome --
 rejected
 -- variant/missing/out/evaluate/outcome --
-blocked resolve
+stopped resolve
 -- variant/missing/out/format/formulas.txt --
 A1 =B1 * 2
 -- variant/missing/out/format/inputs --
@@ -117,7 +117,7 @@ error.txt
 -- transform/looped/out/calc/outcome --
 rejected
 -- transform/looped/out/evaluate/outcome --
-blocked resolve
+stopped resolve
 -- transform/looped/out/format/formulas.txt --
 A1 =A1
 -- transform/looped/out/format/inputs --

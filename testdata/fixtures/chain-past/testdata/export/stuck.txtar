@@ -1,4 +1,4 @@
-unpack rejects the export, so repack, and every column past it, is blocked.
+unpack rejects the export, so lifting stops there, before repack and every column past it.
 -- properties --
 unterminated
 -- in/repack/out/evaluate/out/values.txt --

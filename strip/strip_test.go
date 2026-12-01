@@ -56,7 +56,7 @@ out/A1
 -- transform/in/via/import/sheet/A1 --
 =A1
 -- transform/in/out/evaluate/outcome --
-blocked resolve
+stopped resolve
 `
 
 // trickyUpdateWritten are tricky's update-written sections, listed by
