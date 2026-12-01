@@ -205,7 +205,9 @@ func TestSnapshotNoProbe(t *testing.T) {
 // model's, Column.NoProbe, which decides whether it is unmet and a case,
 // agree on every column, over registries that declare it as an owned
 // lift, a lift packages only use, a suite with a probe, one with none,
-// and one of a format that records neither, alone or claimed by two.
+// and one of a format that records neither, alone or claimed by two, a
+// suite that another registry uses as a lift, and over a column only a
+// cell names.
 func TestNoProbeAgrees(t *testing.T) {
 	sheet := []string{"sheet"}
 	paths := []registry.Path{{Corpus: "sheet"}}
@@ -219,12 +221,12 @@ func TestNoProbeAgrees(t *testing.T) {
 		Format: registry.Format,
 		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet."}},
 		Lifts:  []registry.Lift{lift("owned", true), lift("used", false), lift("both", true), lift("twice", true), lift("ownedused", true)},
-		Suites: []registry.Suite{suite("probed", new(true)), suite("unprobed", new(false)), suite("claimed", new(false))},
+		Suites: []registry.Suite{suite("probed", new(true)), suite("unprobed", new(false)), suite("claimed", new(false)), suite("suiteused", new(true)), suite("suiteusedopen", new(false))},
 	}
 	b := &registry.Registry{
 		Format: registry.Format,
 		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet."}},
-		Lifts:  []registry.Lift{lift("twice", true), lift("ownedused", false), lift("usedtwice", false)},
+		Lifts:  []registry.Lift{lift("twice", true), lift("ownedused", false), lift("usedtwice", false), lift("suiteused", false), lift("suiteusedopen", false)},
 		Suites: []registry.Suite{suite("both", new(false)), suite("claimed", new(false))},
 	}
 	old := &registry.Registry{
@@ -234,7 +236,8 @@ func TestNoProbeAgrees(t *testing.T) {
 		Suites: []registry.Suite{suite("unrecorded", nil)},
 	}
 	regs := []found{{path: "a/testdata/hypercase.json", reg: a}, {path: "b/testdata/hypercase.json", reg: b}, {path: "c/testdata/hypercase.json", reg: old}}
-	s, err := load(command, Rev{Name: "a"}, fstest.MapFS{}, ".", regs)
+	tree := fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n-- out/stray/outcome --\nskipped no formulas\n")}}
+	s, err := load(command, Rev{Name: "a"}, tree, ".", regs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -242,6 +245,7 @@ func TestNoProbeAgrees(t *testing.T) {
 	want := map[string]bool{
 		"owned": true, "used": true, "ownedused": true, "usedtwice": true, "unprobed": true,
 		"probed": false, "unrecorded": false, "both": false, "twice": false, "claimed": false,
+		"suiteused": false, "suiteusedopen": true, "stray": false,
 	}
 	if len(cols) != len(want) {
 		t.Fatalf("the columns are %v, want %v", slices.Sorted(maps.Keys(cols)), slices.Sorted(maps.Keys(want)))

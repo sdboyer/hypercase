@@ -57,7 +57,11 @@ func module(archives map[string]string) map[string]string {
 // inputs files, at a registry format that has them, holds what an update
 // would commit, and the report finds no cell that ran without one. Each
 // inputs file is added after the archive's last section, and an archive
-// that doesn't end with a newline is returned as it is.
+// that doesn't end with a newline is returned as it is. A skipped cell
+// gets none, as from the update, which writes skipped only where a probe
+// skips the case: a fixture that commits one gives its column a probe,
+// since the loader reads a skipped cell in a column with none as one a
+// run runs, which has an inputs file.
 func mapped(data string) string {
 	if !strings.HasSuffix(data, "\n") {
 		return data

@@ -883,7 +883,7 @@ func TestViewNoProbeSkippedNoInputs(t *testing.T) {
 	}
 	g.Write(map[string]string{loop: string(a.Format())})
 	m := model(t, g, "step11")
-	const want = "the cell is skipped in a column with no probe, which runs it, and has no inputs file, which every cell that ran has from registry format 8 on. So the view shows no ranges for its files."
+	const want = "the cell is skipped, in a column that skips no case, so a run runs it, and it has no inputs file, which every cell a run runs has from registry format 8 on. So the view shows no ranges for its files."
 	for _, p := range m.Problems {
 		if p.Where == loop+", out/import/" && p.Msg == want {
 			return
