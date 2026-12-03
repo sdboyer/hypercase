@@ -1,6 +1,7 @@
 package page
 
 import (
+	"encoding/json"
 	"errors"
 	"html"
 	"math"
@@ -11,12 +12,23 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/alecthomas/chroma/v2"
 	"github.com/alecthomas/chroma/v2/lexers"
 
 	"github.com/sdboyer/hypercase/internal/view"
 )
+
+// highlighted returns a file's HTML from Highlight, and, where it shows the
+// file as plain text for its lexer's failing, why, as an error.
+func highlighted(name, data string) (string, error) {
+	f := Highlight(name, data)
+	if f.Plain != "" {
+		return f.HTML, errors.New(f.Plain)
+	}
+	return f.HTML, nil
+}
 
 // TestHighlight: a file is highlighted by the lexer for its name's
 // extension, and is plain text where the name has no extension or chroma
@@ -32,7 +44,7 @@ func TestHighlight(t *testing.T) {
 		{"out/calc/values.json", "{\"A1\": 1}\n", `<span class="nt">&#34;A1&#34;</span>`},
 		{"in/sheet/style.yaml", "A1: bold\n", `<span class="nt">A1</span>`},
 	} {
-		got, err := Highlight(tt.name, tt.data)
+		got, err := highlighted(tt.name, tt.data)
 		if err != nil {
 			t.Fatalf("%s: %v", tt.name, err)
 		}
@@ -44,7 +56,7 @@ func TestHighlight(t *testing.T) {
 		}
 	}
 	for _, name := range []string{"in/sheet/A1", "out/calc/stdout.zzz", "out/calc/error.txt"} {
-		got, err := Highlight(name, "package <x> & y: 1\n")
+		got, err := highlighted(name, "package <x> & y: 1\n")
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
@@ -73,7 +85,7 @@ func TestHighlightCR(t *testing.T) {
 		"in/ui/App.svelte":     "<script lang=\"ts\">\r\nlet a = 1;\r</script>\n",
 		"out/format/sheet.go":  "package sheet\r\n\r\n",
 	} {
-		got, err := Highlight(name, data)
+		got, err := highlighted(name, data)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -103,11 +115,11 @@ func TestHighlightCRLF(t *testing.T) {
 		"in/ui/App.svelte":    "<script lang=\"ts\">\n// c\nlet a = 1;\n</script>\n<p>{a}</p>\n",
 		"in/x.csv":            "a,b\nc,d\n",
 	} {
-		lfHTML, err := Highlight(name, lf)
+		lfHTML, err := highlighted(name, lf)
 		if err != nil {
 			t.Fatal(err)
 		}
-		crlfHTML, err := Highlight(name, strings.ReplaceAll(lf, "\n", "\r\n"))
+		crlfHTML, err := highlighted(name, strings.ReplaceAll(lf, "\n", "\r\n"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -137,7 +149,7 @@ func TestHighlightCRLF(t *testing.T) {
 // file shows as it is, with its own lines.
 func TestHighlightEmbedded(t *testing.T) {
 	const data = "<script lang=\"ts\">let n = 1; // count</script>\n<p>{n}</p>\n"
-	got, err := Highlight("in/ui/App.svelte", data)
+	got, err := highlighted("in/ui/App.svelte", data)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -197,11 +209,11 @@ func shown(h string) (string, []string) {
 // text, apart from a carriage return and a NUL, and from the runes that
 // stand in for them while the lexer runs.
 func TestHighlightGlyphs(t *testing.T) {
-	glyphs, err := Highlight("in/a.txt", "press ␍ or ␀ \ue000\ue001\n")
+	glyphs, err := highlighted("in/a.txt", "press ␍ or ␀ \ue000\ue001\n")
 	if err != nil {
 		t.Fatal(err)
 	}
-	bytes, err := Highlight("in/a.txt", "press \r or \x00 \ue000\ue001\n")
+	bytes, err := highlighted("in/a.txt", "press \r or \x00 \ue000\ue001\n")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -221,7 +233,7 @@ func TestHighlightNUL(t *testing.T) {
 		"in/csv/loop.csv":      "=B1\x00,=A1\n",
 		"out/calc/values.json": "{\"A1\": 1}\x00\n",
 	} {
-		got, err := Highlight(name, data)
+		got, err := highlighted(name, data)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -255,11 +267,11 @@ var _ = lexers.Register(countLexer{})
 // TestHighlightLexerOnce: the lexer for an extension is chosen once, as
 // choosing one reads every lexer's configuration.
 func TestHighlightLexerOnce(t *testing.T) {
-	if _, err := Highlight("in/a.hccount", "a\n"); err != nil {
+	if _, err := highlighted("in/a.hccount", "a\n"); err != nil {
 		t.Fatal(err)
 	}
 	before := countReads.Load()
-	if _, err := Highlight("in/b.hccount", "b\n"); err != nil {
+	if _, err := highlighted("in/b.hccount", "b\n"); err != nil {
 		t.Fatal(err)
 	}
 	if n := countReads.Load() - before; n != 0 {
@@ -300,26 +312,99 @@ var _ = []chroma.Lexer{
 	lexers.Register(badLexer{"hcdrop", "drop"}), lexers.Register(badLexer{"hcadd", "add"}), lexers.Register(badLexer{"hcswap", "swap"}),
 }
 
+// A hangLexer never ends on a file of its extension: its iterator waits
+// on hang for each token, and gives an empty one for each value it
+// receives, as chroma's lexers that loop give empty tokens without end.
+type hangLexer struct{}
+
+var hang = make(chan struct{})
+
+func (hangLexer) Config() *chroma.Config {
+	return &chroma.Config{Name: "hang", Filenames: []string{"*.hchang"}}
+}
+func (hangLexer) Tokenise(*chroma.TokeniseOptions, string) (chroma.Iterator, error) {
+	return func() chroma.Token { <-hang; return chroma.Token{Type: chroma.Text} }, nil
+}
+func (l hangLexer) SetRegistry(*chroma.LexerRegistry) chroma.Lexer { return l }
+func (l hangLexer) SetAnalyser(func(string) float32) chroma.Lexer  { return l }
+func (hangLexer) AnalyseText(string) float32                       { return 0 }
+
+var _ = lexers.Register(hangLexer{})
+
+// plainText reports whether a file's HTML shows a text as plain text:
+// each of its bytes, in no token of a lexer's, but a carriage return or a
+// NUL in its own span.
+func plainText(h, text string) bool {
+	got, classes := shown(h)
+	return got == text && !slices.ContainsFunc(classes, func(c string) bool { return c != "" && c != ControlClass })
+}
+
 // TestHighlightFails: a file whose lexer panics, errs, or gives tokens
-// that don't hold the file's text is an error that names the lexer, and,
-// from Files, the archive and the section, not a file shown some other
-// way.
+// that don't hold the file's text shows as plain text, and Highlight,
+// Files and the page's files say why, naming the lexer.
 func TestHighlightFails(t *testing.T) {
 	for _, ext := range []string{"hcpanic", "hcerror", "hcdrop", "hcadd", "hcswap"} {
 		name := "out/calc/x." + ext
-		if _, err := Highlight(name, "a\n"); err == nil || !strings.Contains(err.Error(), "bad"+ext) {
-			t.Errorf("%s: %v, want an error naming its lexer", name, err)
+		if f := Highlight(name, "a\n"); !plainText(f.HTML, "a\n") || !strings.Contains(f.Plain, "chroma's bad"+ext+" lexer") {
+			t.Errorf("%s: %+v, want plain text and why, naming its lexer", name, f)
 		}
 		m := &view.Model{Archives: []view.Archive{{Path: "testdata/sheet/a.txtar", Sections: []view.Section{{Name: name, Data: "a\n"}}}}}
-		_, err := Files(m)
-		if err == nil || !strings.Contains(err.Error(), "testdata/sheet/a.txtar, section "+name) {
-			t.Errorf("Files with %s: %v, want an error naming the archive and the section", name, err)
+		if f := Files(m)["testdata/sheet/a.txtar"][name]; !plainText(f.HTML, "a\n") || !strings.Contains(f.Plain, "bad"+ext) {
+			t.Errorf("Files with %s: %+v, want plain text and why", name, f)
 		}
 		m.Matrix = view.NewMatrix(m)
 		var b strings.Builder
-		if err := Write(&b, m); err == nil || !strings.Contains(err.Error(), "section "+name) {
-			t.Errorf("Write with %s: %v, want Files' error", name, err)
+		if err := Write(&b, m); err != nil {
+			t.Fatalf("Write with %s: %v", name, err)
 		}
+		_, after, _ := strings.Cut(b.String(), `<script type="application/json" id="`+FilesID+`">`)
+		data, _, _ := strings.Cut(after, "</script>")
+		var files map[string]map[string]File
+		if err := json.Unmarshal([]byte(data), &files); err != nil {
+			t.Fatalf("Write with %s: the page's files: %v", name, err)
+		}
+		if f := files["testdata/sheet/a.txtar"][name]; !plainText(f.HTML, "a\n") || !strings.Contains(f.Plain, "bad"+ext) {
+			t.Errorf("Write with %s: the page's file is %+v, want plain text and why", name, f)
+		}
+	}
+}
+
+// TestHighlightBound: a file whose lexer doesn't end within the bound
+// shows as plain text, saying the lexer took longer, and the lexer's
+// iterator is called no more once it gives its next token: the iterator
+// waits on hang, which, given one value, gives one token, and no second
+// value is taken.
+func TestHighlightBound(t *testing.T) {
+	const bound = 20 * time.Millisecond
+	f := highlight("in/a.hchang", "a\rb\n", bound)
+	if !plainText(f.HTML, "a␍b\n") || f.Plain != "chroma's hang lexer took longer than 20ms" {
+		t.Errorf("%+v, want plain text, and that the lexer took longer than %v", f, bound)
+	}
+	hang <- struct{}{}
+	select {
+	case hang <- struct{}{}:
+		t.Error("the lexer's iterator is called past the bound")
+	case <-time.After(100 * time.Millisecond):
+	}
+}
+
+// TestHighlightLoops: chroma v2.27.0's Jungle and JSONata lexers never end
+// on some ordinary text, giving empty tokens without end, so such a file
+// shows as plain text once Bound has passed. When chroma's lexer ends,
+// this fails, and the file highlights.
+func TestHighlightLoops(t *testing.T) {
+	for _, tc := range []struct{ name, data, lexer string }{
+		{"in/monkey.jungle", "a = [b, c]\n", "Jungle"},
+		{"in/q.jsonata", "a | b\n", "JSONata"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			f := Highlight(tc.name, tc.data)
+			want := "chroma's " + tc.lexer + " lexer took longer than 1s"
+			if f.Plain != want || !plainText(f.HTML, tc.data) {
+				t.Errorf("%+v, want plain text, and %q", f, want)
+			}
+		})
 	}
 }
 
@@ -351,7 +436,7 @@ var _ = lexers.Register(lfLexer{})
 // carriage return or a NUL is dropped, as one it adds anywhere else is.
 func TestHighlightAddedLineFeed(t *testing.T) {
 	for _, tt := range []struct{ data, want string }{{"a\rb", "a␍b"}, {"a\x00b", "a␀b"}} {
-		got, err := Highlight("in/a.hclf", tt.data)
+		got, err := highlighted("in/a.hclf", tt.data)
 		if err != nil {
 			t.Errorf("%q: %v", tt.data, err)
 			continue
@@ -362,10 +447,10 @@ func TestHighlightAddedLineFeed(t *testing.T) {
 	}
 }
 
-// TestHighlightWhere: where tokens differ from a file, the error names
-// the byte of the file, which a carriage return of a CRLF, which the lexer
-// doesn't read, and the runes that stand in for a carriage return or a
-// NUL, which are longer, would move.
+// TestHighlightWhere: where tokens differ from a file, the reason the file
+// shows as plain text names the byte of the file, which a carriage return
+// of a CRLF, which the lexer doesn't read, and the runes that stand in for
+// a carriage return or a NUL, which are longer, would move.
 func TestHighlightWhere(t *testing.T) {
 	for _, tt := range []struct{ name, data, want string }{
 		{"in/a.hcswap", "a\r\n\x00\rb", "differ from the file at byte 5"},
@@ -376,29 +461,27 @@ func TestHighlightWhere(t *testing.T) {
 		{"in/a.hcswap", "\r\na\r", "differ from the file at byte 3"},
 		{"in/a.hcswap", "\x00a\r", "differ from the file at byte 2"},
 	} {
-		if _, err := Highlight(tt.name, tt.data); err == nil || !strings.Contains(err.Error(), tt.want) {
+		if _, err := highlighted(tt.name, tt.data); err == nil || !strings.Contains(err.Error(), tt.want) {
 			t.Errorf("%s of %q: %v, want an error whose tokens %s", tt.name, tt.data, err, tt.want)
 		}
 	}
 }
 
 // TestHighlightDevicetreeDrops: chroma v2.27.0's Devicetree lexer drops
-// the semicolon after a status value it doesn't name, so a page that shows
-// such a file fails, as for any lexer whose tokens don't hold the file's
-// text. When chroma's lexer holds the text, this fails, and the file
-// highlights. Whether a lexer that drops text fails the page is a decision
-// raised in #98.
+// the semicolon after a status value it doesn't name, so such a file shows
+// as plain text, as for any lexer whose tokens don't hold the file's text.
+// When chroma's lexer holds the text, this fails, and the file highlights.
 func TestHighlightDevicetreeDrops(t *testing.T) {
 	for _, tt := range []struct{ data, want string }{
 		{"/ {\n\tstatus = \"ok\";\n};\n", "differ from the file at byte 18"},
 		{"/ {\n\tstatus = \"okay\";\n};\n", ""},
 	} {
-		_, err := Highlight("in/board.dts", tt.data)
+		h, err := highlighted("in/board.dts", tt.data)
 		if tt.want == "" && err != nil {
 			t.Errorf("%q: %v, want none", tt.data, err)
 		}
-		if tt.want != "" && (err == nil || !strings.Contains(err.Error(), tt.want)) {
-			t.Errorf("%q: %v, want an error whose tokens %s", tt.data, err, tt.want)
+		if tt.want != "" && (err == nil || !strings.Contains(err.Error(), tt.want) || !plainText(h, tt.data)) {
+			t.Errorf("%q: %v, want plain text, its tokens %s:\n%s", tt.data, err, tt.want, h)
 		}
 	}
 }
@@ -428,10 +511,7 @@ func TestFiles(t *testing.T) {
 		{Name: "out/calc/data.bin", Data: "AAEC", Base64: true},
 		{Name: "out/calc/dropped.txt", Data: "x\n", Dropped: true},
 	}
-	files, err := Files(&view.Model{Archives: []view.Archive{{Path: "testdata/sheet/a.txtar", Sections: sections}}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	files := Files(&view.Model{Archives: []view.Archive{{Path: "testdata/sheet/a.txtar", Sections: sections}}})
 	var got []string
 	for _, s := range sections {
 		if _, ok := files["testdata/sheet/a.txtar"][s.Name]; ok {

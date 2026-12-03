@@ -18,6 +18,8 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"time"
 
 	"github.com/alecthomas/chroma/v2"
 	chromahtml "github.com/alecthomas/chroma/v2/formatters/html"
@@ -58,10 +60,7 @@ func Write(w io.Writer, m *view.Model) error {
 	if err != nil {
 		return err
 	}
-	fs, err := Files(m)
-	if err != nil {
-		return err
-	}
+	fs := Files(m)
 	files, err := json.Marshal(fs)
 	if err != nil {
 		return err
@@ -104,29 +103,24 @@ func Write(w io.Writer, m *view.Model) error {
 	return err
 }
 
-// Files returns, for each archive, by path, the HTML of each of its
-// sections that is a file a case shows, by section name, highlighted:
-// each file of a variant's input, under in/, and each file of a cell,
-// under out/<column>/ and via/<lift>/, but its outcome and inputs files,
-// which hold no output. A section that isn't UTF-8, or that the loader
-// dropped, is left out. A file a lexer fails on is an error, naming it.
-func Files(m *view.Model) (map[string]map[string]string, error) {
-	out := map[string]map[string]string{}
+// Files returns, for each archive, by path, each of its sections that is
+// a file a case shows, by section name, as HTML: each file of a variant's
+// input, under in/, and each file of a cell, under out/<column>/ and
+// via/<lift>/, but its outcome and inputs files, which hold no output. A
+// section that isn't UTF-8, or that the loader dropped, is left out.
+func Files(m *view.Model) map[string]map[string]File {
+	out := map[string]map[string]File{}
 	for _, a := range m.Archives {
-		secs := map[string]string{}
+		secs := map[string]File{}
 		for _, s := range a.Sections {
 			if s.Dropped || s.Base64 || !isFile(s.Name) {
 				continue
 			}
-			h, err := Highlight(s.Name, s.Data)
-			if err != nil {
-				return nil, fmt.Errorf("%s, section %s: %w", a.Path, s.Name, err)
-			}
-			secs[s.Name] = h
+			secs[s.Name] = Highlight(s.Name, s.Data)
 		}
 		out[a.Path] = secs
 	}
-	return out, nil
+	return out
 }
 
 // isFile reports whether a section is a file a case shows.
@@ -147,6 +141,23 @@ func isFile(name string) bool {
 	return false
 }
 
+// Bound is how long a lexer may take over one file, from its start to its
+// file's HTML, before the file shows as plain text. A file of a project's
+// archives takes a few milliseconds, its lexer chosen with it, so a lexer
+// that takes a second is one that never ends, as some of chroma's do on
+// ordinary text, and the page waits that long for each such file.
+const Bound = time.Second
+
+// A File is one file of a page, as HTML.
+type File struct {
+	HTML string `json:"html"`
+	// Plain is why the file shows as plain text though chroma has a lexer
+	// for its name: the lexer erred, panicked, gave tokens that don't hold
+	// the file's text, or took longer than Bound. It is "" for a file its
+	// lexer highlights, and for one chroma has no lexer for.
+	Plain string `json:"plain,omitempty"`
+}
+
 // Highlight returns a file's HTML, highlighted by chroma's lexer for the
 // extension of the file's name, or as plain text where chroma has none or
 // the name has no extension, with its lines numbered as an inputs file's
@@ -156,15 +167,14 @@ func isFile(name string) bool {
 // lexer could make a carriage return a line feed and the page's HTML
 // parser would make it a line break, or drop a NUL. The lexer reads each
 // CRLF as a line feed, so a file with CRLF line ends highlights as its
-// form with LF ones does. A lexer that errs or panics on the file, or
-// whose tokens don't hold the file's text, is an error.
-func Highlight(name, data string) (out string, err error) {
+// form with LF ones does. Where the lexer errs or panics on the file,
+// gives tokens that don't hold the file's text, or takes longer than
+// Bound, the file shows as plain text, and File.Plain says why.
+func Highlight(name, data string) File { return highlight(name, data, Bound) }
+
+// highlight is Highlight, with a lexer's time bounded by bound.
+func highlight(name, data string, bound time.Duration) File {
 	lexer := lexerFor(name)
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("chroma's %s lexer panicked: %v", lexer.Config().Name, r)
-		}
-	}()
 	// The lexer reads the file with each CRLF's carriage return taken out,
 	// and each other carriage return and each NUL replaced by a rune the
 	// file doesn't hold, before it runs, as a lexer of embedded languages
@@ -186,20 +196,95 @@ func Highlight(name, data string) (out string, err error) {
 			lexed.WriteByte(c)
 		}
 	}
-	it, err := chroma.Coalesce(lexer).Tokenise(&chroma.TokeniseOptions{State: "root"}, lexed.String())
+	text := lexed.String()
+	// render formats tokens of the text read as the file's HTML.
+	render := func(toks []chroma.Token) (string, error) {
+		toks, err := restore(toks, text, len(data), crs, cr, nul)
+		if err != nil {
+			return "", err
+		}
+		var b strings.Builder
+		if err := formatter.Format(&b, styles.Get(lightStyle), chroma.Literator(toks...)); err != nil {
+			return "", err
+		}
+		marks := strings.NewReplacer(cr, `<span class="`+ControlClass+`">␍</span>`, nul, `<span class="`+ControlClass+`">␀</span>`)
+		return marks.Replace(b.String()), nil
+	}
+	h, err := run(lexer, text, bound, render)
+	if err == nil {
+		return File{HTML: h}
+	}
+	// The text as one token of plain text holds the file's text, and the
+	// formatter, which writes no style sheet, fails only where its writer
+	// does, which a strings.Builder doesn't.
+	plain, perr := render([]chroma.Token{{Type: chroma.Text, Value: text}})
+	if perr != nil {
+		panic("page: a file as plain text: " + perr.Error())
+	}
+	return File{HTML: plain, Plain: err.Error()}
+}
+
+// run returns what render makes of a lexer's tokens of a text, or why
+// there is none: the lexer erred or panicked, render failed on its tokens,
+// or the two took longer than bound. They run on a goroutine of their own,
+// which a lexer that takes longer is left on: its iterator gives no more
+// tokens, so the goroutine ends at the lexer's next token, or, for one
+// that gives none, when the lexer ends or the command does.
+func run(lexer chroma.Lexer, text string, bound time.Duration, render func([]chroma.Token) (string, error)) (string, error) {
+	// The lexer's name is read only for why there is no HTML, as reading a
+	// lexer's configuration is what choosing one does for each lexer.
+	name := func() string { return lexer.Config().Name }
+	type result struct {
+		html string
+		err  error
+	}
+	done := make(chan result, 1) // so a goroutine past the bound sends to no one, and ends
+	var stop atomic.Bool
+	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				done <- result{err: fmt.Errorf("chroma's %s lexer panicked: %v", name(), r)}
+			}
+		}()
+		it, err := chroma.Coalesce(stopping{lexer, &stop}).Tokenise(&chroma.TokeniseOptions{State: "root"}, text)
+		if err != nil {
+			done <- result{err: fmt.Errorf("chroma's %s lexer: %w", name(), err)}
+			return
+		}
+		h, err := render(it.Tokens())
+		if err != nil {
+			err = fmt.Errorf("chroma's %s lexer: %w", name(), err)
+		}
+		done <- result{h, err}
+	}()
+	timer := time.NewTimer(bound)
+	defer timer.Stop()
+	select {
+	case r := <-done:
+		return r.html, r.err
+	case <-timer.C:
+		stop.Store(true)
+		return "", fmt.Errorf("chroma's %s lexer took longer than %v", name(), bound)
+	}
+}
+
+// A stopping lexer is a lexer whose iterator ends once stop is set.
+type stopping struct {
+	chroma.Lexer
+	stop *atomic.Bool
+}
+
+func (l stopping) Tokenise(options *chroma.TokeniseOptions, text string) (chroma.Iterator, error) {
+	it, err := l.Lexer.Tokenise(options, text)
 	if err != nil {
-		return "", fmt.Errorf("chroma's %s lexer: %w", lexer.Config().Name, err)
+		return nil, err
 	}
-	toks, err := restore(it.Tokens(), lexed.String(), len(data), crs, cr, nul)
-	if err != nil {
-		return "", fmt.Errorf("chroma's %s lexer: %w", lexer.Config().Name, err)
-	}
-	var b strings.Builder
-	if err := formatter.Format(&b, styles.Get(lightStyle), chroma.Literator(toks...)); err != nil {
-		return "", fmt.Errorf("chroma's %s lexer: %w", lexer.Config().Name, err)
-	}
-	marks := strings.NewReplacer(cr, `<span class="`+ControlClass+`">␍</span>`, nul, `<span class="`+ControlClass+`">␀</span>`)
-	return marks.Replace(b.String()), nil
+	return func() chroma.Token {
+		if l.stop.Load() {
+			return chroma.EOF
+		}
+		return it()
+	}, nil
 }
 
 // restore returns a lexer's tokens of the text it read as the file holds

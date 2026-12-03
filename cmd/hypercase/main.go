@@ -144,19 +144,20 @@
 // where either lists its variants with their changes. Another switch shows
 // one variant, such as a perturbation's, in every input that has it.
 // Selecting a case opens its cell, which shows its known gap and its files:
-// its input, its error and its outputs, each highlighted, with the ranges
-// of input lines each output comes from. Selecting a variant the probe
-// skipped, or one where lifting stopped whose cell a gaps line marks or
-// holds files, opens its cell too, which ran nothing: it shows the
-// variant's input, the gaps line, and the files an earlier run left beside
-// it, an inputs file among them, each of which the run fails, but for the
-// product of a bytes lift where lifting stopped, which it keeps where a
-// gaps line marks the cell. Selecting a variant's name shows its input; an
-// input's name, its archive, its corpus and its variants, with each
-// perturbation's description and what it gives and keeps; a test's name,
-// what its registry declares of it: its description, its owner, a lift's
-// users and the type it makes, the type it consumes, its paths, what it
-// rejects, its probe and the reasons it gave, a suite's classifier, the
+// its input, its error and its outputs, each highlighted, or plain text,
+// marked so, where its lexer fails on it or takes longer than a second,
+// with the ranges of input lines each output comes from. Selecting a
+// variant the probe skipped, or one where lifting stopped whose cell a gaps
+// line marks or holds files, opens its cell too, which ran nothing: it
+// shows the variant's input, the gaps line, and the files an earlier run
+// left beside it, an inputs file among them, each of which the run fails,
+// but for the product of a bytes lift where lifting stopped, which it keeps
+// where a gaps line marks the cell. Selecting a variant's name shows its
+// input; an input's name, its archive, its corpus and its variants, with
+// each perturbation's description and what it gives and keeps; a test's
+// name, what its registry declares of it: its description, its owner, a
+// lift's users and the type it makes, the type it consumes, its paths, what
+// it rejects, its probe and the reasons it gave, a suite's classifier, the
 // tests whose input a lift makes, its variants, its outputs, and a bytes
 // lift's product; and the page's problems, what the loader found that it
 // can't show as it is. With -base, the page also shows what changed in each
@@ -177,9 +178,7 @@
 // repository, -rev or -base names no commit, no registry records the corpus
 // root at a revision it reads, a registry is of a format this hypercase
 // doesn't read, or a file it reads can't be read or parsed, as an archive
-// whose outcome file holds no outcome can't; or, writing the page, when the
-// highlighter's lexer for a file it shows errs, panics, or gives tokens
-// that don't hold the file's text.
+// whose outcome file holds no outcome can't.
 package main
 
 import (

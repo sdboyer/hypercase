@@ -900,14 +900,18 @@
   }
 
   // ---- the side pane: one case's files ----
+  // fileHTML is a file of a case: its section's HTML, marked where its
+  // highlighter failed on it, so it shows as plain text.
   function fileHTML(archive, section, label, extra, closed) {
     const s = sections.get(archive) && sections.get(archive).get(section);
+    const f = (F[archive] || {})[section];
     let body;
     if (!s) body = `<p>${fw('no such section')}</p>`;
     else if (s.dropped) body = `<p>${fw('left out')} <button class="link" ${data('pop', ['problems'])}>a problem</button></p>`;
     else if (s.base64) body = `<p>${fw(`${atob(s.data).length} bytes, not UTF-8`)}</p>`;
-    else body = (F[archive] || {})[section] || `<p>${fw('not shown')}</p>`;
-    return `<details${closed ? '' : ' open'}><summary><code>${esc(label)}</code>${extra || ''}</summary>${body}</details>`;
+    else body = f ? f.html : `<p>${fw('not shown')}</p>`;
+    const plainly = s && f && f.plain ? ' ' + fw('not highlighted', '', `${f.plain}, so the file shows as plain text`) : '';
+    return `<details${closed ? '' : ' open'}><summary><code>${esc(label)}</code>${extra || ''}${plainly}</summary>${body}</details>`;
   }
   // inputHTML is a variant's input view: each file, marked where the
   // variant's own replaces the base's, and the base's paths it deletes.
