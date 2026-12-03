@@ -381,7 +381,8 @@
   // its input shows the variants' rows below them as one empty cell, so
   // its total doesn't show twice, unless they continue its input's cell
   // down every path row, as an unreached hypercase's do.
-  // sub marks a subtotal.
+  // sub marks a subtotal, subRow one over a row axis's members and subCol
+  // one over a column axis's.
   function cellFor(row, col) {
     const input = row.input;
     const ax = openAxes(input.archive, col.test);
@@ -400,26 +401,27 @@
     if (away) {
       const np = pathExtent(row.g);
       const down = Array.from({ length: np }, (_, p) => cellAt({ kind: 'path', g: row.g, input, v: null, p, np }, k).key);
-      if (!c.key || down.some(x => x !== c.key)) return { kind: 'away', h: c.h, key: ['away', input.archive, col.test, k.tv, !!k.total].join('\u0000'), sub: false };
+      if (!c.key || down.some(x => x !== c.key)) return { kind: 'away', h: c.h, key: ['away', input.archive, col.test, k.tv, !!k.total].join('\u0000'), sub: false, subRow: false, subCol: false };
     }
     if (!c.key) c.key = ['fold', input.archive, col.test, r.kind, r.v, r.p, r.gone && r.gone.case, k.tv, !!k.total].join('\u0000');
-    c.sub = subtotal(row, col, r, k, ax);
+    const s = subtotal(row, col, r, k, ax);
+    c.subRow = s.row; c.subCol = s.col; c.sub = s.row || s.col;
     return c;
   }
   // subtotal reports whether a hypercase's cell is a subtotal: the cell,
   // above or before the members an axis it opens shows, that holds its
-  // counts over them. That is its cell in an input's row, over its
-  // variants, or over its paths where they show under the input; in a
-  // variant's row, over the variant's paths; and in a test's total column,
-  // before the test's variants. r and k are the row and the column the
-  // cell folds into, and ax the hypercase's open axes. This is the one
-  // place the page decides where a subtotal is: a row's or a column's
-  // header takes the subtotal's tint where a cell under it is one.
+  // counts over them. By a row axis, row, that is its cell in an input's
+  // row, over its variants, or over its paths where they show under the
+  // input, and in a variant's row, over the variant's paths; by a column
+  // axis, col, its cell in a test's total column, before the test's
+  // variants. r and k are the row and the column the cell folds into, and
+  // ax the hypercase's open axes. This is the one place the page decides
+  // where a subtotal is: a row's header takes the subtotal's tint where a
+  // cell of its row is one by a row axis, and a test's total column's
+  // where a cell under it is one by its column axis.
   function subtotal(row, col, r, k, ax) {
-    if (k === col && col.total && ax.t) return true;
-    if (r !== row) return false;
-    if (row.kind === 'input') return (row.vOpen && ax.v) || (row.pOnly && ax.p && !ax.v);
-    return row.kind === 'variant' && row.paths && ax.p;
+    const byRow = r === row && (row.kind === 'input' ? (row.vOpen && ax.v) || (row.pOnly && ax.p && !ax.v) : row.kind === 'variant' && row.paths && ax.p);
+    return { row: !!byRow, col: k === col && col.total && ax.t };
   }
   // cellAt returns what one row holds under one column: a hypercase's
   // total, one member, or why it holds nothing, with its merge key.
@@ -677,8 +679,8 @@
     const drows = displayRows();
     const anyTV = dcols.some(c => c.tv !== null);
     const grid = drows.map(r => r.kind === 'group' ? null : dcols.map(c => cellFor(r, c)));
-    // subtotals reports whether a column holds a subtotal.
-    const subtotals = j => grid.some(row => row && row[j].sub);
+    // subtotals reports whether a column holds a subtotal by its axis.
+    const subtotals = j => grid.some(row => row && row[j].subCol);
     // One merge rule: in a column, a run of cells with the same key shows
     // as one, and, next to each other, runs with the same key over the same
     // rows show as one. A column's runs depend on its cells alone, so no
@@ -739,7 +741,7 @@
     html += '</thead><tbody>';
     drows.forEach((r, i) => {
       if (r.kind === 'group') { html += groupRow(r, dcols); return; }
-      html += `<tr class="r-${r.kind}${grid[i].some(c => c.sub) ? ' total' : ''}">${rowHeader(r)}`;
+      html += `<tr class="r-${r.kind}${grid[i].some(c => c.subRow) ? ' total' : ''}">${rowHeader(r)}`;
       dcols.forEach((col, j) => {
         const sp = span[i][j];
         if (!sp) return;
