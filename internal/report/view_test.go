@@ -2,17 +2,21 @@ package report
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/sdboyer/hypercase/archive"
+	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/view"
 )
 
 // endStateColumns are columns of each kind a model holds: declared, as a
 // suite or a lift, with or without error.txt among its outputs, with paths
-// that hold lifts, paths that hold none, or none recorded; claimed by two
+// that hold lifts, paths that hold none, or none recorded, and, for a
+// suite, with a probe, without one, or with none recorded; claimed by two
 // registries; and named only by cells.
 func endStateColumns() []view.Column {
 	var cols []view.Column
@@ -22,7 +26,13 @@ func endStateColumns() []view.Column {
 	}{{view.Suite, false}, {view.Lift, false}, {view.Suite, true}, {"", false}} {
 		for _, outputs := range [][]view.Output{nil, {{Pattern: "error.txt"}}, {{Pattern: "*.txt"}}, {{Pattern: "values.txt"}}} {
 			for _, paths := range [][]view.Path{nil, {{Corpus: "a", Lifts: []string{}}}, {{Corpus: "a", Lifts: []string{"r", "q", "p"}}, {Corpus: "b", Lifts: []string{"p"}}}} {
-				cols = append(cols, view.Column{Name: "c", Kind: kind.kind, Conflict: kind.conflict, Outputs: outputs, Paths: paths})
+				probes := []*bool{nil}
+				if kind.kind == view.Suite && !kind.conflict {
+					probes = append(probes, new(true), new(false))
+				}
+				for _, probe := range probes {
+					cols = append(cols, view.Column{Name: "c", Kind: kind.kind, Conflict: kind.conflict, Outputs: outputs, Paths: paths, Probe: probe})
+				}
 			}
 		}
 	}
@@ -88,8 +98,12 @@ func TestEndStatesGenerated(t *testing.T) {
 			for _, l := range onPaths {
 				m[key(view.EndState{State: archive.Stopped, Lift: l})] = view.Possible
 			}
-			if c.Kind == view.Suite {
+			switch {
+			case c.Kind != view.Suite:
+			case c.Probe == nil:
 				m[key(view.EndState{State: archive.Skipped})] = view.Unrecorded
+			case *c.Probe:
+				m[key(view.EndState{State: archive.Skipped})] = view.Possible
 			}
 			return m
 		}
@@ -158,6 +172,87 @@ func TestEndStatesGenerated(t *testing.T) {
 					}
 				}
 			}
+		}
+	}
+}
+
+// TestSnapshotNoProbe: a column skips nothing where one registry alone
+// claims it with no probe, as a lift or as a suite whose registry records
+// none, or where it is a lift no registry owns; not where two registries
+// claim it, the first claim has a probe, or no registry declares it.
+func TestSnapshotNoProbe(t *testing.T) {
+	s := &snapshot{
+		columns: map[string]*column{
+			"lift":     {noProbe: true, registries: []string{"a"}},
+			"probed":   {registries: []string{"a"}},
+			"conflict": {noProbe: true, conflict: true, registries: []string{"a", "b"}},
+		},
+		usedLifts: map[string]bool{"used": true},
+	}
+	for name, want := range map[string]bool{"lift": true, "probed": false, "conflict": false, "used": true, "nobody": false} {
+		if got := s.noProbe(name); got != want {
+			t.Errorf("noProbe(%q) = %v, want %v", name, got, want)
+		}
+	}
+	skipped := &cellAt{known: true, outcome: archive.Outcome{State: archive.Skipped}}
+	if !s.runs(cellKey{column: "lift"}, skipped) || s.runs(cellKey{column: "probed"}, skipped) {
+		t.Error("a skipped cell runs in a column that skips nothing alone")
+	}
+}
+
+// TestNoProbeAgrees: the loader's rule of which columns skip nothing,
+// which decides the files and inputs maps of a skipped cell, and the
+// model's, Column.NoProbe, which decides whether it is unmet and a case,
+// agree on every column, over registries that declare it as an owned
+// lift, a lift packages only use, a suite with a probe, one with none,
+// and one of a format that records neither, alone or claimed by two, a
+// suite that another registry uses as a lift, and over a column only a
+// cell names.
+func TestNoProbeAgrees(t *testing.T) {
+	sheet := []string{"sheet"}
+	paths := []registry.Path{{Corpus: "sheet"}}
+	lift := func(name string, owned bool) registry.Lift {
+		return registry.Lift{Name: name, Description: "Lifts.", Input: "a.In", Product: "a.Out", Owned: owned, Corpora: sheet, Paths: paths}
+	}
+	suite := func(name string, probe *bool) registry.Suite {
+		return registry.Suite{Name: name, Description: "Runs.", Consumes: registry.RawInput, Corpora: sheet, Paths: paths, Probe: probe}
+	}
+	a := &registry.Registry{
+		Format: registry.Format,
+		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet."}},
+		Lifts:  []registry.Lift{lift("owned", true), lift("used", false), lift("both", true), lift("twice", true), lift("ownedused", true)},
+		Suites: []registry.Suite{suite("probed", new(true)), suite("unprobed", new(false)), suite("claimed", new(false)), suite("suiteused", new(true)), suite("suiteusedopen", new(false))},
+	}
+	b := &registry.Registry{
+		Format: registry.Format,
+		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet."}},
+		Lifts:  []registry.Lift{lift("twice", true), lift("ownedused", false), lift("usedtwice", false), lift("suiteused", false), lift("suiteusedopen", false)},
+		Suites: []registry.Suite{suite("both", new(false)), suite("claimed", new(false))},
+	}
+	old := &registry.Registry{
+		Format: registry.SuiteProbeFormat - 1,
+		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet."}},
+		Lifts:  []registry.Lift{lift("usedtwice", false)},
+		Suites: []registry.Suite{suite("unrecorded", nil)},
+	}
+	regs := []found{{path: "a/testdata/hypercase.json", reg: a}, {path: "b/testdata/hypercase.json", reg: b}, {path: "c/testdata/hypercase.json", reg: old}}
+	tree := fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n-- out/stray/outcome --\nskipped no formulas\n")}}
+	s, err := load(command, Rev{Name: "a"}, tree, ".", regs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cols, _ := viewColumns(s, regs, func(string) view.Text { return nil })
+	want := map[string]bool{
+		"owned": true, "used": true, "ownedused": true, "usedtwice": true, "unprobed": true,
+		"probed": false, "unrecorded": false, "both": false, "twice": false, "claimed": false,
+		"suiteused": false, "suiteusedopen": true, "stray": false,
+	}
+	if len(cols) != len(want) {
+		t.Fatalf("the columns are %v, want %v", slices.Sorted(maps.Keys(cols)), slices.Sorted(maps.Keys(want)))
+	}
+	for name, c := range cols {
+		if c.NoProbe() != s.noProbe(name) || c.NoProbe() != want[name] {
+			t.Errorf("%s: the model's NoProbe is %v and the loader's %v, want %v", name, c.NoProbe(), s.noProbe(name), want[name])
 		}
 	}
 }

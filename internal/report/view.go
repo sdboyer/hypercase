@@ -15,6 +15,7 @@ import (
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/gitfs"
 	"github.com/sdboyer/hypercase/internal/registry"
+	"github.com/sdboyer/hypercase/internal/revmap"
 	"github.com/sdboyer/hypercase/internal/view"
 )
 
@@ -358,6 +359,7 @@ func viewColumns(s *snapshot, regs []found, text func(string) view.Text) (map[st
 			c.Corpora = append(c.Corpora, su.Corpora...)
 			c.Paths = paths(d.f, su.Paths)
 			c.Rejects = append(c.Rejects, su.Rejects...)
+			c.Probe = su.Probe
 			c.Outputs = outputs(su.Outputs)
 			if cl := su.Classifier; cl != nil {
 				c.Classifier = &view.Classifier{Name: cl.Name, Description: text(cl.Description)}
@@ -398,7 +400,9 @@ func viewColumns(s *snapshot, regs []found, text func(string) view.Text) (map[st
 					c.Paths = []view.Path{}
 				}
 			}
-			c.Corpora = slices.Sorted(maps.Keys(corpora))
+			// Each may list none, and the page reads the column's corpora
+			// as a list.
+			c.Corpora = append([]string{}, slices.Sorted(maps.Keys(corpora))...)
 			slices.SortFunc(c.Paths, func(a, b view.Path) int {
 				return cmp.Or(cmp.Compare(a.Corpus, b.Corpus), slices.Compare(a.Lifts, b.Lifts))
 			})
@@ -585,6 +589,13 @@ func viewRow(s *snapshot, k caseKey, columns []string, cols map[string]*view.Col
 				cell.Codes = append(cell.Codes, c.outcome.Codes...)
 			}
 			cell.Files = list(slices.Sorted(maps.Keys(c.files)))
+			// A cell the run doesn't run has no inputs file, so one
+			// committed beside it is a file the run fails, as each of its
+			// others is.
+			if c.inputs != nil && !s.runs(ck, c) {
+				cell.Files = append(cell.Files, revmap.Name)
+				slices.Sort(cell.Files)
+			}
 			cell.Product = list(slices.Sorted(maps.Keys(c.product)))
 			if c.inputs != nil && c.inputs.maps != nil {
 				cell.Inputs = []view.Map{}
@@ -615,6 +626,8 @@ func viewRow(s *snapshot, k caseKey, columns []string, cols map[string]*view.Col
 				cell.Unmet = len(cell.Expected) == 0
 			case cell.State == archive.Accepted:
 				cell.Unmet = len(cell.Expected) > 0
+			case cell.State == archive.Skipped:
+				cell.Unmet = c.NoProbe()
 			}
 		}
 		row.Cells = append(row.Cells, cell)
@@ -655,8 +668,9 @@ const errorFile = "error.txt"
 // panicked, by any cell; rejected, where it declares error.txt, since a
 // cell that errs with none declared fails, and no update writes it, and
 // with each set of codes some cell reaches, since no registry lists the
-// codes; stopped at each lift on its paths; and, for a suite, skipped,
-// whose probe no registry records. A state a cell reaches that the
+// codes; stopped at each lift on its paths; and, for a suite, skipped
+// where its registry records a probe, or unrecorded where it doesn't say,
+// before registry format 10. A state a cell reaches that the
 // registry says none can is unpredicted. A column that no registry
 // declares, or that two claim, predicts nothing, and each state a cell of
 // it reaches is reached.
@@ -719,8 +733,12 @@ func endStates(c *view.Column, cells []view.Cell, codes bool) []view.EndState {
 				return cell.State == archive.Stopped && cell.Detail == l
 			})
 		}
-		if c.Kind == view.Suite {
-			add(view.EndState{State: archive.Skipped, Basis: view.Unrecorded}, state(archive.Skipped))
+		if c.Kind == view.Suite && (c.Probe == nil || *c.Probe) {
+			basis := view.Possible
+			if c.Probe == nil {
+				basis = view.Unrecorded
+			}
+			add(view.EndState{State: archive.Skipped, Basis: basis}, state(archive.Skipped))
 		}
 		add(view.EndState{State: archive.Panicked, Basis: view.Possible}, state(archive.Panicked))
 	}

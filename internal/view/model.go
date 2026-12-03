@@ -2,7 +2,8 @@
 // root, as its registries and archives commit it, in a form that any page
 // or tool can read without the report's loader. The report package builds
 // a Model, and package page renders one as a static page; a Model's JSON
-// is the whole of what the page reads.
+// is the whole of what the page reads, but the highlighting of its
+// sections, which package page derives from it.
 //
 // Every field is derived from registries and cells: one revision's, and,
 // for Changes, a base revision's as well. Nothing in a Model is written by
@@ -185,13 +186,20 @@ type Column struct {
 	// Bytes records a bytes lift, whose product is committed under
 	// via/<lift>/.
 	Bytes bool `json:"bytes"`
-	// Corpora are the corpus directories the column runs over.
+	// Corpora are the corpus directories the column runs over, or, for a
+	// column no registry lists, which runs over none, those its cells and
+	// gaps lines name.
 	Corpora []string `json:"corpora"`
 	// Paths are the lifts the column's input passes through from each of
 	// its corpora, nearest the column first, or nil before registry format
 	// 7, which records them.
 	Paths   []Path   `json:"paths"`
 	Rejects []string `json:"rejects"`
+	// Probe records whether a suite has a probe, or is nil where no
+	// registry says: for a suite before registry format 10, which records
+	// it, for a lift, which has none, and for a column no registry
+	// declares alone.
+	Probe *bool `json:"probe"`
 	// Outputs are the column's output declarations, and ProductFiles a
 	// bytes lift's product's, each by its path under via/<lift>/.
 	Outputs      []Output    `json:"outputs"`
@@ -200,6 +208,14 @@ type Column struct {
 	// EndStates are every outcome the column's cells could reach, and
 	// every one they do reach, each with how many cells reach it.
 	EndStates []EndState `json:"endStates"`
+}
+
+// NoProbe reports whether a registry declares the column alone and says
+// it has no probe: a lift, or a suite of a registry from format 10 on that
+// records none. No case of such a column is skipped, so the run runs it
+// on a case whose outcome says skipped, and fails that outcome.
+func (c Column) NoProbe() bool {
+	return !c.Conflict && (c.Kind == Lift || c.Kind == Suite && c.Probe != nil && !*c.Probe)
 }
 
 // A Path is the lifts a column's input passes through from one corpus,
@@ -228,18 +244,22 @@ type Classifier struct {
 const (
 	// Possible is a state the registries say a cell can reach: accepted
 	// and panicked always; rejected for a column that declares error.txt;
-	// stopped at each lift on its paths.
+	// stopped at each lift on its paths; skipped for a suite whose registry
+	// records a probe.
 	Possible = "possible"
 	// Unrecorded is a state the registries don't say whether a cell can
-	// reach: skipped, for a suite, whose probe no registry records.
+	// reach: skipped, for a suite whose registry doesn't record whether it
+	// has a probe, before registry format 10.
 	Unrecorded = "unrecorded"
 	// Reached is a state known only because some cell reaches it: a
 	// rejected cell's code, since no registry lists the codes a column can
 	// give.
 	Reached = "reached"
 	// Unpredicted is a state some cell reaches though the registries say
-	// none can: rejected with no error.txt declared, stopped at a lift on
-	// none of its paths, skipped in a lift's column.
+	// none can: rejected with no error.txt declared, rejected with codes
+	// where the project supplies none, stopped at a lift on none of its
+	// paths, skipped in a lift's column or, from registry format 10, in a
+	// suite's whose registry records that it has no probe.
 	Unpredicted = "unpredicted"
 )
 
@@ -338,16 +358,17 @@ type Cell struct {
 	Frozen bool `json:"frozen"`
 	// Expected are the properties the case states that the column
 	// rejects: the cell is expected to err exactly when there are any.
-	// Unmet records that its outcome says otherwise, as the run's
+	// Unmet records that its outcome says otherwise, or says skipped in a
+	// column with no probe (Column.NoProbe), as the run's
 	// expected-error check would: rejected with none, or accepted with
 	// some. A panic is never an expected error, and its state says so.
 	// A column no registry alone declares expects nothing, and the run
 	// checks no cell a gaps line marks, so neither's cells are unmet.
 	Expected []string `json:"expected"`
 	Unmet    bool     `json:"unmet"`
-	// Files are its files under out/<column>/, less outcome and inputs,
-	// and Product a bytes lift's product's under via/<column>/, each by
-	// path.
+	// Files are its files under out/<column>/, less outcome and, for a
+	// cell that ran, inputs, which a cell that didn't run has none of, and
+	// Product a bytes lift's product's under via/<column>/, each by path.
 	Files   []string `json:"files"`
 	Product []string `json:"product"`
 	// Inputs is its inputs file, where it has one that parses: the

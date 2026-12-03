@@ -18,6 +18,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
+	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/gittest"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/revmap"
@@ -244,15 +245,17 @@ const (
 // element, or open an HTML comment, if it weren't escaped; cells whose
 // outcomes contradict what their cases state, both ways, and one a gaps
 // line marks; an inputs file's range past its section's end; a cell with
-// no outcome file, and one that didn't run with an inputs file; a suite, calc,
-// that consumes the raw input view of the corpus alone, beside the
-// corpus's type; and a cycle of lifts, ab and ba, which a run refuses but
-// a registry records.
+// no outcome file, and one its suite's probe skipped with an inputs file;
+// a suite, calc, that consumes the raw input view of the corpus alone,
+// beside the corpus's type; and a cycle of lifts, ab and ba, which a run
+// refuses but a registry records. Its suites have probes, so a cell whose
+// outcome says skipped ran nothing.
 func oddModule(t *testing.T) *gittest.Repo {
 	t.Helper()
 	reg := moduleRegistry()
 	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: oddSheet, Transforms: []registry.Transform{}}}
 	reg.Suites[0].Rejects = []string{"circular"}
+	reg.Suites[0].Probe, reg.Suites[1].Probe = new(true), new(true)
 	lift := func(name, from, to string, before ...string) registry.Lift {
 		return registry.Lift{
 			Name: name, Description: "Lifts " + from + ".", Input: from, Product: to, Owned: true,
@@ -272,7 +275,7 @@ func oddModule(t *testing.T) *gittest.Repo {
 		"loop-known": "A loop calc accepts, which it rejects, as a known gap.\n-- in/sheet/A1 --\n=A1\n-- properties --\ncircular\n-- gaps --\ncalc Rejects a loop. Waits on sheets#9.\n-- out/calc/outcome --\naccepted\n",
 		"past-end":   "An inputs file whose range ends past its section's last line.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\naccepted\n-- out/calc/stdout.txt --\n1\n-- out/calc/inputs --\nstdout.txt\n  in/sheet/A1:1-90\n",
 		"no-outcome": "A cell with a file and no outcome file.\n-- in/sheet/A1 --\n1\n-- out/calc/stdout.txt --\n1\n",
-		"idle":       "A cell that didn't run, with an inputs file.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\nskipped no formulas\n-- out/calc/inputs --\n",
+		"idle":       "A cell the probe skipped, with an inputs file.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\nskipped no formulas\n-- out/calc/inputs --\n",
 	})
 	files["testdata/hypercase.json"] = string(reg.Marshal())
 	g := gittest.New(t)
@@ -560,8 +563,8 @@ func TestViewPage(t *testing.T) {
 			if !strings.HasPrefix(page, "<!doctype html>\n") || !strings.HasSuffix(page, "</html>\n") {
 				t.Fatalf("the page is not one HTML document:\n%.300s", page)
 			}
-			if n, m := strings.Count(page, "</script>"), strings.Count(page, "</style>"); n != 2 || m != 1 {
-				t.Errorf("the page ends %d script elements and %d style elements, and holds 2 and 1", n, m)
+			if n, m := strings.Count(page, "</script>"), strings.Count(page, "</style>"); n != 3 || m != 1 {
+				t.Errorf("the page ends %d script elements and %d style elements, and holds 3 and 1", n, m)
 			}
 			lacks(t, "the page", page, " src=", "<link", "@import", "fetch(", "XMLHttpRequest", "<iframe", "<!--")
 			if u := regexp.MustCompile(`url\(\s*['"]?[^#'"\s]`).FindString(page); u != "" {
@@ -631,7 +634,7 @@ func checkElements(t *testing.T, page string) {
 	if len(stack) > 0 {
 		t.Errorf("the page leaves %v open", stack)
 	}
-	for _, id := range []string{"top", "filters", "matrix", "legend", "detail", "model"} {
+	for _, id := range []string{"top", "controls", "matrix", "legend", "detail", "pop", "model", "files"} {
 		if !ids[id] {
 			t.Errorf("the page has no element with the id %s", id)
 		}
@@ -738,6 +741,221 @@ func TestViewUsedLift(t *testing.T) {
 	j := slices.IndexFunc(c.EndStates, func(es view.EndState) bool { return es.State == "stopped" && es.Lift == "convert" })
 	if j < 0 || c.EndStates[j].Basis != view.Possible || c.EndStates[j].Cells != 1 {
 		t.Errorf("resolve's end states are %+v, want stopped convert possible, with one cell", c.EndStates)
+	}
+}
+
+// TestViewStrayGap: a gaps line naming a test no registry lists, as a
+// mistyped name does, gives its column the corpus the line lies in, and
+// reaches its own input alone; the corpus's other inputs are unreached,
+// as by a test that doesn't run over it.
+func TestViewStrayGap(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	const divide = "step11/testdata/sheet/divide.txtar"
+	data, err := os.ReadFile(filepath.Join(toyDir, filepath.FromSlash(divide)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	edited := strings.Replace(string(data), "-- out/calc/inputs --", "-- gaps --\nevalute Waits on sheets#7.\n-- out/calc/inputs --", 1)
+	if edited == string(data) {
+		t.Fatal("divide.txtar has no out/calc/inputs section to put the gaps line before")
+	}
+	g.Write(map[string]string{divide: edited})
+	m := model(t, g, "step11")
+	i := slices.IndexFunc(m.Columns, func(c view.Column) bool { return c.Name == "evalute" })
+	if i < 0 || m.Columns[i].Kind != "" || !reflect.DeepEqual(m.Columns[i].Corpora, []string{"sheet"}) {
+		t.Fatalf("the model's columns %+v, want evalute, which no registry lists, over sheet", m.Columns)
+	}
+	at := slices.Index(m.Matrix.Tests, "evalute")
+	for _, g := range m.Matrix.Rows {
+		for _, in := range g.Inputs {
+			if in.Corpus != "sheet" {
+				continue
+			}
+			want := view.NotRun
+			if in.Archive == divide {
+				want = ""
+			}
+			if got := in.Hypercases[at].Unreached; got != want {
+				t.Errorf("%s × evalute: unreached %q, want %q", in.Name, got, want)
+			}
+		}
+	}
+}
+
+// TestViewUnownedLiftNoCorpus: a lift no package owns, which every
+// registry that uses it lists over no corpus, is a column over a list of
+// no corpora, not over none, as the page reads it.
+func TestViewUnownedLiftNoCorpus(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	edits := map[string]string{}
+	for _, p := range []string{"step11/testdata/hypercase.json", "step11/cli/testdata/hypercase.json", "step11/format/testdata/hypercase.json"} {
+		data, err := os.ReadFile(filepath.Join(toyDir, filepath.FromSlash(p)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var reg map[string]any
+		if err := json.Unmarshal(data, &reg); err != nil {
+			t.Fatal(err)
+		}
+		found := false
+		for _, l := range reg["lifts"].([]any) {
+			if l := l.(map[string]any); l["name"] == "import" {
+				l["owned"], l["corpora"], l["paths"], found = false, []any{}, []any{}, true
+			}
+		}
+		if !found {
+			t.Fatalf("%s lists no lift import", p)
+		}
+		out, err := json.Marshal(reg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		edits[p] = string(out)
+	}
+	g.Write(edits)
+	m := model(t, g, "step11")
+	i := slices.IndexFunc(m.Columns, func(c view.Column) bool { return c.Name == "import" })
+	if i < 0 || m.Columns[i].Owner != "" || m.Columns[i].Corpora == nil || len(m.Columns[i].Corpora) != 0 {
+		t.Fatalf("the model's columns %+v, want import, which no package owns, over a list of no corpora", m.Columns)
+	}
+}
+
+// TestViewNotRunInputs: an inputs file an earlier run left beside a cell
+// that didn't run is among the cell's files, which the run fails, so the
+// page opens the cell to show it.
+func TestViewNotRunInputs(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	const openQuote = "step11/testdata/csv/open-quote.txtar"
+	data, err := os.ReadFile(filepath.Join(toyDir, filepath.FromSlash(openQuote)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	edited := strings.Replace(string(data), "-- out/calc/outcome --", "-- out/calc/inputs --\n-- out/calc/outcome --", 1)
+	if edited == string(data) {
+		t.Fatal("open-quote.txtar has no out/calc/outcome section to put an inputs file before")
+	}
+	g.Write(map[string]string{openQuote: edited})
+	m := model(t, g, "step11")
+	for _, c := range m.Corpora {
+		for _, r := range c.Rows {
+			if r.Case != "csv/open-quote" {
+				continue
+			}
+			for _, cell := range r.Cells {
+				if cell.Column == "calc" && !slices.Contains(cell.Files, "inputs") {
+					t.Errorf("open-quote × calc's files %v, want its inputs file among them", cell.Files)
+				}
+			}
+		}
+	}
+	at := slices.Index(m.Matrix.Tests, "calc")
+	for _, g := range m.Matrix.Rows {
+		for _, in := range g.Inputs {
+			if in.Archive == openQuote {
+				if mb := in.Hypercases[at].Members[0]; !mb.Opens || mb.Standing != view.StandStopped {
+					t.Errorf("open-quote × calc's base %+v, want stopped, and opened", mb)
+				}
+			}
+		}
+	}
+}
+
+// TestViewNoProbeSkippedNoInputs: a cell whose outcome says skipped, in a
+// column that skips no case, and that has no inputs file, is reported as
+// one a run runs, which has one, with why the run runs it.
+func TestViewNoProbeSkippedNoInputs(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	const loop = "step11/testdata/csv/loop.txtar"
+	data, err := os.ReadFile(filepath.Join(toyDir, filepath.FromSlash(loop)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	edited := strings.Replace(string(data), "-- out/import/outcome --\naccepted\n", "-- out/import/outcome --\nskipped no formulas\n", 1)
+	a := archive.Parse([]byte(edited))
+	n := len(a.Sections)
+	a.Sections = slices.DeleteFunc(a.Sections, func(s archive.Section) bool { return s.Name == "out/import/inputs" })
+	if edited == string(data) || len(a.Sections) != n-1 {
+		t.Fatal("csv/loop.txtar's import outcome isn't accepted, or it has no inputs file")
+	}
+	g.Write(map[string]string{loop: string(a.Format())})
+	m := model(t, g, "step11")
+	const want = "the cell is skipped, in a column that skips no case, so a run runs it, and it has no inputs file, which every cell a run runs has from registry format 8 on. So the view shows no ranges for its files."
+	for _, p := range m.Problems {
+		if p.Where == loop+", out/import/" && p.Msg == want {
+			return
+		}
+	}
+	t.Errorf("no problem %q of csv/loop × import among %+v", want, m.Problems)
+}
+
+// TestViewNoProbeSkipped: an outcome that says skipped in a column with
+// no probe, a lift or a suite whose registry records none, is one the run
+// runs and fails: the cell is unmet, its member a case, and its inputs
+// file one the run reads, not a file it fails, whose maps the model
+// holds, and of which the loader records no problem.
+func TestViewNoProbeSkipped(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct{ archive, column, from string }{
+		{"step11/testdata/csv/loop.txtar", "import", "accepted"},
+		{"step11/testdata/sheet/prices.txtar", "evaluate", "accepted"},
+	} {
+		t.Run(tt.column, func(t *testing.T) {
+			t.Parallel()
+			g := toy(t)
+			data, err := os.ReadFile(filepath.Join(toyDir, filepath.FromSlash(tt.archive)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			head := "-- out/" + tt.column + "/outcome --\n"
+			edited := strings.Replace(string(data), head+tt.from+"\n", head+"skipped no formulas\n", 1)
+			if edited == string(data) {
+				t.Fatalf("%s's %s outcome isn't %s", tt.archive, tt.column, tt.from)
+			}
+			g.Write(map[string]string{tt.archive: edited})
+			m := model(t, g, "step11")
+			found := false
+			for _, c := range m.Corpora {
+				for _, r := range c.Rows {
+					for _, cell := range r.Cells {
+						if r.Archive == tt.archive && r.Prefix == "" && cell.Column == tt.column {
+							found = true
+							if cell.State != "skipped" || !cell.Unmet || slices.Contains(cell.Files, "inputs") || cell.Inputs == nil {
+								t.Errorf("%+v, want skipped, unmet, no inputs file among its files, and its inputs file's maps", cell)
+							}
+						}
+					}
+				}
+			}
+			if !found {
+				t.Fatal("no such cell")
+			}
+			for _, p := range m.Problems {
+				if strings.HasPrefix(p.Where, tt.archive+", ") && strings.Contains(p.Where, "out/"+tt.column+"/inputs") {
+					t.Errorf("the loader records a problem of the cell's inputs file: %+v", p)
+				}
+			}
+			for _, a := range m.Archives {
+				for _, sec := range a.Sections {
+					if a.Path == tt.archive && sec.Name == "out/"+tt.column+"/inputs" && sec.Dropped {
+						t.Error("the loader drops the cell's inputs file")
+					}
+				}
+			}
+			at := slices.Index(m.Matrix.Tests, tt.column)
+			for _, g := range m.Matrix.Rows {
+				for _, in := range g.Inputs {
+					if in.Archive == tt.archive {
+						if h := in.Hypercases[at]; h.Members[0].Standing != view.StandCase || h.Unmet != 1 || h.NA != 0 {
+							t.Errorf("its hypercase %+v, want an unmet case", h)
+						}
+					}
+				}
+			}
+		})
 	}
 }
 
