@@ -39,9 +39,9 @@ the point.
 - `hypercase view` writes one HTML page for one revision of a corpus root:
   a matrix of its inputs against its tests, grouped by type, whose rows
   expand into each input's variants and whose columns expand into each
-  test's, with each case's files and why each variant that is no case
-  isn't, and, with `-base`, what changed in each hypercase since another
-  revision.
+  test's, where there is more than one, with each case's files and why
+  each variant that is no case isn't, and, with `-base`, what changed in
+  each hypercase since another revision.
 
 Each one's reference is the command's package documentation,
 `go doc ./cmd/hypercase`.

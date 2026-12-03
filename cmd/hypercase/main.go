@@ -115,8 +115,10 @@
 // known, as under a test no registry alone declares or in a revision from
 // before outcome files, else met; variants the test's probe skipped are
 // counted apart, as n/a. An input's variants and its paths expand into rows
-// below it, and a test's variants into columns beside it, each axis showing
-// how many members it has, and the input's and the test's totals stay. A
+// below it, and a test's variants into columns beside it, each axis of more
+// than one member showing how many it has, and the input's and the test's
+// totals stay; an axis of one member, as each test's variants and an
+// input's paths to a test its type has one path to, doesn't expand. A
 // variant that is no case of a hypercase says why: lifting stopped at a
 // lift on the test's path, which points to the lift's cell in its row;
 // skipped by the probe; no outcome, with the known gap that marks the cell,
@@ -132,17 +134,17 @@
 // show apart: among an input's variants and paths, and, under tests its
 // corpus doesn't reach, across a corpus's inputs, and, where no chain of
 // lifts goes to the tests, across a type's corpora. A switch picks what a
-// click on a hypercase does: expand every one of its axes, only those with
-// more than one member, or list each of its variants, as a case or with why
-// it is none. A click expands its hypercase alone: each other hypercase the
-// rows or columns it opens cross shows as one cell over them. Under the
-// second, a hypercase with no such axis opens its one variant's cell, where
-// the page opens it, and under the third, one that the page opens one cell
-// of, a case or a variant the probe skipped, and whose other variants are
-// each one where lifting stopped or a perturbation's that made no variant,
-// opens that cell, unless the changes view shows the hypercase changed,
-// where either lists its variants with their changes. Another switch shows
-// one variant, such as a perturbation's, in every input that has it.
+// click on a hypercase does: expand its axes of more than one member, or
+// list each of its variants, as a case or with why it is none. A click
+// expands its hypercase alone: each other hypercase the rows or columns it
+// opens cross shows as one cell over them. Under the first, a hypercase
+// with no such axis opens its one variant's cell, where the page opens it,
+// and under the second, one that the page opens one cell of, a case or a
+// variant the probe skipped, and whose other variants are each one where
+// lifting stopped or a perturbation's that made no variant, opens that
+// cell, unless the changes view shows the hypercase changed, where either
+// lists its variants with their changes. Another switch shows one variant,
+// such as a perturbation's, in every input that has it.
 // Selecting a case opens its cell, which shows its known gap and its files:
 // its input, its error and its outputs, each highlighted, or plain text,
 // marked so, where its lexer fails on it or takes longer than a second,
