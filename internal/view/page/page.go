@@ -141,20 +141,23 @@ func isFile(name string) bool {
 	return false
 }
 
-// Bound is how long a lexer may take over one file, from its start to its
-// file's HTML, before the file shows as plain text. A file of a project's
+// Bound is how long highlighting one file may take, from its lexer's start
+// to its HTML, before the file shows as plain text. A file of a project's
 // archives takes a few milliseconds, its lexer chosen with it, so a lexer
 // that takes a second is one that never ends, as some of chroma's do on
-// ordinary text, and the page waits that long for each such file.
+// ordinary text, and the page waits that long for each such file. Whether
+// a file that takes about as long as Bound highlights depends on the
+// machine, so two pages of one revision can differ there.
 const Bound = time.Second
 
 // A File is one file of a page, as HTML.
 type File struct {
 	HTML string `json:"html"`
 	// Plain is why the file shows as plain text though chroma has a lexer
-	// for its name: the lexer erred, panicked, gave tokens that don't hold
-	// the file's text, or took longer than Bound. It is "" for a file its
-	// lexer highlights, and for one chroma has no lexer for.
+	// for its name: the lexer erred, gave tokens that don't hold the file's
+	// text, or panicked or took longer than Bound highlighting it. It is ""
+	// for a file its lexer highlights, and for one chroma has no lexer for,
+	// which no lexer reads.
 	Plain string `json:"plain,omitempty"`
 }
 
@@ -167,9 +170,9 @@ type File struct {
 // lexer could make a carriage return a line feed and the page's HTML
 // parser would make it a line break, or drop a NUL. The lexer reads each
 // CRLF as a line feed, so a file with CRLF line ends highlights as its
-// form with LF ones does. Where the lexer errs or panics on the file,
-// gives tokens that don't hold the file's text, or takes longer than
-// Bound, the file shows as plain text, and File.Plain says why.
+// form with LF ones does. Where the lexer errs on the file, gives tokens
+// that don't hold the file's text, or panics or takes longer than Bound
+// highlighting it, the file shows as plain text, and File.Plain says why.
 func Highlight(name, data string) File { return highlight(name, data, Bound) }
 
 // highlight is Highlight, with a lexer's time bounded by bound.
@@ -210,26 +213,38 @@ func highlight(name, data string, bound time.Duration) File {
 		marks := strings.NewReplacer(cr, `<span class="`+ControlClass+`">␍</span>`, nul, `<span class="`+ControlClass+`">␀</span>`)
 		return marks.Replace(b.String()), nil
 	}
+	// plain is the file as plain text. The text as one token of plain text
+	// holds the file's text, and the formatter, which writes no style
+	// sheet, fails only where its writer does, which a strings.Builder
+	// doesn't.
+	plain := func() string {
+		h, err := render([]chroma.Token{{Type: chroma.Text, Value: text}})
+		if err != nil {
+			panic("page: a file as plain text: " + err.Error())
+		}
+		return h
+	}
+	if lexer == plaintext {
+		return File{HTML: plain()}
+	}
 	h, err := run(lexer, text, bound, render)
-	if err == nil {
-		return File{HTML: h}
+	if err != nil {
+		return File{HTML: plain(), Plain: err.Error()}
 	}
-	// The text as one token of plain text holds the file's text, and the
-	// formatter, which writes no style sheet, fails only where its writer
-	// does, which a strings.Builder doesn't.
-	plain, perr := render([]chroma.Token{{Type: chroma.Text, Value: text}})
-	if perr != nil {
-		panic("page: a file as plain text: " + perr.Error())
-	}
-	return File{HTML: plain, Plain: err.Error()}
+	return File{HTML: h}
 }
 
+// plaintext is the lexer for a file chroma has no other lexer for.
+var plaintext = lexers.Get("plaintext")
+
 // run returns what render makes of a lexer's tokens of a text, or why
-// there is none: the lexer erred or panicked, render failed on its tokens,
-// or the two took longer than bound. They run on a goroutine of their own,
-// which a lexer that takes longer is left on: its iterator gives no more
-// tokens, so the goroutine ends at the lexer's next token, or, for one
-// that gives none, when the lexer ends or the command does.
+// there is none: the lexer erred, render failed on its tokens, or the two
+// panicked or took longer than bound. They run on a goroutine of their
+// own, which a lexer that takes longer is left on: its iterator gives no
+// more tokens, so the goroutine ends at the lexer's next token. A lexer
+// that never returns from one call, as one that loops within a token or
+// within its Tokenise does, keeps the goroutine, and whatever work it
+// does, until the command exits.
 func run(lexer chroma.Lexer, text string, bound time.Duration, render func([]chroma.Token) (string, error)) (string, error) {
 	// The lexer's name is read only for why there is no HTML, as reading a
 	// lexer's configuration is what choosing one does for each lexer.
@@ -243,7 +258,7 @@ func run(lexer chroma.Lexer, text string, bound time.Duration, render func([]chr
 	go func() {
 		defer func() {
 			if r := recover(); r != nil {
-				done <- result{err: fmt.Errorf("chroma's %s lexer panicked: %v", name(), r)}
+				done <- result{err: fmt.Errorf("highlighting with chroma's %s lexer panicked: %v", name(), r)}
 			}
 		}()
 		it, err := chroma.Coalesce(stopping{lexer, &stop}).Tokenise(&chroma.TokeniseOptions{State: "root"}, text)
@@ -264,7 +279,7 @@ func run(lexer chroma.Lexer, text string, bound time.Duration, render func([]chr
 		return r.html, r.err
 	case <-timer.C:
 		stop.Store(true)
-		return "", fmt.Errorf("chroma's %s lexer took longer than %v", name(), bound)
+		return "", fmt.Errorf("highlighting with chroma's %s lexer took longer than %v", name(), bound)
 	}
 }
 
@@ -357,7 +372,7 @@ func lexerFor(name string) chroma.Lexer {
 	if l, ok := lexerOf.Load(ext); ok {
 		return l.(chroma.Lexer)
 	}
-	lexer := lexers.Get("plaintext")
+	lexer := plaintext
 	if ext != "" {
 		if l := lexers.Match("file" + ext); l != nil {
 			lexer = l

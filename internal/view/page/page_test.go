@@ -312,24 +312,45 @@ var _ = []chroma.Lexer{
 	lexers.Register(badLexer{"hcdrop", "drop"}), lexers.Register(badLexer{"hcadd", "add"}), lexers.Register(badLexer{"hcswap", "swap"}),
 }
 
-// A hangLexer never ends on a file of its extension: its iterator waits
-// on hang for each token, and gives an empty one for each value it
-// receives, as chroma's lexers that loop give empty tokens without end.
+// A hangLexer never ends on a file of its extension: its iterator never
+// returns from its first call, and the goroutine it runs on is left
+// blocked until the tests end.
 type hangLexer struct{}
-
-var hang = make(chan struct{})
 
 func (hangLexer) Config() *chroma.Config {
 	return &chroma.Config{Name: "hang", Filenames: []string{"*.hchang"}}
 }
 func (hangLexer) Tokenise(*chroma.TokeniseOptions, string) (chroma.Iterator, error) {
-	return func() chroma.Token { <-hang; return chroma.Token{Type: chroma.Text} }, nil
+	return func() chroma.Token { select {} }, nil
 }
 func (l hangLexer) SetRegistry(*chroma.LexerRegistry) chroma.Lexer { return l }
 func (l hangLexer) SetAnalyser(func(string) float32) chroma.Lexer  { return l }
 func (hangLexer) AnalyseText(string) float32                       { return 0 }
 
 var _ = lexers.Register(hangLexer{})
+
+// A stuckLexer's iterator waits on release in its first call, and then
+// gives three tokens and ends, counting its calls.
+type stuckLexer struct {
+	release chan struct{}
+	calls   *atomic.Int32
+}
+
+func (stuckLexer) Config() *chroma.Config { return &chroma.Config{Name: "stuck"} }
+func (l stuckLexer) Tokenise(*chroma.TokeniseOptions, string) (chroma.Iterator, error) {
+	return func() chroma.Token {
+		switch n := l.calls.Add(1); {
+		case n == 1:
+			<-l.release
+		case n > 4:
+			return chroma.EOF
+		}
+		return chroma.Token{Type: chroma.Text, Value: "a"}
+	}, nil
+}
+func (l stuckLexer) SetRegistry(*chroma.LexerRegistry) chroma.Lexer { return l }
+func (l stuckLexer) SetAnalyser(func(string) float32) chroma.Lexer  { return l }
+func (stuckLexer) AnalyseText(string) float32                       { return 0 }
 
 // plainText reports whether a file's HTML shows a text as plain text:
 // each of its bytes, in no token of a lexer's, but a carriage return or a
@@ -370,21 +391,45 @@ func TestHighlightFails(t *testing.T) {
 }
 
 // TestHighlightBound: a file whose lexer doesn't end within the bound
-// shows as plain text, saying the lexer took longer, and the lexer's
-// iterator is called no more once it gives its next token: the iterator
-// waits on hang, which, given one value, gives one token, and no second
-// value is taken.
+// shows as plain text, saying highlighting took longer.
 func TestHighlightBound(t *testing.T) {
 	const bound = 20 * time.Millisecond
 	f := highlight("in/a.hchang", "a\rb\n", bound)
-	if !plainText(f.HTML, "a␍b\n") || f.Plain != "chroma's hang lexer took longer than 20ms" {
-		t.Errorf("%+v, want plain text, and that the lexer took longer than %v", f, bound)
+	if !plainText(f.HTML, "a␍b\n") || f.Plain != "highlighting with chroma's hang lexer took longer than 20ms" {
+		t.Errorf("%+v, want plain text, and that highlighting took longer than %v", f, bound)
 	}
-	hang <- struct{}{}
-	select {
-	case hang <- struct{}{}:
-		t.Error("the lexer's iterator is called past the bound")
-	case <-time.After(100 * time.Millisecond):
+}
+
+// TestHighlightStops: past the bound, a lexer's iterator is called no
+// more once it gives its next token, so what is rendered is the tokens it
+// gave until then. The lexer's first call, where its goroutine makes it
+// within the bound, waits until the bound has passed, and the lexer would
+// give four tokens in all.
+func TestHighlightStops(t *testing.T) {
+	l := stuckLexer{release: make(chan struct{}), calls: new(atomic.Int32)}
+	rendered := make(chan []chroma.Token)
+	_, err := run(l, "a", 20*time.Millisecond, func(toks []chroma.Token) (string, error) {
+		rendered <- toks
+		return "", nil
+	})
+	if err == nil || err.Error() != "highlighting with chroma's stuck lexer took longer than 20ms" {
+		t.Errorf("run: %v, want that highlighting took longer than 20ms", err)
+	}
+	close(l.release)
+	toks := <-rendered
+	if n := l.calls.Load(); n > 1 || len(toks) != int(n) {
+		t.Errorf("the lexer's iterator was called %d times, and %d tokens were rendered; want at most one call, giving each token rendered", n, len(toks))
+	}
+}
+
+// TestHighlightPlainUnbounded: a file chroma has no lexer for is plain
+// text, which no lexer reads, so no bound applies to it and it is never
+// marked as plain for a lexer's failing.
+func TestHighlightPlainUnbounded(t *testing.T) {
+	for _, name := range []string{"in/sheet/A1", "in/a.hcnolexer"} {
+		if f := highlight(name, "a\rb\n", 0); f.Plain != "" || !plainText(f.HTML, "a␍b\n") {
+			t.Errorf("%s: %+v, want plain text, and no reason", name, f)
+		}
 	}
 }
 
@@ -400,7 +445,7 @@ func TestHighlightLoops(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			f := Highlight(tc.name, tc.data)
-			want := "chroma's " + tc.lexer + " lexer took longer than 1s"
+			want := "highlighting with chroma's " + tc.lexer + " lexer took longer than 1s"
 			if f.Plain != want || !plainText(f.HTML, tc.data) {
 				t.Errorf("%+v, want plain text, and %q", f, want)
 			}
