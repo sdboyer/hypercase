@@ -33,9 +33,9 @@ type Selection struct {
 	// variant/<name>/ and transform/<name>/. "" is every column.
 	Column string
 	// Transform limits it to the sections under transform/<Transform>/:
-	// its in/…, its delete, and its cells' sections. Given with Column, it
-	// limits it to the column's sections under that transform's variant.
-	// "" is no limit by transform.
+	// its in/…, its delete, its declined, and its cells' sections. Given
+	// with Column, it limits it to the column's sections under that
+	// transform's variant. "" is no limit by transform.
 	Transform string
 	// Frozen strips frozen cells' sections too.
 	Frozen bool
@@ -164,7 +164,7 @@ func Archive(root, path string, sel Selection) (Result, error) {
 	}
 	var r Result
 	var refused error
-	err := archive.Modify(lockPath(root), path, func(a *archive.Archive) (*archive.Archive, error) {
+	err := archive.Modify(lockPath(root), path, func(a *archive.Archive, _ []byte) (*archive.Archive, error) {
 		if refused = CheckForm(a); refused != nil {
 			return nil, refused
 		}
@@ -204,7 +204,7 @@ func Remove(root, path string, names []string) error {
 		return nil
 	}
 	var refused error
-	err := archive.Modify(lockPath(root), path, func(a *archive.Archive) (*archive.Archive, error) {
+	err := archive.Modify(lockPath(root), path, func(a *archive.Archive, _ []byte) (*archive.Archive, error) {
 		if refused = CheckForm(a); refused != nil {
 			return nil, refused
 		}

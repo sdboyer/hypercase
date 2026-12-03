@@ -332,7 +332,7 @@ func TestViewOneTypeTwoCorpora(t *testing.T) {
 	other := moduleRegistry()
 	other.RootPackage = false
 	other.Types = []registry.Type{{Dir: "sheet2", Description: "Another sheet.", GoType: oddSheet, Transforms: []registry.Transform{}}}
-	other.Suites = []registry.Suite{{Name: "count", Description: "Counts.", Consumes: oddSheet, Corpora: []string{"sheet2"}, Paths: []registry.Path{{Corpus: "sheet2", Lifts: []string{}}}, Outputs: []registry.Output{}, Rejects: []string{}}}
+	other.Suites = []registry.Suite{{Name: "count", Description: "Counts.", Consumes: oddSheet, Corpora: []string{"sheet2"}, Paths: []registry.Path{{Corpus: "sheet2", Lifts: []string{}}}, Probe: new(false), Outputs: []registry.Output{}, Rejects: []string{}}}
 	files := module(map[string]string{"one": "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\naccepted\n"})
 	files["testdata/hypercase.json"] = string(reg.Marshal())
 	files["b/testdata/hypercase.json"] = string(other.Marshal())
@@ -637,7 +637,7 @@ func TestViewLockFile(t *testing.T) {
 
 // TestViewUsedLift: a lift no registry owns, which two packages use, each
 // over its own corpus, runs over both, with both packages' paths, so a
-// cell blocked by a lift on one package's path is blocked as its column
+// cell stopped at a lift on one package's path is stopped as its column
 // predicts. The rest of its declaration is the first user's registry's,
 // by path, here b's. No registry claims the column, as the loader's
 // problem says, since a lift is claimed by the package that owns it.
@@ -669,7 +669,7 @@ func TestViewUsedLift(t *testing.T) {
 	files := module(map[string]string{"one": "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\naccepted\n-- out/resolve/outcome --\naccepted\n"})
 	files["testdata/hypercase.json"] = string(reg.Marshal())
 	files["b/testdata/hypercase.json"] = string(other.Marshal())
-	files["testdata/sheet2/two.txtar"] = mapped("Another sheet.\n-- in/sheet2/A1 --\nx\n-- out/convert/error.txt --\nno\n-- out/convert/outcome --\nrejected\n-- out/resolve/outcome --\nblocked convert\n")
+	files["testdata/sheet2/two.txtar"] = mapped("Another sheet.\n-- in/sheet2/A1 --\nx\n-- out/convert/error.txt --\nno\n-- out/convert/outcome --\nrejected\n-- out/resolve/outcome --\nstopped convert\n")
 	g := gittest.New(t)
 	g.Write(files)
 	m := model(t, g, "")
@@ -696,9 +696,9 @@ func TestViewUsedLift(t *testing.T) {
 		problems = append(problems, p.Where+": "+p.Msg)
 	}
 	holds(t, "the problems", strings.Join(problems, "\n"), "testdata/sheet/: the directory holds 1 cell of the column resolve, and no registry claims a column of that name over it.")
-	j := slices.IndexFunc(c.EndStates, func(es view.EndState) bool { return es.State == "blocked" && es.Lift == "convert" })
+	j := slices.IndexFunc(c.EndStates, func(es view.EndState) bool { return es.State == "stopped" && es.Lift == "convert" })
 	if j < 0 || c.EndStates[j].Basis != view.Possible || c.EndStates[j].Cells != 1 {
-		t.Errorf("resolve's end states are %+v, want blocked convert possible, with one cell", c.EndStates)
+		t.Errorf("resolve's end states are %+v, want stopped convert possible, with one cell", c.EndStates)
 	}
 }
 

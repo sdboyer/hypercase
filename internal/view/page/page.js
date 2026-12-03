@@ -199,7 +199,7 @@
   }
 
   // ---- filters and matrix ----
-  const STATES = ['accepted', 'rejected', 'blocked', 'skipped', 'panicked', 'unknown'];
+  const STATES = ['accepted', 'rejected', 'stopped', 'skipped', 'panicked', 'unknown'];
   const filter = { states: new Set(STATES), frozen: false, expected: false, unmet: false, hidden: new Set(), property: '', transform: '', text: '' };
   // transformKey is a transform's value in the transform filter.
   const transformKey = (corpus, name) => JSON.stringify([corpus, name]);

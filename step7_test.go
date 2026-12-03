@@ -185,7 +185,10 @@ func TestVariantsShared(t *testing.T) {
 
 // TestTransforms: an update writes each transform's variant of each base
 // it doesn't decline, and each column's cells on it; a normal run checks
-// them like goldens.
+// them like goldens. For each base a transform declines, the update writes
+// why, in its declined section: the probe's reason as the probe gives it,
+// or, for a base that states a property the transform neither gives nor
+// keeps, that property.
 func TestTransforms(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "transforms")
@@ -200,6 +203,12 @@ func TestTransforms(t *testing.T) {
 		"--- SKIP: TestCorpus/script/garbled/transform/looped",
 		"script/garbled/transform/looped: looped declines the base: the base states malformed, which looped neither gives nor keeps",
 		"script/garbled/transform/upper: upper declines the base: the base states malformed, which upper neither gives nor keeps")
+	s.hasSections("testdata/script/errs.txtar", map[string]string{"transform/looped/declined": "the base's do/ tree already errs\n"}, "transform/looped/", "transform/upper/declined")
+	s.hasSections("testdata/script/garbled.txtar", map[string]string{
+		"transform/looped/declined": "the base states malformed, which looped neither gives nor keeps\n",
+		"transform/upper/declined":  "the base states malformed, which upper neither gives nor keeps\n",
+	}, "transform/")
+	s.hasSections(twice, nil, "transform/looped/declined", "transform/upper/declined")
 	for _, a := range []string{"twice", "errs", "garbled"} {
 		s.cat("testdata/script/" + a + ".txtar")
 	}
@@ -265,7 +274,7 @@ func TestTransformBaseEdited(t *testing.T) {
 	s.hasSections(twice, map[string]string{"transform/trim/out/echo/v.txt": "a1 six\n"}, "transform/trim/delete")
 	s.passes(s.normal("trim"))
 
-	for _, a := range []string{twice, "testdata/script/errs.txtar"} {
+	for _, a := range []string{twice, "testdata/script/errs.txtar", "testdata/script/garbled.txtar"} {
 		s.edit(a, "drop trim's variant, which the next registrations don't list", drop("transform/trim/"))
 	}
 	s.passes(s.update("transforms"))
@@ -330,7 +339,7 @@ func TestTransformInvalidInputs(t *testing.T) {
 	// removes them; another package's run passes the variant by.
 	errs := "testdata/script/errs.txtar"
 	before := s.read(errs)
-	s.edit(errs, "give looped, which declines errs, an empty delete", insert("transform/looped/delete", "", "transform/upper/"))
+	s.edit(errs, "give looped, which declines errs, an empty delete", insert("transform/looped/delete", "", "transform/looped/declined"))
 	r := s.normal("transforms")
 	s.fails(r, "script/errs/transform/looped: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    transform/looped/delete is written, and looped declines the base: the base's do/ tree already errs\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to remove them.")
 	s.lacks(r, "are invalid")
@@ -344,26 +353,66 @@ func TestTransformInvalidInputs(t *testing.T) {
 }
 
 // TestTransformDeclines: when a transform no longer applies to a base, its
-// owner's update removes the variant's inputs, and what is left under
-// transform/<name>/out/ is each column's orphan.
+// owner's update replaces the variant's inputs with its declined section,
+// which says why, in one update, and what is left under
+// transform/<name>/out/ is each column's orphan. When it applies again,
+// the update replaces the declined section with the variant's inputs.
 func TestTransformDeclines(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "transforms")
 	s.passes(s.update("transforms"))
+	fresh := s.read(twice)
 	s.edit(twice, "make the base err, so looped declines it", func(a *archive.Archive) {
 		insert("in/do/error", "A1 -> B1 -> A1: cycle\n", "out/")(a)
 		insert("properties", "circular\n", "out/")(a)
 	})
+	erring := s.read(twice)
 	r := s.normal("transforms")
 	s.fails(r,
 		"script/twice/transform/looped: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    transform/looped/in/do/error and transform/looped/in/resolve/error are written, and looped declines the base: the base's do/ tree already errs\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to remove them.",
+		"    transform/looped/declined has no golden, and looped declines the base: the base's do/ tree already errs\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.",
 		"transform/looped/out/echo/error.txt is recorded, and looped declines the base: the base's do/ tree already errs\n    If the transform should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.")
-	// The update removes the inputs, and fails on the orphans.
+	// The update replaces the inputs with the declined section, and fails
+	// on the orphans.
 	s.fails(s.update("transforms"), "transform/looped/out/echo/error.txt is recorded, and looped declines the base")
-	s.hasSections(twice, nil, "transform/looped/in/")
-	s.lacks(s.normal("transforms"), "are written, and looped declines the base")
-	s.edit(twice, "delete looped's outputs by hand", drop("transform/looped/"))
+	s.hasSections(twice, map[string]string{"transform/looped/declined": "the base's do/ tree already errs\n"}, "transform/looped/in/", "transform/looped/delete")
+	r = s.normal("transforms")
+	s.lacks(r, "are written, and looped declines the base", "transform/looped/declined")
+	s.edit(twice, "delete looped's outputs by hand", drop("transform/looped/out/"))
 	s.passes(s.normal("transforms"))
+	declined := s.read(twice)
+
+	// A hand edit of the section fails a normal run, and so does its
+	// removal, and the update writes it again.
+	s.edit(twice, "edit looped's declined section by hand", set("transform/looped/declined", "the base errs\n"))
+	s.fails(s.normal("transforms"), "script/twice/transform/looped: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    transform/looped/declined differs (-golden +got):\n    - the base errs\n    + the base's do/ tree already errs\n    If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.")
+	s.passes(s.update("transforms"))
+	s.same(twice, declined)
+	s.edit(twice, "remove looped's declined section", drop("transform/looped/declined"))
+	s.fails(s.normal("transforms"), "script/twice/transform/looped: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    transform/looped/declined has no golden, and looped declines the base: the base's do/ tree already errs\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.")
+	s.passes(s.update("transforms"))
+	s.same(twice, declined)
+
+	// When looped applies again, the update replaces the declined section
+	// with the variant's inputs, and writes its cells. The base doesn't
+	// err, and the archive records that looped declines it, as it did.
+	s.write(twice, fresh, "the base as it was, which looped doesn't decline")
+	s.edit(twice, "record that looped declines the base, in place of its variant", func(a *archive.Archive) {
+		drop("transform/looped/")(a)
+		insert("transform/looped/declined", "the base's do/ tree already errs\n", "transform/upper/")(a)
+	})
+	s.fails(s.normal("transforms"),
+		"script/twice/transform/looped: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    transform/looped/declined is written, and looped doesn't decline the base: it makes its variant.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which removes it, and read the diff before committing.",
+		"    looped's variant of the base isn't written: the archive holds none of its inputs.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write them, and read them before committing.")
+	s.passes(s.update("transforms"))
+	s.same(twice, fresh)
+	s.passes(s.normal("transforms"))
+
+	// And the reverse, from the archive the update wrote, in one update:
+	// the inputs go, and the declined section comes, beside the orphans.
+	s.write(twice, erring, "make the base err again")
+	s.fails(s.update("transforms"), "transform/looped/out/echo/error.txt is recorded, and looped declines the base")
+	s.hasSections(twice, map[string]string{"transform/looped/declined": "the base's do/ tree already errs\n"}, "transform/looped/in/", "transform/looped/delete")
 	s.done()
 }
 
@@ -389,8 +438,8 @@ func TestTransformGaps(t *testing.T) {
 }
 
 // TestTransformLifts: a lift is a column on every variant too: resolve
-// errs on each of looped's variants, which give circular, and a variant
-// parse rejects blocks the cells past it.
+// errs on each of looped's variants, which give circular, and lifting
+// stops at parse, on a variant it rejects, before the cells past it.
 func TestTransformLifts(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "transforms")
@@ -403,7 +452,7 @@ func TestTransformLifts(t *testing.T) {
 	})
 	r := s.update("tr-ladder")
 	s.passes(r)
-	s.contains(r, "script/twice/variant/bad: resolve is blocked: the lift parse failed on the case, and testdata/script/twice.txtar, variant/bad/out/parse/error.txt, records its error.")
+	s.contains(r, "script/twice/variant/bad: lifting stopped at parse, on resolve's path, where the lift failed on the case, and testdata/script/twice.txtar, variant/bad/out/parse/error.txt, records its error.")
 	s.hasSections(twice, map[string]string{
 		"variant/bad/out/parse/error.txt":        "A1: not a number\n",
 		"transform/looped/out/resolve/error.txt": "A1 -> A1: cycle\n",
@@ -639,6 +688,7 @@ func TestTransformStaleInputs(t *testing.T) {
 		"A cell of the variant failed, and the archive's inputs for upper's variant, which a normal run reads, differ from what upper makes now:\ntransform/upper/in/do/fatal is no longer made\nThe module's update, FIXTURE_UPDATE_GOLDEN=1 go test ./..., rewrites them, in the package that owns upper.")
 
 	s.write(twice, settled, "restore the settled archive")
+	s.passes(s.run("b", "tr-b-probe", true))
 	s.edit(twice, "add an empty probe instruction to upper's input by hand", insert("transform/upper/in/do/probe", "", "transform/upper/out/"))
 	s.fails(s.run("b", "tr-b-probe", false), "copy's probe said the case isn't for it, and gave no reason.",
 		"A cell of the variant failed, and the archive's inputs for upper's variant, which a normal run reads, differ from what upper makes now:\ntransform/upper/in/do/probe is no longer made\nThe module's update, FIXTURE_UPDATE_GOLDEN=1 go test ./..., rewrites them, in the package that owns upper.")
@@ -646,6 +696,7 @@ func TestTransformStaleInputs(t *testing.T) {
 	// A frozen cell's own note says the update runs it on what upper
 	// makes.
 	s.write(twice, settled, "restore the settled archive")
+	s.passes(s.run("b", "tr-b", true))
 	s.edit(twice, "mark upper's cell of copy, and edit upper's input by hand", func(a *archive.Archive) {
 		insert("gaps", "transform/upper copy Waits on sheets#9.\n", "out/")(a)
 		set("transform/upper/in/do/out/values.txt", "A1 SEVEN\n")(a)
@@ -864,6 +915,7 @@ func TestTransformFailures(t *testing.T) {
 		"script/nest/transform/poke: Adds do/out/p.txt.\n    poke made an input view no file tree holds: it holds tr/nest, and tr/nest/x below it.\n    Fix its jenny.",
 		"script/probe-panic/transform/poke: Adds do/out/p.txt.\n    poke's probe panicked on the base: probe boom\n    Fix the probe.",
 		"script/probe-none/transform/poke: Adds do/out/p.txt.\n    poke's probe said the base isn't for it, and gave no reason.\n    Fix the probe: when it says no, it says why.",
+		"script/probe-lines/transform/poke: Adds do/out/p.txt.\n    poke's probe said the base isn't for it, and \"the base is\\ntoo small\" can't be held in a declined section: a reason is one line, not empty, with no space at either end\n    Fix the probe.",
 	}
 	s.fails(s.update("poke"), want...)
 	s.fails(s.normal("poke"), append(want, "script/probe-no/transform/poke: poke declines the base: the base is too small")...)
@@ -874,7 +926,7 @@ func TestTransformFailures(t *testing.T) {
 	// failure, in its update and in its normal run, and leaves the owner to
 	// report why.
 	var skipped []string
-	for _, a := range []string{"error", "panic", "same", "flat", "marker", "nest", "probe-panic", "probe-none"} {
+	for _, a := range []string{"error", "panic", "same", "flat", "marker", "nest", "probe-panic", "probe-none", "probe-lines"} {
 		skipped = append(skipped, "script/"+a+"/transform/poke: the transform poke failed on the base, and the package that owns it reports why.")
 	}
 	for _, update := range []bool{true, false} {

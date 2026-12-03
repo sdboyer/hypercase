@@ -21,3 +21,7 @@ A1: B1 is not defined
 error.txt
 -- variant/dangling/out/echo/outcome --
 rejected
+-- transform/looped/declined --
+the base's do/ tree already errs
+-- transform/upper/declined --
+the base's do/ tree has no output

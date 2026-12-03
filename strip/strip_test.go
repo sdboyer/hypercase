@@ -56,7 +56,7 @@ out/A1
 -- transform/in/via/import/sheet/A1 --
 =A1
 -- transform/in/out/evaluate/outcome --
-blocked resolve
+stopped resolve
 `
 
 // trickyUpdateWritten are tricky's update-written sections, listed by
@@ -164,6 +164,44 @@ func TestRecognition(t *testing.T) {
 	}
 	if err := stripped(before, without(before, loose), trickyUpdateWritten); err == nil {
 		t.Errorf("a strip that matches /out/ anywhere in a name passes the comparison, removing %q", loose)
+	}
+}
+
+// TestDeclined: a transform's declined section is update-written, so
+// strip removes it with no selection and with its transform's, and leaves
+// it for a column's.
+func TestDeclined(t *testing.T) {
+	t.Parallel()
+	const data = `A1 refers to B1048576, on the sheet's last row.
+-- in/sheet/A1 --
+=B1048576
+-- out/evaluate/outcome --
+rejected
+-- transform/looped/declined --
+the base states dangling, which looped neither gives nor keeps
+-- transform/renamed/declined --
+A1: B1048576 is on the last row, so it can't move down
+`
+	for _, tt := range []struct {
+		sel  Selection
+		want []string
+	}{
+		{Selection{}, []string{"out/evaluate/outcome", "transform/looped/declined", "transform/renamed/declined"}},
+		{Selection{Transform: "looped"}, []string{"transform/looped/declined"}},
+		{Selection{Column: "evaluate"}, []string{"out/evaluate/outcome"}},
+	} {
+		root := corpusRoot(t, map[string]string{"sheet/last-row-ref.txtar": data})
+		p := filepath.Join(root, "testdata", "sheet", "last-row-ref.txtar")
+		r, err := Archive(root, p, tt.sel)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(r.Removed, tt.want) {
+			t.Errorf("Archive with %+v removed %q, not %q", tt.sel, r.Removed, tt.want)
+		}
+		if err := stripped(archive.Parse([]byte(data)), read(t, p), tt.want); err != nil {
+			t.Errorf("Archive with %+v: %v", tt.sel, err)
+		}
 	}
 }
 

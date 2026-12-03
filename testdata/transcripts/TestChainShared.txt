@@ -236,21 +236,21 @@ $ go test ./b  # chain-b
         evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
         out/evaluate/outcome differs (-golden +got):
         - accepted
-        + blocked import
+        + stopped import
         Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with evaluate: a normal run reads import's outcome and product from the archive. Run it, fix what it reports, and read the diff before committing.
-        out/evaluate/inputs is recorded, and the cell is blocked: the lift import, on evaluate's path, has no committed outcome, out/import/outcome, which a normal run reads.
+        out/evaluate/inputs is recorded, and lifting stopped at import, on evaluate's path, where the lift has no committed outcome, out/import/outcome, which a normal run reads.
         Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with evaluate: a normal run reads import's outcome and product from the archive. Delete nothing by hand before it has run.
-        out/evaluate/values.txt is recorded, and the cell is blocked: the lift import, on evaluate's path, has no committed outcome, out/import/outcome, which a normal run reads.
+        out/evaluate/values.txt is recorded, and lifting stopped at import, on evaluate's path, where the lift has no committed outcome, out/import/outcome, which a normal run reads.
         Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with evaluate: a normal run reads import's outcome and product from the archive. Delete nothing by hand before it has run.
     export/prices: One export of prices: import makes a script whose quote/ tree list shows.
         list: Lists the files of the script's input view, with their bytes.
         out/list/outcome differs (-golden +got):
         - accepted
-        + blocked import
+        + stopped import
         Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's outcome and product from the archive. Run it, fix what it reports, and read the diff before committing.
-        out/list/files.txt is recorded, and the cell is blocked: the lift import, on list's path, has no committed outcome, out/import/outcome, which a normal run reads.
+        out/list/files.txt is recorded, and lifting stopped at import, on list's path, where the lift has no committed outcome, out/import/outcome, which a normal run reads.
         Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's outcome and product from the archive. Delete nothing by hand before it has run.
-        out/list/inputs is recorded, and the cell is blocked: the lift import, on list's path, has no committed outcome, out/import/outcome, which a normal run reads.
+        out/list/inputs is recorded, and lifting stopped at import, on list's path, where the lift has no committed outcome, out/import/outcome, which a normal run reads.
         Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's outcome and product from the archive. Delete nothing by hand before it has run.
     what ran, in order:
         parse ran on prices

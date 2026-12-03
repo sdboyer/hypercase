@@ -30,7 +30,7 @@ func endStateColumns() []view.Column {
 }
 
 // endStateCells are one cell of each outcome a column's cells take: each
-// state, rejected with no code, one and two, blocked by a lift on a path
+// state, rejected with no code, one and two, stopped at a lift on a path
 // and by one on none, and accepted and rejected twice over.
 var endStateCells = []view.Cell{
 	{State: archive.Accepted},
@@ -39,8 +39,8 @@ var endStateCells = []view.Cell{
 	{State: archive.Rejected, Codes: []string{"S1"}},
 	{State: archive.Rejected, Codes: []string{"S1", "S2"}},
 	{State: archive.Rejected, Codes: []string{}},
-	{State: archive.Blocked, Codes: []string{}, Detail: "p"},
-	{State: archive.Blocked, Codes: []string{}, Detail: "z"},
+	{State: archive.Stopped, Codes: []string{}, Detail: "p"},
+	{State: archive.Stopped, Codes: []string{}, Detail: "z"},
 	{State: archive.Skipped, Codes: []string{}, Detail: "no formulas"},
 	{State: archive.Panicked, Codes: []string{}},
 	{State: Unknown, Codes: []string{}},
@@ -50,21 +50,21 @@ var endStateCells = []view.Cell{
 // project supplies codes or not, and each subset of endStateCells, every
 // cell reaches exactly one end state, which counts exactly the cells that
 // reach it, and no two end states are one; the states come in the order
-// accepted, rejected, blocked, skipped, panicked, unknown; every state the
+// accepted, rejected, stopped, skipped, panicked, unknown; every state the
 // column's declaration predicts is listed, reached or not, on the basis
 // the declaration gives it; and every state a cell reaches that it
 // doesn't is unpredicted, or, for a column no registry alone declares,
 // reached.
 func TestEndStatesGenerated(t *testing.T) {
 	t.Parallel()
-	order := []string{archive.Accepted, archive.Rejected, archive.Blocked, archive.Skipped, archive.Panicked, Unknown}
+	order := []string{archive.Accepted, archive.Rejected, archive.Stopped, archive.Skipped, archive.Panicked, Unknown}
 	key := func(es view.EndState) string {
 		return fmt.Sprintf("%s %q %s %v", es.State, es.Codes, es.Lift, es.NoCode)
 	}
 	reaches := func(es view.EndState, cell view.Cell) bool {
 		return es.State == cell.State &&
 			(cell.State != archive.Rejected || strings.Join(es.Codes, " ") == strings.Join(cell.Codes, " ")) &&
-			(cell.State != archive.Blocked || es.Lift == cell.Detail)
+			(cell.State != archive.Stopped || es.Lift == cell.Detail)
 	}
 	for _, c := range endStateColumns() {
 		declared := c.Kind != "" && !c.Conflict
@@ -86,7 +86,7 @@ func TestEndStatesGenerated(t *testing.T) {
 				m[key(view.EndState{State: archive.Rejected, NoCode: codes})] = view.Possible
 			}
 			for _, l := range onPaths {
-				m[key(view.EndState{State: archive.Blocked, Lift: l})] = view.Possible
+				m[key(view.EndState{State: archive.Stopped, Lift: l})] = view.Possible
 			}
 			if c.Kind == view.Suite {
 				m[key(view.EndState{State: archive.Skipped})] = view.Unrecorded
@@ -101,7 +101,7 @@ func TestEndStatesGenerated(t *testing.T) {
 				return view.Reached
 			case es.State == archive.Rejected && declaresError && codes:
 				return view.Reached // a set of codes, which no registry lists
-			case es.State == archive.Blocked && c.Paths == nil:
+			case es.State == archive.Stopped && c.Paths == nil:
 				return view.Reached // no paths recorded, before format 7
 			}
 			return view.Unpredicted

@@ -11,11 +11,13 @@ import (
 )
 
 // The sections of a variant below its name, beside in/ and out/: about
-// describes a hand-written variant, and delete lists the base's paths a
-// variant removes.
+// describes a hand-written variant, delete lists the base's paths a
+// variant removes, and declined says why a transform declines the base,
+// where it makes no variant of it.
 const (
-	About  = "about"
-	Delete = "delete"
+	About    = "about"
+	Delete   = "delete"
+	Declined = "declined"
 )
 
 // A VariantCase is a case an archive holds beside its base: a hand-written
@@ -32,8 +34,9 @@ type VariantCase struct {
 	// that lists no path. A VariantCase made otherwise has none.
 	emptyDelete bool
 	// Inputs records that the archive holds the variant's in/ or delete. A
-	// transform's variant without them is one its transform no longer
-	// makes, whose outputs are left.
+	// transform's variant without them is one its transform doesn't make:
+	// the archive holds its declined section, which records why, or the
+	// outputs it left, or both.
 	Inputs bool
 	// About, Properties and Gaps are a hand-written variant's own. A
 	// transform's variant has none of them.
@@ -205,6 +208,20 @@ func (b Base) VariantSections(kind, name string, view map[string][]byte) []Secti
 	return ss
 }
 
+// CheckDeclined reports what makes a reason one that a transform's
+// declined section can't hold as its one line: a reason is one line, not
+// empty, with no space at either end, as an outcome's detail is, and is
+// held as written, so no line shaped like a section marker.
+func CheckDeclined(reason string) error {
+	if CheckDetail(reason) != nil {
+		return fmt.Errorf("%q can't be held in a declined section: a reason is one line, not empty, with no space at either end", reason)
+	}
+	if err := Holds([]byte(reason + "\n")); err != nil {
+		return fmt.Errorf("%q can't be held in a declined section: %v", reason, err)
+	}
+	return nil
+}
+
 // checkVariant reports the problems of one section of a variant: rest is
 // its name below variant/<name>/ or transform/<name>/.
 func checkVariant(s Section, kind, name, rest string) []Problem {
@@ -223,6 +240,8 @@ func checkVariant(s Section, kind, name, rest string) []Problem {
 		return checkVia(s.Name, below)
 	case rest == Delete:
 		return nil // checked against the base, with the variant's in/
+	case kind == Transform && rest == Declined:
+		return nil // compared with what the transform says, as an outcome is
 	case kind == Variant && rest == About:
 		return nil
 	case kind == Variant && rest == Properties:
@@ -235,10 +254,10 @@ func checkVariant(s Section, kind, name, rest string) []Problem {
 		return []Problem{{Section: s.Name, Msg: fmt.Sprintf("%s is one section, with nothing below it", top)}}
 	case kind == Variant:
 		return []Problem{{Section: s.Name, Msg: fmt.Sprintf("%s is not one of a hand-written variant's sections: about, in, delete, properties, gaps, via and out", top)}}
-	case top == Delete:
-		return []Problem{{Section: s.Name, Msg: "delete is one section, with nothing below it"}}
+	case top == Delete || top == Declined:
+		return []Problem{{Section: s.Name, Msg: fmt.Sprintf("%s is one section, with nothing below it", top)}}
 	}
-	return []Problem{{Section: s.Name, Msg: fmt.Sprintf("%s is not one of a transform's sections: in, delete, via and out, none of them hand-written", top)}}
+	return []Problem{{Section: s.Name, Msg: fmt.Sprintf("%s is not one of a transform's sections: in, delete, declined, via and out, none of them hand-written", top)}}
 }
 
 // checkVariants reports the problems of the variants as wholes: a

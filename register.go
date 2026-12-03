@@ -117,11 +117,11 @@ func Own(columns ...any) Option {
 // Use is the option that registers lifts, [decl.Lift] values, whose
 // products the package's columns read, and whose columns another package
 // owns. The package computes their products, and neither writes nor judges
-// their sections. A failing lift still blocks the package's cells past it,
-// and what it writes to stderr is dropped. A bytes lift's product is the
-// exception in a normal run: the package's cells past it read the product
-// and the outcome the archive commits, as every package's do, and the
-// lift doesn't run.
+// their sections. Lifting still stops at a failing lift, before the
+// package's cells past it, and what the lift writes to stderr is dropped.
+// A bytes lift's product is the exception in a normal run: the package's
+// cells past it read the product and the outcome the archive commits, as
+// every package's do, and the lift doesn't run.
 func Use(lifts ...any) Option {
 	return Option{apply: func(r *registrations) {
 		for _, item := range lifts {

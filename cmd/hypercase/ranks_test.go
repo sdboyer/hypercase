@@ -185,7 +185,7 @@ func productRegistry() registry.Registry {
 			ProductFiles: []registry.Output{{Pattern: "sheet/*", Description: "One file per cell, as a sheet's in/sheet/ holds them.", Inputs: registry.InputsFunc}},
 		}},
 		Suites: []registry.Suite{{Name: "calc", Description: "Runs calc.", Consumes: sheet.GoType, Corpora: []string{"csv", "sheet"},
-			Paths: []registry.Path{{Corpus: "csv", Lifts: []string{"import"}}, {Corpus: "sheet"}}}},
+			Paths: []registry.Path{{Corpus: "csv", Lifts: []string{"import"}}, {Corpus: "sheet"}}, Probe: new(false)}},
 	}
 }
 
@@ -252,9 +252,9 @@ func TestProducts(t *testing.T) {
 		{
 			name: "the outcome and the product, ranked once",
 			a:    accepted("4") + "-- out/calc/outcome --\naccepted\n-- out/calc/stdout.txt --\n4\n",
-			b: head + "-- out/calc/outcome --\nblocked import\n" +
+			b: head + "-- out/calc/outcome --\nstopped import\n" +
 				"-- out/import/error.txt --\nline 1: no\n-- out/import/outcome --\nrejected C101\n",
-			want: "outcome changed\n  csv/x calc: accepted -> blocked import\n    stdout.txt removed\n" +
+			want: "outcome changed\n  csv/x calc: accepted -> stopped import\n    stdout.txt removed\n" +
 				"  csv/x import: accepted -> rejected C101\n    error.txt added\n    via/import/sheet/A1 removed\n",
 		},
 		{

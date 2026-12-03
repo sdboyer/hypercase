@@ -87,27 +87,27 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # chain-b
     export/prices: One export of prices: import makes a script whose quote/ tree list shows.
         evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
-        out/evaluate/inputs is recorded, and the cell is blocked: the lift import, on evaluate's path, failed on the case.
+        out/evaluate/inputs is recorded, and lifting stopped at import, on evaluate's path, where the lift failed on the case.
         If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/evaluate/values.txt is recorded, and the cell is blocked: the lift import, on evaluate's path, failed on the case.
+        out/evaluate/values.txt is recorded, and lifting stopped at import, on evaluate's path, where the lift failed on the case.
         If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     export/prices: One export of prices: import makes a script whose quote/ tree list shows.
         list: Lists the files of the script's input view, with their bytes.
-        out/list/files.txt is recorded, and the cell is blocked: the lift import, on list's path, failed on the case.
+        out/list/files.txt is recorded, and lifting stopped at import, on list's path, where the lift failed on the case.
         If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/list/inputs is recorded, and the cell is blocked: the lift import, on list's path, failed on the case.
+        out/list/inputs is recorded, and lifting stopped at import, on list's path, where the lift failed on the case.
         If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     export/prices/transform/louder: Uppercases every file under import/out/evaluate/out/.
         evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
-        transform/louder/out/evaluate/inputs is recorded, and the cell is blocked: the lift import, on evaluate's path, failed on the case.
+        transform/louder/out/evaluate/inputs is recorded, and lifting stopped at import, on evaluate's path, where the lift failed on the case.
         If the cell should run, fix the lift or louder's jenny, which makes the variant. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        transform/louder/out/evaluate/values.txt is recorded, and the cell is blocked: the lift import, on evaluate's path, failed on the case.
+        transform/louder/out/evaluate/values.txt is recorded, and lifting stopped at import, on evaluate's path, where the lift failed on the case.
         If the cell should run, fix the lift or louder's jenny, which makes the variant. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     export/prices/transform/louder: Uppercases every file under import/out/evaluate/out/.
         list: Lists the files of the script's input view, with their bytes.
-        transform/louder/out/list/files.txt is recorded, and the cell is blocked: the lift import, on list's path, failed on the case.
+        transform/louder/out/list/files.txt is recorded, and lifting stopped at import, on list's path, where the lift failed on the case.
         If the cell should run, fix the lift or louder's jenny, which makes the variant. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        transform/louder/out/list/inputs is recorded, and the cell is blocked: the lift import, on list's path, failed on the case.
+        transform/louder/out/list/inputs is recorded, and lifting stopped at import, on list's path, where the lift failed on the case.
         If the cell should run, fix the lift or louder's jenny, which makes the variant. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     what ran, in order:
         import ran
@@ -127,25 +127,25 @@ $ go test ./b  # chain-b
     export/prices: One export of prices: import makes a script whose quote/ tree list shows.
         evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
         out/evaluate/outcome differs (-golden +got):
-        - blocked import
+        - stopped import
         + accepted
         Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with evaluate: a normal run reads import's outcome and product from the archive. Run it, fix what it reports, and read the diff before committing.
     export/prices: One export of prices: import makes a script whose quote/ tree list shows.
         list: Lists the files of the script's input view, with their bytes.
         out/list/outcome differs (-golden +got):
-        - blocked import
+        - stopped import
         + accepted
         Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's outcome and product from the archive. Run it, fix what it reports, and read the diff before committing.
     export/prices/transform/louder: Uppercases every file under import/out/evaluate/out/.
         evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
         transform/louder/out/evaluate/outcome differs (-golden +got):
-        - blocked import
+        - stopped import
         + accepted
         Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with evaluate: a normal run reads import's outcome and product from the archive. Run it, fix what it reports, and read the diff before committing.
     export/prices/transform/louder: Uppercases every file under import/out/evaluate/out/.
         list: Lists the files of the script's input view, with their bytes.
         transform/louder/out/list/outcome differs (-golden +got):
-        - blocked import
+        - stopped import
         + accepted
         Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's outcome and product from the archive. Run it, fix what it reports, and read the diff before committing.
     what ran, in order:
@@ -171,10 +171,10 @@ FAIL
 $ edit testdata/export/prices.txtar  # projectRender no longer panics, and the cells' orphans are deleted by hand
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-a-render
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    export/prices: parse is blocked: the lift import failed on the case, and testdata/export/prices.txtar, out/import/error.txt, records its error.
-    export/prices: resolve is blocked: the lift import failed on the case, and testdata/export/prices.txtar, out/import/error.txt, records its error.
-    export/prices/transform/louder: parse is blocked: the lift import failed on the case, and testdata/export/prices.txtar, transform/louder/out/import/error.txt, records its error.
-    export/prices/transform/louder: resolve is blocked: the lift import failed on the case, and testdata/export/prices.txtar, transform/louder/out/import/error.txt, records its error.
+    export/prices: lifting stopped at import, on parse's path, where the lift failed on the case, and testdata/export/prices.txtar, out/import/error.txt, records its error.
+    export/prices: lifting stopped at import, on resolve's path, where the lift failed on the case, and testdata/export/prices.txtar, out/import/error.txt, records its error.
+    export/prices/transform/louder: lifting stopped at import, on parse's path, where the lift failed on the case, and testdata/export/prices.txtar, transform/louder/out/import/error.txt, records its error.
+    export/prices/transform/louder: lifting stopped at import, on resolve's path, where the lift failed on the case, and testdata/export/prices.txtar, transform/louder/out/import/error.txt, records its error.
     what ran, in order:
         import ran
         import ran
@@ -191,10 +191,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-a-render
     --- PASS: TestCorpus/script
 PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # chain-b
-    export/prices: evaluate is blocked: the lift import failed on the case, and testdata/export/prices.txtar, out/import/error.txt, records its error.
-    export/prices: list is blocked: the lift import failed on the case, and testdata/export/prices.txtar, out/import/error.txt, records its error.
-    export/prices/transform/louder: evaluate is blocked: the lift import failed on the case, and testdata/export/prices.txtar, transform/louder/out/import/error.txt, records its error.
-    export/prices/transform/louder: list is blocked: the lift import failed on the case, and testdata/export/prices.txtar, transform/louder/out/import/error.txt, records its error.
+    export/prices: lifting stopped at import, on evaluate's path, where the lift failed on the case, and testdata/export/prices.txtar, out/import/error.txt, records its error.
+    export/prices: lifting stopped at import, on list's path, where the lift failed on the case, and testdata/export/prices.txtar, out/import/error.txt, records its error.
+    export/prices/transform/louder: lifting stopped at import, on evaluate's path, where the lift failed on the case, and testdata/export/prices.txtar, transform/louder/out/import/error.txt, records its error.
+    export/prices/transform/louder: lifting stopped at import, on list's path, where the lift failed on the case, and testdata/export/prices.txtar, transform/louder/out/import/error.txt, records its error.
     what ran, in order:
         import ran
         import ran
@@ -209,10 +209,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # chain-b
     --- PASS: TestCorpus/script
 PASS
 $ go test  # chain-a-render
-    export/prices: parse is blocked: testdata/export/prices.txtar, out/import/outcome, records the lift import's outcome as "rejected".
-    export/prices: resolve is blocked: testdata/export/prices.txtar, out/import/outcome, records the lift import's outcome as "rejected".
-    export/prices/transform/louder: parse is blocked: testdata/export/prices.txtar, transform/louder/out/import/outcome, records the lift import's outcome as "rejected".
-    export/prices/transform/louder: resolve is blocked: testdata/export/prices.txtar, transform/louder/out/import/outcome, records the lift import's outcome as "rejected".
+    export/prices: lifting stopped at import, on parse's path, where testdata/export/prices.txtar, out/import/outcome, records the lift's outcome as "rejected".
+    export/prices: lifting stopped at import, on resolve's path, where testdata/export/prices.txtar, out/import/outcome, records the lift's outcome as "rejected".
+    export/prices/transform/louder: lifting stopped at import, on parse's path, where testdata/export/prices.txtar, transform/louder/out/import/outcome, records the lift's outcome as "rejected".
+    export/prices/transform/louder: lifting stopped at import, on resolve's path, where testdata/export/prices.txtar, transform/louder/out/import/outcome, records the lift's outcome as "rejected".
     what ran, in order:
         import ran
         import ran
@@ -229,10 +229,10 @@ $ go test  # chain-a-render
     --- PASS: TestCorpus/script
 PASS
 $ go test ./b  # chain-b
-    export/prices: evaluate is blocked: testdata/export/prices.txtar, out/import/outcome, records the lift import's outcome as "rejected".
-    export/prices: list is blocked: testdata/export/prices.txtar, out/import/outcome, records the lift import's outcome as "rejected".
-    export/prices/transform/louder: evaluate is blocked: testdata/export/prices.txtar, transform/louder/out/import/outcome, records the lift import's outcome as "rejected".
-    export/prices/transform/louder: list is blocked: testdata/export/prices.txtar, transform/louder/out/import/outcome, records the lift import's outcome as "rejected".
+    export/prices: lifting stopped at import, on evaluate's path, where testdata/export/prices.txtar, out/import/outcome, records the lift's outcome as "rejected".
+    export/prices: lifting stopped at import, on list's path, where testdata/export/prices.txtar, out/import/outcome, records the lift's outcome as "rejected".
+    export/prices/transform/louder: lifting stopped at import, on evaluate's path, where testdata/export/prices.txtar, transform/louder/out/import/outcome, records the lift's outcome as "rejected".
+    export/prices/transform/louder: lifting stopped at import, on list's path, where testdata/export/prices.txtar, transform/louder/out/import/outcome, records the lift's outcome as "rejected".
 --- PASS: TestCorpus
     --- PASS: TestCorpus/export
         --- PASS: TestCorpus/export/prices

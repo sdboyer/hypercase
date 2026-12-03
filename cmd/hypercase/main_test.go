@@ -95,7 +95,7 @@ func mapped(data string) string {
 			switch file {
 			case archive.OutcomeFile:
 				o, err := archive.ParseOutcome(s.Data)
-				c.ran = err == nil && o.State != archive.Skipped && o.State != archive.Blocked
+				c.ran = err == nil && o.State != archive.Skipped && o.State != archive.Stopped
 			case revmap.Name:
 				c.has = true
 			default:
@@ -120,8 +120,8 @@ func moduleRegistry() registry.Registry {
 		IssueLinks: []registry.IssueLink{{Pattern: `sheets#(\d+)`, URL: sheetsLink}},
 		Properties: []registry.Property{{Name: "circular", Description: "A loop."}},
 		Suites: []registry.Suite{
-			{Name: "calc", Description: "Runs calc.", Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}},
-			{Name: "evaluate", Description: "Evaluates.", Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}},
+			{Name: "calc", Description: "Runs calc.", Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)},
+			{Name: "evaluate", Description: "Evaluates.", Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)},
 		},
 	}
 }

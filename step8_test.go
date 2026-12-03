@@ -341,7 +341,7 @@ func TestFrozenOutcomeStaleInputs(t *testing.T) {
 	s.done()
 }
 
-// TestFrozenRanNothing: a skipped or blocked cell that a gaps line marks,
+// TestFrozenRanNothing: a skipped or stopped cell that a gaps line marks,
 // with committed files, is frozen like any other: an update leaves its
 // outcome as committed, though the cell now runs nothing.
 func TestFrozenRanNothing(t *testing.T) {
@@ -363,22 +363,22 @@ func TestFrozenRanNothing(t *testing.T) {
 		s.lacks(r, "out/echo/outcome differs")
 		s.done()
 	})
-	t.Run("blocked", func(t *testing.T) {
+	t.Run("stopped", func(t *testing.T) {
 		t.Parallel()
 		s := newSandbox(t, "transforms")
 		s.remove("testdata/script/errs.txtar", "leave twice, whose cases the lifts run on as they should")
 		s.remove("testdata/script/garbled.txtar", "leave twice, whose cases the lifts run on as they should")
 		s.passes(s.update("tr-ladder-eval"))
-		s.edit(twice, "mark looped's blocked cell, and record another outcome for it", func(a *archive.Archive) {
+		s.edit(twice, "mark looped's stopped cell, and record another outcome for it", func(a *archive.Archive) {
 			insert("gaps", "transform/looped evaluate Waits on sheets#9.\n", "out/")(a)
 			set("transform/looped/out/evaluate/outcome", "accepted\n")(a)
 		})
 		before := s.read(twice)
-		blocked := "gaps, line 1, marks the cell, and the cell is blocked: the lift resolve, on evaluate's path, failed on the case, so the cell runs nothing."
-		s.fails(s.update("tr-ladder-eval"), blocked)
+		stopped := "gaps, line 1, marks the cell, and lifting stopped at resolve, on evaluate's path, where the lift failed on the case, so the cell runs nothing."
+		s.fails(s.update("tr-ladder-eval"), stopped)
 		s.same(twice, before)
 		r := s.normal("tr-ladder-eval")
-		s.fails(r, blocked)
+		s.fails(r, stopped)
 		s.lacks(r, "transform/looped/out/evaluate/outcome differs")
 		s.done()
 	})
@@ -398,7 +398,7 @@ func TestOutcomeClash(t *testing.T) {
 
 // TestVariantOutcomes: a variant's cells have outcomes too, under its
 // prefix. A transform's variant the transform declines has no cells, so
-// no outcome.
+// no outcome: the archive holds its declined section alone.
 func TestVariantOutcomes(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "transforms")
@@ -408,39 +408,40 @@ func TestVariantOutcomes(t *testing.T) {
 		"transform/looped/out/echo/outcome": "rejected\n",
 		"transform/upper/out/echo/outcome":  "accepted\n",
 	})
-	s.hasSections("testdata/script/errs.txtar", map[string]string{"transform/upper/out/echo/outcome": "rejected\n"}, "transform/looped/")
+	s.hasSections("testdata/script/errs.txtar", map[string]string{"transform/upper/out/echo/outcome": "rejected\n", "transform/looped/declined": "the base's do/ tree already errs\n"}, "transform/looped/")
 	s.done()
 }
 
-// TestBlockedTransformVariant: a blocked cell of a transform's variant
+// TestStoppedTransformVariant: a stopped cell of a transform's variant
 // says to fix the lift or the transform's jenny, which makes the
 // variant's inputs, where a case's says to fix the case.
-func TestBlockedTransformVariant(t *testing.T) {
+func TestStoppedTransformVariant(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "transforms")
 	s.remove("testdata/script/errs.txtar", "leave twice, whose cases the lifts run on as they should")
 	s.remove("testdata/script/garbled.txtar", "leave twice, whose cases the lifts run on as they should")
 	s.passes(s.update("tr-ladder-eval"))
-	s.hasSections(twice, map[string]string{"transform/looped/out/evaluate/outcome": "blocked resolve\n"})
-	s.edit(twice, "mark looped's blocked cell, and record a file for it", func(a *archive.Archive) {
+	s.hasSections(twice, map[string]string{"transform/looped/out/evaluate/outcome": "stopped resolve\n"})
+	s.edit(twice, "mark looped's stopped cell, and record a file for it", func(a *archive.Archive) {
 		insert("gaps", "transform/looped evaluate Waits on sheets#9.\n", "out/")(a)
 		insert("transform/looped/out/evaluate/a.txt", "a\n", "transform/looped/out/evaluate/outcome")(a)
 	})
 	r := s.normal("tr-ladder-eval")
 	s.fails(r,
-		"gaps, line 1, marks the cell, and the cell is blocked: the lift resolve, on evaluate's path, failed on the case, so the cell runs nothing.\n    Remove the line, or fix the lift or looped's jenny, which makes the variant.",
-		"transform/looped/out/evaluate/a.txt is recorded, and the cell is blocked: the lift resolve, on evaluate's path, failed on the case.\n    If the cell should run, fix the lift or looped's jenny, which makes the variant. If not, delete the section by hand;")
+		"gaps, line 1, marks the cell, and lifting stopped at resolve, on evaluate's path, where the lift failed on the case, so the cell runs nothing.\n    Remove the line, or fix the lift or looped's jenny, which makes the variant.",
+		"transform/looped/out/evaluate/a.txt is recorded, and lifting stopped at resolve, on evaluate's path, where the lift failed on the case.\n    If the cell should run, fix the lift or looped's jenny, which makes the variant. If not, delete the section by hand;")
 	s.lacks(r, "fix the lift or the case", "out of their place")
 	s.done()
 }
 
-// TestBlockedStaleTransformVariant: a normal run reads a transform's
+// TestStoppedStaleTransformVariant: a normal run reads a transform's
 // variant's committed inputs, and an update what the transform makes. When
-// they differ, a cell the committed inputs block may be one the update
-// runs: the normal run stages the variant as the update does, and when the
-// update runs the cell, says so, of its outcome and its files (#44). Here
-// upper's committed inputs hold a resolve/error that upper doesn't make.
-func TestBlockedStaleTransformVariant(t *testing.T) {
+// they differ, a cell before which lifting stops on the committed inputs
+// may be one the update runs: the normal run stages the variant as the
+// update does, and when the update runs the cell, says so, of its outcome
+// and its files (#44). Here upper's committed inputs hold a resolve/error
+// that upper doesn't make.
+func TestStoppedStaleTransformVariant(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "transforms")
 	s.remove("testdata/script/errs.txtar", "leave twice, whose cases the lifts run on as they should")
@@ -453,15 +454,15 @@ func TestBlockedStaleTransformVariant(t *testing.T) {
 	r := s.normal("tr-ladder-eval")
 	s.fails(r,
 		"upper's variant of the base differs from its committed inputs:\ntransform/upper/in/resolve/error is no longer made",
-		"transform/upper/out/evaluate/outcome differs (-golden +got):\n- accepted\n+ blocked resolve\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: "+why+". What it writes for the cell, if anything, is its run's.",
-		"transform/upper/out/evaluate/values.txt is recorded, and the cell is blocked: the lift resolve, on evaluate's path, failed on the case.\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: "+why+". Delete nothing by hand before it has run.")
+		"transform/upper/out/evaluate/outcome differs (-golden +got):\n- accepted\n+ stopped resolve\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: "+why+". What it writes for the cell, if anything, is its run's.",
+		"transform/upper/out/evaluate/values.txt is recorded, and lifting stopped at resolve, on evaluate's path, where the lift failed on the case.\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: "+why+". Delete nothing by hand before it has run.")
 	s.lacks(r, "delete the section by hand")
 	s.passes(s.update("tr-ladder-eval"))
 	s.same(twice, clean)
 	s.done()
 }
 
-// TestOrphanStaleTransformVariant: as TestBlockedStaleTransformVariant,
+// TestOrphanStaleTransformVariant: as TestStoppedStaleTransformVariant,
 // for a cell that runs on the committed inputs, and no longer produces a
 // file it commits, which its run on what the transform makes, in the
 // update, still writes. Here a stale delete hides the evaluate/out/
@@ -513,7 +514,7 @@ func TestOrphanSameViewTransformVariant(t *testing.T) {
 	s.done()
 }
 
-// TestSkippedStaleTransformVariant: as TestBlockedStaleTransformVariant,
+// TestSkippedStaleTransformVariant: as TestStoppedStaleTransformVariant,
 // for a cell whose probe says no on the committed inputs, where the
 // update's probe reads what the transform makes. Here upper's committed
 // inputs hold an evaluate/probe that upper doesn't make, so the normal
@@ -609,8 +610,20 @@ func TestChecks(t *testing.T) {
 	s.same("testdata/checks/cells.txt", findings)
 	s.remove("testdata/script/broken.txtar", "remove the broken archive")
 
+	// A declined section beside the variant's inputs records no decline:
+	// the checks read the variant's cells as committed, and the owner's
+	// run fails on the section.
+	settled := s.read(twice)
+	s.edit(twice, "write a declined section beside looped's inputs", insert("transform/looped/declined", "x\n", "transform/looped/out/"))
+	r = s.normal("tr-checks")
+	s.fails(r, "transform/looped/declined is written, and looped doesn't decline the base: it makes its variant.")
+	s.lacks(r, "the corpus check cells's findings, differs")
+	s.same("testdata/checks/cells.txt", findings)
+	s.write(twice, settled, "remove the section")
+
 	// So does a transform's variant whose properties can't be known: one
-	// no corpus type lists, or one its transform declines.
+	// no corpus type lists, or one its transform declines for the
+	// properties the base states, where the archive records no decline.
 	before := s.read(twice)
 	s.edit(twice, "leave the cells of a transform no corpus type lists", insert("transform/gone/out/echo/outcome", "accepted\n", "transform/looped/"))
 	gone := "can't read its cells: testdata/script/twice.txtar holds transform/gone, and no corpus type of testdata/script/ lists a transform named gone\n    Fix what the message names. No check runs, and an update writes no findings."
@@ -620,10 +633,30 @@ func TestChecks(t *testing.T) {
 	}
 	s.write(twice, before, "remove the transform's cells")
 	s.edit(twice, "state a property each transform declines", insert("properties", "malformed\n", "out/"))
-	declined := "can't read its cells: testdata/script/twice.txtar holds transform/looped, and looped declines the base: the base states malformed, which looped neither gives nor keeps\n    Fix what the message names. No check runs, and an update writes no findings."
-	for _, update := range []bool{false, true} {
-		s.fails(s.run(".", "tr-checks", update), "the corpus check alters "+declined, "the corpus check cells "+declined, "the corpus check unsorted "+declined)
-		s.same("testdata/checks/cells.txt", findings)
+	declined := "can't read its cells: testdata/script/twice.txtar holds transform/looped, and looped declines the base: the base states malformed, which looped neither gives nor keeps. The archive doesn't record the decline: the update of the package that owns looped records it\n    Fix what the message names. No check runs, and an update writes no findings."
+	s.fails(s.normal("tr-checks"), "the corpus check alters "+declined, "the corpus check cells "+declined, "the corpus check unsorted "+declined)
+	s.same("testdata/checks/cells.txt", findings)
+	// A declined section beside the variant's inputs records no decline
+	// either, and the failure says so.
+	unrecorded := s.read(twice)
+	s.edit(twice, "write a declined section beside looped's inputs", insert("transform/looped/declined", "the base states malformed, which looped neither gives nor keeps\n", "transform/looped/out/"))
+	beside := "can't read its cells: testdata/script/twice.txtar holds transform/looped, and looped declines the base: the base states malformed, which looped neither gives nor keeps. The archive's declined section sits beside the variant's inputs, so it records no decline: the update of the package that owns looped records it\n    Fix what the message names. No check runs, and an update writes no findings."
+	s.fails(s.normal("tr-checks"), "the corpus check alters "+beside, "the corpus check cells "+beside, "the corpus check unsorted "+beside)
+	s.same("testdata/checks/cells.txt", findings)
+	s.write(twice, unrecorded, "remove the section")
+	// The update records each decline, so the checks read the cells, and
+	// a variant whose decline the archive records has none: its cells'
+	// sections are orphans, which the run fails on until a person deletes
+	// them.
+	r = s.update("tr-checks")
+	s.fails(r, "transform/looped/out/echo/outcome is recorded, and looped declines the base: the base states malformed, which looped neither gives nor keeps")
+	s.lacks(r, "can't read its cells")
+	s.hasSections(twice, map[string]string{
+		"transform/looped/declined": "the base states malformed, which looped neither gives nor keeps\n",
+		"transform/upper/declined":  "the base states malformed, which upper neither gives nor keeps\n",
+	})
+	if cells := string(s.read("testdata/checks/cells.txt")); strings.Contains(cells, "script/twice/transform/") || !strings.Contains(cells, "script/twice echo:") {
+		t.Errorf("the cells check should list twice's base cell, and none of its declined variants:\n%s", cells)
 	}
 	s.done()
 }

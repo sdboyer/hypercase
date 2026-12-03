@@ -50,7 +50,7 @@ circular
 -- variant/cycle/in/sheet/B1 --
 =A1
 -- variant/cycle/out/evaluate/outcome --
-blocked resolve
+stopped resolve
 -- variant/cycle/out/resolve/error.txt --
 A1 -> B1 -> A1: cycle
 -- variant/cycle/out/resolve/outcome --
@@ -58,7 +58,7 @@ rejected
 -- transform/looped/in/sheet/A1 --
 =A1
 -- transform/looped/out/evaluate/outcome --
-blocked resolve
+stopped resolve
 -- transform/looped/out/resolve/error.txt --
 A1 -> A1: cycle
 -- transform/looped/out/resolve/outcome --

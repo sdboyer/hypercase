@@ -1,13 +1,13 @@
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty/transform/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: evaluate is blocked: the lift resolve failed on the case, and testdata/export/looped.txtar, out/resolve/error.txt, records its error.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift failed on the case, and testdata/export/looped.txtar, out/resolve/error.txt, records its error.
     export/looped/transform/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/transform/louder: louder declines the base: the export makes no output of evaluate
-    export/prices/variant/unclosed: evaluate is blocked: the lift import failed on the case, and testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records its error.
-    export/prices/variant/unclosed: list is blocked: the lift import failed on the case, and testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records its error.
-    export/prices/variant/unclosed: parse is blocked: the lift import failed on the case, and testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records its error.
-    export/prices/variant/unclosed: resolve is blocked: the lift import failed on the case, and testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records its error.
+    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift failed on the case, and testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records its error.
+    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift failed on the case, and testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records its error.
+    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift failed on the case, and testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records its error.
+    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift failed on the case, and testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records its error.
     what ran, in order:
         import ran
         parse ran on empty
@@ -154,7 +154,7 @@ unterminated
 -- variant/unclosed/in/import/error --
 line 1: unclosed quote
 -- variant/unclosed/out/evaluate/outcome --
-blocked import
+stopped import
 -- variant/unclosed/out/import/error.txt --
 import: line 1: unclosed quote
 -- variant/unclosed/out/import/inputs --
@@ -162,11 +162,11 @@ error.txt
 -- variant/unclosed/out/import/outcome --
 rejected
 -- variant/unclosed/out/list/outcome --
-blocked import
+stopped import
 -- variant/unclosed/out/parse/outcome --
-blocked import
+stopped import
 -- variant/unclosed/out/resolve/outcome --
-blocked import
+stopped import
 -- variant/doubled/about --
 The prices doubled. The rest of the export is the base's.
 -- variant/doubled/in/import/out/evaluate/out/values.txt --
@@ -303,6 +303,8 @@ accepted
 -- out/resolve/inputs --
 -- out/resolve/outcome --
 accepted
+-- transform/louder/declined --
+the export makes no output of evaluate
 $ cat testdata/export/empty.txtar
 import makes no file of this export, so its product is empty, and list reads an empty view.
 -- in/import/note --
@@ -325,9 +327,11 @@ accepted
 -- out/resolve/inputs --
 -- out/resolve/outcome --
 accepted
+-- transform/louder/declined --
+the export makes no output of evaluate
 $ cat testdata/hypercase.json
 {
-  "format": 9,
+  "format": 10,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -553,6 +557,7 @@ $ cat testdata/hypercase.json
           ]
         }
       ],
+      "probe": true,
       "outputs": [
         {
           "pattern": "?.txt",
@@ -613,6 +618,7 @@ $ cat testdata/hypercase.json
           "lifts": []
         }
       ],
+      "probe": false,
       "outputs": [
         {
           "pattern": "files.txt",
@@ -628,13 +634,13 @@ $ cat testdata/hypercase.json
 }
 $ go test  # chain
     export/empty/transform/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: evaluate is blocked: the lift resolve failed on the case, and testdata/export/looped.txtar, out/resolve/error.txt, records its error.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift failed on the case, and testdata/export/looped.txtar, out/resolve/error.txt, records its error.
     export/looped/transform/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/transform/louder: louder declines the base: the export makes no output of evaluate
-    export/prices/variant/unclosed: evaluate is blocked: testdata/export/prices.txtar, variant/unclosed/out/import/outcome, records the lift import's outcome as "rejected".
-    export/prices/variant/unclosed: list is blocked: testdata/export/prices.txtar, variant/unclosed/out/import/outcome, records the lift import's outcome as "rejected".
-    export/prices/variant/unclosed: parse is blocked: testdata/export/prices.txtar, variant/unclosed/out/import/outcome, records the lift import's outcome as "rejected".
-    export/prices/variant/unclosed: resolve is blocked: testdata/export/prices.txtar, variant/unclosed/out/import/outcome, records the lift import's outcome as "rejected".
+    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/outcome, records the lift's outcome as "rejected".
+    export/prices/variant/unclosed: lifting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/outcome, records the lift's outcome as "rejected".
+    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/outcome, records the lift's outcome as "rejected".
+    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/outcome, records the lift's outcome as "rejected".
     what ran, in order:
         parse ran on empty
         resolve ran on empty

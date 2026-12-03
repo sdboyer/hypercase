@@ -654,7 +654,7 @@ const errorFile = "error.txt"
 // panicked, by any cell; rejected, where it declares error.txt, since a
 // cell that errs with none declared fails, and no update writes it, and
 // with each set of codes some cell reaches, since no registry lists the
-// codes; blocked by each lift on its paths; and, for a suite, skipped,
+// codes; stopped at each lift on its paths; and, for a suite, skipped,
 // whose probe no registry records. A state a cell reaches that the
 // registry says none can is unpredicted. A column that no registry
 // declares, or that two claim, predicts nothing, and each state a cell of
@@ -714,8 +714,8 @@ func endStates(c *view.Column, cells []view.Cell, codes bool) []view.EndState {
 			}
 		}
 		for _, l := range lifts {
-			add(view.EndState{State: archive.Blocked, Lift: l, Basis: view.Possible}, func(cell view.Cell) bool {
-				return cell.State == archive.Blocked && cell.Detail == l
+			add(view.EndState{State: archive.Stopped, Lift: l, Basis: view.Possible}, func(cell view.Cell) bool {
+				return cell.State == archive.Stopped && cell.Detail == l
 			})
 		}
 		if c.Kind == view.Suite {
@@ -737,7 +737,7 @@ func endStates(c *view.Column, cells []view.Cell, codes bool) []view.EndState {
 		switch cell.State {
 		case archive.Rejected:
 			l.set = strings.Join(cell.Codes, " ")
-		case archive.Blocked:
+		case archive.Stopped:
 			l.lift = cell.Detail
 		}
 		if !slices.Contains(rest, l) {
@@ -754,19 +754,19 @@ func endStates(c *view.Column, cells []view.Cell, codes bool) []view.EndState {
 		}
 		switch {
 		case !declared, l.state == Unknown:
-		case l.state == archive.Blocked && c.Paths == nil:
+		case l.state == archive.Stopped && c.Paths == nil:
 			// Before registry format 7, no column has paths, so the lifts
 			// that can block it are known only by the cells they block.
 		default:
 			es.Basis = view.Unpredicted
 		}
 		add(es, func(cell view.Cell) bool {
-			return cell.State == l.state && strings.Join(cell.Codes, " ") == l.set && (l.state != archive.Blocked || cell.Detail == l.lift)
+			return cell.State == l.state && strings.Join(cell.Codes, " ") == l.set && (l.state != archive.Stopped || cell.Detail == l.lift)
 		})
 	}
-	// Each state's place: accepted, rejected, blocked, skipped, panicked,
+	// Each state's place: accepted, rejected, stopped, skipped, panicked,
 	// then the unknown state of cells before outcome files.
-	order := []string{archive.Accepted, archive.Rejected, archive.Blocked, archive.Skipped, archive.Panicked, Unknown}
+	order := []string{archive.Accepted, archive.Rejected, archive.Stopped, archive.Skipped, archive.Panicked, Unknown}
 	slices.SortStableFunc(out, func(a, b view.EndState) int {
 		return cmp.Compare(slices.Index(order, a.State), slices.Index(order, b.State))
 	})

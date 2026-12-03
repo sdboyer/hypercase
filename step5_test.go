@@ -87,6 +87,23 @@ func TestProbes(t *testing.T) {
 	s.done()
 }
 
+// TestProbeRegistry: the registry records whether each suite has a probe,
+// so dropping a suite's probe changes what the package registers.
+func TestProbeRegistry(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "probes")
+	if !bytes.Contains(s.read("testdata/hypercase.json"), []byte("\n      \"probe\": true,\n")) {
+		t.Error("the registry of a suite with a probe should record probe true")
+	}
+	s.fails(s.normal("probe-none", "-test.run=TestCorpus/script/yes$/"), "testdata/hypercase.json differs from what the package registers (-committed +registered):", `-       "probe": true,`, `+       "probe": false,`)
+	s.passes(s.update("probe-none", "-test.run=TestCorpus/script/yes$/"))
+	if !bytes.Contains(s.read("testdata/hypercase.json"), []byte("\n      \"probe\": false,\n")) {
+		t.Error("the update should record probe false for a suite without a probe")
+	}
+	s.passes(s.normal("probe-none", "-test.run=TestCorpus/script/yes$/"))
+	s.done()
+}
+
 // TestProbeSkipsTheCheck: without the probe, the case the probe skipped
 // fails as a cell that didn't err.
 func TestProbeSkipsTheCheck(t *testing.T) {

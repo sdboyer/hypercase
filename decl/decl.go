@@ -129,7 +129,8 @@ type Type[T ~struct{ fs.FS }] struct {
 // change, such as a cycle added, that makes a useful case from most bases
 // of its corpus type. An update writes the variant's inputs, under
 // transform/<Name>/ in the base's archive, and each column's cells run on
-// it.
+// it. Where the transform declines the base, the update writes why
+// instead, as transform/<Name>/declined.
 type Transform[T ~struct{ fs.FS }] struct {
 	// Name names the transform, and its variant's sections,
 	// transform/<Name>/. Names are unique per corpus type.
@@ -145,9 +146,11 @@ type Transform[T ~struct{ fs.FS }] struct {
 	// is declined, with that as the reason.
 	Keeps []Property
 	// Probe decides from the base's input view alone whether the transform
-	// makes a variant of it. When it says no, it gives the reason. A
-	// transform with no probe makes a variant of every base it doesn't
-	// decline for its properties.
+	// makes a variant of it. When it says no, it gives the reason: one
+	// line, not empty, with no space at either end, and not shaped like an
+	// archive's section marker, such as "-- x --". A transform with no
+	// probe makes a variant of every base it doesn't decline for its
+	// properties.
 	Probe func(base T) (why string, ok bool)
 	// Jenny makes the variant's input view from the base's: the files it
 	// generates are the variant's whole input view, by their paths in it,

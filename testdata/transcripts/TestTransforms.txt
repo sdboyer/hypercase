@@ -73,6 +73,8 @@ values.txt
 rejected
 -- out/echo/values.txt --
 partial
+-- transform/looped/declined --
+the base's do/ tree already errs
 -- transform/upper/in/do/out/values.txt --
 PARTIAL
 -- transform/upper/out/echo/error.txt --
@@ -98,9 +100,13 @@ values.txt
 accepted
 -- out/echo/values.txt --
 x
+-- transform/looped/declined --
+the base states malformed, which looped neither gives nor keeps
+-- transform/upper/declined --
+the base states malformed, which upper neither gives nor keeps
 $ cat testdata/hypercase.json
 {
-  "format": 9,
+  "format": 10,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -166,6 +172,7 @@ $ cat testdata/hypercase.json
           "lifts": []
         }
       ],
+      "probe": false,
       "outputs": [
         {
           "pattern": "?.txt",

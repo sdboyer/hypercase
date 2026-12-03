@@ -109,8 +109,8 @@ that the implementation needs one.
 - A lift can fail, so it is a Kleisli arrow `A → E + B` for the error monad
   `E + –`.
 - Lifts compose by Kleisli composition.
-- A blocked cell is what that composition does with a failure: the error
-  propagates, and nothing downstream runs.
+- A stopped cell is what that composition does with a failure: the error
+  propagates, lifting stops, and nothing downstream runs.
 
 **Exactly one path.** From each root type there is exactly one path to each
 type a suite consumes. In the free category on the lift graph, every

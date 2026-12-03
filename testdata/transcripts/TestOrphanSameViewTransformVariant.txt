@@ -3,7 +3,7 @@ $ rm testdata/script/garbled.txtar  # leave twice, whose cases the lifts run on 
 $ edit testdata/script/twice.txtar  # evaluate writes a file
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-ladder-eval
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    script/twice/transform/looped: evaluate is blocked: the lift resolve failed on the case, and testdata/script/twice.txtar, transform/looped/out/resolve/error.txt, records its error.
+    script/twice/transform/looped: lifting stopped at resolve, on evaluate's path, where the lift failed on the case, and testdata/script/twice.txtar, transform/looped/out/resolve/error.txt, records its error.
     what ran, in order:
         parse ran on twice
         resolve ran on twice
@@ -32,7 +32,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-ladder-eval
 PASS
 $ edit testdata/script/twice.txtar  # upper's committed inputs delete a path the base lacks, and evaluate's cell of upper's variant commits a stray file
 $ go test  # tr-ladder-eval
-    script/twice/transform/looped: evaluate is blocked: the lift resolve failed on the case, and testdata/script/twice.txtar, transform/looped/out/resolve/error.txt, records its error.
+    script/twice/transform/looped: lifting stopped at resolve, on evaluate's path, where the lift failed on the case, and testdata/script/twice.txtar, transform/looped/out/resolve/error.txt, records its error.
     script/twice/transform/upper: Uppercases every file under do/out/.
         upper's variant of the base differs from its committed inputs:
         transform/upper/delete is no longer made
@@ -70,7 +70,7 @@ FAIL
 [exit 1]
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-ladder-eval
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    script/twice/transform/looped: evaluate is blocked: the lift resolve failed on the case, and testdata/script/twice.txtar, transform/looped/out/resolve/error.txt, records its error.
+    script/twice/transform/looped: lifting stopped at resolve, on evaluate's path, where the lift failed on the case, and testdata/script/twice.txtar, transform/looped/out/resolve/error.txt, records its error.
     script/twice/transform/upper: Uppercases every file under do/out/.
         evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
         transform/upper/out/evaluate/stray.txt is an output the run no longer produces.

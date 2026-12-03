@@ -13,7 +13,7 @@ import (
 )
 
 // tempPrefix starts the name of every temp file a write creates. A temp file
-// sits beside the file it replaces, and its name never ends in .txtar, so no
+// sits beside the file it writes, and its name never ends in .txtar, so no
 // run reads one as an archive.
 const tempPrefix = ".hypercase-tmp-"
 
@@ -72,11 +72,24 @@ func WriteFile(name string, data []byte) (err error) {
 // compares each section with what it meant to write, so no section is ever
 // written in a form that reads back differently.
 func Write(name string, a *Archive) error {
-	data := a.Format()
-	if err := readsBack(a, data); err != nil {
+	data, err := a.ReadBack()
+	if err != nil {
 		return fmt.Errorf("%s: %w", name, err)
 	}
 	return WriteFile(name, data)
+}
+
+// ReadBack formats the archive, reads the bytes back, and compares the
+// comment and each section, its name and its data, with what it meant to
+// write. It returns the bytes when every part reads back as meant, and
+// otherwise why not, naming the first section that doesn't. It is the
+// check every write makes before it writes.
+func (a *Archive) ReadBack() ([]byte, error) {
+	data := a.Format()
+	if err := readsBack(a, data); err != nil {
+		return nil, err
+	}
+	return data, nil
 }
 
 func readsBack(a *Archive, data []byte) error {

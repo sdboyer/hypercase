@@ -171,9 +171,10 @@ func TestFormats(t *testing.T) {
 
 // history reads the files of one of hypercase's own commits that
 // testdata/history holds: the sheets toy's registries and archives, and
-// its go.mod, as the commit has them. 20e9646 is main before the format
-// that added outcome files, at format 4, and b7e82fe the merge that added
-// them, at format 5.
+// its go.mod, as the commit has them, but that each outcome of a cell
+// before which lifting stopped says stopped, the state's word now.
+// 20e9646 is main before the format that added outcome files, at format
+// 4, and b7e82fe the merge that added them, at format 5.
 func history(t *testing.T, commit string) map[string]string {
 	t.Helper()
 	fsys := os.DirFS(filepath.Join("testdata", "history", commit))
@@ -245,7 +246,7 @@ func TestOutcomeBoundary(t *testing.T) {
 	const divide = "walkthrough/sheets/step06/testdata/sheet/divide.txtar"
 	a, b := history(t, "20e9646"), history(t, "b7e82fe")
 	a[blank] = strings.Replace(a[blank], "-- out/calc/error.txt --\nA1: not a number", "-- out/calc/error.txt --\nA1 is not a number", 1)
-	a[blank] = strings.Replace(a[blank], "-- out/parse/error.txt --", "-- out/format/outcome --\nblocked parse\n-- out/parse/error.txt --", 1)
+	a[blank] = strings.Replace(a[blank], "-- out/parse/error.txt --", "-- out/format/outcome --\nstopped parse\n-- out/parse/error.txt --", 1)
 	a[divide] += "-- out/format/outcome --\nfine\n"
 	delete(a, "walkthrough/sheets/step06/testdata/sheet/notes.txtar")
 	delete(b, "walkthrough/sheets/step06/testdata/sheet/stray.txtar")
@@ -258,10 +259,10 @@ func TestOutcomeBoundary(t *testing.T) {
 		"    " + divide + ", out/format/outcome: the section is an outcome file, and registry format 4 predates outcome files, so the report leaves it out.\n"
 	want := problems + "appeared\n" +
 		"  sheet/notes calc: rejected\n    error.txt added\n" +
-		"  sheet/notes evaluate: blocked parse\n" +
-		"  sheet/notes format: blocked parse\n" +
+		"  sheet/notes evaluate: stopped parse\n" +
+		"  sheet/notes format: stopped parse\n" +
 		"  sheet/notes parse: rejected\n    error.txt added\n" +
-		"  sheet/notes resolve: blocked parse\n" +
+		"  sheet/notes resolve: stopped parse\n" +
 		"disappeared\n" +
 		"  sheet/stray calc: unknown\n    error.txt removed\n" +
 		"  sheet/stray evaluate: unknown\n" +
@@ -281,10 +282,10 @@ func TestOutcomeBoundary(t *testing.T) {
 		"  sheet/stray resolve: unknown\n" +
 		"disappeared\n" +
 		"  sheet/notes calc: rejected\n    error.txt removed\n" +
-		"  sheet/notes evaluate: blocked parse\n" +
-		"  sheet/notes format: blocked parse\n" +
+		"  sheet/notes evaluate: stopped parse\n" +
+		"  sheet/notes format: stopped parse\n" +
 		"  sheet/notes parse: rejected\n    error.txt removed\n" +
-		"  sheet/notes resolve: blocked parse\n" +
+		"  sheet/notes resolve: stopped parse\n" +
 		"bytes changed\n  sheet/blank calc: rejected -> unknown\n    error.txt changed\n"
 	if backward != want {
 		t.Errorf("from format 5 to 4, the report is:\n%s\nwant:\n%s", backward, want)
@@ -346,4 +347,44 @@ func TestPreOutcomeTransforms(t *testing.T) {
 	}
 	holds(t, "the problems at format 4", section(t, page, `<section id="problems">`, "</section>"),
 		"<li><code>"+root+"/testdata/sheet/blank.txtar, transform/gone/</code>: no corpus type of testdata/sheet/ lists the transform gone, so the report can&#39;t say what its variant states.</li>")
+}
+
+// TestDeclinedSection: from registry.DeclinedFormat on, a transform's
+// declined section says the transform makes no variant of the base, so
+// the report places it in no case, shows no row for the variant, and
+// finds no problem, unless no corpus type lists the transform. At a
+// revision whose registries predate it, the section is a problem, and
+// left out.
+func TestDeclinedSection(t *testing.T) {
+	t.Parallel()
+	reg := moduleRegistry()
+	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "example.com/m.Sheet", Transforms: []registry.Transform{
+		{Name: "looped", Description: "Makes the first cell refer to itself.", Gives: []string{"circular"}, Probe: true, Owned: true},
+	}}}
+	at := func(archives map[string]string) map[string]string {
+		files := module(archives)
+		files["testdata/hypercase.json"] = string(reg.Marshal())
+		return files
+	}
+	arch := map[string]string{"x": "A case.\n-- out/calc/outcome --\naccepted\n-- transform/looped/declined --\nthe base's first cell already refers to itself\n"}
+	older := at(arch)
+	older["testdata/hypercase.json"] = registryAt(reg, registry.InputsFormat)
+	gone := map[string]string{"x": "A case.\n-- out/calc/outcome --\naccepted\n-- transform/gone/declined --\nthe base is too small\n"}
+	g := gittest.New(t)
+	c := revisions(t, g, older, at(arch), at(gone))
+	want := "problems\n  at " + c[0] + "\n" +
+		"    testdata/sheet/x.txtar, transform/looped/declined: the section says why a transform declines the base, and registry format 8 predates declined sections, so the report leaves it out.\n"
+	if got := ok(t, g, "", "report", "-text", c[0], c[1]); got != want {
+		t.Errorf("from format %d to %d, the report is:\n%s\nwant:\n%s", registry.InputsFormat, registry.Format, got, want)
+	}
+	page := ok(t, g, "", "report", c[0], c[1])
+	lacks(t, "the matrix", section(t, page, `<section class="matrix" id="corpus-sheet">`, "</section>"), "transform/looped")
+	if got := ok(t, g, "", "report", "-text", c[1], c[1]); got != "" {
+		t.Errorf("at format %d alone, the report is:\n%s\nwant nothing", registry.Format, got)
+	}
+	want = "problems\n  at " + c[2] + "\n" +
+		"    testdata/sheet/x.txtar, transform/gone/: no corpus type of testdata/sheet/ lists the transform gone, and the archive records that it declines the base.\n"
+	if got := ok(t, g, "", "report", "-text", c[1], c[2]); got != want {
+		t.Errorf("with a declined section of a transform no corpus type lists, the report is:\n%s\nwant:\n%s", got, want)
+	}
 }

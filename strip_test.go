@@ -595,11 +595,11 @@ func TestStripFaultingLift(t *testing.T) {
 	s.fails(rs[0], "import's jenny failed on the case, with an error that is no rejection:\n  import: the generator's error\n",
 		"The cell of the lift import, on parse's path, has a problem, which that cell reports, in the package that owns it.")
 	s.fails(rs[1], "The cell of the lift import, on evaluate's path, has a problem", "The cell of the lift import, on list's path, has a problem")
-	s.fails(s.normal("strip-a"), "out/parse/outcome differs (-golden +got):\n- accepted\n+ blocked import\n")
+	s.fails(s.normal("strip-a"), "out/parse/outcome differs (-golden +got):\n- accepted\n+ stopped import\n")
 	s.fails(s.run("b", "strip-b", false),
-		"out/evaluate/outcome differs (-golden +got):\n- accepted\n+ blocked import\n",
-		"out/list/outcome differs (-golden +got):\n- accepted\n+ blocked import\n",
-		"the lift import, on list's path, has no committed outcome, out/import/outcome, which a normal run reads.")
+		"out/evaluate/outcome differs (-golden +got):\n- accepted\n+ stopped import\n",
+		"out/list/outcome differs (-golden +got):\n- accepted\n+ stopped import\n",
+		"lifting stopped at import, on list's path, where the lift has no committed outcome, out/import/outcome, which a normal run reads.")
 	s.done()
 }
 

@@ -51,7 +51,7 @@ func TestFateWords(t *testing.T) {
 			}
 		}
 	}
-	for _, f := range []updateFate{{skip: "x", fault: "y"}, {fault: "y", skip: "x", panicked: true}, {block: &blockage{}, skip: "x"}} {
+	for _, f := range []updateFate{{skip: "x", fault: "y"}, {fault: "y", skip: "x", panicked: true}, {stop: &stoppage{}, skip: "x"}} {
 		if w, refused := words(f); !refused {
 			t.Errorf("%+v is worded %q, and is no one kind's", f, w)
 		}
