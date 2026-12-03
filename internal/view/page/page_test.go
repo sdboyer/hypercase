@@ -329,11 +329,12 @@ func (hangLexer) AnalyseText(string) float32                       { return 0 }
 
 var _ = lexers.Register(hangLexer{})
 
-// A stuckLexer's iterator waits on release in its first call, and then
-// gives three tokens and ends, counting its calls.
+// A stuckLexer's iterator, in its first call, closes entered and waits on
+// release; it gives a token from each of its first four calls and then
+// ends, counting its calls.
 type stuckLexer struct {
-	release chan struct{}
-	calls   *atomic.Int32
+	entered, release chan struct{}
+	calls            *atomic.Int32
 }
 
 func (stuckLexer) Config() *chroma.Config { return &chroma.Config{Name: "stuck"} }
@@ -341,6 +342,7 @@ func (l stuckLexer) Tokenise(*chroma.TokeniseOptions, string) (chroma.Iterator, 
 	return func() chroma.Token {
 		switch n := l.calls.Add(1); {
 		case n == 1:
+			close(l.entered)
 			<-l.release
 		case n > 4:
 			return chroma.EOF
@@ -401,34 +403,58 @@ func TestHighlightBound(t *testing.T) {
 }
 
 // TestHighlightStops: past the bound, a lexer's iterator is called no
-// more once it gives its next token, so what is rendered is the tokens it
-// gave until then. The lexer's first call, where its goroutine makes it
-// within the bound, waits until the bound has passed, and the lexer would
-// give four tokens in all.
+// more once it gives its next token, so what is rendered is the token it
+// gives then. The bound passes while the lexer's first call waits, and
+// the lexer would give four tokens in all.
 func TestHighlightStops(t *testing.T) {
-	l := stuckLexer{release: make(chan struct{}), calls: new(atomic.Int32)}
+	l := stuckLexer{entered: make(chan struct{}), release: make(chan struct{}), calls: new(atomic.Int32)}
+	late := make(chan time.Time)
+	go func() { <-l.entered; close(late) }()
 	rendered := make(chan []chroma.Token)
-	_, err := run(l, "a", 20*time.Millisecond, func(toks []chroma.Token) (string, error) {
+	_, err := run(l, "a", late, func(toks []chroma.Token) (string, error) {
 		rendered <- toks
 		return "", nil
 	})
-	if err == nil || err.Error() != "highlighting with chroma's stuck lexer took longer than 20ms" {
-		t.Errorf("run: %v, want that highlighting took longer than 20ms", err)
+	if !errors.Is(err, errLate) {
+		t.Errorf("run: %v, want errLate", err)
 	}
 	close(l.release)
 	toks := <-rendered
-	if n := l.calls.Load(); n > 1 || len(toks) != int(n) {
-		t.Errorf("the lexer's iterator was called %d times, and %d tokens were rendered; want at most one call, giving each token rendered", n, len(toks))
+	if n := l.calls.Load(); n != 1 || len(toks) != 1 {
+		t.Errorf("the lexer's iterator was called %d times, and %d tokens were rendered; want 1 and 1", n, len(toks))
 	}
 }
 
-// TestHighlightPlainUnbounded: a file chroma has no lexer for is plain
-// text, which no lexer reads, so no bound applies to it and it is never
-// marked as plain for a lexer's failing.
+// TestHighlightPlainUnbounded: a file of chroma's plaintext lexer, or one
+// chroma has no lexer for, is plain text, which no lexer reads, so no
+// bound applies to it and it is never marked as plain for a lexer's
+// failing.
 func TestHighlightPlainUnbounded(t *testing.T) {
-	for _, name := range []string{"in/sheet/A1", "in/a.hcnolexer"} {
+	for _, name := range []string{"in/sheet/A1", "in/a.hcnolexer", "out/calc/stdout.txt"} {
 		if f := highlight(name, "a\rb\n", 0); f.Plain != "" || !plainText(f.HTML, "a␍b\n") {
 			t.Errorf("%s: %+v, want plain text, and no reason", name, f)
+		}
+	}
+}
+
+// A plainLexer is chroma's plaintext lexer under an extension of its own,
+// so a file of it is read by the lexer, as any other lexer's is.
+type plainLexer struct{ chroma.Lexer }
+
+func (plainLexer) Config() *chroma.Config {
+	return &chroma.Config{Name: "plain", Filenames: []string{"*.hcplain"}}
+}
+
+var _ = lexers.Register(plainLexer{lexers.Get("plaintext")})
+
+// TestHighlightPlainAsLexed: a plain-text file, which no lexer reads, has
+// the HTML chroma's plaintext lexer would give it, with CRLFs, CRs, NULs,
+// a long line, no last line feed, and no text.
+func TestHighlightPlainAsLexed(t *testing.T) {
+	for _, data := range []string{"a\r\nb\n", "a\rb\x00c\n", strings.Repeat("x", 9000) + "\ny\n", "no line feed", "\n\n", ""} {
+		plain, lexed := Highlight("in/a.txt", data), Highlight("in/a.hcplain", data)
+		if lexed.Plain != "" || plain.HTML != lexed.HTML {
+			t.Errorf("%.20q: plain %q, lexed %+v, want the same HTML", data, plain.HTML, lexed)
 		}
 	}
 }

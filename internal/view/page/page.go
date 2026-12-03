@@ -11,6 +11,7 @@ package page
 import (
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html"
 	"io"
@@ -156,14 +157,16 @@ type File struct {
 	// Plain is why the file shows as plain text though chroma has a lexer
 	// for its name: the lexer erred, gave tokens that don't hold the file's
 	// text, or panicked or took longer than Bound highlighting it. It is ""
-	// for a file its lexer highlights, and for one chroma has no lexer for,
-	// which no lexer reads.
+	// for a file its lexer highlights, and for a plain-text file: one of
+	// chroma's plaintext lexer, such as a .txt file, or one chroma has no
+	// lexer for, which no lexer reads.
 	Plain string `json:"plain,omitempty"`
 }
 
 // Highlight returns a file's HTML, highlighted by chroma's lexer for the
-// extension of the file's name, or as plain text where chroma has none or
-// the name has no extension, with its lines numbered as an inputs file's
+// extension of the file's name, or as plain text, with no bound, where
+// that lexer is chroma's plaintext lexer, chroma has none, or the name has
+// no extension, with its lines numbered as an inputs file's
 // ranges count them: a line ends at a line feed, or at the end of a file
 // with none. A carriage return shows as ␍ and a NUL as ␀, each in a span
 // of class ControlClass, apart from those glyphs in the file, since a
@@ -227,25 +230,33 @@ func highlight(name, data string, bound time.Duration) File {
 	if lexer == plaintext {
 		return File{HTML: plain()}
 	}
-	h, err := run(lexer, text, bound, render)
+	timer := time.NewTimer(bound)
+	defer timer.Stop()
+	h, err := run(lexer, text, timer.C, render)
+	if errors.Is(err, errLate) {
+		err = fmt.Errorf("highlighting with chroma's %s lexer took longer than %v", lexer.Config().Name, bound)
+	}
 	if err != nil {
 		return File{HTML: plain(), Plain: err.Error()}
 	}
 	return File{HTML: h}
 }
 
+// errLate is run's error where late comes before render's HTML.
+var errLate = errors.New("late")
+
 // plaintext is the lexer for a file chroma has no other lexer for.
 var plaintext = lexers.Get("plaintext")
 
 // run returns what render makes of a lexer's tokens of a text, or why
-// there is none: the lexer erred, render failed on its tokens, or the two
-// panicked or took longer than bound. They run on a goroutine of their
-// own, which a lexer that takes longer is left on: its iterator gives no
-// more tokens, so the goroutine ends at the lexer's next token. A lexer
-// that never returns from one call, as one that loops within a token or
-// within its Tokenise does, keeps the goroutine, and whatever work it
-// does, until the command exits.
-func run(lexer chroma.Lexer, text string, bound time.Duration, render func([]chroma.Token) (string, error)) (string, error) {
+// there is none: the lexer erred, render failed on its tokens, the two
+// panicked, or late gave a value first, for which the error is errLate.
+// They run on a goroutine of their own, which a lexer still running is
+// left on: its iterator gives no more tokens, so the goroutine ends at
+// the lexer's next token. A lexer that never returns from one call, as
+// one that loops within a token or within its Tokenise does, keeps the
+// goroutine, and whatever work it does, until the command exits.
+func run(lexer chroma.Lexer, text string, late <-chan time.Time, render func([]chroma.Token) (string, error)) (string, error) {
 	// The lexer's name is read only for why there is no HTML, as reading a
 	// lexer's configuration is what choosing one does for each lexer.
 	name := func() string { return lexer.Config().Name }
@@ -272,14 +283,12 @@ func run(lexer chroma.Lexer, text string, bound time.Duration, render func([]chr
 		}
 		done <- result{h, err}
 	}()
-	timer := time.NewTimer(bound)
-	defer timer.Stop()
 	select {
 	case r := <-done:
 		return r.html, r.err
-	case <-timer.C:
+	case <-late:
 		stop.Store(true)
-		return "", fmt.Errorf("highlighting with chroma's %s lexer took longer than %v", name(), bound)
+		return "", errLate
 	}
 }
 
