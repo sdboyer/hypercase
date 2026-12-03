@@ -7413,7 +7413,8 @@
             "name": "import",
             "variants": [
               "import"
-            ]
+            ],
+            "expands": []
           }
         ]
       },
@@ -7424,13 +7425,15 @@
             "name": "calc",
             "variants": [
               "calc"
-            ]
+            ],
+            "expands": []
           },
           {
             "name": "parse",
             "variants": [
               "parse"
-            ]
+            ],
+            "expands": []
           }
         ]
       },
@@ -7441,13 +7444,15 @@
             "name": "format",
             "variants": [
               "format"
-            ]
+            ],
+            "expands": []
           },
           {
             "name": "resolve",
             "variants": [
               "resolve"
-            ]
+            ],
+            "expands": []
           }
         ]
       },
@@ -7458,7 +7463,8 @@
             "name": "evaluate",
             "variants": [
               "evaluate"
-            ]
+            ],
+            "expands": []
           }
         ]
       }
@@ -7549,7 +7555,8 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": []
               },
               {
                 "test": "calc",
@@ -7571,7 +7578,8 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": []
               },
               {
                 "test": "parse",
@@ -7593,7 +7601,8 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": []
               },
               {
                 "test": "format",
@@ -7616,7 +7625,8 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": []
               },
               {
                 "test": "resolve",
@@ -7639,7 +7649,8 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": []
               },
               {
                 "test": "evaluate",
@@ -7667,9 +7678,11 @@
                 "frozen": 0,
                 "standing": "stopped",
                 "reason": "resolve",
-                "key": "stopped\u0000resolve\u0000step11/testdata/csv/loop.txtar"
+                "key": "stopped\u0000resolve\u0000step11/testdata/csv/loop.txtar",
+                "expands": []
               }
-            ]
+            ],
+            "expands": []
           },
           {
             "corpus": "csv",
@@ -7707,7 +7720,8 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": []
               },
               {
                 "test": "calc",
@@ -7733,7 +7747,8 @@
                 "frozen": 0,
                 "standing": "stopped",
                 "reason": "import",
-                "key": "stopped\u0000import\u0000step11/testdata/csv/open-quote.txtar"
+                "key": "stopped\u0000import\u0000step11/testdata/csv/open-quote.txtar",
+                "expands": []
               },
               {
                 "test": "parse",
@@ -7759,7 +7774,8 @@
                 "frozen": 0,
                 "standing": "stopped",
                 "reason": "import",
-                "key": "stopped\u0000import\u0000step11/testdata/csv/open-quote.txtar"
+                "key": "stopped\u0000import\u0000step11/testdata/csv/open-quote.txtar",
+                "expands": []
               },
               {
                 "test": "format",
@@ -7786,7 +7802,8 @@
                 "frozen": 0,
                 "standing": "stopped",
                 "reason": "import",
-                "key": "stopped\u0000import\u0000step11/testdata/csv/open-quote.txtar"
+                "key": "stopped\u0000import\u0000step11/testdata/csv/open-quote.txtar",
+                "expands": []
               },
               {
                 "test": "resolve",
@@ -7813,7 +7830,8 @@
                 "frozen": 0,
                 "standing": "stopped",
                 "reason": "import",
-                "key": "stopped\u0000import\u0000step11/testdata/csv/open-quote.txtar"
+                "key": "stopped\u0000import\u0000step11/testdata/csv/open-quote.txtar",
+                "expands": []
               },
               {
                 "test": "evaluate",
@@ -7841,9 +7859,11 @@
                 "frozen": 0,
                 "standing": "stopped",
                 "reason": "import",
-                "key": "stopped\u0000import\u0000step11/testdata/csv/open-quote.txtar"
+                "key": "stopped\u0000import\u0000step11/testdata/csv/open-quote.txtar",
+                "expands": []
               }
-            ]
+            ],
+            "expands": []
           },
           {
             "corpus": "csv",
@@ -7881,7 +7901,8 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": []
               },
               {
                 "test": "calc",
@@ -7907,7 +7928,8 @@
                 "frozen": 0,
                 "standing": "stopped",
                 "reason": "import",
-                "key": "stopped\u0000import\u0000step11/testdata/csv/past-xfd.txtar"
+                "key": "stopped\u0000import\u0000step11/testdata/csv/past-xfd.txtar",
+                "expands": []
               },
               {
                 "test": "parse",
@@ -7933,7 +7955,8 @@
                 "frozen": 0,
                 "standing": "stopped",
                 "reason": "import",
-                "key": "stopped\u0000import\u0000step11/testdata/csv/past-xfd.txtar"
+                "key": "stopped\u0000import\u0000step11/testdata/csv/past-xfd.txtar",
+                "expands": []
               },
               {
                 "test": "format",
@@ -7960,7 +7983,8 @@
                 "frozen": 0,
                 "standing": "stopped",
                 "reason": "import",
-                "key": "stopped\u0000import\u0000step11/testdata/csv/past-xfd.txtar"
+                "key": "stopped\u0000import\u0000step11/testdata/csv/past-xfd.txtar",
+                "expands": []
               },
               {
                 "test": "resolve",
@@ -7987,7 +8011,8 @@
                 "frozen": 0,
                 "standing": "stopped",
                 "reason": "import",
-                "key": "stopped\u0000import\u0000step11/testdata/csv/past-xfd.txtar"
+                "key": "stopped\u0000import\u0000step11/testdata/csv/past-xfd.txtar",
+                "expands": []
               },
               {
                 "test": "evaluate",
@@ -8015,9 +8040,11 @@
                 "frozen": 0,
                 "standing": "stopped",
                 "reason": "import",
-                "key": "stopped\u0000import\u0000step11/testdata/csv/past-xfd.txtar"
+                "key": "stopped\u0000import\u0000step11/testdata/csv/past-xfd.txtar",
+                "expands": []
               }
-            ]
+            ],
+            "expands": []
           },
           {
             "corpus": "csv",
@@ -8055,7 +8082,8 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": []
               },
               {
                 "test": "calc",
@@ -8077,7 +8105,8 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": []
               },
               {
                 "test": "parse",
@@ -8099,7 +8128,8 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": []
               },
               {
                 "test": "format",
@@ -8122,7 +8152,8 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": []
               },
               {
                 "test": "resolve",
@@ -8145,7 +8176,8 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": []
               },
               {
                 "test": "evaluate",
@@ -8169,9 +8201,11 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": []
               }
-            ]
+            ],
+            "expands": []
           },
           {
             "corpus": "csv",
@@ -8209,7 +8243,8 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": []
               },
               {
                 "test": "calc",
@@ -8235,7 +8270,8 @@
                 "frozen": 0,
                 "standing": "stopped",
                 "reason": "import",
-                "key": "stopped\u0000import\u0000step11/testdata/csv/stray-quote.txtar"
+                "key": "stopped\u0000import\u0000step11/testdata/csv/stray-quote.txtar",
+                "expands": []
               },
               {
                 "test": "parse",
@@ -8261,7 +8297,8 @@
                 "frozen": 0,
                 "standing": "stopped",
                 "reason": "import",
-                "key": "stopped\u0000import\u0000step11/testdata/csv/stray-quote.txtar"
+                "key": "stopped\u0000import\u0000step11/testdata/csv/stray-quote.txtar",
+                "expands": []
               },
               {
                 "test": "format",
@@ -8288,7 +8325,8 @@
                 "frozen": 0,
                 "standing": "stopped",
                 "reason": "import",
-                "key": "stopped\u0000import\u0000step11/testdata/csv/stray-quote.txtar"
+                "key": "stopped\u0000import\u0000step11/testdata/csv/stray-quote.txtar",
+                "expands": []
               },
               {
                 "test": "resolve",
@@ -8315,7 +8353,8 @@
                 "frozen": 0,
                 "standing": "stopped",
                 "reason": "import",
-                "key": "stopped\u0000import\u0000step11/testdata/csv/stray-quote.txtar"
+                "key": "stopped\u0000import\u0000step11/testdata/csv/stray-quote.txtar",
+                "expands": []
               },
               {
                 "test": "evaluate",
@@ -8343,9 +8382,11 @@
                 "frozen": 0,
                 "standing": "stopped",
                 "reason": "import",
-                "key": "stopped\u0000import\u0000step11/testdata/csv/stray-quote.txtar"
+                "key": "stopped\u0000import\u0000step11/testdata/csv/stray-quote.txtar",
+                "expands": []
               }
-            ]
+            ],
+            "expands": []
           },
           {
             "corpus": "csv",
@@ -8383,7 +8424,8 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": []
               },
               {
                 "test": "calc",
@@ -8405,7 +8447,8 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": []
               },
               {
                 "test": "parse",
@@ -8427,7 +8470,8 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": []
               },
               {
                 "test": "format",
@@ -8454,7 +8498,8 @@
                 "frozen": 0,
                 "standing": "stopped",
                 "reason": "parse",
-                "key": "stopped\u0000parse\u0000step11/testdata/csv/wrapped.txtar"
+                "key": "stopped\u0000parse\u0000step11/testdata/csv/wrapped.txtar",
+                "expands": []
               },
               {
                 "test": "resolve",
@@ -8481,7 +8526,8 @@
                 "frozen": 0,
                 "standing": "stopped",
                 "reason": "parse",
-                "key": "stopped\u0000parse\u0000step11/testdata/csv/wrapped.txtar"
+                "key": "stopped\u0000parse\u0000step11/testdata/csv/wrapped.txtar",
+                "expands": []
               },
               {
                 "test": "evaluate",
@@ -8509,9 +8555,11 @@
                 "frozen": 0,
                 "standing": "stopped",
                 "reason": "parse",
-                "key": "stopped\u0000parse\u0000step11/testdata/csv/wrapped.txtar"
+                "key": "stopped\u0000parse\u0000step11/testdata/csv/wrapped.txtar",
+                "expands": []
               }
-            ]
+            ],
+            "expands": []
           }
         ]
       },
@@ -8615,7 +8663,10 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "calc",
@@ -8645,7 +8696,10 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "parse",
@@ -8675,7 +8729,10 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "format",
@@ -8711,7 +8768,10 @@
                 "frozen": 0,
                 "standing": "stopped",
                 "reason": "parse",
-                "key": "stopped\u0000parse\u0000step11/testdata/sheet/blank.txtar"
+                "key": "stopped\u0000parse\u0000step11/testdata/sheet/blank.txtar",
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "resolve",
@@ -8747,7 +8807,10 @@
                 "frozen": 0,
                 "standing": "stopped",
                 "reason": "parse",
-                "key": "stopped\u0000parse\u0000step11/testdata/sheet/blank.txtar"
+                "key": "stopped\u0000parse\u0000step11/testdata/sheet/blank.txtar",
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "evaluate",
@@ -8784,8 +8847,14 @@
                 "frozen": 0,
                 "standing": "stopped",
                 "reason": "parse",
-                "key": "stopped\u0000parse\u0000step11/testdata/sheet/blank.txtar"
+                "key": "stopped\u0000parse\u0000step11/testdata/sheet/blank.txtar",
+                "expands": [
+                  "variants"
+                ]
               }
+            ],
+            "expands": [
+              "variants"
             ]
           },
           {
@@ -8857,7 +8926,10 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "calc",
@@ -8887,7 +8959,10 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "parse",
@@ -8917,7 +8992,10 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "format",
@@ -8953,7 +9031,10 @@
                 "frozen": 0,
                 "standing": "stopped",
                 "reason": "parse",
-                "key": "stopped\u0000parse\u0000step11/testdata/sheet/directory.txtar"
+                "key": "stopped\u0000parse\u0000step11/testdata/sheet/directory.txtar",
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "resolve",
@@ -8989,7 +9070,10 @@
                 "frozen": 0,
                 "standing": "stopped",
                 "reason": "parse",
-                "key": "stopped\u0000parse\u0000step11/testdata/sheet/directory.txtar"
+                "key": "stopped\u0000parse\u0000step11/testdata/sheet/directory.txtar",
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "evaluate",
@@ -9026,8 +9110,14 @@
                 "frozen": 0,
                 "standing": "stopped",
                 "reason": "parse",
-                "key": "stopped\u0000parse\u0000step11/testdata/sheet/directory.txtar"
+                "key": "stopped\u0000parse\u0000step11/testdata/sheet/directory.txtar",
+                "expands": [
+                  "variants"
+                ]
               }
+            ],
+            "expands": [
+              "variants"
             ]
           },
           {
@@ -9123,7 +9213,10 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "calc",
@@ -9151,7 +9244,10 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "parse",
@@ -9179,7 +9275,10 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "format",
@@ -9209,7 +9308,10 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "resolve",
@@ -9239,7 +9341,10 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "evaluate",
@@ -9271,8 +9376,14 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               }
+            ],
+            "expands": [
+              "variants"
             ]
           },
           {
@@ -9336,7 +9447,10 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "calc",
@@ -9366,7 +9480,10 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "parse",
@@ -9396,7 +9513,10 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "format",
@@ -9428,7 +9548,10 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "resolve",
@@ -9460,7 +9583,10 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "evaluate",
@@ -9497,8 +9623,14 @@
                 "frozen": 0,
                 "standing": "stopped",
                 "reason": "resolve",
-                "key": "stopped\u0000resolve\u0000step11/testdata/sheet/last-row.txtar"
+                "key": "stopped\u0000resolve\u0000step11/testdata/sheet/last-row.txtar",
+                "expands": [
+                  "variants"
+                ]
               }
+            ],
+            "expands": [
+              "variants"
             ]
           },
           {
@@ -9562,7 +9694,10 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "calc",
@@ -9592,7 +9727,10 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "parse",
@@ -9622,7 +9760,10 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "format",
@@ -9654,7 +9795,10 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "resolve",
@@ -9686,7 +9830,10 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "evaluate",
@@ -9723,8 +9870,14 @@
                 "frozen": 0,
                 "standing": "stopped",
                 "reason": "resolve",
-                "key": "stopped\u0000resolve\u0000step11/testdata/sheet/last-row-ref.txtar"
+                "key": "stopped\u0000resolve\u0000step11/testdata/sheet/last-row-ref.txtar",
+                "expands": [
+                  "variants"
+                ]
               }
+            ],
+            "expands": [
+              "variants"
             ]
           },
           {
@@ -9807,7 +9960,10 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "calc",
@@ -9835,7 +9991,10 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "parse",
@@ -9863,7 +10022,10 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "format",
@@ -9893,7 +10055,10 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "resolve",
@@ -9923,7 +10088,10 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "evaluate",
@@ -9960,8 +10128,14 @@
                 "frozen": 0,
                 "standing": "stopped",
                 "reason": "resolve",
-                "key": "stopped\u0000resolve\u0000step11/testdata/sheet/loop.txtar"
+                "key": "stopped\u0000resolve\u0000step11/testdata/sheet/loop.txtar",
+                "expands": [
+                  "variants"
+                ]
               }
+            ],
+            "expands": [
+              "variants"
             ]
           },
           {
@@ -10029,7 +10203,10 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "calc",
@@ -10058,7 +10235,10 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "parse",
@@ -10087,7 +10267,10 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "format",
@@ -10118,7 +10301,10 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "resolve",
@@ -10149,7 +10335,10 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "evaluate",
@@ -10186,8 +10375,14 @@
                 "frozen": 0,
                 "standing": "stopped",
                 "reason": "resolve",
-                "key": "stopped\u0000resolve\u0000step11/testdata/sheet/missing.txtar"
+                "key": "stopped\u0000resolve\u0000step11/testdata/sheet/missing.txtar",
+                "expands": [
+                  "variants"
+                ]
               }
+            ],
+            "expands": [
+              "variants"
             ]
           },
           {
@@ -10257,7 +10452,10 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "calc",
@@ -10285,7 +10483,10 @@
                 "na": 0,
                 "mark": "frozen",
                 "unmet": 0,
-                "frozen": 2
+                "frozen": 2,
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "parse",
@@ -10313,7 +10514,10 @@
                 "na": 0,
                 "mark": "frozen",
                 "unmet": 0,
-                "frozen": 2
+                "frozen": 2,
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "format",
@@ -10345,7 +10549,10 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "resolve",
@@ -10377,7 +10584,10 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "evaluate",
@@ -10411,8 +10621,14 @@
                 "na": 0,
                 "mark": "",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               }
+            ],
+            "expands": [
+              "variants"
             ]
           },
           {
@@ -10480,7 +10696,10 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "calc",
@@ -10510,7 +10729,10 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "parse",
@@ -10540,7 +10762,10 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "format",
@@ -10576,7 +10801,10 @@
                 "frozen": 0,
                 "standing": "stopped",
                 "reason": "parse",
-                "key": "stopped\u0000parse\u0000step11/testdata/sheet/notes.txtar"
+                "key": "stopped\u0000parse\u0000step11/testdata/sheet/notes.txtar",
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "resolve",
@@ -10612,7 +10840,10 @@
                 "frozen": 0,
                 "standing": "stopped",
                 "reason": "parse",
-                "key": "stopped\u0000parse\u0000step11/testdata/sheet/notes.txtar"
+                "key": "stopped\u0000parse\u0000step11/testdata/sheet/notes.txtar",
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "evaluate",
@@ -10649,8 +10880,14 @@
                 "frozen": 0,
                 "standing": "stopped",
                 "reason": "parse",
-                "key": "stopped\u0000parse\u0000step11/testdata/sheet/notes.txtar"
+                "key": "stopped\u0000parse\u0000step11/testdata/sheet/notes.txtar",
+                "expands": [
+                  "variants"
+                ]
               }
+            ],
+            "expands": [
+              "variants"
             ]
           },
           {
@@ -10718,7 +10955,10 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "calc",
@@ -10748,7 +10988,10 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "parse",
@@ -10778,7 +11021,10 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "format",
@@ -10814,7 +11060,10 @@
                 "frozen": 0,
                 "standing": "stopped",
                 "reason": "parse",
-                "key": "stopped\u0000parse\u0000step11/testdata/sheet/notes-directory.txtar"
+                "key": "stopped\u0000parse\u0000step11/testdata/sheet/notes-directory.txtar",
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "resolve",
@@ -10850,7 +11099,10 @@
                 "frozen": 0,
                 "standing": "stopped",
                 "reason": "parse",
-                "key": "stopped\u0000parse\u0000step11/testdata/sheet/notes-directory.txtar"
+                "key": "stopped\u0000parse\u0000step11/testdata/sheet/notes-directory.txtar",
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "evaluate",
@@ -10887,8 +11139,14 @@
                 "frozen": 0,
                 "standing": "stopped",
                 "reason": "parse",
-                "key": "stopped\u0000parse\u0000step11/testdata/sheet/notes-directory.txtar"
+                "key": "stopped\u0000parse\u0000step11/testdata/sheet/notes-directory.txtar",
+                "expands": [
+                  "variants"
+                ]
               }
+            ],
+            "expands": [
+              "variants"
             ]
           },
           {
@@ -10984,7 +11242,10 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "calc",
@@ -11012,7 +11273,10 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "parse",
@@ -11040,7 +11304,10 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "format",
@@ -11070,7 +11337,10 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "resolve",
@@ -11100,7 +11370,10 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "evaluate",
@@ -11132,8 +11405,14 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               }
+            ],
+            "expands": [
+              "variants"
             ]
           },
           {
@@ -11209,7 +11488,10 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "calc",
@@ -11239,7 +11521,10 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "parse",
@@ -11269,7 +11554,10 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "format",
@@ -11305,7 +11593,10 @@
                 "frozen": 0,
                 "standing": "stopped",
                 "reason": "parse",
-                "key": "stopped\u0000parse\u0000step11/testdata/sheet/stray.txtar"
+                "key": "stopped\u0000parse\u0000step11/testdata/sheet/stray.txtar",
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "resolve",
@@ -11341,7 +11632,10 @@
                 "frozen": 0,
                 "standing": "stopped",
                 "reason": "parse",
-                "key": "stopped\u0000parse\u0000step11/testdata/sheet/stray.txtar"
+                "key": "stopped\u0000parse\u0000step11/testdata/sheet/stray.txtar",
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "evaluate",
@@ -11378,8 +11672,14 @@
                 "frozen": 0,
                 "standing": "stopped",
                 "reason": "parse",
-                "key": "stopped\u0000parse\u0000step11/testdata/sheet/stray.txtar"
+                "key": "stopped\u0000parse\u0000step11/testdata/sheet/stray.txtar",
+                "expands": [
+                  "variants"
+                ]
               }
+            ],
+            "expands": [
+              "variants"
             ]
           },
           {
@@ -11500,7 +11800,10 @@
                 "mark": "",
                 "unmet": 0,
                 "frozen": 0,
-                "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "calc",
@@ -11536,7 +11839,10 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "parse",
@@ -11572,7 +11878,10 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "format",
@@ -11610,7 +11919,10 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "resolve",
@@ -11648,7 +11960,10 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               },
               {
                 "test": "evaluate",
@@ -11690,12 +12005,21 @@
                 "na": 0,
                 "mark": "met",
                 "unmet": 0,
-                "frozen": 0
+                "frozen": 0,
+                "expands": [
+                  "variants"
+                ]
               }
+            ],
+            "expands": [
+              "variants"
             ]
           }
         ]
       }
+    ],
+    "expands": [
+      "variants"
     ]
   }
 }

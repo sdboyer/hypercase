@@ -44,7 +44,22 @@ type Matrix struct {
 	// Rows are the row groups: one for each corpus type, in lift order,
 	// then one whose Type is "" for the corpora with no type.
 	Rows []RowGroup `json:"rows"`
+	// Expands are the axes some hypercase expands, in the order
+	// AxisVariants, AxisPaths, AxisTestVariants: those a page can expand
+	// for every input or test at once.
+	Expands []string `json:"expands"`
 }
+
+// The axes of a hypercase, as Hypercase.Expands names them.
+const (
+	// AxisVariants is the input's variants.
+	AxisVariants = "variants"
+	// AxisPaths is the paths from the input's type to the test's: its row
+	// group's Reach of the test's column group.
+	AxisPaths = "paths"
+	// AxisTestVariants is the test's variants.
+	AxisTestVariants = "testVariants"
+)
 
 // A ColumnGroup is the tests that consume one type: its suites, by name,
 // then the lifts from it, by where the type each makes is in lift order,
@@ -61,6 +76,10 @@ type Test struct {
 	// records a mutant, so each test has one: its base, the test itself,
 	// named as the test is.
 	Variants []string `json:"variants"`
+	// Expands is AxisTestVariants where some hypercase of the test expands
+	// its variants, and empty otherwise, as for every test while each has
+	// one variant.
+	Expands []string `json:"expands"`
 }
 
 // A RowGroup is the inputs of the corpora of one type.
@@ -109,6 +128,9 @@ type Input struct {
 	Variants []Variant `json:"variants"`
 	// Hypercases are one for each of the matrix's tests, in its order.
 	Hypercases []Hypercase `json:"hypercases"`
+	// Expands are the input's axes that some hypercase of it expands:
+	// AxisVariants and AxisPaths, in that order.
+	Expands []string `json:"expands"`
 }
 
 // A Variant is one member of an input's variant axis.
@@ -254,6 +276,12 @@ type Hypercase struct {
 	// all have the same one; otherwise "". So a hypercase whose variants
 	// a page opens has none, though it may have a Standing.
 	Key string `json:"key,omitempty"`
+	// Expands are the hypercase's axes that have more than one member, in
+	// the order AxisVariants, AxisPaths, AxisTestVariants: those a page
+	// can expand it along. An axis of one member, as each test's variants
+	// and a corpus type's one path to a test, or of none, as paths no
+	// registry records, expands into nothing a page doesn't show already.
+	Expands []string `json:"expands"`
 }
 
 // A Member is one variant's standing in a hypercase.
@@ -350,7 +378,66 @@ func NewMatrix(m *Model) *Matrix {
 		}
 		mx.Rows = append(mx.Rows, rg)
 	}
+	mx.expand()
 	return mx
+}
+
+// axes are the axes of a hypercase, in their order.
+var axes = []string{AxisVariants, AxisPaths, AxisTestVariants}
+
+// expand records the axes each hypercase expands, those with more than one
+// member, and from them those each input, each test and the matrix expand.
+func (mx *Matrix) expand() {
+	type at struct{ g, t int } // a test's column group, and its place in it
+	var tests []at
+	for gi, cg := range mx.Columns {
+		for ti := range cg.Tests {
+			tests = append(tests, at{gi, ti})
+		}
+	}
+	ofTest := make([]map[string]bool, len(tests))
+	for i := range ofTest {
+		ofTest[i] = map[string]bool{}
+	}
+	all := map[string]bool{}
+	for ri := range mx.Rows {
+		rg := &mx.Rows[ri]
+		for ii := range rg.Inputs {
+			in := &rg.Inputs[ii]
+			of := map[string]bool{}
+			for hi := range in.Hypercases {
+				h, a := &in.Hypercases[hi], tests[hi]
+				extent := map[string]int{
+					AxisVariants:     len(in.Variants),
+					AxisPaths:        len(rg.Reach[a.g].Paths),
+					AxisTestVariants: len(mx.Columns[a.g].Tests[a.t].Variants),
+				}
+				h.Expands = []string{}
+				for _, ax := range axes {
+					if extent[ax] > 1 {
+						h.Expands = append(h.Expands, ax)
+						of[ax], ofTest[hi][ax], all[ax] = true, true, true
+					}
+				}
+			}
+			in.Expands = inOrder(of, AxisVariants, AxisPaths)
+		}
+	}
+	for i, a := range tests {
+		mx.Columns[a.g].Tests[a.t].Expands = inOrder(ofTest[i], AxisTestVariants)
+	}
+	mx.Expands = inOrder(all, axes...)
+}
+
+// inOrder returns the axes of a set among some, in their order.
+func inOrder(set map[string]bool, some ...string) []string {
+	out := []string{}
+	for _, ax := range some {
+		if set[ax] {
+			out = append(out, ax)
+		}
+	}
+	return out
 }
 
 // testRank orders a column group's tests: suites, then lifts, by where the

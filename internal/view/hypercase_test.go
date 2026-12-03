@@ -3,6 +3,7 @@ package view
 import (
 	"encoding/base64"
 	"encoding/json"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -271,6 +272,88 @@ func TestNewMatrixTwoPaths(t *testing.T) {
 	}
 }
 
+// expandsOf returns the axes each input and each of its hypercases
+// expands, as "input" and "input × test", each test's, as "test", and the
+// matrix's, as "".
+func expandsOf(m *Matrix) map[string][]string {
+	out := map[string][]string{"": m.Expands}
+	for _, cg := range m.Columns {
+		for _, tt := range cg.Tests {
+			out[tt.Name] = tt.Expands
+		}
+	}
+	for _, g := range m.Rows {
+		for _, in := range g.Inputs {
+			out[in.Name] = in.Expands
+			for i, h := range in.Hypercases {
+				out[in.Name+" × "+m.Tests[i]] = h.Expands
+			}
+		}
+	}
+	return out
+}
+
+// TestNewMatrixExpands: a hypercase expands only its axes with more than
+// one member: the variants of an input that has more than its base, the
+// paths where its row group's type has more than one to the test's column
+// group, and the variants of a test that has more than itself. An input
+// expands what one of its hypercases does, a test its variants where one
+// of its hypercases does, and the matrix each axis one hypercase does; so
+// an axis of one member everywhere expands nowhere.
+func TestNewMatrixExpands(t *testing.T) {
+	v, vp, none := []string{AxisVariants}, []string{AxisVariants, AxisPaths}, []string{}
+	two := sheets()
+	two.Corpora = append(two.Corpora, Corpus{Name: "sheet2", Type: "Sheet", Transforms: []Transform{}, Columns: []string{"format"}, Rows: []Row{}})
+	for i := range two.Columns {
+		if c := &two.Columns[i]; c.Name == "format" {
+			c.Paths = append(c.Paths, Path{Corpus: "sheet2", Lifts: []string{"reparse"}})
+		}
+	}
+	bases := sheets()
+	bases.Corpora = bases.Corpora[:2] // csv and grid, whose inputs have only their bases
+	mutant := NewMatrix(sheets())
+	for gi := range mutant.Columns {
+		for ti := range mutant.Columns[gi].Tests {
+			if tt := &mutant.Columns[gi].Tests[ti]; tt.Name == "calc" {
+				tt.Variants = append(tt.Variants, "calc-mutant")
+			}
+		}
+	}
+	mutant.expand()
+	for _, tt := range []struct {
+		name string
+		m    *Matrix
+		want map[string][]string // the axes of these, by expandsOf's names
+	}{
+		{"one path to each group", NewMatrix(sheets()), map[string][]string{
+			"": v, "calc": none, "format": none,
+			"prices": none, "prices × calc": none, "prices × import": none, "wide": none, "wide × count": none,
+			"divide": v, "divide × calc": v, "divide × format": v, "divide × import": v,
+			"loop": v, "loop × format": v,
+		}},
+		{"two paths from Sheet to Parsed", NewMatrix(two), map[string][]string{
+			"": vp, "format": none,
+			"prices": none, "prices × format": none, "prices × calc": none,
+			"divide": vp, "divide × calc": v, "divide × format": vp, "divide × resolve": vp, "divide × evaluate": v,
+		}},
+		{"inputs of only their bases", NewMatrix(bases), map[string][]string{
+			"": none, "prices": none, "prices × calc": none, "wide": none, "wide × evaluate": none,
+		}},
+		{"a test of two variants", mutant, map[string][]string{
+			"": {AxisVariants, AxisTestVariants}, "calc": {AxisTestVariants}, "format": none,
+			"prices": none, "prices × calc": {AxisTestVariants}, "prices × parse": none,
+			"divide": v, "divide × calc": {AxisVariants, AxisTestVariants}, "divide × format": v,
+		}},
+	} {
+		got := expandsOf(tt.m)
+		for _, k := range slices.Sorted(maps.Keys(tt.want)) {
+			if g, ok := got[k]; !ok || !reflect.DeepEqual(g, tt.want[k]) {
+				t.Errorf("%s: %q expands %q, want %q", tt.name, k, g, tt.want[k])
+			}
+		}
+	}
+}
+
 // TestNewMatrixNoPaths: before registry format 7, no test records paths,
 // so no reach of a column group whose tests run over the row group's
 // corpora has paths, nor any hypercase; a reach of a group none of whose
@@ -373,42 +456,43 @@ func TestNewMatrixHypercases(t *testing.T) {
 		}
 		return ms
 	}
+	vs := []string{AxisVariants} // the axes a sheet input's hypercases expand: its variants
 	sheetPath := func(lifts ...string) []Path { return []Path{{Corpus: "sheet", Lifts: append([]string{}, lifts...)}} }
 	for _, tt := range []struct {
 		archive, test string
 		want          Hypercase
 	}{
-		{divideA, "format", Hypercase{Test: "format", Paths: sheetPath("parse"),
+		{divideA, "format", Hypercase{Test: "format", Expands: vs, Paths: sheetPath("parse"),
 			Members: append([]Member{
 				{Standing: StandNA, Reason: "no formulas", Opens: true},
 				{Standing: StandStopped, Reason: "parse", Key: mergeKey(StandStopped, "parse", divideA)},
 				{Standing: StandCase, Opens: true},
 			}, declinedAt(divideA)...),
 			Cases: 1, NA: 1, Mark: MarkMet}},
-		{divideA, "resolve", Hypercase{Test: "resolve", Paths: sheetPath("parse"), Cases: 2, Mark: MarkFrozen, Frozen: 1,
+		{divideA, "resolve", Hypercase{Test: "resolve", Expands: vs, Paths: sheetPath("parse"), Cases: 2, Mark: MarkFrozen, Frozen: 1,
 			Members: append([]Member{{Standing: StandCase, Opens: true}, {Standing: StandStopped, Reason: "parse", Key: mergeKey(StandStopped, "parse", divideA)}, {Standing: StandCase, Opens: true}}, declinedAt(divideA)...)}},
-		{divideA, "import", Hypercase{Test: "import", Unreached: ByType, Paths: []Path{}, Members: unreached(ByType, "Sheet", 5), Key: mergeKey(StandUnreached, ByType, "Sheet")}},
-		{loopA, "calc", Hypercase{Test: "calc", Paths: sheetPath(),
+		{divideA, "import", Hypercase{Test: "import", Expands: vs, Unreached: ByType, Paths: []Path{}, Members: unreached(ByType, "Sheet", 5), Key: mergeKey(StandUnreached, ByType, "Sheet")}},
+		{loopA, "calc", Hypercase{Test: "calc", Expands: vs, Paths: sheetPath(),
 			Members: []Member{{Standing: StandCase, Opens: true},
 				{Standing: StandDeclined, Reason: "the base states dangling, which looped neither gives nor keeps", Key: mergeKey(StandDeclined, "the base states dangling, which looped neither gives nor keeps", loopA)},
 				{Standing: StandMissing, Key: mergeKey(StandMissing, loopA)},
 				{Standing: StandMissing, Key: mergeKey(StandMissing, loopA)}},
 			Cases: 1, Mark: MarkUnmet, Unmet: 1}},
-		{loopA, "format", Hypercase{Test: "format", Paths: sheetPath("parse"),
+		{loopA, "format", Hypercase{Test: "format", Expands: vs, Paths: sheetPath("parse"),
 			Members: []Member{{Standing: StandCase, Opens: true},
 				{Standing: StandDeclined, Reason: "the base states dangling, which looped neither gives nor keeps", Key: mergeKey(StandDeclined, "the base states dangling, which looped neither gives nor keeps", loopA)},
 				{Standing: StandMissing, Key: mergeKey(StandMissing, loopA)},
 				{Standing: StandMissing, Key: mergeKey(StandMissing, loopA)}},
 			Cases: 1, Mark: MarkUnmet, Unmet: 1}},
-		{emptyA, "evaluate", Hypercase{Test: "evaluate", Paths: sheetPath("resolve", "parse"),
+		{emptyA, "evaluate", Hypercase{Test: "evaluate", Expands: vs, Paths: sheetPath("resolve", "parse"),
 			Members: []Member{{Standing: StandStopped, Reason: "parse", Key: mergeKey(StandStopped, "parse", emptyA)},
 				{Standing: StandDeclined, Reason: "the sheet has no cells", Key: mergeKey(StandDeclined, "the sheet has no cells", emptyA)},
 				{Standing: StandDeclined, Reason: "the sheet has no cells", Key: mergeKey(StandDeclined, "the sheet has no cells", emptyA)},
 				{Standing: StandMissing, Key: mergeKey(StandMissing, emptyA)}},
 			Standing: StandStopped, Reason: "parse", Key: mergeKey(StandStopped, "parse", emptyA)}},
-		{pricesA, "format", Hypercase{Test: "format", Unreached: NotRun, Paths: []Path{}, Members: unreached(NotRun, "csv", 1), Key: mergeKey(StandUnreached, NotRun, "csv")}},
-		{pricesA, "count", Hypercase{Test: "count", Unreached: ByType, Paths: []Path{}, Members: unreached(ByType, "CSV", 1), Key: mergeKey(StandUnreached, ByType, "CSV")}},
-		{wideA, "evaluate", Hypercase{Test: "evaluate", Paths: []Path{{Corpus: "grid", Lifts: []string{"gridparse"}}},
+		{pricesA, "format", Hypercase{Test: "format", Expands: []string{}, Unreached: NotRun, Paths: []Path{}, Members: unreached(NotRun, "csv", 1), Key: mergeKey(StandUnreached, NotRun, "csv")}},
+		{pricesA, "count", Hypercase{Test: "count", Expands: []string{}, Unreached: ByType, Paths: []Path{}, Members: unreached(ByType, "CSV", 1), Key: mergeKey(StandUnreached, ByType, "CSV")}},
+		{wideA, "evaluate", Hypercase{Test: "evaluate", Expands: []string{}, Paths: []Path{{Corpus: "grid", Lifts: []string{"gridparse"}}},
 			Members:  []Member{{Standing: StandNoOutcome, Reason: "evaluate should run on wide (#4)", Key: mergeKey(StandNoOutcome, "evaluate should run on wide (#4)", wideA)}},
 			Standing: StandNoOutcome, Reason: "evaluate should run on wide (#4)",
 			Key: mergeKey(StandNoOutcome, "evaluate should run on wide (#4)", wideA)}},
@@ -540,7 +624,7 @@ func TestNewMatrixUntypedTest(t *testing.T) {
 	model.Columns = append(model.Columns, Column{Name: "orphan", Corpora: []string{"sheet"}})
 	model.Corpora[2].Columns = append(model.Corpora[2].Columns, "orphan")
 	m := NewMatrix(model)
-	want := Hypercase{Test: "orphan", Unreached: NotRun, Paths: []Path{}, Members: []Member{{Standing: StandUnreached, Key: mergeKey(StandUnreached, NotRun, "csv")}},
+	want := Hypercase{Test: "orphan", Unreached: NotRun, Paths: []Path{}, Expands: []string{}, Members: []Member{{Standing: StandUnreached, Key: mergeKey(StandUnreached, NotRun, "csv")}},
 		Key: mergeKey(StandUnreached, NotRun, "csv")}
 	if got := hypercase(t, m, pricesA, "orphan"); !reflect.DeepEqual(got, want) {
 		t.Errorf("prices × orphan:\n got %+v\nwant %+v", got, want)
@@ -618,7 +702,7 @@ func TestNewMatrixRawInputSuite(t *testing.T) {
 			t.Errorf("%s doesn't reach %s by type", g.Type, registry.RawInput)
 		}
 	}
-	want := Hypercase{Test: "lint", Unreached: NotRun, Paths: []Path{}, Members: []Member{{Standing: StandUnreached, Key: mergeKey(StandUnreached, NotRun, "grid")}},
+	want := Hypercase{Test: "lint", Unreached: NotRun, Paths: []Path{}, Expands: []string{}, Members: []Member{{Standing: StandUnreached, Key: mergeKey(StandUnreached, NotRun, "grid")}},
 		Key: mergeKey(StandUnreached, NotRun, "grid")}
 	if got := hypercase(t, m, wideA, "lint"); !reflect.DeepEqual(got, want) {
 		t.Errorf("wide × lint:\n got %+v\nwant %+v", got, want)
@@ -750,7 +834,7 @@ func TestNewMatrixEmpty(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := `{"order":[],"columns":[],"tests":[],"rows":[]}`; string(data) != want {
+	if want := `{"order":[],"columns":[],"tests":[],"rows":[],"expands":[]}`; string(data) != want {
 		t.Errorf("an empty model's matrix %s, want %s", data, want)
 	}
 }
