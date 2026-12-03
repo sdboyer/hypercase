@@ -135,6 +135,7 @@ func newModel(s *snapshot, regs []found, links *linker) *view.Model {
 		c.EndStates = list(endStates(c, cells[name], codes[name]))
 		m.Columns = append(m.Columns, *c)
 	}
+	m.Matrix = view.NewMatrix(m)
 	return m
 }
 

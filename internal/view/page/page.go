@@ -33,6 +33,9 @@ func Write(w io.Writer, m *view.Model) error {
 		return err
 	}
 	title := "hypercase view: " + m.Rev.Name
+	if m.Changes != nil {
+		title = "hypercase view: " + m.Changes.Base.Name + " to " + m.Rev.Name
+	}
 	var b strings.Builder
 	b.WriteString(`<!doctype html>
 <html lang="en">
@@ -46,9 +49,8 @@ func Write(w io.Writer, m *view.Model) error {
 <body>
 <header id="top"></header>
 <main id="app">
-<section id="graph-pane" aria-label="Graph"><h2>Graph</h2><div id="graph"></div></section>
-<section id="matrix-pane" aria-label="Matrix"><h2>Matrix</h2><div id="filters"></div><div id="matrix"></div></section>
-<aside id="detail-pane" aria-label="Selected"><h2>Selected</h2><div id="detail"></div></aside>
+<section id="matrix-pane" aria-label="Hypercases"><div id="filters"></div><div id="matrix"></div><div id="legend"></div></section>
+<aside id="detail-pane" aria-label="Selected"><div id="detail"></div></aside>
 </main>
 <noscript><p>The page renders its model with a script, which this browser doesn't run. hypercase view -json writes the model as JSON.</p></noscript>
 <script type="application/json" id="` + ModelID + `">`)
