@@ -1,0 +1,163 @@
+package report
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/sdboyer/hypercase/archive"
+	"github.com/sdboyer/hypercase/internal/view"
+)
+
+// endStateColumns are columns of each kind a model holds: declared, as a
+// suite or a lift, with or without error.txt among its outputs, with paths
+// that hold lifts, paths that hold none, or none recorded; claimed by two
+// registries; and named only by cells.
+func endStateColumns() []view.Column {
+	var cols []view.Column
+	for _, kind := range []struct {
+		kind     string
+		conflict bool
+	}{{view.Suite, false}, {view.Lift, false}, {view.Suite, true}, {"", false}} {
+		for _, outputs := range [][]view.Output{nil, {{Pattern: "error.txt"}}, {{Pattern: "*.txt"}}, {{Pattern: "values.txt"}}} {
+			for _, paths := range [][]view.Path{nil, {{Corpus: "a", Lifts: []string{}}}, {{Corpus: "a", Lifts: []string{"r", "q", "p"}}, {Corpus: "b", Lifts: []string{"p"}}}} {
+				cols = append(cols, view.Column{Name: "c", Kind: kind.kind, Conflict: kind.conflict, Outputs: outputs, Paths: paths})
+			}
+		}
+	}
+	return cols
+}
+
+// endStateCells are one cell of each outcome a column's cells take: each
+// state, rejected with no code, one and two, stopped at a lift on a path
+// and by one on none, and accepted and rejected twice over.
+var endStateCells = []view.Cell{
+	{State: archive.Accepted},
+	{State: archive.Accepted},
+	{State: archive.Rejected, Codes: []string{"S1"}},
+	{State: archive.Rejected, Codes: []string{"S1"}},
+	{State: archive.Rejected, Codes: []string{"S1", "S2"}},
+	{State: archive.Rejected, Codes: []string{}},
+	{State: archive.Stopped, Codes: []string{}, Detail: "p"},
+	{State: archive.Stopped, Codes: []string{}, Detail: "z"},
+	{State: archive.Skipped, Codes: []string{}, Detail: "no formulas"},
+	{State: archive.Panicked, Codes: []string{}},
+	{State: Unknown, Codes: []string{}},
+}
+
+// TestEndStatesGenerated: over each column of endStateColumns, whether its
+// project supplies codes or not, and each subset of endStateCells, every
+// cell reaches exactly one end state, which counts exactly the cells that
+// reach it, and no two end states are one; the states come in the order
+// accepted, rejected, stopped, skipped, panicked, unknown; every state the
+// column's declaration predicts is listed, reached or not, on the basis
+// the declaration gives it; and every state a cell reaches that it
+// doesn't is unpredicted, or, for a column no registry alone declares,
+// reached.
+func TestEndStatesGenerated(t *testing.T) {
+	t.Parallel()
+	order := []string{archive.Accepted, archive.Rejected, archive.Stopped, archive.Skipped, archive.Panicked, Unknown}
+	key := func(es view.EndState) string {
+		return fmt.Sprintf("%s %q %s %v", es.State, es.Codes, es.Lift, es.NoCode)
+	}
+	reaches := func(es view.EndState, cell view.Cell) bool {
+		return es.State == cell.State &&
+			(cell.State != archive.Rejected || strings.Join(es.Codes, " ") == strings.Join(cell.Codes, " ")) &&
+			(cell.State != archive.Stopped || es.Lift == cell.Detail)
+	}
+	for _, c := range endStateColumns() {
+		declared := c.Kind != "" && !c.Conflict
+		declaresError := slices.ContainsFunc(c.Outputs, func(o view.Output) bool { return o.Pattern == "error.txt" || o.Pattern == "*.txt" })
+		var onPaths []string
+		for _, p := range c.Paths {
+			onPaths = append(onPaths, p.Lifts...)
+		}
+		// predicted is the basis the declaration gives each state it
+		// predicts, by key, whether a cell reaches it or not.
+		predicted := func(codes bool) map[string]string {
+			m := map[string]string{}
+			if !declared {
+				return m
+			}
+			m[key(view.EndState{State: archive.Accepted})] = view.Possible
+			m[key(view.EndState{State: archive.Panicked})] = view.Possible
+			if declaresError {
+				m[key(view.EndState{State: archive.Rejected, NoCode: codes})] = view.Possible
+			}
+			for _, l := range onPaths {
+				m[key(view.EndState{State: archive.Stopped, Lift: l})] = view.Possible
+			}
+			if c.Kind == view.Suite {
+				m[key(view.EndState{State: archive.Skipped})] = view.Unrecorded
+			}
+			return m
+		}
+		// basis is the basis of a state some cell reaches that the
+		// declaration doesn't list whatever the cells.
+		basis := func(es view.EndState, codes bool) string {
+			switch {
+			case !declared, es.State == Unknown:
+				return view.Reached
+			case es.State == archive.Rejected && declaresError && codes:
+				return view.Reached // a set of codes, which no registry lists
+			case es.State == archive.Stopped && c.Paths == nil:
+				return view.Reached // no paths recorded, before format 7
+			}
+			return view.Unpredicted
+		}
+		for _, codes := range []bool{false, true} {
+			for subset := range 1 << len(endStateCells) {
+				var cells []view.Cell
+				for i, cell := range endStateCells {
+					if subset&(1<<i) != 0 {
+						cells = append(cells, cell)
+					}
+				}
+				name := fmt.Sprintf("column %+v, codes %v, cells %v", c, codes, cells)
+				got := endStates(&c, cells, codes)
+				for _, cell := range cells {
+					if n := len(slices.DeleteFunc(slices.Clone(got), func(es view.EndState) bool { return !reaches(es, cell) })); n != 1 {
+						t.Fatalf("%s: the cell %+v reaches %d end states of %+v", name, cell, n, got)
+					}
+				}
+				want := predicted(codes)
+				seen := map[string]bool{}
+				for i, es := range got {
+					k := key(es)
+					if seen[k] {
+						t.Fatalf("%s: %s is listed twice: %+v", name, k, got)
+					}
+					seen[k] = true
+					n := 0
+					for _, cell := range cells {
+						if reaches(es, cell) {
+							n++
+						}
+					}
+					if es.Cells != n {
+						t.Fatalf("%s: %s counts %d cells, and %d reach it", name, k, es.Cells, n)
+					}
+					if i > 0 && slices.Index(order, es.State) < slices.Index(order, got[i-1].State) {
+						t.Fatalf("%s: %s comes after %s", name, es.State, got[i-1].State)
+					}
+					b, ok := want[k]
+					if !ok {
+						b = basis(es, codes)
+						if n == 0 {
+							t.Fatalf("%s: %s, which the column doesn't predict, is listed with no cell", name, k)
+						}
+					}
+					if es.Basis != b {
+						t.Fatalf("%s: %s's basis is %s, want %s", name, k, es.Basis, b)
+					}
+				}
+				for k := range want {
+					if !seen[k] {
+						t.Fatalf("%s: %s, which the column predicts, isn't listed: %+v", name, k, got)
+					}
+				}
+			}
+		}
+	}
+}

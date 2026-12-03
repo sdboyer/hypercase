@@ -616,6 +616,10 @@ const Oldest = 3
 // its column writes, and none at all when it writes none.
 const OutcomeFormat = 5
 
+// PathsFormat is the first format version whose registries record each
+// column's path of lifts from each of its corpora.
+const PathsFormat = 7
+
 // InputsFormat is the first format version whose registries record what
 // each output declaration's Inputs states, and whether the project
 // supplies Positions.

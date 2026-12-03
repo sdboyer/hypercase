@@ -18,6 +18,9 @@ import (
 // A snapshot is a corpus root as one revision commits it: its registries,
 // and the cases and cells of the archives in the corpora they declare.
 type snapshot struct {
+	// cmd is the command that loads it, report or view, which its
+	// problems name.
+	cmd   string
 	rev   Rev
 	root  string // the corpus root, as a slash path from the top of the repository
 	links []registry.IssueLink
@@ -52,8 +55,13 @@ type snapshot struct {
 	cells      map[cellKey]*cellAt
 	gaps       map[cellKey]string // the text of the gaps line that marks a cell
 	// sections holds each archive's sections, by their whole names, which
-	// a range names.
+	// a range names, and archives each archive as parsed, its sections in
+	// their order.
 	sections map[archiveKey]map[string][]byte
+	archives map[archiveKey]*archive.Archive
+	// dropped holds the sections of each archive that the loader leaves
+	// out, each with a problem that says why, by name.
+	dropped  map[archiveKey]map[string]bool
 	problems []Problem
 	// leftOut holds the cells whose product the report leaves out: those
 	// with a via/<lift>/ section whose lift no registry declares as a
@@ -253,10 +261,11 @@ type found struct {
 // readRegistries reads the registries of a revision's module that record
 // the corpus root, which a snapshot is loaded from. It reads each of a
 // format from registry.Oldest to registry.Format, and refuses another,
-// saying which hypercase reads it. Another corpus root's registry it
-// leaves unread, whatever its format. mod is the module root and root the
-// corpus root, as slash paths from the top of the repository.
-func readRegistries(rev Rev, tree fs.FS, mod, root string) ([]found, error) {
+// saying which hypercase's cmd, the command, reads it. Another corpus
+// root's registry it leaves unread, whatever its format. mod is the module
+// root and root the corpus root, as slash paths from the top of the
+// repository.
+func readRegistries(cmd string, rev Rev, tree fs.FS, mod, root string) ([]found, error) {
 	sub, err := fs.Sub(tree, mod)
 	if err != nil {
 		return nil, err
@@ -278,7 +287,7 @@ func readRegistries(rev Rev, tree fs.FS, mod, root string) ([]found, error) {
 		}
 		g, err := registry.ParseAny(data)
 		if err != nil {
-			return nil, unreadable(p, rev, err)
+			return nil, unreadable(cmd, p, rev, err)
 		}
 		out = append(out, found{path: p, reg: g})
 	}
@@ -286,28 +295,33 @@ func readRegistries(rev Rev, tree fs.FS, mod, root string) ([]found, error) {
 }
 
 // unreadable is the error of a registry that can't be read. One of a newer
-// format says which hypercase reads it, and one older than any report
-// reads says so.
-func unreadable(p string, rev Rev, err error) error {
+// format says which hypercase's cmd, the command, reads it, and one older
+// than any of its revisions reads says so.
+func unreadable(cmd, p string, rev Rev, err error) error {
 	var fe *registry.FormatError
 	switch {
 	case errors.As(err, &fe) && fe.Format < registry.Oldest:
-		return fmt.Errorf("%s at %s holds registry format %d, which no hypercase's report reads: the oldest format a report reads is %d.",
-			p, rev.Name, fe.Format, registry.Oldest)
+		return fmt.Errorf("%s at %s holds registry format %d, which no hypercase's %s reads: the oldest format a %s reads is %d.",
+			p, rev.Name, fe.Format, cmd, cmd, registry.Oldest)
 	case errors.As(err, &fe):
+		where := "in a checkout of " + rev.Name
+		if rev.Commit == "" {
+			where = "in " + rev.Name
+		}
 		return fmt.Errorf("%s at %s holds registry format %d, and this hypercase reads formats %d to %d.\n"+
-			"Run the report from %s's hypercase, which reads it: in a checkout of %s, run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase.",
-			p, rev.Name, fe.Format, registry.Oldest, registry.Format, rev.Name, rev.Name)
+			"Run the %s from %s's hypercase, which reads it: %s, run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase.",
+			p, rev.Name, fe.Format, registry.Oldest, registry.Format, cmd, rev.Name, where)
 	}
 	return fmt.Errorf("%s at %s can't be read: %w", p, rev.Name, err)
 }
 
 // load reads the corpus root at a revision, from the registries that
-// record it: every archive in the corpora they declare, and each of their
-// packages' findings files. root is the corpus root, as a slash path from
-// the top of the repository.
-func load(rev Rev, tree fs.FS, root string, regs []found) (*snapshot, error) {
+// record it, for cmd, the command: every archive in the corpora they
+// declare, and each of their packages' findings files. root is the corpus
+// root, as a slash path from the top of the repository.
+func load(cmd string, rev Rev, tree fs.FS, root string, regs []found) (*snapshot, error) {
 	s := &snapshot{
+		cmd:        cmd,
 		rev:        rev,
 		root:       root,
 		linkRegs:   map[string][]string{},
@@ -322,6 +336,8 @@ func load(rev Rev, tree fs.FS, root string, regs []found) (*snapshot, error) {
 		cells:      map[cellKey]*cellAt{},
 		gaps:       map[cellKey]string{},
 		sections:   map[archiveKey]map[string][]byte{},
+		archives:   map[archiveKey]*archive.Archive{},
+		dropped:    map[archiveKey]map[string]bool{},
 		checks:     map[checkKey]string{},
 		findings:   map[checkKey][]string{},
 		unread:     map[checkKey]bool{},
@@ -402,7 +418,7 @@ func load(rev Rev, tree fs.FS, root string, regs []found) (*snapshot, error) {
 	}
 	for _, name := range slices.Sorted(maps.Keys(s.columns)) {
 		if c := s.columns[name]; len(c.registries) > 1 {
-			s.problem("", fmt.Sprintf("%s each claim the column %s, and a column's name is unique per corpus root, so the report shows neither one's description of it.", andList(c.registries), name))
+			s.problem("", fmt.Sprintf("%s each claim the column %s, and a column's name is unique per corpus root, so the "+s.cmd+" shows neither one's description of it.", andList(c.registries), name))
 			c.description, c.outputs, c.classifier, c.conflict = "", nil, nil, true
 		}
 	}
@@ -475,8 +491,14 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 		withSections[k] = true
 		return caseOf(k)
 	}
+	dropped := map[string]bool{}
+	s.dropped[archiveKey{corpus: corpus, archive: name}] = dropped
+	drop := func(section, msg string) {
+		dropped[section] = true
+		s.problem(p+", "+section, msg)
+	}
 	cantPlace := func(section string) {
-		s.problem(p+", "+section, "the report can't place the section in a case or a cell, and leaves it out.")
+		drop(section, "the "+s.cmd+" can't place the section in a case or a cell, and leaves it out.")
 	}
 	cellOf := func(ck cellKey) *cellAt {
 		c := s.cells[ck]
@@ -489,6 +511,7 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 	}
 	sections := map[string][]byte{}
 	s.sections[archiveKey{corpus: corpus, archive: name}] = sections
+	s.archives[archiveKey{corpus: corpus, archive: name}] = a
 	for _, sec := range a.Sections {
 		if _, seen := sections[sec.Name]; seen {
 			return problem(sec.Name, 0, "the section appears twice")
@@ -515,11 +538,11 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 				continue
 			}
 			if file == archive.OutcomeFile && !s.outcomes {
-				s.problem(p+", "+sec.Name, fmt.Sprintf("the section is an outcome file, and registry format %d predates outcome files, so the report leaves it out.", s.format))
+				drop(sec.Name, fmt.Sprintf("the section is an outcome file, and registry format %d predates outcome files, so the "+s.cmd+" leaves it out.", s.format))
 				continue
 			}
 			if file == revmap.Name && !s.ranges {
-				s.problem(p+", "+sec.Name, fmt.Sprintf("the section is an inputs file, and registry format %d predates inputs files, so the report leaves it out.", s.format))
+				drop(sec.Name, fmt.Sprintf("the section is an inputs file, and registry format %d predates inputs files, so the "+s.cmd+" leaves it out.", s.format))
 				continue
 			}
 			place(k)
@@ -529,7 +552,7 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 				c.inputs = &inputsAt{data: sec.Data}
 				parsed, err := revmap.Parse(sec.Data)
 				if err != nil {
-					s.problem(p+", "+sec.Name, fmt.Sprintf("the inputs file can't be read: %v. So the report shows no ranges for the cell's files.", err))
+					s.problem(p+", "+sec.Name, fmt.Sprintf("the inputs file can't be read: %v. So the "+s.cmd+" shows no ranges for the cell's files.", err))
 					continue
 				}
 				c.inputs.maps = map[string]revmap.File{}
@@ -556,7 +579,7 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 				continue
 			}
 			if !s.bytesLifts[corpus][lift] {
-				s.problem(p+", "+sec.Name, fmt.Sprintf("the section is a product of %s, and no registry declares a bytes lift of that name over testdata/%s/, so the report leaves it out, and doesn't compare its cell's product.", lift, corpus))
+				drop(sec.Name, fmt.Sprintf("the section is a product of %s, and no registry declares a bytes lift of that name over testdata/%s/, so the "+s.cmd+" leaves it out"+s.also(", and doesn't compare its cell's product")+".", lift, corpus))
 				s.leftOut[cellKey{c: k, column: lift}] = true
 				continue
 			}
@@ -631,7 +654,17 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 					has = "its product"
 				}
 			}
-			s.problem(p+", "+strings.Join(dirs, " and "), "the cell has "+has+" and no outcome file. A cell exists where its outcome file does, so the report shows no cell here.")
+			s.problem(p+", "+strings.Join(dirs, " and "), "the cell has "+has+" and no outcome file. A cell exists where its outcome file does, so the "+s.cmd+" shows no cell here.")
+			out := ck.c.prefix() + archive.Out + "/" + ck.column + "/"
+			for f := range c.files {
+				dropped[out+f] = true
+			}
+			if c.inputs != nil {
+				dropped[out+revmap.Name] = true
+			}
+			for f := range c.product {
+				dropped[ck.c.prefix()+archive.Via+"/"+ck.column+"/"+f] = true
+			}
 			delete(s.cells, ck)
 		}
 		if s.ranges {
@@ -675,7 +708,7 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 		tr, ok := s.transforms[corpus][k.name]
 		if !ok {
 			if withSections[k] {
-				s.problem(p+", "+k.prefix(), fmt.Sprintf("no corpus type of testdata/%s/ lists the transform %s, so the report can't say what its variant states.", corpus, k.name))
+				s.problem(p+", "+k.prefix(), fmt.Sprintf("no corpus type of testdata/%s/ lists the transform %s, so the "+s.cmd+" can't say what its variant states.", corpus, k.name))
 			}
 			continue
 		}
@@ -704,12 +737,13 @@ func (s *snapshot) checkInputs(p string, ck cellKey, c *cellAt) {
 	dir := p + ", " + ck.c.prefix() + archive.Out + "/" + ck.column + "/"
 	switch {
 	case c.inputs == nil && c.ran():
-		s.problem(dir, fmt.Sprintf("the cell is %s, and has no inputs file, which every cell that ran has from registry format %d on. So the report shows no ranges for its files.", c.outcome.State, registry.InputsFormat))
+		s.problem(dir, fmt.Sprintf("the cell is %s, and has no inputs file, which every cell that ran has from registry format %d on. So the "+s.cmd+" shows no ranges for its files.", c.outcome.State, registry.InputsFormat))
 		return
 	case c.inputs == nil:
 		return
 	case !c.ran():
-		s.problem(dir+revmap.Name, fmt.Sprintf("the cell is %s, and a cell that didn't run has no inputs file, so the report shows no ranges from it.", c.outcome.State))
+		s.problem(dir+revmap.Name, fmt.Sprintf("the cell is %s, and a cell that didn't run has no inputs file, so the "+s.cmd+" shows no ranges from it.", c.outcome.State))
+		s.dropped[archiveKey{corpus: ck.c.corpus, archive: ck.c.archive}][ck.c.prefix()+archive.Out+"/"+ck.column+"/"+revmap.Name] = true
 		c.inputs.maps = nil
 		return
 	case c.inputs.maps == nil:
@@ -730,13 +764,13 @@ func (s *snapshot) checkInputs(p string, ck cellKey, c *cellAt) {
 		}
 		for _, r := range c.inputs.maps[f].Ranges {
 			if why := badRange(r, sections); why != "" {
-				s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file maps %s to %s, and %s, so the report shows no lines of the range.", f, r, why))
+				s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file maps %s to %s, and %s, so the "+s.cmd+" shows no lines of the range.", f, r, why))
 			}
 		}
 	}
 	for _, f := range slices.Sorted(maps.Keys(files)) {
 		if _, ok := c.inputs.maps[f]; !ok {
-			s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file doesn't map %s, a file of the cell, so the report shows no ranges for it.", f))
+			s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file doesn't map %s, a file of the cell, so the "+s.cmd+" shows no ranges for it.", f))
 		}
 	}
 }
@@ -760,6 +794,15 @@ func (s *snapshot) unclaimedColumns() {
 		}
 		s.problem(path.Join(s.root, "testdata", k[0])+"/", fmt.Sprintf("the directory holds %s of the column %s, and no registry claims a column of that name over it.", cells, k[1]))
 	}
+}
+
+// also returns what follows, for the report, which compares two
+// revisions, and "" for the view, which compares none.
+func (s *snapshot) also(what string) string {
+	if s.cmd != command {
+		return ""
+	}
+	return what
 }
 
 func (s *snapshot) problem(where, msg string) {

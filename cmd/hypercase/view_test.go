@@ -1,0 +1,712 @@
+package main
+
+import (
+	"encoding/base64"
+	"encoding/json"
+	"encoding/xml"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path"
+	"path/filepath"
+	"reflect"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+	"unicode/utf8"
+
+	"github.com/sdboyer/hypercase/internal/gittest"
+	"github.com/sdboyer/hypercase/internal/registry"
+	"github.com/sdboyer/hypercase/internal/revmap"
+	"github.com/sdboyer/hypercase/internal/view"
+)
+
+// toyDir is the sheets toy's module, in this repository's working tree.
+const toyDir = "../../walkthrough/sheets"
+
+// toy makes a scratch repository holding what hypercase view reads of the
+// sheets toy's step 11: its go.mod, and each registry, archive and
+// findings file under step11/, as this repository's working tree holds
+// them, uncommitted. So the view's model moves when the toy does, and
+// never with where this repository is checked out.
+func toy(t *testing.T) *gittest.Repo {
+	t.Helper()
+	files := map[string]string{}
+	add := func(p string) {
+		data, err := os.ReadFile(filepath.Join(toyDir, filepath.FromSlash(p)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		files[p] = string(data)
+	}
+	add("go.mod")
+	err := fs.WalkDir(os.DirFS(toyDir), "step11", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		dir := path.Dir(p)
+		switch {
+		case path.Base(p) == registry.Name && path.Base(dir) == "testdata",
+			strings.HasSuffix(p, ".txtar") && path.Base(path.Dir(dir)) == "testdata",
+			strings.HasSuffix(p, ".txt") && path.Base(dir) == "checks":
+			add(p)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := gittest.New(t)
+	g.Write(files)
+	return g
+}
+
+// model runs hypercase view -json and decodes the model it writes.
+func model(t *testing.T, g *gittest.Repo, dir string, args ...string) *view.Model {
+	t.Helper()
+	var m view.Model
+	if err := json.Unmarshal([]byte(ok(t, g, dir, append([]string{"view", "-json"}, args...)...)), &m); err != nil {
+		t.Fatal(err)
+	}
+	return &m
+}
+
+// TestViewModel: the model of the sheets toy's step 11, read from the
+// working tree, is testdata/sheets-view.json. Committed and read from the
+// commit, it is the same model, but for the revision it names.
+func TestViewModel(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	golden(t, "sheets-view.json", ok(t, g, "step11", "view", "-json"))
+	tree := model(t, g, "step11")
+	if tree.Rev != (view.Rev{Name: "the working tree"}) {
+		t.Errorf("the working tree's model names the revision %+v", tree.Rev)
+	}
+	commit := g.Commit("the toy")
+	head := model(t, g, "step11", "-rev", "HEAD")
+	if head.Rev != (view.Rev{Name: "HEAD", Commit: commit}) {
+		t.Errorf("HEAD's model names the revision %+v, want HEAD at %s", head.Rev, commit)
+	}
+	head.Rev = tree.Rev
+	if !reflect.DeepEqual(head, tree) {
+		t.Errorf("HEAD's model differs from the working tree's, which HEAD commits")
+	}
+}
+
+// TestViewWorkingTree: without -rev, the view reads the working tree, what
+// is uncommitted included; with it, the revision, whatever the working
+// tree holds.
+func TestViewWorkingTree(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	g.Commit("the toy")
+	g.Write(map[string]string{"step11/testdata/sheet/fresh.txtar": "Not committed.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\naccepted\n"})
+	has := func(m *view.Model) bool {
+		for _, c := range m.Corpora {
+			if slices.ContainsFunc(c.Rows, func(r view.Row) bool { return r.Case == "sheet/fresh" }) {
+				return true
+			}
+		}
+		return false
+	}
+	if !has(model(t, g, "step11")) {
+		t.Error("the working tree's model lacks sheet/fresh, which only the working tree holds")
+	}
+	if has(model(t, g, "step11", "-rev", "HEAD")) {
+		t.Error("HEAD's model holds sheet/fresh, which HEAD doesn't commit")
+	}
+}
+
+// TestViewRoot: the view finds the corpus root as the report does: -root,
+// relative to the current directory, or the one the registry of the
+// package in it records.
+func TestViewRoot(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	want := ok(t, g, "step11", "view", "-json")
+	for _, tt := range []struct{ dir, root string }{{"", "step11"}, {"step11/cli", ""}, {"step11/format", ".."}} {
+		args := []string{"view", "-json"}
+		if tt.root != "" {
+			args = append(args, "-root", tt.root)
+		}
+		if got := ok(t, g, tt.dir, args...); got != want {
+			t.Errorf("in %q with -root %q, the model differs from step11's", tt.dir, tt.root)
+		}
+	}
+	fails(t, g, "", 1, []string{"view"}, "hypercase view: no registry records the corpus root . at the working tree.\nName the corpus root with -root")
+}
+
+// TestViewUsage: a command line view doesn't take exits 2, and a revision
+// that names no commit, a directory outside a repository, a registry of a
+// newer format and an archive whose outcome file holds no outcome each
+// exit 1, saying why.
+func TestViewUsage(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	const usage = "usage: hypercase view [-root dir] [-rev rev] [-json]"
+	fails(t, g, "step11", 2, []string{"view", "HEAD"}, "hypercase view takes no arguments, and was given 1; name a revision with -rev.", usage)
+	fails(t, g, "step11", 2, []string{"view", "-nope"}, "flag provided but not defined: -nope", usage)
+	fails(t, g, "step11", 1, []string{"view", "-rev", "nope"}, "hypercase view: nope names no commit in this repository\n")
+	fails(t, g, "step11", 1, []string{"view", "-rev", "--all"}, "hypercase view: --all names no commit in this repository\n")
+	if r := hypercase(t, g, "step11", "view", "-h"); r.code != 0 || r.stdout != "" {
+		t.Errorf("view -h: exit %d, stdout %q", r.code, r.stdout)
+	}
+	outside := &gittest.Repo{Dir: t.TempDir()}
+	fails(t, outside, "", 1, []string{"view"}, "hypercase view: git rev-parse: fatal: not a git repository")
+	g.Write(map[string]string{"step11/testdata/hypercase.json": fmt.Sprintf(`{"format": %d, "corpusRoot": "."}`+"\n", registry.Format+1)})
+	fails(t, g, "step11", 1, []string{"view"}, fmt.Sprintf("hypercase view: step11/testdata/hypercase.json at the working tree holds registry format %d, and this hypercase reads formats %d to %d.\nRun the view from the working tree's hypercase, which reads it: in the working tree, run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase.\n", registry.Format+1, registry.Oldest, registry.Format))
+	bad := gittest.New(t)
+	bad.Write(module(map[string]string{"bad": "A cell whose outcome file holds no outcome.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\nbogus\n"}))
+	fails(t, bad, "", 1, []string{"view"}, "hypercase view: testdata/sheet/bad.txtar at the working tree: out/calc/outcome: an outcome starts with its state")
+	g.Commit("a newer registry")
+	fails(t, g, "step11", 1, []string{"view", "-rev", "HEAD"}, "Run the view from HEAD's hypercase, which reads it: in a checkout of HEAD, run the same command")
+}
+
+// TestViewDeterministic: one revision gives the same model and the same
+// page, byte for byte, however often it is read. The odd module's is read
+// ten times, since what map order would move there, the type of a corpus
+// a raw suite runs over alone and the depths of a cycle of lifts, could
+// come out the same a few times by chance.
+func TestViewDeterministic(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	odd := oddModule(t)
+	for _, tt := range []struct {
+		g     *gittest.Repo
+		dir   string
+		times int
+	}{{g, "step11", 3}, {odd, "", 10}} {
+		for _, args := range [][]string{{"view", "-json"}, {"view"}} {
+			first := ok(t, tt.g, tt.dir, args...)
+			for range tt.times - 1 {
+				if ok(t, tt.g, tt.dir, args...) != first {
+					t.Fatalf("hypercase %s gave other bytes the second time", strings.Join(args, " "))
+				}
+			}
+		}
+	}
+}
+
+// Go types of the odd module: its corpus type, and the two stages a cycle
+// of lifts goes between.
+const (
+	oddSheet = "sheets.example.com/m.Sheet"
+	oddA     = "example.com/m.A"
+	oddB     = "example.com/m.B"
+)
+
+// oddModule makes a repository whose corpus holds what the registries
+// don't account for, and what the model must hold as it is: a column no
+// registry claims; a gaps line naming a column none has; a section no case
+// or cell holds; a section that isn't UTF-8; text that would end a script
+// element, or open an HTML comment, if it weren't escaped; cells whose
+// outcomes contradict what their cases state, both ways, and one a gaps
+// line marks; an inputs file's range past its section's end; a cell with
+// no outcome file, and one that didn't run with an inputs file; a suite, calc,
+// that consumes the raw input view of the corpus alone, beside the
+// corpus's type; and a cycle of lifts, ab and ba, which a run refuses but
+// a registry records.
+func oddModule(t *testing.T) *gittest.Repo {
+	t.Helper()
+	reg := moduleRegistry()
+	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: oddSheet, Transforms: []registry.Transform{}}}
+	reg.Suites[0].Rejects = []string{"circular"}
+	lift := func(name, from, to string, before ...string) registry.Lift {
+		return registry.Lift{
+			Name: name, Description: "Lifts " + from + ".", Input: from, Product: to, Owned: true,
+			Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet", Lifts: append([]string{}, before...)}},
+			Outputs: []registry.Output{}, ProductFiles: []registry.Output{}, Rejects: []string{},
+		}
+	}
+	reg.Lifts = []registry.Lift{lift("parse", oddSheet, oddA), lift("ab", oddA, oddB, "parse"), lift("ba", oddB, oddA, "ab", "parse")}
+	files := module(map[string]string{
+		"ghost":      "A case with a column nobody claims.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\naccepted\n-- out/ghost/outcome --\nrejected X1\n",
+		"gaps":       "A case whose gaps line names no column.\n-- in/sheet/A1 --\n1\n-- gaps --\nnowhere Waits on sheets#9.\n-- out/calc/outcome --\naccepted\n-- out/evaluate/outcome --\nskipped no formulas\n",
+		"html":       "</script><script>alert(1)</script> and <!-- in a description.\n-- in/sheet/A1 --\n</script>\n-- nowhere/x --\n</style><!--\n-- out/calc/outcome --\naccepted\n",
+		"binary":     "A cell that isn't UTF-8.\n-- in/sheet/A1 --\n\xff\xfe\n-- out/calc/outcome --\naccepted\n",
+		"loop":       "A loop calc rejects.\n-- in/sheet/A1 --\n=A1\n-- properties --\ncircular\n-- out/calc/outcome --\nrejected X2\n",
+		"loop-taken": "A loop calc accepts, which it rejects.\n-- in/sheet/A1 --\n=A1\n-- properties --\ncircular\n-- out/calc/outcome --\naccepted\n",
+		"refused":    "A cell calc rejects, though its case states nothing calc rejects.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\nrejected X3\n",
+		"loop-known": "A loop calc accepts, which it rejects, as a known gap.\n-- in/sheet/A1 --\n=A1\n-- properties --\ncircular\n-- gaps --\ncalc Rejects a loop. Waits on sheets#9.\n-- out/calc/outcome --\naccepted\n",
+		"past-end":   "An inputs file whose range ends past its section's last line.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\naccepted\n-- out/calc/stdout.txt --\n1\n-- out/calc/inputs --\nstdout.txt\n  in/sheet/A1:1-90\n",
+		"no-outcome": "A cell with a file and no outcome file.\n-- in/sheet/A1 --\n1\n-- out/calc/stdout.txt --\n1\n",
+		"idle":       "A cell that didn't run, with an inputs file.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\nskipped no formulas\n-- out/calc/inputs --\n",
+	})
+	files["testdata/hypercase.json"] = string(reg.Marshal())
+	g := gittest.New(t)
+	g.Write(files)
+	return g
+}
+
+// TestViewOdd: the odd module's model holds what its registries and
+// archives hold, as they hold it. The corpus's type is its corpus type,
+// not the raw input view calc consumes. On the cycle of lifts, a type's
+// depth is what the walk from each type in turn, by ID, gives it. A cell
+// is unmet where its outcome contradicts its case, either way, but where a
+// gaps line marks it, and a column no registry declares expects nothing.
+// A section that isn't UTF-8 is its bytes' base64, and those the loader
+// leaves out are dropped: one it can't place, a cell's with no outcome
+// file, and the inputs file of a cell that didn't run. A range past its section's end says why it
+// shows no lines. A problem says it is the view's.
+func TestViewOdd(t *testing.T) {
+	t.Parallel()
+	m := model(t, oddModule(t), "")
+	if len(m.Corpora) != 1 || m.Corpora[0].Type != oddSheet {
+		t.Errorf("the corpora are %+v, want one, sheet, of the type %s", m.Corpora, oddSheet)
+	}
+	depths := map[string]int{}
+	for _, ty := range m.Types {
+		depths[ty.ID] = ty.Depth
+	}
+	if want := map[string]int{oddA: 2, oddB: 1, oddSheet: 0, "raw:sheet": 0}; !reflect.DeepEqual(depths, want) {
+		t.Errorf("the types' depths are %v, want %v", depths, want)
+	}
+	unmet := map[string]bool{}
+	for _, r := range m.Corpora[0].Rows {
+		for _, c := range r.Cells {
+			if c.Unmet {
+				unmet[r.Case+" "+c.Column] = true
+			}
+		}
+	}
+	if want := map[string]bool{"sheet/loop-taken calc": true, "sheet/refused calc": true}; !reflect.DeepEqual(unmet, want) {
+		t.Errorf("the unmet cells are %v, want %v", unmet, want)
+	}
+	for _, a := range m.Archives {
+		for _, sec := range a.Sections {
+			data := []byte(sec.Data)
+			if sec.Base64 {
+				var err error
+				if data, err = base64.StdEncoding.DecodeString(sec.Data); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if a.Name == "binary" && sec.Name == "in/sheet/A1" && (!sec.Base64 || string(data) != "\xff\xfe\n") {
+				t.Errorf("binary's in/sheet/A1 is %+v, want the base64 of its bytes", sec)
+			}
+			if sec.Base64 && utf8.Valid(data) {
+				t.Errorf("%s's %s is base64, and its bytes are UTF-8", a.Name, sec.Name)
+			}
+			dropped := map[[2]string]bool{{"html", "nowhere/x"}: true, {"no-outcome", "out/calc/stdout.txt"}: true, {"idle", "out/calc/inputs"}: true}
+			if want := dropped[[2]string{a.Name, sec.Name}]; sec.Dropped != want {
+				t.Errorf("%s's %s is dropped: %v, want %v", a.Name, sec.Name, sec.Dropped, want)
+			}
+		}
+	}
+	var problems []string
+	for _, p := range m.Problems {
+		problems = append(problems, p.Where+": "+p.Msg)
+	}
+	var bad []string
+	for _, r := range m.Corpora[0].Rows {
+		for _, c := range r.Cells {
+			for _, mp := range c.Inputs {
+				for _, rg := range mp.Ranges {
+					if rg.Bad != "" {
+						bad = append(bad, r.Case+" "+c.Column+" "+mp.Path+": "+rg.Bad)
+					}
+				}
+			}
+		}
+	}
+	if want := []string{"sheet/past-end calc stdout.txt: in/sheet/A1 has 1 line"}; !reflect.DeepEqual(bad, want) {
+		t.Errorf("the bad ranges are %q, want %q", bad, want)
+	}
+	holds(t, "the problems", strings.Join(problems, "\n"),
+		"testdata/sheet/html.txtar, nowhere/x: the view can't place the section in a case or a cell, and leaves it out.",
+		"testdata/sheet/past-end.txtar, out/calc/inputs: the inputs file maps stdout.txt to in/sheet/A1:1-90, and in/sheet/A1 has 1 line, so the view shows no lines of the range.")
+}
+
+// TestViewOneTypeTwoCorpora: two packages' registries that give one Go
+// type as the corpus type of two corpora, which no package's own
+// registration can, give one type node, of the corpus of the registry
+// first by path, here b's sheet2, and the other corpus no type. Today's behavior: such registries should be
+// refused (#59), and until then the view can't show both.
+func TestViewOneTypeTwoCorpora(t *testing.T) {
+	t.Parallel()
+	reg := moduleRegistry()
+	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: oddSheet, Transforms: []registry.Transform{}}}
+	other := moduleRegistry()
+	other.RootPackage = false
+	other.Types = []registry.Type{{Dir: "sheet2", Description: "Another sheet.", GoType: oddSheet, Transforms: []registry.Transform{}}}
+	other.Suites = []registry.Suite{{Name: "count", Description: "Counts.", Consumes: oddSheet, Corpora: []string{"sheet2"}, Paths: []registry.Path{{Corpus: "sheet2", Lifts: []string{}}}, Probe: new(false), Outputs: []registry.Output{}, Rejects: []string{}}}
+	files := module(map[string]string{"one": "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\naccepted\n"})
+	files["testdata/hypercase.json"] = string(reg.Marshal())
+	files["b/testdata/hypercase.json"] = string(other.Marshal())
+	files["testdata/sheet2/two.txtar"] = mapped("Another sheet.\n-- in/sheet2/A1 --\n1\n-- out/count/outcome --\naccepted\n")
+	g := gittest.New(t)
+	g.Write(files)
+	m := model(t, g, "")
+	var types, corpora []string
+	for _, ty := range m.Types {
+		types = append(types, ty.ID+" of "+ty.Corpus)
+	}
+	for _, c := range m.Corpora {
+		corpora = append(corpora, c.Name+" of "+c.Type)
+	}
+	if want := []string{"raw:sheet of sheet", oddSheet + " of sheet2"}; !reflect.DeepEqual(types, want) {
+		t.Errorf("the types are %q, want %q", types, want)
+	}
+	if want := []string{"sheet of ", "sheet2 of " + oddSheet}; !reflect.DeepEqual(corpora, want) {
+		t.Errorf("the corpora are %q, want %q", corpora, want)
+	}
+	checkReferences(t, m)
+}
+
+// TestViewReferences: every cell of the model is of a column the model
+// holds and its corpus shows, in the corpus's column order, and its
+// outcome file, its files, its product's, its inputs file and the sections
+// its ranges point into are sections of its case's archive; every lift
+// goes between types the model holds, every suite consumes one, and every
+// path names lifts; every owner and user is a package; and each column's
+// end states count each of its cells once. It holds for the toy, the
+// report's sheets fixture, the toy at formats 4 and 5, and a corpus with
+// what no registry accounts for.
+func TestViewReferences(t *testing.T) {
+	t.Parallel()
+	fixture, _, b := sheets(t)
+	old := gittest.New(t)
+	c := revisions(t, old, history(t, "20e9646"), history(t, "b7e82fe"))
+	for _, tt := range []struct {
+		name string
+		m    *view.Model
+	}{
+		{"toy", model(t, toy(t), "step11")},
+		{"fixture", model(t, fixture, "step09", "-rev", b)},
+		{"format 4", model(t, old, "walkthrough/sheets/step06", "-rev", c[0])},
+		{"format 5", model(t, old, "walkthrough/sheets/step06", "-rev", c[1])},
+		{"odd", model(t, oddModule(t), "")},
+	} {
+		t.Run(tt.name, func(t *testing.T) { checkReferences(t, tt.m) })
+	}
+}
+
+func checkReferences(t *testing.T, m *view.Model) {
+	t.Helper()
+	types := map[string]bool{}
+	for _, ty := range m.Types {
+		types[ty.ID] = true
+	}
+	pkgs := map[string]bool{}
+	for _, p := range m.Packages {
+		pkgs[p.Dir] = true
+	}
+	cols := map[string]view.Column{}
+	for _, c := range m.Columns {
+		cols[c.Name] = c
+	}
+	sections := map[string]map[string]bool{}
+	for _, a := range m.Archives {
+		sections[a.Path] = map[string]bool{}
+		for _, s := range a.Sections {
+			sections[a.Path][s.Name] = true
+		}
+	}
+	isPkg := func(what, dir string) {
+		if dir != "" && !pkgs[dir] {
+			t.Errorf("%s is %s, which is no package of the model", what, dir)
+		}
+	}
+	present := map[string]int{} // column → its cells that exist
+	for _, cp := range m.Corpora {
+		if cp.Type != "" && !types[cp.Type] {
+			t.Errorf("corpus %s is of the type %s, which the model doesn't hold", cp.Name, cp.Type)
+		}
+		for _, tr := range cp.Transforms {
+			isPkg("transform "+tr.Name+"'s owner", tr.Owner)
+		}
+		at := map[string]int{}
+		for i, n := range cp.Columns {
+			at[n] = i
+			if _, ok := cols[n]; !ok {
+				t.Errorf("corpus %s shows the column %s, which the model doesn't hold", cp.Name, n)
+			}
+		}
+		for _, r := range cp.Rows {
+			secs, ok := sections[r.Archive]
+			if !ok {
+				t.Errorf("case %s is in %s, which the model holds no archive of", r.Case, r.Archive)
+			}
+			last := -1
+			for _, cell := range r.Cells {
+				i, ok := at[cell.Column]
+				switch {
+				case !ok:
+					t.Errorf("cell %s %s is of a column corpus %s doesn't show", r.Case, cell.Column, cp.Name)
+				case i <= last:
+					t.Errorf("cell %s %s is out of its corpus's column order", r.Case, cell.Column)
+				}
+				last = i
+				if !cell.Present {
+					continue
+				}
+				present[cell.Column]++
+				out := r.Prefix + "out/" + cell.Column + "/"
+				want := []string{}
+				if m.Outcomes {
+					want = append(want, out+"outcome")
+				}
+				for _, f := range cell.Files {
+					want = append(want, out+f)
+				}
+				for _, f := range cell.Product {
+					want = append(want, r.Prefix+"via/"+cell.Column+"/"+f)
+				}
+				if cell.Inputs != nil {
+					want = append(want, out+revmap.Name)
+				}
+				for _, mp := range cell.Inputs {
+					for _, rg := range mp.Ranges {
+						want = append(want, rg.Section)
+					}
+				}
+				for _, s := range want {
+					if !secs[s] {
+						t.Errorf("cell %s %s names the section %s, which %s doesn't hold", r.Case, cell.Column, s, r.Archive)
+					}
+				}
+			}
+		}
+	}
+	for _, c := range m.Columns {
+		if c.From != "" && (!types[c.From] || !types[c.To]) {
+			t.Errorf("lift %s goes from %s to %s, which the model doesn't hold both of", c.Name, c.From, c.To)
+		}
+		if c.Kind == view.Lift && c.From == "" {
+			t.Errorf("lift %s goes from no type", c.Name)
+		}
+		if c.Kind == view.Suite && !types[c.Consumes] {
+			t.Errorf("suite %s consumes %q, which the model doesn't hold", c.Name, c.Consumes)
+		}
+		isPkg("column "+c.Name+"'s owner", c.Owner)
+		for _, u := range c.Users {
+			isPkg("a user of "+c.Name, u)
+		}
+		for _, p := range c.Paths {
+			if !slices.Contains(c.Corpora, p.Corpus) {
+				t.Errorf("column %s has a path from %s, which it doesn't run over", c.Name, p.Corpus)
+			}
+			for _, l := range p.Lifts {
+				if cols[l].Kind != view.Lift {
+					t.Errorf("column %s's path from %s names %s, which is no lift of the model", c.Name, p.Corpus, l)
+				}
+			}
+		}
+		n := 0
+		for _, es := range c.EndStates {
+			n += es.Cells
+		}
+		if n != present[c.Name] {
+			t.Errorf("column %s's end states count %d cells, and it has %d", c.Name, n, present[c.Name])
+		}
+	}
+}
+
+// TestViewPage: the page is one HTML document whose elements all close,
+// which holds the model as JSON, decoding to what -json writes, and loads
+// nothing: no url() but one of a fragment of the page. Text that would
+// end the element holding the model, or open a comment, is escaped in it.
+func TestViewPage(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name string
+		g    *gittest.Repo
+		dir  string
+	}{{"toy", toy(t), "step11"}, {"odd", oddModule(t), ""}} {
+		t.Run(tt.name, func(t *testing.T) {
+			page := ok(t, tt.g, tt.dir, "view")
+			if !strings.HasPrefix(page, "<!doctype html>\n") || !strings.HasSuffix(page, "</html>\n") {
+				t.Fatalf("the page is not one HTML document:\n%.300s", page)
+			}
+			if n, m := strings.Count(page, "</script>"), strings.Count(page, "</style>"); n != 2 || m != 1 {
+				t.Errorf("the page ends %d script elements and %d style elements, and holds 2 and 1", n, m)
+			}
+			lacks(t, "the page", page, " src=", "<link", "@import", "fetch(", "XMLHttpRequest", "<iframe", "<!--")
+			if u := regexp.MustCompile(`url\(\s*['"]?[^#'"\s]`).FindString(page); u != "" {
+				t.Errorf("the page loads through %q; a url() names only a fragment of the page", u)
+			}
+			const open = `<script type="application/json" id="model">`
+			i := strings.Index(page, open)
+			if i < 0 {
+				t.Fatal("the page holds no model")
+			}
+			embedded := page[i+len(open):]
+			embedded = embedded[:strings.Index(embedded, "</script>")]
+			var fromPage, fromJSON any
+			if err := json.Unmarshal([]byte(embedded), &fromPage); err != nil {
+				t.Fatalf("the page's model doesn't decode: %v", err)
+			}
+			if err := json.Unmarshal([]byte(ok(t, tt.g, tt.dir, "view", "-json")), &fromJSON); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(fromPage, fromJSON) {
+				t.Error("the page's model differs from what view -json writes")
+			}
+			checkElements(t, page)
+		})
+	}
+}
+
+// checkElements parses a page's elements, with its scripts' and style
+// sheets' text left out, and fails unless each closes in order and the
+// page holds the elements its script renders into. encoding/xml reads the
+// page in its HTML mode; hypercase takes no HTML parser as a dependency for
+// one test.
+func checkElements(t *testing.T, page string) {
+	t.Helper()
+	body := regexp.MustCompile(`(?s)(<(script|style)[^>]*>).*?(</(script|style)>)`).ReplaceAllString(page, "$1$3")
+	d := xml.NewDecoder(strings.NewReader(body))
+	d.Strict = false
+	d.Entity = xml.HTMLEntity
+	void := map[string]bool{"meta": true, "br": true, "input": true}
+	var stack []string
+	ids := map[string]bool{}
+	for {
+		tok, err := d.RawToken()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			t.Fatalf("the page doesn't parse: %v", err)
+		}
+		switch tok := tok.(type) {
+		case xml.StartElement:
+			for _, a := range tok.Attr {
+				if a.Name.Local == "id" {
+					ids[a.Value] = true
+				}
+			}
+			if !void[tok.Name.Local] {
+				stack = append(stack, tok.Name.Local)
+			}
+		case xml.EndElement:
+			if len(stack) == 0 || stack[len(stack)-1] != tok.Name.Local {
+				t.Fatalf("the page closes %s where %v is open", tok.Name.Local, stack)
+			}
+			stack = stack[:len(stack)-1]
+		}
+	}
+	if len(stack) > 0 {
+		t.Errorf("the page leaves %v open", stack)
+	}
+	for _, id := range []string{"top", "graph", "filters", "matrix", "detail", "model"} {
+		if !ids[id] {
+			t.Errorf("the page has no element with the id %s", id)
+		}
+	}
+}
+
+// TestViewChecks: before registries list corpus checks, a package's
+// checks are those whose findings files the loader reads by name, the
+// ones it can't parse among them, unread, with the problem that says why
+// in the view's words.
+func TestViewChecks(t *testing.T) {
+	t.Parallel()
+	g := gittest.New(t)
+	g.Write(findingsModule(8, nil, map[string]string{"codes": "X1\nX2\n", "loops": "X2\nX1\n"}))
+	m := model(t, g, "")
+	want := []view.Check{
+		{Name: "codes", Findings: []string{"X1", "X2"}, Read: true},
+		{Name: "loops"},
+	}
+	if len(m.Packages) != 1 || !reflect.DeepEqual(m.Packages[0].Checks, want) {
+		t.Errorf("the packages are %#v, want one whose checks are %#v", m.Packages, want)
+	}
+	if len(m.Problems) != 1 || m.Problems[0] != (view.Problem{Where: "testdata/checks/loops.txt", Msg: "the findings file isn't as an update writes it: line 2 sorts before line 1. So the view shows none of the check's findings here."}) {
+		t.Errorf("the problems are %+v", m.Problems)
+	}
+}
+
+// TestViewLockFile: a file the run never reads as an archive, because its
+// name breaks the naming rule, is read as one by the loader, as the report
+// reads it at a commit, so an editor's lock file in the working tree, a
+// dangling link named .#<name>.txtar, fails the view. Today's behavior;
+// the view should leave out what the run does (#84).
+func TestViewLockFile(t *testing.T) {
+	t.Parallel()
+	g := gittest.New(t)
+	g.Write(module(map[string]string{"loop": "A loop.\n-- in/sheet/A1 --\n=A1\n-- out/calc/outcome --\naccepted\n"}))
+	if err := os.Symlink("someone@host.1234:1700000000", filepath.Join(g.Dir, "testdata", "sheet", ".#loop.txtar")); err != nil {
+		t.Fatal(err)
+	}
+	fails(t, g, "", 1, []string{"view"}, "hypercase view: testdata/sheet/.#loop.txtar at the working tree is not a regular file, and an archive is one\n")
+}
+
+// TestViewUsedLift: a lift no registry owns, which two packages use, each
+// over its own corpus, runs over both, with both packages' paths, so a
+// cell stopped at a lift on one package's path is stopped as its column
+// predicts. The rest of its declaration is the first user's registry's,
+// by path, here b's. No registry claims the column, as the loader's
+// problem says, since a lift is claimed by the package that owns it.
+func TestViewUsedLift(t *testing.T) {
+	t.Parallel()
+	const sheet2 = "example.com/m.Sheet2"
+	used := func(corpus string, before ...string) registry.Lift {
+		return registry.Lift{
+			Name: "resolve", Description: "Resolves " + corpus + ".", Input: oddSheet, Product: oddA,
+			Corpora: []string{corpus}, Paths: []registry.Path{{Corpus: corpus, Lifts: append([]string{}, before...)}},
+			Outputs: []registry.Output{}, ProductFiles: []registry.Output{}, Rejects: []string{},
+		}
+	}
+	reg := moduleRegistry()
+	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: oddSheet, Transforms: []registry.Transform{}}}
+	reg.Lifts = []registry.Lift{used("sheet")}
+	other := moduleRegistry()
+	other.RootPackage = false
+	other.Types = []registry.Type{{Dir: "sheet2", Description: "Another sheet.", GoType: sheet2, Transforms: []registry.Transform{}}}
+	other.Suites = []registry.Suite{}
+	other.Lifts = []registry.Lift{
+		{
+			Name: "convert", Description: "Converts.", Input: sheet2, Product: oddSheet, Owned: true,
+			Corpora: []string{"sheet2"}, Paths: []registry.Path{{Corpus: "sheet2", Lifts: []string{}}},
+			Outputs: []registry.Output{{Pattern: "error.txt", Description: "Why not.", Inputs: registry.InputsAll}}, ProductFiles: []registry.Output{}, Rejects: []string{},
+		},
+		used("sheet2", "convert"),
+	}
+	files := module(map[string]string{"one": "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\naccepted\n-- out/resolve/outcome --\naccepted\n"})
+	files["testdata/hypercase.json"] = string(reg.Marshal())
+	files["b/testdata/hypercase.json"] = string(other.Marshal())
+	files["testdata/sheet2/two.txtar"] = mapped("Another sheet.\n-- in/sheet2/A1 --\nx\n-- out/convert/error.txt --\nno\n-- out/convert/outcome --\nrejected\n-- out/resolve/outcome --\nstopped convert\n")
+	g := gittest.New(t)
+	g.Write(files)
+	m := model(t, g, "")
+	checkReferences(t, m)
+	i := slices.IndexFunc(m.Columns, func(c view.Column) bool { return c.Name == "resolve" })
+	if i < 0 {
+		t.Fatal("the model has no column resolve")
+	}
+	c := m.Columns[i]
+	if want := []string{"sheet", "sheet2"}; !reflect.DeepEqual(c.Corpora, want) {
+		t.Errorf("resolve runs over %q, want %q", c.Corpora, want)
+	}
+	if want := []view.Path{{Corpus: "sheet", Lifts: []string{}}, {Corpus: "sheet2", Lifts: []string{"convert"}}}; !reflect.DeepEqual(c.Paths, want) {
+		t.Errorf("resolve's paths are %+v, want %+v", c.Paths, want)
+	}
+	if want := []string{".", "b"}; c.Owner != "" || !reflect.DeepEqual(c.Users, want) {
+		t.Errorf("resolve's owner is %q and its users %q, want none and %q", c.Owner, c.Users, want)
+	}
+	if got := plainText(c.Description); got != "Resolves sheet2." {
+		t.Errorf("resolve's description is %q, want b's, the first registry by path", got)
+	}
+	var problems []string
+	for _, p := range m.Problems {
+		problems = append(problems, p.Where+": "+p.Msg)
+	}
+	holds(t, "the problems", strings.Join(problems, "\n"), "testdata/sheet/: the directory holds 1 cell of the column resolve, and no registry claims a column of that name over it.")
+	j := slices.IndexFunc(c.EndStates, func(es view.EndState) bool { return es.State == "stopped" && es.Lift == "convert" })
+	if j < 0 || c.EndStates[j].Basis != view.Possible || c.EndStates[j].Cells != 1 {
+		t.Errorf("resolve's end states are %+v, want stopped convert possible, with one cell", c.EndStates)
+	}
+}
+
+// plainText returns linked text's text alone.
+func plainText(t view.Text) string {
+	var b strings.Builder
+	for _, s := range t {
+		b.WriteString(s.Text)
+	}
+	return b.String()
+}
