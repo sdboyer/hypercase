@@ -16,7 +16,7 @@ error.txt
 -- out/calc/outcome --
 rejected
 -- out/evaluate/outcome --
-blocked resolve
+stopped resolve
 -- out/format/formulas.txt --
 A1 =B1
 B1 =A1

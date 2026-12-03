@@ -222,7 +222,7 @@ func newHypercase(corpus, test string, rows []Row, col Column) Hypercase {
 		switch {
 		case !ok || !cell.Present:
 			h.NoOutcome = append(h.NoOutcome, r.Case)
-		case cell.State == "blocked":
+		case cell.State == "stopped":
 			h.Cut = append(h.Cut, Cut{Case: r.Case, Lift: cell.Detail})
 		case cell.State == "skipped":
 			h.NA = append(h.NA, r.Case)

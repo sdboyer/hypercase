@@ -15,13 +15,13 @@ D1: not a number or a formula: "total"
 -- out/calc/outcome --
 rejected
 -- out/evaluate/outcome --
-blocked parse
+stopped parse
 -- out/format/outcome --
-blocked parse
+stopped parse
 -- out/parse/error.txt --
 D1: not a number or a formula: "total"
   sheet/D1:1: total
 -- out/parse/outcome --
 rejected
 -- out/resolve/outcome --
-blocked parse
+stopped parse

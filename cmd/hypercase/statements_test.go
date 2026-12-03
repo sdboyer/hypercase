@@ -49,7 +49,7 @@ func TestPageStatements(t *testing.T) {
 	files := map[string]string{"go.mod": "module example.com/m\n\ngo 1.27\n"}
 	for _, supplied := range []bool{true, false} {
 		suffix := map[bool]string{true: "supplied", false: "unsupplied"}[supplied]
-		suite := registry.Suite{Name: "calc-" + suffix, Description: "Runs calc.", Consumes: sheet.GoType, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}}
+		suite := registry.Suite{Name: "calc-" + suffix, Description: "Runs calc.", Consumes: sheet.GoType, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}
 		lift := registry.Lift{
 			Name: "import-" + suffix, Description: "Imports the CSV as a sheet.", Input: csv.GoType, Product: sheet.GoType,
 			Owned: true, Bytes: true, Corpora: []string{"csv"}, Paths: []registry.Path{{Corpus: "csv"}},
@@ -77,7 +77,7 @@ func TestPageStatements(t *testing.T) {
 	// A registry from before statements, whose output records none.
 	old := registry.Registry{
 		UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: ".", Types: []registry.Type{sheet},
-		Suites: []registry.Suite{{Name: "old", Description: "Runs an old suite.", Consumes: sheet.GoType, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}},
+		Suites: []registry.Suite{{Name: "old", Description: "Runs an old suite.", Consumes: sheet.GoType, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false),
 			Outputs: []registry.Output{{Pattern: "old.txt", Description: "An output.", Inputs: registry.InputsFunc}}}},
 	}
 	files["old/testdata/hypercase.json"] = registryAt(old, registry.InputsFormat-1)
@@ -87,7 +87,7 @@ func TestPageStatements(t *testing.T) {
 	moved := func(positions bool, outputs ...registry.Output) string {
 		return string(registry.Registry{
 			UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: ".", Positions: positions, Types: []registry.Type{sheet},
-			Suites: []registry.Suite{{Name: "moved", Description: "Runs a moved suite.", Consumes: sheet.GoType, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Outputs: outputs}},
+			Suites: []registry.Suite{{Name: "moved", Description: "Runs a moved suite.", Consumes: sheet.GoType, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false), Outputs: outputs}},
 		}.Marshal())
 	}
 	stay := registry.Output{Pattern: "stay.txt", Description: "An output.", Inputs: registry.InputsFunc}

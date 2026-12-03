@@ -22,7 +22,7 @@ func TestOutcomeFormat(t *testing.T) {
 		{"rejected S201; div-zero\n", Outcome{State: Rejected, Codes: []string{"S201"}, Detail: "div-zero"}},
 		{"rejected; div-zero; and more\n", Outcome{State: Rejected, Detail: "div-zero; and more"}},
 		{"panicked\n", Outcome{State: Panicked}},
-		{"blocked resolve\n", Outcome{State: Blocked, Detail: "resolve"}},
+		{"stopped resolve\n", Outcome{State: Stopped, Detail: "resolve"}},
 		{"skipped no formulas\n", Outcome{State: Skipped, Detail: "no formulas"}},
 	} {
 		got, err := ParseOutcome([]byte(tt.data))
@@ -79,7 +79,7 @@ func TestOutcomeRefused(t *testing.T) {
 		{"accepted", "one line, ending with a newline"},
 		{"accepted\nrejected\n", "one line, ending with a newline"},
 		{"accepted\r\n", "one line, ending with a newline"},
-		{"\n", `one of accepted, rejected, panicked, blocked, skipped, not ""`},
+		{"\n", `one of accepted, rejected, panicked, stopped, skipped, not ""`},
 		{"passed\n", `not "passed"`},
 		{"Accepted\n", `not "Accepted"`},
 		{"accepted \n", `it reads as "accepted"`},
@@ -94,9 +94,10 @@ func TestOutcomeRefused(t *testing.T) {
 		{"rejected S201;  x\n", `" x" can't be held`},
 		{"rejectedS201\n", `not "rejectedS201"`},
 		{"panicked now\n", "panicked stands alone"},
-		{"blocked\n", "blocked is followed by the lift that failed"},
-		{"blocked Resolve\n", `"Resolve" is no lift's name`},
-		{"blocked resolve parse\n", `"resolve parse" is no lift's name`},
+		{"stopped\n", "stopped is followed by the lift where lifting stopped"},
+		{"stopped Resolve\n", `"Resolve" is no lift's name`},
+		{"stopped resolve parse\n", `"resolve parse" is no lift's name`},
+		{"blocked resolve\n", `not "blocked"`},
 		{"skipped\n", "skipped is followed by the probe's reason"},
 	} {
 		_, err := ParseOutcome([]byte(tt.data))

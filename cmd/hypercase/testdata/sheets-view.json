@@ -4,7 +4,7 @@
     "commit": ""
   },
   "root": "step11",
-  "format": 9,
+  "format": 10,
   "outcomes": true,
   "paths": true,
   "ranges": true,
@@ -13,7 +13,7 @@
     {
       "dir": "step11",
       "registry": "step11/testdata/hypercase.json",
-      "format": 9,
+      "format": 10,
       "rootPackage": true,
       "codes": true,
       "positions": true,
@@ -40,7 +40,7 @@
     {
       "dir": "step11/cli",
       "registry": "step11/cli/testdata/hypercase.json",
-      "format": 9,
+      "format": 10,
       "rootPackage": false,
       "codes": true,
       "positions": true,
@@ -49,7 +49,7 @@
     {
       "dir": "step11/format",
       "registry": "step11/format/testdata/hypercase.json",
-      "format": 9,
+      "format": 10,
       "rootPackage": false,
       "codes": true,
       "positions": true,
@@ -290,7 +290,7 @@
           "cells": 0
         },
         {
-          "state": "blocked",
+          "state": "stopped",
           "lift": "import",
           "basis": "possible",
           "cells": 3
@@ -373,19 +373,19 @@
           "cells": 7
         },
         {
-          "state": "blocked",
+          "state": "stopped",
           "lift": "import",
           "basis": "possible",
           "cells": 3
         },
         {
-          "state": "blocked",
+          "state": "stopped",
           "lift": "parse",
           "basis": "possible",
           "cells": 8
         },
         {
-          "state": "blocked",
+          "state": "stopped",
           "lift": "resolve",
           "basis": "possible",
           "cells": 14
@@ -459,13 +459,13 @@
           "cells": 21
         },
         {
-          "state": "blocked",
+          "state": "stopped",
           "lift": "import",
           "basis": "possible",
           "cells": 3
         },
         {
-          "state": "blocked",
+          "state": "stopped",
           "lift": "parse",
           "basis": "possible",
           "cells": 8
@@ -656,7 +656,7 @@
           "cells": 0
         },
         {
-          "state": "blocked",
+          "state": "stopped",
           "lift": "import",
           "basis": "possible",
           "cells": 3
@@ -751,13 +751,13 @@
           "cells": 0
         },
         {
-          "state": "blocked",
+          "state": "stopped",
           "lift": "import",
           "basis": "possible",
           "cells": 3
         },
         {
-          "state": "blocked",
+          "state": "stopped",
           "lift": "parse",
           "basis": "possible",
           "cells": 8
@@ -974,8 +974,8 @@
             {
               "column": "evaluate",
               "present": true,
-              "outcome": "blocked resolve",
-              "state": "blocked",
+              "outcome": "stopped resolve",
+              "state": "stopped",
               "codes": [],
               "detail": "resolve",
               "gap": null,
@@ -1040,8 +1040,8 @@
             {
               "column": "parse",
               "present": true,
-              "outcome": "blocked import",
-              "state": "blocked",
+              "outcome": "stopped import",
+              "state": "stopped",
               "codes": [],
               "detail": "import",
               "gap": null,
@@ -1055,8 +1055,8 @@
             {
               "column": "resolve",
               "present": true,
-              "outcome": "blocked import",
-              "state": "blocked",
+              "outcome": "stopped import",
+              "state": "stopped",
               "codes": [],
               "detail": "import",
               "gap": null,
@@ -1070,8 +1070,8 @@
             {
               "column": "calc",
               "present": true,
-              "outcome": "blocked import",
-              "state": "blocked",
+              "outcome": "stopped import",
+              "state": "stopped",
               "codes": [],
               "detail": "import",
               "gap": null,
@@ -1085,8 +1085,8 @@
             {
               "column": "format",
               "present": true,
-              "outcome": "blocked import",
-              "state": "blocked",
+              "outcome": "stopped import",
+              "state": "stopped",
               "codes": [],
               "detail": "import",
               "gap": null,
@@ -1100,8 +1100,8 @@
             {
               "column": "evaluate",
               "present": true,
-              "outcome": "blocked import",
-              "state": "blocked",
+              "outcome": "stopped import",
+              "state": "stopped",
               "codes": [],
               "detail": "import",
               "gap": null,
@@ -1166,8 +1166,8 @@
             {
               "column": "parse",
               "present": true,
-              "outcome": "blocked import",
-              "state": "blocked",
+              "outcome": "stopped import",
+              "state": "stopped",
               "codes": [],
               "detail": "import",
               "gap": null,
@@ -1181,8 +1181,8 @@
             {
               "column": "resolve",
               "present": true,
-              "outcome": "blocked import",
-              "state": "blocked",
+              "outcome": "stopped import",
+              "state": "stopped",
               "codes": [],
               "detail": "import",
               "gap": null,
@@ -1196,8 +1196,8 @@
             {
               "column": "calc",
               "present": true,
-              "outcome": "blocked import",
-              "state": "blocked",
+              "outcome": "stopped import",
+              "state": "stopped",
               "codes": [],
               "detail": "import",
               "gap": null,
@@ -1211,8 +1211,8 @@
             {
               "column": "format",
               "present": true,
-              "outcome": "blocked import",
-              "state": "blocked",
+              "outcome": "stopped import",
+              "state": "stopped",
               "codes": [],
               "detail": "import",
               "gap": null,
@@ -1226,8 +1226,8 @@
             {
               "column": "evaluate",
               "present": true,
-              "outcome": "blocked import",
-              "state": "blocked",
+              "outcome": "stopped import",
+              "state": "stopped",
               "codes": [],
               "detail": "import",
               "gap": null,
@@ -1480,8 +1480,8 @@
             {
               "column": "parse",
               "present": true,
-              "outcome": "blocked import",
-              "state": "blocked",
+              "outcome": "stopped import",
+              "state": "stopped",
               "codes": [],
               "detail": "import",
               "gap": null,
@@ -1495,8 +1495,8 @@
             {
               "column": "resolve",
               "present": true,
-              "outcome": "blocked import",
-              "state": "blocked",
+              "outcome": "stopped import",
+              "state": "stopped",
               "codes": [],
               "detail": "import",
               "gap": null,
@@ -1510,8 +1510,8 @@
             {
               "column": "calc",
               "present": true,
-              "outcome": "blocked import",
-              "state": "blocked",
+              "outcome": "stopped import",
+              "state": "stopped",
               "codes": [],
               "detail": "import",
               "gap": null,
@@ -1525,8 +1525,8 @@
             {
               "column": "format",
               "present": true,
-              "outcome": "blocked import",
-              "state": "blocked",
+              "outcome": "stopped import",
+              "state": "stopped",
               "codes": [],
               "detail": "import",
               "gap": null,
@@ -1540,8 +1540,8 @@
             {
               "column": "evaluate",
               "present": true,
-              "outcome": "blocked import",
-              "state": "blocked",
+              "outcome": "stopped import",
+              "state": "stopped",
               "codes": [],
               "detail": "import",
               "gap": null,
@@ -1647,8 +1647,8 @@
             {
               "column": "resolve",
               "present": true,
-              "outcome": "blocked parse",
-              "state": "blocked",
+              "outcome": "stopped parse",
+              "state": "stopped",
               "codes": [],
               "detail": "parse",
               "gap": null,
@@ -1695,8 +1695,8 @@
             {
               "column": "format",
               "present": true,
-              "outcome": "blocked parse",
-              "state": "blocked",
+              "outcome": "stopped parse",
+              "state": "stopped",
               "codes": [],
               "detail": "parse",
               "gap": null,
@@ -1710,8 +1710,8 @@
             {
               "column": "evaluate",
               "present": true,
-              "outcome": "blocked parse",
-              "state": "blocked",
+              "outcome": "stopped parse",
+              "state": "stopped",
               "codes": [],
               "detail": "parse",
               "gap": null,
@@ -1825,8 +1825,8 @@
             {
               "column": "resolve",
               "present": true,
-              "outcome": "blocked parse",
-              "state": "blocked",
+              "outcome": "stopped parse",
+              "state": "stopped",
               "codes": [],
               "detail": "parse",
               "gap": null,
@@ -1873,8 +1873,8 @@
             {
               "column": "format",
               "present": true,
-              "outcome": "blocked parse",
-              "state": "blocked",
+              "outcome": "stopped parse",
+              "state": "stopped",
               "codes": [],
               "detail": "parse",
               "gap": null,
@@ -1888,8 +1888,8 @@
             {
               "column": "evaluate",
               "present": true,
-              "outcome": "blocked parse",
-              "state": "blocked",
+              "outcome": "stopped parse",
+              "state": "stopped",
               "codes": [],
               "detail": "parse",
               "gap": null,
@@ -1959,8 +1959,8 @@
             {
               "column": "resolve",
               "present": true,
-              "outcome": "blocked parse",
-              "state": "blocked",
+              "outcome": "stopped parse",
+              "state": "stopped",
               "codes": [],
               "detail": "parse",
               "gap": null,
@@ -2012,8 +2012,8 @@
             {
               "column": "format",
               "present": true,
-              "outcome": "blocked parse",
-              "state": "blocked",
+              "outcome": "stopped parse",
+              "state": "stopped",
               "codes": [],
               "detail": "parse",
               "gap": null,
@@ -2027,8 +2027,8 @@
             {
               "column": "evaluate",
               "present": true,
-              "outcome": "blocked parse",
-              "state": "blocked",
+              "outcome": "stopped parse",
+              "state": "stopped",
               "codes": [],
               "detail": "parse",
               "gap": null,
@@ -2309,8 +2309,8 @@
             {
               "column": "evaluate",
               "present": true,
-              "outcome": "blocked resolve",
-              "state": "blocked",
+              "outcome": "stopped resolve",
+              "state": "stopped",
               "codes": [],
               "detail": "resolve",
               "gap": null,
@@ -2590,8 +2590,8 @@
             {
               "column": "evaluate",
               "present": true,
-              "outcome": "blocked resolve",
-              "state": "blocked",
+              "outcome": "stopped resolve",
+              "state": "stopped",
               "codes": [],
               "detail": "resolve",
               "gap": null,
@@ -2733,8 +2733,8 @@
             {
               "column": "evaluate",
               "present": true,
-              "outcome": "blocked resolve",
-              "state": "blocked",
+              "outcome": "stopped resolve",
+              "state": "stopped",
               "codes": [],
               "detail": "resolve",
               "gap": null,
@@ -2891,8 +2891,8 @@
             {
               "column": "evaluate",
               "present": true,
-              "outcome": "blocked resolve",
-              "state": "blocked",
+              "outcome": "stopped resolve",
+              "state": "stopped",
               "codes": [],
               "detail": "resolve",
               "gap": null,
@@ -3037,8 +3037,8 @@
             {
               "column": "evaluate",
               "present": true,
-              "outcome": "blocked resolve",
-              "state": "blocked",
+              "outcome": "stopped resolve",
+              "state": "stopped",
               "codes": [],
               "detail": "resolve",
               "gap": null,
@@ -3193,8 +3193,8 @@
             {
               "column": "evaluate",
               "present": true,
-              "outcome": "blocked resolve",
-              "state": "blocked",
+              "outcome": "stopped resolve",
+              "state": "stopped",
               "codes": [],
               "detail": "resolve",
               "gap": null,
@@ -3336,8 +3336,8 @@
             {
               "column": "evaluate",
               "present": true,
-              "outcome": "blocked resolve",
-              "state": "blocked",
+              "outcome": "stopped resolve",
+              "state": "stopped",
               "codes": [],
               "detail": "resolve",
               "gap": null,
@@ -3477,8 +3477,8 @@
             {
               "column": "evaluate",
               "present": true,
-              "outcome": "blocked resolve",
-              "state": "blocked",
+              "outcome": "stopped resolve",
+              "state": "stopped",
               "codes": [],
               "detail": "resolve",
               "gap": null,
@@ -3548,8 +3548,8 @@
             {
               "column": "resolve",
               "present": true,
-              "outcome": "blocked parse",
-              "state": "blocked",
+              "outcome": "stopped parse",
+              "state": "stopped",
               "codes": [],
               "detail": "parse",
               "gap": null,
@@ -3605,8 +3605,8 @@
             {
               "column": "format",
               "present": true,
-              "outcome": "blocked parse",
-              "state": "blocked",
+              "outcome": "stopped parse",
+              "state": "stopped",
               "codes": [],
               "detail": "parse",
               "gap": null,
@@ -3620,8 +3620,8 @@
             {
               "column": "evaluate",
               "present": true,
-              "outcome": "blocked parse",
-              "state": "blocked",
+              "outcome": "stopped parse",
+              "state": "stopped",
               "codes": [],
               "detail": "parse",
               "gap": null,
@@ -3761,8 +3761,8 @@
             {
               "column": "evaluate",
               "present": true,
-              "outcome": "blocked resolve",
-              "state": "blocked",
+              "outcome": "stopped resolve",
+              "state": "stopped",
               "codes": [],
               "detail": "resolve",
               "gap": null,
@@ -3829,8 +3829,8 @@
             {
               "column": "resolve",
               "present": true,
-              "outcome": "blocked parse",
-              "state": "blocked",
+              "outcome": "stopped parse",
+              "state": "stopped",
               "codes": [],
               "detail": "parse",
               "gap": null,
@@ -3886,8 +3886,8 @@
             {
               "column": "format",
               "present": true,
-              "outcome": "blocked parse",
-              "state": "blocked",
+              "outcome": "stopped parse",
+              "state": "stopped",
               "codes": [],
               "detail": "parse",
               "gap": null,
@@ -3901,8 +3901,8 @@
             {
               "column": "evaluate",
               "present": true,
-              "outcome": "blocked parse",
-              "state": "blocked",
+              "outcome": "stopped parse",
+              "state": "stopped",
               "codes": [],
               "detail": "parse",
               "gap": null,
@@ -3967,8 +3967,8 @@
             {
               "column": "resolve",
               "present": true,
-              "outcome": "blocked parse",
-              "state": "blocked",
+              "outcome": "stopped parse",
+              "state": "stopped",
               "codes": [],
               "detail": "parse",
               "gap": null,
@@ -4015,8 +4015,8 @@
             {
               "column": "format",
               "present": true,
-              "outcome": "blocked parse",
-              "state": "blocked",
+              "outcome": "stopped parse",
+              "state": "stopped",
               "codes": [],
               "detail": "parse",
               "gap": null,
@@ -4030,8 +4030,8 @@
             {
               "column": "evaluate",
               "present": true,
-              "outcome": "blocked parse",
-              "state": "blocked",
+              "outcome": "stopped parse",
+              "state": "stopped",
               "codes": [],
               "detail": "parse",
               "gap": null,
@@ -4096,8 +4096,8 @@
             {
               "column": "resolve",
               "present": true,
-              "outcome": "blocked parse",
-              "state": "blocked",
+              "outcome": "stopped parse",
+              "state": "stopped",
               "codes": [],
               "detail": "parse",
               "gap": null,
@@ -4144,8 +4144,8 @@
             {
               "column": "format",
               "present": true,
-              "outcome": "blocked parse",
-              "state": "blocked",
+              "outcome": "stopped parse",
+              "state": "stopped",
               "codes": [],
               "detail": "parse",
               "gap": null,
@@ -4159,8 +4159,8 @@
             {
               "column": "evaluate",
               "present": true,
-              "outcome": "blocked parse",
-              "state": "blocked",
+              "outcome": "stopped parse",
+              "state": "stopped",
               "codes": [],
               "detail": "parse",
               "gap": null,
@@ -4440,8 +4440,8 @@
             {
               "column": "evaluate",
               "present": true,
-              "outcome": "blocked resolve",
-              "state": "blocked",
+              "outcome": "stopped resolve",
+              "state": "stopped",
               "codes": [],
               "detail": "resolve",
               "gap": null,
@@ -4638,8 +4638,8 @@
             {
               "column": "resolve",
               "present": true,
-              "outcome": "blocked parse",
-              "state": "blocked",
+              "outcome": "stopped parse",
+              "state": "stopped",
               "codes": [],
               "detail": "parse",
               "gap": null,
@@ -4686,8 +4686,8 @@
             {
               "column": "format",
               "present": true,
-              "outcome": "blocked parse",
-              "state": "blocked",
+              "outcome": "stopped parse",
+              "state": "stopped",
               "codes": [],
               "detail": "parse",
               "gap": null,
@@ -4701,8 +4701,8 @@
             {
               "column": "evaluate",
               "present": true,
-              "outcome": "blocked parse",
-              "state": "blocked",
+              "outcome": "stopped parse",
+              "state": "stopped",
               "codes": [],
               "detail": "parse",
               "gap": null,
@@ -4990,8 +4990,8 @@
             {
               "column": "evaluate",
               "present": true,
-              "outcome": "blocked resolve",
-              "state": "blocked",
+              "outcome": "stopped resolve",
+              "state": "stopped",
               "codes": [],
               "detail": "resolve",
               "gap": null,
@@ -5134,8 +5134,8 @@
             {
               "column": "evaluate",
               "present": true,
-              "outcome": "blocked resolve",
-              "state": "blocked",
+              "outcome": "stopped resolve",
+              "state": "stopped",
               "codes": [],
               "detail": "resolve",
               "gap": null,
@@ -5275,8 +5275,8 @@
             {
               "column": "evaluate",
               "present": true,
-              "outcome": "blocked resolve",
-              "state": "blocked",
+              "outcome": "stopped resolve",
+              "state": "stopped",
               "codes": [],
               "detail": "resolve",
               "gap": null,
@@ -5455,7 +5455,7 @@
         },
         {
           "name": "out/evaluate/outcome",
-          "data": "blocked resolve\n"
+          "data": "stopped resolve\n"
         },
         {
           "name": "out/format/formulas.txt",
@@ -5514,15 +5514,15 @@
         },
         {
           "name": "out/calc/outcome",
-          "data": "blocked import\n"
+          "data": "stopped import\n"
         },
         {
           "name": "out/evaluate/outcome",
-          "data": "blocked import\n"
+          "data": "stopped import\n"
         },
         {
           "name": "out/format/outcome",
-          "data": "blocked import\n"
+          "data": "stopped import\n"
         },
         {
           "name": "out/import/error.txt",
@@ -5538,11 +5538,11 @@
         },
         {
           "name": "out/parse/outcome",
-          "data": "blocked import\n"
+          "data": "stopped import\n"
         },
         {
           "name": "out/resolve/outcome",
-          "data": "blocked import\n"
+          "data": "stopped import\n"
         }
       ]
     },
@@ -5561,15 +5561,15 @@
         },
         {
           "name": "out/calc/outcome",
-          "data": "blocked import\n"
+          "data": "stopped import\n"
         },
         {
           "name": "out/evaluate/outcome",
-          "data": "blocked import\n"
+          "data": "stopped import\n"
         },
         {
           "name": "out/format/outcome",
-          "data": "blocked import\n"
+          "data": "stopped import\n"
         },
         {
           "name": "out/import/error.txt",
@@ -5585,11 +5585,11 @@
         },
         {
           "name": "out/parse/outcome",
-          "data": "blocked import\n"
+          "data": "stopped import\n"
         },
         {
           "name": "out/resolve/outcome",
-          "data": "blocked import\n"
+          "data": "stopped import\n"
         }
       ]
     },
@@ -5691,15 +5691,15 @@
         },
         {
           "name": "out/calc/outcome",
-          "data": "blocked import\n"
+          "data": "stopped import\n"
         },
         {
           "name": "out/evaluate/outcome",
-          "data": "blocked import\n"
+          "data": "stopped import\n"
         },
         {
           "name": "out/format/outcome",
-          "data": "blocked import\n"
+          "data": "stopped import\n"
         },
         {
           "name": "out/import/error.txt",
@@ -5715,11 +5715,11 @@
         },
         {
           "name": "out/parse/outcome",
-          "data": "blocked import\n"
+          "data": "stopped import\n"
         },
         {
           "name": "out/resolve/outcome",
-          "data": "blocked import\n"
+          "data": "stopped import\n"
         }
       ]
     },
@@ -5758,11 +5758,11 @@
         },
         {
           "name": "out/evaluate/outcome",
-          "data": "blocked parse\n"
+          "data": "stopped parse\n"
         },
         {
           "name": "out/format/outcome",
-          "data": "blocked parse\n"
+          "data": "stopped parse\n"
         },
         {
           "name": "out/import/inputs",
@@ -5786,7 +5786,7 @@
         },
         {
           "name": "out/resolve/outcome",
-          "data": "blocked parse\n"
+          "data": "stopped parse\n"
         }
       ]
     },
@@ -5821,11 +5821,11 @@
         },
         {
           "name": "out/evaluate/outcome",
-          "data": "blocked parse\n"
+          "data": "stopped parse\n"
         },
         {
           "name": "out/format/outcome",
-          "data": "blocked parse\n"
+          "data": "stopped parse\n"
         },
         {
           "name": "out/parse/error.txt",
@@ -5841,7 +5841,15 @@
         },
         {
           "name": "out/resolve/outcome",
-          "data": "blocked parse\n"
+          "data": "stopped parse\n"
+        },
+        {
+          "name": "transform/looped/declined",
+          "data": "the base states malformed, which looped neither gives nor keeps\n"
+        },
+        {
+          "name": "transform/renamed/declined",
+          "data": "the base states malformed, which renamed neither gives nor keeps\n"
         }
       ]
     },
@@ -5880,11 +5888,11 @@
         },
         {
           "name": "out/evaluate/outcome",
-          "data": "blocked parse\n"
+          "data": "stopped parse\n"
         },
         {
           "name": "out/format/outcome",
-          "data": "blocked parse\n"
+          "data": "stopped parse\n"
         },
         {
           "name": "out/parse/error.txt",
@@ -5900,7 +5908,15 @@
         },
         {
           "name": "out/resolve/outcome",
-          "data": "blocked parse\n"
+          "data": "stopped parse\n"
+        },
+        {
+          "name": "transform/looped/declined",
+          "data": "the base states malformed, which looped neither gives nor keeps\n"
+        },
+        {
+          "name": "transform/renamed/declined",
+          "data": "the base states malformed, which renamed neither gives nor keeps\n"
         }
       ]
     },
@@ -5995,7 +6011,7 @@
         },
         {
           "name": "transform/looped/out/evaluate/outcome",
-          "data": "blocked resolve\n"
+          "data": "stopped resolve\n"
         },
         {
           "name": "transform/looped/out/format/formulas.txt",
@@ -6130,7 +6146,7 @@
         },
         {
           "name": "out/evaluate/outcome",
-          "data": "blocked resolve\n"
+          "data": "stopped resolve\n"
         },
         {
           "name": "out/format/formulas.txt",
@@ -6163,6 +6179,14 @@
         {
           "name": "out/resolve/outcome",
           "data": "rejected S202\n"
+        },
+        {
+          "name": "transform/looped/declined",
+          "data": "the base states dangling, which looped neither gives nor keeps\n"
+        },
+        {
+          "name": "transform/renamed/declined",
+          "data": "A1: B1048576 is on the last row, so it can't move down\n"
         }
       ]
     },
@@ -6193,7 +6217,7 @@
         },
         {
           "name": "out/evaluate/outcome",
-          "data": "blocked resolve\n"
+          "data": "stopped resolve\n"
         },
         {
           "name": "out/format/formulas.txt",
@@ -6226,6 +6250,14 @@
         {
           "name": "out/resolve/outcome",
           "data": "rejected S201\n"
+        },
+        {
+          "name": "transform/looped/declined",
+          "data": "A1048576 already refers to itself\n"
+        },
+        {
+          "name": "transform/renamed/declined",
+          "data": "A1048576 is on the last row, so it can't move down\n"
         }
       ]
     },
@@ -6260,7 +6292,7 @@
         },
         {
           "name": "out/evaluate/outcome",
-          "data": "blocked resolve\n"
+          "data": "stopped resolve\n"
         },
         {
           "name": "out/format/formulas.txt",
@@ -6312,7 +6344,7 @@
         },
         {
           "name": "transform/looped/out/evaluate/outcome",
-          "data": "blocked resolve\n"
+          "data": "stopped resolve\n"
         },
         {
           "name": "transform/looped/out/format/formulas.txt",
@@ -6372,7 +6404,7 @@
         },
         {
           "name": "transform/renamed/out/evaluate/outcome",
-          "data": "blocked resolve\n"
+          "data": "stopped resolve\n"
         },
         {
           "name": "transform/renamed/out/format/formulas.txt",
@@ -6435,7 +6467,7 @@
         },
         {
           "name": "out/evaluate/outcome",
-          "data": "blocked resolve\n"
+          "data": "stopped resolve\n"
         },
         {
           "name": "out/format/formulas.txt",
@@ -6470,6 +6502,10 @@
           "data": "rejected S202\n"
         },
         {
+          "name": "transform/looped/declined",
+          "data": "the base states dangling, which looped neither gives nor keeps\n"
+        },
+        {
           "name": "transform/renamed/in/sheet/A2",
           "data": "=B2+1\n"
         },
@@ -6491,7 +6527,7 @@
         },
         {
           "name": "transform/renamed/out/evaluate/outcome",
-          "data": "blocked resolve\n"
+          "data": "stopped resolve\n"
         },
         {
           "name": "transform/renamed/out/format/formulas.txt",
@@ -6554,11 +6590,11 @@
         },
         {
           "name": "out/evaluate/outcome",
-          "data": "blocked parse\n"
+          "data": "stopped parse\n"
         },
         {
           "name": "out/format/outcome",
-          "data": "blocked parse\n"
+          "data": "stopped parse\n"
         },
         {
           "name": "out/parse/error.txt",
@@ -6574,7 +6610,7 @@
         },
         {
           "name": "out/resolve/outcome",
-          "data": "blocked parse\n"
+          "data": "stopped parse\n"
         },
         {
           "name": "transform/looped/in/sheet/A1",
@@ -6594,7 +6630,7 @@
         },
         {
           "name": "transform/looped/out/evaluate/outcome",
-          "data": "blocked resolve\n"
+          "data": "stopped resolve\n"
         },
         {
           "name": "transform/looped/out/format/formulas.txt",
@@ -6650,11 +6686,11 @@
         },
         {
           "name": "transform/renamed/out/evaluate/outcome",
-          "data": "blocked parse\n"
+          "data": "stopped parse\n"
         },
         {
           "name": "transform/renamed/out/format/outcome",
-          "data": "blocked parse\n"
+          "data": "stopped parse\n"
         },
         {
           "name": "transform/renamed/out/parse/error.txt",
@@ -6670,7 +6706,7 @@
         },
         {
           "name": "transform/renamed/out/resolve/outcome",
-          "data": "blocked parse\n"
+          "data": "stopped parse\n"
         }
       ]
     },
@@ -6705,11 +6741,11 @@
         },
         {
           "name": "out/evaluate/outcome",
-          "data": "blocked parse\n"
+          "data": "stopped parse\n"
         },
         {
           "name": "out/format/outcome",
-          "data": "blocked parse\n"
+          "data": "stopped parse\n"
         },
         {
           "name": "out/parse/error.txt",
@@ -6725,7 +6761,15 @@
         },
         {
           "name": "out/resolve/outcome",
-          "data": "blocked parse\n"
+          "data": "stopped parse\n"
+        },
+        {
+          "name": "transform/looped/declined",
+          "data": "the base states malformed, which looped neither gives nor keeps\n"
+        },
+        {
+          "name": "transform/renamed/declined",
+          "data": "the base states malformed, which renamed neither gives nor keeps\n"
         }
       ]
     },
@@ -6760,11 +6804,11 @@
         },
         {
           "name": "out/evaluate/outcome",
-          "data": "blocked parse\n"
+          "data": "stopped parse\n"
         },
         {
           "name": "out/format/outcome",
-          "data": "blocked parse\n"
+          "data": "stopped parse\n"
         },
         {
           "name": "out/parse/error.txt",
@@ -6780,7 +6824,15 @@
         },
         {
           "name": "out/resolve/outcome",
-          "data": "blocked parse\n"
+          "data": "stopped parse\n"
+        },
+        {
+          "name": "transform/looped/declined",
+          "data": "the base states malformed, which looped neither gives nor keeps\n"
+        },
+        {
+          "name": "transform/renamed/declined",
+          "data": "the base states malformed, which renamed neither gives nor keeps\n"
         }
       ]
     },
@@ -6871,7 +6923,7 @@
         },
         {
           "name": "transform/looped/out/evaluate/outcome",
-          "data": "blocked resolve\n"
+          "data": "stopped resolve\n"
         },
         {
           "name": "transform/looped/out/format/formulas.txt",
@@ -7014,11 +7066,11 @@
         },
         {
           "name": "out/evaluate/outcome",
-          "data": "blocked parse\n"
+          "data": "stopped parse\n"
         },
         {
           "name": "out/format/outcome",
-          "data": "blocked parse\n"
+          "data": "stopped parse\n"
         },
         {
           "name": "out/parse/error.txt",
@@ -7034,7 +7086,15 @@
         },
         {
           "name": "out/resolve/outcome",
-          "data": "blocked parse\n"
+          "data": "stopped parse\n"
+        },
+        {
+          "name": "transform/looped/declined",
+          "data": "the base states malformed, which looped neither gives nor keeps\n"
+        },
+        {
+          "name": "transform/renamed/declined",
+          "data": "the base states malformed, which renamed neither gives nor keeps\n"
         }
       ]
     },
@@ -7129,7 +7189,7 @@
         },
         {
           "name": "variant/cycle/out/evaluate/outcome",
-          "data": "blocked resolve\n"
+          "data": "stopped resolve\n"
         },
         {
           "name": "variant/cycle/out/format/formulas.txt",
@@ -7189,7 +7249,7 @@
         },
         {
           "name": "variant/missing/out/evaluate/outcome",
-          "data": "blocked resolve\n"
+          "data": "stopped resolve\n"
         },
         {
           "name": "variant/missing/out/format/formulas.txt",
@@ -7241,7 +7301,7 @@
         },
         {
           "name": "transform/looped/out/evaluate/outcome",
-          "data": "blocked resolve\n"
+          "data": "stopped resolve\n"
         },
         {
           "name": "transform/looped/out/format/formulas.txt",

@@ -262,8 +262,8 @@ b
 
 // TestPlaceVia: a case's via/ sections sit between its inputs and its
 // outputs, sorted by name: in the base and in a hand-written variant after
-// the hand-written sections, and in a transform's variant after its in/
-// and delete.
+// the hand-written sections, and in a transform's variant after its in/,
+// delete and declined.
 func TestPlaceVia(t *testing.T) {
 	a := Parse([]byte(`Products out of place.
 -- via/import/sheet/B1 --
@@ -286,6 +286,8 @@ va
 ta
 -- transform/t/out/import/outcome --
 accepted
+-- transform/t/declined --
+it doesn't apply
 -- transform/t/delete --
 csv/y.csv
 -- transform/t/in/csv/x.csv --
@@ -312,6 +314,8 @@ accepted
 3
 -- transform/t/delete --
 csv/y.csv
+-- transform/t/declined --
+it doesn't apply
 -- transform/t/via/import/sheet/A1 --
 ta
 -- transform/t/out/import/outcome --

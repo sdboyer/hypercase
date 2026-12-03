@@ -60,9 +60,10 @@ import (
 //   - In a normal run, a staged closing, which says what the update does,
 //     only where the update does otherwise, with the fate the update then
 //     has, in words that name it: it runs the cell, on another value than
-//     the normal run's or not, blocks it by the lift that fails, writes
-//     nothing for it past a lift whose cell it writes nothing for, skips it
-//     for the probe's reason, or fails it with the probe's fault.
+//     the normal run's or not, stops lifting before it at the lift that
+//     fails, writes nothing for it past a lift whose cell it writes nothing
+//     for, skips it for the probe's reason, or fails it with the probe's
+//     fault.
 //   - In a normal run, a closing that says the package can't tell only in a
 //     package that doesn't own a bytes lift on the cell's path, where every
 //     closing of such a cell says so.
@@ -88,8 +89,8 @@ import (
 // its closing that a note can give (closingPairs), every field of a
 // closing's claims, set in some note and unset in another, and a closing
 // in which the update stages a transform's variant on what the transform
-// makes and blocks the cell before every bytes lift on its path, where the
-// closing names no bytes lift.
+// makes and lifting stops at a lift before every bytes lift on the cell's
+// path, where the closing names no bytes lift.
 func TestClosings(t *testing.T) {
 	t.Parallel()
 	kinds := hypercase.NoteKinds(t)
@@ -180,9 +181,9 @@ func TestClosings(t *testing.T) {
 		}
 	}
 	if restaged == "" {
-		t.Errorf("no scenario gives a closing in which the update stages a transform's variant on what the transform makes, and blocks the cell before every bytes lift on its path.\nAdd a scenario that does to transformGrid.")
+		t.Errorf("no scenario gives a closing in which the update stages a transform's variant on what the transform makes, and lifting stops at a lift before every bytes lift on the cell's path.\nAdd a scenario that does to transformGrid.")
 	} else {
-		t.Logf("the update stages a transform's variant and blocks a cell before every bytes lift on its path first in %s", restaged)
+		t.Logf("the update stages a transform's variant, and lifting stops at a lift before every bytes lift on a cell's path, first in %s", restaged)
 	}
 }
 
@@ -378,8 +379,9 @@ func (g closingGrid) runAll(s *sandbox, update bool, observe string) []rawResult
 // What a scenario's notes reach: the pairs of a normal run's notes, and
 // the fields of the claims some note sets, and some note leaves unset, and
 // whether a normal run's closing says the update stages a transform's
-// variant on what the transform makes and blocks the cell before every
-// bytes lift on its path, where it names no bytes lift: restaged.
+// variant on what the transform makes and lifting stops at a lift before
+// every bytes lift on the cell's path, where it names no bytes lift:
+// restaged.
 type reach struct {
 	pairs      []closingPair
 	set, unset map[string]bool
@@ -796,7 +798,7 @@ func (j *judge) judge() {
 		if n.Column == "" && form != "default" {
 			bad("a variant's note about no one cell has a %s closing", form)
 		}
-		if c.cl.Variant != "" && strings.HasPrefix(c.cl.Does, "blocked ") && c.cl.Reruns == "" && len(u.cell.Path) > 0 {
+		if c.cl.Variant != "" && strings.HasPrefix(c.cl.Does, "stopped ") && c.cl.Reruns == "" && len(u.cell.Path) > 0 {
 			j.reach.restaged = true
 		}
 		if n.Declined {
@@ -975,11 +977,11 @@ var claimChecks = map[string]claimCheck{
 	// update stages no variant and runs no bytes lift on the cell's path,
 	// as its records of each run of a lift show, the closing names the
 	// last of them, and this run's cell took what the archive commits for
-	// it. An outcome other than accepted blocks the cell, by the lift a
-	// blocked one names, or by the lift itself. An accepted one gives its
-	// product, which is the cell's input view, or which a lift past it
-	// fails on: one that isn't a bytes lift, and isn't the lift the
-	// update fails before them.
+	// it. At an outcome other than accepted, lifting stops before the cell,
+	// at the lift a stopped one names, or at the lift itself. An accepted
+	// one gives its product, which is the cell's input view, or which a
+	// lift past it fails on: one that isn't a bytes lift, and isn't the
+	// lift the update fails before them.
 	"Reads": {check: func(c *noteCheck, u *updated) string {
 		var want string
 		reached := slices.ContainsFunc(u.cell.Path, func(l string) bool { return u.lifts[liftKey{c.n.Pkg, c.n.Case, l}] })
@@ -1209,6 +1211,26 @@ var claimChecks = map[string]claimCheck{
 			return ""
 		}
 		got, ok := section(u.after, c.cl.Writes)
+		// Why the transform declines the base, as the note gives it: one
+		// line a declined section holds, where the update ran none of the
+		// variant's cells.
+		if c.n.Prefix != "" && c.cl.Writes == c.n.Prefix+archive.Declined {
+			_, why, found := strings.Cut(c.n.Body, " declines the base: ")
+			if !ok || !found || got != why+"\n" || archive.CheckDeclined(why) != nil {
+				return fmt.Sprintf("the closing says the update writes %s, with the reason the note gives, %q, and the archive has %q", c.cl.Writes, why, got)
+			}
+			var ran []string
+			for k, o := range u.cells {
+				if k.pkg == c.n.Pkg && k.c == c.n.Case && k.prefix == c.n.Prefix && o.Ran {
+					ran = append(ran, k.col)
+				}
+			}
+			if len(ran) > 0 {
+				slices.Sort(ran)
+				return fmt.Sprintf("the closing says the update writes %s, and the update ran the variant's cells of %v", c.cl.Writes, ran)
+			}
+			return ""
+		}
 		// A file of the cell's, or of its bytes lift's product.
 		want, made := "", false
 		if rel, ok := strings.CutPrefix(c.cl.Writes, c.n.Prefix+"out/"+c.n.Column+"/"); ok {
@@ -1355,28 +1377,29 @@ func inputsMade(c *noteCheck, u *updated, tr string) string {
 
 // readsCommitted checks that r, a normal run's record of a cell with no
 // bytes lift between it and the bytes lift l on its path, took what the
-// archive before the runs commits for l. An outcome other than accepted
-// blocks the cell, by the lift a blocked one names, or by l itself. An
-// accepted one gives its product, which is the cell's input view, or
-// which a lift past l fails on: one that isn't a bytes lift on path, and
-// whose block isn't the fate notFate. It returns what is wrong, or "".
+// archive before the runs commits for l. At an outcome other than
+// accepted, lifting stops before the cell, at the lift a stopped one
+// names, or at l itself. An accepted one gives its product, which is the
+// cell's input view, or which a lift past l fails on: one that isn't a
+// bytes lift on path, and whose stop isn't the fate notFate. It returns
+// what is wrong, or "".
 func readsCommitted(before *indexed, prefix, l string, r hypercase.Observed, path []string, notFate string) string {
 	data, _ := section(before, prefix+"out/"+l+"/"+archive.OutcomeFile)
 	o, err := archive.ParseOutcome([]byte(data))
 	accepted := err == nil && o.State == archive.Accepted
-	wantFate := "blocked " + l
-	if err == nil && o.State == archive.Blocked {
-		wantFate = "blocked " + o.Detail
+	wantFate := "stopped " + l
+	if err == nil && o.State == archive.Stopped {
+		wantFate = "stopped " + o.Detail
 	}
-	blocker, blocked := strings.CutPrefix(r.Fate, "blocked ")
+	stoppedAt, stopped := strings.CutPrefix(r.Fate, "stopped ")
 	switch {
 	case !accepted && r.Fate != wantFate:
 		return fmt.Sprintf("the closing says a normal run reads %s's outcome, which the archive commits as %q, and the normal run's fate of %s is %q", l, data, r.Column, r.Fate)
 	case !accepted:
-	case !blocked && !maps.Equal(r.View, product(before, prefix, l)):
+	case !stopped && !maps.Equal(r.View, product(before, prefix, l)):
 		return fmt.Sprintf("the closing says a normal run reads %s's product, whose committed outcome is accepted, and the normal run's input view of %s isn't the committed product: %v", l, r.Column, r.View)
-	case blocked && (slices.Contains(path, blocker) || r.Fate == notFate):
-		return fmt.Sprintf("the closing says a normal run reads %s's product, whose committed outcome is accepted, and the normal run blocks %s by %s, a bytes lift on its path or the lift the update fails", l, r.Column, blocker)
+	case stopped && (slices.Contains(path, stoppedAt) || r.Fate == notFate):
+		return fmt.Sprintf("the closing says a normal run reads %s's product, whose committed outcome is accepted, and lifting stops before %s in the normal run at %s, a bytes lift on its path or the lift the update fails", l, r.Column, stoppedAt)
 	}
 	return ""
 }
@@ -2150,7 +2173,7 @@ var (
 		{"C0 none", func(*archive.Archive) {}},
 		{"C1 import outcome rejected", set("out/import/outcome", "rejected\n")},
 		{"C2 import outcome missing", drop("out/import/outcome")},
-		{"C3 import outcome blocked foo", set("out/import/outcome", "blocked foo\n")},
+		{"C3 import outcome stopped foo", set("out/import/outcome", "stopped foo\n")},
 		{"C4 via probe stale", insert("via/import/evaluate/probe", "stale\n", "via/import/quote/")},
 		{"C5 via probe empty", insert("via/import/evaluate/probe", "\n", "via/import/quote/")},
 		{"C6 via probe bad", insert("via/import/evaluate/probe", "one\ntwo\n", "via/import/quote/")},
@@ -2218,7 +2241,7 @@ var (
 		{"D10 list files stale", set("out/list/files.txt", "0 files\n")},
 		{"D11 via export A1 changed", set("via/export/import/out/quote/A1", "4\n")},
 		{"D12 via export import undeclared", insert("via/export/import/out/undeclared/x", "x\n", "via/import/")},
-		{"D13 export outcome blocked foo", set("out/export/outcome", "blocked foo\n")},
+		{"D13 export outcome stopped foo", set("out/export/outcome", "stopped foo\n")},
 	}
 )
 
@@ -2243,9 +2266,9 @@ var (
 		{"U5 inputs evaluate probe-panic", insert("transform/upper/in/evaluate/probe-panic", "sp\n", "transform/upper/out/")},
 		{"U6 inputs evaluate probe empty", insert("transform/upper/in/evaluate/probe", "\n", "transform/upper/out/")},
 		{"U7 inputs values stale", set("transform/upper/in/evaluate/out/values.txt", "A1 NINE\n")},
-		{"U8 evaluate outcome blocked foo", set("transform/upper/out/evaluate/outcome", "blocked foo\n")},
+		{"U8 evaluate outcome stopped foo", set("transform/upper/out/evaluate/outcome", "stopped foo\n")},
 		{"U9 inputs evaluate error", insert("transform/upper/in/evaluate/error", "stale\n", "transform/upper/out/")},
-		{"U10 inputs delete resolve/error, and evaluate outcome blocked foo", seq(insert("transform/upper/delete", "resolve/error\n", "transform/upper/out/"), set("transform/upper/out/evaluate/outcome", "blocked foo\n"))},
+		{"U10 inputs delete resolve/error, and evaluate outcome stopped foo", seq(insert("transform/upper/delete", "resolve/error\n", "transform/upper/out/"), set("transform/upper/out/evaluate/outcome", "stopped foo\n"))},
 		{"U11 inputs delete empty", insert("transform/upper/delete", "", "transform/upper/out/")},
 	}
 )

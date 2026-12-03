@@ -14,9 +14,9 @@ error.txt
 -- out/calc/outcome --
 rejected
 -- out/evaluate/outcome --
-blocked parse
+stopped parse
 -- out/format/outcome --
-blocked parse
+stopped parse
 -- out/parse/error.txt --
 notes: not a cell name
   sheet/notes
@@ -26,4 +26,8 @@ error.txt
 -- out/parse/outcome --
 rejected
 -- out/resolve/outcome --
-blocked parse
+stopped parse
+-- transform/looped/declined --
+the base states malformed, which looped neither gives nor keeps
+-- transform/renamed/declined --
+the base states malformed, which renamed neither gives nor keeps

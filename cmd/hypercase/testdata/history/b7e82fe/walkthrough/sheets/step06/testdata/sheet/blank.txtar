@@ -10,13 +10,13 @@ A1: not a number or a formula: ""
 -- out/calc/outcome --
 rejected
 -- out/evaluate/outcome --
-blocked parse
+stopped parse
 -- out/format/outcome --
-blocked parse
+stopped parse
 -- out/parse/error.txt --
 A1: not a number or a formula: ""
   sheet/A1:1
 -- out/parse/outcome --
 rejected
 -- out/resolve/outcome --
-blocked parse
+stopped parse

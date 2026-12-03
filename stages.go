@@ -281,22 +281,23 @@ type liftRun struct {
 }
 
 // A liftRead is what a normal run reads of a bytes lift on a case: the
-// committed product, which the cells past it read, or what blocks them.
+// committed product, which the cells past it read, or where lifting stops
+// before them.
 type liftRead struct {
 	value  any
 	origin *origin
-	block  *blockage
+	stop   *stoppage
 }
 
-// A blockage is what keeps a cell from running: a lift on its path that
-// failed on the case.
-type blockage struct {
+// A stoppage is what keeps a cell from running: a lift on its path that
+// failed on the case, where lifting stopped.
+type stoppage struct {
 	// lift is the lift that failed, or the bytes lift whose committed
-	// outcome blocks the cell.
+	// outcome stops lifting before the cell.
 	lift *lift
 	// failed names the lift that failed, which the cell's outcome names.
 	failed string
-	// outcome is, for a block a bytes lift's committed outcome makes, the
+	// outcome is, for a stop a bytes lift's committed outcome makes, the
 	// section that holds it, and committed its line; missing records that
 	// the archive has no such section. outcome is "" for a lift that
 	// failed in this run.
@@ -312,16 +313,16 @@ type blockage struct {
 
 // stage returns the value of a type the plan reaches, and the input view
 // it comes from, with where the archive commits its files: the case's, or,
-// past a bytes lift, the last one's product. It returns what blocks the
-// type instead, when something does.
-func (s *caseState) stage(typ reflect.Type) (any, *origin, *blockage) {
+// past a bytes lift, the last one's product. It returns where lifting
+// stops before the type instead, when it does.
+func (s *caseState) stage(typ reflect.Type) (any, *origin, *stoppage) {
 	if typ == s.plan.root.goType {
 		return s.root, s.origin, nil
 	}
 	l := s.plan.producer[typ]
 	if l.bytes && !s.update {
 		rd := s.read(l)
-		return rd.value, rd.origin, rd.block
+		return rd.value, rd.origin, rd.stop
 	}
 	in, from, b := s.stage(l.in)
 	if b != nil {
@@ -332,11 +333,11 @@ func (s *caseState) stage(typ reflect.Type) (any, *origin, *blockage) {
 	// run's staging of the case as its update stages it, a cell is written
 	// only with the lift's cell: a normal run reads what that writes.
 	if l.bytes && s.heldBack(l, lr, in, from) {
-		return nil, nil, &blockage{lift: l, failed: l.name, broken: true}
+		return nil, nil, &stoppage{lift: l, failed: l.name, broken: true}
 	}
 	switch {
 	case lr.out.panicked || lr.out.err != nil || lr.out.noProduct:
-		return nil, nil, &blockage{lift: l, failed: l.name}
+		return nil, nil, &stoppage{lift: l, failed: l.name}
 	case !l.bytes:
 		return lr.value, from, nil
 	}
@@ -365,11 +366,12 @@ func (s *caseState) heldBack(l *lift, lr *liftRun, in any, from *origin) bool {
 
 // An updateFate is what the package's update does with a cell, which a
 // normal run tells by staging the case as the update stages it. The
-// update runs the cell when nothing blocks it and its probe, if it has
-// one, says the case is for it, with no fault.
+// update runs the cell when lifting doesn't stop before it and its probe,
+// if it has one, says the case is for it, with no fault.
 type updateFate struct {
-	// block is what blocks the cell in the update, when something does.
-	block *blockage
+	// stop is where lifting stops before the cell in the update, when it
+	// does.
+	stop *stoppage
 	// skip is the reason the cell's probe gives, on the value the update
 	// stages, for saying the case isn't for it, when it gives one an
 	// outcome can hold.
@@ -385,14 +387,14 @@ type updateFate struct {
 }
 
 // runs reports whether the update runs the cell.
-func (f updateFate) runs() bool { return f.block == nil && f.skip == "" && f.fault == "" }
+func (f updateFate) runs() bool { return f.stop == nil && f.skip == "" && f.fault == "" }
 
-// same reports whether two fates of a cell are one: both block it by the
-// failure of one lift, skip it for one reason, fail it with one fault of
-// its probe, or run it, on whatever value.
+// same reports whether two fates of a cell are one: both stop lifting
+// before it at one lift that failed, skip it for one reason, fail it with
+// one fault of its probe, or run it, on whatever value.
 func (f updateFate) same(g updateFate) bool {
-	if f.block != nil || g.block != nil {
-		return f.block != nil && g.block != nil && !f.block.broken && !g.block.broken && f.block.failed == g.block.failed
+	if f.stop != nil || g.stop != nil {
+		return f.stop != nil && g.stop != nil && !f.stop.broken && !g.stop.broken && f.stop.failed == g.stop.failed
 	}
 	return f.skip == g.skip && f.fault == g.fault
 }
@@ -404,8 +406,8 @@ func probePanics(col *column, v any) string {
 
 // updateFate tells, in a normal run, what the package's update does with
 // col's cell: whether the case, staged as the update stages it, reaches
-// the type col consumes with nothing to block it, and if it does, what
-// col's probe, if it has one, says of the value it reaches. The update
+// the type col consumes before lifting stops, and if it does, what col's
+// probe, if it has one, says of the value it reaches. The update
 // stages a transform's variant on what the transform makes, where a normal
 // run reads the committed inputs, and runs each bytes lift, where a normal
 // run reads what the archive commits for it. A normal run runs only the
@@ -430,7 +432,7 @@ func (s *caseState) updateFate(col *column) updateFate {
 	}
 	in, _, b := s.asUpdate.stage(col.consumes)
 	if b != nil {
-		return updateFate{block: b}
+		return updateFate{stop: b}
 	}
 	if col.probe == nil {
 		return updateFate{}
@@ -501,14 +503,14 @@ func (p *plan) bytesOnPath(typ reflect.Type) (last, unowned *lift) {
 }
 
 // reran returns the last bytes lift on the plan's path to typ that an
-// update runs, where f is its fate for the cell: past the lift that
-// blocks the cell, if one does, it runs nothing, so it is the last at or
-// before that lift. It is nil where the update runs none.
+// update runs, where f is its fate for the cell: past the lift where
+// lifting stops before the cell, if it does, it runs nothing, so it is the
+// last at or before that lift. It is nil where the update runs none.
 func (p *plan) reran(typ reflect.Type, f updateFate) *lift {
-	reached := f.block == nil
+	reached := f.stop == nil
 	for typ != p.root.goType {
 		l := p.producer[typ]
-		reached = reached || l == f.block.lift
+		reached = reached || l == f.stop.lift
 		if reached && l.bytes {
 			return l
 		}
@@ -519,9 +521,9 @@ func (p *plan) reran(typ reflect.Type, f updateFate) *lift {
 
 // read reads, once, what the archive commits for a bytes lift on the
 // case. Its committed outcome decides: accepted gives the committed
-// product, an empty one included; blocked by another lift blocks the cells
-// past it by that lift; anything else, and no outcome, blocks them by the
-// lift itself.
+// product, an empty one included; stopped at another lift stops lifting
+// before the cells past it at that lift; anything else, and no outcome,
+// stops it at the lift itself.
 func (s *caseState) read(l *lift) *liftRead {
 	if rd, ok := s.reads[l]; ok {
 		return rd
@@ -531,21 +533,21 @@ func (s *caseState) read(l *lift) *liftRead {
 	section := s.c.out(l.name, archive.OutcomeFile)
 	data, ok := s.c.a.Section(section)
 	if !ok {
-		rd.block = &blockage{lift: l, failed: l.name, outcome: section, missing: true}
+		rd.stop = &stoppage{lift: l, failed: l.name, outcome: section, missing: true}
 		return rd
 	}
-	b := &blockage{lift: l, failed: l.name, outcome: section, committed: strings.TrimSuffix(string(data), "\n")}
+	b := &stoppage{lift: l, failed: l.name, outcome: section, committed: strings.TrimSuffix(string(data), "\n")}
 	switch o, err := archive.ParseOutcome(data); {
 	case err != nil:
-		rd.block = b
+		rd.stop = b
 	case o.State == archive.Accepted:
 		rd.origin = viaOrigin(l, s.c.prefix, s.c.product(l))
 		rd.value = s.r.products[l].new(rd.origin.view)
-	case o.State == archive.Blocked:
+	case o.State == archive.Stopped:
 		b.failed = o.Detail
-		rd.block = b
+		rd.stop = b
 	default:
-		rd.block = b
+		rd.stop = b
 	}
 	return rd
 }

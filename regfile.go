@@ -74,6 +74,7 @@ func (r *runner) ownRegistry() registry.Registry {
 			Consumes:    consumes,
 			Corpora:     r.corpora[c.name],
 			Paths:       r.paths[c.name],
+			Probe:       new(c.probe != nil),
 			Outputs:     registryOutputs(c.outputs),
 			Rejects:     propertyNames(c.rejects),
 		}

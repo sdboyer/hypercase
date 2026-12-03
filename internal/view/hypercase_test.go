@@ -44,7 +44,7 @@ func sheets() *Model {
 						cell("parse", "accepted", ""), cell("evaluate", "accepted", ""), cell("format", "skipped", "no formulas"),
 					}},
 					{Case: "sheet/divide/variant/broken", Archive: "testdata/sheet/divide.txtar", Prefix: "variant/broken/", Kind: HandVariant, Name: "broken", Properties: []Stated{{Name: "malformed"}}, Cells: []Cell{
-						expect(cell("parse", "rejected", ""), "malformed"), cell("evaluate", "blocked", "parse"), cell("format", "blocked", "parse"),
+						expect(cell("parse", "rejected", ""), "malformed"), cell("evaluate", "stopped", "parse"), cell("format", "stopped", "parse"),
 					}},
 					{Case: "sheet/divide/transform/looped", Archive: "testdata/sheet/divide.txtar", Prefix: "transform/looped/", Kind: TransformVariant, Name: "looped", Properties: []Stated{{Name: "circular", How: "given"}}, Cells: []Cell{
 						cell("parse", "accepted", ""), frozen(cell("evaluate", "accepted", ""), "evaluate misses the cycle (#9)"), withFiles(cell("format", "accepted", ""), "formulas.txt"),
@@ -53,7 +53,7 @@ func sheets() *Model {
 						cell("parse", "accepted", ""), unmet(expect(cell("evaluate", "accepted", ""), "circular")), cell("format", "panicked", ""),
 					}},
 					{Case: "sheet/empty", Archive: "testdata/sheet/empty.txtar", Kind: Base, Properties: []Stated{{Name: "malformed"}}, Cells: []Cell{
-						expect(cell("parse", "rejected", ""), "malformed"), cell("evaluate", "blocked", "parse"), cell("format", "blocked", "parse"),
+						expect(cell("parse", "rejected", ""), "malformed"), cell("evaluate", "stopped", "parse"), cell("format", "stopped", "parse"),
 					}},
 				},
 			},
@@ -179,7 +179,7 @@ func TestCompare(t *testing.T) {
 	looped := &sheet.Rows[3]
 	looped.Cells[1].Frozen, looped.Cells[1].Gap = false, nil                                                                // evaluate's gap goes
 	looped.Cells[0] = Cell{Column: "parse", Present: true, Outcome: "rejected P1", State: "rejected", Expected: []string{}} // parse now rejects it
-	looped.Cells[1] = Cell{Column: "evaluate", Present: true, Outcome: "blocked parse", State: "blocked", Detail: "parse", Expected: []string{}}
+	looped.Cells[1] = Cell{Column: "evaluate", Present: true, Outcome: "stopped parse", State: "stopped", Detail: "parse", Expected: []string{}}
 	loop := &sheet.Rows[4]
 	loop.Cells[1].Expected = []string{}
 	loop.Cells[1].Unmet = false

@@ -7,9 +7,9 @@ parse panics on any script with a panic tree. Waits on sheets#5.
 -- out/calc/outcome --
 accepted
 -- out/evaluate/outcome --
-blocked parse
+stopped parse
 -- out/format/outcome --
-blocked parse
+stopped parse
 -- out/parse/error.txt --
 parse: boom
 -- out/parse/inputs --
@@ -17,4 +17,4 @@ error.txt
 -- out/parse/outcome --
 panicked
 -- out/resolve/outcome --
-blocked parse
+stopped parse

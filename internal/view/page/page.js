@@ -278,7 +278,7 @@
   }
 
   // ---- changes in a hypercase ----
-  const liftOf = outcome => (outcome || '').replace(/^blocked /, '');
+  const liftOf = outcome => (outcome || '').replace(/^stopped /, '');
   function cause(m) {
     const k = m.kind, name = m.name;
     if (m.to === 'case') {
@@ -431,7 +431,7 @@
         input.siblings.map(s => `<tr><td>${esc(siblingLabel(s))}</td>` + lifts.map(l => {
           const c = cellOf(s, l);
           if (!c || !c.present) return '<td><span class="muted">—</span></td>';
-          const v = c.state === 'blocked' ? `<span class="muted">cut at ${esc(c.detail)}</span>` : `<code class="o s-${esc(c.state)}">${esc(c.outcome)}</code>`;
+          const v = c.state === 'stopped' ? `<span class="muted">cut at ${esc(c.detail)}</span>` : `<code class="o s-${esc(c.state)}">${esc(c.outcome)}</code>`;
           return `<td><button class="link plain" ${sel('case', s, l)}>${v}</button></td>`;
         }).join('') + '</tr>').join('') + '</table>';
     }

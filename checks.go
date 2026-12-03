@@ -245,8 +245,11 @@ func (r *runner) orphanFindings(t *testing.T) {
 // written, then its transforms' by name, then column. A registry or an
 // archive that can't be read, or a cell's outcome, is an error, and so is
 // a transform's variant whose properties can't be known: one no corpus
-// type lists, or one its transform declines. A registry that registry.Parse
-// refuses is an *unreadableRegistry.
+// type lists, or one its transform declines by the properties the base
+// states, unless the archive records the decline, holding the variant's
+// declined section and none of its inputs. A variant whose decline the
+// archive records has no cells. A registry that registry.Parse refuses is
+// an *unreadableRegistry.
 func (r *runner) readCells(found []registry.Found) ([]Cell, error) {
 	// A col is a column over one corpus, and its path from the corpus.
 	type col struct {
@@ -266,7 +269,7 @@ func (r *runner) readCells(found []registry.Found) ([]Cell, error) {
 		}
 		g, err := registry.Parse(data)
 		if err != nil {
-			return nil, &unreadableRegistry{r.rel(f.Path), r.rel(f.Pkg), hasTestFile(f.Pkg), err}
+			return nil, &unreadableRegistry{r.rel(f.Path), r.rel(f.Pkg), registry.HasTestFile(f.Pkg), err}
 		}
 		pkg := r.pkgName(f.Pkg)
 		// Parse refuses paths that aren't one from each corpus, so each
@@ -345,9 +348,17 @@ func (r *runner) readCells(found []registry.Found) ([]Cell, error) {
 					if !ok {
 						return nil, fmt.Errorf("%s holds %s, and no corpus type of testdata/%s/ lists a transform named %s", r.rel(p), v.Case(), corpus, v.Name)
 					}
+					_, declined := a.Section(v.Prefix() + archive.Declined)
+					if declined && !v.Inputs {
+						continue
+					}
 					var neither []string
 					if c.properties, neither = registry.VariantProperties(tr.Gives, tr.Keeps, stated); len(neither) > 0 {
-						return nil, fmt.Errorf("%s holds %s, and %s declines the base: the base states %s, which %s neither gives nor keeps", r.rel(p), v.Case(), v.Name, andList(neither), v.Name)
+						unrecorded := "The archive doesn't record the decline"
+						if declined {
+							unrecorded = "The archive's declined section sits beside the variant's inputs, so it records no decline"
+						}
+						return nil, fmt.Errorf("%s holds %s, and %s declines the base: the base states %s, which %s neither gives nor keeps. %s: the update of the package that owns %s records it", r.rel(p), v.Case(), v.Name, andList(neither), v.Name, unrecorded, v.Name)
 					}
 				}
 				cases = append(cases, c)
@@ -391,7 +402,7 @@ func gapTexts(transform string, gaps []archive.Gap) map[string]string {
 
 // An unreadableRegistry is a registry readCells can't read, by its path
 // and its package's directory, relative to the module root, whether the
-// directory holds a _test.go file, as hasTestFile reports it, and why.
+// directory holds a _test.go file, as registry.HasTestFile reports it, and why.
 type unreadableRegistry struct {
 	path, dir string
 	tested    bool

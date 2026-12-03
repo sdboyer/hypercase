@@ -31,9 +31,12 @@ type snapshot struct {
 	// registry.OutcomeFormat on, and ranges whether they commit inputs
 	// files, as they do from registry.InputsFormat on. Before the one, a
 	// cell's state is unknown, and before the other, its ranges are.
+	// declines is whether the archives commit why a transform declines a
+	// base, as they do from registry.DeclinedFormat on.
 	format   int
 	outcomes bool
 	ranges   bool
+	declines bool
 	// types holds the description of each corpus type, by its directory.
 	types map[string]string
 	// columns holds each column the registries claim, by name, which is
@@ -225,7 +228,7 @@ func (in *inputsAt) less(prefix string) []byte {
 // ran reports whether the cell ran: whether it is accepted, rejected or
 // panicked, and so has an inputs file from registry.InputsFormat on.
 func (c *cellAt) ran() bool {
-	return c.known && c.outcome.State != archive.Skipped && c.outcome.State != archive.Blocked
+	return c.known && c.outcome.State != archive.Skipped && c.outcome.State != archive.Stopped
 }
 
 // mapOf returns the reverse map of one of the cell's files, by its path
@@ -344,6 +347,7 @@ func load(cmd string, rev Rev, tree fs.FS, root string, regs []found) (*snapshot
 	}
 	s.outcomes = s.format >= registry.OutcomeFormat
 	s.ranges = s.format >= registry.InputsFormat
+	s.declines = s.format >= registry.DeclinedFormat
 	declared := map[string]bool{} // the corpora's directories
 	for _, f := range regs {
 		g := f.reg
@@ -456,17 +460,22 @@ func load(cmd string, rev Rev, tree fs.FS, root string, regs []found) (*snapshot
 // section by its name: a case's inputs and its other hand-written
 // sections, and a transform's in/ and delete, belong to the case, its
 // out/<column>/ sections to its cells, and its via/<lift>/ sections, a
-// bytes lift's product, to the lift's cell. A section it can't place is a
-// problem. From registry.OutcomeFormat on, so is a cell with no outcome
-// file, which doesn't exist; before it, an outcome file is, and the case's
-// cells are those of [cellAt]. It reads what a case states and what a
-// cell's outcome is with the archive package's parsers, and fails on a
-// section of those it can't read.
+// bytes lift's product, to the lift's cell. A transform's declined
+// section, from registry.DeclinedFormat on, says why the transform
+// declines the base, and it places it in no case: the report doesn't show
+// it, and the section is a problem only where no corpus type lists the
+// transform and the archive holds no other section of its variant. A
+// section it can't place is a problem. From registry.OutcomeFormat
+// on, so is a cell with no outcome file, which doesn't exist; before it,
+// an outcome file is, and the case's cells are those of [cellAt]. It reads
+// what a case states and what a cell's outcome is with the archive
+// package's parsers, and fails on a section of those it can't read.
 func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 	a := archive.Parse(data)
 	baseKey := caseKey{corpus: corpus, archive: name, kind: base}
 	s.cases[baseKey] = &caseAt{path: p, description: strings.TrimSpace(string(a.Comment))}
 	var transforms []caseKey           // the archive's transforms' variants
+	var declined []caseKey             // the variants whose declined section the archive holds
 	withSections := map[caseKey]bool{} // the cases a section is placed in
 	var cells []cellKey                // the archive's cells, in the order met
 	caseOf := func(k caseKey) *caseAt {
@@ -579,6 +588,10 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 		case top == archive.In && below != "", kind != "" && rest == archive.Delete:
 			// An input, or a variant's deleted inputs.
 			place(k)
+		case kind == archive.Transform && rest == archive.Declined && s.declines:
+			declined = append(declined, k)
+		case kind == archive.Transform && rest == archive.Declined:
+			s.problem(p+", "+sec.Name, fmt.Sprintf("the section says why a transform declines the base, and registry format %d predates declined sections, so the report leaves it out.", s.format))
 		case kind == archive.Variant && rest == archive.About:
 			place(k).description = strings.TrimSpace(string(sec.Data))
 		case kind != archive.Transform && rest == archive.Properties:
@@ -685,6 +698,11 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 	var baseStates []string
 	for _, st := range s.cases[baseKey].properties {
 		baseStates = append(baseStates, st.name)
+	}
+	for _, k := range declined {
+		if _, listed := s.transforms[corpus][k.name]; !listed && !withSections[k] {
+			s.problem(p+", "+k.prefix(), fmt.Sprintf("no corpus type of testdata/%s/ lists the transform %s, and the archive records that it declines the base.", corpus, k.name))
+		}
 	}
 	for _, k := range transforms {
 		tr, ok := s.transforms[corpus][k.name]

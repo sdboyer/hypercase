@@ -3,8 +3,8 @@ pick returns no product.
 -- in/walk/out/values.txt --
 A1 6
 -- out/format/outcome --
-blocked pick
+stopped pick
 -- out/unpick/outcome --
-blocked pick
+stopped pick
 -- out/walk/outcome --
-blocked pick
+stopped pick

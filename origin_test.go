@@ -229,9 +229,9 @@ func stageOrigin(t *testing.T, name string, p *plan, products map[*lift]*corpusT
 	r := &runner{update: update, products: products}
 	c := &aCase{name: "origins/x", archive: "x", prefix: prefix, a: a}
 	c.setView(r, p, from)
-	_, got, block := c.state.stage(typ)
-	if block != nil {
-		t.Errorf("%s: the case is blocked by %s", name, block.failed)
+	_, got, stop := c.state.stage(typ)
+	if stop != nil {
+		t.Errorf("%s: lifting stopped at %s", name, stop.failed)
 		return nil
 	}
 	return got

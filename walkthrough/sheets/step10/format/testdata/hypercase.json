@@ -1,5 +1,5 @@
 {
-  "format": 9,
+  "format": 10,
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "corpusRoot": "step10",
   "rootPackage": false,
@@ -154,6 +154,7 @@
           ]
         }
       ],
+      "probe": true,
       "outputs": [
         {
           "pattern": "formulas.txt",

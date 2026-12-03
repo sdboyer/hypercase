@@ -1,6 +1,7 @@
 package archive
 
 import (
+	"fmt"
 	"io/fs"
 	"slices"
 	"strings"
@@ -183,6 +184,7 @@ func TestHandWritten(t *testing.T) {
 		"variant/cycle/via/parse/x":     false,
 		"transform/looped/in/sheet/A1":  false,
 		"transform/looped/delete":       false,
+		"transform/looped/declined":     false,
 		"transform/looped/out/calc/x":   false,
 		"transform/looped/via/parse/x":  false,
 		"transform/looped/anything/odd": false,
@@ -205,7 +207,18 @@ func TestVariantProblems(t *testing.T) {
 		{"bad name", "-- variant/Cycle/about --\nx\n", []string{`variant/Cycle/about: the variant's name, "Cycle", breaks the naming rule`}},
 		{"transform bad name", "-- transform/x_y/in/sheet/A1 --\n=A1\n", []string{`transform/x_y/in/sheet/A1: the variant's name, "x_y", breaks the naming rule`}},
 		{"unknown section", "-- variant/cycle/notes --\nx\n", []string{"variant/cycle/notes: notes is not one of a hand-written variant's sections: about, in, delete, properties, gaps, via and out"}},
-		{"unknown transform section", "-- transform/looped/about --\nx\n", []string{"transform/looped/about: about is not one of a transform's sections: in, delete, via and out, none of them hand-written"}},
+		{"unknown transform section", "-- transform/looped/about --\nx\n", []string{"transform/looped/about: about is not one of a transform's sections: in, delete, declined, via and out, none of them hand-written"}},
+		// A transform's declined section says why it declines the base,
+		// which the runs compare with what the transform says, and the
+		// update of the package that owns it rewrites: what it holds, and
+		// what else the variant holds beside it, are no problem of form.
+		{"transform declined", "-- transform/looped/declined --\nthe first cell already refers to itself\n", nil},
+		{"transform declined, two lines", "-- transform/looped/declined --\na\nb\n", nil},
+		{"transform declined, empty", "-- transform/looped/declined --\n", nil},
+		{"transform declined beside inputs", "-- transform/looped/in/sheet/A1 --\n=A1\n-- transform/looped/declined --\nx\n", nil},
+		{"declined below", "-- transform/looped/declined/x --\nx\n", []string{"transform/looped/declined/x: declined is one section, with nothing below it"}},
+		{"delete below", "-- transform/looped/delete/x --\nx\n", []string{"transform/looped/delete/x: delete is one section, with nothing below it"}},
+		{"variant declined", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/declined --\nx\n", []string{"variant/cycle/declined: declined is not one of a hand-written variant's sections"}},
 		{"transform properties", "-- transform/looped/properties --\ncircular\n", []string{"transform/looped/properties: properties is not one of a transform's sections"}},
 		{"about below", "-- variant/cycle/about/x --\nx\n", []string{"variant/cycle/about/x: about is one section, with nothing below it"}},
 		// A product is a variant's whole, in its own section names, and
@@ -349,5 +362,39 @@ func TestPlaceVariants(t *testing.T) {
 	want := "A case.\n-- in/x/a --\n1\n-- out/c/f --\n0\n-- variant/z/in/x/a --\n2\n-- variant/a/out/c/f --\n1\n-- variant/b/out/c/f --\n1\n"
 	if got := string(b.Place().Format()); got != want {
 		t.Errorf("in place:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+// TestCheckDeclined: each reason CheckDeclined accepts, whatever byte it
+// holds, is written as one line that reads back as itself in a
+// transform's declined section. It refuses an empty reason, one with a
+// space at either end or a line break in it, and one that reads as a
+// section marker.
+func TestCheckDeclined(t *testing.T) {
+	for b := range 256 {
+		reason := "a" + string([]byte{byte(b)}) + "z"
+		if CheckDeclined(reason) != nil {
+			continue
+		}
+		name := "transform/looped/" + Declined
+		data := (&Archive{Comment: []byte("A case.\n"), Sections: []Section{{Name: name, Data: []byte(reason + "\n")}}}).Format()
+		if got, ok := Parse(data).Section(name); !ok || string(got) != reason+"\n" {
+			t.Errorf("CheckDeclined accepts %q, which reads back as %q", reason, got)
+		}
+	}
+	for _, tt := range []struct{ reason, want string }{
+		{"", "a reason is one line, not empty, with no space at either end"},
+		{" no cells", "a reason is one line, not empty, with no space at either end"},
+		{"no cells ", "a reason is one line, not empty, with no space at either end"},
+		{"no\ncells", "a reason is one line, not empty, with no space at either end"},
+		{"no\rcells", "a reason is one line, not empty, with no space at either end"},
+		{"-- no cells --", "its line 1 is shaped like a section marker"},
+	} {
+		if err := CheckDeclined(tt.reason); err == nil || !strings.Contains(err.Error(), tt.want) || !strings.HasPrefix(err.Error(), fmt.Sprintf("%q can't be held in a declined section: ", tt.reason)) {
+			t.Errorf("CheckDeclined(%q) = %v, want an error holding %q", tt.reason, err, tt.want)
+		}
+	}
+	if err := CheckDeclined("the first cell already refers to itself"); err != nil {
+		t.Errorf("CheckDeclined of a reason a probe gives: %v", err)
 	}
 }

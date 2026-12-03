@@ -401,14 +401,14 @@ const pageStyle = `
 :root {
   color-scheme: light dark;
   --bg: #fdfdfc; --fg: #1d1d1b; --muted: #6b6b66; --line: #deddd8; --head: #f3f2ee;
-  --accepted: #e3f1e4; --rejected: #fbecd6; --panicked: #f8dcdc; --blocked: #e9e4f3; --skipped: #ecebe8;
+  --accepted: #e3f1e4; --rejected: #fbecd6; --panicked: #f8dcdc; --stopped: #e9e4f3; --skipped: #ecebe8;
   --changed: #c0392b; --appeared: #1f7a3f; --bytes: #9a6b00; --ranges: #2f7f86; --link: #1f5fa8;
   --add: #e3f1e4; --del: #f8dcdc;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #171716; --fg: #e8e7e3; --muted: #a09f99; --line: #3a3936; --head: #22221f;
-    --accepted: #1f3a24; --rejected: #44341a; --panicked: #4a2222; --blocked: #322b45; --skipped: #2b2a27;
+    --accepted: #1f3a24; --rejected: #44341a; --panicked: #4a2222; --stopped: #322b45; --skipped: #2b2a27;
     --changed: #ff7b6b; --appeared: #6fd08f; --bytes: #e0b24a; --ranges: #6cc4c9; --link: #8cbcff;
     --add: #1f3a24; --del: #4a2222;
   }
@@ -440,7 +440,7 @@ li.change { padding: 6px 0; border-bottom: 1px solid var(--line); }
 .s-accepted .outcome, .outcome.s-accepted { background: var(--accepted); }
 .s-rejected .outcome, .outcome.s-rejected { background: var(--rejected); }
 .s-panicked .outcome, .outcome.s-panicked { background: var(--panicked); }
-.s-blocked .outcome, .outcome.s-blocked { background: var(--blocked); }
+.s-stopped .outcome, .outcome.s-stopped { background: var(--stopped); }
 .s-skipped .outcome, .outcome.s-skipped { background: var(--skipped); }
 .outcome.s-unknown { font-style: italic; color: var(--muted); }
 .arrow { color: var(--muted); }
@@ -473,7 +473,7 @@ td.cell { min-width: 120px; }
 td.s-accepted { background: var(--accepted); }
 td.s-rejected { background: var(--rejected); }
 td.s-panicked { background: var(--panicked); }
-td.s-blocked { background: var(--blocked); }
+td.s-stopped { background: var(--stopped); }
 td.s-skipped { background: var(--skipped); }
 td.s-unknown .outcome { font-style: italic; color: var(--muted); }
 td.cell .outcome { background: transparent; padding: 0; }

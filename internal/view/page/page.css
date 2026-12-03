@@ -9,8 +9,8 @@
   --accepted-fg: #1d5c25;
   --rejected: #fbe7d3;
   --rejected-fg: #8a4206;
-  --blocked: #ececea;
-  --blocked-fg: #55554f;
+  --stopped: #ececea;
+  --stopped-fg: #55554f;
   --skipped: #f3f3f8;
   --skipped-fg: #6a6a85;
   --panicked: #f8d4d4;
@@ -39,8 +39,8 @@
     --accepted-fg: #9ad7a2;
     --rejected: #3d2a17;
     --rejected-fg: #f1b77d;
-    --blocked: #2a2a28;
-    --blocked-fg: #b5b4ad;
+    --stopped: #2a2a28;
+    --stopped-fg: #b5b4ad;
     --skipped: #25253a;
     --skipped-fg: #b1b1d6;
     --panicked: #4a1c1c;
@@ -144,7 +144,7 @@ table.hx .dim, table.hx tr.dim th, table.hx tr.dim td { opacity: .35; }
 code.o { padding: 0 4px; border-radius: 3px; }
 code.s-accepted { background: var(--accepted); color: var(--accepted-fg); }
 code.s-rejected { background: var(--rejected); color: var(--rejected-fg); }
-code.s-blocked { background: var(--blocked); color: var(--blocked-fg); }
+code.s-stopped { background: var(--stopped); color: var(--stopped-fg); }
 code.s-skipped { background: var(--skipped); color: var(--skipped-fg); }
 code.s-panicked { background: var(--panicked); color: var(--panicked-fg); }
 code.s-unknown { background: var(--unknown); color: var(--unknown-fg); }

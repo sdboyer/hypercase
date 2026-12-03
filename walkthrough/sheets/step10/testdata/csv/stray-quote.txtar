@@ -4,11 +4,11 @@ A quote inside an unquoted field, exported as CSV.
 -- properties --
 stray-quote
 -- out/calc/outcome --
-blocked import
+stopped import
 -- out/evaluate/outcome --
-blocked import
+stopped import
 -- out/format/outcome --
-blocked import
+stopped import
 -- out/import/error.txt --
 import: line 1: quote inside an unquoted field
   csv/stray-quote.csv:1: 4,6",=A1+B1
@@ -18,6 +18,6 @@ error.txt
 -- out/import/outcome --
 rejected C102
 -- out/parse/outcome --
-blocked import
+stopped import
 -- out/resolve/outcome --
-blocked import
+stopped import
