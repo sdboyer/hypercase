@@ -39,8 +39,8 @@ the point.
 - `hypercase view -base <a>` writes one HTML page of what changed in a
   corpus root since revision `<a>`: a matrix of the inputs against the
   tests, grouped by type, that keeps only the inputs and the tests with a
-  hypercase that changed, and those only `<a>` has, most significant
-  first, and folds the rest. Each changed hypercase shows how its variants
+  hypercase that changed, and those only one revision has, most
+  significant first, and folds the rest. Each changed hypercase shows how its variants
   changed, and each changed case its files' diffs and the input lines they
   come from. Its inputs expand into their variants and its tests into
   theirs, where there is more than one, and every variant that is no case

@@ -364,53 +364,105 @@ func TestCompareLayoutGone(t *testing.T) {
 	}
 }
 
-// TestCompareGoneQuiet: an input only the base has with no hypercase that
-// changed, and a test only the base has likewise, are gone, never
-// unchanged: each keeps its place in the layout, and neither counts among
-// the inputs and the tests with no change.
-func TestCompareGoneQuiet(t *testing.T) {
-	// The base's notes corpus runs no test, and its drafts corpus, whose
-	// lint runs over it, has no input.
-	const todoA = "testdata/notes/todo.txtar"
-	base := sheets()
-	base.Types = append(base.Types, Type{ID: "Notes", Corpus: "notes"}, Type{ID: "Drafts", Corpus: "drafts"})
-	at := slices.IndexFunc(base.Columns, func(c Column) bool { return c.Name == "parse" })
-	base.Columns = slices.Insert(base.Columns, at, Column{Name: "lint", Kind: Suite, Consumes: "Drafts", Corpora: []string{"drafts"}, Paths: []Path{{Corpus: "drafts", Lifts: []string{}}}})
-	base.Corpora = append(base.Corpora,
+// quiet is the sheets model with a notes corpus that runs no test and a
+// drafts corpus, whose lint runs over it, that has no input: an input and
+// a test with no hypercase.
+func quiet() *Model {
+	m := sheets()
+	m.Types = append(m.Types, Type{ID: "Notes", Corpus: "notes"}, Type{ID: "Drafts", Corpus: "drafts"})
+	at := slices.IndexFunc(m.Columns, func(c Column) bool { return c.Name == "parse" })
+	m.Columns = slices.Insert(m.Columns, at, Column{Name: "lint", Kind: Suite, Consumes: "Drafts", Corpora: []string{"drafts"}, Paths: []Path{{Corpus: "drafts", Lifts: []string{}}}})
+	m.Corpora = append(m.Corpora,
 		Corpus{Name: "notes", Type: "Notes", Transforms: []Transform{}, Columns: []string{}, Rows: []Row{
 			{Case: "notes/todo", Archive: todoA, Kind: Base, Properties: []Stated{}, Cells: []Cell{}},
 		}},
 		Corpus{Name: "drafts", Type: "Drafts", Transforms: []Transform{}, Columns: []string{"lint"}, Rows: []Row{}},
 	)
-	base.Archives = append(base.Archives, Archive{Path: todoA, Sections: []Section{}})
-	ch := Compare(base, sheets(), nil)
+	m.Archives = append(m.Archives, Archive{Path: todoA, Sections: []Section{}})
+	return m
+}
+
+const todoA = "testdata/notes/todo.txtar"
+
+// laidOut returns the input and the test a Changes lays out by archive
+// and by name, or nil.
+func laidOut(ch *Changes, archive, test string) (*InputOrder, *TestOrder) {
+	var io *InputOrder
+	var to *TestOrder
+	for _, g := range ch.Rows {
+		for i := range g.Inputs {
+			if g.Inputs[i].Archive == archive {
+				io = &g.Inputs[i]
+			}
+		}
+	}
+	for _, g := range ch.Columns {
+		for i := range g.Tests {
+			if g.Tests[i].Name == test {
+				to = &g.Tests[i]
+			}
+		}
+	}
+	return io, to
+}
+
+// TestCompareGoneQuiet: an input only the base has with no hypercase that
+// changed, and a test only the base has likewise, are gone, never
+// unchanged: each keeps its place in the layout, and neither counts among
+// the inputs and the tests with no change.
+func TestCompareGoneQuiet(t *testing.T) {
+	ch := Compare(quiet(), sheets(), nil)
 	if len(ch.Hypercases) != 0 {
 		t.Errorf("hypercases %+v, want none: neither todo nor lint has one", ch.Hypercases)
 	}
 	if want := Compare(sheets(), sheets(), nil).Unchanged; ch.Unchanged != want {
 		t.Errorf("unchanged %+v, want %+v, the head's alone", ch.Unchanged, want)
 	}
-	var todo *InputOrder
-	for _, g := range ch.Rows {
-		for i := range g.Inputs {
-			if g.Inputs[i].Archive == todoA {
-				todo = &g.Inputs[i]
-			}
-		}
-	}
-	if todo == nil || !todo.Gone || todo.Mark != "" {
+	todo, lint := laidOut(ch, todoA, "lint")
+	if todo == nil || !todo.Gone || todo.New || todo.Mark != "" {
 		t.Errorf("todo %+v, want it laid out, gone, with no change", todo)
 	}
-	var lint *TestOrder
-	for _, g := range ch.Columns {
-		for i := range g.Tests {
-			if g.Tests[i].Name == "lint" {
-				lint = &g.Tests[i]
+	if lint == nil || !lint.Gone || lint.New || lint.Mark != "" {
+		t.Errorf("lint %+v, want it laid out, gone, with no change", lint)
+	}
+}
+
+// TestCompareNewQuiet: an input only the head has with no hypercase that
+// changed, and a test only the head has likewise, are new, never
+// unchanged: each is marked new in the layout, and neither counts among
+// the inputs and the tests with no change.
+func TestCompareNewQuiet(t *testing.T) {
+	ch := Compare(sheets(), quiet(), nil)
+	if len(ch.Hypercases) != 0 {
+		t.Errorf("hypercases %+v, want none: neither todo nor lint has one", ch.Hypercases)
+	}
+	if want := Compare(sheets(), sheets(), nil).Unchanged; ch.Unchanged != want {
+		t.Errorf("unchanged %+v, want %+v, the base's alone", ch.Unchanged, want)
+	}
+	if !reflect.DeepEqual(ch.NewInputs, []string{todoA}) || !reflect.DeepEqual(ch.NewTests, []string{"lint"}) {
+		t.Errorf("new inputs %v and tests %v, want [%s] and [lint]", ch.NewInputs, ch.NewTests, todoA)
+	}
+	todo, lint := laidOut(ch, todoA, "lint")
+	if todo == nil || !todo.New || todo.Gone || todo.Mark != "" {
+		t.Errorf("todo %+v, want it laid out, new, with no change", todo)
+	}
+	if lint == nil || !lint.New || lint.Gone || lint.Mark != "" {
+		t.Errorf("lint %+v, want it laid out, new, with no change", lint)
+	}
+	// What both revisions have is new to neither.
+	for _, g := range ch.Rows {
+		for _, io := range g.Inputs {
+			if io.New != (io.Archive == todoA) {
+				t.Errorf("input %s new %v", io.Archive, io.New)
 			}
 		}
 	}
-	if lint == nil || !lint.Gone || lint.Mark != "" {
-		t.Errorf("lint %+v, want it laid out, gone, with no change", lint)
+	for _, g := range ch.Columns {
+		for _, to := range g.Tests {
+			if to.New != (to.Name == "lint") {
+				t.Errorf("test %s new %v", to.Name, to.New)
+			}
+		}
 	}
 }
 
@@ -446,6 +498,51 @@ func TestCompareNoVariantAlone(t *testing.T) {
 			}
 		}
 		if m := memberOf(ch, loopA, "calc", "sheet/loop"); m == nil || !slices.Equal(m.Kinds, []string{rank}) {
+			t.Errorf("loop's base: %+v, want %s", m, rank)
+		}
+	}
+}
+
+// TestCompareNoVariantUnreached: a perturbation that made no variant at
+// one revision, in a hypercase of a test that doesn't reach the input
+// from its corpus at the other, is no case at either, and is no change;
+// the input's base, which appeared, is.
+func TestCompareNoVariantUnreached(t *testing.T) {
+	// At base, evaluate runs over grid alone.
+	base := sheets()
+	ev := slices.IndexFunc(base.Columns, func(c Column) bool { return c.Name == "evaluate" })
+	base.Columns[ev].Corpora = []string{"grid"}
+	base.Columns[ev].Paths = base.Columns[ev].Paths[:1]
+	sheet := &base.Corpora[2]
+	sheet.Columns = slices.DeleteFunc(slices.Clone(sheet.Columns), func(c string) bool { return c == "evaluate" })
+	for i := range sheet.Rows {
+		sheet.Rows[i].Cells = slices.DeleteFunc(slices.Clone(sheet.Rows[i].Cells), func(c Cell) bool { return c.Column == "evaluate" })
+	}
+	var h *Hypercase
+	for _, g := range NewMatrix(base).Rows {
+		for _, in := range g.Inputs {
+			for i := range in.Hypercases {
+				if in.Archive == loopA && in.Hypercases[i].Test == "evaluate" {
+					h = &in.Hypercases[i]
+				}
+			}
+		}
+	}
+	if h == nil || h.Unreached == "" {
+		t.Fatalf("loop × evaluate at base: %+v, want unreached", h)
+	}
+	for _, pair := range [][2]*Model{{base, sheets()}, {sheets(), base}} {
+		rank := KindAppeared
+		if pair[1] == base {
+			rank = KindDisappeared
+		}
+		ch := Compare(pair[0], pair[1], ranked(rank, "sheet/loop", "evaluate"))
+		for _, v := range []string{"sheet/loop/transform/looped", "sheet/loop/transform/spill"} {
+			if m := memberOf(ch, loopA, "evaluate", v); m != nil {
+				t.Errorf("%s, under evaluate, which reaches loop at only one revision: %+v, want no change", v, m)
+			}
+		}
+		if m := memberOf(ch, loopA, "evaluate", "sheet/loop"); m == nil || !slices.Equal(m.Kinds, []string{rank}) {
 			t.Errorf("loop's base: %+v, want %s", m, rank)
 		}
 	}

@@ -139,6 +139,17 @@
     for (const g of C.columns) for (const to of g.tests) testOrder.set(to.name, to);
   }
   const goneInputs = new Map(C ? C.inputs.map(i => [i.archive, i]) : []);
+  // onlyHead marks an input or a test only the head has.
+  const onlyHead = () => `${fw('only in', 'add')} ${M.rev.commit ? nm(M.rev.name) : fw('working tree')}`;
+  // Given a base, the inputs whose row group has more than one corpus:
+  // the head's corpora of the group, and those of its inputs only the base
+  // has.
+  const manyCorpora = new Set();
+  if (C) for (const ro of C.rows) {
+    const cs = new Set(ro.group >= 0 ? X.rows[ro.group].corpora : []);
+    for (const io of ro.inputs) if (io.gone) cs.add(goneInputs.get(io.archive).corpus);
+    if (cs.size > 1) for (const io of ro.inputs) manyCorpora.add(io.archive);
+  }
   // goneOf returns the variants of an input only the base has that
   // changed, in the model's order, which its row expands into first.
   function goneOf(archive) {
@@ -187,8 +198,9 @@
   // cases have expectations.
   const declared = test => { const c = cols.get(test); return !!c && !!c.kind && !c.conflict; };
   // inputLabel names an input: by its archive's name, and its corpus too
-  // where its row group holds more than one corpus, whose names can repeat.
-  const inputLabel = input => { const f = inputs.get(input.archive); return f && X.rows[f.g].corpora.length > 1 ? `${input.corpus}/${input.name}` : input.name; };
+  // where its row group has more than one corpus, whose names can repeat,
+  // given a base counting those of its inputs only the base has.
+  const inputLabel = input => { const f = inputs.get(input.archive); return (C ? manyCorpora.has(input.archive) : f && X.rows[f.g].corpora.length > 1) ? `${input.corpus}/${input.name}` : input.name; };
   // declinedText is a perturbation's reason for declining the base.
   const declinedText = reason => reason ? prose(esc(reason)) : fw('no reason', '', 'its declined section gives no reason');
   // noVariantN counts an input's, or an option's, perturbations that made
@@ -380,7 +392,7 @@
       return { cols: out, groups };
     }
     for (const co of C.columns) {
-      const shown = co.tests.filter(to => to.mark || to.gone || S.ut);
+      const shown = co.tests.filter(to => to.mark || to.gone || to.new || S.ut);
       if (!shown.length) continue;
       const cg = groups.length;
       groups.push({ type: co.type, g: co.group, order: co });
@@ -406,7 +418,7 @@
   // no change, where there are any.
   function displayRows() {
     const out = [];
-    const groups = C ? C.rows.map(ro => ({ g: ro.group, type: ro.type, ins: ro.inputs.filter(io => io.mark || io.gone || S.ui) }))
+    const groups = C ? C.rows.map(ro => ({ g: ro.group, type: ro.type, ins: ro.inputs.filter(io => io.mark || io.gone || io.new || S.ui) }))
       : X.rows.map((g, gi) => ({ g: gi, type: g.type, ins: g.inputs.map(i => ({ archive: i.archive })) }));
     for (const grp of groups) {
       const gi = grp.g;
@@ -889,9 +901,10 @@
       // A test's variants have a handle where they have more than one
       // member.
       const toggle = expandable('t', t.name) ? `<div><button class="ax${open ? ' open' : ''}" data-act="to" ${data('k', t.name)} title="the test’s variants">${open ? '▾' : '▸'} ${plural(t.variants.length, 'variant')}</button></div>` : '';
+      const added = to && to.new ? ' ' + onlyHead() : '';
       html += shown
-        ? `<th class="test" colspan="${1 + t.variants.length}">${dot}<button class="name" ${data('pop', ['test', t.name])}>${esc(t.name)}</button>${tag}${toggle}</th>`
-        : `<th class="test" rowspan="${anyTV ? 2 : 1}">${dot}<button class="name" ${data('pop', ['test', t.name])}>${esc(t.name)}</button>${tag}${toggle}</th>`;
+        ? `<th class="test" colspan="${1 + t.variants.length}">${dot}<button class="name" ${data('pop', ['test', t.name])}>${esc(t.name)}</button>${tag}${added}${toggle}</th>`
+        : `<th class="test" rowspan="${anyTV ? 2 : 1}">${dot}<button class="name" ${data('pop', ['test', t.name])}>${esc(t.name)}</button>${tag}${added}${toggle}</th>`;
     }
     html += '</tr>';
     if (anyTV) {
@@ -985,7 +998,7 @@
       const handles = (expandable('v', input.archive) ? `<button class="ax${vo ? ' open' : ''}" data-act="vo" ${data('k', input.archive)} title="the input’s variants: the base, its hand-written variants and its perturbations">${vo ? '▾' : '▸'} ${plural(nv, 'variant')}${nd || nmiss || nu ? ` · ${noVariantN(nd, nmiss, nu)}` : ''}</button>` : '') +
         (expandable('p', input.archive) ? `<button class="ax${po ? ' open' : ''}" data-act="po" ${data('k', input.archive)} title="the paths from the input’s type to each type a group of tests consumes, at most ${np}; a group it has one path to shows none">${po ? '▾' : '▸'} ${plural(np, 'path')}</button>` : '');
       return `<th class="rh lvl0">${dot}<button class="name" ${data('pop', ['input', input.archive])} title="${esc(inputLabel(input))}">${esc(inputLabel(input))}</button>` +
-        (handles ? `<span class="axes">${handles}</span>` : '') + '</th>';
+        (io && io.new ? ' ' + onlyHead() : '') + (handles ? `<span class="axes">${handles}</span>` : '') + '</th>';
     }
     if (r.kind === 'path') return `<th class="rh ${r.v === null ? 'lvl1' : 'lvl2'}">${fw(`path ${r.p + 1} of ${r.np}`)}</th>`;
     if (r.kind === 'gone') return `<th class="rh ${r.aligned ? 'lvl0' : 'lvl1'} gone">${r.aligned ? (r.gi ? nm(inputLabel(input)) : `<button class="name" ${data('pop', ['input', input.archive])}>${esc(inputLabel(input))}</button>`) + ' ' : ''}<span class="vname" title="${esc(variantLabel(r.gone))}">${vlabel(r.gone)}</span> ${fw('only in', 'del')} ${nm(C.base.name)}</th>`;
@@ -1080,8 +1093,8 @@
       const h = f.input.hypercases[testAt.get(test)];
       html += `<h3>${nm(inputLabel(f.input))} × ${nm(test)}</h3><p>${h.unreached ? fw('unreached') : totalHTML(h)}</p><ul class="drill">`;
       // Given a base, the members that changed come first, each with its
-      // change, in words, then the variants only the base has, then the
-      // members with none.
+      // change, in words, in the order the input's rows show them, the
+      // model's, then the members with none.
       const mc = c => C ? memberChanges.get(hkey(archive, test) + '\u0000' + c) : null;
       const items = [];
       f.input.variants.forEach((v, i) => {
@@ -1091,19 +1104,22 @@
         const open = opens(m) || ch ? data('open', [archive, v.case, test]) : '';
         if (m.standing === 'case') {
           const b = caseBody(cellOf(v.case, test), false, true);
-          items.push({ ch, html: `<li class="${ch ? '' : 'm-' + b.mark}">${badge}${vlabel(v, open)} ${ch ? b.html.replace('<span class="dot"></span>', '') : b.html}${since}</li>` });
+          items.push({ ch, c: v.case, html: `<li class="${ch ? '' : 'm-' + b.mark}">${badge}${vlabel(v, open)} ${ch ? b.html.replace('<span class="dot"></span>', '') : b.html}${since}</li>` });
           return;
         }
         const why = m.standing === 'stopped' ? `${fw('stopped at')} ${nm(m.reason)}` : m.standing === 'declined' ? `${fw('declined')} ${declinedText(m.reason)}` :
           m.standing === 'missing' || m.standing === 'unrecorded' ? noVariantWhy(m.standing, f.input.corpus, v.name) : m.standing === 'nooutcome' && m.reason ? `${fw('no outcome')} ${fw('known gap')} ${prose(text(cellOf(v.case, test).gap))}` :
           fw(standText(m.standing)) + (m.reason ? ' ' + prose(esc(m.reason)) : '');
-        items.push({ ch, html: `<li class="${ch ? '' : 'muted'}">${badge}${vlabel(v, open)} ${why}${since}</li>` });
+        items.push({ ch, c: v.case, html: `<li class="${ch ? '' : 'muted'}">${badge}${vlabel(v, open)} ${why}${since}</li>` });
       });
       if (C) for (const gv of gone.get(archive) || []) {
         const ch = mc(gv.case);
-        if (ch) items.push({ ch, html: `<li>${markDot(ch.mark)}${glyphs(ch.kinds)} ${vlabel(gv, data('open', [archive, gv.case, test]))} ${fw('only in', 'del')} ${nm(C.base.name)} ${fromHTML(ch)}<div class="since">${changeHTML(ch)}</div></li>` });
+        if (ch) items.push({ ch, c: gv.case, html: `<li>${markDot(ch.mark)}${glyphs(ch.kinds)} ${vlabel(gv, data('open', [archive, gv.case, test]))} ${fw('only in', 'del')} ${nm(C.base.name)} ${fromHTML(ch)}<div class="since">${changeHTML(ch)}</div></li>` });
       }
-      if (C) items.sort((a, b) => (b.ch ? 1 : 0) - (a.ch ? 1 : 0));
+      if (C) {
+        const order = inputOrder.get(archive).variants, at = x => x.ch ? order.indexOf(x.c) : order.length;
+        items.sort((a, b) => at(a) - at(b));
+      }
       html += items.map(x => x.html).join('') + '</ul>';
     }
     return html;
@@ -1115,9 +1131,11 @@
     const h = changes.get(hkey(archive, test));
     if (!h) return '';
     const gin = goneInputs.get(archive), f = inputs.get(archive);
-    const name = gin ? gin.name : f ? inputLabel(f.input) : archive;
+    const name = gin ? inputLabel(gin) : f ? inputLabel(f.input) : archive;
+    // Its members in the order the input's rows show them, the model's.
+    const order = inputOrder.get(archive).variants;
     return `<h3>${nm(name)} × ${nm(test)}</h3><p>${totalChange(h)} ${esc(totalWords(h))}</p><ul class="drill">` +
-      h.members.map(m => `<li>${markDot(m.mark)}${glyphs(m.kinds)} ${vlabel(m, data('open', [archive, m.case, test]))} ${fromHTML(m)}<div class="since">${changeHTML(m)}</div></li>`).join('') + '</ul>';
+      [...h.members].sort((a, b) => order.indexOf(a.case) - order.indexOf(b.case)).map(m => `<li>${markDot(m.mark)}${glyphs(m.kinds)} ${vlabel(m, data('open', [archive, m.case, test]))} ${fromHTML(m)}<div class="since">${changeHTML(m)}</div></li>`).join('') + '</ul>';
   }
   // findingsPop lists the corpus checks whose findings changed, each with
   // its findings only at the base and only at the head.

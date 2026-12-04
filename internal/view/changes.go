@@ -52,7 +52,7 @@ type Changes struct {
 	// significance, then the rest, in the head's order; and in each, its
 	// inputs, or its tests, likewise. Unchanged counts the inputs and the
 	// tests at both revisions with no change, which a page folds; one only
-	// the base has is never unchanged.
+	// one revision has is never unchanged.
 	Rows      []RowOrder    `json:"rows"`
 	Columns   []ColumnOrder `json:"columns"`
 	Unchanged Unchanged     `json:"unchanged"`
@@ -182,8 +182,9 @@ type RowOrder struct {
 type InputOrder struct {
 	Archive string `json:"archive"`
 	// Gone records an input only the base has, which Changes.Inputs
-	// names.
+	// names, and New one only the head has, which Changes.NewInputs names.
 	Gone bool `json:"gone,omitempty"`
+	New  bool `json:"new,omitempty"`
 	// Mark and Kind are its most significant change's, or "" for an input
 	// with none.
 	Mark string `json:"mark,omitempty"`
@@ -218,8 +219,10 @@ type ColumnOrder struct {
 // A TestOrder is a test as a page lays it out.
 type TestOrder struct {
 	Name string `json:"name"`
-	// Gone records a test only the base has, which Changes.Tests names.
+	// Gone records a test only the base has, which Changes.Tests names,
+	// and New one only the head has, which Changes.NewTests names.
 	Gone bool `json:"gone,omitempty"`
+	New  bool `json:"new,omitempty"`
 	// Mark and Kind are its most significant change's, or "" for a test
 	// with none.
 	Mark string `json:"mark,omitempty"`
@@ -659,8 +662,9 @@ func (hc *HypercaseChange) summarize() {
 // has after the head's; then those with none, in the head's order. An
 // input or a test only the base has sits in the head's group of its type,
 // where there is one, and otherwise in a group of its own, after the
-// head's groups. It also counts the inputs and tests with no change. hm
-// is the head's matrix, and the hypercases are in their order.
+// head's groups. It also counts the inputs and tests at both revisions
+// with no change. hm is the head's matrix, and the hypercases are in their
+// order.
 func (ch *Changes) layout(hm *Matrix) {
 	inputRank, testRank := map[string]rank{}, map[string]rank{}
 	changed := map[string]map[string]rank{} // an archive → its variants that changed, each with its most significant change
@@ -721,6 +725,13 @@ func (ch *Changes) layout(hm *Matrix) {
 	inputRanked := func(a, b InputOrder) int { return significance(a.Mark, a.Kind).compare(significance(b.Mark, b.Kind)) }
 	testRanked := func(a, b TestOrder) int { return significance(a.Mark, a.Kind).compare(significance(b.Mark, b.Kind)) }
 
+	newInput, newTest := map[string]bool{}, map[string]bool{}
+	for _, a := range ch.NewInputs {
+		newInput[a] = true
+	}
+	for _, t := range ch.NewTests {
+		newTest[t] = true
+	}
 	group := map[string]int{} // a type → its row group's place
 	for gi, g := range hm.Rows {
 		group[g.Type] = len(ch.Rows)
@@ -730,7 +741,9 @@ func (ch *Changes) layout(hm *Matrix) {
 			for _, v := range in.Variants {
 				vs = append(vs, GoneVariant{Archive: in.Archive, Case: v.Case, Kind: v.Kind, Name: v.Name})
 			}
-			ro.Inputs = append(ro.Inputs, inputOrder(in.Archive, false, vs, goneOf[in.Archive]))
+			io := inputOrder(in.Archive, false, vs, goneOf[in.Archive])
+			io.New = newInput[in.Archive]
+			ro.Inputs = append(ro.Inputs, io)
 		}
 		ch.Rows = append(ch.Rows, ro)
 	}
@@ -749,7 +762,7 @@ func (ch *Changes) layout(hm *Matrix) {
 		best := noRank
 		for _, io := range ro.Inputs {
 			if io.Mark == "" {
-				if !io.Gone {
+				if !io.Gone && !io.New {
 					ch.Unchanged.Inputs++
 				}
 				continue
@@ -766,7 +779,7 @@ func (ch *Changes) layout(hm *Matrix) {
 		cgroup[g.Type] = len(ch.Columns)
 		co := ColumnOrder{Type: g.Type, Group: gi, Tests: []TestOrder{}}
 		for _, t := range g.Tests {
-			to := TestOrder{Name: t.Name}
+			to := TestOrder{Name: t.Name, New: newTest[t.Name]}
 			to.Mark, to.Kind = rankOf(testRank, t.Name).words()
 			co.Tests = append(co.Tests, to)
 		}
@@ -789,7 +802,7 @@ func (ch *Changes) layout(hm *Matrix) {
 		best := noRank
 		for _, t := range co.Tests {
 			if t.Mark == "" {
-				if !t.Gone {
+				if !t.Gone && !t.New {
 					ch.Unchanged.Tests++
 				}
 				continue
