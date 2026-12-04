@@ -201,7 +201,7 @@ func TestViewRoot(t *testing.T) {
 func TestViewUsage(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
-	const usage = "usage: hypercase view [-root dir] [-rev rev] [-base rev] [-json]"
+	const usage = "usage: hypercase view [-root dir] [-base rev] [-rev rev] [-json]"
 	fails(t, g, "step11", 2, []string{"view", "HEAD"}, "hypercase view takes no arguments, and was given 1; name a revision with -rev.", usage)
 	fails(t, g, "step11", 2, []string{"view", "-nope"}, "flag provided but not defined: -nope", usage)
 	fails(t, g, "step11", 1, []string{"view", "-rev", "nope"}, "hypercase view: nope names no commit in this repository\n")

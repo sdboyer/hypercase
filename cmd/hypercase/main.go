@@ -4,7 +4,7 @@
 //
 //	hypercase report [-root dir] [-text] <a> <b>
 //	hypercase strip [-root dir] [-column name] [-transform name] [-frozen]
-//	hypercase view [-root dir] [-rev rev] [-base rev] [-json]
+//	hypercase view [-root dir] [-base rev] [-rev rev] [-json]
 //
 // report compares two git revisions of a corpus root, read from the
 // repository's object store, never the working tree. A cell exists at a
@@ -93,14 +93,19 @@
 // registry there that records the corpus root, and the package's findings
 // file, through the link (#57).
 //
-// view writes one HTML page on stdout for one revision of a corpus root:
+// view writes one HTML page on stdout of what changed in a corpus root
+// from one revision to another: from -base, the commit a revision names, to
 // the working tree, as the files on disk hold it, committed or not, or,
-// with -rev, the commit a revision names, read from the repository's object
-// store. It reads what report reads at a revision, through the same loader.
-// The page holds its model as JSON, the files of its cases highlighted, and
-// its script and style sheet inline, and loads nothing. It draws
-// hypercase's own words as chips, the project's names in monospace and its
-// prose in a serif, and whatever a click acts on in one color, which
+// with -rev, to the commit -rev names, each commit read from the
+// repository's object store. It reads what report reads at each revision,
+// through the same loader, and takes what changed from what report
+// compares: the cells report ranks, with their files' diffs and the input
+// lines they come from, and the corpus checks' findings that changed.
+// Without -base, the page shows the one revision as it is. The page holds
+// its model as JSON, the files of its cases highlighted, and its script
+// and style sheet inline, and loads nothing. It draws hypercase's own
+// words as chips, the project's names in monospace and its prose in a
+// serif, and whatever a click acts on in one color, which
 // nothing else takes. Its matrix has a row for each input, an archive's
 // base, grouped by its corpus's type, and a column for each test, every
 // lift and suite, grouped by the type it consumes, both in lift order, so
@@ -142,8 +147,8 @@
 // and under the second, one that the page opens one cell of, a case or a
 // variant the probe skipped, and whose other variants are each one where
 // lifting stopped or a perturbation's that made no variant, opens that
-// cell, unless the changes view shows the hypercase changed, where either
-// lists its variants with their changes. Another switch shows one variant,
+// cell, unless the hypercase changed since -base, where either lists its
+// variants with their changes. Another switch shows one variant,
 // such as a perturbation's, in every input that has it.
 // Selecting a case opens its cell, which shows its known gap and its files:
 // its input, its error and its outputs, each highlighted, or plain text,
@@ -162,25 +167,49 @@
 // it rejects, its probe and the reasons it gave, a suite's classifier, the
 // tests whose input a lift makes, its variants, its outputs, and a bytes
 // lift's product; and the page's problems, what the loader found that it
-// can't show as it is. With -base, the page also shows what changed in each
-// hypercase since that revision: variants whose standing in it changed,
-// cases added and removed among them, with why, a perturbation that made no
-// variant at either revision counting as unchanged where either couldn't
-// record whether it declined the base, variants whose outcome, expectation,
-// known gap or gaps line, declined section, files or inputs file changed,
-// and the variants and perturbations only that revision has. With -json,
-// view writes the model instead, the page's whole input but the files'
-// highlighting, which the page derives from the model's sections, for a
-// tool to read.
+// can't show as it is.
+//
+// With -base, the page starts from what changed. A hypercase changed where
+// one of its variants did, and each variant's change has kinds and a mark.
+// Its kinds are first the rank report gives its cell: its outcome changed,
+// it appeared, it disappeared, its files' bytes changed, or its inputs file
+// alone changed; then what report ranks no cell on: its gaps line was
+// added, removed or reworded, the properties it is expected to err for
+// changed, a perturbation's declined section changed, or its standing
+// changed where no cell records it, a perturbation that made no variant at
+// either revision counting as unchanged where either couldn't record
+// whether it declined the base. Its mark is unmet where its case at -rev is
+// unmet and no gaps line freezes it, frozen where a known gap opened,
+// closed or moved, and met otherwise. Each kind is a glyph and each mark a
+// dot, and a hypercase shows its most significant variant's mark and how
+// many of its variants have each kind. The matrix keeps only the inputs and
+// the tests with a hypercase that changed, and within each, an input's
+// variants that changed; each comes in order of its most significant
+// change, by mark, unmet, frozen, then met, then by kind, in the order
+// above, ties in the matrix's order. The inputs with no change fold into
+// one row, the tests into one column, and an input's variants into one row
+// below the ones that changed, each closed until its handle opens it, and
+// in a row it shows, what didn't change reads muted. An input, a test or a
+// variant only -base has keeps a row or a column, and a hypercase only
+// -base reaches stays where it was. A changed case shows each file that
+// changed as its diff from -base, with the input lines it comes from, and
+// its other files closed. The page's header counts the hypercases that
+// changed by mark and their variants by kind, says what folds, and opens
+// the corpus checks whose findings changed, the cells report ranks that no
+// hypercase holds, and what the loader found at -base.
+//
+// With -json, view writes the model instead, the page's whole input but
+// the files' highlighting, which the page derives from the model's
+// sections, for a tool to read.
 //
 // view's -root names the corpus root as report's does, at each revision
 // view reads. view exits 0 when it writes the page or the model, 2 for a
 // usage error: an unknown flag or an argument; and 1, with the cause on
 // stderr, when it can't build the model: when it runs outside a git
 // repository, -rev or -base names no commit, no registry records the corpus
-// root at a revision it reads, a registry is of a format this hypercase
-// doesn't read, or a file it reads can't be read or parsed, as an archive
-// whose outcome file holds no outcome can't.
+// root at -rev, or in the working tree without -rev, a registry is of a
+// format this hypercase doesn't read, or a file it reads can't be read or
+// parsed, as an archive whose outcome file holds no outcome can't.
 package main
 
 import (
@@ -201,7 +230,7 @@ func main() {
 const (
 	reportUsage = `hypercase report [-root dir] [-text] <a> <b>`
 	stripUsage  = `hypercase strip [-root dir] [-column name] [-transform name] [-frozen]`
-	viewUsage   = `hypercase view [-root dir] [-rev rev] [-base rev] [-json]`
+	viewUsage   = `hypercase view [-root dir] [-base rev] [-rev rev] [-json]`
 	usage       = "usage: " + reportUsage + "\n       " + stripUsage + "\n       " + viewUsage
 )
 
@@ -269,8 +298,8 @@ func runView(dir string, env []string, args []string, stdout, stderr io.Writer) 
 		fs.PrintDefaults()
 	}
 	root := fs.String("root", "", "the corpus root, relative to the current directory")
-	rev := fs.String("rev", "", "the revision to show, instead of the working tree")
-	base := fs.String("base", "", "a revision to compare with: the page then shows what changed since it")
+	base := fs.String("base", "", "the revision the page shows what changed since; without it, the page shows one revision as it is")
+	rev := fs.String("rev", "", "the revision to compare with -base, or to show, instead of the working tree")
 	asJSON := fs.Bool("json", false, "write the page's model as JSON instead of the page")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
