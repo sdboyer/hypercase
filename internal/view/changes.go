@@ -25,6 +25,12 @@ type Changes struct {
 	// in the head's order of row groups, inputs and tests, then those only
 	// the base has, in its.
 	Hypercases []HypercaseChange `json:"hypercases"`
+	// Marks count the hypercases with a change of each mark, their most
+	// significant member's, in ChangeMarks' order; Kinds count the members
+	// of each kind, over every hypercase, in Kinds' order. Each leaves out
+	// a mark or a kind with none.
+	Marks []MarkCount `json:"marks"`
+	Kinds []KindCount `json:"kinds"`
 	// Gone are the variants of the head's inputs that only the base has,
 	// in the head's order of inputs, then the base's order of variants,
 	// with a perturbation that made no variant at the base among them
@@ -114,9 +120,15 @@ type HypercaseChange struct {
 	Other   int `json:"other"`
 }
 
-// A KindCount is how many members of a hypercase changed in one kind.
+// A KindCount is how many members changed in one kind.
 type KindCount struct {
 	Kind string `json:"kind"`
+	N    int    `json:"n"`
+}
+
+// A MarkCount is how many hypercases have a change of one mark.
+type MarkCount struct {
+	Mark string `json:"mark"`
 	N    int    `json:"n"`
 }
 
@@ -174,8 +186,10 @@ type InputOrder struct {
 	Mark string `json:"mark,omitempty"`
 	Kind string `json:"kind,omitempty"`
 	// Variants are its variants that changed in some hypercase of it, by
-	// case: in its order of variants, then those only the base has, in
-	// the base's. Unchanged counts its other variants, which a page folds.
+	// case, by significance: each by its most significant change in any
+	// hypercase of the input, ties in its order of variants, then the
+	// base's order of those only the base has. Unchanged counts its other
+	// variants, which a page folds.
 	Variants  []string `json:"variants"`
 	Unchanged int      `json:"unchanged"`
 }
@@ -395,7 +409,7 @@ type side struct {
 // no hypercase there.
 func Compare(base, head *Model, cells []CellChange) *Changes {
 	ch := &Changes{
-		Base: base.Rev, Hypercases: []HypercaseChange{}, Gone: []GoneVariant{},
+		Base: base.Rev, Hypercases: []HypercaseChange{}, Marks: []MarkCount{}, Kinds: []KindCount{}, Gone: []GoneVariant{},
 		Inputs: []GoneInput{}, Tests: []GoneTest{}, NewInputs: []string{}, NewTests: []string{},
 		Rows: []RowOrder{}, Columns: []ColumnOrder{}, Findings: []FindingsChange{}, Problems: []Problem{},
 		Unplaced: []CellChange{},
@@ -536,8 +550,31 @@ func Compare(base, head *Model, cells []CellChange) *Changes {
 	slices.SortStableFunc(ch.Hypercases, func(a, b HypercaseChange) int {
 		return significance(a.Mark, a.Kind).compare(significance(b.Mark, b.Kind))
 	})
+	ch.count()
 	ch.layout(hm)
 	return ch
+}
+
+// count counts the hypercases with a change of each mark, and the members
+// of each kind.
+func (ch *Changes) count() {
+	marks, kinds := map[string]int{}, map[string]int{}
+	for _, hc := range ch.Hypercases {
+		marks[hc.Mark]++
+		for _, k := range hc.Kinds {
+			kinds[k.Kind] += k.N
+		}
+	}
+	for _, m := range ChangeMarks {
+		if marks[m] > 0 {
+			ch.Marks = append(ch.Marks, MarkCount{Mark: m, N: marks[m]})
+		}
+	}
+	for _, k := range Kinds {
+		if kinds[k] > 0 {
+			ch.Kinds = append(ch.Kinds, KindCount{Kind: k, N: kinds[k]})
+		}
+	}
 }
 
 // A rank is a change's significance: its mark's place among ChangeMarks,
@@ -615,7 +652,7 @@ func (hc *HypercaseChange) summarize() {
 // is the head's matrix, and the hypercases are in their order.
 func (ch *Changes) layout(hm *Matrix) {
 	inputRank, testRank := map[string]rank{}, map[string]rank{}
-	changed := map[string]map[string]bool{} // an archive → its variants that changed
+	changed := map[string]map[string]rank{} // an archive → its variants that changed, each with its most significant change
 	for _, hc := range ch.Hypercases {
 		r := significance(hc.Mark, hc.Kind)
 		if old, ok := inputRank[hc.Archive]; ok {
@@ -628,10 +665,14 @@ func (ch *Changes) layout(hm *Matrix) {
 		}
 		testRank[hc.Test] = t
 		if changed[hc.Archive] == nil {
-			changed[hc.Archive] = map[string]bool{}
+			changed[hc.Archive] = map[string]rank{}
 		}
 		for _, m := range hc.Members {
-			changed[hc.Archive][m.Case] = true
+			r := significance(m.Mark, m.Kinds[0])
+			if old, ok := changed[hc.Archive][m.Case]; ok {
+				r = least(old, r)
+			}
+			changed[hc.Archive][m.Case] = r
 		}
 	}
 	rankOf := func(ranks map[string]rank, k string) rank {
@@ -650,17 +691,18 @@ func (ch *Changes) layout(hm *Matrix) {
 		io := InputOrder{Archive: archive, Gone: gone, Variants: []string{}}
 		io.Mark, io.Kind = rankOf(inputRank, archive).words()
 		for _, v := range variants {
-			if changed[archive][v.Case] {
+			if _, ok := changed[archive][v.Case]; ok {
 				io.Variants = append(io.Variants, v.Case)
 			} else {
 				io.Unchanged++
 			}
 		}
 		for _, v := range only {
-			if changed[archive][v.Case] {
+			if _, ok := changed[archive][v.Case]; ok {
 				io.Variants = append(io.Variants, v.Case)
 			}
 		}
+		slices.SortStableFunc(io.Variants, func(a, b string) int { return changed[archive][a].compare(changed[archive][b]) })
 		return io
 	}
 	inputRanked := func(a, b InputOrder) int { return significance(a.Mark, a.Kind).compare(significance(b.Mark, b.Kind)) }

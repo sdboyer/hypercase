@@ -190,6 +190,23 @@ func TestCompareSummary(t *testing.T) {
 	t.Errorf("divide × resolve has no change")
 }
 
+// TestCompareCounts: the changes count the hypercases of each mark, and
+// the members of each kind over every hypercase, each in its order, a mark
+// or a kind with none left out.
+func TestCompareCounts(t *testing.T) {
+	ch := Compare(sheets(), sheets(), slices.Concat(orderCells(), ranked(KindBytes, "sheet/divide/transform/looped", "calc")))
+	if want := []MarkCount{{MarkUnmet, 1}, {MarkFrozen, 1}, {MarkMet, 3}}; !reflect.DeepEqual(ch.Marks, want) {
+		t.Errorf("marks %+v, want %+v", ch.Marks, want)
+	}
+	// divide × calc has two members of bytes changed.
+	if want := []KindCount{{KindOutcome, 2}, {KindBytes, 4}}; !reflect.DeepEqual(ch.Kinds, want) {
+		t.Errorf("kinds %+v, want %+v", ch.Kinds, want)
+	}
+	if ch := Compare(sheets(), sheets(), nil); len(ch.Marks)+len(ch.Kinds) != 0 || ch.Marks == nil || ch.Kinds == nil {
+		t.Errorf("with no change, marks %#v and kinds %#v, want both empty", ch.Marks, ch.Kinds)
+	}
+}
+
 // TestCompareChanged: a member that is a case at both revisions counts as
 // changed.
 func TestCompareChanged(t *testing.T) {
@@ -225,7 +242,8 @@ func layoutOf(ch *Changes) (rows, cols [][]string) {
 // or its tests, are those with a change first, by their most significant
 // change, then the rest, in the head's order; each counts its members
 // with a change, the inputs and tests with none are counted, and each
-// input lists its variants with a change and counts the rest.
+// input lists its variants with a change, by their most significant
+// change, and counts the rest.
 func TestCompareLayout(t *testing.T) {
 	ch := Compare(sheets(), sheets(), orderCells())
 	rows, cols := layoutOf(ch)
@@ -249,12 +267,43 @@ func TestCompareLayout(t *testing.T) {
 	if want := (Unchanged{Inputs: 2, Tests: 5}); ch.Unchanged != want {
 		t.Errorf("unchanged %+v, want %+v", ch.Unchanged, want)
 	}
+	// divide's looped, frozen under resolve, comes before its base, met
+	// under parse and calc.
 	divide := ch.Rows[0].Inputs[1]
-	if want := []string{"sheet/divide", "sheet/divide/transform/looped"}; !reflect.DeepEqual(divide.Variants, want) || divide.Unchanged != len(input(t, NewMatrix(sheets()), divideA).Variants)-2 {
+	if want := []string{"sheet/divide/transform/looped", "sheet/divide"}; !reflect.DeepEqual(divide.Variants, want) || divide.Unchanged != len(input(t, NewMatrix(sheets()), divideA).Variants)-2 {
 		t.Errorf("divide's variants %v, %d unchanged, want %v, and the rest unchanged", divide.Variants, divide.Unchanged, want)
 	}
 	if ch.Rows[0].Group != 1 || ch.Rows[1].Group != 0 || ch.Columns[0].Group != 1 {
 		t.Errorf("groups %d, %d and %d, want the head's matrix's 1, 0 and 1", ch.Rows[0].Group, ch.Rows[1].Group, ch.Columns[0].Group)
+	}
+	variants := func(ch *Changes) []string {
+		for _, g := range ch.Rows {
+			for _, in := range g.Inputs {
+				if in.Archive == divideA {
+					return in.Variants
+				}
+			}
+		}
+		return nil
+	}
+	// Of two variants whose changes are equally significant, the input's
+	// first comes first.
+	tie := Compare(sheets(), sheets(), slices.Concat(ranked(KindBytes, "sheet/divide/transform/looped", "calc"), ranked(KindBytes, "sheet/divide", "parse")))
+	if got, want := variants(tie), []string{"sheet/divide", "sheet/divide/transform/looped"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("divide's variants of one kind and mark %v, want %v", got, want)
+	}
+	// A variant ranks by its most significant change, though a more
+	// significant hypercase holds a less significant one: looped, met under
+	// calc, whose broken is unmet, and frozen under resolve, comes before
+	// the base, met under calc.
+	head := sheets()
+	head.Corpora[2].Rows[1].Cells[2].Unmet = true
+	most := Compare(sheets(), head, slices.Concat(
+		ranked(KindBytes, "sheet/divide/variant/broken", "calc"), ranked(KindRanges, "sheet/divide/transform/looped", "calc"),
+		ranked(KindBytes, "sheet/divide", "calc"), ranked(KindOutcome, "sheet/divide/transform/looped", "resolve"),
+	))
+	if got, want := variants(most), []string{"sheet/divide/variant/broken", "sheet/divide/transform/looped", "sheet/divide"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("divide's variants %v, want %v", got, want)
 	}
 }
 
