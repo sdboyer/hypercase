@@ -138,7 +138,7 @@ func TestViewBase(t *testing.T) {
 		return slices.ContainsFunc(m.Problems, func(p view.Problem) bool { return strings.HasSuffix(p.Msg, compares) })
 	}
 	if m := model(t, g, "step11"); m.Changes != nil || said(m) {
-		t.Errorf("without -base, the model holds changes %+v, or a problem ends %q: %q", m.Changes, compares, m.Problems)
+		t.Errorf("without -base, the model has changes %+v, or a problem ends %q: %q", m.Changes, compares, m.Problems)
 	}
 	m := model(t, g, "step11", "-base", "HEAD")
 	if m.Changes == nil {

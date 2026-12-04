@@ -503,12 +503,12 @@ func TestNewMatrixHypercases(t *testing.T) {
 	}
 }
 
-// ranked returns the report's changes of a case's cells under columns,
-// each of one rank and with no files.
-func ranked(rank, c string, columns ...string) []CellChange {
+// ranked returns the report's changes of a case's cells under tests, each
+// of one rank and with no files.
+func ranked(rank, c string, tests ...string) []CellChange {
 	var out []CellChange
-	for _, col := range columns {
-		out = append(out, CellChange{Case: c, Column: col, Rank: rank, Files: []FileChange{}})
+	for _, test := range tests {
+		out = append(out, CellChange{Case: c, Column: test, Rank: rank, Files: []FileChange{}})
 	}
 	return out
 }
@@ -1304,7 +1304,7 @@ func TestNewMatrixConflictTypeless(t *testing.T) {
 }
 
 // TestCompareGoneTests: the tests only the base has are by name, whatever
-// their order in its matrix, each with its column group's type there.
+// their order in its matrix, each with the type it consumes there.
 func TestCompareGoneTests(t *testing.T) {
 	head := sheets()
 	head.Columns = slices.DeleteFunc(head.Columns, func(c Column) bool { return c.Name == "gridparse" || c.Name == "evaluate" })

@@ -41,9 +41,9 @@ the point.
   tests, grouped by type, that keeps only the inputs and the tests with a
   hypercase that changed, most significant first, and folds the rest. Each
   changed hypercase shows how its variants changed, and each changed case
-  its files' diffs and the input lines they come from. Its rows expand into
-  each input's variants and its columns into each test's, where there is
-  more than one, and every variant that is no case says why. Without
+  its files' diffs and the input lines they come from. Its inputs expand
+  into their variants and its tests into theirs, where there is more than
+  one, and every variant that is no case says why. Without
   `-base`, it shows one revision as it is.
 
 Each one's reference is the command's package documentation,

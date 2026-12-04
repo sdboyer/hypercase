@@ -217,7 +217,7 @@ func TestCompareChanged(t *testing.T) {
 	}
 }
 
-// layoutOf returns the row groups and the column groups of a layout, each
+// layoutOf returns the row groups and the groups of tests of a layout, each
 // as its type, its group and its members, by archive or by name, each
 // with its mark.
 func layoutOf(ch *Changes) (rows, cols [][]string) {
@@ -238,7 +238,7 @@ func layoutOf(ch *Changes) (rows, cols [][]string) {
 	return rows, cols
 }
 
-// TestCompareLayout: row groups and column groups, and in each its inputs
+// TestCompareLayout: row groups and groups of tests, and in each its inputs
 // or its tests, are those with a change first, by their most significant
 // change, then the rest, in the head's order; each counts its members
 // with a change, the inputs and tests with none are counted, and each
@@ -259,10 +259,10 @@ func TestCompareLayout(t *testing.T) {
 		{"Parsed", MarkFrozen, "resolve " + MarkFrozen, "format "},
 		{"CSV", "", "import "}, {"raw:grid", "", "count "}, {"Grid", "", "gridparse "}, {"Graph", "", "evaluate "},
 	}; !reflect.DeepEqual(cols, want) {
-		t.Errorf("columns\n got %v\nwant %v", cols, want)
+		t.Errorf("groups of tests\n got %v\nwant %v", cols, want)
 	}
 	if got := [2]int{ch.Rows[0].Changed, ch.Columns[1].Changed}; got != [2]int{2, 1} {
-		t.Errorf("the Sheet row group's and the Parsed column group's changed %v, want [2 1]", got)
+		t.Errorf("the Sheet row group's and the Parsed group of tests' changed %v, want [2 1]", got)
 	}
 	if want := (Unchanged{Inputs: 2, Tests: 5}); ch.Unchanged != want {
 		t.Errorf("unchanged %+v, want %+v", ch.Unchanged, want)
@@ -292,8 +292,8 @@ func TestCompareLayout(t *testing.T) {
 	if got, want := variants(tie), []string{"sheet/divide", "sheet/divide/transform/looped"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("divide's variants of one kind and mark %v, want %v", got, want)
 	}
-	// A variant ranks by its most significant change, though a more
-	// significant hypercase holds a less significant one: looped, met under
+	// A variant ranks by its most significant change, though it is a less
+	// significant member of a more significant hypercase: looped, met under
 	// calc, whose broken is unmet, and frozen under resolve, comes before
 	// the base, met under calc.
 	head := sheets()
@@ -309,7 +309,7 @@ func TestCompareLayout(t *testing.T) {
 
 // TestCompareLayoutGone: an input only the base has sits in the head's
 // row group of its type, or in one of its own after the head's where the
-// head has none, and so does a test only the base has, in a column group;
+// head has none, and so does a test only the base has, in a group of tests;
 // a variant only the base has is among its input's variants with a
 // change.
 func TestCompareLayoutGone(t *testing.T) {
@@ -354,14 +354,14 @@ func TestCompareLayoutGone(t *testing.T) {
 		}
 	}
 	if count == nil || count.Group != -1 || len(count.Tests) != 1 || count.Tests[0] != (TestOrder{Name: "count", Gone: true, Mark: MarkMet, Kind: KindDisappeared}) {
-		t.Errorf("the raw:grid column group %+v, want one of its own, of count, gone", count)
+		t.Errorf("the raw:grid group of tests %+v, want one of its own, of count, gone", count)
 	}
 	if last := ch.Rows[len(ch.Rows)-1]; last.Mark != "" {
 		t.Errorf("the last row group %+v, want one with no change", last)
 	}
 }
 
-// TestCompareUnplaced: a change of a cell that no hypercase holds, of a
+// TestCompareUnplaced: a change of a cell in no hypercase, of a
 // case neither revision has or under a test its corpus doesn't reach, is
 // unplaced.
 func TestCompareUnplaced(t *testing.T) {
@@ -373,7 +373,7 @@ func TestCompareUnplaced(t *testing.T) {
 }
 
 // TestCompareNoVariantAlone: a perturbation that made no variant at one
-// revision, of an input the other doesn't have, holds no case at either,
+// revision, of an input the other doesn't have, is no case at either,
 // and is no change, whether it declined the input or its variant is
 // missing; the input's base, which appeared, is.
 func TestCompareNoVariantAlone(t *testing.T) {

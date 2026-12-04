@@ -10,7 +10,7 @@ import (
 )
 
 // viewChanges returns what changed from bs, the base's snapshot, to hs,
-// the head's, as the view's model holds it: the cells' changes as the
+// the head's, as the view's model has it: the cells' changes as the
 // report ranks them, each placed in its hypercase by view.Compare, the
 // corpus checks' findings changes, the base's problems, and the revision
 // whose cells commit no inputs files, where the other's do, as the report
@@ -56,11 +56,11 @@ func viewChanges(bs, hs *snapshot, bm, hm *view.Model, registered bool, links *l
 	return ch
 }
 
-// viewFile returns a changed file of a cell as the model holds it, with
-// the archive section that holds it: under the case's prefix, its
-// column's out/ directory's, or, for its product's, its via/ directory's.
-func viewFile(f FileChange, prefix, column string) view.FileChange {
-	section := prefix + archive.Out + "/" + column + "/" + f.Path
+// viewFile returns a changed file of a cell as the model has it, with the
+// archive section that contains it: under the case's prefix, its test's
+// out/ directory's, or, for its product's, its via/ directory's.
+func viewFile(f FileChange, prefix, test string) view.FileChange {
+	section := prefix + archive.Out + "/" + test + "/" + f.Path
 	if strings.HasPrefix(f.Path, archive.Via+"/") {
 		section = prefix + f.Path
 	}

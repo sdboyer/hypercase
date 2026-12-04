@@ -187,16 +187,17 @@
 // variants that changed; each comes in order of its most significant
 // change, by mark, unmet, frozen, then met, then by kind, in the order
 // above, ties in the matrix's order. The inputs with no change fold into
-// one row, the tests into one column, and an input's variants into one row
-// below the ones that changed, each closed until its handle opens it, and
-// in a row it shows, what didn't change reads muted. An input, a test or a
-// variant only -base has keeps a row or a column, and a hypercase only
-// -base reaches stays where it was. A changed case shows each file that
+// one row, the tests with none into one fold after the tests that
+// changed, and an input's variants with none into one row below the ones
+// that changed, each closed until its handle opens it, and in a row it
+// shows, what didn't change reads muted. An input, a test or a variant
+// only -base has keeps its place, marked, and a hypercase only -base
+// reaches stays where it was. A changed case shows each file that
 // changed as its diff from -base, with the input lines it comes from, and
 // its other files closed. The page's header counts the hypercases that
 // changed by mark and their variants by kind, says what folds, and opens
-// the corpus checks whose findings changed, the cells report ranks that no
-// hypercase holds, and what the loader found at -base.
+// the corpus checks whose findings changed, the cells report ranks that
+// are in no hypercase, and what the loader found at -base.
 //
 // With -json, view writes the model instead, the page's whole input but
 // the files' highlighting, which the page derives from the model's

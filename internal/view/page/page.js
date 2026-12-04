@@ -5,8 +5,8 @@
 // input's axes, its variants and its paths, expand into rows, and each
 // test's variants into columns, where an axis has more than one member.
 // The side pane shows one case's files. Nothing is fetched. Given a base,
-// the page starts from what changed since it: its rows and columns are
-// the inputs and tests with a changed hypercase, most significant first,
+// the page starts from what changed since it: it shows the inputs and
+// the tests with a changed hypercase, most significant first,
 // as the model orders them, and those with none fold into one summary per
 // axis; the side pane shows a changed case's diff.
 (function () {
@@ -360,13 +360,12 @@
     }
   }
   // A column is a test, or, where a hypercase opens its variant axis, its
-  // total and each of its variants. Each is in a column group, cg, of
-  // groups, the groups the matrix shows: the model's column groups, or,
-  // given a base, those with a test the page shows, as the model orders
-  // them, each with its tests that changed, and with those that didn't
-  // where ut shows them, then a column that folds the tests with no
-  // change, where there are any. A test only the base has is a column of
-  // its own, gone.
+  // total and each of its variants. Each is in a group, cg, of groups,
+  // the groups of tests the matrix shows: the model's, or, given a base,
+  // those with a test the page shows, as the model orders them, each with
+  // its tests that changed, and with those that didn't where ut shows
+  // them, then a fold of the tests with no change, where there are any. A
+  // test only the base has shows on its own, gone.
   function displayColumns() {
     const out = [], groups = [];
     const push = (cg, gi, t) => {
@@ -473,12 +472,12 @@
   }
 
   // ---- what a cell holds ----
-  // goneCell returns what a row of an input only the base has holds, or a
-  // column of a test only the base has: the change of its hypercase, or of
-  // the hypercase's member, where it has one.
+  // goneCell returns what a cell shows in a row of an input only the base
+  // has, or under a test only the base has: the change of its hypercase,
+  // or of the hypercase's member, where it has one.
   function goneCell(row, col) {
     const hk = hkey(row.input.archive, col.test);
-    // What holds no change shows as one cell along its row.
+    // What has no change shows as one cell along its row.
     const blank = { kind: 'blank', key: ['blank', row.input.archive, row.kind, row.v, row.p, row.gone && row.gone.case].join('\u0000') };
     if (row.kind === 'input' || row.kind === 'goneinput') {
       const ch = changes.get(hk);
@@ -505,7 +504,8 @@
   // one over a column axis's.
   function cellFor(row, col) {
     const flat = c => Object.assign(c, { sub: false, subRow: false, subCol: false });
-    // A fold holds nothing, as one cell along its row or down its column.
+    // A fold shows nothing, as one cell along its row, or down the fold of
+    // tests.
     if (row.kind === 'ifold') return flat({ kind: 'fold', key: 'fold\u0000rows' });
     if (col.fold) return flat({ kind: 'fold', key: 'fold\u0000cols' });
     // An input's fold of its variants with no change is a fold under a
@@ -694,7 +694,7 @@
   function cellHTML(row, col, c, span) {
     if (c.kind === 'fold') return { cls: 'fold', body: '', title: 'no change' };
     const title = cellTitle(span, c);
-    // Given a base, what holds no change reads muted, as an unchanged
+    // Given a base, what has no change reads muted, as an unchanged
     // hypercase does.
     const quiet = x => C ? { ...x, cls: x.cls + ' dim', body: `<span class="cb">${x.body}</span>` } : x;
     switch (c.kind) {
@@ -923,9 +923,9 @@
   }
 
   // groupRow is a row group's header: its type, its corpora and how many
-  // inputs it shows, and, in each column group, the paths from its type to
-  // the group's. A group of inputs only the base has, of a type the head
-  // has none of, shows no paths.
+  // inputs it shows, and, under each group of tests, the paths from its
+  // type to the group's. A group of inputs only the base has, of a type
+  // the head has none of, shows no paths.
   function groupRow(r, dcols, cgroups) {
     const g = r.g >= 0 ? X.rows[r.g] : null;
     const has = i => i.variants.some(v => alignKey(v) === S.align) || (C && (gone.get(i.archive) || []).some(v => alignKey(v) === S.align));
@@ -992,7 +992,7 @@
         `<span><span class="fw kg">Δ3</span> ${fw('in 3 variants')}</span><span><span class="cb">n</span> ${fw('unchanged')}</span>`
       : `<span><i class="dot m-met"></i>${fw('as expected')}</span><span><i class="dot m-frozen"></i>${fw('frozen', '', 'frozen by a known gap')}</span><span><i class="dot m-unmet"></i>${fw('unmet')}</span><span><i class="dot m-unknown"></i>${fw('no expectation known')}</span>` +
         `<span><b>n</b> ${fw('cases')}</span><span>${fw('n/a')} ${fw('not counted', '', 'skipped by the test’s probe, not counted')}</span><span><i class="sw u"></i>${fw('unreached')}</span>` +
-        `<span><i class="sw sub"></i>${fw('total', '', 'an input or a test with a total holds its members below it or beside it')}</span>`;
+        `<span><i class="sw sub"></i>${fw('total', '', 'an input or a test with a total has its members below it or beside it')}</span>`;
   }
 
   // ---- popovers: what the headers declare, a cell's cases, problems ----
@@ -1110,9 +1110,9 @@
       `<h4>${nm(f.check)} ${fw('of')} ${nm(f.package)}</h4>${plain(f.description) ? `<p>${prose(text(f.description))}</p>` : ''}<pre class="diff">` +
       f.disappeared.map(x => `<span class="d-del">- ${esc(x)}</span>`).join('') + f.appeared.map(x => `<span class="d-add">+ ${esc(x)}</span>`).join('') + '</pre>').join('');
   }
-  // unplacedPop lists the report's changes of cells no hypercase holds.
+  // unplacedPop lists the report's changes of cells in no hypercase.
   function unplacedPop() {
-    return `<h3>${fw('cell changes in no hypercase', '', 'cells the report ranks that no hypercase of the matrix holds')}</h3><ul>` +
+    return `<h3>${fw('cell changes in no hypercase', '', 'cells the report ranks that are in no hypercase of the matrix')}</h3><ul>` +
       C.unplaced.map(c => `<li>${glyph(c.rank)} ${nm(c.case)} × ${nm(c.column)} ${fw(c.rank)}${c.files.length ? ' ' + c.files.map(f => nm(f.path)).join(', ') : ''}</li>`).join('') + '</ul>';
   }
   // problemsPop lists what the loader found that it can't show as it is,

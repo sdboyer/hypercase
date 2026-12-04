@@ -206,7 +206,7 @@ table.hx th.gone { color: var(--muted); }
 .fw.kg.k-outcome { font-weight: 700; }
 .fw.add { background: var(--accepted); color: var(--accepted-fg); }
 .was { opacity: .6; }
-/* A fold holds nothing: the inputs or tests with no change, until its handle opens them. */
+/* A fold shows nothing: the inputs or tests with no change, until its handle opens them. */
 table.hx td.fold, table.hx th.fold, table.hx td.reach.fold { background: var(--panel); }
 table.hx th.cgroup.fold { vertical-align: middle; }
 

@@ -47,7 +47,7 @@ type Changes struct {
 	NewInputs []string    `json:"newInputs"`
 	NewTests  []string    `json:"newTests"`
 	// Rows and Columns are how a page lays the hypercases out: the row
-	// groups, and the column groups, those with a change first, by
+	// groups, and the groups of tests, those with a change first, by
 	// significance, then the rest, in the head's order; and in each, its
 	// inputs, or its tests, likewise. Unchanged counts the inputs and the
 	// tests with no change, which a page folds.
@@ -64,8 +64,8 @@ type Changes struct {
 	// the other's do, as the report gives it, or nil: no ranges show
 	// there, and no cell ranks on its inputs file.
 	Unranged *Unranged `json:"unranged,omitempty"`
-	// Unplaced are the report's changes of cells that no hypercase's
-	// member holds, in the report's order, so a page can show them apart.
+	// Unplaced are the report's changes of cells in no hypercase, in the
+	// report's order, so a page can show them apart.
 	Unplaced []CellChange `json:"unplaced"`
 }
 
@@ -151,7 +151,7 @@ type GoneInput struct {
 	Variants []GoneVariant `json:"variants"`
 }
 
-// A GoneTest is a test only the base has, with its column group's type
+// A GoneTest is a test only the base has, with the type it consumes
 // there.
 type GoneTest struct {
 	Name string `json:"name"`
@@ -194,10 +194,11 @@ type InputOrder struct {
 	Unchanged int      `json:"unchanged"`
 }
 
-// A ColumnOrder is a column group as a page lays it out.
+// A ColumnOrder is a group of tests, those that consume one type, as a
+// page lays it out.
 type ColumnOrder struct {
 	// Type is the group's type, and Group its index among the head's
-	// matrix's column groups, or -1 for a group of tests only the base
+	// matrix's groups of tests, or -1 for a group of tests only the base
 	// has, of a type no test of the head consumes.
 	Type  string `json:"type"`
 	Group int    `json:"group"`
@@ -271,7 +272,7 @@ type MemberChange struct {
 }
 
 // A CellChange is the report's change of one cell: its case and its
-// column, its rank, as Kinds names the report's ranks, and its files that
+// test, its rank, as Kinds names the report's ranks, and its files that
 // changed.
 type CellChange struct {
 	Case   string       `json:"case"`
@@ -281,9 +282,9 @@ type CellChange struct {
 }
 
 // A FileChange is one file of a cell that changed, as the report gives
-// it: by its path under the column's directory, or, for a file of a bytes
+// it: by its path under its test's directory, or, for a file of a bytes
 // lift's product, as via/<lift>/<path>; with Section, the archive section
-// that holds it at the head, or at the base for a file only it has. How
+// that contains it at the head, or at the base for a file only it has. How
 // is added, changed or removed, or FileRangesOnly where the file's bytes
 // are the same at both and its reverse map isn't.
 type FileChange struct {
@@ -356,9 +357,9 @@ type InputsMap struct {
 
 // An Excerpt is lines of one archive section that a changed file's ranges
 // point at, at the revisions At names, each line of kind LineDel where
-// only the base's ranges hold it, LineAdd where only the head's do, and
+// only the base's ranges point at it, LineAdd where only the head's do, and
 // LineSkip where it stands for lines left out. Diff, Added, Removed and
-// Unaligned are the section's line diff, where both revisions hold it with
+// Unaligned are the section's line diff, where both revisions have it with
 // other bytes, on the section's last excerpt, and only on the first file
 // of a change that shows the section; DiffAt is the path of that file, on
 // the others' excerpts. Note says why the lines may not be the ones the
@@ -642,7 +643,7 @@ func (hc *HypercaseChange) summarize() {
 	}
 }
 
-// layout orders the row groups and the column groups a page shows, and in
+// layout orders the row groups and the groups of tests a page shows, and in
 // each its inputs or its tests: those with a change first, each by its
 // most significant change, ties in the head's order, those only the base
 // has after the head's; then those with none, in the head's order. An
@@ -746,7 +747,7 @@ func (ch *Changes) layout(hm *Matrix) {
 	}
 	slices.SortStableFunc(ch.Rows, func(a, b RowOrder) int { return significance(a.Mark, a.Kind).compare(significance(b.Mark, b.Kind)) })
 
-	cgroup := map[string]int{} // a type → its column group's place
+	cgroup := map[string]int{} // a type → its group of tests' place
 	for gi, g := range hm.Columns {
 		cgroup[g.Type] = len(ch.Columns)
 		co := ColumnOrder{Type: g.Type, Group: gi, Tests: []TestOrder{}}
@@ -819,7 +820,7 @@ func standingOf(s side, variant, test string) (string, *Cell) {
 
 // memberChange returns what changed of one variant of a hypercase, and
 // whether anything did. cells are the report's changes, by case and
-// column.
+// test.
 func memberChange(variant, test string, b, h side, cells map[[2]string]CellChange) (MemberChange, bool) {
 	from, bcell := standingOf(b, variant, test)
 	to, hcell := standingOf(h, variant, test)
@@ -885,7 +886,7 @@ func memberChange(variant, test string, b, h side, cells map[[2]string]CellChang
 	// A perturbation with no recorded decline may have declined the base,
 	// so against it, every standing of a perturbation that made no variant
 	// is the same. One that made no variant at one revision, and that the
-	// other doesn't have, holds no case at either, so it changed no
+	// other doesn't have, is no case at either, so it changed no
 	// standing either, though it is gone where only the base has it. A
 	// standing that a cell records changes with the cell, which the report
 	// ranks.

@@ -35,9 +35,9 @@ func TestViewKinds(t *testing.T) {
 	}
 }
 
-// TestViewChanges: a view's changes hold the report's change of each
+// TestViewChanges: a view's changes have the report's change of each
 // cell, in the member of its hypercase, its file with the section that
-// holds it, its diff and its input lines; a known gap the change closes,
+// contains it, its diff and its input lines; a known gap the change closes,
 // which the report shows none of (#51), as the member's; the base's
 // problems; and the findings changes.
 func TestViewChanges(t *testing.T) {
@@ -97,7 +97,7 @@ func TestViewChanges(t *testing.T) {
 }
 
 // TestViewFile: a changed file's section is under its case's prefix, in
-// its column's out/ directory, or, for a file of a bytes lift's product,
+// its test's out/ directory, or, for a file of a bytes lift's product,
 // in its via/ directory.
 func TestViewFile(t *testing.T) {
 	for _, tc := range [][4]string{
