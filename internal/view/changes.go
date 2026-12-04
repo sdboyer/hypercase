@@ -26,9 +26,10 @@ type Changes struct {
 	// the base has, in its.
 	Hypercases []HypercaseChange `json:"hypercases"`
 	// Marks count the hypercases with a change of each mark, their most
-	// significant member's, in ChangeMarks' order; Kinds count the members
-	// of each kind, over every hypercase, in Kinds' order. Each leaves out
-	// a mark or a kind with none.
+	// significant member's, in ChangeMarks' order; Kinds count the
+	// variants with a change of each kind, each once, whichever hypercases
+	// it changed in, in Kinds' order. Each leaves out a mark or a kind with
+	// none.
 	Marks []MarkCount `json:"marks"`
 	Kinds []KindCount `json:"kinds"`
 	// Gone are the variants of the head's inputs that only the base has,
@@ -50,7 +51,8 @@ type Changes struct {
 	// groups, and the groups of tests, those with a change first, by
 	// significance, then the rest, in the head's order; and in each, its
 	// inputs, or its tests, likewise. Unchanged counts the inputs and the
-	// tests with no change, which a page folds.
+	// tests at both revisions with no change, which a page folds; one only
+	// the base has is never unchanged.
 	Rows      []RowOrder    `json:"rows"`
 	Columns   []ColumnOrder `json:"columns"`
 	Unchanged Unchanged     `json:"unchanged"`
@@ -76,8 +78,9 @@ type Changes struct {
 // the cell was added, removed or reworded; the properties a case is
 // expected to err for changed; a perturbation that declined the base at
 // both revisions declined it otherwise, by its declined section's bytes;
-// and a standing changed that no cell records, as a perturbation's that
-// declined the base where its variant was missing.
+// and a standing changed that no cell records, as a perturbation's that is
+// added or removed where it makes no variant, or that declined the base
+// where its variant was missing.
 const (
 	KindOutcome     = "outcome changed"
 	KindAppeared    = "appeared"
@@ -189,7 +192,7 @@ type InputOrder struct {
 	// case, by significance: each by its most significant change in any
 	// hypercase of the input, ties in its order of variants, then the
 	// base's order of those only the base has. Unchanged counts its other
-	// variants, which a page folds.
+	// variants, those only the base has among them, which a page folds.
 	Variants  []string `json:"variants"`
 	Unchanged int      `json:"unchanged"`
 }
@@ -223,7 +226,8 @@ type TestOrder struct {
 	Kind string `json:"kind,omitempty"`
 }
 
-// Unchanged counts the inputs and the tests with no change.
+// Unchanged counts the inputs and the tests at both revisions with no
+// change.
 type Unchanged struct {
 	Inputs int `json:"inputs"`
 	Tests  int `json:"tests"`
@@ -556,14 +560,20 @@ func Compare(base, head *Model, cells []CellChange) *Changes {
 	return ch
 }
 
-// count counts the hypercases with a change of each mark, and the members
-// of each kind.
+// count counts the hypercases with a change of each mark, and the
+// variants with a change of each kind, each once.
 func (ch *Changes) count() {
 	marks, kinds := map[string]int{}, map[string]int{}
+	seen := map[[3]string]bool{} // a kind, an archive and a variant
 	for _, hc := range ch.Hypercases {
 		marks[hc.Mark]++
-		for _, k := range hc.Kinds {
-			kinds[k.Kind] += k.N
+		for _, m := range hc.Members {
+			for _, k := range m.Kinds {
+				if v := [3]string{k, hc.Archive, m.Case}; !seen[v] {
+					seen[v] = true
+					kinds[k]++
+				}
+			}
 		}
 	}
 	for _, m := range ChangeMarks {
@@ -701,6 +711,8 @@ func (ch *Changes) layout(hm *Matrix) {
 		for _, v := range only {
 			if _, ok := changed[archive][v.Case]; ok {
 				io.Variants = append(io.Variants, v.Case)
+			} else {
+				io.Unchanged++
 			}
 		}
 		slices.SortStableFunc(io.Variants, func(a, b string) int { return changed[archive][a].compare(changed[archive][b]) })
@@ -737,7 +749,9 @@ func (ch *Changes) layout(hm *Matrix) {
 		best := noRank
 		for _, io := range ro.Inputs {
 			if io.Mark == "" {
-				ch.Unchanged.Inputs++
+				if !io.Gone {
+					ch.Unchanged.Inputs++
+				}
 				continue
 			}
 			ro.Changed++
@@ -775,7 +789,9 @@ func (ch *Changes) layout(hm *Matrix) {
 		best := noRank
 		for _, t := range co.Tests {
 			if t.Mark == "" {
-				ch.Unchanged.Tests++
+				if !t.Gone {
+					ch.Unchanged.Tests++
+				}
 				continue
 			}
 			co.Changed++
@@ -885,13 +901,15 @@ func memberChange(variant, test string, b, h side, cells map[[2]string]CellChang
 	}
 	// A perturbation with no recorded decline may have declined the base,
 	// so against it, every standing of a perturbation that made no variant
-	// is the same. One that made no variant at one revision, and that the
-	// other doesn't have, is no case at either, so it changed no
-	// standing either, though it is gone where only the base has it. A
+	// is the same. One that made no variant in a hypercase the other
+	// revision doesn't have, of an input it doesn't have or under a test
+	// it doesn't reach, is no case at either, so it changed no standing
+	// either. One that the other revision's hypercase has no variant of, a
+	// perturbation added or removed there, changed its standing. A
 	// standing that a cell records changes with the cell, which the report
 	// ranks.
 	same := from == to || noVariant(from) && noVariant(to) && (from == StandUnrecorded || to == StandUnrecorded) ||
-		from == StandNone && noVariant(to) || noVariant(from) && to == StandNone
+		b.h == nil && from == StandNone && noVariant(to) || h.h == nil && noVariant(from) && to == StandNone
 	if !same && !ranked {
 		mc.Kinds = append(mc.Kinds, KindStanding)
 	}

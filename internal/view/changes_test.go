@@ -191,14 +191,17 @@ func TestCompareSummary(t *testing.T) {
 }
 
 // TestCompareCounts: the changes count the hypercases of each mark, and
-// the members of each kind over every hypercase, each in its order, a mark
-// or a kind with none left out.
+// the variants of each kind, each once over every hypercase, each in its
+// order, a mark or a kind with none left out.
 func TestCompareCounts(t *testing.T) {
-	ch := Compare(sheets(), sheets(), slices.Concat(orderCells(), ranked(KindBytes, "sheet/divide/transform/looped", "calc")))
-	if want := []MarkCount{{MarkUnmet, 1}, {MarkFrozen, 1}, {MarkMet, 3}}; !reflect.DeepEqual(ch.Marks, want) {
+	cells := slices.Concat(orderCells(), ranked(KindBytes, "sheet/divide/transform/looped", "calc"), ranked(KindBytes, "csv/prices", "parse"))
+	ch := Compare(sheets(), sheets(), cells)
+	if want := []MarkCount{{MarkUnmet, 1}, {MarkFrozen, 1}, {MarkMet, 4}}; !reflect.DeepEqual(ch.Marks, want) {
 		t.Errorf("marks %+v, want %+v", ch.Marks, want)
 	}
-	// divide × calc has two members of bytes changed.
+	// divide × calc has two members of bytes changed, divide's base and
+	// looped; prices' bytes changed under calc and parse, and it counts
+	// once.
 	if want := []KindCount{{KindOutcome, 2}, {KindBytes, 4}}; !reflect.DeepEqual(ch.Kinds, want) {
 		t.Errorf("kinds %+v, want %+v", ch.Kinds, want)
 	}
@@ -358,6 +361,56 @@ func TestCompareLayoutGone(t *testing.T) {
 	}
 	if last := ch.Rows[len(ch.Rows)-1]; last.Mark != "" {
 		t.Errorf("the last row group %+v, want one with no change", last)
+	}
+}
+
+// TestCompareGoneQuiet: an input only the base has with no hypercase that
+// changed, and a test only the base has likewise, are gone, never
+// unchanged: each keeps its place in the layout, and neither counts among
+// the inputs and the tests with no change.
+func TestCompareGoneQuiet(t *testing.T) {
+	// The base's notes corpus runs no test, and its drafts corpus, whose
+	// lint runs over it, has no input.
+	const todoA = "testdata/notes/todo.txtar"
+	base := sheets()
+	base.Types = append(base.Types, Type{ID: "Notes", Corpus: "notes"}, Type{ID: "Drafts", Corpus: "drafts"})
+	at := slices.IndexFunc(base.Columns, func(c Column) bool { return c.Name == "parse" })
+	base.Columns = slices.Insert(base.Columns, at, Column{Name: "lint", Kind: Suite, Consumes: "Drafts", Corpora: []string{"drafts"}, Paths: []Path{{Corpus: "drafts", Lifts: []string{}}}})
+	base.Corpora = append(base.Corpora,
+		Corpus{Name: "notes", Type: "Notes", Transforms: []Transform{}, Columns: []string{}, Rows: []Row{
+			{Case: "notes/todo", Archive: todoA, Kind: Base, Properties: []Stated{}, Cells: []Cell{}},
+		}},
+		Corpus{Name: "drafts", Type: "Drafts", Transforms: []Transform{}, Columns: []string{"lint"}, Rows: []Row{}},
+	)
+	base.Archives = append(base.Archives, Archive{Path: todoA, Sections: []Section{}})
+	ch := Compare(base, sheets(), nil)
+	if len(ch.Hypercases) != 0 {
+		t.Errorf("hypercases %+v, want none: neither todo nor lint has one", ch.Hypercases)
+	}
+	if want := Compare(sheets(), sheets(), nil).Unchanged; ch.Unchanged != want {
+		t.Errorf("unchanged %+v, want %+v, the head's alone", ch.Unchanged, want)
+	}
+	var todo *InputOrder
+	for _, g := range ch.Rows {
+		for i := range g.Inputs {
+			if g.Inputs[i].Archive == todoA {
+				todo = &g.Inputs[i]
+			}
+		}
+	}
+	if todo == nil || !todo.Gone || todo.Mark != "" {
+		t.Errorf("todo %+v, want it laid out, gone, with no change", todo)
+	}
+	var lint *TestOrder
+	for _, g := range ch.Columns {
+		for i := range g.Tests {
+			if g.Tests[i].Name == "lint" {
+				lint = &g.Tests[i]
+			}
+		}
+	}
+	if lint == nil || !lint.Gone || lint.Mark != "" {
+		t.Errorf("lint %+v, want it laid out, gone, with no change", lint)
 	}
 }
 

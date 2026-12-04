@@ -769,6 +769,68 @@ func TestCompareGoneDeclined(t *testing.T) {
 	}
 }
 
+// TestCompareDeclineAddedRemoved: a perturbation added where it declines
+// an input, or removed where it declined one, changed its standing in each
+// hypercase of the input, which no cell records; one removed is among its
+// input's variants with a change.
+func TestCompareDeclineAddedRemoved(t *testing.T) {
+	without := sheets()
+	sheet := &without.Corpora[2]
+	sheet.Transforms = slices.DeleteFunc(sheet.Transforms, func(tr Transform) bool { return tr.Name == "renamed" })
+	for i := range without.Archives {
+		without.Archives[i].Sections = slices.DeleteFunc(without.Archives[i].Sections, func(s Section) bool { return s.Name == "transform/renamed/declined" })
+	}
+	const renamed = "sheet/divide/transform/renamed"
+	for _, tc := range []struct {
+		base, head *Model
+		from, to   string
+	}{
+		{without, sheets(), StandNone, StandDeclined},
+		{sheets(), without, StandDeclined, StandNone},
+	} {
+		ch := Compare(tc.base, tc.head, nil)
+		for _, test := range []string{"parse", "calc", "evaluate"} {
+			if m := memberOf(ch, divideA, test, renamed); m == nil || m.From != tc.from || m.To != tc.to || !slices.Equal(m.Kinds, []string{KindStanding}) {
+				t.Errorf("%s → %s: renamed under %s %+v, want %s", tc.from, tc.to, test, m, KindStanding)
+			}
+		}
+		if tc.to != StandNone {
+			continue
+		}
+		for _, g := range ch.Rows {
+			for _, in := range g.Inputs {
+				if in.Archive == divideA && !slices.Contains(in.Variants, renamed) {
+					t.Errorf("divide's variants with a change %v, want its gone renamed among them", in.Variants)
+				}
+			}
+		}
+	}
+}
+
+// TestCompareGoneUnchanged: a variant only the base has that changed in no
+// hypercase, a perturbation that declined its input in hypercases the head
+// doesn't have, counts among its input's variants with no change.
+func TestCompareGoneUnchanged(t *testing.T) {
+	head := sheets()
+	sheet := &head.Corpora[2]
+	sheet.Columns = []string{} // sheet reaches no test at the head
+	sheet.Transforms = slices.DeleteFunc(sheet.Transforms, func(tr Transform) bool { return tr.Name == "renamed" })
+	head.Archives[0].Sections = slices.DeleteFunc(head.Archives[0].Sections, func(s Section) bool { return s.Name == "transform/renamed/declined" })
+	ch := Compare(sheets(), head, nil)
+	renamed := GoneVariant{Archive: divideA, Case: "sheet/divide/transform/renamed", Kind: TransformVariant, Name: "renamed"}
+	if !slices.Contains(ch.Gone, renamed) {
+		t.Fatalf("gone %+v, want divide's renamed", ch.Gone)
+	}
+	for _, g := range ch.Rows {
+		for _, in := range g.Inputs {
+			// spill, missing at both, and renamed, gone, changed nowhere.
+			if in.Archive == divideA && (slices.Contains(in.Variants, renamed.Case) || in.Unchanged != 2) {
+				t.Errorf("divide's variants with a change %v and %d with none, want renamed and spill among the second", in.Variants, in.Unchanged)
+			}
+		}
+	}
+}
+
 // TestCompareGoneNoVariant: a perturbation that made no variant at the
 // base, missing there or of no recorded decline, and that the head's type
 // no longer has, is gone too.

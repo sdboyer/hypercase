@@ -176,28 +176,33 @@
 // alone changed; then what report ranks no cell on: its gaps line was
 // added, removed or reworded, the properties it is expected to err for
 // changed, a perturbation's declined section changed, or its standing
-// changed where no cell records it, a perturbation that made no variant at
-// either revision counting as unchanged where either couldn't record
-// whether it declined the base. Its mark is unmet where its case at -rev is
-// unmet and no gaps line freezes it, frozen where a known gap opened,
-// closed or moved, and met otherwise. Each kind is a glyph and each mark a
-// dot, and a hypercase shows its most significant variant's mark and how
-// many of its variants have each kind. The matrix keeps only the inputs and
-// the tests with a hypercase that changed, and within each, an input's
-// variants that changed; each comes in order of its most significant
+// changed where no cell records it, as a perturbation's that is added or
+// removed where it makes no variant, a perturbation that made no variant
+// at either revision counting as unchanged where either couldn't record
+// whether it declined the base, and one in a hypercase only one revision
+// has, of an input or under a test the other doesn't have, as no change.
+// Its mark is unmet where its case at -rev is unmet and no gaps line
+// freezes it, frozen where a known gap opened, closed or moved, and met
+// otherwise. Each kind is a glyph and each mark a dot, and a hypercase
+// shows its most significant variant's mark and how many of its variants
+// have each kind. The matrix keeps only the inputs and the tests with a
+// hypercase that changed, and those only -base has, and within an input,
+// its variants that changed; each comes in order of its most significant
 // change, by mark, unmet, frozen, then met, then by kind, in the order
-// above, ties in the matrix's order. The inputs with no change fold into
-// one row, the tests with none into one fold after the tests that
-// changed, and an input's variants with none into one row below the ones
-// that changed, each closed until its handle opens it, and in a row it
-// shows, what didn't change reads muted. An input, a test or a variant
-// only -base has keeps its place, marked, and a hypercase only -base
-// reaches stays where it was. A changed case shows each file that
-// changed as its diff from -base, with the input lines it comes from, and
-// its other files closed. The page's header counts the hypercases that
-// changed by mark and their variants by kind, says what folds, and opens
-// the corpus checks whose findings changed, the cells report ranks that
-// are in no hypercase, and what the loader found at -base.
+// above, ties in the matrix's order, and an input or a test only -base has
+// with no change after those with one. The inputs at both revisions with
+// no change fold into one row, the tests with none into one fold after
+// the tests that changed, and an input's variants with none, those only
+// -base has among them, into one row below the ones that changed, each
+// closed until its handle opens it, and in a row it shows, what didn't
+// change reads muted. An input, a test or a variant only -base has is
+// marked, and a hypercase only -base reaches stays where it was. A
+// changed case shows each file that changed as its diff from -base, with
+// the input lines it comes from, and its other files closed. The page's
+// header counts the hypercases that changed by mark and the variants that
+// changed by kind, each once, says what folds, and opens the corpus checks
+// whose findings changed, the cells report ranks that are in no
+// hypercase, and what the loader found at -base.
 //
 // With -json, view writes the model instead, the page's whole input but
 // the files' highlighting, which the page derives from the model's

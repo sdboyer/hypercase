@@ -127,7 +127,7 @@
   const levelAxes = letters(X.expands);
   // expandable reports whether an axis of an input, v or p, or of a test,
   // t, opens anywhere.
-  const expandable = (axis, k) => { const ax = (axis === 't' ? testAxes : inputAxes).get(k); return !!ax && ax.has(axis) || axis === 'v' && goneOf(k).length > 1; };
+  const expandable = (axis, k) => { const ax = (axis === 't' ? testAxes : inputAxes).get(k); return !!ax && ax.has(axis) || axis === 'v' && goneInputs.has(k) && goneInputs.get(k).variants.length > 1; };
   const gone = new Map(); // archive → variants only the base has
   if (C) for (const v of C.gone) { if (!gone.has(v.archive)) gone.set(v.archive, []); gone.get(v.archive).push(v); }
   // What the model says of each input and test a base has changed: its
@@ -140,10 +140,10 @@
   }
   const goneInputs = new Map(C ? C.inputs.map(i => [i.archive, i]) : []);
   // goneOf returns the variants of an input only the base has that
-  // changed, which its row expands into.
+  // changed, in the model's order, which its row expands into first.
   function goneOf(archive) {
     const gi = goneInputs.get(archive), io = inputOrder.get(archive);
-    return gi && io ? gi.variants.filter(v => io.variants.includes(v.case)) : [];
+    return gi && io ? io.variants.map(c => gi.variants.find(v => v.case === c)).filter(Boolean) : [];
   }
   // The kinds of a change, each drawn as a glyph: a chip of hypercase's
   // own, readable without its word, which its title and the legend give.
@@ -380,7 +380,7 @@
       return { cols: out, groups };
     }
     for (const co of C.columns) {
-      const shown = co.tests.filter(to => to.mark || S.ut);
+      const shown = co.tests.filter(to => to.mark || to.gone || S.ut);
       if (!shown.length) continue;
       const cg = groups.length;
       groups.push({ type: co.type, g: co.group, order: co });
@@ -406,12 +406,12 @@
   // no change, where there are any.
   function displayRows() {
     const out = [];
-    const groups = C ? C.rows.map(ro => ({ g: ro.group, type: ro.type, ins: ro.inputs.filter(io => io.mark || S.ui) }))
+    const groups = C ? C.rows.map(ro => ({ g: ro.group, type: ro.type, ins: ro.inputs.filter(io => io.mark || io.gone || S.ui) }))
       : X.rows.map((g, gi) => ({ g: gi, type: g.type, ins: g.inputs.map(i => ({ archive: i.archive })) }));
     for (const grp of groups) {
       const gi = grp.g;
       if (!grp.ins.length) continue;
-      out.push({ kind: 'group', g: gi, type: grp.type, n: grp.ins.length });
+      out.push({ kind: 'group', g: gi, type: grp.type, ins: grp.ins });
       for (const io of grp.ins) {
         if (io.gone) {
           // An input only the base has stands in for itself, its variants
@@ -420,12 +420,17 @@
           const input = { archive: gin.archive, corpus: gin.corpus, name: gin.name, variants: gin.variants };
           const vOpen = expandable('v', io.archive) && axisShown('v', io.archive);
           if (S.mode === 'align') {
-            const gv = goneOf(io.archive).find(x => alignKey(x) === S.align);
+            const gv = gin.variants.find(x => alignKey(x) === S.align);
             if (gv) out.push({ kind: 'gone', g: gi, input, gi: gin, gone: gv, aligned: true });
             continue;
           }
           out.push({ kind: 'goneinput', g: gi, input, gi: gin, v: null, p: null, vOpen });
-          if (vOpen) for (const gv of goneOf(io.archive)) out.push({ kind: 'gone', g: gi, input, gi: gin, gone: gv });
+          if (!vOpen) continue;
+          for (const gv of goneOf(io.archive)) out.push({ kind: 'gone', g: gi, input, gi: gin, gone: gv });
+          if (io.unchanged) {
+            out.push({ kind: 'vfold', g: gi, input, gi: gin, v: null, p: null, n: io.unchanged });
+            if (S.uv.has(io.archive)) for (const gv of gin.variants) if (!io.variants.includes(gv.case)) out.push({ kind: 'gone', g: gi, input, gi: gin, gone: gv });
+          }
           continue;
         }
         const input = inputs.get(io.archive).input;
@@ -463,7 +468,10 @@
         }
         if (io.unchanged) {
           out.push({ kind: 'vfold', g: gi, input, v: null, p: null, n: io.unchanged });
-          if (S.uv.has(input.archive)) input.variants.forEach((v, vi) => { if (!io.variants.includes(v.case)) variantRow(v, vi); });
+          if (S.uv.has(input.archive)) {
+            input.variants.forEach((v, vi) => { if (!io.variants.includes(v.case)) variantRow(v, vi); });
+            for (const gv of gone.get(input.archive) || []) if (!io.variants.includes(gv.case)) out.push({ kind: 'gone', g: gi, input, gone: gv });
+          }
         }
       }
     }
@@ -511,7 +519,7 @@
     // An input's fold of its variants with no change is a fold under a
     // hypercase that opens its variants; under one that doesn't, it
     // continues the hypercase's cell, as the variants' rows do.
-    if (row.kind === 'vfold' && (col.gone || openAxes(row.input.archive, col.test).v)) return flat({ kind: 'fold', key: 'fold\u0000' + row.input.archive });
+    if (row.kind === 'vfold' && (row.gi || col.gone || openAxes(row.input.archive, col.test).v)) return flat({ kind: 'fold', key: 'fold\u0000' + row.input.archive });
     if (row.gi || col.gone) return flat(goneCell(row, col));
     const input = row.input;
     const ax = openAxes(input.archive, col.test);
@@ -928,8 +936,13 @@
   // the head has none of, shows no paths.
   function groupRow(r, dcols, cgroups) {
     const g = r.g >= 0 ? X.rows[r.g] : null;
-    const has = i => i.variants.some(v => alignKey(v) === S.align) || (C && (gone.get(i.archive) || []).some(v => alignKey(v) === S.align));
-    const n = S.mode === 'align' && S.align && g ? `${g.inputs.filter(has).length} ${fw('of')} ${count(g.inputs.length, 'input')}` : C ? count(r.n, 'input') : count(g.inputs.length, 'input');
+    // In alignment, it counts the inputs it shows that have the variant:
+    // given a base, those the model lays out in it, and their variants
+    // only the base has.
+    const aligned = vs => vs.some(v => alignKey(v) === S.align);
+    const has = io => goneInputs.has(io.archive) ? aligned(goneInputs.get(io.archive).variants) : aligned(inputs.get(io.archive).input.variants) || aligned(gone.get(io.archive) || []);
+    const ins = C ? r.ins : g.inputs;
+    const n = S.mode === 'align' && S.align ? `${ins.filter(has).length} ${fw('of')} ${count(ins.length, 'input')}` : count(ins.length, 'input');
     const corpora = g ? `<span class="corpora" title="${esc(g.corpora.join(', '))}">${g.corpora.map(nm).join(', ')}</span>` : `${fw('only in', 'del')} ${nm(C.base.name)}`;
     let html = `<tr class="r-group"><th class="rh grp" title="${esc(r.type)}"><span class="tname">${typeHTML(r.type)}</span> ${corpora} · ${n}</th>`;
     cgroups.forEach((cg, ci) => {
@@ -959,8 +972,8 @@
     const io = C && (r.kind === 'input' || r.kind === 'goneinput') ? inputOrder.get(input.archive) : null;
     const dot = io && io.mark ? markDot(io.mark) : '';
     if (r.kind === 'goneinput') {
-      const n = goneOf(input.archive).length;
-      const handle = expandable('v', input.archive) ? `<span class="axes"><button class="ax${r.vOpen ? ' open' : ''}" data-act="vo" ${data('k', input.archive)} title="its variants that changed">${r.vOpen ? '▾' : '▸'} ${plural(n, 'variant')}</button></span>` : '';
+      const n = r.gi.variants.length;
+      const handle = expandable('v', input.archive) ? `<span class="axes"><button class="ax${r.vOpen ? ' open' : ''}" data-act="vo" ${data('k', input.archive)} title="its variants at ${esc(C.base.name)}: those that changed, then a fold of the rest">${r.vOpen ? '▾' : '▸'} ${plural(n, 'variant')}</button></span>` : '';
       return `<th class="rh lvl0 gone">${dot}${nm(inputLabel(input))} ${fw('only in', 'del')} ${nm(C.base.name)}${handle}</th>`;
     }
     if (r.kind === 'input') {
@@ -986,13 +999,16 @@
   }
 
   function renderLegend() {
+    const unknown = `<span><i class="dot m-unknown"></i>${fw('no expectation known')}</span>`;
+    // What a cell shows of its cases, as an unchanged one also does, muted,
+    // given a base.
+    const states = `<span><b>n</b> ${fw('cases')}</span><span>${fw('n/a')} ${fw('not counted', '', 'skipped by the test’s probe, not counted')}</span><span><i class="sw u"></i>${fw('unreached')}</span>` +
+      `<span><i class="sw sub"></i>${fw('total', '', 'an input or a test with a total has its members below it or beside it')}</span>`;
     document.getElementById('legend').innerHTML = C
       ? ['unmet', 'frozen', 'met'].map(m => `<span>${markDot(m)}${fw(MARKS[m])}</span>`).join('') +
         Object.keys(KINDS).map(k => `<span>${glyph(k)} ${fw(k)}</span>`).join('') +
-        `<span><span class="fw kg">Δ3</span> ${fw('in 3 variants')}</span><span><span class="cb">n</span> ${fw('unchanged')}</span>`
-      : `<span><i class="dot m-met"></i>${fw('as expected')}</span><span><i class="dot m-frozen"></i>${fw('frozen', '', 'frozen by a known gap')}</span><span><i class="dot m-unmet"></i>${fw('unmet')}</span><span><i class="dot m-unknown"></i>${fw('no expectation known')}</span>` +
-        `<span><b>n</b> ${fw('cases')}</span><span>${fw('n/a')} ${fw('not counted', '', 'skipped by the test’s probe, not counted')}</span><span><i class="sw u"></i>${fw('unreached')}</span>` +
-        `<span><i class="sw sub"></i>${fw('total', '', 'an input or a test with a total has its members below it or beside it')}</span>`;
+        `<span><span class="fw kg">Δ3</span> ${fw('in 3 variants')}</span><span><span class="cb">n</span> ${fw('unchanged')}</span>` + unknown + states
+      : `<span><i class="dot m-met"></i>${fw('as expected')}</span><span><i class="dot m-frozen"></i>${fw('frozen', '', 'frozen by a known gap')}</span><span><i class="dot m-unmet"></i>${fw('unmet')}</span>` + unknown + states;
   }
 
   // ---- popovers: what the headers declare, a cell's cases, problems ----
