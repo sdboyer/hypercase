@@ -45,10 +45,10 @@ func (k checkKey) compare(o checkKey) int {
 }
 
 // noFindings is what a command shows of a check's findings that it can't
-// read, whose findings are its: no change in them, for the report, which
-// compares them, and none of them, for the view.
+// read, whose findings are its: no change in them, for a command that
+// compares two revisions, and none of them, for one that compares none.
 func (s *snapshot) noFindings(its string) string {
-	if s.cmd == command {
+	if s.compares {
 		return "no change in " + its + " findings"
 	}
 	return "none of " + its + " findings"

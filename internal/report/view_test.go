@@ -237,7 +237,7 @@ func TestNoProbeAgrees(t *testing.T) {
 	}
 	regs := []found{{path: "a/testdata/hypercase.json", reg: a}, {path: "b/testdata/hypercase.json", reg: b}, {path: "c/testdata/hypercase.json", reg: old}}
 	tree := fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n-- out/stray/outcome --\nskipped no formulas\n")}}
-	s, err := load(command, Rev{Name: "a"}, tree, ".", regs)
+	s, err := load(command, true, Rev{Name: "a"}, tree, ".", regs)
 	if err != nil {
 		t.Fatal(err)
 	}

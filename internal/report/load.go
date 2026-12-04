@@ -19,11 +19,14 @@ import (
 // and the cases and cells of the archives in the corpora they declare.
 type snapshot struct {
 	// cmd is the command that loads it, report or view, which its
-	// problems name.
-	cmd   string
-	rev   Rev
-	root  string // the corpus root, as a slash path from the top of the repository
-	links []registry.IssueLink
+	// problems name, and compares records that the command compares the
+	// revision with another, as the report does, and the view does given
+	// a base.
+	cmd      string
+	compares bool
+	rev      Rev
+	root     string // the corpus root, as a slash path from the top of the repository
+	links    []registry.IssueLink
 	// linkRegs holds the registries that give each link pattern, by path.
 	linkRegs map[string][]string
 	// format is the newest format version of the registries, outcomes
@@ -340,12 +343,14 @@ func unreadable(cmd, p string, rev Rev, err error) error {
 }
 
 // load reads the corpus root at a revision, from the registries that
-// record it, for cmd, the command: every archive in the corpora they
+// record it, for cmd, the command, which compares the revision with
+// another where compares says so: every archive in the corpora they
 // declare, and each of their packages' findings files. root is the corpus
 // root, as a slash path from the top of the repository.
-func load(cmd string, rev Rev, tree fs.FS, root string, regs []found) (*snapshot, error) {
+func load(cmd string, compares bool, rev Rev, tree fs.FS, root string, regs []found) (*snapshot, error) {
 	s := &snapshot{
 		cmd:        cmd,
+		compares:   compares,
 		rev:        rev,
 		root:       root,
 		linkRegs:   map[string][]string{},
@@ -827,10 +832,10 @@ func (s *snapshot) unclaimedColumns() {
 	}
 }
 
-// also returns what follows, for the report, which compares two
-// revisions, and "" for the view, which compares none.
+// also returns what follows, for a command that compares two revisions,
+// and "" for one that compares none.
 func (s *snapshot) also(what string) string {
-	if s.cmd != command {
+	if !s.compares {
 		return ""
 	}
 	return what

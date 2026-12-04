@@ -123,19 +123,29 @@ func TestViewWorkingTree(t *testing.T) {
 
 // TestViewBase: with -base, the model holds what changed in each
 // hypercase since that revision, naming it: an input only the working tree
-// has gives its hypercase a case that appears. Without -base, the model
+// has gives its hypercase a case that appears, and is its row group's one
+// changed input, first. Without -base, the model
 // holds no changes, and the page's title names one revision.
 func TestViewBase(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
 	commit := g.Commit("the toy")
-	g.Write(map[string]string{"step11/testdata/sheet/fresh.txtar": "Not committed.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\naccepted\n"})
-	if m := model(t, g, "step11"); m.Changes != nil {
-		t.Errorf("without -base, the model holds changes: %+v", m.Changes)
+	g.Write(map[string]string{"step11/testdata/sheet/fresh.txtar": "Not committed.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\naccepted\n-- via/nolift/sheet/A1 --\n1\n"})
+	// The view compares the revisions only with -base, and its problems
+	// say so only then.
+	const compares = ", and doesn't compare its cell's product."
+	said := func(m *view.Model) bool {
+		return slices.ContainsFunc(m.Problems, func(p view.Problem) bool { return strings.HasSuffix(p.Msg, compares) })
+	}
+	if m := model(t, g, "step11"); m.Changes != nil || said(m) {
+		t.Errorf("without -base, the model holds changes %+v, or a problem ends %q: %q", m.Changes, compares, m.Problems)
 	}
 	m := model(t, g, "step11", "-base", "HEAD")
 	if m.Changes == nil {
 		t.Fatal("with -base, the model holds no changes")
+	}
+	if !said(m) {
+		t.Errorf("with -base, no problem ends %q: %q", compares, m.Problems)
 	}
 	if want := (view.Rev{Name: "HEAD", Commit: commit}); m.Changes.Base != want {
 		t.Errorf("the changes' base is %+v, want %+v", m.Changes.Base, want)
@@ -151,8 +161,14 @@ func TestViewBase(t *testing.T) {
 			}
 		}
 	}
-	if found == nil || found.From != view.StandNone || found.To != view.StandCase || found.ToOutcome != "accepted" {
+	if found == nil || found.From != view.StandNone || found.To != view.StandCase || found.ToOutcome != "accepted" || !slices.Equal(found.Kinds, []string{view.KindAppeared}) {
 		t.Errorf("fresh × calc's change is %+v, want sheet/fresh appearing as an accepted case", found)
+	}
+	if want := []string{"step11/testdata/sheet/fresh.txtar"}; !slices.Equal(m.Changes.NewInputs, want) {
+		t.Errorf("the inputs only the working tree has %v, want %v", m.Changes.NewInputs, want)
+	}
+	if in := m.Changes.Rows[0].Inputs; len(in) == 0 || in[0].Archive != "step11/testdata/sheet/fresh.txtar" || m.Changes.Rows[0].Changed != 1 {
+		t.Errorf("the first row group %+v, want fresh, alone changed, first", m.Changes.Rows[0])
 	}
 	if page := ok(t, g, "step11", "view", "-base", "HEAD"); !strings.Contains(page, "<title>hypercase view: HEAD to the working tree</title>") {
 		t.Errorf("the page's title doesn't name both revisions:\n%.400s", page)

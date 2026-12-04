@@ -36,6 +36,11 @@ type ViewOptions struct {
 	// Rev is the revision to show, which must resolve to a commit, or ""
 	// for the working tree, which the view reads from disk.
 	Rev string
+	// Base is the revision to show what changed since, which must resolve
+	// to a commit, or "" for none. The view finds the corpus root at Rev,
+	// or at Base where Rev has no module there, as a report finds it at
+	// its second revision or its first.
+	Base string
 }
 
 // viewCommand names the view, in what it says.
@@ -44,15 +49,35 @@ const viewCommand = "view"
 // BuildView reads one revision of a corpus root, through the loader the
 // report reads each of its revisions with, and returns its model: its
 // registries' packages, properties, types and columns; each corpus's
-// matrix; the archives' sections; and the problems the loader found. It
-// refuses a registry of a format it doesn't read before it reads anything
-// else.
+// matrix; the archives' sections; and the problems the loader found.
+// Given a base, it reads the base too, and the model's changes are what
+// changed since it, of the cells as the report ranks them, of the corpus
+// checks' findings as the report gives them, and of what the report
+// ranks no cell on. It refuses a registry of a format it doesn't read
+// before it reads anything else.
 func BuildView(opts ViewOptions) (*view.Model, error) {
 	repo, err := gitfs.Open(opts.Dir, opts.Env)
 	if err != nil {
 		return nil, err
 	}
 	defer repo.Close()
+	commitOf := func(name string) (Rev, fs.FS, error) {
+		commit, err := repo.Resolve(name)
+		if err != nil {
+			return Rev{}, nil, err
+		}
+		tree, err := repo.Tree(commit)
+		return Rev{Name: name, Commit: commit}, tree, err
+	}
+	var revs []Rev
+	var trees []fs.FS
+	if opts.Base != "" {
+		rev, tree, err := commitOf(opts.Base)
+		if err != nil {
+			return nil, err
+		}
+		revs, trees = append(revs, rev), append(trees, tree)
+	}
 	rev := Rev{Name: WorkingTree}
 	var tree fs.FS
 	if opts.Rev == "" {
@@ -61,35 +86,42 @@ func BuildView(opts ViewOptions) (*view.Model, error) {
 			return nil, err
 		}
 		tree = os.DirFS(top)
-	} else {
-		commit, err := repo.Resolve(opts.Rev)
-		if err != nil {
-			return nil, err
-		}
-		rev = Rev{Name: opts.Rev, Commit: commit}
-		if tree, err = repo.Tree(commit); err != nil {
-			return nil, err
-		}
+	} else if rev, tree, err = commitOf(opts.Rev); err != nil {
+		return nil, err
 	}
-	root, err := corpusRoot(viewCommand, opts.Root, repo.Prefix(), []Rev{rev}, []fs.FS{tree})
+	revs, trees = append(revs, rev), append(trees, tree)
+	root, err := corpusRoot(viewCommand, opts.Root, repo.Prefix(), revs, trees)
 	if err != nil {
 		return nil, err
 	}
-	var regs []found
-	if mod, ok := findModule(tree, root); ok {
-		if regs, err = readRegistries(viewCommand, rev, tree, mod, root); err != nil {
-			return nil, err
+	regs := make([][]found, len(revs))
+	for i := range revs {
+		if mod, ok := findModule(trees[i], root); ok {
+			if regs[i], err = readRegistries(viewCommand, revs[i], trees[i], mod, root); err != nil {
+				return nil, err
+			}
 		}
 	}
-	if len(regs) == 0 {
+	head := len(revs) - 1
+	if len(regs[head]) == 0 {
 		return nil, fmt.Errorf("no registry records the corpus root %s at %s.\n"+
 			"Name the corpus root with -root, relative to the current directory, or run the view from the directory of a package that registers it", root, rev.Name)
 	}
-	s, err := load(viewCommand, rev, tree, root, regs)
-	if err != nil {
-		return nil, err
+	snaps := make([]*snapshot, len(revs))
+	for i := range revs {
+		if snaps[i], err = load(viewCommand, opts.Base != "", revs[i], trees[i], root, regs[i]); err != nil {
+			return nil, err
+		}
 	}
-	return newModel(s, regs, s.linker()), nil
+	hs := snaps[head]
+	links := hs.linker()
+	m := newModel(hs, regs[head], links)
+	if opts.Base == "" {
+		return m, nil
+	}
+	bs := snaps[0]
+	m.Changes = viewChanges(bs, hs, newModel(bs, regs[0], links), m, len(regs[0]) > 0, links)
+	return m, nil
 }
 
 // newModel returns the model of a snapshot, loaded from regs. Every list

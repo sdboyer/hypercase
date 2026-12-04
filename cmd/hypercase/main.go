@@ -191,7 +191,6 @@ import (
 	"os"
 
 	"github.com/sdboyer/hypercase/internal/report"
-	"github.com/sdboyer/hypercase/internal/view"
 	"github.com/sdboyer/hypercase/internal/view/page"
 )
 
@@ -283,18 +282,10 @@ func runView(dir string, env []string, args []string, stdout, stderr io.Writer) 
 		fmt.Fprintf(stderr, "hypercase view takes no arguments, and was given %d; name a revision with -rev.\nusage: %s\n", fs.NArg(), viewUsage)
 		return 2
 	}
-	m, err := report.BuildView(report.ViewOptions{Dir: dir, Env: env, Root: *root, Rev: *rev})
+	m, err := report.BuildView(report.ViewOptions{Dir: dir, Env: env, Root: *root, Rev: *rev, Base: *base})
 	if err != nil {
 		fmt.Fprintf(stderr, "hypercase view: %v\n", err)
 		return 1
-	}
-	if *base != "" {
-		b, err := report.BuildView(report.ViewOptions{Dir: dir, Env: env, Root: *root, Rev: *base})
-		if err != nil {
-			fmt.Fprintf(stderr, "hypercase view: %v\n", err)
-			return 1
-		}
-		m.Changes = view.Compare(b, m)
 	}
 	if *asJSON {
 		_, err = stdout.Write(m.JSON())

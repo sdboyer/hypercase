@@ -1,0 +1,350 @@
+package view
+
+import (
+	"reflect"
+	"slices"
+	"testing"
+)
+
+// memberOf returns a hypercase's change of one variant, or nil.
+func memberOf(ch *Changes, archive, test, variant string) *MemberChange {
+	for _, h := range ch.Hypercases {
+		if h.Archive != archive || h.Test != test {
+			continue
+		}
+		for i := range h.Members {
+			if h.Members[i].Case == variant {
+				return &h.Members[i]
+			}
+		}
+	}
+	return nil
+}
+
+// TestCompareMarks: a change is unmet where its case at the head is unmet
+// or panicked and no gaps line freezes it; frozen where a gaps line marks
+// its cell at one revision and not the other, on a cell that exists or
+// one that doesn't, or marks it and the change is more than the line's
+// words; and met otherwise, as for a case that was unmet at the base and
+// isn't at the head, and one that was unmet and is gone.
+func TestCompareMarks(t *testing.T) {
+	gap := func(m *Model, row, cell int, text string) {
+		c := &m.Corpora[2].Rows[row].Cells[cell]
+		c.Gap, c.Frozen = nil, false
+		if text != "" {
+			c.Gap, c.Frozen = Text{{Text: text}}, c.Present
+		}
+	}
+	for _, tc := range []struct {
+		name                 string
+		base, head           func(*Model)
+		cells                []CellChange
+		archive, test, cases string
+		mark                 string
+		kinds                []string
+	}{
+		{name: "unmet", cells: ranked(KindBytes, "sheet/loop", "calc"),
+			archive: loopA, test: "calc", cases: "sheet/loop", mark: MarkUnmet, kinds: []string{KindBytes}},
+		{name: "panicked", cells: ranked(KindBytes, "sheet/loop", "format"),
+			archive: loopA, test: "format", cases: "sheet/loop", mark: MarkUnmet, kinds: []string{KindBytes}},
+		{name: "unmet and frozen", head: func(m *Model) { m.Corpora[2].Rows[2].Cells[1].Unmet = true }, cells: ranked(KindBytes, "sheet/divide/transform/looped", "resolve"),
+			archive: divideA, test: "resolve", cases: "sheet/divide/transform/looped", mark: MarkFrozen, kinds: []string{KindBytes}},
+		{name: "frozen at both, the cell changed", cells: ranked(KindOutcome, "sheet/divide/transform/looped", "resolve"),
+			archive: divideA, test: "resolve", cases: "sheet/divide/transform/looped", mark: MarkFrozen, kinds: []string{KindOutcome}},
+		{name: "a gaps line reworded alone", head: func(m *Model) { gap(m, 2, 1, "resolve misses the cycle (#10)") },
+			archive: divideA, test: "resolve", cases: "sheet/divide/transform/looped", mark: MarkMet, kinds: []string{KindGap}},
+		{name: "a gaps line added", head: func(m *Model) { gap(m, 0, 0, "parse is slow (#11)") },
+			archive: divideA, test: "parse", cases: "sheet/divide", mark: MarkFrozen, kinds: []string{KindGap}},
+		{name: "a gaps line removed", head: func(m *Model) { gap(m, 2, 1, "") },
+			archive: divideA, test: "resolve", cases: "sheet/divide/transform/looped", mark: MarkFrozen, kinds: []string{KindGap}},
+		{name: "a gaps line on no cell removed", head: func(m *Model) { m.Corpora[1].Rows[0].Cells[2].Gap = nil },
+			archive: wideA, test: "evaluate", cases: "grid/wide", mark: MarkFrozen, kinds: []string{KindGap}},
+		{name: "met", cells: ranked(KindBytes, "csv/prices", "calc"),
+			archive: pricesA, test: "calc", cases: "csv/prices", mark: MarkMet, kinds: []string{KindBytes}},
+		{name: "unmet at the base alone", base: func(m *Model) { m.Corpora[0].Rows[0].Cells[2].Unmet = true }, cells: ranked(KindBytes, "csv/prices", "calc"),
+			archive: pricesA, test: "calc", cases: "csv/prices", mark: MarkMet, kinds: []string{KindBytes}},
+		{name: "unmet and gone", head: func(m *Model) { m.Corpora[2].Rows = slices.Delete(m.Corpora[2].Rows, 3, 4) }, cells: ranked(KindDisappeared, "sheet/loop", "calc"),
+			archive: loopA, test: "calc", cases: "sheet/loop", mark: MarkMet, kinds: []string{KindDisappeared}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			base, head := sheets(), sheets()
+			if tc.base != nil {
+				tc.base(base)
+			}
+			if tc.head != nil {
+				tc.head(head)
+			}
+			m := memberOf(Compare(base, head, tc.cells), tc.archive, tc.test, tc.cases)
+			if m == nil || m.Mark != tc.mark || !slices.Equal(m.Kinds, tc.kinds) {
+				t.Errorf("%s under %s: %+v, want marked %s, of kinds %v", tc.cases, tc.test, m, tc.mark, tc.kinds)
+			}
+		})
+	}
+}
+
+// TestCompareKinds: a member's kinds are the report's rank of its cell,
+// then the kinds the report ranks no cell on, in Kinds' order; a standing
+// that changed is a kind only where the report ranks no cell of it.
+func TestCompareKinds(t *testing.T) {
+	head := sheets()
+	c := &head.Corpora[2].Rows[3].Cells[2] // loop × calc
+	c.Expected, c.Gap, c.Frozen = []string{}, Text{{Text: "calc misses the cycle (#12)"}}, true
+	m := memberOf(Compare(sheets(), head, ranked(KindRanges, "sheet/loop", "calc")), loopA, "calc", "sheet/loop")
+	if want := []string{KindRanges, KindGap, KindExpected}; m == nil || !slices.Equal(m.Kinds, want) {
+		t.Errorf("loop under calc: %+v, want kinds %v", m, want)
+	}
+	// looped declined loop at the base, and runs on it at the head.
+	head = sheets()
+	head.Corpora[2].Rows = append(head.Corpora[2].Rows, Row{Case: "sheet/loop/transform/looped", Archive: loopA, Prefix: "transform/looped/", Kind: TransformVariant, Name: "looped", Properties: []Stated{}, Cells: []Cell{
+		{Column: "calc", Present: true, Outcome: "accepted", State: "accepted", Expected: []string{}},
+	}})
+	head.Archives[1].Sections = head.Archives[1].Sections[:1]
+	if m := memberOf(Compare(sheets(), head, nil), loopA, "calc", "sheet/loop/transform/looped"); m == nil || !slices.Equal(m.Kinds, []string{KindStanding}) {
+		t.Errorf("looped under calc, ranked by no cell: %+v, want standing changed", m)
+	}
+	if m := memberOf(Compare(sheets(), head, ranked(KindAppeared, "sheet/loop/transform/looped", "calc")), loopA, "calc", "sheet/loop/transform/looped"); m == nil || !slices.Equal(m.Kinds, []string{KindAppeared}) {
+		t.Errorf("looped under calc, its cell appeared: %+v, want appeared alone", m)
+	}
+}
+
+// orderCells are changes of each mark and of more than one kind: unmet
+// in loop × calc, frozen in divide × resolve, and met in divide × parse,
+// prices × calc and divide × calc, the last two of one kind.
+func orderCells() []CellChange {
+	return slices.Concat(
+		ranked(KindBytes, "csv/prices", "calc"),
+		ranked(KindOutcome, "sheet/divide", "parse"),
+		ranked(KindBytes, "sheet/divide", "calc"),
+		ranked(KindBytes, "sheet/loop", "calc"),
+		ranked(KindOutcome, "sheet/divide/transform/looped", "resolve"),
+	)
+}
+
+// TestCompareOrder: hypercases are by mark, unmet first, then by kind, in
+// Kinds' order, ties in the head's order; a hypercase's mark and kind are
+// its most significant member's.
+func TestCompareOrder(t *testing.T) {
+	ch := Compare(sheets(), sheets(), orderCells())
+	var got [][4]string
+	for _, h := range ch.Hypercases {
+		got = append(got, [4]string{h.Archive, h.Test, h.Mark, h.Kind})
+	}
+	want := [][4]string{
+		{loopA, "calc", MarkUnmet, KindBytes},
+		{divideA, "resolve", MarkFrozen, KindOutcome},
+		{divideA, "parse", MarkMet, KindOutcome},
+		{pricesA, "calc", MarkMet, KindBytes},
+		{divideA, "calc", MarkMet, KindBytes},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("hypercases\n got %v\nwant %v", got, want)
+	}
+	// divide × calc's most significant member is its frozen one, whose
+	// gaps line is new.
+	cells := slices.Concat(ranked(KindBytes, "sheet/divide", "calc"), ranked(KindBytes, "sheet/divide/transform/looped", "calc"))
+	head := sheets()
+	head.Corpora[2].Rows[2].Cells[2].Gap = Text{{Text: "calc misses the cycle (#13)"}}
+	head.Corpora[2].Rows[2].Cells[2].Frozen = true
+	for _, h := range Compare(sheets(), head, cells).Hypercases {
+		if h.Archive == divideA && h.Test == "calc" && (h.Mark != MarkFrozen || h.Kind != KindBytes) {
+			t.Errorf("divide × calc marked %s, of kind %s, want %s, %s", h.Mark, h.Kind, MarkFrozen, KindBytes)
+		}
+	}
+}
+
+// TestCompareSummary: a hypercase counts its members of each kind, in
+// Kinds' order, and those that are a case at the head alone, at the base
+// alone, at both and at neither.
+func TestCompareSummary(t *testing.T) {
+	base, head := sheets(), sheets()
+	// divide's broken goes, and wide comes, in its place; at the head,
+	// lifting stops at parse on divide's base; looped declined divide at
+	// the base, and runs on it at the head.
+	head.Corpora[2].Rows[1] = Row{Case: "sheet/divide/variant/wide", Archive: divideA, Prefix: "variant/wide/", Kind: HandVariant, Name: "wide", Properties: []Stated{}, Cells: []Cell{
+		{Column: "resolve", Present: true, Outcome: "accepted", State: "accepted", Expected: []string{}},
+	}}
+	head.Corpora[2].Rows[0].Cells[1] = Cell{Column: "resolve", Present: true, Outcome: "stopped parse", State: "stopped", Detail: "parse", Expected: []string{}}
+	base.Corpora[2].Rows = slices.Delete(base.Corpora[2].Rows, 2, 3)
+	base.Archives[0].Sections = append(base.Archives[0].Sections, Section{Name: "transform/looped/declined", Data: "A1 already refers to itself\n"})
+	cells := slices.Concat(
+		ranked(KindOutcome, "sheet/divide", "resolve"),
+		ranked(KindAppeared, "sheet/divide/variant/wide", "resolve"),
+		ranked(KindDisappeared, "sheet/divide/variant/broken", "resolve"),
+		ranked(KindAppeared, "sheet/divide/transform/looped", "resolve"),
+	)
+	for _, h := range Compare(base, head, cells).Hypercases {
+		if h.Archive != divideA || h.Test != "resolve" {
+			continue
+		}
+		// looped's gaps line, which marks its cell at the head, is new.
+		if want := []KindCount{{KindOutcome, 1}, {KindAppeared, 2}, {KindDisappeared, 1}, {KindGap, 1}}; !reflect.DeepEqual(h.Kinds, want) {
+			t.Errorf("divide × resolve's kinds %+v, want %+v", h.Kinds, want)
+		}
+		// divide's base is a case at the base alone, wide and looped at the
+		// head alone, and broken, stopped at the base, at neither.
+		if got := [4]int{h.Added, h.Removed, h.Changed, h.Other}; got != [4]int{2, 1, 0, 1} {
+			t.Errorf("divide × resolve's added, removed, changed and other %v, want [2 1 0 1]", got)
+		}
+		return
+	}
+	t.Errorf("divide × resolve has no change")
+}
+
+// TestCompareChanged: a member that is a case at both revisions counts as
+// changed.
+func TestCompareChanged(t *testing.T) {
+	for _, h := range Compare(sheets(), sheets(), ranked(KindBytes, "sheet/divide", "calc")).Hypercases {
+		if got := [4]int{h.Added, h.Removed, h.Changed, h.Other}; got != [4]int{0, 0, 1, 0} {
+			t.Errorf("divide × calc's added, removed, changed and other %v, want [0 0 1 0]", got)
+		}
+	}
+}
+
+// layoutOf returns the row groups and the column groups of a layout, each
+// as its type, its group and its members, by archive or by name, each
+// with its mark.
+func layoutOf(ch *Changes) (rows, cols [][]string) {
+	for _, g := range ch.Rows {
+		r := []string{g.Type, g.Mark}
+		for _, in := range g.Inputs {
+			r = append(r, in.Archive+" "+in.Mark)
+		}
+		rows = append(rows, r)
+	}
+	for _, g := range ch.Columns {
+		c := []string{g.Type, g.Mark}
+		for _, tt := range g.Tests {
+			c = append(c, tt.Name+" "+tt.Mark)
+		}
+		cols = append(cols, c)
+	}
+	return rows, cols
+}
+
+// TestCompareLayout: row groups and column groups, and in each its inputs
+// or its tests, are those with a change first, by their most significant
+// change, then the rest, in the head's order; each counts its members
+// with a change, the inputs and tests with none are counted, and each
+// input lists its variants with a change and counts the rest.
+func TestCompareLayout(t *testing.T) {
+	ch := Compare(sheets(), sheets(), orderCells())
+	rows, cols := layoutOf(ch)
+	if want := [][]string{
+		{"Sheet", MarkUnmet, loopA + " " + MarkUnmet, divideA + " " + MarkFrozen, emptyA + " "},
+		{"CSV", MarkMet, pricesA + " " + MarkMet},
+		{"Grid", "", wideA + " "},
+	}; !reflect.DeepEqual(rows, want) {
+		t.Errorf("rows\n got %v\nwant %v", rows, want)
+	}
+	if want := [][]string{
+		{"Sheet", MarkUnmet, "calc " + MarkUnmet, "parse " + MarkMet},
+		{"Parsed", MarkFrozen, "resolve " + MarkFrozen, "format "},
+		{"CSV", "", "import "}, {"raw:grid", "", "count "}, {"Grid", "", "gridparse "}, {"Graph", "", "evaluate "},
+	}; !reflect.DeepEqual(cols, want) {
+		t.Errorf("columns\n got %v\nwant %v", cols, want)
+	}
+	if got := [2]int{ch.Rows[0].Changed, ch.Columns[1].Changed}; got != [2]int{2, 1} {
+		t.Errorf("the Sheet row group's and the Parsed column group's changed %v, want [2 1]", got)
+	}
+	if want := (Unchanged{Inputs: 2, Tests: 5}); ch.Unchanged != want {
+		t.Errorf("unchanged %+v, want %+v", ch.Unchanged, want)
+	}
+	divide := ch.Rows[0].Inputs[1]
+	if want := []string{"sheet/divide", "sheet/divide/transform/looped"}; !reflect.DeepEqual(divide.Variants, want) || divide.Unchanged != len(input(t, NewMatrix(sheets()), divideA).Variants)-2 {
+		t.Errorf("divide's variants %v, %d unchanged, want %v, and the rest unchanged", divide.Variants, divide.Unchanged, want)
+	}
+	if ch.Rows[0].Group != 1 || ch.Rows[1].Group != 0 || ch.Columns[0].Group != 1 {
+		t.Errorf("groups %d, %d and %d, want the head's matrix's 1, 0 and 1", ch.Rows[0].Group, ch.Rows[1].Group, ch.Columns[0].Group)
+	}
+}
+
+// TestCompareLayoutGone: an input only the base has sits in the head's
+// row group of its type, or in one of its own after the head's where the
+// head has none, and so does a test only the base has, in a column group;
+// a variant only the base has is among its input's variants with a
+// change.
+func TestCompareLayoutGone(t *testing.T) {
+	head := sheets()
+	head.Corpora[2].Rows = head.Corpora[2].Rows[:4] // empty goes
+	head.Corpora = []Corpus{head.Corpora[0], head.Corpora[2]}
+	head.Corpora[1].Rows = slices.Delete(head.Corpora[1].Rows, 1, 2) // and divide's broken
+	head.Columns = slices.DeleteFunc(head.Columns, func(c Column) bool { return c.Name == "count" || c.Name == "gridparse" })
+	all := []string{"parse", "resolve", "calc", "format", "evaluate"}
+	cells := slices.Concat(
+		ranked(KindDisappeared, "sheet/divide/variant/broken", all...),
+		ranked(KindDisappeared, "sheet/empty", all...),
+		ranked(KindDisappeared, "grid/wide", "gridparse", "count"),
+	)
+	ch := Compare(sheets(), head, cells)
+	var grid, sheet *RowOrder
+	for i := range ch.Rows {
+		switch ch.Rows[i].Type {
+		case "Grid":
+			grid = &ch.Rows[i]
+		case "Sheet":
+			sheet = &ch.Rows[i]
+		}
+	}
+	if grid == nil || grid.Group != -1 || len(grid.Inputs) != 1 || !grid.Inputs[0].Gone || grid.Inputs[0].Archive != wideA {
+		t.Errorf("the Grid row group %+v, want one of its own, of wide, gone", grid)
+	}
+	if sheet == nil || !slices.ContainsFunc(sheet.Inputs, func(in InputOrder) bool { return in.Archive == emptyA && in.Gone }) {
+		t.Errorf("the Sheet row group %+v, want empty among its inputs, gone", sheet)
+	}
+	if sheet != nil {
+		for _, in := range sheet.Inputs {
+			if in.Archive == divideA && !reflect.DeepEqual(in.Variants, []string{"sheet/divide/variant/broken"}) {
+				t.Errorf("divide's variants with a change %v, want its gone broken", in.Variants)
+			}
+		}
+	}
+	var count *ColumnOrder
+	for i := range ch.Columns {
+		if ch.Columns[i].Type == "raw:grid" {
+			count = &ch.Columns[i]
+		}
+	}
+	if count == nil || count.Group != -1 || len(count.Tests) != 1 || count.Tests[0] != (TestOrder{Name: "count", Gone: true, Mark: MarkMet, Kind: KindDisappeared}) {
+		t.Errorf("the raw:grid column group %+v, want one of its own, of count, gone", count)
+	}
+	if last := ch.Rows[len(ch.Rows)-1]; last.Mark != "" {
+		t.Errorf("the last row group %+v, want one with no change", last)
+	}
+}
+
+// TestCompareUnplaced: a change of a cell that no hypercase holds, of a
+// case neither revision has or under a test its corpus doesn't reach, is
+// unplaced.
+func TestCompareUnplaced(t *testing.T) {
+	cells := slices.Concat(ranked(KindBytes, "sheet/ghost", "calc"), ranked(KindBytes, "csv/prices", "resolve"), ranked(KindBytes, "csv/prices", "calc"))
+	ch := Compare(sheets(), sheets(), cells)
+	if want := cells[:2]; !reflect.DeepEqual(ch.Unplaced, want) {
+		t.Errorf("unplaced %+v, want %+v", ch.Unplaced, want)
+	}
+}
+
+// TestCompareNoVariantAlone: a perturbation that made no variant at one
+// revision, of an input the other doesn't have, holds no case at either,
+// and is no change, whether it declined the input or its variant is
+// missing; the input's base, which appeared, is.
+func TestCompareNoVariantAlone(t *testing.T) {
+	base := sheets()
+	base.Corpora[2].Rows = slices.DeleteFunc(base.Corpora[2].Rows, func(r Row) bool { return r.Archive == loopA })
+	base.Archives = slices.DeleteFunc(base.Archives, func(a Archive) bool { return a.Path == loopA })
+	all := []string{"parse", "resolve", "calc", "format", "evaluate"}
+	for _, pair := range [][2]*Model{{base, sheets()}, {sheets(), base}} {
+		rank := KindAppeared
+		if pair[1] == base {
+			rank = KindDisappeared
+		}
+		ch := Compare(pair[0], pair[1], ranked(rank, "sheet/loop", all...))
+		for _, v := range []string{"sheet/loop/transform/looped", "sheet/loop/transform/spill"} {
+			if m := memberOf(ch, loopA, "calc", v); m != nil {
+				t.Errorf("%s, of loop, which only one revision has: %+v, want no change", v, m)
+			}
+		}
+		if m := memberOf(ch, loopA, "calc", "sheet/loop"); m == nil || !slices.Equal(m.Kinds, []string{rank}) {
+			t.Errorf("loop's base: %+v, want %s", m, rank)
+		}
+	}
+}
