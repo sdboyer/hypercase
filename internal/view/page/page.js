@@ -152,8 +152,9 @@
     'gaps line changed': '⚑', 'expectation changed': '≟', 'declined changed': '⊘', 'standing changed': '~',
   };
   const KIND_CLASS = k => 'k-' + k.split(' ')[0];
-  const glyph = (k, n) => `<span class="fw kg ${KIND_CLASS(k)}" title="${esc(n ? `${n} ${n === 1 ? 'variant' : 'variants'}: ${k}` : k)}">${KINDS[k] || '?'}${n > 1 ? n : ''}</span>`;
-  const glyphs = (ks, counted) => ks.map(k => counted ? glyph(k.kind, k.n) : glyph(k)).join('');
+  // A count of one shows only where all says so, as the header's totals.
+  const glyph = (k, n, all) => `<span class="fw kg ${KIND_CLASS(k)}" title="${esc(n ? `${n} ${n === 1 ? 'variant' : 'variants'}: ${k}` : k)}">${KINDS[k] || '?'}${n > 1 || all && n ? n : ''}</span>`;
+  const glyphs = (ks, counted, all) => ks.map(k => counted ? glyph(k.kind, k.n, all) : glyph(k)).join('');
   // The marks of a change: how it stands against what its case is
   // expected to do.
   const MARKS = { unmet: 'unmet: a case the run fails', frozen: 'a known gap opened, closed or moved', met: 'as expected' };
@@ -261,20 +262,16 @@
     }
     if (C) {
       // Given a base, the header says what changed: the hypercases, by
-      // mark and by kind, the corpus checks' findings, and what the
-      // loader found at the base.
-      const marks = {}, kinds = {};
-      for (const h of C.hypercases) {
-        marks[h.mark] = (marks[h.mark] || 0) + 1;
-        for (const k of h.kinds) kinds[k.kind] = (kinds[k.kind] || 0) + k.n;
-      }
-      const byMark = ['unmet', 'frozen', 'met'].filter(m => marks[m]).map(m => `${markDot(m)}${marks[m]} ${fw(m === 'met' ? 'as expected' : m, m === 'unmet' ? 'bad' : m === 'frozen' ? 'frozen' : '')}`).join(' ');
-      const byKind = Object.keys(KINDS).filter(k => kinds[k]).map(k => glyph(k, kinds[k])).join(' ');
+      // mark and by kind, as the model counts them, what folds, the corpus
+      // checks' findings, and what the loader found at the base.
+      const byMark = C.marks.map(m => `${markDot(m.mark)}${m.n} ${fw(m.mark === 'met' ? 'as expected' : m.mark, m.mark === 'unmet' ? 'bad' : m.mark === 'frozen' ? 'frozen' : '')}`).join(' ');
+      const byKind = glyphs(C.kinds, true, true);
+      const folded = [C.unchanged.inputs && count(C.unchanged.inputs, 'input'), C.unchanged.tests && count(C.unchanged.tests, 'test')].filter(Boolean);
       document.getElementById('top').innerHTML =
         `<h1>hypercase view</h1><span>${nm(C.base.name)}${commit(C.base)} → ${M.rev.commit ? nm(M.rev.name) + commit(M.rev) : fw('working tree')}</span>` +
         `<span>${fw('corpus root')} ${nm(M.root)}</span><span>${fw('registry format')} ${M.format}</span>` +
         `<span class="stat">${count(C.hypercases.length, 'hypercase')} ${fw('changed')}${C.hypercases.length ? ` · ${byMark} · ${byKind}` : ''}</span>` +
-        `<span class="stat">${count(C.unchanged.inputs, 'input')} ${fw('and')} ${count(C.unchanged.tests, 'test')} ${fw('unchanged')}</span>` +
+        (folded.length ? `<span class="stat">${folded.join(` ${fw('and')} `)} ${fw('unchanged')}</span>` : '') +
         (C.findings.length ? `<button class="link" ${data('pop', ['findings'])}>${C.findings.length === 1 ? 'a check’s' : C.findings.length + ' checks’'} findings changed</button>` : '') +
         (C.unplaced.length ? `<button class="link" ${data('pop', ['unplaced'])}>${plural(C.unplaced.length, 'cell change')} in no hypercase</button>` : '') +
         (C.unranged ? `<span>${fw('no ranges at')} ${nm(C.unranged.at)} ${fw(`registry format ${C.unranged.format}`, '', 'its cells commit no inputs files, so no ranges show there, and no cell ranks on its inputs file')}</span>` : '') +
@@ -466,7 +463,7 @@
           }
         }
         if (io.unchanged) {
-          out.push({ kind: 'vfold', g: gi, input, n: io.unchanged });
+          out.push({ kind: 'vfold', g: gi, input, v: null, p: null, n: io.unchanged });
           if (S.uv.has(input.archive)) input.variants.forEach((v, vi) => { if (!io.variants.includes(v.case)) variantRow(v, vi); });
         }
       }
@@ -511,7 +508,10 @@
     // A fold holds nothing, as one cell along its row or down its column.
     if (row.kind === 'ifold') return flat({ kind: 'fold', key: 'fold\u0000rows' });
     if (col.fold) return flat({ kind: 'fold', key: 'fold\u0000cols' });
-    if (row.kind === 'vfold') return flat({ kind: 'fold', key: 'fold\u0000' + row.input.archive });
+    // An input's fold of its variants with no change is a fold under a
+    // hypercase that opens its variants; under one that doesn't, it
+    // continues the hypercase's cell, as the variants' rows do.
+    if (row.kind === 'vfold' && (col.gone || openAxes(row.input.archive, col.test).v)) return flat({ kind: 'fold', key: 'fold\u0000' + row.input.archive });
     if (row.gi || col.gone) return flat(goneCell(row, col));
     const input = row.input;
     const ax = openAxes(input.archive, col.test);
@@ -520,7 +520,7 @@
       const inputRow = { kind: 'input', g: r.g, input, v: null, p: null };
       if (r.kind === 'path' && r.v === null) {
         if (!ax.p || ax.v) r = inputRow;
-      } else if (r.kind === 'variant' || r.kind === 'gone' || r.kind === 'path') {
+      } else if (r.kind === 'variant' || r.kind === 'gone' || r.kind === 'path' || r.kind === 'vfold') {
         if (!ax.v) { r = inputRow; away = ax.p && pathExtent(row.g) > 0; }
         else if (r.kind === 'path' && !ax.p) r = { kind: 'variant', g: r.g, input, v: r.v, p: null };
       }
@@ -694,12 +694,15 @@
   function cellHTML(row, col, c, span) {
     if (c.kind === 'fold') return { cls: 'fold', body: '', title: 'no change' };
     const title = cellTitle(span, c);
+    // Given a base, what holds no change reads muted, as an unchanged
+    // hypercase does.
+    const quiet = x => C ? { ...x, cls: x.cls + ' dim', body: `<span class="cb">${x.body}</span>` } : x;
     switch (c.kind) {
-      case 'unreached': return { cls: 'u', body: `<span class="whytext">${why(c, span)}</span>`, title: title + ': unreached: ' + unreachedWhy(c, span) };
+      case 'unreached': return quiet({ cls: 'u', body: `<span class="whytext">${why(c, span)}</span>`, title: title + ': unreached: ' + unreachedWhy(c, span) });
       case 'away': return { cls: 'away', body: '', title: title + ': its total and its paths are above' };
-      case 'nottaken': return c.other
+      case 'nottaken': return quiet(c.other
         ? { cls: 'abs st-nottaken', body: `${pathText(c.lifts)} ${fw('another test’s')}`, title: title + ': another test of the group takes this path from the input' }
-        : { cls: 'abs st-nottaken', body: `${pathText(c.lifts)} ${fw('not a path of')} ${nm(row.input.corpus)}`, title: title + ': no test of the group takes this path from the input; a test takes it from another corpus of the type' };
+        : { cls: 'abs st-nottaken', body: `${pathText(c.lifts)} ${fw('not a path of')} ${nm(row.input.corpus)}`, title: title + ': no test of the group takes this path from the input; a test takes it from another corpus of the type' });
       case 'blank': return { cls: 'blank', body: '', title: title + ': no change' };
       case 'lost': {
         const m = c.change;
@@ -1272,8 +1275,10 @@
     if (mc) html += mc.files.length ? `<h4>${fw('changed files')} ${count(mc.files.length, 'file')}</h4>` + mc.files.map(diffHTML).join('') : `<p>${fw('no file changed')}</p>`;
     const out = row.prefix + 'out/' + test + '/';
     const via = row.prefix + 'via/' + test + '/';
-    const changed = new Set(mc ? mc.files.map(x => x.section) : []);
-    const mark = s => changed.has(s) ? ' ' + fw('changed', 'chg', `changed since ${C.base.name}`) : '';
+    // A file that changed is marked as its change says: added, changed,
+    // or its ranges alone changed.
+    const changed = new Map(mc ? mc.files.map(x => [x.section, x.how]) : []);
+    const mark = s => changed.has(s) ? ' ' + fw(changed.get(s), HOW[changed.get(s)] || 'chg', `${changed.get(s)} since ${C.base.name}`) : '';
     const shut = s => !!mc && !changed.has(s);
     html += inputHTML(archive, v, row, !!mc);
     const maps = new Map((cell.inputs || []).map(m => [m.path, m]));
