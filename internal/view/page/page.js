@@ -970,7 +970,7 @@
       // Each of the input's axes has a handle where it has more than one
       // member.
       const handles = (expandable('v', input.archive) ? `<button class="ax${vo ? ' open' : ''}" data-act="vo" ${data('k', input.archive)} title="the input’s variants: the base, its hand-written variants and its perturbations">${vo ? '▾' : '▸'} ${plural(nv, 'variant')}${nd || nmiss || nu ? ` · ${noVariantN(nd, nmiss, nu)}` : ''}</button>` : '') +
-        (expandable('p', input.archive) ? `<button class="ax${po ? ' open' : ''}" data-act="po" ${data('k', input.archive)} title="the paths from the input’s type to each column group’s, at most ${np}; a group it has one path to shows none">${po ? '▾' : '▸'} ${plural(np, 'path')}</button>` : '');
+        (expandable('p', input.archive) ? `<button class="ax${po ? ' open' : ''}" data-act="po" ${data('k', input.archive)} title="the paths from the input’s type to each type a group of tests consumes, at most ${np}; a group it has one path to shows none">${po ? '▾' : '▸'} ${plural(np, 'path')}</button>` : '');
       return `<th class="rh lvl0">${dot}<button class="name" ${data('pop', ['input', input.archive])} title="${esc(inputLabel(input))}">${esc(inputLabel(input))}</button>` +
         (handles ? `<span class="axes">${handles}</span>` : '') + '</th>';
     }
@@ -992,7 +992,7 @@
         `<span><span class="fw kg">Δ3</span> ${fw('in 3 variants')}</span><span><span class="cb">n</span> ${fw('unchanged')}</span>`
       : `<span><i class="dot m-met"></i>${fw('as expected')}</span><span><i class="dot m-frozen"></i>${fw('frozen', '', 'frozen by a known gap')}</span><span><i class="dot m-unmet"></i>${fw('unmet')}</span><span><i class="dot m-unknown"></i>${fw('no expectation known')}</span>` +
         `<span><b>n</b> ${fw('cases')}</span><span>${fw('n/a')} ${fw('not counted', '', 'skipped by the test’s probe, not counted')}</span><span><i class="sw u"></i>${fw('unreached')}</span>` +
-        `<span><i class="sw sub"></i>${fw('total', '', 'a row or column with a total holds its members below it or beside it')}</span>`;
+        `<span><i class="sw sub"></i>${fw('total', '', 'an input or a test with a total holds its members below it or beside it')}</span>`;
   }
 
   // ---- popovers: what the headers declare, a cell's cases, problems ----
