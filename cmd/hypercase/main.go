@@ -317,7 +317,7 @@ func runView(dir string, env []string, args []string, stdout, stderr io.Writer) 
 		return 2
 	}
 	if fs.NArg() != 0 {
-		fmt.Fprintf(stderr, "hypercase view takes no arguments, and was given %d; name a revision with -rev.\nusage: %s\n", fs.NArg(), viewUsage)
+		fmt.Fprintf(stderr, "hypercase view takes no arguments, and was given %d; name the revision to compare with -base, or the one to show with -rev.\nusage: %s\n", fs.NArg(), viewUsage)
 		return 2
 	}
 	m, err := report.BuildView(report.ViewOptions{Dir: dir, Env: env, Root: *root, Rev: *rev, Base: *base})

@@ -374,7 +374,7 @@
   // a test, so its rows or columns show.
   function axisShown(axis, k) {
     if ({ v: S.vo, p: S.po, t: S.to }[axis].has(k)) return true;
-    for (const [hk, o] of S.ho) if (o.includes(axis) && ofAxis(hk, axis, k)) return true;
+    for (const [hk, o] of S.ho) if (o.includes(axis) && ofAxis(hk, axis, k) && testShown(hk.slice(hk.indexOf('\u0000') + 1))) return true;
     return false;
   }
   // closeAxis closes an axis of an input or a test where clicks opened it
@@ -393,6 +393,11 @@
   // its tests that changed, and with those that didn't where ut shows
   // them, then a fold of the tests with no change, where there are any. A
   // test only the base has shows on its own, gone.
+  // testShown reports whether the matrix shows a test's column: given a
+  // base, one that changed or only one revision has, or, where ut shows
+  // them, any. A click that opened a hypercase of a test the fold hides
+  // opens nothing until the fold opens.
+  const testShown = name => { if (!C) return true; const to = testOrder.get(name); return !!to && !!(to.mark || to.gone || to.new || S.ut); };
   function displayColumns() {
     const out = [], groups = [];
     const push = (cg, gi, t) => {
@@ -407,7 +412,7 @@
       return { cols: out, groups };
     }
     for (const co of C.columns) {
-      const shown = co.tests.filter(to => to.mark || to.gone || to.new || S.ut);
+      const shown = co.tests.filter(to => testShown(to.name));
       if (!shown.length) continue;
       const cg = groups.length;
       groups.push({ type: co.type, g: co.group, order: co });
@@ -475,7 +480,7 @@
         // variants; its variants, for one that opens them; and their
         // paths under each variant, for one that opens both.
         const np = pathExtent(gi);
-        const axs = tests.map(({ t }) => openAxes(input.archive, t.name));
+        const axs = tests.filter(({ t }) => testShown(t.name)).map(({ t }) => openAxes(input.archive, t.name));
         const vOpen = axs.some(a => a.v), pOnly = np > 0 && axs.some(a => a.p && !a.v), pUnder = np > 0 && axs.some(a => a.p && a.v);
         out.push({ kind: 'input', g: gi, input, v: null, p: null, vOpen, pOnly });
         if (pOnly) for (let p = 0; p < np; p++) out.push({ kind: 'path', g: gi, input, v: null, p, np });
@@ -847,6 +852,7 @@
     if (m.gap) out.push(!plain(m.fromGap) ? `${w(kind(m.to) + ' added')}${fails(m.to)}${sep}${gap(m.toGap)}` : !plain(m.toGap) ? `${w(kind(m.from) + ' removed')}${sep}${gap(m.fromGap)}` : `${w(kind(m.to) + ' now')}${fails(m.to)}${sep}${gap(m.toGap)}`);
     if (m.declined) out.push(m.fromDeclined === m.toDeclined ? w('the bytes of its declined section') : `${w(html ? 'declined' : 'declined, for')} ${reason(m.fromDeclined)} → ${reason(m.toDeclined)}`);
     if (m.files.length) out.push(`${w('files')} ${m.files.map(f => `${n(f.path)} ${w(f.how)}`).join(', ')}`);
+    if (m.inputs) out.push(`${w('its inputs file')} ${w(m.inputs)}`);
     return `${html ? markDot(m.mark) + w(MARKS[m.mark], m.mark === 'unmet' ? 'bad' : m.mark === 'frozen' ? 'frozen' : '') : MARKS[m.mark] + ': ' + m.kinds.join(', ')}${out.length ? (html ? ' ' : ' · ') + out.join('; ') : ''}`;
   }
   // fromHTML says what a member was at the base: its standing and its

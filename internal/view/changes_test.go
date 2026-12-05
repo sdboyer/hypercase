@@ -491,7 +491,8 @@ func TestCompareReportOnly(t *testing.T) {
 // TestCompareMarkNotRun: a cell that ran nothing is never unmet, as a
 // hypercase's mark counts its cases alone: a gaps line added to a cell
 // where lifting stopped, which the run fails, is a known gap opened,
-// frozen.
+// frozen; and a case whose lifting now stops, with a file left beside
+// it, which the run fails too, is met.
 func TestCompareMarkNotRun(t *testing.T) {
 	head := sheets()
 	cell := &head.Corpora[2].Rows[1].Cells[1] // sheet/divide/variant/broken × resolve, stopped at parse
@@ -499,6 +500,34 @@ func TestCompareMarkNotRun(t *testing.T) {
 	ch := Compare(sheets(), head, nil)
 	if m := memberOf(ch, divideA, "resolve", "sheet/divide/variant/broken"); m == nil || m.Mark != MarkFrozen || !slices.Equal(m.Kinds, []string{KindGap}) {
 		t.Errorf("broken × resolve: %+v, want frozen, its gaps line changed", m)
+	}
+	head = sheets()
+	cell = &head.Corpora[2].Rows[0].Cells[1] // sheet/divide × resolve, accepted at the base
+	cell.Outcome, cell.State, cell.Detail, cell.Files = "stopped parse", "stopped", "parse", []string{"stdout.txt"}
+	ch = Compare(sheets(), head, ranked(KindOutcome, "sheet/divide", "resolve"))
+	if m := memberOf(ch, divideA, "resolve", "sheet/divide"); m == nil || m.Mark != MarkMet || m.To != StandStopped {
+		t.Errorf("divide × resolve: %+v, want met, stopped", m)
+	}
+}
+
+// TestCompareGapBesideDecline: a perturbation with a row is one that
+// made a variant, whatever its declined section says, so a gaps line on
+// its row's cell is read at either revision: a gaps line still in the
+// archive never reads as removed. One that made no variant has no row,
+// and no cell a gaps line can mark.
+func TestCompareGapBesideDecline(t *testing.T) {
+	head := sheets()
+	for i := range head.Archives {
+		if head.Archives[i].Path == divideA {
+			head.Archives[i].Sections = append(head.Archives[i].Sections, Section{Name: "transform/looped/declined", Data: "the sheet divides\n"})
+		}
+	}
+	row := &head.Corpora[2].Rows[2] // sheet/divide/transform/looped
+	row.Cells = []Cell{{Column: "resolve", Gap: Text{{Text: "resolve misses the cycle (#9)"}}, Codes: []string{}, Expected: []string{}, Files: []string{}, Product: []string{}}}
+	ch := Compare(sheets(), head, ranked(KindDisappeared, "sheet/divide/transform/looped", "resolve"))
+	m := memberOf(ch, divideA, "resolve", "sheet/divide/transform/looped")
+	if m == nil || m.To != StandNoOutcome || slices.Contains(m.Kinds, KindGap) || plainText(m.ToGap) != "resolve misses the cycle (#9)" {
+		t.Errorf("looped × resolve: %+v, want no outcome, its gaps line the same", m)
 	}
 }
 
