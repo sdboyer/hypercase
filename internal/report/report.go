@@ -114,8 +114,11 @@ const (
 	RangesChanged              // its inputs file alone differs, under the same outcome
 )
 
+// rankNames are the ranks' names, by rank, one for each.
+var rankNames = [...]string{"outcome changed", "appeared", "disappeared", "bytes changed", "ranges changed"}
+
 func (r Rank) String() string {
-	return [...]string{"outcome changed", "appeared", "disappeared", "bytes changed", "ranges changed"}[r]
+	return rankNames[r]
 }
 
 // A Change is one cell's change.

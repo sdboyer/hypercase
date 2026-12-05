@@ -12,12 +12,13 @@ import (
 	"github.com/sdboyer/hypercase/internal/view"
 )
 
-// TestViewKinds: the view's kinds begin with the report's ranks, by the
-// names the report gives them, in its order, so a member whose cell the
-// report ranks sorts as the report ranks the cell; and the view's names
-// of how a file and a line changed are the report's.
+// TestViewKinds: the view's kinds begin with every rank the report
+// names, by the names the report gives them, in its order, so a member
+// whose cell the report ranks sorts as the report ranks the cell, and no
+// rank sorts as a kind the view doesn't know; and the view's names of
+// how a file and a line changed are the report's.
 func TestViewKinds(t *testing.T) {
-	for r := OutcomeChanged; r <= RangesChanged; r++ {
+	for r := range Rank(len(rankNames)) {
 		if view.Kinds[r] != r.String() {
 			t.Errorf("the view's kind %d is %q, and the report's rank %d %q", r, view.Kinds[r], r, r.String())
 		}
