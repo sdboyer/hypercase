@@ -960,14 +960,19 @@
     const corpora = g ? `<span class="corpora" title="${esc(g.corpora.join(', '))}">${g.corpora.map(nm).join(', ')}</span>` : `${fw('only in', 'del')} ${nm(C.base.name)}`;
     let html = `<tr class="r-group"><th class="rh grp" title="${esc(r.type)}"><span class="tname">${typeHTML(r.type)}</span> ${corpora} · ${n}</th>`;
     cgroups.forEach((cg, ci) => {
-      const w = dcols.filter(c => c.cg === ci).length;
+      const cols = dcols.filter(c => c.cg === ci), w = cols.length;
       if (cg.fold || !g || cg.g < 0) { html += `<td class="reach none${cg.fold ? ' fold' : ''}" colspan="${w}"></td>`; return; }
       const rc = g.reach[cg.g];
       let body;
       if (rc.paths === null) body = rc.byType ? fw('paths not recorded', '', 'paths not recorded before registry format 7') : '';
       else if (!rc.paths.length) body = rc.byType ? fw('no test runs over it') : '';
       else body = fw(plural(rc.paths.length, 'path'), '', `the path axis: the paths from ${shortType(g.type)} to ${shortType(cg.type)}`) + ' ' + rc.paths.map(p => `<span class="path">${pathText(p)}</span>`).join(' ');
-      html += `<td class="reach${rc.byType ? '' : ' none'}" colspan="${w}">${body}</td>`;
+      // The head's paths show over its tests alone, and a test only the
+      // base has in the group, which takes none of them, shows none.
+      for (let a = 0, b; a < w; a = b) {
+        for (b = a; b < w && !!cols[b].gone === !!cols[a].gone; b++);
+        html += cols[a].gone ? `<td class="reach none" colspan="${b - a}"></td>` : `<td class="reach${rc.byType ? '' : ' none'}" colspan="${b - a}">${body}</td>`;
+      }
     });
     return html + '</tr>';
   }
@@ -1262,7 +1267,7 @@
   // have, or whose cell it doesn't: what changed, and the files' diffs.
   function goneCaseHTML(archive, caseName, test, mc) {
     const gin = goneInputs.get(archive), f = inputs.get(archive);
-    const name = gin ? gin.name : f ? inputLabel(f.input) : archive;
+    const name = gin ? inputLabel(gin) : f ? inputLabel(f.input) : archive;
     return `<div class="casehead">${CLOSE}<h3>${nm(name)} · ${vlabel(mc)} × ${nm(test)}</h3>` +
       `<p>${memberChange(mc)}</p>` + dl([changeDL(mc)]) + '</div>' +
       (mc.files.length ? `<h4>${fw('changed files')} ${count(mc.files.length, 'file')}</h4>` + mc.files.map(diffHTML).join('') : `<p>${fw('no file changed')}</p>`);
@@ -1453,6 +1458,7 @@
     if (c.kind === 'member') return opens(c.m) || c.change ? select(c.v.case) : null;
     if (c.kind === 'gmember') return select(c.case);
     if (c.kind === 'gone') return c.m ? select(r.gone.case) : null;
+    if (c.kind === 'lost' && r.v !== null) return select(r.input.variants[r.v].case);
     if (c.kind === 'gtotal' || c.kind === 'lost') return () => openPop(['drill', r.input.archive, col.test], cellElement(r, col));
     if (c.kind !== 'total') return null;
     const archive = r.input.archive;

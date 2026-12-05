@@ -488,6 +488,32 @@ func TestCompareReportOnly(t *testing.T) {
 	}
 }
 
+// TestCompareMarkNotRun: a cell that ran nothing is never unmet, as a
+// hypercase's mark counts its cases alone: a gaps line added to a cell
+// where lifting stopped, which the run fails, is a known gap opened,
+// frozen.
+func TestCompareMarkNotRun(t *testing.T) {
+	head := sheets()
+	cell := &head.Corpora[2].Rows[1].Cells[1] // sheet/divide/variant/broken × resolve, stopped at parse
+	cell.Gap = Text{{Text: "resolve should run on broken (#12)"}}
+	ch := Compare(sheets(), head, nil)
+	if m := memberOf(ch, divideA, "resolve", "sheet/divide/variant/broken"); m == nil || m.Mark != MarkFrozen || !slices.Equal(m.Kinds, []string{KindGap}) {
+		t.Errorf("broken × resolve: %+v, want frozen, its gaps line changed", m)
+	}
+}
+
+// TestCompareMarkUnknown: a change at a head whose case's expectation
+// isn't known, as under a registry from before outcome files, is met:
+// the change marks know unmet, frozen and met alone.
+func TestCompareMarkUnknown(t *testing.T) {
+	head := sheets()
+	head.Corpora[2].Rows[0].Cells[2].State = "unknown" // sheet/divide × calc
+	ch := Compare(sheets(), head, ranked(KindBytes, "sheet/divide", "calc"))
+	if m := memberOf(ch, divideA, "calc", "sheet/divide"); m == nil || m.Mark != MarkMet {
+		t.Errorf("divide × calc: %+v, want met", m)
+	}
+}
+
 // TestCompareUnplaced: a change of a cell in no hypercase, of a
 // case neither revision has or under a test its corpus doesn't reach, is
 // unplaced.
