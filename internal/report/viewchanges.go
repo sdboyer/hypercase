@@ -2,7 +2,6 @@ package report
 
 import (
 	"maps"
-	"strings"
 
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/diff"
@@ -61,7 +60,7 @@ func viewChanges(bs, hs *snapshot, bm, hm *view.Model, registered bool, links *l
 // out/ directory's, or, for its product's, its via/ directory's.
 func viewFile(f FileChange, prefix, test string) view.FileChange {
 	section := prefix + archive.Out + "/" + test + "/" + f.Path
-	if strings.HasPrefix(f.Path, archive.Via+"/") {
+	if f.Product {
 		section = prefix + f.Path
 	}
 	vf := view.FileChange{

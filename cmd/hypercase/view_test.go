@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -172,6 +173,47 @@ func TestViewBase(t *testing.T) {
 	}
 	if page := ok(t, g, "step11", "view", "-base", "HEAD"); !strings.Contains(page, "<title>hypercase view: HEAD to the working tree</title>") {
 		t.Errorf("the page's title doesn't name both revisions:\n%.400s", page)
+	}
+}
+
+// TestViewOutputUnderVia: an output of a case's cell that sits in a
+// directory named via/ in its test's out/ directory is the cell's output,
+// not a file of a product, so its change's section is in out/, whatever
+// its path: under via/ and the test's name too, as a product's is. A file
+// of a lift's product is in via/.
+func TestViewOutputUnderVia(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	const fresh, prices = "step11/testdata/sheet/fresh.txtar", "step11/testdata/csv/prices.txtar"
+	arc := func(v string) string {
+		return "A fresh sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\naccepted\n-- out/calc/via/notes.txt --\n" + v + "\n-- out/calc/via/calc/x --\n" + v + "\n"
+	}
+	g.Write(map[string]string{fresh: arc("a")})
+	g.Commit("fresh")
+	data, err := os.ReadFile(filepath.Join(toyDir, filepath.FromSlash(prices)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.Write(map[string]string{fresh: arc("b"), prices: strings.Replace(string(data), "-- via/import/sheet/A1 --\n4\n", "-- via/import/sheet/A1 --\n5\n", 1)})
+	m := model(t, g, "step11", "-base", "HEAD")
+	sections := func(archive, test, c string) map[string]string {
+		got := map[string]string{}
+		for _, h := range m.Changes.Hypercases {
+			for _, mc := range h.Members {
+				if h.Archive == archive && h.Test == test && mc.Case == c {
+					for _, f := range mc.Files {
+						got[f.Path] = f.Section
+					}
+				}
+			}
+		}
+		return got
+	}
+	if got, want := sections(fresh, "calc", "sheet/fresh"), map[string]string{"via/notes.txt": "out/calc/via/notes.txt", "via/calc/x": "out/calc/via/calc/x"}; !maps.Equal(got, want) {
+		t.Errorf("fresh × calc's changed files, by path, have sections %v, want %v", got, want)
+	}
+	if got, want := sections(prices, "import", "csv/prices"), map[string]string{"via/import/sheet/A1": "via/import/sheet/A1"}; !maps.Equal(got, want) {
+		t.Errorf("prices × import's changed files, by path, have sections %v, want %v", got, want)
 	}
 }
 

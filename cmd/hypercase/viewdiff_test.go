@@ -61,7 +61,8 @@ func TestViewRanks(t *testing.T) {
 
 // TestViewBaseUnregistered: a base from before the project used
 // hypercase, with no registry, is a base with no inputs, whose cells each
-// appear, and lacks no ranges; a head with no registry is refused.
+// appear, and lacks no ranges; a head with no registry is refused, saying
+// so of the base too where the base has one.
 func TestViewBaseUnregistered(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
@@ -74,7 +75,8 @@ func TestViewBaseUnregistered(t *testing.T) {
 	if mc := memberAt(m, "testdata/sheet/x.txtar", "calc", "sheet/x"); mc == nil || !slices.Equal(mc.Kinds, []string{view.KindAppeared}) {
 		t.Errorf("x × calc: %+v, want appeared", mc)
 	}
-	fails(t, g, "", 1, []string{"view", "-base", c[1], "-rev", c[2]}, "hypercase view: no registry records the corpus root . at "+c[2]+".\n")
+	fails(t, g, "", 1, []string{"view", "-base", c[1], "-rev", c[2]}, "hypercase view: no registry records the corpus root . at "+c[2]+", though some do at "+c[1]+", and the view shows the corpus at "+c[2]+".\n")
+	fails(t, g, "", 1, []string{"view", "-base", c[0], "-rev", c[2]}, "hypercase view: no registry records the corpus root . at "+c[2]+".\n")
 }
 
 // memberAt returns a model's change of a variant in a hypercase, or nil.

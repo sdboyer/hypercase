@@ -466,6 +466,28 @@ func TestCompareNewQuiet(t *testing.T) {
 	}
 }
 
+// TestCompareReportOnly: what a cell records changes only as the report
+// ranks it. An outcome one revision can't read, as under a registry from
+// before outcome files, against one it can, and an inputs file that
+// changed where the report ranks nothing, as at a revision whose cells
+// commit no inputs files, are no change, though the view sees them differ.
+func TestCompareReportOnly(t *testing.T) {
+	base := sheets()
+	row := &base.Corpora[2].Rows[0]                                                // sheet/divide
+	row.Cells[2].State = "unknown"                                                 // calc, whose outcome the base can't read
+	row.Cells[0].Inputs = []Map{{Path: "graph.txt", All: true, Ranges: []Range{}}} // parse
+	ch := Compare(base, sheets(), nil)
+	for _, test := range []string{"calc", "parse"} {
+		if m := memberOf(ch, divideA, test, "sheet/divide"); m != nil {
+			t.Errorf("divide × %s: %+v, want no change, as the report ranks none", test, m)
+		}
+	}
+	ch = Compare(base, sheets(), ranked(KindOutcome, "sheet/divide", "calc"))
+	if m := memberOf(ch, divideA, "calc", "sheet/divide"); m == nil || !slices.Equal(m.Kinds, []string{KindOutcome}) {
+		t.Errorf("divide × calc, ranked: %+v, want outcome changed", m)
+	}
+}
+
 // TestCompareUnplaced: a change of a cell in no hypercase, of a
 // case neither revision has or under a test its corpus doesn't reach, is
 // unplaced.

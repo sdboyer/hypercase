@@ -98,16 +98,22 @@ func TestViewChanges(t *testing.T) {
 
 // TestViewFile: a changed file's section is under its case's prefix, in
 // its test's out/ directory, or, for a file of a bytes lift's product,
-// in its via/ directory.
+// in its via/ directory, an output under a directory named via/ included.
 func TestViewFile(t *testing.T) {
-	for _, tc := range [][4]string{
-		{"error.txt", "", "parse", "out/parse/error.txt"},
-		{"tables/a.csv", "variant/two/", "calc", "variant/two/out/calc/tables/a.csv"},
-		{"via/import/sheet/A1", "transform/t/", "import", "transform/t/via/import/sheet/A1"},
-		{"via.txt", "", "calc", "out/calc/via.txt"},
+	for _, tc := range []struct {
+		path                  string
+		product               bool
+		prefix, test, section string
+	}{
+		{"error.txt", false, "", "parse", "out/parse/error.txt"},
+		{"tables/a.csv", false, "variant/two/", "calc", "variant/two/out/calc/tables/a.csv"},
+		{"via/import/sheet/A1", true, "transform/t/", "import", "transform/t/via/import/sheet/A1"},
+		{"via.txt", false, "", "calc", "out/calc/via.txt"},
+		{"via/notes.txt", false, "", "calc", "out/calc/via/notes.txt"},
+		{"via/calc/x", false, "", "calc", "out/calc/via/calc/x"},
 	} {
-		if got := viewFile(FileChange{Path: tc[0]}, tc[1], tc[2]).Section; got != tc[3] {
-			t.Errorf("%s of %q under %s: section %s, want %s", tc[0], tc[1], tc[2], got, tc[3])
+		if got := viewFile(FileChange{Path: tc.path, Product: tc.product}, tc.prefix, tc.test).Section; got != tc.section {
+			t.Errorf("%s of %q under %s: section %s, want %s", tc.path, tc.prefix, tc.test, got, tc.section)
 		}
 	}
 }

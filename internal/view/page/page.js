@@ -306,7 +306,7 @@
   }
   // alignOptions are the variants align can show, with how many inputs
   // have each and how; under the changes view, the variants only the base
-  // has among them.
+  // has among them, those of its inputs only it has included.
   function alignOptions() {
     const opts = new Map();
     const opt = v => {
@@ -318,7 +318,7 @@
       const o = opt(v);
       if (v.declined) o.declined++; else if (v.missing) o.missing++; else if (v.unrecorded) o.unrecorded++; else o.made++;
     }
-    if (C) for (const gv of C.gone) opt(gv).gone++;
+    if (C) for (const gv of [...C.gone, ...C.inputs.flatMap(gi => gi.variants)]) opt(gv).gone++;
     const order = { base: 0, variant: 1, transform: 2 };
     return [...opts.values()].sort((a, b) => order[a.v.kind] - order[b.v.kind] || (a.k < b.k ? -1 : 1));
   }
@@ -684,8 +684,9 @@
   const SHORT = { accepted: 'accepted', rejected: 'rejected', panicked: 'panicked', unknown: '?' };
   // caseBody is a cell's mark and its outcome: its state, its codes and
   // its detail, which a matrix cell shortens. A cell that ran nothing has
-  // no case, so no mark.
-  function caseBody(cell, short, ran) {
+  // no case, so no mark. Its html draws the mark's dot unless nodot, as
+  // for a change, which draws its own mark.
+  function caseBody(cell, short, ran, nodot) {
     let mark = 'met';
     if (!ran) mark = 'nocase';
     else if (cell.frozen) mark = 'frozen';
@@ -697,7 +698,7 @@
     let detail = '';
     if (cell.detail && cell.state === 'stopped') detail = ' ' + nm(cell.detail);
     else if (cell.detail) detail = short ? ` <span class="det prose" title="${esc(cell.detail)}">${esc(cell.detail)}</span>` : ' ' + prose(esc(cell.detail));
-    return { mark, html: `<span class="dot"></span>${fw(SHORT[cell.state] || cell.state, 's-' + cell.state)}${codes ? ' ' + nm(codes) : ''}${detail}` };
+    return { mark, html: `${nodot ? '' : '<span class="dot"></span>'}${fw(SHORT[cell.state] || cell.state, 's-' + cell.state)}${codes ? ' ' + nm(codes) : ''}${detail}` };
   }
   // cellTitle names what a cell spans: its inputs, their variants, and its
   // tests.
@@ -1103,8 +1104,8 @@
         const badge = ch ? `${markDot(ch.mark)}${glyphs(ch.kinds)} ` : '';
         const open = opens(m) || ch ? data('open', [archive, v.case, test]) : '';
         if (m.standing === 'case') {
-          const b = caseBody(cellOf(v.case, test), false, true);
-          items.push({ ch, c: v.case, html: `<li class="${ch ? '' : 'm-' + b.mark}">${badge}${vlabel(v, open)} ${ch ? b.html.replace('<span class="dot"></span>', '') : b.html}${since}</li>` });
+          const b = caseBody(cellOf(v.case, test), false, true, !!ch);
+          items.push({ ch, c: v.case, html: `<li class="${ch ? '' : 'm-' + b.mark}">${badge}${vlabel(v, open)} ${b.html}${since}</li>` });
           return;
         }
         const why = m.standing === 'stopped' ? `${fw('stopped at')} ${nm(m.reason)}` : m.standing === 'declined' ? `${fw('declined')} ${declinedText(m.reason)}` :
@@ -1618,10 +1619,19 @@
   document.getElementById('pop').addEventListener('toggle', e => { if (e.newState === 'closed') { S.pop = null; remember(); } });
 
   render();
+  // inputRow and testCol are an input's row and a test's column, an input
+  // or a test only the base has included, where the matrix shows them.
+  const inputRow = archive => layout.drows.find(x => (x.kind === 'input' || x.kind === 'goneinput') && x.input.archive === archive);
+  const testCol = test => layout.dcols.find(x => x.test === test && x.tv === null);
   if (act) {
     const [archive, test] = act.cell;
-    const r = layout.drows.find(x => x.kind === 'input' && x.input.archive === archive);
-    const col = layout.dcols.find(x => x.test === test && x.tv === null);
+    // Given a base, a link's click on a hypercase of an input or a test
+    // with no change opens its fold first.
+    const ui = C && !inputRow(archive) && inputOrder.has(archive), ut = C && !testCol(test) && testOrder.has(test);
+    if (ui) S.ui = true;
+    if (ut) S.ut = true;
+    if (ui || ut) render();
+    const r = inputRow(archive), col = testCol(test);
     const td = r && col ? cellElement(r, col) : null;
     if (td) td.click();
   }
@@ -1629,8 +1639,8 @@
     const key = JSON.stringify(S.pop);
     let anchor = [...document.querySelectorAll('[data-pop]')].find(x => x.dataset.pop === key);
     if (!anchor && S.pop[0] === 'drill') {
-      const r = layout.drows.find(x => x.kind === 'input' && x.input.archive === S.pop[1]);
-      const col = layout.dcols.find(x => x.test === S.pop[2] && x.tv === null);
+      const r = inputRow(S.pop[1]);
+      const col = testCol(S.pop[2]);
       anchor = r && col ? cellElement(r, col) : null;
     }
     openPop(S.pop, anchor);

@@ -144,8 +144,12 @@ type Change struct {
 // path from the case's via/, as via/<lift>/<path>: its bytes, with a line
 // diff from A to B, or its reverse map alone.
 type FileChange struct {
-	Path string
-	How  string // added, changed or removed, or RangesOnly
+	// Path is the file's path in its cell's out/ directory, or, for a
+	// file of the cell's product, Product, its path under via/, which
+	// starts with via/ and the cell's test.
+	Path    string
+	Product bool
+	How     string // added, changed or removed, or RangesOnly
 	// Diff is the line diff, and Added and Removed count its lines only at
 	// B and only at A. Unaligned records that the diff left out a stretch
 	// it can't align, so Added and Removed don't count the file's change.
@@ -433,7 +437,7 @@ func changedFiles(snaps [2]*snapshot, cells [2]*cellAt, k cellKey, set [2]map[st
 	for _, p := range slices.Sorted(maps.Keys(paths)) {
 		da, inA := fa[p]
 		db, inB := fb[p]
-		fc := FileChange{Path: prefix + p}
+		fc := FileChange{Path: prefix + p, Product: prefix != ""}
 		if inA && inB {
 			fc.Ranges = rangeChanges(ca.mapOf(fc.Path), cb.mapOf(fc.Path))
 		}
