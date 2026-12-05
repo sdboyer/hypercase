@@ -274,18 +274,23 @@ type MemberChange struct {
 	Declined     bool   `json:"declined"`
 	// Files are the report's changed files of its cell, where the report
 	// ranks the cell, each with its diff and the input lines it comes
-	// from.
-	Files []FileChange `json:"files"`
+	// from, and Inputs how its cell's inputs file changed, as a
+	// CellChange's Inputs says.
+	Files  []FileChange `json:"files"`
+	Inputs string       `json:"inputs,omitempty"`
 }
 
 // A CellChange is the report's change of one cell: its case and its
 // test, its rank, as Kinds names the report's ranks, and its files that
-// changed.
+// changed. Inputs is how its inputs file changed, which is none of its
+// files, as a file's How says: added, changed or removed, or "" where it
+// didn't, or where a revision's registry format predates inputs files.
 type CellChange struct {
 	Case   string       `json:"case"`
 	Column string       `json:"column"`
 	Rank   string       `json:"rank"`
 	Files  []FileChange `json:"files"`
+	Inputs string       `json:"inputs,omitempty"`
 }
 
 // A FileChange is one file of a cell that changed, as the report gives
@@ -902,6 +907,7 @@ func memberChange(variant, test string, b, h side, cells map[[2]string]CellChang
 	if ranked {
 		mc.Kinds = append(mc.Kinds, cc.Rank)
 		mc.Files = append(mc.Files, cc.Files...)
+		mc.Inputs = cc.Inputs
 	}
 	if mc.Gap {
 		mc.Kinds = append(mc.Kinds, KindGap)

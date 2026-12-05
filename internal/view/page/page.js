@@ -139,6 +139,21 @@
     for (const g of C.columns) for (const to of g.tests) testOrder.set(to.name, to);
   }
   const goneInputs = new Map(C ? C.inputs.map(i => [i.archive, i]) : []);
+  // A hypercase of an input the head has, in which a variant only the
+  // base has changed, has more than one member: the head's and that one.
+  // It expands its variants, and so does its input. The level control
+  // opens variants wherever an input's open, an input only the base has
+  // included.
+  for (const [archive, gvs] of gone) {
+    if (!inputs.has(archive)) continue;
+    for (const t of X.tests) {
+      const hk = hkey(archive, t);
+      if (!gvs.some(gv => memberChanges.has(hk + '\u0000' + gv.case))) continue;
+      expands.get(hk).add('v');
+      inputAxes.get(archive).add('v');
+    }
+  }
+  if ([...inputAxes.keys(), ...goneInputs.keys()].some(k => expandable('v', k))) levelAxes.add('v');
   // onlyHead marks an input or a test only the head has.
   const onlyHead = () => `${fw('only in', 'add')} ${M.rev.commit ? nm(M.rev.name) : fw('working tree')}`;
   // Given a base, the inputs whose row group has more than one corpus:
@@ -919,6 +934,9 @@
       html += '</tr>';
     }
     html += '</thead><tbody>';
+    // The variants whose rows show, by case, those only the base has
+    // among them.
+    const shownCases = new Set(drows.map(x => x.kind === 'variant' ? x.input.variants[x.v].case : x.kind === 'gone' ? x.gone.case : null));
     drows.forEach((r, i) => {
       if (r.kind === 'group') { html += groupRow(r, dcols, cgroups); return; }
       html += `<tr class="r-${r.kind}${grid[i].some(c => c.subRow) ? ' total' : ''}">${rowHeader(r)}`;
@@ -927,10 +945,12 @@
         if (!sp) return;
         const c = grid[i][j];
         const { cls, body, title } = cellHTML(r, col, c, sp);
-        // The panel's case is outlined in its variant's row, or, where the
-        // input's variants are closed, in the input's.
-        const sel = S.sel && S.sel[2] === col.test && (c.kind === 'member' ? opens(c.m) && S.sel[1] === c.v.case
-          : c.kind === 'total' && r.kind === 'input' && S.sel[0] === r.input.archive && !openAxes(r.input.archive, col.test).v) ? ' sel' : '';
+        // The panel's case is outlined in the cell a click on which shows
+        // it, or, where the input's variants are closed or its variant's
+        // row doesn't show, in the input's.
+        const cs = selectsCase(r, c);
+        const sel = S.sel && r.input && S.sel[0] === r.input.archive && S.sel[2] === col.test && (cs !== null ? S.sel[1] === cs
+          : c.kind === 'total' && r.kind === 'input' && (!openAxes(r.input.archive, col.test).v || !shownCases.has(S.sel[1]))) ? ' sel' : '';
         const acts = !!clickAction(r, col, c, sp.cols);
         // A total's tint gives way to an unreached or absent cell's look.
         const sub = c.sub && !/^(u|abs)\b/.test(cls) ? ' sub' : '';
@@ -1001,7 +1021,8 @@
       const vo = axisShown('v', input.archive), po = axisShown('p', input.archive);
       // Each of the input's axes has a handle where it has more than one
       // member.
-      const handles = (expandable('v', input.archive) ? `<button class="ax${vo ? ' open' : ''}" data-act="vo" ${data('k', input.archive)} title="the input’s variants: the base, its hand-written variants and its perturbations">${vo ? '▾' : '▸'} ${plural(nv, 'variant')}${nd || nmiss || nu ? ` · ${noVariantN(nd, nmiss, nu)}` : ''}</button>` : '') +
+      const ng = C ? (gone.get(input.archive) || []).length : 0;
+      const handles = (expandable('v', input.archive) ? `<button class="ax${vo ? ' open' : ''}" data-act="vo" ${data('k', input.archive)} title="the input’s variants: the base, its hand-written variants and its perturbations${ng ? `, and those only ${esc(C.base.name)} has` : ''}">${vo ? '▾' : '▸'} ${plural(nv, 'variant')}${nd || nmiss || nu ? ` · ${noVariantN(nd, nmiss, nu)}` : ''}${ng ? ` · ${ng} only in ${esc(C.base.name)}` : ''}</button>` : '') +
         (expandable('p', input.archive) ? `<button class="ax${po ? ' open' : ''}" data-act="po" ${data('k', input.archive)} title="the paths from the input’s type to each type a group of tests consumes, at most ${np}; a group it has one path to shows none">${po ? '▾' : '▸'} ${plural(np, 'path')}</button>` : '');
       return `<th class="rh lvl0">${dot}<button class="name" ${data('pop', ['input', input.archive])} title="${esc(inputLabel(input))}">${esc(inputLabel(input))}</button>` +
         (io && io.new ? ' ' + onlyHead() : '') + (handles ? `<span class="axes">${handles}</span>` : '') + '</th>';
@@ -1263,14 +1284,18 @@
   }
   // changeDL is what a case's change says: since when, and what changed.
   const changeDL = mc => [{ html: `${fw('since')} ${nm(C.base.name)}` }, changeHTML(mc)];
+  // changedHTML is a change's changed files, with their diffs, or, where
+  // it has none, that none changed, or that its inputs file alone did,
+  // which the report lists as none of them.
+  const changedHTML = mc => mc.files.length ? `<h4>${fw('changed files')} ${count(mc.files.length, 'file')}</h4>` + mc.files.map(diffHTML).join('')
+    : `<p>${mc.inputs ? `${fw('only its inputs file')} ${fw(mc.inputs, HOW[mc.inputs] || 'chg', `${mc.inputs} since ${C.base.name}`)}` : fw('no file changed')}</p>`;
   // goneCaseHTML is the panel of a change whose case the head doesn't
   // have, or whose cell it doesn't: what changed, and the files' diffs.
   function goneCaseHTML(archive, caseName, test, mc) {
     const gin = goneInputs.get(archive), f = inputs.get(archive);
     const name = gin ? inputLabel(gin) : f ? inputLabel(f.input) : archive;
     return `<div class="casehead">${CLOSE}<h3>${nm(name)} · ${vlabel(mc)} × ${nm(test)}</h3>` +
-      `<p>${memberChange(mc)}</p>` + dl([changeDL(mc)]) + '</div>' +
-      (mc.files.length ? `<h4>${fw('changed files')} ${count(mc.files.length, 'file')}</h4>` + mc.files.map(diffHTML).join('') : `<p>${fw('no file changed')}</p>`);
+      `<p>${memberChange(mc)}</p>` + dl([changeDL(mc)]) + '</div>' + changedHTML(mc);
   }
   function caseHTML(archive, caseName, test) {
     if (test === '') return variantHTML(archive, caseName);
@@ -1312,12 +1337,14 @@
       ]) + '</div>';
     // A case that changed shows its files' diffs first, and its files
     // after, those that didn't change closed.
-    if (mc) html += mc.files.length ? `<h4>${fw('changed files')} ${count(mc.files.length, 'file')}</h4>` + mc.files.map(diffHTML).join('') : `<p>${fw('no file changed')}</p>`;
+    if (mc) html += changedHTML(mc);
     const out = row.prefix + 'out/' + test + '/';
     const via = row.prefix + 'via/' + test + '/';
     // A file that changed is marked as its change says: added, changed,
-    // or its ranges alone changed.
+    // or its ranges alone changed. The inputs file beside a cell that
+    // didn't run is one of its files.
     const changed = new Map(mc ? mc.files.map(x => [x.section, x.how]) : []);
+    if (mc && mc.inputs) changed.set(out + 'inputs', mc.inputs);
     const mark = s => changed.has(s) ? ' ' + fw(changed.get(s), HOW[changed.get(s)] || 'chg', `${changed.get(s)} since ${C.base.name}`) : '';
     const shut = s => !!mc && !changed.has(s);
     html += inputHTML(archive, v, row, !!mc);
@@ -1448,17 +1475,24 @@
   }
 
   // ---- what clicks do ----
+  // selectsCase returns the case whose panel a click on a member's cell
+  // shows, in row r, or null where it shows none: a member's that changed,
+  // wherever it is, or that the panel opens.
+  function selectsCase(r, c) {
+    if (c.kind === 'member') return opens(c.m) || c.change ? c.v.case : null;
+    if (c.kind === 'gmember') return c.case;
+    if (c.kind === 'gone') return c.m ? r.gone.case : null;
+    if (c.kind === 'lost' && r.v !== null) return r.input.variants[r.v].case;
+    return null;
+  }
   // clickAction returns what a click on a cell does, or null where it does
   // nothing; cols are the columns of the cell, more than one where it
   // merges cells of several tests. A cell it returns an action for takes
   // the keyboard's focus and shows a pointer.
   function clickAction(r, col, c, cols) {
     const select = cs => () => { S.sel = [r.input.archive, cs, col.test]; reveal = true; render(); };
-    // A member that changed opens its diff, wherever it is.
-    if (c.kind === 'member') return opens(c.m) || c.change ? select(c.v.case) : null;
-    if (c.kind === 'gmember') return select(c.case);
-    if (c.kind === 'gone') return c.m ? select(r.gone.case) : null;
-    if (c.kind === 'lost' && r.v !== null) return select(r.input.variants[r.v].case);
+    const cs = selectsCase(r, c);
+    if (cs !== null) return select(cs);
     if (c.kind === 'gtotal' || c.kind === 'lost') return () => openPop(['drill', r.input.archive, col.test], cellElement(r, col));
     if (c.kind !== 'total') return null;
     const archive = r.input.archive;
@@ -1629,7 +1663,9 @@
   // or a test only the base has included, where the matrix shows them.
   const inputRow = archive => layout.drows.find(x => (x.kind === 'input' || x.kind === 'goneinput') && x.input.archive === archive);
   const testCol = test => layout.dcols.find(x => x.test === test && x.tv === null);
-  if (act) {
+  // A link's click is on a hypercase's cell in its input's row, which
+  // align mode doesn't show, so there it clicks nothing.
+  if (act && S.mode !== 'align') {
     const [archive, test] = act.cell;
     // Given a base, a link's click on a hypercase of an input or a test
     // with no change opens its fold first.

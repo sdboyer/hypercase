@@ -28,7 +28,7 @@ func viewChanges(bs, hs *snapshot, bm, hm *view.Model, registered bool, links *l
 	}
 	var cells []view.CellChange
 	for _, c := range changes(bs, hs, props, links) {
-		cc := view.CellChange{Case: c.Case, Column: c.Column, Rank: c.Rank.String(), Files: []view.FileChange{}}
+		cc := view.CellChange{Case: c.Case, Column: c.Column, Rank: c.Rank.String(), Files: []view.FileChange{}, Inputs: c.Inputs}
 		for _, f := range c.Files {
 			cc.Files = append(cc.Files, viewFile(f, prefixes[c.Case], c.Column))
 		}

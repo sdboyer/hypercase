@@ -4,9 +4,11 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/sdboyer/hypercase/internal/gittest"
+	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/report"
 	"github.com/sdboyer/hypercase/internal/view"
 )
@@ -92,4 +94,95 @@ func memberAt(m *view.Model, archive, test, variant string) *view.MemberChange {
 		}
 	}
 	return nil
+}
+
+// TestViewInputsChange: with -base, a change records how its cell's
+// inputs file changed, which is none of its files: changed beside a cell
+// that didn't run, whose change it alone can be, or with a file, or
+// where it maps a file the cell lacks; added and removed with its cell;
+// and not at all where it is the same, or where a revision's registry
+// format predates inputs files.
+func TestViewInputsChange(t *testing.T) {
+	t.Parallel()
+	const head = "A case.\n-- in/sheet/A1 --\n1\n"
+	inputs := func(data string) string { return "-- out/calc/inputs --\n" + data }
+	accepted := func(stdout string) string {
+		return "-- out/calc/outcome --\naccepted\n-- out/calc/stdout.txt --\n" + stdout + "\n"
+	}
+	skipped := func(stdout string) string {
+		return "-- out/calc/outcome --\nskipped no formulas\n-- out/calc/stdout.txt --\n" + stdout + "\n"
+	}
+	for _, tt := range []struct {
+		name    string
+		formats [2]int
+		a, b    string
+		// want is the member's kinds, files and inputs, or "" for none.
+		want string
+	}{
+		{
+			name: "alone, beside a cell that didn't run",
+			a:    head + inputs("stdout.txt\n  in/sheet/A1\n") + skipped("1"),
+			b:    head + inputs("stdout.txt\n  in/sheet/A1:1-1\n") + skipped("1"),
+			want: "[ranges changed] [] changed",
+		},
+		{
+			name: "with a file, beside a cell that didn't run",
+			a:    head + inputs("stdout.txt\n  in/sheet/A1\n") + skipped("1"),
+			b:    head + inputs("stdout.txt\n  in/sheet/A1:1-1\n") + skipped("2"),
+			want: "[bytes changed] [stdout.txt changed] changed",
+		},
+		{
+			name: "mapping a file the cell lacks",
+			a:    head + inputs("stdout.txt\n  in/sheet/A1\n") + accepted("1"),
+			b:    head + inputs("stdout.txt\n  in/sheet/A1\nvalues.txt\n") + accepted("1"),
+			want: "[ranges changed] [] changed",
+		},
+		{
+			name: "the same, with a file",
+			a:    head + inputs("stdout.txt\n") + accepted("1"),
+			b:    head + inputs("stdout.txt\n") + accepted("2"),
+			want: "[bytes changed] [stdout.txt changed] ",
+		},
+		{
+			name: "added with its cell",
+			a:    head,
+			b:    head + inputs("stdout.txt\n") + accepted("1"),
+			want: "[appeared] [stdout.txt added] added",
+		},
+		{
+			name: "removed with its cell",
+			a:    head + inputs("stdout.txt\n") + accepted("1"),
+			b:    head,
+			want: "[disappeared] [stdout.txt removed] removed",
+		},
+		{
+			name:    "across the format that added inputs files",
+			formats: [2]int{7, registry.Format},
+			a:       head + accepted("1"),
+			b:       head + inputs("stdout.txt\n") + accepted("2"),
+			want:    "[bytes changed] [stdout.txt changed] ",
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			formats := tt.formats
+			if formats == [2]int{} {
+				formats = [2]int{registry.Format, registry.Format}
+			}
+			g := gittest.New(t)
+			c := revisions(t, g, rangesModule(formats[0], map[string]string{"x": tt.a}), rangesModule(formats[1], map[string]string{"x": tt.b}))
+			m := model(t, g, "", "-base", c[0], "-rev", c[1])
+			got := ""
+			if mc := memberAt(m, "testdata/sheet/x.txtar", "calc", "sheet/x"); mc != nil {
+				var files []string
+				for _, f := range mc.Files {
+					files = append(files, f.Path+" "+f.How)
+				}
+				got = fmt.Sprint(mc.Kinds, " [", strings.Join(files, ", "), "] ", mc.Inputs)
+			}
+			if got != tt.want {
+				t.Errorf("x × calc: %q, want %q", got, tt.want)
+			}
+		})
+	}
 }
