@@ -503,12 +503,23 @@ func TestNewMatrixHypercases(t *testing.T) {
 	}
 }
 
+// ranked returns the report's changes of a case's cells under tests, each
+// of one rank and with no files.
+func ranked(rank, c string, tests ...string) []CellChange {
+	var out []CellChange
+	for _, test := range tests {
+		out = append(out, CellChange{Case: c, Column: test, Rank: rank, Files: []FileChange{}})
+	}
+	return out
+}
+
 // TestCompare: a variant that appears, a perturbation that no longer
-// declines the base, a case where lifting now stops, whose known gap goes, an
-// outcome, an expectation, an inputs file and a file's bytes that change
-// are each a member change of their hypercase, and a hypercase with none
-// isn't listed; a hand-written variant only the base has is gone, and an
-// input and a test only the base has are named.
+// declines the base, a case where lifting now stops, whose known gap goes,
+// an outcome, an expectation and an inputs file that change are each a
+// member change of their hypercase, of the kinds the report ranks its cell
+// on, and those it doesn't, and a hypercase with none isn't listed; a
+// hand-written variant only the base has is gone, and an input and a test
+// only the base has are named, with their types.
 func TestCompare(t *testing.T) {
 	base, head := sheets(), sheets()
 	sheet := &head.Corpora[2]
@@ -526,8 +537,6 @@ func TestCompare(t *testing.T) {
 	loop := &sheet.Rows[3]
 	loop.Cells[2].Expected = []string{}
 	loop.Cells[2].Unmet = false
-	head.Archives[0].Sections[5].Data = "A1 =A1 \n"
-	head.Archives[1].Sections = append(head.Archives[1].Sections, Section{Name: "out/parse/inputs", Data: "1-2\n"})
 	// empty goes, and so does the grid corpus, with its tests.
 	sheet.Rows = sheet.Rows[:4]
 	head.Corpora = []Corpus{head.Corpora[0], *sheet}
@@ -540,16 +549,32 @@ func TestCompare(t *testing.T) {
 	// head, lifting stops at parse.
 	base.Corpora[2].Rows[0].Cells[1].Gap = Text{{Text: "resolve is slow on divide (#3)"}}
 	sheet.Rows[0].Cells[1] = Cell{Column: "resolve", Present: true, Outcome: "stopped parse", State: "stopped", Detail: "parse", Expected: []string{}}
+	all := []string{"parse", "resolve", "calc", "format", "evaluate"}
+	cells := slices.Concat(
+		ranked(KindOutcome, "sheet/divide", "resolve"),
+		ranked(KindAppeared, "sheet/divide/variant/wide", all...),
+		ranked(KindAppeared, "sheet/divide/transform/looped", all...),
+		ranked(KindDisappeared, "sheet/divide/variant/broken", all...),
+		ranked(KindDisappeared, "sheet/empty", all...),
+		ranked(KindDisappeared, "grid/wide", "gridparse", "count"),
+		ranked(KindRanges, "sheet/loop", "parse"),
+	)
 
-	ch := Compare(base, head)
-	if want := []string{wideA, emptyA}; !reflect.DeepEqual(ch.Inputs, want) {
-		t.Errorf("inputs only the base has %v, want %v", ch.Inputs, want)
+	ch := Compare(base, head, cells)
+	if want := []GoneInput{
+		{Corpus: "grid", Archive: wideA, Name: "wide", Type: "Grid", Variants: []GoneVariant{{Archive: wideA, Case: "grid/wide", Kind: Base}}},
+		{Corpus: "sheet", Archive: emptyA, Name: "empty", Type: "Sheet", Variants: []GoneVariant{{Archive: emptyA, Case: "sheet/empty", Kind: Base}, {Archive: emptyA, Case: "sheet/empty/transform/looped", Kind: TransformVariant, Name: "looped"}, {Archive: emptyA, Case: "sheet/empty/transform/renamed", Kind: TransformVariant, Name: "renamed"}, {Archive: emptyA, Case: "sheet/empty/transform/spill", Kind: TransformVariant, Name: "spill"}}},
+	}; !reflect.DeepEqual(ch.Inputs, want) {
+		t.Errorf("inputs only the base has\n got %+v\nwant %+v", ch.Inputs, want)
 	}
-	if want := []string{"count", "gridparse"}; !reflect.DeepEqual(ch.Tests, want) {
-		t.Errorf("tests only the base has %v, want %v", ch.Tests, want)
+	if want := []GoneTest{{Name: "count", Type: "raw:grid"}, {Name: "gridparse", Type: "Grid"}}; !reflect.DeepEqual(ch.Tests, want) {
+		t.Errorf("tests only the base has %+v, want %+v", ch.Tests, want)
 	}
 	if want := []GoneVariant{{Archive: divideA, Case: "sheet/divide/variant/broken", Kind: HandVariant, Name: "broken"}}; !reflect.DeepEqual(ch.Gone, want) {
 		t.Errorf("gone %+v, want %+v", ch.Gone, want)
+	}
+	if len(ch.Unplaced) != 0 {
+		t.Errorf("unplaced %+v, want every cell's change in a member", ch.Unplaced)
 	}
 	got := map[[2]string][]MemberChange{}
 	for _, h := range ch.Hypercases {
@@ -563,29 +588,31 @@ func TestCompare(t *testing.T) {
 		}
 		return nil
 	}
-	if m := member(divideA, "evaluate", "sheet/divide/variant/wide"); m == nil || m.From != StandNone || m.To != StandCase || m.ToOutcome != "accepted" {
-		t.Errorf("the new variant under evaluate: %+v, want none → case, accepted", m)
+	kinds := func(m *MemberChange, want ...string) bool { return m != nil && slices.Equal(m.Kinds, want) }
+	if m := member(divideA, "evaluate", "sheet/divide/variant/wide"); m == nil || m.From != StandNone || m.To != StandCase || m.ToOutcome != "accepted" || !kinds(m, KindAppeared) {
+		t.Errorf("the new variant under evaluate: %+v, want none → case, accepted, appeared", m)
 	}
-	if m := member(divideA, "evaluate", "sheet/divide/variant/broken"); m == nil || m.From != StandStopped || m.To != StandNone || m.Kind != HandVariant {
-		t.Errorf("the gone variant under evaluate: %+v, want stopped → none", m)
+	if m := member(divideA, "evaluate", "sheet/divide/variant/broken"); m == nil || m.From != StandStopped || m.To != StandNone || m.Kind != HandVariant || !kinds(m, KindDisappeared) {
+		t.Errorf("the gone variant under evaluate: %+v, want stopped → none, disappeared", m)
 	}
-	if m := member(divideA, "resolve", "sheet/divide/transform/looped"); m == nil || m.From != StandDeclined || m.To != StandStopped || m.FromOutcome != "" || m.ToOutcome != "stopped parse" {
-		t.Errorf("looped under resolve: %+v, want declined → stopped", m)
+	if m := member(divideA, "resolve", "sheet/divide/transform/looped"); m == nil || m.From != StandDeclined || m.To != StandStopped || m.FromOutcome != "" || m.ToOutcome != "stopped parse" || !kinds(m, KindAppeared) {
+		t.Errorf("looped under resolve: %+v, want declined → stopped, appeared", m)
 	}
-	if m := member(divideA, "format", "sheet/divide/transform/looped"); m == nil || m.From != StandDeclined || m.To != StandCase || len(m.Files) != 0 {
-		t.Errorf("looped under format: %+v, want declined → case, with no file compared", m)
+	if m := member(divideA, "resolve", "sheet/divide"); m == nil || m.From != StandCase || m.To != StandStopped || !m.Gap || plainText(m.FromGap) != "resolve is slow on divide (#3)" || plainText(m.ToGap) != "" ||
+		!kinds(m, KindOutcome, KindGap) || m.Mark != MarkFrozen {
+		t.Errorf("divide under resolve: %+v, want case → stopped, outcome changed and its known gap gone, frozen", m)
 	}
-	if m := member(divideA, "resolve", "sheet/divide"); m == nil || m.From != StandCase || m.To != StandStopped || !m.Gap || plainText(m.FromGap) != "resolve is slow on divide (#3)" || plainText(m.ToGap) != "" {
-		t.Errorf("divide under resolve: %+v, want case → stopped, its known gap gone", m)
+	if m := member(loopA, "calc", "sheet/loop"); m == nil || !m.Expected || !reflect.DeepEqual(m.FromExpected, []string{"circular"}) || len(m.ToExpected) != 0 || !kinds(m, KindExpected) || m.Mark != MarkMet {
+		t.Errorf("loop under calc: %+v, want its expectation changed from circular to nothing, met", m)
 	}
-	if m := member(loopA, "calc", "sheet/loop"); m == nil || !m.Expected || !reflect.DeepEqual(m.FromExpected, []string{"circular"}) || len(m.ToExpected) != 0 {
-		t.Errorf("loop under calc: %+v, want its expectation changed from circular to nothing", m)
+	if m := member(emptyA, "parse", "sheet/empty"); m == nil || m.From != StandCase || m.To != StandNone || !kinds(m, KindDisappeared) {
+		t.Errorf("empty under parse: %+v, want case → none, disappeared", m)
 	}
-	if m := member(emptyA, "parse", "sheet/empty"); m == nil || m.From != StandCase || m.To != StandNone {
-		t.Errorf("empty under parse: %+v, want case → none", m)
+	if m := member(loopA, "parse", "sheet/loop"); m == nil || m.FromOutcome != m.ToOutcome || !kinds(m, KindRanges) {
+		t.Errorf("loop under parse: %+v, want only its ranges changed", m)
 	}
-	if m := member(loopA, "parse", "sheet/loop"); m == nil || !m.Inputs || len(m.Files) != 0 || m.FromOutcome != m.ToOutcome {
-		t.Errorf("loop under parse: %+v, want only its inputs file changed", m)
+	if m := member(divideA, "parse", "sheet/divide/transform/looped"); m == nil || m.FromOutcome != "" || m.ToOutcome != "rejected P1" || !kinds(m, KindAppeared) {
+		t.Errorf("looped under parse: %+v, want declined → rejected P1, appeared", m)
 	}
 	if _, ok := got[[2]string{loopA, "format"}]; ok {
 		t.Errorf("loop × format is listed, though nothing in it changed: %+v", got[[2]string{loopA, "format"}])
@@ -594,23 +621,31 @@ func TestCompare(t *testing.T) {
 		t.Errorf("divide × import is listed, though sheet reaches import at neither revision")
 	}
 
-	// The head against the base it changed from, with the head's own
-	// looped variant: only its files and outcome move.
-	files := sheets()
-	files.Archives[0].Sections[5].Data = "A1 =A1 \n"
-	files.Corpora[2].Rows[2].Cells[0] = Cell{Column: "parse", Present: true, Outcome: "rejected P1", State: "rejected", Expected: []string{}}
-	ch = Compare(sheets(), files)
+	// A cell whose outcome and files moved takes the report's rank and
+	// files; one whose outcome text alone moved, which the report doesn't
+	// rank, is no change.
+	moved := sheets()
+	moved.Corpora[2].Rows[2].Cells[0] = Cell{Column: "parse", Present: true, Outcome: "rejected P1", State: "rejected", Expected: []string{}}
+	moved.Corpora[2].Rows[0].Cells[0].Outcome = "accepted again"
+	files := []FileChange{{Path: "formulas.txt", Section: "transform/looped/out/format/formulas.txt", How: "changed", Diff: []Line{{Kind: LineDel, Text: "- A1 =A1"}, {Kind: LineAdd, Text: "+ A1 =A1 "}}, Added: 1, Removed: 1, Ranges: []Line{}}}
+	ch = Compare(sheets(), moved, []CellChange{
+		{Case: "sheet/divide/transform/looped", Column: "format", Rank: KindBytes, Files: files},
+		{Case: "sheet/divide/transform/looped", Column: "parse", Rank: KindOutcome, Files: []FileChange{}},
+	})
 	got = map[[2]string][]MemberChange{}
 	for _, h := range ch.Hypercases {
 		got[[2]string{h.Archive, h.Test}] = h.Members
 	}
-	if m := member(divideA, "format", "sheet/divide/transform/looped"); m == nil || !reflect.DeepEqual(m.Files, []string{"transform/looped/out/format/formulas.txt"}) {
-		t.Errorf("looped under format: %+v, want its formulas.txt changed", m)
+	if m := member(divideA, "format", "sheet/divide/transform/looped"); m == nil || !reflect.DeepEqual(m.Files, files) || !kinds(m, KindBytes) {
+		t.Errorf("looped under format: %+v, want its formulas.txt changed, bytes changed", m)
 	}
-	if m := member(divideA, "parse", "sheet/divide/transform/looped"); m == nil || m.FromOutcome != "accepted" || m.ToOutcome != "rejected P1" || m.From != StandCase || m.To != StandCase {
-		t.Errorf("looped under parse: %+v, want accepted → rejected P1", m)
+	if m := member(divideA, "parse", "sheet/divide/transform/looped"); m == nil || m.FromOutcome != "accepted" || m.ToOutcome != "rejected P1" || m.From != StandCase || m.To != StandCase || !kinds(m, KindOutcome) {
+		t.Errorf("looped under parse: %+v, want accepted → rejected P1, outcome changed", m)
 	}
-	if same := Compare(base, base); len(same.Hypercases)+len(same.Gone)+len(same.Inputs)+len(same.Tests) != 0 {
+	if m := member(divideA, "parse", "sheet/divide"); m != nil {
+		t.Errorf("divide under parse: %+v, want no change where the report ranks none", m)
+	}
+	if same := Compare(base, base, nil); len(same.Hypercases)+len(same.Gone)+len(same.Inputs)+len(same.Tests)+len(same.NewInputs)+len(same.NewTests) != 0 {
 		t.Errorf("a revision compared with itself changes %+v", same)
 	}
 }
@@ -669,7 +704,7 @@ func TestNewMatrixVariantView(t *testing.T) {
 func TestCompareDeclinedReason(t *testing.T) {
 	head := sheets()
 	head.Archives[1].Sections[1].Data = "A1 already refers to itself\n"
-	ch := Compare(sheets(), head)
+	ch := Compare(sheets(), head, nil)
 	var got []MemberChange
 	for _, h := range ch.Hypercases {
 		if h.Archive == loopA && h.Test == "calc" {
@@ -722,7 +757,7 @@ func TestCompareGoneDeclined(t *testing.T) {
 	sheet := &head.Corpora[2]
 	sheet.Transforms = slices.DeleteFunc(sheet.Transforms, func(tr Transform) bool { return tr.Name == "renamed" })
 	head.Archives[0].Sections = slices.DeleteFunc(head.Archives[0].Sections, func(s Section) bool { return s.Name == "transform/renamed/declined" })
-	ch := Compare(sheets(), head)
+	ch := Compare(sheets(), head, nil)
 	var gone []GoneVariant
 	for _, g := range ch.Gone {
 		if g.Archive == divideA {
@@ -731,6 +766,68 @@ func TestCompareGoneDeclined(t *testing.T) {
 	}
 	if want := []GoneVariant{{Archive: divideA, Case: "sheet/divide/transform/renamed", Kind: TransformVariant, Name: "renamed"}}; !reflect.DeepEqual(gone, want) {
 		t.Errorf("divide's gone variants %+v, want %+v", gone, want)
+	}
+}
+
+// TestCompareDeclineAddedRemoved: a perturbation added where it declines
+// an input, or removed where it declined one, changed its standing in each
+// hypercase of the input, which no cell records; one removed is among its
+// input's variants with a change.
+func TestCompareDeclineAddedRemoved(t *testing.T) {
+	without := sheets()
+	sheet := &without.Corpora[2]
+	sheet.Transforms = slices.DeleteFunc(sheet.Transforms, func(tr Transform) bool { return tr.Name == "renamed" })
+	for i := range without.Archives {
+		without.Archives[i].Sections = slices.DeleteFunc(without.Archives[i].Sections, func(s Section) bool { return s.Name == "transform/renamed/declined" })
+	}
+	const renamed = "sheet/divide/transform/renamed"
+	for _, tc := range []struct {
+		base, head *Model
+		from, to   string
+	}{
+		{without, sheets(), StandNone, StandDeclined},
+		{sheets(), without, StandDeclined, StandNone},
+	} {
+		ch := Compare(tc.base, tc.head, nil)
+		for _, test := range []string{"parse", "calc", "evaluate"} {
+			if m := memberOf(ch, divideA, test, renamed); m == nil || m.From != tc.from || m.To != tc.to || !slices.Equal(m.Kinds, []string{KindStanding}) {
+				t.Errorf("%s → %s: renamed under %s %+v, want %s", tc.from, tc.to, test, m, KindStanding)
+			}
+		}
+		if tc.to != StandNone {
+			continue
+		}
+		for _, g := range ch.Rows {
+			for _, in := range g.Inputs {
+				if in.Archive == divideA && !slices.Contains(in.Variants, renamed) {
+					t.Errorf("divide's variants with a change %v, want its gone renamed among them", in.Variants)
+				}
+			}
+		}
+	}
+}
+
+// TestCompareGoneUnchanged: a variant only the base has that changed in no
+// hypercase, a perturbation that declined its input in hypercases the head
+// doesn't have, counts among its input's variants with no change.
+func TestCompareGoneUnchanged(t *testing.T) {
+	head := sheets()
+	sheet := &head.Corpora[2]
+	sheet.Columns = []string{} // sheet reaches no test at the head
+	sheet.Transforms = slices.DeleteFunc(sheet.Transforms, func(tr Transform) bool { return tr.Name == "renamed" })
+	head.Archives[0].Sections = slices.DeleteFunc(head.Archives[0].Sections, func(s Section) bool { return s.Name == "transform/renamed/declined" })
+	ch := Compare(sheets(), head, nil)
+	renamed := GoneVariant{Archive: divideA, Case: "sheet/divide/transform/renamed", Kind: TransformVariant, Name: "renamed"}
+	if !slices.Contains(ch.Gone, renamed) {
+		t.Fatalf("gone %+v, want divide's renamed", ch.Gone)
+	}
+	for _, g := range ch.Rows {
+		for _, in := range g.Inputs {
+			// spill, missing at both, and renamed, gone, changed nowhere.
+			if in.Archive == divideA && (slices.Contains(in.Variants, renamed.Case) || in.Unchanged != 2) {
+				t.Errorf("divide's variants with a change %v and %d with none, want renamed and spill among the second", in.Variants, in.Unchanged)
+			}
+		}
 	}
 }
 
@@ -743,7 +840,7 @@ func TestCompareGoneNoVariant(t *testing.T) {
 		base.Format, base.Packages[0].Format = format, format
 		head := sheets()
 		head.Corpora[2].Transforms = slices.DeleteFunc(head.Corpora[2].Transforms, func(tr Transform) bool { return tr.Name == "spill" })
-		ch := Compare(base, head)
+		ch := Compare(base, head, nil)
 		if !slices.Contains(ch.Gone, GoneVariant{Archive: divideA, Case: "sheet/divide/transform/spill", Kind: TransformVariant, Name: "spill"}) {
 			t.Errorf("base at format %d: gone %+v, want divide's spill, which made no variant there", format, ch.Gone)
 		}
@@ -896,7 +993,7 @@ func TestCompareDeclinedBytes(t *testing.T) {
 		return m
 	}
 	var got []MemberChange
-	for _, h := range Compare(model("starts with \xff\xfe\n"), model("starts with \xfe\n")).Hypercases {
+	for _, h := range Compare(model("starts with \xff\xfe\n"), model("starts with \xfe\n"), nil).Hypercases {
 		if h.Archive == divideA && h.Test == "calc" {
 			got = h.Members
 		}
@@ -916,7 +1013,7 @@ func TestCompareNowDeclined(t *testing.T) {
 	}})
 	base.Archives[1].Sections = base.Archives[1].Sections[:1]
 	var got *MemberChange
-	for _, h := range Compare(base, sheets()).Hypercases {
+	for _, h := range Compare(base, sheets(), nil).Hypercases {
 		for _, m := range h.Members {
 			if h.Archive == loopA && h.Test == "calc" && m.Case == "sheet/loop/transform/looped" {
 				got = &m
@@ -936,7 +1033,7 @@ func TestCompareGaps(t *testing.T) {
 	head.Corpora[2].Rows[2].Cells[1].Gap = Text{{Text: "resolve misses the cycle ("}, {Text: "#10", URL: "https://example.com/sheets/issues/10"}, {Text: ")"}}
 	head.Corpora[1].Rows[0].Cells[2].Gap = Text{{Text: "evaluate should run on wide (#5)"}}
 	got := map[string]MemberChange{}
-	for _, h := range Compare(sheets(), head).Hypercases {
+	for _, h := range Compare(sheets(), head, nil).Hypercases {
 		for _, m := range h.Members {
 			got[m.Case+" "+h.Test] = m
 		}
@@ -954,7 +1051,7 @@ func TestCompareGaps(t *testing.T) {
 	}
 	head = sheets()
 	head.Corpora[2].Rows[2].Cells[1].Gap = Text{{Text: "resolve misses the cycle ("}, {Text: "#9", URL: "https://example.com/sheets/issues/9"}, {Text: ")"}}
-	if ch := Compare(sheets(), head); len(ch.Hypercases) != 0 {
+	if ch := Compare(sheets(), head, nil); len(ch.Hypercases) != 0 {
 		t.Errorf("a gaps line whose links alone changed: %+v, want no change", ch.Hypercases)
 	}
 }
@@ -965,10 +1062,10 @@ func TestCompareGaps(t *testing.T) {
 func TestCompareDeclinedFormat(t *testing.T) {
 	base := sheets()
 	base.Format, base.Packages[0].Format = 9, 9
-	if ch := Compare(base, sheets()); len(ch.Hypercases)+len(ch.Gone) != 0 {
+	if ch := Compare(base, sheets(), nil); len(ch.Hypercases)+len(ch.Gone) != 0 {
 		t.Errorf("format 9 to 10, with no other change, changes %+v, want none", ch)
 	}
-	if ch := Compare(sheets(), base); len(ch.Hypercases)+len(ch.Gone) != 0 {
+	if ch := Compare(sheets(), base, nil); len(ch.Hypercases)+len(ch.Gone) != 0 {
 		t.Errorf("format 10 to 9, with no other change, changes %+v, want none", ch)
 	}
 }
@@ -985,7 +1082,7 @@ func TestComparePartialFormat(t *testing.T) {
 	}
 	head := sheets()
 	head.Packages = []Package{{Dir: "cli", Format: 10}, {Dir: "sheets", Format: 10}}
-	if ch := Compare(base, head); len(ch.Hypercases)+len(ch.Gone) != 0 {
+	if ch := Compare(base, head, nil); len(ch.Hypercases)+len(ch.Gone) != 0 {
 		t.Errorf("the owner's upgrade to format 10 changes %+v, want none", ch.Hypercases)
 	}
 }
@@ -998,7 +1095,7 @@ func TestCompareMissingDeclined(t *testing.T) {
 	for i := range base.Archives {
 		base.Archives[i].Sections = slices.DeleteFunc(base.Archives[i].Sections, func(s Section) bool { return strings.HasSuffix(s.Name, "/declined") })
 	}
-	ch := Compare(base, sheets())
+	ch := Compare(base, sheets(), nil)
 	found := false
 	for _, h := range ch.Hypercases {
 		for _, m := range h.Members {
@@ -1055,57 +1152,6 @@ func TestNewMatrixNoProbeSkipped(t *testing.T) {
 	}
 	if h := hypercase(t, NewMatrix(model), divideA, "calc"); h.Members[0].Standing != StandNA || h.NA != 1 {
 		t.Errorf("divide × calc, its base skipped under a suite whose registry records no probe: %+v, want n/a", h)
-	}
-}
-
-// TestCompareNotRunInputs: an inputs file the loader drops beside a cell
-// that didn't run is compared by its bytes, with the inputs file of the
-// cell at the other revision, whichever revision didn't run it, and isn't
-// one of the member's changed files.
-func TestCompareNotRunInputs(t *testing.T) {
-	ran := sheets()
-	ran.Archives[0].Sections = append(ran.Archives[0].Sections, Section{Name: "out/resolve/inputs", Data: "A1 1-1\n"})
-	for _, data := range []string{"A1 1-1\n", "A1 1-2\n"} {
-		notRun := sheets()
-		for i, c := range notRun.Corpora[2].Rows[0].Cells {
-			if c.Column == "resolve" {
-				notRun.Corpora[2].Rows[0].Cells[i] = Cell{Column: "resolve", Present: true, Outcome: "stopped parse", State: "stopped", Detail: "parse", Codes: []string{}, Expected: []string{}, Files: []string{"inputs"}, Product: []string{}}
-			}
-		}
-		notRun.Archives[0].Sections = append(notRun.Archives[0].Sections, Section{Name: "out/resolve/inputs", Data: data, Dropped: true})
-		for _, pair := range [][2]*Model{{ran, notRun}, {notRun, ran}} {
-			var got *MemberChange
-			for _, h := range Compare(pair[0], pair[1]).Hypercases {
-				for _, m := range h.Members {
-					if h.Archive == divideA && h.Test == "resolve" && m.Case == "sheet/divide" {
-						got = &m
-					}
-				}
-			}
-			if got == nil || got.Inputs != (data != "A1 1-1\n") || slices.ContainsFunc(got.Files, func(f string) bool { return strings.HasSuffix(f, "/inputs") }) {
-				t.Errorf("a dropped inputs file %q, base not run %v: %+v, want its inputs file changed only where its bytes did, and among no changed files", data, pair[0] == notRun, got)
-			}
-		}
-	}
-}
-
-// TestCompareInputsBase64: an inputs file whose bytes aren't UTF-8, which
-// the model holds as their base64, isn't the same as one whose text reads
-// as that base64.
-func TestCompareInputsBase64(t *testing.T) {
-	base, head := sheets(), sheets()
-	base.Archives[0].Sections = append(base.Archives[0].Sections, Section{Name: "out/calc/inputs", Data: "AAEC"})
-	head.Archives[0].Sections = append(head.Archives[0].Sections, Section{Name: "out/calc/inputs", Data: "AAEC", Base64: true})
-	var got *MemberChange
-	for _, h := range Compare(base, head).Hypercases {
-		for _, m := range h.Members {
-			if h.Archive == divideA && h.Test == "calc" && m.Case == "sheet/divide" {
-				got = &m
-			}
-		}
-	}
-	if got == nil || !got.Inputs {
-		t.Errorf("divide × calc's inputs file, text at the base and bytes at the head: %+v, want its inputs file changed", got)
 	}
 }
 
@@ -1320,14 +1366,14 @@ func TestNewMatrixConflictTypeless(t *testing.T) {
 }
 
 // TestCompareGoneTests: the tests only the base has are by name, whatever
-// their order in its matrix.
+// their order in its matrix, each with the type it consumes there.
 func TestCompareGoneTests(t *testing.T) {
 	head := sheets()
 	head.Columns = slices.DeleteFunc(head.Columns, func(c Column) bool { return c.Name == "gridparse" || c.Name == "evaluate" })
 	for i := range head.Corpora {
 		head.Corpora[i].Columns = slices.DeleteFunc(head.Corpora[i].Columns, func(c string) bool { return c == "gridparse" || c == "evaluate" })
 	}
-	if got, want := Compare(sheets(), head).Tests, []string{"evaluate", "gridparse"}; !reflect.DeepEqual(got, want) {
+	if got, want := Compare(sheets(), head, nil).Tests, []GoneTest{{Name: "evaluate", Type: "Graph"}, {Name: "gridparse", Type: "Grid"}}; !reflect.DeepEqual(got, want) {
 		t.Errorf("tests only the base has %v, want %v", got, want)
 	}
 }

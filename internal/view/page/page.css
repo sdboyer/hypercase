@@ -179,7 +179,7 @@ table.hx td.c { min-width: 76px; font-variant-numeric: tabular-nums; vertical-al
 table.hx td.act { cursor: pointer; position: relative; }
 table.hx td.act::after { content: ""; position: absolute; top: 0; right: 0; border-style: solid; border-width: 0 6px 6px 0; border-color: transparent var(--act) transparent transparent; }
 table.hx td.act:hover { box-shadow: inset 0 0 0 1px var(--act); }
-table.hx td.c .dot, #legend .dot, .drill .dot, .casehead .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+table.hx td.c .dot, table.hx th .dot, header .dot, #legend .dot, .drill .dot, .casehead .dot, #detail .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
 .m-met .dot, .dot.m-met { background: var(--met); }
 .m-frozen .dot, .dot.m-frozen { background: var(--frozen); }
 .m-unmet .dot, .dot.m-unmet { background: var(--unmet); }
@@ -201,6 +201,24 @@ table.hx td.dim > .cb { opacity: .4; }
 table.hx td.sel, table.hx td[tabindex]:focus-visible { outline: 2px solid var(--hl); outline-offset: -2px; }
 table.hx td.flash { outline: 3px solid var(--flash); outline-offset: -3px; }
 table.hx th.gone { color: var(--muted); }
+/* A change's kinds are glyphs, chips of the framework's own. */
+.fw.kg { font-family: var(--mono); font-size: 11px; letter-spacing: 0; text-transform: none; margin-right: 2px; padding: 0 3px; }
+.fw.kg.k-outcome { font-weight: 700; }
+.fw.add { background: var(--accepted); color: var(--accepted-fg); }
+.was { opacity: .6; }
+/* A fold shows nothing: the inputs or tests with no change, until its handle opens them. */
+table.hx td.fold, table.hx th.fold, table.hx td.reach.fold { background: var(--panel); }
+table.hx th.cgroup.fold { vertical-align: middle; }
+
+/* A changed file's diff, its reverse map's and its input lines, as the report shows them */
+pre.diff { background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 4px 0; margin: 4px 0; overflow: auto; max-height: 420px; }
+pre.diff span { display: block; padding: 0 8px; white-space: pre; }
+pre.diff .d-add { background: var(--accepted); color: var(--accepted-fg); }
+pre.diff .d-del { background: var(--panicked); color: var(--panicked-fg); }
+pre.diff .d-skip, pre.diff .d-unaligned { color: var(--muted); }
+.note { color: var(--muted); margin: 4px 0; }
+#detail .excerpt { margin: 6px 0 10px; }
+#detail details.fdiff { margin-bottom: 10px; }
 
 /* Legend */
 #legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 10px 0 0; align-items: center; }

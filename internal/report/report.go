@@ -114,8 +114,11 @@ const (
 	RangesChanged              // its inputs file alone differs, under the same outcome
 )
 
+// rankNames are the ranks' names, by rank, one for each.
+var rankNames = [...]string{"outcome changed", "appeared", "disappeared", "bytes changed", "ranges changed"}
+
 func (r Rank) String() string {
-	return [...]string{"outcome changed", "appeared", "disappeared", "bytes changed", "ranges changed"}[r]
+	return rankNames[r]
 }
 
 // A Change is one cell's change.
@@ -131,6 +134,11 @@ type Change struct {
 	// or whose reverse maps alone changed, by path, then, for a bytes
 	// lift's cell, its product's, by path. Its inputs file is none of them.
 	Files []FileChange
+	// Inputs is how its inputs file changed, as a file's How says: added,
+	// changed or removed, or "" where it didn't, or where a revision's
+	// registry format predates inputs files. Of a bytes lift's cell whose
+	// product the report leaves out, its product's maps aren't compared.
+	Inputs string
 	// Properties are what the case states, at B, or at A for a cell that
 	// disappeared.
 	Properties []Property
@@ -144,8 +152,12 @@ type Change struct {
 // path from the case's via/, as via/<lift>/<path>: its bytes, with a line
 // diff from A to B, or its reverse map alone.
 type FileChange struct {
-	Path string
-	How  string // added, changed or removed, or RangesOnly
+	// Path is the file's path in its cell's out/ directory, or, for a
+	// file of the cell's product, Product, its path under via/, which
+	// starts with via/ and the cell's test.
+	Path    string
+	Product bool
+	How     string // added, changed or removed, or RangesOnly
 	// Diff is the line diff, and Added and Removed count its lines only at
 	// B and only at A. Unaligned records that the diff left out a stretch
 	// it can't align, so Added and Removed don't count the file's change.
@@ -226,7 +238,7 @@ func Build(opts Options) (*Report, error) {
 	}
 	var snaps [2]*snapshot
 	for i := range revs {
-		if snaps[i], err = load(command, revs[i], trees[i], root, regs[i]); err != nil {
+		if snaps[i], err = load(command, true, revs[i], trees[i], root, regs[i]); err != nil {
 			return nil, err
 		}
 	}
@@ -365,12 +377,22 @@ func changes(a, b *snapshot, props map[string]string, links *linker) []Change {
 		leftOut := a.leftOut[k] || b.leftOut[k]
 		ch.Files = fileChanges([2]*snapshot{a, b}, k, !leftOut)
 		onceDiffs(ch.Files)
-		if ch.Rank == BytesChanged && !slices.ContainsFunc(ch.Files, func(f FileChange) bool { return f.How != RangesOnly }) {
+		if a.ranges && b.ranges {
 			var product string
 			if leftOut {
 				product = archive.Via + "/" + k.column + "/"
 			}
-			if !a.ranges || !b.ranges || inputsEqual(ca.inputs, cb.inputs, product) {
+			var ia, ib *inputsAt
+			if ca != nil {
+				ia = ca.inputs
+			}
+			if cb != nil {
+				ib = cb.inputs
+			}
+			ch.Inputs = inputsChange(ia, ib, product)
+		}
+		if ch.Rank == BytesChanged && !slices.ContainsFunc(ch.Files, func(f FileChange) bool { return f.How != RangesOnly }) {
+			if ch.Inputs == "" {
 				continue
 			}
 			ch.Rank = RangesChanged
@@ -385,14 +407,22 @@ func changes(a, b *snapshot, props map[string]string, links *linker) []Change {
 	return out
 }
 
-// inputsEqual reports whether two revisions' inputs files of a cell are
-// the same: both absent, or both present with the same bytes, less the
-// maps of the files under product, where product isn't "".
-func inputsEqual(a, b *inputsAt, product string) bool {
-	if a == nil || b == nil {
-		return a == b
+// inputsChange returns how a cell's inputs file changed from a to b, as
+// a file's How says, or "" where it didn't: where both are absent, or
+// both present with the same bytes, less the maps of the files under
+// product, where product isn't "".
+func inputsChange(a, b *inputsAt, product string) string {
+	switch {
+	case a == nil && b == nil:
+		return ""
+	case a == nil:
+		return "added"
+	case b == nil:
+		return "removed"
+	case bytes.Equal(a.less(product), b.less(product)):
+		return ""
 	}
-	return bytes.Equal(a.less(product), b.less(product))
+	return "changed"
 }
 
 // fileChanges returns a cell's files, other than its outcome and its inputs
@@ -433,7 +463,7 @@ func changedFiles(snaps [2]*snapshot, cells [2]*cellAt, k cellKey, set [2]map[st
 	for _, p := range slices.Sorted(maps.Keys(paths)) {
 		da, inA := fa[p]
 		db, inB := fb[p]
-		fc := FileChange{Path: prefix + p}
+		fc := FileChange{Path: prefix + p, Product: prefix != ""}
 		if inA && inB {
 			fc.Ranges = rangeChanges(ca.mapOf(fc.Path), cb.mapOf(fc.Path))
 		}

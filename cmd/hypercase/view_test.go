@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -123,19 +124,29 @@ func TestViewWorkingTree(t *testing.T) {
 
 // TestViewBase: with -base, the model holds what changed in each
 // hypercase since that revision, naming it: an input only the working tree
-// has gives its hypercase a case that appears. Without -base, the model
+// has gives its hypercase a case that appears, and is its row group's one
+// changed input, first. Without -base, the model
 // holds no changes, and the page's title names one revision.
 func TestViewBase(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
 	commit := g.Commit("the toy")
-	g.Write(map[string]string{"step11/testdata/sheet/fresh.txtar": "Not committed.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\naccepted\n"})
-	if m := model(t, g, "step11"); m.Changes != nil {
-		t.Errorf("without -base, the model holds changes: %+v", m.Changes)
+	g.Write(map[string]string{"step11/testdata/sheet/fresh.txtar": "Not committed.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\naccepted\n-- via/nolift/sheet/A1 --\n1\n"})
+	// The view compares the revisions only with -base, and its problems
+	// say so only then.
+	const compares = ", and doesn't compare its cell's product."
+	said := func(m *view.Model) bool {
+		return slices.ContainsFunc(m.Problems, func(p view.Problem) bool { return strings.HasSuffix(p.Msg, compares) })
+	}
+	if m := model(t, g, "step11"); m.Changes != nil || said(m) {
+		t.Errorf("without -base, the model has changes %+v, or a problem ends %q: %q", m.Changes, compares, m.Problems)
 	}
 	m := model(t, g, "step11", "-base", "HEAD")
 	if m.Changes == nil {
 		t.Fatal("with -base, the model holds no changes")
+	}
+	if !said(m) {
+		t.Errorf("with -base, no problem ends %q: %q", compares, m.Problems)
 	}
 	if want := (view.Rev{Name: "HEAD", Commit: commit}); m.Changes.Base != want {
 		t.Errorf("the changes' base is %+v, want %+v", m.Changes.Base, want)
@@ -151,11 +162,58 @@ func TestViewBase(t *testing.T) {
 			}
 		}
 	}
-	if found == nil || found.From != view.StandNone || found.To != view.StandCase || found.ToOutcome != "accepted" {
+	if found == nil || found.From != view.StandNone || found.To != view.StandCase || found.ToOutcome != "accepted" || !slices.Equal(found.Kinds, []string{view.KindAppeared}) {
 		t.Errorf("fresh × calc's change is %+v, want sheet/fresh appearing as an accepted case", found)
+	}
+	if want := []string{"step11/testdata/sheet/fresh.txtar"}; !slices.Equal(m.Changes.NewInputs, want) {
+		t.Errorf("the inputs only the working tree has %v, want %v", m.Changes.NewInputs, want)
+	}
+	if in := m.Changes.Rows[0].Inputs; len(in) == 0 || in[0].Archive != "step11/testdata/sheet/fresh.txtar" || m.Changes.Rows[0].Changed != 1 {
+		t.Errorf("the first row group %+v, want fresh, alone changed, first", m.Changes.Rows[0])
 	}
 	if page := ok(t, g, "step11", "view", "-base", "HEAD"); !strings.Contains(page, "<title>hypercase view: HEAD to the working tree</title>") {
 		t.Errorf("the page's title doesn't name both revisions:\n%.400s", page)
+	}
+}
+
+// TestViewOutputUnderVia: an output of a case's cell that sits in a
+// directory named via/ in its test's out/ directory is the cell's output,
+// not a file of a product, so its change's section is in out/, whatever
+// its path: under via/ and the test's name too, as a product's is. A file
+// of a lift's product is in via/.
+func TestViewOutputUnderVia(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	const fresh, prices = "step11/testdata/sheet/fresh.txtar", "step11/testdata/csv/prices.txtar"
+	arc := func(v string) string {
+		return "A fresh sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\naccepted\n-- out/calc/via/notes.txt --\n" + v + "\n-- out/calc/via/calc/x --\n" + v + "\n"
+	}
+	g.Write(map[string]string{fresh: arc("a")})
+	g.Commit("fresh")
+	data, err := os.ReadFile(filepath.Join(toyDir, filepath.FromSlash(prices)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.Write(map[string]string{fresh: arc("b"), prices: strings.Replace(string(data), "-- via/import/sheet/A1 --\n4\n", "-- via/import/sheet/A1 --\n5\n", 1)})
+	m := model(t, g, "step11", "-base", "HEAD")
+	sections := func(archive, test, c string) map[string]string {
+		got := map[string]string{}
+		for _, h := range m.Changes.Hypercases {
+			for _, mc := range h.Members {
+				if h.Archive == archive && h.Test == test && mc.Case == c {
+					for _, f := range mc.Files {
+						got[f.Path] = f.Section
+					}
+				}
+			}
+		}
+		return got
+	}
+	if got, want := sections(fresh, "calc", "sheet/fresh"), map[string]string{"via/notes.txt": "out/calc/via/notes.txt", "via/calc/x": "out/calc/via/calc/x"}; !maps.Equal(got, want) {
+		t.Errorf("fresh × calc's changed files, by path, have sections %v, want %v", got, want)
+	}
+	if got, want := sections(prices, "import", "csv/prices"), map[string]string{"via/import/sheet/A1": "via/import/sheet/A1"}; !maps.Equal(got, want) {
+		t.Errorf("prices × import's changed files, by path, have sections %v, want %v", got, want)
 	}
 }
 
@@ -185,8 +243,8 @@ func TestViewRoot(t *testing.T) {
 func TestViewUsage(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
-	const usage = "usage: hypercase view [-root dir] [-rev rev] [-base rev] [-json]"
-	fails(t, g, "step11", 2, []string{"view", "HEAD"}, "hypercase view takes no arguments, and was given 1; name a revision with -rev.", usage)
+	const usage = "usage: hypercase view [-root dir] [-base rev] [-rev rev] [-json]"
+	fails(t, g, "step11", 2, []string{"view", "HEAD"}, "hypercase view takes no arguments, and was given 1; name the revision to compare with -base, or the one to show with -rev.", usage)
 	fails(t, g, "step11", 2, []string{"view", "-nope"}, "flag provided but not defined: -nope", usage)
 	fails(t, g, "step11", 1, []string{"view", "-rev", "nope"}, "hypercase view: nope names no commit in this repository\n")
 	fails(t, g, "step11", 1, []string{"view", "-rev", "--all"}, "hypercase view: --all names no commit in this repository\n")
