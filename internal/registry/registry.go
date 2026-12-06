@@ -852,7 +852,7 @@ func twinKeysIn(dec *json.Decoder, path string) error {
 					if path != "" {
 						where = " at " + path
 					}
-					return fmt.Errorf("it has the keys %q and %q in one object%s, and decoding takes only the last", seen, k, where)
+					return fmt.Errorf("it has the keys %q and %q in one object%s, which decoding doesn't tell apart", seen, k, where)
 				}
 			}
 			keys = append(keys, k)
@@ -883,12 +883,12 @@ func twinKeysIn(dec *json.Decoder, path string) error {
 // key a later format renamed is read by its new name, matched without
 // regard to case, as decoding matches keys. A decoding error of a registry
 // it renamed a key of is text, which says which keys it renamed, since the
-// error's paths and offsets are of the renamed registry. It is refused as
-// no registry if it holds a key a later format added, or a key by the name
-// a later format gave it, or if an object has two keys that match, exactly
-// or but for case: decoding would take the last of them, and so would the
-// checks of what a later format added or renamed, which would miss what
-// the others have.
+// error's paths and offsets are of the renamed registry. One of a format
+// before Format is refused as no registry if it holds a key a later format
+// added, or a key by the name a later format gave it, or if an object has
+// two keys that match, exactly or but for case, which decoding doesn't
+// tell apart: what it reads of them turns on their order, and the checks
+// of what a later format added or renamed read only the last.
 // It refuses what Parse would refuse of a registry of its format: each of
 // Parse's checks that holds of the format applies, and Parse's checks of
 // what a later format added don't. A format older than Oldest or newer
@@ -911,8 +911,11 @@ func ParseAny(data []byte) (*Registry, error) {
 			return nil, fmt.Errorf("it is not a registry: %w", err)
 		}
 	}
+	// A value of the wrong type is decode's to report, against Registry,
+	// whose types are as strict as presence's wherever presence has one.
 	var p presence
-	if err := json.Unmarshal(data, &p); err != nil {
+	var te *json.UnmarshalTypeError
+	if err := json.Unmarshal(data, &p); err != nil && !errors.As(err, &te) {
 		return nil, fmt.Errorf("it is not a registry: %w", err)
 	}
 	for _, a := range added {
@@ -1018,6 +1021,22 @@ func Peek(data []byte) (Head, error) {
 		return Head{}, errors.New("it is not a registry: it names no corpus root")
 	}
 	return Head{Format: h.Format, CorpusRoot: *h.CorpusRoot, RootPackage: h.RootPackage, UpdateVar: h.UpdateVar}, nil
+}
+
+// PeekAny reads a registry's head as Peek does, as a tool reads the
+// registries that other revisions committed. One of a format from Oldest
+// to the one before Format with an object that has two keys that match,
+// exactly or but for case, is refused as ParseAny refuses it, whichever
+// corpus root it names, since which root it names may turn on their order.
+func PeekAny(data []byte) (Head, error) {
+	h, err := Peek(data)
+	if err != nil || h.Format < Oldest || h.Format >= Format {
+		return h, err
+	}
+	if err := twinKeys(data); err != nil {
+		return Head{}, fmt.Errorf("it is not a registry: %w", err)
+	}
+	return h, nil
 }
 
 // A Found is a registry file under a module root.

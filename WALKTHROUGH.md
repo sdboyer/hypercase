@@ -3024,8 +3024,9 @@ the same outcome.
   none, each check once, and from format 10 each suite's `probe`, which
   the registry records for each suite. So is a registry of an older
   format with an object that has two keys that match, exactly or but for
-  case: decoding takes only the last, and would miss what the others
-  have.
+  case, whichever corpus root it names: decoding doesn't tell the two
+  apart, so what it reads of them, the corpus root included, turns on
+  their order.
 - Registry formats before 11 name a perturbation a transform: a corpus
   type's `transforms` in the registry, and `transform/<name>/` in the
   archives. The report reads a revision of such a format by today's names,

@@ -107,8 +107,10 @@ func TestNestedModule(t *testing.T) {
 // older one saying no hypercase's report reads it. It reads both
 // revisions' registries before anything else, so an archive it can't read
 // never hides the refusal. A registry of another corpus root is left
-// unread, whatever its format. A registry that is none, or that its
-// format's update couldn't have written, is refused by name.
+// unread, whatever its format, but one of an older format with twin keys,
+// which is refused whichever root it names, as is one the report finds the
+// corpus root by. A registry that is none, or that its format's update
+// couldn't have written, is refused by name.
 func TestFormats(t *testing.T) {
 	t.Parallel()
 	arch := map[string]string{"x": "A case about sheets#4.\n-- out/calc/outcome --\naccepted\n"}
@@ -168,6 +170,25 @@ func TestFormats(t *testing.T) {
 	g = gittest.New(t)
 	c = revisions(t, g, module(nil), withRegistry(module(arch), string(stale.Marshal())))
 	fails(t, g, "", 1, []string{"report", c[0], c[1]}, "testdata/hypercase.json at "+c[1]+" can't be read: the suite calc runs over testdata/sheet/, and has paths from none,")
+
+	// A registry of an older format with twin keys is refused whichever
+	// corpus root it names, since which root that is turns on their order:
+	// the last of these names another root, and the first the report's.
+	twin := func(first, last string) string {
+		return fmt.Sprintf(`{"format": %d, "corpusRoot": %q, "CorpusRoot": %q}`+"\n", registry.Format-1, first, last)
+	}
+	g = gittest.New(t)
+	c = revisions(t, g, module(arch), sibling(module(arch), twin(".", "sib")))
+	fails(t, g, "", 1, []string{"report", c[0], c[1]},
+		"hypercase report: sib/testdata/hypercase.json at "+c[1]+` can't be read: it is not a registry: it has the keys "corpusRoot" and "CorpusRoot" in one object, which decoding doesn't tell apart`)
+	// So is the registry the report finds the corpus root by, in a
+	// directory it finds no other registry in.
+	g = gittest.New(t)
+	b := module(arch)
+	b["_sib/testdata/hypercase.json"] = twin("_sib", ".")
+	c = revisions(t, g, module(arch), b)
+	fails(t, g, "_sib", 1, []string{"report", c[0], c[1]},
+		"hypercase report: _sib/testdata/hypercase.json at "+c[1]+` can't be read: it is not a registry: it has the keys "corpusRoot" and "CorpusRoot" in one object, which decoding doesn't tell apart`)
 }
 
 // history reads the files of one of hypercase's own commits that

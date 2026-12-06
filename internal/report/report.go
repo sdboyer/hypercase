@@ -287,7 +287,7 @@ func corpusRoot(given, prefix string, revs [2]Rev, trees [2]fs.FS) (string, erro
 		if err != nil {
 			return "", fmt.Errorf("reading %s at %s: %w", p, revs[i].Name, err)
 		}
-		h, err := registry.Peek(data)
+		h, err := registry.PeekAny(data)
 		if err != nil {
 			return "", unreadable(p, revs[i], err)
 		}

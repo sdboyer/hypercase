@@ -253,9 +253,11 @@ type found struct {
 // readRegistries reads the registries of a revision's module that record
 // the corpus root, which a snapshot is loaded from. It reads each of a
 // format from registry.Oldest to registry.Format, and refuses another,
-// saying which hypercase reads it. Another corpus root's registry it
-// leaves unread, whatever its format. mod is the module root and root the
-// corpus root, as slash paths from the top of the repository.
+// saying which hypercase reads it. It leaves another corpus root's
+// registry unread, whatever its format, unless registry.PeekAny refuses
+// it, as it refuses one of an older format with twin keys whichever root
+// it names. mod is the module root and root the corpus root, as slash
+// paths from the top of the repository.
 func readRegistries(rev Rev, tree fs.FS, mod, root string) ([]found, error) {
 	sub, err := fs.Sub(tree, mod)
 	if err != nil {
@@ -273,7 +275,7 @@ func readRegistries(rev Rev, tree fs.FS, mod, root string) ([]found, error) {
 		if err != nil {
 			return nil, fmt.Errorf("reading %s at %s: %w", p, rev.Name, err)
 		}
-		if h, err := registry.Peek(data); err == nil && h.CorpusRoot != rel {
+		if h, err := registry.PeekAny(data); err == nil && h.CorpusRoot != rel {
 			continue
 		}
 		g, err := registry.ParseAny(data)
