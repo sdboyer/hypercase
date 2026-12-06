@@ -146,13 +146,32 @@ func (p Problem) String() string {
 
 // checkOld reports the problems of a section under [OldPerturbation]. It
 // says to rename the section only where the renamed section passes the
-// checks of a perturbation's variant, and otherwise gives the problems the
-// renamed section would have.
-func checkOld(s Section) []Problem {
+// checks of a perturbation's variant and sits with the archive's other
+// sections, each renamed too, as names counts them; otherwise it gives the
+// problems the renamed section would have.
+func checkOld(s Section, names map[string]int) []Problem {
 	lead := fmt.Sprintf("before registry format %d, a perturbation's variant was under %s/, and it is under %s/ now", registry.PerturbationFormat, OldPerturbation, Perturbation)
-	renamed := Perturbation + strings.TrimPrefix(s.Name, OldPerturbation)
+	renamed := newName(s.Name)
 	kind, name, rest := SplitCase(renamed)
 	rps := checkVariant(Section{Name: renamed, Data: s.Data}, kind, name, rest)
+	if names[renamed] > 1 {
+		rps = append(rps, Problem{Msg: "the section appears twice"})
+	}
+	for d := path.Dir(renamed); d != "."; d = path.Dir(d) {
+		if names[d] > 0 {
+			rps = append(rps, Problem{Msg: fmt.Sprintf("its directory %s is also a section", d)})
+			break
+		}
+	}
+	var below []string
+	for n := range names {
+		if strings.HasPrefix(n, renamed+"/") {
+			below = append(below, n)
+		}
+	}
+	if len(below) > 0 {
+		rps = append(rps, Problem{Msg: fmt.Sprintf("the section is also the directory of %s", slices.Min(below))})
+	}
 	if len(rps) == 0 {
 		return []Problem{{Section: s.Name, Msg: lead + ": rename the section " + renamed}}
 	}
@@ -163,12 +182,31 @@ func checkOld(s Section) []Problem {
 	return ps
 }
 
+// newName returns a section's name with [OldPerturbation] at its top
+// renamed [Perturbation], and any other name as it is.
+func newName(section string) string {
+	top, rest, slash := strings.Cut(section, "/")
+	switch {
+	case top != OldPerturbation:
+		return section
+	case slash:
+		return Perturbation + "/" + rest
+	}
+	return Perturbation
+}
+
 // Check reports the problems of the archive's form, in section order. An
 // archive with a problem of form runs no cells, and no update writes it.
 func (a *Archive) Check() []Problem {
 	var ps []Problem
 	seen := map[string]bool{}
 	var names []string
+	// The sections' names with each old name renamed, by count, which a
+	// section under the old name is checked against.
+	renamed := map[string]int{}
+	for _, s := range a.Sections {
+		renamed[newName(s.Name)]++
+	}
 	for _, s := range a.Sections {
 		if seen[s.Name] {
 			ps = append(ps, Problem{Section: s.Name, Msg: "the section appears twice"})
@@ -182,7 +220,7 @@ func (a *Archive) Check() []Problem {
 		names = append(names, s.Name)
 		top, rest, _ := strings.Cut(s.Name, "/")
 		if top == OldPerturbation {
-			ps = append(ps, checkOld(s)...)
+			ps = append(ps, checkOld(s, renamed)...)
 			continue
 		}
 		if !topLevel[top] {

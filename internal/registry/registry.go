@@ -758,6 +758,18 @@ func holdsInputs(outs []outputPresence) bool {
 	return slices.ContainsFunc(outs, func(o outputPresence) bool { return o.Inputs != nil })
 }
 
+// renamedError is the refusal of a registry of the format f that holds the
+// key to, the name the format renamedAt gave the key from. Where from is a
+// key a format after f added, it says so.
+func renamedError(f int, from, to string, renamedAt int) error {
+	for _, a := range added {
+		if a.key == from && f < a.format {
+			return fmt.Errorf("it is not a registry: it holds format %d, and %s, which format %d added as %s, and format %d renamed", f, to, a.format, from, renamedAt)
+		}
+	}
+	return fmt.Errorf("it is not a registry: it holds format %d, and %s, the name format %d gave %s", f, to, renamedAt, from)
+}
+
 // renameKey returns data with each key at the path from named by the last
 // part of the path to instead. A path's parts are its keys, and a part
 // ending in [] is a list, each of whose elements holds the rest.
@@ -852,7 +864,7 @@ func ParseAny(data []byte) (*Registry, error) {
 			continue
 		}
 		if rn.holds(p) {
-			return nil, fmt.Errorf("it is not a registry: it holds format %d, and %s, the name format %d gave %s", head.Format, rn.to, rn.format, rn.from)
+			return nil, renamedError(head.Format, rn.from, rn.to, rn.format)
 		}
 		var err error
 		if data, err = renameKey(data, rn.from, rn.to); err != nil {

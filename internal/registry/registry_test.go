@@ -333,6 +333,7 @@ func TestParseAny(t *testing.T) {
 		{strings.Replace(v4, `"rejects": ["circular"]}`, `"rejects": ["circular"], "later": 1}`, 1), `it is not a registry: json: unknown field "later"`},
 		// Format 11 renamed types[].transforms types[].perturbations.
 		{strings.Replace(v10, `"transforms":`, `"perturbations":`, 1), "it is not a registry: it holds format 10, and types[].perturbations, the name format 11 gave types[].transforms"},
+		{strings.Replace(v3, `"goType": "example.com/m.Sheet"}`, `"goType": "example.com/m.Sheet", "perturbations": []}`, 1), "it is not a registry: it holds format 3, and types[].perturbations, which format 4 added as types[].transforms, and format 11 renamed"},
 		{strings.Replace(v10, `"format": 10`, `"format": 11`, 1), `it is not a registry: json: unknown field "transforms"`},
 		{strings.Replace(v10, `"transforms":`, `"Perturbations":`, 1), "it is not a registry: it holds format 10, and types[].perturbations, the name format 11 gave types[].transforms"},
 		{strings.Replace(v10, `"transforms":`, `"Transforms": [], "transforms":`, 1), "it is not a registry: it holds transforms more than once, as Transforms, transforms"},
@@ -627,6 +628,11 @@ func TestFormatKeys(t *testing.T) {
 				continue
 			}
 			want := fmt.Sprintf("it is not a registry: it holds format %d, and %s, the name format %d gave %s", f, rn.to, rn.format, rn.from)
+			for _, a := range added {
+				if a.key == rn.from && f < a.format {
+					want = fmt.Sprintf("it is not a registry: it holds format %d, and %s, which format %d added as %s, and format %d renamed", f, rn.to, a.format, rn.from, rn.format)
+				}
+			}
 			for _, null := range []string{"", rn.to} {
 				// full names the key by its new name, which the format's
 				// keys don't, so the registry holds it by that name alone.

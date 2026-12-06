@@ -100,13 +100,17 @@ func ParseGaps(data []byte) ([]Gap, []Problem) {
 func ParseGapsIn(section string, data []byte) ([]Gap, []Problem) {
 	kind, _, _ := SplitCase(section)
 	perturbations := kind == ""
-	var gaps []Gap
-	var ps []Problem
-	seen := map[string]int{}
 	ls := lines(data)
 	if len(ls) == 0 {
 		return nil, []Problem{{Section: section, Msg: "the section is empty; a case with no known gaps has no gaps section"}}
 	}
+	type parsedLine struct {
+		g       Gap
+		head    string // the line's head, by today's name
+		oldHead string // in the base's gaps, the head of a line that starts with the old name
+		msg     string // what refuses the line, by today's name
+	}
+	parsed := make([]parsedLine, len(ls))
 	for i, l := range ls {
 		n := i + 1
 		// A line of the base's gaps that starts with the old name is read
@@ -141,24 +145,53 @@ func ParseGapsIn(section string, data []byte) ([]Gap, []Problem) {
 			msg = fmt.Sprintf("the line names %s and has no text: say what is right, and the issue it waits on", g.Cell())
 		case text[0] == ' ':
 			msg = "the column's name is followed by more than one space"
-		case seen[g.Cell()] > 0:
-			msg = fmt.Sprintf("lines %d and %d both mark the cell of %s", seen[g.Cell()], n, g.Cell())
-		default:
-			seen[g.Cell()] = n
-			if oldHead == "" {
-				gaps = append(gaps, g)
+		}
+		if !perturbations {
+			oldHead = ""
+		}
+		parsed[i] = parsedLine{g: g, head: head, oldHead: oldHead, msg: msg}
+	}
+	// Of the lines that mark one cell, each after the first is refused, and
+	// so is the first where it starts with the old name: taking today's
+	// name leaves the cell marked twice.
+	first := map[string]int{}
+	for i := range parsed {
+		pl := &parsed[i]
+		if pl.msg != "" {
+			continue
+		}
+		c := pl.g.Cell()
+		f, ok := first[c]
+		if !ok {
+			first[c] = i
+			continue
+		}
+		pl.msg = fmt.Sprintf("lines %d and %d both mark the cell of %s", f+1, i+1, c)
+		if fl := &parsed[f]; fl.oldHead != "" {
+			if fl.msg == "" {
+				fl.msg = pl.msg
+			}
+			if pl.oldHead == "" {
+				pl.msg += fmt.Sprintf(", line %d by the old name %s", f+1, fl.oldHead)
 			}
 		}
-		if oldHead != "" && perturbations {
-			lead := fmt.Sprintf("the line starts with %s: before registry format %d, a perturbation's variant was named %s/<name>, and it is %s/<name> now", oldHead, registry.PerturbationFormat, OldPerturbation, Perturbation)
+	}
+	var gaps []Gap
+	var ps []Problem
+	for i, pl := range parsed {
+		msg := pl.msg
+		if pl.oldHead != "" {
+			lead := fmt.Sprintf("the line starts with %s: before registry format %d, a perturbation's variant was named %s/<name>, and it is %s/<name> now", pl.oldHead, registry.PerturbationFormat, OldPerturbation, Perturbation)
 			if msg == "" {
-				msg = lead + ", so start the line with " + head
+				msg = lead + ", so start the line with " + pl.head
 			} else {
-				msg = fmt.Sprintf("%s, and started with %s, the line would still be refused: %s", lead, head, msg)
+				msg = fmt.Sprintf("%s, and started with %s, the line would still be refused: %s", lead, pl.head, msg)
 			}
 		}
 		if msg != "" {
-			ps = append(ps, Problem{Section: section, Line: n, Msg: msg})
+			ps = append(ps, Problem{Section: section, Line: i + 1, Msg: msg})
+		} else {
+			gaps = append(gaps, pl.g)
 		}
 	}
 	return gaps, ps

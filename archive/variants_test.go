@@ -268,6 +268,14 @@ func TestVariantProblems(t *testing.T) {
 		{"old name", "-- transform/looped/in/sheet/A1 --\n=A1\n", []string{"transform/looped/in/sheet/A1: before registry format 11, a perturbation's variant was under transform/, and it is under perturbation/ now: rename the section perturbation/looped/in/sheet/A1"}},
 		{"old name, bare", "-- transform --\nx\n", []string{`transform: before registry format 11, a perturbation's variant was under transform/, and it is under perturbation/ now, and as perturbation, the section would still be refused: the variant's name, "", breaks the naming rule`}},
 		{"old name, bad name", "-- transform/x_y/in/sheet/A1 --\n=A1\n", []string{`transform/x_y/in/sheet/A1: before registry format 11, a perturbation's variant was under transform/, and it is under perturbation/ now, and as perturbation/x_y/in/sheet/A1, the section would still be refused: the variant's name, "x_y", breaks the naming rule`}},
+		// The renamed section is checked against the archive's others,
+		// each renamed too.
+		{"old name beside today's", "-- perturbation/looped/in/sheet/A1 --\n=A1\n-- transform/looped/in/sheet/A1 --\n=A1\n", []string{"transform/looped/in/sheet/A1: before registry format 11, a perturbation's variant was under transform/, and it is under perturbation/ now, and as perturbation/looped/in/sheet/A1, the section would still be refused: the section appears twice"}},
+		{"old name over today's directory", "-- perturbation/looped/in/sheet/A1/x --\n1\n-- transform/looped/in/sheet/A1 --\n=A1\n", []string{"transform/looped/in/sheet/A1: before registry format 11, a perturbation's variant was under transform/, and it is under perturbation/ now, and as perturbation/looped/in/sheet/A1, the section would still be refused: the section is also the directory of perturbation/looped/in/sheet/A1/x"}},
+		{"old name below today's section", "-- perturbation/looped/declined --\nx\n-- transform/looped/declined/x --\nx\n", []string{
+			"transform/looped/declined/x: before registry format 11, a perturbation's variant was under transform/, and it is under perturbation/ now, and as perturbation/looped/declined/x, the section would still be refused: declined is one section, with nothing below it",
+			"transform/looped/declined/x: before registry format 11, a perturbation's variant was under transform/, and it is under perturbation/ now, and as perturbation/looped/declined/x, the section would still be refused: its directory perturbation/looped/declined is also a section",
+		}},
 		{"old name, unknown section", "-- transform/looped/about --\nx\n", []string{"transform/looped/about: before registry format 11, a perturbation's variant was under transform/, and it is under perturbation/ now, and as perturbation/looped/about, the section would still be refused: about is not one of a perturbation's sections"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -318,6 +326,20 @@ func TestBaseGapsWithPerturbations(t *testing.T) {
 		if len(ps) != 1 || ps[0].String() != tt.want && !strings.HasPrefix(ps[0].String(), tt.want) {
 			t.Errorf("ParseGaps(%q) = %v, want %q", tt.data, ps, tt.want)
 		}
+	}
+	// An old-named line that marks the cell a later line marks is refused,
+	// since taking today's name leaves the cell marked twice, and the later
+	// line's problem says which line is by the old name.
+	_, ps = ParseGaps([]byte("transform/looped calc x.\nperturbation/looped calc y.\n"))
+	var got []string
+	for _, p := range ps {
+		got = append(got, p.String())
+	}
+	if want := []string{
+		"gaps, line 1: the line starts with transform/looped: before registry format 11, a perturbation's variant was named transform/<name>, and it is perturbation/<name> now, and started with perturbation/looped, the line would still be refused: lines 1 and 2 both mark the cell of perturbation/looped calc",
+		"gaps, line 2: lines 1 and 2 both mark the cell of perturbation/looped calc, line 1 by the old name transform/looped",
+	}; !slices.Equal(got, want) {
+		t.Errorf("an old-named line, then a line for its cell: got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 	// A hand-written variant's gaps mark its own cells, so a line that
 	// names a perturbation's variant by its old name is refused as one that

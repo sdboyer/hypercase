@@ -456,7 +456,7 @@ func load(rev Rev, tree fs.FS, root string, regs []found) (*snapshot, error) {
 // package's parsers, and fails on a section of those it can't read.
 func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 	a := archive.Parse(data)
-	var stray []string
+	var stray map[int]bool
 	if s.format < registry.PerturbationFormat {
 		var err error
 		if stray, err = oldPerturbations(a); err != nil {
@@ -485,9 +485,6 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 	cantPlace := func(section string) {
 		s.problem(p+", "+section, "the report can't place the section in a case or a cell, and leaves it out.")
 	}
-	for _, sec := range stray {
-		cantPlace(sec)
-	}
 	cellOf := func(ck cellKey) *cellAt {
 		c := s.cells[ck]
 		if c == nil {
@@ -499,7 +496,16 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 	}
 	sections := map[string][]byte{}
 	s.sections[archiveKey{corpus: corpus, archive: name}] = sections
-	for _, sec := range a.Sections {
+	strays := map[string]bool{}
+	for i, sec := range a.Sections {
+		if stray[i] {
+			if strays[sec.Name] {
+				return problem(sec.Name, 0, "the section appears twice")
+			}
+			strays[sec.Name] = true
+			cantPlace(sec.Name)
+			continue
+		}
 		if _, seen := sections[sec.Name]; seen {
 			return problem(sec.Name, 0, "the section appears twice")
 		}
@@ -545,7 +551,12 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 				if s.format < registry.PerturbationFormat {
 					// The ranges name sections by their old names, and
 					// the file is compared as the bytes it would be with
-					// today's.
+					// today's. A range that names a section perturbation/
+					// already would take the name of another's.
+					if f, r, ok := strayRange(parsed); ok {
+						s.problem(p+", "+sec.Name, fmt.Sprintf("the inputs file can't be read: it maps %s to %s, and before registry format %d, a perturbation's variant was under %s/. So the report shows no ranges for the cell's files.", f, r, registry.PerturbationFormat, archive.OldPerturbation))
+						continue
+					}
 					for _, f := range parsed {
 						for i, r := range f.Ranges {
 							f.Ranges[i].Section = renameOld(r.Section)
@@ -721,16 +732,16 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 // and cells as those of today's archives, which name them so, and its
 // problems name the sections so.
 //
-// What the archive already names perturbation/ is read as the revision's
-// hypercase read it, as no perturbation's: it removes such sections and
-// returns their names, sections the report can't place, and fails on a
-// line of the base's gaps that starts with perturbation/.
-func oldPerturbations(a *archive.Archive) ([]string, error) {
-	var stray []string
-	kept := a.Sections[:0]
-	for _, sec := range a.Sections {
+// What the archive already names perturbation/ is no perturbation's, as at
+// that revision: it returns the indexes of such sections, which it leaves
+// as they are and the report can't place, and fails on a line of the
+// base's gaps that starts with perturbation/.
+func oldPerturbations(a *archive.Archive) (map[int]bool, error) {
+	stray := map[int]bool{}
+	for i := range a.Sections {
+		sec := &a.Sections[i]
 		if top, _, _ := strings.Cut(sec.Name, "/"); top == archive.Perturbation {
-			stray = append(stray, sec.Name)
+			stray[i] = true
 			continue
 		}
 		sec.Name = renameOld(sec.Name)
@@ -744,10 +755,22 @@ func oldPerturbations(a *archive.Archive) ([]string, error) {
 			}
 			sec.Data = []byte(strings.Join(lines, ""))
 		}
-		kept = append(kept, sec)
 	}
-	a.Sections = kept
 	return stray, nil
+}
+
+// strayRange returns a file of an inputs file of a revision before
+// registry.PerturbationFormat, and a range of it, that names a section
+// perturbation/ already, if there is one.
+func strayRange(files []revmap.File) (string, revmap.Range, bool) {
+	for _, f := range files {
+		for _, r := range f.Ranges {
+			if top, _, _ := strings.Cut(r.Section, "/"); top == archive.Perturbation {
+				return f.Path, r, true
+			}
+		}
+	}
+	return "", revmap.Range{}, false
 }
 
 // renameOld returns s with the old name of a perturbation's variant,
