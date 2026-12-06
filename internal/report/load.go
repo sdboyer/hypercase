@@ -503,7 +503,9 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 				return problem(sec.Name, 0, "the section appears twice")
 			}
 			strays[sec.Name] = true
-			cantPlace(sec.Name)
+			// Its name may be a renamed section's, so the problem says
+			// which it is.
+			s.problem(p+", "+sec.Name, fmt.Sprintf("the report can't place the section in a case or a cell, and leaves it out: it was named %s/ at a registry format before %d, when a perturbation's variant was under %s/.", archive.Perturbation, registry.PerturbationFormat, archive.OldPerturbation))
 			continue
 		}
 		if _, seen := sections[sec.Name]; seen {

@@ -150,34 +150,20 @@ func (p Problem) String() string {
 // checkOld reports the problems of a section under [OldPerturbation]. It
 // says to rename the section only where the renamed section passes the
 // checks of a perturbation's variant and sits with the archive's other
-// sections, each renamed too, as names counts them; otherwise it gives the
-// problems the renamed section would have. A conflict with a section not
-// under OldPerturbation, as today holds their names, is its problem
-// whichever side it is on, since Conflicts doesn't see it; one with
-// another old-named section is the directory's alone, as Conflicts gives
-// it.
-func checkOld(s Section, names map[string]int, today map[string]bool) []Problem {
+// sections, each renamed too; otherwise it gives the problems the renamed
+// section would have. today holds the names of the sections not under
+// OldPerturbation, and conflicts the problems of the renamed section's
+// conflicts that are its to report, as Check gives them.
+func checkOld(s Section, today map[string]bool, conflicts []string) []Problem {
 	lead := fmt.Sprintf("before registry format %d, a perturbation's variant was under %s/, and it is under %s/ now", registry.PerturbationFormat, OldPerturbation, Perturbation)
 	renamed := NewName(s.Name)
 	kind, name, rest := SplitCase(renamed)
 	rps := checkVariant(Section{Name: renamed, Data: s.Data}, kind, name, rest)
-	if names[renamed] > 1 {
+	if today[renamed] {
 		rps = append(rps, Problem{Msg: "the section appears twice"})
 	}
-	for d := path.Dir(renamed); d != "."; d = path.Dir(d) {
-		if today[d] {
-			rps = append(rps, Problem{Msg: fmt.Sprintf("its directory %s is also a section", d)})
-			break
-		}
-	}
-	var below []string
-	for n := range names {
-		if strings.HasPrefix(n, renamed+"/") {
-			below = append(below, n)
-		}
-	}
-	if len(below) > 0 {
-		rps = append(rps, Problem{Msg: fmt.Sprintf("the section is also the directory of %s", slices.Min(below))})
+	for _, c := range conflicts {
+		rps = append(rps, Problem{Msg: c})
 	}
 	if len(rps) == 0 {
 		return []Problem{{Section: s.Name, Msg: lead + ": rename the section " + renamed}}
@@ -209,21 +195,43 @@ func NewName(section string) string {
 // Check reports the problems of the archive's form, in section order. An
 // archive with a problem of form runs no cells, and no update writes it.
 func (a *Archive) Check() []Problem {
-	var ps []Problem
-	seen := map[string]bool{}
-	var names []string
-	// The sections' names with each old name renamed, by count, and those
-	// not under the old name, which a section under it is checked against.
-	// Conflicts checks only the latter, so checkOld reports each conflict
-	// of an old-named section, once.
-	renamed := map[string]int{}
+	// The conflicts are found among the sections' names, each valid one
+	// once, with each old name renamed, as they would be once every old
+	// name is renamed. One between two sections not under the old name is
+	// reported after the sections' own problems, as Conflicts reports it.
+	// One of a section under the old name is that section's to report:
+	// the directory's when both are, as Conflicts gives it, and otherwise
+	// the old-named section's, since the other has no such name.
+	var all []string
+	inAll := map[string]bool{}
 	today := map[string]bool{}
 	for _, s := range a.Sections {
-		renamed[NewName(s.Name)]++
-		if NewName(s.Name) == s.Name {
-			today[s.Name] = true
+		if !fs.ValidPath(s.Name) || s.Name == "." {
+			continue
+		}
+		n := NewName(s.Name)
+		if n == s.Name {
+			today[n] = true
+		}
+		if !inAll[n] {
+			inAll[n] = true
+			all = append(all, n)
 		}
 	}
+	var conflicts []Problem
+	oldConflicts := map[string][]string{} // by an old-named section's new name
+	for _, c := range nearestDirs(all) {
+		switch {
+		case !today[c.dir]:
+			oldConflicts[c.dir] = append(oldConflicts[c.dir], c.dirMsg())
+		case !today[c.name]:
+			oldConflicts[c.name] = append(oldConflicts[c.name], fmt.Sprintf("its directory %s is also a section", c.dir))
+		default:
+			conflicts = append(conflicts, Problem{Section: c.dir, Msg: c.dirMsg()})
+		}
+	}
+	var ps []Problem
+	seen := map[string]bool{}
 	for _, s := range a.Sections {
 		if seen[s.Name] {
 			ps = append(ps, Problem{Section: s.Name, Msg: "the section appears twice"})
@@ -236,10 +244,9 @@ func (a *Archive) Check() []Problem {
 		}
 		top, rest, _ := strings.Cut(s.Name, "/")
 		if top == OldPerturbation {
-			ps = append(ps, checkOld(s, renamed, today)...)
+			ps = append(ps, checkOld(s, today, oldConflicts[NewName(s.Name)])...)
 			continue
 		}
-		names = append(names, s.Name)
 		if !topLevel[top] {
 			ps = append(ps, Problem{Section: s.Name, Msg: fmt.Sprintf("%s is not one of the framework's top-level names (%s)", top, topLevelList())})
 			continue
@@ -268,7 +275,7 @@ func (a *Archive) Check() []Problem {
 			ps = append(ps, checkVariant(s, kind, name, vrest)...)
 		}
 	}
-	ps = append(ps, Conflicts(names)...)
+	ps = append(ps, conflicts...)
 	if len(ps) == 0 {
 		ps = a.checkVariants()
 	}
@@ -349,20 +356,39 @@ func topLevelList() string {
 // Conflicts reports each section name that is also a directory of another,
 // which no file tree can hold.
 func Conflicts(names []string) []Problem {
+	var ps []Problem
+	for _, c := range nearestDirs(names) {
+		ps = append(ps, Problem{Section: c.dir, Msg: c.dirMsg()})
+	}
+	return ps
+}
+
+// A dirConflict is a section's name and the nearest of its directories
+// that is also a section's.
+type dirConflict struct{ dir, name string }
+
+// dirMsg is the problem of the conflict's directory.
+func (c dirConflict) dirMsg() string {
+	return "the section is also the directory of " + c.name
+}
+
+// nearestDirs returns the conflicts Conflicts reports among names, in the
+// order of the names whose directories they are.
+func nearestDirs(names []string) []dirConflict {
 	set := map[string]bool{}
 	for _, n := range names {
 		set[n] = true
 	}
-	var ps []Problem
+	var cs []dirConflict
 	for _, n := range names {
 		for d := path.Dir(n); d != "."; d = path.Dir(d) {
 			if set[d] {
-				ps = append(ps, Problem{Section: d, Msg: fmt.Sprintf("the section is also the directory of %s", n)})
+				cs = append(cs, dirConflict{d, n})
 				break
 			}
 		}
 	}
-	return ps
+	return cs
 }
 
 // Description checks the archive's comment, which describes its case. It is

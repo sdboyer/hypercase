@@ -278,6 +278,29 @@ func TestVariantProblems(t *testing.T) {
 			"transform/looped/in/sheet/A1: before registry format 11, a perturbation's variant was under transform/, and it is under perturbation/ now, and as perturbation/looped/in/sheet/A1, the section would still be refused: the section is also the directory of perturbation/looped/in/sheet/A1/x",
 			"transform/looped/in/sheet/A1/x: before registry format 11, a perturbation's variant was under transform/, and it is under perturbation/ now: rename the section perturbation/looped/in/sheet/A1/x",
 		}},
+		{"old name before today's", "-- transform/looped/in/sheet/A1 --\n=A1\n-- perturbation/looped/in/sheet/A1 --\n=A1\n", []string{"transform/looped/in/sheet/A1: before registry format 11, a perturbation's variant was under transform/, and it is under perturbation/ now, and as perturbation/looped/in/sheet/A1, the section would still be refused: the section appears twice"}},
+		// A repeat of an old-named section is the repeat's problem, as one
+		// of today's names is.
+		{"old name twice", "-- transform/looped/in/sheet/A1 --\n=A1\n-- transform/looped/in/sheet/A1 --\n=A1\n", []string{
+			"transform/looped/in/sheet/A1: before registry format 11, a perturbation's variant was under transform/, and it is under perturbation/ now: rename the section perturbation/looped/in/sheet/A1",
+			"transform/looped/in/sheet/A1: the section appears twice",
+		}},
+		// A name that is no valid path is in no conflict.
+		{"old name over an invalid name", "-- transform/looped/in/sheet/A1 --\n=A1\n-- perturbation/looped/in/sheet/A1//x --\n1\n", []string{
+			"transform/looped/in/sheet/A1: before registry format 11, a perturbation's variant was under transform/, and it is under perturbation/ now: rename the section perturbation/looped/in/sheet/A1",
+			"perturbation/looped/in/sheet/A1//x: the name is not a valid slash path",
+		}},
+		// Each section a directory holds is a conflict, as Conflicts gives
+		// them, and one with a directory or a section of today's name is
+		// the old-named section's.
+		{"old name over two", "-- transform/looped/in/sheet/A1 --\n=A1\n-- perturbation/looped/in/sheet/A1/x --\n1\n-- perturbation/looped/in/sheet/A1/y --\n1\n", []string{
+			"transform/looped/in/sheet/A1: before registry format 11, a perturbation's variant was under transform/, and it is under perturbation/ now, and as perturbation/looped/in/sheet/A1, the section would still be refused: the section is also the directory of perturbation/looped/in/sheet/A1/x",
+			"transform/looped/in/sheet/A1: before registry format 11, a perturbation's variant was under transform/, and it is under perturbation/ now, and as perturbation/looped/in/sheet/A1, the section would still be refused: the section is also the directory of perturbation/looped/in/sheet/A1/y",
+		}},
+		{"old name between today's", "-- perturbation/looped/in/sheet/A1 --\n=A1\n-- transform/looped/in/sheet/A1/x --\n1\n-- perturbation/looped/in/sheet/A1/x/y --\n1\n", []string{
+			"transform/looped/in/sheet/A1/x: before registry format 11, a perturbation's variant was under transform/, and it is under perturbation/ now, and as perturbation/looped/in/sheet/A1/x, the section would still be refused: its directory perturbation/looped/in/sheet/A1 is also a section",
+			"transform/looped/in/sheet/A1/x: before registry format 11, a perturbation's variant was under transform/, and it is under perturbation/ now, and as perturbation/looped/in/sheet/A1/x, the section would still be refused: the section is also the directory of perturbation/looped/in/sheet/A1/x/y",
+		}},
 		{"old name below today's section", "-- perturbation/looped/declined --\nx\n-- transform/looped/declined/x --\nx\n", []string{
 			"transform/looped/declined/x: before registry format 11, a perturbation's variant was under transform/, and it is under perturbation/ now, and as perturbation/looped/declined/x, the section would still be refused: declined is one section, with nothing below it",
 			"transform/looped/declined/x: before registry format 11, a perturbation's variant was under transform/, and it is under perturbation/ now, and as perturbation/looped/declined/x, the section would still be refused: its directory perturbation/looped/declined is also a section",

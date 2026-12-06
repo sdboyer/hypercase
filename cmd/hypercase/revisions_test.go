@@ -505,7 +505,7 @@ func TestPerturbationFormat(t *testing.T) {
 	if got, want := ok(t, g, "", "report", "-text", c[0], c[5]), "problems\n  at "+c[5]+"\n"+
 		"    testdata/sheet/x.txtar, notes: the report can't place the section in a case or a cell, and leaves it out.\n"+
 		"    testdata/sheet/x.txtar, perturbation: the report can't place the section in a case or a cell, and leaves it out.\n"+
-		"    testdata/sheet/x.txtar, perturbation/looped/in/sheet/A1: the report can't place the section in a case or a cell, and leaves it out.\n"; got != want {
+		"    testdata/sheet/x.txtar, perturbation/looped/in/sheet/A1: the report can't place the section in a case or a cell, and leaves it out: it was named perturbation/ at a registry format before 11, when a perturbation's variant was under transform/.\n"; got != want {
 		t.Errorf("with a section under perturbation/ at format %d, the report is:\n%s\nwant:\n%s", registry.PerturbationFormat-1, got, want)
 	}
 	// The revisions before the format that the report fails on, each with
