@@ -175,7 +175,7 @@ func statement(o OutputDescribed) string {
 	case registry.InputsNone:
 		return "It states no source of ranges."
 	}
-	return ""
+	return "" // no registry the report reads records another statement
 }
 
 // cutNote says what MaxFileLines leaves out of a file's input lines.

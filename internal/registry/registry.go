@@ -369,7 +369,9 @@ func Parse(data []byte) (*Registry, error) {
 
 // parseChecks are Parse's checks of what a registry records, in the order
 // Parse applies them: the update couldn't have written a registry that one
-// of them refuses.
+// of them refuses. ParseAny applies each to every format it reads, so a
+// check of what a format after Oldest adds needs a gate on the registry's
+// format while ParseAny reads the format before it.
 var parseChecks = []func(*Registry) error{
 	(*Registry).checkNames,
 	(*Registry).checkCorpora,

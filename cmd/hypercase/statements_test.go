@@ -12,7 +12,7 @@ import (
 // statementSentence is what the page says of an output declaration's
 // statement, as a reader is meant to read it: where its ranges come from,
 // and, for one that takes them from Positions, whether the project
-// supplies it. A statement a registry doesn't record says nothing.
+// supplies it.
 func statementSentence(inputs string, positions bool) string {
 	switch {
 	case inputs == registry.InputsFunc:
