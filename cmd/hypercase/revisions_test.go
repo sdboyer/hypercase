@@ -489,7 +489,9 @@ func TestPerturbationFormat(t *testing.T) {
 		at(registry.PerturbationFormat-1, strings.Replace(strayLine, "-- gaps --\n", "-- gaps --\ncalc\n", 1)),
 		at(registry.PerturbationFormat-1, older+"-- gaps --\nperturbation/looped calc x. Waits on sheets#1.\n"),
 		at(registry.PerturbationFormat-1, older+"-- variant/cycle/in/sheet/A1 --\n=A1\n-- variant/cycle/gaps --\nperturbation/looped calc x. Waits on sheets#1.\n"),
-		at(registry.PerturbationFormat-1, older+"-- variant/cycle/in/sheet/A1 --\n=A1\n-- variant/cycle/gaps --\ntransform/looped calc x. Waits on sheets#1.\n"))
+		at(registry.PerturbationFormat-1, older+"-- variant/cycle/in/sheet/A1 --\n=A1\n-- variant/cycle/gaps --\ntransform/looped calc x. Waits on sheets#1.\n"),
+		at(registry.PerturbationFormat-1, strings.Replace(older, "  transform/looped/in/sheet/A1:1-1", "  perturbation/looped/in/sheet/Z9:1-1\n  transform/looped/in/sheet/A1:1-1", 1)),
+		at(registry.Format, strings.Replace(arch, "  perturbation/looped/in/sheet/A1:1-1", "  perturbation/looped/in/sheet/A1:1-1\n  perturbation/looped/in/sheet/Z9:1-1", 1)))
 	for _, revs := range [][2]string{{c[0], c[1]}, {c[1], c[0]}, {c[0], c[0]}} {
 		if got := ok(t, g, "", "report", "-text", revs[0], revs[1]); got != "" {
 			t.Errorf("from %s to %s, the report is:\n%s\nwant nothing", revs[0], revs[1], got)
@@ -505,7 +507,7 @@ func TestPerturbationFormat(t *testing.T) {
 	if got, want := ok(t, g, "", "report", "-text", c[0], c[5]), "problems\n  at "+c[5]+"\n"+
 		"    testdata/sheet/x.txtar, notes: the report can't place the section in a case or a cell, and leaves it out.\n"+
 		"    testdata/sheet/x.txtar, perturbation: the report can't place the section in a case or a cell, and leaves it out.\n"+
-		"    testdata/sheet/x.txtar, perturbation/looped/in/sheet/A1: the report can't place the section in a case or a cell, and leaves it out: it was named perturbation/ at a registry format before 11, when a perturbation's variant was under transform/.\n"; got != want {
+		"    testdata/sheet/x.txtar, perturbation/looped/in/sheet/A1: the report can't place the section in a case or a cell, and leaves it out: perturbation/ names a perturbation's variant only from registry format 11, and the revision's is 10.\n"; got != want {
 		t.Errorf("with a section under perturbation/ at format %d, the report is:\n%s\nwant:\n%s", registry.PerturbationFormat-1, got, want)
 	}
 	// The revisions before the format that the report fails on, each with
@@ -514,12 +516,12 @@ func TestPerturbationFormat(t *testing.T) {
 		c          int
 		what, want string
 	}{
-		{6, "a gaps line that starts with perturbation/", "gaps, line 2: the line starts with perturbation/looped, and before registry format 11, a perturbation's variant was named transform/<name>"},
+		{6, "a gaps line that starts with perturbation/", "gaps, line 2: the line starts with perturbation/looped, but perturbation/ names a perturbation's variant only from registry format 11, and the revision's is 10"},
 		{7, "a section under perturbation/ twice", "perturbation/looped/in/sheet/A1: the section appears twice"},
 		{9, "a section under perturbation/ twice before a gaps line that starts with perturbation/", "perturbation/looped/in/sheet/A1: the section appears twice"},
 		{10, "a gaps line with a problem before one that starts with perturbation/", "gaps, line 1: the line names calc and has no text"},
 		{11, "a second gaps section, with a line that starts with perturbation/", "gaps: the section appears twice"},
-		{12, "a hand-written variant's gaps line that starts with perturbation/", "variant/cycle/gaps, line 1: the line starts with perturbation/looped, and before registry format 11, a perturbation's variant was named transform/<name>"},
+		{12, "a hand-written variant's gaps line that starts with perturbation/", "variant/cycle/gaps, line 1: the line starts with perturbation/looped, but perturbation/ names a perturbation's variant only from registry format 11, and the revision's is 10"},
 		{13, "a hand-written variant's gaps line that starts with transform/", "variant/cycle/gaps, line 1: the line starts with perturbation/looped, and a hand-written variant's gaps mark its own cells"},
 	} {
 		r := hypercase(t, g, "", "report", "-text", c[0], c[tt.c])
@@ -527,8 +529,13 @@ func TestPerturbationFormat(t *testing.T) {
 			t.Errorf("with %s at format %d, the report exited %d:\n%s%s\nwant it to fail with %q", tt.what, registry.PerturbationFormat-1, r.code, r.stdout, r.stderr, want)
 		}
 	}
-	if got, want := ok(t, g, "", "report", "-text", c[0], c[8]), "testdata/sheet/x.txtar, perturbation/looped/out/calc/inputs: the inputs file can't be read: it maps error.txt to perturbation/looped/in/sheet/A1:1-1, and before registry format 11, a perturbation's variant was under transform/. So the report shows no ranges for the cell's files.\n"; !strings.Contains(got, want) {
+	if got, want := ok(t, g, "", "report", "-text", c[0], c[8]), "testdata/sheet/x.txtar, perturbation/looped/out/calc/inputs: the inputs file can't be read: it maps error.txt to perturbation/looped/in/sheet/A1:1-1, but perturbation/ names a perturbation's variant only from registry format 11, and the revision's is 10. So the report shows no ranges for the cell's files.\n"; !strings.Contains(got, want) {
 		t.Errorf("with a range of a section under perturbation/ at format %d, the report is:\n%s\nwant it to contain:\n%s", registry.PerturbationFormat-1, got, want)
+	}
+	// Such an inputs file is compared as the bytes it would be with
+	// today's names, so the rename alone doesn't change it.
+	if got := ok(t, g, "", "report", "-text", c[14], c[15]); strings.Contains(got, "ranges changed") {
+		t.Errorf("with a range of a section under perturbation/ at format %d beside one under transform/, the report is:\n%s\nwant no ranges changed by the rename", registry.PerturbationFormat-1, got)
 	}
 	page := ok(t, g, "", "report", c[0], c[1])
 	lacks(t, "the page", page, archive.OldPerturbation)

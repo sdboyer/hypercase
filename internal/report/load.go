@@ -461,7 +461,7 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 	var stray map[int]bool
 	var refused map[int]archive.Problem
 	if s.format < registry.PerturbationFormat {
-		stray, refused = oldPerturbations(a)
+		stray, refused = oldPerturbations(a, s.format)
 	}
 	baseKey := caseKey{corpus: corpus, archive: name, kind: base}
 	s.cases[baseKey] = &caseAt{path: p, description: strings.TrimSpace(string(a.Comment))}
@@ -505,7 +505,7 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 			strays[sec.Name] = true
 			// Its name may be a renamed section's, so the problem says
 			// which it is.
-			s.problem(p+", "+sec.Name, fmt.Sprintf("the report can't place the section in a case or a cell, and leaves it out: it was named %s/ at a registry format before %d, when a perturbation's variant was under %s/.", archive.Perturbation, registry.PerturbationFormat, archive.OldPerturbation))
+			s.problem(p+", "+sec.Name, "the report can't place the section in a case or a cell, and leaves it out: "+notYet(s.format)+".")
 			continue
 		}
 		if _, seen := sections[sec.Name]; seen {
@@ -553,18 +553,21 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 				if s.format < registry.PerturbationFormat {
 					// The ranges name sections by their old names, and
 					// the file is compared as the bytes it would be with
-					// today's. A range that names a section perturbation/
-					// already would take the name of another's.
-					if f, r, ok := strayRange(parsed); ok {
-						s.problem(p+", "+sec.Name, fmt.Sprintf("the inputs file can't be read: it maps %s to %s, and before registry format %d, a perturbation's variant was under %s/. So the report shows no ranges for the cell's files.", f, r, registry.PerturbationFormat, archive.OldPerturbation))
-						continue
-					}
+					// today's, so the rename alone never changes it. A
+					// range that names a section perturbation/ already
+					// would take the name of another's, so the report
+					// reads no maps from such a file.
+					f, r, stray := strayRange(parsed)
 					for _, f := range parsed {
 						for i, r := range f.Ranges {
 							f.Ranges[i].Section = archive.NewName(r.Section)
 						}
 					}
 					c.inputs.data = revmap.Format(parsed)
+					if stray {
+						s.problem(p+", "+sec.Name, fmt.Sprintf("the inputs file can't be read: it maps %s to %s, but %s. So the report shows no ranges for the cell's files.", f, r, notYet(s.format)))
+						continue
+					}
 				}
 				c.inputs.maps = map[string]revmap.File{}
 				for _, f := range parsed {
@@ -744,8 +747,9 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 // index of each gaps section, the base's or a hand-written variant's, that
 // has a line that starts with perturbation/, with the problem of its
 // first such line. The report fails on that problem where it parses the
-// section, unless a line before it has one of its own.
-func oldPerturbations(a *archive.Archive) (stray map[int]bool, refused map[int]archive.Problem) {
+// section, unless a line before it has one of its own. format is the
+// revision's registry format, which the problem gives.
+func oldPerturbations(a *archive.Archive, format int) (stray map[int]bool, refused map[int]archive.Problem) {
 	stray, refused = map[int]bool{}, map[int]archive.Problem{}
 	for i := range a.Sections {
 		sec := &a.Sections[i]
@@ -761,7 +765,7 @@ func oldPerturbations(a *archive.Archive) (stray map[int]bool, refused map[int]a
 		for j, l := range lines {
 			head, _, _ := strings.Cut(strings.TrimSuffix(l, "\n"), " ")
 			if _, ok := refused[i]; !ok && strings.HasPrefix(head, archive.Perturbation+"/") {
-				refused[i] = archive.Problem{Section: sec.Name, Line: j + 1, Msg: fmt.Sprintf("the line starts with %s, and before registry format %d, a perturbation's variant was named %s/<name>", head, registry.PerturbationFormat, archive.OldPerturbation)}
+				refused[i] = archive.Problem{Section: sec.Name, Line: j + 1, Msg: fmt.Sprintf("the line starts with %s, but %s", head, notYet(format))}
 			}
 			if strings.HasPrefix(head, archive.OldPerturbation+"/") {
 				lines[j] = archive.NewName(l)
@@ -770,6 +774,12 @@ func oldPerturbations(a *archive.Archive) (stray map[int]bool, refused map[int]a
 		sec.Data = []byte(strings.Join(lines, ""))
 	}
 	return stray, refused
+}
+
+// notYet says why a name under perturbation/ is no perturbation's variant's
+// at a revision of a format before registry.PerturbationFormat.
+func notYet(format int) string {
+	return fmt.Sprintf("%s/ names a perturbation's variant only from registry format %d, and the revision's is %d", archive.Perturbation, registry.PerturbationFormat, format)
 }
 
 // strayRange returns a file of an inputs file of a revision before
