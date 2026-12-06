@@ -151,8 +151,12 @@ func (p Problem) String() string {
 // says to rename the section only where the renamed section passes the
 // checks of a perturbation's variant and sits with the archive's other
 // sections, each renamed too, as names counts them; otherwise it gives the
-// problems the renamed section would have.
-func checkOld(s Section, names map[string]int) []Problem {
+// problems the renamed section would have. A conflict with a section not
+// under OldPerturbation, as today holds their names, is its problem
+// whichever side it is on, since Conflicts doesn't see it; one with
+// another old-named section is the directory's alone, as Conflicts gives
+// it.
+func checkOld(s Section, names map[string]int, today map[string]bool) []Problem {
 	lead := fmt.Sprintf("before registry format %d, a perturbation's variant was under %s/, and it is under %s/ now", registry.PerturbationFormat, OldPerturbation, Perturbation)
 	renamed := NewName(s.Name)
 	kind, name, rest := SplitCase(renamed)
@@ -161,7 +165,7 @@ func checkOld(s Section, names map[string]int) []Problem {
 		rps = append(rps, Problem{Msg: "the section appears twice"})
 	}
 	for d := path.Dir(renamed); d != "."; d = path.Dir(d) {
-		if names[d] > 0 {
+		if today[d] {
 			rps = append(rps, Problem{Msg: fmt.Sprintf("its directory %s is also a section", d)})
 			break
 		}
@@ -208,11 +212,17 @@ func (a *Archive) Check() []Problem {
 	var ps []Problem
 	seen := map[string]bool{}
 	var names []string
-	// The sections' names with each old name renamed, by count, which a
-	// section under the old name is checked against.
+	// The sections' names with each old name renamed, by count, and those
+	// not under the old name, which a section under it is checked against.
+	// Conflicts checks only the latter, so checkOld reports each conflict
+	// of an old-named section, once.
 	renamed := map[string]int{}
+	today := map[string]bool{}
 	for _, s := range a.Sections {
 		renamed[NewName(s.Name)]++
+		if NewName(s.Name) == s.Name {
+			today[s.Name] = true
+		}
 	}
 	for _, s := range a.Sections {
 		if seen[s.Name] {
@@ -224,12 +234,12 @@ func (a *Archive) Check() []Problem {
 			ps = append(ps, Problem{Section: s.Name, Msg: "the name is not a valid slash path"})
 			continue
 		}
-		names = append(names, s.Name)
 		top, rest, _ := strings.Cut(s.Name, "/")
 		if top == OldPerturbation {
-			ps = append(ps, checkOld(s, renamed)...)
+			ps = append(ps, checkOld(s, renamed, today)...)
 			continue
 		}
+		names = append(names, s.Name)
 		if !topLevel[top] {
 			ps = append(ps, Problem{Section: s.Name, Msg: fmt.Sprintf("%s is not one of the framework's top-level names (%s)", top, topLevelList())})
 			continue

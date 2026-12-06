@@ -3026,8 +3026,8 @@ the same outcome.
   format with an object that has two keys that match, exactly or but for
   case, whichever corpus root it names: decoding doesn't tell the two
   apart, so what it reads of them, the corpus root included, turns on
-  their order. A registry that names no corpus root is refused, wherever
-  it is.
+  their order. A registry without a `corpusRoot` key, or with a null
+  one, is refused, wherever it is.
 - Registry formats before 11 name a perturbation a transform: a corpus
   type's `transforms` in the registry, and `transform/<name>/` in the
   archives. The report reads a revision of such a format by today's names,

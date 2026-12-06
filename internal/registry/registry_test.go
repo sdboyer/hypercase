@@ -357,6 +357,9 @@ func TestParseAny(t *testing.T) {
 		// A registry of any format names its corpus root, as Peek requires.
 		{strings.Replace(v10, `"corpusRoot": ".",`, ``, 1), "it is not a registry: it names no corpus root"},
 		{strings.Replace(v10, `"corpusRoot": "."`, `"corpusRoot": null`, 1), "it is not a registry: it names no corpus root"},
+		// One of an older format whose twin keys would leave it no corpus
+		// root is refused for its twin keys.
+		{strings.Replace(v10, `"corpusRoot": ".",`, `"corpusRoot": ".", "CorpusRoot": null,`, 1), `it is not a registry: it has the keys "corpusRoot" and "CorpusRoot" in one object, which decoding doesn't tell apart`},
 		{strings.Replace(string(now.Marshal()), `"corpusRoot": ".",`, ``, 1), "it is not a registry: it names no corpus root"},
 		{`[]`, "it is not a registry"},
 	} {
@@ -848,6 +851,7 @@ func TestPeekAny(t *testing.T) {
 	for _, tt := range []struct{ data, want string }{
 		{`{"format": 10, "corpusRoot": ".", "CorpusRoot": "other"}`, `it is not a registry: it has the keys "corpusRoot" and "CorpusRoot" in one object, which decoding doesn't tell apart`},
 		{`{"format": 10, "corpusRoot": ".", "corpusRoot": "other"}`, `it is not a registry: it has the keys "corpusRoot" and "corpusRoot" in one object, which decoding doesn't tell apart`},
+		{`{"format": 10, "corpusRoot": ".", "CorpusRoot": null}`, `it is not a registry: it has the keys "corpusRoot" and "CorpusRoot" in one object, which decoding doesn't tell apart`},
 		{`{"format": 11, "corpusRoot": ".", "Format": 10}`, `it is not a registry: it has the keys "format" and "Format" in one object, which decoding doesn't tell apart`},
 		{`{"format": 10, "corpusRoot": "other", "types": [{"dir": "sheet", "Dir": "sheet"}]}`, `it is not a registry: it has the keys "dir" and "Dir" in one object at types[0], which decoding doesn't tell apart`},
 	} {

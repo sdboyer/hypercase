@@ -908,13 +908,14 @@ func ParseAny(data []byte) (*Registry, error) {
 		return nil, errors.New("it is not a registry: it holds no format version")
 	case head.Format < Oldest || head.Format > Format:
 		return nil, &FormatError{Format: head.Format}
-	case head.CorpusRoot == nil:
-		return nil, errors.New("it is not a registry: it names no corpus root")
 	}
 	if head.Format < Format {
 		if err := twinKeys(data); err != nil {
 			return nil, fmt.Errorf("it is not a registry: %w", err)
 		}
+	}
+	if head.CorpusRoot == nil {
+		return nil, errors.New("it is not a registry: it names no corpus root")
 	}
 	// A value of the wrong type is decode's to report, against Registry,
 	// whose types are as strict as presence's wherever presence has one.
@@ -1034,14 +1035,15 @@ func Peek(data []byte) (Head, error) {
 // exactly or but for case, is refused as ParseAny refuses it, whichever
 // corpus root it names, since which root it names may turn on their order.
 func PeekAny(data []byte) (Head, error) {
-	h, err := Peek(data)
-	if err != nil || h.Format < Oldest || h.Format >= Format {
-		return h, err
+	var head struct {
+		Format int `json:"format"`
 	}
-	if err := twinKeys(data); err != nil {
-		return Head{}, fmt.Errorf("it is not a registry: %w", err)
+	if json.Unmarshal(data, &head) == nil && head.Format >= Oldest && head.Format < Format {
+		if err := twinKeys(data); err != nil {
+			return Head{}, fmt.Errorf("it is not a registry: %w", err)
+		}
 	}
-	return h, nil
+	return Peek(data)
 }
 
 // A Found is a registry file under a module root.

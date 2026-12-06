@@ -272,6 +272,12 @@ func TestVariantProblems(t *testing.T) {
 		// each renamed too.
 		{"old name beside today's", "-- perturbation/looped/in/sheet/A1 --\n=A1\n-- transform/looped/in/sheet/A1 --\n=A1\n", []string{"transform/looped/in/sheet/A1: before registry format 11, a perturbation's variant was under transform/, and it is under perturbation/ now, and as perturbation/looped/in/sheet/A1, the section would still be refused: the section appears twice"}},
 		{"old name over today's directory", "-- perturbation/looped/in/sheet/A1/x --\n1\n-- transform/looped/in/sheet/A1 --\n=A1\n", []string{"transform/looped/in/sheet/A1: before registry format 11, a perturbation's variant was under transform/, and it is under perturbation/ now, and as perturbation/looped/in/sheet/A1, the section would still be refused: the section is also the directory of perturbation/looped/in/sheet/A1/x"}},
+		// A conflict of two old-named sections is the directory's alone,
+		// as one of today's names is.
+		{"old name over an old name's directory", "-- transform/looped/in/sheet/A1 --\n=A1\n-- transform/looped/in/sheet/A1/x --\n1\n", []string{
+			"transform/looped/in/sheet/A1: before registry format 11, a perturbation's variant was under transform/, and it is under perturbation/ now, and as perturbation/looped/in/sheet/A1, the section would still be refused: the section is also the directory of perturbation/looped/in/sheet/A1/x",
+			"transform/looped/in/sheet/A1/x: before registry format 11, a perturbation's variant was under transform/, and it is under perturbation/ now: rename the section perturbation/looped/in/sheet/A1/x",
+		}},
 		{"old name below today's section", "-- perturbation/looped/declined --\nx\n-- transform/looped/declined/x --\nx\n", []string{
 			"transform/looped/declined/x: before registry format 11, a perturbation's variant was under transform/, and it is under perturbation/ now, and as perturbation/looped/declined/x, the section would still be refused: declined is one section, with nothing below it",
 			"transform/looped/declined/x: before registry format 11, a perturbation's variant was under transform/, and it is under perturbation/ now, and as perturbation/looped/declined/x, the section would still be refused: its directory perturbation/looped/declined is also a section",
