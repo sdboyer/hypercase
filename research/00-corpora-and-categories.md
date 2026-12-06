@@ -25,7 +25,7 @@ The structure, in one paragraph:
 | the matrix of outcomes | an evaluation matrix: models × items |
 | a property, a case's polarity | a data slice, or an attribute |
 | a predicate that classifies cases | a labeling function |
-| a perturbation, a variant | a perturbation or augmentation |
+| a perturbation, and the variant it makes | a perturbation or augmentation, and the item it makes |
 | a neutral column over pairs | an invariance test |
 | a P or anti-P column | a directional expectation |
 | a reverse map | data attribution |

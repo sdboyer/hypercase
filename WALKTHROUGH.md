@@ -2134,10 +2134,10 @@ whether each has a probe, and whether the package owns it.
 - Variants are prefixed. A hand-written variant is `variant/<name>/…`, and a
   perturbation's variant is `perturbation/<name>/…`. The two kinds have
   separate name spaces.
-- Before registry format 11, a perturbation's variant was
-  `transform/<name>/…`. A section under `transform/`, or a line of the
-  base's `gaps` that starts with `transform/<name>`, is a problem of form
-  that names what to rename it to. No update renames it.
+- A section under `transform/`, or a line of the base's `gaps` that starts
+  with `transform/<name>`, is a problem of form that names the
+  `perturbation/` section or line to write in its place. No update
+  renames it.
 - Cases are named `<archive>`, `<archive>/variant/<name>` and
   `<archive>/perturbation/<name>` in subtests and in the report, after the
   corpus directory (step 3):

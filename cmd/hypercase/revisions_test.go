@@ -400,7 +400,9 @@ func TestDeclinedSection(t *testing.T) {
 // either way round, as does the older revision against itself: the report
 // reads its sections, its base's gaps lines and its inputs files' ranges,
 // and its registry's key, by the new names, and its page shows none of
-// the old.
+// the old. A revision of format 11 whose base's gaps still name a
+// perturbation's variant by the old name fails the report, as any gaps
+// section it can't parse does.
 func TestPerturbationFormat(t *testing.T) {
 	t.Parallel()
 	reg := moduleRegistry()
@@ -427,11 +429,16 @@ func TestPerturbationFormat(t *testing.T) {
 	}
 	older := strings.ReplaceAll(arch, "perturbation/", archive.OldPerturbation+"/")
 	g := gittest.New(t)
-	c := revisions(t, g, at(registry.PerturbationFormat-1, older), at(registry.Format, arch))
+	stale := strings.Replace(arch, "\nperturbation/looped evaluate", "\n"+archive.OldPerturbation+"/looped evaluate", 1)
+	c := revisions(t, g, at(registry.PerturbationFormat-1, older), at(registry.Format, arch), at(registry.Format, stale))
 	for _, revs := range [][2]string{{c[0], c[1]}, {c[1], c[0]}, {c[0], c[0]}} {
 		if got := ok(t, g, "", "report", "-text", revs[0], revs[1]); got != "" {
 			t.Errorf("from %s to %s, the report is:\n%s\nwant nothing", revs[0], revs[1], got)
 		}
+	}
+	r := hypercase(t, g, "", "report", "-text", c[1], c[2])
+	if want := "testdata/sheet/x.txtar at " + c[2] + ": gaps, line 1: the line starts with transform/looped: before registry format 11"; r.code == 0 || !strings.Contains(r.stderr, want) {
+		t.Errorf("with an old gaps line at format %d, the report exited %d:\n%s%s\nwant it to fail with %q", registry.Format, r.code, r.stdout, r.stderr, want)
 	}
 	page := ok(t, g, "", "report", c[0], c[1])
 	lacks(t, "the page", page, archive.OldPerturbation)

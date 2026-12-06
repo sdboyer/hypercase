@@ -118,13 +118,14 @@ func ParseGapsIn(section string, data []byte) ([]Gap, []Problem) {
 			tr = ""
 		}
 		g := Gap{Perturbation: tr, Column: col, Text: text, Line: n, Raw: l}
+		old := !isPerturbation && strings.HasPrefix(head, OldPerturbation+"/")
 		switch {
 		case l == "":
 			ps = append(ps, Problem{Section: section, Line: n, Msg: "the line is blank"})
-		case !isPerturbation && strings.HasPrefix(head, OldPerturbation+"/"):
-			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line starts with %s: before registry format %d, a perturbation's variant was named %s/<name>, and it is %s/<name> now, so start the line with %s/%s", head, registry.PerturbationFormat, OldPerturbation, Perturbation, Perturbation, strings.TrimPrefix(head, OldPerturbation+"/"))})
-		case isPerturbation && !perturbations:
+		case (isPerturbation || old) && !perturbations:
 			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line starts with %s, and a hand-written variant's gaps mark its own cells. A known gap in a perturbation's variant is a line of the base's gaps", head)})
+		case old:
+			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line starts with %s: before registry format %d, a perturbation's variant was named %s/<name>, and it is %s/<name> now, so start the line with %s/%s", head, registry.PerturbationFormat, OldPerturbation, Perturbation, Perturbation, strings.TrimPrefix(head, OldPerturbation+"/"))})
 		case isPerturbation && !ValidName(tr):
 			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line starts with %q, which is not perturbation/<name> for a perturbation's name", head)})
 		case !ValidName(col):
