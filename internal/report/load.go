@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/sdboyer/hypercase/archive"
+	"github.com/sdboyer/hypercase/internal/oldname"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/revmap"
 )
@@ -568,7 +569,7 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 					}
 					for _, f := range parsed {
 						for i, r := range f.Ranges {
-							f.Ranges[i].Section = archive.NewName(r.Section)
+							f.Ranges[i].Section = oldname.Rename(r.Section)
 						}
 					}
 					parsed = revmap.Canonical(parsed)
@@ -763,7 +764,7 @@ func oldPerturbations(a *archive.Archive, format int) (stray map[int]bool, refus
 			stray[i] = true
 			continue
 		}
-		sec.Name = archive.NewName(sec.Name)
+		sec.Name = oldname.Rename(sec.Name)
 		if kind, _, rest := archive.SplitCase(sec.Name); kind == archive.Perturbation || rest != archive.Gaps {
 			continue
 		}
@@ -773,8 +774,8 @@ func oldPerturbations(a *archive.Archive, format int) (stray map[int]bool, refus
 			if _, ok := refused[i]; !ok && strings.HasPrefix(head, archive.Perturbation+"/") {
 				refused[i] = archive.Problem{Section: sec.Name, Line: j + 1, Msg: fmt.Sprintf("the line starts with %s, but %s", head, notYet(format))}
 			}
-			if strings.HasPrefix(head, archive.OldPerturbation+"/") {
-				lines[j] = archive.NewName(l)
+			if strings.HasPrefix(head, oldname.Perturbation+"/") {
+				lines[j] = oldname.Rename(l)
 			}
 		}
 		sec.Data = []byte(strings.Join(lines, ""))

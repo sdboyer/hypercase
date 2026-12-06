@@ -10,7 +10,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/gittest"
 	"github.com/sdboyer/hypercase/internal/registry"
 )
@@ -222,7 +221,7 @@ func TestMixedFormatsKnownGap(t *testing.T) {
 		"-- perturbation/looped/out/calc/inputs --\nerror.txt\n  perturbation/looped/in/sheet/A1:1-1\n" +
 		"-- perturbation/looped/out/calc/outcome --\nrejected\n" +
 		"-- perturbation/looped/out/evaluate/outcome --\naccepted\n")
-	a := module(map[string]string{"x": strings.ReplaceAll(arch, "perturbation/", archive.OldPerturbation+"/")})
+	a := module(map[string]string{"x": strings.ReplaceAll(arch, "perturbation/", "transform/")})
 	a["testdata/hypercase.json"] = registryAt(reg, registry.PerturbationFormat-1)
 	b := maps.Clone(a)
 	b["pkg/testdata/hypercase.json"] = string(registry.Registry{UpdateVar: "P_UPDATE_GOLDEN", CorpusRoot: "."}.Marshal())
@@ -517,9 +516,9 @@ func TestPerturbationFormat(t *testing.T) {
 		}
 		return files
 	}
-	older := strings.ReplaceAll(arch, "perturbation/", archive.OldPerturbation+"/")
+	older := strings.ReplaceAll(arch, "perturbation/", "transform/")
 	g := gittest.New(t)
-	stale := strings.Replace(arch, "\nperturbation/looped evaluate", "\n"+archive.OldPerturbation+"/looped evaluate", 1)
+	stale := strings.Replace(arch, "\nperturbation/looped evaluate", "\ntransform/looped evaluate", 1)
 	stray := older + "-- notes --\nx\n-- transform --\nx\n-- perturbation/looped/in/sheet/A1 --\n=A1\n"
 	strayRange := strings.Replace(older, "  transform/looped/in/sheet/A1:1-1", "  perturbation/looped/in/sheet/A1:1-1", 1)
 	strayLine := strings.Replace(older, "Waits on sheets#1.\n", "Waits on sheets#1.\nperturbation/looped calc A cell that refers to itself errs. Waits on sheets#1.\n", 1)
@@ -607,7 +606,7 @@ func TestPerturbationFormat(t *testing.T) {
 		t.Errorf("with a range of properties before one under transform/ at format %d, the report is:\n%s\nwant:\n%s", registry.PerturbationFormat-1, got, want)
 	}
 	page := ok(t, g, "", "report", c[0], c[1])
-	lacks(t, "the page", page, archive.OldPerturbation)
+	lacks(t, "the page", page, "transform")
 	if rows := rowNames(t, page, "sheet"); !slices.Contains(rows, "sheet/x/perturbation/looped") {
 		t.Errorf("the matrix has the rows %q, want x's looped variant", rows)
 	}

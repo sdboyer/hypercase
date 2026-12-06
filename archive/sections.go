@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/sdboyer/hypercase/internal/oldname"
 	"github.com/sdboyer/hypercase/internal/registry"
 )
 
@@ -117,10 +118,10 @@ func ParseGapsIn(section string, data []byte) ([]Gap, []Problem) {
 		// by today's, so it is told to take today's name only where the
 		// line would then pass.
 		oldHead, _, _ := strings.Cut(l, " ")
-		if !strings.HasPrefix(oldHead, OldPerturbation+"/") {
+		if !strings.HasPrefix(oldHead, oldname.Perturbation+"/") {
 			oldHead = ""
 		} else if perturbations {
-			l = NewName(l)
+			l = oldname.Rename(l)
 		}
 		head, text, _ := strings.Cut(l, " ")
 		tr, isPerturbation := strings.CutPrefix(head, Perturbation+"/")
@@ -183,7 +184,7 @@ func ParseGapsIn(section string, data []byte) ([]Gap, []Problem) {
 	for i, pl := range parsed {
 		msg := pl.msg
 		if pl.oldHead != "" {
-			lead := fmt.Sprintf("the line starts with %s: before registry format %d, a perturbation's variant was named %s/<name>, and it is %s/<name> now", pl.oldHead, registry.PerturbationFormat, OldPerturbation, Perturbation)
+			lead := fmt.Sprintf("the line starts with %s: before registry format %d, a perturbation's variant was named %s/<name>, and it is %s/<name> now", pl.oldHead, registry.PerturbationFormat, oldname.Perturbation, Perturbation)
 			if msg == "" {
 				msg = lead + ", so start the line with " + pl.head
 			} else {

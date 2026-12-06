@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/sdboyer/hypercase/internal/oldname"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"golang.org/x/tools/txtar"
 )
@@ -85,16 +86,6 @@ const (
 	Perturbation = "perturbation"
 )
 
-// OldPerturbation is the top-level name a perturbation's variant had
-// before [registry.PerturbationFormat]. It is in no archive of that format
-// or a later one: a section named by it or under it, and a gaps line that
-// starts with OldPerturbation/<name>, is a problem of form. The problem of
-// a section, or of a line of the base's gaps, names the [Perturbation]
-// section or line to write in its place where that would pass. That of a
-// hand-written variant's line says the line belongs in the base's gaps,
-// whose lines start with Perturbation/<name>.
-const OldPerturbation = "transform"
-
 // ParamsTree is the input tree name reserved for parameters, which no
 // archive carries: in/params/ is a problem of the archive's form.
 const ParamsTree = "params"
@@ -148,16 +139,16 @@ func (p Problem) String() string {
 	return fmt.Sprintf("%s: %s", p.Section, p.Msg)
 }
 
-// checkOld reports the problems of a section under [OldPerturbation]. It
+// checkOld reports the problems of a section under [oldname.Perturbation]. It
 // says to rename the section only where the renamed section passes the
 // checks of a perturbation's variant and sits with the archive's other
 // sections, each renamed too; otherwise it gives the problems the renamed
 // section would have. today holds the names of the sections not under
-// OldPerturbation, and conflicts the problems of the renamed section's
+// oldname.Perturbation, and conflicts the problems of the renamed section's
 // conflicts that are its to report, as Check gives them.
 func checkOld(s Section, today map[string]bool, conflicts []string) []Problem {
-	lead := fmt.Sprintf("before registry format %d, a perturbation's variant was under %s/, and it is under %s/ now", registry.PerturbationFormat, OldPerturbation, Perturbation)
-	renamed := NewName(s.Name)
+	lead := fmt.Sprintf("before registry format %d, a perturbation's variant was under %s/, and it is under %s/ now", registry.PerturbationFormat, oldname.Perturbation, Perturbation)
+	renamed := oldname.Rename(s.Name)
 	kind, name, rest := SplitCase(renamed)
 	rps := checkVariant(Section{Name: renamed, Data: s.Data}, kind, name, rest)
 	if today[renamed] {
@@ -174,23 +165,6 @@ func checkOld(s Section, today map[string]bool, conflicts []string) []Problem {
 		ps[i] = Problem{Section: s.Name, Line: p.Line, Msg: fmt.Sprintf("%s, and as %s, the section would still be refused: %s", lead, renamed, p.Msg)}
 	}
 	return ps
-}
-
-// NewName returns a section's name as an archive of
-// [registry.PerturbationFormat] or later names it: with [OldPerturbation],
-// where it is the name's first element, renamed [Perturbation], and any
-// other name as it is. A line of a gaps section that starts with
-// OldPerturbation/ is renamed so too, since the first element ends at the
-// first slash.
-func NewName(section string) string {
-	top, rest, slash := strings.Cut(section, "/")
-	switch {
-	case top != OldPerturbation:
-		return section
-	case slash:
-		return Perturbation + "/" + rest
-	}
-	return Perturbation
 }
 
 // Check reports the problems of the archive's form, in section order. An
@@ -212,7 +186,7 @@ func (a *Archive) Check() []Problem {
 		if !fs.ValidPath(s.Name) || s.Name == "." {
 			continue
 		}
-		n := NewName(s.Name)
+		n := oldname.Rename(s.Name)
 		if _, ok := place[n]; !ok || n == s.Name && !today[n] {
 			place[n] = i
 		}
@@ -246,8 +220,8 @@ func (a *Archive) Check() []Problem {
 			continue
 		}
 		top, rest, _ := strings.Cut(s.Name, "/")
-		if top == OldPerturbation {
-			ps = append(ps, checkOld(s, today, oldConflicts[NewName(s.Name)])...)
+		if top == oldname.Perturbation {
+			ps = append(ps, checkOld(s, today, oldConflicts[oldname.Rename(s.Name)])...)
 			continue
 		}
 		if !topLevel[top] {
