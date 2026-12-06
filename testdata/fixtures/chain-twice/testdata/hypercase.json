@@ -1,5 +1,5 @@
 {
-  "format": 10,
+  "format": 11,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -29,19 +29,19 @@
       "dir": "export",
       "description": "Exports, whose import/ tree says what the importer makes of them.",
       "goType": "github.com/sdboyer/hypercase_test.Export",
-      "transforms": []
+      "perturbations": []
     },
     {
       "dir": "grid",
       "description": "Trees of instructions, in a grid.",
       "goType": "github.com/sdboyer/hypercase_test.Grid",
-      "transforms": []
+      "perturbations": []
     },
     {
       "dir": "script",
       "description": "Trees of instructions, under in/<tree>/, that the fixtures' columns follow.",
       "goType": "github.com/sdboyer/hypercase_test.Script",
-      "transforms": []
+      "perturbations": []
     }
   ],
   "lifts": [

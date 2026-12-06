@@ -30,13 +30,14 @@ import (
 type Selection struct {
 	// Column limits it to the column's sections, at every level:
 	// out/<Column>/… and via/<Column>/…, and the same under each
-	// variant/<name>/ and transform/<name>/. "" is every column.
+	// variant/<name>/ and perturbation/<name>/. "" is every column.
 	Column string
-	// Transform limits it to the sections under transform/<Transform>/:
-	// its in/…, its delete, its declined, and its cells' sections. Given
-	// with Column, it limits it to the column's sections under that
-	// transform's variant. "" is no limit by transform.
-	Transform string
+	// Perturbation limits it to the sections under
+	// perturbation/<Perturbation>/: its in/…, its delete, its declined, and
+	// its cells' sections. Given with Column, it limits it to the column's
+	// sections under that perturbation's variant. "" is no limit by
+	// perturbation.
+	Perturbation string
 	// Frozen strips frozen cells' sections too.
 	Frozen bool
 	// BytesLifts says, of the columns over the archive's corpus that the
@@ -55,14 +56,14 @@ type Selection struct {
 // keeps it.
 func (sel Selection) Selects(section string) bool { return selected(section, sel) }
 
-// check reports a selection whose column or transform is no name, by the
+// check reports a selection whose column or perturbation is no name, by the
 // naming rule.
 func (sel Selection) check() error {
 	if sel.Column != "" && !archive.ValidName(sel.Column) {
 		return fmt.Errorf("the column %q is no column's name, which is %s. Give a column's name", sel.Column, archive.NameRule)
 	}
-	if sel.Transform != "" && !archive.ValidName(sel.Transform) {
-		return fmt.Errorf("the transform %q is no transform's name, which is %s. Give a transform's name", sel.Transform, archive.NameRule)
+	if sel.Perturbation != "" && !archive.ValidName(sel.Perturbation) {
+		return fmt.Errorf("the perturbation %q is no perturbation's name, which is %s. Give a perturbation's name", sel.Perturbation, archive.NameRule)
 	}
 	return nil
 }
@@ -81,12 +82,12 @@ type Result struct {
 // A Frozen is a frozen cell left in place: a cell that a gaps line marks,
 // whose sections the selection would otherwise remove.
 type Frozen struct {
-	// Case is "" for the base, or variant/<name> or transform/<name> for
+	// Case is "" for the base, or variant/<name> or perturbation/<name> for
 	// one of its variants.
 	Case   string
 	Column string
 	// Gaps is the section that holds the line that marks the cell: gaps,
-	// for the base's cells and a transform's variant's, or
+	// for the base's cells and a perturbation's variant's, or
 	// variant/<name>/gaps, for a hand-written variant's. Line is the
 	// line's number in it.
 	Gaps string
@@ -132,7 +133,7 @@ func selected(name string, sel Selection) bool {
 		return false
 	}
 	kind, cs, _ := archive.SplitCase(name)
-	if sel.Transform != "" && (kind != archive.Transform || cs != sel.Transform) {
+	if sel.Perturbation != "" && (kind != archive.Perturbation || cs != sel.Perturbation) {
 		return false
 	}
 	if sel.Column != "" {

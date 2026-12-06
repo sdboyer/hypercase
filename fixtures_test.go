@@ -558,9 +558,9 @@ var fixturePackages = map[string][]fixturePkg{
 	"no-archive":    {{".", "lift-only"}},
 	"no-product":    {{".", "picked"}},
 
-	"variants":           {{".", "variants"}},
-	"transforms":         {{".", "transforms"}},
-	"transform-failures": {{".", "poke"}},
+	"variants":              {{".", "variants"}},
+	"perturbations":         {{".", "perturbations"}},
+	"perturbation-failures": {{".", "poke"}},
 
 	"outcomes":         {{".", "outcomes"}},
 	"outcome-failures": {{".", "outcomes"}},

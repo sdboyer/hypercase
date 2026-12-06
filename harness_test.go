@@ -56,7 +56,7 @@ func init() {
 		register, ok = rawRegistrations[name]
 	}
 	if !ok {
-		register, ok = transformRegistrations[name]
+		register, ok = perturbationRegistrations[name]
 	}
 	if !ok {
 		register, ok = outcomeRegistrations[name]

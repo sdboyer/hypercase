@@ -31,11 +31,11 @@ func sheetsRegistries(link, codes string) map[string]string {
 		{Name: "malformed", Description: "Some cell holds neither a number nor a formula."},
 	}
 	sheet := registry.Type{Dir: "sheet", Description: "A sheet: one file per cell, under sheet/, named for the cell.", GoType: "example.com/sheets/sheetcorpus.Sheet"}
-	looped := registry.Transform{Name: "looped", Description: "Makes A1 refer to itself, so the sheet has a cycle.", Gives: []string{"circular"}}
-	sheet.Transforms = []registry.Transform{looped}
+	looped := registry.Perturbation{Name: "looped", Description: "Makes A1 refer to itself, so the sheet has a cycle.", Gives: []string{"circular"}}
+	sheet.Perturbations = []registry.Perturbation{looped}
 	owner := sheet
 	looped.Owned = true
-	owner.Transforms = []registry.Transform{looped}
+	owner.Perturbations = []registry.Perturbation{looped}
 	const parsed, graph = "*example.com/sheets/sheet.Parsed", "*example.com/sheets/sheet.Graph"
 	corpora := []string{"sheet"}
 	// path is a column's path from the sheet, through lifts.
@@ -180,7 +180,7 @@ const twiceHead = `A1 is twice B1.
 -- in/sheet/B1 --
 3
 -- gaps --
-transform/looped format Prints the reference to itself as =A1. Waits on sheets#7.
+perturbation/looped format Prints the reference to itself as =A1. Waits on sheets#7.
 -- out/calc/outcome --
 accepted
 -- out/calc/stdout.txt --
@@ -215,15 +215,15 @@ B1 =A1
 accepted
 -- variant/cycle/out/parse/outcome --
 accepted
--- transform/looped/in/sheet/A1 --
+-- perturbation/looped/in/sheet/A1 --
 =A1
--- transform/looped/out/format/formulas.txt --
+-- perturbation/looped/out/format/formulas.txt --
 A1 = A1
--- transform/looped/out/format/outcome --
+-- perturbation/looped/out/format/outcome --
 accepted
--- transform/looped/out/resolve/outcome --
+-- perturbation/looped/out/resolve/outcome --
 rejected S201
--- transform/looped/out/resolve/error.txt --
+-- perturbation/looped/out/resolve/error.txt --
 A1 -> A1: cycle
   sheet/A1:1: =A1
 `

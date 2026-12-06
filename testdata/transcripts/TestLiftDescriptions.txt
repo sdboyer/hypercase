@@ -27,7 +27,7 @@ $ go test  # lift-nodesc
         -       "description": "Trees of instructions, under in/<tree>/, that the fixtures' columns follow.",
         +       "description": "",
                 "goType": "github.com/sdboyer/hypercase_test.Script",
-                "transforms": []
+                "perturbations": []
               }
           ...
             "lifts": [

@@ -126,8 +126,8 @@
   const expandable = (axis, k) => { const ax = (axis === 't' ? testAxes : inputAxes).get(k); return !!ax && ax.has(axis); };
   const gone = new Map(); // archive → variants only the base has
   if (C) for (const v of C.gone) { if (!gone.has(v.archive)) gone.set(v.archive, []); gone.get(v.archive).push(v); }
-  const KIND = { base: 'base', variant: 'hand-written variant', transform: 'perturbation' };
-  const KIND_SHORT = { base: 'base', variant: 'hand-written', transform: 'perturbation' };
+  const KIND = { base: 'base', variant: 'hand-written variant', perturbation: 'perturbation' };
+  const KIND_SHORT = { base: 'base', variant: 'hand-written', perturbation: 'perturbation' };
   // variantLabel names a variant by its kind and its name, since a
   // hand-written variant and a perturbation can share a name; variantName
   // by its name alone, beside its kind.
@@ -257,7 +257,7 @@
       if (v.declined) o.declined++; else if (v.missing) o.missing++; else if (v.unrecorded) o.unrecorded++; else o.made++;
     }
     if (C && S.view === 'changes') for (const gv of C.gone) opt(gv).gone++;
-    const order = { base: 0, variant: 1, transform: 2 };
+    const order = { base: 0, variant: 1, perturbation: 2 };
     return [...opts.values()].sort((a, b) => order[a.v.kind] - order[b.v.kind] || (a.k < b.k ? -1 : 1));
   }
   function renderControls() {
@@ -527,7 +527,7 @@
   // format 10.
   function noVariantWhy(standing, corpus, name) {
     if (standing === 'missing') return fw('missing', '', 'the archive holds neither its variant nor a declined section; an update makes one');
-    const tr = ((corpora.get(corpus) || {}).transforms || []).find(x => x.name === name);
+    const tr = ((corpora.get(corpus) || {}).perturbations || []).find(x => x.name === name);
     return fw('no variant', '', tr && tr.owner
       ? `no archive records whether it declined the base: the registry of ${tr.owner}, which owns it, is from before format 10`
       : 'no package owns it, so no archive records whether it declined the base');
@@ -829,7 +829,7 @@
       `<h4>${fw('variants')}</h4><table><tr><th>${fw('variant')}</th><th>${fw('kind')}</th><th>${fw('states')}</th></tr>` + input.variants.map(v => {
         const r = rows.get(v.case);
         const props = r ? r.properties.map(p => nm(p.name) + (p.how ? ' ' + fw(p.how) : '')).join(', ') : '';
-        const tr = v.kind === 'transform' ? ((corpora.get(input.corpus) || {}).transforms || []).find(x => x.name === v.name) : null;
+        const tr = v.kind === 'perturbation' ? ((corpora.get(input.corpus) || {}).perturbations || []).find(x => x.name === v.name) : null;
         const decl = tr ? `${plain(tr.description) ? `<div>${prose(text(tr.description))}</div>` : ''}<div>${fw('gives')} ${tr.gives.map(nm).join(', ') || fw('nothing')} ${fw('keeps')} ${tr.keeps.map(nm).join(', ') || fw('nothing')}${tr.probe ? ' ' + fw('has a probe') : ''}</div>` : '';
         return `<tr><td>${v.kind === 'base' ? fw('base') : nm(v.name)}</td><td>${fw(KIND[v.kind])}</td><td>${v.declined ? `${fw('declined')} ${declinedText(v.declined.reason)}` : v.missing || v.unrecorded ? noVariantWhy(v.missing ? 'missing' : 'unrecorded', input.corpus, v.name) : props}${r && r.kind !== 'base' && plain(r.description) ? `<div>${prose(text(r.description))}</div>` : ''}${decl}</td></tr>`;
       }).join('') + '</table>';
@@ -1243,7 +1243,7 @@
     if (set) {
       S[set.dataset.set] = set.dataset.v;
       if (set.dataset.set === 'mode' && S.mode === 'align' && !S.align) {
-        const o = alignOptions().find(x => x.v.kind === 'transform') || alignOptions()[0];
+        const o = alignOptions().find(x => x.v.kind === 'perturbation') || alignOptions()[0];
         if (o) S.align = o.k;
       }
       render();

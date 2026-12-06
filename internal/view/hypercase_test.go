@@ -70,7 +70,7 @@ func sheets() *Model {
 		},
 		Corpora: []Corpus{
 			{
-				Name: "csv", Type: "CSV", Transforms: []Transform{},
+				Name: "csv", Type: "CSV", Perturbations: []Perturbation{},
 				Columns: []string{"import", "parse", "calc"},
 				Rows: []Row{
 					{Case: "csv/prices", Archive: pricesA, Kind: Base, Properties: []Stated{}, Cells: []Cell{
@@ -79,7 +79,7 @@ func sheets() *Model {
 				},
 			},
 			{
-				Name: "grid", Type: "Grid", Transforms: []Transform{},
+				Name: "grid", Type: "Grid", Perturbations: []Perturbation{},
 				Columns: []string{"gridparse", "count", "evaluate"},
 				Rows: []Row{
 					{Case: "grid/wide", Archive: wideA, Kind: Base, Properties: []Stated{}, Cells: []Cell{
@@ -90,7 +90,7 @@ func sheets() *Model {
 			},
 			{
 				Name: "sheet", Type: "Sheet",
-				Transforms: []Transform{
+				Perturbations: []Perturbation{
 					{Name: "looped", Gives: []string{"circular"}, Keeps: []string{}, Owner: "sheets"},
 					{Name: "renamed", Gives: []string{}, Keeps: []string{"circular"}, Probe: true, Owner: "sheets"},
 					{Name: "spill", Gives: []string{}, Keeps: []string{"dangling"}, Owner: "sheets"},
@@ -105,7 +105,7 @@ func sheets() *Model {
 						expect(cell("parse", "rejected", ""), "malformed"), cell("resolve", "stopped", "parse"), expect(cell("calc", "rejected", ""), "malformed"),
 						cell("format", "stopped", "parse"), cell("evaluate", "stopped", "parse"),
 					}},
-					{Case: "sheet/divide/transform/looped", Archive: divideA, Prefix: "transform/looped/", Kind: TransformVariant, Name: "looped", Properties: []Stated{{Name: "circular", How: "given"}}, Cells: []Cell{
+					{Case: "sheet/divide/perturbation/looped", Archive: divideA, Prefix: "perturbation/looped/", Kind: PerturbationVariant, Name: "looped", Properties: []Stated{{Name: "circular", How: "given"}}, Cells: []Cell{
 						cell("parse", "accepted", ""), frozen(cell("resolve", "accepted", ""), "resolve misses the cycle (#9)"), cell("calc", "accepted", ""),
 						withFiles(cell("format", "accepted", ""), "formulas.txt"), cell("evaluate", "accepted", ""),
 					}},
@@ -125,18 +125,18 @@ func sheets() *Model {
 				{Name: "in/sheet/A1", Data: "=B1/C1\n"},
 				{Name: "in/sheet/B1", Data: "4\n"},
 				{Name: "variant/broken/in/sheet/C1", Data: "=\n"},
-				{Name: "transform/looped/in/sheet/A1", Data: "=A1\n"},
-				{Name: "transform/looped/delete", Data: "sheet/B1\n"},
-				{Name: "transform/looped/out/format/formulas.txt", Data: "A1 =A1\n"},
-				{Name: "transform/renamed/declined", Data: "A1048576 is on the last row, so it can't move down\n"},
+				{Name: "perturbation/looped/in/sheet/A1", Data: "=A1\n"},
+				{Name: "perturbation/looped/delete", Data: "sheet/B1\n"},
+				{Name: "perturbation/looped/out/format/formulas.txt", Data: "A1 =A1\n"},
+				{Name: "perturbation/renamed/declined", Data: "A1048576 is on the last row, so it can't move down\n"},
 			}},
 			{Path: loopA, Sections: []Section{
 				{Name: "in/sheet/A1", Data: "=A1\n"},
-				{Name: "transform/looped/declined", Data: "the base states dangling, which looped neither gives nor keeps\n"},
+				{Name: "perturbation/looped/declined", Data: "the base states dangling, which looped neither gives nor keeps\n"},
 			}},
 			{Path: emptyA, Sections: []Section{
-				{Name: "transform/looped/declined", Data: "the sheet has no cells\n"},
-				{Name: "transform/renamed/declined", Data: "the sheet has no cells\n"},
+				{Name: "perturbation/looped/declined", Data: "the sheet has no cells\n"},
+				{Name: "perturbation/renamed/declined", Data: "the sheet has no cells\n"},
 			}},
 		},
 	}
@@ -252,7 +252,7 @@ func TestNewMatrixReach(t *testing.T) {
 // differ give the pair two paths.
 func TestNewMatrixTwoPaths(t *testing.T) {
 	model := sheets()
-	model.Corpora = append(model.Corpora, Corpus{Name: "sheet2", Type: "Sheet", Transforms: []Transform{}, Columns: []string{"format"}, Rows: []Row{}})
+	model.Corpora = append(model.Corpora, Corpus{Name: "sheet2", Type: "Sheet", Perturbations: []Perturbation{}, Columns: []string{"format"}, Rows: []Row{}})
 	for i := range model.Columns {
 		if c := &model.Columns[i]; c.Name == "format" {
 			c.Paths = append(c.Paths, Path{Corpus: "sheet2", Lifts: []string{"reparse"}})
@@ -303,7 +303,7 @@ func expandsOf(m *Matrix) map[string][]string {
 func TestNewMatrixExpands(t *testing.T) {
 	v, vp, none := []string{AxisVariants}, []string{AxisVariants, AxisPaths}, []string{}
 	two := sheets()
-	two.Corpora = append(two.Corpora, Corpus{Name: "sheet2", Type: "Sheet", Transforms: []Transform{}, Columns: []string{"format"}, Rows: []Row{}})
+	two.Corpora = append(two.Corpora, Corpus{Name: "sheet2", Type: "Sheet", Perturbations: []Perturbation{}, Columns: []string{"format"}, Rows: []Row{}})
 	for i := range two.Columns {
 		if c := &two.Columns[i]; c.Name == "format" {
 			c.Paths = append(c.Paths, Path{Corpus: "sheet2", Lifts: []string{"reparse"}})
@@ -406,9 +406,9 @@ func TestNewMatrixVariants(t *testing.T) {
 	want := []Variant{
 		{Case: "sheet/divide", Kind: Base, Input: base, Deleted: []string{}},
 		{Case: "sheet/divide/variant/broken", Kind: HandVariant, Name: "broken", Input: append(slices.Clone(base), InputFile{Path: "sheet/C1", Section: "variant/broken/in/sheet/C1"}), Deleted: []string{}},
-		{Case: "sheet/divide/transform/looped", Kind: TransformVariant, Name: "looped", Input: []InputFile{{Path: "sheet/A1", Section: "transform/looped/in/sheet/A1"}}, Deleted: []string{"sheet/B1"}},
-		{Case: "sheet/divide/transform/renamed", Kind: TransformVariant, Name: "renamed", Declined: &Declined{Reason: "A1048576 is on the last row, so it can't move down"}, Input: []InputFile{}, Deleted: []string{}},
-		{Case: "sheet/divide/transform/spill", Kind: TransformVariant, Name: "spill", Missing: true, Input: []InputFile{}, Deleted: []string{}},
+		{Case: "sheet/divide/perturbation/looped", Kind: PerturbationVariant, Name: "looped", Input: []InputFile{{Path: "sheet/A1", Section: "perturbation/looped/in/sheet/A1"}}, Deleted: []string{"sheet/B1"}},
+		{Case: "sheet/divide/perturbation/renamed", Kind: PerturbationVariant, Name: "renamed", Declined: &Declined{Reason: "A1048576 is on the last row, so it can't move down"}, Input: []InputFile{}, Deleted: []string{}},
+		{Case: "sheet/divide/perturbation/spill", Kind: PerturbationVariant, Name: "spill", Missing: true, Input: []InputFile{}, Deleted: []string{}},
 	}
 	if !reflect.DeepEqual(divide.Variants, want) {
 		t.Errorf("divide's variants\n got %+v\nwant %+v", divide.Variants, want)
@@ -424,8 +424,8 @@ func TestNewMatrixVariants(t *testing.T) {
 		}
 		loop = append(loop, v.Case+" "+reason)
 	}
-	wantLoop := []string{"sheet/loop ", "sheet/loop/transform/looped declined: the base states dangling, which looped neither gives nor keeps",
-		"sheet/loop/transform/renamed missing", "sheet/loop/transform/spill missing"}
+	wantLoop := []string{"sheet/loop ", "sheet/loop/perturbation/looped declined: the base states dangling, which looped neither gives nor keeps",
+		"sheet/loop/perturbation/renamed missing", "sheet/loop/perturbation/spill missing"}
 	if !reflect.DeepEqual(loop, wantLoop) {
 		t.Errorf("loop's variants %q, want %q", loop, wantLoop)
 	}
@@ -535,7 +535,7 @@ func TestCompare(t *testing.T) {
 	// At the base, divide's looped variant doesn't exist: looped declined it.
 	bsheet := &base.Corpora[2]
 	bsheet.Rows = slices.Delete(bsheet.Rows, 2, 3)
-	base.Archives[0].Sections = append(base.Archives[0].Sections, Section{Name: "transform/looped/declined", Data: "A1 already refers to itself\n"})
+	base.Archives[0].Sections = append(base.Archives[0].Sections, Section{Name: "perturbation/looped/declined", Data: "A1 already refers to itself\n"})
 	// At the base, resolve ran on divide's base, with a known gap; at the
 	// head, lifting stops at parse.
 	base.Corpora[2].Rows[0].Cells[1].Gap = Text{{Text: "resolve is slow on divide (#3)"}}
@@ -569,10 +569,10 @@ func TestCompare(t *testing.T) {
 	if m := member(divideA, "evaluate", "sheet/divide/variant/broken"); m == nil || m.From != StandStopped || m.To != StandNone || m.Kind != HandVariant {
 		t.Errorf("the gone variant under evaluate: %+v, want stopped → none", m)
 	}
-	if m := member(divideA, "resolve", "sheet/divide/transform/looped"); m == nil || m.From != StandDeclined || m.To != StandStopped || m.FromOutcome != "" || m.ToOutcome != "stopped parse" {
+	if m := member(divideA, "resolve", "sheet/divide/perturbation/looped"); m == nil || m.From != StandDeclined || m.To != StandStopped || m.FromOutcome != "" || m.ToOutcome != "stopped parse" {
 		t.Errorf("looped under resolve: %+v, want declined → stopped", m)
 	}
-	if m := member(divideA, "format", "sheet/divide/transform/looped"); m == nil || m.From != StandDeclined || m.To != StandCase || len(m.Files) != 0 {
+	if m := member(divideA, "format", "sheet/divide/perturbation/looped"); m == nil || m.From != StandDeclined || m.To != StandCase || len(m.Files) != 0 {
 		t.Errorf("looped under format: %+v, want declined → case, with no file compared", m)
 	}
 	if m := member(divideA, "resolve", "sheet/divide"); m == nil || m.From != StandCase || m.To != StandStopped || !m.Gap || plainText(m.FromGap) != "resolve is slow on divide (#3)" || plainText(m.ToGap) != "" {
@@ -604,10 +604,10 @@ func TestCompare(t *testing.T) {
 	for _, h := range ch.Hypercases {
 		got[[2]string{h.Archive, h.Test}] = h.Members
 	}
-	if m := member(divideA, "format", "sheet/divide/transform/looped"); m == nil || !reflect.DeepEqual(m.Files, []string{"transform/looped/out/format/formulas.txt"}) {
+	if m := member(divideA, "format", "sheet/divide/perturbation/looped"); m == nil || !reflect.DeepEqual(m.Files, []string{"perturbation/looped/out/format/formulas.txt"}) {
 		t.Errorf("looped under format: %+v, want its formulas.txt changed", m)
 	}
-	if m := member(divideA, "parse", "sheet/divide/transform/looped"); m == nil || m.FromOutcome != "accepted" || m.ToOutcome != "rejected P1" || m.From != StandCase || m.To != StandCase {
+	if m := member(divideA, "parse", "sheet/divide/perturbation/looped"); m == nil || m.FromOutcome != "accepted" || m.ToOutcome != "rejected P1" || m.From != StandCase || m.To != StandCase {
 		t.Errorf("looped under parse: %+v, want accepted → rejected P1", m)
 	}
 	if same := Compare(base, base); len(same.Hypercases)+len(same.Gone)+len(same.Inputs)+len(same.Tests) != 0 {
@@ -639,7 +639,7 @@ func TestNewMatrixUntypedTest(t *testing.T) {
 func TestNewMatrixVariantView(t *testing.T) {
 	model := sheets()
 	for i, s := range model.Archives[0].Sections {
-		if s.Name == "transform/looped/delete" {
+		if s.Name == "perturbation/looped/delete" {
 			model.Archives[0].Sections[i].Data = "sheet/B1 \nsheet/A1\n"
 		}
 	}
@@ -653,7 +653,7 @@ func TestNewMatrixVariantView(t *testing.T) {
 	// A delete section that isn't UTF-8, held as base64, deletes the
 	// lines that are.
 	for i, s := range model.Archives[0].Sections {
-		if s.Name == "transform/looped/delete" {
+		if s.Name == "perturbation/looped/delete" {
 			model.Archives[0].Sections[i] = Section{Name: s.Name, Data: base64.StdEncoding.EncodeToString([]byte("sheet/B1\n\xff\n")), Base64: true}
 		}
 	}
@@ -676,7 +676,7 @@ func TestCompareDeclinedReason(t *testing.T) {
 			got = h.Members
 		}
 	}
-	if len(got) != 1 || got[0].Case != "sheet/loop/transform/looped" || got[0].From != StandDeclined || got[0].To != StandDeclined ||
+	if len(got) != 1 || got[0].Case != "sheet/loop/perturbation/looped" || got[0].From != StandDeclined || got[0].To != StandDeclined ||
 		got[0].FromDeclined != "the base states dangling, which looped neither gives nor keeps" || got[0].ToDeclined != "A1 already refers to itself" {
 		t.Errorf("loop × calc's changes %+v, want looped's declined reason changed", got)
 	}
@@ -720,8 +720,8 @@ func TestNewMatrixRawInputSuite(t *testing.T) {
 func TestCompareGoneDeclined(t *testing.T) {
 	head := sheets()
 	sheet := &head.Corpora[2]
-	sheet.Transforms = slices.DeleteFunc(sheet.Transforms, func(tr Transform) bool { return tr.Name == "renamed" })
-	head.Archives[0].Sections = slices.DeleteFunc(head.Archives[0].Sections, func(s Section) bool { return s.Name == "transform/renamed/declined" })
+	sheet.Perturbations = slices.DeleteFunc(sheet.Perturbations, func(tr Perturbation) bool { return tr.Name == "renamed" })
+	head.Archives[0].Sections = slices.DeleteFunc(head.Archives[0].Sections, func(s Section) bool { return s.Name == "perturbation/renamed/declined" })
 	ch := Compare(sheets(), head)
 	var gone []GoneVariant
 	for _, g := range ch.Gone {
@@ -729,7 +729,7 @@ func TestCompareGoneDeclined(t *testing.T) {
 			gone = append(gone, g)
 		}
 	}
-	if want := []GoneVariant{{Archive: divideA, Case: "sheet/divide/transform/renamed", Kind: TransformVariant, Name: "renamed"}}; !reflect.DeepEqual(gone, want) {
+	if want := []GoneVariant{{Archive: divideA, Case: "sheet/divide/perturbation/renamed", Kind: PerturbationVariant, Name: "renamed"}}; !reflect.DeepEqual(gone, want) {
 		t.Errorf("divide's gone variants %+v, want %+v", gone, want)
 	}
 }
@@ -742,9 +742,9 @@ func TestCompareGoneNoVariant(t *testing.T) {
 		base := sheets()
 		base.Format, base.Packages[0].Format = format, format
 		head := sheets()
-		head.Corpora[2].Transforms = slices.DeleteFunc(head.Corpora[2].Transforms, func(tr Transform) bool { return tr.Name == "spill" })
+		head.Corpora[2].Perturbations = slices.DeleteFunc(head.Corpora[2].Perturbations, func(tr Perturbation) bool { return tr.Name == "spill" })
 		ch := Compare(base, head)
-		if !slices.Contains(ch.Gone, GoneVariant{Archive: divideA, Case: "sheet/divide/transform/spill", Kind: TransformVariant, Name: "spill"}) {
+		if !slices.Contains(ch.Gone, GoneVariant{Archive: divideA, Case: "sheet/divide/perturbation/spill", Kind: PerturbationVariant, Name: "spill"}) {
 			t.Errorf("base at format %d: gone %+v, want divide's spill, which made no variant there", format, ch.Gone)
 		}
 	}
@@ -779,7 +779,7 @@ func TestNewMatrixOwnerFormat(t *testing.T) {
 		t.Errorf("spill, owned at format 9 beside a registry at 10: %+v, want no recorded decline", spill)
 	}
 	model = sheets()
-	model.Corpora[2].Transforms[2].Owner = ""
+	model.Corpora[2].Perturbations[2].Owner = ""
 	if spill := input(t, NewMatrix(model), divideA).Variants[4]; spill.Missing || !spill.Unrecorded {
 		t.Errorf("spill, owned by no package: %+v, want no recorded decline", spill)
 	}
@@ -791,7 +791,7 @@ func TestNewMatrixOwnerFormat(t *testing.T) {
 func TestNewMatrixDeclinedNotUTF8(t *testing.T) {
 	model := sheets()
 	for i, s := range model.Archives[0].Sections {
-		if s.Name == "transform/renamed/declined" {
+		if s.Name == "perturbation/renamed/declined" {
 			model.Archives[0].Sections[i] = Section{Name: s.Name, Data: "bWFnaWMgiVBORwo=", Base64: true} // "magic \x89PNG\n"
 		}
 	}
@@ -889,7 +889,7 @@ func TestCompareDeclinedBytes(t *testing.T) {
 	model := func(reason string) *Model {
 		m := sheets()
 		for i, s := range m.Archives[0].Sections {
-			if s.Name == "transform/renamed/declined" {
+			if s.Name == "perturbation/renamed/declined" {
 				m.Archives[0].Sections[i] = Section{Name: s.Name, Data: base64.StdEncoding.EncodeToString([]byte(reason)), Base64: true}
 			}
 		}
@@ -901,7 +901,7 @@ func TestCompareDeclinedBytes(t *testing.T) {
 			got = h.Members
 		}
 	}
-	if len(got) != 1 || got[0].Case != "sheet/divide/transform/renamed" || !got[0].Declined || got[0].FromDeclined != got[0].ToDeclined {
+	if len(got) != 1 || got[0].Case != "sheet/divide/perturbation/renamed" || !got[0].Declined || got[0].FromDeclined != got[0].ToDeclined {
 		t.Errorf("divide × calc's changes %+v, want renamed's declined section changed, its text alike", got)
 	}
 }
@@ -911,14 +911,14 @@ func TestCompareDeclinedBytes(t *testing.T) {
 // declined, with the head's reason.
 func TestCompareNowDeclined(t *testing.T) {
 	base := sheets()
-	base.Corpora[2].Rows = append(base.Corpora[2].Rows, Row{Case: "sheet/loop/transform/looped", Archive: loopA, Prefix: "transform/looped/", Kind: TransformVariant, Name: "looped", Properties: []Stated{}, Cells: []Cell{
+	base.Corpora[2].Rows = append(base.Corpora[2].Rows, Row{Case: "sheet/loop/perturbation/looped", Archive: loopA, Prefix: "perturbation/looped/", Kind: PerturbationVariant, Name: "looped", Properties: []Stated{}, Cells: []Cell{
 		{Column: "calc", Present: true, Outcome: "accepted", State: "accepted", Expected: []string{}},
 	}})
 	base.Archives[1].Sections = base.Archives[1].Sections[:1]
 	var got *MemberChange
 	for _, h := range Compare(base, sheets()).Hypercases {
 		for _, m := range h.Members {
-			if h.Archive == loopA && h.Test == "calc" && m.Case == "sheet/loop/transform/looped" {
+			if h.Archive == loopA && h.Test == "calc" && m.Case == "sheet/loop/perturbation/looped" {
 				got = &m
 			}
 		}
@@ -942,14 +942,14 @@ func TestCompareGaps(t *testing.T) {
 		}
 	}
 	for k, want := range map[string][2]string{
-		"sheet/divide/transform/looped resolve": {"resolve misses the cycle (#9)", "resolve misses the cycle (#10)"},
-		"grid/wide evaluate":                    {"evaluate should run on wide (#4)", "evaluate should run on wide (#5)"},
+		"sheet/divide/perturbation/looped resolve": {"resolve misses the cycle (#9)", "resolve misses the cycle (#10)"},
+		"grid/wide evaluate":                       {"evaluate should run on wide (#4)", "evaluate should run on wide (#5)"},
 	} {
 		if m, ok := got[k]; !ok || !m.Gap || plainText(m.FromGap) != want[0] || plainText(m.ToGap) != want[1] {
 			t.Errorf("%s: %+v, want its known gap changed from %q to %q", k, m, want[0], want[1])
 		}
 	}
-	if m := got["sheet/divide/transform/looped resolve"]; len(m.ToGap) != 3 || m.ToGap[1].URL != "https://example.com/sheets/issues/10" {
+	if m := got["sheet/divide/perturbation/looped resolve"]; len(m.ToGap) != 3 || m.ToGap[1].URL != "https://example.com/sheets/issues/10" {
 		t.Errorf("looped under resolve: its gap now %+v, want it with its link", m.ToGap)
 	}
 	head = sheets()
@@ -1255,7 +1255,7 @@ func TestNewMatrixUnrecordedOwners(t *testing.T) {
 		model := sheets()
 		model.Format = 9
 		model.Packages = []Package{{Dir: "cli", Format: 9}, {Dir: "sheets", Format: 9}}
-		model.Corpora[2].Transforms[1].Owner = renamedOwner
+		model.Corpora[2].Perturbations[1].Owner = renamedOwner
 		h := hypercase(t, NewMatrix(model), divideA, "parse")
 		renamed, spill := h.Members[3], h.Members[4]
 		if renamed.Standing != StandUnrecorded || spill.Standing != StandUnrecorded || renamed.Key == spill.Key {

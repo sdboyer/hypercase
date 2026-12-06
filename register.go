@@ -53,8 +53,8 @@ func Register(items ...any) {
 				reg.addType(e)
 			case *erase.Lift:
 				refuse(fmt.Sprintf("Register was given the lift %s. Pass it to hypercase.Own, in the package that owns its column, or to hypercase.Use, in a package that only reads its product.", e.Name))
-			case *erase.Transform:
-				refuse(fmt.Sprintf("Register was given the transform %s. List it in its corpus type's Transforms, and pass it to hypercase.Own in the package that owns it.", e.Name))
+			case *erase.Perturbation:
+				refuse(fmt.Sprintf("Register was given the perturbation %s. List it in its corpus type's Perturbations, and pass it to hypercase.Own in the package that owns it.", e.Name))
 			default:
 				refuse(fmt.Sprintf("Register was given a %T, which is nothing hypercase registers. Pass a decl.Project, a decl.Property, a decl.Type, a hypercase.Suite, a hypercase.Check or an option, such as hypercase.Own or hypercase.Root.", item))
 			}
@@ -76,18 +76,18 @@ type Option struct {
 // Own also takes the corpus checks the package owns, [Check] values, as
 // Register does: it runs them, and writes and judges their findings.
 //
-// Own also takes the transforms the package owns, [decl.Transform] values:
-// it writes their variants' inputs, and judges them against what the
-// transforms make. Every package's normal run fails a variant the
-// transform makes whose inputs make no input view; for a base the
-// transform declines, the owner's normal run fails on any inputs the
-// archive holds. Every package's update runs the variants' cells on
-// what the transforms make, and every normal run on the inputs the archive
-// holds. So after a transform changed, the update of a package that
+// Own also takes the perturbations the package owns, [decl.Perturbation]
+// values: it writes their variants' inputs, and judges them against what
+// the perturbations make. Every package's normal run fails a variant the
+// perturbation makes whose inputs make no input view; for a base the
+// perturbation declines, the owner's normal run fails on any inputs the
+// archive holds. Every package's update runs the variants' cells on what
+// the perturbations make, and every normal run on the inputs the archive
+// holds. So after a perturbation changed, the update of a package that
 // doesn't own it, alone, leaves that package's normal run failing on each
 // cell whose output on those inputs differs from what the update wrote,
 // until the module's update rewrites them. A corpus type the package
-// registers lists each, and one package owns each transform.
+// registers lists each, and one package owns each perturbation.
 func Own(columns ...any) Option {
 	return Option{apply: func(r *registrations) {
 		for _, item := range columns {
@@ -104,12 +104,12 @@ func Own(columns ...any) Option {
 				case *erase.Lift:
 					r.addLift(newLift(e, true))
 					continue
-				case *erase.Transform:
-					r.ownTransform(newTransform(e))
+				case *erase.Perturbation:
+					r.ownPerturbation(newPerturbation(e))
 					continue
 				}
 			}
-			refuse(fmt.Sprintf("hypercase.Own was given a %T. It takes the columns the package owns, hypercase.Suite and decl.Lift values, the transforms it owns, decl.Transform values, and the corpus checks it owns, hypercase.Check values.", item))
+			refuse(fmt.Sprintf("hypercase.Own was given a %T. It takes the columns the package owns, hypercase.Suite and decl.Lift values, the perturbations it owns, decl.Perturbation values, and the corpus checks it owns, hypercase.Check values.", item))
 		}
 	}}
 }
@@ -130,8 +130,8 @@ func Use(lifts ...any) Option {
 				case *erase.Lift:
 					r.addLift(newLift(e, false))
 					continue
-				case *erase.Transform:
-					refuse(fmt.Sprintf("hypercase.Use was given the transform %s. It takes lifts only: every package that runs a corpus type runs its transforms, from the type's declaration. Pass the transform to hypercase.Own in the package that owns it.", e.Name))
+				case *erase.Perturbation:
+					refuse(fmt.Sprintf("hypercase.Use was given the perturbation %s. It takes lifts only: every package that runs a corpus type runs its perturbations, from the type's declaration. Pass the perturbation to hypercase.Own in the package that owns it.", e.Name))
 				}
 			}
 			if c, ok := item.(columnDecl); ok {
@@ -185,12 +185,12 @@ type registrations struct {
 	types      []*corpusType
 	lifts      []*lift   // owned and used
 	columns    []*column // the owned suites and lifts
-	// ownedTransforms are the transforms given to Own.
-	ownedTransforms []*transform
-	checks          []Check
-	root            string // the corpus root, relative to the module root
-	rootSet         bool
-	rootPackage     bool
+	// ownedPerturbations are the perturbations given to Own.
+	ownedPerturbations []*perturbation
+	checks             []Check
+	root               string // the corpus root, relative to the module root
+	rootSet            bool
+	rootPackage        bool
 }
 
 func (r *registrations) addProject(p decl.Project) {
@@ -325,8 +325,8 @@ func (r *registrations) addLift(l *lift) {
 // of the corpus root. It refuses the names a case's subtests give its
 // variants, too.
 func (r *registrations) checkColumnName(kind, name, what string) {
-	if name == archive.Variant || name == archive.Transform {
-		refuse(fmt.Sprintf("the %s name %s is reserved: a case's subtests name its variants variant/<name> and transform/<name>. Rename the %s.", kind, name, kind))
+	if name == archive.Variant || name == archive.Perturbation {
+		refuse(fmt.Sprintf("the %s name %s is reserved: a case's subtests name its variants variant/<name> and perturbation/<name>. Rename the %s.", kind, name, kind))
 	}
 	for _, c := range r.columns {
 		if c.name == name {
@@ -386,8 +386,8 @@ func validPattern(p string) bool {
 
 func (r *registrations) addType(e *erase.Type) {
 	t := &corpusType{dir: e.Dir, description: e.Description, goType: e.GoType, new: e.New}
-	for _, tr := range e.Transforms {
-		t.transforms = append(t.transforms, newTransform(tr))
+	for _, tr := range e.Perturbations {
+		t.perturbations = append(t.perturbations, newPerturbation(tr))
 	}
 	switch {
 	case !validName(t.dir):
@@ -410,7 +410,7 @@ func (r *registrations) addType(e *erase.Type) {
 			refuseCorpusOfType(c, t)
 		}
 	}
-	checkTransforms(t)
+	checkPerturbations(t)
 	r.types = append(r.types, t)
 }
 

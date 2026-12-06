@@ -576,9 +576,9 @@ func TestFiles(t *testing.T) {
 		{Name: "variant/cycle/delete", Data: "sheet/C1\n"},
 		{Name: "variant/cycle/out/calc/error.txt", Data: "cycle\n"},
 		{Name: "variant/cycle/out/calc/outcome", Data: "rejected\n"},
-		{Name: "transform/looped/declined", Data: "no cell\n"},
-		{Name: "transform/renamed/in/sheet/A2", Data: "1\n"},
-		{Name: "transform/renamed/via/import/sheet/A2", Data: "1\n"},
+		{Name: "perturbation/looped/declined", Data: "no cell\n"},
+		{Name: "perturbation/renamed/in/sheet/A2", Data: "1\n"},
+		{Name: "perturbation/renamed/via/import/sheet/A2", Data: "1\n"},
 		{Name: "out/calc/data.bin", Data: "AAEC", Base64: true},
 		{Name: "out/calc/dropped.txt", Data: "x\n", Dropped: true},
 	}
@@ -590,7 +590,7 @@ func TestFiles(t *testing.T) {
 		}
 	}
 	want := []string{"in/sheet/A1", "out/calc/stdout.txt", "out/calc/sub/outcome", "via/import/sheet/A1", "variant/cycle/in/sheet/B1",
-		"variant/cycle/out/calc/error.txt", "transform/renamed/in/sheet/A2", "transform/renamed/via/import/sheet/A2"}
+		"variant/cycle/out/calc/error.txt", "perturbation/renamed/in/sheet/A2", "perturbation/renamed/via/import/sheet/A2"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("the page's files are\n %q\nwant\n %q", got, want)
 	}

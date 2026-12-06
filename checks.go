@@ -19,7 +19,7 @@ import (
 
 // A Check is a corpus check: an assertion about a group of cells, read
 // from their committed files. It never runs a suite, a lift or a
-// transform. The package that registers it, with [Register] or [Own],
+// perturbation. The package that registers it, with [Register] or [Own],
 // owns it, and [Test] runs it as the subtest checks/<Name>, once the
 // package's cases have run.
 //
@@ -48,7 +48,7 @@ type Cell struct {
 	// Archive is the archive's name, less .txtar.
 	Archive string
 	// Case is "" for the archive's base, or variant/<name> or
-	// transform/<name> for one of its variants.
+	// perturbation/<name> for one of its variants.
 	Case string
 	// Column is the column's name.
 	Column string
@@ -69,7 +69,7 @@ type Cell struct {
 	// suite that runs over its Corpus's raw input views.
 	Path []string
 	// Properties are what the case states: the base's properties, a
-	// hand-written variant's own, or what a transform gives and each
+	// hand-written variant's own, or what a perturbation gives and each
 	// property it keeps that the base states.
 	Properties []string
 	// Files are the cell's committed files, the outcome among them, by
@@ -82,8 +82,8 @@ type Cell struct {
 	// Gap is the text of the gaps line that marks the cell, and so
 	// freezes it while it has committed files: what is right, and the
 	// issue it waits on. It is "" when no line marks the cell. A
-	// hand-written variant's lines are its own gaps'; a transform's
-	// variant's are the base's that start transform/<name>. The framework
+	// hand-written variant's lines are its own gaps'; a perturbation's
+	// variant's are the base's that start perturbation/<name>. The framework
 	// exempts no frozen cell from a check: each check decides whether a
 	// known gap excuses a cell.
 	Gap string
@@ -242,10 +242,10 @@ func (r *runner) orphanFindings(t *testing.T) {
 // archive in each corpus a registry under the corpus root has columns
 // over, and each such column. They are sorted by corpus, then archive,
 // then case, the base first, then its hand-written variants in the order
-// written, then its transforms' by name, then column. A registry or an
+// written, then its perturbations' by name, then column. A registry or an
 // archive that can't be read, or a cell's outcome, is an error, and so is
-// a transform's variant whose properties can't be known: one no corpus
-// type lists, or one its transform declines by the properties the base
+// a perturbation's variant whose properties can't be known: one no corpus
+// type lists, or one its perturbation declines by the properties the base
 // states, unless the archive records the decline, holding the variant's
 // declined section and none of its inputs. A variant whose decline the
 // archive records has no cells. A registry that registry.Parse refuses is
@@ -256,9 +256,9 @@ func (r *runner) readCells(found []registry.Found) ([]Cell, error) {
 		entry Entry
 		path  []string
 	}
-	columns := map[string][]col{}                            // corpus → its columns
-	products := map[string]bool{}                            // the bytes lifts, by name
-	transforms := map[string]map[string]registry.Transform{} // corpus → transform → its declaration
+	columns := map[string][]col{}                                  // corpus → its columns
+	products := map[string]bool{}                                  // the bytes lifts, by name
+	perturbations := map[string]map[string]registry.Perturbation{} // corpus → perturbation → its declaration
 	for _, f := range found {
 		data, err := os.ReadFile(f.Path)
 		if err != nil {
@@ -294,12 +294,12 @@ func (r *runner) readCells(found []registry.Found) ([]Cell, error) {
 			add(Entry{Kind: "lift", Name: l.Name, Description: l.Description, Package: pkg, Rejects: l.Rejects}, l.Corpora, l.Paths)
 		}
 		for _, ct := range g.Types {
-			if transforms[ct.Dir] == nil {
-				transforms[ct.Dir] = map[string]registry.Transform{}
+			if perturbations[ct.Dir] == nil {
+				perturbations[ct.Dir] = map[string]registry.Perturbation{}
 			}
-			for _, tr := range ct.Transforms {
-				if _, ok := transforms[ct.Dir][tr.Name]; !ok {
-					transforms[ct.Dir][tr.Name] = tr
+			for _, tr := range ct.Perturbations {
+				if _, ok := perturbations[ct.Dir][tr.Name]; !ok {
+					perturbations[ct.Dir][tr.Name] = tr
 				}
 			}
 		}
@@ -342,11 +342,11 @@ func (r *runner) readCells(found []registry.Found) ([]Cell, error) {
 			cases := []checkedCase{{properties: stated, gaps: gapTexts("", gaps)}}
 			for _, v := range a.Variants() {
 				c := checkedCase{name: v.Case(), prefix: v.Prefix(), properties: v.Properties, gaps: gapTexts("", v.Gaps)}
-				if v.Kind == archive.Transform {
+				if v.Kind == archive.Perturbation {
 					c.gaps = gapTexts(v.Name, gaps)
-					tr, ok := transforms[corpus][v.Name]
+					tr, ok := perturbations[corpus][v.Name]
 					if !ok {
-						return nil, fmt.Errorf("%s holds %s, and no corpus type of testdata/%s/ lists a transform named %s", r.rel(p), v.Case(), corpus, v.Name)
+						return nil, fmt.Errorf("%s holds %s, and no corpus type of testdata/%s/ lists a perturbation named %s", r.rel(p), v.Case(), corpus, v.Name)
 					}
 					_, declined := a.Section(v.Prefix() + archive.Declined)
 					if declined && !v.Inputs {
@@ -389,11 +389,11 @@ func (r *runner) readCells(found []registry.Found) ([]Cell, error) {
 }
 
 // gapTexts gives the text of each line of gaps that marks a cell of the
-// named transform's variant, or, for "", of the case's own, by column.
-func gapTexts(transform string, gaps []archive.Gap) map[string]string {
+// named perturbation's variant, or, for "", of the case's own, by column.
+func gapTexts(perturbation string, gaps []archive.Gap) map[string]string {
 	m := map[string]string{}
 	for _, g := range gaps {
-		if g.Transform == transform {
+		if g.Perturbation == perturbation {
 			m[g.Column] = g.Text
 		}
 	}

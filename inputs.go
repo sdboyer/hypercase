@@ -181,7 +181,7 @@ func baseOrigin(view fs.FS) *origin {
 // overlayOrigin is the origin of the view of a variant whose sections
 // start with prefix, laid over the base: its own files are the paths of
 // overlay. A hand-written variant's are its in/ sections' paths, a file
-// that holds the base's bytes among them, and so are a transform's whose
+// that holds the base's bytes among them, and so are a perturbation's whose
 // inputs a normal run reads.
 func overlayOrigin(view fs.FS, prefix string, overlay map[string][]byte) *origin {
 	own := map[string]bool{}
@@ -191,11 +191,11 @@ func overlayOrigin(view fs.FS, prefix string, overlay map[string][]byte) *origin
 	return &origin{view: view, dir: archive.In + "/", over: prefix + archive.In + "/", own: own}
 }
 
-// madeOrigin is the origin of the view a transform makes, which an update
+// madeOrigin is the origin of the view a perturbation makes, which an update
 // stages its variant on, as do the normal runs of a variant whose archive
 // holds none of its inputs: its own files are those the sections that
 // record it hold, the paths whose bytes differ from the base's or that
-// the base lacks. A file the transform makes with the base's bytes is the
+// the base lacks. A file the perturbation makes with the base's bytes is the
 // base's.
 func madeOrigin(v *plannedVariant, prefix string) *origin {
 	own := map[string]bool{}

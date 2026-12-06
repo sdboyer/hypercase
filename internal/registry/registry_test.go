@@ -45,9 +45,9 @@ func TestParse(t *testing.T) {
 	if !bytes.Equal(got.Marshal(), now.Marshal()) {
 		t.Errorf("format %d read back as\n%s\nwant\n%s", Format, got.Marshal(), now.Marshal())
 	}
-	// Marshal sorts the transforms by name, and their properties.
-	if trs := got.Types[0].Transforms; trs[0].Name != "looped" || !slices.Equal(trs[1].Keeps, []string{"circular", "dangling"}) || trs[0].Keeps == nil {
-		t.Errorf("the transforms are written as %+v", trs)
+	// Marshal sorts the perturbations by name, and their properties.
+	if trs := got.Types[0].Perturbations; trs[0].Name != "looped" || !slices.Equal(trs[1].Keeps, []string{"circular", "dangling"}) || trs[0].Keeps == nil {
+		t.Errorf("the perturbations are written as %+v", trs)
 	}
 	if want := []Check{{Name: "codes", Description: "Lists the codes."}, {Name: "rejected", Description: "Lists the rejected cells."}}; !slices.Equal(got.Checks, want) {
 		t.Errorf("the corpus checks are written as %+v, want %+v", got.Checks, want)
@@ -124,7 +124,7 @@ func parseNow() Registry {
 	return Registry{
 		UpdateVar: "X", CorpusRoot: ".", Positions: true,
 		IssueLinks: []IssueLink{{Pattern: `sheets#(\d+)`, URL: "https://example.com/$1"}},
-		Types: []Type{{Dir: "sheet", Description: "A sheet.", GoType: "example.com/m.Sheet", Transforms: []Transform{
+		Types: []Type{{Dir: "sheet", Description: "A sheet.", GoType: "example.com/m.Sheet", Perturbations: []Perturbation{
 			{Name: "renamed", Description: "Moves.", Gives: []string{}, Keeps: []string{"dangling", "circular"}, Probe: true},
 			{Name: "looped", Description: "Loops.", Gives: []string{"circular"}, Owned: true},
 		}}},
@@ -190,98 +190,20 @@ var byHand = []struct {
 	{func(r *Registry) { r.Suites[1].Probe = nil }, "the registry doesn't say whether the suite evaluate has a probe, where a registry records it for each suite"},
 }
 
-// TestParseAny: a registry of each format from Oldest to Format reads in
-// today's form, holding what its format holds; one that holds a key a
-// later format added is no registry; and a format older than Oldest or
-// newer than Format is a FormatError that names it. Parse still reads
-// Format alone. ParseAny refuses what Parse would refuse at the registry's
-// format: each of byHand's edits breaks one of Parse's checks, each check
-// is broken by one of them, and an edited registry, given at each format,
-// is refused with the check's error from the format the check holds from,
+// TestParseAny: a registry of today's format reads in today's form; one
+// with a key no format has, without a corpus root or with a null one, is
+// no registry; and a format older than Oldest or newer than Format is a
+// FormatError that names it. Oldest is Format, so no test here gives
+// ParseAny a registry of an older format it reads, with or without a key
+// a later format added: none exists until a format after Oldest adds one.
+// Parse still reads Format alone. ParseAny refuses what Parse would refuse
+// at the registry's format: each of byHand's edits breaks one of Parse's
+// checks, each check is broken by one of them, and an edited registry,
+// given at each format, is refused with the check's error from the format
+// the check holds from,
 // and read before it. A check holds from the first format that can show
 // what breaks it: a format before it can't show one of its edits.
 func TestParseAny(t *testing.T) {
-	// A format 3 registry, as hypercase's main branch wrote it: corpus
-	// types with no transforms, no codes, and suites with no classifier.
-	const v3 = `{"format": 3, "updateVar": "X", "corpusRoot": ".", "rootPackage": true,
-	"issueLinks": [{"pattern": "sheets#(\\d+)", "url": "https://example.com/$1"}],
-	"properties": [{"name": "circular", "description": "A loop."}],
-	"types": [{"dir": "sheet", "description": "A sheet.", "goType": "example.com/m.Sheet"}],
-	"lifts": [],
-	"suites": [{"name": "calc", "description": "Runs calc.", "consumes": "io/fs.FS", "corpora": ["sheet"],
-		"outputs": [{"pattern": "stdout.txt", "description": "What it prints."}], "rejects": ["circular"]}]}`
-	v4 := strings.Replace(v3, `"format": 3`, `"format": 4`, 1)
-	v4 = strings.Replace(v4, `"goType": "example.com/m.Sheet"}`, `"goType": "example.com/m.Sheet",
-		"transforms": [{"name": "looped", "description": "Loops.", "gives": ["circular"], "keeps": [], "probe": false, "owned": true}]}`, 1)
-	// A format 5 registry, which says whether the project supplies Codes
-	// and gives each suite's classifier, with a lift that says nothing of
-	// bytes or a product's files.
-	v5 := strings.Replace(v4, `"format": 4`, `"format": 5`, 1)
-	v5 = strings.Replace(v5, `"rootPackage": true,`, `"rootPackage": true, "codes": false,`, 1)
-	v5 = strings.Replace(v5, `"rejects": ["circular"]}`, `"rejects": ["circular"], "classifier": null}`, 1)
-	v5 = strings.Replace(v5, `"lifts": []`, `"lifts": [{"name": "parse", "description": "Parses.", "input": "example.com/m.Sheet",
-		"product": "example.com/m.Parsed", "owned": true, "corpora": ["sheet"], "outputs": [], "rejects": []}]`, 1)
-	// A format 6 registry, whose lift says whether it is a bytes lift and
-	// declares its product's files, and whose columns give no paths.
-	v6 := strings.Replace(v5, `"format": 5`, `"format": 6`, 1)
-	v6 = strings.Replace(v6, `"owned": true, "corpora"`, `"owned": true, "bytes": false, "corpora"`, 1)
-	v6 = strings.Replace(v6, `"rejects": []}]`, `"rejects": [], "productFiles": []}]`, 1)
-	// A format 7 registry, whose columns give their paths, and whose output
-	// declarations say nothing of Inputs, nor the registry of Positions.
-	v7 := strings.Replace(v6, `"format": 6`, `"format": 7`, 1)
-	v7 = strings.Replace(v7, `"corpora": ["sheet"], "outputs": []`, `"corpora": ["sheet"], "paths": [{"corpus": "sheet", "lifts": []}], "outputs": [{"pattern": "error.txt", "description": "Why it fails."}]`, 1)
-	v7 = strings.Replace(v7, `"productFiles": []`, `"productFiles": [{"pattern": "sheet/*", "description": "A cell."}]`, 1)
-	v7 = strings.Replace(v7, `"consumes": "io/fs.FS", "corpora": ["sheet"],`, `"consumes": "io/fs.FS", "corpora": ["sheet"], "paths": [{"corpus": "sheet", "lifts": []}],`, 1)
-	// A format 8 registry, whose output declarations say what their Inputs
-	// state, and which says whether the project supplies Positions, but
-	// lists no corpus checks.
-	v8 := strings.Replace(v7, `"format": 7`, `"format": 8`, 1)
-	v8 = strings.Replace(v8, `"rootPackage": true,`, `"rootPackage": true, "positions": false,`, 1)
-	v8 = strings.Replace(v8, `"description": "Why it fails."}`, `"description": "Why it fails.", "inputs": "all"}`, 1)
-	v8 = strings.Replace(v8, `"description": "A cell."}`, `"description": "A cell.", "inputs": "func"}`, 1)
-	v8 = strings.Replace(v8, `"description": "What it prints."}`, `"description": "What it prints.", "inputs": "all"}`, 1)
-	// A format 9 registry, which lists its corpus checks, but doesn't say
-	// whether its suite has a probe.
-	v9 := strings.Replace(v8, `"format": 8`, `"format": 9`, 1)
-	v9 = strings.Replace(v9, `"rootPackage": true,`, `"rootPackage": true, "checks": [],`, 1)
-	for _, tt := range []struct {
-		data              string
-		format            int
-		transforms, lifts int
-	}{
-		{v3, 3, 0, 0},
-		{v4, 4, 1, 0},
-		{v5, 5, 1, 1},
-		{v6, 6, 1, 1},
-		{v7, 7, 1, 1},
-		{v8, 8, 1, 1},
-		{v9, 9, 1, 1},
-	} {
-		g, err := ParseAny([]byte(tt.data))
-		if err != nil {
-			t.Errorf("format %d: %v", tt.format, err)
-			continue
-		}
-		var outputs []Output
-		for _, l := range g.Lifts {
-			outputs = slices.Concat(outputs, l.Outputs, l.ProductFiles)
-		}
-		if g.Format != tt.format || g.CorpusRoot != "." || !g.RootPackage || len(g.IssueLinks) != 1 ||
-			len(g.Properties) != 1 || len(g.Suites) != 1 || g.Suites[0].Outputs[0].Pattern != "stdout.txt" ||
-			len(g.Types) != 1 || len(g.Types[0].Transforms) != tt.transforms || g.Codes || g.Suites[0].Classifier != nil ||
-			len(g.Lifts) != tt.lifts || slices.ContainsFunc(g.Lifts, func(l Lift) bool { return l.Bytes }) ||
-			tt.format < 6 && slices.ContainsFunc(g.Lifts, func(l Lift) bool { return l.ProductFiles != nil }) ||
-			tt.format < 7 && (g.Suites[0].Paths != nil || slices.ContainsFunc(g.Lifts, func(l Lift) bool { return l.Paths != nil })) ||
-			tt.format >= 7 && (len(g.Suites[0].Paths) != 1 || len(outputs) != 2) ||
-			g.Positions || slices.ContainsFunc(append(outputs, g.Suites[0].Outputs...), func(o Output) bool { return (o.Inputs != "") != (tt.format >= 8) }) ||
-			(g.Checks != nil) != (tt.format >= 9) ||
-			g.Suites[0].Probe != nil {
-			t.Errorf("format %d reads as %+v", tt.format, g)
-		}
-		if _, err := Parse([]byte(tt.data)); !errors.As(err, new(*FormatError)) {
-			t.Errorf("Parse of format %d: got %v, want a FormatError", tt.format, err)
-		}
-	}
 	now := Registry{CorpusRoot: ".", Codes: true, Positions: true, Suites: []Suite{{Name: "evaluate", Classifier: &Classifier{Name: "div-zero", Description: "Divides by zero."},
 		Corpora: []string{"csv"}, Paths: []Path{{Corpus: "csv", Lifts: []string{"import"}}}, Probe: new(true),
 		Outputs: []Output{{Pattern: "error.txt", Description: "Why it fails.", Inputs: InputsPositions}}}},
@@ -290,41 +212,13 @@ func TestParseAny(t *testing.T) {
 	if g, err := ParseAny(now.Marshal()); err != nil || !bytes.Equal(g.Marshal(), now.Marshal()) || len(g.Checks) != 1 || g.Suites[0].Probe == nil || !*g.Suites[0].Probe {
 		t.Errorf("format %d: got %+v, %v", Format, g, err)
 	}
-	// Today's behavior: Marshal writes today's format whatever the
-	// registry holds, so a format 9 registry, which records no probe,
-	// marshals to bytes Parse refuses. Waits on sdboyer/hypercase#96.
-	if g, err := ParseAny([]byte(v9)); err != nil {
-		t.Errorf("format 9: %v", err)
-	} else if _, err := Parse(g.Marshal()); err == nil || !strings.Contains(err.Error(), "the registry doesn't say whether the suite calc has a probe") {
-		t.Errorf("Parse of a format 9 registry, marshaled: got %v, want a refusal of its suite's null probe", err)
-	}
 
 	for _, tt := range []struct{ data, want string }{
-		{strings.Replace(v3, `"goType": "example.com/m.Sheet"}`, `"goType": "example.com/m.Sheet", "transforms": []}`, 1), "it is not a registry: it holds format 3, and types[].transforms, which format 4 added"},
-		{strings.Replace(v3, `"rootPackage": true,`, `"rootPackage": true, "codes": false,`, 1), "it is not a registry: it holds format 3, and codes, which format 5 added"},
-		{strings.Replace(v4, `"rootPackage": true,`, `"rootPackage": true, "codes": null,`, 1), "it is not a registry: it holds format 4, and codes, which format 5 added"},
-		{strings.Replace(v4, `"rejects": ["circular"]}`, `"rejects": ["circular"], "classifier": null}`, 1), "it is not a registry: it holds format 4, and suites[].classifier, which format 5 added"},
-		{strings.Replace(v5, `"owned": true, "corpora"`, `"owned": true, "bytes": false, "corpora"`, 1), "it is not a registry: it holds format 5, and lifts[].bytes, which format 6 added"},
-		{strings.Replace(v5, `"rejects": []}]`, `"rejects": [], "productFiles": null}]`, 1), "it is not a registry: it holds format 5, and lifts[].productFiles, which format 6 added"},
-		{strings.Replace(v6, `"corpora": ["sheet"], "outputs": []`, `"corpora": ["sheet"], "paths": [], "outputs": []`, 1), "it is not a registry: it holds format 6, and lifts[].paths, which format 7 added"},
-		{strings.Replace(v6, `"consumes": "io/fs.FS", "corpora": ["sheet"],`, `"consumes": "io/fs.FS", "corpora": ["sheet"], "paths": [{"corpus": "sheet", "lifts": []}],`, 1), "it is not a registry: it holds format 6, and suites[].paths, which format 7 added"},
-		{strings.Replace(v7, `"description": "Why it fails."}`, `"description": "Why it fails.", "inputs": null}`, 1), "it is not a registry: it holds format 7, and lifts[].outputs[].inputs, which format 8 added"},
-		{strings.Replace(v7, `"description": "A cell."}`, `"description": "A cell.", "inputs": "func"}`, 1), "it is not a registry: it holds format 7, and lifts[].productFiles[].inputs, which format 8 added"},
-		{strings.Replace(v7, `"rootPackage": true,`, `"rootPackage": true, "positions": false,`, 1), "it is not a registry: it holds format 7, and positions, which format 8 added"},
-		{strings.Replace(v7, `"description": "What it prints."}`, `"description": "What it prints.", "inputs": "all"}`, 1), "it is not a registry: it holds format 7, and suites[].outputs[].inputs, which format 8 added"},
-		{strings.Replace(v8, `"rootPackage": true,`, `"rootPackage": true, "checks": [],`, 1), "it is not a registry: it holds format 8, and checks, which format 9 added"},
-		{strings.Replace(v8, `"rootPackage": true,`, `"rootPackage": true, "checks": null,`, 1), "it is not a registry: it holds format 8, and checks, which format 9 added"},
-		// v8, at format 9, holds no "checks" key.
-		{strings.Replace(v8, `"format": 8`, `"format": 9`, 1), "the registry gives no list of corpus checks, where a registry lists each corpus check its package registers, and an empty list for none"},
-		{strings.Replace(v9, `"consumes": "io/fs.FS",`, `"consumes": "io/fs.FS", "probe": false,`, 1), "it is not a registry: it holds format 9, and suites[].probe, which format 10 added"},
-		{strings.Replace(v9, `"consumes": "io/fs.FS",`, `"consumes": "io/fs.FS", "probe": null,`, 1), "it is not a registry: it holds format 9, and suites[].probe, which format 10 added"},
-		// v9, at format 10, doesn't say whether its suite has a probe.
-		{strings.Replace(v9, `"format": 9`, `"format": 10`, 1), "the registry doesn't say whether the suite calc has a probe, where a registry records it for each suite"},
-		{strings.Replace(v4, `"rejects": ["circular"]}`, `"rejects": ["circular"], "later": 1}`, 1), `it is not a registry: json: unknown field "later"`},
-		// Registration has refused a second column of one name, and
-		// listed each corpus a column runs over once, since format 3.
-		{strings.Replace(v3, `"suites": [{"name": "calc"`, `"suites": [{"name": "calc", "description": "Runs calc again.", "consumes": "io/fs.FS", "corpora": ["sheet"], "outputs": [], "rejects": []}, {"name": "calc"`, 1), "the registry lists the suite calc twice,"},
-		{strings.Replace(v3, `"corpora": ["sheet"]`, `"corpora": ["sheet", "sheet"]`, 1), "the suite calc runs over testdata/sheet/ twice,"},
+		{strings.Replace(string(now.Marshal()), `"corpusRoot": ".",`, `"corpusRoot": ".", "later": 1,`, 1), `it is not a registry: json: unknown field "later"`},
+		// A registry names its corpus root, as Peek requires.
+		{strings.Replace(string(now.Marshal()), `"corpusRoot": ".",`, ``, 1), "it is not a registry: it names no corpus root"},
+		{strings.Replace(string(now.Marshal()), `"corpusRoot": ".",`, `"corpusRoot": null,`, 1), "it is not a registry: it names no corpus root"},
+		{fmt.Sprintf(`{"format": %d, "corpusRoot": null}`, Format), "it is not a registry: it names no corpus root"},
 		{`{"format": 0}`, "it is not a registry: it holds no format version"},
 		{`[]`, "it is not a registry"},
 	} {
@@ -332,11 +226,16 @@ func TestParseAny(t *testing.T) {
 			t.Errorf("%.60s…: got %v, want %q", tt.data, err, tt.want)
 		}
 	}
-	for _, format := range []int{1, 2, Format + 1} {
-		_, err := ParseAny(fmt.Appendf(nil, `{"format": %d}`, format))
-		var fe *FormatError
-		if !errors.As(err, &fe) || fe.Format != format {
-			t.Errorf("format %d: got %v, want a FormatError", format, err)
+	// A format outside those ParseAny reads is a FormatError, whatever
+	// else the registry has, a format one below Oldest included.
+	for _, format := range []int{1, Oldest - 1, Format + 1} {
+		data := strings.Replace(string(now.Marshal()), fmt.Sprintf(`"format": %d`, Format), fmt.Sprintf(`"format": %d`, format), 1)
+		for _, data := range []string{data, fmt.Sprintf(`{"format": %d}`, format)} {
+			_, err := ParseAny([]byte(data))
+			var fe *FormatError
+			if !errors.As(err, &fe) || fe.Format != format {
+				t.Errorf("format %d: got %v, want a FormatError", format, err)
+			}
 		}
 	}
 
@@ -456,14 +355,7 @@ const keysVar = "HYPERCASE_UPDATE_GOLDEN"
 // holds today's format, a change to its keys is a new format, which only
 // the person changing them knows, so no update rewrites the sum.
 var frozenKeys = map[int]string{
-	3:  "5de45696f0737fd8e97d96e72ad6d26e45ab1daac642f49933226e152e590760",
-	4:  "504994ef22efd44b15d7ac406d4f8d1be76d1c6c4ebc07a8451d89fd9f1c1e95",
-	5:  "ee647b477b5596ed4f4377538de3840c72a76c139300f735db39d12b15b2f3ed",
-	6:  "8296bfb2da3b7ab45e4e249079e81a8f51cc23de8fb2a204e4632029c3e662e4",
-	7:  "10ed6d7e887c1f6afc455f8de8f6cbdc4c1184ee7e34ba900faced74b4fbcd3f",
-	8:  "814db4c29a8ee83244465ac6dcda61e31eb7609e36400a01c96c9b71e740790e",
-	9:  "ca550388eaeffc7e48d45af5036c875b605122fe53c7a1edf9abcf166e1e9fb6",
-	10: "a7e1ef0aecee6137901956bde5192323ed111a67859c8eb751abb12a074e94b9",
+	11: "9e88eda38202b2622a075075d564fcfc2883a79dcc2d134b80de64425c0fe96c",
 }
 
 // TestFormatKeys: testdata/keys-<N>.txt holds the key paths of a registry
@@ -474,8 +366,9 @@ var frozenKeys = map[int]string{
 // it holds, is in added, at that format. A registry of each format, holding
 // every key its format holds, reads, and with any key a later format
 // added, null or not, is refused as no registry, by that key and the
-// format that added it. HYPERCASE_UPDATE_GOLDEN=1 writes today's format's
-// keys.
+// format that added it. Oldest is Format, so added is empty and that last
+// refusal runs for no key, until a format after Oldest adds one.
+// HYPERCASE_UPDATE_GOLDEN=1 writes today's format's keys.
 func TestFormatKeys(t *testing.T) {
 	now := []byte(strings.Join(registrytest.KeyPaths(t, reflect.TypeFor[Registry]()), "\n") + "\n")
 	if os.Getenv(keysVar) == "1" {
@@ -645,10 +538,38 @@ func TestPeek(t *testing.T) {
 	if !errors.As(err, &fe) || fe.Format != Format+1 {
 		t.Errorf("a newer format that names no corpus root: got %v, want a FormatError", err)
 	}
-	for _, bad := range []string{`{"format": 1}`, `{"format": 3, "corpusRoot": 7}`, `not json`} {
+	null := fmt.Sprintf(`{"format": %d, "corpusRoot": null}`, Format)
+	for _, bad := range []string{`{"format": 1}`, `{"format": 3, "corpusRoot": 7}`, null, `not json`} {
 		if _, err := Peek([]byte(bad)); err == nil || !strings.HasPrefix(err.Error(), "it is not a registry") {
 			t.Errorf("%s: got %v, want it refused as no registry", bad, err)
 		}
+	}
+}
+
+// TestCorpusRootKnownGaps records today's behavior with a corpus root the
+// update never writes. Parse and ParseAny read one that isn't clean, "" or
+// "./" or "sheets/", which waits on sdboyer/hypercase#105, and Parse reads
+// a registry with no corpusRoot key, which ParseAny refuses, which waits
+// on sdboyer/hypercase#106.
+func TestCorpusRootKnownGaps(t *testing.T) {
+	now := string(parseNow().Marshal())
+	for _, root := range []string{"", "./", "sheets/"} {
+		data := []byte(strings.Replace(now, `"corpusRoot": "."`, fmt.Sprintf(`"corpusRoot": %q`, root), 1))
+		for name, parse := range map[string]func([]byte) (*Registry, error){"Parse": Parse, "ParseAny": ParseAny} {
+			if g, err := parse(data); err != nil || g.CorpusRoot != root {
+				t.Errorf("%s with the corpus root %q: got %v, want it read, as today (sdboyer/hypercase#105)", name, root, err)
+			}
+		}
+	}
+	rootless := strings.Replace(now, `"corpusRoot": ".",`, "", 1)
+	if rootless == now {
+		t.Fatal("the registry names no corpus root to remove")
+	}
+	if g, err := Parse([]byte(rootless)); err != nil || g.CorpusRoot != "" {
+		t.Errorf("Parse with no corpusRoot: got %v, want it read with no corpus root, as today (sdboyer/hypercase#106)", err)
+	}
+	if _, err := ParseAny([]byte(rootless)); err == nil || err.Error() != "it is not a registry: it names no corpus root" {
+		t.Errorf("ParseAny with no corpusRoot: got %v, want it refused", err)
 	}
 }
 
@@ -711,9 +632,9 @@ func TestFindFS(t *testing.T) {
 	}
 }
 
-// TestVariantProperties: a transform's variant states what the transform
+// TestVariantProperties: a perturbation's variant states what the perturbation
 // gives, then what it keeps that the base states, in the base's order; a
-// base that states a property the transform neither gives nor keeps is
+// base that states a property the perturbation neither gives nor keeps is
 // declined, and its variant states nothing.
 func TestVariantProperties(t *testing.T) {
 	for _, c := range []struct {

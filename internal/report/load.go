@@ -31,7 +31,7 @@ type snapshot struct {
 	// registry.OutcomeFormat on, and ranges whether they commit inputs
 	// files, as they do from registry.InputsFormat on. Before the one, a
 	// cell's state is unknown, and before the other, its ranges are.
-	// declines is whether the archives commit why a transform declines a
+	// declines is whether the archives commit why a perturbation declines a
 	// base, as they do from registry.DeclinedFormat on.
 	format   int
 	outcomes bool
@@ -43,9 +43,9 @@ type snapshot struct {
 	// unique per corpus root.
 	columns map[string]*column
 	props   map[string]string // property → description
-	// transforms holds each corpus's transforms, by name.
-	transforms map[string]map[string]registry.Transform // corpus → transform → its declaration
-	// owned holds the transforms over each corpus that some registry owns,
+	// perturbations holds each corpus's perturbations, by name.
+	perturbations map[string]map[string]registry.Perturbation // corpus → perturbation → its declaration
+	// owned holds the perturbations over each corpus that some registry owns,
 	// whose package writes their variants' own inputs.
 	owned map[string]map[string]bool
 	// bytesLifts holds the names of the bytes lifts any registry declares
@@ -119,15 +119,15 @@ func (s *snapshot) column(corpus, name string) (*column, bool) {
 }
 
 // The kinds of case: the base, which an archive's in/ holds, and its
-// variants, hand-written or a transform's.
+// variants, hand-written or a perturbation's.
 const (
 	base = iota
 	variant
-	transform
+	perturbation
 )
 
 // A caseKey names a case: <corpus>/<archive>, then variant/<name> or
-// transform/<name> for a variant.
+// perturbation/<name> for a variant.
 type caseKey struct {
 	corpus, archive string
 	kind            int
@@ -139,19 +139,19 @@ func (k caseKey) String() string {
 }
 
 // prefix is the prefix of the case's sections in its archive:
-// variant/<name>/ or transform/<name>/, and "" for the base.
+// variant/<name>/ or perturbation/<name>/, and "" for the base.
 func (k caseKey) prefix() string {
 	switch k.kind {
 	case variant:
 		return archive.Variant + "/" + k.name + "/"
-	case transform:
-		return archive.Transform + "/" + k.name + "/"
+	case perturbation:
+		return archive.Perturbation + "/" + k.name + "/"
 	}
 	return ""
 }
 
 // compare orders cases by corpus, then archive, then the base before its
-// hand-written variants and those before its transforms' variants, each by
+// hand-written variants and those before its perturbations' variants, each by
 // name. So an archive's cases sit together.
 func (k caseKey) compare(o caseKey) int {
 	return cmp.Or(
@@ -178,15 +178,15 @@ type caseAt struct {
 }
 
 // stated is a property a case states. how is "" for one its own section
-// states, and Given or Kept for a transform's variant's.
+// states, and Given or Kept for a perturbation's variant's.
 type stated struct {
 	name, how string
 }
 
-// How a transform's variant comes to state a property.
+// How a perturbation's variant comes to state a property.
 const (
-	Given = "given" // the transform gives it
-	Kept  = "kept"  // the transform keeps it, and the base states it
+	Given = "given" // the perturbation gives it
+	Kept  = "kept"  // the perturbation keeps it, and the base states it
 )
 
 // A cellAt is a cell's committed files: its outcome, its inputs file, the
@@ -284,11 +284,10 @@ type found struct {
 
 // readRegistries reads the registries of a revision's module that record
 // the corpus root, which a snapshot is loaded from. It reads each of a
-// format from registry.Oldest to registry.Format, and refuses another,
-// saying which hypercase's cmd, the command, reads it. Another corpus
-// root's registry it leaves unread, whatever its format. mod is the module
-// root and root the corpus root, as slash paths from the top of the
-// repository.
+// format from registry.Oldest to registry.Format, and refuses another, as
+// unreadable says, for cmd, the command. Another corpus root's registry it
+// leaves unread, whatever its format. mod is the module root and root the
+// corpus root, as slash paths from the top of the repository.
 func readRegistries(cmd string, rev Rev, tree fs.FS, mod, root string) ([]found, error) {
 	sub, err := fs.Sub(tree, mod)
 	if err != nil {
@@ -318,23 +317,24 @@ func readRegistries(cmd string, rev Rev, tree fs.FS, mod, root string) ([]found,
 	return out, nil
 }
 
-// unreadable is the error of a registry that can't be read. One of a newer
-// format says which hypercase's cmd, the command, reads it, and one older
-// than any of its revisions reads says so.
+// unreadable is the error of a registry that can't be read. One of a
+// format older than registry.Oldest gives its format and the oldest this
+// hypercase reads, and one of a newer format than registry.Format says
+// which hypercase's cmd, the command, reads it.
 func unreadable(cmd, p string, rev Rev, err error) error {
 	var fe *registry.FormatError
 	switch {
 	case errors.As(err, &fe) && fe.Format < registry.Oldest:
-		return fmt.Errorf("%s at %s holds registry format %d, which no hypercase's %s reads: the oldest format a %s reads is %d.",
-			p, rev.Name, fe.Format, cmd, cmd, registry.Oldest)
+		return fmt.Errorf("%s at %s has registry format %d, and the oldest format this hypercase reads is %d.",
+			p, rev.Name, fe.Format, registry.Oldest)
 	case errors.As(err, &fe):
 		where := "in a checkout of " + rev.Name
 		if rev.Commit == "" {
 			where = "in " + rev.Name
 		}
-		return fmt.Errorf("%s at %s holds registry format %d, and this hypercase reads formats %d to %d.\n"+
+		return fmt.Errorf("%s at %s has registry format %d, and the newest format this hypercase reads is %d.\n"+
 			"Run the %s from %s's hypercase, which reads it: %s, run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase.",
-			p, rev.Name, fe.Format, registry.Oldest, registry.Format, cmd, rev.Name, where)
+			p, rev.Name, fe.Format, registry.Format, cmd, rev.Name, where)
 	}
 	return fmt.Errorf("%s at %s can't be read: %w", p, rev.Name, err)
 }
@@ -345,27 +345,27 @@ func unreadable(cmd, p string, rev Rev, err error) error {
 // root, as a slash path from the top of the repository.
 func load(cmd string, rev Rev, tree fs.FS, root string, regs []found) (*snapshot, error) {
 	s := &snapshot{
-		cmd:        cmd,
-		rev:        rev,
-		root:       root,
-		linkRegs:   map[string][]string{},
-		types:      map[string]string{},
-		columns:    map[string]*column{},
-		props:      map[string]string{},
-		transforms: map[string]map[string]registry.Transform{},
-		owned:      map[string]map[string]bool{},
-		bytesLifts: map[string]map[string]bool{},
-		usedLifts:  map[string]bool{},
-		leftOut:    map[cellKey]bool{},
-		cases:      map[caseKey]*caseAt{},
-		cells:      map[cellKey]*cellAt{},
-		gaps:       map[cellKey]string{},
-		sections:   map[archiveKey]map[string][]byte{},
-		archives:   map[archiveKey]*archive.Archive{},
-		dropped:    map[archiveKey]map[string]bool{},
-		checks:     map[checkKey]string{},
-		findings:   map[checkKey][]string{},
-		unread:     map[checkKey]bool{},
+		cmd:           cmd,
+		rev:           rev,
+		root:          root,
+		linkRegs:      map[string][]string{},
+		types:         map[string]string{},
+		columns:       map[string]*column{},
+		props:         map[string]string{},
+		perturbations: map[string]map[string]registry.Perturbation{},
+		owned:         map[string]map[string]bool{},
+		bytesLifts:    map[string]map[string]bool{},
+		usedLifts:     map[string]bool{},
+		leftOut:       map[cellKey]bool{},
+		cases:         map[caseKey]*caseAt{},
+		cells:         map[cellKey]*cellAt{},
+		gaps:          map[cellKey]string{},
+		sections:      map[archiveKey]map[string][]byte{},
+		archives:      map[archiveKey]*archive.Archive{},
+		dropped:       map[archiveKey]map[string]bool{},
+		checks:        map[checkKey]string{},
+		findings:      map[checkKey][]string{},
+		unread:        map[checkKey]bool{},
 	}
 	for _, f := range regs {
 		s.format = max(s.format, f.reg.Format)
@@ -392,13 +392,13 @@ func load(cmd string, rev Rev, tree fs.FS, root string, regs []found) (*snapshot
 			if _, ok := s.types[ty.Dir]; !ok {
 				s.types[ty.Dir] = ty.Description
 			}
-			if s.transforms[ty.Dir] == nil {
-				s.transforms[ty.Dir] = map[string]registry.Transform{}
+			if s.perturbations[ty.Dir] == nil {
+				s.perturbations[ty.Dir] = map[string]registry.Perturbation{}
 				s.owned[ty.Dir] = map[string]bool{}
 			}
-			for _, tr := range ty.Transforms {
-				if _, ok := s.transforms[ty.Dir][tr.Name]; !ok {
-					s.transforms[ty.Dir][tr.Name] = tr
+			for _, tr := range ty.Perturbations {
+				if _, ok := s.perturbations[ty.Dir][tr.Name]; !ok {
+					s.perturbations[ty.Dir][tr.Name] = tr
 				}
 				s.owned[ty.Dir][tr.Name] = s.owned[ty.Dir][tr.Name] || tr.Owned
 			}
@@ -485,13 +485,13 @@ func load(cmd string, rev Rev, tree fs.FS, root string, regs []found) (*snapshot
 
 // addArchive reads the cases and cells of the archive at p. It places each
 // section by its name: a case's inputs and its other hand-written
-// sections, and a transform's in/ and delete, belong to the case, its
+// sections, and a perturbation's in/ and delete, belong to the case, its
 // out/<column>/ sections to its cells, and its via/<lift>/ sections, a
-// bytes lift's product, to the lift's cell. A transform's declined
-// section, from registry.DeclinedFormat on, says why the transform
+// bytes lift's product, to the lift's cell. A perturbation's declined
+// section, from registry.DeclinedFormat on, says why the perturbation
 // declines the base, and it places it in no case: the report doesn't show
 // it, and the section is a problem only where no corpus type lists the
-// transform and the archive holds no other section of its variant. A
+// perturbation and the archive holds no other section of its variant. A
 // section it can't place is a problem. From registry.OutcomeFormat
 // on, so is a cell with no outcome file, which doesn't exist; before it,
 // an outcome file is, and the case's cells are those of [cellAt]. It reads
@@ -501,15 +501,15 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 	a := archive.Parse(data)
 	baseKey := caseKey{corpus: corpus, archive: name, kind: base}
 	s.cases[baseKey] = &caseAt{path: p, description: strings.TrimSpace(string(a.Comment))}
-	var transforms []caseKey           // the archive's transforms' variants
+	var perturbations []caseKey        // the archive's perturbations' variants
 	var declined []caseKey             // the variants whose declined section the archive holds
 	withSections := map[caseKey]bool{} // the cases a section is placed in
 	var cells []cellKey                // the archive's cells, in the order met
 	caseOf := func(k caseKey) *caseAt {
 		if s.cases[k] == nil {
 			s.cases[k] = &caseAt{path: p}
-			if k.kind == transform {
-				transforms = append(transforms, k)
+			if k.kind == perturbation {
+				perturbations = append(perturbations, k)
 			}
 		}
 		return s.cases[k]
@@ -552,8 +552,8 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 				continue
 			}
 			k = caseKey{corpus: corpus, archive: name, kind: variant, name: vname}
-			if kind == archive.Transform {
-				k.kind = transform
+			if kind == archive.Perturbation {
+				k.kind = perturbation
 			}
 		}
 		top, below, _ := strings.Cut(rest, "/")
@@ -615,13 +615,13 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 		case top == archive.In && below != "", kind != "" && rest == archive.Delete:
 			// An input, or a variant's deleted inputs.
 			place(k)
-		case kind == archive.Transform && rest == archive.Declined && s.declines:
+		case kind == archive.Perturbation && rest == archive.Declined && s.declines:
 			declined = append(declined, k)
-		case kind == archive.Transform && rest == archive.Declined:
-			s.problem(p+", "+sec.Name, fmt.Sprintf("the section says why a transform declines the base, and registry format %d predates declined sections, so the report leaves it out.", s.format))
+		case kind == archive.Perturbation && rest == archive.Declined:
+			s.problem(p+", "+sec.Name, fmt.Sprintf("the section says why a perturbation declines the base, and registry format %d predates declined sections, so the report leaves it out.", s.format))
 		case kind == archive.Variant && rest == archive.About:
 			place(k).description = strings.TrimSpace(string(sec.Data))
-		case kind != archive.Transform && rest == archive.Properties:
+		case kind != archive.Perturbation && rest == archive.Properties:
 			names, ps := archive.ParsePropertiesIn(sec.Name, sec.Data)
 			if len(ps) > 0 {
 				return errors.New(ps[0].String())
@@ -633,7 +633,7 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 				}
 				c.properties = append(c.properties, stated{name: n})
 			}
-		case kind != archive.Transform && rest == archive.Gaps:
+		case kind != archive.Perturbation && rest == archive.Gaps:
 			gaps, ps := archive.ParseGapsIn(sec.Name, sec.Data)
 			if len(ps) > 0 {
 				return errors.New(ps[0].String())
@@ -642,14 +642,14 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 			for _, g := range gaps {
 				where := fmt.Sprintf("%s, %s, line %d", p, sec.Name, g.Line)
 				ck := cellKey{c: k, column: g.Column}
-				if g.Transform != "" {
+				if g.Perturbation != "" {
 					// The line is the base's, and marks a cell of the
-					// transform's variant, which is shown even where the
+					// perturbation's variant, which is shown even where the
 					// variant has no sections.
-					ck.c = caseKey{corpus: corpus, archive: name, kind: transform, name: g.Transform}
+					ck.c = caseKey{corpus: corpus, archive: name, kind: perturbation, name: g.Perturbation}
 					caseOf(ck.c)
-					if _, ok := s.transforms[corpus][g.Transform]; !ok {
-						s.problem(where, fmt.Sprintf("the line names transform/%s, and no corpus type of testdata/%s/ lists a transform of that name.", g.Transform, corpus))
+					if _, ok := s.perturbations[corpus][g.Perturbation]; !ok {
+						s.problem(where, fmt.Sprintf("the line names perturbation/%s, and no corpus type of testdata/%s/ lists a perturbation of that name.", g.Perturbation, corpus))
 					}
 				}
 				if _, ok := s.column(corpus, g.Column); !ok {
@@ -706,11 +706,11 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 		// registries claim over its corpus, and a cell that wrote nothing
 		// committed nothing: so each of its cells exists, its state
 		// unknown. A case runs when the archive holds a section of it: the
-		// base always, and a transform's variant only when its corpus type
-		// lists the transform, which may decline a base.
+		// base always, and a perturbation's variant only when its corpus type
+		// lists the perturbation, which may decline a base.
 		runs := map[caseKey]bool{baseKey: true}
 		for k := range withSections {
-			if _, listed := s.transforms[corpus][k.name]; k.kind != transform || listed {
+			if _, listed := s.perturbations[corpus][k.name]; k.kind != perturbation || listed {
 				runs[k] = true
 			}
 		}
@@ -727,15 +727,15 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 		baseStates = append(baseStates, st.name)
 	}
 	for _, k := range declined {
-		if _, listed := s.transforms[corpus][k.name]; !listed && !withSections[k] {
-			s.problem(p+", "+k.prefix(), fmt.Sprintf("no corpus type of testdata/%s/ lists the transform %s, and the archive records that it declines the base.", corpus, k.name))
+		if _, listed := s.perturbations[corpus][k.name]; !listed && !withSections[k] {
+			s.problem(p+", "+k.prefix(), fmt.Sprintf("no corpus type of testdata/%s/ lists the perturbation %s, and the archive records that it declines the base.", corpus, k.name))
 		}
 	}
-	for _, k := range transforms {
-		tr, ok := s.transforms[corpus][k.name]
+	for _, k := range perturbations {
+		tr, ok := s.perturbations[corpus][k.name]
 		if !ok {
 			if withSections[k] {
-				s.problem(p+", "+k.prefix(), fmt.Sprintf("no corpus type of testdata/%s/ lists the transform %s, so the "+s.cmd+" can't say what its variant states.", corpus, k.name))
+				s.problem(p+", "+k.prefix(), fmt.Sprintf("no corpus type of testdata/%s/ lists the perturbation %s, so the "+s.cmd+" can't say what its variant states.", corpus, k.name))
 			}
 			continue
 		}
@@ -765,10 +765,10 @@ func (s *snapshot) checkInputs(p string, ck cellKey, c *cellAt) {
 	switch {
 	case c.inputs == nil && s.runs(ck, c):
 		if !c.ran() {
-			s.problem(dir, fmt.Sprintf("the cell is %s, in a column that skips no case, so a run runs it, and it has no inputs file, which every cell a run runs has from registry format %d on. So the "+s.cmd+" shows no ranges for its files.", c.outcome.State, registry.InputsFormat))
+			s.problem(dir, fmt.Sprintf("the cell is %s, in a column that skips no case, so a run runs it, and it has no inputs file, which every cell a run runs has. So the "+s.cmd+" shows no ranges for its files.", c.outcome.State))
 			return
 		}
-		s.problem(dir, fmt.Sprintf("the cell is %s, and has no inputs file, which every cell that ran has from registry format %d on. So the "+s.cmd+" shows no ranges for its files.", c.outcome.State, registry.InputsFormat))
+		s.problem(dir, fmt.Sprintf("the cell is %s, and has no inputs file, which every cell that ran has. So the "+s.cmd+" shows no ranges for its files.", c.outcome.State))
 		return
 	case c.inputs == nil:
 		return

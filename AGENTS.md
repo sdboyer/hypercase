@@ -19,7 +19,7 @@ rules below.
 3. **Descriptions everywhere.** Everything a project registers with
    hypercase carries a description, and the framework enforces it. That
    covers properties, corpus types, lifts, suites, every output declaration
-   (`stdout.txt`, `stderr.txt` and `error.txt` included), transforms,
+   (`stdout.txt`, `stderr.txt` and `error.txt` included), perturbations,
    classifiers, corpus checks, and hypotheses once they exist. It also
    covers each archive's comment, which describes its base case, each
    hand-written variant's `variant/<name>/about`, and the text of each
