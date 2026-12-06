@@ -705,7 +705,7 @@ func (s *snapshot) checkInputs(p string, ck cellKey, c *cellAt) {
 	dir := p + ", " + ck.c.prefix() + archive.Out + "/" + ck.column + "/"
 	switch {
 	case c.inputs == nil && c.ran():
-		s.problem(dir, fmt.Sprintf("the cell is %s, and has no inputs file, which every cell that ran has from registry format %d on. So the report shows no ranges for its files.", c.outcome.State, registry.InputsFormat))
+		s.problem(dir, fmt.Sprintf("the cell is %s, and has no inputs file, which every cell that ran has. So the report shows no ranges for its files.", c.outcome.State))
 		return
 	case c.inputs == nil:
 		return

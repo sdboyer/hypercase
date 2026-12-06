@@ -190,14 +190,17 @@ var byHand = []struct {
 	{func(r *Registry) { r.Suites[1].Probe = nil }, "the registry doesn't say whether the suite evaluate has a probe, where a registry records it for each suite"},
 }
 
-// TestParseAny: a registry of each format from Oldest to Format reads in
-// today's form, holding what its format holds; one that holds a key a
-// later format added is no registry; and a format older than Oldest or
-// newer than Format is a FormatError that names it. Parse still reads
-// Format alone. ParseAny refuses what Parse would refuse at the registry's
-// format: each of byHand's edits breaks one of Parse's checks, each check
-// is broken by one of them, and an edited registry, given at each format,
-// is refused with the check's error from the format the check holds from,
+// TestParseAny: a registry of today's format reads in today's form; one
+// with a key no format has, without a corpus root or with a null one, is
+// no registry; and a format older than Oldest or newer than Format is a
+// FormatError that names it. Oldest is Format, so no test here gives
+// ParseAny a registry of an older format it reads, with or without a key
+// a later format added: none exists until a format after Oldest adds one.
+// Parse still reads Format alone. ParseAny refuses what Parse would refuse
+// at the registry's format: each of byHand's edits breaks one of Parse's
+// checks, each check is broken by one of them, and an edited registry,
+// given at each format, is refused with the check's error from the format
+// the check holds from,
 // and read before it. A check holds from the first format that can show
 // what breaks it: a format before it can't show one of its edits.
 func TestParseAny(t *testing.T) {
@@ -214,6 +217,8 @@ func TestParseAny(t *testing.T) {
 		{strings.Replace(string(now.Marshal()), `"corpusRoot": ".",`, `"corpusRoot": ".", "later": 1,`, 1), `it is not a registry: json: unknown field "later"`},
 		// A registry names its corpus root, as Peek requires.
 		{strings.Replace(string(now.Marshal()), `"corpusRoot": ".",`, ``, 1), "it is not a registry: it names no corpus root"},
+		{strings.Replace(string(now.Marshal()), `"corpusRoot": ".",`, `"corpusRoot": null,`, 1), "it is not a registry: it names no corpus root"},
+		{fmt.Sprintf(`{"format": %d, "corpusRoot": null}`, Format), "it is not a registry: it names no corpus root"},
 		{`{"format": 0}`, "it is not a registry: it holds no format version"},
 		{`[]`, "it is not a registry"},
 	} {
@@ -361,8 +366,9 @@ var frozenKeys = map[int]string{
 // it holds, is in added, at that format. A registry of each format, holding
 // every key its format holds, reads, and with any key a later format
 // added, null or not, is refused as no registry, by that key and the
-// format that added it. HYPERCASE_UPDATE_GOLDEN=1 writes today's format's
-// keys.
+// format that added it. Oldest is Format, so added is empty and that last
+// refusal runs for no key, until a format after Oldest adds one.
+// HYPERCASE_UPDATE_GOLDEN=1 writes today's format's keys.
 func TestFormatKeys(t *testing.T) {
 	now := []byte(strings.Join(registrytest.KeyPaths(t, reflect.TypeFor[Registry]()), "\n") + "\n")
 	if os.Getenv(keysVar) == "1" {
@@ -532,7 +538,8 @@ func TestPeek(t *testing.T) {
 	if !errors.As(err, &fe) || fe.Format != Format+1 {
 		t.Errorf("a newer format that names no corpus root: got %v, want a FormatError", err)
 	}
-	for _, bad := range []string{`{"format": 1}`, `{"format": 3, "corpusRoot": 7}`, `not json`} {
+	null := fmt.Sprintf(`{"format": %d, "corpusRoot": null}`, Format)
+	for _, bad := range []string{`{"format": 1}`, `{"format": 3, "corpusRoot": 7}`, null, `not json`} {
 		if _, err := Peek([]byte(bad)); err == nil || !strings.HasPrefix(err.Error(), "it is not a registry") {
 			t.Errorf("%s: got %v, want it refused as no registry", bad, err)
 		}

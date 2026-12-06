@@ -42,7 +42,7 @@ func TestRangesRank(t *testing.T) {
 	}
 	const x = "testdata/sheet/x.txtar, out/calc/"
 	noInputs := func(state string) string {
-		return x + ": the cell is " + state + ", and has no inputs file, which every cell that ran has from registry format 8 on. So the report shows no ranges for its files."
+		return x + ": the cell is " + state + ", and has no inputs file, which every cell that ran has. So the report shows no ranges for its files."
 	}
 	// A product of calc, which no registry declares a bytes lift.
 	const product = "-- via/calc/sheet/A1 --\n4\n"

@@ -606,9 +606,7 @@ func decode(data []byte) (*Registry, error) {
 	return &r, nil
 }
 
-// Oldest is the oldest format version [ParseAny] reads. A revision whose
-// registries are of an older one is read by a hypercase of that revision's
-// time.
+// Oldest is the oldest format version [ParseAny] reads.
 const Oldest = 11
 
 // OutcomeFormat is the first format version whose revisions commit an

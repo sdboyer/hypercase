@@ -3040,7 +3040,9 @@ the same outcome.
 - hypercase's own CI runs the report over the toy on each pull request, from
   its merge base to its head, once per corpus root, and keeps the pages.
   Where the report refuses the merge base as of an older format than it
-  reads, there is no page, and CI keeps the refusal in its place.
+  reads, there is no page, and CI keeps the refusal in its place, and
+  runs the report from the head to itself, which fails the job where the
+  head can't be read.
 - Step 11 adds a fifth rank, ranges changed, the input lines beside each
   changed file, and corpus checks' findings.
 

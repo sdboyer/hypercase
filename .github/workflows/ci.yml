@@ -105,10 +105,12 @@ jobs:
             # A pull request that raises the oldest registry format the
             # report reads has a merge base the report refuses. It has no
             # report, and the refusal is kept in the page's place. Any
-            # other failure fails the job.
+            # other failure fails the job, and so does a head the report
+            # can't read, which the report from the head to itself shows.
             if ! grep -q "at $base has registry format [0-9]*, and the oldest format this hypercase reads is" "$RUNNER_TEMP/report.err"; then
               exit 1
             fi
+            (cd "$dir" && "$RUNNER_TEMP/hypercase" report "$head" "$head") > /dev/null
             rm "$page"
             cp "$RUNNER_TEMP/report.err" "$RUNNER_TEMP/reports/$name.txt"
             echo "::notice::$dir: no report, since the merge base's registry format is older than this hypercase reads"
