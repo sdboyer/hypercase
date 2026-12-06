@@ -457,7 +457,7 @@ func load(rev Rev, tree fs.FS, root string, regs []found) (*snapshot, error) {
 func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 	a := archive.Parse(data)
 	var stray map[int]bool
-	var refused map[int]error
+	var refused map[int]archive.Problem
 	if s.format < registry.PerturbationFormat {
 		stray, refused = oldPerturbations(a)
 	}
@@ -496,9 +496,6 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 	s.sections[archiveKey{corpus: corpus, archive: name}] = sections
 	strays := map[string]bool{}
 	for i, sec := range a.Sections {
-		if err := refused[i]; err != nil {
-			return err
-		}
 		if stray[i] {
 			if strays[sec.Name] {
 				return problem(sec.Name, 0, "the section appears twice")
@@ -618,6 +615,9 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 			}
 		case kind != archive.Perturbation && rest == archive.Gaps:
 			gaps, ps := archive.ParseGapsIn(sec.Name, sec.Data)
+			if rp, ok := refused[i]; ok && (len(ps) == 0 || rp.Line <= ps[0].Line) {
+				return errors.New(rp.String())
+			}
 			if len(ps) > 0 {
 				return errors.New(ps[0].String())
 			}
@@ -736,10 +736,12 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 // What the archive already names perturbation/ is no perturbation's, as at
 // that revision. It returns the indexes of such sections, as stray, which
 // it leaves as they are and the report can't place, and, as refused, the
-// index of a base's gaps that holds a line that starts with perturbation/,
-// with the error the report fails with when it reaches the section.
-func oldPerturbations(a *archive.Archive) (stray map[int]bool, refused map[int]error) {
-	stray, refused = map[int]bool{}, map[int]error{}
+// index of each gaps section, the base's or a hand-written variant's, that
+// holds a line that starts with perturbation/, with the problem of its
+// first such line. The report fails on that problem where it parses the
+// section, unless a line before it has one of its own.
+func oldPerturbations(a *archive.Archive) (stray map[int]bool, refused map[int]archive.Problem) {
+	stray, refused = map[int]bool{}, map[int]archive.Problem{}
 	for i := range a.Sections {
 		sec := &a.Sections[i]
 		if top, _, _ := strings.Cut(sec.Name, "/"); top == archive.Perturbation {
@@ -747,15 +749,14 @@ func oldPerturbations(a *archive.Archive) (stray map[int]bool, refused map[int]e
 			continue
 		}
 		sec.Name = archive.NewName(sec.Name)
-		if sec.Name != archive.Gaps {
+		if kind, _, rest := archive.SplitCase(sec.Name); kind == archive.Perturbation || rest != archive.Gaps {
 			continue
 		}
 		lines := strings.SplitAfter(string(sec.Data), "\n")
 		for j, l := range lines {
 			head, _, _ := strings.Cut(strings.TrimSuffix(l, "\n"), " ")
-			if strings.HasPrefix(head, archive.Perturbation+"/") {
-				refused[i] = problem(archive.Gaps, j+1, fmt.Sprintf("the line starts with %s, and before registry format %d, a perturbation's variant was named %s/<name>", head, registry.PerturbationFormat, archive.OldPerturbation))
-				break
+			if _, ok := refused[i]; !ok && strings.HasPrefix(head, archive.Perturbation+"/") {
+				refused[i] = archive.Problem{Section: sec.Name, Line: j + 1, Msg: fmt.Sprintf("the line starts with %s, and before registry format %d, a perturbation's variant was named %s/<name>", head, registry.PerturbationFormat, archive.OldPerturbation)}
 			}
 			if strings.HasPrefix(head, archive.OldPerturbation+"/") {
 				lines[j] = archive.NewName(l)

@@ -183,8 +183,11 @@ func checkOld(s Section, names map[string]int) []Problem {
 }
 
 // NewName returns a section's name as an archive of
-// [registry.PerturbationFormat] or later names it: with [OldPerturbation]
-// at its top renamed [Perturbation], and any other name as it is.
+// [registry.PerturbationFormat] or later names it: with [OldPerturbation],
+// where it is the name's first element, renamed [Perturbation], and any
+// other name as it is. A line of a gaps section that starts with
+// OldPerturbation/ is renamed so too, since the first element ends at the
+// first slash.
 func NewName(section string) string {
 	top, rest, slash := strings.Cut(section, "/")
 	switch {

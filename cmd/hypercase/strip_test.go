@@ -447,7 +447,7 @@ Fix them, then run hypercase strip -column nutrition again.
 	files = with(stripModule(), map[string]string{"testdata/sheet/old.txtar": "A1 is 3.\n-- in/sheet/A1 --\n3\n-- transform/shifted/in/sheet/A1 --\n=A1\n"})
 	top = writeTree(t, files)
 	r = stripIn(t, top, "", "-perturbation", "shifted")
-	want = "hypercase strip: -perturbation shifted matches no section that strip removes under the module-root corpus. Only archives that it leaves as they are hold perturbation/shifted/…, or can't be read:\n" +
+	want = "hypercase strip: -perturbation shifted matches no section that strip removes under the module-root corpus. Only archives that it leaves as they are hold perturbation/shifted/…, or would once renamed, or can't be read:\n" +
 		"testdata/sheet/old.txtar: the archive has problems of form, so no update writes it: transform/shifted/in/sheet/A1: before registry format 11, a perturbation's variant was under transform/, and it is under perturbation/ now: rename the section perturbation/shifted/in/sheet/A1. Fix the archive by hand.\n" +
 		"Fix them, then run hypercase strip -perturbation shifted again.\n"
 	if r.code != 1 || r.stdout != "" || r.stderr != want {

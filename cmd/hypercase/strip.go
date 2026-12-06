@@ -246,14 +246,18 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 		return fail("%s. Nothing was removed.\n"+walk.LinkFix+", then run %s again.", reason, it, again)
 	}
 	if sel.Column != "" || sel.Perturbation != "" {
-		if ok, left := matches(corpusRoot, paths, sel); !ok && len(left) == 0 {
+		if ok, left, old := matches(corpusRoot, paths, sel); !ok && len(left) == 0 {
 			return fail("%s matches no section under %s: no archive holds %s.\nName a column or perturbation whose sections an archive holds.", flags(sel), rootName, what(sel))
 		} else if !ok {
 			var each []string
 			for _, l := range left {
 				each = append(each, l.path+": "+l.text)
 			}
-			return fail("%s matches no section that strip removes under %s. Only archives that it leaves as they are hold %s, or can't be read:\n%s\nFix them, then run %s again.", flags(sel), rootName, what(sel), strings.Join(each, "\n"), again)
+			hold := what(sel)
+			if old {
+				hold += ", or would once renamed"
+			}
+			return fail("%s matches no section that strip removes under %s. Only archives that it leaves as they are hold %s, or can't be read:\n%s\nFix them, then run %s again.", flags(sel), rootName, hold, strings.Join(each, "\n"), again)
 		}
 	}
 
@@ -417,9 +421,12 @@ func findCorpusRoot(dir, given string) (string, error) {
 // matches reports whether sel selects a section of an archive of the
 // corpus root that strip strips. When it selects none, it also returns,
 // with why, each archive that strip leaves as it is and that holds a
-// section sel selects, or that it can't read.
-func matches(corpusRoot string, paths []string, sel strip.Selection) (bool, []stripped) {
+// section sel selects, or one it would select once renamed, or that it
+// can't read, and whether one of them holds such a section only by the
+// old name of a perturbation's variant.
+func matches(corpusRoot string, paths []string, sel strip.Selection) (bool, []stripped, bool) {
 	var left []stripped
+	old := false
 	for _, p := range paths {
 		rel := root.Rel(corpusRoot, p)
 		data, err := os.ReadFile(p)
@@ -431,7 +438,8 @@ func matches(corpusRoot string, paths []string, sel strip.Selection) (bool, []st
 		// A section by the old name of a perturbation's variant is one sel
 		// would select once renamed, and the archive's problem of form says
 		// to rename it.
-		if !slices.ContainsFunc(a.Sections, func(s archive.Section) bool { return sel.Selects(archive.NewName(s.Name)) }) {
+		holds := slices.ContainsFunc(a.Sections, func(s archive.Section) bool { return sel.Selects(s.Name) })
+		if !holds && !slices.ContainsFunc(a.Sections, func(s archive.Section) bool { return sel.Selects(archive.NewName(s.Name)) }) {
 			continue
 		}
 		why := strip.CheckPath(corpusRoot, p)
@@ -439,11 +447,12 @@ func matches(corpusRoot string, paths []string, sel strip.Selection) (bool, []st
 			why = strip.CheckForm(a)
 		}
 		if why == nil {
-			return true, nil
+			return true, nil, false
 		}
 		left = append(left, stripped{path: rel, text: why.Error() + "."})
+		old = old || !holds
 	}
-	return false, left
+	return false, left, old
 }
 
 // flags gives a selection as the flags that limit it.
