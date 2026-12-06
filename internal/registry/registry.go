@@ -768,31 +768,51 @@ func renameKey(data []byte, from, to string) ([]byte, error) {
 	if err := dec.Decode(&v); err != nil {
 		return nil, err
 	}
-	renameAt(v, strings.Split(from, "."), to[strings.LastIndex(to, ".")+1:])
+	if err := renameAt(v, strings.Split(from, "."), to[strings.LastIndex(to, ".")+1:]); err != nil {
+		return nil, err
+	}
 	return json.Marshal(v)
 }
 
-// renameAt renames the key at the path's parts below v to name.
-func renameAt(v any, parts []string, name string) {
+// renameAt renames the key at the path's parts below v to name. It matches
+// each part's key without regard to case, as decoding into a struct does,
+// and refuses an object that holds two keys that match one part.
+func renameAt(v any, parts []string, name string) error {
 	m, ok := v.(map[string]any)
 	if !ok {
-		return
+		return nil
 	}
-	key, list := strings.CutSuffix(parts[0], "[]")
-	c, ok := m[key]
+	part, list := strings.CutSuffix(parts[0], "[]")
+	var keys []string
+	for k := range m {
+		if strings.EqualFold(k, part) {
+			keys = append(keys, k)
+		}
+	}
+	slices.Sort(keys)
+	if len(keys) > 1 {
+		return fmt.Errorf("it holds %s more than once, as %s", part, strings.Join(keys, ", "))
+	}
+	if len(keys) == 0 {
+		return nil
+	}
+	key := keys[0]
+	c := m[key]
 	switch {
-	case !ok:
 	case len(parts) == 1:
 		delete(m, key)
 		m[name] = c
 	case list:
 		l, _ := c.([]any)
 		for _, e := range l {
-			renameAt(e, parts[1:], name)
+			if err := renameAt(e, parts[1:], name); err != nil {
+				return err
+			}
 		}
 	default:
-		renameAt(c, parts[1:], name)
+		return renameAt(c, parts[1:], name)
 	}
+	return nil
 }
 
 // ParseAny parses a registry of any format version from [Oldest] to

@@ -456,8 +456,12 @@ func load(rev Rev, tree fs.FS, root string, regs []found) (*snapshot, error) {
 // package's parsers, and fails on a section of those it can't read.
 func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 	a := archive.Parse(data)
+	var stray []string
 	if s.format < registry.PerturbationFormat {
-		oldPerturbations(a)
+		var err error
+		if stray, err = oldPerturbations(a); err != nil {
+			return err
+		}
 	}
 	baseKey := caseKey{corpus: corpus, archive: name, kind: base}
 	s.cases[baseKey] = &caseAt{path: p, description: strings.TrimSpace(string(a.Comment))}
@@ -480,6 +484,9 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 	}
 	cantPlace := func(section string) {
 		s.problem(p+", "+section, "the report can't place the section in a case or a cell, and leaves it out.")
+	}
+	for _, sec := range stray {
+		cantPlace(sec)
 	}
 	cellOf := func(ck cellKey) *cellAt {
 		c := s.cells[ck]
@@ -713,19 +720,34 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 // bytes it would be with them. So the report reads the revision's cases
 // and cells as those of today's archives, which name them so, and its
 // problems name the sections so.
-func oldPerturbations(a *archive.Archive) {
-	for i := range a.Sections {
-		sec := &a.Sections[i]
-		sec.Name = renameOld(sec.Name)
-		if sec.Name != archive.Gaps {
+//
+// What the archive already names perturbation/ is read as the revision's
+// hypercase read it, as no perturbation's: it removes such sections and
+// returns their names, sections the report can't place, and fails on a
+// line of the base's gaps that starts with perturbation/.
+func oldPerturbations(a *archive.Archive) ([]string, error) {
+	var stray []string
+	kept := a.Sections[:0]
+	for _, sec := range a.Sections {
+		if top, _, _ := strings.Cut(sec.Name, "/"); top == archive.Perturbation {
+			stray = append(stray, sec.Name)
 			continue
 		}
-		lines := strings.SplitAfter(string(sec.Data), "\n")
-		for j, l := range lines {
-			lines[j] = renameOld(l)
+		sec.Name = renameOld(sec.Name)
+		if sec.Name == archive.Gaps {
+			lines := strings.SplitAfter(string(sec.Data), "\n")
+			for j, l := range lines {
+				if head, _, _ := strings.Cut(l, " "); strings.HasPrefix(head, archive.Perturbation+"/") {
+					return nil, problem(archive.Gaps, j+1, fmt.Sprintf("the line starts with %s, and before registry format %d, a perturbation's variant was named %s/<name>", strings.TrimSuffix(head, "\n"), registry.PerturbationFormat, archive.OldPerturbation))
+				}
+				lines[j] = renameOld(l)
+			}
+			sec.Data = []byte(strings.Join(lines, ""))
 		}
-		sec.Data = []byte(strings.Join(lines, ""))
+		kept = append(kept, sec)
 	}
+	a.Sections = kept
+	return stray, nil
 }
 
 // renameOld returns s with the old name of a perturbation's variant,

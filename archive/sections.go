@@ -109,6 +109,15 @@ func ParseGapsIn(section string, data []byte) ([]Gap, []Problem) {
 	}
 	for i, l := range ls {
 		n := i + 1
+		// A line of the base's gaps that starts with the old name is read
+		// by today's, so it is told to take today's name only where the
+		// line would then pass.
+		oldHead, _, _ := strings.Cut(l, " ")
+		if !strings.HasPrefix(oldHead, OldPerturbation+"/") {
+			oldHead = ""
+		} else if perturbations {
+			l = Perturbation + strings.TrimPrefix(l, OldPerturbation)
+		}
 		head, text, _ := strings.Cut(l, " ")
 		tr, isPerturbation := strings.CutPrefix(head, Perturbation+"/")
 		col := head
@@ -118,27 +127,38 @@ func ParseGapsIn(section string, data []byte) ([]Gap, []Problem) {
 			tr = ""
 		}
 		g := Gap{Perturbation: tr, Column: col, Text: text, Line: n, Raw: l}
-		old := !isPerturbation && strings.HasPrefix(head, OldPerturbation+"/")
+		var msg string
 		switch {
 		case l == "":
-			ps = append(ps, Problem{Section: section, Line: n, Msg: "the line is blank"})
-		case (isPerturbation || old) && !perturbations:
-			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line starts with %s, and a hand-written variant's gaps mark its own cells. A known gap in a perturbation's variant is a line of the base's gaps", head)})
-		case old:
-			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line starts with %s: before registry format %d, a perturbation's variant was named %s/<name>, and it is %s/<name> now, so start the line with %s/%s", head, registry.PerturbationFormat, OldPerturbation, Perturbation, Perturbation, strings.TrimPrefix(head, OldPerturbation+"/"))})
+			msg = "the line is blank"
+		case (isPerturbation || oldHead != "") && !perturbations:
+			msg = fmt.Sprintf("the line starts with %s, and a hand-written variant's gaps mark its own cells. A known gap in a perturbation's variant is a line of the base's gaps", head)
 		case isPerturbation && !ValidName(tr):
-			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line starts with %q, which is not perturbation/<name> for a perturbation's name", head)})
+			msg = fmt.Sprintf("the line starts with %q, which is not perturbation/<name> for a perturbation's name", head)
 		case !ValidName(col):
-			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line %s %q, which is not a column's name", gapLead(isPerturbation, head), col)})
+			msg = fmt.Sprintf("the line %s %q, which is not a column's name", gapLead(isPerturbation, head), col)
 		case text == "":
-			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line names %s and has no text: say what is right, and the issue it waits on", g.Cell())})
+			msg = fmt.Sprintf("the line names %s and has no text: say what is right, and the issue it waits on", g.Cell())
 		case text[0] == ' ':
-			ps = append(ps, Problem{Section: section, Line: n, Msg: "the column's name is followed by more than one space"})
+			msg = "the column's name is followed by more than one space"
 		case seen[g.Cell()] > 0:
-			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("lines %d and %d both mark the cell of %s", seen[g.Cell()], n, g.Cell())})
+			msg = fmt.Sprintf("lines %d and %d both mark the cell of %s", seen[g.Cell()], n, g.Cell())
 		default:
 			seen[g.Cell()] = n
-			gaps = append(gaps, g)
+			if oldHead == "" {
+				gaps = append(gaps, g)
+			}
+		}
+		if oldHead != "" && perturbations {
+			lead := fmt.Sprintf("the line starts with %s: before registry format %d, a perturbation's variant was named %s/<name>, and it is %s/<name> now", oldHead, registry.PerturbationFormat, OldPerturbation, Perturbation)
+			if msg == "" {
+				msg = lead + ", so start the line with " + head
+			} else {
+				msg = fmt.Sprintf("%s, and started with %s, the line would still be refused: %s", lead, head, msg)
+			}
+		}
+		if msg != "" {
+			ps = append(ps, Problem{Section: section, Line: n, Msg: msg})
 		}
 	}
 	return gaps, ps

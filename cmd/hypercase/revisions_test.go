@@ -402,7 +402,12 @@ func TestDeclinedSection(t *testing.T) {
 // and its registry's key, by the new names, and its page shows none of
 // the old. A revision of format 11 whose base's gaps still name a
 // perturbation's variant by the old name fails the report, as any gaps
-// section it can't parse does.
+// section it can't parse does. What a revision before the format already
+// names perturbation/ is read as that revision's hypercase read it: a
+// section is one the report can't place, and a line of the base's gaps
+// fails the report. A corpus check's findings are its own text, and the
+// report shows them as committed, so a finding that names a perturbation's
+// variant shows as changed across the rename.
 func TestPerturbationFormat(t *testing.T) {
 	t.Parallel()
 	reg := moduleRegistry()
@@ -419,8 +424,15 @@ func TestPerturbationFormat(t *testing.T) {
 		"-- perturbation/looped/out/calc/outcome --\nrejected\n" +
 		"-- perturbation/looped/out/evaluate/outcome --\naccepted\n" +
 		"-- perturbation/renamed/declined --\nA1 is on the last row, so it can't move down\n")
-	at := func(format int, data string) map[string]string {
+	// at gives the module at the format, with the archive x, and with the
+	// findings, where given, of a check its registry lists.
+	at := func(format int, data string, findings ...string) map[string]string {
+		reg := reg
 		files := module(map[string]string{"x": data})
+		if len(findings) > 0 {
+			reg.Checks = []registry.Check{{Name: "rejected", Description: "Lists the rejected cells."}}
+			files["testdata/checks/rejected.txt"] = strings.Join(findings, "")
+		}
 		files["testdata/hypercase.json"] = string(reg.Marshal())
 		if format < registry.Format {
 			files["testdata/hypercase.json"] = registryAt(reg, format)
@@ -430,7 +442,11 @@ func TestPerturbationFormat(t *testing.T) {
 	older := strings.ReplaceAll(arch, "perturbation/", archive.OldPerturbation+"/")
 	g := gittest.New(t)
 	stale := strings.Replace(arch, "\nperturbation/looped evaluate", "\n"+archive.OldPerturbation+"/looped evaluate", 1)
-	c := revisions(t, g, at(registry.PerturbationFormat-1, older), at(registry.Format, arch), at(registry.Format, stale))
+	stray := older + "-- perturbation/looped/in/sheet/A1 --\n=A1\n"
+	strayLine := strings.Replace(older, "Waits on sheets#1.\n", "Waits on sheets#1.\nperturbation/looped calc A cell that refers to itself errs. Waits on sheets#1.\n", 1)
+	c := revisions(t, g, at(registry.PerturbationFormat-1, older), at(registry.Format, arch), at(registry.Format, stale),
+		at(registry.PerturbationFormat-1, older, "x/transform/looped calc\n"), at(registry.Format, arch, "x/perturbation/looped calc\n"),
+		at(registry.PerturbationFormat-1, stray), at(registry.PerturbationFormat-1, strayLine))
 	for _, revs := range [][2]string{{c[0], c[1]}, {c[1], c[0]}, {c[0], c[0]}} {
 		if got := ok(t, g, "", "report", "-text", revs[0], revs[1]); got != "" {
 			t.Errorf("from %s to %s, the report is:\n%s\nwant nothing", revs[0], revs[1], got)
@@ -439,6 +455,16 @@ func TestPerturbationFormat(t *testing.T) {
 	r := hypercase(t, g, "", "report", "-text", c[1], c[2])
 	if want := "testdata/sheet/x.txtar at " + c[2] + ": gaps, line 1: the line starts with transform/looped: before registry format 11"; r.code == 0 || !strings.Contains(r.stderr, want) {
 		t.Errorf("with an old gaps line at format %d, the report exited %d:\n%s%s\nwant it to fail with %q", registry.Format, r.code, r.stdout, r.stderr, want)
+	}
+	if got, want := ok(t, g, "", "report", "-text", c[3], c[4]), "findings changed\n  . rejected\n    - x/transform/looped calc\n    + x/perturbation/looped calc\n"; got != want {
+		t.Errorf("with findings that name a perturbation's variant, the report is:\n%s\nwant:\n%s", got, want)
+	}
+	if got, want := ok(t, g, "", "report", "-text", c[0], c[5]), "problems\n  at "+c[5]+"\n    testdata/sheet/x.txtar, perturbation/looped/in/sheet/A1: the report can't place the section in a case or a cell, and leaves it out.\n"; got != want {
+		t.Errorf("with a section under perturbation/ at format %d, the report is:\n%s\nwant:\n%s", registry.PerturbationFormat-1, got, want)
+	}
+	r = hypercase(t, g, "", "report", "-text", c[0], c[6])
+	if want := "testdata/sheet/x.txtar at " + c[6] + ": gaps, line 2: the line starts with perturbation/looped, and before registry format 11, a perturbation's variant was named transform/<name>"; r.code == 0 || !strings.Contains(r.stderr, want) {
+		t.Errorf("with a gaps line that starts with perturbation/ at format %d, the report exited %d:\n%s%s\nwant it to fail with %q", registry.PerturbationFormat-1, r.code, r.stdout, r.stderr, want)
 	}
 	page := ok(t, g, "", "report", c[0], c[1])
 	lacks(t, "the page", page, archive.OldPerturbation)

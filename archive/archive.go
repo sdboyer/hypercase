@@ -144,6 +144,25 @@ func (p Problem) String() string {
 	return fmt.Sprintf("%s: %s", p.Section, p.Msg)
 }
 
+// checkOld reports the problems of a section under [OldPerturbation]. It
+// says to rename the section only where the renamed section passes the
+// checks of a perturbation's variant, and otherwise gives the problems the
+// renamed section would have.
+func checkOld(s Section) []Problem {
+	lead := fmt.Sprintf("before registry format %d, a perturbation's variant was under %s/, and it is under %s/ now", registry.PerturbationFormat, OldPerturbation, Perturbation)
+	renamed := Perturbation + strings.TrimPrefix(s.Name, OldPerturbation)
+	kind, name, rest := SplitCase(renamed)
+	rps := checkVariant(Section{Name: renamed, Data: s.Data}, kind, name, rest)
+	if len(rps) == 0 {
+		return []Problem{{Section: s.Name, Msg: lead + ": rename the section " + renamed}}
+	}
+	ps := make([]Problem, len(rps))
+	for i, p := range rps {
+		ps[i] = Problem{Section: s.Name, Line: p.Line, Msg: fmt.Sprintf("%s, and as %s, the section would still be refused: %s", lead, renamed, p.Msg)}
+	}
+	return ps
+}
+
 // Check reports the problems of the archive's form, in section order. An
 // archive with a problem of form runs no cells, and no update writes it.
 func (a *Archive) Check() []Problem {
@@ -163,7 +182,7 @@ func (a *Archive) Check() []Problem {
 		names = append(names, s.Name)
 		top, rest, _ := strings.Cut(s.Name, "/")
 		if top == OldPerturbation {
-			ps = append(ps, Problem{Section: s.Name, Msg: fmt.Sprintf("before registry format %d, a perturbation's variant was under %s/, and it is under %s/ now: rename the section %s", registry.PerturbationFormat, OldPerturbation, Perturbation, Perturbation+strings.TrimPrefix(s.Name, OldPerturbation))})
+			ps = append(ps, checkOld(s)...)
 			continue
 		}
 		if !topLevel[top] {

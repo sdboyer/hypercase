@@ -262,6 +262,9 @@ func TestParseAny(t *testing.T) {
 		{v8, 8, 1, 1},
 		{v9, 9, 1, 1},
 		{v10, 10, 1, 1},
+		// Decoding matches keys without regard to case, and so does the
+		// rename.
+		{strings.NewReplacer(`"transforms":`, `"Transforms":`, `"types":`, `"Types":`).Replace(v10), 10, 1, 1},
 	} {
 		g, err := ParseAny([]byte(tt.data))
 		if err != nil {
@@ -331,6 +334,8 @@ func TestParseAny(t *testing.T) {
 		// Format 11 renamed types[].transforms types[].perturbations.
 		{strings.Replace(v10, `"transforms":`, `"perturbations":`, 1), "it is not a registry: it holds format 10, and types[].perturbations, the name format 11 gave types[].transforms"},
 		{strings.Replace(v10, `"format": 10`, `"format": 11`, 1), `it is not a registry: json: unknown field "transforms"`},
+		{strings.Replace(v10, `"transforms":`, `"Perturbations":`, 1), "it is not a registry: it holds format 10, and types[].perturbations, the name format 11 gave types[].transforms"},
+		{strings.Replace(v10, `"transforms":`, `"Transforms": [], "transforms":`, 1), "it is not a registry: it holds transforms more than once, as Transforms, transforms"},
 		// Registration has refused a second column of one name, and
 		// listed each corpus a column runs over once, since format 3.
 		{strings.Replace(v3, `"suites": [{"name": "calc"`, `"suites": [{"name": "calc", "description": "Runs calc again.", "consumes": "io/fs.FS", "corpora": ["sheet"], "outputs": [], "rejects": []}, {"name": "calc"`, 1), "the registry lists the suite calc twice,"},
