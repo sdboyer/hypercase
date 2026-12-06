@@ -553,21 +553,21 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 				if s.format < registry.PerturbationFormat {
 					// The ranges name sections by their old names, and
 					// the file is compared as the bytes it would be with
-					// today's, so the rename alone never changes it. A
-					// range that names a section perturbation/ already
-					// would take the name of another's, so the report
-					// reads no maps from such a file.
-					f, r, stray := strayRange(parsed)
+					// today's. A range that names a section perturbation/
+					// already would take the name of another's, so such
+					// a file can't be read, and is compared as committed,
+					// as one that can't be parsed is: renamed, its bytes
+					// could equal those of a file that names the other.
+					if f, r, ok := strayRange(parsed); ok {
+						s.problem(p+", "+sec.Name, fmt.Sprintf("the inputs file can't be read: it maps %s to %s, but %s. So the report shows no ranges for the cell's files.", f, r, notYet(s.format)))
+						continue
+					}
 					for _, f := range parsed {
 						for i, r := range f.Ranges {
 							f.Ranges[i].Section = archive.NewName(r.Section)
 						}
 					}
 					c.inputs.data = revmap.Format(parsed)
-					if stray {
-						s.problem(p+", "+sec.Name, fmt.Sprintf("the inputs file can't be read: it maps %s to %s, but %s. So the report shows no ranges for the cell's files.", f, r, notYet(s.format)))
-						continue
-					}
 				}
 				c.inputs.maps = map[string]revmap.File{}
 				for _, f := range parsed {
@@ -737,7 +737,8 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 // lines that start with it of each gaps section, the base's or a
 // hand-written variant's. The ranges of its inputs
 // files are renamed as they are read, and each file is compared as the
-// bytes it would be with them. So the report reads the revision's cases
+// bytes it would be with them, but one with a range of a section it names
+// perturbation/ already, which is compared as committed. So the report reads the revision's cases
 // and cells as those of today's archives, which name them so, and its
 // problems name the sections so.
 //
