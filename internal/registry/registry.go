@@ -18,7 +18,6 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 )
 
@@ -642,7 +641,7 @@ const DeclinedFormat = 10
 
 // PerturbationFormat is the first format version whose registries list
 // each corpus type's perturbations, as types[].perturbations, and whose
-// archives hold a perturbation's variant under perturbation/<name>/.
+// archives put a perturbation's variant under perturbation/<name>/.
 // Before it, a perturbation was named a transform: the key was
 // types[].transforms, and the variant was under transform/<name>/.
 const PerturbationFormat = 11
@@ -707,15 +706,17 @@ var added = []struct {
 
 // renamed is each key a format version renamed, by its path before the
 // format and after it, which differ in their last part alone. A registry
-// of an older format holds the key by its old name, and ParseAny reads it
-// by its new one. Format 11 renamed each corpus type's transforms
+// of an older format has the key by its old name, and ParseAny reads it by
+// its new one. Format 11 renamed each corpus type's transforms
 // perturbations.
 var renamed = []struct {
-	format   int
-	from, to string
-	holds    func(presence) bool // whether a registry holds the key by its new name
+	format         int
+	from, to       string
+	hasOld, hasNew func(presence) bool // whether a registry has the key by its old name, and by its new one
 }{
 	{11, "types[].transforms", "types[].perturbations", func(p presence) bool {
+		return slices.ContainsFunc(p.Types, func(t typePresence) bool { return t.Transforms != nil })
+	}, func(p presence) bool {
 		return slices.ContainsFunc(p.Types, func(t typePresence) bool { return t.Perturbations != nil })
 	}},
 }
@@ -759,7 +760,7 @@ func holdsInputs(outs []outputPresence) bool {
 	return slices.ContainsFunc(outs, func(o outputPresence) bool { return o.Inputs != nil })
 }
 
-// renamedError is the refusal of a registry of the format f that holds the
+// renamedError is the refusal of a registry of the format f that has the
 // key to, the name the format renamedAt gave the key from. Where from is a
 // key a format after f added, it says so.
 func renamedError(f int, from, to string, renamedAt int) error {
@@ -773,7 +774,7 @@ func renamedError(f int, from, to string, renamedAt int) error {
 
 // renameKey returns data with each key at the path from named by the last
 // part of the path to instead. A path's parts are its keys, and a part
-// ending in [] is a list, each of whose elements holds the rest.
+// ending in [] is a list, each of whose elements has the rest.
 func renameKey(data []byte, from, to string) ([]byte, error) {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.UseNumber()
@@ -789,7 +790,7 @@ func renameKey(data []byte, from, to string) ([]byte, error) {
 
 // renameAt renames the key at the path's parts below v to name. It matches
 // each part's key without regard to case, as decoding into a struct does,
-// and refuses an object that holds two keys that match one part.
+// and refuses an object that has two keys that match one part.
 func renameAt(v any, parts []string, name string) error {
 	m, ok := v.(map[string]any)
 	if !ok {
@@ -804,7 +805,7 @@ func renameAt(v any, parts []string, name string) error {
 	}
 	slices.Sort(keys)
 	if len(keys) > 1 {
-		return fmt.Errorf("it holds %s more than once, as %s", part, strings.Join(keys, ", "))
+		return fmt.Errorf("it has %s more than once, as %s", part, strings.Join(keys, ", "))
 	}
 	if len(keys) == 0 {
 		return nil
@@ -832,12 +833,12 @@ func renameAt(v any, parts []string, name string) error {
 // [Format], as a tool reads the registries that other revisions committed.
 // One of an older format is given in today's form, with its own Format: a
 // key a later format renamed is read by its new name, matched without
-// regard to case, as decoding matches keys, and a decoding error names a
-// value under it by the name the registry holds. It is refused as no
-// registry if it holds a key a later format added, or a key by the name a
-// later format gave it, or if an object holds two keys that match one part
-// of a renamed key's path: which of them decoding takes would turn on
-// their order, which the rename doesn't keep.
+// regard to case, as decoding matches keys, and a decoding error says
+// which keys it renamed. It is refused as no registry if it holds a key a
+// later format added, or a key by the name a later format gave it, or if
+// it has a renamed key by its old name and an object on the key's path
+// has two keys that match one part of the path: which of them decoding
+// takes would turn on their order, which the rename doesn't keep.
 // It refuses what Parse would refuse of a registry of its format: each of
 // Parse's checks that holds of the format applies, and Parse's checks of
 // what a later format added don't. A format older than Oldest or newer
@@ -864,31 +865,26 @@ func ParseAny(data []byte) (*Registry, error) {
 			return nil, fmt.Errorf("it is not a registry: it holds format %d, and %s, which format %d added", head.Format, a.key, a.format)
 		}
 	}
+	var read []string // each key it renamed, as it reads it
 	for _, rn := range renamed {
-		if head.Format >= rn.format {
-			continue
-		}
-		if rn.holds(p) {
+		switch {
+		case head.Format >= rn.format:
+		case rn.hasNew(p):
 			return nil, renamedError(head.Format, rn.from, rn.to, rn.format)
-		}
-		var err error
-		if data, err = renameKey(data, rn.from, rn.to); err != nil {
-			return nil, fmt.Errorf("it is not a registry: %w", err)
+		case rn.hasOld(p):
+			var err error
+			if data, err = renameKey(data, rn.from, rn.to); err != nil {
+				return nil, fmt.Errorf("it is not a registry: %w", err)
+			}
+			read = append(read, rn.from+" as "+rn.to)
 		}
 	}
 	r, err := decode(data)
-	if te := (*json.UnmarshalTypeError)(nil); errors.As(err, &te) {
-		// A value under a key it renamed is named by the key the registry
-		// holds.
-		named := *te
-		for _, rn := range renamed {
-			if head.Format < rn.format {
-				named.Field = renameField(named.Field, rn.to, rn.from)
-			}
-		}
-		if named.Field != te.Field {
-			return nil, fmt.Errorf("it is not a registry: %w", &named)
-		}
+	if err != nil && len(read) > 0 {
+		// The error is of the registry with its keys renamed, whose paths
+		// and offsets aren't the registry's own, so it is given as text,
+		// with the renames.
+		return nil, fmt.Errorf("%v (it reads %s)", err, strings.Join(read, ", and "))
 	}
 	if err != nil {
 		return nil, err
@@ -897,37 +893,6 @@ func ParseAny(data []byte) (*Registry, error) {
 		return nil, err
 	}
 	return r, nil
-}
-
-// renameField returns field, the path of a value as a decoding error gives
-// it, with the key at the path to, where field runs through it, named by
-// the last part of the path from. A path's parts are its keys, and a part
-// ending in [] is a list, whose element's index field gives.
-func renameField(field, to, from string) string {
-	fs := strings.Split(field, ".")
-	parts := strings.Split(to, ".")
-	i := 0
-	for j, part := range parts {
-		key, list := strings.CutSuffix(part, "[]")
-		if i >= len(fs) || fs[i] != key {
-			return field
-		}
-		if j == len(parts)-1 {
-			fs[i] = from[strings.LastIndex(from, ".")+1:]
-			return strings.Join(fs, ".")
-		}
-		i++
-		if list {
-			if i >= len(fs) {
-				return field
-			}
-			if _, err := strconv.Atoi(fs[i]); err != nil {
-				return field
-			}
-			i++
-		}
-	}
-	return field
 }
 
 // RawInput is the type a suite over the raw input view consumes, as

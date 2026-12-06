@@ -442,7 +442,7 @@ Fix them, then run hypercase strip -column nutrition again.
 	sameTree(t, top, files)
 
 	// An archive whose sections take the old name of a perturbation's
-	// variant holds what the selection would select once renamed, and is
+	// variant has what the selection would select once renamed, and is
 	// listed with its problem of form, which says to rename them.
 	files = with(stripModule(), map[string]string{"testdata/sheet/old.txtar": "A1 is 3.\n-- in/sheet/A1 --\n3\n-- transform/shifted/in/sheet/A1 --\n=A1\n"})
 	top = writeTree(t, files)

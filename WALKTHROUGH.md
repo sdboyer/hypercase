@@ -3035,8 +3035,9 @@ the same outcome.
   such a section can't be read, since the range would take the name of a
   renamed one. A corpus check's findings are the check's own text, and the
   report shows them as committed. A registry of such a format is refused
-  if it holds `perturbations`, or holds `types`, or a type's `transforms`,
-  twice by names that differ only in case.
+  if it has a `perturbations` key, or if it has `transforms` and gives
+  `types`, or a type's `transforms`, twice by names that differ only in
+  case.
 - A cell exists at a revision when its `outcome` file does, from registry
   format 5 on. A changed cell takes the first of these ranks that applies:
   outcome changed, at both revisions; appeared, at `<b>` only; disappeared,

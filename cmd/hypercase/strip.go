@@ -253,11 +253,11 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 			for _, l := range left {
 				each = append(each, l.path+": "+l.text)
 			}
-			hold := what(sel)
+			which := what(sel)
 			if old {
-				hold += ", or would once renamed"
+				which += ", or would once renamed"
 			}
-			return fail("%s matches no section that strip removes under %s. Only archives that it leaves as they are hold %s, or can't be read:\n%s\nFix them, then run %s again.", flags(sel), rootName, hold, strings.Join(each, "\n"), again)
+			return fail("%s matches no section that strip removes under %s. Only archives that it leaves as they are hold %s, or can't be read:\n%s\nFix them, then run %s again.", flags(sel), rootName, which, strings.Join(each, "\n"), again)
 		}
 	}
 
@@ -422,7 +422,7 @@ func findCorpusRoot(dir, given string) (string, error) {
 // corpus root that strip strips. When it selects none, it also returns,
 // with why, each archive that strip leaves as it is and that holds a
 // section sel selects, or one it would select once renamed, or that it
-// can't read, and whether one of them holds such a section only by the
+// can't read, and whether one of them has such a section only by the
 // old name of a perturbation's variant.
 func matches(corpusRoot string, paths []string, sel strip.Selection) (bool, []stripped, bool) {
 	var left []stripped
@@ -438,8 +438,8 @@ func matches(corpusRoot string, paths []string, sel strip.Selection) (bool, []st
 		// A section by the old name of a perturbation's variant is one sel
 		// would select once renamed, and the archive's problem of form says
 		// to rename it.
-		holds := slices.ContainsFunc(a.Sections, func(s archive.Section) bool { return sel.Selects(s.Name) })
-		if !holds && !slices.ContainsFunc(a.Sections, func(s archive.Section) bool { return sel.Selects(archive.NewName(s.Name)) }) {
+		has := slices.ContainsFunc(a.Sections, func(s archive.Section) bool { return sel.Selects(s.Name) })
+		if !has && !slices.ContainsFunc(a.Sections, func(s archive.Section) bool { return sel.Selects(archive.NewName(s.Name)) }) {
 			continue
 		}
 		why := strip.CheckPath(corpusRoot, p)
@@ -450,7 +450,7 @@ func matches(corpusRoot string, paths []string, sel strip.Selection) (bool, []st
 			return true, nil, false
 		}
 		left = append(left, stripped{path: rel, text: why.Error() + "."})
-		old = old || !holds
+		old = old || !has
 	}
 	return false, left, old
 }

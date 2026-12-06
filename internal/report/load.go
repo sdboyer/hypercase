@@ -738,7 +738,7 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 // that revision. It returns the indexes of such sections, as stray, which
 // it leaves as they are and the report can't place, and, as refused, the
 // index of each gaps section, the base's or a hand-written variant's, that
-// holds a line that starts with perturbation/, with the problem of its
+// has a line that starts with perturbation/, with the problem of its
 // first such line. The report fails on that problem where it parses the
 // section, unless a line before it has one of its own.
 func oldPerturbations(a *archive.Archive) (stray map[int]bool, refused map[int]archive.Problem) {

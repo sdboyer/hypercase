@@ -336,12 +336,8 @@ func TestParseAny(t *testing.T) {
 		{strings.Replace(v3, `"goType": "example.com/m.Sheet"}`, `"goType": "example.com/m.Sheet", "perturbations": []}`, 1), "it is not a registry: it holds format 3, and types[].perturbations, which format 4 added as types[].transforms, and format 11 renamed"},
 		{strings.Replace(v10, `"format": 10`, `"format": 11`, 1), `it is not a registry: json: unknown field "transforms"`},
 		{strings.Replace(v10, `"transforms":`, `"Perturbations":`, 1), "it is not a registry: it holds format 10, and types[].perturbations, the name format 11 gave types[].transforms"},
-		{strings.Replace(v10, `"transforms":`, `"Transforms": [], "transforms":`, 1), "it is not a registry: it holds transforms more than once, as Transforms, transforms"},
-		{strings.Replace(v10, `"types":`, `"Types": [], "types":`, 1), "it is not a registry: it holds types more than once, as Types, types"},
-		// A decoding error names a value under a renamed key by the name
-		// the registry holds.
-		{strings.Replace(v10, `"transforms": [{"name": "looped", "description": "Loops.", "gives": ["circular"], "keeps": [], "probe": false, "owned": true}]`, `"transforms": "looped"`, 1), "it is not a registry: json: cannot unmarshal string into Go struct field Registry.types.0.transforms of type []registry.Perturbation"},
-		{strings.Replace(v10, `"gives": ["circular"]`, `"gives": "circular"`, 1), "it is not a registry: json: cannot unmarshal string into Go struct field Registry.types.0.transforms.0.gives of type []string"},
+		{strings.Replace(v10, `"transforms":`, `"Transforms": [], "transforms":`, 1), "it is not a registry: it has transforms more than once, as Transforms, transforms"},
+		{strings.Replace(v10, `"types":`, `"Types": [], "types":`, 1), "it is not a registry: it has types more than once, as Types, types"},
 		// Registration has refused a second column of one name, and
 		// listed each corpus a column runs over once, since format 3.
 		{strings.Replace(v3, `"suites": [{"name": "calc"`, `"suites": [{"name": "calc", "description": "Runs calc again.", "consumes": "io/fs.FS", "corpora": ["sheet"], "outputs": [], "rejects": []}, {"name": "calc"`, 1), "the registry lists the suite calc twice,"},
@@ -352,6 +348,23 @@ func TestParseAny(t *testing.T) {
 		if _, err := ParseAny([]byte(tt.data)); err == nil || !strings.HasPrefix(err.Error(), tt.want) {
 			t.Errorf("%.60s…: got %v, want %q", tt.data, err, tt.want)
 		}
+	}
+	// A decoding error says which keys it renamed, since its paths are of
+	// the renamed registry.
+	for _, data := range []string{
+		strings.Replace(v10, `"transforms": [{"name": "looped", "description": "Loops.", "gives": ["circular"], "keeps": [], "probe": false, "owned": true}]`, `"transforms": "looped"`, 1),
+		strings.Replace(v10, `"gives": ["circular"]`, `"gives": "circular"`, 1),
+	} {
+		_, err := ParseAny([]byte(data))
+		if err == nil || !strings.HasPrefix(err.Error(), "it is not a registry: json: cannot unmarshal string") || !strings.HasSuffix(err.Error(), " (it reads types[].transforms as types[].perturbations)") {
+			t.Errorf("%.60s…: got %v, want a decoding error that says it reads types[].transforms as types[].perturbations", data, err)
+		}
+	}
+	// A registry of an older format with no key by its old name is not
+	// renamed, so two keys that match one part of its path are decoded as
+	// today's are.
+	if _, err := ParseAny([]byte(strings.Replace(v3, `"types":`, `"Types": [], "types":`, 1))); err != nil {
+		t.Errorf("format 3 with Types and types, and no transforms: %v", err)
 	}
 	for _, format := range []int{1, 2, Format + 1} {
 		_, err := ParseAny(fmt.Appendf(nil, `{"format": %d}`, format))
@@ -493,15 +506,15 @@ var frozenKeys = map[int]string{
 // was today's, and frozen by its sum in frozenKeys, today's too. ParseAny's
 // added and renamed tables are what they say each format added and
 // renamed. No format drops a key an older one holds, unless renamed gives
-// it a new name at that format, which the format holds, below which it
-// holds each key the old name held. A key a format adds, whose parent the
+// it a new name at that format, which the format has, below which it has
+// each key the old name had. A key a format adds, whose parent the
 // format before it holds, is in added, at that format. A registry of each
 // format, holding every key its format holds, by the names it gives them,
 // reads, with its corpus type's perturbations; with any key a later format
 // added, null or not, is refused as no registry, by that key and the
 // format that added it; and with a key by the name a later format gave it,
 // null or not, is refused as no registry, by that name, the format and the
-// old name. One of a format that renamed a key, holding it by its old
+// old name. One of a format that renamed a key, with the key by its old
 // name, is refused. HYPERCASE_UPDATE_GOLDEN=1 writes today's format's
 // keys.
 func TestFormatKeys(t *testing.T) {

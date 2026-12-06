@@ -87,11 +87,11 @@ const (
 // OldPerturbation is the top-level name a perturbation's variant had
 // before [registry.PerturbationFormat]. It is in no archive of that format
 // or a later one: a section named by it or under it, and a gaps line that
-// starts with it, is a problem of form. The problem of a section, or of a
-// line of the base's gaps, names the [Perturbation] section or line to
-// write in its place where that would pass. That of a hand-written
-// variant's line says the line belongs in the base's gaps, whose lines
-// start with Perturbation.
+// starts with OldPerturbation/<name>, is a problem of form. The problem of
+// a section, or of a line of the base's gaps, names the [Perturbation]
+// section or line to write in its place where that would pass. That of a
+// hand-written variant's line says the line belongs in the base's gaps,
+// whose lines start with Perturbation/<name>.
 const OldPerturbation = "transform"
 
 // ParamsTree is the input tree name reserved for parameters, which no

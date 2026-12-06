@@ -496,7 +496,7 @@ func TestPerturbationFormat(t *testing.T) {
 		}
 	}
 	if got, want := ok(t, g, "", "report", "-text", c[0], c[8]), "testdata/sheet/x.txtar, perturbation/looped/out/calc/inputs: the inputs file can't be read: it maps error.txt to perturbation/looped/in/sheet/A1:1-1, and before registry format 11, a perturbation's variant was under transform/. So the report shows no ranges for the cell's files.\n"; !strings.Contains(got, want) {
-		t.Errorf("with a range of a section under perturbation/ at format %d, the report is:\n%s\nwant it to hold:\n%s", registry.PerturbationFormat-1, got, want)
+		t.Errorf("with a range of a section under perturbation/ at format %d, the report is:\n%s\nwant it to contain:\n%s", registry.PerturbationFormat-1, got, want)
 	}
 	page := ok(t, g, "", "report", c[0], c[1])
 	lacks(t, "the page", page, archive.OldPerturbation)
