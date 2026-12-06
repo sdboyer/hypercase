@@ -179,7 +179,7 @@
     return c && c.present ? c.outcome : 'no outcome';
   }
   function pathsHTML(test, paths, corpusName) {
-    if (paths === null || paths === undefined) return '<span class="muted">not recorded before registry format 7</span>';
+    if (!paths) return '<span class="muted">not recorded: no registry alone declares the test</span>';
     if (!paths.length) return '<span class="muted">none</span>';
     return paths.map(p => `<div><code>${esc(corpusName)}</code> → ` +
       [...p.lifts].reverse().map(l => `<span class="chip" ${sel('test', l)}>${esc(l)}</span> → `).join('') + `<b>${esc(test)}</b></div>`).join('');
@@ -448,7 +448,6 @@
     positions: 'its ranges come from Positions',
     all: 'it depends on all inputs',
     none: 'it states no source of ranges',
-    '': 'not recorded before registry format 8',
   };
   const outputsTable = (outs, prefix) => outs.length
     ? '<table><tr><th>pattern</th><th>description</th><th>inputs</th></tr>' + outs.map(o =>
@@ -465,9 +464,7 @@
       probe = `Not recorded: no registry says whether a test has a probe (${ISSUE92}).`;
       if (reasons.size) probe += ' Its probe’s reasons, from the siblings it skipped:<ul>' + [...reasons].sort().map(([r, n]) => `<li>${esc(r)} <span class="muted">(${n})</span></li>`).join('') + '</ul>';
     } else if (c.kind === 'lift') probe = 'A lift has no probe.';
-    const paths = c.paths
-      ? c.paths.map(p => pathsHTML(name, [p], p.corpus)).join('')
-      : '<span class="muted">not recorded before registry format 7</span>';
+    const paths = (c.paths || []).map(p => pathsHTML(name, [p], p.corpus)).join('');
     const uses = c.kind === 'lift' ? consumers(name) : [];
     return `<h3>${esc(c.name)} <span class="badge">${c.kind === 'lift' ? 'lift: makes the input of later tests' : c.kind ? 'test' : 'no registry lists it'}</span></h3>` +
       (c.conflict ? `<p>${c.registries.map(r => `<code>${esc(r)}</code>`).join(' and ')} each claim it, so the view shows neither one’s declaration.</p>` : '') +

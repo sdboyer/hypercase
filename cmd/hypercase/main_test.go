@@ -53,11 +53,11 @@ func module(archives map[string]string) map[string]string {
 // mapped returns an archive with an inputs file for each cell that ran and
 // has none, as the update writes one for a cell whose output declarations
 // give no ranges: each of the cell's files, its product's named
-// via/<lift>/<path>, by its path line alone. So a fixture written before
-// inputs files, at a registry format that has them, holds what an update
-// would commit, and the report finds no cell that ran without one. Each
-// inputs file is added after the archive's last section, and an archive
-// that doesn't end with a newline is returned as it is.
+// via/<lift>/<path>, by its path line alone. So a fixture written without
+// inputs files is what an update would commit, and the report finds no
+// cell that ran without one. Each inputs file is added after the archive's
+// last section, and an archive that doesn't end with a newline is returned
+// as it is.
 func mapped(data string) string {
 	if !strings.HasSuffix(data, "\n") {
 		return data

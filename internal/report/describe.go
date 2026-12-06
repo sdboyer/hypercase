@@ -37,8 +37,7 @@ type ColumnDescribed struct {
 
 // An OutputDescribed is an output declaration, named by its pattern, with
 // what its Inputs states at the revision it is described from: one of
-// registry.InputsFunc, InputsPositions, InputsAll and InputsNone, or ""
-// at a revision whose registries predate registry.InputsFormat. Positions
+// registry.InputsFunc, InputsPositions, InputsAll and InputsNone. Positions
 // records that the registry that claims its column there records that the
 // project supplies Positions.
 type OutputDescribed struct {

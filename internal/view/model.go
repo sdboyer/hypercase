@@ -23,16 +23,8 @@ type Model struct {
 	// Root is the corpus root, as a slash path from the top of the
 	// repository.
 	Root string `json:"root"`
-	// Format is the newest format of the revision's registries. Outcomes,
-	// Paths and Ranges record what registries of that format record:
-	// cells' outcome files, each column's path of lifts from each corpus,
-	// and cells' inputs files. Before outcome files, every cell's state is
-	// unknown; before paths, no column has any; before inputs files, no
-	// cell has ranges.
-	Format   int  `json:"format"`
-	Outcomes bool `json:"outcomes"`
-	Paths    bool `json:"paths"`
-	Ranges   bool `json:"ranges"`
+	// Format is the newest format of the revision's registries.
+	Format int `json:"format"`
 	// Problems are what the report's loader found that it can't show as it
 	// is, in the loader's order.
 	Problems []Problem `json:"problems"`
@@ -98,9 +90,7 @@ type Package struct {
 	RootPackage bool `json:"rootPackage"`
 	Codes       bool `json:"codes"`
 	Positions   bool `json:"positions"`
-	// Checks are the corpus checks the registry lists, by name, or, before
-	// registry format 9, which lists them, those whose findings files the
-	// loader read by name, as a test finds them.
+	// Checks are the corpus checks the registry lists, by name.
 	Checks []Check `json:"checks"`
 }
 
@@ -188,8 +178,8 @@ type Column struct {
 	// Corpora are the corpus directories the column runs over.
 	Corpora []string `json:"corpora"`
 	// Paths are the lifts the column's input passes through from each of
-	// its corpora, nearest the column first, or nil before registry format
-	// 7, which records them.
+	// its corpora, nearest the column first, or nil for a column no
+	// registry alone declares.
 	Paths   []Path   `json:"paths"`
 	Rejects []string `json:"rejects"`
 	// Outputs are the column's output declarations, and ProductFiles a
@@ -211,7 +201,7 @@ type Path struct {
 
 // An Output is an output declaration: its pattern, its description, and
 // what its Inputs states, one of the registry's func, positions, all and
-// none, or "" before registry format 8, which records it.
+// none.
 type Output struct {
 	Pattern     string `json:"pattern"`
 	Description Text   `json:"description"`
@@ -245,8 +235,7 @@ const (
 
 // An EndState is one outcome a column's cells can reach.
 type EndState struct {
-	// State is an outcome's state, or unknown for the cells of a revision
-	// from before outcome files. Codes are a rejected cell's codes, where
+	// State is an outcome's state. Codes are a rejected cell's codes, where
 	// the state is that set of codes', and Lift a stopped cell's lift. Each
 	// cell reaches one end state.
 	State string   `json:"state"`
@@ -322,12 +311,10 @@ type Stated struct {
 // A Cell is one that exists, or that a gaps line marks.
 type Cell struct {
 	Column string `json:"column"`
-	// Present says the cell exists: its outcome file does, or, before
-	// outcome files, its case runs under its column.
+	// Present says the cell exists: its outcome file does.
 	Present bool `json:"present"`
 	// Outcome is its outcome file, less its newline; State, Codes and
-	// Detail are as the outcome's parser gives them. Before outcome files,
-	// each is unknown.
+	// Detail are as the outcome's parser gives them.
 	Outcome string   `json:"outcome"`
 	State   string   `json:"state"`
 	Codes   []string `json:"codes"`

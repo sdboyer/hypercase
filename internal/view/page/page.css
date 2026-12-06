@@ -15,8 +15,6 @@
   --skipped-fg: #6a6a85;
   --panicked: #f8d4d4;
   --panicked-fg: #9b1111;
-  --unknown: #f1efe6;
-  --unknown-fg: #6b6650;
   --shared: #77776f;
   --met: #2f8f46;
   --frozen: #c98a12;
@@ -45,8 +43,6 @@
     --skipped-fg: #b1b1d6;
     --panicked: #4a1c1c;
     --panicked-fg: #ff9d9d;
-    --unknown: #2f2c22;
-    --unknown-fg: #cfc7a5;
     --shared: #9a9a92;
     --met: #5cc177;
     --frozen: #e6ab3c;
@@ -95,7 +91,6 @@ button.link.plain { text-decoration: none; }
 .dot.m-met, td.m-met .dot { background: var(--met); }
 .dot.m-frozen, td.m-frozen .dot { background: var(--frozen); }
 .dot.m-unmet, td.m-unmet .dot { background: var(--unmet); }
-.dot.m-unknown, td.m-unknown .dot { background: var(--shared); }
 
 /* The matrix of hypercases */
 table.hx { border-collapse: separate; border-spacing: 0; }
@@ -147,7 +142,6 @@ code.s-rejected { background: var(--rejected); color: var(--rejected-fg); }
 code.s-stopped { background: var(--stopped); color: var(--stopped-fg); }
 code.s-skipped { background: var(--skipped); color: var(--skipped-fg); }
 code.s-panicked { background: var(--panicked); color: var(--panicked-fg); }
-code.s-unknown { background: var(--unknown); color: var(--unknown-fg); }
 .gapno { display: inline-block; min-width: 16px; text-align: center; border: 1px solid var(--frozen); color: var(--frozen); border-radius: 8px; font-size: 11px; padding: 0 4px; }
 #detail ol.gaps { margin: 4px 0 8px; padding-left: 22px; }
 .ln { color: var(--muted); user-select: none; }

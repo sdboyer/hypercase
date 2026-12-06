@@ -149,9 +149,9 @@ func TestNewMatrix(t *testing.T) {
 	}
 }
 
-// TestNewMatrixNoPaths: before registry format 7, a test records no
-// paths, and its hypercases have none, apart from a test that has no path
-// from their corpus.
+// TestNewMatrixNoPaths: a test no registry alone declares has no paths
+// recorded, and its hypercases have nil ones, apart from a declared test
+// that has no path from their corpus.
 func TestNewMatrixNoPaths(t *testing.T) {
 	model := sheets()
 	for i := range model.Columns {

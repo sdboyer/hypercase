@@ -75,9 +75,6 @@ const (
 	MarkFrozen = "frozen"
 	// MarkMet is one whose every case meets its expectation.
 	MarkMet = "met"
-	// MarkUnknown is one with a case of a revision from before outcome
-	// files, and none unmet or frozen.
-	MarkUnknown = "unknown"
 )
 
 // A Hypercase is where one input meets one test.
@@ -85,8 +82,8 @@ type Hypercase struct {
 	Test string `json:"test"`
 	// Paths are the lifts the test's input passes through from the
 	// block's corpus, as the test's Paths give them, nearest the test
-	// first; nil before registry format 7, which records them. A run
-	// allows one path today, so there is at most one.
+	// first; nil under a test no registry alone declares. A run allows
+	// one path today, so there is at most one.
 	Paths []Path `json:"paths"`
 	// Cases are the siblings the test ran, accepted, rejected or
 	// panicked, by Row.Case, in sibling order.
@@ -101,8 +98,8 @@ type Hypercase struct {
 	// the corpus reaches it: a column no registry lists, or a gaps line
 	// that marks a cell that doesn't exist.
 	NoOutcome []string `json:"noOutcome"`
-	// Mark is MarkUnmet, MarkFrozen, MarkMet or MarkUnknown, from Cases,
-	// or "" when there is no case. Unmet and Frozen count them.
+	// Mark is MarkUnmet, MarkFrozen or MarkMet, from Cases, or "" when
+	// there is no case. Unmet and Frozen count them.
 	Mark   string `json:"mark"`
 	Unmet  int    `json:"unmet"`
 	Frozen int    `json:"frozen"`
@@ -216,7 +213,6 @@ func newHypercase(corpus, test string, rows []Row, col Column) Hypercase {
 			}
 		}
 	}
-	unknown := false
 	for _, r := range rows {
 		cell, ok := cellAt(r, test)
 		switch {
@@ -233,8 +229,6 @@ func newHypercase(corpus, test string, rows []Row, col Column) Hypercase {
 				h.Frozen++
 			case cell.Unmet || cell.State == "panicked":
 				h.Unmet++
-			case cell.State == "unknown":
-				unknown = true
 			}
 		}
 	}
@@ -244,8 +238,6 @@ func newHypercase(corpus, test string, rows []Row, col Column) Hypercase {
 		h.Mark = MarkUnmet
 	case h.Frozen > 0:
 		h.Mark = MarkFrozen
-	case unknown:
-		h.Mark = MarkUnknown
 	default:
 		h.Mark = MarkMet
 	}
