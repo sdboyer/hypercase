@@ -160,7 +160,7 @@ func excerptText(l ExcerptLine) string {
 }
 
 // statement says where an output declaration's ranges come from, as its
-// Inputs states, or is "" where its registry records no statement.
+// Inputs states.
 func statement(o OutputDescribed) string {
 	switch o.Inputs {
 	case registry.InputsFunc:
@@ -238,9 +238,6 @@ const pageTemplate = `<!doctype html>
 {{- end}}
 <section id="changes">
 <h2>Changes</h2>
-{{- with .Unranged}}
-<p class="note">The newest registry at <span class="rev">{{.At}}</span> is of format {{.Format}}, from before inputs files, so the report shows no ranges at <span class="rev">{{.At}}</span>, and ranks no cell on its inputs file.</p>
-{{- end}}
 {{- if .Findings}}
 <h3 class="rank findings-changed">findings changed <span class="count">{{len .Findings}}</span></h3>
 <ul class="changes">
@@ -353,7 +350,7 @@ const pageTemplate = `<!doctype html>
 <dl class="columns">
 {{- range .Columns}}{{$only := .OnlyAtA}}
 <dt>{{.Name}}{{if .OnlyAtA}} <span class="badge">only at {{$.A.Name}}</span>{{end}}</dt><dd>{{template "text" .Description}}
-{{- if .Outputs}}<ul class="outputs">{{range .Outputs}}<li><code>{{.Name}}</code>{{if and .OnlyAtA (not $only)}} <span class="badge">only at {{$.A.Name}}</span>{{end}}: {{template "text" .Description}}{{with statement .}} <span class="statement">{{.}}</span>{{end}}</li>{{end}}</ul>{{end}}
+{{- if .Outputs}}<ul class="outputs">{{range .Outputs}}<li><code>{{.Name}}</code>{{if and .OnlyAtA (not $only)}} <span class="badge">only at {{$.A.Name}}</span>{{end}}: {{template "text" .Description}} <span class="statement">{{statement .}}</span></li>{{end}}</ul>{{end}}
 {{- with .Classifier}}<p class="classifier">Its classifier, <code>{{.Name}}</code>{{if and .OnlyAtA (not $only)}} <span class="badge">only at {{$.A.Name}}</span>{{end}}: {{template "text" .Description}}</p>{{end -}}
 </dd>
 {{- end}}
@@ -442,7 +439,6 @@ li.change { padding: 6px 0; border-bottom: 1px solid var(--line); }
 .s-panicked .outcome, .outcome.s-panicked { background: var(--panicked); }
 .s-stopped .outcome, .outcome.s-stopped { background: var(--stopped); }
 .s-skipped .outcome, .outcome.s-skipped { background: var(--skipped); }
-.outcome.s-unknown { font-style: italic; color: var(--muted); }
 .arrow { color: var(--muted); }
 ul.files { list-style: none; margin: 4px 0 0 20px; padding: 0; color: var(--muted); }
 summary { cursor: pointer; }
@@ -475,7 +471,6 @@ td.s-rejected { background: var(--rejected); }
 td.s-panicked { background: var(--panicked); }
 td.s-stopped { background: var(--stopped); }
 td.s-skipped { background: var(--skipped); }
-td.s-unknown .outcome { font-style: italic; color: var(--muted); }
 td.cell .outcome { background: transparent; padding: 0; }
 td.outcome-changed { box-shadow: inset 0 0 0 2px var(--changed); }
 td.appeared { box-shadow: inset 0 0 0 2px var(--appeared); }

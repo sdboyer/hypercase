@@ -23,17 +23,6 @@ type snapshot struct {
 	links []registry.IssueLink
 	// linkRegs holds the registries that give each link pattern, by path.
 	linkRegs map[string][]string
-	// format is the newest format version of the registries, outcomes
-	// whether the cells commit outcome files, as they do from
-	// registry.OutcomeFormat on, and ranges whether they commit inputs
-	// files, as they do from registry.InputsFormat on. Before the one, a
-	// cell's state is unknown, and before the other, its ranges are.
-	// declines is whether the archives commit why a perturbation declines a
-	// base, as they do from registry.DeclinedFormat on.
-	format   int
-	outcomes bool
-	ranges   bool
-	declines bool
 	// types holds the description of each corpus type, by its directory.
 	types map[string]string
 	// columns holds each column the registries claim, by name, which is
@@ -177,18 +166,16 @@ const (
 // A cellAt is a cell's committed files: its outcome, its inputs file, the
 // rest of its files under out/<column>/, and, for a bytes lift's cell, its
 // product under via/<column>/. A cell exists at a revision when its
-// outcome file does. Before registry.OutcomeFormat, every cell of a case
-// that runs under a column the registries claim exists, and so does every
-// cell with files, whether or not its case runs or a registry claims its
-// column; and its state is unknown.
+// outcome file does.
 type cellAt struct {
-	known   bool // whether its state is: whether it has an outcome
+	// known records that the cell's outcome file is read. addArchive
+	// leaves no cell without one in the snapshot.
+	known   bool
 	outcome archive.Outcome
-	line    string            // the outcome file, less its newline, or Unknown
+	line    string            // the outcome file, less its newline
 	files   map[string][]byte // by path under out/<column>/, less outcome and inputs
 	product map[string][]byte // by path under via/<column>/
-	// inputs is the cell's inputs file, or nil where it has none, or its
-	// revision predates registry.InputsFormat and the report leaves it out.
+	// inputs is the cell's inputs file, or nil where it has none.
 	inputs *inputsAt
 }
 
@@ -218,9 +205,9 @@ func (in *inputsAt) less(prefix string) []byte {
 }
 
 // ran reports whether the cell ran: whether it is accepted, rejected or
-// panicked, and so has an inputs file from registry.InputsFormat on.
+// panicked, and so has an inputs file.
 func (c *cellAt) ran() bool {
-	return c.known && c.outcome.State != archive.Skipped && c.outcome.State != archive.Stopped
+	return c.outcome.State != archive.Skipped && c.outcome.State != archive.Stopped
 }
 
 // mapOf returns the reverse map of one of the cell's files, by its path
@@ -238,11 +225,6 @@ func (c *cellAt) mapOf(path string) *revmap.File {
 	}
 	return &f
 }
-
-// Unknown is the outcome of a cell whose state is unknown: at a revision
-// whose registries predate registry.OutcomeFormat. It is no outcome a file
-// can hold, whose first word is a state.
-const Unknown = "unknown"
 
 // A found registry is one of the corpus root's, as a revision commits it.
 type found struct {
@@ -327,12 +309,6 @@ func load(rev Rev, tree fs.FS, root string, regs []found) (*snapshot, error) {
 		findings:      map[checkKey][]string{},
 		unread:        map[checkKey]bool{},
 	}
-	for _, f := range regs {
-		s.format = max(s.format, f.reg.Format)
-	}
-	s.outcomes = s.format >= registry.OutcomeFormat
-	s.ranges = s.format >= registry.InputsFormat
-	s.declines = s.format >= registry.DeclinedFormat
 	declared := map[string]bool{} // the corpora's directories
 	for _, f := range regs {
 		g := f.reg
@@ -446,13 +422,11 @@ func load(rev Rev, tree fs.FS, root string, regs []found) (*snapshot, error) {
 // sections, and a perturbation's in/ and delete, belong to the case, its
 // out/<column>/ sections to its cells, and its via/<lift>/ sections, a
 // bytes lift's product, to the lift's cell. A perturbation's declined
-// section, from registry.DeclinedFormat on, says why the perturbation
-// declines the base, and it places it in no case: the report doesn't show
-// it, and the section is a problem only where no corpus type lists the
-// perturbation and the archive holds no other section of its variant. A
-// section it can't place is a problem. From registry.OutcomeFormat
-// on, so is a cell with no outcome file, which doesn't exist; before it,
-// an outcome file is, and the case's cells are those of [cellAt]. It reads
+// section says why the perturbation declines the base, and it places it
+// in no case: the report doesn't show it, and the section is a problem
+// only where no corpus type lists the perturbation and the archive holds
+// no other section of its variant. A section it can't place is a problem,
+// and so is a cell with no outcome file, which doesn't exist. It reads
 // what a case states and what a cell's outcome is with the archive
 // package's parsers, and fails on a section of those it can't read.
 func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
@@ -482,7 +456,7 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 	cellOf := func(ck cellKey) *cellAt {
 		c := s.cells[ck]
 		if c == nil {
-			c = &cellAt{line: Unknown, files: map[string][]byte{}, product: map[string][]byte{}}
+			c = &cellAt{files: map[string][]byte{}, product: map[string][]byte{}}
 			s.cells[ck] = c
 			cells = append(cells, ck)
 		}
@@ -513,14 +487,6 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 			col, file, _ := strings.Cut(below, "/")
 			if col == "" || file == "" || !fs.ValidPath(below) {
 				cantPlace(sec.Name)
-				continue
-			}
-			if file == archive.OutcomeFile && !s.outcomes {
-				s.problem(p+", "+sec.Name, fmt.Sprintf("the section is an outcome file, and registry format %d predates outcome files, so the report leaves it out.", s.format))
-				continue
-			}
-			if file == revmap.Name && !s.ranges {
-				s.problem(p+", "+sec.Name, fmt.Sprintf("the section is an inputs file, and registry format %d predates inputs files, so the report leaves it out.", s.format))
 				continue
 			}
 			place(k)
@@ -566,10 +532,8 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 		case top == archive.In && below != "", kind != "" && rest == archive.Delete:
 			// An input, or a variant's deleted inputs.
 			place(k)
-		case kind == archive.Perturbation && rest == archive.Declined && s.declines:
-			declined = append(declined, k)
 		case kind == archive.Perturbation && rest == archive.Declined:
-			s.problem(p+", "+sec.Name, fmt.Sprintf("the section says why a perturbation declines the base, and registry format %d predates declined sections, so the report leaves it out.", s.format))
+			declined = append(declined, k)
 		case kind == archive.Variant && rest == archive.About:
 			place(k).description = strings.TrimSpace(string(sec.Data))
 		case kind != archive.Perturbation && rest == archive.Properties:
@@ -612,55 +576,31 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 			cantPlace(sec.Name)
 		}
 	}
-	if s.outcomes {
-		for _, ck := range cells {
-			c := s.cells[ck]
-			if c.known {
-				continue
-			}
-			// The cell's files are under out/<column>/, and a bytes lift's
-			// product under via/<column>/.
-			var dirs []string
-			has := "files"
-			if len(c.files) > 0 || c.inputs != nil {
-				dirs = append(dirs, ck.c.prefix()+archive.Out+"/"+ck.column+"/")
-			}
-			if len(c.product) > 0 {
-				dirs = append(dirs, ck.c.prefix()+archive.Via+"/"+ck.column+"/")
-				has = "files and its product,"
-				if len(c.files) == 0 && c.inputs == nil {
-					has = "its product"
-				}
-			}
-			s.problem(p+", "+strings.Join(dirs, " and "), "the cell has "+has+" and no outcome file. A cell exists where its outcome file does, so the report shows no cell here.")
-			delete(s.cells, ck)
+	for _, ck := range cells {
+		c := s.cells[ck]
+		if c.known {
+			continue
 		}
-		if s.ranges {
-			for _, ck := range cells {
-				if c := s.cells[ck]; c != nil {
-					s.checkInputs(p, ck, c)
-				}
+		// The cell's files are under out/<column>/, and a bytes lift's
+		// product under via/<column>/.
+		var dirs []string
+		has := "files"
+		if len(c.files) > 0 || c.inputs != nil {
+			dirs = append(dirs, ck.c.prefix()+archive.Out+"/"+ck.column+"/")
+		}
+		if len(c.product) > 0 {
+			dirs = append(dirs, ck.c.prefix()+archive.Via+"/"+ck.column+"/")
+			has = "files and its product,"
+			if len(c.files) == 0 && c.inputs == nil {
+				has = "its product"
 			}
 		}
-	} else {
-		// Before outcome files, a case runs under every column the
-		// registries claim over its corpus, and a cell that wrote nothing
-		// committed nothing: so each of its cells exists, its state
-		// unknown. A case runs when the archive holds a section of it: the
-		// base always, and a perturbation's variant only when its corpus type
-		// lists the perturbation, which may decline a base.
-		runs := map[caseKey]bool{baseKey: true}
-		for k := range withSections {
-			if _, listed := s.perturbations[corpus][k.name]; k.kind != perturbation || listed {
-				runs[k] = true
-			}
-		}
-		for k := range runs {
-			for col := range s.columnsOver(corpus) {
-				if ck := (cellKey{c: k, column: col}); s.cells[ck] == nil {
-					s.cells[ck] = &cellAt{line: Unknown, files: map[string][]byte{}}
-				}
-			}
+		s.problem(p+", "+strings.Join(dirs, " and "), "the cell has "+has+" and no outcome file. A cell exists where its outcome file does, so the report shows no cell here.")
+		delete(s.cells, ck)
+	}
+	for _, ck := range cells {
+		if c := s.cells[ck]; c != nil {
+			s.checkInputs(p, ck, c)
 		}
 	}
 	var baseStates []string
@@ -693,14 +633,13 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 }
 
 // checkInputs records a problem for each way a cell's inputs file
-// disagrees with the cell, at a revision whose cells commit inputs files:
-// a cell that ran and has none; one beside a cell that didn't run, whose
-// maps the report shows none of; and, in one the report reads, each file
-// it maps that the cell lacks, each of the cell's files it doesn't map,
-// and each range that names a section the archive doesn't hold, or lines
-// past its last. A product's files are mapped as via/<column>/<path>,
-// except where the report leaves the product out, whose files it doesn't
-// compare. p is the archive's path.
+// disagrees with the cell: a cell that ran and has none; one beside a cell
+// that didn't run, whose maps the report shows none of; and, in one the
+// report reads, each file it maps that the cell lacks, each of the cell's
+// files it doesn't map, and each range that names a section the archive
+// doesn't hold, or lines past its last. A product's files are mapped as
+// via/<column>/<path>, except where the report leaves the product out,
+// whose files it doesn't compare. p is the archive's path.
 func (s *snapshot) checkInputs(p string, ck cellKey, c *cellAt) {
 	dir := p + ", " + ck.c.prefix() + archive.Out + "/" + ck.column + "/"
 	switch {
