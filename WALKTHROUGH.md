@@ -3022,7 +3022,10 @@ the same outcome.
   from format 7, its `"inputs"` from format 8, from format 9 its
   `checks`, which the registry lists, empty where its package registers
   none, each check once, and from format 10 each suite's `probe`, which
-  the registry records for each suite.
+  the registry records for each suite. So is a registry of an older
+  format with an object that has two keys that match, exactly or but for
+  case: decoding takes only the last, and would miss what the others
+  have.
 - Registry formats before 11 name a perturbation a transform: a corpus
   type's `transforms` in the registry, and `transform/<name>/` in the
   archives. The report reads a revision of such a format by today's names,
@@ -3034,9 +3037,8 @@ the same outcome.
   of a `gaps` section fails the report. An inputs file with a range of
   such a section can't be read, since the range would take the name of a
   renamed one. A corpus check's findings are the check's own text, and the
-  report shows them as committed. A registry of such a format is refused
-  if it has a `perturbations` key, or gives `types`, or a type's
-  `transforms`, twice by names that differ only in case.
+  report shows them as committed. A registry of such a format that has a
+  `perturbations` key is refused.
 - A cell exists at a revision when its `outcome` file does, from registry
   format 5 on. A changed cell takes the first of these ranks that applies:
   outcome changed, at both revisions; appeared, at `<b>` only; disappeared,

@@ -336,15 +336,19 @@ func TestParseAny(t *testing.T) {
 		{strings.Replace(v3, `"goType": "example.com/m.Sheet"}`, `"goType": "example.com/m.Sheet", "perturbations": []}`, 1), "it is not a registry: it holds format 3, and types[].perturbations, which format 4 added as types[].transforms, and format 11 renamed"},
 		{strings.Replace(v10, `"format": 10`, `"format": 11`, 1), `it is not a registry: json: unknown field "transforms"`},
 		{strings.Replace(v10, `"transforms":`, `"Perturbations":`, 1), "it is not a registry: it holds format 10, and types[].perturbations, the name format 11 gave types[].transforms"},
-		{strings.Replace(v10, `"transforms":`, `"Transforms": [], "transforms":`, 1), "it is not a registry: it has transforms more than once, as Transforms, transforms"},
-		{strings.Replace(v10, `"types":`, `"Types": [], "types":`, 1), "it is not a registry: it has types more than once, as Types, types"},
-		// Two keys that match one part of a renamed key's path are refused
-		// whatever the registry has under them, since decoding, which takes
-		// the last, may show none of it: an empty Types after types hides
-		// their perturbations, or their transforms.
-		{strings.Replace(v3, `"types":`, `"Types": [], "types":`, 1), "it is not a registry: it has types more than once, as Types, types"},
-		{strings.Replace(strings.Replace(v10, `"transforms":`, `"perturbations":`, 1), `"lifts":`, `"Types": [], "lifts":`, 1), "it is not a registry: it has types more than once, as Types, types"},
-		{strings.Replace(v10, `"lifts":`, `"Types": [], "lifts":`, 1), "it is not a registry: it has types more than once, as Types, types"},
+		// An object of an older format with two keys that match, exactly or
+		// but for case, is refused, since decoding takes only the last, and
+		// so would the checks of what a later format added or renamed: an
+		// empty types after types hides their perturbations, or their
+		// transforms, and an empty Suites after suites hides their probes.
+		{strings.Replace(v10, `"transforms":`, `"Transforms": [], "transforms":`, 1), `it is not a registry: it has the keys "Transforms" and "transforms" in one object at types[0], and decoding takes only the last`},
+		{strings.Replace(v10, `"types":`, `"Types": [], "types":`, 1), `it is not a registry: it has the keys "Types" and "types" in one object, and decoding takes only the last`},
+		{strings.Replace(v3, `"types":`, `"Types": [], "types":`, 1), `it is not a registry: it has the keys "Types" and "types" in one object, and decoding takes only the last`},
+		{strings.Replace(strings.Replace(v10, `"transforms":`, `"perturbations":`, 1), `"lifts":`, `"Types": [], "lifts":`, 1), `it is not a registry: it has the keys "types" and "Types" in one object, and decoding takes only the last`},
+		{strings.Replace(v10, `"lifts":`, `"Types": [], "lifts":`, 1), `it is not a registry: it has the keys "types" and "Types" in one object, and decoding takes only the last`},
+		{strings.Replace(strings.Replace(v10, `"transforms":`, `"perturbations":`, 1), `"lifts":`, `"types": [], "lifts":`, 1), `it is not a registry: it has the keys "types" and "types" in one object, and decoding takes only the last`},
+		{strings.Replace(v10, `"lifts":`, `"types": [], "lifts":`, 1), `it is not a registry: it has the keys "types" and "types" in one object, and decoding takes only the last`},
+		{strings.TrimSuffix(strings.Replace(v9, `"consumes": "io/fs.FS",`, `"consumes": "io/fs.FS", "probe": false,`, 1), "}") + `, "Suites": []}`, `it is not a registry: it has the keys "suites" and "Suites" in one object, and decoding takes only the last`},
 		// Registration has refused a second column of one name, and
 		// listed each corpus a column runs over once, since format 3.
 		{strings.Replace(v3, `"suites": [{"name": "calc"`, `"suites": [{"name": "calc", "description": "Runs calc again.", "consumes": "io/fs.FS", "corpora": ["sheet"], "outputs": [], "rejects": []}, {"name": "calc"`, 1), "the registry lists the suite calc twice,"},
@@ -354,6 +358,17 @@ func TestParseAny(t *testing.T) {
 	} {
 		if _, err := ParseAny([]byte(tt.data)); err == nil || !strings.HasPrefix(err.Error(), tt.want) {
 			t.Errorf("%.60s…: got %v, want %q", tt.data, err, tt.want)
+		}
+	}
+	// A decoding error of a registry it renamed nothing of is decoding's
+	// own, of the registry's bytes.
+	{
+		data := []byte(strings.Replace(v3, `"description": "A sheet."`, `"description": 5`, 1))
+		_, err := ParseAny(data)
+		_, want := decode(data)
+		var got, own *json.UnmarshalTypeError
+		if !errors.As(err, &got) || !errors.As(want, &own) || got.Offset != own.Offset {
+			t.Errorf("format 3 with a number for a description: got %v, want the error of decoding it, %v", err, want)
 		}
 	}
 	// A decoding error says which keys it renamed, since its paths are of

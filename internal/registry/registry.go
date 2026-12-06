@@ -782,9 +782,8 @@ func renameKey(data []byte, from, to string) ([]byte, bool, error) {
 	if err := dec.Decode(&v); err != nil {
 		return nil, false, err
 	}
-	n, err := renameAt(v, strings.Split(from, "."), to[strings.LastIndex(to, ".")+1:])
-	if err != nil || n == 0 {
-		return data, false, err
+	if renameAt(v, strings.Split(from, "."), to[strings.LastIndex(to, ".")+1:]) == 0 {
+		return data, false, nil
 	}
 	out, err := json.Marshal(v)
 	return out, true, err
@@ -792,48 +791,90 @@ func renameKey(data []byte, from, to string) ([]byte, bool, error) {
 
 // renameAt renames the key at the path's parts below v to name, and
 // returns how many keys it renamed. It matches each part's key without
-// regard to case, as decoding into a struct does, and refuses an object
-// that has two keys that match one part.
-func renameAt(v any, parts []string, name string) (int, error) {
+// regard to case, as decoding into a struct does: an object with two keys
+// that match one part is refused before, by twinKeys.
+func renameAt(v any, parts []string, name string) int {
 	m, ok := v.(map[string]any)
 	if !ok {
-		return 0, nil
+		return 0
 	}
 	part, list := strings.CutSuffix(parts[0], "[]")
-	var keys []string
-	for k := range m {
-		if strings.EqualFold(k, part) {
-			keys = append(keys, k)
+	for key, c := range m {
+		if !strings.EqualFold(key, part) {
+			continue
 		}
-	}
-	slices.Sort(keys)
-	if len(keys) > 1 {
-		return 0, fmt.Errorf("it has %s more than once, as %s", part, strings.Join(keys, ", "))
-	}
-	if len(keys) == 0 {
-		return 0, nil
-	}
-	key := keys[0]
-	c := m[key]
-	switch {
-	case len(parts) == 1:
-		delete(m, key)
-		m[name] = c
-		return 1, nil
-	case list:
-		l, _ := c.([]any)
-		n := 0
-		for _, e := range l {
-			en, err := renameAt(e, parts[1:], name)
-			if err != nil {
-				return 0, err
+		switch {
+		case len(parts) == 1:
+			delete(m, key)
+			m[name] = c
+			return 1
+		case list:
+			l, _ := c.([]any)
+			n := 0
+			for _, e := range l {
+				n += renameAt(e, parts[1:], name)
 			}
-			n += en
+			return n
 		}
-		return n, nil
-	default:
 		return renameAt(c, parts[1:], name)
 	}
+	return 0
+}
+
+// twinKeys refuses data, a JSON value, where an object has two keys that
+// match, exactly or but for case, naming the first such object by its
+// path.
+func twinKeys(data []byte) error {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.UseNumber()
+	return twinKeysIn(dec, "")
+}
+
+// twinKeysIn reads the next value from dec, at the path given, and refuses
+// it as twinKeys does.
+func twinKeysIn(dec *json.Decoder, path string) error {
+	t, err := dec.Token()
+	if err != nil {
+		return err
+	}
+	switch t {
+	case json.Delim('{'):
+		var keys []string
+		for dec.More() {
+			t, err := dec.Token()
+			if err != nil {
+				return err
+			}
+			k, _ := t.(string)
+			for _, seen := range keys {
+				if strings.EqualFold(seen, k) {
+					where := ""
+					if path != "" {
+						where = " at " + path
+					}
+					return fmt.Errorf("it has the keys %q and %q in one object%s, and decoding takes only the last", seen, k, where)
+				}
+			}
+			keys = append(keys, k)
+			p := k
+			if path != "" {
+				p = path + "." + k
+			}
+			if err := twinKeysIn(dec, p); err != nil {
+				return err
+			}
+		}
+	case json.Delim('['):
+		for i := 0; dec.More(); i++ {
+			if err := twinKeysIn(dec, fmt.Sprintf("%s[%d]", path, i)); err != nil {
+				return err
+			}
+		}
+	default:
+		return nil
+	}
+	_, err = dec.Token() // the closing delimiter
+	return err
 }
 
 // ParseAny parses a registry of any format version from [Oldest] to
@@ -844,9 +885,10 @@ func renameAt(v any, parts []string, name string) (int, error) {
 // it renamed a key of is text, which says which keys it renamed, since the
 // error's paths and offsets are of the renamed registry. It is refused as
 // no registry if it holds a key a later format added, or a key by the name
-// a later format gave it, or if an object on a renamed key's path has two
-// keys that match one part of the path: which of them decoding takes would
-// turn on their order, which the rename doesn't keep.
+// a later format gave it, or if an object has two keys that match, exactly
+// or but for case: decoding would take the last of them, and so would the
+// checks of what a later format added or renamed, which would miss what
+// the others have.
 // It refuses what Parse would refuse of a registry of its format: each of
 // Parse's checks that holds of the format applies, and Parse's checks of
 // what a later format added don't. A format older than Oldest or newer
@@ -864,6 +906,11 @@ func ParseAny(data []byte) (*Registry, error) {
 	case head.Format < Oldest || head.Format > Format:
 		return nil, &FormatError{Format: head.Format}
 	}
+	if head.Format < Format {
+		if err := twinKeys(data); err != nil {
+			return nil, fmt.Errorf("it is not a registry: %w", err)
+		}
+	}
 	var p presence
 	if err := json.Unmarshal(data, &p); err != nil {
 		return nil, fmt.Errorf("it is not a registry: %w", err)
@@ -880,9 +927,6 @@ func ParseAny(data []byte) (*Registry, error) {
 		case rn.hasNew(p):
 			return nil, renamedError(head.Format, rn.from, rn.to, rn.format)
 		default:
-			// It renames whatever the registry has, which presence, which
-			// keeps the last of two keys that differ only in case, may
-			// not show.
 			out, did, err := renameKey(data, rn.from, rn.to)
 			if err != nil {
 				return nil, fmt.Errorf("it is not a registry: %w", err)
