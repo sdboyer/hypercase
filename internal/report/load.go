@@ -727,7 +727,8 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 // oldPerturbations renames what an archive of a revision before
 // registry.PerturbationFormat names by the old name of a perturbation's
 // variant, transform/<name>, to perturbation/<name>: its sections, and the
-// lines of the base's gaps that start with it. The ranges of its inputs
+// lines that start with it of each gaps section, the base's or a
+// hand-written variant's. The ranges of its inputs
 // files are renamed as they are read, and each file is compared as the
 // bytes it would be with them. So the report reads the revision's cases
 // and cells as those of today's archives, which name them so, and its

@@ -137,6 +137,9 @@ func ParseGapsIn(section string, data []byte) ([]Gap, []Problem) {
 			msg = "the line is blank"
 		case (isPerturbation || oldHead != "") && !perturbations:
 			msg = fmt.Sprintf("the line starts with %s, and a hand-written variant's gaps mark its own cells. A known gap in a perturbation's variant is a line of the base's gaps", head)
+			if oldHead != "" {
+				msg += fmt.Sprintf(", which starts with %s since registry format %d", NewName(head), registry.PerturbationFormat)
+			}
 		case isPerturbation && !ValidName(tr):
 			msg = fmt.Sprintf("the line starts with %q, which is not perturbation/<name> for a perturbation's name", head)
 		case !ValidName(col):

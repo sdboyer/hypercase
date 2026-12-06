@@ -398,7 +398,7 @@ func TestDeclinedSection(t *testing.T) {
 // perturbation/<name>, and each corpus type's transforms perturbations.
 // Across it, a revision that changes nothing else shows nothing changed,
 // either way round, as does the older revision against itself: the report
-// reads its sections, its base's gaps lines and its inputs files' ranges,
+// reads its sections, its gaps lines and its inputs files' ranges,
 // and its registry's key, by the new names, and its page shows none of
 // the old. A revision of format 11 whose base's gaps still name a
 // perturbation's variant by the old name fails the report, as any gaps

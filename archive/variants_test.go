@@ -343,9 +343,9 @@ func TestBaseGapsWithPerturbations(t *testing.T) {
 	}
 	// A hand-written variant's gaps mark its own cells, so a line that
 	// names a perturbation's variant by its old name is refused as one that
-	// names it by its new name is, with no advice to rename it.
-	for _, head := range []string{"perturbation/looped", "transform/looped"} {
-		want := "variant/cycle/gaps, line 1: the line starts with " + head + ", and a hand-written variant's gaps mark its own cells. A known gap in a perturbation's variant is a line of the base's gaps"
+	// names it by its new name is, and told the name the base's line takes.
+	for head, more := range map[string]string{"perturbation/looped": "", "transform/looped": ", which starts with perturbation/looped since registry format 11"} {
+		want := "variant/cycle/gaps, line 1: the line starts with " + head + ", and a hand-written variant's gaps mark its own cells. A known gap in a perturbation's variant is a line of the base's gaps" + more
 		if _, ps := ParseGapsIn("variant/cycle/gaps", []byte(head+" calc x.\n")); len(ps) != 1 || ps[0].String() != want {
 			t.Errorf("a hand-written variant's line starting with %s: got %v, want %q", head, ps, want)
 		}
