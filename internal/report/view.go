@@ -98,13 +98,14 @@ func newModel(s *snapshot, regs []found, links *linker) *view.Model {
 	regs = slices.Clone(regs)
 	slices.SortFunc(regs, func(a, b found) int { return cmp.Compare(a.path, b.path) })
 	text := func(str string) view.Text { return viewText(links.text(str)) }
+	format := 0
+	for _, f := range regs {
+		format = max(format, f.reg.Format)
+	}
 	m := &view.Model{
 		Rev:      view.Rev{Name: s.rev.Name, Commit: s.rev.Commit},
 		Root:     s.root,
-		Format:   s.format,
-		Outcomes: s.outcomes,
-		Paths:    s.format >= registry.PathsFormat,
-		Ranges:   s.ranges,
+		Format:   format,
 		Problems: []view.Problem{},
 	}
 	for _, p := range s.problems {
@@ -277,10 +278,7 @@ func viewColumns(s *snapshot, regs []found, text func(string) view.Text) (map[st
 		}
 		return out
 	}
-	paths := func(f found, ps []registry.Path) []view.Path {
-		if f.reg.Format < registry.PathsFormat {
-			return nil
-		}
+	paths := func(ps []registry.Path) []view.Path {
 		out := []view.Path{}
 		for _, p := range ps {
 			out = append(out, view.Path{Corpus: p.Corpus, Lifts: append([]string{}, p.Lifts...)})
@@ -357,7 +355,7 @@ func viewColumns(s *snapshot, regs []found, text func(string) view.Text) (map[st
 				c.Consumes = rawID(su.Corpora[0])
 			}
 			c.Corpora = append(c.Corpora, su.Corpora...)
-			c.Paths = paths(d.f, su.Paths)
+			c.Paths = paths(su.Paths)
 			c.Rejects = append(c.Rejects, su.Rejects...)
 			c.Probe = su.Probe
 			c.Outputs = outputs(su.Outputs)
@@ -377,27 +375,21 @@ func viewColumns(s *snapshot, regs []found, text func(string) view.Text) (map[st
 		c.GoType = l.Input + " -> " + l.Product
 		c.Bytes = l.Bytes
 		c.Corpora = append(c.Corpora, l.Corpora...)
-		c.Paths = paths(d.f, l.Paths)
+		c.Paths = paths(l.Paths)
 		if !claimed {
 			// No registry owns the lift, and each that uses it lists the
 			// corpora whose types reach its input in its package, each
 			// with its path, so the column runs over all of them.
 			corpora := map[string]bool{}
-			c.Paths = nil
+			c.Paths = []view.Path{}
 			for _, x := range ds {
 				for _, cp := range x.lift.Corpora {
 					corpora[cp] = true
 				}
-				for _, p := range paths(x.f, x.lift.Paths) {
-					if c.Paths == nil {
-						c.Paths = []view.Path{}
-					}
+				for _, p := range paths(x.lift.Paths) {
 					if !slices.ContainsFunc(c.Paths, func(q view.Path) bool { return q.Corpus == p.Corpus && slices.Equal(q.Lifts, p.Lifts) }) {
 						c.Paths = append(c.Paths, p)
 					}
-				}
-				if c.Paths == nil && x.f.reg.Format >= registry.PathsFormat {
-					c.Paths = []view.Path{}
 				}
 			}
 			// Each may list none, and the page reads the column's corpora
@@ -583,11 +575,8 @@ func viewRow(s *snapshot, k caseKey, columns []string, cols map[string]*view.Col
 		cell := view.Cell{Column: col, Codes: []string{}, Expected: []string{}, Files: []string{}, Product: []string{}}
 		if c != nil {
 			cell.Present, cell.Outcome = true, c.line
-			cell.State = Unknown
-			if c.known {
-				cell.State, cell.Detail = c.outcome.State, c.outcome.Detail
-				cell.Codes = append(cell.Codes, c.outcome.Codes...)
-			}
+			cell.State, cell.Detail = c.outcome.State, c.outcome.Detail
+			cell.Codes = append(cell.Codes, c.outcome.Codes...)
 			cell.Files = list(slices.Sorted(maps.Keys(c.files)))
 			// A cell the run doesn't run has no inputs file, so one
 			// committed beside it is a file the run fails, as each of its
@@ -669,8 +658,7 @@ const errorFile = "error.txt"
 // cell that errs with none declared fails, and no update writes it, and
 // with each set of codes some cell reaches, since no registry lists the
 // codes; stopped at each lift on its paths; and, for a suite, skipped
-// where its registry records a probe, or unrecorded where it doesn't say,
-// before registry format 10. A state a cell reaches that the
+// where its registry records a probe. A state a cell reaches that the
 // registry says none can is unpredicted. A column that no registry
 // declares, or that two claim, predicts nothing, and each state a cell of
 // it reaches is reached.
@@ -733,12 +721,8 @@ func endStates(c *view.Column, cells []view.Cell, codes bool) []view.EndState {
 				return cell.State == archive.Stopped && cell.Detail == l
 			})
 		}
-		if c.Kind == view.Suite && (c.Probe == nil || *c.Probe) {
-			basis := view.Possible
-			if c.Probe == nil {
-				basis = view.Unrecorded
-			}
-			add(view.EndState{State: archive.Skipped, Basis: basis}, state(archive.Skipped))
+		if c.Kind == view.Suite && c.Probe != nil && *c.Probe {
+			add(view.EndState{State: archive.Skipped, Basis: view.Possible}, state(archive.Skipped))
 		}
 		add(view.EndState{State: archive.Panicked, Basis: view.Possible}, state(archive.Panicked))
 	}
@@ -771,21 +755,15 @@ func endStates(c *view.Column, cells []view.Cell, codes bool) []view.EndState {
 		if l.set != "" {
 			es.Codes = strings.Split(l.set, " ")
 		}
-		switch {
-		case !declared, l.state == Unknown:
-		case l.state == archive.Stopped && c.Paths == nil:
-			// Before registry format 7, no column has paths, so the lifts
-			// that can block it are known only by the cells they block.
-		default:
+		if declared {
 			es.Basis = view.Unpredicted
 		}
 		add(es, func(cell view.Cell) bool {
 			return cell.State == l.state && strings.Join(cell.Codes, " ") == l.set && (l.state != archive.Stopped || cell.Detail == l.lift)
 		})
 	}
-	// Each state's place: accepted, rejected, stopped, skipped, panicked,
-	// then the unknown state of cells before outcome files.
-	order := []string{archive.Accepted, archive.Rejected, archive.Stopped, archive.Skipped, archive.Panicked, Unknown}
+	// Each state's place: accepted, rejected, stopped, skipped, panicked.
+	order := []string{archive.Accepted, archive.Rejected, archive.Stopped, archive.Skipped, archive.Panicked}
 	slices.SortStableFunc(out, func(a, b view.EndState) int {
 		return cmp.Compare(slices.Index(order, a.State), slices.Index(order, b.State))
 	})

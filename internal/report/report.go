@@ -73,24 +73,12 @@ type Report struct {
 	// Changes are the cells that changed, in rank order, and within a rank
 	// by case, then column.
 	Changes []Change
-	// Unranged is the revision whose cells commit no inputs files, since
-	// its registries predate registry.InputsFormat, when the other's
-	// don't, or nil. The report shows no ranges there, and ranks no cell on
-	// its inputs file.
-	Unranged *Unranged
 	// Matrices are the corpora at B, by name.
 	Matrices []Matrix
 	// Corpora describe each corpus at B or at A, by name, and Properties
 	// each property, by name.
 	Corpora    []Corpus
 	Properties []Described
-}
-
-// An Unranged revision is one whose registries predate inputs files: its
-// name, and its newest registry's format.
-type Unranged struct {
-	At     string
-	Format int
 }
 
 // A Problem is what the report found at one revision that it can't show
@@ -124,8 +112,7 @@ type Change struct {
 	Case   string
 	Column string
 	// Before and After are the outcome at A and at B, as the outcome file
-	// holds it less its newline, Unknown where the cell's state is, or ""
-	// where the cell isn't.
+	// holds it less its newline, or "" where the cell isn't.
 	Before, After string
 	// Files are the cell's other files that were added, changed or removed,
 	// or whose reverse maps alone changed, by path, then, for a bytes
@@ -240,14 +227,6 @@ func Build(opts Options) (*Report, error) {
 	maps.Copy(props, b.props)
 	r.Findings = findingsChanges(a, b, links)
 	r.Changes = changes(a, b, props, links)
-	switch {
-	// A has no registries where it predates the project's use of
-	// hypercase, and then no cells, and so no ranges to lack.
-	case !a.ranges && b.ranges && len(regs[0]) > 0:
-		r.Unranged = &Unranged{At: a.rev.Name, Format: a.format}
-	case a.ranges && !b.ranges:
-		r.Unranged = &Unranged{At: b.rev.Name, Format: b.format}
-	}
 	r.Matrices = matrices(b, r.Changes, props, links)
 	r.Corpora, r.Properties = describe(a, b, links)
 	return r, nil
@@ -330,12 +309,10 @@ func findModule(tree fs.FS, dir string) (string, bool) {
 }
 
 // changes compares every cell of the two snapshots, and ranks those that
-// changed. A cell whose state is unknown at either revision has no outcome
-// to compare, so it ranks on its files alone when it is at both, and one
-// whose product either revision leaves out has no product to compare. A
-// cell whose files are the same ranks on its inputs file, byte for byte,
-// where both revisions commit inputs files, less the maps of a product
-// either revision leaves out. props holds each property's description.
+// changed. A cell whose product either revision leaves out has no product
+// to compare. A cell whose files are the same ranks on its inputs file,
+// byte for byte, less the maps of a product either revision leaves out.
+// props holds each property's description.
 func changes(a, b *snapshot, props map[string]string, links *linker) []Change {
 	keys := map[cellKey]bool{}
 	for k := range a.cells {
@@ -357,7 +334,7 @@ func changes(a, b *snapshot, props map[string]string, links *linker) []Change {
 		case cb == nil:
 			ch.Rank, ch.Before = Disappeared, ca.line
 			at = a
-		case ca.known && cb.known && ca.line != cb.line:
+		case ca.line != cb.line:
 			ch.Rank, ch.Before, ch.After = OutcomeChanged, ca.line, cb.line
 		default:
 			ch.Rank, ch.Before, ch.After = BytesChanged, ca.line, cb.line
@@ -370,7 +347,7 @@ func changes(a, b *snapshot, props map[string]string, links *linker) []Change {
 			if leftOut {
 				product = archive.Via + "/" + k.column + "/"
 			}
-			if !a.ranges || !b.ranges || inputsEqual(ca.inputs, cb.inputs, product) {
+			if inputsEqual(ca.inputs, cb.inputs, product) {
 				continue
 			}
 			ch.Rank = RangesChanged

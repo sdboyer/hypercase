@@ -112,8 +112,8 @@
 // one that no gaps line freezes contradicts its expectation, panicked, or
 // says a probe skipped it under a test with none, as a lift, else frozen
 // where a gaps line freezes one, else unknown where one's expectation isn't
-// known, as under a test no registry alone declares or in a revision from
-// before outcome files, else met; variants the test's probe skipped are
+// known, as under a test no registry alone declares, else met; variants
+// the test's probe skipped are
 // counted apart, as n/a. An input's variants and its paths expand into rows
 // below it, and a test's variants into columns beside it, each axis of more
 // than one member showing how many it has, and the input's and the test's
@@ -123,11 +123,10 @@
 // lift on the test's path, which points to the lift's cell in its row;
 // skipped by the probe; no outcome, with the known gap that marks the cell,
 // if one does; or a perturbation's that made no variant: one that declined
-// the base, with the reason the archive records from registry format 10 on,
-// or, with neither a variant nor a declined section, missing where the
-// registry of the package that owns the perturbation is of format 10 or
-// newer, and with no variant where it is older or no package owns the
-// perturbation, as no archive then records a decline. Under a test that
+// the base, with the reason the archive records, or, with neither a
+// variant nor a declined section, missing where a package owns the
+// perturbation, and with no variant where none does, as no archive then
+// records a decline. Under a test that
 // doesn't run over an input's corpus, a cell or a gaps line in the input's
 // archive reaches it alone. Cells next to each other that hold no case for
 // the same reason show as one, but for those the page opens, below, which

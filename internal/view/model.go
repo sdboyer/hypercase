@@ -24,16 +24,8 @@ type Model struct {
 	// Root is the corpus root, as a slash path from the top of the
 	// repository.
 	Root string `json:"root"`
-	// Format is the newest format of the revision's registries. Outcomes,
-	// Paths and Ranges record what registries of that format record:
-	// cells' outcome files, each column's path of lifts from each corpus,
-	// and cells' inputs files. Before outcome files, every cell's state is
-	// unknown; before paths, no column has any; before inputs files, no
-	// cell has ranges.
-	Format   int  `json:"format"`
-	Outcomes bool `json:"outcomes"`
-	Paths    bool `json:"paths"`
-	Ranges   bool `json:"ranges"`
+	// Format is the newest format of the revision's registries.
+	Format int `json:"format"`
 	// Problems are what the report's loader found that it can't show as it
 	// is, in the loader's order.
 	Problems []Problem `json:"problems"`
@@ -99,9 +91,7 @@ type Package struct {
 	RootPackage bool `json:"rootPackage"`
 	Codes       bool `json:"codes"`
 	Positions   bool `json:"positions"`
-	// Checks are the corpus checks the registry lists, by name, or, before
-	// registry format 9, which lists them, those whose findings files the
-	// loader read by name, as a test finds them.
+	// Checks are the corpus checks the registry lists, by name.
 	Checks []Check `json:"checks"`
 }
 
@@ -191,14 +181,13 @@ type Column struct {
 	// gaps lines name.
 	Corpora []string `json:"corpora"`
 	// Paths are the lifts the column's input passes through from each of
-	// its corpora, nearest the column first, or nil before registry format
-	// 7, which records them.
+	// its corpora, nearest the column first, or nil for a column no
+	// registry alone declares.
 	Paths   []Path   `json:"paths"`
 	Rejects []string `json:"rejects"`
 	// Probe records whether a suite has a probe, or is nil where no
-	// registry says: for a suite before registry format 10, which records
-	// it, for a lift, which has none, and for a column no registry
-	// declares alone.
+	// registry says: for a lift, which has none, and for a column no
+	// registry declares alone.
 	Probe *bool `json:"probe"`
 	// Outputs are the column's output declarations, and ProductFiles a
 	// bytes lift's product's, each by its path under via/<lift>/.
@@ -211,8 +200,7 @@ type Column struct {
 }
 
 // NoProbe reports whether a registry declares the column alone and says
-// it has no probe: a lift, or a suite of a registry from format 10 on that
-// records none. No case of such a column is skipped, so the run runs it
+// it has no probe: a lift, or a suite whose registry records none. No case of such a column is skipped, so the run runs it
 // on a case whose outcome says skipped, and fails that outcome.
 func (c Column) NoProbe() bool {
 	return !c.Conflict && (c.Kind == Lift || c.Kind == Suite && c.Probe != nil && !*c.Probe)
@@ -227,7 +215,7 @@ type Path struct {
 
 // An Output is an output declaration: its pattern, its description, and
 // what its Inputs states, one of the registry's func, positions, all and
-// none, or "" before registry format 8, which records it.
+// none.
 type Output struct {
 	Pattern     string `json:"pattern"`
 	Description Text   `json:"description"`
@@ -247,10 +235,6 @@ const (
 	// stopped at each lift on its paths; skipped for a suite whose registry
 	// records a probe.
 	Possible = "possible"
-	// Unrecorded is a state the registries don't say whether a cell can
-	// reach: skipped, for a suite whose registry doesn't record whether it
-	// has a probe, before registry format 10.
-	Unrecorded = "unrecorded"
 	// Reached is a state known only because some cell reaches it: a
 	// rejected cell's code, since no registry lists the codes a column can
 	// give.
@@ -258,15 +242,14 @@ const (
 	// Unpredicted is a state some cell reaches though the registries say
 	// none can: rejected with no error.txt declared, rejected with codes
 	// where the project supplies none, stopped at a lift on none of its
-	// paths, skipped in a lift's column or, from registry format 10, in a
-	// suite's whose registry records that it has no probe.
+	// paths, skipped in a lift's column or in a suite's whose registry
+	// records that it has no probe.
 	Unpredicted = "unpredicted"
 )
 
 // An EndState is one outcome a column's cells can reach.
 type EndState struct {
-	// State is an outcome's state, or unknown for the cells of a revision
-	// from before outcome files. Codes are a rejected cell's codes, where
+	// State is an outcome's state. Codes are a rejected cell's codes, where
 	// the state is that set of codes', and Lift a stopped cell's lift. Each
 	// cell reaches one end state.
 	State string   `json:"state"`
@@ -275,7 +258,7 @@ type EndState struct {
 	// NoCode marks the state of rejected cells with no code, where the
 	// project supplies Codes, and so others carry codes.
 	NoCode bool `json:"noCode,omitempty"`
-	// Basis is Possible, Unrecorded, Reached or Unpredicted.
+	// Basis is Possible, Reached or Unpredicted.
 	Basis string `json:"basis"`
 	// Cells is how many of the column's cells reach the state.
 	Cells int `json:"cells"`
@@ -342,12 +325,10 @@ type Stated struct {
 // A Cell is one that exists, or that a gaps line marks.
 type Cell struct {
 	Column string `json:"column"`
-	// Present says the cell exists: its outcome file does, or, before
-	// outcome files, its case runs under its column.
+	// Present says the cell exists: its outcome file does.
 	Present bool `json:"present"`
 	// Outcome is its outcome file, less its newline; State, Codes and
-	// Detail are as the outcome's parser gives them. Before outcome files,
-	// each is unknown.
+	// Detail are as the outcome's parser gives them.
 	Outcome string   `json:"outcome"`
 	State   string   `json:"state"`
 	Codes   []string `json:"codes"`

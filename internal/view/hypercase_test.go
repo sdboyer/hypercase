@@ -34,8 +34,7 @@ const (
 // declined it. empty's base is malformed, so lifting stops at parse, and looped
 // and renamed declined it for one reason.
 // The grid corpus's wide has a gaps line on an evaluate cell that doesn't
-// exist. One package, sheets, at registry format 10, owns the
-// perturbations.
+// exist. One package, sheets, owns the perturbations.
 func sheets() *Model {
 	cell := func(col, state, detail string) Cell {
 		outcome := state
@@ -52,8 +51,8 @@ func sheets() *Model {
 		return Path{Corpus: corpus, Lifts: append([]string{}, lifts...)}
 	}
 	return &Model{
-		Format:   10,
-		Packages: []Package{{Dir: "sheets", Format: 10}},
+		Format:   11,
+		Packages: []Package{{Dir: "sheets", Format: 11}},
 		Types: []Type{
 			{ID: "CSV", Corpus: "csv"}, {ID: "Grid", Corpus: "grid"}, {ID: "Sheet", Corpus: "sheet"},
 			{ID: "Graph"}, {ID: "Parsed"}, {ID: "raw:grid", Corpus: "grid", Raw: true},
@@ -354,10 +353,10 @@ func TestNewMatrixExpands(t *testing.T) {
 	}
 }
 
-// TestNewMatrixNoPaths: before registry format 7, no test records paths,
-// so no reach of a column group whose tests run over the row group's
-// corpora has paths, nor any hypercase; a reach of a group none of whose
-// tests runs over them has none.
+// TestNewMatrixNoPaths: where no test records paths, as a test no registry
+// alone declares doesn't, no reach of a column group whose tests run over
+// the row group's corpora has paths, nor any hypercase; a reach of a group
+// none of whose tests runs over them has none.
 func TestNewMatrixNoPaths(t *testing.T) {
 	model := sheets()
 	for i := range model.Columns {
@@ -738,47 +737,22 @@ func TestCompareGoneDeclined(t *testing.T) {
 // base, missing there or of no recorded decline, and that the head's type
 // no longer has, is gone too.
 func TestCompareGoneNoVariant(t *testing.T) {
-	for _, format := range []int{10, 9} {
+	for _, owner := range []string{"sheets", ""} {
 		base := sheets()
-		base.Format, base.Packages[0].Format = format, format
+		base.Corpora[2].Perturbations[2].Owner = owner
 		head := sheets()
 		head.Corpora[2].Perturbations = slices.DeleteFunc(head.Corpora[2].Perturbations, func(tr Perturbation) bool { return tr.Name == "spill" })
 		ch := Compare(base, head)
 		if !slices.Contains(ch.Gone, GoneVariant{Archive: divideA, Case: "sheet/divide/perturbation/spill", Kind: PerturbationVariant, Name: "spill"}) {
-			t.Errorf("base at format %d: gone %+v, want divide's spill, which made no variant there", format, ch.Gone)
+			t.Errorf("spill owned by %q at the base: gone %+v, want divide's spill, which made no variant there", owner, ch.Gone)
 		}
 	}
 }
 
-// TestNewMatrixDeclinedFormat: before registry format 10 no archive
-// records a decline, so a declined section there, which the loader names
-// a problem, gives no reason, and a perturbation with no variant has no
-// recorded decline.
-func TestNewMatrixDeclinedFormat(t *testing.T) {
+// TestNewMatrixNoOwner: a perturbation with no variant that no package
+// owns has no recorded decline, since only its owner's update writes one.
+func TestNewMatrixNoOwner(t *testing.T) {
 	model := sheets()
-	model.Format, model.Packages[0].Format = 9, 9
-	in := input(t, NewMatrix(model), divideA)
-	for _, v := range in.Variants[3:] {
-		if v.Declined != nil || v.Missing || !v.Unrecorded {
-			t.Errorf("%s at format 9: %+v, want no recorded decline", v.Name, v)
-		}
-	}
-	if got := hypercase(t, NewMatrix(model), divideA, "parse").Members[4].Standing; got != StandUnrecorded {
-		t.Errorf("spill under parse at format 9: %s, want %s", got, StandUnrecorded)
-	}
-}
-
-// TestNewMatrixOwnerFormat: whether a perturbation with no variant
-// recorded a decline is its owner's registry's format, which its update
-// writes, whatever the newest registry's: of a revision committed partway
-// through an upgrade, and of a perturbation no package owns.
-func TestNewMatrixOwnerFormat(t *testing.T) {
-	model := sheets()
-	model.Packages = []Package{{Dir: "cli", Format: 10}, {Dir: "sheets", Format: 9}}
-	if spill := input(t, NewMatrix(model), divideA).Variants[4]; spill.Missing || !spill.Unrecorded {
-		t.Errorf("spill, owned at format 9 beside a registry at 10: %+v, want no recorded decline", spill)
-	}
-	model = sheets()
 	model.Corpora[2].Perturbations[2].Owner = ""
 	if spill := input(t, NewMatrix(model), divideA).Variants[4]; spill.Missing || !spill.Unrecorded {
 		t.Errorf("spill, owned by no package: %+v, want no recorded decline", spill)
@@ -959,34 +933,23 @@ func TestCompareGaps(t *testing.T) {
 	}
 }
 
-// TestCompareDeclinedFormat: against a base from before registry format
-// 10, which records no decline, a perturbation the head records as
-// declined, or as missing, is no change, and neither is its reason.
-func TestCompareDeclinedFormat(t *testing.T) {
+// TestCompareUnrecorded: against a base where no package owns the
+// perturbations, so no archive records a decline, a perturbation the head
+// records as declined, or as missing, is no change, and neither is its
+// reason.
+func TestCompareUnrecorded(t *testing.T) {
 	base := sheets()
-	base.Format, base.Packages[0].Format = 9, 9
-	if ch := Compare(base, sheets()); len(ch.Hypercases)+len(ch.Gone) != 0 {
-		t.Errorf("format 9 to 10, with no other change, changes %+v, want none", ch)
-	}
-	if ch := Compare(sheets(), base); len(ch.Hypercases)+len(ch.Gone) != 0 {
-		t.Errorf("format 10 to 9, with no other change, changes %+v, want none", ch)
-	}
-}
-
-// TestComparePartialFormat: against a base committed partway through an
-// upgrade to format 10, with another package's registry at 10 and the
-// perturbations' owner's still at 9, which wrote no declined section, the
-// declines the owner's update then records are no change.
-func TestComparePartialFormat(t *testing.T) {
-	base := sheets()
-	base.Packages = []Package{{Dir: "cli", Format: 10}, {Dir: "sheets", Format: 9}}
 	for i := range base.Archives {
 		base.Archives[i].Sections = slices.DeleteFunc(base.Archives[i].Sections, func(s Section) bool { return strings.HasSuffix(s.Name, "/declined") })
 	}
-	head := sheets()
-	head.Packages = []Package{{Dir: "cli", Format: 10}, {Dir: "sheets", Format: 10}}
-	if ch := Compare(base, head); len(ch.Hypercases)+len(ch.Gone) != 0 {
-		t.Errorf("the owner's upgrade to format 10 changes %+v, want none", ch.Hypercases)
+	for i := range base.Corpora[2].Perturbations {
+		base.Corpora[2].Perturbations[i].Owner = ""
+	}
+	if ch := Compare(base, sheets()); len(ch.Hypercases)+len(ch.Gone) != 0 {
+		t.Errorf("owned at the head alone, with no other change, changes %+v, want none", ch)
+	}
+	if ch := Compare(sheets(), base); len(ch.Hypercases)+len(ch.Gone) != 0 {
+		t.Errorf("owned at the base alone, with no other change, changes %+v, want none", ch)
 	}
 }
 
@@ -1006,7 +969,7 @@ func TestCompareMissingDeclined(t *testing.T) {
 		}
 	}
 	if !found {
-		t.Errorf("declined sections added at format 10 change %+v, want a perturbation missing at the base and declined at the head", ch.Hypercases)
+		t.Errorf("declined sections added change %+v, want a perturbation missing at the base and declined at the head", ch.Hypercases)
 	}
 }
 
@@ -1110,7 +1073,7 @@ func TestCompareInputsBase64(t *testing.T) {
 }
 
 // TestNewMatrixMixedPaths: where one test of a column group records no
-// paths, as a registry before format 7 doesn't, and runs over a row
+// paths, as one two registries claim doesn't, and runs over a row
 // group's corpus, the group's paths from it aren't known, whatever the
 // group's other tests record; where no test of the group runs over the
 // corpora, the group has no path from them.
@@ -1247,25 +1210,19 @@ func TestNewMatrixOpens(t *testing.T) {
 	}
 }
 
-// TestNewMatrixUnrecordedOwners: perturbations of no recorded decline
-// show as one only where one owner's registry is the reason for both,
-// since the page names the owner.
-func TestNewMatrixUnrecordedOwners(t *testing.T) {
-	for _, renamedOwner := range []string{"cli", ""} {
-		model := sheets()
-		model.Format = 9
-		model.Packages = []Package{{Dir: "cli", Format: 9}, {Dir: "sheets", Format: 9}}
-		model.Corpora[2].Perturbations[1].Owner = renamedOwner
-		h := hypercase(t, NewMatrix(model), divideA, "parse")
-		renamed, spill := h.Members[3], h.Members[4]
-		if renamed.Standing != StandUnrecorded || spill.Standing != StandUnrecorded || renamed.Key == spill.Key {
-			t.Errorf("renamed, owned by %q, and spill, by sheets: %+v and %+v, want of no recorded decline, with different keys", renamedOwner, renamed, spill)
-		}
-	}
+// TestNewMatrixUnrecordedKey: perturbations of no recorded decline, which
+// no package owns, show as one.
+func TestNewMatrixUnrecordedKey(t *testing.T) {
 	model := sheets()
-	model.Format, model.Packages[0].Format = 9, 9
-	if h := hypercase(t, NewMatrix(model), divideA, "parse"); h.Members[3].Key != h.Members[4].Key {
-		t.Errorf("renamed and spill, both owned by sheets: keys %q and %q, want one", h.Members[3].Key, h.Members[4].Key)
+	for i := range model.Archives {
+		model.Archives[i].Sections = slices.DeleteFunc(model.Archives[i].Sections, func(s Section) bool { return strings.HasSuffix(s.Name, "/declined") })
+	}
+	model.Corpora[2].Perturbations[1].Owner = ""
+	model.Corpora[2].Perturbations[2].Owner = ""
+	h := hypercase(t, NewMatrix(model), divideA, "parse")
+	renamed, spill := h.Members[3], h.Members[4]
+	if renamed.Standing != StandUnrecorded || spill.Standing != StandUnrecorded || renamed.Key != spill.Key {
+		t.Errorf("renamed and spill, owned by no package: %+v and %+v, want of no recorded decline, with one key", renamed, spill)
 	}
 }
 

@@ -5,8 +5,8 @@ import "slices"
 // Changes are what changed in a model's hypercases since another
 // revision, its base: for each hypercase, at either revision, each variant
 // whose standing in it, outcome, expectation, known gap, declined section,
-// files or inputs file differ. Where either revision's registry couldn't
-// record whether a perturbation declined the base (StandUnrecorded), the
+// files or inputs file differ. Where no archive of either revision records
+// whether a perturbation declined the base (StandUnrecorded), the
 // perturbation's standings that made no variant count as the same.
 type Changes struct {
 	Base Rev `json:"base"`
@@ -68,8 +68,7 @@ type MemberChange struct {
 	FromGap      Text     `json:"fromGap"`
 	ToGap        Text     `json:"toGap"`
 	// FromDeclined and ToDeclined are, where it is a perturbation that
-	// declined the base, which a variant is only from registry format 10,
-	// the reason its archive gives there. Declined records that it
+	// declined the base, the reason its archive gives there. Declined records that it
 	// declined the base at both and its declined section's bytes differ,
 	// though the reasons, as text, can read alike.
 	FromDeclined string `json:"fromDeclined"`
@@ -276,8 +275,6 @@ func memberChange(variant, test string, b, h side) (MemberChange, bool) {
 		mc.Expected = !slices.Equal(mc.FromExpected, mc.ToExpected)
 	}
 	mc.Gap = plainText(mc.FromGap) != plainText(mc.ToGap)
-	// A variant is declined only from registry format 10, which records
-	// why.
 	if from == StandDeclined {
 		mc.FromDeclined = b.h.Members[variantOf(b.input, variant)].Reason
 	}

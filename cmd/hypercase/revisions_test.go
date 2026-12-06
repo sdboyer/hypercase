@@ -105,8 +105,7 @@ func TestNestedModule(t *testing.T) {
 // registries before anything else, so an archive it can't read never
 // hides the refusal. A registry of another corpus root is left unread,
 // whatever its format. A registry that is none, that names no corpus
-// root, or that its format's update couldn't have written, is refused by
-// name.
+// root, or that the update couldn't have written, is refused by name.
 func TestFormats(t *testing.T) {
 	t.Parallel()
 	arch := map[string]string{"x": "A case about sheets#4.\n-- out/calc/outcome --\naccepted\n"}
@@ -163,8 +162,8 @@ func TestFormats(t *testing.T) {
 			}
 		}
 	}
-	// A registry that is no registry fails by name, and so does one its
-	// format's update couldn't have written.
+	// A registry that is no registry fails by name, and so does one the
+	// update couldn't have written.
 	g = gittest.New(t)
 	c = revisions(t, g, module(nil), withRegistry(module(arch), "not json\n"))
 	fails(t, g, "", 1, []string{"report", c[0], c[1]}, "testdata/hypercase.json at "+c[1]+" can't be read: it is not a registry")
