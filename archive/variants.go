@@ -12,7 +12,7 @@ import (
 
 // The sections of a variant below its name, beside in/ and out/: about
 // describes a hand-written variant, delete lists the base's paths a
-// variant removes, and declined says why a transform declines the base,
+// variant removes, and declined says why a perturbation declines the base,
 // where it makes no variant of it.
 const (
 	About    = "about"
@@ -21,10 +21,10 @@ const (
 )
 
 // A VariantCase is a case an archive holds beside its base: a hand-written
-// variant, under variant/<name>/, or a transform's, under
-// transform/<name>/.
+// variant, under variant/<name>/, or a perturbation's, under
+// perturbation/<name>/.
 type VariantCase struct {
-	Kind string // Variant or Transform
+	Kind string // Variant or Perturbation
 	Name string
 	// Overlay holds the variant's in/ files, by their paths in the input
 	// view, and Delete the base's paths it removes, in the order written.
@@ -34,30 +34,30 @@ type VariantCase struct {
 	// that lists no path. A VariantCase made otherwise has none.
 	emptyDelete bool
 	// Inputs records that the archive holds the variant's in/ or delete. A
-	// transform's variant without them is one its transform doesn't make:
+	// perturbation's variant without them is one its perturbation doesn't make:
 	// the archive holds its declined section, which records why, or the
 	// outputs it left, or both.
 	Inputs bool
 	// About, Properties and Gaps are a hand-written variant's own. A
-	// transform's variant has none of them.
+	// perturbation's variant has none of them.
 	About      []byte
 	Properties []string
 	Gaps       []Gap
 }
 
 // Case names the variant as the subtests and the report do, after its
-// archive's name: variant/<name> or transform/<name>.
+// archive's name: variant/<name> or perturbation/<name>.
 func (v VariantCase) Case() string { return v.Kind + "/" + v.Name }
 
 // Prefix is the prefix of the variant's sections: variant/<name>/ or
-// transform/<name>/.
+// perturbation/<name>/.
 func (v VariantCase) Prefix() string { return v.Case() + "/" }
 
 // SplitCase splits a section's name into the case it belongs to and its
 // name within the case. For the base's sections, kind and name are "".
 func SplitCase(section string) (kind, name, rest string) {
 	top, r, _ := strings.Cut(section, "/")
-	if top == Variant || top == Transform {
+	if top == Variant || top == Perturbation {
 		name, rest, _ = strings.Cut(r, "/")
 		return top, name, rest
 	}
@@ -78,12 +78,12 @@ func (a *Archive) baseFiles() map[string][]byte {
 }
 
 // Variants returns the archive's variants: the hand-written ones in the
-// order written, then the transforms' by name. It is meant for an archive
+// order written, then the perturbations' by name. It is meant for an archive
 // [Archive.Check] passes.
 func (a *Archive) Variants() []VariantCase {
 	byCase := map[string]*VariantCase{}
 	var order []string
-	for _, kind := range []string{Variant, Transform} {
+	for _, kind := range []string{Variant, Perturbation} {
 		var names []string
 		for _, s := range a.Sections {
 			k, name, _ := SplitCase(s.Name)
@@ -92,7 +92,7 @@ func (a *Archive) Variants() []VariantCase {
 				names = append(names, name)
 			}
 		}
-		if kind == Transform {
+		if kind == Perturbation {
 			slices.Sort(names)
 		} else {
 			names = a.variantOrder()
@@ -208,7 +208,7 @@ func (b Base) VariantSections(kind, name string, view map[string][]byte) []Secti
 	return ss
 }
 
-// CheckDeclined reports what makes a reason one that a transform's
+// CheckDeclined reports what makes a reason one that a perturbation's
 // declined section can't hold as its one line: a reason is one line, not
 // empty, with no space at either end, as an outcome's detail is, and is
 // held as written, so no line shaped like a section marker.
@@ -223,7 +223,7 @@ func CheckDeclined(reason string) error {
 }
 
 // checkVariant reports the problems of one section of a variant: rest is
-// its name below variant/<name>/ or transform/<name>/.
+// its name below variant/<name>/ or perturbation/<name>/.
 func checkVariant(s Section, kind, name, rest string) []Problem {
 	if !ValidName(name) {
 		return []Problem{{Section: s.Name, Msg: fmt.Sprintf("the variant's name, %q, breaks the naming rule: %s", name, NameRule)}}
@@ -240,8 +240,8 @@ func checkVariant(s Section, kind, name, rest string) []Problem {
 		return checkVia(s.Name, below)
 	case rest == Delete:
 		return nil // checked against the base, with the variant's in/
-	case kind == Transform && rest == Declined:
-		return nil // compared with what the transform says, as an outcome is
+	case kind == Perturbation && rest == Declined:
+		return nil // compared with what the perturbation says, as an outcome is
 	case kind == Variant && rest == About:
 		return nil
 	case kind == Variant && rest == Properties:
@@ -257,22 +257,22 @@ func checkVariant(s Section, kind, name, rest string) []Problem {
 	case top == Delete || top == Declined:
 		return []Problem{{Section: s.Name, Msg: fmt.Sprintf("%s is one section, with nothing below it", top)}}
 	}
-	return []Problem{{Section: s.Name, Msg: fmt.Sprintf("%s is not one of a transform's sections: in, delete, declined, via and out, none of them hand-written", top)}}
+	return []Problem{{Section: s.Name, Msg: fmt.Sprintf("%s is not one of a perturbation's sections: in, delete, declined, via and out, none of them hand-written", top)}}
 }
 
 // checkVariants reports the problems of the variants as wholes: a
 // hand-written variant's delete line the base can't satisfy, and its view
 // equal to the base's or one no file tree holds; and hand-written sections
-// that don't sit with their case's. A transform's in/ and delete are
+// that don't sit with their case's. A perturbation's in/ and delete are
 // update-written: how they differ from what the base now gives, and
 // whether they make an input view at all, is for the runs to judge and the
-// update of the package that owns the transform to rewrite, never a
+// update of the package that owns the perturbation to rewrite, never a
 // problem of form, which no update repairs. See [Base.InputView].
 func (a *Archive) checkVariants() []Problem {
 	var ps []Problem
 	base := a.baseFiles()
 	for _, v := range a.Variants() {
-		if !ValidName(v.Name) || v.Kind == Transform {
+		if !ValidName(v.Name) || v.Kind == Perturbation {
 			continue
 		}
 		if dps := checkDelete(v, base); len(dps) > 0 {
@@ -311,14 +311,14 @@ func (a *Archive) checkVariants() []Problem {
 	return ps
 }
 
-// InputView returns the input view the committed inputs of a transform's
+// InputView returns the input view the committed inputs of a perturbation's
 // variant, v, make: the base's, with the inputs laid over it and the
 // deleted paths removed. If they make none, it returns what leaves them
 // none instead: a delete section that is empty, or that holds a line that
 // is no path of the view or a path twice, and a view that no file tree
 // holds. A delete line naming a path the base lacks, or one the inputs lay
-// over, still leaves a view, which the package that owns the transform
-// judges against what the transform makes.
+// over, still leaves a view, which the package that owns the perturbation
+// judges against what the perturbation makes.
 func (b Base) InputView(v VariantCase) (fs.FS, []Problem) {
 	if ps := checkDelete(v, b.files); len(ps) > 0 {
 		return nil, ps

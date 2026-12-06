@@ -1,0 +1,270 @@
+$ edit b/corpus_test.go  # a package b over the corpus
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # perturbations
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    script/errs/perturbation/looped: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper: upper declines the base: the base states malformed, which upper neither gives nor keeps
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped
+            --- PASS: TestCorpus/script/errs/perturbation/upper
+                --- PASS: TestCorpus/script/errs/perturbation/upper/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- PASS: TestCorpus/script/twice/perturbation/looped
+                --- PASS: TestCorpus/script/twice/perturbation/looped/echo
+            --- PASS: TestCorpus/script/twice/perturbation/upper
+                --- PASS: TestCorpus/script/twice/perturbation/upper/echo
+PASS
+$ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # tr-b
+    script/errs/perturbation/looped: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper: upper declines the base: the base states malformed, which upper neither gives nor keeps
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/copy
+            --- SKIP: TestCorpus/script/errs/perturbation/looped
+            --- PASS: TestCorpus/script/errs/perturbation/upper
+                --- PASS: TestCorpus/script/errs/perturbation/upper/copy
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/copy
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/copy
+            --- PASS: TestCorpus/script/twice/perturbation/looped
+                --- PASS: TestCorpus/script/twice/perturbation/looped/copy
+            --- PASS: TestCorpus/script/twice/perturbation/upper
+                --- PASS: TestCorpus/script/twice/perturbation/upper/copy
+PASS
+$ edit testdata/script/twice.txtar  # add a fatal instruction to upper's input by hand
+$ go test ./b  # tr-b
+    script/errs/perturbation/looped: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper: upper declines the base: the base states malformed, which upper neither gives nor keeps
+    stop
+    script/twice/perturbation/upper: Uppercases every file under do/out/.
+        copy: Does what the case's do/ tree says.
+        The run failed its test, through its testing.TB.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs copy on another value than this run: it runs the variant on what upper makes now, where a normal run reads the inputs the archive holds. Run it, fix what it reports, and read the diff before committing.
+    script/twice/perturbation/upper: Uppercases every file under do/out/.
+        A cell of the variant failed, and the archive's inputs for upper's variant, which a normal run reads, differ from what upper makes now:
+        perturbation/upper/in/do/fatal is no longer made
+        The module's update, FIXTURE_UPDATE_GOLDEN=1 go test ./..., rewrites them, in the package that owns upper. If no package owns upper, no update rewrites the inputs.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/copy
+            --- SKIP: TestCorpus/script/errs/perturbation/looped
+            --- PASS: TestCorpus/script/errs/perturbation/upper
+                --- PASS: TestCorpus/script/errs/perturbation/upper/copy
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/copy
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper
+        --- FAIL: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/copy
+            --- PASS: TestCorpus/script/twice/perturbation/looped
+                --- PASS: TestCorpus/script/twice/perturbation/looped/copy
+            --- FAIL: TestCorpus/script/twice/perturbation/upper
+                --- FAIL: TestCorpus/script/twice/perturbation/upper/copy
+FAIL
+[exit 1]
+$ edit testdata/script/twice.txtar  # restore the settled archive
+$ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # tr-b-probe
+    script/errs/perturbation/looped: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper: upper declines the base: the base states malformed, which upper neither gives nor keeps
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/copy
+            --- SKIP: TestCorpus/script/errs/perturbation/looped
+            --- PASS: TestCorpus/script/errs/perturbation/upper
+                --- PASS: TestCorpus/script/errs/perturbation/upper/copy
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/copy
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/copy
+            --- PASS: TestCorpus/script/twice/perturbation/looped
+                --- PASS: TestCorpus/script/twice/perturbation/looped/copy
+            --- PASS: TestCorpus/script/twice/perturbation/upper
+                --- PASS: TestCorpus/script/twice/perturbation/upper/copy
+PASS
+$ edit testdata/script/twice.txtar  # add an empty probe instruction to upper's input by hand
+$ go test ./b  # tr-b-probe
+    script/errs/perturbation/looped: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper: upper declines the base: the base states malformed, which upper neither gives nor keeps
+    script/twice/perturbation/upper: Uppercases every file under do/out/.
+        copy: Does what the case's do/ tree says.
+        copy's probe said the case isn't for it, and gave no reason.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs copy: it runs the variant on what upper makes now, where a normal run reads the inputs the archive holds. What it writes for the cell, if anything, is its run's.
+        perturbation/upper/out/copy/inputs is recorded, and copy's probe says the case isn't for it, and gives no reason.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs copy: it runs the variant on what upper makes now, where a normal run reads the inputs the archive holds. Delete nothing by hand before it has run.
+        perturbation/upper/out/copy/values.txt is recorded, and copy's probe says the case isn't for it, and gives no reason.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs copy: it runs the variant on what upper makes now, where a normal run reads the inputs the archive holds. Delete nothing by hand before it has run.
+    script/twice/perturbation/upper: Uppercases every file under do/out/.
+        A cell of the variant failed, and the archive's inputs for upper's variant, which a normal run reads, differ from what upper makes now:
+        perturbation/upper/in/do/probe is no longer made
+        The module's update, FIXTURE_UPDATE_GOLDEN=1 go test ./..., rewrites them, in the package that owns upper. If no package owns upper, no update rewrites the inputs.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/copy
+            --- SKIP: TestCorpus/script/errs/perturbation/looped
+            --- PASS: TestCorpus/script/errs/perturbation/upper
+                --- PASS: TestCorpus/script/errs/perturbation/upper/copy
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/copy
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper
+        --- FAIL: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/copy
+            --- PASS: TestCorpus/script/twice/perturbation/looped
+                --- PASS: TestCorpus/script/twice/perturbation/looped/copy
+            --- FAIL: TestCorpus/script/twice/perturbation/upper
+                --- FAIL: TestCorpus/script/twice/perturbation/upper/copy
+FAIL
+[exit 1]
+$ edit testdata/script/twice.txtar  # restore the settled archive
+$ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # tr-b
+    script/errs/perturbation/looped: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper: upper declines the base: the base states malformed, which upper neither gives nor keeps
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/copy
+            --- SKIP: TestCorpus/script/errs/perturbation/looped
+            --- PASS: TestCorpus/script/errs/perturbation/upper
+                --- PASS: TestCorpus/script/errs/perturbation/upper/copy
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/copy
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/copy
+            --- PASS: TestCorpus/script/twice/perturbation/looped
+                --- PASS: TestCorpus/script/twice/perturbation/looped/copy
+            --- PASS: TestCorpus/script/twice/perturbation/upper
+                --- PASS: TestCorpus/script/twice/perturbation/upper/copy
+PASS
+$ edit testdata/script/twice.txtar  # mark upper's cell of copy, and edit upper's input by hand
+$ go test ./b  # tr-b
+    script/errs/perturbation/looped: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper: upper declines the base: the base states malformed, which upper neither gives nor keeps
+    script/twice/perturbation/upper: Uppercases every file under do/out/.
+        copy: Does what the case's do/ tree says.
+        The cell is frozen by its known gap, gaps line 1: "perturbation/upper copy Waits on sheets#9."
+        Its committed files record today's behavior, and the run now produces different ones:
+        perturbation/upper/out/copy/values.txt differs (-committed +got):
+        - A1 SIX
+        + A1 SEVEN
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs copy on another value than this run: it runs the variant on what upper makes now, where a normal run reads the inputs the archive holds. Run it, fix what it reports, and read the diff before committing.
+    script/twice/perturbation/upper: Uppercases every file under do/out/.
+        A cell of the variant failed, and the archive's inputs for upper's variant, which a normal run reads, differ from what upper makes now:
+        perturbation/upper/in/do/out/values.txt differs (-committed +made):
+        - A1 SEVEN
+        + A1 SIX
+        The module's update, FIXTURE_UPDATE_GOLDEN=1 go test ./..., rewrites them, in the package that owns upper. If no package owns upper, no update rewrites the inputs.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/copy
+            --- SKIP: TestCorpus/script/errs/perturbation/looped
+            --- PASS: TestCorpus/script/errs/perturbation/upper
+                --- PASS: TestCorpus/script/errs/perturbation/upper/copy
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/copy
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper
+        --- FAIL: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/copy
+            --- PASS: TestCorpus/script/twice/perturbation/looped
+                --- PASS: TestCorpus/script/twice/perturbation/looped/copy
+            --- FAIL: TestCorpus/script/twice/perturbation/upper
+                --- FAIL: TestCorpus/script/twice/perturbation/upper/copy
+FAIL
+[exit 1]
+$ edit testdata/script/twice.txtar  # restore the settled archive
+$ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # tr-b-keep
+    script/errs/perturbation/looped: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper: upper declines the base: the base states malformed, which upper neither gives nor keeps
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/copy
+            --- PASS: TestCorpus/script/errs/keep
+            --- SKIP: TestCorpus/script/errs/perturbation/looped
+            --- PASS: TestCorpus/script/errs/perturbation/upper
+                --- PASS: TestCorpus/script/errs/perturbation/upper/copy
+                --- PASS: TestCorpus/script/errs/perturbation/upper/keep
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/copy
+            --- PASS: TestCorpus/script/garbled/keep
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/copy
+            --- PASS: TestCorpus/script/twice/keep
+            --- PASS: TestCorpus/script/twice/perturbation/looped
+                --- PASS: TestCorpus/script/twice/perturbation/looped/copy
+                --- PASS: TestCorpus/script/twice/perturbation/looped/keep
+            --- PASS: TestCorpus/script/twice/perturbation/upper
+                --- PASS: TestCorpus/script/twice/perturbation/upper/copy
+                --- PASS: TestCorpus/script/twice/perturbation/upper/keep
+PASS
+$ edit testdata/script/twice.txtar  # mark upper's cells of copy and keep, and add a probe instruction to upper's input by hand
+$ go test ./b  # tr-b-keep
+    script/errs/perturbation/looped: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper: upper declines the base: the base states malformed, which upper neither gives nor keeps
+    script/twice/perturbation/upper: Uppercases every file under do/out/.
+        copy: Does what the case's do/ tree says.
+        gaps, line 1, marks the cell, and copy's probe says the case isn't for it: not for copy
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs copy: it runs the variant on what upper makes now, where a normal run reads the inputs the archive holds. Run it, fix what it reports, and read the diff before committing.
+        perturbation/upper/out/copy/inputs is recorded, and copy's probe says the case isn't for it: not for copy
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs copy: it runs the variant on what upper makes now, where a normal run reads the inputs the archive holds. Delete nothing by hand before it has run.
+        perturbation/upper/out/copy/values.txt is recorded, and copy's probe says the case isn't for it: not for copy
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs copy: it runs the variant on what upper makes now, where a normal run reads the inputs the archive holds. Delete nothing by hand before it has run.
+    script/twice/perturbation/upper: Uppercases every file under do/out/.
+        A cell of the variant failed, and the archive's inputs for upper's variant, which a normal run reads, differ from what upper makes now:
+        perturbation/upper/in/do/probe is no longer made
+        The module's update, FIXTURE_UPDATE_GOLDEN=1 go test ./..., rewrites them, in the package that owns upper. If no package owns upper, no update rewrites the inputs.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/copy
+            --- PASS: TestCorpus/script/errs/keep
+            --- SKIP: TestCorpus/script/errs/perturbation/looped
+            --- PASS: TestCorpus/script/errs/perturbation/upper
+                --- PASS: TestCorpus/script/errs/perturbation/upper/copy
+                --- PASS: TestCorpus/script/errs/perturbation/upper/keep
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/copy
+            --- PASS: TestCorpus/script/garbled/keep
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper
+        --- FAIL: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/copy
+            --- PASS: TestCorpus/script/twice/keep
+            --- PASS: TestCorpus/script/twice/perturbation/looped
+                --- PASS: TestCorpus/script/twice/perturbation/looped/copy
+                --- PASS: TestCorpus/script/twice/perturbation/looped/keep
+            --- FAIL: TestCorpus/script/twice/perturbation/upper
+                --- FAIL: TestCorpus/script/twice/perturbation/upper/copy
+                --- PASS: TestCorpus/script/twice/perturbation/upper/keep
+FAIL
+[exit 1]

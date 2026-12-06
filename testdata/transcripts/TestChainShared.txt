@@ -13,10 +13,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-a
             --- PASS: TestCorpus/export/prices/import
             --- PASS: TestCorpus/export/prices/parse
             --- PASS: TestCorpus/export/prices/resolve
-            --- PASS: TestCorpus/export/prices/transform/louder
-                --- PASS: TestCorpus/export/prices/transform/louder/import
-                --- PASS: TestCorpus/export/prices/transform/louder/parse
-                --- PASS: TestCorpus/export/prices/transform/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
     --- PASS: TestCorpus/script
 PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # chain-b
@@ -36,9 +36,9 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # chain-b
         --- PASS: TestCorpus/export/prices
             --- PASS: TestCorpus/export/prices/evaluate
             --- PASS: TestCorpus/export/prices/list
-            --- PASS: TestCorpus/export/prices/transform/louder
-                --- PASS: TestCorpus/export/prices/transform/louder/evaluate
-                --- PASS: TestCorpus/export/prices/transform/louder/list
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/list
     --- PASS: TestCorpus/script
 PASS
 $ cat testdata/export/prices.txtar
@@ -89,47 +89,47 @@ accepted
 -- out/resolve/inputs --
 -- out/resolve/outcome --
 accepted
--- transform/louder/in/import/out/evaluate/out/values.txt --
+-- perturbation/louder/in/import/out/evaluate/out/values.txt --
 A1 3
--- transform/louder/via/import/evaluate/out/values.txt --
+-- perturbation/louder/via/import/evaluate/out/values.txt --
 A1 3
--- transform/louder/via/import/quote/A1 --
+-- perturbation/louder/via/import/quote/A1 --
 3
--- transform/louder/via/import/quote/B1 --
+-- perturbation/louder/via/import/quote/B1 --
 =A1*2
--- transform/louder/out/evaluate/inputs --
+-- perturbation/louder/out/evaluate/inputs --
 values.txt
-  transform/louder/via/import/evaluate/out/values.txt
--- transform/louder/out/evaluate/outcome --
+  perturbation/louder/via/import/evaluate/out/values.txt
+-- perturbation/louder/out/evaluate/outcome --
 accepted
--- transform/louder/out/evaluate/values.txt --
+-- perturbation/louder/out/evaluate/values.txt --
 A1 3
--- transform/louder/out/import/inputs --
+-- perturbation/louder/out/import/inputs --
 via/import/evaluate/out/values.txt
-  transform/louder/in/import/out/evaluate/out/values.txt
+  perturbation/louder/in/import/out/evaluate/out/values.txt
 via/import/quote/A1
   in/import/out/quote/A1
 via/import/quote/B1
   in/import/out/quote/B1
--- transform/louder/out/import/outcome --
+-- perturbation/louder/out/import/outcome --
 accepted
--- transform/louder/out/list/files.txt --
+-- perturbation/louder/out/list/files.txt --
 3 files
 evaluate/out/values.txt "A1 3\n"
 quote/A1 "3\n"
 quote/B1 "=A1*2\n"
--- transform/louder/out/list/inputs --
+-- perturbation/louder/out/list/inputs --
 files.txt
-  transform/louder/via/import/evaluate/out/values.txt
-  transform/louder/via/import/quote/A1
-  transform/louder/via/import/quote/B1
--- transform/louder/out/list/outcome --
+  perturbation/louder/via/import/evaluate/out/values.txt
+  perturbation/louder/via/import/quote/A1
+  perturbation/louder/via/import/quote/B1
+-- perturbation/louder/out/list/outcome --
 accepted
--- transform/louder/out/parse/inputs --
--- transform/louder/out/parse/outcome --
+-- perturbation/louder/out/parse/inputs --
+-- perturbation/louder/out/parse/outcome --
 accepted
--- transform/louder/out/resolve/inputs --
--- transform/louder/out/resolve/outcome --
+-- perturbation/louder/out/resolve/inputs --
+-- perturbation/louder/out/resolve/outcome --
 accepted
 $ go test  # chain-a
     what ran, in order:
@@ -145,10 +145,10 @@ $ go test  # chain-a
             --- PASS: TestCorpus/export/prices/import
             --- PASS: TestCorpus/export/prices/parse
             --- PASS: TestCorpus/export/prices/resolve
-            --- PASS: TestCorpus/export/prices/transform/louder
-                --- PASS: TestCorpus/export/prices/transform/louder/import
-                --- PASS: TestCorpus/export/prices/transform/louder/parse
-                --- PASS: TestCorpus/export/prices/transform/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
     --- PASS: TestCorpus/script
 PASS
 $ go test ./b  # chain-b
@@ -166,9 +166,9 @@ $ go test ./b  # chain-b
         --- PASS: TestCorpus/export/prices
             --- PASS: TestCorpus/export/prices/evaluate
             --- PASS: TestCorpus/export/prices/list
-            --- PASS: TestCorpus/export/prices/transform/louder
-                --- PASS: TestCorpus/export/prices/transform/louder/evaluate
-                --- PASS: TestCorpus/export/prices/transform/louder/list
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/list
     --- PASS: TestCorpus/script
 PASS
 $ edit testdata/export/prices.txtar  # the committed product differs
@@ -192,10 +192,10 @@ $ go test  # chain-a
             --- FAIL: TestCorpus/export/prices/import
             --- PASS: TestCorpus/export/prices/parse
             --- PASS: TestCorpus/export/prices/resolve
-            --- PASS: TestCorpus/export/prices/transform/louder
-                --- PASS: TestCorpus/export/prices/transform/louder/import
-                --- PASS: TestCorpus/export/prices/transform/louder/parse
-                --- PASS: TestCorpus/export/prices/transform/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
     --- PASS: TestCorpus/script
 FAIL
 [exit 1]
@@ -223,9 +223,9 @@ $ go test ./b  # chain-b
         --- FAIL: TestCorpus/export/prices
             --- PASS: TestCorpus/export/prices/evaluate
             --- FAIL: TestCorpus/export/prices/list
-            --- PASS: TestCorpus/export/prices/transform/louder
-                --- PASS: TestCorpus/export/prices/transform/louder/evaluate
-                --- PASS: TestCorpus/export/prices/transform/louder/list
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/list
     --- PASS: TestCorpus/script
 FAIL
 [exit 1]
@@ -262,9 +262,9 @@ $ go test ./b  # chain-b
         --- FAIL: TestCorpus/export/prices
             --- FAIL: TestCorpus/export/prices/evaluate
             --- FAIL: TestCorpus/export/prices/list
-            --- PASS: TestCorpus/export/prices/transform/louder
-                --- PASS: TestCorpus/export/prices/transform/louder/evaluate
-                --- PASS: TestCorpus/export/prices/transform/louder/list
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/list
     --- PASS: TestCorpus/script
 FAIL
 [exit 1]
@@ -282,16 +282,16 @@ $ go test  # chain-a
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
         via/import/quote/B1 is a file of import's committed product, which this run of import doesn't make.
         If it should, fix import's jenny. If not, run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which removes it, and read the diff before committing.
-    export/prices/transform/louder: Uppercases every file under import/out/evaluate/out/.
+    export/prices/perturbation/louder: Uppercases every file under import/out/evaluate/out/.
         import: Imports the export as a script, as its import/ tree says.
-        transform/louder/out/import/inputs differs (-golden +got):
-            transform/louder/in/import/out/evaluate/out/values.txt
+        perturbation/louder/out/import/inputs differs (-golden +got):
+            perturbation/louder/in/import/out/evaluate/out/values.txt
           via/import/quote/A1
             in/import/out/quote/A1
         - via/import/quote/B1
         -   in/import/out/quote/B1
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
-        transform/louder/via/import/quote/B1 is a file of import's committed product, which this run of import doesn't make.
+        perturbation/louder/via/import/quote/B1 is a file of import's committed product, which this run of import doesn't make.
         If it should, fix import's jenny. If not, run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which removes it, and read the diff before committing.
     what ran, in order:
         import ran
@@ -306,10 +306,10 @@ $ go test  # chain-a
             --- FAIL: TestCorpus/export/prices/import
             --- PASS: TestCorpus/export/prices/parse
             --- PASS: TestCorpus/export/prices/resolve
-            --- FAIL: TestCorpus/export/prices/transform/louder
-                --- FAIL: TestCorpus/export/prices/transform/louder/import
-                --- PASS: TestCorpus/export/prices/transform/louder/parse
-                --- PASS: TestCorpus/export/prices/transform/louder/resolve
+            --- FAIL: TestCorpus/export/prices/perturbation/louder
+                --- FAIL: TestCorpus/export/prices/perturbation/louder/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
     --- PASS: TestCorpus/script
 FAIL
 [exit 1]
@@ -328,10 +328,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-a
             --- PASS: TestCorpus/export/prices/import
             --- PASS: TestCorpus/export/prices/parse
             --- PASS: TestCorpus/export/prices/resolve
-            --- PASS: TestCorpus/export/prices/transform/louder
-                --- PASS: TestCorpus/export/prices/transform/louder/import
-                --- PASS: TestCorpus/export/prices/transform/louder/parse
-                --- PASS: TestCorpus/export/prices/transform/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
     --- PASS: TestCorpus/script
 PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # chain-b
@@ -351,9 +351,9 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # chain-b
         --- PASS: TestCorpus/export/prices
             --- PASS: TestCorpus/export/prices/evaluate
             --- PASS: TestCorpus/export/prices/list
-            --- PASS: TestCorpus/export/prices/transform/louder
-                --- PASS: TestCorpus/export/prices/transform/louder/evaluate
-                --- PASS: TestCorpus/export/prices/transform/louder/list
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/list
     --- PASS: TestCorpus/script
 PASS
 # the update's diff:
@@ -389,35 +389,35 @@ PASS
   -- out/parse/inputs --
   ...
   A1 3
-  -- transform/louder/via/import/quote/A1 --
+  -- perturbation/louder/via/import/quote/A1 --
   3
-- -- transform/louder/via/import/quote/B1 --
+- -- perturbation/louder/via/import/quote/B1 --
 - =A1*2
-  -- transform/louder/out/evaluate/inputs --
+  -- perturbation/louder/out/evaluate/inputs --
   values.txt
-    transform/louder/via/import/evaluate/out/values.txt
+    perturbation/louder/via/import/evaluate/out/values.txt
   ...
-    transform/louder/in/import/out/evaluate/out/values.txt
+    perturbation/louder/in/import/out/evaluate/out/values.txt
   via/import/quote/A1
     in/import/out/quote/A1
 - via/import/quote/B1
 -   in/import/out/quote/B1
-  -- transform/louder/out/import/outcome --
+  -- perturbation/louder/out/import/outcome --
   accepted
-  -- transform/louder/out/list/files.txt --
+  -- perturbation/louder/out/list/files.txt --
 - 3 files
 + 2 files
   evaluate/out/values.txt "A1 3\n"
   quote/A1 "3\n"
 - quote/B1 "=A1*2\n"
-  -- transform/louder/out/list/inputs --
+  -- perturbation/louder/out/list/inputs --
   files.txt
-    transform/louder/via/import/evaluate/out/values.txt
-    transform/louder/via/import/quote/A1
--   transform/louder/via/import/quote/B1
-  -- transform/louder/out/list/outcome --
+    perturbation/louder/via/import/evaluate/out/values.txt
+    perturbation/louder/via/import/quote/A1
+-   perturbation/louder/via/import/quote/B1
+  -- perturbation/louder/out/list/outcome --
   accepted
-  -- transform/louder/out/parse/inputs --
+  -- perturbation/louder/out/parse/inputs --
 
 $ go test  # chain-a
     what ran, in order:
@@ -433,10 +433,10 @@ $ go test  # chain-a
             --- PASS: TestCorpus/export/prices/import
             --- PASS: TestCorpus/export/prices/parse
             --- PASS: TestCorpus/export/prices/resolve
-            --- PASS: TestCorpus/export/prices/transform/louder
-                --- PASS: TestCorpus/export/prices/transform/louder/import
-                --- PASS: TestCorpus/export/prices/transform/louder/parse
-                --- PASS: TestCorpus/export/prices/transform/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
     --- PASS: TestCorpus/script
 PASS
 $ go test ./b  # chain-b
@@ -454,8 +454,8 @@ $ go test ./b  # chain-b
         --- PASS: TestCorpus/export/prices
             --- PASS: TestCorpus/export/prices/evaluate
             --- PASS: TestCorpus/export/prices/list
-            --- PASS: TestCorpus/export/prices/transform/louder
-                --- PASS: TestCorpus/export/prices/transform/louder/evaluate
-                --- PASS: TestCorpus/export/prices/transform/louder/list
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/list
     --- PASS: TestCorpus/script
 PASS

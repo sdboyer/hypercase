@@ -31,8 +31,8 @@ const (
 	deleted   = "deleted"   // a path of the base the variant removes
 )
 
-// The kinds of case: a base; a hand-written variant; a transform's
-// variant staged on what the transform makes, as an update stages it and
+// The kinds of case: a base; a hand-written variant; a perturbation's
+// variant staged on what the perturbation makes, as an update stages it and
 // as a normal run does when the archive holds none of its inputs; and one
 // staged on the inputs the archive commits, as a normal run does.
 const (
@@ -48,8 +48,8 @@ const (
 var ownSection = map[string]map[string]string{
 	kindBase:      {inherited: "in/"},
 	kindVariant:   {inherited: "in/", replaced: "variant/v/in/", same: "variant/v/in/", added: "variant/v/in/"},
-	kindMade:      {inherited: "in/", replaced: "transform/t/in/", same: "in/", added: "transform/t/in/"},
-	kindCommitted: {inherited: "in/", replaced: "transform/t/in/", same: "transform/t/in/", added: "transform/t/in/"},
+	kindMade:      {inherited: "in/", replaced: "perturbation/t/in/", same: "in/", added: "perturbation/t/in/"},
+	kindCommitted: {inherited: "in/", replaced: "perturbation/t/in/", same: "perturbation/t/in/", added: "perturbation/t/in/"},
 }
 
 // TestOrigins: the origin of the value a cell reads names, for each file
@@ -97,7 +97,7 @@ func TestOrigins(t *testing.T) {
 	base := map[string]string{"sheet/a": "1\n", "sheet/b": "2\n"}
 	cases := 0
 	for _, kind := range []string{kindBase, kindVariant, kindMade, kindCommitted} {
-		prefix := map[string]string{kindBase: "", kindVariant: "variant/v/", kindMade: "transform/t/", kindCommitted: "transform/t/"}[kind]
+		prefix := map[string]string{kindBase: "", kindVariant: "variant/v/", kindMade: "perturbation/t/", kindCommitted: "perturbation/t/"}[kind]
 		for _, status := range []string{inherited, replaced, same, added, deleted} {
 			if kind == kindBase && status != inherited {
 				continue
@@ -128,7 +128,7 @@ func TestOrigins(t *testing.T) {
 			}
 			for _, update := range []bool{false, true} {
 				if kind == kindCommitted && update {
-					continue // an update stages a transform's variant on what it makes
+					continue // an update stages a perturbation's variant on what it makes
 				}
 				for n := range 3 {
 					name := fmt.Sprintf("%s/%s/lifts%d/update%v", kind, status, n, update)
@@ -218,7 +218,7 @@ func stageOrigin(t *testing.T, name string, p *plan, products map[*lift]*corpusT
 		for path, data := range view {
 			made[path] = []byte(data)
 		}
-		from = madeOrigin(&plannedVariant{made: made, sections: b.VariantSections(archive.Transform, "t", made)}, prefix)
+		from = madeOrigin(&plannedVariant{made: made, sections: b.VariantSections(archive.Perturbation, "t", made)}, prefix)
 	case kindCommitted:
 		v, problems := b.InputView(committed)
 		if len(problems) > 0 {

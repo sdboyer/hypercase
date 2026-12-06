@@ -39,76 +39,76 @@ error.txt
   in/sheet/B1:1-1
 -- out/resolve/outcome --
 rejected S201
--- transform/looped/in/sheet/A1 --
+-- perturbation/looped/in/sheet/A1 --
 =A1
--- transform/looped/out/calc/error.txt --
+-- perturbation/looped/out/calc/error.txt --
 A1 -> A1: cycle
   sheet/A1:1: =A1
--- transform/looped/out/calc/inputs --
+-- perturbation/looped/out/calc/inputs --
 error.txt
-  transform/looped/in/sheet/A1:1-1
--- transform/looped/out/calc/outcome --
+  perturbation/looped/in/sheet/A1:1-1
+-- perturbation/looped/out/calc/outcome --
 rejected S201
--- transform/looped/out/evaluate/outcome --
+-- perturbation/looped/out/evaluate/outcome --
 stopped resolve
--- transform/looped/out/format/formulas.txt --
+-- perturbation/looped/out/format/formulas.txt --
 A1 =A1
 B1 =A1
--- transform/looped/out/format/inputs --
+-- perturbation/looped/out/format/inputs --
 formulas.txt
   in/sheet/B1
-  transform/looped/in/sheet/A1
--- transform/looped/out/format/outcome --
+  perturbation/looped/in/sheet/A1
+-- perturbation/looped/out/format/outcome --
 accepted
--- transform/looped/out/parse/inputs --
--- transform/looped/out/parse/outcome --
+-- perturbation/looped/out/parse/inputs --
+-- perturbation/looped/out/parse/outcome --
 accepted
--- transform/looped/out/resolve/error.txt --
+-- perturbation/looped/out/resolve/error.txt --
 A1 -> A1: cycle
   sheet/A1:1: =A1
--- transform/looped/out/resolve/inputs --
+-- perturbation/looped/out/resolve/inputs --
 error.txt
-  transform/looped/in/sheet/A1:1-1
--- transform/looped/out/resolve/outcome --
+  perturbation/looped/in/sheet/A1:1-1
+-- perturbation/looped/out/resolve/outcome --
 rejected S201
--- transform/renamed/in/sheet/A2 --
+-- perturbation/renamed/in/sheet/A2 --
 =B2
--- transform/renamed/in/sheet/B2 --
+-- perturbation/renamed/in/sheet/B2 --
 =A2
--- transform/renamed/delete --
+-- perturbation/renamed/delete --
 sheet/A1
 sheet/B1
--- transform/renamed/out/calc/error.txt --
+-- perturbation/renamed/out/calc/error.txt --
 A2 -> B2 -> A2: cycle
   sheet/A2:1: =B2
   sheet/B2:1: =A2
--- transform/renamed/out/calc/inputs --
+-- perturbation/renamed/out/calc/inputs --
 error.txt
-  transform/renamed/in/sheet/A2:1-1
-  transform/renamed/in/sheet/B2:1-1
--- transform/renamed/out/calc/outcome --
+  perturbation/renamed/in/sheet/A2:1-1
+  perturbation/renamed/in/sheet/B2:1-1
+-- perturbation/renamed/out/calc/outcome --
 rejected S201
--- transform/renamed/out/evaluate/outcome --
+-- perturbation/renamed/out/evaluate/outcome --
 stopped resolve
--- transform/renamed/out/format/formulas.txt --
+-- perturbation/renamed/out/format/formulas.txt --
 A2 =B2
 B2 =A2
--- transform/renamed/out/format/inputs --
+-- perturbation/renamed/out/format/inputs --
 formulas.txt
-  transform/renamed/in/sheet/A2
-  transform/renamed/in/sheet/B2
--- transform/renamed/out/format/outcome --
+  perturbation/renamed/in/sheet/A2
+  perturbation/renamed/in/sheet/B2
+-- perturbation/renamed/out/format/outcome --
 accepted
--- transform/renamed/out/parse/inputs --
--- transform/renamed/out/parse/outcome --
+-- perturbation/renamed/out/parse/inputs --
+-- perturbation/renamed/out/parse/outcome --
 accepted
--- transform/renamed/out/resolve/error.txt --
+-- perturbation/renamed/out/resolve/error.txt --
 A2 -> B2 -> A2: cycle
   sheet/A2:1: =B2
   sheet/B2:1: =A2
--- transform/renamed/out/resolve/inputs --
+-- perturbation/renamed/out/resolve/inputs --
 error.txt
-  transform/renamed/in/sheet/A2:1-1
-  transform/renamed/in/sheet/B2:1-1
--- transform/renamed/out/resolve/outcome --
+  perturbation/renamed/in/sheet/A2:1-1
+  perturbation/renamed/in/sheet/B2:1-1
+-- perturbation/renamed/out/resolve/outcome --
 rejected S201

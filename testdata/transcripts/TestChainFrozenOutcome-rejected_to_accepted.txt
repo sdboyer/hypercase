@@ -5,10 +5,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     export/empty: lifting stopped at import, on list's path, where the lift failed on the case, and testdata/export/empty.txtar, out/import/error.txt, records its error.
     export/empty: lifting stopped at import, on parse's path, where the lift failed on the case, and testdata/export/empty.txtar, out/import/error.txt, records its error.
     export/empty: lifting stopped at import, on resolve's path, where the lift failed on the case, and testdata/export/empty.txtar, out/import/error.txt, records its error.
-    export/empty/transform/louder: louder declines the base: the export makes no output of evaluate
+    export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/looped: lifting stopped at resolve, on evaluate's path, where the lift failed on the case, and testdata/export/looped.txtar, out/resolve/error.txt, records its error.
-    export/looped/transform/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
-    export/names/transform/louder: louder declines the base: the export makes no output of evaluate
+    export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
+    export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift failed on the case, and testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records its error.
     export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift failed on the case, and testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records its error.
     export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift failed on the case, and testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records its error.
@@ -51,21 +51,21 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
             --- SKIP: TestCorpus/export/empty/list
             --- SKIP: TestCorpus/export/empty/parse
             --- SKIP: TestCorpus/export/empty/resolve
-            --- SKIP: TestCorpus/export/empty/transform/louder
+            --- SKIP: TestCorpus/export/empty/perturbation/louder
         --- PASS: TestCorpus/export/looped
             --- SKIP: TestCorpus/export/looped/evaluate
             --- PASS: TestCorpus/export/looped/import
             --- PASS: TestCorpus/export/looped/list
             --- PASS: TestCorpus/export/looped/parse
             --- PASS: TestCorpus/export/looped/resolve
-            --- SKIP: TestCorpus/export/looped/transform/louder
+            --- SKIP: TestCorpus/export/looped/perturbation/louder
         --- PASS: TestCorpus/export/names
             --- PASS: TestCorpus/export/names/evaluate
             --- PASS: TestCorpus/export/names/import
             --- PASS: TestCorpus/export/names/list
             --- PASS: TestCorpus/export/names/parse
             --- PASS: TestCorpus/export/names/resolve
-            --- SKIP: TestCorpus/export/names/transform/louder
+            --- SKIP: TestCorpus/export/names/perturbation/louder
         --- PASS: TestCorpus/export/prices
             --- PASS: TestCorpus/export/prices/evaluate
             --- PASS: TestCorpus/export/prices/import
@@ -84,12 +84,12 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
                 --- PASS: TestCorpus/export/prices/variant/doubled/list
                 --- PASS: TestCorpus/export/prices/variant/doubled/parse
                 --- PASS: TestCorpus/export/prices/variant/doubled/resolve
-            --- PASS: TestCorpus/export/prices/transform/louder
-                --- PASS: TestCorpus/export/prices/transform/louder/evaluate
-                --- PASS: TestCorpus/export/prices/transform/louder/import
-                --- PASS: TestCorpus/export/prices/transform/louder/list
-                --- PASS: TestCorpus/export/prices/transform/louder/parse
-                --- PASS: TestCorpus/export/prices/transform/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/list
+                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/evaluate
@@ -103,10 +103,10 @@ $ go test  # chain
     export/empty: lifting stopped at import, on list's path, where testdata/export/empty.txtar, out/import/outcome, records the lift's outcome as "rejected".
     export/empty: lifting stopped at import, on parse's path, where testdata/export/empty.txtar, out/import/outcome, records the lift's outcome as "rejected".
     export/empty: lifting stopped at import, on resolve's path, where testdata/export/empty.txtar, out/import/outcome, records the lift's outcome as "rejected".
-    export/empty/transform/louder: louder declines the base: the export makes no output of evaluate
+    export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/looped: lifting stopped at resolve, on evaluate's path, where the lift failed on the case, and testdata/export/looped.txtar, out/resolve/error.txt, records its error.
-    export/looped/transform/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
-    export/names/transform/louder: louder declines the base: the export makes no output of evaluate
+    export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
+    export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/outcome, records the lift's outcome as "rejected".
     export/prices/variant/unclosed: lifting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/outcome, records the lift's outcome as "rejected".
     export/prices/variant/unclosed: lifting stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/outcome, records the lift's outcome as "rejected".
@@ -149,21 +149,21 @@ $ go test  # chain
             --- SKIP: TestCorpus/export/empty/list
             --- SKIP: TestCorpus/export/empty/parse
             --- SKIP: TestCorpus/export/empty/resolve
-            --- SKIP: TestCorpus/export/empty/transform/louder
+            --- SKIP: TestCorpus/export/empty/perturbation/louder
         --- PASS: TestCorpus/export/looped
             --- SKIP: TestCorpus/export/looped/evaluate
             --- PASS: TestCorpus/export/looped/import
             --- PASS: TestCorpus/export/looped/list
             --- PASS: TestCorpus/export/looped/parse
             --- PASS: TestCorpus/export/looped/resolve
-            --- SKIP: TestCorpus/export/looped/transform/louder
+            --- SKIP: TestCorpus/export/looped/perturbation/louder
         --- PASS: TestCorpus/export/names
             --- PASS: TestCorpus/export/names/evaluate
             --- PASS: TestCorpus/export/names/import
             --- PASS: TestCorpus/export/names/list
             --- PASS: TestCorpus/export/names/parse
             --- PASS: TestCorpus/export/names/resolve
-            --- SKIP: TestCorpus/export/names/transform/louder
+            --- SKIP: TestCorpus/export/names/perturbation/louder
         --- PASS: TestCorpus/export/prices
             --- PASS: TestCorpus/export/prices/evaluate
             --- PASS: TestCorpus/export/prices/import
@@ -182,12 +182,12 @@ $ go test  # chain
                 --- PASS: TestCorpus/export/prices/variant/doubled/list
                 --- PASS: TestCorpus/export/prices/variant/doubled/parse
                 --- PASS: TestCorpus/export/prices/variant/doubled/resolve
-            --- PASS: TestCorpus/export/prices/transform/louder
-                --- PASS: TestCorpus/export/prices/transform/louder/evaluate
-                --- PASS: TestCorpus/export/prices/transform/louder/import
-                --- PASS: TestCorpus/export/prices/transform/louder/list
-                --- PASS: TestCorpus/export/prices/transform/louder/parse
-                --- PASS: TestCorpus/export/prices/transform/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/list
+                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/evaluate
@@ -213,10 +213,10 @@ $ go test  # chain
     export/empty: lifting stopped at import, on list's path, where testdata/export/empty.txtar, out/import/outcome, records the lift's outcome as "rejected".
     export/empty: lifting stopped at import, on parse's path, where testdata/export/empty.txtar, out/import/outcome, records the lift's outcome as "rejected".
     export/empty: lifting stopped at import, on resolve's path, where testdata/export/empty.txtar, out/import/outcome, records the lift's outcome as "rejected".
-    export/empty/transform/louder: louder declines the base: the export makes no output of evaluate
+    export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/looped: lifting stopped at resolve, on evaluate's path, where the lift failed on the case, and testdata/export/looped.txtar, out/resolve/error.txt, records its error.
-    export/looped/transform/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
-    export/names/transform/louder: louder declines the base: the export makes no output of evaluate
+    export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
+    export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/outcome, records the lift's outcome as "rejected".
     export/prices/variant/unclosed: lifting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/outcome, records the lift's outcome as "rejected".
     export/prices/variant/unclosed: lifting stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/outcome, records the lift's outcome as "rejected".
@@ -259,21 +259,21 @@ $ go test  # chain
             --- SKIP: TestCorpus/export/empty/list
             --- SKIP: TestCorpus/export/empty/parse
             --- SKIP: TestCorpus/export/empty/resolve
-            --- SKIP: TestCorpus/export/empty/transform/louder
+            --- SKIP: TestCorpus/export/empty/perturbation/louder
         --- PASS: TestCorpus/export/looped
             --- SKIP: TestCorpus/export/looped/evaluate
             --- PASS: TestCorpus/export/looped/import
             --- PASS: TestCorpus/export/looped/list
             --- PASS: TestCorpus/export/looped/parse
             --- PASS: TestCorpus/export/looped/resolve
-            --- SKIP: TestCorpus/export/looped/transform/louder
+            --- SKIP: TestCorpus/export/looped/perturbation/louder
         --- PASS: TestCorpus/export/names
             --- PASS: TestCorpus/export/names/evaluate
             --- PASS: TestCorpus/export/names/import
             --- PASS: TestCorpus/export/names/list
             --- PASS: TestCorpus/export/names/parse
             --- PASS: TestCorpus/export/names/resolve
-            --- SKIP: TestCorpus/export/names/transform/louder
+            --- SKIP: TestCorpus/export/names/perturbation/louder
         --- PASS: TestCorpus/export/prices
             --- PASS: TestCorpus/export/prices/evaluate
             --- PASS: TestCorpus/export/prices/import
@@ -292,12 +292,12 @@ $ go test  # chain
                 --- PASS: TestCorpus/export/prices/variant/doubled/list
                 --- PASS: TestCorpus/export/prices/variant/doubled/parse
                 --- PASS: TestCorpus/export/prices/variant/doubled/resolve
-            --- PASS: TestCorpus/export/prices/transform/louder
-                --- PASS: TestCorpus/export/prices/transform/louder/evaluate
-                --- PASS: TestCorpus/export/prices/transform/louder/import
-                --- PASS: TestCorpus/export/prices/transform/louder/list
-                --- PASS: TestCorpus/export/prices/transform/louder/parse
-                --- PASS: TestCorpus/export/prices/transform/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/list
+                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/evaluate
@@ -320,10 +320,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
         out/import/error.txt is no longer produced
         The cells past import fail in normal runs until the frozen cell is resolved: an update writes them from what import makes now, and leaves the cell's committed outcome and product in place, which a normal run reads.
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the cell's files and its product, under out/import/ and via/import/.
-    export/empty/transform/louder: louder declines the base: the export makes no output of evaluate
+    export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/looped: lifting stopped at resolve, on evaluate's path, where the lift failed on the case, and testdata/export/looped.txtar, out/resolve/error.txt, records its error.
-    export/looped/transform/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
-    export/names/transform/louder: louder declines the base: the export makes no output of evaluate
+    export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
+    export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift failed on the case, and testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records its error.
     export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift failed on the case, and testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records its error.
     export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift failed on the case, and testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records its error.
@@ -370,21 +370,21 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
             --- PASS: TestCorpus/export/empty/list
             --- PASS: TestCorpus/export/empty/parse
             --- PASS: TestCorpus/export/empty/resolve
-            --- SKIP: TestCorpus/export/empty/transform/louder
+            --- SKIP: TestCorpus/export/empty/perturbation/louder
         --- PASS: TestCorpus/export/looped
             --- SKIP: TestCorpus/export/looped/evaluate
             --- PASS: TestCorpus/export/looped/import
             --- PASS: TestCorpus/export/looped/list
             --- PASS: TestCorpus/export/looped/parse
             --- PASS: TestCorpus/export/looped/resolve
-            --- SKIP: TestCorpus/export/looped/transform/louder
+            --- SKIP: TestCorpus/export/looped/perturbation/louder
         --- PASS: TestCorpus/export/names
             --- PASS: TestCorpus/export/names/evaluate
             --- PASS: TestCorpus/export/names/import
             --- PASS: TestCorpus/export/names/list
             --- PASS: TestCorpus/export/names/parse
             --- PASS: TestCorpus/export/names/resolve
-            --- SKIP: TestCorpus/export/names/transform/louder
+            --- SKIP: TestCorpus/export/names/perturbation/louder
         --- PASS: TestCorpus/export/prices
             --- PASS: TestCorpus/export/prices/evaluate
             --- PASS: TestCorpus/export/prices/import
@@ -403,12 +403,12 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
                 --- PASS: TestCorpus/export/prices/variant/doubled/list
                 --- PASS: TestCorpus/export/prices/variant/doubled/parse
                 --- PASS: TestCorpus/export/prices/variant/doubled/resolve
-            --- PASS: TestCorpus/export/prices/transform/louder
-                --- PASS: TestCorpus/export/prices/transform/louder/evaluate
-                --- PASS: TestCorpus/export/prices/transform/louder/import
-                --- PASS: TestCorpus/export/prices/transform/louder/list
-                --- PASS: TestCorpus/export/prices/transform/louder/parse
-                --- PASS: TestCorpus/export/prices/transform/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/list
+                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/evaluate
@@ -464,10 +464,10 @@ $ go test  # chain
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the cell, if anything, is its run's.
         out/resolve/inputs is recorded, and lifting stopped at import, on resolve's path, where the lift has the committed outcome "rejected", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose outcome and product a normal run reads from the archive. Delete nothing by hand before it has run.
-    export/empty/transform/louder: louder declines the base: the export makes no output of evaluate
+    export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/looped: lifting stopped at resolve, on evaluate's path, where the lift failed on the case, and testdata/export/looped.txtar, out/resolve/error.txt, records its error.
-    export/looped/transform/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
-    export/names/transform/louder: louder declines the base: the export makes no output of evaluate
+    export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
+    export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/outcome, records the lift's outcome as "rejected".
     export/prices/variant/unclosed: lifting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/outcome, records the lift's outcome as "rejected".
     export/prices/variant/unclosed: lifting stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/outcome, records the lift's outcome as "rejected".
@@ -513,21 +513,21 @@ $ go test  # chain
             --- FAIL: TestCorpus/export/empty/list
             --- FAIL: TestCorpus/export/empty/parse
             --- FAIL: TestCorpus/export/empty/resolve
-            --- SKIP: TestCorpus/export/empty/transform/louder
+            --- SKIP: TestCorpus/export/empty/perturbation/louder
         --- PASS: TestCorpus/export/looped
             --- SKIP: TestCorpus/export/looped/evaluate
             --- PASS: TestCorpus/export/looped/import
             --- PASS: TestCorpus/export/looped/list
             --- PASS: TestCorpus/export/looped/parse
             --- PASS: TestCorpus/export/looped/resolve
-            --- SKIP: TestCorpus/export/looped/transform/louder
+            --- SKIP: TestCorpus/export/looped/perturbation/louder
         --- PASS: TestCorpus/export/names
             --- PASS: TestCorpus/export/names/evaluate
             --- PASS: TestCorpus/export/names/import
             --- PASS: TestCorpus/export/names/list
             --- PASS: TestCorpus/export/names/parse
             --- PASS: TestCorpus/export/names/resolve
-            --- SKIP: TestCorpus/export/names/transform/louder
+            --- SKIP: TestCorpus/export/names/perturbation/louder
         --- PASS: TestCorpus/export/prices
             --- PASS: TestCorpus/export/prices/evaluate
             --- PASS: TestCorpus/export/prices/import
@@ -546,12 +546,12 @@ $ go test  # chain
                 --- PASS: TestCorpus/export/prices/variant/doubled/list
                 --- PASS: TestCorpus/export/prices/variant/doubled/parse
                 --- PASS: TestCorpus/export/prices/variant/doubled/resolve
-            --- PASS: TestCorpus/export/prices/transform/louder
-                --- PASS: TestCorpus/export/prices/transform/louder/evaluate
-                --- PASS: TestCorpus/export/prices/transform/louder/import
-                --- PASS: TestCorpus/export/prices/transform/louder/list
-                --- PASS: TestCorpus/export/prices/transform/louder/parse
-                --- PASS: TestCorpus/export/prices/transform/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/list
+                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/evaluate

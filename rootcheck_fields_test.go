@@ -71,8 +71,8 @@ func TestLiftFields(t *testing.T) {
 // field set holds a leaf, which moves it.
 func TestTypeEntry(t *testing.T) {
 	// The entries are grouped by directory, and a package owns each
-	// transform or doesn't.
-	exempt := []string{"dir", "transforms[].owned"}
+	// perturbation or doesn't.
+	exempt := []string{"dir", "perturbations[].owned"}
 	var paths []string
 	typ := reflect.TypeFor[registry.Type]()
 	ls := leaves(t, typ)

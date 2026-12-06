@@ -19,7 +19,7 @@ import (
 // doesn't own every bytes lift on the cell's path. A note's default is all
 // a message site gives of its closing, and report, which takes the notes
 // and the staging, is the one way a cell's notes fail its test. The notes
-// of a transform's variant that are about no one cell close on their
+// of a perturbation's variant that are about no one cell close on their
 // defaults, and fail the variant's test through report too.
 
 // A noteKind is what a note is about, which decides what its closing says
@@ -52,10 +52,10 @@ const (
 	// aboutFrozen is a frozen cell whose run differs from its committed
 	// files, or that lacks an outcome.
 	aboutFrozen
-	// aboutInputs is the committed inputs of a transform's variant, which
-	// differ from what the transform makes, are invalid or missing, or are
-	// written where the transform declines the base; or its declined
-	// section, which is missing or differs where the transform declines
+	// aboutInputs is the committed inputs of a perturbation's variant, which
+	// differ from what the perturbation makes, are invalid or missing, or are
+	// written where the perturbation declines the base; or its declined
+	// section, which is missing or differs where the perturbation declines
 	// the base, or is written where it makes the variant. Such a note is
 	// about no one cell.
 	aboutInputs
@@ -110,7 +110,7 @@ type claims struct {
 	// Another records that the update runs the cell on another value than
 	// this run, which ran it.
 	Another bool `json:"another,omitempty"`
-	// Variant names the transform on whose output the update stages the
+	// Variant names the perturbation on whose output the update stages the
 	// case, a variant of it, where this run reads its committed inputs.
 	Variant string `json:"variant,omitempty"`
 	// Reruns names the bytes lift the update reruns, whose outcome and
@@ -162,7 +162,7 @@ type claims struct {
 	OnlyAdds []string `json:"onlyAdds,omitempty"`
 	Leaves   string   `json:"leaves,omitempty"`
 	Removes  string   `json:"removes,omitempty"`
-	// RemovesInputs names the transform whose variant's inputs the update
+	// RemovesInputs names the perturbation whose variant's inputs the update
 	// removes, and WritesInputs one whose variant's inputs, which the
 	// archive lacks, the update writes. RewritesInputs names one this
 	// package owns, whose variant's inputs its update rewrites, and
@@ -176,7 +176,7 @@ type claims struct {
 
 // A staging is what a normal run tells of what the package's update does
 // with one cell, which the cell's closings say. The update may stage the
-// case otherwise than this run: on what a transform makes, where this run
+// case otherwise than this run: on what a perturbation makes, where this run
 // reads a variant's committed inputs, and rerunning each bytes lift on the
 // cell's path, where this run reads what the archive commits for it. It is
 // told once, when a closing first needs it, since telling may run lifts
@@ -196,7 +196,7 @@ type staging struct {
 	// outcome is the cell's outcome in this run, as its file holds it, or
 	// nil where it has none.
 	outcome []byte
-	// declined records the staging of a variant its transform declines,
+	// declined records the staging of a variant its perturbation declines,
 	// which the update declines too.
 	declined bool
 
@@ -222,14 +222,14 @@ func (r *runner) staging(c *aCase, col *column, this updateFate, ran, frozen boo
 	return &staging{r: r, c: c, col: col, this: this, ran: ran, frozen: frozen, outcome: outcome}
 }
 
-// variantStaging is the staging of the notes of a transform's variant
+// variantStaging is the staging of the notes of a perturbation's variant
 // that are about no one cell, which close on their defaults.
 func (r *runner) variantStaging(c *aCase) *staging {
 	return &staging{r: r, c: c, told: true}
 }
 
-// declinedStaging is the staging of the notes of a transform's variant
-// that the transform declines: the update stages the variant from the same
+// declinedStaging is the staging of the notes of a perturbation's variant
+// that the perturbation declines: the update stages the variant from the same
 // base, and declines it too.
 func (r *runner) declinedStaging(c *aCase) *staging {
 	return &staging{r: r, c: c, told: true, declined: true}
@@ -258,7 +258,7 @@ func (st *staging) tell() {
 	st.f = s.updateFate(st.col)
 	// A cell this run ran meets another value in the update when the last
 	// bytes lift on its path makes another product, or, with none, when
-	// the update stages the variant on what the transform makes.
+	// the update stages the variant on what the perturbation makes.
 	if st.f.same(st.this) && !(st.ran && st.this.runs() && s.restages(st.col)) {
 		return
 	}
@@ -502,7 +502,7 @@ func (st *staging) text(n note, c closing) string {
 		says = append(says, said{fmt.Sprintf("The module's update, %s, rewrites them, in the package that owns %s.", u, cl.RewritesInputs), fmt.Sprintf("the module's update, %s, rewrites them, in the package that owns %s.", u, cl.RewritesInputs)})
 	}
 	if cl.OwnerRewritesInputs != "" {
-		// This package can't know some package owns the transform.
+		// This package can't know some package owns the perturbation.
 		tr := cl.OwnerRewritesInputs
 		says = append(says, said{fmt.Sprintf("The module's update, %s, rewrites them, in the package that owns %s. If no package owns %s, no update rewrites the inputs.", u, tr, tr), fmt.Sprintf("the module's update, %s, rewrites them, in the package that owns %s. If no package owns %s, no update rewrites the inputs.", u, tr, tr)})
 	}

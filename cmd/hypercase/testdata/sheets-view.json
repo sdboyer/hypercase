@@ -4,7 +4,7 @@
     "commit": ""
   },
   "root": "step11",
-  "format": 10,
+  "format": 11,
   "outcomes": true,
   "paths": true,
   "ranges": true,
@@ -13,7 +13,7 @@
     {
       "dir": "step11",
       "registry": "step11/testdata/hypercase.json",
-      "format": 10,
+      "format": 11,
       "rootPackage": true,
       "codes": true,
       "positions": true,
@@ -40,7 +40,7 @@
     {
       "dir": "step11/cli",
       "registry": "step11/cli/testdata/hypercase.json",
-      "format": 10,
+      "format": 11,
       "rootPackage": false,
       "codes": true,
       "positions": true,
@@ -49,7 +49,7 @@
     {
       "dir": "step11/format",
       "registry": "step11/format/testdata/hypercase.json",
-      "format": 10,
+      "format": 11,
       "rootPackage": false,
       "codes": true,
       "positions": true,
@@ -779,7 +779,7 @@
           "text": "A CSV export: one file, in/csv/<name>.csv, with a name holding a character that is neither white space nor a format character; one row of the sheet per record, where a quoted field may hold a newline."
         }
       ],
-      "transforms": [],
+      "perturbations": [],
       "columns": [
         "import",
         "parse",
@@ -1734,7 +1734,7 @@
           "text": "A spreadsheet: one file per cell under in/sheet/, holding a number or a formula."
         }
       ],
-      "transforms": [
+      "perturbations": [
         {
           "name": "looped",
           "description": [
@@ -2183,10 +2183,10 @@
           ]
         },
         {
-          "case": "sheet/divide/transform/looped",
+          "case": "sheet/divide/perturbation/looped",
           "archive": "step11/testdata/sheet/divide.txtar",
-          "prefix": "transform/looped/",
-          "kind": "transform",
+          "prefix": "perturbation/looped/",
+          "kind": "perturbation",
           "name": "looped",
           "description": null,
           "properties": [
@@ -2236,7 +2236,7 @@
                   "all": false,
                   "ranges": [
                     {
-                      "section": "transform/looped/in/sheet/A1",
+                      "section": "perturbation/looped/in/sheet/A1",
                       "start": 1,
                       "end": 1
                     }
@@ -2269,7 +2269,7 @@
                   "all": false,
                   "ranges": [
                     {
-                      "section": "transform/looped/in/sheet/A1",
+                      "section": "perturbation/looped/in/sheet/A1",
                       "start": 1,
                       "end": 1
                     }
@@ -2298,7 +2298,7 @@
                   "all": false,
                   "ranges": [
                     {
-                      "section": "transform/looped/in/sheet/A1",
+                      "section": "perturbation/looped/in/sheet/A1",
                       "start": 0,
                       "end": 0
                     }
@@ -2324,10 +2324,10 @@
           ]
         },
         {
-          "case": "sheet/divide/transform/renamed",
+          "case": "sheet/divide/perturbation/renamed",
           "archive": "step11/testdata/sheet/divide.txtar",
-          "prefix": "transform/renamed/",
-          "kind": "transform",
+          "prefix": "perturbation/renamed/",
+          "kind": "perturbation",
           "name": "renamed",
           "description": null,
           "properties": [],
@@ -2412,7 +2412,7 @@
                   "all": false,
                   "ranges": [
                     {
-                      "section": "transform/renamed/in/sheet/A2",
+                      "section": "perturbation/renamed/in/sheet/A2",
                       "start": 0,
                       "end": 0
                     }
@@ -2441,17 +2441,17 @@
                   "all": false,
                   "ranges": [
                     {
-                      "section": "transform/renamed/in/sheet/A2",
+                      "section": "perturbation/renamed/in/sheet/A2",
                       "start": 0,
                       "end": 0
                     },
                     {
-                      "section": "transform/renamed/in/sheet/B2",
+                      "section": "perturbation/renamed/in/sheet/B2",
                       "start": 0,
                       "end": 0
                     },
                     {
-                      "section": "transform/renamed/in/sheet/C2",
+                      "section": "perturbation/renamed/in/sheet/C2",
                       "start": 0,
                       "end": 0
                     }
@@ -2906,10 +2906,10 @@
           ]
         },
         {
-          "case": "sheet/loop/transform/looped",
+          "case": "sheet/loop/perturbation/looped",
           "archive": "step11/testdata/sheet/loop.txtar",
-          "prefix": "transform/looped/",
-          "kind": "transform",
+          "prefix": "perturbation/looped/",
+          "kind": "perturbation",
           "name": "looped",
           "description": null,
           "properties": [
@@ -2959,7 +2959,7 @@
                   "all": false,
                   "ranges": [
                     {
-                      "section": "transform/looped/in/sheet/A1",
+                      "section": "perturbation/looped/in/sheet/A1",
                       "start": 1,
                       "end": 1
                     }
@@ -2992,7 +2992,7 @@
                   "all": false,
                   "ranges": [
                     {
-                      "section": "transform/looped/in/sheet/A1",
+                      "section": "perturbation/looped/in/sheet/A1",
                       "start": 1,
                       "end": 1
                     }
@@ -3026,7 +3026,7 @@
                       "end": 0
                     },
                     {
-                      "section": "transform/looped/in/sheet/A1",
+                      "section": "perturbation/looped/in/sheet/A1",
                       "start": 0,
                       "end": 0
                     }
@@ -3052,10 +3052,10 @@
           ]
         },
         {
-          "case": "sheet/loop/transform/renamed",
+          "case": "sheet/loop/perturbation/renamed",
           "archive": "step11/testdata/sheet/loop.txtar",
-          "prefix": "transform/renamed/",
-          "kind": "transform",
+          "prefix": "perturbation/renamed/",
+          "kind": "perturbation",
           "name": "renamed",
           "description": null,
           "properties": [
@@ -3105,12 +3105,12 @@
                   "all": false,
                   "ranges": [
                     {
-                      "section": "transform/renamed/in/sheet/A2",
+                      "section": "perturbation/renamed/in/sheet/A2",
                       "start": 1,
                       "end": 1
                     },
                     {
-                      "section": "transform/renamed/in/sheet/B2",
+                      "section": "perturbation/renamed/in/sheet/B2",
                       "start": 1,
                       "end": 1
                     }
@@ -3143,12 +3143,12 @@
                   "all": false,
                   "ranges": [
                     {
-                      "section": "transform/renamed/in/sheet/A2",
+                      "section": "perturbation/renamed/in/sheet/A2",
                       "start": 1,
                       "end": 1
                     },
                     {
-                      "section": "transform/renamed/in/sheet/B2",
+                      "section": "perturbation/renamed/in/sheet/B2",
                       "start": 1,
                       "end": 1
                     }
@@ -3177,12 +3177,12 @@
                   "all": false,
                   "ranges": [
                     {
-                      "section": "transform/renamed/in/sheet/A2",
+                      "section": "perturbation/renamed/in/sheet/A2",
                       "start": 0,
                       "end": 0
                     },
                     {
-                      "section": "transform/renamed/in/sheet/B2",
+                      "section": "perturbation/renamed/in/sheet/B2",
                       "start": 0,
                       "end": 0
                     }
@@ -3351,10 +3351,10 @@
           ]
         },
         {
-          "case": "sheet/missing/transform/renamed",
+          "case": "sheet/missing/perturbation/renamed",
           "archive": "step11/testdata/sheet/missing.txtar",
-          "prefix": "transform/renamed/",
-          "kind": "transform",
+          "prefix": "perturbation/renamed/",
+          "kind": "perturbation",
           "name": "renamed",
           "description": null,
           "properties": [
@@ -3404,7 +3404,7 @@
                   "all": false,
                   "ranges": [
                     {
-                      "section": "transform/renamed/in/sheet/A2",
+                      "section": "perturbation/renamed/in/sheet/A2",
                       "start": 1,
                       "end": 1
                     }
@@ -3437,7 +3437,7 @@
                   "all": false,
                   "ranges": [
                     {
-                      "section": "transform/renamed/in/sheet/A2",
+                      "section": "perturbation/renamed/in/sheet/A2",
                       "start": 1,
                       "end": 1
                     }
@@ -3466,7 +3466,7 @@
                   "all": false,
                   "ranges": [
                     {
-                      "section": "transform/renamed/in/sheet/A2",
+                      "section": "perturbation/renamed/in/sheet/A2",
                       "start": 0,
                       "end": 0
                     }
@@ -3635,10 +3635,10 @@
           ]
         },
         {
-          "case": "sheet/negative/transform/looped",
+          "case": "sheet/negative/perturbation/looped",
           "archive": "step11/testdata/sheet/negative.txtar",
-          "prefix": "transform/looped/",
-          "kind": "transform",
+          "prefix": "perturbation/looped/",
+          "kind": "perturbation",
           "name": "looped",
           "description": null,
           "properties": [
@@ -3688,7 +3688,7 @@
                   "all": false,
                   "ranges": [
                     {
-                      "section": "transform/looped/in/sheet/A1",
+                      "section": "perturbation/looped/in/sheet/A1",
                       "start": 1,
                       "end": 1
                     }
@@ -3721,7 +3721,7 @@
                   "all": false,
                   "ranges": [
                     {
-                      "section": "transform/looped/in/sheet/A1",
+                      "section": "perturbation/looped/in/sheet/A1",
                       "start": 1,
                       "end": 1
                     }
@@ -3750,7 +3750,7 @@
                   "all": false,
                   "ranges": [
                     {
-                      "section": "transform/looped/in/sheet/A1",
+                      "section": "perturbation/looped/in/sheet/A1",
                       "start": 0,
                       "end": 0
                     }
@@ -3776,10 +3776,10 @@
           ]
         },
         {
-          "case": "sheet/negative/transform/renamed",
+          "case": "sheet/negative/perturbation/renamed",
           "archive": "step11/testdata/sheet/negative.txtar",
-          "prefix": "transform/renamed/",
-          "kind": "transform",
+          "prefix": "perturbation/renamed/",
+          "kind": "perturbation",
           "name": "renamed",
           "description": null,
           "properties": [],
@@ -3818,7 +3818,7 @@
                   "all": false,
                   "ranges": [
                     {
-                      "section": "transform/renamed/in/sheet/A2",
+                      "section": "perturbation/renamed/in/sheet/A2",
                       "start": 1,
                       "end": 1
                     }
@@ -3875,7 +3875,7 @@
                   "all": false,
                   "ranges": [
                     {
-                      "section": "transform/renamed/in/sheet/A2",
+                      "section": "perturbation/renamed/in/sheet/A2",
                       "start": 1,
                       "end": 1
                     }
@@ -4309,10 +4309,10 @@
           ]
         },
         {
-          "case": "sheet/prices/transform/looped",
+          "case": "sheet/prices/perturbation/looped",
           "archive": "step11/testdata/sheet/prices.txtar",
-          "prefix": "transform/looped/",
-          "kind": "transform",
+          "prefix": "perturbation/looped/",
+          "kind": "perturbation",
           "name": "looped",
           "description": null,
           "properties": [
@@ -4362,7 +4362,7 @@
                   "all": false,
                   "ranges": [
                     {
-                      "section": "transform/looped/in/sheet/A1",
+                      "section": "perturbation/looped/in/sheet/A1",
                       "start": 1,
                       "end": 1
                     }
@@ -4395,7 +4395,7 @@
                   "all": false,
                   "ranges": [
                     {
-                      "section": "transform/looped/in/sheet/A1",
+                      "section": "perturbation/looped/in/sheet/A1",
                       "start": 1,
                       "end": 1
                     }
@@ -4429,7 +4429,7 @@
                       "end": 0
                     },
                     {
-                      "section": "transform/looped/in/sheet/A1",
+                      "section": "perturbation/looped/in/sheet/A1",
                       "start": 0,
                       "end": 0
                     }
@@ -4455,10 +4455,10 @@
           ]
         },
         {
-          "case": "sheet/prices/transform/renamed",
+          "case": "sheet/prices/perturbation/renamed",
           "archive": "step11/testdata/sheet/prices.txtar",
-          "prefix": "transform/renamed/",
-          "kind": "transform",
+          "prefix": "perturbation/renamed/",
+          "kind": "perturbation",
           "name": "renamed",
           "description": null,
           "properties": [],
@@ -4537,7 +4537,7 @@
                   "all": false,
                   "ranges": [
                     {
-                      "section": "transform/renamed/in/sheet/C2",
+                      "section": "perturbation/renamed/in/sheet/C2",
                       "start": 0,
                       "end": 0
                     }
@@ -4566,17 +4566,17 @@
                   "all": false,
                   "ranges": [
                     {
-                      "section": "transform/renamed/in/sheet/A2",
+                      "section": "perturbation/renamed/in/sheet/A2",
                       "start": 0,
                       "end": 0
                     },
                     {
-                      "section": "transform/renamed/in/sheet/B2",
+                      "section": "perturbation/renamed/in/sheet/B2",
                       "start": 0,
                       "end": 0
                     },
                     {
-                      "section": "transform/renamed/in/sheet/C2",
+                      "section": "perturbation/renamed/in/sheet/C2",
                       "start": 0,
                       "end": 0
                     }
@@ -5149,10 +5149,10 @@
           ]
         },
         {
-          "case": "sheet/twice/transform/looped",
+          "case": "sheet/twice/perturbation/looped",
           "archive": "step11/testdata/sheet/twice.txtar",
-          "prefix": "transform/looped/",
-          "kind": "transform",
+          "prefix": "perturbation/looped/",
+          "kind": "perturbation",
           "name": "looped",
           "description": null,
           "properties": [
@@ -5202,7 +5202,7 @@
                   "all": false,
                   "ranges": [
                     {
-                      "section": "transform/looped/in/sheet/A1",
+                      "section": "perturbation/looped/in/sheet/A1",
                       "start": 1,
                       "end": 1
                     }
@@ -5235,7 +5235,7 @@
                   "all": false,
                   "ranges": [
                     {
-                      "section": "transform/looped/in/sheet/A1",
+                      "section": "perturbation/looped/in/sheet/A1",
                       "start": 1,
                       "end": 1
                     }
@@ -5264,7 +5264,7 @@
                   "all": false,
                   "ranges": [
                     {
-                      "section": "transform/looped/in/sheet/A1",
+                      "section": "perturbation/looped/in/sheet/A1",
                       "start": 0,
                       "end": 0
                     }
@@ -5290,10 +5290,10 @@
           ]
         },
         {
-          "case": "sheet/twice/transform/renamed",
+          "case": "sheet/twice/perturbation/renamed",
           "archive": "step11/testdata/sheet/twice.txtar",
-          "prefix": "transform/renamed/",
-          "kind": "transform",
+          "prefix": "perturbation/renamed/",
+          "kind": "perturbation",
           "name": "renamed",
           "description": null,
           "properties": [],
@@ -5372,7 +5372,7 @@
                   "all": false,
                   "ranges": [
                     {
-                      "section": "transform/renamed/in/sheet/A2",
+                      "section": "perturbation/renamed/in/sheet/A2",
                       "start": 0,
                       "end": 0
                     }
@@ -5401,12 +5401,12 @@
                   "all": false,
                   "ranges": [
                     {
-                      "section": "transform/renamed/in/sheet/A2",
+                      "section": "perturbation/renamed/in/sheet/A2",
                       "start": 0,
                       "end": 0
                     },
                     {
-                      "section": "transform/renamed/in/sheet/B2",
+                      "section": "perturbation/renamed/in/sheet/B2",
                       "start": 0,
                       "end": 0
                     }
@@ -5844,11 +5844,11 @@
           "data": "stopped parse\n"
         },
         {
-          "name": "transform/looped/declined",
+          "name": "perturbation/looped/declined",
           "data": "the base states malformed, which looped neither gives nor keeps\n"
         },
         {
-          "name": "transform/renamed/declined",
+          "name": "perturbation/renamed/declined",
           "data": "the base states malformed, which renamed neither gives nor keeps\n"
         }
       ]
@@ -5911,11 +5911,11 @@
           "data": "stopped parse\n"
         },
         {
-          "name": "transform/looped/declined",
+          "name": "perturbation/looped/declined",
           "data": "the base states malformed, which looped neither gives nor keeps\n"
         },
         {
-          "name": "transform/renamed/declined",
+          "name": "perturbation/renamed/declined",
           "data": "the base states malformed, which renamed neither gives nor keeps\n"
         }
       ]
@@ -5994,127 +5994,127 @@
           "data": "accepted\n"
         },
         {
-          "name": "transform/looped/in/sheet/A1",
+          "name": "perturbation/looped/in/sheet/A1",
           "data": "=A1\n"
         },
         {
-          "name": "transform/looped/out/calc/error.txt",
+          "name": "perturbation/looped/out/calc/error.txt",
           "data": "A1 -> A1: cycle\n  sheet/A1:1: =A1\n"
         },
         {
-          "name": "transform/looped/out/calc/inputs",
-          "data": "error.txt\n  transform/looped/in/sheet/A1:1-1\n"
+          "name": "perturbation/looped/out/calc/inputs",
+          "data": "error.txt\n  perturbation/looped/in/sheet/A1:1-1\n"
         },
         {
-          "name": "transform/looped/out/calc/outcome",
+          "name": "perturbation/looped/out/calc/outcome",
           "data": "rejected S201\n"
         },
         {
-          "name": "transform/looped/out/evaluate/outcome",
+          "name": "perturbation/looped/out/evaluate/outcome",
           "data": "stopped resolve\n"
         },
         {
-          "name": "transform/looped/out/format/formulas.txt",
+          "name": "perturbation/looped/out/format/formulas.txt",
           "data": "A1 =A1\n"
         },
         {
-          "name": "transform/looped/out/format/inputs",
-          "data": "formulas.txt\n  transform/looped/in/sheet/A1\n"
+          "name": "perturbation/looped/out/format/inputs",
+          "data": "formulas.txt\n  perturbation/looped/in/sheet/A1\n"
         },
         {
-          "name": "transform/looped/out/format/outcome",
+          "name": "perturbation/looped/out/format/outcome",
           "data": "accepted\n"
         },
         {
-          "name": "transform/looped/out/parse/inputs",
+          "name": "perturbation/looped/out/parse/inputs",
           "data": ""
         },
         {
-          "name": "transform/looped/out/parse/outcome",
+          "name": "perturbation/looped/out/parse/outcome",
           "data": "accepted\n"
         },
         {
-          "name": "transform/looped/out/resolve/error.txt",
+          "name": "perturbation/looped/out/resolve/error.txt",
           "data": "A1 -> A1: cycle\n  sheet/A1:1: =A1\n"
         },
         {
-          "name": "transform/looped/out/resolve/inputs",
-          "data": "error.txt\n  transform/looped/in/sheet/A1:1-1\n"
+          "name": "perturbation/looped/out/resolve/inputs",
+          "data": "error.txt\n  perturbation/looped/in/sheet/A1:1-1\n"
         },
         {
-          "name": "transform/looped/out/resolve/outcome",
+          "name": "perturbation/looped/out/resolve/outcome",
           "data": "rejected S201\n"
         },
         {
-          "name": "transform/renamed/in/sheet/A2",
+          "name": "perturbation/renamed/in/sheet/A2",
           "data": "=B2/C2\n"
         },
         {
-          "name": "transform/renamed/in/sheet/B2",
+          "name": "perturbation/renamed/in/sheet/B2",
           "data": "1\n"
         },
         {
-          "name": "transform/renamed/in/sheet/C2",
+          "name": "perturbation/renamed/in/sheet/C2",
           "data": "0\n"
         },
         {
-          "name": "transform/renamed/delete",
+          "name": "perturbation/renamed/delete",
           "data": "sheet/A1\nsheet/B1\nsheet/C1\n"
         },
         {
-          "name": "transform/renamed/out/calc/inputs",
+          "name": "perturbation/renamed/out/calc/inputs",
           "data": "stderr.txt\n  all inputs\nstdout.txt\n  all inputs\n"
         },
         {
-          "name": "transform/renamed/out/calc/outcome",
+          "name": "perturbation/renamed/out/calc/outcome",
           "data": "accepted\n"
         },
         {
-          "name": "transform/renamed/out/calc/stderr.txt",
+          "name": "perturbation/renamed/out/calc/stderr.txt",
           "data": "A2: divides by zero\n"
         },
         {
-          "name": "transform/renamed/out/calc/stdout.txt",
+          "name": "perturbation/renamed/out/calc/stdout.txt",
           "data": ",,\n#DIV/0!,1,0\n"
         },
         {
-          "name": "transform/renamed/out/evaluate/inputs",
-          "data": "values.txt\n  transform/renamed/in/sheet/A2\n  transform/renamed/in/sheet/B2\n  transform/renamed/in/sheet/C2\n"
+          "name": "perturbation/renamed/out/evaluate/inputs",
+          "data": "values.txt\n  perturbation/renamed/in/sheet/A2\n  perturbation/renamed/in/sheet/B2\n  perturbation/renamed/in/sheet/C2\n"
         },
         {
-          "name": "transform/renamed/out/evaluate/outcome",
+          "name": "perturbation/renamed/out/evaluate/outcome",
           "data": "accepted div-zero\n"
         },
         {
-          "name": "transform/renamed/out/evaluate/values.txt",
+          "name": "perturbation/renamed/out/evaluate/values.txt",
           "data": "A2 #DIV/0!\nB2 1\nC2 0\n"
         },
         {
-          "name": "transform/renamed/out/format/formulas.txt",
+          "name": "perturbation/renamed/out/format/formulas.txt",
           "data": "A2 =B2 / C2\n"
         },
         {
-          "name": "transform/renamed/out/format/inputs",
-          "data": "formulas.txt\n  transform/renamed/in/sheet/A2\n"
+          "name": "perturbation/renamed/out/format/inputs",
+          "data": "formulas.txt\n  perturbation/renamed/in/sheet/A2\n"
         },
         {
-          "name": "transform/renamed/out/format/outcome",
+          "name": "perturbation/renamed/out/format/outcome",
           "data": "accepted\n"
         },
         {
-          "name": "transform/renamed/out/parse/inputs",
+          "name": "perturbation/renamed/out/parse/inputs",
           "data": ""
         },
         {
-          "name": "transform/renamed/out/parse/outcome",
+          "name": "perturbation/renamed/out/parse/outcome",
           "data": "accepted\n"
         },
         {
-          "name": "transform/renamed/out/resolve/inputs",
+          "name": "perturbation/renamed/out/resolve/inputs",
           "data": ""
         },
         {
-          "name": "transform/renamed/out/resolve/outcome",
+          "name": "perturbation/renamed/out/resolve/outcome",
           "data": "accepted\n"
         }
       ]
@@ -6181,11 +6181,11 @@
           "data": "rejected S202\n"
         },
         {
-          "name": "transform/looped/declined",
+          "name": "perturbation/looped/declined",
           "data": "the base states dangling, which looped neither gives nor keeps\n"
         },
         {
-          "name": "transform/renamed/declined",
+          "name": "perturbation/renamed/declined",
           "data": "A1: B1048576 is on the last row, so it can't move down\n"
         }
       ]
@@ -6252,11 +6252,11 @@
           "data": "rejected S201\n"
         },
         {
-          "name": "transform/looped/declined",
+          "name": "perturbation/looped/declined",
           "data": "A1048576 already refers to itself\n"
         },
         {
-          "name": "transform/renamed/declined",
+          "name": "perturbation/renamed/declined",
           "data": "A1048576 is on the last row, so it can't move down\n"
         }
       ]
@@ -6327,115 +6327,115 @@
           "data": "rejected S201\n"
         },
         {
-          "name": "transform/looped/in/sheet/A1",
+          "name": "perturbation/looped/in/sheet/A1",
           "data": "=A1\n"
         },
         {
-          "name": "transform/looped/out/calc/error.txt",
+          "name": "perturbation/looped/out/calc/error.txt",
           "data": "A1 -> A1: cycle\n  sheet/A1:1: =A1\n"
         },
         {
-          "name": "transform/looped/out/calc/inputs",
-          "data": "error.txt\n  transform/looped/in/sheet/A1:1-1\n"
+          "name": "perturbation/looped/out/calc/inputs",
+          "data": "error.txt\n  perturbation/looped/in/sheet/A1:1-1\n"
         },
         {
-          "name": "transform/looped/out/calc/outcome",
+          "name": "perturbation/looped/out/calc/outcome",
           "data": "rejected S201\n"
         },
         {
-          "name": "transform/looped/out/evaluate/outcome",
+          "name": "perturbation/looped/out/evaluate/outcome",
           "data": "stopped resolve\n"
         },
         {
-          "name": "transform/looped/out/format/formulas.txt",
+          "name": "perturbation/looped/out/format/formulas.txt",
           "data": "A1 =A1\nB1 =A1\n"
         },
         {
-          "name": "transform/looped/out/format/inputs",
-          "data": "formulas.txt\n  in/sheet/B1\n  transform/looped/in/sheet/A1\n"
+          "name": "perturbation/looped/out/format/inputs",
+          "data": "formulas.txt\n  in/sheet/B1\n  perturbation/looped/in/sheet/A1\n"
         },
         {
-          "name": "transform/looped/out/format/outcome",
+          "name": "perturbation/looped/out/format/outcome",
           "data": "accepted\n"
         },
         {
-          "name": "transform/looped/out/parse/inputs",
+          "name": "perturbation/looped/out/parse/inputs",
           "data": ""
         },
         {
-          "name": "transform/looped/out/parse/outcome",
+          "name": "perturbation/looped/out/parse/outcome",
           "data": "accepted\n"
         },
         {
-          "name": "transform/looped/out/resolve/error.txt",
+          "name": "perturbation/looped/out/resolve/error.txt",
           "data": "A1 -> A1: cycle\n  sheet/A1:1: =A1\n"
         },
         {
-          "name": "transform/looped/out/resolve/inputs",
-          "data": "error.txt\n  transform/looped/in/sheet/A1:1-1\n"
+          "name": "perturbation/looped/out/resolve/inputs",
+          "data": "error.txt\n  perturbation/looped/in/sheet/A1:1-1\n"
         },
         {
-          "name": "transform/looped/out/resolve/outcome",
+          "name": "perturbation/looped/out/resolve/outcome",
           "data": "rejected S201\n"
         },
         {
-          "name": "transform/renamed/in/sheet/A2",
+          "name": "perturbation/renamed/in/sheet/A2",
           "data": "=B2\n"
         },
         {
-          "name": "transform/renamed/in/sheet/B2",
+          "name": "perturbation/renamed/in/sheet/B2",
           "data": "=A2\n"
         },
         {
-          "name": "transform/renamed/delete",
+          "name": "perturbation/renamed/delete",
           "data": "sheet/A1\nsheet/B1\n"
         },
         {
-          "name": "transform/renamed/out/calc/error.txt",
+          "name": "perturbation/renamed/out/calc/error.txt",
           "data": "A2 -> B2 -> A2: cycle\n  sheet/A2:1: =B2\n  sheet/B2:1: =A2\n"
         },
         {
-          "name": "transform/renamed/out/calc/inputs",
-          "data": "error.txt\n  transform/renamed/in/sheet/A2:1-1\n  transform/renamed/in/sheet/B2:1-1\n"
+          "name": "perturbation/renamed/out/calc/inputs",
+          "data": "error.txt\n  perturbation/renamed/in/sheet/A2:1-1\n  perturbation/renamed/in/sheet/B2:1-1\n"
         },
         {
-          "name": "transform/renamed/out/calc/outcome",
+          "name": "perturbation/renamed/out/calc/outcome",
           "data": "rejected S201\n"
         },
         {
-          "name": "transform/renamed/out/evaluate/outcome",
+          "name": "perturbation/renamed/out/evaluate/outcome",
           "data": "stopped resolve\n"
         },
         {
-          "name": "transform/renamed/out/format/formulas.txt",
+          "name": "perturbation/renamed/out/format/formulas.txt",
           "data": "A2 =B2\nB2 =A2\n"
         },
         {
-          "name": "transform/renamed/out/format/inputs",
-          "data": "formulas.txt\n  transform/renamed/in/sheet/A2\n  transform/renamed/in/sheet/B2\n"
+          "name": "perturbation/renamed/out/format/inputs",
+          "data": "formulas.txt\n  perturbation/renamed/in/sheet/A2\n  perturbation/renamed/in/sheet/B2\n"
         },
         {
-          "name": "transform/renamed/out/format/outcome",
+          "name": "perturbation/renamed/out/format/outcome",
           "data": "accepted\n"
         },
         {
-          "name": "transform/renamed/out/parse/inputs",
+          "name": "perturbation/renamed/out/parse/inputs",
           "data": ""
         },
         {
-          "name": "transform/renamed/out/parse/outcome",
+          "name": "perturbation/renamed/out/parse/outcome",
           "data": "accepted\n"
         },
         {
-          "name": "transform/renamed/out/resolve/error.txt",
+          "name": "perturbation/renamed/out/resolve/error.txt",
           "data": "A2 -> B2 -> A2: cycle\n  sheet/A2:1: =B2\n  sheet/B2:1: =A2\n"
         },
         {
-          "name": "transform/renamed/out/resolve/inputs",
-          "data": "error.txt\n  transform/renamed/in/sheet/A2:1-1\n  transform/renamed/in/sheet/B2:1-1\n"
+          "name": "perturbation/renamed/out/resolve/inputs",
+          "data": "error.txt\n  perturbation/renamed/in/sheet/A2:1-1\n  perturbation/renamed/in/sheet/B2:1-1\n"
         },
         {
-          "name": "transform/renamed/out/resolve/outcome",
+          "name": "perturbation/renamed/out/resolve/outcome",
           "data": "rejected S201\n"
         }
       ]
@@ -6502,63 +6502,63 @@
           "data": "rejected S202\n"
         },
         {
-          "name": "transform/looped/declined",
+          "name": "perturbation/looped/declined",
           "data": "the base states dangling, which looped neither gives nor keeps\n"
         },
         {
-          "name": "transform/renamed/in/sheet/A2",
+          "name": "perturbation/renamed/in/sheet/A2",
           "data": "=B2+1\n"
         },
         {
-          "name": "transform/renamed/delete",
+          "name": "perturbation/renamed/delete",
           "data": "sheet/A1\n"
         },
         {
-          "name": "transform/renamed/out/calc/error.txt",
+          "name": "perturbation/renamed/out/calc/error.txt",
           "data": "A2: B2 doesn't exist\n  sheet/A2:1: =B2+1\n"
         },
         {
-          "name": "transform/renamed/out/calc/inputs",
-          "data": "error.txt\n  transform/renamed/in/sheet/A2:1-1\n"
+          "name": "perturbation/renamed/out/calc/inputs",
+          "data": "error.txt\n  perturbation/renamed/in/sheet/A2:1-1\n"
         },
         {
-          "name": "transform/renamed/out/calc/outcome",
+          "name": "perturbation/renamed/out/calc/outcome",
           "data": "rejected S202\n"
         },
         {
-          "name": "transform/renamed/out/evaluate/outcome",
+          "name": "perturbation/renamed/out/evaluate/outcome",
           "data": "stopped resolve\n"
         },
         {
-          "name": "transform/renamed/out/format/formulas.txt",
+          "name": "perturbation/renamed/out/format/formulas.txt",
           "data": "A2 =B2 + 1\n"
         },
         {
-          "name": "transform/renamed/out/format/inputs",
-          "data": "formulas.txt\n  transform/renamed/in/sheet/A2\n"
+          "name": "perturbation/renamed/out/format/inputs",
+          "data": "formulas.txt\n  perturbation/renamed/in/sheet/A2\n"
         },
         {
-          "name": "transform/renamed/out/format/outcome",
+          "name": "perturbation/renamed/out/format/outcome",
           "data": "accepted\n"
         },
         {
-          "name": "transform/renamed/out/parse/inputs",
+          "name": "perturbation/renamed/out/parse/inputs",
           "data": ""
         },
         {
-          "name": "transform/renamed/out/parse/outcome",
+          "name": "perturbation/renamed/out/parse/outcome",
           "data": "accepted\n"
         },
         {
-          "name": "transform/renamed/out/resolve/error.txt",
+          "name": "perturbation/renamed/out/resolve/error.txt",
           "data": "A2: B2 doesn't exist\n  sheet/A2:1: =B2+1\n"
         },
         {
-          "name": "transform/renamed/out/resolve/inputs",
-          "data": "error.txt\n  transform/renamed/in/sheet/A2:1-1\n"
+          "name": "perturbation/renamed/out/resolve/inputs",
+          "data": "error.txt\n  perturbation/renamed/in/sheet/A2:1-1\n"
         },
         {
-          "name": "transform/renamed/out/resolve/outcome",
+          "name": "perturbation/renamed/out/resolve/outcome",
           "data": "rejected S202\n"
         }
       ]
@@ -6574,7 +6574,7 @@
         },
         {
           "name": "gaps",
-          "data": "parse A negative number is valid, and evaluates to itself. Waits on sheets#3.\ncalc A negative number is valid, and evaluates to itself. Waits on sheets#3.\ntransform/renamed parse A negative number is valid, and evaluates to itself. Waits on sheets#3.\ntransform/renamed calc A negative number is valid, and evaluates to itself. Waits on sheets#3.\n"
+          "data": "parse A negative number is valid, and evaluates to itself. Waits on sheets#3.\ncalc A negative number is valid, and evaluates to itself. Waits on sheets#3.\nperturbation/renamed parse A negative number is valid, and evaluates to itself. Waits on sheets#3.\nperturbation/renamed calc A negative number is valid, and evaluates to itself. Waits on sheets#3.\n"
         },
         {
           "name": "out/calc/error.txt",
@@ -6613,99 +6613,99 @@
           "data": "stopped parse\n"
         },
         {
-          "name": "transform/looped/in/sheet/A1",
+          "name": "perturbation/looped/in/sheet/A1",
           "data": "=A1\n"
         },
         {
-          "name": "transform/looped/out/calc/error.txt",
+          "name": "perturbation/looped/out/calc/error.txt",
           "data": "A1 -> A1: cycle\n  sheet/A1:1: =A1\n"
         },
         {
-          "name": "transform/looped/out/calc/inputs",
-          "data": "error.txt\n  transform/looped/in/sheet/A1:1-1\n"
+          "name": "perturbation/looped/out/calc/inputs",
+          "data": "error.txt\n  perturbation/looped/in/sheet/A1:1-1\n"
         },
         {
-          "name": "transform/looped/out/calc/outcome",
+          "name": "perturbation/looped/out/calc/outcome",
           "data": "rejected S201\n"
         },
         {
-          "name": "transform/looped/out/evaluate/outcome",
+          "name": "perturbation/looped/out/evaluate/outcome",
           "data": "stopped resolve\n"
         },
         {
-          "name": "transform/looped/out/format/formulas.txt",
+          "name": "perturbation/looped/out/format/formulas.txt",
           "data": "A1 =A1\n"
         },
         {
-          "name": "transform/looped/out/format/inputs",
-          "data": "formulas.txt\n  transform/looped/in/sheet/A1\n"
+          "name": "perturbation/looped/out/format/inputs",
+          "data": "formulas.txt\n  perturbation/looped/in/sheet/A1\n"
         },
         {
-          "name": "transform/looped/out/format/outcome",
+          "name": "perturbation/looped/out/format/outcome",
           "data": "accepted\n"
         },
         {
-          "name": "transform/looped/out/parse/inputs",
+          "name": "perturbation/looped/out/parse/inputs",
           "data": ""
         },
         {
-          "name": "transform/looped/out/parse/outcome",
+          "name": "perturbation/looped/out/parse/outcome",
           "data": "accepted\n"
         },
         {
-          "name": "transform/looped/out/resolve/error.txt",
+          "name": "perturbation/looped/out/resolve/error.txt",
           "data": "A1 -> A1: cycle\n  sheet/A1:1: =A1\n"
         },
         {
-          "name": "transform/looped/out/resolve/inputs",
-          "data": "error.txt\n  transform/looped/in/sheet/A1:1-1\n"
+          "name": "perturbation/looped/out/resolve/inputs",
+          "data": "error.txt\n  perturbation/looped/in/sheet/A1:1-1\n"
         },
         {
-          "name": "transform/looped/out/resolve/outcome",
+          "name": "perturbation/looped/out/resolve/outcome",
           "data": "rejected S201\n"
         },
         {
-          "name": "transform/renamed/in/sheet/A2",
+          "name": "perturbation/renamed/in/sheet/A2",
           "data": "-3\n"
         },
         {
-          "name": "transform/renamed/delete",
+          "name": "perturbation/renamed/delete",
           "data": "sheet/A1\n"
         },
         {
-          "name": "transform/renamed/out/calc/error.txt",
+          "name": "perturbation/renamed/out/calc/error.txt",
           "data": "A2: unexpected \"-\"\n  sheet/A2:1: -3\n"
         },
         {
-          "name": "transform/renamed/out/calc/inputs",
-          "data": "error.txt\n  transform/renamed/in/sheet/A2:1-1\n"
+          "name": "perturbation/renamed/out/calc/inputs",
+          "data": "error.txt\n  perturbation/renamed/in/sheet/A2:1-1\n"
         },
         {
-          "name": "transform/renamed/out/calc/outcome",
+          "name": "perturbation/renamed/out/calc/outcome",
           "data": "rejected S101\n"
         },
         {
-          "name": "transform/renamed/out/evaluate/outcome",
+          "name": "perturbation/renamed/out/evaluate/outcome",
           "data": "stopped parse\n"
         },
         {
-          "name": "transform/renamed/out/format/outcome",
+          "name": "perturbation/renamed/out/format/outcome",
           "data": "stopped parse\n"
         },
         {
-          "name": "transform/renamed/out/parse/error.txt",
+          "name": "perturbation/renamed/out/parse/error.txt",
           "data": "A2: unexpected \"-\"\n  sheet/A2:1: -3\n"
         },
         {
-          "name": "transform/renamed/out/parse/inputs",
-          "data": "error.txt\n  transform/renamed/in/sheet/A2:1-1\n"
+          "name": "perturbation/renamed/out/parse/inputs",
+          "data": "error.txt\n  perturbation/renamed/in/sheet/A2:1-1\n"
         },
         {
-          "name": "transform/renamed/out/parse/outcome",
+          "name": "perturbation/renamed/out/parse/outcome",
           "data": "rejected S101\n"
         },
         {
-          "name": "transform/renamed/out/resolve/outcome",
+          "name": "perturbation/renamed/out/resolve/outcome",
           "data": "stopped parse\n"
         }
       ]
@@ -6764,11 +6764,11 @@
           "data": "stopped parse\n"
         },
         {
-          "name": "transform/looped/declined",
+          "name": "perturbation/looped/declined",
           "data": "the base states malformed, which looped neither gives nor keeps\n"
         },
         {
-          "name": "transform/renamed/declined",
+          "name": "perturbation/renamed/declined",
           "data": "the base states malformed, which renamed neither gives nor keeps\n"
         }
       ]
@@ -6827,11 +6827,11 @@
           "data": "stopped parse\n"
         },
         {
-          "name": "transform/looped/declined",
+          "name": "perturbation/looped/declined",
           "data": "the base states malformed, which looped neither gives nor keeps\n"
         },
         {
-          "name": "transform/renamed/declined",
+          "name": "perturbation/renamed/declined",
           "data": "the base states malformed, which renamed neither gives nor keeps\n"
         }
       ]
@@ -6906,123 +6906,123 @@
           "data": "accepted\n"
         },
         {
-          "name": "transform/looped/in/sheet/A1",
+          "name": "perturbation/looped/in/sheet/A1",
           "data": "=A1\n"
         },
         {
-          "name": "transform/looped/out/calc/error.txt",
+          "name": "perturbation/looped/out/calc/error.txt",
           "data": "A1 -> A1: cycle\n  sheet/A1:1: =A1\n"
         },
         {
-          "name": "transform/looped/out/calc/inputs",
-          "data": "error.txt\n  transform/looped/in/sheet/A1:1-1\n"
+          "name": "perturbation/looped/out/calc/inputs",
+          "data": "error.txt\n  perturbation/looped/in/sheet/A1:1-1\n"
         },
         {
-          "name": "transform/looped/out/calc/outcome",
+          "name": "perturbation/looped/out/calc/outcome",
           "data": "rejected S201\n"
         },
         {
-          "name": "transform/looped/out/evaluate/outcome",
+          "name": "perturbation/looped/out/evaluate/outcome",
           "data": "stopped resolve\n"
         },
         {
-          "name": "transform/looped/out/format/formulas.txt",
+          "name": "perturbation/looped/out/format/formulas.txt",
           "data": "A1 =A1\nC1 =A1 + B1\n"
         },
         {
-          "name": "transform/looped/out/format/inputs",
-          "data": "formulas.txt\n  in/sheet/C1\n  transform/looped/in/sheet/A1\n"
+          "name": "perturbation/looped/out/format/inputs",
+          "data": "formulas.txt\n  in/sheet/C1\n  perturbation/looped/in/sheet/A1\n"
         },
         {
-          "name": "transform/looped/out/format/outcome",
+          "name": "perturbation/looped/out/format/outcome",
           "data": "accepted\n"
         },
         {
-          "name": "transform/looped/out/parse/inputs",
+          "name": "perturbation/looped/out/parse/inputs",
           "data": ""
         },
         {
-          "name": "transform/looped/out/parse/outcome",
+          "name": "perturbation/looped/out/parse/outcome",
           "data": "accepted\n"
         },
         {
-          "name": "transform/looped/out/resolve/error.txt",
+          "name": "perturbation/looped/out/resolve/error.txt",
           "data": "A1 -> A1: cycle\n  sheet/A1:1: =A1\n"
         },
         {
-          "name": "transform/looped/out/resolve/inputs",
-          "data": "error.txt\n  transform/looped/in/sheet/A1:1-1\n"
+          "name": "perturbation/looped/out/resolve/inputs",
+          "data": "error.txt\n  perturbation/looped/in/sheet/A1:1-1\n"
         },
         {
-          "name": "transform/looped/out/resolve/outcome",
+          "name": "perturbation/looped/out/resolve/outcome",
           "data": "rejected S201\n"
         },
         {
-          "name": "transform/renamed/in/sheet/A2",
+          "name": "perturbation/renamed/in/sheet/A2",
           "data": "4\n"
         },
         {
-          "name": "transform/renamed/in/sheet/B2",
+          "name": "perturbation/renamed/in/sheet/B2",
           "data": "6\n"
         },
         {
-          "name": "transform/renamed/in/sheet/C2",
+          "name": "perturbation/renamed/in/sheet/C2",
           "data": "=A2+B2\n"
         },
         {
-          "name": "transform/renamed/delete",
+          "name": "perturbation/renamed/delete",
           "data": "sheet/A1\nsheet/B1\nsheet/C1\n"
         },
         {
-          "name": "transform/renamed/out/calc/inputs",
+          "name": "perturbation/renamed/out/calc/inputs",
           "data": "stdout.txt\n  all inputs\n"
         },
         {
-          "name": "transform/renamed/out/calc/outcome",
+          "name": "perturbation/renamed/out/calc/outcome",
           "data": "accepted\n"
         },
         {
-          "name": "transform/renamed/out/calc/stdout.txt",
+          "name": "perturbation/renamed/out/calc/stdout.txt",
           "data": ",,\n4,6,10\n"
         },
         {
-          "name": "transform/renamed/out/evaluate/inputs",
-          "data": "values.txt\n  transform/renamed/in/sheet/A2\n  transform/renamed/in/sheet/B2\n  transform/renamed/in/sheet/C2\n"
+          "name": "perturbation/renamed/out/evaluate/inputs",
+          "data": "values.txt\n  perturbation/renamed/in/sheet/A2\n  perturbation/renamed/in/sheet/B2\n  perturbation/renamed/in/sheet/C2\n"
         },
         {
-          "name": "transform/renamed/out/evaluate/outcome",
+          "name": "perturbation/renamed/out/evaluate/outcome",
           "data": "accepted\n"
         },
         {
-          "name": "transform/renamed/out/evaluate/values.txt",
+          "name": "perturbation/renamed/out/evaluate/values.txt",
           "data": "A2 4\nB2 6\nC2 10\n"
         },
         {
-          "name": "transform/renamed/out/format/formulas.txt",
+          "name": "perturbation/renamed/out/format/formulas.txt",
           "data": "C2 =A2 + B2\n"
         },
         {
-          "name": "transform/renamed/out/format/inputs",
-          "data": "formulas.txt\n  transform/renamed/in/sheet/C2\n"
+          "name": "perturbation/renamed/out/format/inputs",
+          "data": "formulas.txt\n  perturbation/renamed/in/sheet/C2\n"
         },
         {
-          "name": "transform/renamed/out/format/outcome",
+          "name": "perturbation/renamed/out/format/outcome",
           "data": "accepted\n"
         },
         {
-          "name": "transform/renamed/out/parse/inputs",
+          "name": "perturbation/renamed/out/parse/inputs",
           "data": ""
         },
         {
-          "name": "transform/renamed/out/parse/outcome",
+          "name": "perturbation/renamed/out/parse/outcome",
           "data": "accepted\n"
         },
         {
-          "name": "transform/renamed/out/resolve/inputs",
+          "name": "perturbation/renamed/out/resolve/inputs",
           "data": ""
         },
         {
-          "name": "transform/renamed/out/resolve/outcome",
+          "name": "perturbation/renamed/out/resolve/outcome",
           "data": "accepted\n"
         }
       ]
@@ -7089,11 +7089,11 @@
           "data": "stopped parse\n"
         },
         {
-          "name": "transform/looped/declined",
+          "name": "perturbation/looped/declined",
           "data": "the base states malformed, which looped neither gives nor keeps\n"
         },
         {
-          "name": "transform/renamed/declined",
+          "name": "perturbation/renamed/declined",
           "data": "the base states malformed, which renamed neither gives nor keeps\n"
         }
       ]
@@ -7284,119 +7284,119 @@
           "data": "rejected S202\n"
         },
         {
-          "name": "transform/looped/in/sheet/A1",
+          "name": "perturbation/looped/in/sheet/A1",
           "data": "=A1\n"
         },
         {
-          "name": "transform/looped/out/calc/error.txt",
+          "name": "perturbation/looped/out/calc/error.txt",
           "data": "A1 -> A1: cycle\n  sheet/A1:1: =A1\n"
         },
         {
-          "name": "transform/looped/out/calc/inputs",
-          "data": "error.txt\n  transform/looped/in/sheet/A1:1-1\n"
+          "name": "perturbation/looped/out/calc/inputs",
+          "data": "error.txt\n  perturbation/looped/in/sheet/A1:1-1\n"
         },
         {
-          "name": "transform/looped/out/calc/outcome",
+          "name": "perturbation/looped/out/calc/outcome",
           "data": "rejected S201\n"
         },
         {
-          "name": "transform/looped/out/evaluate/outcome",
+          "name": "perturbation/looped/out/evaluate/outcome",
           "data": "stopped resolve\n"
         },
         {
-          "name": "transform/looped/out/format/formulas.txt",
+          "name": "perturbation/looped/out/format/formulas.txt",
           "data": "A1 =A1\n"
         },
         {
-          "name": "transform/looped/out/format/inputs",
-          "data": "formulas.txt\n  transform/looped/in/sheet/A1\n"
+          "name": "perturbation/looped/out/format/inputs",
+          "data": "formulas.txt\n  perturbation/looped/in/sheet/A1\n"
         },
         {
-          "name": "transform/looped/out/format/outcome",
+          "name": "perturbation/looped/out/format/outcome",
           "data": "accepted\n"
         },
         {
-          "name": "transform/looped/out/parse/inputs",
+          "name": "perturbation/looped/out/parse/inputs",
           "data": ""
         },
         {
-          "name": "transform/looped/out/parse/outcome",
+          "name": "perturbation/looped/out/parse/outcome",
           "data": "accepted\n"
         },
         {
-          "name": "transform/looped/out/resolve/error.txt",
+          "name": "perturbation/looped/out/resolve/error.txt",
           "data": "A1 -> A1: cycle\n  sheet/A1:1: =A1\n"
         },
         {
-          "name": "transform/looped/out/resolve/inputs",
-          "data": "error.txt\n  transform/looped/in/sheet/A1:1-1\n"
+          "name": "perturbation/looped/out/resolve/inputs",
+          "data": "error.txt\n  perturbation/looped/in/sheet/A1:1-1\n"
         },
         {
-          "name": "transform/looped/out/resolve/outcome",
+          "name": "perturbation/looped/out/resolve/outcome",
           "data": "rejected S201\n"
         },
         {
-          "name": "transform/renamed/in/sheet/A2",
+          "name": "perturbation/renamed/in/sheet/A2",
           "data": "=B2*2\n"
         },
         {
-          "name": "transform/renamed/in/sheet/B2",
+          "name": "perturbation/renamed/in/sheet/B2",
           "data": "3\n"
         },
         {
-          "name": "transform/renamed/delete",
+          "name": "perturbation/renamed/delete",
           "data": "sheet/A1\nsheet/B1\n"
         },
         {
-          "name": "transform/renamed/out/calc/inputs",
+          "name": "perturbation/renamed/out/calc/inputs",
           "data": "stdout.txt\n  all inputs\n"
         },
         {
-          "name": "transform/renamed/out/calc/outcome",
+          "name": "perturbation/renamed/out/calc/outcome",
           "data": "accepted\n"
         },
         {
-          "name": "transform/renamed/out/calc/stdout.txt",
+          "name": "perturbation/renamed/out/calc/stdout.txt",
           "data": ",\n6,3\n"
         },
         {
-          "name": "transform/renamed/out/evaluate/inputs",
-          "data": "values.txt\n  transform/renamed/in/sheet/A2\n  transform/renamed/in/sheet/B2\n"
+          "name": "perturbation/renamed/out/evaluate/inputs",
+          "data": "values.txt\n  perturbation/renamed/in/sheet/A2\n  perturbation/renamed/in/sheet/B2\n"
         },
         {
-          "name": "transform/renamed/out/evaluate/outcome",
+          "name": "perturbation/renamed/out/evaluate/outcome",
           "data": "accepted\n"
         },
         {
-          "name": "transform/renamed/out/evaluate/values.txt",
+          "name": "perturbation/renamed/out/evaluate/values.txt",
           "data": "A2 6\nB2 3\n"
         },
         {
-          "name": "transform/renamed/out/format/formulas.txt",
+          "name": "perturbation/renamed/out/format/formulas.txt",
           "data": "A2 =B2 * 2\n"
         },
         {
-          "name": "transform/renamed/out/format/inputs",
-          "data": "formulas.txt\n  transform/renamed/in/sheet/A2\n"
+          "name": "perturbation/renamed/out/format/inputs",
+          "data": "formulas.txt\n  perturbation/renamed/in/sheet/A2\n"
         },
         {
-          "name": "transform/renamed/out/format/outcome",
+          "name": "perturbation/renamed/out/format/outcome",
           "data": "accepted\n"
         },
         {
-          "name": "transform/renamed/out/parse/inputs",
+          "name": "perturbation/renamed/out/parse/inputs",
           "data": ""
         },
         {
-          "name": "transform/renamed/out/parse/outcome",
+          "name": "perturbation/renamed/out/parse/outcome",
           "data": "accepted\n"
         },
         {
-          "name": "transform/renamed/out/resolve/inputs",
+          "name": "perturbation/renamed/out/resolve/inputs",
           "data": ""
         },
         {
-          "name": "transform/renamed/out/resolve/outcome",
+          "name": "perturbation/renamed/out/resolve/outcome",
           "data": "accepted\n"
         }
       ]
@@ -8292,14 +8292,14 @@
             ],
             "declined": [
               {
-                "transform": "looped",
+                "perturbation": "looped",
                 "by": "gate",
                 "names": [
                   "malformed"
                 ]
               },
               {
-                "transform": "renamed",
+                "perturbation": "renamed",
                 "by": "gate",
                 "names": [
                   "malformed"
@@ -8423,14 +8423,14 @@
             ],
             "declined": [
               {
-                "transform": "looped",
+                "perturbation": "looped",
                 "by": "gate",
                 "names": [
                   "malformed"
                 ]
               },
               {
-                "transform": "renamed",
+                "perturbation": "renamed",
                 "by": "gate",
                 "names": [
                   "malformed"
@@ -8551,8 +8551,8 @@
             "name": "divide",
             "siblings": [
               "sheet/divide",
-              "sheet/divide/transform/looped",
-              "sheet/divide/transform/renamed"
+              "sheet/divide/perturbation/looped",
+              "sheet/divide/perturbation/renamed"
             ],
             "declined": [],
             "hypercases": [
@@ -8566,8 +8566,8 @@
                 ],
                 "cases": [
                   "sheet/divide",
-                  "sheet/divide/transform/looped",
-                  "sheet/divide/transform/renamed"
+                  "sheet/divide/perturbation/looped",
+                  "sheet/divide/perturbation/renamed"
                 ],
                 "na": [],
                 "cut": [],
@@ -8588,8 +8588,8 @@
                 ],
                 "cases": [
                   "sheet/divide",
-                  "sheet/divide/transform/looped",
-                  "sheet/divide/transform/renamed"
+                  "sheet/divide/perturbation/looped",
+                  "sheet/divide/perturbation/renamed"
                 ],
                 "na": [],
                 "cut": [],
@@ -8608,8 +8608,8 @@
                 ],
                 "cases": [
                   "sheet/divide",
-                  "sheet/divide/transform/looped",
-                  "sheet/divide/transform/renamed"
+                  "sheet/divide/perturbation/looped",
+                  "sheet/divide/perturbation/renamed"
                 ],
                 "na": [],
                 "cut": [],
@@ -8630,8 +8630,8 @@
                 ],
                 "cases": [
                   "sheet/divide",
-                  "sheet/divide/transform/looped",
-                  "sheet/divide/transform/renamed"
+                  "sheet/divide/perturbation/looped",
+                  "sheet/divide/perturbation/renamed"
                 ],
                 "na": [],
                 "cut": [],
@@ -8653,12 +8653,12 @@
                 ],
                 "cases": [
                   "sheet/divide",
-                  "sheet/divide/transform/renamed"
+                  "sheet/divide/perturbation/renamed"
                 ],
                 "na": [],
                 "cut": [
                   {
-                    "case": "sheet/divide/transform/looped",
+                    "case": "sheet/divide/perturbation/looped",
                     "lift": "resolve"
                   }
                 ],
@@ -8677,11 +8677,11 @@
             ],
             "declined": [
               {
-                "transform": "looped",
+                "perturbation": "looped",
                 "by": "probe"
               },
               {
-                "transform": "renamed",
+                "perturbation": "renamed",
                 "by": "probe"
               }
             ],
@@ -8796,14 +8796,14 @@
             ],
             "declined": [
               {
-                "transform": "looped",
+                "perturbation": "looped",
                 "by": "gate",
                 "names": [
                   "dangling"
                 ]
               },
               {
-                "transform": "renamed",
+                "perturbation": "renamed",
                 "by": "probe"
               }
             ],
@@ -8915,8 +8915,8 @@
             "name": "loop",
             "siblings": [
               "sheet/loop",
-              "sheet/loop/transform/looped",
-              "sheet/loop/transform/renamed"
+              "sheet/loop/perturbation/looped",
+              "sheet/loop/perturbation/renamed"
             ],
             "declined": [],
             "hypercases": [
@@ -8930,8 +8930,8 @@
                 ],
                 "cases": [
                   "sheet/loop",
-                  "sheet/loop/transform/looped",
-                  "sheet/loop/transform/renamed"
+                  "sheet/loop/perturbation/looped",
+                  "sheet/loop/perturbation/renamed"
                 ],
                 "na": [],
                 "cut": [],
@@ -8952,8 +8952,8 @@
                 ],
                 "cases": [
                   "sheet/loop",
-                  "sheet/loop/transform/looped",
-                  "sheet/loop/transform/renamed"
+                  "sheet/loop/perturbation/looped",
+                  "sheet/loop/perturbation/renamed"
                 ],
                 "na": [],
                 "cut": [],
@@ -8972,8 +8972,8 @@
                 ],
                 "cases": [
                   "sheet/loop",
-                  "sheet/loop/transform/looped",
-                  "sheet/loop/transform/renamed"
+                  "sheet/loop/perturbation/looped",
+                  "sheet/loop/perturbation/renamed"
                 ],
                 "na": [],
                 "cut": [],
@@ -8994,8 +8994,8 @@
                 ],
                 "cases": [
                   "sheet/loop",
-                  "sheet/loop/transform/looped",
-                  "sheet/loop/transform/renamed"
+                  "sheet/loop/perturbation/looped",
+                  "sheet/loop/perturbation/renamed"
                 ],
                 "na": [],
                 "cut": [],
@@ -9023,11 +9023,11 @@
                     "lift": "resolve"
                   },
                   {
-                    "case": "sheet/loop/transform/looped",
+                    "case": "sheet/loop/perturbation/looped",
                     "lift": "resolve"
                   },
                   {
-                    "case": "sheet/loop/transform/renamed",
+                    "case": "sheet/loop/perturbation/renamed",
                     "lift": "resolve"
                   }
                 ],
@@ -9043,11 +9043,11 @@
             "name": "missing",
             "siblings": [
               "sheet/missing",
-              "sheet/missing/transform/renamed"
+              "sheet/missing/perturbation/renamed"
             ],
             "declined": [
               {
-                "transform": "looped",
+                "perturbation": "looped",
                 "by": "gate",
                 "names": [
                   "dangling"
@@ -9065,7 +9065,7 @@
                 ],
                 "cases": [
                   "sheet/missing",
-                  "sheet/missing/transform/renamed"
+                  "sheet/missing/perturbation/renamed"
                 ],
                 "na": [],
                 "cut": [],
@@ -9086,7 +9086,7 @@
                 ],
                 "cases": [
                   "sheet/missing",
-                  "sheet/missing/transform/renamed"
+                  "sheet/missing/perturbation/renamed"
                 ],
                 "na": [],
                 "cut": [],
@@ -9105,7 +9105,7 @@
                 ],
                 "cases": [
                   "sheet/missing",
-                  "sheet/missing/transform/renamed"
+                  "sheet/missing/perturbation/renamed"
                 ],
                 "na": [],
                 "cut": [],
@@ -9126,7 +9126,7 @@
                 ],
                 "cases": [
                   "sheet/missing",
-                  "sheet/missing/transform/renamed"
+                  "sheet/missing/perturbation/renamed"
                 ],
                 "na": [],
                 "cut": [],
@@ -9154,7 +9154,7 @@
                     "lift": "resolve"
                   },
                   {
-                    "case": "sheet/missing/transform/renamed",
+                    "case": "sheet/missing/perturbation/renamed",
                     "lift": "resolve"
                   }
                 ],
@@ -9170,8 +9170,8 @@
             "name": "negative",
             "siblings": [
               "sheet/negative",
-              "sheet/negative/transform/looped",
-              "sheet/negative/transform/renamed"
+              "sheet/negative/perturbation/looped",
+              "sheet/negative/perturbation/renamed"
             ],
             "declined": [],
             "hypercases": [
@@ -9185,8 +9185,8 @@
                 ],
                 "cases": [
                   "sheet/negative",
-                  "sheet/negative/transform/looped",
-                  "sheet/negative/transform/renamed"
+                  "sheet/negative/perturbation/looped",
+                  "sheet/negative/perturbation/renamed"
                 ],
                 "na": [],
                 "cut": [],
@@ -9206,7 +9206,7 @@
                   }
                 ],
                 "cases": [
-                  "sheet/negative/transform/looped"
+                  "sheet/negative/perturbation/looped"
                 ],
                 "na": [],
                 "cut": [
@@ -9215,7 +9215,7 @@
                     "lift": "parse"
                   },
                   {
-                    "case": "sheet/negative/transform/renamed",
+                    "case": "sheet/negative/perturbation/renamed",
                     "lift": "parse"
                   }
                 ],
@@ -9234,8 +9234,8 @@
                 ],
                 "cases": [
                   "sheet/negative",
-                  "sheet/negative/transform/looped",
-                  "sheet/negative/transform/renamed"
+                  "sheet/negative/perturbation/looped",
+                  "sheet/negative/perturbation/renamed"
                 ],
                 "na": [],
                 "cut": [],
@@ -9255,7 +9255,7 @@
                   }
                 ],
                 "cases": [
-                  "sheet/negative/transform/looped"
+                  "sheet/negative/perturbation/looped"
                 ],
                 "na": [],
                 "cut": [
@@ -9264,7 +9264,7 @@
                     "lift": "parse"
                   },
                   {
-                    "case": "sheet/negative/transform/renamed",
+                    "case": "sheet/negative/perturbation/renamed",
                     "lift": "parse"
                   }
                 ],
@@ -9292,11 +9292,11 @@
                     "lift": "parse"
                   },
                   {
-                    "case": "sheet/negative/transform/looped",
+                    "case": "sheet/negative/perturbation/looped",
                     "lift": "resolve"
                   },
                   {
-                    "case": "sheet/negative/transform/renamed",
+                    "case": "sheet/negative/perturbation/renamed",
                     "lift": "parse"
                   }
                 ],
@@ -9315,14 +9315,14 @@
             ],
             "declined": [
               {
-                "transform": "looped",
+                "perturbation": "looped",
                 "by": "gate",
                 "names": [
                   "malformed"
                 ]
               },
               {
-                "transform": "renamed",
+                "perturbation": "renamed",
                 "by": "gate",
                 "names": [
                   "malformed"
@@ -9446,14 +9446,14 @@
             ],
             "declined": [
               {
-                "transform": "looped",
+                "perturbation": "looped",
                 "by": "gate",
                 "names": [
                   "malformed"
                 ]
               },
               {
-                "transform": "renamed",
+                "perturbation": "renamed",
                 "by": "gate",
                 "names": [
                   "malformed"
@@ -9574,8 +9574,8 @@
             "name": "prices",
             "siblings": [
               "sheet/prices",
-              "sheet/prices/transform/looped",
-              "sheet/prices/transform/renamed"
+              "sheet/prices/perturbation/looped",
+              "sheet/prices/perturbation/renamed"
             ],
             "declined": [],
             "hypercases": [
@@ -9589,8 +9589,8 @@
                 ],
                 "cases": [
                   "sheet/prices",
-                  "sheet/prices/transform/looped",
-                  "sheet/prices/transform/renamed"
+                  "sheet/prices/perturbation/looped",
+                  "sheet/prices/perturbation/renamed"
                 ],
                 "na": [],
                 "cut": [],
@@ -9611,8 +9611,8 @@
                 ],
                 "cases": [
                   "sheet/prices",
-                  "sheet/prices/transform/looped",
-                  "sheet/prices/transform/renamed"
+                  "sheet/prices/perturbation/looped",
+                  "sheet/prices/perturbation/renamed"
                 ],
                 "na": [],
                 "cut": [],
@@ -9631,8 +9631,8 @@
                 ],
                 "cases": [
                   "sheet/prices",
-                  "sheet/prices/transform/looped",
-                  "sheet/prices/transform/renamed"
+                  "sheet/prices/perturbation/looped",
+                  "sheet/prices/perturbation/renamed"
                 ],
                 "na": [],
                 "cut": [],
@@ -9653,8 +9653,8 @@
                 ],
                 "cases": [
                   "sheet/prices",
-                  "sheet/prices/transform/looped",
-                  "sheet/prices/transform/renamed"
+                  "sheet/prices/perturbation/looped",
+                  "sheet/prices/perturbation/renamed"
                 ],
                 "na": [],
                 "cut": [],
@@ -9676,12 +9676,12 @@
                 ],
                 "cases": [
                   "sheet/prices",
-                  "sheet/prices/transform/renamed"
+                  "sheet/prices/perturbation/renamed"
                 ],
                 "na": [],
                 "cut": [
                   {
-                    "case": "sheet/prices/transform/looped",
+                    "case": "sheet/prices/perturbation/looped",
                     "lift": "resolve"
                   }
                 ],
@@ -9700,14 +9700,14 @@
             ],
             "declined": [
               {
-                "transform": "looped",
+                "perturbation": "looped",
                 "by": "gate",
                 "names": [
                   "malformed"
                 ]
               },
               {
-                "transform": "renamed",
+                "perturbation": "renamed",
                 "by": "gate",
                 "names": [
                   "malformed"
@@ -9830,8 +9830,8 @@
               "sheet/twice",
               "sheet/twice/variant/cycle",
               "sheet/twice/variant/missing",
-              "sheet/twice/transform/looped",
-              "sheet/twice/transform/renamed"
+              "sheet/twice/perturbation/looped",
+              "sheet/twice/perturbation/renamed"
             ],
             "declined": [],
             "hypercases": [
@@ -9847,8 +9847,8 @@
                   "sheet/twice",
                   "sheet/twice/variant/cycle",
                   "sheet/twice/variant/missing",
-                  "sheet/twice/transform/looped",
-                  "sheet/twice/transform/renamed"
+                  "sheet/twice/perturbation/looped",
+                  "sheet/twice/perturbation/renamed"
                 ],
                 "na": [],
                 "cut": [],
@@ -9871,8 +9871,8 @@
                   "sheet/twice",
                   "sheet/twice/variant/cycle",
                   "sheet/twice/variant/missing",
-                  "sheet/twice/transform/looped",
-                  "sheet/twice/transform/renamed"
+                  "sheet/twice/perturbation/looped",
+                  "sheet/twice/perturbation/renamed"
                 ],
                 "na": [],
                 "cut": [],
@@ -9893,8 +9893,8 @@
                   "sheet/twice",
                   "sheet/twice/variant/cycle",
                   "sheet/twice/variant/missing",
-                  "sheet/twice/transform/looped",
-                  "sheet/twice/transform/renamed"
+                  "sheet/twice/perturbation/looped",
+                  "sheet/twice/perturbation/renamed"
                 ],
                 "na": [],
                 "cut": [],
@@ -9917,8 +9917,8 @@
                   "sheet/twice",
                   "sheet/twice/variant/cycle",
                   "sheet/twice/variant/missing",
-                  "sheet/twice/transform/looped",
-                  "sheet/twice/transform/renamed"
+                  "sheet/twice/perturbation/looped",
+                  "sheet/twice/perturbation/renamed"
                 ],
                 "na": [],
                 "cut": [],
@@ -9940,7 +9940,7 @@
                 ],
                 "cases": [
                   "sheet/twice",
-                  "sheet/twice/transform/renamed"
+                  "sheet/twice/perturbation/renamed"
                 ],
                 "na": [],
                 "cut": [
@@ -9953,7 +9953,7 @@
                     "lift": "resolve"
                   },
                   {
-                    "case": "sheet/twice/transform/looped",
+                    "case": "sheet/twice/perturbation/looped",
                     "lift": "resolve"
                   }
                 ],

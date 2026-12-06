@@ -33,8 +33,8 @@ func (r *runner) ownRegistry() registry.Registry {
 	}
 	for _, ct := range r.types {
 		rt := registry.Type{Dir: ct.dir, Description: ct.description, GoType: goTypeName(ct.goType)}
-		for _, tr := range ct.transforms {
-			rt.Transforms = append(rt.Transforms, registry.Transform{
+		for _, tr := range ct.perturbations {
+			rt.Perturbations = append(rt.Perturbations, registry.Perturbation{
 				Name:        tr.name,
 				Description: tr.description,
 				Gives:       propertyNames(tr.gives),

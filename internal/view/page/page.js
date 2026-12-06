@@ -58,8 +58,8 @@
     if (!f) return caseName;
     return f.row.kind === 'base' ? 'base' : f.row.name;
   };
-  const KIND = { base: 'base', variant: 'hand-written variant', transform: 'perturbation' };
-  const KINDS = { base: 'base', variant: 'hand-written variants', transform: 'perturbations' };
+  const KIND = { base: 'base', variant: 'hand-written variant', perturbation: 'perturbation' };
+  const KINDS = { base: 'base', variant: 'hand-written variants', perturbation: 'perturbations' };
   const isLift = name => (cols.get(name) || {}).kind === 'lift';
   // consumers lists the tests whose path passes through a lift.
   const consumers = name => M.columns.filter(c => (c.paths || []).some(p => p.lifts.includes(name))).map(c => c.name);
@@ -199,9 +199,9 @@
   }
   function declinedHTML(input, d) {
     const corpus = corpora.get(inputs.get(input.archive).block.corpus);
-    const tr = corpus.transforms.find(t => t.name === d.transform) || {};
-    const head = `<b>${esc(d.transform)}</b>`;
-    if (d.by === 'gate') return `${head}: the base states ${d.names.map(n => `<b>${esc(n)}</b>`).join(', ')}, which ${esc(d.transform)} neither gives nor keeps`;
+    const tr = corpus.perturbations.find(t => t.name === d.perturbation) || {};
+    const head = `<b>${esc(d.perturbation)}</b>`;
+    if (d.by === 'gate') return `${head}: the base states ${d.names.map(n => `<b>${esc(n)}</b>`).join(', ')}, which ${esc(d.perturbation)} neither gives nor keeps`;
     if (d.by === 'probe') return `${head}: its probe declined the base; no file records why (${ISSUE92})`;
     return `${head}: no sibling, and neither the gate nor a probe explains why${tr.probe ? '' : ' <span class="muted">(it has no probe)</span>'}`;
   }
@@ -282,13 +282,13 @@
   function cause(m) {
     const k = m.kind, name = m.name;
     if (m.to === 'case') {
-      if (m.from === 'none') return k === 'base' ? 'new here' : k === 'variant' ? 'new hand-written variant' : k === 'transform' ? `perturbation ${esc(name)} now applies` : 'new sibling';
+      if (m.from === 'none') return k === 'base' ? 'new here' : k === 'variant' ? 'new hand-written variant' : k === 'perturbation' ? `perturbation ${esc(name)} now applies` : 'new sibling';
       if (m.from === 'cut') return `now reached: cut at ${esc(liftOf(m.fromOutcome))} before`;
       if (m.from === 'na') return 'no longer skipped by the probe';
       return 'now has an outcome';
     }
     if (m.from === 'case') {
-      if (m.to === 'none') return k === 'base' ? 'gone: the input or the test is' : k === 'variant' ? 'hand-written variant removed' : k === 'transform' ? `perturbation ${esc(name)} no longer applies` : 'sibling removed';
+      if (m.to === 'none') return k === 'base' ? 'gone: the input or the test is' : k === 'variant' ? 'hand-written variant removed' : k === 'perturbation' ? `perturbation ${esc(name)} no longer applies` : 'sibling removed';
       if (m.to === 'cut') return `now cut at ${esc(liftOf(m.toOutcome))}`;
       if (m.to === 'na') return `now skipped by the probe: ${esc(m.toOutcome.replace(/^skipped /, ''))}`;
       return 'no outcome now';
@@ -392,9 +392,9 @@
     const own = (archive ? archive.sections : []).filter(s => {
       if (s.dropped) return false;
       if (row.prefix) return s.name.startsWith(row.prefix) && !/^(out|via)\//.test(s.name.slice(row.prefix.length));
-      return !/^(out|via|variant|transform)\//.test(s.name);
+      return !/^(out|via|variant|perturbation)\//.test(s.name);
     });
-    const tr = row.kind === 'transform' ? corpus.transforms.find(t => t.name === row.name) : null;
+    const tr = row.kind === 'perturbation' ? corpus.perturbations.find(t => t.name === row.name) : null;
     const input = inputs.get(row.archive).input;
     return `<p><button class="link" ${sel('input', row.archive)}>← ${esc(input.name)}</button></p>` +
       `<h3>${esc(siblingLabel(caseName))} <span class="badge">${esc(KIND[row.kind] || row.kind)}</span></h3><p>${text(row.description)}</p>` +

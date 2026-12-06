@@ -364,7 +364,7 @@ Its `.gitignore` names the corpus root's lock, which an update takes
   run sees one **input view**: everything under `in/`, with the prefix
   removed, as an `fs.FS`. `in/sheet/A1` is `sheet/A1` in the view.
 - The top level of an archive is the framework's, a closed set: `in`, `out`,
-  `via`, `properties`, `gaps`, `variant` and `transform`. Any other top-level
+  `via`, `properties`, `gaps`, `variant` and `perturbation`. Any other top-level
   name fails the run, so a typo such as `ni/sheet/A1` can't pass
   unread. Later steps give most of these names their meaning. `params` is
   reserved as a tree name under `in/` (step 6), and `checks` as a directory
@@ -464,7 +464,7 @@ Its `.gitignore` names the corpus root's lock, which an update takes
 - An **output** is a file under `out/`. An update never deletes one. An
   output the run no longer produces is an **orphan**: it fails every run,
   updates included, until a person removes it.
-- What other cells read as input is not an output: a transform's inputs
+- What other cells read as input is not an output: a perturbation's inputs
   (step 7) and a lift's product under `via/` (step 10). An update replaces
   it whole.
 
@@ -486,7 +486,7 @@ Its `.gitignore` names the corpus root's lock, which an update takes
   file as it was, for a problem of form, a failed write or a place that is
   no archive's, so that strip run again reads them as this run did.
   `-column <name>` limits it to a column's sections, at every level, and
-  `-transform <name>` to those under a transform's variant (step 7).
+  `-perturbation <name>` to those under a perturbation's variant (step 7).
   Either leaves the registries and findings files.
 - `-root <dir>` names the corpus root, relative to the current directory
   or by an absolute path. Without it, strip takes the root that the
@@ -507,8 +507,8 @@ Its `.gitignore` names the corpus root's lock, which an update takes
   as other than itself is quoted.
 - It leaves frozen cells (step 4) in place and lists them, and `-frozen`
   strips those too. A frozen cell's line gives the command that strips
-  it: `-column` with its column, and `-transform` for a cell of a
-  transform's variant. No flag limits strip to one archive or to a
+  it: `-column` with its column, and `-perturbation` for a cell of a
+  perturbation's variant. No flag limits strip to one archive or to a
   hand-written variant, so the command strips the column's other frozen
   cells too. It leaves as it was, and lists with the reason, an
   archive with a problem of form, and one that isn't
@@ -549,7 +549,7 @@ Its `.gitignore` names the corpus root's lock, which an update takes
 - A name is lowercase ASCII letters and digits, in words joined by single
   hyphens, starting with a letter: `twice`, `open-quote`. The rule covers
   the names of archives, columns and corpus directories here, and property
-  names (step 4), variant and transform names (step 7) and check names
+  names (step 4), variant and perturbation names (step 7) and check names
   (step 8). Such a name never collides with another on a case-insensitive
   filesystem, never needs quoting in `-run`, and never holds the space that
   ends a column's name in a `gaps` line (step 4).
@@ -759,11 +759,11 @@ column rejects.
 - The `gaps` format (proposed): each line is the column's name, one space,
   then the text, to the end of the line. Text that is empty or starts with a
   space fails the run, as do a blank line and two lines for one cell. The
-  format also holds the line that marks a cell of a transform's variant
-  (step 7): `transform/<name>`, one space, the column's name, one space,
+  format also holds the line that marks a cell of a perturbation's variant
+  (step 7): `perturbation/<name>`, one space, the column's name, one space,
   then the text. A column's name holds no `/`, so the two lines never read
   alike. Trade-off: one line per cell keeps each gap greppable and forces
-  terse text. The transform's line sits in the base's `gaps`, where a person
+  terse text. The perturbation's line sits in the base's `gaps`, where a person
   writes, at the cost of a second line shape.
 - The line **freezes** the cell. While the cell has committed files, no
   update writes to it. If its run produces anything different from them, the
@@ -1089,7 +1089,7 @@ stays empty, until step 8:
 <!-- source: walkthrough/sheets/step05/testdata/hypercase.json -->
 ```json
 {
-  "format": 10,
+  "format": 11,
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "corpusRoot": "step05",
   "rootPackage": true,
@@ -1193,7 +1193,7 @@ stays empty, until step 8:
 
 - Everything a package registers is registered when the package is
   initialized, before any test runs: properties, corpus types, lifts,
-  suites, transforms, the root-package check and corpus checks (step 8).
+  suites, perturbations, the root-package check and corpus checks (step 8).
   Its registry lists them all. A test function runs what was registered,
   and registers nothing. So the registry and the orphan checks don't
   depend on `-run`.
@@ -1298,12 +1298,12 @@ stays empty, until step 8:
   so a package whose only test file a constraint excludes counts as
   tested, and the result doesn't depend on the environment the check
   runs in. The check counts none of the registry's columns, lifts or
-  transforms (steps 6 and 7) as owned, its lifts as used, or the
-  transforms its corpus types list as needing an owner, and compares none
+  perturbations (steps 6 and 7) as owned, its lifts as used, or the
+  perturbations its corpus types list as needing an owner, and compares none
   of its lifts' entries with other registries' (step 10). The sections of
-  its suites, its owned lifts and its listed transforms stay claimed, so
+  its suites, its owned lifts and its listed perturbations stay claimed, so
   the registry's own failure is the one that reports them. A lift needs
-  an owner when a package with tests uses it, and a transform when a
+  an owner when a package with tests uses it, and a perturbation when a
   package with tests lists it in a corpus type. One that needs an owner,
   and that only such packages own, fails as owned by no package, and the
   failure names them. The registry's root-package check, corpus
@@ -1772,7 +1772,7 @@ declarations, carry a description, under step 3's rule.
   `*sheet.Graph`, and `calc` the raw sheet.
 - Each error, quoting the input it points at.
 
-## 7. Variants and transforms
+## 7. Variants and perturbations
 
 ### What step 6 leaves
 
@@ -1784,29 +1784,29 @@ cycle added.
 ### What the author writes
 
 An archive holds several cases: the **base**, which is `in/…` and which the
-comment describes, and **variants** on it. A variant changes a file or two of
-the base. A hand-written variant is written in the archive. A **transform** is
-Go code that makes a variant from the base, and the update writes its
-variant's sections.
+comment describes, and **variants** on it. A variant changes a file or two
+of the base. A hand-written variant is written in the archive. A
+**perturbation** is Go code that makes a variant from the base, and the
+update writes its variant's sections.
 
-Proposed names: `decl.Transform` with its `Name`, `Description`, `Gives`,
-`Keeps`, `Probe` and `Jenny` fields, and `decl.Type`'s `Transforms` field.
-The variant prefixes `variant/<name>/` and `transform/<name>/` are proposed.
+Proposed names: `decl.Perturbation` with its `Name`, `Description`, `Gives`,
+`Keeps`, `Probe` and `Jenny` fields, and `decl.Type`'s `Perturbations` field.
+The variant prefixes `variant/<name>/` and `perturbation/<name>/` are proposed.
 Trade-off: the prefix says whether a person or an update wrote the variant,
 at the cost of reserving two names, as top-level section names and as
 column names, and of longer section paths.
 
-A transform's `Jenny` is a
+A perturbation's `Jenny` is a
 [jenny](https://pkg.go.dev/github.com/sdboyer/jenny): a named generator
 function, which here generates the variant's whole input view from the
 base. `walkthrough/sheets/step07/sheetcorpus/types.go` declares both
-transforms and lists them in the corpus type. Beside them, `view` gives each
+perturbations and lists them in the corpus type. Beside them, `view` gives each
 file of the sheet that `sheet.Loop` or `sheet.MoveDown` returns as one of the
 jenny's files:
 
-<!-- source: walkthrough/sheets/step07/sheetcorpus/types.go#transforms -->
+<!-- source: walkthrough/sheets/step07/sheetcorpus/types.go#perturbations -->
 ```go
-var Looped = decl.Transform[Sheet]{
+var Looped = decl.Perturbation[Sheet]{
 	Name:        "looped",
 	Description: "The first cell in cell order, row by row then column by column, replaced by a reference to itself, so the sheet has a cycle.",
 	Gives:       []decl.Property{Circular},
@@ -1816,7 +1816,7 @@ var Looped = decl.Transform[Sheet]{
 	}),
 }
 
-var Renamed = decl.Transform[Sheet]{
+var Renamed = decl.Perturbation[Sheet]{
 	Name:        "renamed",
 	Description: "Every cell moved one row down, A1 to A2, with every reference rewritten to the moved cell.",
 	Keeps:       []decl.Property{Circular, Dangling},
@@ -1827,13 +1827,13 @@ var Renamed = decl.Transform[Sheet]{
 }
 
 var SheetType = decl.Type[Sheet]{
-	Dir:         "sheet",
-	Description: "A spreadsheet: one file per cell under in/sheet/, holding a number or a formula.",
-	Transforms:  []decl.Transform[Sheet]{Looped, Renamed},
+	Dir:           "sheet",
+	Description:   "A spreadsheet: one file per cell under in/sheet/, holding a number or a formula.",
+	Perturbations: []decl.Perturbation[Sheet]{Looped, Renamed},
 }
 
-// view gives a sheet's every file as a transform's jenny returns them, by its
-// path in the sheet's input view.
+// view gives a sheet's every file as a perturbation's jenny returns them,
+// by its path in the sheet's input view.
 func view(fsys fs.FS, err error) (jenny.Files, error) {
 	if err != nil {
 		return nil, err
@@ -1854,7 +1854,7 @@ func view(fsys fs.FS, err error) (jenny.Files, error) {
 }
 ```
 
-One package owns each transform. The root package,
+One package owns each perturbation. The root package,
 `walkthrough/sheets/step07/corpus_test.go`, adds both to its registration:
 
 <!-- source: walkthrough/sheets/step07/corpus_test.go#register -->
@@ -1873,7 +1873,7 @@ func init() {
 ```
 
 Every package that registers the corpus type registers the properties its
-transforms give and keep. `walkthrough/sheets/step07/format/corpus_test.go`
+perturbations give and keep. `walkthrough/sheets/step07/format/corpus_test.go`
 adds `circular` and `dangling`, which `cli/` registers already for its
 `Rejects`:
 
@@ -1894,8 +1894,8 @@ func init() {
 ### How the files change
 
 Archives gain variants. `testdata/sheet/twice.txtar` has two hand-written
-variants and both transforms' variants. Lifting stops before `evaluate` on
-every variant but `transform/renamed`:
+variants and both perturbations' variants. Lifting stops before `evaluate` on
+every variant but `perturbation/renamed`:
 
 <!-- source: walkthrough/sheets/step07/testdata/sheet/twice.txtar -->
 ```
@@ -2007,77 +2007,77 @@ error.txt
   in/sheet/A1:1-1
 -- variant/missing/out/resolve/outcome --
 rejected
--- transform/looped/in/sheet/A1 --
+-- perturbation/looped/in/sheet/A1 --
 =A1
--- transform/looped/out/calc/error.txt --
+-- perturbation/looped/out/calc/error.txt --
 A1 -> A1: cycle
   sheet/A1:1: =A1
--- transform/looped/out/calc/inputs --
+-- perturbation/looped/out/calc/inputs --
 error.txt
-  transform/looped/in/sheet/A1:1-1
--- transform/looped/out/calc/outcome --
+  perturbation/looped/in/sheet/A1:1-1
+-- perturbation/looped/out/calc/outcome --
 rejected
--- transform/looped/out/evaluate/outcome --
+-- perturbation/looped/out/evaluate/outcome --
 stopped resolve
--- transform/looped/out/format/formulas.txt --
+-- perturbation/looped/out/format/formulas.txt --
 A1 =A1
--- transform/looped/out/format/inputs --
+-- perturbation/looped/out/format/inputs --
 formulas.txt
-  transform/looped/in/sheet/A1
--- transform/looped/out/format/outcome --
+  perturbation/looped/in/sheet/A1
+-- perturbation/looped/out/format/outcome --
 accepted
--- transform/looped/out/parse/inputs --
--- transform/looped/out/parse/outcome --
+-- perturbation/looped/out/parse/inputs --
+-- perturbation/looped/out/parse/outcome --
 accepted
--- transform/looped/out/resolve/error.txt --
+-- perturbation/looped/out/resolve/error.txt --
 A1 -> A1: cycle
   sheet/A1:1: =A1
--- transform/looped/out/resolve/inputs --
+-- perturbation/looped/out/resolve/inputs --
 error.txt
-  transform/looped/in/sheet/A1:1-1
--- transform/looped/out/resolve/outcome --
+  perturbation/looped/in/sheet/A1:1-1
+-- perturbation/looped/out/resolve/outcome --
 rejected
--- transform/renamed/in/sheet/A2 --
+-- perturbation/renamed/in/sheet/A2 --
 =B2*2
--- transform/renamed/in/sheet/B2 --
+-- perturbation/renamed/in/sheet/B2 --
 3
--- transform/renamed/delete --
+-- perturbation/renamed/delete --
 sheet/A1
 sheet/B1
--- transform/renamed/out/calc/inputs --
+-- perturbation/renamed/out/calc/inputs --
 stdout.txt
   all inputs
--- transform/renamed/out/calc/outcome --
+-- perturbation/renamed/out/calc/outcome --
 accepted
--- transform/renamed/out/calc/stdout.txt --
+-- perturbation/renamed/out/calc/stdout.txt --
 ,
 6,3
--- transform/renamed/out/evaluate/inputs --
+-- perturbation/renamed/out/evaluate/inputs --
 values.txt
-  transform/renamed/in/sheet/A2
-  transform/renamed/in/sheet/B2
--- transform/renamed/out/evaluate/outcome --
+  perturbation/renamed/in/sheet/A2
+  perturbation/renamed/in/sheet/B2
+-- perturbation/renamed/out/evaluate/outcome --
 accepted
--- transform/renamed/out/evaluate/values.txt --
+-- perturbation/renamed/out/evaluate/values.txt --
 A2 6
 B2 3
--- transform/renamed/out/format/formulas.txt --
+-- perturbation/renamed/out/format/formulas.txt --
 A2 =B2 * 2
--- transform/renamed/out/format/inputs --
+-- perturbation/renamed/out/format/inputs --
 formulas.txt
-  transform/renamed/in/sheet/A2
--- transform/renamed/out/format/outcome --
+  perturbation/renamed/in/sheet/A2
+-- perturbation/renamed/out/format/outcome --
 accepted
--- transform/renamed/out/parse/inputs --
--- transform/renamed/out/parse/outcome --
+-- perturbation/renamed/out/parse/inputs --
+-- perturbation/renamed/out/parse/outcome --
 accepted
--- transform/renamed/out/resolve/inputs --
--- transform/renamed/out/resolve/outcome --
+-- perturbation/renamed/out/resolve/inputs --
+-- perturbation/renamed/out/resolve/outcome --
 accepted
 ```
 
-Where a transform declines a base, the update writes one section in place
-of the variant's inputs, `transform/<name>/declined`, which says why.
+Where a perturbation declines a base, the update writes one section in place
+of the variant's inputs, `perturbation/<name>/declined`, which says why.
 `testdata/sheet/last-row-ref.txtar` states `dangling`, which `looped`
 neither gives nor keeps, and `renamed`'s probe declines it, since its
 reference is on the last row:
@@ -2117,13 +2117,13 @@ error.txt
   in/sheet/A1:1-1
 -- out/resolve/outcome --
 rejected
--- transform/looped/declined --
+-- perturbation/looped/declined --
 the base states dangling, which looped neither gives nor keeps
--- transform/renamed/declined --
+-- perturbation/renamed/declined --
 A1: B1048576 is on the last row, so it can't move down
 ```
 
-`hypercase.json` gains each corpus type's transforms, with `Gives`, `Keeps`,
+`hypercase.json` gains each corpus type's perturbations, with `Gives`, `Keeps`,
 whether each has a probe, and whether the package owns it.
 
 ### Rules
@@ -2132,12 +2132,13 @@ whether each has a probe, and whether the package owns it.
 
 - The base is a case like any other.
 - Variants are prefixed. A hand-written variant is `variant/<name>/…`, and a
-  transform's variant is `transform/<name>/…`. The two kinds have separate
-  name spaces.
+  perturbation's variant is `perturbation/<name>/…`. The two kinds have
+  separate name spaces.
 - Cases are named `<archive>`, `<archive>/variant/<name>` and
-  `<archive>/transform/<name>` in subtests and in the report, after the
-  corpus directory (step 3): `TestCorpus/sheet/twice/transform/looped/resolve`.
-- So `variant` and `transform` are reserved column names. A suite or a lift
+  `<archive>/perturbation/<name>` in subtests and in the report, after the
+  corpus directory (step 3):
+  `TestCorpus/sheet/twice/perturbation/looped/resolve`.
+- So `variant` and `perturbation` are reserved column names. A suite or a lift
   given either is refused at registration.
 
 **Hand-written variants.**
@@ -2154,16 +2155,16 @@ whether each has a probe, and whether the package owns it.
 - A variant inherits none of the base's properties or gaps: each case states
   its own, in `variant/<name>/properties` and `variant/<name>/gaps`.
 
-**Transforms.**
+**Perturbations.**
 
-- A transform is Go code, with a name and a description, that makes a
+- A perturbation is Go code, with a name and a description, that makes a
   variant's inputs from the base. It is part of its corpus type's
   declaration, so every package that runs the type has it.
 - Every section of its variant is update-written: `in/**`, `delete`,
   `declined`, `out/**` and `via/**`. It has no hand-written section.
 - It states `Gives` and `Keeps`. Its variant's properties are its `Gives`,
   plus each `Keeps` property the base states.
-- A base that states a property the transform neither gives nor keeps is
+- A base that states a property the perturbation neither gives nor keeps is
   declined automatically, with that as the reason.
 - Its probe decides from the input only: it receives the base's input view,
   never property names or the archive's name, and gives a reason when it
@@ -2175,13 +2176,13 @@ whether each has a probe, and whether the package owns it.
 - The registry lists `Gives` and `Keeps`, so every package computes the same
   variants without running anything.
 - A package that registers the corpus type registers each property its
-  transforms give or keep. Without one, the package's run fails before any
+  perturbations give or keep. Without one, the package's run fails before any
   case runs, naming the property.
-- A transform can fail on a base: its jenny errs or panics, or makes a view
+- A perturbation can fail on a base: its jenny errs or panics, or makes a view
   equal to the base's, or one that no archive or file tree can hold, or its
   probe panics, or declines without a reason, or with one a `declined`
   section can't hold. The variant then fails in every run of the package
-  that owns the transform, naming the failure, and no cell runs on it.
+  that owns the perturbation, naming the failure, and no cell runs on it.
   Every other package skips the variant, saying that the owner reports
   why.
 - `looped` makes the first cell refer to itself and gives `circular`, so
@@ -2189,51 +2190,51 @@ whether each has a probe, and whether the package owns it.
   by hand. `renamed` moves every cell one row down, rewriting each reference,
   and keeps `circular` and `dangling`, so it runs over bases that state
   either; a base that states `malformed` is declined.
-- Their probes decline a base only when the transform can't apply to it,
+- Their probes decline a base only when the perturbation can't apply to it,
   which is a fact about the sheet: it has no cells; for `looped`, its first
   cell already refers to itself; for `renamed`, a cell or a reference is on
   the last row, with no row below. A sheet a probe can't read, or one
   holding a file that isn't a cell, is malformed, and no reason to decline.
   By design, the probe leaves it to the jenny, which fails on it, and so the
-  transform fails. No case in the sheets corpus reaches that: `parse`
-  rejects such a sheet, so its base states `malformed`, and both transforms
+  perturbation fails. No case in the sheets corpus reaches that: `parse`
+  rejects such a sheet, so its base states `malformed`, and both perturbations
   decline a base that states a property they neither give nor keep, before
   their probes run.
-- It is materialized. An update writes `transform/<name>/in/…` and
-  `transform/<name>/delete`, and the owner's normal run checks them like
+- It is materialized. An update writes `perturbation/<name>/in/…` and
+  `perturbation/<name>/delete`, and the owner's normal run checks them like
   goldens.
-- So is a decline. Where the transform declines the base, the owner's
-  update writes `transform/<name>/declined`, one line: the probe's reason
+- So is a decline. Where the perturbation declines the base, the owner's
+  update writes `perturbation/<name>/declined`, one line: the probe's reason
   as the probe gives it, or, where the base states properties the
-  transform neither gives nor keeps, `the base states <properties>, which
-  <transform> neither gives nor keeps`. The owner's normal run compares it
+  perturbation neither gives nor keeps, `the base states <properties>, which
+  <perturbation> neither gives nor keeps`. The owner's normal run compares it
   like a golden, so a missing section fails, and so does one edited by
   hand.
-- Every package's update runs the variant's cells on what the transform
+- Every package's update runs the variant's cells on what the perturbation
   makes, and every normal run on the committed sections. What an update
   writes depends only on the inputs and the code, so one pass of the
   module's update settles, whichever package runs first. A frozen cell is
   the exception: no update writes it, but for step 4's upgrades. When a
-  transform's change moves its output, every update of the package that
+  perturbation's change moves its output, every update of the package that
   owns its column fails on it, and so does each of that package's normal
-  runs once the transform's owner has rewritten the inputs. Before then,
+  runs once the perturbation's owner has rewritten the inputs. Before then,
   the cell reads the old inputs, and that package's run of the frozen cell
-  passes, while the transform owner's normal run fails on the inputs, which
-  differ from what the transform makes. It fails until a person deletes its
+  passes, while the perturbation owner's normal run fails on the inputs, which
+  differ from what the perturbation makes. It fails until a person deletes its
   files or removes its `gaps` line, and then the package that owns its
   column runs its update, which writes the cell. Until then, that
   package's normal run still fails on it, since no other package's update
   writes it.
-- The update of a package that doesn't own the transform, alone, after the
-  transform changed, writes the variant's cells on what the transform
+- The update of a package that doesn't own the perturbation, alone, after the
+  perturbation changed, writes the variant's cells on what the perturbation
   makes, while its normal run reads the sections the owner has yet to
   rewrite. A cell whose output on those sections differs from what the
   update wrote fails, and the failure shows how the sections differ from
-  what the transform makes, and names the module's update.
+  what the perturbation makes, and names the module's update.
 - When the committed sections give another input view than the one the
-  transform makes, the update may do otherwise with a cell than a normal
+  perturbation makes, the update may do otherwise with a cell than a normal
   run: run it on another value, or skip it, stop lifting before it, or fail
-  it otherwise. A normal run stages the variant on what the transform makes,
+  it otherwise. A normal run stages the variant on what the perturbation makes,
   as the update does, to tell, and runs the cell's probe, if it has one, on
   what that reaches. Where the update does otherwise, every message about
   the cell ends with what it does: that it runs the cell, on another value
@@ -2255,47 +2256,47 @@ whether each has a probe, and whether the package owns it.
   - a file the cell commits and doesn't produce: where the update runs the
     cell, to delete nothing by hand before it has run, since its run may
     still write the file; where it skips it or lifting stops before it, to
-    fix the probe, or the lift or the transform's jenny, or to delete the
+    fix the probe, or the lift or the perturbation's jenny, or to delete the
     section by hand, which the update leaves in place; where its probe
     fails, to fix the probe;
   - a `gaps` line on a cell that runs nothing: where the update skips it or
     lifting stops before it, to remove the line, or fix the probe, or the
-    lift or the transform's jenny; otherwise, to run the update, fix what it
+    lift or the perturbation's jenny; otherwise, to run the update, fix what it
     reports, and read the diff before committing.
 
   Only where the update does with the cell what the normal run does is a
   message's advice its own. Sections that give the same input view, as a
   `delete` line naming a path the base lacks does, run every cell on the
   same value in both runs.
-- An update replaces a transform's `in/…`, `delete` and `declined` whole: a
-  file the transform no longer produces is removed, and the removal shows
+- An update replaces a perturbation's `in/…`, `delete` and `declined` whole: a
+  file the perturbation no longer produces is removed, and the removal shows
   in the diff.
-- When a transform no longer applies to a base, no cell runs on its
+- When a perturbation no longer applies to a base, no cell runs on its
   variant. Its owner's normal run fails on any `in/…` and `delete` the
   archive still holds for it, whether or not they make an input view, and
   its update replaces them with `declined`. What remains under
-  `transform/<name>/out/` is each column's orphan.
-- When a transform applies again to a base it declined, its owner's normal
+  `perturbation/<name>/out/` is each column's orphan.
+- When a perturbation applies again to a base it declined, its owner's normal
   run fails on the `declined` section, and its update replaces the section
   with the variant's `in/…` and `delete`.
-- A transform nobody registers any more leaves sections nothing claims. The
+- A perturbation nobody registers any more leaves sections nothing claims. The
   root-package check reports them, and names `hypercase strip -root <dir>
-  -transform <name>`, then the update, as it does for a removed suite
+  -perturbation <name>`, then the update, as it does for a removed suite
   (step 5).
-- The root-package check fails on a transform that a package with tests
+- The root-package check fails on a perturbation that a package with tests
   lists in a corpus type and no package owns (step 5's rule for packages
   with no tests), and on one that two own.
-- The package that owns a transform writes its `in/…` and `delete`, or
-  its `declined`, and judges them against what the transform makes, or
-  against why it declines the base. When the transform makes the variant,
+- The package that owns a perturbation writes its `in/…` and `delete`, or
+  its `declined`, and judges them against what the perturbation makes, or
+  against why it declines the base. When the perturbation makes the variant,
   every package's normal run fails it if its committed `in/…` and
   `delete` make no input view, such as an empty `delete` or one that lists
   a path twice, and runs none of its cells. Each column's owner writes and
   judges that column's cells on the variant.
 
-**Known gaps in a transform's variant.** A known gap in a cell of a
-transform's variant is a line in the base's `gaps` section that names the
-transform. Its format (proposed) is `transform/<name>`, one space, the
+**Known gaps in a perturbation's variant.** A known gap in a cell of a
+perturbation's variant is a line in the base's `gaps` section that names the
+perturbation. Its format (proposed) is `perturbation/<name>`, one space, the
 column's name, one space, then the text. In `negative`, whose `renamed`
 variant moves the negative number to A2 and errs the same wrong way as the
 base, the last two lines freeze that variant's `parse` and `calc` cells.
@@ -2310,8 +2311,8 @@ A1 is a negative number.
 -- gaps --
 parse A negative number is valid, and evaluates to itself. Waits on sheets#3.
 calc A negative number is valid, and evaluates to itself. Waits on sheets#3.
-transform/renamed parse A negative number is valid, and evaluates to itself. Waits on sheets#3.
-transform/renamed calc A negative number is valid, and evaluates to itself. Waits on sheets#3.
+perturbation/renamed parse A negative number is valid, and evaluates to itself. Waits on sheets#3.
+perturbation/renamed calc A negative number is valid, and evaluates to itself. Waits on sheets#3.
 -- out/calc/error.txt --
 A1: unexpected "-"
   sheet/A1:1: -3
@@ -2334,61 +2335,61 @@ error.txt
 rejected
 -- out/resolve/outcome --
 stopped parse
--- transform/looped/in/sheet/A1 --
+-- perturbation/looped/in/sheet/A1 --
 =A1
--- transform/looped/out/calc/error.txt --
+-- perturbation/looped/out/calc/error.txt --
 A1 -> A1: cycle
   sheet/A1:1: =A1
--- transform/looped/out/calc/inputs --
+-- perturbation/looped/out/calc/inputs --
 error.txt
-  transform/looped/in/sheet/A1:1-1
--- transform/looped/out/calc/outcome --
+  perturbation/looped/in/sheet/A1:1-1
+-- perturbation/looped/out/calc/outcome --
 rejected
--- transform/looped/out/evaluate/outcome --
+-- perturbation/looped/out/evaluate/outcome --
 stopped resolve
--- transform/looped/out/format/formulas.txt --
+-- perturbation/looped/out/format/formulas.txt --
 A1 =A1
--- transform/looped/out/format/inputs --
+-- perturbation/looped/out/format/inputs --
 formulas.txt
-  transform/looped/in/sheet/A1
--- transform/looped/out/format/outcome --
+  perturbation/looped/in/sheet/A1
+-- perturbation/looped/out/format/outcome --
 accepted
--- transform/looped/out/parse/inputs --
--- transform/looped/out/parse/outcome --
+-- perturbation/looped/out/parse/inputs --
+-- perturbation/looped/out/parse/outcome --
 accepted
--- transform/looped/out/resolve/error.txt --
+-- perturbation/looped/out/resolve/error.txt --
 A1 -> A1: cycle
   sheet/A1:1: =A1
--- transform/looped/out/resolve/inputs --
+-- perturbation/looped/out/resolve/inputs --
 error.txt
-  transform/looped/in/sheet/A1:1-1
--- transform/looped/out/resolve/outcome --
+  perturbation/looped/in/sheet/A1:1-1
+-- perturbation/looped/out/resolve/outcome --
 rejected
--- transform/renamed/in/sheet/A2 --
+-- perturbation/renamed/in/sheet/A2 --
 -3
--- transform/renamed/delete --
+-- perturbation/renamed/delete --
 sheet/A1
--- transform/renamed/out/calc/error.txt --
+-- perturbation/renamed/out/calc/error.txt --
 A2: unexpected "-"
   sheet/A2:1: -3
--- transform/renamed/out/calc/inputs --
+-- perturbation/renamed/out/calc/inputs --
 error.txt
-  transform/renamed/in/sheet/A2:1-1
--- transform/renamed/out/calc/outcome --
+  perturbation/renamed/in/sheet/A2:1-1
+-- perturbation/renamed/out/calc/outcome --
 rejected
--- transform/renamed/out/evaluate/outcome --
+-- perturbation/renamed/out/evaluate/outcome --
 stopped parse
--- transform/renamed/out/format/outcome --
+-- perturbation/renamed/out/format/outcome --
 stopped parse
--- transform/renamed/out/parse/error.txt --
+-- perturbation/renamed/out/parse/error.txt --
 A2: unexpected "-"
   sheet/A2:1: -3
--- transform/renamed/out/parse/inputs --
+-- perturbation/renamed/out/parse/inputs --
 error.txt
-  transform/renamed/in/sheet/A2:1-1
--- transform/renamed/out/parse/outcome --
+  perturbation/renamed/in/sheet/A2:1-1
+-- perturbation/renamed/out/parse/outcome --
 rejected
--- transform/renamed/out/resolve/outcome --
+-- perturbation/renamed/out/resolve/outcome --
 stopped parse
 ```
 
@@ -2398,7 +2399,7 @@ stopped parse
    update-written sections, `via/…` then `out/…`, each sorted by name.
 2. Each hand-written variant, in the order written: its hand-written
    sections, then its update-written sections, sorted the same way.
-3. Each transform's variant, by transform name: its inputs (`in/…`, then
+3. Each perturbation's variant, by perturbation name: its inputs (`in/…`, then
    `delete`), then `declined`, then `via/…`, then `out/…`, each sorted by
    name.
 
@@ -2406,19 +2407,19 @@ stopped parse
 |---|---|
 | the comment, `in/**`, `properties`, `gaps` | `out/**`, `via/**` |
 | `variant/<name>/`: `about`, `in/**`, `delete`, `properties`, `gaps` | `variant/<name>/`: `out/**`, `via/**` |
-| | everything under `transform/<name>/` |
+| | everything under `perturbation/<name>/` |
 
-**Descriptions.** Each transform, and each hand-written variant's
+**Descriptions.** Each perturbation, and each hand-written variant's
 `variant/<name>/about`, carries a description, under step 3's rule. A
-transform's description is its variant's.
+perturbation's description is its variant's.
 
-**Beside a property-based tester.** A transform resembles a generator in a
+**Beside a property-based tester.** A perturbation resembles a generator in a
 property-based tester, and what such a tester calls a property is what this
 doc calls a hypothesis (step 12). The resemblance is in structure, not
-volume: a transform is deterministic and makes one committed variant per
+volume: a perturbation is deterministic and makes one committed variant per
 base, where such a tester runs thousands of throwaway inputs and shrinks the
 ones that fail. For volume, run one beside the matrix and commit what it
-finds as a case. A seeded transform that yields several variants is a
+finds as a case. A seeded perturbation that yields several variants is a
 possible later expansion.
 
 ### What can now be seen
@@ -2428,17 +2429,17 @@ possible later expansion.
 - One mechanical change across a corpus. Every sheet that `looped` doesn't
   decline gains a `looped` row in every column, and each of its `resolve`
   cells is expected to err, with nothing written by hand.
-- Why a transform declines a base, in the base's archive: `last-row-ref`'s
+- Why a perturbation declines a base, in the base's archive: `last-row-ref`'s
   reference is on the last row, so `renamed` has no row to move it to.
-- What a transform claims, checked. Had `renamed` broken a base's cycle,
+- What a perturbation claims, checked. Had `renamed` broken a base's cycle,
   `resolve`'s cell on its variant would fail as one that didn't err.
 
-**A variant, a transform, or an archive** (proposed): a variant when the case
+**A variant, a perturbation, or an archive** (proposed): a variant when the case
 is a base with a file or two changed and the change is what the case is
-about, which its `about` says; a transform when one mechanical change makes
+about, which its `about` says; a perturbation when one mechanical change makes
 a useful case from most bases of a type, so its variant earns a row in every
-column; a new archive when no base is close. A transform that most bases
-decline is better written as variants by hand. Trade-off: a transform gives
+column; a new archive when no base is close. A perturbation that most bases
+decline is better written as variants by hand. Trade-off: a perturbation gives
 breadth with no hand work, at the cost of variants a reviewer sees only in
 the committed sections, not where they are written.
 
@@ -2578,81 +2579,81 @@ accepted
 -- out/resolve/inputs --
 -- out/resolve/outcome --
 accepted
--- transform/looped/in/sheet/A1 --
+-- perturbation/looped/in/sheet/A1 --
 =A1
--- transform/looped/out/calc/error.txt --
+-- perturbation/looped/out/calc/error.txt --
 A1 -> A1: cycle
   sheet/A1:1: =A1
--- transform/looped/out/calc/inputs --
+-- perturbation/looped/out/calc/inputs --
 error.txt
-  transform/looped/in/sheet/A1:1-1
--- transform/looped/out/calc/outcome --
+  perturbation/looped/in/sheet/A1:1-1
+-- perturbation/looped/out/calc/outcome --
 rejected S201
--- transform/looped/out/evaluate/outcome --
+-- perturbation/looped/out/evaluate/outcome --
 stopped resolve
--- transform/looped/out/format/formulas.txt --
+-- perturbation/looped/out/format/formulas.txt --
 A1 =A1
--- transform/looped/out/format/inputs --
+-- perturbation/looped/out/format/inputs --
 formulas.txt
-  transform/looped/in/sheet/A1
--- transform/looped/out/format/outcome --
+  perturbation/looped/in/sheet/A1
+-- perturbation/looped/out/format/outcome --
 accepted
--- transform/looped/out/parse/inputs --
--- transform/looped/out/parse/outcome --
+-- perturbation/looped/out/parse/inputs --
+-- perturbation/looped/out/parse/outcome --
 accepted
--- transform/looped/out/resolve/error.txt --
+-- perturbation/looped/out/resolve/error.txt --
 A1 -> A1: cycle
   sheet/A1:1: =A1
--- transform/looped/out/resolve/inputs --
+-- perturbation/looped/out/resolve/inputs --
 error.txt
-  transform/looped/in/sheet/A1:1-1
--- transform/looped/out/resolve/outcome --
+  perturbation/looped/in/sheet/A1:1-1
+-- perturbation/looped/out/resolve/outcome --
 rejected S201
--- transform/renamed/in/sheet/A2 --
+-- perturbation/renamed/in/sheet/A2 --
 =B2/C2
--- transform/renamed/in/sheet/B2 --
+-- perturbation/renamed/in/sheet/B2 --
 1
--- transform/renamed/in/sheet/C2 --
+-- perturbation/renamed/in/sheet/C2 --
 0
--- transform/renamed/delete --
+-- perturbation/renamed/delete --
 sheet/A1
 sheet/B1
 sheet/C1
--- transform/renamed/out/calc/inputs --
+-- perturbation/renamed/out/calc/inputs --
 stderr.txt
   all inputs
 stdout.txt
   all inputs
--- transform/renamed/out/calc/outcome --
+-- perturbation/renamed/out/calc/outcome --
 accepted
--- transform/renamed/out/calc/stderr.txt --
+-- perturbation/renamed/out/calc/stderr.txt --
 A2: divides by zero
--- transform/renamed/out/calc/stdout.txt --
+-- perturbation/renamed/out/calc/stdout.txt --
 ,,
 #DIV/0!,1,0
--- transform/renamed/out/evaluate/inputs --
+-- perturbation/renamed/out/evaluate/inputs --
 values.txt
-  transform/renamed/in/sheet/A2
-  transform/renamed/in/sheet/B2
-  transform/renamed/in/sheet/C2
--- transform/renamed/out/evaluate/outcome --
+  perturbation/renamed/in/sheet/A2
+  perturbation/renamed/in/sheet/B2
+  perturbation/renamed/in/sheet/C2
+-- perturbation/renamed/out/evaluate/outcome --
 accepted div-zero
--- transform/renamed/out/evaluate/values.txt --
+-- perturbation/renamed/out/evaluate/values.txt --
 A2 #DIV/0!
 B2 1
 C2 0
--- transform/renamed/out/format/formulas.txt --
+-- perturbation/renamed/out/format/formulas.txt --
 A2 =B2 / C2
--- transform/renamed/out/format/inputs --
+-- perturbation/renamed/out/format/inputs --
 formulas.txt
-  transform/renamed/in/sheet/A2
--- transform/renamed/out/format/outcome --
+  perturbation/renamed/in/sheet/A2
+-- perturbation/renamed/out/format/outcome --
 accepted
--- transform/renamed/out/parse/inputs --
--- transform/renamed/out/parse/outcome --
+-- perturbation/renamed/out/parse/inputs --
+-- perturbation/renamed/out/parse/outcome --
 accepted
--- transform/renamed/out/resolve/inputs --
--- transform/renamed/out/resolve/outcome --
+-- perturbation/renamed/out/resolve/inputs --
+-- perturbation/renamed/out/resolve/outcome --
 accepted
 ```
 
@@ -2802,9 +2803,9 @@ S202
   cell's corpus type, nearest the column first, as its `paths` in the
   registry give them; `Properties`; `Files`, the cell's committed files
   under its `out/<column>/`; and `Gap`, the text of the `gaps` line that
-  marks the cell, or empty when none does. A transform's variant's `Gap` is
+  marks the cell, or empty when none does. A perturbation's variant's `Gap` is
   read from the base's `gaps`, from the line that starts
-  `transform/<name>`.
+  `perturbation/<name>`.
 - A cell's `Path` is read from the registry of the package that owns its
   column, as its `Entry` is, so a check sees the path of another package's
   cells too, through the lifts that package uses, and plans none itself.
@@ -2822,10 +2823,10 @@ S202
   fails once a line is removed. One that counts what the corpus reaches,
   such as `codes`, counts frozen cells too.
 - A check reads only committed files, and never runs a suite, a lift or a
-  transform. An archive that can't be read fails every check of the
-  package, and an update writes no findings. So does a transform's variant
+  perturbation. An archive that can't be read fails every check of the
+  package, and an update writes no findings. So does a perturbation's variant
   whose properties can't be known: one no corpus type lists, or one its
-  transform declines for the properties the base states, unless the
+  perturbation declines for the properties the base states, unless the
   archive records the decline (below). So does a registry that lists a
   suite or a lift name twice, or doesn't give each column, a lift the
   package uses included, one path from each corpus it runs over, each
@@ -2839,7 +2840,7 @@ S202
   package has a `_test.go` file, both say to run the update, which writes
   its registry; where it has none, both say to delete the registry, which
   no update writes.
-- An archive records a transform's decline when it holds the variant's
+- An archive records a perturbation's decline when it holds the variant's
   `declined` section and none of its `in/…` or `delete`. Such a variant
   has no cells.
 - A check reads the cells as they are committed when it runs. The module's
@@ -2975,9 +2976,9 @@ error.txt
 rejected S101
 -- out/resolve/outcome --
 stopped parse
--- transform/looped/declined --
+-- perturbation/looped/declined --
 the base states malformed, which looped neither gives nor keeps
--- transform/renamed/declined --
+-- perturbation/renamed/declined --
 the base states malformed, which renamed neither gives nor keeps
 ```
 
@@ -3002,39 +3003,27 @@ the same outcome.
   several. Only `<a>` may lack them, as a revision from before the project
   used hypercase does; every cell at `<b>` then appeared. A corpus root that
   no registry records at `<b>` fails the report: the root is wrong.
-- It reads every registry format from 3 to its own, and refuses any other,
-  naming the revision, the registry and its format: for a newer format,
-  saying to run the report from that revision's hypercase, and for one
-  older than 3, that no hypercase's report reads it. A registry of an
-  older format that holds what a later format added is refused too, and so
-  is one its format's update couldn't have written, as a check refuses one
-  of today's (step 8): by its names and corpora at every format, its paths
-  from format 7, its `"inputs"` from format 8, from format 9 its
-  `checks`, which the registry lists, empty where its package registers
-  none, each check once, and from format 10 each suite's `probe`, which
-  the registry records for each suite.
-- A cell exists at a revision when its `outcome` file does, from registry
-  format 5 on. A changed cell takes the first of these ranks that applies:
+- It reads each registry format from 11, the oldest it reads, to its own,
+  and refuses any other, naming the revision, the registry and its format:
+  for a newer format, saying to run the report from that revision's
+  hypercase, and for an older one, giving the oldest format it reads. A
+  registry of an older format it reads that has what a later format added
+  is refused too, and so is one its format's update couldn't have
+  written, as a check refuses one of today's (step 8). A registry without
+  a `corpusRoot` key, or with a null one, is refused, wherever it is.
+- A cell exists at a revision when its `outcome` file does. A changed cell
+  takes the first of these ranks that applies:
   outcome changed, at both revisions; appeared, at `<b>` only; disappeared,
   at `<a>` only; bytes changed, under the same outcome, when another of its
   files is added, changed or removed. A change to a case's description,
   inputs, properties or `gaps` lines alone ranks no cell, and neither does
-  a transform's `declined` section, which the report doesn't show.
-- Registry formats 3 and 4 predate `outcome` files, and a cell that wrote no
-  file committed none. At a revision whose newest registry is of such a
-  format, every case that runs has a cell under every column the registries
-  claim over its corpus, and every case, whether it runs or not, has one
-  under each column it has files of; the cell's state is unknown. A case
-  runs there when the archive holds a section of it: the base always, and a
-  transform's variant only when a corpus type lists its transform. A cell of
-  unknown state at either revision ranks on its files alone: bytes changed
-  when one is added, changed or removed, and never outcome changed.
+  a perturbation's `declined` section, which the report doesn't show.
 - Cases go by corpus type, then archive, then the base, the hand-written
-  variants by name, and the transforms' variants by transform name; a case's
-  cells by column; names byte by byte. Within a rank, changes go in that
-  order.
-- Each case's stated properties are shown beside it: for a transform's
-  variant, its transform's `Gives`, and each of its `Keeps` that the base
+  variants by name, and the perturbations' variants by perturbation name; a
+  case's cells by column; names byte by byte. Within a rank, changes go in
+  that order.
+- Each case's stated properties are shown beside it: for a perturbation's
+  variant, its perturbation's `Gives`, and each of its `Keeps` that the base
   states, marked given or kept. Each `gaps` line shows on the cell it marks,
   linked to its issue through the patterns the project supplies, one per
   issue tracker its `gaps` lines name.
@@ -3042,18 +3031,18 @@ the same outcome.
   revision, and doesn't pick: a column two registries claim, whose
   descriptions it shows neither of; a committed column no registry claims; a
   stated property no registry lists; a `gaps` line naming a column, or a
-  transform, no registry has; a section it can't place in a case or a cell;
-  a cell with files and no `outcome`, whose files it leaves out; an
-  `outcome` at a revision whose registries predate `outcome` files, which it
-  leaves out unread; a transform's `declined` section at a revision whose
-  registries predate format 10, which it leaves out; a transform's variant
-  whose transform no corpus type lists; and a link pattern at `<b>` that
-  is not a regular expression, which links nothing. A `properties` or
-  `gaps` section it can't parse, an `outcome` section it can't parse at a
-  revision of format 5 or later, and a section an archive holds twice,
-  each fail the report.
+  perturbation, no registry has; a section it can't place in a case or a cell;
+  a cell with files and no `outcome`, whose files it leaves out; a
+  perturbation's variant whose perturbation no corpus type lists; and a
+  link pattern at `<b>` that is not a regular expression, which links
+  nothing. A `properties`, `gaps` or `outcome` section it can't parse, and
+  a section an archive holds twice, each fail the report.
 - hypercase's own CI runs the report over the toy on each pull request, from
   its merge base to its head, once per corpus root, and keeps the pages.
+  Where the report refuses the merge base as of an older format than it
+  reads, there is no page, and CI keeps the refusal in its place, and
+  runs the report from the head to itself, which fails the job where the
+  head can't be read.
 - Step 11 adds a fifth rank, ranges changed, the input lines beside each
   changed file, and corpus checks' findings.
 
@@ -3080,13 +3069,13 @@ styles are inline, and every archive's text is escaped. In order:
 - the changes, ranked, each file of a changed cell with how many lines it
   adds and removes, and its line diff, folded;
 - a matrix per corpus type at `<b>`, a row per case, a column per column that
-  runs on the type's archives. Each cell shows its state and detail, or that
-  its state is unknown, its rank if it changed, and the `gaps` line that
-  marks it; a marked cell that exists is frozen;
+  runs on the type's archives. Each cell shows its state and detail, its
+  rank if it changed, and the `gaps` line that marks it; a marked cell that
+  exists is frozen;
 - the descriptions of each corpus type, column, output declaration,
-  classifier, transform and property, from `<b>`, or from `<a>` for what `<b>`
-  lacks, marked as such; and of each archive and hand-written variant only
-  at `<a>`, from its `about`.
+  classifier, perturbation and property, from `<b>`, or from `<a>` for what
+  `<b>` lacks, marked as such; and of each archive and hand-written variant
+  only at `<a>`, from its `about`.
 
 An unchanged cell carries only its state, so the page grows with the change.
 The line diff numbers each distinct line once, so comparing two lines costs
@@ -3123,7 +3112,7 @@ change,
 ```
 outcome changed
   sheet/divide calc: accepted -> accepted warned
-  sheet/divide/transform/renamed calc: accepted -> accepted warned
+  sheet/divide/perturbation/renamed calc: accepted -> accepted warned
 appeared
   sheet/empty calc: rejected S101
     error.txt added
@@ -3149,7 +3138,7 @@ bytes changed
 
 A renamed archive's cells are new cells: the report knows a case by its
 name, so `blank`'s cells disappear and `empty`'s appear, with the same
-files. `blank` states `malformed`, which neither transform gives or keeps,
+files. `blank` states `malformed`, which neither perturbation gives or keeps,
 so neither makes a variant of it, and only its base's cells move.
 
 ### What can now be seen
@@ -3546,13 +3535,13 @@ lift.
 - The lift's own cell files sit in `out/<lift>/`, like any column's. A
   lift's name covers both directories.
 - A variant's product goes under `variant/<name>/via/<lift>/` or
-  `transform/<name>/via/<lift>/`, and holds the variant's whole product, not
+  `perturbation/<name>/via/<lift>/`, and holds the variant's whole product, not
   an overlay on the base's.
 - `out/` holds only terminal outputs: nothing downstream reads from it.
 - The update of the package that owns the lift replaces `via/<lift>/…`
   whole, at every level: a file the lift no longer produces is removed, and
   the removal shows in the diff. A lift that fails on the case or before
-  which lifting stops, or whose variant's transform declines the base, has
+  which lifting stops, or whose variant's perturbation declines the base, has
   no product, and the update removes its `via/<lift>/`. That package's
   normal run fails on what remains there, and says to run the update, unless
   the update runs the lift on another value, past another bytes lift, as
@@ -3572,19 +3561,19 @@ lift.
   cell, the cell's committed files, a bytes lift's product among them, are
   no orphans, and what the update writes for the cell, if anything, is its
   run's. A normal run of a package that owns every bytes lift on the
-  cell's path stages the case as its update does, on what a transform
+  cell's path stages the case as its update does, on what a perturbation
   makes for its variant, and runs the cell's probe, if it has one, on what
   that reaches. Where the update does otherwise with the cell, every
   message about the cell ends with what it does, as step 7 gives for a
-  transform's variant, a panic of the cell's run or its probe and a frozen
+  perturbation's variant, a panic of the cell's run or its probe and a frozen
   cell's files among them. So does each message about the lift's own cell,
   a file of its committed product included. Where a lift before every
   bytes lift on the cell's path fails on the case in the update, which
   then reaches none of them, the message names it, and the last bytes
   lift, whose outcome and product a normal run reads from the archive.
-  On a transform's variant that the update runs on what the transform
+  On a perturbation's variant that the update runs on what the perturbation
   makes now, where a normal run reads the inputs the archive holds, it
-  names the transform for that instead, and no bytes lift.
+  names the perturbation for that instead, and no bytes lift.
   When the update writes nothing for the cell of a lift on the cell's
   path, the message says so, names the lift, and says to fix what that
   cell reports, and, on a file the cell commits, to delete nothing by hand
@@ -3981,7 +3970,7 @@ findings changed
 outcome changed
   csv/past-xfd import: rejected C103 -> rejected C104
   sheet/divide calc: accepted -> accepted warned
-  sheet/divide/transform/renamed calc: accepted -> accepted warned
+  sheet/divide/perturbation/renamed calc: accepted -> accepted warned
 appeared
   sheet/empty calc: rejected S101
     error.txt added
@@ -4086,8 +4075,8 @@ of `via/import/sheet/B1` at `<a>`, and line 2 of `via/import/sheet/A1` at
   an `End` before its `Start`, or past the file's last line.
 - The framework maps each range to the section a normal run reads the file
   from: `in/<path>`; a variant's own file, even one equal to the base's, at
-  `variant/<name>/in/<path>`; a transform's own file at
-  `transform/<name>/in/<path>`, and one it inherits at `in/<path>`; past a
+  `variant/<name>/in/<path>`; a perturbation's own file at
+  `perturbation/<name>/in/<path>`, and one it inherits at `in/<path>`; past a
   bytes lift, `via/<lift>/<path>` below the case's prefix.
 - A range through a `via/` product stops at the product's lines (proposed):
   it names a `via/<lift>/…` section, and is not followed back through the
@@ -4145,33 +4134,27 @@ of `via/import/sheet/B1` at `<a>`, and line 2 of `via/import/sheet/A1` at
 - A range into a section its revision's archive lacks, or past the
   section's last line, is a problem there, and the page shows none of its
   lines. What may not be what the cell read carries a note: the lines of a
-  product past a frozen bytes lift's cell; the own inputs of a transform's
+  product past a frozen bytes lift's cell; the own inputs of a perturbation's
   variant that no registry owns; and the map of a cell with a file whose
   declaration states nothing, or `FromPositions` in a project with no
   `Positions`, whose `inputs` no update writes.
-- At a revision of format 8 or later, a cell that ran with no `inputs` is a
-  problem, and so is an `inputs` that can't be read, that maps a file the
-  cell lacks or doesn't map one it has, or that sits beside a cell that
-  didn't run. At a revision whose registries predate format 8, an `inputs`
-  is a problem, left out, and the report shows no ranges there and ranks no
-  cell on them, which the page says.
+- A cell that ran with no `inputs` is a problem, and so is an `inputs`
+  that can't be read, that maps a file the cell lacks or doesn't map one it
+  has, or that sits beside a cell that didn't run.
 - The descriptions give each output and product declaration's statement,
   and for `FromPositions`, whether the project supplies `Positions`.
-- The report reads each package's findings, under its `testdata/checks/`,
-  at both revisions: from registry format 9, each check its registry lists,
-  with the check's description, and before it, each file whose name is a
-  check's, as `hypercase strip` finds them. Under the heading
-  `findings changed`, after the problems and before the ranks, it lists
-  each check whose findings differ, by its package's directory and its
-  name: each finding only at `<a>`, marked `-`, then each only at `<b>`,
-  marked `+`, each quoted where it holds an ASCII control character other
-  than a tab, such as a carriage return. The page adds the check's
-  description, from `<b>`, or from `<a>` where `<b>` lists none. A listed
-  check with no findings file, or with something other than a regular file
-  in its place, a
-  findings file not as an update writes it, and, from format 9, any other
-  file under `testdata/checks/` are problems at their revision, and the
-  check shows no change there.
+- The report reads each package's findings, under its `testdata/checks/`, at
+  both revisions: each check its registry lists, with the check's
+  description. Under the heading `findings changed`, after the problems and
+  before the ranks, it lists each check whose findings differ, by its
+  package's directory and its name: each finding only at `<a>`, marked `-`,
+  then each only at `<b>`, marked `+`, each quoted where it holds an ASCII
+  control character other than a tab, such as a carriage return. The page
+  adds the check's description, from `<b>`, or from `<a>` where `<b>` lists
+  none. A listed check with no findings file, or with something other than a
+  regular file in its place, a findings file not as an update writes it, and
+  any other file under `testdata/checks/` are problems at their revision,
+  and the check shows no change there.
 - Requiring `Inputs` breaks every project's declarations, which is why it
   comes last of the steps that change them.
 

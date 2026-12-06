@@ -36,12 +36,12 @@ func lines(section string, start, end int) revmap.Range {
 // its own lines where they aren't. A section whose bytes changed shows its
 // line diff, folded, after its last excerpt. A map of all inputs, or of no
 // ranges, is shown as such. Ranges are shown into a hand variant's
-// overlay, a transform's variant's own inputs, a bytes lift's product and
+// overlay, a perturbation's variant's own inputs, a bytes lift's product and
 // a variant's product.
 //
 // Lines that may not be the ones the cell read carry a note: past a
-// frozen bytes lift, in the base, a variant or a transform's variant, and
-// in the own inputs of a transform's variant no registry owns. A gaps line
+// frozen bytes lift, in the base, a variant or a perturbation's variant, and
+// in the own inputs of a perturbation's variant no registry owns. A gaps line
 // that marks a lift's cell the revision doesn't hold freezes nothing. A
 // range into a section the archive doesn't hold, or past its last line,
 // is a problem at its revision, and the page shows no lines of it. The
@@ -49,8 +49,8 @@ func lines(section string, start, end int) revmap.Range {
 func TestInputLines(t *testing.T) {
 	t.Parallel()
 	reg := productRegistry()
-	reg.Types[0].Transforms = []registry.Transform{{Name: "t", Description: "Owned.", Owned: true}}
-	reg.Types[1].Transforms = []registry.Transform{
+	reg.Types[0].Perturbations = []registry.Perturbation{{Name: "t", Description: "Owned.", Owned: true}}
+	reg.Types[1].Perturbations = []registry.Perturbation{
 		{Name: "t", Description: "Owned.", Owned: true},
 		{Name: "u", Description: "Owned by no registry."},
 	}
@@ -88,11 +88,11 @@ func TestInputLines(t *testing.T) {
 			"-- variant/v/about --\nA variant.\n-- variant/v/in/sheet/A1 --\n2\n" +
 			cellOf("variant/v/", "calc", "accepted", out("V\n"), std(lines("variant/v/in/sheet/A1", 0, 0)))),
 		"owned": both("A case.\n-- in/sheet/A1 --\n1\n" + cellOf("", "calc", "accepted", out("1\n"), std(a1(0, 0))) +
-			"-- transform/t/in/sheet/A1 --\n=A1\n" +
-			cellOf("transform/t/", "calc", "accepted", out("V\n"), std(lines("transform/t/in/sheet/A1", 0, 0)))),
+			"-- perturbation/t/in/sheet/A1 --\n=A1\n" +
+			cellOf("perturbation/t/", "calc", "accepted", out("V\n"), std(lines("perturbation/t/in/sheet/A1", 0, 0)))),
 		"unowned": both("A case.\n-- in/sheet/A1 --\n1\n" + cellOf("", "calc", "accepted", out("1\n"), std(a1(0, 0))) +
-			"-- transform/u/in/sheet/A1 --\n=A1\n" +
-			cellOf("transform/u/", "calc", "accepted", out("V\n"), std(lines("transform/u/in/sheet/A1", 0, 0)))),
+			"-- perturbation/u/in/sheet/A1 --\n=A1\n" +
+			cellOf("perturbation/u/", "calc", "accepted", out("V\n"), std(lines("perturbation/u/in/sheet/A1", 0, 0)))),
 		"bad": {
 			"A case.\n" + w4 + cellOf("", "calc", "accepted", out("1\n"), std(a1(1, 1))),
 			"A case.\n" + w4 + cellOf("", "calc", "accepted", out("2\n"), std(a1(1, 1), a1(3, 9), lines("in/sheet/Z9", 0, 0))),
@@ -111,8 +111,8 @@ func TestInputLines(t *testing.T) {
 		"frozen":   both("A CSV.\n" + csv("", "-- gaps --\nimport Waits on sheets#4.\n")),
 		"vfrozen":  both("A CSV.\n" + csv("", "") + variant + csv("variant/v/", "-- variant/v/gaps --\nimport Waits on sheets#4.\n")),
 		"vproduct": both("A CSV.\n" + csv("", "") + variant + csv("variant/v/", "")),
-		// A gaps line of the base freezes import in transform t's variant.
-		"tfrozen": both("A CSV.\n" + csv("", "-- gaps --\ntransform/t import Waits on sheets#4.\n") + csv("transform/t/", "")),
+		// A gaps line of the base freezes import in perturbation t's variant.
+		"tfrozen": both("A CSV.\n" + csv("", "-- gaps --\nperturbation/t import Waits on sheets#4.\n") + csv("perturbation/t/", "")),
 		// A gaps line marks import's cell, and the archive holds its
 		// product but no outcome, so no such cell.
 		"unborn": both("A CSV.\n-- in/csv/data --\na\n-- gaps --\nimport Waits on sheets#4.\n-- via/import/sheet/A1 --\n4\n" +
@@ -174,12 +174,12 @@ func TestInputLines(t *testing.T) {
 	holds(t, "none calc's change", change(t, page, "sheet/none", "calc"), fold+"\n"+`<p class="map">At `+at(1)+`: no ranges.</p>`+"\n</details>")
 
 	holds(t, "overlay calc's change", change(t, page, "sheet/overlay/variant/v", "calc"), excerpt("variant/v/in/sheet/A1", 1)+`<span class="ctx">   1  2</span></pre></div>`)
-	owned := change(t, page, "sheet/owned/transform/t", "calc")
-	holds(t, "owned calc's change", owned, excerpt("transform/t/in/sheet/A1", 1)+`<span class="ctx">   1  =A1</span></pre></div>`)
+	owned := change(t, page, "sheet/owned/perturbation/t", "calc")
+	holds(t, "owned calc's change", owned, excerpt("perturbation/t/in/sheet/A1", 1)+`<span class="ctx">   1  =A1</span></pre></div>`)
 	lacks(t, "owned calc's change", owned, `<p class="note">`)
-	holds(t, "unowned calc's change", change(t, page, "sheet/unowned/transform/u", "calc"),
-		excerpt("transform/u/in/sheet/A1", 1)+`<span class="ctx">   1  =A1</span></pre>`+"\n"+
-			`<p class="note">No registry owns the transform u, so no update writes its variant&#39;s own inputs, and these may not be the lines the cell read.</p></div>`)
+	holds(t, "unowned calc's change", change(t, page, "sheet/unowned/perturbation/u", "calc"),
+		excerpt("perturbation/u/in/sheet/A1", 1)+`<span class="ctx">   1  =A1</span></pre>`+"\n"+
+			`<p class="note">No registry owns the perturbation u, so no update writes its variant&#39;s own inputs, and these may not be the lines the cell read.</p></div>`)
 
 	frozen := func(lift string) string {
 		return `<p class="note">The cell of ` + lift + ` that makes these lines is frozen, so they stay as committed while the cells past it run on what ` + lift + ` makes now, and they may not be the lines this cell read.</p></div>`
@@ -195,8 +195,8 @@ func TestInputLines(t *testing.T) {
 	holds(t, "vfrozen's variant's calc's change", change(t, page, "csv/vfrozen/variant/v", "calc"),
 		excerpt("variant/v/via/import/sheet/A1", 1)+`<span class="ctx">   1  4</span></pre>`+"\n"+frozen("import"))
 	lacks(t, "vfrozen calc's change", change(t, page, "csv/vfrozen", "calc"), `<p class="note">`)
-	holds(t, "tfrozen's transform's calc's change", change(t, page, "csv/tfrozen/transform/t", "calc"),
-		excerpt("transform/t/via/import/sheet/A1", 1)+`<span class="ctx">   1  4</span></pre>`+"\n"+frozen("import"))
+	holds(t, "tfrozen's perturbation's calc's change", change(t, page, "csv/tfrozen/perturbation/t", "calc"),
+		excerpt("perturbation/t/via/import/sheet/A1", 1)+`<span class="ctx">   1  4</span></pre>`+"\n"+frozen("import"))
 	lacks(t, "tfrozen calc's change", change(t, page, "csv/tfrozen", "calc"), `<p class="note">`)
 	unborn := change(t, page, "csv/unborn", "calc")
 	holds(t, "unborn calc's change", unborn, excerpt("via/import/sheet/A1", 1)+`<span class="ctx">   1  4</span></pre></div>`)

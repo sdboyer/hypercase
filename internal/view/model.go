@@ -265,20 +265,20 @@ type EndState struct {
 type Corpus struct {
 	Name string `json:"name"`
 	// Type is its type node's ID.
-	Type        string      `json:"type"`
-	Description Text        `json:"description"`
-	Transforms  []Transform `json:"transforms"` // its corpus type's, by name
+	Type          string         `json:"type"`
+	Description   Text           `json:"description"`
+	Perturbations []Perturbation `json:"perturbations"` // its corpus type's, by name
 	// Columns are its matrix's columns: its lifts, then its suites, each
 	// by the depth of the type it consumes, then by name; then the columns
 	// no registry lists, by name.
 	Columns []string `json:"columns"`
 	// Rows are its cases: by archive, then the base, then its hand-written
-	// variants by name, then its transforms' variants by transform name.
+	// variants by name, then its perturbations' variants by perturbation name.
 	Rows []Row `json:"rows"`
 }
 
-// A Transform is one of a corpus type's transforms.
-type Transform struct {
+// A Perturbation is one of a corpus type's perturbations.
+type Perturbation struct {
 	Name        string   `json:"name"`
 	Description Text     `json:"description"`
 	Gives       []string `json:"gives"`
@@ -290,9 +290,9 @@ type Transform struct {
 
 // Kinds of case.
 const (
-	Base             = "base"
-	HandVariant      = "variant"
-	TransformVariant = "transform"
+	Base                = "base"
+	HandVariant         = "variant"
+	PerturbationVariant = "perturbation"
 )
 
 // A Row is one case.
@@ -300,10 +300,10 @@ type Row struct {
 	// Case is its name, as subtests and the report give it.
 	Case string `json:"case"`
 	// Archive is its archive's path, and Prefix the prefix of its sections
-	// there: "" for the base, variant/<name>/ or transform/<name>/.
+	// there: "" for the base, variant/<name>/ or perturbation/<name>/.
 	Archive string `json:"archive"`
 	Prefix  string `json:"prefix"`
-	// Kind is Base, HandVariant or TransformVariant, and Name a variant's
+	// Kind is Base, HandVariant or PerturbationVariant, and Name a variant's
 	// name.
 	Kind        string   `json:"kind"`
 	Name        string   `json:"name,omitempty"`
@@ -313,7 +313,7 @@ type Row struct {
 }
 
 // A Stated property is one a case states: by its own properties section,
-// where How is "", or, for a transform's variant, given or kept.
+// where How is "", or, for a perturbation's variant, given or kept.
 type Stated struct {
 	Name string `json:"name"`
 	How  string `json:"how,omitempty"`

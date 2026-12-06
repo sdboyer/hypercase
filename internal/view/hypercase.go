@@ -9,7 +9,7 @@ import (
 // archive's base, and a column for each test, every suite and lift. The
 // cell where an input meets a test is a hypercase: the cases the test ran
 // on the input's siblings, the base, its hand-written variants and its
-// transforms' variants. A hypercase holds only its own cases. A sibling
+// perturbations' variants. A hypercase holds only its own cases. A sibling
 // that a lift on the test's path rejected is no case of it, and is listed
 // as cut, with the lift, so a page can say why it is absent.
 type Matrix struct {
@@ -34,34 +34,34 @@ type Input struct {
 	Name    string `json:"name"`
 	// Siblings are the cases of the archive, by Row.Case, in the corpus's
 	// row order: the base, then its hand-written variants, then its
-	// transforms' variants.
+	// perturbations' variants.
 	Siblings []string `json:"siblings"`
-	// Declined are the corpus type's transforms that made no variant of
+	// Declined are the corpus type's perturbations that made no variant of
 	// the base, by name.
 	Declined []Declined `json:"declined"`
 	// Hypercases are one for each test the block reaches, in its order.
 	Hypercases []Hypercase `json:"hypercases"`
 }
 
-// The reasons a transform makes no variant of a base.
+// The reasons a perturbation makes no variant of a base.
 const (
-	// ByGate is a base that states a property the transform neither gives
+	// ByGate is a base that states a property the perturbation neither gives
 	// nor keeps.
 	ByGate = "gate"
-	// ByProbe is a base the transform's probe declines. No file records
+	// ByProbe is a base the perturbation's probe declines. No file records
 	// the probe's reason.
 	ByProbe = "probe"
-	// Unexplained is a base with no variant of a transform that has no
+	// Unexplained is a base with no variant of a perturbation that has no
 	// probe, and whose gate passes it.
 	Unexplained = "unexplained"
 )
 
-// A Declined transform is one that made no variant of a base.
+// A Declined perturbation is one that made no variant of a base.
 type Declined struct {
-	Transform string `json:"transform"`
+	Perturbation string `json:"perturbation"`
 	// By is ByGate, ByProbe or Unexplained.
 	By string `json:"by"`
-	// Names are the properties the base states that the transform neither
+	// Names are the properties the base states that the perturbation neither
 	// gives nor keeps, for ByGate.
 	Names []string `json:"names,omitempty"`
 }
@@ -162,7 +162,7 @@ func newInput(corpus Corpus, rows []Row, cols map[string]Column) Input {
 		switch r.Kind {
 		case Base:
 			base = &rows[i]
-		case TransformVariant:
+		case PerturbationVariant:
 			made[r.Name] = true
 		}
 	}
@@ -175,11 +175,11 @@ func newInput(corpus Corpus, rows []Row, cols map[string]Column) Input {
 			}
 		}
 	}
-	for _, tr := range corpus.Transforms {
+	for _, tr := range corpus.Perturbations {
 		if made[tr.Name] || base == nil {
 			continue
 		}
-		d := Declined{Transform: tr.Name}
+		d := Declined{Perturbation: tr.Name}
 		for _, p := range stated {
 			if !slices.Contains(tr.Gives, p) && !slices.Contains(tr.Keeps, p) {
 				d.Names = append(d.Names, p)

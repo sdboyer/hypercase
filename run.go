@@ -123,9 +123,9 @@ type runner struct {
 	corpora     map[string][]string        // each lift's and suite's corpus directories, sorted
 	paths       map[string][]registry.Path // each lift's and suite's path from each of its corpora, in their order
 	stats       map[string]*colStats
-	owned       map[*transform]bool   // the types' transforms the package owns
-	products    map[*lift]*corpusType // each bytes lift's product's corpus type
-	checks      []Check               // sorted by name
+	owned       map[*perturbation]bool // the types' perturbations the package owns
+	products    map[*lift]*corpusType  // each bytes lift's product's corpus type
+	checks      []Check                // sorted by name
 }
 
 // colStats counts a suite's cells, for the check that it applies to some
@@ -141,7 +141,7 @@ func newRunner(t *testing.T) (*runner, bool) {
 	reg.mu.Lock()
 	project, properties, columns := reg.project, slices.Clone(reg.properties), slices.Clone(reg.columns)
 	types, lifts := slices.Clone(reg.types), slices.Clone(reg.lifts)
-	ownedTransforms, checks := slices.Clone(reg.ownedTransforms), slices.Clone(reg.checks)
+	ownedPerturbations, checks := slices.Clone(reg.ownedPerturbations), slices.Clone(reg.checks)
 	rootRel, rootPackage := reg.root, reg.rootPackage
 	reg.mu.Unlock()
 	if project == nil {
@@ -194,22 +194,22 @@ func newRunner(t *testing.T) (*runner, bool) {
 		t.Errorf("the package registers the root-package check for the module-root corpus, and is not the module's root package, %s.\nRegister hypercase.RootPackage() in the module's root package, or pass this package's corpus root with hypercase.Root.", r.moduleRoot)
 		return nil, false
 	}
-	related := r.checkRelations(t, ownedTransforms)
+	related := r.checkRelations(t, ownedPerturbations)
 	return r, r.planPaths(t) && related
 }
 
 // checkRelations checks what relates two registrations, once
 // initialization is over: each property a column rejects is registered,
-// and so is each a transform gives or keeps, each transform the package
+// and so is each a perturbation gives or keeps, each perturbation the package
 // owns is one a corpus type it registers lists, and each bytes lift's
 // product is a corpus type it registers.
-func (r *runner) checkRelations(t *testing.T, ownedTransforms []*transform) bool {
+func (r *runner) checkRelations(t *testing.T, ownedPerturbations []*perturbation) bool {
 	t.Helper()
 	ok := true
 	for _, c := range r.columns {
 		ok = checkRegistered(t, fmt.Sprintf("the %s %s", c.kind(), c.name), "rejects", c.name+"'s Rejects", c.rejects) && ok
 	}
-	ok = r.checkTransformRelations(t, ownedTransforms) && ok
+	ok = r.checkPerturbationRelations(t, ownedPerturbations) && ok
 	r.products = map[*lift]*corpusType{}
 	for _, l := range r.lifts {
 		if !l.bytes {
@@ -298,9 +298,9 @@ func (r *runner) checkDescriptions(t *testing.T) {
 		if strings.TrimSpace(ct.description) == "" {
 			t.Errorf("the corpus type %s, of testdata/%s/, has no description.\nAdd one: it says what the type's inputs are, in prose.", ct.goType, ct.dir)
 		}
-		for _, tr := range ct.transforms {
+		for _, tr := range ct.perturbations {
 			if strings.TrimSpace(tr.description) == "" {
-				t.Errorf("the transform %s, of the corpus type %s, has no description.\nAdd one: it says what the transform changes, in prose, and it describes each variant the transform makes.", tr.name, ct.goType)
+				t.Errorf("the perturbation %s, of the corpus type %s, has no description.\nAdd one: it says what the perturbation changes, in prose, and it describes each variant the perturbation makes.", tr.name, ct.goType)
 			}
 		}
 	}
@@ -379,7 +379,7 @@ type plannedCase struct {
 }
 
 // cases counts the archive's cases whose cells run: its base, and each
-// variant a transform doesn't decline or fail on.
+// variant a perturbation doesn't decline or fail on.
 func (pc plannedCase) cases() int {
 	n := 1
 	for _, v := range pc.variants {
@@ -391,13 +391,13 @@ func (pc plannedCase) cases() int {
 }
 
 // runCorpora runs the cases of each corpus type the package's columns run
-// over, or whose transforms it owns. It reads every archive first, outside
-// the subtests, and makes each transform's variants, so the count of each
+// over, or whose perturbations it owns. It reads every archive first, outside
+// the subtests, and makes each perturbation's variants, so the count of each
 // suite's cells doesn't depend on -run.
 func (r *runner) runCorpora(t *testing.T) {
 	t.Helper()
 	for _, p := range r.plans {
-		if len(p.cols) == 0 && !slices.ContainsFunc(p.root.transforms, func(tr *transform) bool { return r.owned[tr] }) {
+		if len(p.cols) == 0 && !slices.ContainsFunc(p.root.perturbations, func(tr *perturbation) bool { return r.owned[tr] }) {
 			continue
 		}
 		cases := r.planCorpus(t, p)
@@ -455,21 +455,21 @@ func (r *runner) planCorpus(t *testing.T, p *plan) []plannedCase {
 
 // aCase is one case: an archive's base, or one of its variants.
 type aCase struct {
-	name       string // <corpus>/<archive>, then /variant/<name> or /transform/<name> for a variant
+	name       string // <corpus>/<archive>, then /variant/<name> or /perturbation/<name> for a variant
 	archive    string // the archive's name
 	path       string // the archive's file
-	prefix     string // what the case's sections' names start with: "" for the base, variant/<name>/ or transform/<name>/
+	prefix     string // what the case's sections' names start with: "" for the base, variant/<name>/ or perturbation/<name>/
 	about      []byte // the case's description
 	gapsAt     string // the section that holds the case's gaps lines
 	a          *archive.Archive
 	properties []string
 	gaps       []archive.Gap // the lines that mark the case's cells
 	state      *caseState
-	tr         *transform // the transform whose variant the case is, if any
+	tr         *perturbation // the perturbation whose variant the case is, if any
 }
 
 // inputsAt names what to fix for the case's inputs to change: the case,
-// or, for a transform's variant, which an update rewrites, the jenny that
+// or, for a perturbation's variant, which an update rewrites, the jenny that
 // makes it.
 func (c *aCase) inputsAt() string {
 	if c.tr != nil {
@@ -554,7 +554,7 @@ var reverseCells bool
 func (r *runner) runCase(t *testing.T, p *plan, pc plannedCase) {
 	var gaps []archive.Gap
 	for _, g := range pc.a.Gaps() {
-		if g.Transform == "" {
+		if g.Perturbation == "" {
 			gaps = append(gaps, g)
 		}
 	}
@@ -609,17 +609,17 @@ func (r *runner) runCells(t *testing.T, c *aCase, cols []*column, w *caseWrites)
 }
 
 // caseWrites is what an update writes to one archive: the sections it
-// sets, the transforms whose inputs it replaces whole, and the bytes lifts'
+// sets, the perturbations whose inputs it replaces whole, and the bytes lifts'
 // products it replaces whole.
 type caseWrites struct {
 	set      map[string][]byte
-	replace  []string // transforms' names
+	replace  []string // perturbations' names
 	products []string // the prefixes of the products' sections, via/<lift>/ after a case's prefix
 }
 
-// replaceInputs replaces a transform's inputs, its in/ and delete, and its
+// replaceInputs replaces a perturbation's inputs, its in/ and delete, and its
 // declined section, with the given sections: a file it no longer makes is
-// removed, and so is the declined section of a transform that makes its
+// removed, and so is the declined section of a perturbation that makes its
 // variant, or the inputs of one that declines the base.
 func (w *caseWrites) replaceInputs(name string, sections []archive.Section) {
 	w.replace = append(w.replace, name)
@@ -648,7 +648,7 @@ func (w *caseWrites) replaced(section string) bool {
 		}
 	}
 	kind, name, rest := archive.SplitCase(section)
-	if kind != archive.Transform || !slices.Contains(w.replace, name) {
+	if kind != archive.Perturbation || !slices.Contains(w.replace, name) {
 		return false
 	}
 	return strings.HasPrefix(rest, archive.In+"/") || rest == archive.Delete || rest == archive.Declined
@@ -1174,8 +1174,8 @@ func (r *runner) skipped(t *testing.T, c *aCase, header string, col *column, why
 // column with no reason, or with one an outcome can't hold. The cell has
 // no outcome, and an update writes nothing for it. When the update does
 // otherwise with the cell, as it may past a bytes lift, or on a
-// transform's variant whose committed inputs give another input view than
-// the one the transform makes, where the probe reads another value, a
+// perturbation's variant whose committed inputs give another input view than
+// the one the perturbation makes, where the probe reads another value, a
 // normal run says so of the cell's committed files too.
 func (r *runner) probeFailed(t *testing.T, c *aCase, header string, col *column, why string, marked bool, cf cellFiles, res *cellResult) {
 	stg := r.staging(c, col, res.fate, false, cf.frozen(marked), nil)

@@ -579,7 +579,7 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "%s: %s Write each variant's description, in prose, in its about section.", "a variant with no description, in the root-package check"},
 		{"Errorf", "%s has update-written sections out of their place. Run %s to put them in place.", "an archive's update-written sections out of place, in the root-package check"},
 		{"Errorf", "%s: %s states %s, and no registry under %s lists a property of that name. Declare the property, or correct the line.", "a properties line naming no registered property, in the root-package check"},
-		{"Errorf", "%s: %s, line %d, names transform/%s, and no corpus type of testdata/%s/ lists a transform of that name. List the transform, or remove the line.", "a gaps line naming no transform, in the root-package check"},
+		{"Errorf", "%s: %s, line %d, names perturbation/%s, and no corpus type of testdata/%s/ lists a perturbation of that name. List the perturbation, or remove the line.", "a gaps line naming no perturbation, in the root-package check"},
 		{"Errorf", "%s: %s, line %d, names %s, and no registry has a column of that name over the corpus %s. Register the column, or remove the line.", "a gaps line naming no column, in the root-package check"},
 		{"Errorf", "%s: no registry claims %s: %s. %s leaves them in place. Delete them by hand, or run %s at the module root: with no flags, it removes every section an update writes, from every archive under %s but a frozen cell's, and the registries and findings files of the root, and lists what it leaves. Then run %s until it changes nothing, and read what it reports.", "sections no registry claims, of a column whose name hypercase strip refuses, in the root-package check"},
 		{"Errorf", "%s: no registry claims %s: %s. If not, first settle whether %s is a bytes lift, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether %s strip from removing them.", "sections no registry claims, of a lift the registries differ on, in the root-package check"},
@@ -592,7 +592,7 @@ var messageSites = map[string][]messageSite{
 	"runner.checkDescriptions": {
 		{"Errorf", "the property %s has no description. Add one: it says what the fact about a case is, in prose.", "a property with no description"},
 		{"Errorf", "the corpus type %s, of testdata/%s/, has no description. Add one: it says what the type's inputs are, in prose.", "a corpus type with no description"},
-		{"Errorf", "the transform %s, of the corpus type %s, has no description. Add one: it says what the transform changes, in prose, and it describes each variant the transform makes.", "a transform with no description"},
+		{"Errorf", "the perturbation %s, of the corpus type %s, has no description. Add one: it says what the perturbation changes, in prose, and it describes each variant the perturbation makes.", "a perturbation with no description"},
 		{"Errorf", "the lift %s declares the product file %s with no description. Add one: it says what the files hold, in prose.", "a lift's product file declared with no description"},
 		{"Errorf", "the suite %s's classifier %s has no description. Add one: it says what the classifier's details mean, in prose.", "a classifier with no description"},
 		{"Errorf", "the corpus check %s has no description. Add one: it says what the check asserts, in prose.", "a corpus check with no description"},
@@ -617,13 +617,13 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "the lift %s declares the product file %s with no Inputs. State where its files come from: a decl.InputsFunc, which maps each file to the lines of the lift's input view it comes from, or decl.AllInputs.", "a lift's product file declared with no Inputs"},
 		{"Errorf", "the project has no Positions, and %s %s decl.FromPositions, which takes error.txt's ranges from it. Give the decl.Project its Positions, which finds where an error points, or state decl.AllInputs in place of decl.FromPositions.", "declarations that state FromPositions in a project with no Positions"},
 	},
-	"runner.checkTransformRelations": {
-		{"Errorf", "the package owns the transform %s, of the corpus type %s, and registers no such corpus type. Register the corpus type, which lists the transform in its Transforms.", "an owned transform of a corpus type the package doesn't register"},
-		{"Errorf", "the package owns the transform %s, and the corpus type %s lists no transform of that name. List the transform in the type's Transforms, or remove it from hypercase.Own.", "an owned transform its corpus type doesn't list"},
-		{"Errorf", "the package owns a transform named %s that differs from the one the corpus type %s lists. Own the declaration the type lists: declare the transform once, and use that declaration in both places.", "an owned transform that differs from the one its corpus type lists"},
+	"runner.checkPerturbationRelations": {
+		{"Errorf", "the package owns the perturbation %s, of the corpus type %s, and registers no such corpus type. Register the corpus type, which lists the perturbation in its Perturbations.", "an owned perturbation of a corpus type the package doesn't register"},
+		{"Errorf", "the package owns the perturbation %s, and the corpus type %s lists no perturbation of that name. List the perturbation in the type's Perturbations, or remove it from hypercase.Own.", "an owned perturbation its corpus type doesn't list"},
+		{"Errorf", "the package owns a perturbation named %s that differs from the one the corpus type %s lists. Own the declaration the type lists: declare the perturbation once, and use that declaration in both places.", "an owned perturbation that differs from the one its corpus type lists"},
 	},
 	"runner.declined": {
-		{"Skipf", "%s: %s declines the base: %s", "a variant its transform declines, with no note, which it skips: it fails nothing"},
+		{"Skipf", "%s: %s declines the base: %s", "a variant its perturbation declines, with no note, which it skips: it fails nothing"},
 	},
 	"runner.orphanFindings": {
 		{"Errorf", "reading %s: %v", "the findings directory, which can't be read"},
@@ -659,8 +659,8 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "the column %s is %s. %s %s", "a column two registrations hold, in the root-package check"},
 		{"Errorf", "the lift %s is used by %s, and no package owns it, so its error is recorded nowhere.%s %s", "a lift packages use and no package owns, in the root-package check"},
 		{"Errorf", "the corpus directory %s has two different corpus types: %s An archive's directory gives its type. %s", "a corpus directory with two corpus types, in the root-package check"},
-		{"Errorf", "the transform %s, of testdata/%s/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.%s %s", "a transform no package owns, in the root-package check"},
-		{"Errorf", "the transform %s, of testdata/%s/, is owned by %s. One package owns each transform. Own it in one of them.", "a transform two packages own, in the root-package check"},
+		{"Errorf", "the perturbation %s, of testdata/%s/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.%s %s", "a perturbation no package owns, in the root-package check"},
+		{"Errorf", "the perturbation %s, of testdata/%s/, is owned by %s. One package owns each perturbation. Own it in one of them.", "a perturbation two packages own, in the root-package check"},
 		{"Errorf", "the property %s has two different entries: %s Declare the property once, in a package the others import, and register that declaration. %s", "a property's differing entries, in the root-package check"},
 		{"Errorf", "the registries that own or use the lift %s differ in %s: %s Every package that owns or uses a lift registers one declaration of it: %s. Declare the lift once, in a package the others import, and register that declaration. %s", "a lift's differing registry entries, in the root-package check"},
 		{"Errorf", "%s is a temp file left by a write that was cut short. Delete it.", "a registry temp file a write left, in the root-package check"},
@@ -690,7 +690,7 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "the corpus check %s can't read its cells: %v Fix what the message names. No check runs, and an update writes no findings.", "a corpus check that can't read its cells"},
 	},
 	"runner.runVariant": {
-		{"Skipf", "%s: the transform %s failed on the base, and the package that owns it reports why.", "a variant whose transform failed on the base, which the transform's owner reports: it fails nothing"},
+		{"Skipf", "%s: the perturbation %s failed on the base, and the package that owns it reports why.", "a variant whose perturbation failed on the base, which the perturbation's owner reports: it fails nothing"},
 	},
 	"runner.skipped": {
 		{"Skipf", "%s: %s's probe says the case isn't for it: %s", "a cell whose probe says the case isn't for it, with no note, which it skips: it fails nothing"},

@@ -33,7 +33,7 @@ func sheets() *Model {
 		Corpora: []Corpus{
 			{
 				Name: "sheet",
-				Transforms: []Transform{
+				Perturbations: []Perturbation{
 					{Name: "looped", Gives: []string{"circular"}, Keeps: []string{}},
 					{Name: "renamed", Gives: []string{}, Keeps: []string{"circular"}, Probe: true},
 					{Name: "spill", Gives: []string{}, Keeps: []string{"dangling"}},
@@ -46,7 +46,7 @@ func sheets() *Model {
 					{Case: "sheet/divide/variant/broken", Archive: "testdata/sheet/divide.txtar", Prefix: "variant/broken/", Kind: HandVariant, Name: "broken", Properties: []Stated{{Name: "malformed"}}, Cells: []Cell{
 						expect(cell("parse", "rejected", ""), "malformed"), cell("evaluate", "stopped", "parse"), cell("format", "stopped", "parse"),
 					}},
-					{Case: "sheet/divide/transform/looped", Archive: "testdata/sheet/divide.txtar", Prefix: "transform/looped/", Kind: TransformVariant, Name: "looped", Properties: []Stated{{Name: "circular", How: "given"}}, Cells: []Cell{
+					{Case: "sheet/divide/perturbation/looped", Archive: "testdata/sheet/divide.txtar", Prefix: "perturbation/looped/", Kind: PerturbationVariant, Name: "looped", Properties: []Stated{{Name: "circular", How: "given"}}, Cells: []Cell{
 						cell("parse", "accepted", ""), frozen(cell("evaluate", "accepted", ""), "evaluate misses the cycle (#9)"), withFiles(cell("format", "accepted", ""), "formulas.txt"),
 					}},
 					{Case: "sheet/loop", Archive: "testdata/sheet/loop.txtar", Kind: Base, Properties: []Stated{{Name: "circular"}, {Name: "dangling"}}, Cells: []Cell{
@@ -68,7 +68,7 @@ func sheets() *Model {
 			},
 		},
 		Archives: []Archive{
-			{Path: "testdata/sheet/divide.txtar", Sections: []Section{{Name: "transform/looped/out/format/formulas.txt", Data: "A1 =B1/C1\n"}}},
+			{Path: "testdata/sheet/divide.txtar", Sections: []Section{{Name: "perturbation/looped/out/format/formulas.txt", Data: "A1 =B1/C1\n"}}},
 		},
 	}
 }
@@ -76,7 +76,7 @@ func sheets() *Model {
 // TestNewMatrix: a row for each archive's base, with its siblings; a
 // hypercase for each test its corpus reaches, holding only the cases its
 // test ran, with the siblings it skipped and those a lift cut apart; the
-// transforms that made no variant, and why; and every test once, in the
+// perturbations that made no variant, and why; and every test once, in the
 // corpora's order.
 func TestNewMatrix(t *testing.T) {
 	m := NewMatrix(sheets())
@@ -94,15 +94,15 @@ func TestNewMatrix(t *testing.T) {
 		t.Fatalf("%d inputs in sheet, want 3: one per archive", len(sheet.Inputs))
 	}
 	divide := sheet.Inputs[0]
-	if divide.Name != "divide" || !reflect.DeepEqual(divide.Siblings, []string{"sheet/divide", "sheet/divide/variant/broken", "sheet/divide/transform/looped"}) {
+	if divide.Name != "divide" || !reflect.DeepEqual(divide.Siblings, []string{"sheet/divide", "sheet/divide/variant/broken", "sheet/divide/perturbation/looped"}) {
 		t.Errorf("divide is %q with siblings %v", divide.Name, divide.Siblings)
 	}
-	wantDeclined := []Declined{{Transform: "renamed", By: ByProbe}, {Transform: "spill", By: Unexplained}}
+	wantDeclined := []Declined{{Perturbation: "renamed", By: ByProbe}, {Perturbation: "spill", By: Unexplained}}
 	if !reflect.DeepEqual(divide.Declined, wantDeclined) {
 		t.Errorf("divide's declined %+v, want %+v", divide.Declined, wantDeclined)
 	}
 	loop := sheet.Inputs[1]
-	wantDeclined = []Declined{{Transform: "looped", By: ByGate, Names: []string{"dangling"}}, {Transform: "renamed", By: ByGate, Names: []string{"dangling"}}, {Transform: "spill", By: ByGate, Names: []string{"circular"}}}
+	wantDeclined = []Declined{{Perturbation: "looped", By: ByGate, Names: []string{"dangling"}}, {Perturbation: "renamed", By: ByGate, Names: []string{"dangling"}}, {Perturbation: "spill", By: ByGate, Names: []string{"circular"}}}
 	if !reflect.DeepEqual(loop.Declined, wantDeclined) {
 		t.Errorf("loop's declined %+v, want %+v: the gate names each property it neither gives nor keeps, and decides before the probe", loop.Declined, wantDeclined)
 	}
@@ -112,11 +112,11 @@ func TestNewMatrix(t *testing.T) {
 		want        Hypercase
 	}{
 		{"divide", "parse", Hypercase{Test: "parse", Paths: []Path{{Corpus: "sheet"}},
-			Cases: []string{"sheet/divide", "sheet/divide/variant/broken", "sheet/divide/transform/looped"}, NA: []string{}, Cut: []Cut{}, NoOutcome: []string{}, Mark: MarkMet}},
+			Cases: []string{"sheet/divide", "sheet/divide/variant/broken", "sheet/divide/perturbation/looped"}, NA: []string{}, Cut: []Cut{}, NoOutcome: []string{}, Mark: MarkMet}},
 		{"divide", "evaluate", Hypercase{Test: "evaluate", Paths: []Path{{Corpus: "sheet", Lifts: []string{"parse"}}},
-			Cases: []string{"sheet/divide", "sheet/divide/transform/looped"}, NA: []string{}, Cut: []Cut{{Case: "sheet/divide/variant/broken", Lift: "parse"}}, NoOutcome: []string{}, Mark: MarkFrozen, Frozen: 1}},
+			Cases: []string{"sheet/divide", "sheet/divide/perturbation/looped"}, NA: []string{}, Cut: []Cut{{Case: "sheet/divide/variant/broken", Lift: "parse"}}, NoOutcome: []string{}, Mark: MarkFrozen, Frozen: 1}},
 		{"divide", "format", Hypercase{Test: "format", Paths: []Path{{Corpus: "sheet", Lifts: []string{"parse"}}},
-			Cases: []string{"sheet/divide/transform/looped"}, NA: []string{"sheet/divide"}, Cut: []Cut{{Case: "sheet/divide/variant/broken", Lift: "parse"}}, NoOutcome: []string{}, Mark: MarkMet}},
+			Cases: []string{"sheet/divide/perturbation/looped"}, NA: []string{"sheet/divide"}, Cut: []Cut{{Case: "sheet/divide/variant/broken", Lift: "parse"}}, NoOutcome: []string{}, Mark: MarkMet}},
 		{"loop", "evaluate", Hypercase{Test: "evaluate", Paths: []Path{{Corpus: "sheet", Lifts: []string{"parse"}}},
 			Cases: []string{"sheet/loop"}, NA: []string{}, Cut: []Cut{}, NoOutcome: []string{}, Mark: MarkUnmet, Unmet: 1}},
 		{"loop", "format", Hypercase{Test: "format", Paths: []Path{{Corpus: "sheet", Lifts: []string{"parse"}}},
@@ -214,13 +214,13 @@ func TestCompare(t *testing.T) {
 	if m := member(divide, "evaluate", "sheet/divide/variant/wide"); m == nil || m.From != StandNone || m.To != StandCase || m.ToOutcome != "accepted" {
 		t.Errorf("the new variant under evaluate: %+v, want none → case, accepted", m)
 	}
-	if m := member(divide, "evaluate", "sheet/divide/transform/looped"); m == nil || m.From != StandCase || m.To != StandCut || !m.Gap || m.FromGap == "" || m.ToGap != "" {
+	if m := member(divide, "evaluate", "sheet/divide/perturbation/looped"); m == nil || m.From != StandCase || m.To != StandCut || !m.Gap || m.FromGap == "" || m.ToGap != "" {
 		t.Errorf("looped under evaluate: %+v, want case → cut, its gap gone", m)
 	}
-	if m := member(divide, "parse", "sheet/divide/transform/looped"); m == nil || m.FromOutcome != "accepted" || m.ToOutcome != "rejected P1" || m.From != StandCase || m.To != StandCase {
+	if m := member(divide, "parse", "sheet/divide/perturbation/looped"); m == nil || m.FromOutcome != "accepted" || m.ToOutcome != "rejected P1" || m.From != StandCase || m.To != StandCase {
 		t.Errorf("looped under parse: %+v, want accepted → rejected P1", m)
 	}
-	if m := member(divide, "format", "sheet/divide/transform/looped"); m == nil || !reflect.DeepEqual(m.Files, []string{"transform/looped/out/format/formulas.txt"}) {
+	if m := member(divide, "format", "sheet/divide/perturbation/looped"); m == nil || !reflect.DeepEqual(m.Files, []string{"perturbation/looped/out/format/formulas.txt"}) {
 		t.Errorf("looped under format: %+v, want its formulas.txt changed", m)
 	}
 	if m := member(loopA, "evaluate", "sheet/loop"); m == nil || !m.Expected || !reflect.DeepEqual(m.FromExpected, []string{"circular"}) || len(m.ToExpected) != 0 {

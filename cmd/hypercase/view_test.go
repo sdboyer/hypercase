@@ -179,8 +179,8 @@ func TestViewRoot(t *testing.T) {
 
 // TestViewUsage: a command line view doesn't take exits 2, and a revision
 // that names no commit, a directory outside a repository, a registry of a
-// newer format and an archive whose outcome file holds no outcome each
-// exit 1, saying why.
+// newer format, one of a format older than any this hypercase reads, and
+// an archive whose outcome file holds no outcome each exit 1, saying why.
 func TestViewUsage(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
@@ -196,7 +196,10 @@ func TestViewUsage(t *testing.T) {
 	outside := &gittest.Repo{Dir: t.TempDir()}
 	fails(t, outside, "", 1, []string{"view"}, "hypercase view: git rev-parse: fatal: not a git repository")
 	g.Write(map[string]string{"step11/testdata/hypercase.json": fmt.Sprintf(`{"format": %d, "corpusRoot": "."}`+"\n", registry.Format+1)})
-	fails(t, g, "step11", 1, []string{"view"}, fmt.Sprintf("hypercase view: step11/testdata/hypercase.json at the working tree holds registry format %d, and this hypercase reads formats %d to %d.\nRun the view from the working tree's hypercase, which reads it: in the working tree, run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase.\n", registry.Format+1, registry.Oldest, registry.Format))
+	fails(t, g, "step11", 1, []string{"view"}, fmt.Sprintf("hypercase view: step11/testdata/hypercase.json at the working tree has registry format %d, and the newest format this hypercase reads is %d.\nRun the view from the working tree's hypercase, which reads it: in the working tree, run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase.\n", registry.Format+1, registry.Format))
+	older := toy(t)
+	older.Write(map[string]string{"step11/testdata/hypercase.json": fmt.Sprintf(`{"format": %d, "corpusRoot": "."}`+"\n", registry.Oldest-1)})
+	fails(t, older, "step11", 1, []string{"view"}, fmt.Sprintf("hypercase view: step11/testdata/hypercase.json at the working tree has registry format %d, and the oldest format this hypercase reads is %d.\n", registry.Oldest-1, registry.Oldest))
 	bad := gittest.New(t)
 	bad.Write(module(map[string]string{"bad": "A cell whose outcome file holds no outcome.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\nbogus\n"}))
 	fails(t, bad, "", 1, []string{"view"}, "hypercase view: testdata/sheet/bad.txtar at the working tree: out/calc/outcome: an outcome starts with its state")
@@ -251,7 +254,7 @@ const (
 func oddModule(t *testing.T) *gittest.Repo {
 	t.Helper()
 	reg := moduleRegistry()
-	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: oddSheet, Transforms: []registry.Transform{}}}
+	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: oddSheet, Perturbations: []registry.Perturbation{}}}
 	reg.Suites[0].Rejects = []string{"circular"}
 	lift := func(name, from, to string, before ...string) registry.Lift {
 		return registry.Lift{
@@ -367,10 +370,10 @@ func TestViewOdd(t *testing.T) {
 func TestViewOneTypeTwoCorpora(t *testing.T) {
 	t.Parallel()
 	reg := moduleRegistry()
-	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: oddSheet, Transforms: []registry.Transform{}}}
+	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: oddSheet, Perturbations: []registry.Perturbation{}}}
 	other := moduleRegistry()
 	other.RootPackage = false
-	other.Types = []registry.Type{{Dir: "sheet2", Description: "Another sheet.", GoType: oddSheet, Transforms: []registry.Transform{}}}
+	other.Types = []registry.Type{{Dir: "sheet2", Description: "Another sheet.", GoType: oddSheet, Perturbations: []registry.Perturbation{}}}
 	other.Suites = []registry.Suite{{Name: "count", Description: "Counts.", Consumes: oddSheet, Corpora: []string{"sheet2"}, Paths: []registry.Path{{Corpus: "sheet2", Lifts: []string{}}}, Probe: new(false), Outputs: []registry.Output{}, Rejects: []string{}}}
 	files := module(map[string]string{"one": "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\naccepted\n"})
 	files["testdata/hypercase.json"] = string(reg.Marshal())
@@ -402,21 +405,16 @@ func TestViewOneTypeTwoCorpora(t *testing.T) {
 // goes between types the model holds, every suite consumes one, and every
 // path names lifts; every owner and user is a package; and each column's
 // end states count each of its cells once. It holds for the toy, the
-// report's sheets fixture, the toy at formats 4 and 5, and a corpus with
-// what no registry accounts for.
+// report's sheets fixture, and a corpus with what no registry accounts for.
 func TestViewReferences(t *testing.T) {
 	t.Parallel()
 	fixture, _, b := sheets(t)
-	old := gittest.New(t)
-	c := revisions(t, old, history(t, "20e9646"), history(t, "b7e82fe"))
 	for _, tt := range []struct {
 		name string
 		m    *view.Model
 	}{
 		{"toy", model(t, toy(t), "step11")},
 		{"fixture", model(t, fixture, "step09", "-rev", b)},
-		{"format 4", model(t, old, "walkthrough/sheets/step06", "-rev", c[0])},
-		{"format 5", model(t, old, "walkthrough/sheets/step06", "-rev", c[1])},
 		{"odd", model(t, oddModule(t), "")},
 	} {
 		t.Run(tt.name, func(t *testing.T) { checkReferences(t, tt.m) })
@@ -454,8 +452,8 @@ func checkReferences(t *testing.T, m *view.Model) {
 		if cp.Type != "" && !types[cp.Type] {
 			t.Errorf("corpus %s is of the type %s, which the model doesn't hold", cp.Name, cp.Type)
 		}
-		for _, tr := range cp.Transforms {
-			isPkg("transform "+tr.Name+"'s owner", tr.Owner)
+		for _, tr := range cp.Perturbations {
+			isPkg("perturbation "+tr.Name+"'s owner", tr.Owner)
 		}
 		at := map[string]int{}
 		for i, n := range cp.Columns {
@@ -638,21 +636,31 @@ func checkElements(t *testing.T, page string) {
 	}
 }
 
-// TestViewChecks: before registries list corpus checks, a package's
-// checks are those whose findings files the loader reads by name, the
-// ones it can't parse among them, unread, with the problem that says why
-// in the view's words.
+// TestViewChecks: a package's checks are those its registry lists, each
+// with its committed findings. One whose findings file the loader can't
+// parse is unread, with the problem that says why in the view's words.
 func TestViewChecks(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
-	g.Write(findingsModule(8, nil, map[string]string{"codes": "X1\nX2\n", "loops": "X2\nX1\n"}))
+	g.Write(findingsModule(
+		[]registry.Check{{Name: "codes", Description: "Counts codes."}, {Name: "loops", Description: "Counts loops."}},
+		map[string]string{"codes": "X1\nX2\n", "loops": "X2\nX1\n"}))
 	m := model(t, g, "")
-	want := []view.Check{
-		{Name: "codes", Findings: []string{"X1", "X2"}, Read: true},
-		{Name: "loops"},
+	if len(m.Packages) != 1 {
+		t.Fatalf("the packages are %#v, want one", m.Packages)
 	}
-	if len(m.Packages) != 1 || !reflect.DeepEqual(m.Packages[0].Checks, want) {
-		t.Errorf("the packages are %#v, want one whose checks are %#v", m.Packages, want)
+	type check struct {
+		name     string
+		findings []string
+		read     bool
+	}
+	var got []check
+	for _, c := range m.Packages[0].Checks {
+		got = append(got, check{c.Name, c.Findings, c.Read})
+	}
+	want := []check{{"codes", []string{"X1", "X2"}, true}, {"loops", nil, false}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("the package's checks are %#v, want %#v", got, want)
 	}
 	if len(m.Problems) != 1 || m.Problems[0] != (view.Problem{Where: "testdata/checks/loops.txt", Msg: "the findings file isn't as an update writes it: line 2 sorts before line 1. So the view shows none of the check's findings here."}) {
 		t.Errorf("the problems are %+v", m.Problems)
@@ -691,11 +699,11 @@ func TestViewUsedLift(t *testing.T) {
 		}
 	}
 	reg := moduleRegistry()
-	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: oddSheet, Transforms: []registry.Transform{}}}
+	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: oddSheet, Perturbations: []registry.Perturbation{}}}
 	reg.Lifts = []registry.Lift{used("sheet")}
 	other := moduleRegistry()
 	other.RootPackage = false
-	other.Types = []registry.Type{{Dir: "sheet2", Description: "Another sheet.", GoType: sheet2, Transforms: []registry.Transform{}}}
+	other.Types = []registry.Type{{Dir: "sheet2", Description: "Another sheet.", GoType: sheet2, Perturbations: []registry.Perturbation{}}}
 	other.Suites = []registry.Suite{}
 	other.Lifts = []registry.Lift{
 		{
