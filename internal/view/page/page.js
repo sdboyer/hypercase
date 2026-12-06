@@ -65,15 +65,10 @@
   // ---- header ----
   function renderHeader() {
     const commit = M.rev.commit ? ` <code>${esc(M.rev.commit.slice(0, 12))}</code>` : '';
-    const notes = [];
-    if (!M.outcomes) notes.push('outcome files (format 5), so every cell’s state is unknown');
-    if (!M.paths) notes.push('paths (format 7), so no column shows the lifts it reads past');
-    if (!M.ranges) notes.push('inputs files (format 8), so no cell has ranges');
     document.getElementById('top').innerHTML =
       `<h1>hypercase view</h1><span>${esc(M.rev.name)}${commit}</span>` +
       `<span>corpus root <code>${esc(M.root)}</code></span><span>registry format ${M.format}</span>` +
-      (M.problems.length ? `<button class="link" ${sel('problems')}>${M.problems.length} problem${M.problems.length === 1 ? '' : 's'}</button>` : '<span class="note">no problems</span>') +
-      (notes.length ? `<span class="note">The registries predate ${notes.join('; ')}.</span>` : '');
+      (M.problems.length ? `<button class="link" ${sel('problems')}>${M.problems.length} problem${M.problems.length === 1 ? '' : 's'}</button>` : '<span class="note">no problems</span>');
   }
 
   // ---- graph ----
@@ -199,7 +194,7 @@
   }
 
   // ---- filters and matrix ----
-  const STATES = ['accepted', 'rejected', 'stopped', 'skipped', 'panicked', 'unknown'];
+  const STATES = ['accepted', 'rejected', 'stopped', 'skipped', 'panicked'];
   const filter = { states: new Set(STATES), frozen: false, expected: false, unmet: false, hidden: new Set(), property: '', perturbation: '', text: '' };
   // perturbationKey is a perturbation's value in the perturbation filter.
   const perturbationKey = (corpus, name) => JSON.stringify([corpus, name]);
@@ -305,7 +300,6 @@
     positions: 'its ranges come from Positions',
     all: 'it depends on all inputs',
     none: 'it states no source of ranges',
-    '': 'not recorded before registry format 8',
   };
   const outputsTable = (outs, prefix) => outs.length
     ? '<table><tr><th>pattern</th><th>description</th><th>inputs</th></tr>' + outs.map(o =>
@@ -326,9 +320,7 @@
       if (reasons.size) probe += ' Its skipped cells give these reasons:<ul>' + [...reasons].sort().map(([r, n]) => `<li>${esc(r)} <span class="muted">(${n})</span></li>`).join('') + '</ul>';
       else probe += ' None of its cells is skipped.';
     } else if (c.kind === 'lift') probe = 'A lift has no probe.';
-    const paths = c.paths
-      ? c.paths.map(p => `<div><code>testdata/${esc(p.corpus)}/</code> ${p.lifts.length ? '→ ' + [...p.lifts].reverse().map(colChip).join(' → ') : '<span class="muted">directly</span>'}</div>`).join('')
-      : '<span class="muted">not recorded before registry format 7</span>';
+    const paths = (c.paths || []).map(p => `<div><code>testdata/${esc(p.corpus)}/</code> ${p.lifts.length ? '→ ' + [...p.lifts].reverse().map(colChip).join(' → ') : '<span class="muted">directly</span>'}</div>`).join('');
     const basisNote = {
       possible: 'the registry says a cell can reach it',
       unrecorded: 'the registry doesn’t record whether a cell can',
@@ -414,7 +406,7 @@
         else html += 'comes from:</div><div class="excerpt">' + m.ranges.map(r =>
           `<div><code>${esc(r.section)}${r.start ? `:${r.start}-${r.end}` : ''}</code></div>${rangeLines(row.archive, r)}`).join('') + '</div>';
       }
-    } else if (M.ranges && cell.present && ['accepted', 'rejected', 'panicked'].includes(cell.state)) {
+    } else if (cell.present && ['accepted', 'rejected', 'panicked'].includes(cell.state)) {
       html += '<p class="muted">The cell has no inputs file the view can read; the problems say why.</p>';
     }
     return html;

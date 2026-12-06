@@ -43,21 +43,20 @@ var endStateCells = []view.Cell{
 	{State: archive.Stopped, Codes: []string{}, Detail: "z"},
 	{State: archive.Skipped, Codes: []string{}, Detail: "no formulas"},
 	{State: archive.Panicked, Codes: []string{}},
-	{State: Unknown, Codes: []string{}},
 }
 
 // TestEndStatesGenerated: over each column of endStateColumns, whether its
 // project supplies codes or not, and each subset of endStateCells, every
 // cell reaches exactly one end state, which counts exactly the cells that
 // reach it, and no two end states are one; the states come in the order
-// accepted, rejected, stopped, skipped, panicked, unknown; every state the
+// accepted, rejected, stopped, skipped, panicked; every state the
 // column's declaration predicts is listed, reached or not, on the basis
 // the declaration gives it; and every state a cell reaches that it
 // doesn't is unpredicted, or, for a column no registry alone declares,
 // reached.
 func TestEndStatesGenerated(t *testing.T) {
 	t.Parallel()
-	order := []string{archive.Accepted, archive.Rejected, archive.Stopped, archive.Skipped, archive.Panicked, Unknown}
+	order := []string{archive.Accepted, archive.Rejected, archive.Stopped, archive.Skipped, archive.Panicked}
 	key := func(es view.EndState) string {
 		return fmt.Sprintf("%s %q %s %v", es.State, es.Codes, es.Lift, es.NoCode)
 	}
@@ -97,12 +96,10 @@ func TestEndStatesGenerated(t *testing.T) {
 		// declaration doesn't list whatever the cells.
 		basis := func(es view.EndState, codes bool) string {
 			switch {
-			case !declared, es.State == Unknown:
+			case !declared:
 				return view.Reached
 			case es.State == archive.Rejected && declaresError && codes:
 				return view.Reached // a set of codes, which no registry lists
-			case es.State == archive.Stopped && c.Paths == nil:
-				return view.Reached // no paths recorded, before format 7
 			}
 			return view.Unpredicted
 		}

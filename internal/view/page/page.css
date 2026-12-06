@@ -15,8 +15,6 @@
   --skipped-fg: #6a6a85;
   --panicked: #f8d4d4;
   --panicked-fg: #9b1111;
-  --unknown: #f1efe6;
-  --unknown-fg: #6b6650;
   --shared: #77776f;
   color-scheme: light;
 }
@@ -38,8 +36,6 @@
     --skipped-fg: #b1b1d6;
     --panicked: #4a1c1c;
     --panicked-fg: #ff9d9d;
-    --unknown: #2f2c22;
-    --unknown-fg: #cfc7a5;
     --shared: #9a9a92;
     color-scheme: dark;
   }
@@ -114,7 +110,6 @@ td.s-rejected { background: var(--rejected); color: var(--rejected-fg); }
 td.s-stopped { background: var(--stopped); color: var(--stopped-fg); }
 td.s-skipped { background: var(--skipped); color: var(--skipped-fg); font-style: italic; }
 td.s-panicked { background: var(--panicked); color: var(--panicked-fg); font-weight: 600; }
-td.s-unknown { background: var(--unknown); color: var(--unknown-fg); }
 td.c.faded { opacity: .3; }
 td.c.sel, th.sel { outline: 2px solid var(--hl); outline-offset: -2px; }
 .mk { display: inline-block; font-size: 10px; font-weight: 700; border-radius: 3px; padding: 0 3px; margin-left: 4px; color: var(--bg); vertical-align: 1px; }

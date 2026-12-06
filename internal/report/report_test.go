@@ -17,7 +17,6 @@ import (
 // a fix that shows the line in a field of its own fails it too.
 func TestChangeClosedGap(t *testing.T) {
 	reg := &registry.Registry{
-		Format:     registry.Format,
 		IssueLinks: []registry.IssueLink{{Pattern: `sheets#(\d+)`, URL: "https://example.com/sheets/issues/$1"}},
 		Types:      []registry.Type{{Dir: "sheet", Description: "A sheet."}},
 		Suites:     []registry.Suite{{Name: "parse", Description: "Parses the sheet.", Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}},
