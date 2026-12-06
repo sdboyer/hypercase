@@ -120,7 +120,7 @@ func ParseGapsIn(section string, data []byte) ([]Gap, []Problem) {
 		if !strings.HasPrefix(oldHead, OldPerturbation+"/") {
 			oldHead = ""
 		} else if perturbations {
-			l = Perturbation + strings.TrimPrefix(l, OldPerturbation)
+			l = NewName(l)
 		}
 		head, text, _ := strings.Cut(l, " ")
 		tr, isPerturbation := strings.CutPrefix(head, Perturbation+"/")

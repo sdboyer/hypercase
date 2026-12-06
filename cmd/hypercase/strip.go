@@ -428,7 +428,10 @@ func matches(corpusRoot string, paths []string, sel strip.Selection) (bool, []st
 			continue
 		}
 		a := archive.Parse(data)
-		if !slices.ContainsFunc(a.Sections, func(s archive.Section) bool { return sel.Selects(s.Name) }) {
+		// A section by the old name of a perturbation's variant is one sel
+		// would select once renamed, and the archive's problem of form says
+		// to rename it.
+		if !slices.ContainsFunc(a.Sections, func(s archive.Section) bool { return sel.Selects(archive.NewName(s.Name)) }) {
 			continue
 		}
 		why := strip.CheckPath(corpusRoot, p)

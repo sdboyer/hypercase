@@ -151,7 +151,7 @@ func (p Problem) String() string {
 // problems the renamed section would have.
 func checkOld(s Section, names map[string]int) []Problem {
 	lead := fmt.Sprintf("before registry format %d, a perturbation's variant was under %s/, and it is under %s/ now", registry.PerturbationFormat, OldPerturbation, Perturbation)
-	renamed := newName(s.Name)
+	renamed := NewName(s.Name)
 	kind, name, rest := SplitCase(renamed)
 	rps := checkVariant(Section{Name: renamed, Data: s.Data}, kind, name, rest)
 	if names[renamed] > 1 {
@@ -182,9 +182,10 @@ func checkOld(s Section, names map[string]int) []Problem {
 	return ps
 }
 
-// newName returns a section's name with [OldPerturbation] at its top
-// renamed [Perturbation], and any other name as it is.
-func newName(section string) string {
+// NewName returns a section's name as an archive of
+// [registry.PerturbationFormat] or later names it: with [OldPerturbation]
+// at its top renamed [Perturbation], and any other name as it is.
+func NewName(section string) string {
 	top, rest, slash := strings.Cut(section, "/")
 	switch {
 	case top != OldPerturbation:
@@ -205,7 +206,7 @@ func (a *Archive) Check() []Problem {
 	// section under the old name is checked against.
 	renamed := map[string]int{}
 	for _, s := range a.Sections {
-		renamed[newName(s.Name)]++
+		renamed[NewName(s.Name)]++
 	}
 	for _, s := range a.Sections {
 		if seen[s.Name] {

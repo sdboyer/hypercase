@@ -457,11 +457,9 @@ func load(rev Rev, tree fs.FS, root string, regs []found) (*snapshot, error) {
 func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 	a := archive.Parse(data)
 	var stray map[int]bool
+	var refused map[int]error
 	if s.format < registry.PerturbationFormat {
-		var err error
-		if stray, err = oldPerturbations(a); err != nil {
-			return err
-		}
+		stray, refused = oldPerturbations(a)
 	}
 	baseKey := caseKey{corpus: corpus, archive: name, kind: base}
 	s.cases[baseKey] = &caseAt{path: p, description: strings.TrimSpace(string(a.Comment))}
@@ -498,6 +496,9 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 	s.sections[archiveKey{corpus: corpus, archive: name}] = sections
 	strays := map[string]bool{}
 	for i, sec := range a.Sections {
+		if err := refused[i]; err != nil {
+			return err
+		}
 		if stray[i] {
 			if strays[sec.Name] {
 				return problem(sec.Name, 0, "the section appears twice")
@@ -559,7 +560,7 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 					}
 					for _, f := range parsed {
 						for i, r := range f.Ranges {
-							f.Ranges[i].Section = renameOld(r.Section)
+							f.Ranges[i].Section = archive.NewName(r.Section)
 						}
 					}
 					c.inputs.data = revmap.Format(parsed)
@@ -733,30 +734,36 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 // problems name the sections so.
 //
 // What the archive already names perturbation/ is no perturbation's, as at
-// that revision: it returns the indexes of such sections, which it leaves
-// as they are and the report can't place, and fails on a line of the
-// base's gaps that starts with perturbation/.
-func oldPerturbations(a *archive.Archive) (map[int]bool, error) {
-	stray := map[int]bool{}
+// that revision. It returns the indexes of such sections, as stray, which
+// it leaves as they are and the report can't place, and, as refused, the
+// index of a base's gaps that holds a line that starts with perturbation/,
+// with the error the report fails with when it reaches the section.
+func oldPerturbations(a *archive.Archive) (stray map[int]bool, refused map[int]error) {
+	stray, refused = map[int]bool{}, map[int]error{}
 	for i := range a.Sections {
 		sec := &a.Sections[i]
 		if top, _, _ := strings.Cut(sec.Name, "/"); top == archive.Perturbation {
 			stray[i] = true
 			continue
 		}
-		sec.Name = renameOld(sec.Name)
-		if sec.Name == archive.Gaps {
-			lines := strings.SplitAfter(string(sec.Data), "\n")
-			for j, l := range lines {
-				if head, _, _ := strings.Cut(l, " "); strings.HasPrefix(head, archive.Perturbation+"/") {
-					return nil, problem(archive.Gaps, j+1, fmt.Sprintf("the line starts with %s, and before registry format %d, a perturbation's variant was named %s/<name>", strings.TrimSuffix(head, "\n"), registry.PerturbationFormat, archive.OldPerturbation))
-				}
-				lines[j] = renameOld(l)
-			}
-			sec.Data = []byte(strings.Join(lines, ""))
+		sec.Name = archive.NewName(sec.Name)
+		if sec.Name != archive.Gaps {
+			continue
 		}
+		lines := strings.SplitAfter(string(sec.Data), "\n")
+		for j, l := range lines {
+			head, _, _ := strings.Cut(strings.TrimSuffix(l, "\n"), " ")
+			if strings.HasPrefix(head, archive.Perturbation+"/") {
+				refused[i] = problem(archive.Gaps, j+1, fmt.Sprintf("the line starts with %s, and before registry format %d, a perturbation's variant was named %s/<name>", head, registry.PerturbationFormat, archive.OldPerturbation))
+				break
+			}
+			if strings.HasPrefix(head, archive.OldPerturbation+"/") {
+				lines[j] = archive.NewName(l)
+			}
+		}
+		sec.Data = []byte(strings.Join(lines, ""))
 	}
-	return stray, nil
+	return stray, refused
 }
 
 // strayRange returns a file of an inputs file of a revision before
@@ -771,16 +778,6 @@ func strayRange(files []revmap.File) (string, revmap.Range, bool) {
 		}
 	}
 	return "", revmap.Range{}, false
-}
-
-// renameOld returns s with the old name of a perturbation's variant,
-// transform/, at its start renamed perturbation/, and any other s as it
-// is.
-func renameOld(s string) string {
-	if rest, ok := strings.CutPrefix(s, archive.OldPerturbation+"/"); ok {
-		return archive.Perturbation + "/" + rest
-	}
-	return s
 }
 
 // checkInputs records a problem for each way a cell's inputs file
