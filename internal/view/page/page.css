@@ -15,8 +15,6 @@
   --skipped-fg: #6a6a85;
   --panicked: #f8d4d4;
   --panicked-fg: #9b1111;
-  --unknown: #f1efe6;
-  --unknown-fg: #6b6650;
   --shared: #77776f;
   --met: #2f8f46;
   --frozen: #9a6a0e;
@@ -58,8 +56,6 @@
     --skipped-fg: #b1b1d6;
     --panicked: #4a1c1c;
     --panicked-fg: #ff9d9d;
-    --unknown: #2f2c22;
-    --unknown-fg: #cfc7a5;
     --shared: #9a9a92;
     --met: #5cc177;
     --frozen: #e6ab3c;
@@ -94,7 +90,6 @@ body { margin: 0; background: var(--bg); color: var(--fg); font: 13px/1.4 system
 .fw.s-rejected { background: var(--rejected); color: var(--rejected-fg); }
 .fw.s-stopped { background: var(--stopped); color: var(--stopped-fg); }
 .fw.s-skipped { background: var(--skipped); color: var(--skipped-fg); }
-.fw.s-unknown { background: var(--unknown); color: var(--unknown-fg); }
 /* The project's names are monospace; its prose is set in a serif. */
 code, pre { font-family: var(--mono); font-size: 12px; }
 .prose { font-family: var(--prose); font-size: 13.5px; }

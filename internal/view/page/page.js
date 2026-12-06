@@ -301,7 +301,6 @@
         (folded.length ? `<span class="stat">${folded.join(` ${fw('and')} `)} ${fw('unchanged')}</span>` : '') +
         (C.findings.length ? `<button class="link" ${data('pop', ['findings'])}>${C.findings.length === 1 ? 'a check’s' : C.findings.length + ' checks’'} findings changed</button>` : '') +
         (C.unplaced.length ? `<button class="link" ${data('pop', ['unplaced'])}>${plural(C.unplaced.length, 'cell change')} in no hypercase</button>` : '') +
-        (C.unranged ? `<span>${fw('no ranges at')} ${nm(C.unranged.at)} ${fw(`registry format ${C.unranged.format}`, '', 'its cells commit no inputs files, so no ranges show there, and no cell ranks on its inputs file')}</span>` : '') +
         (C.problems.length ? `<button class="link" ${data('pop', ['problems', 'base'])}>${plural(C.problems.length, 'problem')} at ${esc(C.base.name)}</button>` : '') +
         (M.problems.length ? `<button class="link" ${data('pop', ['problems'])}>${plural(M.problems.length, 'problem')} at ${esc(M.rev.name)}</button>` : '');
       return;
@@ -674,7 +673,7 @@
       case 'stopped': return `${fw('stopped at')} <button class="link" ${data('stopped', m.reason)}>${nm(m.reason)}</button>`;
       case 'na': return `${fw('n/a')} ${prose(esc(m.reason))}`;
       case 'declined': return `${fw('declined')} ${declinedText(m.reason)}`;
-      case 'missing': case 'unrecorded': return noVariantWhy(m.standing, span.row.input.corpus, c.v.name);
+      case 'missing': case 'unrecorded': return noVariantWhy(m.standing);
       case 'nooutcome': {
         const v = c.kind === 'member' ? c.v : c.row.input.variants[c.h.members.indexOf(m)];
         return fw('no outcome') + (m.reason ? ` ${fw('known gap')} ${prose(text(cellOf(v.case, span.cols[0].test).gap))}` : '');
@@ -692,16 +691,12 @@
   }
   // noVariantWhy says what a perturbation that made no variant, and whose
   // decline the archive doesn't record, is: missing, or of a decline no
-  // archive records, as for one whose owner's registry is from before
-  // format 10.
-  function noVariantWhy(standing, corpus, name) {
+  // archive records, as for one no package owns.
+  function noVariantWhy(standing) {
     if (standing === 'missing') return fw('missing', '', 'the archive holds neither its variant nor a declined section; an update makes one');
-    const tr = ((corpora.get(corpus) || {}).perturbations || []).find(x => x.name === name);
-    return fw('no variant', '', tr && tr.owner
-      ? `no archive records whether it declined the base: the registry of ${tr.owner}, which owns it, is from before format 10`
-      : 'no package owns it, so no archive records whether it declined the base');
+    return fw('no variant', '', 'no package owns it, so no archive records whether it declined the base');
   }
-  const SHORT = { accepted: 'accepted', rejected: 'rejected', panicked: 'panicked', unknown: '?' };
+  const SHORT = { accepted: 'accepted', rejected: 'rejected', panicked: 'panicked' };
   // caseBody is a cell's mark and its outcome: its state, its codes and
   // its detail, which a matrix cell shortens. A cell that ran nothing has
   // no case, so no mark. Its html draws the mark's dot unless nodot, as
@@ -711,7 +706,7 @@
     if (!ran) mark = 'nocase';
     else if (cell.frozen) mark = 'frozen';
     else if (cell.unmet || cell.state === 'panicked') mark = 'unmet';
-    else if (cell.state === 'unknown' || !declared(cell.column)) mark = 'unknown';
+    else if (!declared(cell.column)) mark = 'unknown';
     const codes = (cell.codes || []).join(' ');
     // The detail of an outcome that says stopped is a lift's name; any
     // other's is the project's prose, which a matrix cell shortens.
@@ -990,7 +985,7 @@
       if (cg.fold || !g || cg.g < 0) { html += `<td class="reach none${cg.fold ? ' fold' : ''}" colspan="${w}"></td>`; return; }
       const rc = g.reach[cg.g];
       let body;
-      if (rc.paths === null) body = rc.byType ? fw('paths not recorded', '', 'paths not recorded before registry format 7') : '';
+      if (rc.paths === null) body = rc.byType ? fw('paths not recorded', '', 'two registries claim a test here, so the view shows neither one’s paths') : '';
       else if (!rc.paths.length) body = rc.byType ? fw('no test runs over it') : '';
       else body = fw(plural(rc.paths.length, 'path'), '', `the path axis: the paths from ${shortType(g.type)} to ${shortType(cg.type)}`) + ' ' + rc.paths.map(p => `<span class="path">${pathText(p)}</span>`).join(' ');
       // The head's paths show over its tests alone, and a test only the
@@ -1058,7 +1053,7 @@
   }
 
   // ---- popovers: what the headers declare, a cell's cases, problems ----
-  const STATEMENT = { func: 'from a function', positions: 'from Positions', all: 'all inputs', none: 'no source of ranges', '': 'not recorded before registry format 8' };
+  const STATEMENT = { func: 'from a function', positions: 'from Positions', all: 'all inputs', none: 'no source of ranges' };
   function inputPop(archive) {
     const f = inputs.get(archive);
     if (!f) return '';
@@ -1071,7 +1066,7 @@
         const props = r ? r.properties.map(p => nm(p.name) + (p.how ? ' ' + fw(p.how) : '')).join(', ') : '';
         const tr = v.kind === 'perturbation' ? ((corpora.get(input.corpus) || {}).perturbations || []).find(x => x.name === v.name) : null;
         const decl = tr ? `${plain(tr.description) ? `<div>${prose(text(tr.description))}</div>` : ''}<div>${fw('gives')} ${tr.gives.map(nm).join(', ') || fw('nothing')} ${fw('keeps')} ${tr.keeps.map(nm).join(', ') || fw('nothing')}${tr.probe ? ' ' + fw('has a probe') : ''}</div>` : '';
-        return `<tr><td>${v.kind === 'base' ? fw('base') : nm(v.name)}</td><td>${fw(KIND[v.kind])}</td><td>${v.declined ? `${fw('declined')} ${declinedText(v.declined.reason)}` : v.missing || v.unrecorded ? noVariantWhy(v.missing ? 'missing' : 'unrecorded', input.corpus, v.name) : props}${r && r.kind !== 'base' && plain(r.description) ? `<div>${prose(text(r.description))}</div>` : ''}${decl}</td></tr>`;
+        return `<tr><td>${v.kind === 'base' ? fw('base') : nm(v.name)}</td><td>${fw(KIND[v.kind])}</td><td>${v.declined ? `${fw('declined')} ${declinedText(v.declined.reason)}` : v.missing || v.unrecorded ? noVariantWhy(v.missing ? 'missing' : 'unrecorded') : props}${r && r.kind !== 'base' && plain(r.description) ? `<div>${prose(text(r.description))}</div>` : ''}${decl}</td></tr>`;
       }).join('') + '</table>';
   }
   function testPop(name) {
@@ -1081,7 +1076,6 @@
     const consumers = M.columns.filter(x => (x.paths || []).some(p => p.lifts.includes(name))).map(x => x.name);
     let probe = '';
     if (c.kind === 'lift') probe = fw('none', '', 'a lift has none');
-    else if (c.probe === null || c.probe === undefined) probe = fw('not recorded', '', 'not recorded before registry format 10');
     else probe = c.probe ? fw('yes', '', 'a case it says isn’t for the test is n/a') : fw('none');
     // The reasons the probe gave, each with how many cases it skipped for
     // it.
@@ -1101,7 +1095,7 @@
         declared && ['consumes', c.kind === 'lift' ? `${typeHTML(c.from)} ${fw('making')} ${typeHTML(c.to)}` : typeHTML(c.consumes)],
         declared && ['paths', c.corpora.length ? c.corpora.map(cp => {
           const ps = (c.paths || []).filter(p => p.corpus === cp);
-          return `<div>${nm(cp)} ${ps.length ? ps.map(p => pathText(p.lifts)).join('; ') : fw('not recorded', '', 'not recorded before registry format 7')}</div>`;
+          return `<div>${nm(cp)} ${ps.map(p => pathText(p.lifts)).join('; ')}</div>`;
         }).join('') : fw('none', '', 'it runs over no corpus')],
         declared && ['rejects', c.rejects.length ? `<span title="A case that states one of these is expected to err here.">${c.rejects.map(nm).join(', ')}</span>` : fw('nothing')],
         declared && ['probe', probe],
@@ -1141,7 +1135,7 @@
           return;
         }
         const why = m.standing === 'stopped' ? `${fw('stopped at')} ${nm(m.reason)}` : m.standing === 'declined' ? `${fw('declined')} ${declinedText(m.reason)}` :
-          m.standing === 'missing' || m.standing === 'unrecorded' ? noVariantWhy(m.standing, f.input.corpus, v.name) : m.standing === 'nooutcome' && m.reason ? `${fw('no outcome')} ${fw('known gap')} ${prose(text(cellOf(v.case, test).gap))}` :
+          m.standing === 'missing' || m.standing === 'unrecorded' ? noVariantWhy(m.standing) : m.standing === 'nooutcome' && m.reason ? `${fw('no outcome')} ${fw('known gap')} ${prose(text(cellOf(v.case, test).gap))}` :
           fw(standText(m.standing)) + (m.reason ? ' ' + prose(esc(m.reason)) : '');
         items.push({ ch, c: v.case, html: `<li class="${ch ? '' : 'muted'}">${badge}${vlabel(v, open)} ${why}${since}</li>` });
       });

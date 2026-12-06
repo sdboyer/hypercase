@@ -16,8 +16,8 @@ import (
 // endStateColumns are columns of each kind a model holds: declared, as a
 // suite or a lift, with or without error.txt among its outputs, with paths
 // that hold lifts, paths that hold none, or none recorded, and, for a
-// suite, with a probe, without one, or with none recorded; claimed by two
-// registries; and named only by cells.
+// suite, with a probe or without one; claimed by two registries; and named
+// only by cells.
 func endStateColumns() []view.Column {
 	var cols []view.Column
 	for _, kind := range []struct {
@@ -28,7 +28,7 @@ func endStateColumns() []view.Column {
 			for _, paths := range [][]view.Path{nil, {{Corpus: "a", Lifts: []string{}}}, {{Corpus: "a", Lifts: []string{"r", "q", "p"}}, {Corpus: "b", Lifts: []string{"p"}}}} {
 				probes := []*bool{nil}
 				if kind.kind == view.Suite && !kind.conflict {
-					probes = append(probes, new(true), new(false))
+					probes = []*bool{new(true), new(false)}
 				}
 				for _, probe := range probes {
 					cols = append(cols, view.Column{Name: "c", Kind: kind.kind, Conflict: kind.conflict, Outputs: outputs, Paths: paths, Probe: probe})
@@ -53,21 +53,20 @@ var endStateCells = []view.Cell{
 	{State: archive.Stopped, Codes: []string{}, Detail: "z"},
 	{State: archive.Skipped, Codes: []string{}, Detail: "no formulas"},
 	{State: archive.Panicked, Codes: []string{}},
-	{State: Unknown, Codes: []string{}},
 }
 
 // TestEndStatesGenerated: over each column of endStateColumns, whether its
 // project supplies codes or not, and each subset of endStateCells, every
 // cell reaches exactly one end state, which counts exactly the cells that
 // reach it, and no two end states are one; the states come in the order
-// accepted, rejected, stopped, skipped, panicked, unknown; every state the
+// accepted, rejected, stopped, skipped, panicked; every state the
 // column's declaration predicts is listed, reached or not, on the basis
 // the declaration gives it; and every state a cell reaches that it
 // doesn't is unpredicted, or, for a column no registry alone declares,
 // reached.
 func TestEndStatesGenerated(t *testing.T) {
 	t.Parallel()
-	order := []string{archive.Accepted, archive.Rejected, archive.Stopped, archive.Skipped, archive.Panicked, Unknown}
+	order := []string{archive.Accepted, archive.Rejected, archive.Stopped, archive.Skipped, archive.Panicked}
 	key := func(es view.EndState) string {
 		return fmt.Sprintf("%s %q %s %v", es.State, es.Codes, es.Lift, es.NoCode)
 	}
@@ -98,11 +97,7 @@ func TestEndStatesGenerated(t *testing.T) {
 			for _, l := range onPaths {
 				m[key(view.EndState{State: archive.Stopped, Lift: l})] = view.Possible
 			}
-			switch {
-			case c.Kind != view.Suite:
-			case c.Probe == nil:
-				m[key(view.EndState{State: archive.Skipped})] = view.Unrecorded
-			case *c.Probe:
+			if c.Kind == view.Suite && *c.Probe {
 				m[key(view.EndState{State: archive.Skipped})] = view.Possible
 			}
 			return m
@@ -111,12 +106,10 @@ func TestEndStatesGenerated(t *testing.T) {
 		// declaration doesn't list whatever the cells.
 		basis := func(es view.EndState, codes bool) string {
 			switch {
-			case !declared, es.State == Unknown:
+			case !declared:
 				return view.Reached
 			case es.State == archive.Rejected && declaresError && codes:
 				return view.Reached // a set of codes, which no registry lists
-			case es.State == archive.Stopped && c.Paths == nil:
-				return view.Reached // no paths recorded, before format 7
 			}
 			return view.Unpredicted
 		}
@@ -204,10 +197,9 @@ func TestSnapshotNoProbe(t *testing.T) {
 // which decides the files and inputs maps of a skipped cell, and the
 // model's, Column.NoProbe, which decides whether it is unmet and a case,
 // agree on every column, over registries that declare it as an owned
-// lift, a lift packages only use, a suite with a probe, one with none,
-// and one of a format that records neither, alone or claimed by two, a
-// suite that another registry uses as a lift, and over a column only a
-// cell names.
+// lift, a lift packages only use, a suite with a probe and one with none,
+// alone or claimed by two, a suite that another registry uses as a lift,
+// and over a column only a cell names.
 func TestNoProbeAgrees(t *testing.T) {
 	sheet := []string{"sheet"}
 	paths := []registry.Path{{Corpus: "sheet"}}
@@ -220,7 +212,7 @@ func TestNoProbeAgrees(t *testing.T) {
 	a := &registry.Registry{
 		Format: registry.Format,
 		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet."}},
-		Lifts:  []registry.Lift{lift("owned", true), lift("used", false), lift("both", true), lift("twice", true), lift("ownedused", true)},
+		Lifts:  []registry.Lift{lift("owned", true), lift("used", false), lift("both", true), lift("twice", true), lift("ownedused", true), lift("usedtwice", false)},
 		Suites: []registry.Suite{suite("probed", new(true)), suite("unprobed", new(false)), suite("claimed", new(false)), suite("suiteused", new(true)), suite("suiteusedopen", new(false))},
 	}
 	b := &registry.Registry{
@@ -229,13 +221,7 @@ func TestNoProbeAgrees(t *testing.T) {
 		Lifts:  []registry.Lift{lift("twice", true), lift("ownedused", false), lift("usedtwice", false), lift("suiteused", false), lift("suiteusedopen", false)},
 		Suites: []registry.Suite{suite("both", new(false)), suite("claimed", new(false))},
 	}
-	old := &registry.Registry{
-		Format: registry.SuiteProbeFormat - 1,
-		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet."}},
-		Lifts:  []registry.Lift{lift("usedtwice", false)},
-		Suites: []registry.Suite{suite("unrecorded", nil)},
-	}
-	regs := []found{{path: "a/testdata/hypercase.json", reg: a}, {path: "b/testdata/hypercase.json", reg: b}, {path: "c/testdata/hypercase.json", reg: old}}
+	regs := []found{{path: "a/testdata/hypercase.json", reg: a}, {path: "b/testdata/hypercase.json", reg: b}}
 	tree := fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n-- out/stray/outcome --\nskipped no formulas\n")}}
 	s, err := load(command, true, Rev{Name: "a"}, tree, ".", regs)
 	if err != nil {
@@ -244,7 +230,7 @@ func TestNoProbeAgrees(t *testing.T) {
 	cols, _ := viewColumns(s, regs, func(string) view.Text { return nil })
 	want := map[string]bool{
 		"owned": true, "used": true, "ownedused": true, "usedtwice": true, "unprobed": true,
-		"probed": false, "unrecorded": false, "both": false, "twice": false, "claimed": false,
+		"probed": false, "both": false, "twice": false, "claimed": false,
 		"suiteused": false, "suiteusedopen": true, "stray": false,
 	}
 	if len(cols) != len(want) {

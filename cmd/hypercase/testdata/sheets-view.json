@@ -5,9 +5,6 @@
   },
   "root": "step11",
   "format": 11,
-  "outcomes": true,
-  "paths": true,
-  "ranges": true,
   "problems": [],
   "packages": [
     {

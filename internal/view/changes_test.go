@@ -467,14 +467,13 @@ func TestCompareNewQuiet(t *testing.T) {
 }
 
 // TestCompareReportOnly: what a cell records changes only as the report
-// ranks it. An outcome one revision can't read, as under a registry from
-// before outcome files, against one it can, and an inputs file that
-// changed where the report ranks nothing, as at a revision whose cells
-// commit no inputs files, are no change, though the view sees them differ.
+// ranks it: an outcome and an inputs file that differ between the
+// revisions are no change where the report ranks none, though the view
+// sees them differ.
 func TestCompareReportOnly(t *testing.T) {
 	base := sheets()
 	row := &base.Corpora[2].Rows[0]                                                // sheet/divide
-	row.Cells[2].State = "unknown"                                                 // calc, whose outcome the base can't read
+	row.Cells[2].Outcome, row.Cells[2].State = "rejected", "rejected"              // calc
 	row.Cells[0].Inputs = []Map{{Path: "graph.txt", All: true, Ranges: []Range{}}} // parse
 	ch := Compare(base, sheets(), nil)
 	for _, test := range []string{"calc", "parse"} {
@@ -532,11 +531,18 @@ func TestCompareGapBesideDecline(t *testing.T) {
 }
 
 // TestCompareMarkUnknown: a change at a head whose case's expectation
-// isn't known, as under a registry from before outcome files, is met:
-// the change marks know unmet, frozen and met alone.
+// isn't known, as under a test no registry alone declares, is met: the
+// change marks know unmet, frozen and met alone.
 func TestCompareMarkUnknown(t *testing.T) {
 	head := sheets()
-	head.Corpora[2].Rows[0].Cells[2].State = "unknown" // sheet/divide × calc
+	for i, c := range head.Columns {
+		if c.Name == "calc" {
+			head.Columns[i].Kind = ""
+		}
+	}
+	if h := hypercase(t, NewMatrix(head), divideA, "calc"); h.Mark != MarkUnknown {
+		t.Fatalf("divide × calc with calc declared by no registry: mark %q, want %q", h.Mark, MarkUnknown)
+	}
 	ch := Compare(sheets(), head, ranked(KindBytes, "sheet/divide", "calc"))
 	if m := memberOf(ch, divideA, "calc", "sheet/divide"); m == nil || m.Mark != MarkMet {
 		t.Errorf("divide × calc: %+v, want met", m)

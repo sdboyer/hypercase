@@ -11,11 +11,9 @@ import (
 // viewChanges returns what changed from bs, the base's snapshot, to hs,
 // the head's, as the view's model has it: the cells' changes as the
 // report ranks them, each placed in its hypercase by view.Compare, the
-// corpus checks' findings changes, the base's problems, and the revision
-// whose cells commit no inputs files, where the other's do, as the report
-// gives each. bm and hm are the two snapshots' models, and registered
-// records that a registry records the corpus root at the base.
-func viewChanges(bs, hs *snapshot, bm, hm *view.Model, registered bool, links *linker) *view.Changes {
+// corpus checks' findings changes and the base's problems, as the report
+// gives each. bm and hm are the two snapshots' models.
+func viewChanges(bs, hs *snapshot, bm, hm *view.Model, links *linker) *view.Changes {
 	// A property's description is the head's, or the base's where the
 	// head lists no property of its name, as the report's is.
 	props := maps.Clone(bs.props)
@@ -43,14 +41,6 @@ func viewChanges(bs, hs *snapshot, bm, hm *view.Model, registered bool, links *l
 	}
 	for _, p := range bs.problems {
 		ch.Problems = append(ch.Problems, view.Problem{Where: p.Where, Msg: p.Msg})
-	}
-	switch {
-	// The base has no registries where it predates the project's use of
-	// hypercase, and then no cells, and so no ranges to lack.
-	case !bs.ranges && hs.ranges && registered:
-		ch.Unranged = &view.Unranged{At: bs.rev.Name, Format: bs.format}
-	case bs.ranges && !hs.ranges:
-		ch.Unranged = &view.Unranged{At: hs.rev.Name, Format: hs.format}
 	}
 	return ch
 }

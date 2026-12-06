@@ -630,7 +630,7 @@ func TestStyleContrast(t *testing.T) {
 			{"act", "bg", 4.5}, {"act", "panel", 4.5}, {"act", "sub", 4.5}, {"act", "st-stopped", 4.5}, {"act", "st-declined", 4.5}, {"on-act", "act", 4.5},
 			{"fw-fg", "fw-bg", 4.5}, {"frozen-fg", "frozen-bg", 4.5}, {"panicked-fg", "panicked", 4.5},
 			{"accepted-fg", "accepted", 4.5}, {"rejected-fg", "rejected", 4.5}, {"stopped-fg", "stopped", 4.5},
-			{"skipped-fg", "skipped", 4.5}, {"unknown-fg", "unknown", 4.5},
+			{"skipped-fg", "skipped", 4.5},
 			{"frozen", "bg", 3}, {"frozen", "sub", 3},
 			{"hl", "bg", 3}, {"hl", "sub", 3}, {"hl", "st-stopped", 3}, {"hl", "st-declined", 3},
 			{"flash", "bg", 3}, {"flash", "sub", 3}, {"flash", "st-stopped", 3},

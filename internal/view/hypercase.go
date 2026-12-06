@@ -107,8 +107,8 @@ type Reach struct {
 	// record from the row group's corpora, each nearest the tests first,
 	// sorted: none where no test of the group runs over any of the corpora,
 	// and nil where one that does records no path from one it runs over, as
-	// a test of a registry from before format 7 doesn't. A path from a
-	// test's own type has no lifts.
+	// a column two registries claim doesn't, whose paths the model leaves
+	// out. A path from a test's own type has no lifts.
 	Paths [][]string `json:"paths"`
 }
 
@@ -143,13 +143,12 @@ type Variant struct {
 	Kind string `json:"kind"`
 	Name string `json:"name,omitempty"`
 	// Declined is why a perturbation declined the base, as the archive
-	// records it from registry format 10 on, or nil. Missing and
-	// Unrecorded record a perturbation of which the archive holds neither
-	// a variant nor a recorded decline. Missing is one whose owner's
-	// registry, which its package's update writes, is of format 10 or
-	// newer: a variant an update has yet to make, or that a strip removed.
-	// Unrecorded is one whose owner's registry is older, or that no
-	// package owns, so no archive records whether it declined the base.
+	// records it, or nil. Missing and Unrecorded record a perturbation of
+	// which the archive holds neither a variant nor a recorded decline.
+	// Missing is one a package owns, whose update writes both: a variant
+	// an update has yet to make, or that a strip removed. Unrecorded is
+	// one no package owns, so no archive records whether it declined the
+	// base.
 	Declined   *Declined `json:"declined,omitempty"`
 	Missing    bool      `json:"missing,omitempty"`
 	Unrecorded bool      `json:"unrecorded,omitempty"`
@@ -201,9 +200,9 @@ const (
 	MarkFrozen = "frozen"
 	// MarkMet is one whose every case meets its expectation.
 	MarkMet = "met"
-	// MarkUnknown is one with no case unmet or frozen and some case whose
-	// expectation isn't known: of a revision from before outcome files, or
-	// under a test no registry alone declares, which expects nothing.
+	// MarkUnknown is one with no case unmet or frozen, under a test no
+	// registry alone declares, which expects nothing, so no case's
+	// expectation is known.
 	MarkUnknown = "unknown"
 )
 
@@ -250,9 +249,8 @@ type Hypercase struct {
 	// Paths are the lifts the test's input passes through from the input's
 	// corpus, as the test's Paths give them, nearest the test first: none
 	// where the test doesn't run over the corpus, and nil where it does and
-	// records no path from it, as a test of a registry from before format
-	// 7, which records them, doesn't, or a column two registries claim,
-	// whose paths the model leaves out.
+	// records no path from it, as a column no registry alone declares
+	// doesn't, whose paths the model leaves out.
 	Paths []Path `json:"paths"`
 	// Members are each variant's standing in the hypercase, in the order of
 	// the input's Variants, under the test's one variant.
@@ -353,10 +351,6 @@ func NewMatrix(m *Model) *Matrix {
 		cols[c.Name] = c
 	}
 	sections := sectionsOf(m)
-	formats := map[string]int{} // a package's directory → its registry's format
-	for _, p := range m.Packages {
-		formats[p.Dir] = p.Format
-	}
 	corporaOf := map[string][]Corpus{}
 	for _, c := range m.Corpora {
 		corporaOf[c.Type] = append(corporaOf[c.Type], c)
@@ -374,7 +368,7 @@ func NewMatrix(m *Model) *Matrix {
 			rg.Reach = append(rg.Reach, reach(g, cs, cg, cols))
 		}
 		for _, c := range cs {
-			rg.Inputs = append(rg.Inputs, newInputs(g, m.Format, formats, c, mx.Tests, cols, sections)...)
+			rg.Inputs = append(rg.Inputs, newInputs(g, c, mx.Tests, cols, sections)...)
 		}
 		mx.Rows = append(mx.Rows, rg)
 	}
@@ -614,8 +608,8 @@ func reach(g graph, corpora []Corpus, cg ColumnGroup, cols map[string]Column) Re
 			continue
 		}
 		// A test over the corpora that records no path from one of them,
-		// as one of a registry from before format 7 doesn't, leaves the
-		// group's paths from them unknown.
+		// as one two registries claim doesn't, leaves the group's paths
+		// from them unknown.
 		for _, c := range corpora {
 			if slices.Contains(col.Corpora, c.Name) && !slices.ContainsFunc(col.Paths, func(p Path) bool { return p.Corpus == c.Name }) {
 				r.Paths = nil
@@ -638,7 +632,7 @@ func reach(g graph, corpora []Corpus, cg ColumnGroup, cols map[string]Column) Re
 
 // newInputs returns a corpus's inputs, one for each archive, in the order
 // of its rows.
-func newInputs(g graph, format int, formats map[string]int, corpus Corpus, tests []string, cols map[string]Column, sections map[string]map[string]Section) []Input {
+func newInputs(g graph, corpus Corpus, tests []string, cols map[string]Column, sections map[string]map[string]Section) []Input {
 	byArchive := map[string][]Row{}
 	var order []string
 	for _, r := range corpus.Rows {
@@ -649,12 +643,12 @@ func newInputs(g graph, format int, formats map[string]int, corpus Corpus, tests
 	}
 	var out []Input
 	for _, a := range order {
-		out = append(out, newInput(g, format, formats, corpus, byArchive[a], tests, cols, sections[a]))
+		out = append(out, newInput(g, corpus, byArchive[a], tests, cols, sections[a]))
 	}
 	return out
 }
 
-func newInput(g graph, format int, formats map[string]int, corpus Corpus, rows []Row, tests []string, cols map[string]Column, secs map[string]Section) Input {
+func newInput(g graph, corpus Corpus, rows []Row, tests []string, cols map[string]Column, secs map[string]Section) Input {
 	in := Input{Corpus: corpus.Name, Archive: rows[0].Archive, Name: archiveName(rows[0].Archive), Variants: []Variant{}, Hypercases: []Hypercase{}}
 	var base *Row
 	made := map[string]*Row{}
@@ -696,13 +690,12 @@ func newInput(g graph, format int, formats map[string]int, corpus Corpus, rows [
 			continue
 		}
 		v := Variant{Case: base.Case + "/" + PerturbationVariant + "/" + name, Kind: PerturbationVariant, Name: name, Input: []InputFile{}, Deleted: []string{}}
-		// The loader reads a declined section where the newest registry is
-		// of format 10 or newer; only the owner's update writes one.
+		// Only the owner's update writes a declined section.
 		d, ok := secs[PerturbationVariant+"/"+name+"/declined"]
-		switch o := owner[name]; {
-		case ok && format >= registry.DeclinedFormat:
+		switch {
+		case ok:
 			v.Declined = &Declined{Reason: strings.TrimSpace(sectionText(d))}
-		case o != "" && formats[o] >= registry.DeclinedFormat:
+		case owner[name] != "":
 			v.Missing = true
 		default:
 			v.Unrecorded = true
@@ -827,12 +820,7 @@ func newHypercase(g graph, corpus Corpus, in Input, vrows []*Row, test string, c
 			case v.Missing:
 				h.Members = append(h.Members, Member{Standing: StandMissing, Key: mergeKey(StandMissing, in.Archive)})
 			default:
-				// Its reason names its owner, so the key does.
-				var owner string
-				if i := slices.IndexFunc(corpus.Perturbations, func(tr Perturbation) bool { return tr.Name == v.Name }); i >= 0 {
-					owner = corpus.Perturbations[i].Owner
-				}
-				h.Members = append(h.Members, Member{Standing: StandUnrecorded, Key: mergeKey(StandUnrecorded, owner, in.Archive)})
+				h.Members = append(h.Members, Member{Standing: StandUnrecorded, Key: mergeKey(StandUnrecorded, in.Archive)})
 			}
 			continue
 		}
@@ -859,8 +847,6 @@ func newHypercase(g graph, corpus Corpus, in Input, vrows []*Row, test string, c
 				h.Frozen++
 			case cell.Unmet || cell.State == "panicked":
 				h.Unmet++
-			case cell.State == "unknown":
-				unknown = true
 			}
 		}
 		keys[mb.Key] = true

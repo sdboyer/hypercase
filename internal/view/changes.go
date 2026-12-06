@@ -16,7 +16,7 @@ import (
 // or MarkMet. Changes are ordered by significance: by mark, unmet first,
 // then by kind, in Kinds' order, ties as the head's matrix orders them.
 //
-// Where either revision's registry couldn't record whether a perturbation
+// Where no archive of either revision records whether a perturbation
 // declined the base (StandUnrecorded), the perturbation's standings that
 // made no variant count as the same.
 type Changes struct {
@@ -62,10 +62,6 @@ type Changes struct {
 	// Problems are what the loader found at the base that it can't show as
 	// it is, as the model's Problems are the head's.
 	Problems []Problem `json:"problems"`
-	// Unranged is the revision whose cells commit no inputs files, where
-	// the other's do, as the report gives it, or nil: no ranges show
-	// there, and no cell ranks on its inputs file.
-	Unranged *Unranged `json:"unranged,omitempty"`
 	// Unplaced are the report's changes of cells in no hypercase, in the
 	// report's order, so a page can show them apart.
 	Unplaced []CellChange `json:"unplaced"`
@@ -265,8 +261,7 @@ type MemberChange struct {
 	FromGap      Text     `json:"fromGap"`
 	ToGap        Text     `json:"toGap"`
 	// FromDeclined and ToDeclined are, where it is a perturbation that
-	// declined the base, which a variant is only from registry format 10,
-	// the reason its archive gives there. Declined records that it
+	// declined the base, the reason its archive gives there. Declined records that it
 	// declined the base at both and its declined section's bytes differ,
 	// though the reasons, as text, can read alike.
 	FromDeclined string `json:"fromDeclined"`
@@ -284,7 +279,7 @@ type MemberChange struct {
 // test, its rank, as Kinds names the report's ranks, and its files that
 // changed. Inputs is how its inputs file changed, which is none of its
 // files, as a file's How says: added, changed or removed, or "" where it
-// didn't, or where a revision's registry format predates inputs files.
+// didn't.
 type CellChange struct {
 	Case   string       `json:"case"`
 	Column string       `json:"column"`
@@ -398,13 +393,6 @@ type FindingsChange struct {
 	Description Text     `json:"description"`
 	Disappeared []string `json:"disappeared"`
 	Appeared    []string `json:"appeared"`
-}
-
-// An Unranged revision is one whose registries predate inputs files: its
-// name, and its newest registry's format.
-type Unranged struct {
-	At     string `json:"at"`
-	Format int    `json:"format"`
 }
 
 // A side is one revision's hypercase, its input and the model's rows and
@@ -888,8 +876,6 @@ func memberChange(variant, test string, b, h side, cells map[[2]string]CellChang
 		mc.Expected = !slices.Equal(mc.FromExpected, mc.ToExpected)
 	}
 	mc.Gap = plainText(mc.FromGap) != plainText(mc.ToGap)
-	// A variant is declined only from registry format 10, which records
-	// why.
 	if from == StandDeclined {
 		mc.FromDeclined = b.h.Members[variantOf(b.input, variant)].Reason
 	}

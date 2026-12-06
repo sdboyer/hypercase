@@ -543,10 +543,7 @@ func checkReferences(t *testing.T, m *view.Model) {
 				}
 				present[cell.Column]++
 				out := r.Prefix + "out/" + cell.Column + "/"
-				want := []string{}
-				if m.Outcomes {
-					want = append(want, out+"outcome")
-				}
+				want := []string{out + "outcome"}
 				for _, f := range cell.Files {
 					want = append(want, out+f)
 				}

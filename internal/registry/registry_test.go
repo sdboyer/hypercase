@@ -80,7 +80,7 @@ func TestParse(t *testing.T) {
 		}
 	}
 	// A registry without "checks" is refused, as one whose checks are null
-	// is: from format 9, a registry with no checks lists none.
+	// is: a registry with no checks lists none.
 	var m map[string]any
 	if err := json.Unmarshal(now.Marshal(), &m); err != nil {
 		t.Fatal(err)
@@ -196,13 +196,10 @@ var byHand = []struct {
 // FormatError that names it. Oldest is Format, so no test here gives
 // ParseAny a registry of an older format it reads, with or without a key
 // a later format added: none exists until a format after Oldest adds one.
-// Parse still reads Format alone. ParseAny refuses what Parse would refuse
-// at the registry's format: each of byHand's edits breaks one of Parse's
-// checks, each check is broken by one of them, and an edited registry,
-// given at each format, is refused with the check's error from the format
-// the check holds from,
-// and read before it. A check holds from the first format that can show
-// what breaks it: a format before it can't show one of its edits.
+// Parse still reads Format alone. ParseAny refuses what Parse refuses:
+// each of byHand's edits breaks one of Parse's checks, each check is
+// broken by one of them, and an edited registry, given at each format, is
+// refused with the check's error.
 func TestParseAny(t *testing.T) {
 	now := Registry{CorpusRoot: ".", Codes: true, Positions: true, Suites: []Suite{{Name: "evaluate", Classifier: &Classifier{Name: "div-zero", Description: "Divides by zero."},
 		Corpora: []string{"csv"}, Paths: []Path{{Corpus: "csv", Lifts: []string{"import"}}}, Probe: new(true),
@@ -239,9 +236,9 @@ func TestParseAny(t *testing.T) {
 		}
 	}
 
-	// ParseAny refuses what Parse would refuse at the registry's format.
-	// parseNow's registry, and each of byHand's edits of it, is given at
-	// each format, holding only the keys of that format.
+	// ParseAny refuses what Parse refuses. parseNow's registry, and each
+	// of byHand's edits of it, is given at each format, with only the keys
+	// of that format.
 	keys := formatKeys(t)
 	at := func(r *Registry, f int) []byte {
 		t.Helper()
@@ -268,15 +265,8 @@ func TestParseAny(t *testing.T) {
 	}
 	// Each of byHand's edits breaks one of Parse's checks, and each check
 	// is broken by one of them, so that every check is tried at every
-	// format. A check holds from the format that added what it checks, so
-	// the format before it reads one of its edits as the unedited registry:
-	// that holds each check's format in parseChecks to the formats' keys.
-	unedited, err := Parse(base.Marshal())
-	if err != nil {
-		t.Fatal(err)
-	}
+	// format.
 	broken := make([]bool, len(parseChecks))
-	hidden := make([]bool, len(parseChecks))
 	for _, e := range byHand {
 		r, err := Parse(base.Marshal())
 		if err != nil {
@@ -284,8 +274,8 @@ func TestParseAny(t *testing.T) {
 		}
 		e.edit(r)
 		var by []int
-		for i, c := range parseChecks {
-			if c.check(r) != nil {
+		for i, check := range parseChecks {
+			if check(r) != nil {
 				by = append(by, i)
 			}
 		}
@@ -293,27 +283,18 @@ func TestParseAny(t *testing.T) {
 			t.Errorf("the registry edited by hand that Parse refuses with %q breaks %d of Parse's checks, where each of byHand's edits breaks one", e.want, len(by))
 			continue
 		}
-		c := parseChecks[by[0]]
+		check := parseChecks[by[0]]
 		broken[by[0]] = true
-		if c.format > Oldest && bytes.Equal(at(r, c.format-1), at(unedited, c.format-1)) {
-			hidden[by[0]] = true
-		}
-		want := c.check(r).Error()
+		want := check(r).Error()
 		for f := Oldest; f <= Format; f++ {
-			switch _, err := ParseAny(at(r, f)); {
-			case f >= c.format && (err == nil || err.Error() != want):
-				t.Errorf("a format %d registry, edited by hand to break %s, which holds from format %d: got %v, want %q", f, checkName(c.check), c.format, err, want)
-			case f < c.format && err != nil:
-				t.Errorf("a format %d registry, edited by hand to break %s, which holds from format %d: got %v, want it read", f, checkName(c.check), c.format, err)
+			if _, err := ParseAny(at(r, f)); err == nil || err.Error() != want {
+				t.Errorf("a format %d registry, edited by hand to break %s: got %v, want %q", f, checkName(check), err, want)
 			}
 		}
 	}
-	for i, c := range parseChecks {
-		switch {
-		case !broken[i]:
-			t.Errorf("none of byHand's edits breaks %s, which holds from format %d: give byHand an edit that breaks it alone.", checkName(c.check), c.format)
-		case c.format > Oldest && !hidden[i]:
-			t.Errorf("each of byHand's edits that breaks %s shows at format %d, before the format %d it holds from, where a check holds from the first format that can show what breaks it", checkName(c.check), c.format-1, c.format)
+	for i, check := range parseChecks {
+		if !broken[i] {
+			t.Errorf("none of byHand's edits breaks %s: give byHand an edit that breaks it alone.", checkName(check))
 		}
 	}
 }

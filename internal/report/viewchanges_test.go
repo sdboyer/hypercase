@@ -68,7 +68,7 @@ func TestViewChanges(t *testing.T) {
 	a := at("a", "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n-- gaps --\nparse A negative number is valid. Waits on sheets#3.\n-- out/parse/error.txt --\nA1: unexpected \"-\"\n-- out/parse/inputs --\nerror.txt\n  in/sheet/A1\n-- out/parse/outcome --\nrejected S101\n", "sheet/negative is negative\n")
 	b := at("b", "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n-- out/parse/inputs --\n-- out/parse/outcome --\naccepted\n", "")
 	links := b.linker()
-	ch := viewChanges(a, b, newModel(a, regs, links), newModel(b, regs, links), true, links)
+	ch := viewChanges(a, b, newModel(a, regs, links), newModel(b, regs, links), links)
 	// stray, which only the base has, is a hypercase too, after negative's.
 	if len(ch.Hypercases) != 2 || ch.Hypercases[0].Archive != "testdata/sheet/negative.txtar" || len(ch.Hypercases[0].Members) != 1 {
 		t.Fatalf("hypercases %+v, want negative × parse's, then stray's", ch.Hypercases)
