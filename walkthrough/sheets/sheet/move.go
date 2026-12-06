@@ -51,15 +51,16 @@ func checkFiles(files []cellFile) ([]pos, error) {
 	return at, nil
 }
 
-// A refusal is why a transform can't apply to a sheet: a fact about the
+// A refusal is why a perturbation can't apply to a sheet: a fact about the
 // sheet, not something wrong with it.
 type refusal string
 
 func (r refusal) Error() string { return string(r) }
 
-// probe answers a transform's probe from the error the transform gave on the
-// sheet: it declines the sheet, with the reason, on a refusal, and lets the
-// sheet through on any other error, for the transform to report.
+// probe answers a perturbation's probe from the error the perturbation gave
+// on the sheet: it declines the sheet, with the reason, on a refusal, and
+// lets the sheet through on any other error, for the perturbation to
+// report.
 func probe(err error) (why string, ok bool) {
 	var r refusal
 	if errors.As(err, &r) {

@@ -25,10 +25,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
                 --- PASS: TestCorpus/export/prices/variant/doubled/import
                 --- PASS: TestCorpus/export/prices/variant/doubled/parse
                 --- PASS: TestCorpus/export/prices/variant/doubled/resolve
-            --- PASS: TestCorpus/export/prices/transform/louder
-                --- PASS: TestCorpus/export/prices/transform/louder/import
-                --- PASS: TestCorpus/export/prices/transform/louder/parse
-                --- PASS: TestCorpus/export/prices/transform/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/parse
@@ -72,9 +72,9 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
             --- PASS: TestCorpus/export/prices/variant/doubled
                 --- PASS: TestCorpus/export/prices/variant/doubled/evaluate
                 --- PASS: TestCorpus/export/prices/variant/doubled/list
-            --- PASS: TestCorpus/export/prices/transform/louder
-                --- PASS: TestCorpus/export/prices/transform/louder/evaluate
-                --- PASS: TestCorpus/export/prices/transform/louder/list
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/list
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/evaluate
@@ -117,10 +117,10 @@ $ go test  # strip-a
                 --- PASS: TestCorpus/export/prices/variant/doubled/import
                 --- PASS: TestCorpus/export/prices/variant/doubled/parse
                 --- PASS: TestCorpus/export/prices/variant/doubled/resolve
-            --- PASS: TestCorpus/export/prices/transform/louder
-                --- PASS: TestCorpus/export/prices/transform/louder/import
-                --- PASS: TestCorpus/export/prices/transform/louder/parse
-                --- PASS: TestCorpus/export/prices/transform/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/parse
@@ -148,11 +148,11 @@ $ go test  # strip-a
         + export/copy list: accepted; the suite list of ./b, rejecting []; states []; files [files.txt inputs outcome]
         + export/copy parse: accepted; the lift parse of ., rejecting [malformed]; states []; files [inputs outcome]
         + export/copy resolve: accepted; the lift resolve of ., rejecting [circular dangling]; states []; files [inputs outcome]
-        + export/copy/transform/louder evaluate: accepted; the suite evaluate of ./b, rejecting []; states []; files [inputs outcome values.txt]
-        + export/copy/transform/louder import: accepted; the lift import of ., rejecting [unterminated]; states []; files [inputs outcome]
-        + export/copy/transform/louder list: accepted; the suite list of ./b, rejecting []; states []; files [files.txt inputs outcome]
-        + export/copy/transform/louder parse: accepted; the lift parse of ., rejecting [malformed]; states []; files [inputs outcome]
-        + export/copy/transform/louder resolve: accepted; the lift resolve of ., rejecting [circular dangling]; states []; files [inputs outcome]
+        + export/copy/perturbation/louder evaluate: accepted; the suite evaluate of ./b, rejecting []; states []; files [inputs outcome values.txt]
+        + export/copy/perturbation/louder import: accepted; the lift import of ., rejecting [unterminated]; states []; files [inputs outcome]
+        + export/copy/perturbation/louder list: accepted; the suite list of ./b, rejecting []; states []; files [files.txt inputs outcome]
+        + export/copy/perturbation/louder parse: accepted; the lift parse of ., rejecting [malformed]; states []; files [inputs outcome]
+        + export/copy/perturbation/louder resolve: accepted; the lift resolve of ., rejecting [circular dangling]; states []; files [inputs outcome]
         + export/copy/variant/doubled evaluate: accepted; the suite evaluate of ./b, rejecting []; states []; files [inputs outcome values.txt]
         + export/copy/variant/doubled import: accepted; the lift import of ., rejecting [unterminated]; states []; files [inputs outcome]
         + export/copy/variant/doubled list: accepted; the suite list of ./b, rejecting []; states []; files [files.txt inputs outcome]
@@ -195,10 +195,10 @@ $ go test  # strip-a
                 --- PASS: TestCorpus/export/copy/variant/doubled/import
                 --- PASS: TestCorpus/export/copy/variant/doubled/parse
                 --- PASS: TestCorpus/export/copy/variant/doubled/resolve
-            --- PASS: TestCorpus/export/copy/transform/louder
-                --- PASS: TestCorpus/export/copy/transform/louder/import
-                --- PASS: TestCorpus/export/copy/transform/louder/parse
-                --- PASS: TestCorpus/export/copy/transform/louder/resolve
+            --- PASS: TestCorpus/export/copy/perturbation/louder
+                --- PASS: TestCorpus/export/copy/perturbation/louder/import
+                --- PASS: TestCorpus/export/copy/perturbation/louder/parse
+                --- PASS: TestCorpus/export/copy/perturbation/louder/resolve
         --- PASS: TestCorpus/export/prices
             --- PASS: TestCorpus/export/prices/import
             --- PASS: TestCorpus/export/prices/parse
@@ -207,10 +207,10 @@ $ go test  # strip-a
                 --- PASS: TestCorpus/export/prices/variant/doubled/import
                 --- PASS: TestCorpus/export/prices/variant/doubled/parse
                 --- PASS: TestCorpus/export/prices/variant/doubled/resolve
-            --- PASS: TestCorpus/export/prices/transform/louder
-                --- PASS: TestCorpus/export/prices/transform/louder/import
-                --- PASS: TestCorpus/export/prices/transform/louder/parse
-                --- PASS: TestCorpus/export/prices/transform/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/parse
@@ -261,10 +261,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
                 --- PASS: TestCorpus/export/copy/variant/doubled/import
                 --- PASS: TestCorpus/export/copy/variant/doubled/parse
                 --- PASS: TestCorpus/export/copy/variant/doubled/resolve
-            --- PASS: TestCorpus/export/copy/transform/louder
-                --- PASS: TestCorpus/export/copy/transform/louder/import
-                --- PASS: TestCorpus/export/copy/transform/louder/parse
-                --- PASS: TestCorpus/export/copy/transform/louder/resolve
+            --- PASS: TestCorpus/export/copy/perturbation/louder
+                --- PASS: TestCorpus/export/copy/perturbation/louder/import
+                --- PASS: TestCorpus/export/copy/perturbation/louder/parse
+                --- PASS: TestCorpus/export/copy/perturbation/louder/resolve
         --- PASS: TestCorpus/export/prices
             --- PASS: TestCorpus/export/prices/import
             --- PASS: TestCorpus/export/prices/parse
@@ -273,10 +273,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
                 --- PASS: TestCorpus/export/prices/variant/doubled/import
                 --- PASS: TestCorpus/export/prices/variant/doubled/parse
                 --- PASS: TestCorpus/export/prices/variant/doubled/resolve
-            --- PASS: TestCorpus/export/prices/transform/louder
-                --- PASS: TestCorpus/export/prices/transform/louder/import
-                --- PASS: TestCorpus/export/prices/transform/louder/parse
-                --- PASS: TestCorpus/export/prices/transform/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/parse
@@ -335,18 +335,18 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
             --- PASS: TestCorpus/export/copy/variant/doubled
                 --- PASS: TestCorpus/export/copy/variant/doubled/evaluate
                 --- PASS: TestCorpus/export/copy/variant/doubled/list
-            --- PASS: TestCorpus/export/copy/transform/louder
-                --- PASS: TestCorpus/export/copy/transform/louder/evaluate
-                --- PASS: TestCorpus/export/copy/transform/louder/list
+            --- PASS: TestCorpus/export/copy/perturbation/louder
+                --- PASS: TestCorpus/export/copy/perturbation/louder/evaluate
+                --- PASS: TestCorpus/export/copy/perturbation/louder/list
         --- PASS: TestCorpus/export/prices
             --- PASS: TestCorpus/export/prices/evaluate
             --- PASS: TestCorpus/export/prices/list
             --- PASS: TestCorpus/export/prices/variant/doubled
                 --- PASS: TestCorpus/export/prices/variant/doubled/evaluate
                 --- PASS: TestCorpus/export/prices/variant/doubled/list
-            --- PASS: TestCorpus/export/prices/transform/louder
-                --- PASS: TestCorpus/export/prices/transform/louder/evaluate
-                --- PASS: TestCorpus/export/prices/transform/louder/list
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/list
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/evaluate
@@ -391,10 +391,10 @@ $ go test  # strip-a
                 --- PASS: TestCorpus/export/copy/variant/doubled/import
                 --- PASS: TestCorpus/export/copy/variant/doubled/parse
                 --- PASS: TestCorpus/export/copy/variant/doubled/resolve
-            --- PASS: TestCorpus/export/copy/transform/louder
-                --- PASS: TestCorpus/export/copy/transform/louder/import
-                --- PASS: TestCorpus/export/copy/transform/louder/parse
-                --- PASS: TestCorpus/export/copy/transform/louder/resolve
+            --- PASS: TestCorpus/export/copy/perturbation/louder
+                --- PASS: TestCorpus/export/copy/perturbation/louder/import
+                --- PASS: TestCorpus/export/copy/perturbation/louder/parse
+                --- PASS: TestCorpus/export/copy/perturbation/louder/resolve
         --- PASS: TestCorpus/export/prices
             --- PASS: TestCorpus/export/prices/import
             --- PASS: TestCorpus/export/prices/parse
@@ -403,10 +403,10 @@ $ go test  # strip-a
                 --- PASS: TestCorpus/export/prices/variant/doubled/import
                 --- PASS: TestCorpus/export/prices/variant/doubled/parse
                 --- PASS: TestCorpus/export/prices/variant/doubled/resolve
-            --- PASS: TestCorpus/export/prices/transform/louder
-                --- PASS: TestCorpus/export/prices/transform/louder/import
-                --- PASS: TestCorpus/export/prices/transform/louder/parse
-                --- PASS: TestCorpus/export/prices/transform/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/parse

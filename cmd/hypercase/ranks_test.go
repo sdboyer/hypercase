@@ -80,9 +80,9 @@ func TestRanks(t *testing.T) {
 			text: [2]string{noCell, noCell},
 		},
 		{
-			name: "a transform's inputs are no cell's files",
-			a:    map[string]string{"x": head + "-- transform/doubled/in/sheet/A1 --\n2\n-- transform/doubled/out/calc/outcome --\naccepted\n"},
-			b:    map[string]string{"x": head + "-- transform/doubled/delete --\nsheet/B1\n-- transform/doubled/in/sheet/A1 --\n3\n-- transform/doubled/out/calc/outcome --\naccepted\n"},
+			name: "a perturbation's inputs are no cell's files",
+			a:    map[string]string{"x": head + "-- perturbation/doubled/in/sheet/A1 --\n2\n-- perturbation/doubled/out/calc/outcome --\naccepted\n"},
+			b:    map[string]string{"x": head + "-- perturbation/doubled/delete --\nsheet/B1\n-- perturbation/doubled/in/sheet/A1 --\n3\n-- perturbation/doubled/out/calc/outcome --\naccepted\n"},
 			want: "",
 			text: [2]string{unlisted("sheet", "doubled"), unlisted("sheet", "doubled")},
 		},
@@ -101,10 +101,10 @@ func TestRanks(t *testing.T) {
 			want: "disappeared\n  sheet/x/variant/two calc: accepted\n    stdout.txt removed\n",
 		},
 		{
-			name: "a transform's cell changes",
-			a:    map[string]string{"x": head + "-- transform/doubled/in/sheet/A1 --\n2\n-- transform/doubled/out/calc/outcome --\naccepted\n"},
-			b:    map[string]string{"x": head + "-- transform/doubled/in/sheet/A1 --\n2\n-- transform/doubled/out/calc/outcome --\nskipped no formulas\n"},
-			want: "outcome changed\n  sheet/x/transform/doubled calc: accepted -> skipped no formulas\n",
+			name: "a perturbation's cell changes",
+			a:    map[string]string{"x": head + "-- perturbation/doubled/in/sheet/A1 --\n2\n-- perturbation/doubled/out/calc/outcome --\naccepted\n"},
+			b:    map[string]string{"x": head + "-- perturbation/doubled/in/sheet/A1 --\n2\n-- perturbation/doubled/out/calc/outcome --\nskipped no formulas\n"},
+			want: "outcome changed\n  sheet/x/perturbation/doubled calc: accepted -> skipped no formulas\n",
 			text: [2]string{unlisted("sheet", "doubled"), unlisted("sheet", "doubled")},
 		},
 		{
@@ -130,10 +130,10 @@ func TestRanks(t *testing.T) {
 			name: "an archive's cases sit together",
 			a:    map[string]string{},
 			b: map[string]string{
-				"x":     head + "-- out/calc/outcome --\naccepted\n-- transform/t/in/sheet/A1 --\n2\n-- transform/t/out/calc/outcome --\naccepted\n-- variant/v/in/sheet/A1 --\n3\n-- variant/v/out/calc/outcome --\naccepted\n",
+				"x":     head + "-- out/calc/outcome --\naccepted\n-- perturbation/t/in/sheet/A1 --\n2\n-- perturbation/t/out/calc/outcome --\naccepted\n-- variant/v/in/sheet/A1 --\n3\n-- variant/v/out/calc/outcome --\naccepted\n",
 				"x-and": head + "-- out/calc/outcome --\naccepted\n",
 			},
-			want: "appeared\n  sheet/x calc: accepted\n  sheet/x/variant/v calc: accepted\n  sheet/x/transform/t calc: accepted\n  sheet/x-and calc: accepted\n",
+			want: "appeared\n  sheet/x calc: accepted\n  sheet/x/variant/v calc: accepted\n  sheet/x/perturbation/t calc: accepted\n  sheet/x-and calc: accepted\n",
 			text: [2]string{"", unlisted("sheet", "t")},
 		},
 		{
@@ -208,10 +208,10 @@ func problemsText(c []string, text [2]string) string {
 	return "problems\n" + s
 }
 
-// unlisted is the problem of a transform's variant in testdata/<typ>/x.txtar
-// whose transform no corpus type lists.
-func unlisted(typ, transform string) string {
-	return "testdata/" + typ + "/x.txtar, transform/" + transform + "/: no corpus type of testdata/" + typ + "/ lists the transform " + transform + ", so the report can't say what its variant states."
+// unlisted is the problem of a perturbation's variant in testdata/<typ>/x.txtar
+// whose perturbation no corpus type lists.
+func unlisted(typ, perturbation string) string {
+	return "testdata/" + typ + "/x.txtar, perturbation/" + perturbation + "/: no corpus type of testdata/" + typ + "/ lists the perturbation " + perturbation + ", so the report can't say what its variant states."
 }
 
 func TestProducts(t *testing.T) {
@@ -264,12 +264,12 @@ func TestProducts(t *testing.T) {
 			want: "bytes changed\n  csv/x import: accepted\n    zz.txt added\n    via/import/sheet/A1 changed\n",
 		},
 		{
-			name: "a variant's product and a transform's",
+			name: "a variant's product and a perturbation's",
 			a: accepted("4") + "-- variant/v/in/csv/x.csv --\n5\n-- variant/v/via/import/sheet/A1 --\n5\n-- variant/v/out/import/outcome --\naccepted\n" +
-				"-- transform/t/in/csv/x.csv --\n6\n-- transform/t/via/import/sheet/A1 --\n6\n-- transform/t/out/import/outcome --\naccepted\n",
+				"-- perturbation/t/in/csv/x.csv --\n6\n-- perturbation/t/via/import/sheet/A1 --\n6\n-- perturbation/t/out/import/outcome --\naccepted\n",
 			b: accepted("4") + "-- variant/v/in/csv/x.csv --\n5\n-- variant/v/via/import/sheet/A1 --\n=2+3\n-- variant/v/out/import/outcome --\naccepted\n" +
-				"-- transform/t/in/csv/x.csv --\n6\n-- transform/t/via/import/sheet/A1 --\n=3+3\n-- transform/t/out/import/outcome --\naccepted\n",
-			want: "bytes changed\n  csv/x/variant/v import: accepted\n    via/import/sheet/A1 changed\n  csv/x/transform/t import: accepted\n    via/import/sheet/A1 changed\n",
+				"-- perturbation/t/in/csv/x.csv --\n6\n-- perturbation/t/via/import/sheet/A1 --\n=3+3\n-- perturbation/t/out/import/outcome --\naccepted\n",
+			want: "bytes changed\n  csv/x/variant/v import: accepted\n    via/import/sheet/A1 changed\n  csv/x/perturbation/t import: accepted\n    via/import/sheet/A1 changed\n",
 			text: [2]string{unlisted("csv", "t"), unlisted("csv", "t")},
 		},
 		{

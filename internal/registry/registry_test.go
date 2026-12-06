@@ -45,9 +45,9 @@ func TestParse(t *testing.T) {
 	if !bytes.Equal(got.Marshal(), now.Marshal()) {
 		t.Errorf("format %d read back as\n%s\nwant\n%s", Format, got.Marshal(), now.Marshal())
 	}
-	// Marshal sorts the transforms by name, and their properties.
-	if trs := got.Types[0].Transforms; trs[0].Name != "looped" || !slices.Equal(trs[1].Keeps, []string{"circular", "dangling"}) || trs[0].Keeps == nil {
-		t.Errorf("the transforms are written as %+v", trs)
+	// Marshal sorts the perturbations by name, and their properties.
+	if trs := got.Types[0].Perturbations; trs[0].Name != "looped" || !slices.Equal(trs[1].Keeps, []string{"circular", "dangling"}) || trs[0].Keeps == nil {
+		t.Errorf("the perturbations are written as %+v", trs)
 	}
 	if want := []Check{{Name: "codes", Description: "Lists the codes."}, {Name: "rejected", Description: "Lists the rejected cells."}}; !slices.Equal(got.Checks, want) {
 		t.Errorf("the corpus checks are written as %+v, want %+v", got.Checks, want)
@@ -124,7 +124,7 @@ func parseNow() Registry {
 	return Registry{
 		UpdateVar: "X", CorpusRoot: ".", Positions: true,
 		IssueLinks: []IssueLink{{Pattern: `sheets#(\d+)`, URL: "https://example.com/$1"}},
-		Types: []Type{{Dir: "sheet", Description: "A sheet.", GoType: "example.com/m.Sheet", Transforms: []Transform{
+		Types: []Type{{Dir: "sheet", Description: "A sheet.", GoType: "example.com/m.Sheet", Perturbations: []Perturbation{
 			{Name: "renamed", Description: "Moves.", Gives: []string{}, Keeps: []string{"dangling", "circular"}, Probe: true},
 			{Name: "looped", Description: "Loops.", Gives: []string{"circular"}, Owned: true},
 		}}},
@@ -202,7 +202,8 @@ var byHand = []struct {
 // what breaks it: a format before it can't show one of its edits.
 func TestParseAny(t *testing.T) {
 	// A format 3 registry, as hypercase's main branch wrote it: corpus
-	// types with no transforms, no codes, and suites with no classifier.
+	// types with no transforms, as perturbations were named until format
+	// 11, no codes, and suites with no classifier.
 	const v3 = `{"format": 3, "updateVar": "X", "corpusRoot": ".", "rootPackage": true,
 	"issueLinks": [{"pattern": "sheets#(\\d+)", "url": "https://example.com/$1"}],
 	"properties": [{"name": "circular", "description": "A loop."}],
@@ -244,10 +245,14 @@ func TestParseAny(t *testing.T) {
 	// whether its suite has a probe.
 	v9 := strings.Replace(v8, `"format": 8`, `"format": 9`, 1)
 	v9 = strings.Replace(v9, `"rootPackage": true,`, `"rootPackage": true, "checks": [],`, 1)
+	// A format 10 registry, which says whether its suite has a probe, and
+	// still names its corpus type's perturbations transforms.
+	v10 := strings.Replace(v9, `"format": 9`, `"format": 10`, 1)
+	v10 = strings.Replace(v10, `"rejects": ["circular"], "classifier": null}`, `"rejects": ["circular"], "classifier": null, "probe": false}`, 1)
 	for _, tt := range []struct {
-		data              string
-		format            int
-		transforms, lifts int
+		data                 string
+		format               int
+		perturbations, lifts int
 	}{
 		{v3, 3, 0, 0},
 		{v4, 4, 1, 0},
@@ -256,6 +261,7 @@ func TestParseAny(t *testing.T) {
 		{v7, 7, 1, 1},
 		{v8, 8, 1, 1},
 		{v9, 9, 1, 1},
+		{v10, 10, 1, 1},
 	} {
 		g, err := ParseAny([]byte(tt.data))
 		if err != nil {
@@ -268,14 +274,15 @@ func TestParseAny(t *testing.T) {
 		}
 		if g.Format != tt.format || g.CorpusRoot != "." || !g.RootPackage || len(g.IssueLinks) != 1 ||
 			len(g.Properties) != 1 || len(g.Suites) != 1 || g.Suites[0].Outputs[0].Pattern != "stdout.txt" ||
-			len(g.Types) != 1 || len(g.Types[0].Transforms) != tt.transforms || g.Codes || g.Suites[0].Classifier != nil ||
+			len(g.Types) != 1 || len(g.Types[0].Perturbations) != tt.perturbations || g.Codes || g.Suites[0].Classifier != nil ||
 			len(g.Lifts) != tt.lifts || slices.ContainsFunc(g.Lifts, func(l Lift) bool { return l.Bytes }) ||
 			tt.format < 6 && slices.ContainsFunc(g.Lifts, func(l Lift) bool { return l.ProductFiles != nil }) ||
 			tt.format < 7 && (g.Suites[0].Paths != nil || slices.ContainsFunc(g.Lifts, func(l Lift) bool { return l.Paths != nil })) ||
 			tt.format >= 7 && (len(g.Suites[0].Paths) != 1 || len(outputs) != 2) ||
 			g.Positions || slices.ContainsFunc(append(outputs, g.Suites[0].Outputs...), func(o Output) bool { return (o.Inputs != "") != (tt.format >= 8) }) ||
 			(g.Checks != nil) != (tt.format >= 9) ||
-			g.Suites[0].Probe != nil {
+			(g.Suites[0].Probe != nil) != (tt.format >= 10) ||
+			tt.perturbations > 0 && g.Types[0].Perturbations[0].Name != "looped" {
 			t.Errorf("format %d reads as %+v", tt.format, g)
 		}
 		if _, err := Parse([]byte(tt.data)); !errors.As(err, new(*FormatError)) {
@@ -321,6 +328,9 @@ func TestParseAny(t *testing.T) {
 		// v9, at format 10, doesn't say whether its suite has a probe.
 		{strings.Replace(v9, `"format": 9`, `"format": 10`, 1), "the registry doesn't say whether the suite calc has a probe, where a registry records it for each suite"},
 		{strings.Replace(v4, `"rejects": ["circular"]}`, `"rejects": ["circular"], "later": 1}`, 1), `it is not a registry: json: unknown field "later"`},
+		// Format 11 renamed types[].transforms types[].perturbations.
+		{strings.Replace(v10, `"transforms":`, `"perturbations":`, 1), "it is not a registry: it holds format 10, and types[].perturbations, the name format 11 gave types[].transforms"},
+		{strings.Replace(v10, `"format": 10`, `"format": 11`, 1), `it is not a registry: json: unknown field "transforms"`},
 		// Registration has refused a second column of one name, and
 		// listed each corpus a column runs over once, since format 3.
 		{strings.Replace(v3, `"suites": [{"name": "calc"`, `"suites": [{"name": "calc", "description": "Runs calc again.", "consumes": "io/fs.FS", "corpora": ["sheet"], "outputs": [], "rejects": []}, {"name": "calc"`, 1), "the registry lists the suite calc twice,"},
@@ -464,17 +474,24 @@ var frozenKeys = map[int]string{
 	8:  "814db4c29a8ee83244465ac6dcda61e31eb7609e36400a01c96c9b71e740790e",
 	9:  "ca550388eaeffc7e48d45af5036c875b605122fe53c7a1edf9abcf166e1e9fb6",
 	10: "a7e1ef0aecee6137901956bde5192323ed111a67859c8eb751abb12a074e94b9",
+	11: "9e88eda38202b2622a075075d564fcfc2883a79dcc2d134b80de64425c0fe96c",
 }
 
 // TestFormatKeys: testdata/keys-<N>.txt holds the key paths of a registry
 // of format N, as encoding/json writes them, each written while its format
 // was today's, and frozen by its sum in frozenKeys, today's too. ParseAny's
-// added table is what they say each format added. No format drops a key
-// an older one holds. A key a format adds, whose parent the format before
-// it holds, is in added, at that format. A registry of each format, holding
-// every key its format holds, reads, and with any key a later format
+// added and renamed tables are what they say each format added and
+// renamed. No format drops a key an older one holds, unless renamed gives
+// it a new name at that format, which the format holds, below which it
+// holds each key the old name held. A key a format adds, whose parent the
+// format before it holds, is in added, at that format. A registry of each
+// format, holding every key its format holds, by the names it gives them,
+// reads, with its corpus type's perturbations; with any key a later format
 // added, null or not, is refused as no registry, by that key and the
-// format that added it. HYPERCASE_UPDATE_GOLDEN=1 writes today's format's
+// format that added it; and with a key by the name a later format gave it,
+// null or not, is refused as no registry, by that name, the format and the
+// old name. One of a format that renamed a key, holding it by its old
+// name, is refused. HYPERCASE_UPDATE_GOLDEN=1 writes today's format's
 // keys.
 func TestFormatKeys(t *testing.T) {
 	now := []byte(strings.Join(registrytest.KeyPaths(t, reflect.TypeFor[Registry]()), "\n") + "\n")
@@ -517,14 +534,24 @@ func TestFormatKeys(t *testing.T) {
 	var adds []newKey
 	for f := Oldest + 1; f <= Format; f++ {
 		for _, k := range keys[f-1] {
-			if !slices.Contains(keys[f], k) {
-				t.Errorf("format %d drops %s, which format %d holds: ParseAny reads format %d in today's form, which refuses it.", f, k, f-1, f-1)
+			if n := renamedAt(f, k, false); !slices.Contains(keys[f], n) {
+				t.Errorf("format %d drops %s, which format %d holds: ParseAny reads format %d in today's form, which refuses it.", f, n, f-1, f-1)
 			}
 		}
 		for _, k := range keys[f] {
-			if p := parentKey(k); !slices.Contains(keys[f-1], k) && (p == "" || slices.Contains(keys[f-1], p)) {
+			if slices.Contains(keys[f-1], renamedAt(f, k, true)) {
+				continue // the key, or the key by its old name
+			}
+			if p := parentKey(k); p == "" || slices.Contains(keys[f-1], renamedAt(f, p, true)) {
 				adds = append(adds, newKey{f, k})
 			}
+		}
+	}
+	for _, rn := range renamed {
+		if rn.format <= Oldest || rn.format > Format || parentKey(rn.from) != parentKey(rn.to) ||
+			!slices.Contains(keys[rn.format-1], rn.from) || slices.Contains(keys[rn.format], rn.from) ||
+			!slices.Contains(keys[rn.format], rn.to) || slices.Contains(keys[rn.format-1], rn.to) {
+			t.Errorf("renamed gives %s the name %s at format %d, and the formats' keys don't say so: format %d holds %s and not %s, and format %d holds %s and not %s, under one parent.", rn.from, rn.to, rn.format, rn.format-1, rn.from, rn.to, rn.format, rn.to, rn.from)
 		}
 	}
 	var table []newKey
@@ -556,8 +583,16 @@ func TestFormatKeys(t *testing.T) {
 				return slices.Contains(keys[f], k) || more != "" && (k == more || strings.HasPrefix(k, more+".") || strings.HasPrefix(k, more+"[]."))
 			}
 		}
+		// named is the registry with every key, each by the name format f
+		// gives it.
+		named := clone(t, full)
+		for _, rn := range renamed {
+			if f < rn.format {
+				renameAt(named, strings.Split(rn.to, "."), rn.from[strings.LastIndex(rn.from, ".")+1:])
+			}
+		}
 		reg := func(more, null string) []byte {
-			m := shape(full, "", holds(more), null).(map[string]any)
+			m := shape(named, "", holds(more), null).(map[string]any)
 			m["format"] = f
 			data, err := json.Marshal(m)
 			if err != nil {
@@ -565,8 +600,41 @@ func TestFormatKeys(t *testing.T) {
 			}
 			return data
 		}
-		if g, err := ParseAny(reg("", "")); err != nil || g.Format != f {
+		if g, err := ParseAny(reg("", "")); err != nil || g.Format != f || f >= 4 && len(g.Types[0].Perturbations) == 0 {
 			t.Errorf("a format %d registry that holds every key of its format: got %+v, %v", f, g, err)
+		}
+		for _, rn := range renamed {
+			if f >= rn.format {
+				m := clone(t, full)
+				renameAt(m, strings.Split(rn.to, "."), rn.from[strings.LastIndex(rn.from, ".")+1:])
+				m.(map[string]any)["format"] = f
+				data, err := json.Marshal(m)
+				if err != nil {
+					t.Fatal(err)
+				}
+				old := rn.from[strings.LastIndex(rn.from, ".")+1:]
+				if _, err := ParseAny(data); err == nil || !strings.Contains(err.Error(), fmt.Sprintf("unknown field %q", old)) {
+					t.Errorf("a format %d registry that holds %s, which format %d renamed %s: got %v, want it refused for the field %s", f, rn.from, rn.format, rn.to, err, old)
+				}
+				continue
+			}
+			if p := parentKey(rn.to); p != "" && !slices.Contains(keys[f], p) {
+				continue
+			}
+			want := fmt.Sprintf("it is not a registry: it holds format %d, and %s, the name format %d gave %s", f, rn.to, rn.format, rn.from)
+			for _, null := range []string{"", rn.to} {
+				// full names the key by its new name, which the format's
+				// keys don't, so the registry holds it by that name alone.
+				m := shape(full, "", holds(rn.to), null).(map[string]any)
+				m["format"] = f
+				data, err := json.Marshal(m)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := ParseAny(data); err == nil || err.Error() != want {
+					t.Errorf("a format %d registry that holds %s (null: %v): got %v, want %q", f, rn.to, null != "", err, want)
+				}
+			}
 		}
 		for _, a := range adds {
 			if p := parentKey(a.key); a.format <= f || p != "" && !slices.Contains(keys[f], p) {
@@ -580,6 +648,40 @@ func TestFormatKeys(t *testing.T) {
 			}
 		}
 	}
+}
+
+// renamedAt returns k as format f names it, where a renamed key's path,
+// or its parent's, is k's prefix, or as the format before f names it, when
+// back is true. Another k is returned as it is.
+func renamedAt(f int, k string, back bool) string {
+	for _, rn := range renamed {
+		from, to := rn.from, rn.to
+		if back {
+			from, to = to, from
+		}
+		if rn.format != f {
+			continue
+		}
+		if k == from || strings.HasPrefix(k, from+".") || strings.HasPrefix(k, from+"[].") {
+			return to + strings.TrimPrefix(k, from)
+		}
+	}
+	return k
+}
+
+// clone returns a copy of a registry decoded into v, sharing nothing with
+// it.
+func clone(t *testing.T, v any) any {
+	t.Helper()
+	data, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var c any
+	if err := json.Unmarshal(data, &c); err != nil {
+		t.Fatal(err)
+	}
+	return c
 }
 
 // parentKey returns the key path of the key that holds k, or "" for a key
@@ -711,9 +813,9 @@ func TestFindFS(t *testing.T) {
 	}
 }
 
-// TestVariantProperties: a transform's variant states what the transform
+// TestVariantProperties: a perturbation's variant states what the perturbation
 // gives, then what it keeps that the base states, in the base's order; a
-// base that states a property the transform neither gives nor keeps is
+// base that states a property the perturbation neither gives nor keeps is
 // declined, and its variant states nothing.
 func TestVariantProperties(t *testing.T) {
 	for _, c := range []struct {

@@ -17,7 +17,7 @@ $ go test  # echo
           in/do/out/values.txt: the section is also the directory of in/do/out/values.txt/x
         Fix the archive by hand.
     testdata/script/typo.txtar has problems of form, so none of its cells run, and no update writes it:
-          ni/do/out/values.txt: ni is not one of the framework's top-level names (gaps, in, out, properties, transform, variant, via)
+          ni/do/out/values.txt: ni is not one of the framework's top-level names (gaps, in, out, perturbation, properties, variant, via)
         Fix the archive by hand.
     testdata/script/duplicate.txtar has problems of form, so none of its cells run, and no update writes it. The root-package check reports them.
     testdata/script/paths.txtar has problems of form, so none of its cells run, and no update writes it. The root-package check reports them.

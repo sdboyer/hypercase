@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>hypercase report: f0e8497743913a2588c795cdc7bf2c4d06f7b67f to HEAD</title>
+<title>hypercase report: 0f5899211fbb72db53d0bb04d1710d4eb0bbe7b7 to HEAD</title>
 <style>
 :root {
   color-scheme: light dark;
@@ -101,7 +101,7 @@ ul.outputs { padding-left: 18px; }
 <body>
 <header>
 <h1>hypercase report</h1>
-<p class="revs"><span class="rev">f0e8497743913a2588c795cdc7bf2c4d06f7b67f</span> <code>f0e849774391</code> to <span class="rev">HEAD</span> <code>572af45ff616</code>, over the corpus root <code>step09</code></p>
+<p class="revs"><span class="rev">0f5899211fbb72db53d0bb04d1710d4eb0bbe7b7</span> <code>0f5899211fbb</code> to <span class="rev">HEAD</span> <code>f83ad79d86a6</code>, over the corpus root <code>step09</code></p>
 </header>
 <main>
 <section id="changes">
@@ -112,7 +112,7 @@ ul.outputs { padding-left: 18px; }
 <div class="line"><span class="case">sheet/divide</span> <span class="col">calc</span> <span class="outcome s-accepted">accepted</span> <span class="arrow">to</span> <span class="outcome s-accepted">accepted warned</span></div>
 </li>
 <li class="change outcome-changed">
-<div class="line"><span class="case">sheet/divide/transform/renamed</span> <span class="col">calc</span> <span class="outcome s-accepted">accepted</span> <span class="arrow">to</span> <span class="outcome s-accepted">accepted warned</span></div>
+<div class="line"><span class="case">sheet/divide/perturbation/renamed</span> <span class="col">calc</span> <span class="outcome s-accepted">accepted</span> <span class="arrow">to</span> <span class="outcome s-accepted">accepted warned</span></div>
 </li>
 </ul>
 <h3 class="rank appeared">appeared <span class="count">5</span></h3>
@@ -211,7 +211,7 @@ ul.outputs { padding-left: 18px; }
 <td class="cell s-accepted"><span class="outcome">accepted</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="case">sheet/divide/transform/looped</span> <span class="props"><span class="prop given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
+<th scope="row"><span class="case">sheet/divide/perturbation/looped</span> <span class="props"><span class="prop given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
 <td class="cell s-rejected"><span class="outcome">rejected S201</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped resolve</span></td>
 <td class="cell s-accepted"><span class="outcome">accepted</span></td>
@@ -219,7 +219,7 @@ ul.outputs { padding-left: 18px; }
 <td class="cell s-rejected"><span class="outcome">rejected S201</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="case">sheet/divide/transform/renamed</span></th>
+<th scope="row"><span class="case">sheet/divide/perturbation/renamed</span></th>
 <td class="cell s-accepted outcome-changed"><span class="outcome">accepted warned</span> <span class="badge">outcome changed</span></td>
 <td class="cell s-accepted"><span class="outcome">accepted div-zero</span></td>
 <td class="cell s-accepted"><span class="outcome">accepted</span></td>
@@ -259,7 +259,7 @@ ul.outputs { padding-left: 18px; }
 <td class="cell s-rejected"><span class="outcome">rejected S201</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="case">sheet/loop/transform/looped</span> <span class="props"><span class="prop given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
+<th scope="row"><span class="case">sheet/loop/perturbation/looped</span> <span class="props"><span class="prop given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
 <td class="cell s-rejected"><span class="outcome">rejected S201</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped resolve</span></td>
 <td class="cell s-accepted"><span class="outcome">accepted</span></td>
@@ -267,7 +267,7 @@ ul.outputs { padding-left: 18px; }
 <td class="cell s-rejected"><span class="outcome">rejected S201</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="case">sheet/loop/transform/renamed</span> <span class="props"><span class="prop kept" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">kept</span></span></span></th>
+<th scope="row"><span class="case">sheet/loop/perturbation/renamed</span> <span class="props"><span class="prop kept" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">kept</span></span></span></th>
 <td class="cell s-rejected"><span class="outcome">rejected S201</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped resolve</span></td>
 <td class="cell s-accepted"><span class="outcome">accepted</span></td>
@@ -283,7 +283,7 @@ ul.outputs { padding-left: 18px; }
 <td class="cell s-rejected"><span class="outcome">rejected S202</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="case">sheet/missing/transform/renamed</span> <span class="props"><span class="prop kept" title="Some formula refers to a cell the sheet doesn&#39;t have.">dangling <span class="how">kept</span></span></span></th>
+<th scope="row"><span class="case">sheet/missing/perturbation/renamed</span> <span class="props"><span class="prop kept" title="Some formula refers to a cell the sheet doesn&#39;t have.">dangling <span class="how">kept</span></span></span></th>
 <td class="cell s-rejected"><span class="outcome">rejected S202</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped resolve</span></td>
 <td class="cell s-accepted"><span class="outcome">accepted</span></td>
@@ -299,7 +299,7 @@ ul.outputs { padding-left: 18px; }
 <td class="cell s-stopped"><span class="outcome">stopped parse</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="case">sheet/negative/transform/looped</span> <span class="props"><span class="prop given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
+<th scope="row"><span class="case">sheet/negative/perturbation/looped</span> <span class="props"><span class="prop given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
 <td class="cell s-rejected"><span class="outcome">rejected S201</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped resolve</span></td>
 <td class="cell s-accepted"><span class="outcome">accepted</span></td>
@@ -307,7 +307,7 @@ ul.outputs { padding-left: 18px; }
 <td class="cell s-rejected"><span class="outcome">rejected S201</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="case">sheet/negative/transform/renamed</span></th>
+<th scope="row"><span class="case">sheet/negative/perturbation/renamed</span></th>
 <td class="cell s-rejected frozen"><span class="outcome">rejected S101</span> <span class="badge">frozen</span><div class="gap">A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
 <td class="cell s-stopped"><span class="outcome">stopped parse</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped parse</span></td>
@@ -331,7 +331,7 @@ ul.outputs { padding-left: 18px; }
 <td class="cell s-accepted"><span class="outcome">accepted</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="case">sheet/prices/transform/looped</span> <span class="props"><span class="prop given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
+<th scope="row"><span class="case">sheet/prices/perturbation/looped</span> <span class="props"><span class="prop given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
 <td class="cell s-rejected"><span class="outcome">rejected S201</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped resolve</span></td>
 <td class="cell s-accepted"><span class="outcome">accepted</span></td>
@@ -339,7 +339,7 @@ ul.outputs { padding-left: 18px; }
 <td class="cell s-rejected"><span class="outcome">rejected S201</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="case">sheet/prices/transform/renamed</span></th>
+<th scope="row"><span class="case">sheet/prices/perturbation/renamed</span></th>
 <td class="cell s-accepted"><span class="outcome">accepted</span></td>
 <td class="cell s-accepted"><span class="outcome">accepted</span></td>
 <td class="cell s-accepted"><span class="outcome">accepted</span></td>
@@ -379,7 +379,7 @@ ul.outputs { padding-left: 18px; }
 <td class="cell s-rejected"><span class="outcome">rejected S202</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="case">sheet/twice/transform/looped</span> <span class="props"><span class="prop given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
+<th scope="row"><span class="case">sheet/twice/perturbation/looped</span> <span class="props"><span class="prop given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
 <td class="cell s-rejected"><span class="outcome">rejected S201</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped resolve</span></td>
 <td class="cell s-accepted"><span class="outcome">accepted</span></td>
@@ -387,7 +387,7 @@ ul.outputs { padding-left: 18px; }
 <td class="cell s-rejected"><span class="outcome">rejected S201</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="case">sheet/twice/transform/renamed</span></th>
+<th scope="row"><span class="case">sheet/twice/perturbation/renamed</span></th>
 <td class="cell s-accepted"><span class="outcome">accepted</span></td>
 <td class="cell s-accepted"><span class="outcome">accepted</span></td>
 <td class="cell s-accepted"><span class="outcome">accepted</span></td>
@@ -411,12 +411,12 @@ ul.outputs { padding-left: 18px; }
 <dt>parse</dt><dd>Parses every cell.<ul class="outputs"><li><code>error.txt</code>: The cell that is neither a number nor a formula. <span class="statement">Its ranges come from Positions, which the project supplies.</span></li></ul></dd>
 <dt>resolve</dt><dd>Orders the cells so that each comes after the cells it refers to.<ul class="outputs"><li><code>error.txt</code>: The cycle, or the reference to a missing cell. <span class="statement">Its ranges come from Positions, which the project supplies.</span></li></ul></dd>
 </dl>
-<h4>Transforms</h4>
-<dl class="transforms">
+<h4>Perturbations</h4>
+<dl class="perturbations">
 <dt>looped</dt><dd>The first cell in cell order, row by row then column by column, replaced by a reference to itself, so the sheet has a cycle.<p>Gives <span class="prop">circular</span>.</p></dd>
 <dt>renamed</dt><dd>Every cell moved one row down, A1 to A2, with every reference rewritten to the moved cell.<p>Keeps <span class="prop">circular</span>, <span class="prop">dangling</span>.</p></dd>
 </dl>
-<h4>Cases only at <span class="rev">f0e8497743913a2588c795cdc7bf2c4d06f7b67f</span></h4>
+<h4>Cases only at <span class="rev">0f5899211fbb72db53d0bb04d1710d4eb0bbe7b7</span></h4>
 <dl class="cases">
 <dt><span class="case">sheet/blank</span></dt><dd>A1 is a cell file with nothing in it.</dd>
 </dl>

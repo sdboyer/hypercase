@@ -12,7 +12,7 @@ The structure, in one paragraph:
 - A property P classifies cases: a case's polarity (P, anti-P or neither) is
   a fact about its input. A hypothesis classifies columns: a column's
   polarity (P, anti-P or neutral) is a claim.
-- A transform makes a variant of a case. A pair is a case and a variant that
+- A perturbation makes a variant of a case. A pair is a case and a variant that
   differ in P.
 
 ## 1. Training corpora and hyperparameters
@@ -25,7 +25,7 @@ The structure, in one paragraph:
 | the matrix of outcomes | an evaluation matrix: models × items |
 | a property, a case's polarity | a data slice, or an attribute |
 | a predicate that classifies cases | a labeling function |
-| a transform, a variant | a perturbation or augmentation |
+| a perturbation, a variant | a perturbation or augmentation |
 | a neutral column over pairs | an invariance test |
 | a P or anti-P column | a directional expectation |
 | a reverse map | data attribution |
@@ -33,7 +33,7 @@ The structure, in one paragraph:
 
 **Slices and labels.** A case's polarity is slice membership. Its sources
 come in a fixed order:
-1. **Transforms.** The label is known by construction, as it is for
+1. **Perturbations.** The label is known by construction, as it is for
    synthetic data.
 2. **Predicates.** These are programmatic labels, as in weak supervision
    (Snorkel's labeling functions). They are cheap, and can disagree with
@@ -131,7 +131,7 @@ composite through an intermediate object and records that object's value. A
 normal run reads the recorded value, which cuts the composite at that point.
 So a change upstream shows at the lift, and not in every column downstream.
 
-**Variants.** A transform is an endomorphism `t: R → R` on a root type. It is
+**Variants.** A perturbation is an endomorphism `t: R → R` on a root type. It is
 partial, because it may decline a base. A pair is `(x, t ∘ x)`.
 
 **Neutral is invariance.**

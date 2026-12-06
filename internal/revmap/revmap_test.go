@@ -266,7 +266,7 @@ func holdable(n string) bool {
 // TestPlainNames: the walkthrough's names, and the framework's sections,
 // are written as they are.
 func TestPlainNames(t *testing.T) {
-	for _, n := range []string{"values.txt", "error.txt", "stdout.txt", "in/sheet/A1", "variant/cycle/in/sheet/B1", "transform/looped/in/sheet/A1", "via/import/sheet/A1", "in/csv/prices.csv", "tables/a b.csv"} {
+	for _, n := range []string{"values.txt", "error.txt", "stdout.txt", "in/sheet/A1", "variant/cycle/in/sheet/B1", "perturbation/looped/in/sheet/A1", "via/import/sheet/A1", "in/csv/prices.csv", "tables/a b.csv"} {
 		if !plain(n) {
 			t.Errorf("%q isn't plain", n)
 		}

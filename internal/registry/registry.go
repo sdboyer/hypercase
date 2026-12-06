@@ -23,7 +23,7 @@ import (
 
 // Format is the version of what a registry holds. It changes on any change
 // to that.
-const Format = 10
+const Format = 11
 
 // Name is a registry's file name, in its package's testdata/ directory.
 const Name = "hypercase.json"
@@ -81,28 +81,28 @@ type Type struct {
 	Dir         string `json:"dir"`
 	Description string `json:"description"`
 	// GoType is the Go type, by its package's import path and its name.
-	GoType     string      `json:"goType"`
-	Transforms []Transform `json:"transforms"`
+	GoType        string         `json:"goType"`
+	Perturbations []Perturbation `json:"perturbations"`
 }
 
-// A Transform is one of a corpus type's transforms.
-type Transform struct {
+// A Perturbation is one of a corpus type's perturbations.
+type Perturbation struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
-	// Gives and Keeps name the properties the transform gives and keeps, so
+	// Gives and Keeps name the properties the perturbation gives and keeps, so
 	// a tool computes its variants' properties without running anything.
 	Gives []string `json:"gives"`
 	Keeps []string `json:"keeps"`
-	// Probe records that the transform has a probe.
+	// Probe records that the perturbation has a probe.
 	Probe bool `json:"probe"`
-	// Owned records that the package owns the transform, and writes and
+	// Owned records that the package owns the perturbation, and writes and
 	// judges its variants' inputs.
 	Owned bool `json:"owned"`
 }
 
-// VariantProperties returns what a transform's variant of a base that
-// states base states: what the transform gives, then each property it
-// keeps that the base states, in the base's order. A transform declines a
+// VariantProperties returns what a perturbation's variant of a base that
+// states base states: what the perturbation gives, then each property it
+// keeps that the base states, in the base's order. A perturbation declines a
 // base that states a property it neither gives nor keeps: neither lists
 // those, and the variant, which isn't made, states nothing.
 func VariantProperties(gives, keeps, base []string) (props, neither []string) {
@@ -271,13 +271,13 @@ func (r Registry) Marshal() []byte {
 	r.Properties = sorted(r.Properties, func(p Property) string { return p.Name })
 	types := sorted(r.Types, func(t Type) string { return t.Dir })
 	for i, t := range types {
-		trs := sorted(t.Transforms, func(tr Transform) string { return tr.Name })
+		trs := sorted(t.Perturbations, func(tr Perturbation) string { return tr.Name })
 		for j, tr := range trs {
 			tr.Gives = sorted(tr.Gives, func(n string) string { return n })
 			tr.Keeps = sorted(tr.Keeps, func(n string) string { return n })
 			trs[j] = tr
 		}
-		t.Transforms = trs
+		t.Perturbations = trs
 		types[i] = t
 	}
 	r.Types = types
@@ -633,14 +633,23 @@ const ChecksFormat = 9
 const SuiteProbeFormat = 10
 
 // DeclinedFormat is the first format version whose revisions commit why a
-// transform declines a base, in the section transform/<name>/declined.
-// Before it, a base a transform declines holds no section of the
-// transform's, and nothing committed says why.
+// perturbation declines a base, in the section <kind>/<name>/declined,
+// where kind is the top-level name of [PerturbationFormat]. Before it, a
+// base a perturbation declines holds no section of the perturbation's,
+// and nothing committed says why.
 const DeclinedFormat = 10
+
+// PerturbationFormat is the first format version whose registries list
+// each corpus type's perturbations, as types[].perturbations, and whose
+// archives hold a perturbation's variant under perturbation/<name>/.
+// Before it, a perturbation was named a transform: the key was
+// types[].transforms, and the variant was under transform/<name>/.
+const PerturbationFormat = 11
 
 // added is what each format version added to the one before it, by the
 // key that holds it, which a registry of an older format doesn't hold.
-// Format 4 added each corpus type's transforms, format 5 whether the
+// Format 4 added each corpus type's transforms, which format 11 renamed
+// perturbations, format 5 whether the
 // project supplies Codes and each suite's classifier, format 6 whether
 // each lift is a bytes lift and its product's declarations, format 7 each
 // lift's and suite's path from each of its corpora, format 8 whether the
@@ -695,6 +704,21 @@ var added = []struct {
 	}},
 }
 
+// renamed is each key a format version renamed, by its path before the
+// format and after it, which differ in their last part alone. A registry
+// of an older format holds the key by its old name, and ParseAny reads it
+// by its new one. Format 11 renamed each corpus type's transforms
+// perturbations.
+var renamed = []struct {
+	format   int
+	from, to string
+	holds    func(presence) bool // whether a registry holds the key by its new name
+}{
+	{11, "types[].transforms", "types[].perturbations", func(p presence) bool {
+		return slices.ContainsFunc(p.Types, func(t typePresence) bool { return t.Perturbations != nil })
+	}},
+}
+
 // presence records which keys that a later format added a registry
 // holds. A key given as null is held.
 type presence struct {
@@ -714,7 +738,8 @@ type liftPresence struct {
 }
 
 type typePresence struct {
-	Transforms json.RawMessage `json:"transforms"`
+	Transforms    json.RawMessage `json:"transforms"`
+	Perturbations json.RawMessage `json:"perturbations"`
 }
 
 type suitePresence struct {
@@ -733,10 +758,49 @@ func holdsInputs(outs []outputPresence) bool {
 	return slices.ContainsFunc(outs, func(o outputPresence) bool { return o.Inputs != nil })
 }
 
+// renameKey returns data with each key at the path from named by the last
+// part of the path to instead. A path's parts are its keys, and a part
+// ending in [] is a list, each of whose elements holds the rest.
+func renameKey(data []byte, from, to string) ([]byte, error) {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.UseNumber()
+	var v any
+	if err := dec.Decode(&v); err != nil {
+		return nil, err
+	}
+	renameAt(v, strings.Split(from, "."), to[strings.LastIndex(to, ".")+1:])
+	return json.Marshal(v)
+}
+
+// renameAt renames the key at the path's parts below v to name.
+func renameAt(v any, parts []string, name string) {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return
+	}
+	key, list := strings.CutSuffix(parts[0], "[]")
+	c, ok := m[key]
+	switch {
+	case !ok:
+	case len(parts) == 1:
+		delete(m, key)
+		m[name] = c
+	case list:
+		l, _ := c.([]any)
+		for _, e := range l {
+			renameAt(e, parts[1:], name)
+		}
+	default:
+		renameAt(c, parts[1:], name)
+	}
+}
+
 // ParseAny parses a registry of any format version from [Oldest] to
 // [Format], as a tool reads the registries that other revisions committed.
-// One of an older format is given in today's form, with its own Format,
-// and is refused as no registry if it holds a key a later format added.
+// One of an older format is given in today's form, with its own Format: a
+// key a later format renamed is read by its new name. It is refused as no
+// registry if it holds a key a later format added, or a key by the name a
+// later format gave it.
 // It refuses what Parse would refuse of a registry of its format: each of
 // Parse's checks that holds of the format applies, and Parse's checks of
 // what a later format added don't. A format older than Oldest or newer
@@ -761,6 +825,18 @@ func ParseAny(data []byte) (*Registry, error) {
 	for _, a := range added {
 		if head.Format < a.format && a.holds(p) {
 			return nil, fmt.Errorf("it is not a registry: it holds format %d, and %s, which format %d added", head.Format, a.key, a.format)
+		}
+	}
+	for _, rn := range renamed {
+		if head.Format >= rn.format {
+			continue
+		}
+		if rn.holds(p) {
+			return nil, fmt.Errorf("it is not a registry: it holds format %d, and %s, the name format %d gave %s", head.Format, rn.to, rn.format, rn.from)
+		}
+		var err error
+		if data, err = renameKey(data, rn.from, rn.to); err != nil {
+			return nil, fmt.Errorf("it is not a registry: %w", err)
 		}
 	}
 	r, err := decode(data)

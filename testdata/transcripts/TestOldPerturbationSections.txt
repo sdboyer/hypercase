@@ -1,0 +1,73 @@
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # perturbations
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    script/errs/perturbation/looped: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper: upper declines the base: the base states malformed, which upper neither gives nor keeps
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped
+            --- PASS: TestCorpus/script/errs/perturbation/upper
+                --- PASS: TestCorpus/script/errs/perturbation/upper/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- PASS: TestCorpus/script/twice/perturbation/looped
+                --- PASS: TestCorpus/script/twice/perturbation/looped/echo
+            --- PASS: TestCorpus/script/twice/perturbation/upper
+                --- PASS: TestCorpus/script/twice/perturbation/upper/echo
+PASS
+$ edit testdata/script/twice.txtar  # name the perturbations' variants as archives did before registry format 11, with a gaps line for looped's
+$ go test  # perturbations
+    testdata/script/twice.txtar has problems of form, so none of its cells run, and no update writes it:
+          gaps, line 1: the line starts with transform/looped: before registry format 11, a perturbation's variant was named transform/<name>, and it is perturbation/<name> now, so start the line with perturbation/looped
+          transform/looped/in/do/error: before registry format 11, a perturbation's variant was under transform/, and it is under perturbation/ now: rename the section perturbation/looped/in/do/error
+          transform/looped/in/resolve/error: before registry format 11, a perturbation's variant was under transform/, and it is under perturbation/ now: rename the section perturbation/looped/in/resolve/error
+          transform/looped/out/echo/error.txt: before registry format 11, a perturbation's variant was under transform/, and it is under perturbation/ now: rename the section perturbation/looped/out/echo/error.txt
+          transform/looped/out/echo/inputs: before registry format 11, a perturbation's variant was under transform/, and it is under perturbation/ now: rename the section perturbation/looped/out/echo/inputs
+          transform/looped/out/echo/outcome: before registry format 11, a perturbation's variant was under transform/, and it is under perturbation/ now: rename the section perturbation/looped/out/echo/outcome
+          transform/looped/out/echo/values.txt: before registry format 11, a perturbation's variant was under transform/, and it is under perturbation/ now: rename the section perturbation/looped/out/echo/values.txt
+          transform/upper/in/do/out/values.txt: before registry format 11, a perturbation's variant was under transform/, and it is under perturbation/ now: rename the section perturbation/upper/in/do/out/values.txt
+          transform/upper/out/echo/inputs: before registry format 11, a perturbation's variant was under transform/, and it is under perturbation/ now: rename the section perturbation/upper/out/echo/inputs
+          transform/upper/out/echo/outcome: before registry format 11, a perturbation's variant was under transform/, and it is under perturbation/ now: rename the section perturbation/upper/out/echo/outcome
+          transform/upper/out/echo/values.txt: before registry format 11, a perturbation's variant was under transform/, and it is under perturbation/ now: rename the section perturbation/upper/out/echo/values.txt
+        Fix the archive by hand.
+    testdata/script/twice.txtar has problems of form, so none of its cells run, and no update writes it. The root-package check reports them.
+    script/errs/perturbation/looped: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper: upper declines the base: the base states malformed, which upper neither gives nor keeps
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped
+            --- PASS: TestCorpus/script/errs/perturbation/upper
+                --- PASS: TestCorpus/script/errs/perturbation/upper/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper
+FAIL
+[exit 1]
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # perturbations
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    testdata/script/twice.txtar has problems of form, so none of its cells run, and no update writes it. The root-package check reports them.
+    script/errs/perturbation/looped: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper: upper declines the base: the base states malformed, which upper neither gives nor keeps
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/errs
+            --- PASS: TestCorpus/script/errs/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped
+            --- PASS: TestCorpus/script/errs/perturbation/upper
+                --- PASS: TestCorpus/script/errs/perturbation/upper/echo
+        --- PASS: TestCorpus/script/garbled
+            --- PASS: TestCorpus/script/garbled/echo
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper
+PASS

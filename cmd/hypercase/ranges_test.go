@@ -12,24 +12,38 @@ import (
 )
 
 // registryAt returns a registry's bytes at an older format than today's,
-// up to registry.InputsFormat: what Marshal writes, less
-// the keys the formats after it added. registry.SuiteProbeFormat added
-// each suite's probe, registry.ChecksFormat the corpus checks, and
+// from registry.InputsFormat-1 on: what Marshal writes, less the keys the
+// formats after it added, and with the keys the formats after it renamed
+// by their old names. registry.PerturbationFormat renamed each corpus
+// type's transforms perturbations, registry.SuiteProbeFormat added each
+// suite's probe, registry.ChecksFormat the corpus checks, and
 // registry.InputsFormat the project's Positions and each output
 // declaration's Inputs.
 func registryAt(r registry.Registry, format int) string {
-	if format > registry.InputsFormat {
-		panic(fmt.Sprintf("registryAt writes formats up to %d, not %d", registry.InputsFormat, format))
+	if format >= registry.Format || format < registry.InputsFormat-1 {
+		panic(fmt.Sprintf("registryAt writes formats %d to %d, not %d", registry.InputsFormat-1, registry.Format-1, format))
 	}
 	var v map[string]any
 	if err := json.Unmarshal(r.Marshal(), &v); err != nil {
 		panic(err)
 	}
 	v["format"] = format
-	delete(v, "checks")
-	suites, _ := v["suites"].([]any)
-	for _, s := range suites {
-		delete(s.(map[string]any), "probe")
+	if format < registry.PerturbationFormat {
+		types, _ := v["types"].([]any)
+		for _, t := range types {
+			m := t.(map[string]any)
+			m["transforms"] = m["perturbations"]
+			delete(m, "perturbations")
+		}
+	}
+	if format < registry.ChecksFormat {
+		delete(v, "checks")
+	}
+	if format < registry.SuiteProbeFormat {
+		suites, _ := v["suites"].([]any)
+		for _, s := range suites {
+			delete(s.(map[string]any), "probe")
+		}
 	}
 	if format < registry.InputsFormat {
 		delete(v, "positions")

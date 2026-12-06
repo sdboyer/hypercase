@@ -473,8 +473,8 @@ func problemList(ps []archive.Problem) string {
 // creates: each file of the view at <dir>/<tree>/<path>, with its bytes
 // exactly as read. The view is made as Load makes it. A non-empty variant
 // names the hand-written variant variant/<variant>/, whose overlay and
-// deletions Extract lays over the base, as the runner does. A transform's
-// variant isn't extracted: its inputs are what the transform makes, which
+// deletions Extract lays over the base, as the runner does. A perturbation's
+// variant isn't extracted: its inputs are what the perturbation makes, which
 // an update writes.
 //
 // dir must not exist, and its parent must. Each of these fails before dir
@@ -536,7 +536,7 @@ func inVariant(section, variant string) bool {
 // name, or why it has none.
 func handWritten(path string, a *archive.Archive, variant string) (archive.VariantCase, error) {
 	var names []string
-	transform, inputs := false, false
+	perturbation, inputs := false, false
 	for _, v := range a.Variants() {
 		switch {
 		case v.Kind == archive.Variant && v.Name == variant:
@@ -544,14 +544,14 @@ func handWritten(path string, a *archive.Archive, variant string) (archive.Varia
 		case v.Kind == archive.Variant:
 			names = append(names, v.Name)
 		case v.Name == variant:
-			transform, inputs = true, v.Inputs
+			perturbation, inputs = true, v.Inputs
 		}
 	}
-	if _, declined := a.Section(archive.Transform + "/" + variant + "/" + archive.Declined); transform && declined && !inputs {
-		return archive.VariantCase{}, fmt.Errorf("%s has no variant/%s/, and transform/%s/declined records that the transform declines the base, so the archive holds no variant of it.\nName the base, with no variant, or a hand-written variant.", path, variant, variant)
+	if _, declined := a.Section(archive.Perturbation + "/" + variant + "/" + archive.Declined); perturbation && declined && !inputs {
+		return archive.VariantCase{}, fmt.Errorf("%s has no variant/%s/, and perturbation/%s/declined records that the perturbation declines the base, so the archive holds no variant of it.\nName the base, with no variant, or a hand-written variant.", path, variant, variant)
 	}
-	if transform {
-		return archive.VariantCase{}, fmt.Errorf("%s has no variant/%s/, only transform/%s/, and a transform's variant isn't extracted: its inputs are what the transform makes, which an update writes.\nExtract the base, or name a hand-written variant.", path, variant, variant)
+	if perturbation {
+		return archive.VariantCase{}, fmt.Errorf("%s has no variant/%s/, only perturbation/%s/, and a perturbation's variant isn't extracted: its inputs are what the perturbation makes, which an update writes.\nExtract the base, or name a hand-written variant.", path, variant, variant)
 	}
 	if len(names) == 0 {
 		return archive.VariantCase{}, fmt.Errorf("%s has no variant/%s/, and no hand-written variant at all.\nExtract the base, with no variant named.", path, variant)
@@ -628,7 +628,7 @@ func writeView(view fs.FS, dir string) error {
 // with no archive to read, or an archive with a problem of form, before
 // or after the rewrite; one that isn't
 // in the form an update writes, since rewriting it would change other
-// bytes; a variant it lacks, and a transform's variant, whose inputs are
+// bytes; a variant it lacks, and a perturbation's variant, whose inputs are
 // update-written; and a section it lacks. A write that fails leaves the
 // archive as it was.
 func RewriteInputs(c root.Corpus, project decl.Project, path, variant string, sections []archive.Section) error {

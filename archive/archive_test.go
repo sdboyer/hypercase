@@ -262,7 +262,7 @@ b
 
 // TestPlaceVia: a case's via/ sections sit between its inputs and its
 // outputs, sorted by name: in the base and in a hand-written variant after
-// the hand-written sections, and in a transform's variant after its in/,
+// the hand-written sections, and in a perturbation's variant after its in/,
 // delete and declined.
 func TestPlaceVia(t *testing.T) {
 	a := Parse([]byte(`Products out of place.
@@ -282,15 +282,15 @@ accepted
 va
 -- variant/v/in/csv/x.csv --
 2
--- transform/t/via/import/sheet/A1 --
+-- perturbation/t/via/import/sheet/A1 --
 ta
--- transform/t/out/import/outcome --
+-- perturbation/t/out/import/outcome --
 accepted
--- transform/t/declined --
+-- perturbation/t/declined --
 it doesn't apply
--- transform/t/delete --
+-- perturbation/t/delete --
 csv/y.csv
--- transform/t/in/csv/x.csv --
+-- perturbation/t/in/csv/x.csv --
 3
 `))
 	want := `Products out of place.
@@ -310,15 +310,15 @@ A variant.
 va
 -- variant/v/out/import/outcome --
 accepted
--- transform/t/in/csv/x.csv --
+-- perturbation/t/in/csv/x.csv --
 3
--- transform/t/delete --
+-- perturbation/t/delete --
 csv/y.csv
--- transform/t/declined --
+-- perturbation/t/declined --
 it doesn't apply
--- transform/t/via/import/sheet/A1 --
+-- perturbation/t/via/import/sheet/A1 --
 ta
--- transform/t/out/import/outcome --
+-- perturbation/t/out/import/outcome --
 accepted
 `
 	if got := string(a.Place().Format()); got != want {

@@ -69,7 +69,7 @@ type Observed struct {
 	// where it says what the update does, and "cantTell".
 	Form string `json:"form,omitempty"`
 	// This is the cell's fate in this run, Claims what the closing claims,
-	// and Declined records a note of a variant its transform declines.
+	// and Declined records a note of a variant its perturbation declines.
 	This     string  `json:"this,omitempty"`
 	Claims   *Claims `json:"claims,omitempty"`
 	Declined bool    `json:"declined,omitempty"`

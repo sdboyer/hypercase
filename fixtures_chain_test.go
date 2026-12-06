@@ -286,7 +286,7 @@ var (
 	}
 
 	// louder uppercases what evaluate returns, and keeps unterminated.
-	louder = decl.Transform[Export]{
+	louder = decl.Perturbation[Export]{
 		Name:        "louder",
 		Description: "Uppercases every file under import/out/evaluate/out/.",
 		Keeps:       []decl.Property{unterminated},
@@ -316,7 +316,7 @@ var (
 		}),
 	}
 
-	exportType      = decl.Type[Export]{Dir: "export", Description: "Exports, whose import/ tree says what the importer makes of them.", Transforms: []decl.Transform[Export]{louder}}
+	exportType      = decl.Type[Export]{Dir: "export", Description: "Exports, whose import/ tree says what the importer makes of them.", Perturbations: []decl.Perturbation[Export]{louder}}
 	plainExportType = decl.Type[Export]{Dir: "export", Description: exportType.Description}
 
 	chainProps = []any{malformed, circular, dangling, unterminated}
@@ -376,7 +376,7 @@ var chainRegistrations = map[string]func(){
 	"chain-twice":       func() { chain(project, gridType, plainExportType, own(exportGrid, importLift, list)) },
 
 	// Packages over one export corpus: . owns import, parse and resolve,
-	// and ./b uses them, and owns evaluate, list and the transform louder.
+	// and ./b uses them, and owns evaluate, list and the perturbation louder.
 	// In the -render pairs, one package's Project is projectRender.
 	"chain-a":        func() { chain(project, exportType, own(importLift, parse, resolve)) },
 	"chain-a-paths":  func() { chain(project, exportType, own(importLift, parse, resolve, pathsCheck)) },
