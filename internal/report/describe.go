@@ -20,8 +20,8 @@ type Described struct {
 // Its Name is its directory, and its Description its corpus type's.
 type Corpus struct {
 	Described
-	Columns    []ColumnDescribed    // by name
-	Transforms []TransformDescribed // its corpus type's, by name
+	Columns       []ColumnDescribed       // by name
+	Perturbations []PerturbationDescribed // its corpus type's, by name
 	// Cases are the archives and hand-written variants only at A, by case,
 	// which no row of the matrix at B describes.
 	Cases []Described
@@ -47,9 +47,9 @@ type OutputDescribed struct {
 	Positions bool
 }
 
-// A TransformDescribed is a transform, with the properties it gives and
+// A PerturbationDescribed is a perturbation, with the properties it gives and
 // keeps.
-type TransformDescribed struct {
+type PerturbationDescribed struct {
 	Described
 	Gives, Keeps []string
 }
@@ -109,11 +109,11 @@ func describe(a, b *snapshot, links *linker) ([]Corpus, []Described) {
 			c.Columns = append(c.Columns, cd)
 		}
 
-		for _, name := range union(a.transforms[dir], b.transforms[dir]) {
-			_, atB := b.transforms[dir][name]
+		for _, name := range union(a.perturbations[dir], b.perturbations[dir]) {
+			_, atB := b.perturbations[dir][name]
 			s, onlyA := pick(atB)
-			tr := s.transforms[dir][name]
-			c.Transforms = append(c.Transforms, TransformDescribed{
+			tr := s.perturbations[dir][name]
+			c.Perturbations = append(c.Perturbations, PerturbationDescribed{
 				Described: Described{Name: name, Description: links.text(tr.Description), OnlyAtA: onlyA},
 				Gives:     tr.Gives, Keeps: tr.Keeps,
 			})
@@ -121,7 +121,7 @@ func describe(a, b *snapshot, links *linker) ([]Corpus, []Described) {
 
 		var gone []caseKey
 		for k := range a.cases {
-			if _, ok := b.cases[k]; !ok && k.corpus == dir && k.kind != transform {
+			if _, ok := b.cases[k]; !ok && k.corpus == dir && k.kind != perturbation {
 				gone = append(gone, k)
 			}
 		}

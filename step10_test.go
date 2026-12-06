@@ -2,6 +2,7 @@ package hypercase_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -86,12 +87,12 @@ func TestChain(t *testing.T) {
 		t.Errorf("doubled's via/ sections are %q, want %q", got, want)
 	}
 	s.hasSections(prices, map[string]string{
-		"variant/doubled/via/import/evaluate/out/values.txt":  "a1 6\nb1 12\n",
-		"variant/doubled/via/import/quote/A1":                 "3\n",
-		"variant/doubled/out/evaluate/values.txt":             "a1 6\nb1 12\n",
-		"transform/louder/via/import/evaluate/out/values.txt": "A1 3\nB1 6\n",
-		"transform/louder/via/import/quote/A1":                "3\n",
-		"transform/louder/out/evaluate/values.txt":            "A1 3\nB1 6\n",
+		"variant/doubled/via/import/evaluate/out/values.txt":     "a1 6\nb1 12\n",
+		"variant/doubled/via/import/quote/A1":                    "3\n",
+		"variant/doubled/out/evaluate/values.txt":                "a1 6\nb1 12\n",
+		"perturbation/louder/via/import/evaluate/out/values.txt": "A1 3\nB1 6\n",
+		"perturbation/louder/via/import/quote/A1":                "3\n",
+		"perturbation/louder/out/evaluate/values.txt":            "A1 3\nB1 6\n",
 	})
 	s.hasSections(names, map[string]string{
 		"via/import/inputs/x":        "a tree named inputs\n",
@@ -109,7 +110,7 @@ func TestChain(t *testing.T) {
 	s.hasSections("testdata/hypercase.json", map[string]string{})
 	reg := string(s.read("testdata/hypercase.json"))
 	for _, want := range []string{
-		`"format": 10,`,
+		fmt.Sprintf(`"format": %d,`, registry.Format),
 		"\"name\": \"import\",\n      \"description\": \"Imports the export as a script, as its import/ tree says.\",\n      \"input\": \"github.com/sdboyer/hypercase_test.Export\",\n      \"product\": \"github.com/sdboyer/hypercase_test.Script\",\n      \"owned\": true,\n      \"bytes\": true,",
 		"\"productFiles\": [\n        {\n          \"pattern\": \"evaluate/*\",",
 		"\"rejects\": [\n        \"unterminated\"\n      ]",
@@ -482,8 +483,8 @@ func TestChainTwiceStaleProduct(t *testing.T) {
 }
 
 // TestChainVariantAsUpdate: a normal run tells whether the update runs a
-// cell before which it finds lifting stopped, on a transform's variant, by
-// staging the variant as the update does, on what the transform makes,
+// cell before which it finds lifting stopped, on a perturbation's variant, by
+// staging the variant as the update does, on what the perturbation makes,
 // where the normal run reads the committed inputs. Here louder's committed
 // inputs differ from what it makes, each way: they hold an import/error
 // louder doesn't make, so the update runs list, before which lifting
@@ -498,20 +499,20 @@ func TestChainVariantAsUpdate(t *testing.T) {
 	clean := s.read(prices)
 
 	s.edit(prices, "louder's committed inputs hold an import/error louder doesn't make, and import's committed outcome is rejected", func(a *archive.Archive) {
-		insert("transform/louder/in/import/error", "line 1: unclosed quote\n", "transform/louder/in/import/out/")(a)
-		set("transform/louder/out/import/outcome", "rejected\n")(a)
+		insert("perturbation/louder/in/import/error", "line 1: unclosed quote\n", "perturbation/louder/in/import/out/")(a)
+		set("perturbation/louder/out/import/outcome", "rejected\n")(a)
 	})
 	runs := "FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it runs the variant on what louder makes now, where a normal run reads the inputs the archive holds, and it reruns import, whose outcome and product a normal run reads from the archive."
 	// import runs on the committed inputs, and rejects them, where the
 	// update runs it on what louder makes.
 	runsImport := "FIXTURE_UPDATE_GOLDEN=1 go test ./... runs import on another value than this run: it runs the variant on what louder makes now, where a normal run reads the inputs the archive holds."
 	s.fails(s.normal("chain"),
-		"louder's variant of the base differs from its committed inputs:\ntransform/louder/in/import/error is no longer made",
+		"louder's variant of the base differs from its committed inputs:\nperturbation/louder/in/import/error is no longer made",
 		"import returned an error, but the variant states no property import rejects:\n  import: line 1: unclosed quote\nThe variant states what louder gives, and each property it keeps that the base states.\n"+runsImport+" Run it, fix what it reports, and read the diff before committing.",
-		"transform/louder/out/import/error.txt has no golden.\n"+runsImport+" Run it, fix what it reports, and read the diff before committing.",
-		"transform/louder/via/import/quote/A1 is recorded, and import failed on the case in this run, so this run has no product.\n"+runsImport+" Its run may still make the file: delete nothing by hand before it has run.",
-		"transform/louder/out/list/outcome differs (-golden +got):\n- accepted\n+ stopped import\n"+runs+" What it writes for the cell, if anything, is its run's.",
-		"transform/louder/out/list/files.txt is recorded, and lifting stopped at import, on list's path, where the lift has the committed outcome \"rejected\", in transform/louder/out/import/outcome.\n"+runs+" Delete nothing by hand before it has run.")
+		"perturbation/louder/out/import/error.txt has no golden.\n"+runsImport+" Run it, fix what it reports, and read the diff before committing.",
+		"perturbation/louder/via/import/quote/A1 is recorded, and import failed on the case in this run, so this run has no product.\n"+runsImport+" Its run may still make the file: delete nothing by hand before it has run.",
+		"perturbation/louder/out/list/outcome differs (-golden +got):\n- accepted\n+ stopped import\n"+runs+" What it writes for the cell, if anything, is its run's.",
+		"perturbation/louder/out/list/files.txt is recorded, and lifting stopped at import, on list's path, where the lift has the committed outcome \"rejected\", in perturbation/louder/out/import/outcome.\n"+runs+" Delete nothing by hand before it has run.")
 	s.passes(s.update("chain"))
 	s.same(prices, clean)
 
@@ -520,19 +521,19 @@ func TestChainVariantAsUpdate(t *testing.T) {
 		insert("in/import/error", "line 2: unclosed quote\n", "in/import/out/")(a)
 		insert("variant/doubled/properties", "unterminated\n", "variant/doubled/in/")(a)
 	})
-	orphan := "transform/louder/out/list/files.txt is recorded, and lifting stopped at import, on list's path, where the lift "
+	orphan := "perturbation/louder/out/list/files.txt is recorded, and lifting stopped at import, on list's path, where the lift "
 	deleteByHand := "\nIf the cell should run, fix the lift or louder's jenny, which makes the variant. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place."
 	s.fails(s.update("chain"), orphan+"failed on the case."+deleteByHand)
-	s.hasSections(prices, map[string]string{"transform/louder/out/import/outcome": "rejected\n", "transform/louder/out/list/outcome": "stopped import\n"}, "transform/louder/delete", "transform/louder/in/import/error")
-	s.edit(prices, "a stale delete hides the import/error louder makes", insert("transform/louder/delete", "import/error\n", "transform/louder/out/"))
+	s.hasSections(prices, map[string]string{"perturbation/louder/out/import/outcome": "rejected\n", "perturbation/louder/out/list/outcome": "stopped import\n"}, "perturbation/louder/delete", "perturbation/louder/in/import/error")
+	s.edit(prices, "a stale delete hides the import/error louder makes", insert("perturbation/louder/delete", "import/error\n", "perturbation/louder/out/"))
 	r := s.normal("chain")
 	s.fails(r,
-		"louder's variant of the base differs from its committed inputs:\ntransform/louder/delete is no longer made",
-		orphan+"has the committed outcome \"rejected\", in transform/louder/out/import/outcome."+deleteByHand,
-		"transform/louder/out/import/error.txt records an error, but the run returned none.\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs import on another value than this run: it runs the variant on what louder makes now, where a normal run reads the inputs the archive holds. Its run may still write the file: delete nothing by hand before it has run.")
+		"louder's variant of the base differs from its committed inputs:\nperturbation/louder/delete is no longer made",
+		orphan+"has the committed outcome \"rejected\", in perturbation/louder/out/import/outcome."+deleteByHand,
+		"perturbation/louder/out/import/error.txt records an error, but the run returned none.\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs import on another value than this run: it runs the variant on what louder makes now, where a normal run reads the inputs the archive holds. Its run may still write the file: delete nothing by hand before it has run.")
 	s.lacks(r, "runs list")
 	s.fails(s.update("chain"), orphan+"failed on the case."+deleteByHand)
-	s.hasSections(prices, map[string]string{"transform/louder/out/import/error.txt": "import: line 2: unclosed quote\n"}, "transform/louder/delete")
+	s.hasSections(prices, map[string]string{"perturbation/louder/out/import/error.txt": "import: line 2: unclosed quote\n"}, "perturbation/louder/delete")
 	s.done()
 }
 
@@ -652,7 +653,7 @@ func TestChainProbeAsUpdate(t *testing.T) {
 
 	s.edit(prices, "import now makes evaluate/probe, and evaluate's cells have no values.txt or inputs", func(a *archive.Archive) {
 		insert("in/import/out/evaluate/probe", "the new reason\n", "in/import/out/quote/")(a)
-		for _, tree := range []string{"", "variant/doubled/", "transform/louder/"} {
+		for _, tree := range []string{"", "variant/doubled/", "perturbation/louder/"} {
 			drop(tree + "out/evaluate/values.txt")(a)
 			drop(tree + "out/evaluate/inputs")(a)
 		}
@@ -789,7 +790,7 @@ func TestChainLiftNowRejects(t *testing.T) {
 	s.done()
 }
 
-// TestChainDeclined: a transform that now declines a base has no variant,
+// TestChainDeclined: a perturbation that now declines a base has no variant,
 // so import's owner's update removes the variant's product, which a normal
 // run fails, as louder's owner's does its inputs.
 func TestChainDeclined(t *testing.T) {
@@ -797,9 +798,9 @@ func TestChainDeclined(t *testing.T) {
 	s := newSandbox(t, "chain")
 	s.passes(s.update("chain"))
 	s.edit(prices, "the base makes no output of evaluate, so louder declines it", drop("in/import/out/evaluate/"))
-	s.fails(s.normal("chain"), "transform/louder/via/import/quote/A1 is recorded, and louder declines the base: the export makes no output of evaluate\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./..., which removes it, and read the diff before committing.")
-	s.fails(s.update("chain"), "transform/louder/out/evaluate/values.txt is recorded, and louder declines the base: the export makes no output of evaluate")
-	s.hasSections(prices, map[string]string{"transform/louder/out/evaluate/values.txt": "A1 3\nB1 6\n"}, "transform/louder/via/", "transform/louder/in/")
+	s.fails(s.normal("chain"), "perturbation/louder/via/import/quote/A1 is recorded, and louder declines the base: the export makes no output of evaluate\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./..., which removes it, and read the diff before committing.")
+	s.fails(s.update("chain"), "perturbation/louder/out/evaluate/values.txt is recorded, and louder declines the base: the export makes no output of evaluate")
+	s.hasSections(prices, map[string]string{"perturbation/louder/out/evaluate/values.txt": "A1 3\nB1 6\n"}, "perturbation/louder/via/", "perturbation/louder/in/")
 	s.done()
 }
 
@@ -899,7 +900,7 @@ func TestChainSectionOrder(t *testing.T) {
 	for _, tt := range []struct{ why, section, before string }{
 		{"the base's product after its outputs", "via/import/quote/A1", "variant/"},
 		{"a variant's product before its hand-written sections", "variant/doubled/via/import/quote/A1", "variant/doubled/about"},
-		{"a transform's variant's product before its inputs", "transform/louder/via/import/quote/A1", "transform/louder/in/"},
+		{"a perturbation's variant's product before its inputs", "perturbation/louder/via/import/quote/A1", "perturbation/louder/in/"},
 	} {
 		s.edit(prices, tt.why, move(tt.section, tt.before))
 		s.fails(s.normal("chain"), "testdata/export/prices.txtar has update-written sections out of their place.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... to put them in place.")
@@ -1109,7 +1110,7 @@ func TestChainCheck(t *testing.T) {
 	for _, want := range []string{
 		"export/prices import evaluate/out/values.txt \"a1 3\\nb1 6\\n\"\n",
 		"export/prices/variant/doubled import evaluate/out/values.txt \"a1 6\\nb1 12\\n\"\n",
-		"export/prices/transform/louder import quote/B1 \"=A1*2\\n\"\n",
+		"export/prices/perturbation/louder import quote/B1 \"=A1*2\\n\"\n",
 		"export/names import names/outcome \"not an outcome\\n\"\n",
 	} {
 		if !strings.Contains(string(committed), want) {
@@ -1483,31 +1484,31 @@ func TestChainRootCheck(t *testing.T) {
 	s.done()
 }
 
-// TestSameViewUnownedTransform: in a package that doesn't own a transform,
-// committed inputs that differ from what the transform makes only in a
+// TestSameViewUnownedPerturbation: in a package that doesn't own a perturbation,
+// committed inputs that differ from what the perturbation makes only in a
 // delete line naming a path the base lacks give the input view the
-// transform makes, so a cell of the variant that fails, fails for its own
+// perturbation makes, so a cell of the variant that fails, fails for its own
 // reason, and the run doesn't put the failure down to the inputs. Here the
 // root package, which doesn't own louder, runs parse on louder's variant,
 // whose committed outcome is stale.
-func TestSameViewUnownedTransform(t *testing.T) {
+func TestSameViewUnownedPerturbation(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "chain-shared")
 	prices := "testdata/export/prices.txtar"
 	s.passes(s.update("chain-a"))
 	s.passes(s.run("b", "chain-b", true))
 	s.edit(prices, "louder's committed inputs delete a path the base lacks, and parse's cell of louder's variant commits a stale outcome", func(a *archive.Archive) {
-		insert("transform/louder/delete", "nothing/here\n", "transform/louder/via/")(a)
-		set("transform/louder/out/parse/outcome", "rejected\n")(a)
+		insert("perturbation/louder/delete", "nothing/here\n", "perturbation/louder/via/")(a)
+		set("perturbation/louder/out/parse/outcome", "rejected\n")(a)
 	})
 	r := s.normal("chain-a")
-	s.fails(r, "transform/louder/out/parse/outcome differs (-golden +got):\n- rejected\n+ accepted\nIf the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.")
+	s.fails(r, "perturbation/louder/out/parse/outcome differs (-golden +got):\n- rejected\n+ accepted\nIf the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.")
 	s.lacks(r, "A cell of the variant failed, and the archive's inputs", "on another value")
 	s.done()
 }
 
 // TestChainShared: across packages. The root package owns import, parse
-// and resolve; ./b uses them, and owns evaluate, list and the transform
+// and resolve; ./b uses them, and owns evaluate, list and the perturbation
 // louder. A package that only uses a bytes lift reads its committed
 // product in a normal run, and doesn't run it; its update runs it, and
 // writes only its own sections. import's owner writes its product in
@@ -1519,13 +1520,13 @@ func TestChainShared(t *testing.T) {
 	s.passes(s.update("chain-a"))
 	s.hasSections(prices, map[string]string{
 		"via/import/quote/B1": "=A1*2\n",
-		"transform/louder/via/import/evaluate/out/values.txt": "A1 3\n",
-	}, "transform/louder/in/", "out/evaluate/", "out/list/", "transform/louder/out/list/")
+		"perturbation/louder/via/import/evaluate/out/values.txt": "A1 3\n",
+	}, "perturbation/louder/in/", "out/evaluate/", "out/list/", "perturbation/louder/out/list/")
 	b := s.run("b", "chain-b", true)
 	s.passes(b)
 	s.contains(b, "import ran")
 	s.hasSections(prices, map[string]string{
-		"transform/louder/in/import/out/evaluate/out/values.txt": "A1 3\n",
+		"perturbation/louder/in/import/out/evaluate/out/values.txt": "A1 3\n",
 		"out/list/files.txt": "3 files\nevaluate/out/values.txt \"a1 3\\n\"\nquote/A1 \"3\\n\"\nquote/B1 \"=A1*2\\n\"\n",
 	})
 	s.cat(prices)
@@ -1563,7 +1564,7 @@ func TestChainShared(t *testing.T) {
 	}
 	after := s.read(prices)
 	s.note("the update's diff:\n%s", diff.Lines(before, after))
-	s.hasSections(prices, map[string]string{}, "via/import/quote/B1", "transform/louder/via/import/quote/B1")
+	s.hasSections(prices, map[string]string{}, "via/import/quote/B1", "perturbation/louder/via/import/quote/B1")
 	s.passes(s.normal("chain-a"))
 	s.passes(s.run("b", "chain-b", false))
 	s.done()
@@ -1629,7 +1630,7 @@ func TestChainSharedProjects(t *testing.T) {
 		// its rejection, and passes.
 		s.edit(prices, "projectRender no longer panics, and the cells' orphans are deleted by hand", func(a *archive.Archive) {
 			drop("in/render/panic")(a)
-			for _, tree := range []string{"", "transform/louder/"} {
+			for _, tree := range []string{"", "perturbation/louder/"} {
 				for _, f := range []string{"parse/inputs", "resolve/inputs", "evaluate/values.txt", "evaluate/inputs", "list/files.txt", "list/inputs"} {
 					drop(tree + "out/" + f)(a)
 				}
@@ -1656,7 +1657,7 @@ func TestChainSharedProjects(t *testing.T) {
 		}
 		// louder declines both exports, which make no output of evaluate,
 		// and each archive records it as louder's owner's update writes it.
-		const declined = "-- transform/louder/declined --\nthe export makes no output of evaluate\n"
+		const declined = "-- perturbation/louder/declined --\nthe export makes no output of evaluate\n"
 		s.write("testdata/export/faulty.txtar", []byte("import's jenny fails on the export, with an error decl.Reject doesn't mark.\n-- in/import/fail --\nthe generator's error\n"+declined), "an export on which import's jenny faults")
 		s.write("testdata/export/stray.txtar", []byte("import makes a file its Product doesn't declare.\n-- in/import/out/stray/x --\nx\n"+declined), "an export of which import makes an undeclared file")
 		before := s.snapshot()

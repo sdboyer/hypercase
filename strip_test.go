@@ -26,7 +26,7 @@ import (
 // built from ./cmd/hypercase, over the fixture strip: a module of two
 // packages over one corpus root. The root package owns import, parse and
 // resolve, and the check cells; ./b uses them, and owns evaluate, list,
-// the transform louder and the check products. Its archives hold only
+// the perturbation louder and the check products. Its archives hold only
 // hand-written sections: an export, prices, with the hand-written variant
 // doubled, which import makes a script of, and a script, plain, with the
 // hand-written variant more.
@@ -129,7 +129,7 @@ func (s *sandbox) settle(runs ...childRun) []result {
 }
 
 // stale leaves files that no update removes: a removed column's sections,
-// a dropped transform's, a dropped bytes lift's, an output the run no
+// a dropped perturbation's, a dropped bytes lift's, an output the run no
 // longer produces, and a findings file no check writes.
 func (s *sandbox) stale() {
 	s.t.Helper()
@@ -137,7 +137,7 @@ func (s *sandbox) stale() {
 		set("out/nutrition/outcome", "accepted\n")(a)
 		set("variant/doubled/out/nutrition/outcome", "accepted\n")(a)
 	})
-	s.edit(prices, "a dropped transform's sections", set("transform/gone/in/import/out/quote/A1", "3\n"))
+	s.edit(prices, "a dropped perturbation's sections", set("perturbation/gone/in/import/out/quote/A1", "3\n"))
 	s.edit(prices, "a dropped bytes lift's product", set("via/gone/quote/A1", "3\n"))
 	s.edit(prices, "an output list no longer produces", set("out/list/old.txt", "stale\n"))
 	s.write("b/testdata/checks/old.txt", []byte("export/prices old\n"), "a findings file no check writes")
@@ -145,11 +145,11 @@ func (s *sandbox) stale() {
 
 // staleSections are the sections stale leaves.
 var staleSections = map[string]string{
-	"out/nutrition/outcome":                 "accepted\n",
-	"variant/doubled/out/nutrition/outcome": "accepted\n",
-	"transform/gone/in/import/out/quote/A1": "3\n",
-	"via/gone/quote/A1":                     "3\n",
-	"out/list/old.txt":                      "stale\n",
+	"out/nutrition/outcome":                    "accepted\n",
+	"variant/doubled/out/nutrition/outcome":    "accepted\n",
+	"perturbation/gone/in/import/out/quote/A1": "3\n",
+	"via/gone/quote/A1":                        "3\n",
+	"out/list/old.txt":                         "stale\n",
 }
 
 // TestStripRegenerates: strip, then the module's update until it changes
@@ -232,9 +232,9 @@ func TestStripFrozen(t *testing.T) {
 	s.done()
 }
 
-// TestStripRootCheck: once the transform louder is dropped, the
+// TestStripRootCheck: once the perturbation louder is dropped, the
 // root-package check's message for its sections names hypercase strip
-// -transform louder, then the update. Running them leaves the check
+// -perturbation louder, then the update. Running them leaves the check
 // passing.
 func TestStripRootCheck(t *testing.T) {
 	t.Parallel()
@@ -244,11 +244,11 @@ func TestStripRootCheck(t *testing.T) {
 	s.note("louder is dropped from the export type")
 	s.settle(plain...)
 	r := s.normal("strip-a-plain")
-	s.fails(r, "testdata/export/prices.txtar: no registry claims transform/louder/in/import/out/evaluate/out/values.txt, ",
-		": no corpus type of testdata/export/ lists a transform named louder.\nIf a transform should make the variant, list it in its corpus type's Transforms. If not, run hypercase strip -root . -transform louder at the module root.")
-	s.passes(s.strip(s.printedStrip(r, "-transform", "louder")...))
+	s.fails(r, "testdata/export/prices.txtar: no registry claims perturbation/louder/in/import/out/evaluate/out/values.txt, ",
+		": no corpus type of testdata/export/ lists a perturbation named louder.\nIf a perturbation should make the variant, list it in its corpus type's Perturbations. If not, run hypercase strip -root . -perturbation louder at the module root.")
+	s.passes(s.strip(s.printedStrip(r, "-perturbation", "louder")...))
 	s.settle(plain...)
-	s.hasSections(prices, nil, "transform/louder/")
+	s.hasSections(prices, nil, "perturbation/louder/")
 	s.passes(s.normal("strip-a-plain"))
 	s.passes(s.run("b", "strip-b-plain", false))
 	s.done()

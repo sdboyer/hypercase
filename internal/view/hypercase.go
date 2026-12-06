@@ -138,7 +138,7 @@ type Variant struct {
 	// Case is its case's name, as Row.Case gives it, or, for a perturbation
 	// that made no variant, the name its variant would have.
 	Case string `json:"case"`
-	// Kind is Base, HandVariant or TransformVariant, and Name a variant's
+	// Kind is Base, HandVariant or PerturbationVariant, and Name a variant's
 	// name.
 	Kind string `json:"kind"`
 	Name string `json:"name,omitempty"`
@@ -163,7 +163,7 @@ type Variant struct {
 
 // A Declined perturbation is one that made no variant of a base.
 type Declined struct {
-	// Reason is the text of the archive's transform/<name>/declined
+	// Reason is the text of the archive's perturbation/<name>/declined
 	// section, trimmed: the probe's reason, or the property gate's.
 	Reason string `json:"reason"`
 }
@@ -662,7 +662,7 @@ func newInput(g graph, format int, formats map[string]int, corpus Corpus, rows [
 		switch r.Kind {
 		case Base:
 			base = &rows[i]
-		case TransformVariant:
+		case PerturbationVariant:
 			made[r.Name] = &rows[i]
 		}
 	}
@@ -674,13 +674,13 @@ func newInput(g graph, format int, formats map[string]int, corpus Corpus, rows [
 		vrows = append(vrows, r)
 	}
 	for i, r := range rows {
-		if r.Kind != TransformVariant {
+		if r.Kind != PerturbationVariant {
 			add(&rows[i])
 		}
 	}
 	names := map[string]bool{}
 	owner := map[string]string{}
-	for _, tr := range corpus.Transforms {
+	for _, tr := range corpus.Perturbations {
 		names[tr.Name] = true
 		owner[tr.Name] = tr.Owner
 	}
@@ -695,10 +695,10 @@ func newInput(g graph, format int, formats map[string]int, corpus Corpus, rows [
 		if base == nil {
 			continue
 		}
-		v := Variant{Case: base.Case + "/" + TransformVariant + "/" + name, Kind: TransformVariant, Name: name, Input: []InputFile{}, Deleted: []string{}}
+		v := Variant{Case: base.Case + "/" + PerturbationVariant + "/" + name, Kind: PerturbationVariant, Name: name, Input: []InputFile{}, Deleted: []string{}}
 		// The loader reads a declined section where the newest registry is
 		// of format 10 or newer; only the owner's update writes one.
-		d, ok := secs[TransformVariant+"/"+name+"/declined"]
+		d, ok := secs[PerturbationVariant+"/"+name+"/declined"]
 		switch o := owner[name]; {
 		case ok && format >= registry.DeclinedFormat:
 			v.Declined = &Declined{Reason: strings.TrimSpace(sectionText(d))}
@@ -829,8 +829,8 @@ func newHypercase(g graph, corpus Corpus, in Input, vrows []*Row, test string, c
 			default:
 				// Its reason names its owner, so the key does.
 				var owner string
-				if i := slices.IndexFunc(corpus.Transforms, func(tr Transform) bool { return tr.Name == v.Name }); i >= 0 {
-					owner = corpus.Transforms[i].Owner
+				if i := slices.IndexFunc(corpus.Perturbations, func(tr Perturbation) bool { return tr.Name == v.Name }); i >= 0 {
+					owner = corpus.Perturbations[i].Owner
 				}
 				h.Members = append(h.Members, Member{Standing: StandUnrecorded, Key: mergeKey(StandUnrecorded, owner, in.Archive)})
 			}

@@ -340,22 +340,22 @@ func TestInputsPositionsReadTheView(t *testing.T) {
 
 // TestInputsPositionsView: Positions receives the cell's input view, the
 // one RenderError receives, at every cell of the chain, variant and
-// transform fixtures. It runs each under recordingViews, in an update and
+// perturbation fixtures. It runs each under recordingViews, in an update and
 // then a normal run, and requires the calls of Positions and the cells
 // whose error.txt takes its ranges from Positions to match one to one:
 // each cell has a call whose error, rendered on the view the call
 // received, is the cell's error.txt, and whose view is the cell's input
 // view, as its Observed records them. It doesn't check RenderError's view:
 // TestChainRenderError finds RenderError alone receiving another view past
-// a bytes lift, and at a variant's or a transform's cells no test does
+// a bytes lift, and at a variant's or a perturbation's cells no test does
 // (#77). Among the cells it checks are a base's, a hand-written variant's,
-// a transform's variant's, one past a bytes lift, and a bytes lift's own.
+// a perturbation's variant's, one past a bytes lift, and a bytes lift's own.
 func TestInputsPositionsView(t *testing.T) {
 	t.Parallel()
 	var mu sync.Mutex
 	checked := map[string]bool{}
 	t.Run("fixtures", func(t *testing.T) {
-		for _, fixture := range []string{"chain", "variants", "transforms"} {
+		for _, fixture := range []string{"chain", "variants", "perturbations"} {
 			t.Run(fixture, func(t *testing.T) {
 				t.Parallel()
 				s := newSandbox(t, fixture)
@@ -394,7 +394,7 @@ func TestInputsPositionsView(t *testing.T) {
 			})
 		}
 	})
-	for _, k := range []string{"a base's", "a hand-written variant's", "a transform's variant's", "one past a bytes lift", "a bytes lift's own"} {
+	for _, k := range []string{"a base's", "a hand-written variant's", "a perturbation's variant's", "one past a bytes lift", "a bytes lift's own"} {
 		if !checked[k] {
 			t.Errorf("no cell checked is %s", k)
 		}
@@ -525,8 +525,8 @@ func viewKinds(o hypercase.Observed) []string {
 	switch {
 	case strings.HasPrefix(o.Prefix, "variant/"):
 		kinds = append(kinds, "a hand-written variant's")
-	case strings.HasPrefix(o.Prefix, "transform/"):
-		kinds = append(kinds, "a transform's variant's")
+	case strings.HasPrefix(o.Prefix, "perturbation/"):
+		kinds = append(kinds, "a perturbation's variant's")
 	case len(o.Path) == 0 && !o.Via:
 		kinds = append(kinds, "a base's")
 	}

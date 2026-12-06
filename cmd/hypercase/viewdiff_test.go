@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/sdboyer/hypercase/internal/gittest"
-	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/report"
 	"github.com/sdboyer/hypercase/internal/view"
 )
@@ -100,8 +99,7 @@ func memberAt(m *view.Model, archive, test, variant string) *view.MemberChange {
 // inputs file changed, which is none of its files: changed beside a cell
 // that didn't run, whose change it alone can be, or with a file, or
 // where it maps a file the cell lacks; added and removed with its cell;
-// and not at all where it is the same, or where a revision's registry
-// format predates inputs files.
+// and not at all where it is the same.
 func TestViewInputsChange(t *testing.T) {
 	t.Parallel()
 	const head = "A case.\n-- in/sheet/A1 --\n1\n"
@@ -113,9 +111,8 @@ func TestViewInputsChange(t *testing.T) {
 		return "-- out/calc/outcome --\nskipped no formulas\n-- out/calc/stdout.txt --\n" + stdout + "\n"
 	}
 	for _, tt := range []struct {
-		name    string
-		formats [2]int
-		a, b    string
+		name string
+		a, b string
 		// want is the member's kinds, files and inputs, or "" for none.
 		want string
 	}{
@@ -155,22 +152,11 @@ func TestViewInputsChange(t *testing.T) {
 			b:    head,
 			want: "[disappeared] [stdout.txt removed] removed",
 		},
-		{
-			name:    "across the format that added inputs files",
-			formats: [2]int{7, registry.Format},
-			a:       head + accepted("1"),
-			b:       head + inputs("stdout.txt\n") + accepted("2"),
-			want:    "[bytes changed] [stdout.txt changed] ",
-		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			formats := tt.formats
-			if formats == [2]int{} {
-				formats = [2]int{registry.Format, registry.Format}
-			}
 			g := gittest.New(t)
-			c := revisions(t, g, rangesModule(formats[0], map[string]string{"x": tt.a}), rangesModule(formats[1], map[string]string{"x": tt.b}))
+			c := revisions(t, g, rangesModule(map[string]string{"x": tt.a}), rangesModule(map[string]string{"x": tt.b}))
 			m := model(t, g, "", "-base", c[0], "-rev", c[1])
 			got := ""
 			if mc := memberAt(m, "testdata/sheet/x.txtar", "calc", "sheet/x"); mc != nil {

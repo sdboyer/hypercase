@@ -16,7 +16,7 @@ const twiceWithVariants = `A1 is twice B1.
 -- in/sheet/B1 --
 3
 -- gaps --
-transform/renamed evaluate A2 prints as 6.0. Waits on sheets#9.
+perturbation/renamed evaluate A2 prints as 6.0. Waits on sheets#9.
 -- out/evaluate/values.txt --
 A1 6
 B1 3
@@ -36,18 +36,18 @@ dangling
 sheet/B1
 -- variant/missing/out/resolve/error.txt --
 A1: B1 doesn't exist
--- transform/looped/in/sheet/A1 --
+-- perturbation/looped/in/sheet/A1 --
 =A1
--- transform/looped/out/resolve/error.txt --
+-- perturbation/looped/out/resolve/error.txt --
 A1 -> A1: cycle
--- transform/renamed/in/sheet/A2 --
+-- perturbation/renamed/in/sheet/A2 --
 =B2*2
--- transform/renamed/in/sheet/B2 --
+-- perturbation/renamed/in/sheet/B2 --
 3
--- transform/renamed/delete --
+-- perturbation/renamed/delete --
 sheet/A1
 sheet/B1
--- transform/renamed/out/evaluate/values.txt --
+-- perturbation/renamed/out/evaluate/values.txt --
 A2 6
 B2 3
 `
@@ -67,7 +67,7 @@ func TestVariantsWellFormed(t *testing.T) {
 	for _, v := range a.Variants() {
 		cases = append(cases, v.Case())
 	}
-	if want := []string{"variant/cycle", "variant/missing", "transform/looped", "transform/renamed"}; !slices.Equal(cases, want) {
+	if want := []string{"variant/cycle", "variant/missing", "perturbation/looped", "perturbation/renamed"}; !slices.Equal(cases, want) {
 		t.Errorf("the variants are %q, want %q", cases, want)
 	}
 	vs := a.Variants()
@@ -78,18 +78,18 @@ func TestVariantsWellFormed(t *testing.T) {
 		t.Errorf("the base states %q: a variant's properties are its own", got)
 	}
 	gaps := a.Gaps()
-	if len(gaps) != 1 || gaps[0].Transform != "renamed" || gaps[0].Column != "evaluate" || gaps[0].Text != "A2 prints as 6.0. Waits on sheets#9." {
+	if len(gaps) != 1 || gaps[0].Perturbation != "renamed" || gaps[0].Column != "evaluate" || gaps[0].Text != "A2 prints as 6.0. Waits on sheets#9." {
 		t.Errorf("the base's gaps are %+v", gaps)
 	}
-	if got := gaps[0].Cell(); got != "transform/renamed evaluate" {
+	if got := gaps[0].Cell(); got != "perturbation/renamed evaluate" {
 		t.Errorf("the gap's cell is %q", got)
 	}
 
 	views := map[string]map[string]string{
-		"variant/cycle":     {"sheet/A1": "=B1*2\n", "sheet/B1": "=A1\n"},
-		"variant/missing":   {"sheet/A1": "=B1*2\n"},
-		"transform/looped":  {"sheet/A1": "=A1\n", "sheet/B1": "3\n"},
-		"transform/renamed": {"sheet/A2": "=B2*2\n", "sheet/B2": "3\n"},
+		"variant/cycle":        {"sheet/A1": "=B1*2\n", "sheet/B1": "=A1\n"},
+		"variant/missing":      {"sheet/A1": "=B1*2\n"},
+		"perturbation/looped":  {"sheet/A1": "=A1\n", "sheet/B1": "3\n"},
+		"perturbation/renamed": {"sheet/A2": "=B2*2\n", "sheet/B2": "3\n"},
 	}
 	base := a.Base()
 	for _, v := range vs {
@@ -134,7 +134,7 @@ func TestVariantsWellFormed(t *testing.T) {
 			t.Errorf("%s: VariantSections names %q, and the archive's inputs are %q", v.Case(), names, held)
 		}
 	}
-	if got := base.VariantSections(Transform, "same", map[string][]byte{"sheet/A1": []byte("=B1*2\n"), "sheet/B1": []byte("3\n")}); len(got) != 0 {
+	if got := base.VariantSections(Perturbation, "same", map[string][]byte{"sheet/A1": []byte("=B1*2\n"), "sheet/B1": []byte("3\n")}); len(got) != 0 {
 		t.Errorf("a view equal to the base's gives sections %v", got)
 	}
 }
@@ -157,8 +157,8 @@ func TestSplitCase(t *testing.T) {
 		{"gaps", "", "", "gaps"},
 		{"variant/cycle/in/sheet/B1", Variant, "cycle", "in/sheet/B1"},
 		{"variant/cycle/about", Variant, "cycle", "about"},
-		{"transform/looped/delete", Transform, "looped", "delete"},
-		{"transform/looped", Transform, "looped", ""},
+		{"perturbation/looped/delete", Perturbation, "looped", "delete"},
+		{"perturbation/looped", Perturbation, "looped", ""},
 		{"variant", Variant, "", ""},
 	} {
 		kind, name, rest := SplitCase(tt.section)
@@ -170,24 +170,24 @@ func TestSplitCase(t *testing.T) {
 
 func TestHandWritten(t *testing.T) {
 	for name, want := range map[string]bool{
-		"in/sheet/A1":                   true,
-		"properties":                    true,
-		"gaps":                          true,
-		"out/calc/values.txt":           false,
-		"via/parse/sheet.json":          false,
-		"variant/cycle/about":           true,
-		"variant/cycle/in/sheet/B1":     true,
-		"variant/cycle/delete":          true,
-		"variant/cycle/properties":      true,
-		"variant/cycle/gaps":            true,
-		"variant/cycle/out/calc/x":      false,
-		"variant/cycle/via/parse/x":     false,
-		"transform/looped/in/sheet/A1":  false,
-		"transform/looped/delete":       false,
-		"transform/looped/declined":     false,
-		"transform/looped/out/calc/x":   false,
-		"transform/looped/via/parse/x":  false,
-		"transform/looped/anything/odd": false,
+		"in/sheet/A1":                      true,
+		"properties":                       true,
+		"gaps":                             true,
+		"out/calc/values.txt":              false,
+		"via/parse/sheet.json":             false,
+		"variant/cycle/about":              true,
+		"variant/cycle/in/sheet/B1":        true,
+		"variant/cycle/delete":             true,
+		"variant/cycle/properties":         true,
+		"variant/cycle/gaps":               true,
+		"variant/cycle/out/calc/x":         false,
+		"variant/cycle/via/parse/x":        false,
+		"perturbation/looped/in/sheet/A1":  false,
+		"perturbation/looped/delete":       false,
+		"perturbation/looped/declined":     false,
+		"perturbation/looped/out/calc/x":   false,
+		"perturbation/looped/via/parse/x":  false,
+		"perturbation/looped/anything/odd": false,
 	} {
 		if got := HandWritten(name); got != want {
 			t.Errorf("HandWritten(%q) = %v, want %v", name, got, want)
@@ -205,38 +205,38 @@ func TestVariantProblems(t *testing.T) {
 	}{
 		{"no name", "-- variant/about --\nx\n", []string{"variant/about: a variant's section belongs under its name, as variant/<name>/<section>"}},
 		{"bad name", "-- variant/Cycle/about --\nx\n", []string{`variant/Cycle/about: the variant's name, "Cycle", breaks the naming rule`}},
-		{"transform bad name", "-- transform/x_y/in/sheet/A1 --\n=A1\n", []string{`transform/x_y/in/sheet/A1: the variant's name, "x_y", breaks the naming rule`}},
+		{"perturbation bad name", "-- perturbation/x_y/in/sheet/A1 --\n=A1\n", []string{`perturbation/x_y/in/sheet/A1: the variant's name, "x_y", breaks the naming rule`}},
 		{"unknown section", "-- variant/cycle/notes --\nx\n", []string{"variant/cycle/notes: notes is not one of a hand-written variant's sections: about, in, delete, properties, gaps, via and out"}},
-		{"unknown transform section", "-- transform/looped/about --\nx\n", []string{"transform/looped/about: about is not one of a transform's sections: in, delete, declined, via and out, none of them hand-written"}},
-		// A transform's declined section says why it declines the base,
-		// which the runs compare with what the transform says, and the
+		{"unknown perturbation section", "-- perturbation/looped/about --\nx\n", []string{"perturbation/looped/about: about is not one of a perturbation's sections: in, delete, declined, via and out, none of them hand-written"}},
+		// A perturbation's declined section says why it declines the base,
+		// which the runs compare with what the perturbation says, and the
 		// update of the package that owns it rewrites: what it holds, and
 		// what else the variant holds beside it, are no problem of form.
-		{"transform declined", "-- transform/looped/declined --\nthe first cell already refers to itself\n", nil},
-		{"transform declined, two lines", "-- transform/looped/declined --\na\nb\n", nil},
-		{"transform declined, empty", "-- transform/looped/declined --\n", nil},
-		{"transform declined beside inputs", "-- transform/looped/in/sheet/A1 --\n=A1\n-- transform/looped/declined --\nx\n", nil},
-		{"declined below", "-- transform/looped/declined/x --\nx\n", []string{"transform/looped/declined/x: declined is one section, with nothing below it"}},
-		{"delete below", "-- transform/looped/delete/x --\nx\n", []string{"transform/looped/delete/x: delete is one section, with nothing below it"}},
+		{"perturbation declined", "-- perturbation/looped/declined --\nthe first cell already refers to itself\n", nil},
+		{"perturbation declined, two lines", "-- perturbation/looped/declined --\na\nb\n", nil},
+		{"perturbation declined, empty", "-- perturbation/looped/declined --\n", nil},
+		{"perturbation declined beside inputs", "-- perturbation/looped/in/sheet/A1 --\n=A1\n-- perturbation/looped/declined --\nx\n", nil},
+		{"declined below", "-- perturbation/looped/declined/x --\nx\n", []string{"perturbation/looped/declined/x: declined is one section, with nothing below it"}},
+		{"delete below", "-- perturbation/looped/delete/x --\nx\n", []string{"perturbation/looped/delete/x: delete is one section, with nothing below it"}},
 		{"variant declined", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/declined --\nx\n", []string{"variant/cycle/declined: declined is not one of a hand-written variant's sections"}},
-		{"transform properties", "-- transform/looped/properties --\ncircular\n", []string{"transform/looped/properties: properties is not one of a transform's sections"}},
+		{"perturbation properties", "-- perturbation/looped/properties --\ncircular\n", []string{"perturbation/looped/properties: properties is not one of a perturbation's sections"}},
 		{"about below", "-- variant/cycle/about/x --\nx\n", []string{"variant/cycle/about/x: about is one section, with nothing below it"}},
 		// A product is a variant's whole, in its own section names, and
 		// none of it is checked against the base's.
 		{"via", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/via/parse/sheet/x --\nx\n", nil},
-		{"transform via", "-- transform/looped/via/parse/sheet/x --\nx\n", nil},
+		{"perturbation via", "-- perturbation/looped/via/parse/sheet/x --\nx\n", nil},
 		{"via with no lift", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/via/x --\nx\n", []string{"variant/cycle/via/x: a product belongs under its lift, as variant/cycle/via/<lift>/<tree>/<file>"}},
 		{"bare via", "-- via --\nx\n", []string{"via: a product belongs under its lift, as via/<lift>/<tree>/<file>"}},
 		{"variant's bare via", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/via --\nx\n", []string{"variant/cycle/via: a product belongs under its lift, as variant/cycle/via/<lift>/<tree>/<file>"}},
 		{"via with no tree", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/via/parse/x --\nx\n", []string{"variant/cycle/via/parse/x: a product's file belongs in a tree, as variant/cycle/via/parse/<tree>/<file>"}},
-		{"transform via with no tree", "-- transform/looped/via/parse/x --\nx\n", []string{"transform/looped/via/parse/x: a product's file belongs in a tree, as transform/looped/via/parse/<tree>/<file>"}},
+		{"perturbation via with no tree", "-- perturbation/looped/via/parse/x --\nx\n", []string{"perturbation/looped/via/parse/x: a product's file belongs in a tree, as perturbation/looped/via/parse/<tree>/<file>"}},
 		{"via params", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/via/parse/params/x --\nx\n", []string{"variant/cycle/via/parse/params/x: the tree name params is reserved in every input view, a product's included"}},
 		{"input with no tree", "-- variant/cycle/in/B1 --\n=A1\n", []string{"variant/cycle/in/B1: an input belongs in a tree, as variant/cycle/in/<tree>/<file>"}},
 		{"params", "-- variant/cycle/in/params/x --\n1\n", []string{"variant/cycle/in/params/x: the tree name params is reserved"}},
 		{"output with no column", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/out/x --\n1\n", []string{"variant/cycle/out/x: an output belongs under its column, as variant/cycle/out/<column>/<file>"}},
 		{"bad properties", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/properties --\nCircular\n", []string{`variant/cycle/properties, line 1: "Circular" is not one property's name`}},
 		{"empty properties", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/properties --\n", []string{"variant/cycle/properties: the section is empty"}},
-		{"transform line in a variant's gaps", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/gaps --\ntransform/looped calc x. Waits on sheets#1.\n", []string{"variant/cycle/gaps, line 1: the line starts with transform/looped, and a hand-written variant's gaps mark its own cells"}},
+		{"perturbation line in a variant's gaps", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/gaps --\nperturbation/looped calc x. Waits on sheets#1.\n", []string{"variant/cycle/gaps, line 1: the line starts with perturbation/looped, and a hand-written variant's gaps mark its own cells"}},
 		{"delete a missing path", "-- variant/missing/delete --\nsheet/C1\n", []string{"variant/missing/delete, line 1: the base has no sheet/C1 to remove"}},
 		{"delete a bad path", "-- variant/missing/delete --\n/sheet/B1\n", []string{`variant/missing/delete, line 1: "/sheet/B1" is not a path in the input view`}},
 		{"delete twice", "-- variant/missing/delete --\nsheet/B1\nsheet/B1\n", []string{"variant/missing/delete, line 2: sheet/B1 is listed twice, on lines 1 and 2"}},
@@ -244,21 +244,21 @@ func TestVariantProblems(t *testing.T) {
 		{"overlay and delete", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/delete --\nsheet/B1\n", []string{"variant/cycle/delete, line 1: the variant both lays sheet/B1 over the base and removes it"}},
 		{"equal view", "-- variant/same/about --\nThe same.\n-- variant/same/in/sheet/B1 --\n3\n", []string{"variant/same: the variant's input view equals the base's"}},
 		{"no inputs", "-- variant/bare/about --\nNothing changed.\n", []string{"variant/bare: the variant's input view equals the base's"}},
-		// A transform's in/ and delete are update-written, and how they
+		// A perturbation's in/ and delete are update-written, and how they
 		// differ from the base is its owner's to judge: a base edited by
 		// hand leaves none of these a problem of form.
-		{"transform equal view", "-- transform/same/in/sheet/B1 --\n3\n", nil},
-		{"transform delete a missing path", "-- transform/trim/in/sheet/A1 --\n1\n-- transform/trim/delete --\nsheet/C1\n", nil},
-		{"transform delete twice", "-- transform/trim/delete --\nsheet/B1\nsheet/B1\n", nil},
-		{"transform delete empty", "-- transform/trim/in/sheet/A1 --\n1\n-- transform/trim/delete --\n", nil},
-		{"transform overlay and delete", "-- transform/trim/in/sheet/B1 --\n=A1\n-- transform/trim/delete --\nsheet/B1\n", nil},
-		{"transform file below a base file", "-- transform/deep/in/sheet/B1/x --\n1\n", nil},
+		{"perturbation equal view", "-- perturbation/same/in/sheet/B1 --\n3\n", nil},
+		{"perturbation delete a missing path", "-- perturbation/trim/in/sheet/A1 --\n1\n-- perturbation/trim/delete --\nsheet/C1\n", nil},
+		{"perturbation delete twice", "-- perturbation/trim/delete --\nsheet/B1\nsheet/B1\n", nil},
+		{"perturbation delete empty", "-- perturbation/trim/in/sheet/A1 --\n1\n-- perturbation/trim/delete --\n", nil},
+		{"perturbation overlay and delete", "-- perturbation/trim/in/sheet/B1 --\n=A1\n-- perturbation/trim/delete --\nsheet/B1\n", nil},
+		{"perturbation file below a base file", "-- perturbation/deep/in/sheet/B1/x --\n1\n", nil},
 		{"file below a base file", "-- variant/deep/in/sheet/B1/x --\n1\n", []string{"variant/deep: the variant's input view holds sheet/B1, and sheet/B1/x below it"}},
 		{"base after a variant", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- properties --\ncircular\n", []string{"properties: the base's hand-written section sits after a variant's"}},
 		{"variant split", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/missing/delete --\nsheet/B1\n-- variant/cycle/properties --\ncircular\n", []string{"variant/cycle/properties: the section sits apart from variant/cycle's other hand-written sections"}},
-		// A transform's variant whose inputs an update removed leaves its
+		// A perturbation's variant whose inputs an update removed leaves its
 		// outputs, which are orphans, not a problem of form.
-		{"transform leftovers", "-- transform/looped/out/calc/error.txt --\nx\n", nil},
+		{"perturbation leftovers", "-- perturbation/looped/out/calc/error.txt --\nx\n", nil},
 		// Update-written sections between a case's hand-written ones don't
 		// split it.
 		{"variant around outputs", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/out/calc/x --\n1\n-- variant/cycle/properties --\ncircular\n", nil},
@@ -281,8 +281,8 @@ func TestVariantProblems(t *testing.T) {
 	}
 }
 
-func TestBaseGapsWithTransforms(t *testing.T) {
-	gaps, ps := ParseGaps([]byte("calc x. Waits on sheets#1.\ntransform/looped calc y. Waits on sheets#2.\ntransform/renamed calc z.\n"))
+func TestBaseGapsWithPerturbations(t *testing.T) {
+	gaps, ps := ParseGaps([]byte("calc x. Waits on sheets#1.\nperturbation/looped calc y. Waits on sheets#2.\nperturbation/renamed calc z.\n"))
 	if len(ps) > 0 {
 		t.Fatal(ps)
 	}
@@ -290,24 +290,24 @@ func TestBaseGapsWithTransforms(t *testing.T) {
 	for _, g := range gaps {
 		cells = append(cells, g.Cell()+": "+g.Text)
 	}
-	if want := []string{"calc: x. Waits on sheets#1.", "transform/looped calc: y. Waits on sheets#2.", "transform/renamed calc: z."}; !slices.Equal(cells, want) {
+	if want := []string{"calc: x. Waits on sheets#1.", "perturbation/looped calc: y. Waits on sheets#2.", "perturbation/renamed calc: z."}; !slices.Equal(cells, want) {
 		t.Errorf("the cells are %q, want %q", cells, want)
 	}
 	for _, tt := range []struct{ data, want string }{
-		{"transform/looped calc x.\ntransform/looped calc y.\n", "gaps, line 2: lines 1 and 2 both mark the cell of transform/looped calc"},
-		{"transform/Looped calc x.\n", `gaps, line 1: the line starts with "transform/Looped", which is not transform/<name> for a transform's name`},
-		{"transform/looped Calc x.\n", `gaps, line 1: the line names transform/looped, then "Calc", which is not a column's name`},
-		{"transform/looped calc\n", "gaps, line 1: the line names transform/looped calc and has no text"},
-		{"transform/looped\n", `gaps, line 1: the line names transform/looped, then "", which is not a column's name`},
+		{"perturbation/looped calc x.\nperturbation/looped calc y.\n", "gaps, line 2: lines 1 and 2 both mark the cell of perturbation/looped calc"},
+		{"perturbation/Looped calc x.\n", `gaps, line 1: the line starts with "perturbation/Looped", which is not perturbation/<name> for a perturbation's name`},
+		{"perturbation/looped Calc x.\n", `gaps, line 1: the line names perturbation/looped, then "Calc", which is not a column's name`},
+		{"perturbation/looped calc\n", "gaps, line 1: the line names perturbation/looped calc and has no text"},
+		{"perturbation/looped\n", `gaps, line 1: the line names perturbation/looped, then "", which is not a column's name`},
 	} {
 		_, ps := ParseGaps([]byte(tt.data))
 		if len(ps) != 1 || ps[0].String() != tt.want && !strings.HasPrefix(ps[0].String(), tt.want) {
 			t.Errorf("ParseGaps(%q) = %v, want %q", tt.data, ps, tt.want)
 		}
 	}
-	// The base's cells and a transform's are distinct.
-	if _, ps := ParseGaps([]byte("calc x.\ntransform/looped calc x.\n")); len(ps) > 0 {
-		t.Errorf("a base line and a transform line for one column: %v", ps)
+	// The base's cells and a perturbation's are distinct.
+	if _, ps := ParseGaps([]byte("calc x.\nperturbation/looped calc x.\n")); len(ps) > 0 {
+		t.Errorf("a base line and a perturbation line for one column: %v", ps)
 	}
 }
 
@@ -316,7 +316,7 @@ func TestVariantDescriptions(t *testing.T) {
 		"-- variant/a/in/sheet/A1 --\n2\n" +
 		"-- variant/b/about --\n\n-- variant/b/in/sheet/A1 --\n3\n" +
 		"-- variant/c/about --\nnote: a key and a value.\n-- variant/c/in/sheet/A1 --\n4\n" +
-		"-- transform/t/in/sheet/A1 --\n5\n"))
+		"-- perturbation/t/in/sheet/A1 --\n5\n"))
 	if ps := a.Check(); len(ps) > 0 {
 		t.Fatal(ps)
 	}
@@ -367,7 +367,7 @@ func TestPlaceVariants(t *testing.T) {
 
 // TestCheckDeclined: each reason CheckDeclined accepts, whatever byte it
 // holds, is written as one line that reads back as itself in a
-// transform's declined section. It refuses an empty reason, one with a
+// perturbation's declined section. It refuses an empty reason, one with a
 // space at either end or a line break in it, and one that reads as a
 // section marker.
 func TestCheckDeclined(t *testing.T) {
@@ -376,7 +376,7 @@ func TestCheckDeclined(t *testing.T) {
 		if CheckDeclined(reason) != nil {
 			continue
 		}
-		name := "transform/looped/" + Declined
+		name := "perturbation/looped/" + Declined
 		data := (&Archive{Comment: []byte("A case.\n"), Sections: []Section{{Name: name, Data: []byte(reason + "\n")}}}).Format()
 		if got, ok := Parse(data).Section(name); !ok || string(got) != reason+"\n" {
 			t.Errorf("CheckDeclined accepts %q, which reads back as %q", reason, got)

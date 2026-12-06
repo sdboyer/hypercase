@@ -78,10 +78,10 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 	propEntries := map[string]map[string][]string{} // property → description → packages
 	propOrder := map[string][]string{}              // property → descriptions, in the order of the packages
 	liftEntries := map[string][]liftEntry{}         // lift → the entries of the registries with tests that own or use it, in the order of the packages
-	transforms := map[string]map[string]bool{}      // directory → the transforms its corpus types list
-	needOwner := map[string]map[string]bool{}       // directory → the transforms its corpus types list in packages with tests
-	trPkgs := map[trKey][]string{}                  // transform → the packages that own it
-	untestedTrs := map[trKey][]string{}             // transform → the packages with no _test.go file whose registries own it
+	perturbations := map[string]map[string]bool{}   // directory → the perturbations its corpus types list
+	needOwner := map[string]map[string]bool{}       // directory → the perturbations its corpus types list in packages with tests
+	trPkgs := map[trKey][]string{}                  // perturbation → the packages that own it
+	untestedTrs := map[trKey][]string{}             // perturbation → the packages with no _test.go file whose registries own it
 	var rootPkgs []string
 	claim := func(name string, corpora []string) {
 		for _, corpus := range corpora {
@@ -106,11 +106,11 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 	for _, g := range regs {
 		// A registry in a package with no _test.go file records what no
 		// test runs, so its package owns and uses nothing: no column, lift
-		// or transform. Nor does a transform it lists need an owner, nor
+		// or perturbation. Nor does a perturbation it lists need an owner, nor
 		// is its entry of a lift compared with the others', which are
 		// compared for what each package's runs do with the lift. Its
 		// sections stay claimed, since the registry's own error reports
-		// them, and the lifts and transforms it owns are kept apart, so a
+		// them, and the lifts and perturbations it owns are kept apart, so a
 		// message that finds no owner names it. What still counts where
 		// registries are compared is its root-package check, its corpus
 		// types and its properties, the stricter choice: a second
@@ -158,14 +158,14 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 			}
 		}
 		for _, ct := range g.reg.Types {
-			if transforms[ct.Dir] == nil {
-				transforms[ct.Dir] = map[string]bool{}
+			if perturbations[ct.Dir] == nil {
+				perturbations[ct.Dir] = map[string]bool{}
 			}
 			if g.tested && needOwner[ct.Dir] == nil {
 				needOwner[ct.Dir] = map[string]bool{}
 			}
-			for _, tr := range ct.Transforms {
-				transforms[ct.Dir][tr.Name] = true
+			for _, tr := range ct.Perturbations {
+				perturbations[ct.Dir][tr.Name] = true
 				if g.tested {
 					needOwner[ct.Dir][tr.Name] = true
 				}
@@ -255,13 +255,13 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 				var untested string
 				fix := "Give it to hypercase.Own in one package that registers its corpus type."
 				if u := untestedTrs[trKey{dir, name}]; len(u) > 0 {
-					why, restore := untestedOwners("transform", u)
+					why, restore := untestedOwners("perturbation", u)
 					untested = " " + why
-					fix = restore + " give the transform to hypercase.Own in another package that registers its corpus type."
+					fix = restore + " give the perturbation to hypercase.Own in another package that registers its corpus type."
 				}
-				t.Errorf("the transform %s, of testdata/%s/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.%s\n%s", name, dir, untested, fix)
+				t.Errorf("the perturbation %s, of testdata/%s/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.%s\n%s", name, dir, untested, fix)
 			case len(pkgs) > 1:
-				t.Errorf("the transform %s, of testdata/%s/, is owned by %s. One package owns each transform.\nOwn it in one of them.", name, dir, andList(pkgs))
+				t.Errorf("the perturbation %s, of testdata/%s/, is owned by %s. One package owns each perturbation.\nOwn it in one of them.", name, dir, andList(pkgs))
 			}
 		}
 	}
@@ -378,7 +378,7 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 	for _, corpus := range slices.Sorted(maps.Keys(archives)) {
 		cols := claimed[corpus]
 		for _, file := range archives[corpus] {
-			r.checkArchive(t, filepath.Join(td, corpus, file), corpus, cols, products[corpus], bytesLifts[corpus], disputed, transforms[corpus], props)
+			r.checkArchive(t, filepath.Join(td, corpus, file), corpus, cols, products[corpus], bytesLifts[corpus], disputed, perturbations[corpus], props)
 		}
 	}
 }
@@ -454,7 +454,7 @@ func pkgsAs(pkgs []string, kind string) string {
 // lowerFirst lowers a sentence's first letter, so another can lead it.
 func lowerFirst(s string) string { return strings.ToLower(s[:1]) + s[1:] }
 
-// trKey names a transform by its corpus directory and its name.
+// trKey names a perturbation by its corpus directory and its name.
 type trKey struct{ dir, name string }
 
 // A liftEntry is one registry's entry of a lift, and the registry's
@@ -573,7 +573,7 @@ func outputsEntry(outs []registry.Output) string {
 }
 
 // untestedOwners words what the root-package check knows of a lift or
-// transform that no package owns, and that the registries of pkgs, which
+// perturbation that no package owns, and that the registries of pkgs, which
 // hold no _test.go file, record their packages own: why no test runs it,
 // and the first half of the fix, which the caller ends.
 func untestedOwners(what string, pkgs []string) (why, restore string) {
@@ -590,12 +590,12 @@ func untestedOwners(what string, pkgs []string) (why, restore string) {
 const rawEntry = "the raw input view, fs.FS, which a suite's Corpus names"
 
 // typeEntry is how the root-package check names a corpus type: its Go type
-// and description, and its transforms, which every package that registers
+// and description, and its perturbations, which every package that registers
 // the type lists alike.
 func typeEntry(ct registry.Type) string {
 	e := fmt.Sprintf("%s: %q", ct.GoType, ct.Description)
-	for _, tr := range ct.Transforms {
-		e += fmt.Sprintf("; the transform %s: %q, gives [%s], keeps [%s]", tr.Name, tr.Description, strings.Join(tr.Gives, " "), strings.Join(tr.Keeps, " "))
+	for _, tr := range ct.Perturbations {
+		e += fmt.Sprintf("; the perturbation %s: %q, gives [%s], keeps [%s]", tr.Name, tr.Description, strings.Join(tr.Gives, " "), strings.Join(tr.Keeps, " "))
 		if tr.Probe {
 			e += ", with a probe"
 		}
@@ -608,9 +608,9 @@ func typeEntry(ct registry.Type) string {
 // registry owns, in a package with tests or not, bytesLifts what the
 // registries say of the columns over it as strip reads them (see
 // [registry.BytesLifts]), disputed the lifts whose entries in the
-// registries differ on whether they are bytes lifts, and transforms its
+// registries differ on whether they are bytes lifts, and perturbations its
 // corpus type's.
-func (r *runner) checkArchive(t *testing.T, p, corpus string, cols, products, bytesLifts, disputed, transforms map[string]bool, props func(string) bool) {
+func (r *runner) checkArchive(t *testing.T, p, corpus string, cols, products, bytesLifts, disputed, perturbations map[string]bool, props func(string) bool) {
 	t.Helper()
 	rel := r.rel(p)
 	// An archive hypercase strip refuses by its path runs no cell, and
@@ -648,8 +648,8 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, cols, products, by
 	marked := func(section string, gaps []archive.Gap) {
 		for _, g := range gaps {
 			switch {
-			case g.Transform != "" && !transforms[g.Transform]:
-				t.Errorf("%s: %s, line %d, names transform/%s, and no corpus type of testdata/%s/ lists a transform of that name.\nList the transform, or remove the line.", rel, section, g.Line, g.Transform, corpus)
+			case g.Perturbation != "" && !perturbations[g.Perturbation]:
+				t.Errorf("%s: %s, line %d, names perturbation/%s, and no corpus type of testdata/%s/ lists a perturbation of that name.\nList the perturbation, or remove the line.", rel, section, g.Line, g.Perturbation, corpus)
 			case !cols[g.Column]:
 				t.Errorf("%s: %s, line %d, names %s, and no registry has a column of that name over the corpus %s.\nRegister the column, or remove the line.", rel, section, g.Line, g.Column, corpus)
 			}
@@ -663,8 +663,8 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, cols, products, by
 	}
 
 	// Sections no registry claims: a column's outputs and a bytes lift's
-	// product, in any case, and a transform's variant, whole, when no
-	// corpus type lists the transform. A claim's why says why no registry
+	// product, in any case, and a perturbation's variant, whole, when no
+	// corpus type lists the perturbation. A claim's why says why no registry
 	// claims them, and its strip is the flag that limits hypercase strip
 	// to them, or "" where strip would refuse the flag; whose names them.
 	// A claim of a bytes lift's product names the lift.
@@ -693,10 +693,10 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, cols, products, by
 	}
 	for _, s := range a.Sections {
 		kind, name, rest := archive.SplitCase(s.Name)
-		if kind == archive.Transform && !transforms[name] {
-			// archive.Check refuses a transform's name that breaks the
-			// naming rule, so strip takes this one as -transform.
-			c := claim{archive.Transform + "/" + name, fmt.Sprintf("no corpus type of testdata/%s/ lists a transform named %s.\nIf a transform should make the variant, list it in its corpus type's Transforms", corpus, name), "-transform " + name, "the sections under transform/" + name + "/", ""}
+		if kind == archive.Perturbation && !perturbations[name] {
+			// archive.Check refuses a perturbation's name that breaks the
+			// naming rule, so strip takes this one as -perturbation.
+			c := claim{archive.Perturbation + "/" + name, fmt.Sprintf("no corpus type of testdata/%s/ lists a perturbation named %s.\nIf a perturbation should make the variant, list it in its corpus type's Perturbations", corpus, name), "-perturbation " + name, "the sections under perturbation/" + name + "/", ""}
 			unclaimed[c] = append(unclaimed[c], s.Name)
 			keep(c, s.Name)
 			continue

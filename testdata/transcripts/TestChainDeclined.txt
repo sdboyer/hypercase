@@ -1,9 +1,9 @@
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    export/empty/transform/louder: louder declines the base: the export makes no output of evaluate
+    export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/looped: lifting stopped at resolve, on evaluate's path, where the lift failed on the case, and testdata/export/looped.txtar, out/resolve/error.txt, records its error.
-    export/looped/transform/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
-    export/names/transform/louder: louder declines the base: the export makes no output of evaluate
+    export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
+    export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift failed on the case, and testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records its error.
     export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift failed on the case, and testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records its error.
     export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift failed on the case, and testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records its error.
@@ -50,21 +50,21 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
             --- PASS: TestCorpus/export/empty/list
             --- PASS: TestCorpus/export/empty/parse
             --- PASS: TestCorpus/export/empty/resolve
-            --- SKIP: TestCorpus/export/empty/transform/louder
+            --- SKIP: TestCorpus/export/empty/perturbation/louder
         --- PASS: TestCorpus/export/looped
             --- SKIP: TestCorpus/export/looped/evaluate
             --- PASS: TestCorpus/export/looped/import
             --- PASS: TestCorpus/export/looped/list
             --- PASS: TestCorpus/export/looped/parse
             --- PASS: TestCorpus/export/looped/resolve
-            --- SKIP: TestCorpus/export/looped/transform/louder
+            --- SKIP: TestCorpus/export/looped/perturbation/louder
         --- PASS: TestCorpus/export/names
             --- PASS: TestCorpus/export/names/evaluate
             --- PASS: TestCorpus/export/names/import
             --- PASS: TestCorpus/export/names/list
             --- PASS: TestCorpus/export/names/parse
             --- PASS: TestCorpus/export/names/resolve
-            --- SKIP: TestCorpus/export/names/transform/louder
+            --- SKIP: TestCorpus/export/names/perturbation/louder
         --- PASS: TestCorpus/export/prices
             --- PASS: TestCorpus/export/prices/evaluate
             --- PASS: TestCorpus/export/prices/import
@@ -83,12 +83,12 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
                 --- PASS: TestCorpus/export/prices/variant/doubled/list
                 --- PASS: TestCorpus/export/prices/variant/doubled/parse
                 --- PASS: TestCorpus/export/prices/variant/doubled/resolve
-            --- PASS: TestCorpus/export/prices/transform/louder
-                --- PASS: TestCorpus/export/prices/transform/louder/evaluate
-                --- PASS: TestCorpus/export/prices/transform/louder/import
-                --- PASS: TestCorpus/export/prices/transform/louder/list
-                --- PASS: TestCorpus/export/prices/transform/louder/parse
-                --- PASS: TestCorpus/export/prices/transform/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/list
+                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/evaluate
@@ -98,10 +98,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
 PASS
 $ edit testdata/export/prices.txtar  # the base makes no output of evaluate, so louder declines it
 $ go test  # chain
-    export/empty/transform/louder: louder declines the base: the export makes no output of evaluate
+    export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/looped: lifting stopped at resolve, on evaluate's path, where the lift failed on the case, and testdata/export/looped.txtar, out/resolve/error.txt, records its error.
-    export/looped/transform/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
-    export/names/transform/louder: louder declines the base: the export makes no output of evaluate
+    export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
+    export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         import: Imports the export as a script, as its import/ tree says.
         out/import/inputs differs (-golden +got):
@@ -117,41 +117,41 @@ $ go test  # chain
     export/prices/variant/unclosed: lifting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/outcome, records the lift's outcome as "rejected".
     export/prices/variant/unclosed: lifting stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/outcome, records the lift's outcome as "rejected".
     export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/outcome, records the lift's outcome as "rejected".
-    export/prices/transform/louder: Uppercases every file under import/out/evaluate/out/.
-        transform/louder/in/import/out/evaluate/out/values.txt is written, and louder declines the base: the export makes no output of evaluate
+    export/prices/perturbation/louder: Uppercases every file under import/out/evaluate/out/.
+        perturbation/louder/in/import/out/evaluate/out/values.txt is written, and louder declines the base: the export makes no output of evaluate
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to remove them.
-        transform/louder/declined has no golden, and louder declines the base: the export makes no output of evaluate
+        perturbation/louder/declined has no golden, and louder declines the base: the export makes no output of evaluate
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        transform/louder/out/evaluate/inputs is recorded, and louder declines the base: the export makes no output of evaluate
-        If the transform should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        transform/louder/out/evaluate/outcome is recorded, and louder declines the base: the export makes no output of evaluate
-        If the transform should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        transform/louder/out/evaluate/values.txt is recorded, and louder declines the base: the export makes no output of evaluate
-        If the transform should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        transform/louder/out/import/inputs is recorded, and louder declines the base: the export makes no output of evaluate
-        If the transform should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        transform/louder/out/import/outcome is recorded, and louder declines the base: the export makes no output of evaluate
-        If the transform should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        transform/louder/via/import/evaluate/out/values.txt is recorded, and louder declines the base: the export makes no output of evaluate
+        perturbation/louder/out/evaluate/inputs is recorded, and louder declines the base: the export makes no output of evaluate
+        If the perturbation should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/louder/out/evaluate/outcome is recorded, and louder declines the base: the export makes no output of evaluate
+        If the perturbation should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/louder/out/evaluate/values.txt is recorded, and louder declines the base: the export makes no output of evaluate
+        If the perturbation should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/louder/out/import/inputs is recorded, and louder declines the base: the export makes no output of evaluate
+        If the perturbation should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/louder/out/import/outcome is recorded, and louder declines the base: the export makes no output of evaluate
+        If the perturbation should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/louder/via/import/evaluate/out/values.txt is recorded, and louder declines the base: the export makes no output of evaluate
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which removes it, and read the diff before committing.
-        transform/louder/via/import/quote/A1 is recorded, and louder declines the base: the export makes no output of evaluate
+        perturbation/louder/via/import/quote/A1 is recorded, and louder declines the base: the export makes no output of evaluate
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which removes it, and read the diff before committing.
-        transform/louder/via/import/quote/B1 is recorded, and louder declines the base: the export makes no output of evaluate
+        perturbation/louder/via/import/quote/B1 is recorded, and louder declines the base: the export makes no output of evaluate
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which removes it, and read the diff before committing.
-        transform/louder/out/list/files.txt is recorded, and louder declines the base: the export makes no output of evaluate
-        If the transform should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        transform/louder/out/list/inputs is recorded, and louder declines the base: the export makes no output of evaluate
-        If the transform should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        transform/louder/out/list/outcome is recorded, and louder declines the base: the export makes no output of evaluate
-        If the transform should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        transform/louder/out/parse/inputs is recorded, and louder declines the base: the export makes no output of evaluate
-        If the transform should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        transform/louder/out/parse/outcome is recorded, and louder declines the base: the export makes no output of evaluate
-        If the transform should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        transform/louder/out/resolve/inputs is recorded, and louder declines the base: the export makes no output of evaluate
-        If the transform should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        transform/louder/out/resolve/outcome is recorded, and louder declines the base: the export makes no output of evaluate
-        If the transform should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/louder/out/list/files.txt is recorded, and louder declines the base: the export makes no output of evaluate
+        If the perturbation should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/louder/out/list/inputs is recorded, and louder declines the base: the export makes no output of evaluate
+        If the perturbation should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/louder/out/list/outcome is recorded, and louder declines the base: the export makes no output of evaluate
+        If the perturbation should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/louder/out/parse/inputs is recorded, and louder declines the base: the export makes no output of evaluate
+        If the perturbation should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/louder/out/parse/outcome is recorded, and louder declines the base: the export makes no output of evaluate
+        If the perturbation should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/louder/out/resolve/inputs is recorded, and louder declines the base: the export makes no output of evaluate
+        If the perturbation should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/louder/out/resolve/outcome is recorded, and louder declines the base: the export makes no output of evaluate
+        If the perturbation should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     what ran, in order:
         parse ran on empty
         resolve ran on empty
@@ -189,21 +189,21 @@ $ go test  # chain
             --- PASS: TestCorpus/export/empty/list
             --- PASS: TestCorpus/export/empty/parse
             --- PASS: TestCorpus/export/empty/resolve
-            --- SKIP: TestCorpus/export/empty/transform/louder
+            --- SKIP: TestCorpus/export/empty/perturbation/louder
         --- PASS: TestCorpus/export/looped
             --- SKIP: TestCorpus/export/looped/evaluate
             --- PASS: TestCorpus/export/looped/import
             --- PASS: TestCorpus/export/looped/list
             --- PASS: TestCorpus/export/looped/parse
             --- PASS: TestCorpus/export/looped/resolve
-            --- SKIP: TestCorpus/export/looped/transform/louder
+            --- SKIP: TestCorpus/export/looped/perturbation/louder
         --- PASS: TestCorpus/export/names
             --- PASS: TestCorpus/export/names/evaluate
             --- PASS: TestCorpus/export/names/import
             --- PASS: TestCorpus/export/names/list
             --- PASS: TestCorpus/export/names/parse
             --- PASS: TestCorpus/export/names/resolve
-            --- SKIP: TestCorpus/export/names/transform/louder
+            --- SKIP: TestCorpus/export/names/perturbation/louder
         --- FAIL: TestCorpus/export/prices
             --- PASS: TestCorpus/export/prices/evaluate
             --- FAIL: TestCorpus/export/prices/import
@@ -222,7 +222,7 @@ $ go test  # chain
                 --- PASS: TestCorpus/export/prices/variant/doubled/list
                 --- PASS: TestCorpus/export/prices/variant/doubled/parse
                 --- PASS: TestCorpus/export/prices/variant/doubled/resolve
-            --- FAIL: TestCorpus/export/prices/transform/louder
+            --- FAIL: TestCorpus/export/prices/perturbation/louder
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/evaluate
@@ -233,10 +233,10 @@ FAIL
 [exit 1]
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    export/empty/transform/louder: louder declines the base: the export makes no output of evaluate
+    export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/looped: lifting stopped at resolve, on evaluate's path, where the lift failed on the case, and testdata/export/looped.txtar, out/resolve/error.txt, records its error.
-    export/looped/transform/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
-    export/names/transform/louder: louder declines the base: the export makes no output of evaluate
+    export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
+    export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
         out/evaluate/values.txt is an output the run no longer produces.
@@ -245,31 +245,31 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift failed on the case, and testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records its error.
     export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift failed on the case, and testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records its error.
     export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift failed on the case, and testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records its error.
-    export/prices/transform/louder: Uppercases every file under import/out/evaluate/out/.
-        transform/louder/out/evaluate/inputs is recorded, and louder declines the base: the export makes no output of evaluate
-        If the transform should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        transform/louder/out/evaluate/outcome is recorded, and louder declines the base: the export makes no output of evaluate
-        If the transform should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        transform/louder/out/evaluate/values.txt is recorded, and louder declines the base: the export makes no output of evaluate
-        If the transform should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        transform/louder/out/import/inputs is recorded, and louder declines the base: the export makes no output of evaluate
-        If the transform should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        transform/louder/out/import/outcome is recorded, and louder declines the base: the export makes no output of evaluate
-        If the transform should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        transform/louder/out/list/files.txt is recorded, and louder declines the base: the export makes no output of evaluate
-        If the transform should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        transform/louder/out/list/inputs is recorded, and louder declines the base: the export makes no output of evaluate
-        If the transform should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        transform/louder/out/list/outcome is recorded, and louder declines the base: the export makes no output of evaluate
-        If the transform should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        transform/louder/out/parse/inputs is recorded, and louder declines the base: the export makes no output of evaluate
-        If the transform should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        transform/louder/out/parse/outcome is recorded, and louder declines the base: the export makes no output of evaluate
-        If the transform should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        transform/louder/out/resolve/inputs is recorded, and louder declines the base: the export makes no output of evaluate
-        If the transform should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        transform/louder/out/resolve/outcome is recorded, and louder declines the base: the export makes no output of evaluate
-        If the transform should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    export/prices/perturbation/louder: Uppercases every file under import/out/evaluate/out/.
+        perturbation/louder/out/evaluate/inputs is recorded, and louder declines the base: the export makes no output of evaluate
+        If the perturbation should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/louder/out/evaluate/outcome is recorded, and louder declines the base: the export makes no output of evaluate
+        If the perturbation should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/louder/out/evaluate/values.txt is recorded, and louder declines the base: the export makes no output of evaluate
+        If the perturbation should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/louder/out/import/inputs is recorded, and louder declines the base: the export makes no output of evaluate
+        If the perturbation should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/louder/out/import/outcome is recorded, and louder declines the base: the export makes no output of evaluate
+        If the perturbation should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/louder/out/list/files.txt is recorded, and louder declines the base: the export makes no output of evaluate
+        If the perturbation should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/louder/out/list/inputs is recorded, and louder declines the base: the export makes no output of evaluate
+        If the perturbation should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/louder/out/list/outcome is recorded, and louder declines the base: the export makes no output of evaluate
+        If the perturbation should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/louder/out/parse/inputs is recorded, and louder declines the base: the export makes no output of evaluate
+        If the perturbation should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/louder/out/parse/outcome is recorded, and louder declines the base: the export makes no output of evaluate
+        If the perturbation should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/louder/out/resolve/inputs is recorded, and louder declines the base: the export makes no output of evaluate
+        If the perturbation should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/louder/out/resolve/outcome is recorded, and louder declines the base: the export makes no output of evaluate
+        If the perturbation should make the variant, fix it. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     what ran, in order:
         import ran
         parse ran on empty
@@ -307,21 +307,21 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
             --- PASS: TestCorpus/export/empty/list
             --- PASS: TestCorpus/export/empty/parse
             --- PASS: TestCorpus/export/empty/resolve
-            --- SKIP: TestCorpus/export/empty/transform/louder
+            --- SKIP: TestCorpus/export/empty/perturbation/louder
         --- PASS: TestCorpus/export/looped
             --- SKIP: TestCorpus/export/looped/evaluate
             --- PASS: TestCorpus/export/looped/import
             --- PASS: TestCorpus/export/looped/list
             --- PASS: TestCorpus/export/looped/parse
             --- PASS: TestCorpus/export/looped/resolve
-            --- SKIP: TestCorpus/export/looped/transform/louder
+            --- SKIP: TestCorpus/export/looped/perturbation/louder
         --- PASS: TestCorpus/export/names
             --- PASS: TestCorpus/export/names/evaluate
             --- PASS: TestCorpus/export/names/import
             --- PASS: TestCorpus/export/names/list
             --- PASS: TestCorpus/export/names/parse
             --- PASS: TestCorpus/export/names/resolve
-            --- SKIP: TestCorpus/export/names/transform/louder
+            --- SKIP: TestCorpus/export/names/perturbation/louder
         --- FAIL: TestCorpus/export/prices
             --- FAIL: TestCorpus/export/prices/evaluate
             --- PASS: TestCorpus/export/prices/import
@@ -340,7 +340,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
                 --- PASS: TestCorpus/export/prices/variant/doubled/list
                 --- PASS: TestCorpus/export/prices/variant/doubled/parse
                 --- PASS: TestCorpus/export/prices/variant/doubled/resolve
-            --- FAIL: TestCorpus/export/prices/transform/louder
+            --- FAIL: TestCorpus/export/prices/perturbation/louder
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/evaluate

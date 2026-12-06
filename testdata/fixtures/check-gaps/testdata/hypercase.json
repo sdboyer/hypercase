@@ -1,5 +1,5 @@
 {
-  "format": 10,
+  "format": 11,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -25,7 +25,7 @@
       "dir": "script",
       "description": "Trees of instructions, under in/<tree>/, that the fixtures' columns follow.",
       "goType": "github.com/sdboyer/hypercase_test.Script",
-      "transforms": [
+      "perturbations": [
         {
           "name": "looped",
           "description": "Adds do/error and resolve/error, so echo and resolve err as on a cycle.",

@@ -47,11 +47,11 @@ func Part(section string, bytesLifts map[string]bool) bool {
 
 // A Mark is the gaps line that marks a cell.
 type Mark struct {
-	// Case is "" for the base, or variant/<name> or transform/<name> for
+	// Case is "" for the base, or variant/<name> or perturbation/<name> for
 	// one of its variants.
 	Case string
 	// Gaps is the section that holds the line: gaps, for the base's cells
-	// and a transform's variant's, or variant/<name>/gaps, for a
+	// and a perturbation's variant's, or variant/<name>/gaps, for a
 	// hand-written variant's. Line is the line's number in it.
 	Gaps string
 	Line int
@@ -59,15 +59,15 @@ type Mark struct {
 
 // Marks returns the cells the archive's gaps lines mark, with the line
 // that marks each: the base's gaps mark the base's cells and, by lines
-// that name a transform, its variant's; a hand-written variant's gaps
+// that name a perturbation, its variant's; a hand-written variant's gaps
 // mark its own.
 func Marks(a *archive.Archive) map[Cell]Mark {
 	m := map[Cell]Mark{}
 	for _, g := range a.Gaps() {
 		c, cs := Cell{Column: g.Column}, ""
-		if g.Transform != "" {
-			c.Kind, c.Name = archive.Transform, g.Transform
-			cs = archive.Transform + "/" + g.Transform
+		if g.Perturbation != "" {
+			c.Kind, c.Name = archive.Perturbation, g.Perturbation
+			cs = archive.Perturbation + "/" + g.Perturbation
 		}
 		m[c] = Mark{Case: cs, Gaps: archive.Gaps, Line: g.Line}
 	}

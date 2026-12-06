@@ -27,7 +27,7 @@ error.txt
 rejected
 -- out/resolve/outcome --
 stopped parse
--- transform/looped/declined --
+-- perturbation/looped/declined --
 the base states malformed, which looped neither gives nor keeps
--- transform/renamed/declined --
+-- perturbation/renamed/declined --
 the base states malformed, which renamed neither gives nor keeps

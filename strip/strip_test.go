@@ -14,7 +14,7 @@ import (
 
 // tricky is an archive built to trick a strip that reads names loosely: a
 // tree named out, a path through a directory named via, hand-written
-// variants named out, transform and via, and a transform named in, beside
+// variants named out, perturbation and via, and a perturbation named in, beside
 // ordinary update-written sections at every level.
 const tricky = `A1 is twice B1, with names that read like an update's.
 -- in/out/A1 --
@@ -33,11 +33,11 @@ A variant named out, whose A1 is three times B1.
 =B1*3
 -- variant/out/out/evaluate/outcome --
 accepted
--- variant/transform/about --
-A variant named transform, with no A1.
--- variant/transform/delete --
+-- variant/perturbation/about --
+A variant named perturbation, with no A1.
+-- variant/perturbation/delete --
 out/A1
--- variant/transform/out/evaluate/outcome --
+-- variant/perturbation/out/evaluate/outcome --
 accepted
 -- variant/via/about --
 A variant named via, whose B1 is four.
@@ -49,13 +49,13 @@ circular
 4
 -- variant/via/out/import/outcome --
 accepted
--- transform/in/in/sheet/A1 --
+-- perturbation/in/in/sheet/A1 --
 =A1
--- transform/in/delete --
+-- perturbation/in/delete --
 out/A1
--- transform/in/via/import/sheet/A1 --
+-- perturbation/in/via/import/sheet/A1 --
 =A1
--- transform/in/out/evaluate/outcome --
+-- perturbation/in/out/evaluate/outcome --
 stopped resolve
 `
 
@@ -65,13 +65,13 @@ var trickyUpdateWritten = []string{
 	"out/evaluate/outcome",
 	"out/evaluate/values.txt",
 	"variant/out/out/evaluate/outcome",
-	"variant/transform/out/evaluate/outcome",
+	"variant/perturbation/out/evaluate/outcome",
 	"variant/via/via/import/sheet/A1",
 	"variant/via/out/import/outcome",
-	"transform/in/in/sheet/A1",
-	"transform/in/delete",
-	"transform/in/via/import/sheet/A1",
-	"transform/in/out/evaluate/outcome",
+	"perturbation/in/in/sheet/A1",
+	"perturbation/in/delete",
+	"perturbation/in/via/import/sheet/A1",
+	"perturbation/in/out/evaluate/outcome",
 }
 
 // stripped reports how after differs from before less exactly the named
@@ -154,11 +154,11 @@ func TestRecognition(t *testing.T) {
 	}
 
 	// The same comparison fails a strip that matches out/, via/ and
-	// transform/ anywhere in a name.
+	// perturbation/ anywhere in a name.
 	var loose []string
 	for _, s := range before.Sections {
 		n := "/" + s.Name
-		if strings.Contains(n, "/out/") || strings.Contains(n, "/via/") || strings.Contains(n, "/transform/") {
+		if strings.Contains(n, "/out/") || strings.Contains(n, "/via/") || strings.Contains(n, "/perturbation/") {
 			loose = append(loose, s.Name)
 		}
 	}
@@ -167,8 +167,8 @@ func TestRecognition(t *testing.T) {
 	}
 }
 
-// TestDeclined: a transform's declined section is update-written, so
-// strip removes it with no selection and with its transform's, and leaves
+// TestDeclined: a perturbation's declined section is update-written, so
+// strip removes it with no selection and with its perturbation's, and leaves
 // it for a column's.
 func TestDeclined(t *testing.T) {
 	t.Parallel()
@@ -177,17 +177,17 @@ func TestDeclined(t *testing.T) {
 =B1048576
 -- out/evaluate/outcome --
 rejected
--- transform/looped/declined --
+-- perturbation/looped/declined --
 the base states dangling, which looped neither gives nor keeps
--- transform/renamed/declined --
+-- perturbation/renamed/declined --
 A1: B1048576 is on the last row, so it can't move down
 `
 	for _, tt := range []struct {
 		sel  Selection
 		want []string
 	}{
-		{Selection{}, []string{"out/evaluate/outcome", "transform/looped/declined", "transform/renamed/declined"}},
-		{Selection{Transform: "looped"}, []string{"transform/looped/declined"}},
+		{Selection{}, []string{"out/evaluate/outcome", "perturbation/looped/declined", "perturbation/renamed/declined"}},
+		{Selection{Perturbation: "looped"}, []string{"perturbation/looped/declined"}},
 		{Selection{Column: "evaluate"}, []string{"out/evaluate/outcome"}},
 	} {
 		root := corpusRoot(t, map[string]string{"sheet/last-row-ref.txtar": data})
@@ -249,7 +249,7 @@ func TestRemove(t *testing.T) {
 	t.Parallel()
 	root := corpusRoot(t, map[string]string{"sheet/tricky.txtar": tricky})
 	p := filepath.Join(root, "testdata", "sheet", "tricky.txtar")
-	names := []string{"variant/out/out/evaluate/outcome", "transform/in/in/sheet/A1"}
+	names := []string{"variant/out/out/evaluate/outcome", "perturbation/in/in/sheet/A1"}
 	if err := Remove(root, p, names); err != nil {
 		t.Fatal(err)
 	}
@@ -259,7 +259,7 @@ func TestRemove(t *testing.T) {
 	}
 	want := strings.NewReplacer(
 		"-- variant/out/out/evaluate/outcome --\naccepted\n", "",
-		"-- transform/in/in/sheet/A1 --\n=A1\n", "",
+		"-- perturbation/in/in/sheet/A1 --\n=A1\n", "",
 	).Replace(tricky)
 	if string(data) != want {
 		t.Errorf("Remove left:\n%s\nwant:\n%s", data, want)
@@ -273,7 +273,7 @@ func TestRemove(t *testing.T) {
 		{[]string{"in/sheet/via/B1", "properties"}, "in/sheet/via/B1 is hand-written, and only update-written sections are removed; properties is hand-written"},
 		{[]string{"out/evaluate/stdout.txt"}, "the archive has no section out/evaluate/stdout.txt"},
 		{[]string{"out/evaluate/outcome", "out/evaluate/outcome"}, "out/evaluate/outcome is named twice"},
-		{[]string{"out/evaluate/outcome", "variant/out/about", "transform/in/out/gone"}, "variant/out/about is hand-written, and only update-written sections are removed; the archive has no section transform/in/out/gone. Nothing was removed"},
+		{[]string{"out/evaluate/outcome", "variant/out/about", "perturbation/in/out/gone"}, "variant/out/about is hand-written, and only update-written sections are removed; the archive has no section perturbation/in/out/gone. Nothing was removed"},
 	} {
 		err := Remove(root, p, tt.names)
 		if err == nil || !strings.Contains(err.Error(), tt.want) {
@@ -287,7 +287,7 @@ func TestRemove(t *testing.T) {
 
 // TestRefusals: Archive and Remove refuse an archive with problems of
 // form, and a path that is no archive of the corpus root, naming why, and
-// write nothing. A selection that names no column or transform by the
+// write nothing. A selection that names no column or perturbation by the
 // naming rule is refused too.
 func TestRefusals(t *testing.T) {
 	t.Parallel()
@@ -335,7 +335,7 @@ func TestRefusals(t *testing.T) {
 		want string
 	}{
 		{Selection{Column: "out/evaluate"}, `the column "out/evaluate" is no column's name, which is lowercase ASCII letters`},
-		{Selection{Transform: "Looped"}, `the transform "Looped" is no transform's name, which is lowercase ASCII letters`},
+		{Selection{Perturbation: "Looped"}, `the perturbation "Looped" is no perturbation's name, which is lowercase ASCII letters`},
 	} {
 		if _, err := Archive(root, p, tt.sel); err == nil || !strings.Contains(err.Error(), tt.want) {
 			t.Errorf("Archive with %+v = %v, want it refused with %q", tt.sel, err, tt.want)

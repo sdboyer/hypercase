@@ -108,7 +108,7 @@ func TestViewFile(t *testing.T) {
 	}{
 		{"error.txt", false, "", "parse", "out/parse/error.txt"},
 		{"tables/a.csv", false, "variant/two/", "calc", "variant/two/out/calc/tables/a.csv"},
-		{"via/import/sheet/A1", true, "transform/t/", "import", "transform/t/via/import/sheet/A1"},
+		{"via/import/sheet/A1", true, "perturbation/t/", "import", "perturbation/t/via/import/sheet/A1"},
 		{"via.txt", false, "", "calc", "out/calc/via.txt"},
 		{"via/notes.txt", false, "", "calc", "out/calc/via/notes.txt"},
 		{"via/calc/x", false, "", "calc", "out/calc/via/calc/x"},

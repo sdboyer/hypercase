@@ -34,20 +34,20 @@ import (
 // Each grid takes a fixture whose archive one update has written, and runs
 // scenarios on it: an edit of what a lift or the case makes now (the
 // code's side, F) crossed with an edit of what the archive commits for a
-// bytes lift, a transform's variant or a cell (the committed side, C).
+// bytes lift, a perturbation's variant or a cell (the committed side, C).
 // The hand-picked grids, closingGrids, each take one fixture's chain of
 // lifts and its packages. The topology grids, topologyGrids, take every
 // chain of up to maxChain lifts, bytes lifts or stages, with each
 // assignment of its lifts and its suite to two packages that topologies
 // keeps, and every way the hand-picked grids make one lift on the chain
 // fail, crossed with each edit of what the archive commits that they make;
-// and, in transformGrid, one chain with a transform's variant, on which
-// the transform makes the stage before the bytes lift fail.
+// and, in perturbationGrid, one chain with a perturbation's variant, on which
+// the perturbation makes the stage before the bytes lift fail.
 // Each scenario runs a normal run, then an update, of each of the grid's
 // packages, as go test ./... runs them, in children that record each
 // cell's fate and files and whether its test failed, each run of a lift's
 // function, and each note's closing and what it claims, in both runs. A
-// packed grid's scenarios, every topology grid's but transformGrid's, are
+// packed grid's scenarios, every topology grid's but perturbationGrid's, are
 // variants of one archive, which each run reads at once.
 // Where a note is of a frozen cell with cells past it, or its closing
 // claims what normal runs after the update do, the scenario runs one.
@@ -88,7 +88,7 @@ import (
 // grids together must reach every pair of a note's kind and the form of
 // its closing that a note can give (closingPairs), every field of a
 // closing's claims, set in some note and unset in another, and a closing
-// in which the update stages a transform's variant on what the transform
+// in which the update stages a perturbation's variant on what the perturbation
 // makes and lifting stops at a lift before every bytes lift on the cell's
 // path, where the closing names no bytes lift.
 func TestClosings(t *testing.T) {
@@ -181,9 +181,9 @@ func TestClosings(t *testing.T) {
 		}
 	}
 	if restaged == "" {
-		t.Errorf("no scenario gives a closing in which the update stages a transform's variant on what the transform makes, and lifting stops at a lift before every bytes lift on the cell's path.\nAdd a scenario that does to transformGrid.")
+		t.Errorf("no scenario gives a closing in which the update stages a perturbation's variant on what the perturbation makes, and lifting stops at a lift before every bytes lift on the cell's path.\nAdd a scenario that does to perturbationGrid.")
 	} else {
-		t.Logf("the update stages a transform's variant, and lifting stops at a lift before every bytes lift on a cell's path, first in %s", restaged)
+		t.Logf("the update stages a perturbation's variant, and lifting stops at a lift before every bytes lift on a cell's path, first in %s", restaged)
 	}
 }
 
@@ -378,8 +378,8 @@ func (g closingGrid) runAll(s *sandbox, update bool, observe string) []rawResult
 
 // What a scenario's notes reach: the pairs of a normal run's notes, and
 // the fields of the claims some note sets, and some note leaves unset, and
-// whether a normal run's closing says the update stages a transform's
-// variant on what the transform makes and lifting stops at a lift before
+// whether a normal run's closing says the update stages a perturbation's
+// variant on what the perturbation makes and lifting stops at a lift before
 // every bytes lift on the cell's path, where it names no bytes lift:
 // restaged.
 type reach struct {
@@ -575,7 +575,7 @@ func byCase(obs []hypercase.Observed) map[string][]hypercase.Observed {
 	return out
 }
 
-// owners are the transforms that some package's registry, after the
+// owners are the perturbations that some package's registry, after the
 // update, records it owns.
 func (g closingGrid) owners(t *testing.T, s *sandbox) map[string]bool {
 	t.Helper()
@@ -586,7 +586,7 @@ func (g closingGrid) owners(t *testing.T, s *sandbox) map[string]bool {
 			t.Fatalf("reading %s's registry: %v", c.registration, err)
 		}
 		for _, typ := range reg.Types {
-			for _, tr := range typ.Transforms {
+			for _, tr := range typ.Perturbations {
 				if tr.Owned {
 					out[tr.Name] = true
 				}
@@ -599,13 +599,13 @@ func (g closingGrid) owners(t *testing.T, s *sandbox) map[string]bool {
 // marked reports whether a gaps line marks a cell, by its case's prefix
 // and its column, as the judge reads the gaps itself, apart from the
 // archive package: the base's gaps marks the base's cells and, with lines
-// that start with transform/<name>, a transform's variant's, and a
+// that start with perturbation/<name>, a perturbation's variant's, and a
 // hand-written variant's own gaps mark its cells.
 func marked(x *indexed, prefix, col string) bool {
 	section, lead := "gaps", col+" "
 	switch kind, name, _ := strings.Cut(strings.TrimSuffix(prefix, "/"), "/"); kind {
-	case "transform":
-		lead = "transform/" + name + " " + col + " "
+	case "perturbation":
+		lead = "perturbation/" + name + " " + col + " "
 	case "variant":
 		section = prefix + "gaps"
 	}
@@ -653,7 +653,7 @@ type judge struct {
 
 // updated is what the runs did, which a claim's check observes: every
 // cell's record in the update, and the note's cell's, the archive after
-// it, the lifts whose functions it ran, the transforms the registries it
+// it, the lifts whose functions it ran, the perturbations the registries it
 // wrote record a package owns, and each cell's record in the normal run
 // after it, where the scenario runs one; and of the normal run before it,
 // each cell's record and the lifts whose functions it ran, in its staging
@@ -948,8 +948,8 @@ var claimChecks = map[string]claimCheck{
 		case !c.staged():
 		case (c.cl.Variant != "") != differs:
 			return fmt.Sprintf("the closing says the update stages the variant on what %q makes, and the update's input view of the case differs from the normal run's: %v", c.cl.Variant, differs)
-		case c.cl.Variant != "" && c.n.Prefix != "transform/"+c.cl.Variant+"/":
-			return fmt.Sprintf("the closing names the transform %s, and the case is %s", c.cl.Variant, c.n.Case)
+		case c.cl.Variant != "" && c.n.Prefix != "perturbation/"+c.cl.Variant+"/":
+			return fmt.Sprintf("the closing names the perturbation %s, and the case is %s", c.cl.Variant, c.n.Case)
 		}
 		return ""
 	}},
@@ -1211,7 +1211,7 @@ var claimChecks = map[string]claimCheck{
 			return ""
 		}
 		got, ok := section(u.after, c.cl.Writes)
-		// Why the transform declines the base, as the note gives it: one
+		// Why the perturbation declines the base, as the note gives it: one
 		// line a declined section holds, where the update ran none of the
 		// variant's cells.
 		if c.n.Prefix != "" && c.cl.Writes == c.n.Prefix+archive.Declined {
@@ -1300,7 +1300,7 @@ var claimChecks = map[string]claimCheck{
 		}
 		return inputsMade(c, u, c.cl.WritesInputs)
 	}},
-	// The package that owns the transform rewrites its variant's inputs,
+	// The package that owns the perturbation rewrites its variant's inputs,
 	// and its registry, after the update, records that it owns it.
 	"RewritesInputs": {check: func(c *noteCheck, u *updated) string {
 		tr := c.cl.RewritesInputs
@@ -1314,7 +1314,7 @@ var claimChecks = map[string]claimCheck{
 		}
 		return inputsMade(c, u, tr)
 	}},
-	// In a package that doesn't own the transform, the closing says the
+	// In a package that doesn't own the perturbation, the closing says the
 	// owner's update rewrites the inputs, and, if no package owns it, that
 	// no update rewrites them: which holds is what the registries the
 	// update wrote record.
@@ -1337,15 +1337,15 @@ var claimChecks = map[string]claimCheck{
 }
 
 // inputsMade checks that, after the update, the inputs the archive holds
-// for the note's variant, of the transform tr, give the input view the
-// update ran the variant's cells on: what the transform makes.
+// for the note's variant, of the perturbation tr, give the input view the
+// update ran the variant's cells on: what the perturbation makes.
 func inputsMade(c *noteCheck, u *updated, tr string) string {
-	if c.n.Prefix != archive.Transform+"/"+tr+"/" {
+	if c.n.Prefix != archive.Perturbation+"/"+tr+"/" {
 		return fmt.Sprintf("the closing names %s's inputs, and the note is of %s", tr, c.n.Case)
 	}
 	var vc *archive.VariantCase
 	for _, v := range u.after.a.Variants() {
-		if v.Kind == archive.Transform && v.Name == tr {
+		if v.Kind == archive.Perturbation && v.Name == tr {
 			vc = &v
 		}
 	}
@@ -1948,7 +1948,7 @@ func compareCells(a, b cellKey) int {
 }
 
 // An indexed is an archive whose sections are indexed once: by name, by
-// the cell whose files or product each is, and by the transform whose
+// the cell whose files or product each is, and by the perturbation whose
 // variant's inputs each is. A packed grid's judges read its one archive
 // for each of its scenarios, so a scan of every section at each look
 // would be quadratic in the grid.
@@ -1959,8 +1959,8 @@ type indexed struct {
 	// name, under its case's prefix and its column, and products its
 	// via/<column>/ files, by their paths below it.
 	cells, products map[cellAt]map[string]string
-	// inputs holds each transform's variant's in/ and delete sections, by
-	// name, under the transform's name.
+	// inputs holds each perturbation's variant's in/ and delete sections, by
+	// name, under the perturbation's name.
 	inputs map[string]map[string]string
 }
 
@@ -1991,7 +1991,7 @@ func index(a *archive.Archive) *indexed {
 			if top == archive.Via {
 				add(x.products, cellAt{prefix, col}, file, data)
 			}
-		case kind == archive.Transform && (top == archive.In && below != "" || rest == archive.Delete):
+		case kind == archive.Perturbation && (top == archive.In && below != "" || rest == archive.Delete):
 			if x.inputs[name] == nil {
 				x.inputs[name] = map[string]string{}
 			}
@@ -2013,7 +2013,7 @@ func product(x *indexed, prefix, col string) map[string]string {
 	return maps.Clone(x.products[cellAt{prefix, col}])
 }
 
-// inputs returns a transform's variant's committed inputs in an archive,
+// inputs returns a perturbation's variant's committed inputs in an archive,
 // by section.
 func inputs(x *indexed, tr string) map[string]string {
 	return maps.Clone(x.inputs[tr])
@@ -2047,13 +2047,13 @@ func (j *judge) written() {
 	}
 }
 
-// unowned reports whether a cell is of a transform's variant that no
+// unowned reports whether a cell is of a perturbation's variant that no
 // package owns: no update rewrites the variant's inputs, so its own
 // sections keep the bytes they had, and the update ran the cell on what
-// the transform makes.
+// the perturbation makes.
 func (j *judge) unowned(ur hypercase.Observed) bool {
 	kind, name, _ := archive.SplitCase(ur.Prefix)
-	return kind == archive.Transform && !j.u.owners[name]
+	return kind == archive.Perturbation && !j.u.owners[name]
 }
 
 // frozenOnPath reports whether the last bytes lift on a cell's path, the
@@ -2079,7 +2079,7 @@ func (j *judge) frozenOnPath(ur hypercase.Observed) bool {
 // <prefix>in/. The section holds the bytes the view had at its path, and
 // the range's lines are lines of them, unless the update left the section
 // as it was: past a bytes lift whose cell is frozen, frozen, or in the
-// own in/ of a transform's variant no package owns, unowned.
+// own in/ of a perturbation's variant no package owns, unowned.
 func inputsHeld(x *indexed, ur hypercase.Observed, frozen, unowned bool) string {
 	files, err := revmap.Parse([]byte(ur.Files["inputs"]))
 	if err != nil {
@@ -2197,17 +2197,17 @@ var (
 	// what its cells commit.
 	louderC = []gridEdit{
 		{"V0 none", func(*archive.Archive) {}},
-		{"V1 inputs import/error", insert("transform/louder/in/import/error", "line 1\n", "transform/louder/in/import/out/")},
-		{"V2 inputs values stale", set("transform/louder/in/import/out/evaluate/out/values.txt", "A1 9\n")},
-		{"V3 via probe-panic", insert("transform/louder/via/import/evaluate/probe-panic", "x\n", "transform/louder/via/import/evaluate/out/")},
-		{"V4 via probe stale", insert("transform/louder/via/import/evaluate/probe", "stale\n", "transform/louder/via/import/evaluate/out/")},
-		{"V5 delete-only inputs, and a stray", seq(insert("transform/louder/delete", "nothing/here\n", "transform/louder/via/"), insert("transform/louder/out/evaluate/stray.txt", "s\n", "transform/louder/out/evaluate/values.txt"))},
-		{"V6 inputs undeclared", insert("transform/louder/in/import/out/undeclared/x", "x\n", "transform/louder/in/import/out/evaluate/")},
-		{"V7 inputs import/fail", insert("transform/louder/in/import/fail", "x\n", "transform/louder/in/import/out/")},
-		{"V8 inputs import/panic", insert("transform/louder/in/import/panic", "x\n", "transform/louder/in/import/out/")},
-		{"V9 inputs probe", insert("transform/louder/in/import/out/evaluate/probe", "r9\n", "transform/louder/in/import/out/evaluate/out/")},
-		{"V10 inputs import/error, and via drops A1", seq(insert("transform/louder/in/import/error", "line 1\n", "transform/louder/in/import/out/"), drop("transform/louder/via/import/quote/A1"))},
-		{"V11 no inputs", drop("transform/louder/in/")},
+		{"V1 inputs import/error", insert("perturbation/louder/in/import/error", "line 1\n", "perturbation/louder/in/import/out/")},
+		{"V2 inputs values stale", set("perturbation/louder/in/import/out/evaluate/out/values.txt", "A1 9\n")},
+		{"V3 via probe-panic", insert("perturbation/louder/via/import/evaluate/probe-panic", "x\n", "perturbation/louder/via/import/evaluate/out/")},
+		{"V4 via probe stale", insert("perturbation/louder/via/import/evaluate/probe", "stale\n", "perturbation/louder/via/import/evaluate/out/")},
+		{"V5 delete-only inputs, and a stray", seq(insert("perturbation/louder/delete", "nothing/here\n", "perturbation/louder/via/"), insert("perturbation/louder/out/evaluate/stray.txt", "s\n", "perturbation/louder/out/evaluate/values.txt"))},
+		{"V6 inputs undeclared", insert("perturbation/louder/in/import/out/undeclared/x", "x\n", "perturbation/louder/in/import/out/evaluate/")},
+		{"V7 inputs import/fail", insert("perturbation/louder/in/import/fail", "x\n", "perturbation/louder/in/import/out/")},
+		{"V8 inputs import/panic", insert("perturbation/louder/in/import/panic", "x\n", "perturbation/louder/in/import/out/")},
+		{"V9 inputs probe", insert("perturbation/louder/in/import/out/evaluate/probe", "r9\n", "perturbation/louder/in/import/out/evaluate/out/")},
+		{"V10 inputs import/error, and via drops A1", seq(insert("perturbation/louder/in/import/error", "line 1\n", "perturbation/louder/in/import/out/"), drop("perturbation/louder/via/import/quote/A1"))},
+		{"V11 no inputs", drop("perturbation/louder/in/")},
 	}
 )
 
@@ -2245,10 +2245,10 @@ var (
 	}
 )
 
-// The transforms fixture's edits of twice's base, and of what upper's
+// The perturbations fixture's edits of twice's base, and of what upper's
 // variant commits, on a path with no bytes lift.
 var (
-	transformsF = []gridEdit{
+	perturbationsF = []gridEdit{
 		{"B0 none", func(*archive.Archive) {}},
 		{"B1 evaluate probe", insert("in/evaluate/probe", "r1\n", "in/evaluate/out/")},
 		{"B2 resolve error", insert("in/resolve/error", "A1 -> A1: cycle\n", "in/evaluate/out/")},
@@ -2257,19 +2257,19 @@ var (
 		{"B5 evaluate probe empty", insert("in/evaluate/probe", "\n", "in/evaluate/out/")},
 		{"B6 evaluate error", insert("in/evaluate/error", "e\n", "in/evaluate/out/")},
 	}
-	transformsC = []gridEdit{
+	perturbationsC = []gridEdit{
 		{"U0 none", func(*archive.Archive) {}},
-		{"U1 inputs resolve error", insert("transform/upper/in/resolve/error", "A1 -> A1: cycle\n", "transform/upper/out/")},
-		{"U2 inputs evaluate probe", insert("transform/upper/in/evaluate/probe", "a stale reason\n", "transform/upper/out/")},
-		{"U3 inputs delete values", insert("transform/upper/delete", "evaluate/out/values.txt\n", "transform/upper/out/")},
-		{"U4 delete-only inputs, and a stray", seq(insert("transform/upper/delete", "nothing/here\n", "transform/upper/out/"), insert("transform/upper/out/evaluate/stray.txt", "a stray\n", "transform/upper/out/evaluate/values.txt"))},
-		{"U5 inputs evaluate probe-panic", insert("transform/upper/in/evaluate/probe-panic", "sp\n", "transform/upper/out/")},
-		{"U6 inputs evaluate probe empty", insert("transform/upper/in/evaluate/probe", "\n", "transform/upper/out/")},
-		{"U7 inputs values stale", set("transform/upper/in/evaluate/out/values.txt", "A1 NINE\n")},
-		{"U8 evaluate outcome stopped foo", set("transform/upper/out/evaluate/outcome", "stopped foo\n")},
-		{"U9 inputs evaluate error", insert("transform/upper/in/evaluate/error", "stale\n", "transform/upper/out/")},
-		{"U10 inputs delete resolve/error, and evaluate outcome stopped foo", seq(insert("transform/upper/delete", "resolve/error\n", "transform/upper/out/"), set("transform/upper/out/evaluate/outcome", "stopped foo\n"))},
-		{"U11 inputs delete empty", insert("transform/upper/delete", "", "transform/upper/out/")},
+		{"U1 inputs resolve error", insert("perturbation/upper/in/resolve/error", "A1 -> A1: cycle\n", "perturbation/upper/out/")},
+		{"U2 inputs evaluate probe", insert("perturbation/upper/in/evaluate/probe", "a stale reason\n", "perturbation/upper/out/")},
+		{"U3 inputs delete values", insert("perturbation/upper/delete", "evaluate/out/values.txt\n", "perturbation/upper/out/")},
+		{"U4 delete-only inputs, and a stray", seq(insert("perturbation/upper/delete", "nothing/here\n", "perturbation/upper/out/"), insert("perturbation/upper/out/evaluate/stray.txt", "a stray\n", "perturbation/upper/out/evaluate/values.txt"))},
+		{"U5 inputs evaluate probe-panic", insert("perturbation/upper/in/evaluate/probe-panic", "sp\n", "perturbation/upper/out/")},
+		{"U6 inputs evaluate probe empty", insert("perturbation/upper/in/evaluate/probe", "\n", "perturbation/upper/out/")},
+		{"U7 inputs values stale", set("perturbation/upper/in/evaluate/out/values.txt", "A1 NINE\n")},
+		{"U8 evaluate outcome stopped foo", set("perturbation/upper/out/evaluate/outcome", "stopped foo\n")},
+		{"U9 inputs evaluate error", insert("perturbation/upper/in/evaluate/error", "stale\n", "perturbation/upper/out/")},
+		{"U10 inputs delete resolve/error, and evaluate outcome stopped foo", seq(insert("perturbation/upper/delete", "resolve/error\n", "perturbation/upper/out/"), set("perturbation/upper/out/evaluate/outcome", "stopped foo\n"))},
+		{"U11 inputs delete empty", insert("perturbation/upper/delete", "", "perturbation/upper/out/")},
 	}
 )
 
@@ -2296,7 +2296,7 @@ func closingGrids() []closingGrid {
 	// chain: one package owns import, a bytes lift, and the ladder and
 	// suites past it.
 	add("chain", chain, cross(chainF, chainC))
-	// louder: the transform's variant past import, which it declines where
+	// louder: the perturbation's variant past import, which it declines where
 	// evaluate makes no output.
 	add("louder", chain, cross(editsOf(chainF, "F0", "F1", "F5", "F9", "F12", "F14"), louderC))
 	// frozen: a gaps line freezes a cell of import, or past it.
@@ -2332,38 +2332,38 @@ func closingGrids() []closingGrid {
 		unowned: map[string]string{"b evaluate": "import", "b list": "import"},
 	}
 	add("chain-shared", cs, cross([]gridEdit{{"no gap", func(*archive.Archive) {}}, gapOn("evaluate")}, editsOf(chainF, "F0", "F1", "F3", "F5", "F9", "F12"), slices.Concat(editsOf(chainC, "C0", "C1", "C4", "C5", "C10", "C13"), editsOf(louderC, "V1", "V5"))))
-	// transforms: upper's variant, with no bytes lift on any path.
+	// perturbations: upper's variant, with no bytes lift on any path.
 	tr := closingGrid{
-		fixture: "transforms", archive: "testdata/script/twice.txtar",
+		fixture: "perturbations", archive: "testdata/script/twice.txtar",
 		remove: []string{"testdata/script/errs.txtar", "testdata/script/garbled.txtar"},
 		prep: func(s *sandbox) {
 			s.edit("testdata/script/twice.txtar", "evaluate writes a file", set("in/evaluate/out/values.txt", "a1 six\n"))
 		},
 		pkgs: []childRun{{pkg: "", registration: "tr-ladder-eval"}},
 	}
-	add("transforms", tr, cross(transformsF, transformsC))
-	// transforms-unowned: no package owns upper, or looped. The root
+	add("perturbations", tr, cross(perturbationsF, perturbationsC))
+	// perturbations-unowned: no package owns upper, or looped. The root
 	// package owned them for the first update, which wrote their variants'
 	// inputs.
 	unowned := closingGrid{
-		fixture: "transforms", archive: "testdata/script/twice.txtar",
+		fixture: "perturbations", archive: "testdata/script/twice.txtar",
 		remove: []string{"testdata/script/errs.txtar", "testdata/script/garbled.txtar"},
 		prep: func(s *sandbox) {
 			writeB(s)
-			s.passes(s.update("transforms"))
+			s.passes(s.update("perturbations"))
 		},
 		pkgs: []childRun{{pkg: "", registration: "tr-unowned"}, {pkg: "b", registration: "tr-b"}},
 	}
 	inputsEdits := []gridEdit{
 		{"W0 none", func(*archive.Archive) {}},
-		{"W1 inputs values stale", set("transform/upper/in/do/out/values.txt", "A1 SEVEN\n")},
-		{"W2 inputs delete empty", insert("transform/upper/delete", "", "transform/upper/out/")},
+		{"W1 inputs values stale", set("perturbation/upper/in/do/out/values.txt", "A1 SEVEN\n")},
+		{"W2 inputs delete empty", insert("perturbation/upper/delete", "", "perturbation/upper/out/")},
 	}
-	add("transforms-unowned", unowned, cross(inputsEdits))
-	// transforms-unowned-noroot: transforms-unowned, where no package
+	add("perturbations-unowned", unowned, cross(inputsEdits))
+	// perturbations-unowned-noroot: perturbations-unowned, where no package
 	// declares the root package, so no root-package check runs.
 	noroot := unowned
 	noroot.pkgs = []childRun{{pkg: "", registration: "tr-unowned-noroot"}, {pkg: "b", registration: "tr-b"}}
-	add("transforms-unowned-noroot", noroot, cross(inputsEdits))
+	add("perturbations-unowned-noroot", noroot, cross(inputsEdits))
 	return gs
 }

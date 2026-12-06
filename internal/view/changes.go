@@ -899,7 +899,7 @@ func memberChange(variant, test string, b, h side, cells map[[2]string]CellChang
 	if from == StandDeclined && to == StandDeclined {
 		// The reasons are text, in which different bytes that aren't UTF-8
 		// read alike, so the sections' bytes are compared.
-		name := TransformVariant + "/" + mc.Name + "/declined"
+		name := PerturbationVariant + "/" + mc.Name + "/declined"
 		bs, hs := b.secs[b.input.Archive][name], h.secs[h.input.Archive][name]
 		mc.Declined = bs.Data != hs.Data || bs.Base64 != hs.Base64
 	}

@@ -188,7 +188,7 @@ type RangeLine struct {
 
 // A Property is a property a case states, with its description at B, or
 // at A for a property B lacks. How is "" for what the case's own
-// properties section states, and Given or Kept for what a transform's
+// properties section states, and Given or Kept for what a perturbation's
 // variant states.
 type Property struct {
 	Name        string

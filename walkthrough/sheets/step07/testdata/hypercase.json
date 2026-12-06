@@ -1,5 +1,5 @@
 {
-  "format": 10,
+  "format": 11,
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "corpusRoot": "step07",
   "rootPackage": true,
@@ -25,7 +25,7 @@
       "dir": "sheet",
       "description": "A spreadsheet: one file per cell under in/sheet/, holding a number or a formula.",
       "goType": "github.com/sdboyer/hypercase/walkthrough/sheets/step07/sheetcorpus.Sheet",
-      "transforms": [
+      "perturbations": [
         {
           "name": "looped",
           "description": "The first cell in cell order, row by row then column by column, replaced by a reference to itself, so the sheet has a cycle.",

@@ -127,7 +127,7 @@ func Files(m *view.Model) map[string]map[string]File {
 // isFile reports whether a section is a file a case shows.
 func isFile(name string) bool {
 	rest := name
-	for _, kind := range []string{view.HandVariant, view.TransformVariant} {
+	for _, kind := range []string{view.HandVariant, view.PerturbationVariant} {
 		if r, ok := strings.CutPrefix(name, kind+"/"); ok {
 			_, rest, _ = strings.Cut(r, "/")
 		}

@@ -1,5 +1,5 @@
 {
-  "format": 10,
+  "format": 11,
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "corpusRoot": "step11",
   "rootPackage": true,
@@ -42,13 +42,13 @@
       "dir": "csv",
       "description": "A CSV export: one file, in/csv/<name>.csv, with a name holding a character that is neither white space nor a format character; one row of the sheet per record, where a quoted field may hold a newline.",
       "goType": "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.CSV",
-      "transforms": []
+      "perturbations": []
     },
     {
       "dir": "sheet",
       "description": "A spreadsheet: one file per cell under in/sheet/, holding a number or a formula.",
       "goType": "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
-      "transforms": [
+      "perturbations": [
         {
           "name": "looped",
           "description": "The first cell in cell order, row by row then column by column, replaced by a reference to itself, so the sheet has a cycle.",

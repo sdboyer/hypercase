@@ -63,28 +63,28 @@ func ParsePropertiesIn(section string, data []byte) ([]string, []Problem) {
 // A Gap is one line of a gaps section: a known gap, which marks one cell as
 // known to be wrong, and freezes it.
 type Gap struct {
-	// Transform names the transform whose variant holds the cell, for a
-	// line of the base's gaps that starts transform/<name>. It is "" for a
+	// Perturbation names the perturbation whose variant holds the cell, for a
+	// line of the base's gaps that starts perturbation/<name>. It is "" for a
 	// line that marks the case's own cell.
-	Transform string
-	Column    string // the column whose cell the line marks
-	Text      string // what is right, and the issue it waits on
-	Line      int    // the line's number in the section
-	Raw       string // the line as written
+	Perturbation string
+	Column       string // the column whose cell the line marks
+	Text         string // what is right, and the issue it waits on
+	Line         int    // the line's number in the section
+	Raw          string // the line as written
 }
 
 // Cell names the cell the line marks, in a message: the column, after
-// transform/<name> for a cell of a transform's variant.
+// perturbation/<name> for a cell of a perturbation's variant.
 func (g Gap) Cell() string {
-	if g.Transform != "" {
-		return Transform + "/" + g.Transform + " " + g.Column
+	if g.Perturbation != "" {
+		return Perturbation + "/" + g.Perturbation + " " + g.Column
 	}
 	return g.Column
 }
 
 // ParseGaps parses the base's gaps section. Each line is a column's name,
 // one space, then the text, to the end of the line; a line that marks a
-// cell of a transform's variant starts with transform/<name> and one
+// cell of a perturbation's variant starts with perturbation/<name> and one
 // space. Text that is empty or starts with a space, a blank line, two lines
 // for one cell and an empty section are each a problem of form.
 func ParseGaps(data []byte) ([]Gap, []Problem) {
@@ -93,11 +93,11 @@ func ParseGaps(data []byte) ([]Gap, []Problem) {
 
 // ParseGapsIn parses the gaps section of the given name: the base's, gaps,
 // or a hand-written variant's, variant/<name>/gaps. Only the base's holds
-// lines for transforms' variants: a hand-written variant's marks its own
+// lines for perturbations' variants: a hand-written variant's marks its own
 // cells. Its problems name the section.
 func ParseGapsIn(section string, data []byte) ([]Gap, []Problem) {
 	kind, _, _ := SplitCase(section)
-	transforms := kind == ""
+	perturbations := kind == ""
 	var gaps []Gap
 	var ps []Problem
 	seen := map[string]int{}
@@ -108,23 +108,23 @@ func ParseGapsIn(section string, data []byte) ([]Gap, []Problem) {
 	for i, l := range ls {
 		n := i + 1
 		head, text, _ := strings.Cut(l, " ")
-		tr, isTransform := strings.CutPrefix(head, Transform+"/")
+		tr, isPerturbation := strings.CutPrefix(head, Perturbation+"/")
 		col := head
-		if isTransform {
+		if isPerturbation {
 			col, text, _ = strings.Cut(text, " ")
 		} else {
 			tr = ""
 		}
-		g := Gap{Transform: tr, Column: col, Text: text, Line: n, Raw: l}
+		g := Gap{Perturbation: tr, Column: col, Text: text, Line: n, Raw: l}
 		switch {
 		case l == "":
 			ps = append(ps, Problem{Section: section, Line: n, Msg: "the line is blank"})
-		case isTransform && !transforms:
-			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line starts with %s, and a hand-written variant's gaps mark its own cells. A known gap in a transform's variant is a line of the base's gaps", head)})
-		case isTransform && !ValidName(tr):
-			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line starts with %q, which is not transform/<name> for a transform's name", head)})
+		case isPerturbation && !perturbations:
+			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line starts with %s, and a hand-written variant's gaps mark its own cells. A known gap in a perturbation's variant is a line of the base's gaps", head)})
+		case isPerturbation && !ValidName(tr):
+			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line starts with %q, which is not perturbation/<name> for a perturbation's name", head)})
 		case !ValidName(col):
-			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line %s %q, which is not a column's name", gapLead(isTransform, head), col)})
+			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line %s %q, which is not a column's name", gapLead(isPerturbation, head), col)})
 		case text == "":
 			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line names %s and has no text: say what is right, and the issue it waits on", g.Cell())})
 		case text[0] == ' ':
@@ -139,8 +139,8 @@ func ParseGapsIn(section string, data []byte) ([]Gap, []Problem) {
 	return gaps, ps
 }
 
-func gapLead(isTransform bool, head string) string {
-	if isTransform {
+func gapLead(isPerturbation bool, head string) string {
+	if isPerturbation {
 		return "names " + head + ", then"
 	}
 	return "starts with"
