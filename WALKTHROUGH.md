@@ -4161,7 +4161,8 @@ of `via/import/sheet/B1` at `<a>`, and line 2 of `via/import/sheet/A1` at
   ranks no cell bytes changed. A cell whose files are the same at both
   revisions, and whose `inputs` differs byte for byte, less its maps of a
   product the report leaves out (step 10), ranks ranges changed, a fifth
-  rank, after bytes changed.
+  rank, after bytes changed. So does one whose `inputs` the report can
+  read at one revision and not the other, whatever its bytes.
 - In the plain text, under a file whose map changed, each range only
   `<a>`'s map holds, marked `-`, then each only `<b>`'s holds, marked `+`.
   A file whose map alone changed is listed as `ranges changed`.

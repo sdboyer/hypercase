@@ -313,9 +313,9 @@ func findModule(tree fs.FS, dir string) (string, bool) {
 // changed. A cell whose state is unknown at either revision has no outcome
 // to compare, so it ranks on its files alone when it is at both, and one
 // whose product either revision leaves out has no product to compare. A
-// cell whose files are the same ranks on its inputs file, byte for byte,
-// where both revisions commit inputs files, less the maps of a product
-// either revision leaves out. props holds each property's description.
+// cell whose files are the same ranks on its inputs file, as inputsEqual
+// compares them, where both revisions commit inputs files. props holds
+// each property's description.
 func changes(a, b *snapshot, props map[string]string, links *linker) []Change {
 	keys := map[cellKey]bool{}
 	for k := range a.cells {
