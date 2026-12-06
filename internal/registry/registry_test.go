@@ -338,6 +338,13 @@ func TestParseAny(t *testing.T) {
 		{strings.Replace(v10, `"transforms":`, `"Perturbations":`, 1), "it is not a registry: it holds format 10, and types[].perturbations, the name format 11 gave types[].transforms"},
 		{strings.Replace(v10, `"transforms":`, `"Transforms": [], "transforms":`, 1), "it is not a registry: it has transforms more than once, as Transforms, transforms"},
 		{strings.Replace(v10, `"types":`, `"Types": [], "types":`, 1), "it is not a registry: it has types more than once, as Types, types"},
+		// Two keys that match one part of a renamed key's path are refused
+		// whatever the registry has under them, since decoding, which takes
+		// the last, may show none of it: an empty Types after types hides
+		// their perturbations, or their transforms.
+		{strings.Replace(v3, `"types":`, `"Types": [], "types":`, 1), "it is not a registry: it has types more than once, as Types, types"},
+		{strings.Replace(strings.Replace(v10, `"transforms":`, `"perturbations":`, 1), `"lifts":`, `"Types": [], "lifts":`, 1), "it is not a registry: it has types more than once, as Types, types"},
+		{strings.Replace(v10, `"lifts":`, `"Types": [], "lifts":`, 1), "it is not a registry: it has types more than once, as Types, types"},
 		// Registration has refused a second column of one name, and
 		// listed each corpus a column runs over once, since format 3.
 		{strings.Replace(v3, `"suites": [{"name": "calc"`, `"suites": [{"name": "calc", "description": "Runs calc again.", "consumes": "io/fs.FS", "corpora": ["sheet"], "outputs": [], "rejects": []}, {"name": "calc"`, 1), "the registry lists the suite calc twice,"},
@@ -359,12 +366,6 @@ func TestParseAny(t *testing.T) {
 		if err == nil || !strings.HasPrefix(err.Error(), "it is not a registry: json: cannot unmarshal string") || !strings.HasSuffix(err.Error(), " (it reads types[].transforms as types[].perturbations)") {
 			t.Errorf("%.60s…: got %v, want a decoding error that says it reads types[].transforms as types[].perturbations", data, err)
 		}
-	}
-	// A registry of an older format with no key by its old name is not
-	// renamed, so two keys that match one part of its path are decoded as
-	// today's are.
-	if _, err := ParseAny([]byte(strings.Replace(v3, `"types":`, `"Types": [], "types":`, 1))); err != nil {
-		t.Errorf("format 3 with Types and types, and no transforms: %v", err)
 	}
 	for _, format := range []int{1, 2, Format + 1} {
 		_, err := ParseAny(fmt.Appendf(nil, `{"format": %d}`, format))
