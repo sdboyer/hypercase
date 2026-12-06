@@ -154,11 +154,11 @@ func (s Suite[T]) column() *column {
 
 // A corpusType is a registered decl.Type.
 type corpusType struct {
-	dir         string
-	description string
-	goType      reflect.Type
-	new         func(view fs.FS) any
-	transforms  []*transform
+	dir           string
+	description   string
+	goType        reflect.Type
+	new           func(view fs.FS) any
+	perturbations []*perturbation
 }
 
 // A lift is a registered decl.Lift, owned or used.

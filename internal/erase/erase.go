@@ -31,22 +31,22 @@ type Type struct {
 	Description string
 	GoType      reflect.Type
 	// New wraps an input view as a value of GoType.
-	New        func(view fs.FS) any
-	Transforms []*Transform
+	New           func(view fs.FS) any
+	Perturbations []*Perturbation
 }
 
-// A Transform is a decl.Transform with its type argument erased.
-type Transform struct {
+// A Perturbation is a decl.Perturbation with its type argument erased.
+type Perturbation struct {
 	Name        string
 	Description string
 	Gives       []Property
 	Keeps       []Property
-	// GoType is the corpus type the transform is of.
+	// GoType is the corpus type the perturbation is of.
 	GoType reflect.Type
-	// Probe calls the transform's Probe on a base's input view, or is nil
+	// Probe calls the perturbation's Probe on a base's input view, or is nil
 	// when it has none.
 	Probe func(view fs.FS) (string, bool)
-	// Generate runs the transform's jenny on a base's input view, or is nil
+	// Generate runs the perturbation's jenny on a base's input view, or is nil
 	// when it has none.
 	Generate func(view fs.FS) (*jenny.FS, error)
 }
@@ -68,7 +68,7 @@ type Lift struct {
 	Generate func(in any) (*jenny.FS, error)
 }
 
-// Of returns the erased form of a decl declaration, a *Type, a *Transform
+// Of returns the erased form of a decl declaration, a *Type, a *Perturbation
 // or a *Lift, and false for anything else. decl sets it when it is
 // initialized.
 var Of func(v any) (any, bool)

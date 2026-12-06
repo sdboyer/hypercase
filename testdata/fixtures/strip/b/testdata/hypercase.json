@@ -1,5 +1,5 @@
 {
-  "format": 10,
+  "format": 11,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": false,
@@ -29,7 +29,7 @@
       "dir": "export",
       "description": "Exports, whose import/ tree says what the importer makes of them.",
       "goType": "github.com/sdboyer/hypercase_test.Export",
-      "transforms": [
+      "perturbations": [
         {
           "name": "louder",
           "description": "Uppercases every file under import/out/evaluate/out/.",
@@ -46,7 +46,7 @@
       "dir": "script",
       "description": "Trees of instructions, under in/<tree>/, that the fixtures' columns follow.",
       "goType": "github.com/sdboyer/hypercase_test.Script",
-      "transforms": []
+      "perturbations": []
     }
   ],
   "lifts": [

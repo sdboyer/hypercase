@@ -34,7 +34,7 @@ func replaced(t *testing.T, name, old, new string) []byte {
 
 // TestRewriteBase: RewriteInputs replaces a base section, and every other
 // byte of the archive is as it was: the comment, the properties and gaps
-// sections, the other inputs, the variants, the transform's sections and
+// sections, the other inputs, the variants, the perturbation's sections and
 // the outputs, each in its place.
 func TestRewriteBase(t *testing.T) {
 	corp, path := corpus(t)
@@ -56,7 +56,7 @@ func TestRewriteVariant(t *testing.T) {
 }
 
 // TestRewriteRefuses: a name the archive lacks, one outside in/, one
-// passed twice, a variant the archive lacks, a transform's variant, one
+// passed twice, a variant the archive lacks, a perturbation's variant, one
 // whose decline the archive records,
 // content holding a line shaped like a section marker, a rewrite that
 // leaves the archive with a problem of form, no sections, an archive
@@ -81,7 +81,7 @@ func TestRewriteRefuses(t *testing.T) {
 		{corp, "cycle", section("variant/cycle/in/sheet/B1", "1\n"), "the section variant/cycle/in/sheet/B1 isn't under in/"},
 		{corp, "", append(section("in/sheet/B1", "4\n"), section("in/sheet/B1", "5\n")...), "the section in/sheet/B1 is passed twice"},
 		{corp, "gone", section("in/sheet/B1", "1\n"), path + " has no variant/gone/"},
-		{corp, "looped", section("in/sheet/A1", "=B1\n"), path + " has no variant/looped/, only transform/looped/"},
+		{corp, "looped", section("in/sheet/A1", "=B1\n"), path + " has no variant/looped/, only perturbation/looped/"},
 		{corp, "", section("in/sheet/B1", "3\n-- in/sheet/C1 --\n4\n"), "the section in/sheet/B1 can't be held in an archive: its line 2 is shaped like a section marker"},
 		{corp, "", section("in/sheet/B1", "3"), "the section in/sheet/B1 can't be held in an archive: it has no final newline"},
 		{corp, "", nil, "there are no sections to rewrite in " + path},
@@ -90,12 +90,12 @@ func TestRewriteRefuses(t *testing.T) {
 		fails(t, RewriteInputs(c.corp, project, path, c.variant, c.sections), c.want)
 		same(t, path, before)
 	}
-	// A transform's variant whose decline the archive records holds no
+	// A perturbation's variant whose decline the archive records holds no
 	// inputs to rewrite, and the refusal says so.
 	declined := filepath.Join(filepath.Dir(path), "last-row.txtar")
-	writeFile(t, declined, []byte("A1048576 is on the last row.\n-- in/sheet/A1048576 --\n1\n-- transform/renamed/declined --\nA1048576 is on the last row, so it can't move down\n"))
+	writeFile(t, declined, []byte("A1048576 is on the last row.\n-- in/sheet/A1048576 --\n1\n-- perturbation/renamed/declined --\nA1048576 is on the last row, so it can't move down\n"))
 	declinedBefore := readFile(t, declined)
-	fails(t, RewriteInputs(corp, project, declined, "renamed", section("in/sheet/A1048576", "2\n")), declined+" has no variant/renamed/, and transform/renamed/declined records that the transform declines the base, so the archive holds no variant of it.\nName the base, with no variant, or a hand-written variant.")
+	fails(t, RewriteInputs(corp, project, declined, "renamed", section("in/sheet/A1048576", "2\n")), declined+" has no variant/renamed/, and perturbation/renamed/declined records that the perturbation declines the base, so the archive holds no variant of it.\nName the base, with no variant, or a hand-written variant.")
 	same(t, declined, declinedBefore)
 	// The path and the variant swapped: no variant's name is an archive's
 	// path.

@@ -33,7 +33,7 @@ dangling
 sheet/B1
 -- variant/missing/out/resolve/error.txt --
 A1: B1 doesn't exist
--- transform/looped/in/sheet/A1 --
+-- perturbation/looped/in/sheet/A1 --
 =A1
--- transform/looped/out/resolve/error.txt --
+-- perturbation/looped/out/resolve/error.txt --
 A1 -> A1: cycle

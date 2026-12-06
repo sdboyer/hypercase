@@ -111,7 +111,7 @@ func TestPageMatrix(t *testing.T) {
 	for _, r := range regexp.MustCompile(`<th scope="row"><span class="case">([^<]*)</span>`).FindAllStringSubmatch(m, -1) {
 		rows = append(rows, r[1])
 	}
-	want := []string{"sheet/div", "sheet/loop", "sheet/negative", "sheet/negative/variant/positive", "sheet/ratio", "sheet/twice", "sheet/twice/variant/cycle", "sheet/twice/transform/looped"}
+	want := []string{"sheet/div", "sheet/loop", "sheet/negative", "sheet/negative/variant/positive", "sheet/ratio", "sheet/twice", "sheet/twice/variant/cycle", "sheet/twice/perturbation/looped"}
 	if !slices.Equal(rows, want) {
 		t.Errorf("the matrix's rows are %q, want %q", rows, want)
 	}
@@ -151,18 +151,18 @@ func TestPageProperties(t *testing.T) {
 	lacks(t, "div calc's change", change(t, page, "sheet/div", "calc"), `class="prop"`)
 }
 
-// TestPageTransformProperties: a transform's variant states what the
-// registries say its transform gives, and each property the transform
+// TestPagePerturbationProperties: a perturbation's variant states what the
+// registries say its perturbation gives, and each property the perturbation
 // keeps that its base states, each marked as given or kept. A base states
 // its own properties and a hand-written variant its own, none of the
-// base's. A transform declines a base that states a property it neither
+// base's. A perturbation declines a base that states a property it neither
 // gives nor keeps, and the variant's sections left in the archive state
 // nothing.
-func TestPageTransformProperties(t *testing.T) {
+func TestPagePerturbationProperties(t *testing.T) {
 	t.Parallel()
 	const archive = "A dangling reference.\n-- in/sheet/A1 --\n=B9\n-- properties --\ndangling\n-- out/calc/outcome --\nrejected\n" +
 		"-- variant/v/about --\nA1 refers to itself instead.\n-- variant/v/in/sheet/A1 --\n=A1\n-- variant/v/properties --\ncircular\n-- variant/v/out/calc/outcome --\nrejected\n" +
-		"-- transform/t/in/sheet/A1 --\n=A1\n-- transform/t/in/sheet/B1 --\n=B9\n-- transform/t/out/calc/outcome --\nrejected\n"
+		"-- perturbation/t/in/sheet/A1 --\n=A1\n-- perturbation/t/in/sheet/B1 --\n=B9\n-- perturbation/t/out/calc/outcome --\nrejected\n"
 	const (
 		dangling = `<span class="prop" title="A reference to nothing.">dangling</span>`
 		circular = `<span class="prop" title="A loop.">circular</span>`
@@ -176,7 +176,7 @@ func TestPageTransformProperties(t *testing.T) {
 		unwants []string
 	}{
 		{"keeps dangling", []string{"dangling"}, []string{given, kept}, nil},
-		// With nothing kept, the transform declines a base that states
+		// With nothing kept, the perturbation declines a base that states
 		// dangling, and its variant states nothing.
 		{"keeps nothing", nil, nil, []string{"dangling", "circular"}},
 		{"keeps what the base doesn't state", []string{"dangling", "orphan"}, []string{given, kept}, []string{"orphan"}},
@@ -187,7 +187,7 @@ func TestPageTransformProperties(t *testing.T) {
 			reg.Properties = append(reg.Properties,
 				registry.Property{Name: "dangling", Description: "A reference to nothing."},
 				registry.Property{Name: "orphan", Description: "A cell nothing refers to."})
-			reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "example.com/m.Sheet", Transforms: []registry.Transform{
+			reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "example.com/m.Sheet", Perturbations: []registry.Perturbation{
 				{Name: "t", Description: "Makes A1 refer to itself.", Gives: []string{"circular"}, Keeps: tt.keeps, Owned: true},
 			}}}
 			files := module(map[string]string{"x": archive})
@@ -201,37 +201,37 @@ func TestPageTransformProperties(t *testing.T) {
 			head, _ = matrixRow(t, page, "sheet", "sheet/x/variant/v")
 			holds(t, "x/variant/v's row", head, circular)
 			lacks(t, "x/variant/v's row", head, "dangling")
-			head, _ = matrixRow(t, page, "sheet", "sheet/x/transform/t")
-			holds(t, "x/transform/t's row", head, tt.want...)
-			lacks(t, "x/transform/t's row", head, tt.unwants...)
-			holds(t, "x/transform/t calc's change", change(t, page, "sheet/x/transform/t", "calc"), tt.want...)
+			head, _ = matrixRow(t, page, "sheet", "sheet/x/perturbation/t")
+			holds(t, "x/perturbation/t's row", head, tt.want...)
+			lacks(t, "x/perturbation/t's row", head, tt.unwants...)
+			holds(t, "x/perturbation/t calc's change", change(t, page, "sheet/x/perturbation/t", "calc"), tt.want...)
 		})
 	}
 
-	// A base that states nothing, and one a transform declines, whose
+	// A base that states nothing, and one a perturbation declines, whose
 	// variant's sections are left in the archive, or which a gaps line
 	// names.
 	reg := moduleRegistry()
 	reg.Properties = append(reg.Properties, registry.Property{Name: "dangling", Description: "A reference to nothing."})
-	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "example.com/m.Sheet", Transforms: []registry.Transform{
+	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "example.com/m.Sheet", Perturbations: []registry.Perturbation{
 		{Name: "looped", Description: "Adds a cycle.", Gives: []string{"circular"}, Owned: true},
 		{Name: "kept", Description: "Adds a number.", Keeps: []string{"dangling", "circular"}, Owned: true},
 	}}}
 	files := module(map[string]string{
-		"plain": "A number.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\naccepted\n-- transform/kept/in/sheet/B1 --\n1\n-- transform/kept/out/calc/outcome --\naccepted\n-- transform/looped/in/sheet/A1 --\n=A1\n-- transform/looped/out/calc/outcome --\nrejected\n",
+		"plain": "A number.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\naccepted\n-- perturbation/kept/in/sheet/B1 --\n1\n-- perturbation/kept/out/calc/outcome --\naccepted\n-- perturbation/looped/in/sheet/A1 --\n=A1\n-- perturbation/looped/out/calc/outcome --\nrejected\n",
 		// looped declines both bases: it neither gives nor keeps dangling.
-		"orphan": "A dangling reference.\n-- in/sheet/A1 --\n=B9\n-- properties --\ndangling\n-- out/calc/outcome --\nrejected\n-- transform/looped/out/calc/outcome --\nrejected\n",
-		"gap":    "A dangling reference.\n-- in/sheet/A1 --\n=B9\n-- properties --\ndangling\n-- gaps --\ntransform/looped calc Waits on sheets#5.\n-- out/calc/outcome --\nrejected\n",
+		"orphan": "A dangling reference.\n-- in/sheet/A1 --\n=B9\n-- properties --\ndangling\n-- out/calc/outcome --\nrejected\n-- perturbation/looped/out/calc/outcome --\nrejected\n",
+		"gap":    "A dangling reference.\n-- in/sheet/A1 --\n=B9\n-- properties --\ndangling\n-- gaps --\nperturbation/looped calc Waits on sheets#5.\n-- out/calc/outcome --\nrejected\n",
 	})
 	files["testdata/hypercase.json"] = string(reg.Marshal())
 	g := gittest.New(t)
 	c := revisions(t, g, module(nil), files)
 	page := ok(t, g, "", "report", c[0], c[1])
-	head, _ := matrixRow(t, page, "sheet", "sheet/plain/transform/looped")
-	holds(t, "plain/transform/looped's row", head, `<span class="prop given" title="A loop.">circular <span class="how">given</span></span>`)
-	head, _ = matrixRow(t, page, "sheet", "sheet/plain/transform/kept")
-	lacks(t, "plain/transform/kept's row", head, `class="prop`)
-	for _, c := range []string{"sheet/orphan/transform/looped", "sheet/gap/transform/looped"} {
+	head, _ := matrixRow(t, page, "sheet", "sheet/plain/perturbation/looped")
+	holds(t, "plain/perturbation/looped's row", head, `<span class="prop given" title="A loop.">circular <span class="how">given</span></span>`)
+	head, _ = matrixRow(t, page, "sheet", "sheet/plain/perturbation/kept")
+	lacks(t, "plain/perturbation/kept's row", head, `class="prop`)
+	for _, c := range []string{"sheet/orphan/perturbation/looped", "sheet/gap/perturbation/looped"} {
 		head, _ = matrixRow(t, page, "sheet", c)
 		lacks(t, c+"'s row", head, `class="prop`)
 	}
@@ -239,8 +239,8 @@ func TestPageTransformProperties(t *testing.T) {
 
 // TestPageGaps: each gaps line is shown on the cell it marks, linked to
 // its issue, and marks a cell that exists frozen. A base's line marks the
-// base's cell, never a variant's, and a transform's line, in its base's
-// gaps, marks the transform's variant's cell.
+// base's cell, never a variant's, and a perturbation's line, in its base's
+// gaps, marks the perturbation's variant's cell.
 func TestPageGaps(t *testing.T) {
 	t.Parallel()
 	g, a, b := sheets(t)
@@ -254,8 +254,8 @@ func TestPageGaps(t *testing.T) {
 	holds(t, "negative/variant/positive's evaluate", cells[1], `class="cell s-accepted"`)
 	lacks(t, "negative/variant/positive's evaluate", cells[1], "frozen", "gap")
 
-	_, cells = matrixRow(t, page, "sheet", "sheet/twice/transform/looped")
-	holds(t, "twice/transform/looped's format", cells[2], "frozen", `Waits on <a href="https://example.com/sheets/issues/7">sheets#7</a>.`)
+	_, cells = matrixRow(t, page, "sheet", "sheet/twice/perturbation/looped")
+	holds(t, "twice/perturbation/looped's format", cells[2], "frozen", `Waits on <a href="https://example.com/sheets/issues/7">sheets#7</a>.`)
 	_, cells = matrixRow(t, page, "sheet", "sheet/twice")
 	lacks(t, "twice's format", cells[2], "frozen", "gap")
 	_, cells = matrixRow(t, page, "sheet", "sheet/twice/variant/cycle")
@@ -268,12 +268,12 @@ func TestPageGapWithoutCell(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
 	c := revisions(t, g, module(nil), module(map[string]string{
-		"x": "A case.\n-- in/sheet/A1 --\n1\n-- gaps --\ntransform/doubled evaluate Waits on sheets#5.\n-- out/calc/outcome --\naccepted\n",
+		"x": "A case.\n-- in/sheet/A1 --\n1\n-- gaps --\nperturbation/doubled evaluate Waits on sheets#5.\n-- out/calc/outcome --\naccepted\n",
 	}))
 	page := ok(t, g, "", "report", c[0], c[1])
-	_, cells := matrixRow(t, page, "sheet", "sheet/x/transform/doubled")
-	holds(t, "x/transform/doubled's evaluate", cells[1], `class="cell s-empty"`, `Waits on <a href="https://example.com/sheets/issues/5">sheets#5</a>.`)
-	lacks(t, "x/transform/doubled's evaluate", cells[1], "frozen")
+	_, cells := matrixRow(t, page, "sheet", "sheet/x/perturbation/doubled")
+	holds(t, "x/perturbation/doubled's evaluate", cells[1], `class="cell s-empty"`, `Waits on <a href="https://example.com/sheets/issues/5">sheets#5</a>.`)
+	lacks(t, "x/perturbation/doubled's evaluate", cells[1], "frozen")
 }
 
 // TestPageLinks: text that matches a link pattern, in a gaps line or a

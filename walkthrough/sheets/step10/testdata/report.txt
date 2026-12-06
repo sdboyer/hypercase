@@ -1,6 +1,6 @@
 outcome changed
   sheet/divide calc: accepted -> accepted warned
-  sheet/divide/transform/renamed calc: accepted -> accepted warned
+  sheet/divide/perturbation/renamed calc: accepted -> accepted warned
 appeared
   sheet/empty calc: rejected S101
     error.txt added

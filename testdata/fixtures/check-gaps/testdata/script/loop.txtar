@@ -2,7 +2,7 @@ A1 holds one, and looped's variant puts it on a cycle.
 -- in/do/out/values.txt --
 A1 one
 -- gaps --
-transform/looped echo A cycle's error starts with the cell where it starts. Waits on sheets#4.
+perturbation/looped echo A cycle's error starts with the cell where it starts. Waits on sheets#4.
 -- out/echo/inputs --
 values.txt
   in/do/out/values.txt
@@ -26,26 +26,26 @@ values.txt
 rejected
 -- variant/neg/out/echo/values.txt --
 A1 one
--- transform/looped/in/do/error --
+-- perturbation/looped/in/do/error --
 A1 -> A1: cycle
--- transform/looped/in/resolve/error --
+-- perturbation/looped/in/resolve/error --
 A1 -> A1: cycle
--- transform/looped/out/echo/error.txt --
+-- perturbation/looped/out/echo/error.txt --
 A1 -> A1: cycle
--- transform/looped/out/echo/inputs --
+-- perturbation/looped/out/echo/inputs --
 error.txt
 values.txt
   in/do/out/values.txt
--- transform/looped/out/echo/outcome --
+-- perturbation/looped/out/echo/outcome --
 rejected
--- transform/looped/out/echo/values.txt --
+-- perturbation/looped/out/echo/values.txt --
 A1 one
--- transform/upper/in/do/out/values.txt --
+-- perturbation/upper/in/do/out/values.txt --
 A1 ONE
--- transform/upper/out/echo/inputs --
+-- perturbation/upper/out/echo/inputs --
 values.txt
-  transform/upper/in/do/out/values.txt
--- transform/upper/out/echo/outcome --
+  perturbation/upper/in/do/out/values.txt
+-- perturbation/upper/out/echo/outcome --
 accepted
--- transform/upper/out/echo/values.txt --
+-- perturbation/upper/out/echo/values.txt --
 A1 ONE

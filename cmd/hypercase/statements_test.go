@@ -32,8 +32,7 @@ func statementSentence(inputs string, positions bool) string {
 // TestPageStatements: the descriptions show what each output declaration
 // states its ranges come from, and for one that takes them from Positions,
 // whether its column's registry records that the project supplies it. A
-// bytes lift's product declarations show theirs too. A registry from
-// before the format that records statements shows none.
+// bytes lift's product declarations show theirs too.
 //
 // The declarations are generated: each statement a registry records for
 // an output, each one it records for a product file, and each in a
@@ -74,14 +73,6 @@ func TestPageStatements(t *testing.T) {
 		dir := map[bool]string{true: "", false: "unsupplied/"}[supplied]
 		files[dir+"testdata/hypercase.json"] = string(reg.Marshal())
 	}
-	// A registry from before statements, whose output records none.
-	old := registry.Registry{
-		UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: ".", Types: []registry.Type{sheet},
-		Suites: []registry.Suite{{Name: "old", Description: "Runs an old suite.", Consumes: sheet.GoType, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false),
-			Outputs: []registry.Output{{Pattern: "old.txt", Description: "An output.", Inputs: registry.InputsFunc}}}},
-	}
-	files["old/testdata/hypercase.json"] = registryAt(old, registry.InputsFormat-1)
-	wants = append(wants, want{"sheet", "old", "old.txt", ""})
 	// A column whose error.txt only A declares, where only A's registry
 	// records Positions supplied.
 	moved := func(positions bool, outputs ...registry.Output) string {
@@ -102,10 +93,6 @@ func TestPageStatements(t *testing.T) {
 	for _, w := range wants {
 		desc := section(t, page, `<section class="corpus" id="describe-`+w.corpus+`">`, "</section>")
 		item := section(t, section(t, desc, "<dt>"+w.column+"</dt>", "</dd>"), "<li><code>"+w.pattern+"</code>", "</li>")
-		if w.sentence == "" {
-			lacks(t, w.pattern+"'s description", item, `class="statement"`)
-			continue
-		}
 		holds(t, w.pattern+"'s description", item, `<span class="statement">`+strings.ReplaceAll(w.sentence, "'", "&#39;")+`</span>`)
 	}
 }

@@ -359,10 +359,10 @@ const pageTemplate = `<!doctype html>
 {{- end}}
 </dl>
 {{- end}}
-{{- if .Transforms}}
-<h4>Transforms</h4>
-<dl class="transforms">
-{{- range .Transforms}}
+{{- if .Perturbations}}
+<h4>Perturbations</h4>
+<dl class="perturbations">
+{{- range .Perturbations}}
 <dt>{{.Name}}{{if .OnlyAtA}} <span class="badge">only at {{$.A.Name}}</span>{{end}}</dt><dd>{{template "text" .Description}}
 {{- if .Gives}}<p>Gives {{range $i, $p := .Gives}}{{if $i}}, {{end}}<span class="prop">{{$p}}</span>{{end}}.</p>{{end}}
 {{- if .Keeps}}<p>Keeps {{range $i, $p := .Keeps}}{{if $i}}, {{end}}<span class="prop">{{$p}}</span>{{end}}.</p>{{end -}}

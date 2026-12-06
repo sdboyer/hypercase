@@ -12,8 +12,8 @@ import (
 
 type Sheet struct{ fs.FS } // in/sheet/A1, in/sheet/B1, …
 
-// doc:begin transforms
-var Looped = decl.Transform[Sheet]{
+// doc:begin perturbations
+var Looped = decl.Perturbation[Sheet]{
 	Name:        "looped",
 	Description: "The first cell in cell order, row by row then column by column, replaced by a reference to itself, so the sheet has a cycle.",
 	Gives:       []decl.Property{Circular},
@@ -23,7 +23,7 @@ var Looped = decl.Transform[Sheet]{
 	}),
 }
 
-var Renamed = decl.Transform[Sheet]{
+var Renamed = decl.Perturbation[Sheet]{
 	Name:        "renamed",
 	Description: "Every cell moved one row down, A1 to A2, with every reference rewritten to the moved cell.",
 	Keeps:       []decl.Property{Circular, Dangling},
@@ -34,13 +34,13 @@ var Renamed = decl.Transform[Sheet]{
 }
 
 var SheetType = decl.Type[Sheet]{
-	Dir:         "sheet",
-	Description: "A spreadsheet: one file per cell under in/sheet/, holding a number or a formula.",
-	Transforms:  []decl.Transform[Sheet]{Looped, Renamed},
+	Dir:           "sheet",
+	Description:   "A spreadsheet: one file per cell under in/sheet/, holding a number or a formula.",
+	Perturbations: []decl.Perturbation[Sheet]{Looped, Renamed},
 }
 
-// view gives a sheet's every file as a transform's jenny returns them, by its
-// path in the sheet's input view.
+// view gives a sheet's every file as a perturbation's jenny returns them,
+// by its path in the sheet's input view.
 func view(fsys fs.FS, err error) (jenny.Files, error) {
 	if err != nil {
 		return nil, err
@@ -60,7 +60,7 @@ func view(fsys fs.FS, err error) (jenny.Files, error) {
 	return files, err
 }
 
-// doc:end transforms
+// doc:end perturbations
 
 var Parse = decl.Lift[Sheet, *sheet.Parsed]{
 	Name:        "parse",

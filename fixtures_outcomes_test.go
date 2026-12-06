@@ -293,15 +293,15 @@ var outcomeRegistrations = map[string]func(){
 
 	// Corpus checks.
 	"tr-checks": func() {
-		transforms(transformType, own(echoRejects, looped, upper), cellsCheck, unsortedCheck, mutatingCheck)
+		perturbations(perturbationType, own(echoRejects, looped, upper), cellsCheck, unsortedCheck, mutatingCheck)
 	},
-	"check-gaps": func() { transforms(transformType, own(echoRejects, looped, upper), locatedCheck) },
+	"check-gaps": func() { perturbations(perturbationType, own(echoRejects, looped, upper), locatedCheck) },
 	"two-types-paths": func() {
 		hypercase.Register(project, rootPkg, malformed, scriptType, gridType, own(parse, gridParse, format, pathMutatingCheck, pathsCheck))
 	},
 	"ladder-page": func() { ladder(project, parse, resolve, evaluate, format, calc, pageCheck) },
 	"tr-b-checks": func() {
-		hypercase.Register(append([]any{project, transformType, own(withName(echoRejects, "copy"), cellsCheck)}, sheetsProps...)...)
+		hypercase.Register(append([]any{project, perturbationType, own(withName(echoRejects, "copy"), cellsCheck)}, sheetsProps...)...)
 	},
 	"check-error": func() { checks(own(echo), steeredCheck("fails", nil, errors.New("no cell is rejected"))) },
 	"check-panic": func() {
