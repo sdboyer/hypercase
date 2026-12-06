@@ -154,29 +154,28 @@ func ParseGapsIn(section string, data []byte) ([]Gap, []Problem) {
 		}
 		parsed[i] = parsedLine{g: g, head: head, oldHead: oldHead, msg: msg}
 	}
-	// Of the lines that mark one cell, each after the first is refused, and
-	// so is the first where it starts with the old name: taking today's
-	// name leaves the cell marked twice.
-	first := map[string]int{}
+	// Of the lines that mark one cell, one is kept: the first that starts
+	// with today's name, or the first where none does. So a line by the
+	// old name is refused where one by today's marks its cell, as a
+	// section under the old name is where a section has its new name. Each
+	// other line is refused, naming the kept line.
+	kept := map[string]int{}
+	for i, pl := range parsed {
+		if pl.msg != "" {
+			continue
+		}
+		k, ok := kept[pl.g.Cell()]
+		if !ok || parsed[k].oldHead != "" && pl.oldHead == "" {
+			kept[pl.g.Cell()] = i
+		}
+	}
 	for i := range parsed {
 		pl := &parsed[i]
 		if pl.msg != "" {
 			continue
 		}
-		c := pl.g.Cell()
-		f, ok := first[c]
-		if !ok {
-			first[c] = i
-			continue
-		}
-		pl.msg = fmt.Sprintf("lines %d and %d both mark the cell of %s", f+1, i+1, c)
-		if fl := &parsed[f]; fl.oldHead != "" {
-			if fl.msg == "" {
-				fl.msg = pl.msg
-			}
-			if pl.oldHead == "" {
-				pl.msg += fmt.Sprintf(", line %d by the old name %s", f+1, fl.oldHead)
-			}
+		if k := kept[pl.g.Cell()]; k != i {
+			pl.msg = fmt.Sprintf("lines %d and %d both mark the cell of %s", min(i, k)+1, max(i, k)+1, pl.g.Cell())
 		}
 	}
 	var gaps []Gap

@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"fmt"
 	"io/fs"
+	"maps"
 	"path"
 	"slices"
 	"sort"
@@ -202,22 +203,24 @@ func (a *Archive) Check() []Problem {
 	// One of a section under the old name is that section's to report:
 	// the directory's when both are, as Conflicts gives it, and otherwise
 	// the old-named section's, since the other has no such name.
-	var all []string
-	inAll := map[string]bool{}
+	// Each name is at the place of its first section of today's name, or
+	// else of its first, so the conflicts of today's names come in
+	// Conflicts' order.
+	place := map[string]int{}
 	today := map[string]bool{}
-	for _, s := range a.Sections {
+	for i, s := range a.Sections {
 		if !fs.ValidPath(s.Name) || s.Name == "." {
 			continue
 		}
 		n := NewName(s.Name)
+		if _, ok := place[n]; !ok || n == s.Name && !today[n] {
+			place[n] = i
+		}
 		if n == s.Name {
 			today[n] = true
 		}
-		if !inAll[n] {
-			inAll[n] = true
-			all = append(all, n)
-		}
 	}
+	all := slices.SortedFunc(maps.Keys(place), func(a, b string) int { return place[a] - place[b] })
 	var conflicts []Problem
 	oldConflicts := map[string][]string{} // by an old-named section's new name
 	for _, c := range nearestDirs(all) {
