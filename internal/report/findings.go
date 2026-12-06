@@ -21,8 +21,7 @@ type FindingsChange struct {
 	// from the top of the repository, and Check is the check's name.
 	Package, Check string
 	// Description is the check's, as the package's registry lists it at B,
-	// or at A where B's doesn't. It is empty where neither does, as a
-	// registry from before registry.ChecksFormat lists none.
+	// or at A where B's doesn't.
 	Description Text
 	// Disappeared are the findings only at A, and Appeared those only at
 	// B, each in its findings file's order, and each as a diff shows a
@@ -45,17 +44,14 @@ func (k checkKey) compare(o checkKey) int {
 }
 
 // readFindings reads the findings files of each package whose registry
-// the snapshot reads, in its testdata/checks/. From registry.ChecksFormat
-// on, a registry lists its package's checks, each with its description,
-// and the report reads each listed check's findings, and lists as a
-// problem a listed check with no findings file, one with something other
-// than a regular file in its findings file's place, and each other file
-// there, which is no listed check's findings. Before it, the report reads
-// each file whose name is a check's under the naming rule, then .txt, as
-// strip finds them, with no description and neither problem. A findings
-// file that isn't as an update writes it is a problem, and the report
-// shows no change in its check's findings at this revision. A package's
-// problems are listed by path.
+// the snapshot reads, in its testdata/checks/. A registry lists its
+// package's checks, each with its description, and the report reads each
+// listed check's findings, and lists as a problem a listed check with no
+// findings file, one with something other than a regular file in its
+// findings file's place, and each other file there, which is no listed
+// check's findings. A findings file that isn't as an update writes it is
+// a problem, and the report shows no change in its check's findings at
+// this revision. A package's problems are listed by path.
 func (s *snapshot) readFindings(tree fs.FS, regs []found) error {
 	for _, f := range regs {
 		pkg := path.Dir(path.Dir(f.path))
@@ -68,7 +64,6 @@ func (s *snapshot) readFindings(tree fs.FS, regs []found) error {
 		problem := func(where, msg string) {
 			problems = append(problems, Problem{At: s.rev.Name, Where: where, Msg: msg})
 		}
-		listed := f.reg.Checks != nil
 		owns := map[string]bool{}
 		for _, c := range f.reg.Checks {
 			owns[c.Name] = true
@@ -80,12 +75,12 @@ func (s *snapshot) readFindings(tree fs.FS, regs []found) error {
 			name, txt := strings.CutSuffix(e.Name(), ".txt")
 			ok := txt && e.Type().IsRegular()
 			switch {
-			case listed && ok && owns[name], !listed && ok && archive.ValidName(name):
+			case ok && owns[name]:
 				files[name] = true
-			case listed && txt && owns[name]:
+			case txt && owns[name]:
 				irregular[name] = true
 				problem(path.Join(dir, e.Name()), fmt.Sprintf("%s lists the corpus check %s, and this isn't a regular file, as the findings file an update writes for it is. So the report shows no change in its findings here.", f.path, name))
-			case listed:
+			default:
 				problem(path.Join(dir, e.Name()), fmt.Sprintf("the file is the findings of no corpus check %s lists, so the report leaves it out.", f.path))
 			}
 		}

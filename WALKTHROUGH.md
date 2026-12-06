@@ -3008,8 +3008,8 @@ the same outcome.
   for a newer format, saying to run the report from that revision's
   hypercase, and for an older one, giving the oldest format it reads. A
   registry of an older format it reads that has what a later format added
-  is refused too, and so is one its format's update couldn't have
-  written, as a check refuses one of today's (step 8). A registry without
+  is refused too, and so is one the update couldn't have written, as a
+  check refuses one of today's (step 8). A registry without
   a `corpusRoot` key, or with a null one, is refused, wherever it is.
 - A cell exists at a revision when its `outcome` file does. A changed cell
   takes the first of these ranks that applies:

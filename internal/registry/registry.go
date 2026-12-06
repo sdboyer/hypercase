@@ -54,10 +54,8 @@ type Registry struct {
 	Types      []Type      `json:"types"`
 	Lifts      []Lift      `json:"lifts"`
 	Suites     []Suite     `json:"suites"`
-	// Checks are the corpus checks the package registers, sorted by name.
-	// In a registry Parse or ParseAny returns, it is nil exactly when the
-	// format is before ChecksFormat, which records none: from ChecksFormat
-	// on, a package that registers none lists none.
+	// Checks are the corpus checks the package registers, sorted by name:
+	// an empty list for a package that registers none.
 	Checks []Check `json:"checks"`
 }
 
@@ -163,9 +161,8 @@ type Suite struct {
 	// Paths are the paths of lifts the suite's input passes through, one
 	// from each of Corpora.
 	Paths []Path `json:"paths"`
-	// Probe records whether the suite has a probe. It is nil in a registry
-	// of a format before SuiteProbeFormat, which records none: a reader
-	// takes such a suite's probe as unknown, not as absent.
+	// Probe records whether the suite has a probe. It is a pointer so that
+	// Parse refuses a registry that doesn't say.
 	Probe   *bool    `json:"probe"`
 	Outputs []Output `json:"outputs"`
 	// Rejects names the properties the suite rejects.
@@ -206,8 +203,7 @@ type Output struct {
 	Pattern     string `json:"pattern"`
 	Description string `json:"description"`
 	// Inputs is what the declaration states its files' ranges come from:
-	// InputsFunc, InputsPositions, InputsAll or InputsNone. It is "" in a
-	// registry of a format before InputsFormat, which records none.
+	// InputsFunc, InputsPositions, InputsAll or InputsNone.
 	Inputs string `json:"inputs"`
 }
 
@@ -371,35 +367,25 @@ func Parse(data []byte) (*Registry, error) {
 	return r, nil
 }
 
-// parseChecks are Parse's checks of what a registry holds, each with the
-// oldest format whose registries it holds of: from that format on, the
-// update couldn't have written a registry the check refuses. Registration
-// has refused a second column, or lift, of one name since format 3, and
-// planned a column over each corpus once: no test holds that, but main's
-// history does, read commit by commit from format 3 on. Format 7 added the
-// paths, format 8 the statements of Inputs, format 9 the corpus checks,
-// and format 10 each suite's probe.
-var parseChecks = []struct {
-	format int
-	check  func(*Registry) error
-}{
-	{3, (*Registry).checkNames},
-	{3, (*Registry).checkCorpora},
-	{7, (*Registry).checkPaths},
-	{8, (*Registry).checkInputs},
-	{9, (*Registry).checkChecksListed},
-	{9, (*Registry).checkCheckNames},
-	{10, (*Registry).checkSuiteProbes},
+// parseChecks are Parse's checks of what a registry records, in the order
+// Parse applies them: the update couldn't have written a registry that one
+// of them refuses. ParseAny applies each to every format it reads, so a
+// check of what a format after Oldest adds needs a gate on the registry's
+// format while ParseAny reads the format before it.
+var parseChecks = []func(*Registry) error{
+	(*Registry).checkNames,
+	(*Registry).checkCorpora,
+	(*Registry).checkPaths,
+	(*Registry).checkInputs,
+	(*Registry).checkChecksListed,
+	(*Registry).checkCheckNames,
+	(*Registry).checkSuiteProbes,
 }
 
-// check reports the first of parseChecks that holds of the registry's
-// format and refuses it.
+// check reports the first of parseChecks that refuses the registry.
 func (r *Registry) check() error {
-	for _, c := range parseChecks {
-		if r.Format < c.format {
-			continue
-		}
-		if err := c.check(r); err != nil {
+	for _, check := range parseChecks {
+		if err := check(r); err != nil {
 			return err
 		}
 	}
@@ -609,33 +595,6 @@ func decode(data []byte) (*Registry, error) {
 // Oldest is the oldest format version [ParseAny] reads.
 const Oldest = 11
 
-// OutcomeFormat is the first format version whose revisions commit an
-// outcome file for every cell. Before it, a cell commits only the files
-// its column writes, and none at all when it writes none.
-const OutcomeFormat = 5
-
-// InputsFormat is the first format version whose registries record what
-// each output declaration's Inputs states, and whether the project
-// supplies Positions.
-const InputsFormat = 8
-
-// ChecksFormat is the first format version whose registries list the
-// corpus checks their packages register. Before it, a reader finds a
-// check's findings only by their files' names.
-const ChecksFormat = 9
-
-// SuiteProbeFormat is the first format version whose registries record
-// whether each suite has a probe. Before it, whether a suite has one is
-// unknown: a cell its probe skipped shows that it has one, and nothing
-// shows that it has none.
-const SuiteProbeFormat = 10
-
-// DeclinedFormat is the first format version whose revisions commit why a
-// perturbation declines a base, in the section perturbation/<name>/declined.
-// Before it, a base a perturbation declines holds no section of the
-// perturbation's, and nothing committed says why.
-const DeclinedFormat = 10
-
 // added is what each format version after Oldest added to the one before
 // it, by its key, which a registry of an older format doesn't have. No
 // format after Oldest adds a key yet. Each format's keys are in
@@ -656,10 +615,9 @@ type presence struct{}
 // and is refused as no registry if it holds a key a later format added.
 // One that names no corpus root is refused as no registry, as Peek refuses
 // it.
-// It refuses what Parse would refuse of a registry of its format: each of
-// Parse's checks that holds of the format applies, and Parse's checks of
-// what a later format added don't. A format older than Oldest or newer
-// than Format is a [*FormatError].
+// It refuses what Parse refuses of what a registry records: each of
+// Parse's checks applies. A format older than Oldest or newer than Format
+// is a [*FormatError].
 func ParseAny(data []byte) (*Registry, error) {
 	var head struct {
 		Format     int     `json:"format"`
