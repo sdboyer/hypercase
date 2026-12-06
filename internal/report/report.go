@@ -367,10 +367,15 @@ func changes(a, b *snapshot, props map[string]string, links *linker) []Change {
 
 // inputsEqual reports whether two revisions' inputs files of a cell are
 // the same: both absent, or both present with the same bytes, less the
-// maps of the files under product, where product isn't "".
+// maps of the files under product, where product isn't "". One the report
+// can't read is never the same as one it can, whose bytes may be the same
+// with another meaning.
 func inputsEqual(a, b *inputsAt, product string) bool {
 	if a == nil || b == nil {
 		return a == b
+	}
+	if a.unread != b.unread {
+		return false
 	}
 	return bytes.Equal(a.less(product), b.less(product))
 }

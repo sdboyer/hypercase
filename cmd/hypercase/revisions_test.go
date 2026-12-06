@@ -441,7 +441,8 @@ func TestDeclinedSection(t *testing.T) {
 // section, each where it sits; a bare transform section is named
 // perturbation, as today's archives name it; an inputs file with a range
 // of such a section can't be read, since the range would take the name of
-// a renamed one, and it is compared as committed. A corpus check's
+// a renamed one, and it is never the same as one the report can read, so
+// its cell's ranges change across the rename. A corpus check's
 // findings are its own text, and the report shows them as committed, so a
 // finding that names a perturbation's variant shows as changed across the
 // rename.
@@ -492,7 +493,9 @@ func TestPerturbationFormat(t *testing.T) {
 		at(registry.PerturbationFormat-1, older+"-- variant/cycle/in/sheet/A1 --\n=A1\n-- variant/cycle/gaps --\nperturbation/looped calc x. Waits on sheets#1.\n"),
 		at(registry.PerturbationFormat-1, older+"-- variant/cycle/in/sheet/A1 --\n=A1\n-- variant/cycle/gaps --\ntransform/looped calc x. Waits on sheets#1.\n"),
 		at(registry.PerturbationFormat-1, strings.Replace(older, "  transform/looped/in/sheet/A1:1-1", "  perturbation/looped/in/sheet/Z9:1-1\n  transform/looped/in/sheet/A1:1-1", 1)),
-		at(registry.Format, strings.Replace(arch, "  perturbation/looped/in/sheet/A1:1-1", "  perturbation/looped/in/sheet/A1:1-1\n  perturbation/looped/in/sheet/Z9:1-1", 1)))
+		at(registry.Format, strings.Replace(arch, "  perturbation/looped/in/sheet/A1:1-1", "  perturbation/looped/in/sheet/A1:1-1\n  perturbation/looped/in/sheet/Z9:1-1", 1)),
+		at(registry.PerturbationFormat-1, strings.Replace(strings.Replace(older, "  transform/looped/in/sheet/A1:1-1", "  properties\n  transform/looped/in/sheet/A1:1-1", 1), "-- gaps --", "-- properties --\ncircular\n-- gaps --", 1)),
+		at(registry.Format, strings.Replace(strings.Replace(arch, "  perturbation/looped/in/sheet/A1:1-1", "  in/sheet/A1:1-1", 1), "-- gaps --", "-- properties --\ncircular\n-- gaps --", 1)))
 	for _, revs := range [][2]string{{c[0], c[1]}, {c[1], c[0]}, {c[0], c[0]}} {
 		if got := ok(t, g, "", "report", "-text", revs[0], revs[1]); got != "" {
 			t.Errorf("from %s to %s, the report is:\n%s\nwant nothing", revs[0], revs[1], got)
@@ -530,12 +533,20 @@ func TestPerturbationFormat(t *testing.T) {
 			t.Errorf("with %s at format %d, the report exited %d:\n%s%s\nwant it to fail with %q", tt.what, registry.PerturbationFormat-1, r.code, r.stdout, r.stderr, want)
 		}
 	}
-	if got, want := ok(t, g, "", "report", "-text", c[0], c[8]), "testdata/sheet/x.txtar, perturbation/looped/out/calc/inputs: the inputs file can't be read: it maps error.txt to perturbation/looped/in/sheet/A1:1-1, but perturbation/ names a perturbation's variant only from registry format 11, and the revision's is 10. So the report shows no ranges for the cell's files.\n"; !strings.Contains(got, want) {
-		t.Errorf("with a range of a section under perturbation/ at format %d, the report is:\n%s\nwant it to contain:\n%s", registry.PerturbationFormat-1, got, want)
+	for _, from := range []int{0, 1} {
+		got := ok(t, g, "", "report", "-text", c[from], c[8])
+		for _, want := range []string{
+			"testdata/sheet/x.txtar, perturbation/looped/out/calc/inputs: the inputs file can't be read: it maps error.txt to perturbation/looped/in/sheet/A1:1-1, but perturbation/ names a perturbation's variant only from registry format 11, and the revision's is 10. So the report shows no ranges for the cell's files.\n",
+			"ranges changed\n  sheet/x/perturbation/looped calc: rejected\n",
+		} {
+			if !strings.Contains(got, want) {
+				t.Errorf("from %s to a range of a section under perturbation/ at format %d, the report is:\n%s\nwant it to contain:\n%s", c[from], registry.PerturbationFormat-1, got, want)
+			}
+		}
 	}
-	// Such an inputs file is compared as committed, as one that can't be
-	// parsed is, so its ranges show as changed across the rename: renamed,
-	// its bytes could equal those of a file that names the other section.
+	// Such an inputs file is never the same as one the report can read,
+	// so its cell's ranges change across the rename, whether or not its
+	// committed bytes are those of the other file, renamed.
 	if got, want := ok(t, g, "", "report", "-text", c[14], c[15]), "problems\n"+
 		"  at "+c[15]+"\n"+
 		"    testdata/sheet/x.txtar, perturbation/looped/out/calc/inputs: the inputs file maps error.txt to perturbation/looped/in/sheet/Z9:1-1, and the archive holds no section perturbation/looped/in/sheet/Z9, so the report shows no lines of the range.\n"+
@@ -544,6 +555,16 @@ func TestPerturbationFormat(t *testing.T) {
 		"ranges changed\n"+
 		"  sheet/x/perturbation/looped calc: rejected\n"; got != want {
 		t.Errorf("with a range of a section under perturbation/ at format %d beside one under transform/, the report is:\n%s\nwant:\n%s", registry.PerturbationFormat-1, got, want)
+	}
+	// An old inputs file's ranges, renamed, are in today's order, as a
+	// change to its map shows them.
+	if got, want := ok(t, g, "", "report", "-text", c[16], c[17]), "ranges changed\n"+
+		"  sheet/x/perturbation/looped calc: rejected\n"+
+		"    error.txt ranges changed\n"+
+		"      - perturbation/looped/in/sheet/A1:1-1\n"+
+		"      - properties\n"+
+		"      + in/sheet/A1:1-1\n"; got != want {
+		t.Errorf("with a range of properties before one under transform/ at format %d, the report is:\n%s\nwant:\n%s", registry.PerturbationFormat-1, got, want)
 	}
 	page := ok(t, g, "", "report", c[0], c[1])
 	lacks(t, "the page", page, archive.OldPerturbation)

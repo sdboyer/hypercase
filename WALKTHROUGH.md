@@ -3038,8 +3038,9 @@ the same outcome.
   at that revision: a section is one the report can't place, and a line
   of a `gaps` section fails the report. An inputs file with a range of
   such a section can't be read, since the range would take the name of a
-  renamed one, and it is compared as committed. A corpus check's findings
-  are the check's own text, and the report shows them as committed. A registry of such a format that has a
+  renamed one, and it is never the same as an inputs file the report can
+  read. A corpus check's findings are the check's own text, and the
+  report shows them as committed. A registry of such a format that has a
   `perturbations` key is refused.
 - A cell exists at a revision when its `outcome` file does, from registry
   format 5 on. A changed cell takes the first of these ranks that applies:

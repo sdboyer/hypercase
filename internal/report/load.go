@@ -194,11 +194,15 @@ type cellAt struct {
 
 // An inputsAt is a cell's inputs file: its bytes, and the reverse maps it
 // holds, by the file each maps, a product's file as via/<column>/<path>.
-// maps is nil where the report shows none of them: where the file doesn't
-// parse, or the cell didn't run.
+// maps is nil where the report shows none of them: where it can't read
+// the file, or the cell didn't run. unread is whether the report can't
+// read the file: it doesn't parse, or, at a revision before
+// registry.PerturbationFormat, it has a range of a section already named
+// perturbation/, which renaming would make another's.
 type inputsAt struct {
-	data []byte
-	maps map[string]revmap.File
+	data   []byte
+	maps   map[string]revmap.File
+	unread bool
 }
 
 // less returns the inputs file's bytes less its maps of the files under
@@ -547,18 +551,18 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 				c.inputs = &inputsAt{data: sec.Data}
 				parsed, err := revmap.Parse(sec.Data)
 				if err != nil {
+					c.inputs.unread = true
 					s.problem(p+", "+sec.Name, fmt.Sprintf("the inputs file can't be read: %v. So the report shows no ranges for the cell's files.", err))
 					continue
 				}
 				if s.format < registry.PerturbationFormat {
 					// The ranges name sections by their old names, and
 					// the file is compared as the bytes it would be with
-					// today's. A range that names a section perturbation/
-					// already would take the name of another's, so such
-					// a file can't be read, and is compared as committed,
-					// as one that can't be parsed is: renamed, its bytes
-					// could equal those of a file that names the other.
+					// today's, in today's order. A range that names a
+					// section perturbation/ already would take the name
+					// of another's, so such a file can't be read.
 					if f, r, ok := strayRange(parsed); ok {
+						c.inputs.unread = true
 						s.problem(p+", "+sec.Name, fmt.Sprintf("the inputs file can't be read: it maps %s to %s, but %s. So the report shows no ranges for the cell's files.", f, r, notYet(s.format)))
 						continue
 					}
@@ -567,6 +571,7 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 							f.Ranges[i].Section = archive.NewName(r.Section)
 						}
 					}
+					parsed = revmap.Canonical(parsed)
 					c.inputs.data = revmap.Format(parsed)
 				}
 				c.inputs.maps = map[string]revmap.File{}
@@ -735,10 +740,10 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 // registry.PerturbationFormat names by the old name of a perturbation's
 // variant, transform/<name>, to perturbation/<name>: its sections, and the
 // lines that start with it of each gaps section, the base's or a
-// hand-written variant's. The ranges of its inputs
-// files are renamed as they are read, and each file is compared as the
-// bytes it would be with them, but one with a range of a section it names
-// perturbation/ already, which is compared as committed. So the report reads the revision's cases
+// hand-written variant's. The ranges of its inputs files are renamed as
+// they are read, and each file is compared as the bytes it would be with
+// them, except one with a range of a section already named perturbation/,
+// which the report can't read. So the report reads the revision's cases
 // and cells as those of today's archives, which name them so, and its
 // problems name the sections so.
 //
@@ -818,8 +823,8 @@ func (s *snapshot) checkInputs(p string, ck cellKey, c *cellAt) {
 		s.problem(dir+revmap.Name, fmt.Sprintf("the cell is %s, and a cell that didn't run has no inputs file, so the report shows no ranges from it.", c.outcome.State))
 		c.inputs.maps = nil
 		return
-	case c.inputs.maps == nil:
-		return // it doesn't parse, which is a problem already
+	case c.inputs.unread:
+		return // the report can't read it, which is a problem already
 	}
 	via := archive.Via + "/" + ck.column + "/"
 	files := map[string]bool{}
