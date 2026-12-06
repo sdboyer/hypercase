@@ -842,6 +842,33 @@ func TestPeek(t *testing.T) {
 	}
 }
 
+// TestCorpusRootKnownGaps records today's behavior with a corpus root the
+// update never writes. Parse and ParseAny read one that isn't clean, "" or
+// "./" or "sheets/", which waits on sdboyer/hypercase#105, and Parse reads
+// a registry with no corpusRoot key, which ParseAny refuses, which waits
+// on sdboyer/hypercase#106.
+func TestCorpusRootKnownGaps(t *testing.T) {
+	now := string(parseNow().Marshal())
+	for _, root := range []string{"", "./", "sheets/"} {
+		data := []byte(strings.Replace(now, `"corpusRoot": "."`, fmt.Sprintf(`"corpusRoot": %q`, root), 1))
+		for name, parse := range map[string]func([]byte) (*Registry, error){"Parse": Parse, "ParseAny": ParseAny} {
+			if g, err := parse(data); err != nil || g.CorpusRoot != root {
+				t.Errorf("%s with the corpus root %q: got %v, want it read, as today (sdboyer/hypercase#105)", name, root, err)
+			}
+		}
+	}
+	rootless := strings.Replace(now, `"corpusRoot": ".",`, "", 1)
+	if rootless == now {
+		t.Fatal("the registry names no corpus root to remove")
+	}
+	if g, err := Parse([]byte(rootless)); err != nil || g.CorpusRoot != "" {
+		t.Errorf("Parse with no corpusRoot: got %v, want it read with no corpus root, as today (sdboyer/hypercase#106)", err)
+	}
+	if _, err := ParseAny([]byte(rootless)); err == nil || err.Error() != "it is not a registry: it names no corpus root" {
+		t.Errorf("ParseAny with no corpusRoot: got %v, want it refused", err)
+	}
+}
+
 // TestPeekAny: PeekAny reads a head as Peek does, but refuses one of an
 // older format with an object that has two keys that match, exactly or but
 // for case, wherever the object is, whichever corpus root the registry

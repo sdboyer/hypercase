@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -200,6 +201,45 @@ func TestFormats(t *testing.T) {
 	c = revisions(t, g, module(arch), sibling(module(arch), rootless))
 	fails(t, g, "", 1, []string{"report", c[0], c[1]},
 		"hypercase report: sib/testdata/hypercase.json at "+c[1]+" can't be read: it is not a registry: it names no corpus root")
+}
+
+// TestMixedFormatsKnownGap records today's behavior at a revision whose
+// registries for one corpus root are of formats 10 and 11: the report
+// reads every archive at the newest, so the format 10 registry's archive,
+// whose perturbation's variant is under transform/, has sections the
+// report can't place, and the variant's cells disappear. Waits on
+// sdboyer/hypercase#107.
+func TestMixedFormatsKnownGap(t *testing.T) {
+	t.Parallel()
+	reg := moduleRegistry()
+	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "example.com/m.Sheet", Perturbations: []registry.Perturbation{
+		{Name: "looped", Description: "Makes the first cell refer to itself.", Gives: []string{"circular"}, Keeps: []string{}, Probe: true, Owned: true},
+	}}}
+	arch := mapped("A sheet of one number.\n-- in/sheet/A1 --\n1\n" +
+		"-- out/calc/outcome --\naccepted\n-- out/evaluate/outcome --\naccepted\n" +
+		"-- perturbation/looped/in/sheet/A1 --\n=A1\n" +
+		"-- perturbation/looped/out/calc/error.txt --\nA1 -> A1: cycle\n" +
+		"-- perturbation/looped/out/calc/inputs --\nerror.txt\n  perturbation/looped/in/sheet/A1:1-1\n" +
+		"-- perturbation/looped/out/calc/outcome --\nrejected\n" +
+		"-- perturbation/looped/out/evaluate/outcome --\naccepted\n")
+	a := module(map[string]string{"x": strings.ReplaceAll(arch, "perturbation/", archive.OldPerturbation+"/")})
+	a["testdata/hypercase.json"] = registryAt(reg, registry.PerturbationFormat-1)
+	b := maps.Clone(a)
+	b["pkg/testdata/hypercase.json"] = string(registry.Registry{UpdateVar: "P_UPDATE_GOLDEN", CorpusRoot: "."}.Marshal())
+	g := gittest.New(t)
+	c := revisions(t, g, a, b)
+	cant := func(section string) string {
+		return "    testdata/sheet/x.txtar, transform/looped/" + section + ": the report can't place the section in a case or a cell, and leaves it out.\n"
+	}
+	want := "problems\n  at " + c[1] + "\n" +
+		cant("in/sheet/A1") + cant("out/calc/error.txt") + cant("out/calc/inputs") + cant("out/calc/outcome") +
+		cant("out/evaluate/outcome") + cant("out/evaluate/inputs") +
+		"disappeared\n" +
+		"  sheet/x/perturbation/looped calc: rejected\n    error.txt removed\n" +
+		"  sheet/x/perturbation/looped evaluate: accepted\n"
+	if got := ok(t, g, "", "report", "-text", c[0], c[1]); got != want {
+		t.Errorf("with registries of formats %d and %d for the corpus root, the report is:\n%s\nwant, as today (sdboyer/hypercase#107):\n%s", registry.PerturbationFormat-1, registry.Format, got, want)
+	}
 }
 
 // history reads the files of one of hypercase's own commits that

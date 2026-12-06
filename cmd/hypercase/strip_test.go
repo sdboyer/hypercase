@@ -541,6 +541,8 @@ func TestStripUsage(t *testing.T) {
 		{[]string{"-root", ".", "-root", "."}, `invalid value "." for flag -root: the flag is given twice`},
 		{[]string{"-frozen", "-frozen"}, "invalid boolean flag frozen: the flag is given twice"},
 		{[]string{"-nope"}, "flag provided but not defined: -nope"},
+		// -perturbation's old name is no flag.
+		{[]string{"-transform", "looped"}, "flag provided but not defined: -transform"},
 		{[]string{"testdata/sheet/twice.txtar"}, "hypercase strip takes no arguments, and was given 1: testdata/sheet/twice.txtar."},
 		{[]string{"-column", "evaluate", "x", "y"}, "hypercase strip takes no arguments, and was given 2: x y."},
 		{[]string{"-column", ""}, "hypercase strip: -column names a column, and was given an empty name."},
