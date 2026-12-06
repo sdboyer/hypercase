@@ -13,10 +13,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-a
             --- PASS: TestCorpus/export/prices/import
             --- PASS: TestCorpus/export/prices/parse
             --- PASS: TestCorpus/export/prices/resolve
-            --- PASS: TestCorpus/export/prices/transform/louder
-                --- PASS: TestCorpus/export/prices/transform/louder/import
-                --- PASS: TestCorpus/export/prices/transform/louder/parse
-                --- PASS: TestCorpus/export/prices/transform/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
     --- PASS: TestCorpus/script
 PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # chain-b
@@ -36,9 +36,9 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # chain-b
         --- PASS: TestCorpus/export/prices
             --- PASS: TestCorpus/export/prices/evaluate
             --- PASS: TestCorpus/export/prices/list
-            --- PASS: TestCorpus/export/prices/transform/louder
-                --- PASS: TestCorpus/export/prices/transform/louder/evaluate
-                --- PASS: TestCorpus/export/prices/transform/louder/list
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/list
     --- PASS: TestCorpus/script
 PASS
 $ go test  # chain-a
@@ -55,10 +55,10 @@ $ go test  # chain-a
             --- PASS: TestCorpus/export/prices/import
             --- PASS: TestCorpus/export/prices/parse
             --- PASS: TestCorpus/export/prices/resolve
-            --- PASS: TestCorpus/export/prices/transform/louder
-                --- PASS: TestCorpus/export/prices/transform/louder/import
-                --- PASS: TestCorpus/export/prices/transform/louder/parse
-                --- PASS: TestCorpus/export/prices/transform/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
     --- PASS: TestCorpus/script
 PASS
 $ edit b/testdata/hypercase.json  # b's registry records another description for import
@@ -81,10 +81,10 @@ $ go test  # chain-a
             --- PASS: TestCorpus/export/prices/import
             --- PASS: TestCorpus/export/prices/parse
             --- PASS: TestCorpus/export/prices/resolve
-            --- PASS: TestCorpus/export/prices/transform/louder
-                --- PASS: TestCorpus/export/prices/transform/louder/import
-                --- PASS: TestCorpus/export/prices/transform/louder/parse
-                --- PASS: TestCorpus/export/prices/transform/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
     --- PASS: TestCorpus/script
 FAIL
 [exit 1]
@@ -108,10 +108,10 @@ $ go test  # chain-a
             --- PASS: TestCorpus/export/prices/import
             --- PASS: TestCorpus/export/prices/parse
             --- PASS: TestCorpus/export/prices/resolve
-            --- PASS: TestCorpus/export/prices/transform/louder
-                --- PASS: TestCorpus/export/prices/transform/louder/import
-                --- PASS: TestCorpus/export/prices/transform/louder/parse
-                --- PASS: TestCorpus/export/prices/transform/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
     --- PASS: TestCorpus/script
 FAIL
 [exit 1]
@@ -135,10 +135,10 @@ $ go test  # chain-a
             --- PASS: TestCorpus/export/prices/import
             --- PASS: TestCorpus/export/prices/parse
             --- PASS: TestCorpus/export/prices/resolve
-            --- PASS: TestCorpus/export/prices/transform/louder
-                --- PASS: TestCorpus/export/prices/transform/louder/import
-                --- PASS: TestCorpus/export/prices/transform/louder/parse
-                --- PASS: TestCorpus/export/prices/transform/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
     --- PASS: TestCorpus/script
 FAIL
 [exit 1]
@@ -162,10 +162,10 @@ $ go test  # chain-a
             --- PASS: TestCorpus/export/prices/import
             --- PASS: TestCorpus/export/prices/parse
             --- PASS: TestCorpus/export/prices/resolve
-            --- PASS: TestCorpus/export/prices/transform/louder
-                --- PASS: TestCorpus/export/prices/transform/louder/import
-                --- PASS: TestCorpus/export/prices/transform/louder/parse
-                --- PASS: TestCorpus/export/prices/transform/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
     --- PASS: TestCorpus/script
 FAIL
 [exit 1]
@@ -189,10 +189,10 @@ $ go test  # chain-a
             --- PASS: TestCorpus/export/prices/import
             --- PASS: TestCorpus/export/prices/parse
             --- PASS: TestCorpus/export/prices/resolve
-            --- PASS: TestCorpus/export/prices/transform/louder
-                --- PASS: TestCorpus/export/prices/transform/louder/import
-                --- PASS: TestCorpus/export/prices/transform/louder/parse
-                --- PASS: TestCorpus/export/prices/transform/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
     --- PASS: TestCorpus/script
 FAIL
 [exit 1]
@@ -216,10 +216,10 @@ $ go test  # chain-a
             --- PASS: TestCorpus/export/prices/import
             --- PASS: TestCorpus/export/prices/parse
             --- PASS: TestCorpus/export/prices/resolve
-            --- PASS: TestCorpus/export/prices/transform/louder
-                --- PASS: TestCorpus/export/prices/transform/louder/import
-                --- PASS: TestCorpus/export/prices/transform/louder/parse
-                --- PASS: TestCorpus/export/prices/transform/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
     --- PASS: TestCorpus/script
 FAIL
 [exit 1]
@@ -243,10 +243,10 @@ $ go test  # chain-a
             --- PASS: TestCorpus/export/prices/import
             --- PASS: TestCorpus/export/prices/parse
             --- PASS: TestCorpus/export/prices/resolve
-            --- PASS: TestCorpus/export/prices/transform/louder
-                --- PASS: TestCorpus/export/prices/transform/louder/import
-                --- PASS: TestCorpus/export/prices/transform/louder/parse
-                --- PASS: TestCorpus/export/prices/transform/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
     --- PASS: TestCorpus/script
 FAIL
 [exit 1]
@@ -270,10 +270,10 @@ $ go test  # chain-a
             --- PASS: TestCorpus/export/prices/import
             --- PASS: TestCorpus/export/prices/parse
             --- PASS: TestCorpus/export/prices/resolve
-            --- PASS: TestCorpus/export/prices/transform/louder
-                --- PASS: TestCorpus/export/prices/transform/louder/import
-                --- PASS: TestCorpus/export/prices/transform/louder/parse
-                --- PASS: TestCorpus/export/prices/transform/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
     --- PASS: TestCorpus/script
 FAIL
 [exit 1]
@@ -297,10 +297,10 @@ $ go test  # chain-a
             --- PASS: TestCorpus/export/prices/import
             --- PASS: TestCorpus/export/prices/parse
             --- PASS: TestCorpus/export/prices/resolve
-            --- PASS: TestCorpus/export/prices/transform/louder
-                --- PASS: TestCorpus/export/prices/transform/louder/import
-                --- PASS: TestCorpus/export/prices/transform/louder/parse
-                --- PASS: TestCorpus/export/prices/transform/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
     --- PASS: TestCorpus/script
 FAIL
 [exit 1]
@@ -327,10 +327,10 @@ $ go test  # chain-a
             --- PASS: TestCorpus/export/prices/import
             --- PASS: TestCorpus/export/prices/parse
             --- PASS: TestCorpus/export/prices/resolve
-            --- PASS: TestCorpus/export/prices/transform/louder
-                --- PASS: TestCorpus/export/prices/transform/louder/import
-                --- PASS: TestCorpus/export/prices/transform/louder/parse
-                --- PASS: TestCorpus/export/prices/transform/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
     --- PASS: TestCorpus/script
 FAIL
 [exit 1]
@@ -354,10 +354,10 @@ $ go test  # chain-a
             --- PASS: TestCorpus/export/prices/import
             --- PASS: TestCorpus/export/prices/parse
             --- PASS: TestCorpus/export/prices/resolve
-            --- PASS: TestCorpus/export/prices/transform/louder
-                --- PASS: TestCorpus/export/prices/transform/louder/import
-                --- PASS: TestCorpus/export/prices/transform/louder/parse
-                --- PASS: TestCorpus/export/prices/transform/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
     --- PASS: TestCorpus/script
 FAIL
 [exit 1]
@@ -376,10 +376,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-a
             --- PASS: TestCorpus/export/prices/import
             --- PASS: TestCorpus/export/prices/parse
             --- PASS: TestCorpus/export/prices/resolve
-            --- PASS: TestCorpus/export/prices/transform/louder
-                --- PASS: TestCorpus/export/prices/transform/louder/import
-                --- PASS: TestCorpus/export/prices/transform/louder/parse
-                --- PASS: TestCorpus/export/prices/transform/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
     --- PASS: TestCorpus/script
 PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # chain-b
@@ -399,9 +399,9 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # chain-b
         --- PASS: TestCorpus/export/prices
             --- PASS: TestCorpus/export/prices/evaluate
             --- PASS: TestCorpus/export/prices/list
-            --- PASS: TestCorpus/export/prices/transform/louder
-                --- PASS: TestCorpus/export/prices/transform/louder/evaluate
-                --- PASS: TestCorpus/export/prices/transform/louder/list
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/list
     --- PASS: TestCorpus/script
 PASS
 $ go test  # chain-a
@@ -418,9 +418,9 @@ $ go test  # chain-a
             --- PASS: TestCorpus/export/prices/import
             --- PASS: TestCorpus/export/prices/parse
             --- PASS: TestCorpus/export/prices/resolve
-            --- PASS: TestCorpus/export/prices/transform/louder
-                --- PASS: TestCorpus/export/prices/transform/louder/import
-                --- PASS: TestCorpus/export/prices/transform/louder/parse
-                --- PASS: TestCorpus/export/prices/transform/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
     --- PASS: TestCorpus/script
 PASS

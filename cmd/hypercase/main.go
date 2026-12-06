@@ -3,7 +3,7 @@
 // Usage:
 //
 //	hypercase report [-root dir] [-text] <a> <b>
-//	hypercase strip [-root dir] [-column name] [-transform name] [-frozen]
+//	hypercase strip [-root dir] [-column name] [-perturbation name] [-frozen]
 //	hypercase view [-root dir] [-rev rev] [-json]
 //
 // report compares two git revisions of a corpus root, read from the
@@ -20,8 +20,9 @@
 // lacks. With -text it writes the problems, the changed findings and the
 // ranked changes as plain text instead.
 //
-// It reads registries of every format from the oldest this hypercase
-// knows to its own, and refuses a newer one, naming the hypercase that
+// It reads registries of each format from the oldest this hypercase reads
+// to its own, and refuses another: an older one giving its format and the
+// oldest this hypercase reads, and a newer one naming the hypercase that
 // reads it.
 //
 // report's -root names the corpus root, relative to the current directory
@@ -47,21 +48,21 @@
 // and every registry while it leaves a *.txtar file as it was, for a
 // problem of form, a failed write or a place that is no archive's, so that
 // strip run again reads the registries as this run did.
-// -column limits it to a column's sections, at every level, and -transform
-// to those under a transform's variant, transform/<name>/; given together,
-// they limit it to the column's sections under that variant. Either leaves
-// the registries and findings files as they are. It leaves a frozen cell's
-// sections in place, and lists the cell; -frozen strips them too. It
-// prints a line for each archive it changed, each frozen cell it left and
-// each file it left with a problem, then the update to run. A frozen
-// cell's line gives the command that strips it: -column with its column,
-// -transform for a cell of a transform's variant, and -frozen. No flag
-// limits strip to one archive or to a hand-written variant, so that
-// command strips the column's other frozen cells too. A line that says to
-// run strip again gives the command, with -root unless strip ran at the
-// module root on the module-root corpus and the registry there, if there
-// is one, records that corpus. A command quotes the root's path where a
-// shell would read it as other than itself.
+// -column limits it to a column's sections, at every level, and
+// -perturbation to those under a perturbation's variant,
+// perturbation/<name>/; given together, they limit it to the column's
+// sections under that variant. Either leaves the registries and findings
+// files as they are. It leaves a frozen cell's sections in place, and lists
+// the cell; -frozen strips them too. It prints a line for each archive it
+// changed, each frozen cell it left and each file it left with a problem,
+// then the update to run. A frozen cell's line gives the command that
+// strips it: -column with its column, -perturbation for a cell of a
+// perturbation's variant, and -frozen. No flag limits strip to one archive
+// or to a hand-written variant, so that command strips the column's other
+// frozen cells too. A line that says to run strip again gives the command,
+// with -root unless strip ran at the module root on the module-root corpus
+// and the registry there, if there is one, records that corpus. A command
+// quotes the root's path where a shell would read it as other than itself.
 //
 // strip exits 1 having removed nothing when the testdata/ it reads first,
 // -root's or else the current directory's, is a symbolic link; when it
@@ -70,12 +71,12 @@
 // registries that record the corpus root record different update variables;
 // when reading the corpus root's testdata/ fails, or testdata/, or anything
 // strip reaches under it, is a symbolic link; and when no archive that
-// strip strips holds a section -column or -transform selects, counting a
+// strip strips holds a section -column or -perturbation selects, counting a
 // frozen cell's sections, which it leaves. It exits 1 too when it left an
 // archive or a file in place for a problem, a failed write or removal
 // included. It exits 2 for a usage error: a flag given twice, an unknown
 // flag, an argument, an empty -root, or an empty or ill-formed -column or
-// -transform.
+// -perturbation.
 //
 // strip's -root names the corpus root, relative to the current directory,
 // or by an absolute path. Without -root, the corpus root is the one the
@@ -101,20 +102,20 @@
 // sheet inline, and loads nothing. It has three panes. The graph shows the
 // registries' types, each lift as an edge from the type it consumes to the
 // one it gives, each suite on the type it consumes, and each corpus's
-// transforms on its type, each lift, suite and transform marked with the
+// perturbations on its type, each lift, suite and perturbation marked with the
 // colour of the package that owns it, and each lift and suite with the
 // properties it rejects. The matrix shows each corpus: a row for each
-// case, hand-written variant and transform's variant, and a column for
+// case, hand-written variant and perturbation's variant, and a column for
 // each lift, then each suite, each cell with its outcome, marked where a
 // gaps line marks it, where the case states a property the column rejects,
 // and where the outcome contradicts that, either way, and filtered by
-// outcome, mark, property, transform, case and column. Selecting a cell
+// outcome, mark, property, perturbation, case and column. Selecting a cell
 // lights its column's path of lifts from the cell's corpus in the graph.
 // The third pane shows what is selected: a column's declarations and its
 // end states, every outcome its registry says its cells can reach and
 // every one they do reach, each with how many cells reach it; a cell's
 // files, its inputs file and the input lines its ranges point at; or a
-// case, a type, a transform, a property or a package. With -json, view
+// case, a type, a perturbation, a property or a package. With -json, view
 // writes the model instead: the page's whole input, for a tool to read.
 //
 // view's -root names the corpus root as report's does, at the one revision
@@ -144,7 +145,7 @@ func main() {
 
 const (
 	reportUsage = `hypercase report [-root dir] [-text] <a> <b>`
-	stripUsage  = `hypercase strip [-root dir] [-column name] [-transform name] [-frozen]`
+	stripUsage  = `hypercase strip [-root dir] [-column name] [-perturbation name] [-frozen]`
 	viewUsage   = `hypercase view [-root dir] [-rev rev] [-json]`
 	usage       = "usage: " + reportUsage + "\n       " + stripUsage + "\n       " + viewUsage
 )

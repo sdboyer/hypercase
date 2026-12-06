@@ -249,8 +249,8 @@ type caseState struct {
 	// running the lift, as an update does, or by reading what the archive
 	// commits for it, as a normal run does.
 	update bool
-	// made is, in a normal run of a transform's variant whose committed
-	// inputs give another input view than the one the transform makes,
+	// made is, in a normal run of a perturbation's variant whose committed
+	// inputs give another input view than the one the perturbation makes,
 	// what it makes: the input view the update stages the case on. It is
 	// nil when the update stages the case on its origin, or on a view that
 	// holds the same files.
@@ -405,14 +405,14 @@ func probePanics(col *column, v any) string {
 }
 
 // updateFate tells, in a normal run, what the package's update does with
-// col's cell: whether the case, staged as the update stages it, reaches
-// the type col consumes before lifting stops, and if it does, what col's
-// probe, if it has one, says of the value it reaches. The update
-// stages a transform's variant on what the transform makes, where a normal
-// run reads the committed inputs, and runs each bytes lift, where a normal
-// run reads what the archive commits for it. A normal run runs only the
-// bytes lifts the package owns, so only a package that owns every bytes
-// lift on the way asks.
+// col's cell: whether the case, staged as the update stages it, reaches the
+// type col consumes before lifting stops, and if it does, what col's probe,
+// if it has one, says of the value it reaches. The update stages a
+// perturbation's variant on what the perturbation makes, where a normal run
+// reads the committed inputs, and runs each bytes lift, where a normal run
+// reads what the archive commits for it. A normal run runs only the bytes
+// lifts the package owns, so only a package that owns every bytes lift on
+// the way asks.
 func (s *caseState) updateFate(col *column) updateFate {
 	if s.asUpdate == nil {
 		s.asUpdate = &caseState{
@@ -470,8 +470,8 @@ func probeFault(col *column, why string) string {
 // does. Past a bytes lift, the cell's value comes from the last bytes
 // lift's product alone, so it differs when that lift makes another
 // product than the one the archive commits. With no bytes lift on the
-// path, it differs when the update stages a transform's variant on what
-// the transform makes, whose input view differs from the committed
+// path, it differs when the update stages a perturbation's variant on what
+// the perturbation makes, whose input view differs from the committed
 // inputs'.
 func (s *caseState) restages(col *column) bool {
 	last, _ := s.plan.bytesOnPath(col.consumes)
@@ -611,7 +611,7 @@ func productOf(l *lift, prefix string, made *jenny.FS) (map[string][]byte, notes
 	var problems notes
 	for _, f := range made.AsFiles() {
 		// A jenny's FS renders each file it adds, and AsFiles gives each
-		// one as Bytes, as for a transform's, so no test reaches this.
+		// one as Bytes, as for a perturbation's, so no test reaches this.
 		data, ok := jenny.BytesOf(f)
 		if !ok {
 			problems.add(aboutFault,

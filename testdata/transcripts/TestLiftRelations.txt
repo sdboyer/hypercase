@@ -23,7 +23,7 @@ FAIL
 [exit 1]
 $ cat testdata/hypercase.json
 {
-  "format": 10,
+  "format": 11,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -41,7 +41,7 @@ $ cat testdata/hypercase.json
       "dir": "script",
       "description": "Trees of instructions, under in/<tree>/, that the fixtures' columns follow.",
       "goType": "github.com/sdboyer/hypercase_test.Script",
-      "transforms": []
+      "perturbations": []
     }
   ],
   "lifts": [],

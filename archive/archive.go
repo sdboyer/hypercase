@@ -74,13 +74,13 @@ func (a *Archive) Clone() *Archive {
 // The framework's top-level names. The top level of an archive is a closed
 // set: any other name is a problem of the archive's form.
 const (
-	In         = "in"
-	Out        = "out"
-	Via        = "via"
-	Properties = "properties"
-	Gaps       = "gaps"
-	Variant    = "variant"
-	Transform  = "transform"
+	In           = "in"
+	Out          = "out"
+	Via          = "via"
+	Properties   = "properties"
+	Gaps         = "gaps"
+	Variant      = "variant"
+	Perturbation = "perturbation"
 )
 
 // ParamsTree is the input tree name reserved for parameters, which no
@@ -94,13 +94,13 @@ const ChecksDir = "checks"
 
 // topLevel is the closed set.
 var topLevel = map[string]bool{
-	In:         true,
-	Out:        true,
-	Via:        true,
-	Properties: true,
-	Gaps:       true,
-	Variant:    true,
-	Transform:  true,
+	In:           true,
+	Out:          true,
+	Via:          true,
+	Properties:   true,
+	Gaps:         true,
+	Variant:      true,
+	Perturbation: true,
 }
 
 // HandWritten reports whether a section of the given name is written by a
@@ -108,7 +108,7 @@ var topLevel = map[string]bool{
 // alone.
 func HandWritten(name string) bool {
 	kind, _, rest := SplitCase(name)
-	if kind == Transform {
+	if kind == Perturbation {
 		return false
 	}
 	top, _, _ := strings.Cut(rest, "/")
@@ -177,7 +177,7 @@ func (a *Archive) Check() []Problem {
 				_, lps := ParseGapsIn(s.Name, s.Data)
 				ps = append(ps, lps...)
 			}
-		case Variant, Transform:
+		case Variant, Perturbation:
 			kind, name, vrest := SplitCase(s.Name)
 			ps = append(ps, checkVariant(s, kind, name, vrest)...)
 		}
@@ -341,15 +341,15 @@ func (a *Archive) HandWrittenSections() []Section {
 // Place returns the archive with every update-written section in its place.
 // The base comes first: its hand-written sections in the order written,
 // then via/ and out/, each sorted by name. Each hand-written variant
-// follows, in the order written, laid out the same way. Each transform's
-// variant comes last, by the transform's name: in/ sorted by name, then
+// follows, in the order written, laid out the same way. Each perturbation's
+// variant comes last, by the perturbation's name: in/ sorted by name, then
 // delete, then declined, then via/ and out/, each sorted by name. Where a
 // section goes depends only on names and on the hand-written sections,
 // never on where it sat.
 func (a *Archive) Place() *Archive {
 	type group struct{ hand, in, del, declined, via, out []Section }
 	groups := map[string]*group{}
-	var transforms []string
+	var perturbations []string
 	for _, s := range a.Sections {
 		kind, name, rest := SplitCase(s.Name)
 		c := ""
@@ -360,8 +360,8 @@ func (a *Archive) Place() *Archive {
 		if g == nil {
 			g = &group{}
 			groups[c] = g
-			if kind == Transform {
-				transforms = append(transforms, c)
+			if kind == Perturbation {
+				perturbations = append(perturbations, c)
 			}
 		}
 		top, _, _ := strings.Cut(rest, "/")
@@ -372,7 +372,7 @@ func (a *Archive) Place() *Archive {
 			g.in = append(g.in, s)
 		case rest == Delete:
 			g.del = append(g.del, s)
-		case kind == Transform && rest == Declined:
+		case kind == Perturbation && rest == Declined:
 			g.declined = append(g.declined, s)
 		case top == Via:
 			g.via = append(g.via, s)
@@ -384,8 +384,8 @@ func (a *Archive) Place() *Archive {
 	for _, n := range a.variantOrder() {
 		order = append(order, Variant+"/"+n)
 	}
-	slices.Sort(transforms)
-	order = append(order, transforms...)
+	slices.Sort(perturbations)
+	order = append(order, perturbations...)
 
 	p := &Archive{Comment: a.Comment}
 	byName := func(a, b Section) int { return strings.Compare(a.Name, b.Name) }

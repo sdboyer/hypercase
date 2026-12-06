@@ -80,7 +80,7 @@
   // Types are laid out in columns by depth, each with the suites that
   // consume it below it; lifts are edges between them, drawn once the
   // columns are laid out.
-  const TRANSFORM_LIMIT = 6, CHIP_LIMIT = 3;
+  const PERTURBATION_LIMIT = 6, CHIP_LIMIT = 3;
   // rejectChips shows what a column rejects in the graph: each property,
   // or, past CHIP_LIMIT, how many, which its detail lists.
   const rejectChips = c => c.rejects.length > CHIP_LIMIT
@@ -95,10 +95,10 @@
       html += '<div class="gcol">';
       for (const t of byDepth.get(depth)) {
         const corpus = corpusOfType.get(t.id);
-        const trs = corpus ? corpus.transforms : [];
-        const trChips = trs.length > TRANSFORM_LIMIT
-          ? `<div class="chips"><span class="chip more" ${sel('transforms', corpus.name)}>${trs.length} transforms</span></div>`
-          : chipList(trs.map(tr => tr.name), n => `<span class="chip" style="border-left:4px solid ${colour(trs.find(tr => tr.name === n).owner)}" ${sel('transform', corpus.name, n)}>${esc(n)}</span>`, TRANSFORM_LIMIT, '');
+        const trs = corpus ? corpus.perturbations : [];
+        const trChips = trs.length > PERTURBATION_LIMIT
+          ? `<div class="chips"><span class="chip more" ${sel('perturbations', corpus.name)}>${trs.length} perturbations</span></div>`
+          : chipList(trs.map(tr => tr.name), n => `<span class="chip" style="border-left:4px solid ${colour(trs.find(tr => tr.name === n).owner)}" ${sel('perturbation', corpus.name, n)}>${esc(n)}</span>`, PERTURBATION_LIMIT, '');
         html += `<div class="tgroup"><div class="node type${t.corpus ? ' corpus' : ''}" data-g="type:${esc(t.id)}" ${sel('type', t.id)}>` +
           `<div class="name">${esc(t.raw ? 'raw input view' : shortType(t.goType))}</div>` +
           (t.corpus ? `<div class="sub">testdata/${esc(t.corpus)}/</div>` : `<div class="sub">${esc(t.goType)}</div>`) +
@@ -200,9 +200,9 @@
 
   // ---- filters and matrix ----
   const STATES = ['accepted', 'rejected', 'stopped', 'skipped', 'panicked', 'unknown'];
-  const filter = { states: new Set(STATES), frozen: false, expected: false, unmet: false, hidden: new Set(), property: '', transform: '', text: '' };
-  // transformKey is a transform's value in the transform filter.
-  const transformKey = (corpus, name) => JSON.stringify([corpus, name]);
+  const filter = { states: new Set(STATES), frozen: false, expected: false, unmet: false, hidden: new Set(), property: '', perturbation: '', text: '' };
+  // perturbationKey is a perturbation's value in the perturbation filter.
+  const perturbationKey = (corpus, name) => JSON.stringify([corpus, name]);
   let selected = null; // {kind, keys}
 
   function renderFilters() {
@@ -213,7 +213,7 @@
       `<label><input type="checkbox" data-f="expected"> expected to err</label>` +
       `<label><input type="checkbox" data-f="unmet"> expectation unmet</label></fieldset>` +
       `<fieldset><legend>property</legend><select data-f="property"><option value="">any</option>${M.properties.map(p => `<option>${esc(p.name)}</option>`).join('')}</select></fieldset>` +
-      (M.corpora.some(c => c.transforms.length) ? `<fieldset><legend>transform’s variants</legend><select data-f="transform"><option value="">any case</option>${M.corpora.flatMap(c => c.transforms.map(tr => `<option value="${esc(transformKey(c.name, tr.name))}">${esc(c.name + ': ' + tr.name)}</option>`)).join('')}</select></fieldset>` : '') +
+      (M.corpora.some(c => c.perturbations.length) ? `<fieldset><legend>perturbation’s variants</legend><select data-f="perturbation"><option value="">any case</option>${M.corpora.flatMap(c => c.perturbations.map(tr => `<option value="${esc(perturbationKey(c.name, tr.name))}">${esc(c.name + ': ' + tr.name)}</option>`)).join('')}</select></fieldset>` : '') +
       `<fieldset><legend>case</legend><input type="search" data-f="text" placeholder="name contains"></fieldset>` +
       `<fieldset><legend>columns</legend><details class="cols-filter"><summary>${allCols.length} shown</summary>${allCols.map(n => `<label><input type="checkbox" data-f="col" value="${esc(n)}" checked> ${esc(n)}</label>`).join(' ')}</details></fieldset>` +
       '<div class="legend"><span><b class="mk mk-f">F</b> frozen by a gaps line</span><span><b class="mk mk-e">E</b> expected to err: the case states a property the column rejects</span><span><b class="mk mk-u">!</b> expectation unmet: accepted though expected to err, or rejected though not</span><span><i>italic</i> column header: a lift</span></div>';
@@ -225,7 +225,7 @@
         document.querySelector('.cols-filter summary').textContent = `${allCols.length - filter.hidden.size} shown`;
       } else if (f === 'frozen' || f === 'expected' || f === 'unmet') filter[f] = t.checked;
       else if (f === 'property') filter.property = t.value;
-      else if (f === 'transform') filter.transform = t.value;
+      else if (f === 'perturbation') filter.perturbation = t.value;
       else if (f === 'text') filter.text = t.value;
       renderMatrix();
     });
@@ -259,7 +259,7 @@
   const cellFiltered = () => filter.states.size < STATES.length || filter.frozen || filter.expected || filter.unmet;
   function rowShown(corpus, row, shownCols) {
     if (filter.text && !row.case.includes(filter.text)) return false;
-    if (filter.transform && (row.kind !== 'transform' || transformKey(corpus.name, row.name) !== filter.transform)) return false;
+    if (filter.perturbation && (row.kind !== 'perturbation' || perturbationKey(corpus.name, row.name) !== filter.perturbation)) return false;
     if (filter.property && !row.properties.some(p => p.name === filter.property)) return false;
     return !cellFiltered() || row.cells.some(cell => cell.present && shownCols.includes(cell.column) && cellMatches(cell));
   }
@@ -428,7 +428,7 @@
     const own = (archive ? archive.sections : []).filter(s => {
       if (s.dropped) return false;
       if (row.prefix) return s.name.startsWith(row.prefix) && !/^(out|via)\//.test(s.name.slice(row.prefix.length));
-      return !/^(out|via|variant|transform)\//.test(s.name);
+      return !/^(out|via|variant|perturbation)\//.test(s.name);
     });
     const variants = row.kind === 'base' ? corpus.rows.filter(r => r.archive === row.archive && r.kind !== 'base') : [];
     return `<h3>${esc(caseName)} <span class="badge">${esc(row.kind)}</span></h3><p>${text(row.description)}</p>` +
@@ -456,29 +456,29 @@
         ['lifts in', (liftsTo.get(id) || []).map(c => colChip(c.name)).join(' ') || '<span class="muted">none</span>'],
         ['lifts out', (liftsFrom.get(id) || []).map(c => colChip(c.name)).join(' ') || '<span class="muted">none</span>'],
         ['suites', (suitesOn.get(id) || []).map(c => colChip(c.name)).join(' ') || '<span class="muted">none</span>'],
-        corpus && ['transforms', corpus.transforms.length ? `<button class="link" ${sel('transforms', corpus.name)}>${corpus.transforms.length}</button>` : '<span class="muted">none</span>'],
+        corpus && ['perturbations', corpus.perturbations.length ? `<button class="link" ${sel('perturbations', corpus.name)}>${corpus.perturbations.length}</button>` : '<span class="muted">none</span>'],
       ]);
   }
 
-  function transformsDetail(corpusName) {
+  function perturbationsDetail(corpusName) {
     const corpus = corpora.get(corpusName);
-    return `<h3>Transforms of <code>testdata/${esc(corpusName)}/</code></h3><table><tr><th>transform</th><th>gives</th><th>keeps</th><th>variants</th></tr>` +
-      corpus.transforms.map(tr => `<tr><td><span class="chip" ${sel('transform', corpusName, tr.name)}>${esc(tr.name)}</span></td><td>${tr.gives.map(propChip).join(' ')}</td><td>${tr.keeps.map(propChip).join(' ')}</td><td>${corpus.rows.filter(r => r.kind === 'transform' && r.name === tr.name).length}</td></tr>`).join('') + '</table>';
+    return `<h3>Perturbations of <code>testdata/${esc(corpusName)}/</code></h3><table><tr><th>perturbation</th><th>gives</th><th>keeps</th><th>variants</th></tr>` +
+      corpus.perturbations.map(tr => `<tr><td><span class="chip" ${sel('perturbation', corpusName, tr.name)}>${esc(tr.name)}</span></td><td>${tr.gives.map(propChip).join(' ')}</td><td>${tr.keeps.map(propChip).join(' ')}</td><td>${corpus.rows.filter(r => r.kind === 'perturbation' && r.name === tr.name).length}</td></tr>`).join('') + '</table>';
   }
 
-  function transformDetail(corpusName, name) {
+  function perturbationDetail(corpusName, name) {
     const corpus = corpora.get(corpusName);
-    const tr = corpus && corpus.transforms.find(t => t.name === name);
-    if (!tr) return `<p>No transform ${esc(name)}.</p>`;
-    const variants = corpus.rows.filter(r => r.kind === 'transform' && r.name === name);
-    return `<h3>${esc(name)} <span class="badge">transform</span></h3><p>${text(tr.description)}</p>` +
+    const tr = corpus && corpus.perturbations.find(t => t.name === name);
+    if (!tr) return `<p>No perturbation ${esc(name)}.</p>`;
+    const variants = corpus.rows.filter(r => r.kind === 'perturbation' && r.name === name);
+    return `<h3>${esc(name)} <span class="badge">perturbation</span></h3><p>${text(tr.description)}</p>` +
       dl([
         ['corpus', `<code>testdata/${esc(corpusName)}/</code>`],
         ['owner', pkgChip(tr.owner)],
         ['gives', tr.gives.map(propChip).join(' ') || '<span class="muted">nothing</span>'],
         ['keeps', tr.keeps.map(propChip).join(' ') || '<span class="muted">nothing</span>'],
         ['probe', tr.probe ? 'yes' : 'no'],
-        ['variants', `${variants.length} <button class="link" data-filter-transform="${esc(transformKey(corpusName, name))}">show their rows</button>`],
+        ['variants', `${variants.length} <button class="link" data-filter-perturbation="${esc(perturbationKey(corpusName, name))}">show their rows</button>`],
       ]);
   }
 
@@ -487,19 +487,19 @@
     if (!p) return `<p>No property ${esc(name)}.</p>`;
     const rejecting = M.columns.filter(c => c.rejects.includes(name)).map(c => c.name);
     const giving = [], keeping = [];
-    for (const c of M.corpora) for (const tr of c.transforms) {
+    for (const c of M.corpora) for (const tr of c.perturbations) {
       if (tr.gives.includes(name)) giving.push([c.name, tr.name]);
       if (tr.keeps.includes(name)) keeping.push([c.name, tr.name]);
     }
-    const trChip = ([c, n]) => `<span class="chip" ${sel('transform', c, n)}>${esc(n)}</span>`;
+    const trChip = ([c, n]) => `<span class="chip" ${sel('perturbation', c, n)}>${esc(n)}</span>`;
     let stating = 0;
     for (const c of M.corpora) for (const r of c.rows) if (r.properties.some(s => s.name === name)) stating++;
     return `<h3>${esc(name)} <span class="badge">property</span></h3><p>${text(p.description)}</p>` +
       dl([
         ['registered by', p.packages.map(pkgChip).join(' ')],
         ['rejected by', rejecting.map(colChip).join(' ') || '<span class="muted">no column</span>'],
-        ['given by', giving.map(trChip).join(' ') || '<span class="muted">no transform</span>'],
-        ['kept by', keeping.map(trChip).join(' ') || '<span class="muted">no transform</span>'],
+        ['given by', giving.map(trChip).join(' ') || '<span class="muted">no perturbation</span>'],
+        ['kept by', keeping.map(trChip).join(' ') || '<span class="muted">no perturbation</span>'],
         ['stated by', `${stating} case${stating === 1 ? '' : 's'} <button class="link" data-filter-property="${esc(name)}">show their rows</button>`],
       ]);
   }
@@ -510,7 +510,7 @@
     const owned = M.columns.filter(c => c.owner === dir).map(c => c.name);
     const used = M.columns.filter(c => c.users.includes(dir)).map(c => c.name);
     const trs = [];
-    for (const c of M.corpora) for (const tr of c.transforms) if (tr.owner === dir) trs.push(`<span class="chip" ${sel('transform', c.name, tr.name)}>${esc(tr.name)}</span>`);
+    for (const c of M.corpora) for (const tr of c.perturbations) if (tr.owner === dir) trs.push(`<span class="chip" ${sel('perturbation', c.name, tr.name)}>${esc(tr.name)}</span>`);
     return `<h3><span class="swatch" style="background:${colour(dir)}"></span>${esc(dir)} <span class="badge">package</span></h3>` +
       dl([
         ['registry', `<code>${esc(p.registry)}</code>, format ${p.format}`],
@@ -519,7 +519,7 @@
         ['Positions', p.positions ? 'supplied' : 'not supplied'],
         ['owns', owned.map(colChip).join(' ') || '<span class="muted">no column</span>'],
         ['uses', used.map(colChip).join(' ') || '<span class="muted">no lift</span>'],
-        ['transforms', trs.join(' ') || '<span class="muted">none</span>'],
+        ['perturbations', trs.join(' ') || '<span class="muted">none</span>'],
       ]) +
       '<h4>Corpus checks</h4>' + (p.checks.length ? p.checks.map(c => `<details open><summary><b>${esc(c.name)}</b> ${text(c.description)}</summary>` +
         (c.read ? (c.findings.length ? pre(c.findings.join('\n')) : '<p class="muted">no findings</p>') : '<p class="muted">The view can’t read its findings; the problems say why.</p>') + '</details>').join('') : '<p class="muted">none</p>');
@@ -544,8 +544,8 @@
     cell: k => [cellDetail(k[0], k[1]), pathKeys(k[1], (rows.get(k[0]) || { corpus: {} }).corpus.name)],
     case: k => [caseDetail(k[0]), []],
     type: k => [typeDetail(k[0]), [`type:${k[0]}`]],
-    transforms: k => [transformsDetail(k[0]), [`type:${(corpora.get(k[0]) || {}).type}`]],
-    transform: k => [transformDetail(k[0], k[1]), [`type:${(corpora.get(k[0]) || {}).type}`]],
+    perturbations: k => [perturbationsDetail(k[0]), [`type:${(corpora.get(k[0]) || {}).type}`]],
+    perturbation: k => [perturbationDetail(k[0], k[1]), [`type:${(corpora.get(k[0]) || {}).type}`]],
     property: k => [propertyDetail(k[0]), M.columns.filter(c => c.rejects.includes(k[0])).map(c => `col:${c.name}`)],
     package: k => [packageDetail(k[0]), M.columns.filter(c => c.owner === k[0]).map(c => `col:${c.name}`)],
     problems: () => [problemsDetail(), []],
@@ -561,11 +561,11 @@
   }
 
   document.addEventListener('click', e => {
-    const t = e.target.closest('[data-sel],[data-filter-transform],[data-filter-property]');
+    const t = e.target.closest('[data-sel],[data-filter-perturbation],[data-filter-property]');
     if (!t || e.target.closest('a')) return;
-    if (t.dataset.filterTransform !== undefined) {
-      const s = document.querySelector('[data-f="transform"]');
-      s.value = filter.transform = t.dataset.filterTransform;
+    if (t.dataset.filterPerturbation !== undefined) {
+      const s = document.querySelector('[data-f="perturbation"]');
+      s.value = filter.perturbation = t.dataset.filterPerturbation;
       renderMatrix();
       return;
     }

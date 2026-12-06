@@ -44,7 +44,7 @@ import (
 // fails, in each way, for each lift that reads the product, a lift's outcome
 // as rejected, or list's files stale or with a stray. Every scenario is a
 // hand-written variant of one archive, which each run reads at once.
-// transformGrid gives one chain the transform t, whose variant is one to
+// perturbationGrid gives one chain the perturbation t, whose variant is one to
 // an archive, so its scenarios each run on an archive of its own.
 
 // maxChain is the longest chain a topology has. On a cell's path, a
@@ -88,8 +88,8 @@ func (v *Top3N) topologyView() fs.FS { return v.view }
 func (v *Top4N) topologyView() fs.FS { return v.view }
 
 // A topology is a chain's kinds, a letter for each lift, B or N, and its
-// owners, a letter for each lift and then list's, a or b. Where transform
-// is set, Top0 has the transform t, which a owns. starts gives, for a and
+// owners, a letter for each lift and then list's, a or b. Where perturbation
+// is set, Top0 has the perturbation t, which a owns. starts gives, for a and
 // then b, the position of the first lift the package registers, after the
 // corpus type it starts from: 1, after Top0, or k+1, after the product of
 // the bytes lift at k, and 0 for 1. Where shadow is set, b registers, in
@@ -100,7 +100,7 @@ func (v *Top4N) topologyView() fs.FS { return v.view }
 // the shadow's position among them.
 type topology struct {
 	kinds, owners string
-	transform     bool
+	perturbation  bool
 	starts        [2]int
 	shadow        int
 	third         int
@@ -162,7 +162,7 @@ func stagesOwnedByB(kinds, owners string) bool {
 
 func (tp topology) name() string {
 	name := "topology-" + tp.kinds + "-" + tp.owners
-	if tp.transform {
+	if tp.perturbation {
 		name += "-t"
 	}
 	if tp.starts != [2]int{} {
@@ -204,7 +204,7 @@ func topologyRegistration(name string) (func(), bool) {
 	for _, p := range parts[2 : len(parts)-1] {
 		switch {
 		case p == "t":
-			tp.transform = true
+			tp.perturbation = true
 		case len(p) == 3 && p[0] == 's':
 			tp.starts = [2]int{int(p[1] - '0'), int(p[2] - '0')}
 		case len(p) == 2 && p[0] == 'x':
@@ -229,8 +229,8 @@ func (tp topology) register(pkg byte) {
 	items := []any{project}
 	if start == 1 {
 		top0 := topologyTop0
-		if tp.transform {
-			top0.Transforms = []decl.Transform[Top0]{topologyTransform}
+		if tp.perturbation {
+			top0.Perturbations = []decl.Perturbation[Top0]{topologyPerturbation}
 		}
 		items = append(items, top0)
 	} else {
@@ -259,8 +259,8 @@ func (tp topology) register(pkg byte) {
 			used = append(used, col)
 		}
 	}
-	if tp.transform && pkg == 'a' {
-		owned = append(owned, topologyTransform)
+	if tp.perturbation && pkg == 'a' {
+		owned = append(owned, topologyPerturbation)
 	}
 	items = append(items, own(owned...))
 	if len(used) > 0 {
@@ -281,11 +281,11 @@ func renamed(lift any, name string) any {
 	return v.Interface()
 }
 
-// topologyTransform is the transform t of Top0: it makes the base's input
+// topologyPerturbation is the perturbation t of Top0: it makes the base's input
 // view with t/made added, and the base's t/add/ tree laid over it, so that
 // a scenario that adds to that tree makes a lift fail on what t makes, and
 // not on the inputs the archive holds for its variant.
-var topologyTransform = decl.Transform[Top0]{
+var topologyPerturbation = decl.Perturbation[Top0]{
 	Name:        "t",
 	Description: "Adds t/made to the base, and lays the base's t/add/ tree over it.",
 	Jenny: jenny.For[Top0]().New("t", func(base Top0) (jenny.Files, error) {
@@ -483,17 +483,17 @@ func topologySuite[T topologyValue]() hypercase.Suite[T] {
 }
 
 // topologyGrids are the topology grids, one for each topology, and
-// transformGrid.
+// perturbationGrid.
 func topologyGrids() []closingGrid {
 	var gs []closingGrid
 	for _, tp := range topologies() {
 		gs = append(gs, tp.grid())
 	}
-	return append(gs, transformGrid())
+	return append(gs, perturbationGrid())
 }
 
-// transformGrid is the grid of the topology NB, a stage, l1, then a bytes
-// lift, l2, then list, which a owns, with the transform t. Its scenarios
+// perturbationGrid is the grid of the topology NB, a stage, l1, then a bytes
+// lift, l2, then list, which a owns, with the perturbation t. Its scenarios
 // run on archives of their own, each of which the first update writes,
 // with t's variant. One that adds l1's error to the base's t/add/ tree
 // makes l1 reject what t makes, which the update stages the variant on,
@@ -501,13 +501,13 @@ func topologyGrids() []closingGrid {
 // stops at l1, before the variant's cells past it and every bytes lift on
 // their paths. Each is crossed with an edit of what the archive commits
 // for the variant.
-func transformGrid() closingGrid {
-	tp := topology{kinds: "NB", owners: "aaa", transform: true}
+func perturbationGrid() closingGrid {
+	tp := topology{kinds: "NB", owners: "aaa", perturbation: true}
 	g := closingGrid{name: tp.name(), archive: "testdata/top0/base.txtar", pkgs: []childRun{{pkg: "", registration: tp.registration('a')}}}
 	at := topologyTree(tp.kinds, 0, len(tp.kinds)+1)
 	base := fmt.Sprintf("A chain of lifts, each following its tree.\n-- in/%sA1 --\n1\n-- in/%sB1 --\n2\n", at, at)
 	g.prep = func(s *sandbox) { s.write(g.archive, []byte(base), "the topology's base") }
-	const v = "transform/t/"
+	const v = "perturbation/t/"
 	fails := []gridEdit{
 		{"no lift fails", func(*archive.Archive) {}},
 		{"t makes l1 reject", insert("in/t/add/l1/error", "l1 rejects the case\n", "out/")},
@@ -1141,7 +1141,7 @@ type pathTopology interface {
 	checkPaths(t *testing.T, s *sandbox)
 }
 
-// TestTopologyPaths: over every topology, transformGrid's,
+// TestTopologyPaths: over every topology, perturbationGrid's,
 // usedPathTopologies', thirdPackageTopologies' and the branchings', the
 // registry of each package records each column's paths as the topology
 // gives them: one from the corpus type the package starts from, and one
@@ -1166,8 +1166,8 @@ func TestTopologyPaths(t *testing.T) {
 		tps = append(tps, tp)
 		family[tp.name()] = name
 	}
-	for _, tp := range append(topologies(), topology{kinds: "NB", owners: "aaa", transform: true}) {
-		add("topologies and transformGrid", tp)
+	for _, tp := range append(topologies(), topology{kinds: "NB", owners: "aaa", perturbation: true}) {
+		add("topologies and perturbationGrid", tp)
 	}
 	for _, tp := range usedPathTopologies() {
 		add("usedPathTopologies", tp)

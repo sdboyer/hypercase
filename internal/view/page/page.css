@@ -106,7 +106,7 @@ table.matrix thead th.lift { font-style: italic; }
 table.matrix th.case { position: sticky; left: 0; background: var(--bg); z-index: 1; font-weight: normal; cursor: pointer; max-width: 340px; border-left: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 table.matrix thead th.case { z-index: 3; cursor: default; }
 th.case .k { color: var(--muted); }
-th.case.variant, th.case.transform { padding-left: 20px; }
+th.case.variant, th.case.perturbation { padding-left: 20px; }
 td.c { cursor: pointer; white-space: nowrap; max-width: 210px; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
 td.c.none { cursor: default; background: transparent; }
 td.s-accepted { background: var(--accepted); color: var(--accepted-fg); }

@@ -326,7 +326,7 @@ func excerptLines(data []byte, ranges [2][]revmap.Range, marks bool) []ExcerptLi
 // be the ones the cell read, where the report can tell from the
 // revision's files, or is "": past a frozen bytes lift, whose product
 // stays as committed while the cells past it run on what the lift makes
-// now; and in the own inputs of a transform's variant that no registry
+// now; and in the own inputs of a perturbation's variant that no registry
 // owns, which no update writes. c is the cell's case.
 func (s *snapshot) note(c caseKey, section string) string {
 	kind, name, rest := archive.SplitCase(section)
@@ -338,15 +338,15 @@ func (s *snapshot) note(c caseKey, section string) string {
 		switch kind {
 		case archive.Variant:
 			k.kind, k.name = variant, name
-		case archive.Transform:
-			k.kind, k.name = transform, name
+		case archive.Perturbation:
+			k.kind, k.name = perturbation, name
 		}
 		ck := cellKey{c: k, column: lift}
 		if _, marked := s.gaps[ck]; marked && s.cells[ck] != nil {
 			return fmt.Sprintf("The cell of %s that makes these lines is frozen, so they stay as committed while the cells past it run on what %s makes now, and they may not be the lines this cell read.", lift, lift)
 		}
-	case top == archive.In && kind == archive.Transform && !s.owned[c.corpus][name]:
-		return fmt.Sprintf("No registry owns the transform %s, so no update writes its variant's own inputs, and these may not be the lines the cell read.", name)
+	case top == archive.In && kind == archive.Perturbation && !s.owned[c.corpus][name]:
+		return fmt.Sprintf("No registry owns the perturbation %s, so no update writes its variant's own inputs, and these may not be the lines the cell read.", name)
 	}
 	return ""
 }

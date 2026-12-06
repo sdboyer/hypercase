@@ -2,10 +2,8 @@ package main
 
 import (
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -100,14 +98,15 @@ func TestNestedModule(t *testing.T) {
 	fails(t, g, "", 1, []string{"report", c[0], c[1]}, "no registry records the corpus root .,")
 }
 
-// TestFormats: the report reads every registry format from the oldest that
-// hypercase's main branch wrote to its own, and refuses another: a newer
-// one saying to run the report from that revision's hypercase, and an
-// older one saying no hypercase's report reads it. It reads both
-// revisions' registries before anything else, so an archive it can't read
-// never hides the refusal. A registry of another corpus root is left
-// unread, whatever its format. A registry that is none, or that its
-// format's update couldn't have written, is refused by name.
+// TestFormats: the report reads each registry format from registry.Oldest
+// to its own, and refuses another: an older one giving the revision's
+// format and the oldest this hypercase reads, and a newer one saying to
+// run the report from that revision's hypercase. It reads both revisions'
+// registries before anything else, so an archive it can't read never
+// hides the refusal. A registry of another corpus root is left unread,
+// whatever its format. A registry that is none, that names no corpus
+// root, or that its format's update couldn't have written, is refused by
+// name.
 func TestFormats(t *testing.T) {
 	t.Parallel()
 	arch := map[string]string{"x": "A case about sheets#4.\n-- out/calc/outcome --\naccepted\n"}
@@ -118,6 +117,13 @@ func TestFormats(t *testing.T) {
 		return files
 	}
 	later := registry.Format + 1
+	// A registry as today's update writes it, at the format before the
+	// oldest the report reads.
+	today := string(moduleRegistry().Marshal())
+	before := strings.Replace(today, fmt.Sprintf(`"format": %d`, registry.Format), fmt.Sprintf(`"format": %d`, registry.Oldest-1), 1)
+	if before == today {
+		t.Fatalf("the registry gives no format %d to replace:\n%s", registry.Format, today)
+	}
 
 	sibling := func(files map[string]string, data string) map[string]string {
 		files["sib/testdata/hypercase.json"] = data
@@ -138,18 +144,18 @@ func TestFormats(t *testing.T) {
 		data   string
 	}{
 		{1, v1},
-		{2, strings.Replace(v1, `"format": 1`, `"format": 2`, 1)},
+		{registry.Oldest - 1, before},
 		{later, fmt.Sprintf(`{"format": %d, "issueLinks": "a field this hypercase doesn't know"}`+"\n", later)},
 		{later, fmt.Sprintf(`{"format": %d, "corpusRoot": ".", "issueLinks": "a field this hypercase doesn't know"}`+"\n", later)},
 	} {
 		g = gittest.New(t)
 		c = revisions(t, g, module(broken), withRegistry(module(arch), other.data))
-		// A newer format is read by the revision's own hypercase; an older
-		// one than any report reads, by none.
-		want := fmt.Sprintf("hypercase report: testdata/hypercase.json at %s holds registry format %d, and this hypercase reads formats %d to %d.\n", c[1], other.format, registry.Oldest, registry.Format) +
+		// A newer format is read by the revision's own hypercase. An older
+		// one than the report reads is given with the oldest it reads.
+		want := fmt.Sprintf("hypercase report: testdata/hypercase.json at %s has registry format %d, and the newest format this hypercase reads is %d.\n", c[1], other.format, registry.Format) +
 			"Run the report from " + c[1] + "'s hypercase, which reads it: in a checkout of " + c[1] + ", run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase.\n"
 		if other.format < registry.Oldest {
-			want = fmt.Sprintf("hypercase report: testdata/hypercase.json at %s holds registry format %d, which no hypercase's report reads: the oldest format a report reads is %d.\n", c[1], other.format, registry.Oldest)
+			want = fmt.Sprintf("hypercase report: testdata/hypercase.json at %s has registry format %d, and the oldest format this hypercase reads is %d.\n", c[1], other.format, registry.Oldest)
 		}
 		for _, args := range [][]string{{"report", c[0], c[1]}, {"report", "-text", c[1], c[0]}} {
 			if r := hypercase(t, g, "", args...); r.code != 1 || r.stdout != "" || r.stderr != want {
@@ -167,198 +173,27 @@ func TestFormats(t *testing.T) {
 	g = gittest.New(t)
 	c = revisions(t, g, module(nil), withRegistry(module(arch), string(stale.Marshal())))
 	fails(t, g, "", 1, []string{"report", c[0], c[1]}, "testdata/hypercase.json at "+c[1]+" can't be read: the suite calc runs over testdata/sheet/, and has paths from none,")
+
+	// A registry that names no corpus root is refused, not read as the
+	// report's corpus root's, wherever it is.
+	rootless := strings.Replace(string(registry.Registry{UpdateVar: "S_UPDATE_GOLDEN"}.Marshal()), `"corpusRoot": "",`, "", 1)
+	if strings.Contains(rootless, "corpusRoot") {
+		t.Fatalf("the registry still names a corpus root:\n%s", rootless)
+	}
+	g = gittest.New(t)
+	c = revisions(t, g, module(arch), sibling(module(arch), rootless))
+	fails(t, g, "", 1, []string{"report", c[0], c[1]},
+		"hypercase report: sib/testdata/hypercase.json at "+c[1]+" can't be read: it is not a registry: it names no corpus root")
 }
 
-// history reads the files of one of hypercase's own commits that
-// testdata/history holds: the sheets toy's registries and archives, and
-// its go.mod, as the commit has them, but that each outcome of a cell
-// before which lifting stopped says stopped, the state's word now.
-// 20e9646 is main before the format that added outcome files, at format
-// 4, and b7e82fe the merge that added them, at format 5.
-func history(t *testing.T, commit string) map[string]string {
-	t.Helper()
-	fsys := os.DirFS(filepath.Join("testdata", "history", commit))
-	files := map[string]string{}
-	err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
-		}
-		data, err := fs.ReadFile(fsys, p)
-		files[p] = string(data)
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return files
-}
-
-// toyRoots are the corpus roots of the sheets toy at both commits.
-var toyRoots = []string{"walkthrough/sheets/step03", "walkthrough/sheets/step04", "walkthrough/sheets/step05", "walkthrough/sheets/step06"}
-
-// TestPreviousFormat: the sheets toy across the format that added outcome
-// files, as hypercase's own history holds it: format 4 at 20e9646, and 5
-// at b7e82fe, whose archives differ only by an outcome file in every
-// cell. Before outcome files, every cell of a case under each column the
-// registries claim exists, its state unknown, so the report finds both
-// revisions' cells, ranks none, since none has another file that
-// changed, and finds no problem, in either direction. The matrix at
-// format 4 shows each cell, its state unknown.
-func TestPreviousFormat(t *testing.T) {
-	t.Parallel()
-	g := gittest.New(t)
-	c := revisions(t, g, history(t, "20e9646"), history(t, "b7e82fe"))
-	for _, root := range toyRoots {
-		for _, revs := range [][2]string{{c[0], c[1]}, {c[1], c[0]}} {
-			if got := ok(t, g, root, "report", "-text", revs[0], revs[1]); got != "" {
-				t.Errorf("%s, from %s to %s: the report is:\n%s\nwant no change", root, revs[0], revs[1], got)
-			}
-			page := ok(t, g, root, "report", revs[0], revs[1])
-			holds(t, root+"'s page", page, `<p class="none">No cell changed.</p>`)
-			lacks(t, root+"'s page", page, `<section id="problems">`)
-		}
-	}
-	page := ok(t, g, "walkthrough/sheets/step06", "report", c[1], c[0])
-	_, cells := matrixRow(t, page, "sheet", "sheet/blank")
-	if len(cells) != 5 {
-		t.Fatalf("blank's row has %d cells, want 5", len(cells))
-	}
-	for i, cell := range cells {
-		holds(t, fmt.Sprintf("blank's cell %d at format 4", i), cell, `class="cell s-unknown"><span class="outcome">unknown</span>`)
-	}
-	m := section(t, page, `<section class="matrix" id="corpus-sheet">`, "</section>")
-	if n, rows := strings.Count(m, `<td class="cell s-unknown`), strings.Count(m, `<th scope="row">`); n != 5*rows || rows != 9 {
-		t.Errorf("the matrix at format 4 has %d rows and %d cells of unknown state, want 9 and 45", rows, n)
-	}
-	holds(t, "blank's row at format 4", page, `<span class="case">sheet/blank</span> <span class="props"><span class="prop" title=`)
-}
-
-// TestOutcomeBoundary: across the format that added outcome files, a cell
-// at both revisions ranks on its other files alone, showing the state it
-// has at one revision as unknown at the other, and a cell only at one
-// revision appears or disappears with its state, unknown before outcome
-// files. An outcome file at a revision before them is a problem, and left
-// out, even one that would fail the report at a later format, since the
-// report doesn't parse it.
-func TestOutcomeBoundary(t *testing.T) {
-	t.Parallel()
-	const blank = "walkthrough/sheets/step06/testdata/sheet/blank.txtar"
-	const divide = "walkthrough/sheets/step06/testdata/sheet/divide.txtar"
-	a, b := history(t, "20e9646"), history(t, "b7e82fe")
-	a[blank] = strings.Replace(a[blank], "-- out/calc/error.txt --\nA1: not a number", "-- out/calc/error.txt --\nA1 is not a number", 1)
-	a[blank] = strings.Replace(a[blank], "-- out/parse/error.txt --", "-- out/format/outcome --\nstopped parse\n-- out/parse/error.txt --", 1)
-	a[divide] += "-- out/format/outcome --\nfine\n"
-	delete(a, "walkthrough/sheets/step06/testdata/sheet/notes.txtar")
-	delete(b, "walkthrough/sheets/step06/testdata/sheet/stray.txtar")
-	g := gittest.New(t)
-	c := revisions(t, g, a, b)
-	const root = "walkthrough/sheets/step06"
-	forward := ok(t, g, root, "report", "-text", c[0], c[1])
-	problems := "problems\n  at " + c[0] + "\n" +
-		"    " + blank + ", out/format/outcome: the section is an outcome file, and registry format 4 predates outcome files, so the report leaves it out.\n" +
-		"    " + divide + ", out/format/outcome: the section is an outcome file, and registry format 4 predates outcome files, so the report leaves it out.\n"
-	want := problems + "appeared\n" +
-		"  sheet/notes calc: rejected\n    error.txt added\n" +
-		"  sheet/notes evaluate: stopped parse\n" +
-		"  sheet/notes format: stopped parse\n" +
-		"  sheet/notes parse: rejected\n    error.txt added\n" +
-		"  sheet/notes resolve: stopped parse\n" +
-		"disappeared\n" +
-		"  sheet/stray calc: unknown\n    error.txt removed\n" +
-		"  sheet/stray evaluate: unknown\n" +
-		"  sheet/stray format: unknown\n" +
-		"  sheet/stray parse: unknown\n    error.txt removed\n" +
-		"  sheet/stray resolve: unknown\n" +
-		"bytes changed\n  sheet/blank calc: unknown -> rejected\n    error.txt changed\n"
-	if forward != want {
-		t.Errorf("from format 4 to 5, the report is:\n%s\nwant:\n%s", forward, want)
-	}
-	backward := ok(t, g, root, "report", "-text", c[1], c[0])
-	want = problems + "appeared\n" +
-		"  sheet/stray calc: unknown\n    error.txt added\n" +
-		"  sheet/stray evaluate: unknown\n" +
-		"  sheet/stray format: unknown\n" +
-		"  sheet/stray parse: unknown\n    error.txt added\n" +
-		"  sheet/stray resolve: unknown\n" +
-		"disappeared\n" +
-		"  sheet/notes calc: rejected\n    error.txt removed\n" +
-		"  sheet/notes evaluate: stopped parse\n" +
-		"  sheet/notes format: stopped parse\n" +
-		"  sheet/notes parse: rejected\n    error.txt removed\n" +
-		"  sheet/notes resolve: stopped parse\n" +
-		"bytes changed\n  sheet/blank calc: rejected -> unknown\n    error.txt changed\n"
-	if backward != want {
-		t.Errorf("from format 5 to 4, the report is:\n%s\nwant:\n%s", backward, want)
-	}
-	page := ok(t, g, root, "report", c[1], c[0])
-	holds(t, "the problems at format 4", section(t, page, `<section id="problems">`, "</section>"),
-		`<h3>At <span class="rev">`+c[0]+`</span></h3>`,
-		"<li><code>"+blank+", out/format/outcome</code>: the section is an outcome file, and registry format 4 predates outcome files, so the report leaves it out.</li>",
-		"<li><code>"+divide+", out/format/outcome</code>: the section is an outcome file, and registry format 4 predates outcome files, so the report leaves it out.</li>")
-	holds(t, "blank's calc change", change(t, page, "sheet/blank", "calc"),
-		`<span class="outcome s-rejected">rejected</span> <span class="arrow">to</span> <span class="outcome s-unknown">unknown</span>`)
-	_, cells := matrixRow(t, page, "sheet", "sheet/blank")
-	holds(t, "blank's format at format 4", cells[2], `class="cell s-unknown"><span class="outcome">unknown</span>`)
-}
-
-// TestPreOutcomeTransforms: before outcome files, a transform's variant
-// runs where the archive holds a section of it and a corpus type lists its
-// transform, and so has a cell under every column, its state unknown. A
-// variant its transform declined holds no section, and has no cells. One
-// whose transform no corpus type lists doesn't run, and has a cell only
-// under each column it has files of.
-func TestPreOutcomeTransforms(t *testing.T) {
-	t.Parallel()
-	const root = "walkthrough/sheets/step06"
-	a := history(t, "20e9646")
-	a[root+"/testdata/hypercase.json"] = strings.Replace(a[root+"/testdata/hypercase.json"], `"transforms": []`,
-		`"transforms": [{"name": "doubled", "description": "Doubles each number.", "gives": [], "keeps": [], "probe": false, "owned": true}]`, 1)
-	a[root+"/testdata/sheet/blank.txtar"] += "-- transform/doubled/in/sheet/A1 --\n2\n-- transform/gone/in/sheet/A1 --\n2\n-- transform/gone/out/calc/error.txt --\nA1 is gone\n"
-	g := gittest.New(t)
-	c := revisions(t, g, history(t, "b7e82fe"), a)
-	want := "problems\n  at " + c[1] + "\n    " + root + "/testdata/sheet/blank.txtar, transform/gone/: no corpus type of testdata/sheet/ lists the transform gone, so the report can't say what its variant states.\n" +
-		"appeared\n"
-	for _, col := range []string{"calc", "evaluate", "format", "parse", "resolve"} {
-		want += "  sheet/blank/transform/doubled " + col + ": unknown\n"
-	}
-	want += "  sheet/blank/transform/gone calc: unknown\n    error.txt added\n"
-	if got := ok(t, g, root, "report", "-text", c[0], c[1]); got != want {
-		t.Errorf("to format 4, the report is:\n%s\nwant:\n%s", got, want)
-	}
-	page := ok(t, g, root, "report", c[0], c[1])
-	rows := rowNames(t, page, "sheet")
-	if !slices.Contains(rows, "sheet/blank/transform/doubled") || !slices.Contains(rows, "sheet/blank/transform/gone") || slices.Contains(rows, "sheet/divide/transform/doubled") {
-		t.Errorf("the matrix at format 4 has the rows %q, want blank's doubled and gone variants and not divide's", rows)
-	}
-	_, cells := matrixRow(t, page, "sheet", "sheet/blank/transform/doubled")
-	for i, cell := range cells {
-		holds(t, fmt.Sprintf("blank's doubled variant's cell %d", i), cell, `class="cell s-unknown appeared"><span class="outcome">unknown</span>`)
-	}
-	if len(cells) != 5 {
-		t.Errorf("blank's doubled variant has %d cells, want 5", len(cells))
-	}
-	_, cells = matrixRow(t, page, "sheet", "sheet/blank/transform/gone")
-	for i, cell := range cells {
-		if i == 0 {
-			holds(t, "blank's gone variant's calc", cell, `class="cell s-unknown appeared"><span class="outcome">unknown</span>`)
-			continue
-		}
-		lacks(t, fmt.Sprintf("blank's gone variant's cell %d", i), cell, "s-unknown")
-	}
-	holds(t, "the problems at format 4", section(t, page, `<section id="problems">`, "</section>"),
-		"<li><code>"+root+"/testdata/sheet/blank.txtar, transform/gone/</code>: no corpus type of testdata/sheet/ lists the transform gone, so the report can&#39;t say what its variant states.</li>")
-}
-
-// TestDeclinedSection: from registry.DeclinedFormat on, a transform's
-// declined section says the transform makes no variant of the base, so
-// the report places it in no case, shows no row for the variant, and
-// finds no problem, unless no corpus type lists the transform. At a
-// revision whose registries predate it, the section is a problem, and
-// left out.
+// TestDeclinedSection: a perturbation's declined section says the
+// perturbation makes no variant of the base, so the report places it in no
+// case, shows no row for the variant, and finds no problem, unless no
+// corpus type lists the perturbation.
 func TestDeclinedSection(t *testing.T) {
 	t.Parallel()
 	reg := moduleRegistry()
-	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "example.com/m.Sheet", Transforms: []registry.Transform{
+	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "example.com/m.Sheet", Perturbations: []registry.Perturbation{
 		{Name: "looped", Description: "Makes the first cell refer to itself.", Gives: []string{"circular"}, Probe: true, Owned: true},
 	}}}
 	at := func(archives map[string]string) map[string]string {
@@ -366,25 +201,18 @@ func TestDeclinedSection(t *testing.T) {
 		files["testdata/hypercase.json"] = string(reg.Marshal())
 		return files
 	}
-	arch := map[string]string{"x": "A case.\n-- out/calc/outcome --\naccepted\n-- transform/looped/declined --\nthe base's first cell already refers to itself\n"}
-	older := at(arch)
-	older["testdata/hypercase.json"] = registryAt(reg, registry.InputsFormat)
-	gone := map[string]string{"x": "A case.\n-- out/calc/outcome --\naccepted\n-- transform/gone/declined --\nthe base is too small\n"}
+	arch := map[string]string{"x": "A case.\n-- out/calc/outcome --\naccepted\n-- perturbation/looped/declined --\nthe base's first cell already refers to itself\n"}
+	gone := map[string]string{"x": "A case.\n-- out/calc/outcome --\naccepted\n-- perturbation/gone/declined --\nthe base is too small\n"}
 	g := gittest.New(t)
-	c := revisions(t, g, older, at(arch), at(gone))
-	want := "problems\n  at " + c[0] + "\n" +
-		"    testdata/sheet/x.txtar, transform/looped/declined: the section says why a transform declines the base, and registry format 8 predates declined sections, so the report leaves it out.\n"
+	c := revisions(t, g, at(arch), at(gone))
+	if got := ok(t, g, "", "report", "-text", c[0], c[0]); got != "" {
+		t.Errorf("with a declined section, the report is:\n%s\nwant nothing", got)
+	}
+	page := ok(t, g, "", "report", c[0], c[0])
+	lacks(t, "the matrix", section(t, page, `<section class="matrix" id="corpus-sheet">`, "</section>"), "perturbation/looped")
+	want := "problems\n  at " + c[1] + "\n" +
+		"    testdata/sheet/x.txtar, perturbation/gone/: no corpus type of testdata/sheet/ lists the perturbation gone, and the archive records that it declines the base.\n"
 	if got := ok(t, g, "", "report", "-text", c[0], c[1]); got != want {
-		t.Errorf("from format %d to %d, the report is:\n%s\nwant:\n%s", registry.InputsFormat, registry.Format, got, want)
-	}
-	page := ok(t, g, "", "report", c[0], c[1])
-	lacks(t, "the matrix", section(t, page, `<section class="matrix" id="corpus-sheet">`, "</section>"), "transform/looped")
-	if got := ok(t, g, "", "report", "-text", c[1], c[1]); got != "" {
-		t.Errorf("at format %d alone, the report is:\n%s\nwant nothing", registry.Format, got)
-	}
-	want = "problems\n  at " + c[2] + "\n" +
-		"    testdata/sheet/x.txtar, transform/gone/: no corpus type of testdata/sheet/ lists the transform gone, and the archive records that it declines the base.\n"
-	if got := ok(t, g, "", "report", "-text", c[1], c[2]); got != want {
-		t.Errorf("with a declined section of a transform no corpus type lists, the report is:\n%s\nwant:\n%s", got, want)
+		t.Errorf("with a declined section of a perturbation no corpus type lists, the report is:\n%s\nwant:\n%s", got, want)
 	}
 }

@@ -159,7 +159,7 @@ func TestRootCheckLiftOwnerUntested(t *testing.T) {
 }
 
 // TestRootCheckLiftUsedUntested: a lift that only packages with no
-// _test.go file use needs no owner, as a transform that only they list
+// _test.go file use needs no owner, as a perturbation that only they list
 // doesn't: nothing beyond their registries' failures is reported.
 func TestRootCheckLiftUsedUntested(t *testing.T) {
 	t.Parallel()

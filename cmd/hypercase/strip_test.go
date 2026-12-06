@@ -25,9 +25,9 @@ import (
 // The strip fixture: a module whose corpus root is its root, with three
 // packages over it, ., ./format and ./a/b/c, and a second corpus root,
 // step09. Its archives are the sheets': twice, a sheet with a hand-written
-// variant, cycle, and the variants of the transforms looped and renamed;
+// variant, cycle, and the variants of the perturbations looped and renamed;
 // and prices, a CSV that the bytes lift import makes a sheet of, with a
-// hand-written variant, doubled, and the variant of the transform padded.
+// hand-written variant, doubled, and the variant of the perturbation padded.
 // The packages' registries record only what strip reads, and two hold
 // findings.
 
@@ -55,27 +55,27 @@ stopped resolve
 A1 -> B1 -> A1: cycle
 -- variant/cycle/out/resolve/outcome --
 rejected
--- transform/looped/in/sheet/A1 --
+-- perturbation/looped/in/sheet/A1 --
 =A1
--- transform/looped/out/evaluate/outcome --
+-- perturbation/looped/out/evaluate/outcome --
 stopped resolve
--- transform/looped/out/resolve/error.txt --
+-- perturbation/looped/out/resolve/error.txt --
 A1 -> A1: cycle
--- transform/looped/out/resolve/outcome --
+-- perturbation/looped/out/resolve/outcome --
 rejected
--- transform/renamed/in/sheet/A2 --
+-- perturbation/renamed/in/sheet/A2 --
 =B2*2
--- transform/renamed/in/sheet/B2 --
+-- perturbation/renamed/in/sheet/B2 --
 3
--- transform/renamed/delete --
+-- perturbation/renamed/delete --
 sheet/A1
 sheet/B1
--- transform/renamed/out/evaluate/outcome --
+-- perturbation/renamed/out/evaluate/outcome --
 accepted
--- transform/renamed/out/evaluate/values.txt --
+-- perturbation/renamed/out/evaluate/values.txt --
 A2 6
 B2 3
--- transform/renamed/out/resolve/outcome --
+-- perturbation/renamed/out/resolve/outcome --
 accepted
 `
 
@@ -116,15 +116,15 @@ accepted
 A1 6
 -- variant/doubled/out/import/outcome --
 accepted
--- transform/padded/in/csv/prices.csv --
+-- perturbation/padded/in/csv/prices.csv --
  A1 , 3
--- transform/padded/via/import/sheet/A1 --
+-- perturbation/padded/via/import/sheet/A1 --
 3
--- transform/padded/out/evaluate/outcome --
+-- perturbation/padded/out/evaluate/outcome --
 accepted
--- transform/padded/out/evaluate/values.txt --
+-- perturbation/padded/out/evaluate/values.txt --
 A1 3
--- transform/padded/out/import/outcome --
+-- perturbation/padded/out/import/outcome --
 accepted
 `
 
@@ -291,7 +291,7 @@ func sectionCount(data string) int { return len(archive.Parse([]byte(data)).Sect
 const nextLine = "Next, run SHEETS_UPDATE_GOLDEN=1 go test ./... at the module root, and again until it changes nothing.\n"
 
 // TestStripAll: with no flags, strip removes every update-written section
-// of every archive under the corpus root, base, variants and transforms'
+// of every archive under the corpus root, base, variants and perturbations'
 // variants, via/ included, and leaves every hand-written section's bytes,
 // in their order. It removes the registries that record the corpus root
 // and the findings files in their packages' testdata/checks/, and nothing
@@ -349,8 +349,8 @@ func TestStripColumn(t *testing.T) {
 		twice, prices  string
 		twiceN, priceN int
 	}{
-		{"evaluate", filtered(twiceFull, `^((variant|transform)/[^/]+/)?out/evaluate/`), filtered(pricesFull, `^((variant|transform)/[^/]+/)?out/evaluate/`), 6, 6},
-		{"import", twiceFull, filtered(pricesFull, `^((variant|transform)/[^/]+/)?(via|out)/import/`), 0, 6},
+		{"evaluate", filtered(twiceFull, `^((variant|perturbation)/[^/]+/)?out/evaluate/`), filtered(pricesFull, `^((variant|perturbation)/[^/]+/)?out/evaluate/`), 6, 6},
+		{"import", twiceFull, filtered(pricesFull, `^((variant|perturbation)/[^/]+/)?(via|out)/import/`), 0, 6},
 	} {
 		t.Run(tt.column, func(t *testing.T) {
 			t.Parallel()
@@ -372,27 +372,27 @@ func TestStripColumn(t *testing.T) {
 	}
 }
 
-// TestStripTransform: -transform limits strip to the sections under the
-// transform's variant, its inputs among them, and leaves the registries
+// TestStripPerturbation: -perturbation limits strip to the sections under the
+// perturbation's variant, its inputs among them, and leaves the registries
 // and findings files. With -column, only the column's sections under the
 // variant go.
-func TestStripTransform(t *testing.T) {
+func TestStripPerturbation(t *testing.T) {
 	t.Parallel()
 	files := stripModule()
 	top := writeTree(t, files)
-	stripOK(t, top, "", "testdata/sheet/twice.txtar: removed 4 sections\n"+nextLine, "-transform", "looped")
-	sameTree(t, top, with(files, map[string]string{"testdata/sheet/twice.txtar": filtered(twiceFull, `^transform/looped/`)}))
+	stripOK(t, top, "", "testdata/sheet/twice.txtar: removed 4 sections\n"+nextLine, "-perturbation", "looped")
+	sameTree(t, top, with(files, map[string]string{"testdata/sheet/twice.txtar": filtered(twiceFull, `^perturbation/looped/`)}))
 
 	top = writeTree(t, files)
-	stripOK(t, top, "", "testdata/sheet/twice.txtar: removed 2 sections\n"+nextLine, "-transform", "looped", "-column", "resolve")
-	sameTree(t, top, with(files, map[string]string{"testdata/sheet/twice.txtar": filtered(twiceFull, `^transform/looped/out/resolve/`)}))
+	stripOK(t, top, "", "testdata/sheet/twice.txtar: removed 2 sections\n"+nextLine, "-perturbation", "looped", "-column", "resolve")
+	sameTree(t, top, with(files, map[string]string{"testdata/sheet/twice.txtar": filtered(twiceFull, `^perturbation/looped/out/resolve/`)}))
 
 	top = writeTree(t, files)
-	stripOK(t, top, "", "testdata/csv/prices.txtar: removed 2 sections\n"+nextLine, "-column", "import", "-transform", "padded")
-	sameTree(t, top, with(files, map[string]string{"testdata/csv/prices.txtar": filtered(pricesFull, `^transform/padded/(via|out)/import/`)}))
+	stripOK(t, top, "", "testdata/csv/prices.txtar: removed 2 sections\n"+nextLine, "-column", "import", "-perturbation", "padded")
+	sameTree(t, top, with(files, map[string]string{"testdata/csv/prices.txtar": filtered(pricesFull, `^perturbation/padded/(via|out)/import/`)}))
 }
 
-// TestStripNoMatch: a -column or -transform that matches no section under
+// TestStripNoMatch: a -column or -perturbation that matches no section under
 // the corpus root fails, naming it, and nothing is written.
 func TestStripNoMatch(t *testing.T) {
 	t.Parallel()
@@ -402,9 +402,9 @@ func TestStripNoMatch(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"-column", "nutrition"}, "hypercase strip: -column nutrition matches no section under the module-root corpus: no archive holds out/nutrition/… or via/nutrition/…, at any level.\nName a column or transform whose sections an archive holds.\n"},
-		{[]string{"-transform", "nope"}, "hypercase strip: -transform nope matches no section under the module-root corpus: no archive holds transform/nope/…."},
-		{[]string{"-column", "import", "-transform", "looped"}, "hypercase strip: -column import -transform looped matches no section under the module-root corpus: no archive holds transform/looped/out/import/… or transform/looped/via/import/…."},
+		{[]string{"-column", "nutrition"}, "hypercase strip: -column nutrition matches no section under the module-root corpus: no archive holds out/nutrition/… or via/nutrition/…, at any level.\nName a column or perturbation whose sections an archive holds.\n"},
+		{[]string{"-perturbation", "nope"}, "hypercase strip: -perturbation nope matches no section under the module-root corpus: no archive holds perturbation/nope/…."},
+		{[]string{"-column", "import", "-perturbation", "looped"}, "hypercase strip: -column import -perturbation looped matches no section under the module-root corpus: no archive holds perturbation/looped/out/import/… or perturbation/looped/via/import/…."},
 		{[]string{"-column", "padded"}, "hypercase strip: -column padded matches no section"},
 	} {
 		stripFails(t, top, "", 1, tt.args, tt.want)
@@ -516,13 +516,13 @@ func TestStripUsage(t *testing.T) {
 	t.Parallel()
 	files := stripModule()
 	top := writeTree(t, files)
-	const usage = "usage: hypercase strip [-root dir] [-column name] [-transform name] [-frozen]"
+	const usage = "usage: hypercase strip [-root dir] [-column name] [-perturbation name] [-frozen]"
 	for _, tt := range []struct {
 		args []string
 		want string
 	}{
 		{[]string{"-column", "evaluate", "-column", "resolve"}, `invalid value "resolve" for flag -column: the flag is given twice, and each flag may be given once`},
-		{[]string{"-transform", "looped", "-transform", "looped"}, `invalid value "looped" for flag -transform: the flag is given twice`},
+		{[]string{"-perturbation", "looped", "-perturbation", "looped"}, `invalid value "looped" for flag -perturbation: the flag is given twice`},
 		{[]string{"-root", ".", "-root", "."}, `invalid value "." for flag -root: the flag is given twice`},
 		{[]string{"-frozen", "-frozen"}, "invalid boolean flag frozen: the flag is given twice"},
 		{[]string{"-nope"}, "flag provided but not defined: -nope"},
@@ -531,7 +531,7 @@ func TestStripUsage(t *testing.T) {
 		{[]string{"-column", ""}, "hypercase strip: -column names a column, and was given an empty name."},
 		{[]string{"-root="}, "hypercase strip: -root names the corpus root, and was given an empty name."},
 		{[]string{"-column", "out/evaluate"}, "hypercase strip: -column out/evaluate is no column's name, which is lowercase ASCII letters and digits"},
-		{[]string{"-transform", "Looped"}, "hypercase strip: -transform Looped is no transform's name, which is lowercase ASCII letters and digits"},
+		{[]string{"-perturbation", "Looped"}, "hypercase strip: -perturbation Looped is no perturbation's name, which is lowercase ASCII letters and digits"},
 	} {
 		stripFails(t, top, "", 2, tt.args, tt.want, usage)
 	}
@@ -542,10 +542,10 @@ func TestStripUsage(t *testing.T) {
 }
 
 // The frozen fixture: the strip fixture with four frozen cells, evaluate's
-// and transform/looped/resolve's in twice's gaps, variant/cycle/resolve's
+// and perturbation/looped/resolve's in twice's gaps, variant/cycle/resolve's
 // in its variant's, and import's in prices's.
 const (
-	twiceGaps  = "evaluate Evaluates A1 to 6, and B1 to 3. Waits on sheets#4.\ntransform/looped resolve Names the cycle's cells. Waits on sheets#5.\n"
+	twiceGaps  = "evaluate Evaluates A1 to 6, and B1 to 3. Waits on sheets#4.\nperturbation/looped resolve Names the cycle's cells. Waits on sheets#5.\n"
 	cycleGaps  = "resolve Says which cell to break the cycle at. Waits on sheets#6.\n"
 	pricesGaps = "import Keeps the price's currency. Waits on sheets#7.\n"
 )
@@ -559,7 +559,7 @@ func frozenModule() map[string]string {
 
 // TestStripFrozen: strip leaves a frozen cell's sections in place, a bytes
 // lift's via/ among them, and lists the cell; -frozen strips them too. The
-// freeze is the cell's: a transform's inputs and the cells the line
+// freeze is the cell's: a perturbation's inputs and the cells the line
 // doesn't mark are stripped. Every gaps section keeps its bytes.
 func TestStripFrozen(t *testing.T) {
 	t.Parallel()
@@ -570,7 +570,7 @@ testdata/csv/prices.txtar: left the cell import, frozen by its known gap, gaps l
 testdata/sheet/twice.txtar: removed 10 sections
 testdata/sheet/twice.txtar: left the cell evaluate, frozen by its known gap, gaps line 1; hypercase strip -column evaluate -frozen strips it, and evaluate's other frozen cells
 testdata/sheet/twice.txtar: left the cell variant/cycle/resolve, frozen by its known gap, variant/cycle/gaps line 1; hypercase strip -column resolve -frozen strips it, and resolve's other frozen cells
-testdata/sheet/twice.txtar: left the cell transform/looped/resolve, frozen by its known gap, gaps line 2; hypercase strip -column resolve -transform looped -frozen strips it, and resolve's other frozen cells under transform/looped/
+testdata/sheet/twice.txtar: left the cell perturbation/looped/resolve, frozen by its known gap, gaps line 2; hypercase strip -column resolve -perturbation looped -frozen strips it, and resolve's other frozen cells under perturbation/looped/
 `+nextLine)
 	got := tree(t, top)
 	for _, tt := range []struct{ path, want string }{
@@ -596,9 +596,9 @@ circular
 A1 -> B1 -> A1: cycle
 -- variant/cycle/out/resolve/outcome --
 rejected
--- transform/looped/out/resolve/error.txt --
+-- perturbation/looped/out/resolve/error.txt --
 A1 -> A1: cycle
--- transform/looped/out/resolve/outcome --
+-- perturbation/looped/out/resolve/outcome --
 rejected
 `},
 		{"testdata/csv/prices.txtar", `A CSV of one price, which import makes a sheet of.
@@ -643,9 +643,9 @@ A1,6
 // TestStripThaw: the command a frozen cell's line gives strips that cell
 // and the column's other frozen cells, and no other frozen cell. Each, run
 // as its line says after a strip with no flags, leaves the frozen cells of
-// the other columns. transform/looped/resolve's, with -transform, leaves
+// the other columns. perturbation/looped/resolve's, with -perturbation, leaves
 // variant/cycle/resolve; variant/cycle/resolve's, which no flag limits to
-// its variant, strips transform/looped/resolve too.
+// its variant, strips perturbation/looped/resolve too.
 func TestStripThaw(t *testing.T) {
 	t.Parallel()
 	top := writeTree(t, frozenModule())
@@ -667,8 +667,8 @@ func TestStripThaw(t *testing.T) {
 	}{
 		{"evaluate", "testdata/sheet/twice.txtar", []string{"out/evaluate/outcome", "out/evaluate/values.txt"}},
 		{"import", "testdata/csv/prices.txtar", []string{"via/import/sheet/A1", "out/import/outcome"}},
-		{"variant/cycle/resolve", "testdata/sheet/twice.txtar", []string{"variant/cycle/out/resolve/error.txt", "variant/cycle/out/resolve/outcome", "transform/looped/out/resolve/error.txt", "transform/looped/out/resolve/outcome"}},
-		{"transform/looped/resolve", "testdata/sheet/twice.txtar", []string{"transform/looped/out/resolve/error.txt", "transform/looped/out/resolve/outcome"}},
+		{"variant/cycle/resolve", "testdata/sheet/twice.txtar", []string{"variant/cycle/out/resolve/error.txt", "variant/cycle/out/resolve/outcome", "perturbation/looped/out/resolve/error.txt", "perturbation/looped/out/resolve/outcome"}},
+		{"perturbation/looped/resolve", "testdata/sheet/twice.txtar", []string{"perturbation/looped/out/resolve/error.txt", "perturbation/looped/out/resolve/outcome"}},
 	} {
 		t.Run(strings.ReplaceAll(tt.cell, "/", "_"), func(t *testing.T) {
 			t.Parallel()
@@ -748,7 +748,7 @@ func TestStripFrozenVia(t *testing.T) {
 					left = append(left, s.Name)
 				}
 			}
-			want := []string{"via/resolve/sheet/A1", "out/evaluate/outcome", "out/evaluate/values.txt", "out/resolve/outcome", "variant/cycle/out/evaluate/outcome", "transform/looped/in/sheet/A1", "transform/looped/out/evaluate/outcome", "transform/renamed/in/sheet/A2", "transform/renamed/in/sheet/B2", "transform/renamed/delete", "transform/renamed/out/evaluate/outcome", "transform/renamed/out/evaluate/values.txt"}
+			want := []string{"via/resolve/sheet/A1", "out/evaluate/outcome", "out/evaluate/values.txt", "out/resolve/outcome", "variant/cycle/out/evaluate/outcome", "perturbation/looped/in/sheet/A1", "perturbation/looped/out/evaluate/outcome", "perturbation/renamed/in/sheet/A2", "perturbation/renamed/in/sheet/B2", "perturbation/renamed/delete", "perturbation/renamed/out/evaluate/outcome", "perturbation/renamed/out/evaluate/values.txt"}
 			want = slices.DeleteFunc(want, func(n string) bool { return slices.Contains(tt.removed, n) })
 			if !slices.Equal(left, want) {
 				t.Errorf("strip -column resolve left the update-written sections %q, not %q", left, want)

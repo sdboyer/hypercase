@@ -71,14 +71,14 @@ func (t Type[T]) erase() any {
 		GoType:      reflect.TypeFor[T](),
 		New:         func(view fs.FS) any { return T(struct{ fs.FS }{view}) },
 	}
-	for _, tr := range t.Transforms {
-		e.Transforms = append(e.Transforms, tr.erase().(*erase.Transform))
+	for _, tr := range t.Perturbations {
+		e.Perturbations = append(e.Perturbations, tr.erase().(*erase.Perturbation))
 	}
 	return e
 }
 
-func (t Transform[T]) erase() any {
-	e := &erase.Transform{
+func (t Perturbation[T]) erase() any {
+	e := &erase.Perturbation{
 		Name:        t.Name,
 		Description: t.Description,
 		GoType:      reflect.TypeFor[T](),

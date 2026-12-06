@@ -479,12 +479,12 @@ func viewTypes(s *snapshot, regs []found, cols map[string]*view.Column, text fun
 }
 
 // viewCorpora returns each corpus the registries declare, by directory,
-// with its transforms and its matrix.
+// with its perturbations and its matrix.
 func viewCorpora(s *snapshot, regs []found, cols map[string]*view.Column, types map[string]view.Type, text func(string) view.Text) []view.Corpus {
-	owners := map[[2]string]string{} // corpus, transform → the package that owns it
+	owners := map[[2]string]string{} // corpus, perturbation → the package that owns it
 	for _, f := range regs {
 		for _, ty := range f.reg.Types {
-			for _, tr := range ty.Transforms {
+			for _, tr := range ty.Perturbations {
 				k := [2]string{ty.Dir, tr.Name}
 				if _, ok := owners[k]; tr.Owned && !ok {
 					owners[k] = pkgOf(f)
@@ -515,10 +515,10 @@ func viewCorpora(s *snapshot, regs []found, cols map[string]*view.Column, types 
 	}
 	out := []view.Corpus{}
 	for _, dir := range slices.Sorted(maps.Keys(s.corpora())) {
-		cp := view.Corpus{Name: dir, Type: typeOf[dir], Description: text(s.types[dir]), Transforms: []view.Transform{}, Rows: []view.Row{}}
-		for _, name := range slices.Sorted(maps.Keys(s.transforms[dir])) {
-			tr := s.transforms[dir][name]
-			cp.Transforms = append(cp.Transforms, view.Transform{
+		cp := view.Corpus{Name: dir, Type: typeOf[dir], Description: text(s.types[dir]), Perturbations: []view.Perturbation{}, Rows: []view.Row{}}
+		for _, name := range slices.Sorted(maps.Keys(s.perturbations[dir])) {
+			tr := s.perturbations[dir][name]
+			cp.Perturbations = append(cp.Perturbations, view.Perturbation{
 				Name: name, Description: text(tr.Description),
 				Gives: append([]string{}, tr.Gives...), Keeps: append([]string{}, tr.Keeps...),
 				Probe: tr.Probe, Owner: owners[[2]string{dir, name}],
@@ -562,7 +562,7 @@ func viewRow(s *snapshot, k caseKey, columns []string, cols map[string]*view.Col
 	sections := s.sections[archiveKey{corpus: k.corpus, archive: k.archive}]
 	row := view.Row{
 		Case: k.String(), Archive: ca.path, Prefix: k.prefix(),
-		Kind: [...]string{view.Base, view.HandVariant, view.TransformVariant}[k.kind], Name: k.name,
+		Kind: [...]string{view.Base, view.HandVariant, view.PerturbationVariant}[k.kind], Name: k.name,
 		Description: text(ca.description), Properties: []view.Stated{}, Cells: []view.Cell{},
 	}
 	for _, st := range ca.properties {

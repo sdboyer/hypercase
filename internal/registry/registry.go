@@ -23,7 +23,7 @@ import (
 
 // Format is the version of what a registry holds. It changes on any change
 // to that.
-const Format = 10
+const Format = 11
 
 // Name is a registry's file name, in its package's testdata/ directory.
 const Name = "hypercase.json"
@@ -81,28 +81,28 @@ type Type struct {
 	Dir         string `json:"dir"`
 	Description string `json:"description"`
 	// GoType is the Go type, by its package's import path and its name.
-	GoType     string      `json:"goType"`
-	Transforms []Transform `json:"transforms"`
+	GoType        string         `json:"goType"`
+	Perturbations []Perturbation `json:"perturbations"`
 }
 
-// A Transform is one of a corpus type's transforms.
-type Transform struct {
+// A Perturbation is one of a corpus type's perturbations.
+type Perturbation struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
-	// Gives and Keeps name the properties the transform gives and keeps, so
+	// Gives and Keeps name the properties the perturbation gives and keeps, so
 	// a tool computes its variants' properties without running anything.
 	Gives []string `json:"gives"`
 	Keeps []string `json:"keeps"`
-	// Probe records that the transform has a probe.
+	// Probe records that the perturbation has a probe.
 	Probe bool `json:"probe"`
-	// Owned records that the package owns the transform, and writes and
+	// Owned records that the package owns the perturbation, and writes and
 	// judges its variants' inputs.
 	Owned bool `json:"owned"`
 }
 
-// VariantProperties returns what a transform's variant of a base that
-// states base states: what the transform gives, then each property it
-// keeps that the base states, in the base's order. A transform declines a
+// VariantProperties returns what a perturbation's variant of a base that
+// states base states: what the perturbation gives, then each property it
+// keeps that the base states, in the base's order. A perturbation declines a
 // base that states a property it neither gives nor keeps: neither lists
 // those, and the variant, which isn't made, states nothing.
 func VariantProperties(gives, keeps, base []string) (props, neither []string) {
@@ -271,13 +271,13 @@ func (r Registry) Marshal() []byte {
 	r.Properties = sorted(r.Properties, func(p Property) string { return p.Name })
 	types := sorted(r.Types, func(t Type) string { return t.Dir })
 	for i, t := range types {
-		trs := sorted(t.Transforms, func(tr Transform) string { return tr.Name })
+		trs := sorted(t.Perturbations, func(tr Perturbation) string { return tr.Name })
 		for j, tr := range trs {
 			tr.Gives = sorted(tr.Gives, func(n string) string { return n })
 			tr.Keeps = sorted(tr.Keeps, func(n string) string { return n })
 			trs[j] = tr
 		}
-		t.Transforms = trs
+		t.Perturbations = trs
 		types[i] = t
 	}
 	r.Types = types
@@ -606,10 +606,8 @@ func decode(data []byte) (*Registry, error) {
 	return &r, nil
 }
 
-// Oldest is the oldest format version [ParseAny] reads: the one main held
-// when it first held a registry. Formats 1 and 2 are only at commits of
-// the branch that brought the registry to main, whose merge read neither.
-const Oldest = 3
+// Oldest is the oldest format version [ParseAny] reads.
+const Oldest = 11
 
 // OutcomeFormat is the first format version whose revisions commit an
 // outcome file for every cell. Before it, a cell commits only the files
@@ -637,117 +635,39 @@ const ChecksFormat = 9
 const SuiteProbeFormat = 10
 
 // DeclinedFormat is the first format version whose revisions commit why a
-// transform declines a base, in the section transform/<name>/declined.
-// Before it, a base a transform declines holds no section of the
-// transform's, and nothing committed says why.
+// perturbation declines a base, in the section perturbation/<name>/declined.
+// Before it, a base a perturbation declines holds no section of the
+// perturbation's, and nothing committed says why.
 const DeclinedFormat = 10
 
-// added is what each format version added to the one before it, by the
-// key that holds it, which a registry of an older format doesn't hold.
-// Format 4 added each corpus type's transforms, format 5 whether the
-// project supplies Codes and each suite's classifier, format 6 whether
-// each lift is a bytes lift and its product's declarations, format 7 each
-// lift's and suite's path from each of its corpora, format 8 whether the
-// project supplies Positions and what each output declaration's Inputs
-// states, format 9 the corpus checks the package registers, and format 10
-// whether each suite has a probe. None changed what an earlier key holds.
-// Each format's keys are in testdata/keys-<N>.txt, which TestFormatKeys
-// checks the table against.
+// added is what each format version after Oldest added to the one before
+// it, by its key, which a registry of an older format doesn't have. No
+// format after Oldest adds a key yet. Each format's keys are in
+// testdata/keys-<N>.txt, which TestFormatKeys checks the table against.
 var added = []struct {
 	format int
 	key    string
 	holds  func(presence) bool
-}{
-	{4, "types[].transforms", func(p presence) bool {
-		return slices.ContainsFunc(p.Types, func(t typePresence) bool { return t.Transforms != nil })
-	}},
-	{5, "codes", func(p presence) bool { return p.Codes != nil }},
-	{5, "suites[].classifier", func(p presence) bool {
-		return slices.ContainsFunc(p.Suites, func(s suitePresence) bool { return s.Classifier != nil })
-	}},
-	{6, "lifts[].bytes", func(p presence) bool {
-		return slices.ContainsFunc(p.Lifts, func(l liftPresence) bool { return l.Bytes != nil })
-	}},
-	{6, "lifts[].productFiles", func(p presence) bool {
-		return slices.ContainsFunc(p.Lifts, func(l liftPresence) bool { return l.ProductFiles != nil })
-	}},
-	{7, "lifts[].paths", func(p presence) bool {
-		return slices.ContainsFunc(p.Lifts, func(l liftPresence) bool { return l.Paths != nil })
-	}},
-	{7, "suites[].paths", func(p presence) bool {
-		return slices.ContainsFunc(p.Suites, func(s suitePresence) bool { return s.Paths != nil })
-	}},
-	{8, "lifts[].outputs[].inputs", func(p presence) bool {
-		return slices.ContainsFunc(p.Lifts, func(l liftPresence) bool { return holdsInputs(l.Outputs) })
-	}},
-	{8, "lifts[].productFiles[].inputs", func(p presence) bool {
-		return slices.ContainsFunc(p.Lifts, func(l liftPresence) bool {
-			// productFiles that aren't a list hold no inputs, and decode
-			// refuses them.
-			var files []outputPresence
-			_ = json.Unmarshal(l.ProductFiles, &files)
-			return holdsInputs(files)
-		})
-	}},
-	{8, "positions", func(p presence) bool { return p.Positions != nil }},
-	{8, "suites[].outputs[].inputs", func(p presence) bool {
-		return slices.ContainsFunc(p.Suites, func(s suitePresence) bool { return holdsInputs(s.Outputs) })
-	}},
-	{9, "checks", func(p presence) bool { return p.Checks != nil }},
-	{10, "suites[].probe", func(p presence) bool {
-		return slices.ContainsFunc(p.Suites, func(s suitePresence) bool { return s.Probe != nil })
-	}},
-}
+}{}
 
-// presence records which keys that a later format added a registry
-// holds. A key given as null is held.
-type presence struct {
-	Checks    json.RawMessage `json:"checks"`
-	Codes     json.RawMessage `json:"codes"`
-	Positions json.RawMessage `json:"positions"`
-	Types     []typePresence  `json:"types"`
-	Lifts     []liftPresence  `json:"lifts"`
-	Suites    []suitePresence `json:"suites"`
-}
-
-type liftPresence struct {
-	Bytes        json.RawMessage  `json:"bytes"`
-	Outputs      []outputPresence `json:"outputs"`
-	ProductFiles json.RawMessage  `json:"productFiles"`
-	Paths        json.RawMessage  `json:"paths"`
-}
-
-type typePresence struct {
-	Transforms json.RawMessage `json:"transforms"`
-}
-
-type suitePresence struct {
-	Classifier json.RawMessage  `json:"classifier"`
-	Outputs    []outputPresence `json:"outputs"`
-	Paths      json.RawMessage  `json:"paths"`
-	Probe      json.RawMessage  `json:"probe"`
-}
-
-type outputPresence struct {
-	Inputs json.RawMessage `json:"inputs"`
-}
-
-// holdsInputs reports whether any of the output declarations holds inputs.
-func holdsInputs(outs []outputPresence) bool {
-	return slices.ContainsFunc(outs, func(o outputPresence) bool { return o.Inputs != nil })
-}
+// presence records which of added's keys a registry has, a key given as
+// null included. It has a field for each key in added.
+type presence struct{}
 
 // ParseAny parses a registry of any format version from [Oldest] to
 // [Format], as a tool reads the registries that other revisions committed.
 // One of an older format is given in today's form, with its own Format,
 // and is refused as no registry if it holds a key a later format added.
+// One that names no corpus root is refused as no registry, as Peek refuses
+// it.
 // It refuses what Parse would refuse of a registry of its format: each of
 // Parse's checks that holds of the format applies, and Parse's checks of
 // what a later format added don't. A format older than Oldest or newer
 // than Format is a [*FormatError].
 func ParseAny(data []byte) (*Registry, error) {
 	var head struct {
-		Format int `json:"format"`
+		Format     int     `json:"format"`
+		CorpusRoot *string `json:"corpusRoot"`
 	}
 	if err := json.Unmarshal(data, &head); err != nil {
 		return nil, fmt.Errorf("it is not a registry: %w", err)
@@ -757,6 +677,8 @@ func ParseAny(data []byte) (*Registry, error) {
 		return nil, errors.New("it is not a registry: it holds no format version")
 	case head.Format < Oldest || head.Format > Format:
 		return nil, &FormatError{Format: head.Format}
+	case head.CorpusRoot == nil:
+		return nil, errors.New("it is not a registry: it names no corpus root")
 	}
 	var p presence
 	if err := json.Unmarshal(data, &p); err != nil {

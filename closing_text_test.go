@@ -45,11 +45,11 @@ func TestJoinedClaims(t *testing.T) {
 
 // textStaging is a staging that renders a closing's claims as a cell's
 // note in a package with the update variable v: of the column col, in a
-// variant of the transform tr, which the package doesn't own.
+// variant of the perturbation tr, which the package doesn't own.
 func textStaging(v string) *staging {
 	return &staging{
 		r:   &runner{updateVar: v},
-		c:   &aCase{name: "corpus/case/transform/tr", prefix: "transform/tr/", tr: &transform{name: "tr"}},
+		c:   &aCase{name: "corpus/case/perturbation/tr", prefix: "perturbation/tr/", tr: &perturbation{name: "tr"}},
 		col: &column{name: "col"},
 	}
 }

@@ -67,7 +67,7 @@ $ go test  # bytes-product-nodesc
                 "dir": "export",
                 "description": "Exports, whose import/ tree says what the importer makes of them.",
                 "goType": "github.com/sdboyer/hypercase_test.Export",
-        -       "transforms": [
+        -       "perturbations": [
         -         {
         -           "name": "louder",
         -           "description": "Uppercases every file under import/out/evaluate/out/.",
@@ -79,7 +79,7 @@ $ go test  # bytes-product-nodesc
         -           "owned": true
         -         }
         -       ]
-        +       "transforms": []
+        +       "perturbations": []
               },
               {
                 "dir": "script",
