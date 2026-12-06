@@ -109,8 +109,8 @@ func TestNestedModule(t *testing.T) {
 // never hides the refusal. A registry of another corpus root is left
 // unread, whatever its format, but one of an older format with twin keys,
 // which is refused whichever root it names, as is one the report finds the
-// corpus root by. A registry that is none, or that its format's update
-// couldn't have written, is refused by name.
+// corpus root by. A registry that is none, that names no corpus root, or
+// that its format's update couldn't have written, is refused by name.
 func TestFormats(t *testing.T) {
 	t.Parallel()
 	arch := map[string]string{"x": "A case about sheets#4.\n-- out/calc/outcome --\naccepted\n"}
@@ -189,6 +189,17 @@ func TestFormats(t *testing.T) {
 	c = revisions(t, g, module(arch), b)
 	fails(t, g, "_sib", 1, []string{"report", c[0], c[1]},
 		"hypercase report: _sib/testdata/hypercase.json at "+c[1]+` can't be read: it is not a registry: it has the keys "corpusRoot" and "CorpusRoot" in one object, which decoding doesn't tell apart`)
+
+	// A registry that names no corpus root is refused, not read as the
+	// report's corpus root's, wherever it is.
+	rootless := strings.Replace(string(registry.Registry{UpdateVar: "S_UPDATE_GOLDEN"}.Marshal()), `"corpusRoot": "",`, "", 1)
+	if strings.Contains(rootless, "corpusRoot") {
+		t.Fatalf("the registry still names a corpus root:\n%s", rootless)
+	}
+	g = gittest.New(t)
+	c = revisions(t, g, module(arch), sibling(module(arch), rootless))
+	fails(t, g, "", 1, []string{"report", c[0], c[1]},
+		"hypercase report: sib/testdata/hypercase.json at "+c[1]+" can't be read: it is not a registry: it names no corpus root")
 }
 
 // history reads the files of one of hypercase's own commits that

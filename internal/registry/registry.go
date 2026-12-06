@@ -887,15 +887,18 @@ func twinKeysIn(dec *json.Decoder, path string) error {
 // before Format is refused as no registry if it holds a key a later format
 // added, or a key by the name a later format gave it, or if an object has
 // two keys that match, exactly or but for case, which decoding doesn't
-// tell apart: what it reads of them turns on their order, and the checks
-// of what a later format added or renamed read only the last.
+// tell apart: what it reads of them, and so what the checks of what a
+// later format added or renamed see, turns on their order. One of any
+// format that names no corpus root is refused as no registry, as Peek
+// refuses it.
 // It refuses what Parse would refuse of a registry of its format: each of
 // Parse's checks that holds of the format applies, and Parse's checks of
 // what a later format added don't. A format older than Oldest or newer
 // than Format is a [*FormatError].
 func ParseAny(data []byte) (*Registry, error) {
 	var head struct {
-		Format int `json:"format"`
+		Format     int     `json:"format"`
+		CorpusRoot *string `json:"corpusRoot"`
 	}
 	if err := json.Unmarshal(data, &head); err != nil {
 		return nil, fmt.Errorf("it is not a registry: %w", err)
@@ -905,6 +908,8 @@ func ParseAny(data []byte) (*Registry, error) {
 		return nil, errors.New("it is not a registry: it holds no format version")
 	case head.Format < Oldest || head.Format > Format:
 		return nil, &FormatError{Format: head.Format}
+	case head.CorpusRoot == nil:
+		return nil, errors.New("it is not a registry: it names no corpus root")
 	}
 	if head.Format < Format {
 		if err := twinKeys(data); err != nil {

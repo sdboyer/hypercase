@@ -337,10 +337,10 @@ func TestParseAny(t *testing.T) {
 		{strings.Replace(v10, `"format": 10`, `"format": 11`, 1), `it is not a registry: json: unknown field "transforms"`},
 		{strings.Replace(v10, `"transforms":`, `"Perturbations":`, 1), "it is not a registry: it holds format 10, and types[].perturbations, the name format 11 gave types[].transforms"},
 		// An object of an older format with two keys that match, exactly or
-		// but for case, is refused, since the checks of what a later format
-		// added or renamed read only the last: an empty types after types
-		// hides their perturbations, or their transforms, and an empty
-		// Suites after suites hides their probes.
+		// but for case, is refused, since what the checks of what a later
+		// format added or renamed see of them turns on their order: an
+		// empty types beside types hides their perturbations, or their
+		// transforms, and an empty Suites after suites hides their probes.
 		{strings.Replace(v10, `"transforms":`, `"Transforms": [], "transforms":`, 1), `it is not a registry: it has the keys "Transforms" and "transforms" in one object at types[0], which decoding doesn't tell apart`},
 		{strings.Replace(v10, `"types":`, `"Types": [], "types":`, 1), `it is not a registry: it has the keys "Types" and "types" in one object, which decoding doesn't tell apart`},
 		{strings.Replace(v3, `"types":`, `"Types": [], "types":`, 1), `it is not a registry: it has the keys "Types" and "types" in one object, which decoding doesn't tell apart`},
@@ -354,6 +354,10 @@ func TestParseAny(t *testing.T) {
 		{strings.Replace(v3, `"suites": [{"name": "calc"`, `"suites": [{"name": "calc", "description": "Runs calc again.", "consumes": "io/fs.FS", "corpora": ["sheet"], "outputs": [], "rejects": []}, {"name": "calc"`, 1), "the registry lists the suite calc twice,"},
 		{strings.Replace(v3, `"corpora": ["sheet"]`, `"corpora": ["sheet", "sheet"]`, 1), "the suite calc runs over testdata/sheet/ twice,"},
 		{`{"format": 0}`, "it is not a registry: it holds no format version"},
+		// A registry of any format names its corpus root, as Peek requires.
+		{strings.Replace(v10, `"corpusRoot": ".",`, ``, 1), "it is not a registry: it names no corpus root"},
+		{strings.Replace(v10, `"corpusRoot": "."`, `"corpusRoot": null`, 1), "it is not a registry: it names no corpus root"},
+		{strings.Replace(string(now.Marshal()), `"corpusRoot": ".",`, ``, 1), "it is not a registry: it names no corpus root"},
 		{`[]`, "it is not a registry"},
 	} {
 		if _, err := ParseAny([]byte(tt.data)); err == nil || !strings.HasPrefix(err.Error(), tt.want) {
