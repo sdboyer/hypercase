@@ -352,37 +352,6 @@ func TestPerturbationInvalidInputs(t *testing.T) {
 	s.done()
 }
 
-// TestOldPerturbationSections: an archive that names a perturbation's
-// variant transform/<name>, as archives did before registry format 11, has
-// a problem of form for each section under transform/, and for each line
-// of the base's gaps that starts with it, which names what to rename it
-// to. None of its cells run, a normal run fails, and an update leaves the
-// archive as it is.
-func TestOldPerturbationSections(t *testing.T) {
-	t.Parallel()
-	s := newSandbox(t, "perturbations")
-	s.passes(s.update("perturbations"))
-	want := []string{"testdata/script/twice.txtar has problems of form, so none of its cells run, and no update writes it:\n"}
-	s.edit(twice, "name the perturbations' variants as archives did before registry format 11, with a gaps line for looped's", func(a *archive.Archive) {
-		for i, sec := range a.Sections {
-			if rest, ok := strings.CutPrefix(sec.Name, "perturbation/"); ok {
-				a.Sections[i].Name = "transform/" + rest
-				want = append(want, "transform/"+rest+": before registry format 11, a perturbation's variant was under transform/, and it is under perturbation/ now: rename the section perturbation/"+rest)
-			}
-		}
-		insert("gaps", "transform/looped echo The variant prints a1 six. Waits on sheets#1.\n", "out/")(a)
-	})
-	if len(want) < 3 {
-		t.Fatalf("the update wrote no sections of the perturbations' variants:\n%s", s.read(twice))
-	}
-	want = append(want, "gaps, line 1: the line starts with transform/looped: before registry format 11, a perturbation's variant was named transform/<name>, and it is perturbation/<name> now, so start the line with perturbation/looped")
-	old := s.read(twice)
-	s.fails(s.normal("perturbations"), want...)
-	s.passes(s.update("perturbations"))
-	s.same(twice, old)
-	s.done()
-}
-
 // TestPerturbationDeclines: when a perturbation no longer applies to a base, its
 // owner's update replaces the variant's inputs with its declined section,
 // which says why, in one update, and what is left under

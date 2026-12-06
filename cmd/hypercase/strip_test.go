@@ -393,9 +393,7 @@ func TestStripPerturbation(t *testing.T) {
 }
 
 // TestStripNoMatch: a -column or -perturbation that matches no section under
-// the corpus root fails, naming it, and nothing is written. An archive
-// whose sections take the old name of a perturbation's variant, transform/,
-// is one whose sections don't match.
+// the corpus root fails, naming it, and nothing is written.
 func TestStripNoMatch(t *testing.T) {
 	t.Parallel()
 	files := stripModule()
@@ -414,11 +412,6 @@ func TestStripNoMatch(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(top, "testdata", archive.LockFile)); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("a strip that matched nothing took the lock: %v", err)
 	}
-	sameTree(t, top, files)
-
-	files = with(stripModule(), map[string]string{"testdata/sheet/old.txtar": "A1 is 3.\n-- in/sheet/A1 --\n3\n-- transform/shifted/in/sheet/A1 --\n=A1\n"})
-	top = writeTree(t, files)
-	stripFails(t, top, "", 1, []string{"-perturbation", "shifted"}, "hypercase strip: -perturbation shifted matches no section under the module-root corpus: no archive holds perturbation/shifted/….\nName a column or perturbation whose sections an archive holds.\n")
 	sameTree(t, top, files)
 }
 
@@ -533,8 +526,6 @@ func TestStripUsage(t *testing.T) {
 		{[]string{"-root", ".", "-root", "."}, `invalid value "." for flag -root: the flag is given twice`},
 		{[]string{"-frozen", "-frozen"}, "invalid boolean flag frozen: the flag is given twice"},
 		{[]string{"-nope"}, "flag provided but not defined: -nope"},
-		// -perturbation's old name is no flag.
-		{[]string{"-transform", "looped"}, "flag provided but not defined: -transform"},
 		{[]string{"testdata/sheet/twice.txtar"}, "hypercase strip takes no arguments, and was given 1: testdata/sheet/twice.txtar."},
 		{[]string{"-column", "evaluate", "x", "y"}, "hypercase strip takes no arguments, and was given 2: x y."},
 		{[]string{"-column", ""}, "hypercase strip: -column names a column, and was given an empty name."},

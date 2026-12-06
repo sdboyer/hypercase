@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"github.com/sdboyer/hypercase/archive"
-	"github.com/sdboyer/hypercase/internal/oldname"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/revmap"
 )
@@ -195,15 +194,11 @@ type cellAt struct {
 
 // An inputsAt is a cell's inputs file: its bytes, and the reverse maps it
 // holds, by the file each maps, a product's file as via/<column>/<path>.
-// maps is nil where the report shows none of them: where it can't read
-// the file, or the cell didn't run. unread is whether the report can't
-// read the file: it doesn't parse, or, at a revision before
-// registry.PerturbationFormat, it has a range of a section already named
-// perturbation/, which renaming would make another's.
+// maps is nil where the report shows none of them: where the file doesn't
+// parse, or the cell didn't run.
 type inputsAt struct {
-	data   []byte
-	maps   map[string]revmap.File
-	unread bool
+	data []byte
+	maps map[string]revmap.File
 }
 
 // less returns the inputs file's bytes less its maps of the files under
@@ -257,12 +252,10 @@ type found struct {
 
 // readRegistries reads the registries of a revision's module that record
 // the corpus root, which a snapshot is loaded from. It reads each of a
-// format from registry.Oldest to registry.Format, and refuses another,
-// saying which hypercase reads it. It leaves another corpus root's
-// registry unread, whatever its format, unless registry.PeekAny refuses
-// it, as it refuses one of an older format with twin keys whichever root
-// it names. mod is the module root and root the corpus root, as slash
-// paths from the top of the repository.
+// format from registry.Oldest to registry.Format, and refuses another, as
+// unreadable says. Another corpus root's registry it leaves unread,
+// whatever its format. mod is the module root and root the corpus root, as
+// slash paths from the top of the repository.
 func readRegistries(rev Rev, tree fs.FS, mod, root string) ([]found, error) {
 	sub, err := fs.Sub(tree, mod)
 	if err != nil {
@@ -280,7 +273,7 @@ func readRegistries(rev Rev, tree fs.FS, mod, root string) ([]found, error) {
 		if err != nil {
 			return nil, fmt.Errorf("reading %s at %s: %w", p, rev.Name, err)
 		}
-		if h, err := registry.PeekAny(data); err == nil && h.CorpusRoot != rel {
+		if h, err := registry.Peek(data); err == nil && h.CorpusRoot != rel {
 			continue
 		}
 		g, err := registry.ParseAny(data)
@@ -292,19 +285,20 @@ func readRegistries(rev Rev, tree fs.FS, mod, root string) ([]found, error) {
 	return out, nil
 }
 
-// unreadable is the error of a registry that can't be read. One of a newer
-// format says which hypercase reads it, and one older than any report
-// reads says so.
+// unreadable is the error of a registry that can't be read. One of a
+// format older than registry.Oldest gives its format and the oldest this
+// hypercase reads, and one of a newer format than registry.Format says
+// which hypercase reads it.
 func unreadable(p string, rev Rev, err error) error {
 	var fe *registry.FormatError
 	switch {
 	case errors.As(err, &fe) && fe.Format < registry.Oldest:
-		return fmt.Errorf("%s at %s holds registry format %d, which no hypercase's report reads: the oldest format a report reads is %d.",
+		return fmt.Errorf("%s at %s has registry format %d, and the oldest format this hypercase reads is %d.",
 			p, rev.Name, fe.Format, registry.Oldest)
 	case errors.As(err, &fe):
-		return fmt.Errorf("%s at %s holds registry format %d, and this hypercase reads formats %d to %d.\n"+
+		return fmt.Errorf("%s at %s has registry format %d, and the newest format this hypercase reads is %d.\n"+
 			"Run the report from %s's hypercase, which reads it: in a checkout of %s, run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase.",
-			p, rev.Name, fe.Format, registry.Oldest, registry.Format, rev.Name, rev.Name)
+			p, rev.Name, fe.Format, registry.Format, rev.Name, rev.Name)
 	}
 	return fmt.Errorf("%s at %s can't be read: %w", p, rev.Name, err)
 }
@@ -463,11 +457,6 @@ func load(rev Rev, tree fs.FS, root string, regs []found) (*snapshot, error) {
 // package's parsers, and fails on a section of those it can't read.
 func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 	a := archive.Parse(data)
-	var stray map[int]bool
-	var refused map[int]archive.Problem
-	if s.format < registry.PerturbationFormat {
-		stray, refused = oldPerturbations(a, s.format)
-	}
 	baseKey := caseKey{corpus: corpus, archive: name, kind: base}
 	s.cases[baseKey] = &caseAt{path: p, description: strings.TrimSpace(string(a.Comment))}
 	var perturbations []caseKey        // the archive's perturbations' variants
@@ -501,18 +490,7 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 	}
 	sections := map[string][]byte{}
 	s.sections[archiveKey{corpus: corpus, archive: name}] = sections
-	strays := map[string]bool{}
-	for i, sec := range a.Sections {
-		if stray[i] {
-			if strays[sec.Name] {
-				return problem(sec.Name, 0, "the section appears twice")
-			}
-			strays[sec.Name] = true
-			// Its name may be a renamed section's, so the problem says
-			// which it is.
-			s.problem(p+", "+sec.Name, "the report can't place the section in a case or a cell, and leaves it out: "+notYet(s.format)+".")
-			continue
-		}
+	for _, sec := range a.Sections {
 		if _, seen := sections[sec.Name]; seen {
 			return problem(sec.Name, 0, "the section appears twice")
 		}
@@ -552,28 +530,8 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 				c.inputs = &inputsAt{data: sec.Data}
 				parsed, err := revmap.Parse(sec.Data)
 				if err != nil {
-					c.inputs.unread = true
 					s.problem(p+", "+sec.Name, fmt.Sprintf("the inputs file can't be read: %v. So the report shows no ranges for the cell's files.", err))
 					continue
-				}
-				if s.format < registry.PerturbationFormat {
-					// The ranges name sections by their old names, and
-					// the file is compared as the bytes it would be with
-					// today's, in today's order. A range that names a
-					// section perturbation/ already would take the name
-					// of another's, so such a file can't be read.
-					if f, r, ok := strayRange(parsed); ok {
-						c.inputs.unread = true
-						s.problem(p+", "+sec.Name, fmt.Sprintf("the inputs file can't be read: it maps %s to %s, but %s. So the report shows no ranges for the cell's files.", f, r, notYet(s.format)))
-						continue
-					}
-					for _, f := range parsed {
-						for i, r := range f.Ranges {
-							f.Ranges[i].Section = oldname.Rename(r.Section)
-						}
-					}
-					parsed = revmap.Canonical(parsed)
-					c.inputs.data = revmap.Format(parsed)
 				}
 				c.inputs.maps = map[string]revmap.File{}
 				for _, f := range parsed {
@@ -628,9 +586,6 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 			}
 		case kind != archive.Perturbation && rest == archive.Gaps:
 			gaps, ps := archive.ParseGapsIn(sec.Name, sec.Data)
-			if rp, ok := refused[i]; ok && (len(ps) == 0 || rp.Line <= ps[0].Line) {
-				return errors.New(rp.String())
-			}
 			if len(ps) > 0 {
 				return errors.New(ps[0].String())
 			}
@@ -737,72 +692,6 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 	return nil
 }
 
-// oldPerturbations renames what an archive of a revision before
-// registry.PerturbationFormat names by the old name of a perturbation's
-// variant, transform/<name>, to perturbation/<name>: its sections, and the
-// lines that start with it of each gaps section, the base's or a
-// hand-written variant's. The ranges of its inputs files are renamed as
-// they are read, and each file is compared as the bytes it would be with
-// them, except one with a range of a section already named perturbation/,
-// which the report can't read. So the report reads the revision's cases
-// and cells as those of today's archives, which name them so, and its
-// problems name the sections so.
-//
-// What the archive already names perturbation/ is no perturbation's, as at
-// that revision. It returns the indexes of such sections, as stray, which
-// it leaves as they are and the report can't place, and, as refused, the
-// index of each gaps section, the base's or a hand-written variant's, that
-// has a line that starts with perturbation/, with the problem of its
-// first such line. The report fails on that problem where it parses the
-// section, unless a line before it has one of its own. format is the
-// revision's registry format, which the problem gives.
-func oldPerturbations(a *archive.Archive, format int) (stray map[int]bool, refused map[int]archive.Problem) {
-	stray, refused = map[int]bool{}, map[int]archive.Problem{}
-	for i := range a.Sections {
-		sec := &a.Sections[i]
-		if top, _, _ := strings.Cut(sec.Name, "/"); top == archive.Perturbation {
-			stray[i] = true
-			continue
-		}
-		sec.Name = oldname.Rename(sec.Name)
-		if kind, _, rest := archive.SplitCase(sec.Name); kind == archive.Perturbation || rest != archive.Gaps {
-			continue
-		}
-		lines := strings.SplitAfter(string(sec.Data), "\n")
-		for j, l := range lines {
-			head, _, _ := strings.Cut(strings.TrimSuffix(l, "\n"), " ")
-			if _, ok := refused[i]; !ok && strings.HasPrefix(head, archive.Perturbation+"/") {
-				refused[i] = archive.Problem{Section: sec.Name, Line: j + 1, Msg: fmt.Sprintf("the line starts with %s, but %s", head, notYet(format))}
-			}
-			if strings.HasPrefix(head, oldname.Perturbation+"/") {
-				lines[j] = oldname.Rename(l)
-			}
-		}
-		sec.Data = []byte(strings.Join(lines, ""))
-	}
-	return stray, refused
-}
-
-// notYet says why a name under perturbation/ is no perturbation's variant's
-// at a revision of a format before registry.PerturbationFormat.
-func notYet(format int) string {
-	return fmt.Sprintf("%s/ names a perturbation's variant only from registry format %d, and the revision's is %d", archive.Perturbation, registry.PerturbationFormat, format)
-}
-
-// strayRange returns a file of an inputs file of a revision before
-// registry.PerturbationFormat, and a range of it, that names a section
-// perturbation/ already, if there is one.
-func strayRange(files []revmap.File) (string, revmap.Range, bool) {
-	for _, f := range files {
-		for _, r := range f.Ranges {
-			if top, _, _ := strings.Cut(r.Section, "/"); top == archive.Perturbation {
-				return f.Path, r, true
-			}
-		}
-	}
-	return "", revmap.Range{}, false
-}
-
 // checkInputs records a problem for each way a cell's inputs file
 // disagrees with the cell, at a revision whose cells commit inputs files:
 // a cell that ran and has none; one beside a cell that didn't run, whose
@@ -824,8 +713,8 @@ func (s *snapshot) checkInputs(p string, ck cellKey, c *cellAt) {
 		s.problem(dir+revmap.Name, fmt.Sprintf("the cell is %s, and a cell that didn't run has no inputs file, so the report shows no ranges from it.", c.outcome.State))
 		c.inputs.maps = nil
 		return
-	case c.inputs.unread:
-		return // the report can't read it, which is a problem already
+	case c.inputs.maps == nil:
+		return // it doesn't parse, which is a problem already
 	}
 	via := archive.Via + "/" + ck.column + "/"
 	files := map[string]bool{}

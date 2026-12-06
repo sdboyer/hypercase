@@ -1,80 +1,18 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/sdboyer/hypercase/internal/gittest"
-	"github.com/sdboyer/hypercase/internal/registry"
 )
 
-// registryAt returns a registry's bytes at an older format than today's,
-// from registry.InputsFormat-1 on: what Marshal writes, less the keys the
-// formats after it added, and with the keys the formats after it renamed
-// by their old names. registry.PerturbationFormat renamed each corpus
-// type's transforms perturbations, registry.SuiteProbeFormat added each
-// suite's probe, registry.ChecksFormat the corpus checks, and
-// registry.InputsFormat the project's Positions and each output
-// declaration's Inputs.
-func registryAt(r registry.Registry, format int) string {
-	if format >= registry.Format || format < registry.InputsFormat-1 {
-		panic(fmt.Sprintf("registryAt writes formats %d to %d, not %d", registry.InputsFormat-1, registry.Format-1, format))
-	}
-	var v map[string]any
-	if err := json.Unmarshal(r.Marshal(), &v); err != nil {
-		panic(err)
-	}
-	v["format"] = format
-	if format < registry.PerturbationFormat {
-		types, _ := v["types"].([]any)
-		for _, t := range types {
-			m := t.(map[string]any)
-			m["transforms"] = m["perturbations"]
-			delete(m, "perturbations")
-		}
-	}
-	if format < registry.ChecksFormat {
-		delete(v, "checks")
-	}
-	if format < registry.SuiteProbeFormat {
-		suites, _ := v["suites"].([]any)
-		for _, s := range suites {
-			delete(s.(map[string]any), "probe")
-		}
-	}
-	if format < registry.InputsFormat {
-		delete(v, "positions")
-		for _, list := range []string{"suites", "lifts"} {
-			cols, _ := v[list].([]any)
-			for _, c := range cols {
-				for _, key := range []string{"outputs", "productFiles"} {
-					outs, _ := c.(map[string]any)[key].([]any)
-					for _, o := range outs {
-						delete(o.(map[string]any), "inputs")
-					}
-				}
-			}
-		}
-	}
-	data, err := json.MarshalIndent(v, "", "  ")
-	if err != nil {
-		panic(err)
-	}
-	return string(data) + "\n"
-}
-
-// rangesModule returns a module as module does, with its registry at the
-// format given, and the archives as they are given: a cell holds the
-// inputs file it is given, or none.
-func rangesModule(format int, archives map[string]string) map[string]string {
-	reg := string(moduleRegistry().Marshal())
-	if format < registry.Format {
-		reg = registryAt(moduleRegistry(), format)
-	}
-	files := map[string]string{"go.mod": "module example.com/m\n\ngo 1.27\n", "testdata/hypercase.json": reg}
+// rangesModule returns a module as module does, with the archives as they
+// are given: a cell holds the inputs file it is given, or none.
+func rangesModule(archives map[string]string) map[string]string {
+	files := map[string]string{"go.mod": "module example.com/m\n\ngo 1.27\n", "testdata/hypercase.json": string(moduleRegistry().Marshal())}
 	for name, data := range archives {
 		files["testdata/sheet/"+name+".txtar"] = data
 	}
@@ -88,16 +26,13 @@ func rangesModule(format int, archives map[string]string) map[string]string {
 // a cell of any rank; an added or removed file lists none. The inputs file
 // is never listed as a file.
 //
-// Across the format that added inputs files, no cell ranks on its inputs
-// file, and the page says once which revision records no ranges. Before
-// it, an inputs file is a problem, left out. From it on, what the report
-// can't read is a problem at its revision: an inputs file that doesn't
-// parse, whose cell ranks on its bytes and lists no ranges; a cell that ran
-// with none; one beside a cell that didn't run, whose maps it shows none
-// of; a file it maps that the cell lacks; and a file of the cell it
-// doesn't map. A product the report leaves out is a problem, and its maps
-// are neither files the cell lacks nor compared: a change to them alone
-// ranks no cell.
+// What the report can't read is a problem at its revision: an inputs file
+// that doesn't parse, whose cell ranks on its bytes and lists no ranges; a
+// cell that ran with none; one beside a cell that didn't run, whose maps
+// it shows none of; a file it maps that the cell lacks; and a file of the
+// cell it doesn't map. A product the report leaves out is a problem, and
+// its maps are neither files the cell lacks nor compared: a change to them
+// alone ranks no cell.
 func TestRangesRank(t *testing.T) {
 	t.Parallel()
 	const head = "A case.\n-- in/sheet/A1 --\n1\n"
@@ -116,15 +51,11 @@ func TestRangesRank(t *testing.T) {
 		return inputs("stdout.txt\n  " + stdout + "\nvia/calc/sheet/A1\n  " + via + "\n")
 	}
 	for _, tt := range []struct {
-		name    string
-		formats [2]int
-		a, b    string
-		want    string
+		name string
+		a, b string
+		want string
 		// text is the problem -text writes at a and at b, if any.
 		text [2]string
-		// unranged is the revision the page says records no ranges, if
-		// any: 0 for a, 1 for b.
-		unranged int
 	}{
 		{
 			name: "ranges alone",
@@ -177,23 +108,7 @@ func TestRangesRank(t *testing.T) {
 			want: "bytes changed\n  sheet/x calc: accepted\n    stderr.txt removed\n    stdout.txt added\n",
 		},
 		{
-			name:     "an inputs file at b only, with a before inputs files",
-			formats:  [2]int{7, 8},
-			a:        head + accepted("1"),
-			b:        head + inputs("stdout.txt\n  in/sheet/A1\n") + accepted("1"),
-			want:     "",
-			unranged: 0,
-		},
-		{
-			name:     "an inputs file at a only, with b before inputs files",
-			formats:  [2]int{8, 7},
-			a:        head + inputs("stdout.txt\n  in/sheet/A1\n") + accepted("1"),
-			b:        head + accepted("1"),
-			want:     "",
-			unranged: 1,
-		},
-		{
-			name: "an inputs file at b only, with a at inputs files",
+			name: "an inputs file at b only",
 			a:    head + accepted("1"),
 			b:    head + inputs("stdout.txt\n  in/sheet/A1\n") + accepted("1"),
 			want: "ranges changed\n  sheet/x calc: accepted\n",
@@ -205,14 +120,6 @@ func TestRangesRank(t *testing.T) {
 			b:    head + inputs("") + "-- out/calc/outcome --\naccepted\n",
 			want: "ranges changed\n  sheet/x calc: accepted\n",
 			text: [2]string{noInputs("accepted"), ""},
-		},
-		{
-			name:    "an inputs file before inputs files",
-			formats: [2]int{7, 7},
-			a:       head + accepted("1"),
-			b:       head + inputs("stdout.txt\n  in/sheet/A1\n") + accepted("1"),
-			want:    "",
-			text:    [2]string{"", x + "inputs: the section is an inputs file, and registry format 7 predates inputs files, so the report leaves it out."},
 		},
 		{
 			name: "an inputs file that doesn't parse",
@@ -258,28 +165,14 @@ func TestRangesRank(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			formats := tt.formats
-			if formats == [2]int{} {
-				formats = [2]int{registry.Format, registry.Format}
-			}
 			g := gittest.New(t)
-			c := revisions(t, g, rangesModule(formats[0], map[string]string{"x": tt.a}), rangesModule(formats[1], map[string]string{"x": tt.b}))
+			c := revisions(t, g, rangesModule(map[string]string{"x": tt.a}), rangesModule(map[string]string{"x": tt.b}))
 			want := problemsText(c, tt.text) + tt.want
 			if got := ok(t, g, "", "report", "-text", c[0], c[1]); got != want {
 				t.Errorf("got:\n%s\nwant:\n%s", got, want)
 			}
 			page := ok(t, g, "", "report", c[0], c[1])
-			changes := section(t, page, `<section id="changes">`, "</section>")
-			const note = `<p class="note">`
-			if formats[0] == formats[1] {
-				lacks(t, "the changes", changes, note)
-				return
-			}
-			at := c[tt.unranged]
-			holds(t, "the changes", changes, note+`The newest registry at <span class="rev">`+at+`</span> is of format 7, from before inputs files, so the report shows no ranges at <span class="rev">`+at+`</span>, and ranks no cell on its inputs file.</p>`)
-			if n := strings.Count(page, note); n != 1 {
-				t.Errorf("the page says %d times that a revision records no ranges, want once", n)
-			}
+			lacks(t, "the changes", section(t, page, `<section id="changes">`, "</section>"), `<p class="note">`)
 		})
 	}
 }
@@ -295,8 +188,8 @@ func TestRangesPage(t *testing.T) {
 	}
 	g := gittest.New(t)
 	c := revisions(t, g,
-		rangesModule(registry.Format, map[string]string{"r": cell("  in/sheet/A1\n", "1"), "s": cell("  in/sheet/A1\n", "1")}),
-		rangesModule(registry.Format, map[string]string{"r": cell("  in/sheet/A1:1-1\n", "1"), "s": cell("  all inputs\n", "2")}))
+		rangesModule(map[string]string{"r": cell("  in/sheet/A1\n", "1"), "s": cell("  in/sheet/A1\n", "1")}),
+		rangesModule(map[string]string{"r": cell("  in/sheet/A1:1-1\n", "1"), "s": cell("  all inputs\n", "2")}))
 	page := ok(t, g, "", "report", c[0], c[1])
 	changes := section(t, page, `<section id="changes">`, "</section>")
 	holds(t, "the changes", changes, `<h3 class="rank ranges-changed">ranges changed <span class="count">1</span></h3>`)
@@ -317,10 +210,7 @@ func TestRangesPage(t *testing.T) {
 // only its file does, ranges changed where only its inputs file does, and
 // is no change otherwise; and its file lists the lines of its map that
 // only one revision's holds, A's marked - and B's +, whenever both differ,
-// which every rank shows. With A's registry from before inputs files, whose
-// cells commit none, no cell ranks on its inputs file, and no file lists
-// ranges. A's registry is at that format, at the format that added inputs
-// files, and at today's, and each pair is reported both ways.
+// which every rank shows. Each pair is reported both ways.
 func TestRangesGenerated(t *testing.T) {
 	t.Parallel()
 	type state struct {
@@ -335,23 +225,20 @@ func TestRangesGenerated(t *testing.T) {
 			}
 		}
 	}
-	archive := func(s state, inputs bool) string {
-		a := "A case.\n-- in/sheet/A1 --\n1\n-- in/sheet/B1 --\n2\n"
-		if inputs {
-			a += "-- out/calc/inputs --\nstdout.txt\n"
-			for _, r := range s.ranges {
-				a += "  " + r + "\n"
-			}
+	archive := func(s state) string {
+		a := "A case.\n-- in/sheet/A1 --\n1\n-- in/sheet/B1 --\n2\n-- out/calc/inputs --\nstdout.txt\n"
+		for _, r := range s.ranges {
+			a += "  " + r + "\n"
 		}
 		return a + "-- out/calc/outcome --\n" + s.outcome + "\n-- out/calc/stdout.txt --\n" + s.stdout + "\n"
 	}
 	// want is the text of the changes from x to y, each a revision's
-	// states by archive, in name order, and whether both record ranges.
-	want := func(names []string, x, y map[string]state, ranged bool) string {
+	// states by archive, in name order.
+	want := func(names []string, x, y map[string]state) string {
 		var ranks [5][]string
 		for _, n := range names {
 			sx, sy := x[n], y[n]
-			differ := ranged && !slices.Equal(sx.ranges, sy.ranges)
+			differ := !slices.Equal(sx.ranges, sy.ranges)
 			var lines []string
 			if differ {
 				for _, r := range sx.ranges {
@@ -393,29 +280,23 @@ func TestRangesGenerated(t *testing.T) {
 		}
 		return b.String()
 	}
-	for _, formatA := range []int{registry.InputsFormat - 1, registry.InputsFormat, registry.Format} {
-		t.Run(fmt.Sprint("a at format ", formatA), func(t *testing.T) {
-			t.Parallel()
-			at := [2]map[string]state{{}, {}}
-			arch := [2]map[string]string{{}, {}}
-			var names []string
-			for i, sa := range states {
-				for j, sb := range states {
-					n := fmt.Sprintf("p%02d-%02d", i, j)
-					names = append(names, n)
-					at[0][n], at[1][n] = sa, sb
-					arch[0][n], arch[1][n] = archive(sa, formatA >= registry.InputsFormat), archive(sb, true)
-				}
-			}
-			g := gittest.New(t)
-			c := revisions(t, g, rangesModule(formatA, arch[0]), rangesModule(registry.Format, arch[1]))
-			ranged := formatA >= registry.InputsFormat
-			if got, w := ok(t, g, "", "report", "-text", c[0], c[1]), want(names, at[0], at[1], ranged); got != w {
-				t.Errorf("from a to b, the report is:\n%s\nwant:\n%s", got, w)
-			}
-			if got, w := ok(t, g, "", "report", "-text", c[1], c[0]), want(names, at[1], at[0], ranged); got != w {
-				t.Errorf("from b to a, the report is:\n%s\nwant:\n%s", got, w)
-			}
-		})
+	at := [2]map[string]state{{}, {}}
+	arch := [2]map[string]string{{}, {}}
+	var names []string
+	for i, sa := range states {
+		for j, sb := range states {
+			n := fmt.Sprintf("p%02d-%02d", i, j)
+			names = append(names, n)
+			at[0][n], at[1][n] = sa, sb
+			arch[0][n], arch[1][n] = archive(sa), archive(sb)
+		}
+	}
+	g := gittest.New(t)
+	c := revisions(t, g, rangesModule(arch[0]), rangesModule(arch[1]))
+	if got, w := ok(t, g, "", "report", "-text", c[0], c[1]), want(names, at[0], at[1]); got != w {
+		t.Errorf("from a to b, the report is:\n%s\nwant:\n%s", got, w)
+	}
+	if got, w := ok(t, g, "", "report", "-text", c[1], c[0]), want(names, at[1], at[0]); got != w {
+		t.Errorf("from b to a, the report is:\n%s\nwant:\n%s", got, w)
 	}
 }

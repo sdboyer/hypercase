@@ -2134,15 +2134,6 @@ whether each has a probe, and whether the package owns it.
 - Variants are prefixed. A hand-written variant is `variant/<name>/…`, and a
   perturbation's variant is `perturbation/<name>/…`. The two kinds have
   separate name spaces.
-- A section named `transform` or under `transform/`, or a line of the
-  base's `gaps` that starts with `transform/<name>`, is a problem of form.
-  It names the `perturbation/` section or line to write in its place where
-  that would pass once every old name in the archive is renamed, and
-  otherwise the problem that would still refuse it. A line of a
-  hand-written variant's `gaps` that starts with `transform/<name>` is
-  refused as one that starts with `perturbation/<name>` is, and the
-  problem adds that the base's lines start with `perturbation/<name>`. No
-  update renames any of them.
 - Cases are named `<archive>`, `<archive>/variant/<name>` and
   `<archive>/perturbation/<name>` in subtests and in the report, after the
   corpus directory (step 3):
@@ -3012,52 +3003,21 @@ the same outcome.
   several. Only `<a>` may lack them, as a revision from before the project
   used hypercase does; every cell at `<b>` then appeared. A corpus root that
   no registry records at `<b>` fails the report: the root is wrong.
-- It reads every registry format from 3 to its own, and refuses any other,
-  naming the revision, the registry and its format: for a newer format,
-  saying to run the report from that revision's hypercase, and for one
-  older than 3, that no hypercase's report reads it. A registry of an
-  older format that holds what a later format added is refused too, and so
-  is one its format's update couldn't have written, as a check refuses one
-  of today's (step 8): by its names and corpora at every format, its paths
-  from format 7, its `"inputs"` from format 8, from format 9 its
-  `checks`, which the registry lists, empty where its package registers
-  none, each check once, and from format 10 each suite's `probe`, which
-  the registry records for each suite. So is a registry of an older
-  format with an object that has two keys that match, exactly or but for
-  case, whichever corpus root it names: decoding doesn't tell the two
-  apart, so what it reads of them, the corpus root included, turns on
-  their order. A registry without a `corpusRoot` key, or with a null
-  one, is refused, wherever it is.
-- Registry formats before 11 name a perturbation a transform: a corpus
-  type's `transforms` in the registry, and `transform/<name>/` in the
-  archives. The report reads a revision of such a format by today's names,
-  `perturbations` and `perturbation/<name>/`: its sections, `transform`
-  and those under `transform/`, its `gaps` lines and its inputs files'
-  ranges, so what it shows and the problems it lists name them so. What
-  such a revision already names `perturbation/` is no perturbation's, as
-  at that revision: a section is one the report can't place, and a line
-  of a `gaps` section fails the report. An inputs file with a range of
-  such a section can't be read, since the range would take the name of a
-  renamed one, and it is never the same as an inputs file the report can
-  read. A corpus check's findings are the check's own text, and the
-  report shows them as committed. A registry of such a format that has a
-  `perturbations` key is refused.
-- A cell exists at a revision when its `outcome` file does, from registry
-  format 5 on. A changed cell takes the first of these ranks that applies:
+- It reads each registry format from 11, the oldest it reads, to its own,
+  and refuses any other, naming the revision, the registry and its format:
+  for a newer format, saying to run the report from that revision's
+  hypercase, and for an older one, giving the oldest format it reads. A
+  registry of an older format it reads that has what a later format added
+  is refused too, and so is one its format's update couldn't have
+  written, as a check refuses one of today's (step 8). A registry without
+  a `corpusRoot` key, or with a null one, is refused, wherever it is.
+- A cell exists at a revision when its `outcome` file does. A changed cell
+  takes the first of these ranks that applies:
   outcome changed, at both revisions; appeared, at `<b>` only; disappeared,
   at `<a>` only; bytes changed, under the same outcome, when another of its
   files is added, changed or removed. A change to a case's description,
   inputs, properties or `gaps` lines alone ranks no cell, and neither does
   a perturbation's `declined` section, which the report doesn't show.
-- Registry formats 3 and 4 predate `outcome` files, and a cell that wrote no
-  file committed none. At a revision whose newest registry is of such a
-  format, every case that runs has a cell under every column the registries
-  claim over its corpus, and every case, whether it runs or not, has one
-  under each column it has files of; the cell's state is unknown. A case
-  runs there when the archive holds a section of it: the base always, and a
-  perturbation's variant only when a corpus type lists its perturbation. A
-  cell of unknown state at either revision ranks on its files alone: bytes
-  changed when one is added, changed or removed, and never outcome changed.
 - Cases go by corpus type, then archive, then the base, the hand-written
   variants by name, and the perturbations' variants by perturbation name; a
   case's cells by column; names byte by byte. Within a rank, changes go in
@@ -3072,17 +3032,15 @@ the same outcome.
   descriptions it shows neither of; a committed column no registry claims; a
   stated property no registry lists; a `gaps` line naming a column, or a
   perturbation, no registry has; a section it can't place in a case or a cell;
-  a cell with files and no `outcome`, whose files it leaves out; an
-  `outcome` at a revision whose registries predate `outcome` files, which it
-  leaves out unread; a perturbation's `declined` section at a revision whose
-  registries predate format 10, which it leaves out; a perturbation's variant
-  whose perturbation no corpus type lists; and a link pattern at `<b>` that
-  is not a regular expression, which links nothing. A `properties` or
-  `gaps` section it can't parse, an `outcome` section it can't parse at a
-  revision of format 5 or later, and a section an archive holds twice,
-  each fail the report.
+  a cell with files and no `outcome`, whose files it leaves out; a
+  perturbation's variant whose perturbation no corpus type lists; and a
+  link pattern at `<b>` that is not a regular expression, which links
+  nothing. A `properties`, `gaps` or `outcome` section it can't parse, and
+  a section an archive holds twice, each fail the report.
 - hypercase's own CI runs the report over the toy on each pull request, from
   its merge base to its head, once per corpus root, and keeps the pages.
+  Where the report refuses the merge base as of an older format than it
+  reads, there is no page, and CI keeps the refusal in its place.
 - Step 11 adds a fifth rank, ranges changed, the input lines beside each
   changed file, and corpus checks' findings.
 
@@ -3109,9 +3067,9 @@ styles are inline, and every archive's text is escaped. In order:
 - the changes, ranked, each file of a changed cell with how many lines it
   adds and removes, and its line diff, folded;
 - a matrix per corpus type at `<b>`, a row per case, a column per column that
-  runs on the type's archives. Each cell shows its state and detail, or that
-  its state is unknown, its rank if it changed, and the `gaps` line that
-  marks it; a marked cell that exists is frozen;
+  runs on the type's archives. Each cell shows its state and detail, its
+  rank if it changed, and the `gaps` line that marks it; a marked cell that
+  exists is frozen;
 - the descriptions of each corpus type, column, output declaration,
   classifier, perturbation and property, from `<b>`, or from `<a>` for what
   `<b>` lacks, marked as such; and of each archive and hand-written variant
@@ -4161,8 +4119,7 @@ of `via/import/sheet/B1` at `<a>`, and line 2 of `via/import/sheet/A1` at
   ranks no cell bytes changed. A cell whose files are the same at both
   revisions, and whose `inputs` differs byte for byte, less its maps of a
   product the report leaves out (step 10), ranks ranges changed, a fifth
-  rank, after bytes changed. So does one whose `inputs` the report can
-  read at one revision and not the other, whatever its bytes.
+  rank, after bytes changed.
 - In the plain text, under a file whose map changed, each range only
   `<a>`'s map holds, marked `-`, then each only `<b>`'s holds, marked `+`.
   A file whose map alone changed is listed as `ranges changed`.
@@ -4179,29 +4136,23 @@ of `via/import/sheet/B1` at `<a>`, and line 2 of `via/import/sheet/A1` at
   variant that no registry owns; and the map of a cell with a file whose
   declaration states nothing, or `FromPositions` in a project with no
   `Positions`, whose `inputs` no update writes.
-- At a revision of format 8 or later, a cell that ran with no `inputs` is a
-  problem, and so is an `inputs` that can't be read, that maps a file the
-  cell lacks or doesn't map one it has, or that sits beside a cell that
-  didn't run. At a revision whose registries predate format 8, an `inputs`
-  is a problem, left out, and the report shows no ranges there and ranks no
-  cell on them, which the page says.
+- A cell that ran with no `inputs` is a problem, and so is an `inputs`
+  that can't be read, that maps a file the cell lacks or doesn't map one it
+  has, or that sits beside a cell that didn't run.
 - The descriptions give each output and product declaration's statement,
   and for `FromPositions`, whether the project supplies `Positions`.
-- The report reads each package's findings, under its `testdata/checks/`,
-  at both revisions: from registry format 9, each check its registry lists,
-  with the check's description, and before it, each file whose name is a
-  check's, as `hypercase strip` finds them. Under the heading
-  `findings changed`, after the problems and before the ranks, it lists
-  each check whose findings differ, by its package's directory and its
-  name: each finding only at `<a>`, marked `-`, then each only at `<b>`,
-  marked `+`, each quoted where it holds an ASCII control character other
-  than a tab, such as a carriage return. The page adds the check's
-  description, from `<b>`, or from `<a>` where `<b>` lists none. A listed
-  check with no findings file, or with something other than a regular file
-  in its place, a
-  findings file not as an update writes it, and, from format 9, any other
-  file under `testdata/checks/` are problems at their revision, and the
-  check shows no change there.
+- The report reads each package's findings, under its `testdata/checks/`, at
+  both revisions: each check its registry lists, with the check's
+  description. Under the heading `findings changed`, after the problems and
+  before the ranks, it lists each check whose findings differ, by its
+  package's directory and its name: each finding only at `<a>`, marked `-`,
+  then each only at `<b>`, marked `+`, each quoted where it holds an ASCII
+  control character other than a tab, such as a carriage return. The page
+  adds the check's description, from `<b>`, or from `<a>` where `<b>` lists
+  none. A listed check with no findings file, or with something other than a
+  regular file in its place, a findings file not as an update writes it, and
+  any other file under `testdata/checks/` are problems at their revision,
+  and the check shows no change there.
 - Requiring `Inputs` breaks every project's declarations, which is why it
   comes last of the steps that change them.
 

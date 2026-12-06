@@ -19,8 +19,9 @@
 // lacks. With -text it writes the problems, the changed findings and the
 // ranked changes as plain text instead.
 //
-// It reads registries of every format from the oldest this hypercase
-// knows to its own, and refuses a newer one, naming the hypercase that
+// It reads registries of each format from the oldest this hypercase reads
+// to its own, and refuses another: an older one giving its format and the
+// oldest this hypercase reads, and a newer one naming the hypercase that
 // reads it.
 //
 // report's -root names the corpus root, relative to the current directory

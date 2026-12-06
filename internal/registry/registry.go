@@ -606,10 +606,10 @@ func decode(data []byte) (*Registry, error) {
 	return &r, nil
 }
 
-// Oldest is the oldest format version [ParseAny] reads: the one main held
-// when it first held a registry. Formats 1 and 2 are only at commits of
-// the branch that brought the registry to main, whose merge read neither.
-const Oldest = 3
+// Oldest is the oldest format version [ParseAny] reads. A revision whose
+// registries are of an older one is read by a hypercase of that revision's
+// time.
+const Oldest = 11
 
 // OutcomeFormat is the first format version whose revisions commit an
 // outcome file for every cell. Before it, a cell commits only the files
@@ -633,264 +633,31 @@ const ChecksFormat = 9
 const SuiteProbeFormat = 10
 
 // DeclinedFormat is the first format version whose revisions commit why a
-// perturbation declines a base, in the section <kind>/<name>/declined,
-// where kind is the top-level name of [PerturbationFormat]. Before it, a
-// base a perturbation declines holds no section of the perturbation's,
-// and nothing committed says why.
+// perturbation declines a base, in the section perturbation/<name>/declined.
+// Before it, a base a perturbation declines holds no section of the
+// perturbation's, and nothing committed says why.
 const DeclinedFormat = 10
 
-// PerturbationFormat is the first format version whose registries list
-// each corpus type's perturbations, as types[].perturbations, and whose
-// archives put a perturbation's variant under perturbation/<name>/.
-// Before it, a perturbation was named a transform: the key was
-// types[].transforms, and the variant was under transform/<name>/.
-const PerturbationFormat = 11
-
-// added is what each format version added to the one before it, by the
-// key that holds it, which a registry of an older format doesn't hold.
-// Format 4 added each corpus type's transforms, which format 11 renamed
-// perturbations, format 5 whether the
-// project supplies Codes and each suite's classifier, format 6 whether
-// each lift is a bytes lift and its product's declarations, format 7 each
-// lift's and suite's path from each of its corpora, format 8 whether the
-// project supplies Positions and what each output declaration's Inputs
-// states, format 9 the corpus checks the package registers, and format 10
-// whether each suite has a probe. None changed what an earlier key holds.
-// Each format's keys are in testdata/keys-<N>.txt, which TestFormatKeys
-// checks the table against.
+// added is what each format version after Oldest added to the one before
+// it, by its key, which a registry of an older format doesn't have. No
+// format after Oldest adds a key yet. Each format's keys are in
+// testdata/keys-<N>.txt, which TestFormatKeys checks the table against.
 var added = []struct {
 	format int
 	key    string
 	holds  func(presence) bool
-}{
-	{4, "types[].transforms", func(p presence) bool {
-		return slices.ContainsFunc(p.Types, func(t typePresence) bool { return t.Transforms != nil })
-	}},
-	{5, "codes", func(p presence) bool { return p.Codes != nil }},
-	{5, "suites[].classifier", func(p presence) bool {
-		return slices.ContainsFunc(p.Suites, func(s suitePresence) bool { return s.Classifier != nil })
-	}},
-	{6, "lifts[].bytes", func(p presence) bool {
-		return slices.ContainsFunc(p.Lifts, func(l liftPresence) bool { return l.Bytes != nil })
-	}},
-	{6, "lifts[].productFiles", func(p presence) bool {
-		return slices.ContainsFunc(p.Lifts, func(l liftPresence) bool { return l.ProductFiles != nil })
-	}},
-	{7, "lifts[].paths", func(p presence) bool {
-		return slices.ContainsFunc(p.Lifts, func(l liftPresence) bool { return l.Paths != nil })
-	}},
-	{7, "suites[].paths", func(p presence) bool {
-		return slices.ContainsFunc(p.Suites, func(s suitePresence) bool { return s.Paths != nil })
-	}},
-	{8, "lifts[].outputs[].inputs", func(p presence) bool {
-		return slices.ContainsFunc(p.Lifts, func(l liftPresence) bool { return holdsInputs(l.Outputs) })
-	}},
-	{8, "lifts[].productFiles[].inputs", func(p presence) bool {
-		return slices.ContainsFunc(p.Lifts, func(l liftPresence) bool {
-			// productFiles that aren't a list hold no inputs, and decode
-			// refuses them.
-			var files []outputPresence
-			_ = json.Unmarshal(l.ProductFiles, &files)
-			return holdsInputs(files)
-		})
-	}},
-	{8, "positions", func(p presence) bool { return p.Positions != nil }},
-	{8, "suites[].outputs[].inputs", func(p presence) bool {
-		return slices.ContainsFunc(p.Suites, func(s suitePresence) bool { return holdsInputs(s.Outputs) })
-	}},
-	{9, "checks", func(p presence) bool { return p.Checks != nil }},
-	{10, "suites[].probe", func(p presence) bool {
-		return slices.ContainsFunc(p.Suites, func(s suitePresence) bool { return s.Probe != nil })
-	}},
-}
+}{}
 
-// renamed is each key a format version renamed, by its path before the
-// format and after it, which differ in their last part alone. A registry
-// of an older format has the key by its old name, and ParseAny reads it by
-// its new one. Format 11 renamed each corpus type's transforms
-// perturbations.
-var renamed = []struct {
-	format   int
-	from, to string
-	hasNew   func(presence) bool // whether a registry has the key by its new name
-}{
-	{11, "types[].transforms", "types[].perturbations", func(p presence) bool {
-		return slices.ContainsFunc(p.Types, func(t typePresence) bool { return t.Perturbations != nil })
-	}},
-}
-
-// presence records which keys that a later format added a registry
-// holds, and which it has by the new name a later format gave a key. A key
-// given as null is held.
-type presence struct {
-	Checks    json.RawMessage `json:"checks"`
-	Codes     json.RawMessage `json:"codes"`
-	Positions json.RawMessage `json:"positions"`
-	Types     []typePresence  `json:"types"`
-	Lifts     []liftPresence  `json:"lifts"`
-	Suites    []suitePresence `json:"suites"`
-}
-
-type liftPresence struct {
-	Bytes        json.RawMessage  `json:"bytes"`
-	Outputs      []outputPresence `json:"outputs"`
-	ProductFiles json.RawMessage  `json:"productFiles"`
-	Paths        json.RawMessage  `json:"paths"`
-}
-
-type typePresence struct {
-	Transforms    json.RawMessage `json:"transforms"`
-	Perturbations json.RawMessage `json:"perturbations"`
-}
-
-type suitePresence struct {
-	Classifier json.RawMessage  `json:"classifier"`
-	Outputs    []outputPresence `json:"outputs"`
-	Paths      json.RawMessage  `json:"paths"`
-	Probe      json.RawMessage  `json:"probe"`
-}
-
-type outputPresence struct {
-	Inputs json.RawMessage `json:"inputs"`
-}
-
-// holdsInputs reports whether any of the output declarations holds inputs.
-func holdsInputs(outs []outputPresence) bool {
-	return slices.ContainsFunc(outs, func(o outputPresence) bool { return o.Inputs != nil })
-}
-
-// renamedError is the refusal of a registry of the format f that has the
-// key to, the name the format renamedAt gave the key from. Where from is a
-// key a format after f added, it says so.
-func renamedError(f int, from, to string, renamedAt int) error {
-	for _, a := range added {
-		if a.key == from && f < a.format {
-			return fmt.Errorf("it is not a registry: it holds format %d, and %s, which format %d added as %s, and format %d renamed", f, to, a.format, from, renamedAt)
-		}
-	}
-	return fmt.Errorf("it is not a registry: it holds format %d, and %s, the name format %d gave %s", f, to, renamedAt, from)
-}
-
-// renameKey returns data with each key at the path from named by the last
-// part of the path to instead, and whether there was such a key: where
-// there was none, it returns data as it is. A path's parts are its keys,
-// and a part ending in [] is a list, each of whose elements has the rest.
-func renameKey(data []byte, from, to string) ([]byte, bool, error) {
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.UseNumber()
-	var v any
-	if err := dec.Decode(&v); err != nil {
-		return nil, false, err
-	}
-	if renameAt(v, strings.Split(from, "."), to[strings.LastIndex(to, ".")+1:]) == 0 {
-		return data, false, nil
-	}
-	out, err := json.Marshal(v)
-	return out, true, err
-}
-
-// renameAt renames the key at the path's parts below v to name, and
-// returns how many keys it renamed. It matches each part's key without
-// regard to case, as decoding into a struct does: an object with two keys
-// that match one part is refused before, by twinKeys.
-func renameAt(v any, parts []string, name string) int {
-	m, ok := v.(map[string]any)
-	if !ok {
-		return 0
-	}
-	part, list := strings.CutSuffix(parts[0], "[]")
-	for key, c := range m {
-		if !strings.EqualFold(key, part) {
-			continue
-		}
-		switch {
-		case len(parts) == 1:
-			delete(m, key)
-			m[name] = c
-			return 1
-		case list:
-			l, _ := c.([]any)
-			n := 0
-			for _, e := range l {
-				n += renameAt(e, parts[1:], name)
-			}
-			return n
-		}
-		return renameAt(c, parts[1:], name)
-	}
-	return 0
-}
-
-// twinKeys refuses data, a JSON value, where an object has two keys that
-// match, exactly or but for case, naming the first such object by its
-// path.
-func twinKeys(data []byte) error {
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.UseNumber()
-	return twinKeysIn(dec, "")
-}
-
-// twinKeysIn reads the next value from dec, at the path given, and refuses
-// it as twinKeys does.
-func twinKeysIn(dec *json.Decoder, path string) error {
-	t, err := dec.Token()
-	if err != nil {
-		return err
-	}
-	switch t {
-	case json.Delim('{'):
-		var keys []string
-		for dec.More() {
-			t, err := dec.Token()
-			if err != nil {
-				return err
-			}
-			k, _ := t.(string)
-			for _, seen := range keys {
-				if strings.EqualFold(seen, k) {
-					where := ""
-					if path != "" {
-						where = " at " + path
-					}
-					return fmt.Errorf("it has the keys %q and %q in one object%s, which decoding doesn't tell apart", seen, k, where)
-				}
-			}
-			keys = append(keys, k)
-			p := k
-			if path != "" {
-				p = path + "." + k
-			}
-			if err := twinKeysIn(dec, p); err != nil {
-				return err
-			}
-		}
-	case json.Delim('['):
-		for i := 0; dec.More(); i++ {
-			if err := twinKeysIn(dec, fmt.Sprintf("%s[%d]", path, i)); err != nil {
-				return err
-			}
-		}
-	default:
-		return nil
-	}
-	_, err = dec.Token() // the closing delimiter
-	return err
-}
+// presence records which of added's keys a registry has, a key given as
+// null included. It has a field for each key in added.
+type presence struct{}
 
 // ParseAny parses a registry of any format version from [Oldest] to
 // [Format], as a tool reads the registries that other revisions committed.
-// One of an older format is given in today's form, with its own Format: a
-// key a later format renamed is read by its new name, matched without
-// regard to case, as decoding matches keys. A decoding error of a registry
-// it renamed a key of is text, which says which keys it renamed, since the
-// error's paths and offsets are of the renamed registry. One of a format
-// before Format is refused as no registry if it holds a key a later format
-// added, or a key by the name a later format gave it, or if an object has
-// two keys that match, exactly or but for case, which decoding doesn't
-// tell apart: what it reads of them, and so what the checks of what a
-// later format added or renamed see, turns on their order. One of any
-// format that names no corpus root is refused as no registry, as Peek
-// refuses it.
+// One of an older format is given in today's form, with its own Format,
+// and is refused as no registry if it holds a key a later format added.
+// One that names no corpus root is refused as no registry, as Peek refuses
+// it.
 // It refuses what Parse would refuse of a registry of its format: each of
 // Parse's checks that holds of the format applies, and Parse's checks of
 // what a later format added don't. A format older than Oldest or newer
@@ -908,20 +675,11 @@ func ParseAny(data []byte) (*Registry, error) {
 		return nil, errors.New("it is not a registry: it holds no format version")
 	case head.Format < Oldest || head.Format > Format:
 		return nil, &FormatError{Format: head.Format}
-	}
-	if head.Format < Format {
-		if err := twinKeys(data); err != nil {
-			return nil, fmt.Errorf("it is not a registry: %w", err)
-		}
-	}
-	if head.CorpusRoot == nil {
+	case head.CorpusRoot == nil:
 		return nil, errors.New("it is not a registry: it names no corpus root")
 	}
-	// A value of the wrong type is decode's to report, against Registry,
-	// whose types are as strict as presence's wherever presence has one.
 	var p presence
-	var te *json.UnmarshalTypeError
-	if err := json.Unmarshal(data, &p); err != nil && !errors.As(err, &te) {
+	if err := json.Unmarshal(data, &p); err != nil {
 		return nil, fmt.Errorf("it is not a registry: %w", err)
 	}
 	for _, a := range added {
@@ -929,30 +687,7 @@ func ParseAny(data []byte) (*Registry, error) {
 			return nil, fmt.Errorf("it is not a registry: it holds format %d, and %s, which format %d added", head.Format, a.key, a.format)
 		}
 	}
-	var read []string // each key it renamed, as it reads it
-	for _, rn := range renamed {
-		switch {
-		case head.Format >= rn.format:
-		case rn.hasNew(p):
-			return nil, renamedError(head.Format, rn.from, rn.to, rn.format)
-		default:
-			out, did, err := renameKey(data, rn.from, rn.to)
-			if err != nil {
-				return nil, fmt.Errorf("it is not a registry: %w", err)
-			}
-			if did {
-				data = out
-				read = append(read, rn.from+" as "+rn.to)
-			}
-		}
-	}
 	r, err := decode(data)
-	if err != nil && len(read) > 0 {
-		// The error is of the registry with its keys renamed, whose paths
-		// and offsets aren't the registry's own, so it is given as text,
-		// with the renames.
-		return nil, fmt.Errorf("%v (it reads %s)", err, strings.Join(read, ", and "))
-	}
 	if err != nil {
 		return nil, err
 	}
@@ -1027,23 +762,6 @@ func Peek(data []byte) (Head, error) {
 		return Head{}, errors.New("it is not a registry: it names no corpus root")
 	}
 	return Head{Format: h.Format, CorpusRoot: *h.CorpusRoot, RootPackage: h.RootPackage, UpdateVar: h.UpdateVar}, nil
-}
-
-// PeekAny reads a registry's head as Peek does, as a tool reads the
-// registries that other revisions committed. One of a format from Oldest
-// to the one before Format with an object that has two keys that match,
-// exactly or but for case, is refused as ParseAny refuses it, whichever
-// corpus root it names, since which root it names may turn on their order.
-func PeekAny(data []byte) (Head, error) {
-	var head struct {
-		Format int `json:"format"`
-	}
-	if json.Unmarshal(data, &head) == nil && head.Format >= Oldest && head.Format < Format {
-		if err := twinKeys(data); err != nil {
-			return Head{}, fmt.Errorf("it is not a registry: %w", err)
-		}
-	}
-	return Peek(data)
 }
 
 // A Found is a registry file under a module root.

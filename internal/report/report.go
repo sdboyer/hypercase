@@ -287,7 +287,7 @@ func corpusRoot(given, prefix string, revs [2]Rev, trees [2]fs.FS) (string, erro
 		if err != nil {
 			return "", fmt.Errorf("reading %s at %s: %w", p, revs[i].Name, err)
 		}
-		h, err := registry.PeekAny(data)
+		h, err := registry.Peek(data)
 		if err != nil {
 			return "", unreadable(p, revs[i], err)
 		}
@@ -313,9 +313,9 @@ func findModule(tree fs.FS, dir string) (string, bool) {
 // changed. A cell whose state is unknown at either revision has no outcome
 // to compare, so it ranks on its files alone when it is at both, and one
 // whose product either revision leaves out has no product to compare. A
-// cell whose files are the same ranks on its inputs file, as inputsEqual
-// compares them, where both revisions commit inputs files. props holds
-// each property's description.
+// cell whose files are the same ranks on its inputs file, byte for byte,
+// where both revisions commit inputs files, less the maps of a product
+// either revision leaves out. props holds each property's description.
 func changes(a, b *snapshot, props map[string]string, links *linker) []Change {
 	keys := map[cellKey]bool{}
 	for k := range a.cells {
@@ -367,15 +367,10 @@ func changes(a, b *snapshot, props map[string]string, links *linker) []Change {
 
 // inputsEqual reports whether two revisions' inputs files of a cell are
 // the same: both absent, or both present with the same bytes, less the
-// maps of the files under product, where product isn't "". One the report
-// can't read is never the same as one it can, whose bytes may be the same
-// with another meaning.
+// maps of the files under product, where product isn't "".
 func inputsEqual(a, b *inputsAt, product string) bool {
 	if a == nil || b == nil {
 		return a == b
-	}
-	if a.unread != b.unread {
-		return false
 	}
 	return bytes.Equal(a.less(product), b.less(product))
 }
