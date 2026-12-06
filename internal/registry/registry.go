@@ -18,6 +18,7 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -830,9 +831,13 @@ func renameAt(v any, parts []string, name string) error {
 // ParseAny parses a registry of any format version from [Oldest] to
 // [Format], as a tool reads the registries that other revisions committed.
 // One of an older format is given in today's form, with its own Format: a
-// key a later format renamed is read by its new name. It is refused as no
+// key a later format renamed is read by its new name, matched without
+// regard to case, as decoding matches keys, and a decoding error names a
+// value under it by the name the registry holds. It is refused as no
 // registry if it holds a key a later format added, or a key by the name a
-// later format gave it.
+// later format gave it, or if an object holds two keys that match one part
+// of a renamed key's path: which of them decoding takes would turn on
+// their order, which the rename doesn't keep.
 // It refuses what Parse would refuse of a registry of its format: each of
 // Parse's checks that holds of the format applies, and Parse's checks of
 // what a later format added don't. A format older than Oldest or newer
@@ -872,6 +877,19 @@ func ParseAny(data []byte) (*Registry, error) {
 		}
 	}
 	r, err := decode(data)
+	if te := (*json.UnmarshalTypeError)(nil); errors.As(err, &te) {
+		// A value under a key it renamed is named by the key the registry
+		// holds.
+		named := *te
+		for _, rn := range renamed {
+			if head.Format < rn.format {
+				named.Field = renameField(named.Field, rn.to, rn.from)
+			}
+		}
+		if named.Field != te.Field {
+			return nil, fmt.Errorf("it is not a registry: %w", &named)
+		}
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -879,6 +897,37 @@ func ParseAny(data []byte) (*Registry, error) {
 		return nil, err
 	}
 	return r, nil
+}
+
+// renameField returns field, the path of a value as a decoding error gives
+// it, with the key at the path to, where field runs through it, named by
+// the last part of the path from. A path's parts are its keys, and a part
+// ending in [] is a list, whose element's index field gives.
+func renameField(field, to, from string) string {
+	fs := strings.Split(field, ".")
+	parts := strings.Split(to, ".")
+	i := 0
+	for j, part := range parts {
+		key, list := strings.CutSuffix(part, "[]")
+		if i >= len(fs) || fs[i] != key {
+			return field
+		}
+		if j == len(parts)-1 {
+			fs[i] = from[strings.LastIndex(from, ".")+1:]
+			return strings.Join(fs, ".")
+		}
+		i++
+		if list {
+			if i >= len(fs) {
+				return field
+			}
+			if _, err := strconv.Atoi(fs[i]); err != nil {
+				return field
+			}
+			i++
+		}
+	}
+	return field
 }
 
 // RawInput is the type a suite over the raw input view consumes, as

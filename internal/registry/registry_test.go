@@ -337,6 +337,11 @@ func TestParseAny(t *testing.T) {
 		{strings.Replace(v10, `"format": 10`, `"format": 11`, 1), `it is not a registry: json: unknown field "transforms"`},
 		{strings.Replace(v10, `"transforms":`, `"Perturbations":`, 1), "it is not a registry: it holds format 10, and types[].perturbations, the name format 11 gave types[].transforms"},
 		{strings.Replace(v10, `"transforms":`, `"Transforms": [], "transforms":`, 1), "it is not a registry: it holds transforms more than once, as Transforms, transforms"},
+		{strings.Replace(v10, `"types":`, `"Types": [], "types":`, 1), "it is not a registry: it holds types more than once, as Types, types"},
+		// A decoding error names a value under a renamed key by the name
+		// the registry holds.
+		{strings.Replace(v10, `"transforms": [{"name": "looped", "description": "Loops.", "gives": ["circular"], "keeps": [], "probe": false, "owned": true}]`, `"transforms": "looped"`, 1), "it is not a registry: json: cannot unmarshal string into Go struct field Registry.types.0.transforms of type []registry.Perturbation"},
+		{strings.Replace(v10, `"gives": ["circular"]`, `"gives": "circular"`, 1), "it is not a registry: json: cannot unmarshal string into Go struct field Registry.types.0.transforms.0.gives of type []string"},
 		// Registration has refused a second column of one name, and
 		// listed each corpus a column runs over once, since format 3.
 		{strings.Replace(v3, `"suites": [{"name": "calc"`, `"suites": [{"name": "calc", "description": "Runs calc again.", "consumes": "io/fs.FS", "corpora": ["sheet"], "outputs": [], "rejects": []}, {"name": "calc"`, 1), "the registry lists the suite calc twice,"},

@@ -2138,7 +2138,11 @@ whether each has a probe, and whether the package owns it.
   base's `gaps` that starts with `transform/<name>`, is a problem of form.
   It names the `perturbation/` section or line to write in its place where
   that would pass once every old name in the archive is renamed, and
-  otherwise the problem that would still refuse it. No update renames it.
+  otherwise the problem that would still refuse it. A line of a
+  hand-written variant's `gaps` that starts with `transform/<name>` is
+  refused as one that starts with `perturbation/<name>` is, and the
+  problem adds that the base's lines start with `perturbation/<name>`. No
+  update renames any of them.
 - Cases are named `<archive>`, `<archive>/variant/<name>` and
   `<archive>/perturbation/<name>` in subtests and in the report, after the
   corpus directory (step 3):
@@ -3030,8 +3034,9 @@ the same outcome.
   of a `gaps` section fails the report. An inputs file with a range of
   such a section can't be read, since the range would take the name of a
   renamed one. A corpus check's findings are the check's own text, and the
-  report shows them as committed. A registry of such a format that holds
-  `perturbations` is refused.
+  report shows them as committed. A registry of such a format is refused
+  if it holds `perturbations`, or holds `types`, or a type's `transforms`,
+  twice by names that differ only in case.
 - A cell exists at a revision when its `outcome` file does, from registry
   format 5 on. A changed cell takes the first of these ranks that applies:
   outcome changed, at both revisions; appeared, at `<b>` only; disappeared,
