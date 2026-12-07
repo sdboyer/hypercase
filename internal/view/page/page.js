@@ -293,12 +293,17 @@
       // checks' findings, and what the loader found at the base.
       const byMark = C.marks.map(m => `${markDot(m.mark)}${m.n} ${fw(m.mark === 'met' ? 'as expected' : m.mark, m.mark === 'unmet' ? 'bad' : m.mark === 'frozen' ? 'frozen' : '')}`).join(' ');
       const byKind = glyphs(C.kinds, true, true);
-      const folded = [C.unchanged.inputs && count(C.unchanged.inputs, 'input'), C.unchanged.tests && count(C.unchanged.tests, 'test')].filter(Boolean);
+      // What folds: the inputs and the tests with no change, those the
+      // change reaches, unchanged, then those it doesn't, unreached.
+      const axes = o => [o.inputs && count(o.inputs, 'input'), o.tests && count(o.tests, 'test')].filter(Boolean).join(` ${fw('and')} `);
+      const why = [C.unreached.inputs && 'no test with a change reaches these inputs', C.unreached.tests && 'these tests reach no input with a change'].filter(Boolean).join(', and ') + ', at either revision';
+      const folded = [[C.unchanged, fw('unchanged')], [C.unreached, fw('unreached', '', why)]]
+        .filter(([o]) => o.inputs || o.tests).map(([o, w]) => `${axes(o)} ${w}`);
       document.getElementById('top').innerHTML =
         `<h1>hypercase view</h1><span>${nm(C.base.name)}${commit(C.base)} → ${M.rev.commit ? nm(M.rev.name) + commit(M.rev) : fw('working tree')}</span>` +
         `<span>${fw('corpus root')} ${nm(M.root)}</span><span>${fw('registry format')} ${M.format}</span>` +
         `<span class="stat">${count(C.hypercases.length, 'hypercase')} ${fw('changed')}${C.hypercases.length ? ` · ${byMark} · ${byKind}` : ''}</span>` +
-        (folded.length ? `<span class="stat">${folded.join(` ${fw('and')} `)} ${fw('unchanged')}</span>` : '') +
+        (folded.length ? `<span class="stat">${folded.join(' · ')}</span>` : '') +
         (C.findings.length ? `<button class="link" ${data('pop', ['findings'])}>${C.findings.length === 1 ? 'a check’s' : C.findings.length + ' checks’'} findings changed</button>` : '') +
         (C.unplaced.length ? `<button class="link" ${data('pop', ['unplaced'])}>${plural(C.unplaced.length, 'cell change')} in no hypercase</button>` : '') +
         (C.problems.length ? `<button class="link" ${data('pop', ['problems', 'base'])}>${plural(C.problems.length, 'problem')} at ${esc(C.base.name)}</button>` : '') +
@@ -420,7 +425,7 @@
         else push(cg, co.group, X.columns[co.group].tests.find(t => t.name === to.name));
       }
     }
-    if (C.unchanged.tests) {
+    if (C.unchanged.tests || C.unreached.tests) {
       groups.push({ fold: true });
       out.push({ cg: groups.length - 1, g: -1, test: '', tv: null, fold: true });
     }
@@ -458,8 +463,8 @@
           out.push({ kind: 'goneinput', g: gi, input, gi: gin, v: null, p: null, vOpen });
           if (!vOpen) continue;
           for (const gv of goneOf(io.archive)) out.push({ kind: 'gone', g: gi, input, gi: gin, gone: gv });
-          if (io.unchanged) {
-            out.push({ kind: 'vfold', g: gi, input, gi: gin, v: null, p: null, n: io.unchanged });
+          if (io.unchanged || io.unreached) {
+            out.push({ kind: 'vfold', g: gi, input, gi: gin, v: null, p: null, n: io.unchanged, u: io.unreached });
             if (S.uv.has(io.archive)) for (const gv of gin.variants) if (!io.variants.includes(gv.case)) out.push({ kind: 'gone', g: gi, input, gi: gin, gone: gv });
           }
           continue;
@@ -497,8 +502,8 @@
             if (gv) out.push({ kind: 'gone', g: gi, input, gone: gv });
           }
         }
-        if (io.unchanged) {
-          out.push({ kind: 'vfold', g: gi, input, v: null, p: null, n: io.unchanged });
+        if (io.unchanged || io.unreached) {
+          out.push({ kind: 'vfold', g: gi, input, v: null, p: null, n: io.unchanged, u: io.unreached });
           if (S.uv.has(input.archive)) {
             input.variants.forEach((v, vi) => { if (!io.variants.includes(v.case)) variantRow(v, vi); });
             for (const gv of gone.get(input.archive) || []) if (!io.variants.includes(gv.case)) out.push({ kind: 'gone', g: gi, input, gone: gv });
@@ -506,7 +511,7 @@
         }
       }
     }
-    if (C && C.unchanged.inputs) out.push({ kind: 'ifold', g: -1, n: C.unchanged.inputs });
+    if (C && (C.unchanged.inputs || C.unreached.inputs)) out.push({ kind: 'ifold', g: -1, n: C.unchanged.inputs, u: C.unreached.inputs });
     return out;
   }
 
@@ -897,7 +902,7 @@
     const hrows = anyTV ? 3 : 2;
     html += `<th class="corner" rowspan="${hrows}">${fw('inputs')} ╲ ${fw('tests')}</th>`;
     cgroups.forEach((g, ci) => {
-      if (g.fold) { html += `<th class="cgroup fold" rowspan="${hrows}">${foldHandle('ut', C.unchanged.tests, 'test')}</th>`; return; }
+      if (g.fold) { html += `<th class="cgroup fold" rowspan="${hrows}">${foldHandle('ut', C.unchanged.tests, C.unreached.tests, 'test')}</th>`; return; }
       const n = dcols.filter(c => c.cg === ci).length;
       html += `<th class="cgroup" colspan="${n}" title="${esc(g.type)}"><span class="tname">${typeHTML(g.type)}</span>${g.g < 0 ? ' ' + fw('only in', 'del') + ' ' + nm(C.base.name) : ''}</th>`;
     });
@@ -999,16 +1004,26 @@
   }
 
   // foldHandle is the handle of a fold: the inputs with no change, ui; the
-  // tests, ut; or an input's variants, uv, of the archive k.
-  function foldHandle(f, n, one, k) {
+  // tests, ut; or an input's variants, uv, of the archive k. n counts
+  // those the change reaches, unchanged, and u those it doesn't,
+  // unreached, as the model counts them.
+  function foldHandle(f, n, u, one, k) {
     const open = k === undefined ? S[f] : S.uv.has(k);
-    return `<button class="ax${open ? ' open' : ''}" data-fold="${f}"${k === undefined ? '' : ' ' + data('k', k)} title="${esc(open ? `hide the ${one}s with no change` : `show the ${one}s with no change`)}">${open ? '▾' : '▸'} ${plural(n, one)} unchanged</button>`;
+    const words = n && u ? `${plural(n, one)} unchanged · ${u} unreached` : n ? `${plural(n, one)} unchanged` : `${plural(u, one)} unreached`;
+    const why = u ? '; ' + UNREACHED[one] : '';
+    return `<button class="ax${open ? ' open' : ''}" data-fold="${f}"${k === undefined ? '' : ' ' + data('k', k)} title="${esc((open ? `hide the ${one}s with no change` : `show the ${one}s with no change`) + why)}">${open ? '▾' : '▸'} ${words}</button>`;
   }
+  // UNREACHED says, of each fold, what its unreached members are.
+  const UNREACHED = {
+    input: 'no test with a change reaches the unreached ones, at either revision',
+    test: 'the unreached ones reach no input with a change, at either revision',
+    variant: 'no test with a change reaches the input at a revision that has the unreached ones',
+  };
 
   function rowHeader(r) {
     const input = r.input;
-    if (r.kind === 'ifold') return `<th class="rh lvl0 fold">${foldHandle('ui', r.n, 'input')}</th>`;
-    if (r.kind === 'vfold') return `<th class="rh lvl1 fold">${foldHandle('uv', r.n, 'variant', input.archive)}</th>`;
+    if (r.kind === 'ifold') return `<th class="rh lvl0 fold">${foldHandle('ui', r.n, r.u, 'input')}</th>`;
+    if (r.kind === 'vfold') return `<th class="rh lvl1 fold">${foldHandle('uv', r.n, r.u, 'variant', input.archive)}</th>`;
     const io = C && (r.kind === 'input' || r.kind === 'goneinput') ? inputOrder.get(input.archive) : null;
     const dot = io && io.mark ? markDot(io.mark) : '';
     if (r.kind === 'goneinput') {

@@ -244,9 +244,9 @@ func layoutOf(ch *Changes) (rows, cols [][]string) {
 // TestCompareLayout: row groups and groups of tests, and in each its inputs
 // or its tests, are those with a change first, by their most significant
 // change, then the rest, in the head's order; each counts its members
-// with a change, the inputs and tests with none are counted, and each
-// input lists its variants with a change, by their most significant
-// change, and counts the rest.
+// with a change, the inputs and tests with none are counted, unchanged or
+// unreached, and each input lists its variants with a change, by their
+// most significant change, and counts the rest.
 func TestCompareLayout(t *testing.T) {
 	ch := Compare(sheets(), sheets(), orderCells())
 	rows, cols := layoutOf(ch)
@@ -267,8 +267,13 @@ func TestCompareLayout(t *testing.T) {
 	if got := [2]int{ch.Rows[0].Changed, ch.Columns[1].Changed}; got != [2]int{2, 1} {
 		t.Errorf("the Sheet row group's and the Parsed group of tests' changed %v, want [2 1]", got)
 	}
-	if want := (Unchanged{Inputs: 2, Tests: 5}); ch.Unchanged != want {
+	// wide, of grid, and count and gridparse, over grid alone, are what no
+	// change reaches (TestCompareUnreached).
+	if want := (Unchanged{Inputs: 1, Tests: 3}); ch.Unchanged != want {
 		t.Errorf("unchanged %+v, want %+v", ch.Unchanged, want)
+	}
+	if want := (Unreached{Inputs: 1, Tests: 2}); ch.Unreached != want {
+		t.Errorf("unreached %+v, want %+v", ch.Unreached, want)
 	}
 	// divide's looped, frozen under resolve, comes before its base, met
 	// under parse and calc.
@@ -307,6 +312,74 @@ func TestCompareLayout(t *testing.T) {
 	))
 	if got, want := variants(most), []string{"sheet/divide/variant/broken", "sheet/divide/perturbation/looped", "sheet/divide"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("divide's variants %v, want %v", got, want)
+	}
+}
+
+// TestCompareUnreached: an input or a test at both revisions with no
+// change is unreached where the change doesn't reach it: an input that no
+// test with a change reaches, and a test that reaches no input with a
+// change. Any other is unchanged, and where no hypercase changed, every
+// one is. A change to prices under import, in the csv corpus alone,
+// reaches calc and parse, which run over csv too, and no sheet or grid
+// input, nor resolve, format, evaluate, count or gridparse, which don't.
+// orderCells's changes, of csv and sheet inputs, reach empty, format,
+// import and evaluate, and not grid's wide, nor count or gridparse, which
+// run over grid alone; a change to wide under count reaches those too.
+func TestCompareUnreached(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		cells     []CellChange
+		unchanged Unchanged
+		unreached Unreached
+	}{
+		{"csv alone", ranked(KindBytes, "csv/prices", "import"), Unchanged{Inputs: 0, Tests: 2}, Unreached{Inputs: 4, Tests: 5}},
+		{"csv and sheet", orderCells(), Unchanged{Inputs: 1, Tests: 3}, Unreached{Inputs: 1, Tests: 2}},
+		{"csv, sheet and grid", slices.Concat(orderCells(), ranked(KindBytes, "grid/wide", "count")), Unchanged{Inputs: 1, Tests: 4}, Unreached{}},
+		{"no change", nil, Unchanged{Inputs: 5, Tests: 8}, Unreached{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ch := Compare(sheets(), sheets(), tc.cells)
+			if ch.Unchanged != tc.unchanged || ch.Unreached != tc.unreached {
+				t.Errorf("unchanged %+v and unreached %+v, want %+v and %+v", ch.Unchanged, ch.Unreached, tc.unchanged, tc.unreached)
+			}
+		})
+	}
+}
+
+// TestCompareUnreachedVariants: an input's variant with no change is
+// unreached where no test with a change reaches its input at a revision
+// that has the variant, and unchanged otherwise. Where the sheet corpus
+// reaches no test at one revision, divide's spill, missing at both, is
+// reached at the other, and so is renamed, which declined divide at both
+// or only at the other; renamed, declining divide only where the corpus
+// reaches no test, is unreached.
+func TestCompareUnreachedVariants(t *testing.T) {
+	// alone is the sheets model with the sheet corpus reaching no test.
+	alone := func(m *Model) *Model {
+		m.Corpora[2].Columns = []string{}
+		return m
+	}
+	// without is the sheets model without renamed.
+	without := func(m *Model) *Model {
+		m.Corpora[2].Perturbations = slices.DeleteFunc(m.Corpora[2].Perturbations, func(tr Perturbation) bool { return tr.Name == "renamed" })
+		m.Archives[0].Sections = slices.DeleteFunc(m.Archives[0].Sections, func(s Section) bool { return s.Name == "perturbation/renamed/declined" })
+		return m
+	}
+	for _, tc := range []struct {
+		name                 string
+		base, head           *Model
+		unchanged, unreached int
+	}{
+		{"reached at the base", sheets(), alone(without(sheets())), 2, 0},
+		{"reached at the head", alone(without(sheets())), sheets(), 2, 0},
+		{"renamed only where nothing is reached", without(sheets()), alone(sheets()), 1, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			io, _ := laidOut(Compare(tc.base, tc.head, nil), divideA, "")
+			if io == nil || len(io.Variants) != 3 || io.Unchanged != tc.unchanged || io.Unreached != tc.unreached {
+				t.Errorf("divide %+v, want its base, broken and looped changed, %d unchanged and %d unreached", io, tc.unchanged, tc.unreached)
+			}
+		})
 	}
 }
 

@@ -3,6 +3,8 @@ package main
 import (
 	"fmt"
 	"maps"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -170,5 +172,57 @@ func TestViewInputsChange(t *testing.T) {
 				t.Errorf("x × calc: %q, want %q", got, tt.want)
 			}
 		})
+	}
+}
+
+// TestViewUnreached: with -base, the inputs and the tests with no change
+// that the change doesn't reach count apart, as unreached, from those it
+// does, unchanged. An input added to the toy's sheet corpus reaches every
+// test but import, which runs over csv alone, and no csv input is out of
+// its tests' reach. A change to csv/prices under import alone reaches
+// prices' other tests, and none of the sheet corpus's inputs.
+func TestViewUnreached(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	g.Commit("the toy")
+	inputs := map[string]int{} // the inputs of each corpus, by name
+	for _, c := range model(t, g, "step11").Corpora {
+		seen := map[string]bool{}
+		for _, r := range c.Rows {
+			seen[r.Archive] = true
+		}
+		inputs[c.Name] = len(seen)
+	}
+	tests := len(model(t, g, "step11").Matrix.Tests)
+
+	g.Write(map[string]string{"step11/testdata/sheet/fresh.txtar": "A sheet the base doesn't have.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\naccepted\n"})
+	ch := model(t, g, "step11", "-base", "HEAD").Changes
+	if want := (view.Unchanged{Inputs: inputs["csv"] + inputs["sheet"]}); ch.Unchanged != want {
+		t.Errorf("fresh added: unchanged %+v, want %+v", ch.Unchanged, want)
+	}
+	if want := (view.Unreached{Tests: 1}); ch.Unreached != want {
+		t.Errorf("fresh added: unreached %+v, want %+v, import", ch.Unreached, want)
+	}
+	g.Remove("step11/testdata/sheet/fresh.txtar")
+
+	const prices = "step11/testdata/csv/prices.txtar"
+	data, err := os.ReadFile(filepath.Join(g.Dir, prices))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const a1 = "via/import/sheet/A1\n  in/csv/prices.csv:1-1\n"
+	if !strings.Contains(string(data), a1) {
+		t.Fatalf("%s maps no A1 of import's to its first line", prices)
+	}
+	g.Write(map[string]string{prices: strings.Replace(string(data), a1, "via/import/sheet/A1\n  in/csv/prices.csv\n", 1)})
+	ch = model(t, g, "step11", "-base", "HEAD").Changes
+	if len(ch.Hypercases) != 1 || ch.Hypercases[0].Archive != prices || ch.Hypercases[0].Test != "import" {
+		t.Fatalf("prices' import inputs changed: hypercases %+v, want prices × import alone", ch.Hypercases)
+	}
+	if want := (view.Unchanged{Inputs: inputs["csv"] - 1, Tests: tests - 1}); ch.Unchanged != want {
+		t.Errorf("prices × import changed: unchanged %+v, want %+v", ch.Unchanged, want)
+	}
+	if want := (view.Unreached{Inputs: inputs["sheet"]}); ch.Unreached != want {
+		t.Errorf("prices × import changed: unreached %+v, want %+v, the sheet corpus's inputs", ch.Unreached, want)
 	}
 }
