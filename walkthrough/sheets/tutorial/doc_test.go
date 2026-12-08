@@ -40,7 +40,7 @@ import (
 const docPath = "../../../TUTORIAL.md"
 
 var (
-	docMarkerStart = regexp.MustCompile(`(?i)^ *<!--\s*tutorial\b`)
+	docMarkerStart = regexp.MustCompile(`(?i)^[ \t]*<!--\s*tutorial\b`)
 	docMarker      = regexp.MustCompile(`^<!-- tutorial: (file|diff|sections|matrix) ([^ ]+(?: [^ ]+)*) -->$`)
 	stepDir        = regexp.MustCompile(`^step(\d\d)$`)
 	// A marked block opens with three backticks and an optional info
@@ -106,7 +106,7 @@ func regenerate(doc []byte) (out []byte, blocks int, problems []string) {
 	lines := strings.SplitAfter(string(doc), "\n")
 	for i, l := range lines {
 		if strings.ContainsRune(l, '\r') {
-			problems = append(problems, fmt.Sprintf("TUTORIAL.md:%d: the line has a carriage return; the doc's lines end with a newline alone", i+1))
+			problems = append(problems, fmt.Sprintf("TUTORIAL.md:%d: the line has a carriage return; a line ends with a newline alone, as CommonMark's fences are found here", i+1))
 		}
 	}
 	if problems != nil {
@@ -144,7 +144,7 @@ func regenerate(doc []byte) (out []byte, blocks int, problems []string) {
 		switch {
 		case err != nil:
 		case bytes.ContainsRune(body, '\r'):
-			err = fmt.Errorf("what the marker names has a carriage return, and a block's lines end with a newline alone, as its fences are read")
+			err = fmt.Errorf("what the marker names has a carriage return; a line ends with a newline alone, as CommonMark's fences are found here")
 		case len(body) > 0 && body[len(body)-1] != '\n':
 			err = fmt.Errorf("what the marker names doesn't end with a newline, and the block's closing fence starts a line")
 		case slices.ContainsFunc(strings.Split(string(body), "\n"), closeFence.MatchString):
@@ -352,8 +352,9 @@ func sections(p string, names []string) ([]byte, error) {
 // is "-", and one a gaps line marks says so. A perturbation's variant that
 // the perturbation declines, one with a declined section and no inputs
 // beside it, is "declined" for each test; the reason is in the archive.
-// Each archive is one archive.Check accepts, and each test named has an
-// outcome in some row.
+// One with neither is one the update has yet to write. Each archive is one
+// archive.Check accepts, each perturbation's variant has inputs or a
+// declined section, and each test named has an outcome in some row.
 func matrix(step string, tests []string) ([]byte, error) {
 	archives, err := filepath.Glob(filepath.Join(step, "testdata", "*", "*.txtar"))
 	if err != nil {
@@ -387,7 +388,11 @@ func matrix(step string, tests []string) ([]byte, error) {
 				prefix, label = v.Prefix(), name+"/"+v.Case()
 			}
 			row := []string{label}
-			if _, ok := a.Section(prefix + archive.Declined); ok && v.Kind == archive.Perturbation && !v.Inputs {
+			_, declined := a.Section(prefix + archive.Declined)
+			if v.Kind == archive.Perturbation && !v.Inputs && !declined {
+				return nil, fmt.Errorf("%s: %s has neither inputs nor a declined section, so the update has yet to write it", p, v.Case())
+			}
+			if v.Kind == archive.Perturbation && !v.Inputs {
 				for range tests {
 					row = append(row, archive.Declined)
 				}
@@ -508,12 +513,12 @@ func TestUnified(t *testing.T) {
 }
 
 // TestRegenerate: a near miss of a marker, a block that opens with more
-// than three backticks, contents that don't end with a newline or have a
-// line CommonMark reads as a closing fence or a carriage return, and a
-// matrix of a test with no case are each a problem, and leave the block as
-// it was. A carriage return in the doc is a problem, and leaves the whole
-// doc as it was. A block ends at
-// the first line CommonMark reads as its closing fence, and contents with
+// than three backticks, contents that don't end with a newline, have a
+// line CommonMark reads as a closing fence, or have a carriage return, and
+// a matrix of a test with no case are each a problem, and leave the block
+// as it was. A carriage return in the doc is a problem, and leaves the
+// whole doc as it was. A block ends at the first line CommonMark reads as
+// its closing fence, and contents with
 // lines that only look like one are shown. A case with files runs in a
 // temp directory that holds them.
 func TestRegenerate(t *testing.T) {
@@ -568,6 +573,11 @@ func TestRegenerate(t *testing.T) {
 			doc:     "<!-- tutorial: file fence.txt -->\n```\nx\n```\n",
 			problem: "TUTORIAL.md:1: what the marker names has a line that is a closing fence",
 			files:   map[string]string{"fence.txt": "a\n ```` \nb\n"},
+		},
+		{
+			name:    "a marker indented with a tab",
+			doc:     "\t<!-- tutorial: file step01/evaluate_test.go -->\n```\nx\n```\n",
+			problem: "TUTORIAL.md:1: malformed marker",
 		},
 		{
 			name:    "four backticks",
@@ -628,8 +638,8 @@ func TestRegenerate(t *testing.T) {
 // TestMatrix: a perturbation's variant that the perturbation declines, one
 // with a declined section and no inputs, has an entry for each test, as
 // every other row does; one whose declined section sits beside its inputs
-// is a case like any other. An archive that archive.Check refuses is a
-// problem.
+// is a case like any other. An archive that archive.Check refuses, and a
+// perturbation's variant with neither, are each a problem.
 func TestMatrix(t *testing.T) {
 	write := func(t *testing.T, archives map[string]string) {
 		t.Chdir(t.TempDir())
@@ -674,10 +684,23 @@ func TestMatrix(t *testing.T) {
 		write(t, map[string]string{
 			"self.txtar": "-- in/sheet/A1 --\n1\n" +
 				"-- declined --\nnot a perturbation's\n" +
+				"-- delete --\nA1\n" +
 				"-- out/parse/outcome --\npassed\n",
 		})
-		if _, err := matrix("step07", []string{"parse"}); err == nil || !strings.Contains(err.Error(), "self.txtar has problems of form:\n\tdeclined: ") {
-			t.Errorf("got error %v, want the archive's problem with its declined section", err)
+		_, err := matrix("step07", []string{"parse"})
+		if err == nil || !regexp.MustCompile(`self\.txtar has problems of form:\n\tdeclined: .*\n\tdelete: `).MatchString(err.Error()) {
+			t.Errorf("got error %v, want the archive's problems with its declined and delete sections", err)
+		}
+	})
+	t.Run("unwritten", func(t *testing.T) {
+		write(t, map[string]string{
+			"self.txtar": "-- in/sheet/A1 --\n1\n" +
+				"-- out/parse/outcome --\npassed\n" +
+				"-- perturbation/looped/out/parse/outcome --\npassed\n",
+		})
+		_, err := matrix("step07", []string{"parse"})
+		if err == nil || !strings.Contains(err.Error(), "perturbation/looped has neither inputs nor a declined section") {
+			t.Errorf("got error %v, want the unwritten variant named", err)
 		}
 	})
 }
