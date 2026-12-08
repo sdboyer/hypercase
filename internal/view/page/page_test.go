@@ -557,10 +557,6 @@ func TestHighlightDevicetreeDrops(t *testing.T) {
 	}
 }
 
-// TestFiles: the files a page holds are each variant's input files and
-// each cell's outputs, under out/ and via/, but its outcome and inputs
-// files; no other section, and none that isn't UTF-8 or that the loader
-// dropped.
 // TestLabel: a page's title names a revision by the name it was given,
 // unless that is its commit's hash, which names it by its subject.
 func TestLabel(t *testing.T) {
@@ -585,6 +581,11 @@ func TestLabel(t *testing.T) {
 	}
 }
 
+// TestFiles: the files a page holds are each variant's input files and
+// each cell's outputs, under out/ and via/, but its outcome and inputs
+// files; no other section, and none that isn't UTF-8 or that the loader
+// dropped. An inputs file a cell lists among its files, beside a cell the
+// run doesn't run, is one, though the loader drops it.
 func TestFiles(t *testing.T) {
 	sections := []view.Section{
 		{Name: "in/sheet/A1", Data: "1\n"},
@@ -604,10 +605,19 @@ func TestFiles(t *testing.T) {
 		{Name: "perturbation/looped/declined", Data: "no cell\n"},
 		{Name: "perturbation/renamed/in/sheet/A2", Data: "1\n"},
 		{Name: "perturbation/renamed/via/import/sheet/A2", Data: "1\n"},
+		{Name: "perturbation/renamed/out/calc/inputs", Data: "stdout.txt\n  all inputs\n", Dropped: true},
+		{Name: "perturbation/renamed/out/calc/outcome", Data: "skipped no formulas\n"},
+		{Name: "perturbation/renamed/out/import/inputs", Data: "stdout.txt\n  all inputs\n", Dropped: true},
 		{Name: "out/calc/data.bin", Data: "AAEC", Base64: true},
 		{Name: "out/calc/dropped.txt", Data: "x\n", Dropped: true},
 	}
-	files := Files(&view.Model{Archives: []view.Archive{{Path: "testdata/sheet/a.txtar", Sections: sections}}})
+	// The skipped calc cell of perturbation/renamed lists its inputs file;
+	// no cell lists import's, nor the base's calc's, which ran.
+	rows := []view.Row{
+		{Archive: "testdata/sheet/a.txtar", Cells: []view.Cell{{Column: "calc", Files: []string{"stdout.txt"}}}},
+		{Archive: "testdata/sheet/a.txtar", Prefix: "perturbation/renamed/", Cells: []view.Cell{{Column: "calc", Files: []string{"inputs"}}, {Column: "import"}}},
+	}
+	files := Files(&view.Model{Corpora: []view.Corpus{{Rows: rows}}, Archives: []view.Archive{{Path: "testdata/sheet/a.txtar", Sections: sections}}})
 	var got []string
 	for _, s := range sections {
 		if _, ok := files["testdata/sheet/a.txtar"][s.Name]; ok {
@@ -615,7 +625,7 @@ func TestFiles(t *testing.T) {
 		}
 	}
 	want := []string{"in/sheet/A1", "out/calc/stdout.txt", "out/calc/sub/outcome", "via/import/sheet/A1", "variant/cycle/in/sheet/B1",
-		"variant/cycle/out/calc/error.txt", "variant/cycle/out/calc/failure", "perturbation/renamed/in/sheet/A2", "perturbation/renamed/via/import/sheet/A2"}
+		"variant/cycle/out/calc/error.txt", "variant/cycle/out/calc/failure", "perturbation/renamed/in/sheet/A2", "perturbation/renamed/via/import/sheet/A2", "perturbation/renamed/out/calc/inputs"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("the page's files are\n %q\nwant\n %q", got, want)
 	}
