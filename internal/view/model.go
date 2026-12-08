@@ -312,6 +312,8 @@ type Row struct {
 	Description Text     `json:"description"`
 	Properties  []Stated `json:"properties"`
 	Cells       []Cell   `json:"cells"` // in the corpus's column order
+	// Stages are the stages of its cells' paths, as AddStages makes them.
+	Stages []Stage `json:"stages"`
 }
 
 // A Stated property is one a case states: by its own properties section,
@@ -354,6 +356,19 @@ type Cell struct {
 	// Inputs is its inputs file, where it has one that parses: the
 	// reverse map of each of its files, by path.
 	Inputs []Map `json:"inputs"`
+	// Address names the case as a page's link does: its row's case, then
+	// #, then its column, as sheet/twice/variant/cycle#resolve.
+	Address string `json:"address"`
+	// Paths are its paths, each the IDs of its row's stages its input
+	// passes on the way to its column's outputs: the input, the variant,
+	// each lift's, the column's. A column has one path from a corpus, but
+	// for a column that records none, which has one with no lifts.
+	Paths [][]string `json:"paths"`
+	// Neighbours are the addresses of the nearest cases a page opens above
+	// it, below it, before it and after it in the matrix, as Navigate
+	// finds them, each "" where there is none; nil where Navigate didn't
+	// find them.
+	Neighbours []string `json:"neighbours"`
 }
 
 // A Map is one file's reverse map: the input lines it comes from.

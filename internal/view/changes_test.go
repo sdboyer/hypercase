@@ -553,7 +553,7 @@ func TestCompareNewQuiet(t *testing.T) {
 func TestCompareReportOnly(t *testing.T) {
 	base := sheets()
 	row := &base.Corpora[2].Rows[0]                                                // sheet/divide
-	row.Cells[2].Outcome, row.Cells[2].Codes = "passed\ncodes P1", []string{"P1"} // calc
+	row.Cells[2].Outcome, row.Cells[2].Codes = "passed\ncodes P1", []string{"P1"}  // calc
 	row.Cells[0].Inputs = []Map{{Path: "graph.txt", All: true, Ranges: []Range{}}} // parse
 	ch := Compare(base, sheets(), nil)
 	for _, test := range []string{"calc", "parse"} {

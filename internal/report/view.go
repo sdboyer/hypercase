@@ -130,12 +130,12 @@ func BuildView(opts ViewOptions) (*view.Model, error) {
 	links := hs.linker()
 	m := newModel(hs, regs[head], links)
 	m.Rev.Subject = subjects[head]
-	if opts.Base == "" {
-		return m, nil
+	if opts.Base != "" {
+		bs := snaps[0]
+		m.Changes = viewChanges(bs, hs, newModel(bs, regs[0], links), m, links)
+		m.Changes.Base.Subject = subjects[0]
 	}
-	bs := snaps[0]
-	m.Changes = viewChanges(bs, hs, newModel(bs, regs[0], links), m, links)
-	m.Changes.Base.Subject = subjects[0]
+	m.Navigate()
 	return m, nil
 }
 
@@ -185,6 +185,7 @@ func newModel(s *snapshot, regs []found, links *linker) *view.Model {
 		m.Columns = append(m.Columns, *c)
 	}
 	m.Matrix = view.NewMatrix(m)
+	m.AddStages()
 	return m
 }
 
