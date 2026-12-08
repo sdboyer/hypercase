@@ -12,7 +12,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rogpeppe/go-internal/diff"
 	"github.com/sdboyer/hypercase/archive"
 )
 
@@ -170,13 +169,112 @@ func stepDiff(p string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	for _, f := range []struct {
+		name string
+		data []byte
+	}{{path.Join(prev, rest), old}, {p, cur}} {
+		if len(f.data) > 0 && f.data[len(f.data)-1] != '\n' {
+			return nil, fmt.Errorf("%s doesn't end with a newline, and a diff block shows only whole lines", f.name)
+		}
+	}
 	old = bytes.ReplaceAll(old, []byte(prev), []byte(step))
-	d := diff.Diff(path.Join(prev, rest), old, p, cur)
+	d := unified(path.Join(prev, rest), old, p, cur)
 	if d == nil {
 		return nil, fmt.Errorf("%s is the same as %s, but for the step's name", p, path.Join(prev, rest))
 	}
-	_, d, _ = bytes.Cut(d, []byte("\n")) // the "diff a b" line
 	return d, nil
+}
+
+// unified returns the unified diff of old and cur, with three lines of
+// context, or nil when they are the same. Its edits are a longest common
+// subsequence of their lines, with each change's deletions before its
+// insertions. Each text ends with a newline.
+func unified(oldName string, old []byte, curName string, cur []byte) []byte {
+	a, b := strings.SplitAfter(string(old), "\n"), strings.SplitAfter(string(cur), "\n")
+	a, b = a[:len(a)-1], b[:len(b)-1] // the empty string after the last newline
+	// lcs[i][j] is the length of a longest common subsequence of a[i:] and
+	// b[j:].
+	lcs := make([][]int, len(a)+1)
+	for i := range lcs {
+		lcs[i] = make([]int, len(b)+1)
+	}
+	for i := len(a) - 1; i >= 0; i-- {
+		for j := len(b) - 1; j >= 0; j-- {
+			if a[i] == b[j] {
+				lcs[i][j] = lcs[i+1][j+1] + 1
+			} else {
+				lcs[i][j] = max(lcs[i+1][j], lcs[i][j+1])
+			}
+		}
+	}
+	type edit struct {
+		op   byte // ' ', '-' or '+'
+		line string
+		i, j int // the edit's line in a and in b, counted from 0
+	}
+	var edits []edit
+	i, j := 0, 0
+	for i < len(a) || j < len(b) {
+		switch {
+		case i < len(a) && j < len(b) && a[i] == b[j]:
+			edits = append(edits, edit{' ', a[i], i, j})
+			i, j = i+1, j+1
+		case j == len(b) || i < len(a) && lcs[i+1][j] >= lcs[i][j+1]:
+			edits = append(edits, edit{'-', a[i], i, j})
+			i++
+		default:
+			edits = append(edits, edit{'+', b[j], i, j})
+			j++
+		}
+	}
+	const context = 3
+	var out bytes.Buffer
+	for k := 0; k < len(edits); {
+		if edits[k].op == ' ' {
+			k++
+			continue
+		}
+		// A hunk runs from context lines before this change to context
+		// lines after its last change, taking in each change that starts
+		// at most twice context lines after the one before.
+		start, end := max(0, k-context), k
+		for n := k; n < len(edits); n++ {
+			if edits[n].op != ' ' {
+				end = n + 1
+			} else if n-end > 2*context {
+				break
+			}
+		}
+		end = min(len(edits), end+context)
+		var na, nb int
+		for _, e := range edits[start:end] {
+			if e.op != '+' {
+				na++
+			}
+			if e.op != '-' {
+				nb++
+			}
+		}
+		at := func(line, n int) int { // a hunk's start, counted from 1, or the line before it when it has none
+			if n == 0 {
+				return line
+			}
+			return line + 1
+		}
+		if out.Len() == 0 {
+			fmt.Fprintf(&out, "--- %s\n+++ %s\n", oldName, curName)
+		}
+		fmt.Fprintf(&out, "@@ -%d,%d +%d,%d @@\n", at(edits[start].i, na), na, at(edits[start].j, nb), nb)
+		for _, e := range edits[start:end] {
+			out.WriteByte(e.op)
+			out.WriteString(e.line)
+		}
+		k = end
+	}
+	if out.Len() == 0 {
+		return nil
+	}
+	return out.Bytes()
 }
 
 // matrix returns the outcome of each case of the step's corpus root, for
@@ -267,4 +365,43 @@ func marked(a *archive.Archive, prefix, test string) bool {
 		}
 	}
 	return false
+}
+
+// TestUnified: a diff of two changes far apart is two hunks, and of two
+// changes close together one, as patch applies them; and texts that are the
+// same have none.
+func TestUnified(t *testing.T) {
+	old := "a\nb\nc\nd\ne\nf\ng\nh\ni\nj\nk\nl\nm\nn\n"
+	tests := []struct {
+		name, cur, want string
+	}{
+		{
+			name: "far apart",
+			cur:  "a\nB\nc\nd\ne\nf\ng\nh\ni\nj\nk\nl\nM\nn\n",
+			want: "--- old\n+++ cur\n" +
+				"@@ -1,5 +1,5 @@\n a\n-b\n+B\n c\n d\n e\n" +
+				"@@ -10,5 +10,5 @@\n j\n k\n l\n-m\n+M\n n\n",
+		},
+		{
+			name: "close together",
+			cur:  "a\nB\nc\nd\ne\nf\ng\nh\nI\nj\nk\nl\nm\nn\n",
+			want: "--- old\n+++ cur\n" +
+				"@@ -1,12 +1,12 @@\n a\n-b\n+B\n c\n d\n e\n f\n g\n h\n-i\n+I\n j\n k\n l\n",
+		},
+		{
+			name: "added at the start, deleted at the end",
+			cur:  "0\na\nb\nc\nd\ne\nf\ng\nh\ni\nj\nk\nl\nm\n",
+			want: "--- old\n+++ cur\n" +
+				"@@ -1,3 +1,4 @@\n+0\n a\n b\n c\n" +
+				"@@ -11,4 +12,3 @@\n k\n l\n m\n-n\n",
+		},
+	}
+	for _, tt := range tests {
+		if got := string(unified("old", []byte(old), "cur", []byte(tt.cur))); got != tt.want {
+			t.Errorf("%s: got\n%s\nwant\n%s", tt.name, got, tt.want)
+		}
+	}
+	if got := unified("old", []byte(old), "cur", []byte(old)); got != nil {
+		t.Errorf("the same texts: got\n%s\nwant none", got)
+	}
 }

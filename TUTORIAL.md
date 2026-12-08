@@ -111,7 +111,7 @@ comparing them: here, a run with `SHEETS_UPDATE_GOLDEN=1`.
  		},
  	}
  	for _, tt := range tests {
-@@ -30,8 +31,19 @@
+@@ -30,9 +31,20 @@
  			if err != nil {
  				t.Fatal(err)
  			}
@@ -123,16 +123,17 @@ comparing them: here, a run with `SHEETS_UPDATE_GOLDEN=1`.
 +					t.Fatal(err)
 +				}
 +				return
-+			}
+ 			}
 +			want, err := os.ReadFile(golden)
 +			if err != nil {
 +				t.Fatal(err)
 +			}
 +			if !bytes.Equal(got.Format(), want) {
 +				t.Errorf("%s differs:\ngot:\n%s\nwant:\n%s", golden, got.Format(), want)
- 			}
++			}
  		})
  	}
+ }
 ```
 
 `SHEETS_UPDATE_GOLDEN=1 go test ./tutorial/step02` writes
@@ -264,7 +265,7 @@ the code's error as `error.txt`, with `t.WriteError`.
  }
  
  var evaluate = hypercase.Suite[fs.FS]{
-@@ -21,11 +26,19 @@
+@@ -21,12 +26,20 @@
  	Corpus:      "sheet",
  	Outputs: []decl.Output{
  		{Pattern: "values.txt", Description: "Each cell's value, one per line, in cell order.", Inputs: decl.AllInputs},
@@ -279,12 +280,13 @@ the code's error as `error.txt`, with `t.WriteError`.
 +			}
 +			t.WriteError(err)
 +			return
-+		}
+ 		}
 +		if t.Has(circular) {
 +			t.Error("evaluated a circular sheet")
- 		}
++		}
  		t.WriteFile("values.txt", values.Format())
  	},
+ }
 ```
 
 `testdata/sheet/loop.txtar`, after the update:
@@ -417,12 +419,10 @@ var parse = hypercase.Lift[Sheet, *sheet.Parsed]{
  
  func init() {
 -	hypercase.Register(project, hypercase.Root("tutorial/step06"), hypercase.RootPackage(), circular, evaluate)
--}
--
--var evaluate = hypercase.Suite[fs.FS]{
 +	hypercase.Register(project, hypercase.Root("tutorial/step06"), hypercase.RootPackage(), circular, sheetType, hypercase.Own(parse), evaluate)
-+}
-+
+ }
+ 
+-var evaluate = hypercase.Suite[fs.FS]{
 +var evaluate = hypercase.Suite[*sheet.Parsed]{
  	Name:        "evaluate",
  	Description: "Evaluates every cell of the sheet.",
