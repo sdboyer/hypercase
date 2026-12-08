@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// Step 4: expected errors and known gaps.
+// Step 4: errors and known gaps.
 
 func TestExpectedError(t *testing.T) {
 	t.Parallel()
