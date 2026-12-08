@@ -1,0 +1,270 @@
+package tutorial
+
+import (
+	"bytes"
+	"fmt"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/rogpeppe/go-internal/diff"
+	"github.com/sdboyer/hypercase/archive"
+)
+
+// The tutorial's doc is TUTORIAL.md, at the repository's root. A code block
+// in it can name what it shows with a marker, an HTML comment on the line
+// directly before the block's opening fence. Paths are relative to this
+// directory.
+//
+//	<!-- tutorial: file step06/parse_test.go -->
+//	<!-- tutorial: diff step06/evaluate_test.go -->
+//	<!-- tutorial: matrix step06 parse evaluate -->
+//
+// A file block shows the file whole. A diff block shows the file's unified
+// diff from the previous step's file at the same path, with the previous
+// step's name, such as step05, written as this step's throughout, so that
+// the diff shows only what the step changes. A matrix block shows the
+// outcome of each case of the step's corpus root: a row for each input, by
+// archive and variant, and a column for each test named, in that order.
+const docPath = "../../../TUTORIAL.md"
+
+var (
+	docMarkerStart = regexp.MustCompile(`^<!--\s*tutorial\b`)
+	docMarker      = regexp.MustCompile(`^<!-- tutorial: (file|diff|matrix) ([^ ]+(?: [^ ]+)*) -->$`)
+	stepDir        = regexp.MustCompile(`^step(\d\d)$`)
+)
+
+// TestDoc checks that each marked block of TUTORIAL.md shows what its
+// marker names. In the project's update, it rewrites the blocks that
+// differ.
+func TestDoc(t *testing.T) {
+	update := false
+	switch v := os.Getenv("SHEETS_UPDATE_GOLDEN"); v {
+	case "":
+	case "1":
+		update = true
+	default:
+		t.Fatalf("SHEETS_UPDATE_GOLDEN is %q; set it to 1 to update, or leave it unset", v)
+	}
+	doc, err := os.ReadFile(docPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, blocks, problems := regenerate(doc)
+	for _, p := range problems {
+		t.Error(p)
+	}
+	if blocks == 0 {
+		t.Error("TUTORIAL.md has no marked blocks, so nothing in it is checked")
+	}
+	if bytes.Equal(out, doc) {
+		return
+	}
+	if update {
+		if err := os.WriteFile(docPath, out, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	got, want := strings.Split(string(doc), "\n"), strings.Split(string(out), "\n")
+	n := 0
+	for n < len(got) && n < len(want) && got[n] == want[n] {
+		n++
+	}
+	line := func(ls []string) string {
+		if n < len(ls) {
+			return strconv.Quote(ls[n])
+		}
+		return "<end>"
+	}
+	t.Errorf("TUTORIAL.md differs from the code it shows, first at line %d:\n\tdoc:  %s\n\tcode: %s\nIf the change is intended, run SHEETS_UPDATE_GOLDEN=1 go test ./... and read the diff.", n+1, line(got), line(want))
+}
+
+// regenerate returns doc with each marked block's contents regenerated, how
+// many marked blocks it has, and a message for each problem, in doc order.
+func regenerate(doc []byte) (out []byte, blocks int, problems []string) {
+	lines := strings.SplitAfter(string(doc), "\n")
+	var b strings.Builder
+	for i := 0; i < len(lines); i++ {
+		b.WriteString(lines[i])
+		line := strings.TrimSuffix(lines[i], "\n")
+		if !docMarkerStart.MatchString(line) {
+			continue
+		}
+		fail := func(format string, args ...any) {
+			problems = append(problems, fmt.Sprintf("TUTORIAL.md:%d: ", i+1)+fmt.Sprintf(format, args...))
+		}
+		m := docMarker.FindStringSubmatch(line)
+		if m == nil {
+			fail("malformed marker; want <!-- tutorial: file|diff|matrix <args> -->")
+			continue
+		}
+		if i+1 >= len(lines) || !strings.HasPrefix(lines[i+1], "```") {
+			fail("the marker is not directly followed by a code block")
+			continue
+		}
+		end := i + 2
+		for end < len(lines) && strings.TrimSuffix(lines[end], "\n") != "```" {
+			end++
+		}
+		if end == len(lines) {
+			fail("its code block never closes")
+			continue
+		}
+		blocks++
+		body, err := generate(m[1], strings.Fields(m[2]))
+		if err != nil {
+			fail("%v", err)
+			body = []byte(strings.Join(lines[i+2:end], ""))
+		}
+		b.WriteString(lines[i+1])
+		b.Write(body)
+		b.WriteString(lines[end])
+		i = end
+	}
+	return []byte(b.String()), blocks, problems
+}
+
+// generate returns the contents of a block whose marker is of the kind
+// given, with its arguments.
+func generate(kind string, args []string) ([]byte, error) {
+	switch kind {
+	case "file":
+		if len(args) != 1 {
+			return nil, fmt.Errorf("a file marker names one file")
+		}
+		return os.ReadFile(filepath.FromSlash(args[0]))
+	case "diff":
+		if len(args) != 1 {
+			return nil, fmt.Errorf("a diff marker names one file")
+		}
+		return stepDiff(args[0])
+	default:
+		if len(args) < 2 {
+			return nil, fmt.Errorf("a matrix marker names a step and its tests")
+		}
+		return matrix(args[0], args[1:])
+	}
+}
+
+// stepDiff returns the unified diff of the file at p, under a step's
+// directory, from the previous step's file at the same path.
+func stepDiff(p string) ([]byte, error) {
+	step, rest, _ := strings.Cut(p, "/")
+	m := stepDir.FindStringSubmatch(step)
+	if m == nil || rest == "" {
+		return nil, fmt.Errorf("%s is not a file under a step's directory", p)
+	}
+	n, _ := strconv.Atoi(m[1])
+	prev := fmt.Sprintf("step%02d", n-1)
+	old, err := os.ReadFile(filepath.FromSlash(path.Join(prev, rest)))
+	if err != nil {
+		return nil, err
+	}
+	cur, err := os.ReadFile(filepath.FromSlash(p))
+	if err != nil {
+		return nil, err
+	}
+	old = bytes.ReplaceAll(old, []byte(prev), []byte(step))
+	d := diff.Diff(path.Join(prev, rest), old, p, cur)
+	if d == nil {
+		return nil, fmt.Errorf("%s is the same as %s, but for the step's name", p, path.Join(prev, rest))
+	}
+	_, d, _ = bytes.Cut(d, []byte("\n")) // the "diff a b" line
+	return d, nil
+}
+
+// matrix returns the outcome of each case of the step's corpus root, for
+// the tests named: one row per input, each base followed by its variants,
+// and one column per test. A case with no outcome is "-", and one a gaps
+// line marks says so.
+func matrix(step string, tests []string) ([]byte, error) {
+	archives, err := filepath.Glob(filepath.Join(step, "testdata", "*", "*.txtar"))
+	if err != nil {
+		return nil, err
+	}
+	if len(archives) == 0 {
+		return nil, fmt.Errorf("%s holds no archive", step)
+	}
+	slices.Sort(archives)
+	rows := [][]string{append([]string{"input"}, tests...)}
+	for _, p := range archives {
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return nil, err
+		}
+		a := archive.Parse(data)
+		name := filepath.Base(filepath.Dir(p)) + "/" + strings.TrimSuffix(filepath.Base(p), ".txtar")
+		var variants []string
+		for _, s := range a.Sections {
+			for _, kind := range []string{"variant/", "perturbation/"} {
+				if rest, ok := strings.CutPrefix(s.Name, kind); ok {
+					v, _, _ := strings.Cut(rest, "/")
+					if prefix := kind + v + "/"; !slices.Contains(variants, prefix) {
+						variants = append(variants, prefix)
+					}
+				}
+			}
+		}
+		for _, prefix := range append([]string{""}, variants...) {
+			row := []string{strings.TrimSuffix(name+"/"+prefix, "/")}
+			if why, ok := a.Section(prefix + "declined"); ok {
+				rows = append(rows, append(row, "declined: "+strings.TrimSpace(string(why))))
+				continue
+			}
+			for _, test := range tests {
+				outcome, ok := a.Section(prefix + "out/" + test + "/outcome")
+				if !ok {
+					row = append(row, "-")
+					continue
+				}
+				state, _, _ := strings.Cut(string(outcome), "\n")
+				if marked(a, prefix, test) {
+					state += " (known gap)"
+				}
+				row = append(row, state)
+			}
+			rows = append(rows, row)
+		}
+	}
+	widths := make([]int, len(rows[0]))
+	for _, r := range rows {
+		for i, c := range r {
+			widths[i] = max(widths[i], len(c))
+		}
+	}
+	var b bytes.Buffer
+	for _, r := range rows {
+		var line string
+		for i, c := range r {
+			if i < len(r)-1 {
+				c += strings.Repeat(" ", widths[i]-len(c)+2)
+			}
+			line += c
+		}
+		b.WriteString(strings.TrimRight(line, " ") + "\n")
+	}
+	return b.Bytes(), nil
+}
+
+// marked reports whether a gaps line marks the test's case of the input at
+// prefix: a line of the input's own gaps section, or, for a perturbation's
+// variant, a line of the base's that names the perturbation.
+func marked(a *archive.Archive, prefix, test string) bool {
+	section, want := prefix+"gaps", test
+	if rest, ok := strings.CutPrefix(prefix, "perturbation/"); ok {
+		section, want = "gaps", "perturbation/"+strings.TrimSuffix(rest, "/")+" "+test
+	}
+	gaps, _ := a.Section(section)
+	for _, l := range strings.Split(string(gaps), "\n") {
+		if strings.HasPrefix(l, want+" ") {
+			return true
+		}
+	}
+	return false
+}
