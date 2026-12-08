@@ -30,9 +30,9 @@ func rangesModule(archives map[string]string) map[string]string {
 // that doesn't parse, whose cell ranks on its bytes and lists no ranges; a
 // cell that ran with none; one beside a cell that didn't run, whose maps
 // it shows none of; a file it maps that the cell lacks; and a file of the
-// cell it doesn't map. A product the report leaves out is a problem, and
-// its maps are neither files the cell lacks nor compared: a change to them
-// alone ranks no cell.
+// cell it doesn't map, but its failure file, which no inputs file maps. A
+// product the report leaves out is a problem, and its maps are neither
+// files the cell lacks nor compared: a change to them alone ranks no cell.
 func TestRangesRank(t *testing.T) {
 	t.Parallel()
 	const head = "A case.\n-- in/sheet/A1 --\n1\n"
@@ -40,6 +40,8 @@ func TestRangesRank(t *testing.T) {
 	passed := func(stdout string) string {
 		return "-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n" + stdout + "\n"
 	}
+	// A frozen case's files, whose failure file no inputs file maps.
+	const failed = "-- out/calc/failure --\nthe sum is wrong\n-- out/calc/outcome --\nfailed\n-- out/calc/stdout.txt --\n1\n"
 	const x = "testdata/sheet/x.txtar, out/calc/"
 	noInputs := func(state string) string {
 		return x + ": the cell is " + state + ", and has no inputs file, which every cell that ran has. So the report shows no ranges for its files."
@@ -141,6 +143,12 @@ func TestRangesRank(t *testing.T) {
 			b:    head + inputs("") + passed("2"),
 			want: "bytes changed\n  sheet/x calc: passed\n    stdout.txt changed\n",
 			text: [2]string{"", x + "inputs: the inputs file doesn't map stdout.txt, a file of the cell, so the report shows no ranges for it."},
+		},
+		{
+			name: "a failure file, which the map doesn't name",
+			a:    head + inputs("stdout.txt\n  in/sheet/A1\n") + failed,
+			b:    head + inputs("stdout.txt\n  in/sheet/A1:1-1\n") + failed,
+			want: "ranges changed\n  sheet/x calc: failed\n    stdout.txt ranges changed\n      - in/sheet/A1\n      + in/sheet/A1:1-1\n",
 		},
 		{
 			name: "an inputs file beside a cell that didn't run",

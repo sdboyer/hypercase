@@ -636,7 +636,8 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 // disagrees with the cell: a cell that ran and has none; one beside a cell
 // that didn't run, whose maps the report shows none of; and, in one the
 // report reads, each file it maps that the cell lacks, each of the cell's
-// files it doesn't map, and each range that names a section the archive
+// files it doesn't map but its failure file, which no inputs file maps,
+// and each range that names a section the archive
 // doesn't hold, or lines past its last. A product's files are mapped as
 // via/<column>/<path>, except where the report leaves the product out,
 // whose files it doesn't compare. p is the archive's path.
@@ -658,7 +659,9 @@ func (s *snapshot) checkInputs(p string, ck cellKey, c *cellAt) {
 	via := archive.Via + "/" + ck.column + "/"
 	files := map[string]bool{}
 	for f := range c.files {
-		files[f] = true
+		if f != archive.FailureFile {
+			files[f] = true
+		}
 	}
 	for f := range c.product {
 		files[via+f] = true
