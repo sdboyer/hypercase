@@ -15,18 +15,21 @@ D1: not a number or a formula: "total"
 error.txt
   in/sheet/D1:1-1
 -- out/calc/outcome --
-rejected
+passed
+reads circular dangling malformed
 -- out/evaluate/error.txt --
 D1: not a number or a formula: "total"
 -- out/evaluate/inputs --
 error.txt
   in/sheet/D1:1-1
 -- out/evaluate/outcome --
-rejected
+passed
+reads circular dangling malformed
 -- out/format/error.txt --
 D1: not a number or a formula: "total"
 -- out/format/inputs --
 error.txt
   in/sheet/D1:1-1
 -- out/format/outcome --
-rejected
+passed
+reads malformed

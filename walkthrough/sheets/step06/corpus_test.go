@@ -2,7 +2,6 @@
 package step06
 
 import (
-	"io"
 	"testing"
 
 	"github.com/sdboyer/hypercase"
@@ -29,8 +28,8 @@ var evaluate = hypercase.Suite[*sheet.Graph]{
 	Outputs: []decl.Output{
 		{Pattern: "values.txt", Description: "Each cell's value, one per line, in cell order.", Inputs: sheetcorpus.Cells},
 	},
-	Run: func(t testing.TB, archive string, g *sheet.Graph, stdout, stderr io.Writer) ([]hypercase.File, error) {
-		return []hypercase.File{{Path: "values.txt", Data: g.Evaluate().Format()}}, nil
+	Run: func(t *hypercase.T, g *sheet.Graph) {
+		t.WriteFile("values.txt", g.Evaluate().Format())
 	},
 }
 
