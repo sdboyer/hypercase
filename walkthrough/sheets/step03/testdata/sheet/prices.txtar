@@ -11,7 +11,7 @@ values.txt
   in/sheet/B1
   in/sheet/C1
 -- out/evaluate/outcome --
-accepted
+passed
 -- out/evaluate/values.txt --
 A1 4
 B1 6

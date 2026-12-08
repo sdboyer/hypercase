@@ -266,7 +266,6 @@ var Project = decl.Project{
 package step03
 
 import (
-	"io"
 	"io/fs"
 	"testing"
 
@@ -287,12 +286,12 @@ var evaluate = hypercase.Suite[fs.FS]{
 	Outputs: []decl.Output{
 		{Pattern: "values.txt", Description: "Each cell's value, one per line, in cell order.", Inputs: sheetcorpus.Cells},
 	},
-	Run: func(t testing.TB, archive string, in fs.FS, stdout, stderr io.Writer) ([]hypercase.File, error) {
+	Run: func(t *hypercase.T, in fs.FS) {
 		values, err := sheet.Eval(in) // the cells under sheet/
 		if err != nil {
-			return nil, err
+			t.Fatal(err)
 		}
-		return []hypercase.File{{Path: "values.txt", Data: values.Format()}}, nil
+		t.WriteFile("values.txt", values.Format())
 	},
 }
 
@@ -320,7 +319,7 @@ values.txt
   in/sheet/A1
   in/sheet/B1
 -- out/evaluate/outcome --
-accepted
+passed
 -- out/evaluate/values.txt --
 A1 6
 B1 3
@@ -648,13 +647,19 @@ var evaluate = hypercase.Suite[fs.FS]{
 		{Pattern: "values.txt", Description: "Each cell's value, one per line, in cell order.", Inputs: sheetcorpus.Cells},
 		{Pattern: "error.txt", Description: "Why the sheet can't be evaluated.", Inputs: decl.FromPositions},
 	},
-	Rejects: []decl.Property{sheetcorpus.Circular},
-	Run: func(t testing.TB, archive string, in fs.FS, stdout, stderr io.Writer) ([]hypercase.File, error) {
+	Run: func(t *hypercase.T, in fs.FS) {
 		values, err := sheet.Eval(in) // as in step 3
 		if err != nil {
-			return nil, err
+			if !t.Has(sheetcorpus.Circular) {
+				t.Errorf("can't evaluate the sheet: %v", err)
+			}
+			t.WriteError(err)
+			return
 		}
-		return []hypercase.File{{Path: "values.txt", Data: values.Format()}}, nil
+		if t.Has(sheetcorpus.Circular) {
+			t.Error("evaluated a circular sheet")
+		}
+		t.WriteFile("values.txt", values.Format())
 	},
 }
 ```
@@ -680,7 +685,8 @@ error.txt
   in/sheet/A1:1-1
   in/sheet/B1:1-1
 -- out/evaluate/outcome --
-rejected
+passed
+reads circular
 ```
 
 `testdata/sheet/negative.txtar` records a known gap, a cell that errs when
@@ -695,11 +701,14 @@ A1 is a negative number.
 evaluate A negative number is valid, and evaluates to itself. Waits on sheets#3.
 -- out/evaluate/error.txt --
 A1: unexpected "-"
+-- out/evaluate/failure --
+can't evaluate the sheet: A1: unexpected "-"
 -- out/evaluate/inputs --
 error.txt
   in/sheet/A1:1-1
 -- out/evaluate/outcome --
-rejected
+failed
+reads circular
 ```
 
 `hypercase.json` gains the property, and `evaluate`'s `error.txt` and
@@ -886,13 +895,20 @@ var evaluate = hypercase.Suite[fs.FS]{
 		{Pattern: "values.txt", Description: "Each cell's value, one per line, in cell order.", Inputs: sheetcorpus.Cells},
 		{Pattern: "error.txt", Description: "Why the sheet can't be evaluated.", Inputs: decl.FromPositions},
 	},
-	Rejects: []decl.Property{sheetcorpus.Malformed, sheetcorpus.Circular, sheetcorpus.Dangling},
-	Run: func(t testing.TB, archive string, in fs.FS, stdout, stderr io.Writer) ([]hypercase.File, error) {
+	Run: func(t *hypercase.T, in fs.FS) {
 		values, err := sheet.Eval(in)
+		bad := t.Has(sheetcorpus.Malformed, sheetcorpus.Circular, sheetcorpus.Dangling)
 		if err != nil {
-			return nil, err
+			if !bad {
+				t.Errorf("can't evaluate the sheet: %v", err)
+			}
+			t.WriteError(err)
+			return
 		}
-		return []hypercase.File{{Path: "values.txt", Data: values.Format()}}, nil
+		if bad {
+			t.Error("evaluated a malformed, circular or dangling sheet")
+		}
+		t.WriteFile("values.txt", values.Format())
 	},
 }
 
@@ -922,13 +938,19 @@ var format = hypercase.Suite[fs.FS]{
 		{Pattern: "formulas.txt", Description: "Each formula cell and its formula, in cell order.", Inputs: sheetcorpus.Formulas},
 		{Pattern: "error.txt", Description: "Why the sheet doesn't parse.", Inputs: decl.FromPositions},
 	},
-	Rejects: []decl.Property{sheetcorpus.Malformed},
-	Run: func(t testing.TB, archive string, in fs.FS, stdout, stderr io.Writer) ([]hypercase.File, error) {
+	Run: func(t *hypercase.T, in fs.FS) {
 		p, err := sheet.Parse(in)
 		if err != nil {
-			return nil, err
+			if !t.Has(sheetcorpus.Malformed) {
+				t.Errorf("can't parse the sheet: %v", err)
+			}
+			t.WriteError(err)
+			return
 		}
-		return []hypercase.File{{Path: "formulas.txt", Data: sheet.Format(p)}}, nil
+		if t.Has(sheetcorpus.Malformed) {
+			t.Error("parsed a malformed sheet")
+		}
+		t.WriteFile("formulas.txt", sheet.Format(p))
 	},
 }
 ```
@@ -956,9 +978,17 @@ var calc = hypercase.Suite[fs.FS]{
 		{Pattern: "stderr.txt", Description: "A warning for each cell that divides by zero.", Inputs: decl.AllInputs},
 		{Pattern: "error.txt", Description: "Why calc failed.", Inputs: decl.FromPositions},
 	},
-	Rejects: []decl.Property{sheetcorpus.Malformed, sheetcorpus.Circular, sheetcorpus.Dangling},
-	Run: func(t testing.TB, archive string, in fs.FS, stdout, stderr io.Writer) ([]hypercase.File, error) {
-		return nil, sheet.Calc(in, stdout, stderr)
+	Run: func(t *hypercase.T, in fs.FS) {
+		err := sheet.Calc(in, t.Stdout(), t.Stderr())
+		if err != nil {
+			t.WriteError(err)
+		}
+		switch bad := t.Has(sheetcorpus.Malformed, sheetcorpus.Circular, sheetcorpus.Dangling); {
+		case err != nil && !bad:
+			t.Errorf("calc failed: %v", err)
+		case err == nil && bad:
+			t.Error("calc ran a sheet it can't compute")
+		}
 	},
 }
 ```
@@ -983,7 +1013,8 @@ A1 is twice B1.
 stdout.txt
   all inputs
 -- out/calc/outcome --
-accepted
+passed
+reads circular dangling malformed
 -- out/calc/stdout.txt --
 6,3
 -- out/evaluate/inputs --
@@ -991,7 +1022,8 @@ values.txt
   in/sheet/A1
   in/sheet/B1
 -- out/evaluate/outcome --
-accepted
+passed
+reads circular dangling malformed
 -- out/evaluate/values.txt --
 A1 6
 B1 3
@@ -1001,7 +1033,8 @@ A1 =B1 * 2
 formulas.txt
   in/sheet/A1
 -- out/format/outcome --
-accepted
+passed
+reads malformed
 ```
 
 `testdata/sheet/stray.txtar`. Every column reads the raw cells, so each one
@@ -1026,21 +1059,24 @@ D1: not a number or a formula: "total"
 error.txt
   in/sheet/D1:1-1
 -- out/calc/outcome --
-rejected
+passed
+reads circular dangling malformed
 -- out/evaluate/error.txt --
 D1: not a number or a formula: "total"
 -- out/evaluate/inputs --
 error.txt
   in/sheet/D1:1-1
 -- out/evaluate/outcome --
-rejected
+passed
+reads circular dangling malformed
 -- out/format/error.txt --
 D1: not a number or a formula: "total"
 -- out/format/inputs --
 error.txt
   in/sheet/D1:1-1
 -- out/format/outcome --
-rejected
+passed
+reads malformed
 ```
 
 `testdata/sheet/negative.txtar`. A known gap marks one cell, and `calc` errs
@@ -1058,18 +1094,24 @@ evaluate A negative number is valid, and evaluates to itself. Waits on sheets#3.
 calc A negative number is valid, and evaluates to itself. Waits on sheets#3.
 -- out/calc/error.txt --
 A1: unexpected "-"
+-- out/calc/failure --
+calc failed: A1: unexpected "-"
 -- out/calc/inputs --
 error.txt
   in/sheet/A1:1-1
 -- out/calc/outcome --
-rejected
+failed
+reads circular dangling malformed
 -- out/evaluate/error.txt --
 A1: unexpected "-"
+-- out/evaluate/failure --
+can't evaluate the sheet: A1: unexpected "-"
 -- out/evaluate/inputs --
 error.txt
   in/sheet/A1:1-1
 -- out/evaluate/outcome --
-rejected
+failed
+reads circular dangling malformed
 -- out/format/outcome --
 skipped no formulas
 ```
@@ -1089,7 +1131,7 @@ stays empty, until step 8:
 <!-- source: walkthrough/sheets/step05/testdata/hypercase.json -->
 ```json
 {
-  "format": 11,
+  "format": 12,
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "corpusRoot": "step05",
   "rootPackage": true,
@@ -1138,11 +1180,6 @@ stays empty, until step 8:
           "description": "Each cell's value, one per line, in cell order.",
           "inputs": "func"
         }
-      ],
-      "rejects": [
-        "circular",
-        "dangling",
-        "malformed"
       ],
       "classifier": null
     }
@@ -1392,27 +1429,39 @@ var SheetType = decl.Type[Sheet]{
 	Description: "A spreadsheet: one file per cell under in/sheet/, holding a number or a formula.",
 }
 
-var Parse = decl.Lift[Sheet, *sheet.Parsed]{
+var Parse = hypercase.Lift[Sheet, *sheet.Parsed]{
 	Name:        "parse",
 	Description: "Parses every cell.",
 	Outputs: []decl.Output{
 		{Pattern: "error.txt", Description: "The cell that is neither a number nor a formula.", Inputs: decl.FromPositions},
 	},
-	Rejects: []decl.Property{Malformed},
-	Run: func(archive string, in Sheet, stderr io.Writer) (*sheet.Parsed, error) {
-		return sheet.Parse(in)
+	Run: func(t *hypercase.T, in Sheet) (*sheet.Parsed, error) {
+		p, err := sheet.Parse(in)
+		switch {
+		case err != nil && !t.Has(Malformed):
+			t.Errorf("can't parse the sheet: %v", err)
+		case err == nil && t.Has(Malformed):
+			t.Error("parsed a malformed sheet")
+		}
+		return p, err
 	},
 }
 
-var Resolve = decl.Lift[*sheet.Parsed, *sheet.Graph]{
+var Resolve = hypercase.Lift[*sheet.Parsed, *sheet.Graph]{
 	Name:        "resolve",
 	Description: "Orders the cells so that each comes after the cells it refers to.",
 	Outputs: []decl.Output{
 		{Pattern: "error.txt", Description: "The cycle, or the reference to a missing cell.", Inputs: decl.FromPositions},
 	},
-	Rejects: []decl.Property{Circular, Dangling},
-	Run: func(archive string, p *sheet.Parsed, stderr io.Writer) (*sheet.Graph, error) {
-		return sheet.Resolve(p)
+	Run: func(t *hypercase.T, p *sheet.Parsed) (*sheet.Graph, error) {
+		g, err := sheet.Resolve(p)
+		switch {
+		case err != nil && !t.Has(Circular, Dangling):
+			t.Errorf("can't resolve the sheet: %v", err)
+		case err == nil && t.Has(Circular, Dangling):
+			t.Error("resolved a circular or dangling sheet")
+		}
+		return g, err
 	},
 }
 ```
@@ -1469,8 +1518,8 @@ var evaluate = hypercase.Suite[*sheet.Graph]{
 	Outputs: []decl.Output{
 		{Pattern: "values.txt", Description: "Each cell's value, one per line, in cell order.", Inputs: sheetcorpus.Cells},
 	},
-	Run: func(t testing.TB, archive string, g *sheet.Graph, stdout, stderr io.Writer) ([]hypercase.File, error) {
-		return []hypercase.File{{Path: "values.txt", Data: g.Evaluate().Format()}}, nil
+	Run: func(t *hypercase.T, g *sheet.Graph) {
+		t.WriteFile("values.txt", g.Evaluate().Format())
 	},
 }
 
@@ -1504,8 +1553,8 @@ var format = hypercase.Suite[*sheet.Parsed]{
 	Outputs: []decl.Output{
 		{Pattern: "formulas.txt", Description: "Each formula cell and its formula, in cell order.", Inputs: sheetcorpus.Formulas},
 	},
-	Run: func(t testing.TB, archive string, p *sheet.Parsed, stdout, stderr io.Writer) ([]hypercase.File, error) {
-		return []hypercase.File{{Path: "formulas.txt", Data: sheet.Format(p)}}, nil
+	Run: func(t *hypercase.T, p *sheet.Parsed) {
+		t.WriteFile("formulas.txt", sheet.Format(p))
 	},
 }
 ```
@@ -1571,7 +1620,8 @@ D1: not a number or a formula: "total"
 error.txt
   in/sheet/D1:1-1
 -- out/calc/outcome --
-rejected
+passed
+reads circular dangling malformed
 -- out/evaluate/outcome --
 stopped parse
 -- out/format/outcome --
@@ -1583,7 +1633,8 @@ D1: not a number or a formula: "total"
 error.txt
   in/sheet/D1:1-1
 -- out/parse/outcome --
-rejected
+passed
+reads malformed
 -- out/resolve/outcome --
 stopped parse
 ```
@@ -1601,11 +1652,14 @@ calc A negative number is valid, and evaluates to itself. Waits on sheets#3.
 -- out/calc/error.txt --
 A1: unexpected "-"
   sheet/A1:1: -3
+-- out/calc/failure --
+calc failed: A1: unexpected "-"
 -- out/calc/inputs --
 error.txt
   in/sheet/A1:1-1
 -- out/calc/outcome --
-rejected
+failed
+reads circular dangling malformed
 -- out/evaluate/outcome --
 stopped parse
 -- out/format/outcome --
@@ -1613,11 +1667,14 @@ stopped parse
 -- out/parse/error.txt --
 A1: unexpected "-"
   sheet/A1:1: -3
+-- out/parse/failure --
+can't parse the sheet: A1: unexpected "-"
 -- out/parse/inputs --
 error.txt
   in/sheet/A1:1-1
 -- out/parse/outcome --
-rejected
+failed
+reads malformed
 -- out/resolve/outcome --
 stopped parse
 ```
@@ -1910,7 +1967,8 @@ A1 is twice B1.
 stdout.txt
   all inputs
 -- out/calc/outcome --
-accepted
+passed
+reads circular dangling malformed
 -- out/calc/stdout.txt --
 6,3
 -- out/evaluate/inputs --
@@ -1918,7 +1976,7 @@ values.txt
   in/sheet/A1
   in/sheet/B1
 -- out/evaluate/outcome --
-accepted
+passed
 -- out/evaluate/values.txt --
 A1 6
 B1 3
@@ -1928,13 +1986,15 @@ A1 =B1 * 2
 formulas.txt
   in/sheet/A1
 -- out/format/outcome --
-accepted
+passed
 -- out/parse/inputs --
 -- out/parse/outcome --
-accepted
+passed
+reads malformed
 -- out/resolve/inputs --
 -- out/resolve/outcome --
-accepted
+passed
+reads circular dangling
 -- variant/cycle/about --
 B1 refers back to A1, so the sheet has a cycle.
 -- variant/cycle/properties --
@@ -1950,7 +2010,8 @@ error.txt
   in/sheet/A1:1-1
   variant/cycle/in/sheet/B1:1-1
 -- variant/cycle/out/calc/outcome --
-rejected
+passed
+reads circular dangling malformed
 -- variant/cycle/out/evaluate/outcome --
 stopped resolve
 -- variant/cycle/out/format/formulas.txt --
@@ -1961,10 +2022,11 @@ formulas.txt
   in/sheet/A1
   variant/cycle/in/sheet/B1
 -- variant/cycle/out/format/outcome --
-accepted
+passed
 -- variant/cycle/out/parse/inputs --
 -- variant/cycle/out/parse/outcome --
-accepted
+passed
+reads malformed
 -- variant/cycle/out/resolve/error.txt --
 A1 -> B1 -> A1: cycle
   sheet/A1:1: =B1*2
@@ -1974,7 +2036,8 @@ error.txt
   in/sheet/A1:1-1
   variant/cycle/in/sheet/B1:1-1
 -- variant/cycle/out/resolve/outcome --
-rejected
+passed
+reads circular dangling
 -- variant/missing/about --
 B1 is gone, so A1 refers to a cell that doesn't exist.
 -- variant/missing/properties --
@@ -1988,7 +2051,8 @@ A1: B1 doesn't exist
 error.txt
   in/sheet/A1:1-1
 -- variant/missing/out/calc/outcome --
-rejected
+passed
+reads circular dangling malformed
 -- variant/missing/out/evaluate/outcome --
 stopped resolve
 -- variant/missing/out/format/formulas.txt --
@@ -1997,10 +2061,11 @@ A1 =B1 * 2
 formulas.txt
   in/sheet/A1
 -- variant/missing/out/format/outcome --
-accepted
+passed
 -- variant/missing/out/parse/inputs --
 -- variant/missing/out/parse/outcome --
-accepted
+passed
+reads malformed
 -- variant/missing/out/resolve/error.txt --
 A1: B1 doesn't exist
   sheet/A1:1: =B1*2
@@ -2008,7 +2073,8 @@ A1: B1 doesn't exist
 error.txt
   in/sheet/A1:1-1
 -- variant/missing/out/resolve/outcome --
-rejected
+passed
+reads circular dangling
 -- perturbation/looped/in/sheet/A1 --
 =A1
 -- perturbation/looped/out/calc/error.txt --
@@ -2018,7 +2084,8 @@ A1 -> A1: cycle
 error.txt
   perturbation/looped/in/sheet/A1:1-1
 -- perturbation/looped/out/calc/outcome --
-rejected
+passed
+reads circular dangling malformed
 -- perturbation/looped/out/evaluate/outcome --
 stopped resolve
 -- perturbation/looped/out/format/formulas.txt --
@@ -2027,10 +2094,11 @@ A1 =A1
 formulas.txt
   perturbation/looped/in/sheet/A1
 -- perturbation/looped/out/format/outcome --
-accepted
+passed
 -- perturbation/looped/out/parse/inputs --
 -- perturbation/looped/out/parse/outcome --
-accepted
+passed
+reads malformed
 -- perturbation/looped/out/resolve/error.txt --
 A1 -> A1: cycle
   sheet/A1:1: =A1
@@ -2038,7 +2106,8 @@ A1 -> A1: cycle
 error.txt
   perturbation/looped/in/sheet/A1:1-1
 -- perturbation/looped/out/resolve/outcome --
-rejected
+passed
+reads circular dangling
 -- perturbation/renamed/in/sheet/A2 --
 =B2*2
 -- perturbation/renamed/in/sheet/B2 --
@@ -2050,7 +2119,8 @@ sheet/B1
 stdout.txt
   all inputs
 -- perturbation/renamed/out/calc/outcome --
-accepted
+passed
+reads circular dangling malformed
 -- perturbation/renamed/out/calc/stdout.txt --
 ,
 6,3
@@ -2059,7 +2129,7 @@ values.txt
   perturbation/renamed/in/sheet/A2
   perturbation/renamed/in/sheet/B2
 -- perturbation/renamed/out/evaluate/outcome --
-accepted
+passed
 -- perturbation/renamed/out/evaluate/values.txt --
 A2 6
 B2 3
@@ -2069,13 +2139,15 @@ A2 =B2 * 2
 formulas.txt
   perturbation/renamed/in/sheet/A2
 -- perturbation/renamed/out/format/outcome --
-accepted
+passed
 -- perturbation/renamed/out/parse/inputs --
 -- perturbation/renamed/out/parse/outcome --
-accepted
+passed
+reads malformed
 -- perturbation/renamed/out/resolve/inputs --
 -- perturbation/renamed/out/resolve/outcome --
-accepted
+passed
+reads circular dangling
 ```
 
 Where a perturbation declines a base, the update writes one section in place
@@ -2098,7 +2170,8 @@ A1: B1048576 doesn't exist
 error.txt
   in/sheet/A1:1-1
 -- out/calc/outcome --
-rejected
+passed
+reads circular dangling malformed
 -- out/evaluate/outcome --
 stopped resolve
 -- out/format/formulas.txt --
@@ -2107,10 +2180,11 @@ A1 =B1048576
 formulas.txt
   in/sheet/A1
 -- out/format/outcome --
-accepted
+passed
 -- out/parse/inputs --
 -- out/parse/outcome --
-accepted
+passed
+reads malformed
 -- out/resolve/error.txt --
 A1: B1048576 doesn't exist
   sheet/A1:1: =B1048576
@@ -2118,7 +2192,8 @@ A1: B1048576 doesn't exist
 error.txt
   in/sheet/A1:1-1
 -- out/resolve/outcome --
-rejected
+passed
+reads circular dangling
 -- perturbation/looped/declined --
 the base states dangling, which looped neither gives nor keeps
 -- perturbation/renamed/declined --
@@ -2318,11 +2393,14 @@ perturbation/renamed calc A negative number is valid, and evaluates to itself. W
 -- out/calc/error.txt --
 A1: unexpected "-"
   sheet/A1:1: -3
+-- out/calc/failure --
+calc failed: A1: unexpected "-"
 -- out/calc/inputs --
 error.txt
   in/sheet/A1:1-1
 -- out/calc/outcome --
-rejected
+failed
+reads circular dangling malformed
 -- out/evaluate/outcome --
 stopped parse
 -- out/format/outcome --
@@ -2330,11 +2408,14 @@ stopped parse
 -- out/parse/error.txt --
 A1: unexpected "-"
   sheet/A1:1: -3
+-- out/parse/failure --
+can't parse the sheet: A1: unexpected "-"
 -- out/parse/inputs --
 error.txt
   in/sheet/A1:1-1
 -- out/parse/outcome --
-rejected
+failed
+reads malformed
 -- out/resolve/outcome --
 stopped parse
 -- perturbation/looped/in/sheet/A1 --
@@ -2346,7 +2427,8 @@ A1 -> A1: cycle
 error.txt
   perturbation/looped/in/sheet/A1:1-1
 -- perturbation/looped/out/calc/outcome --
-rejected
+passed
+reads circular dangling malformed
 -- perturbation/looped/out/evaluate/outcome --
 stopped resolve
 -- perturbation/looped/out/format/formulas.txt --
@@ -2355,10 +2437,11 @@ A1 =A1
 formulas.txt
   perturbation/looped/in/sheet/A1
 -- perturbation/looped/out/format/outcome --
-accepted
+passed
 -- perturbation/looped/out/parse/inputs --
 -- perturbation/looped/out/parse/outcome --
-accepted
+passed
+reads malformed
 -- perturbation/looped/out/resolve/error.txt --
 A1 -> A1: cycle
   sheet/A1:1: =A1
@@ -2366,7 +2449,8 @@ A1 -> A1: cycle
 error.txt
   perturbation/looped/in/sheet/A1:1-1
 -- perturbation/looped/out/resolve/outcome --
-rejected
+passed
+reads circular dangling
 -- perturbation/renamed/in/sheet/A2 --
 -3
 -- perturbation/renamed/delete --
@@ -2374,11 +2458,14 @@ sheet/A1
 -- perturbation/renamed/out/calc/error.txt --
 A2: unexpected "-"
   sheet/A2:1: -3
+-- perturbation/renamed/out/calc/failure --
+calc failed: A2: unexpected "-"
 -- perturbation/renamed/out/calc/inputs --
 error.txt
   perturbation/renamed/in/sheet/A2:1-1
 -- perturbation/renamed/out/calc/outcome --
-rejected
+failed
+reads circular dangling malformed
 -- perturbation/renamed/out/evaluate/outcome --
 stopped parse
 -- perturbation/renamed/out/format/outcome --
@@ -2386,11 +2473,14 @@ stopped parse
 -- perturbation/renamed/out/parse/error.txt --
 A2: unexpected "-"
   sheet/A2:1: -3
+-- perturbation/renamed/out/parse/failure --
+can't parse the sheet: A2: unexpected "-"
 -- perturbation/renamed/out/parse/inputs --
 error.txt
   perturbation/renamed/in/sheet/A2:1-1
 -- perturbation/renamed/out/parse/outcome --
-rejected
+failed
+reads malformed
 -- perturbation/renamed/out/resolve/outcome --
 stopped parse
 ```
@@ -2509,8 +2599,8 @@ var evaluate = hypercase.Suite[*sheet.Graph]{
 	Outputs: []decl.Output{
 		{Pattern: "values.txt", Description: "Each cell's value, one per line, in cell order.", Inputs: sheetcorpus.Cells},
 	},
-	Run: func(t testing.TB, archive string, g *sheet.Graph, stdout, stderr io.Writer) ([]hypercase.File, error) {
-		return []hypercase.File{{Path: "values.txt", Data: g.Evaluate().Format()}}, nil
+	Run: func(t *hypercase.T, g *sheet.Graph) {
+		t.WriteFile("values.txt", g.Evaluate().Format())
 	},
 	Classifier: hypercase.Classifier[*sheet.Graph]{
 		Name:        "div-zero",
@@ -2552,7 +2642,8 @@ stderr.txt
 stdout.txt
   all inputs
 -- out/calc/outcome --
-accepted
+passed
+reads circular dangling malformed
 -- out/calc/stderr.txt --
 A1: divides by zero
 -- out/calc/stdout.txt --
@@ -2563,7 +2654,7 @@ values.txt
   in/sheet/B1
   in/sheet/C1
 -- out/evaluate/outcome --
-accepted div-zero
+passed div-zero
 -- out/evaluate/values.txt --
 A1 #DIV/0!
 B1 1
@@ -2574,13 +2665,15 @@ A1 =B1 / C1
 formulas.txt
   in/sheet/A1
 -- out/format/outcome --
-accepted
+passed
 -- out/parse/inputs --
 -- out/parse/outcome --
-accepted
+passed
+reads malformed
 -- out/resolve/inputs --
 -- out/resolve/outcome --
-accepted
+passed
+reads circular dangling
 -- perturbation/looped/in/sheet/A1 --
 =A1
 -- perturbation/looped/out/calc/error.txt --
@@ -2590,7 +2683,9 @@ A1 -> A1: cycle
 error.txt
   perturbation/looped/in/sheet/A1:1-1
 -- perturbation/looped/out/calc/outcome --
-rejected S201
+passed
+codes S201
+reads circular dangling malformed
 -- perturbation/looped/out/evaluate/outcome --
 stopped resolve
 -- perturbation/looped/out/format/formulas.txt --
@@ -2599,10 +2694,11 @@ A1 =A1
 formulas.txt
   perturbation/looped/in/sheet/A1
 -- perturbation/looped/out/format/outcome --
-accepted
+passed
 -- perturbation/looped/out/parse/inputs --
 -- perturbation/looped/out/parse/outcome --
-accepted
+passed
+reads malformed
 -- perturbation/looped/out/resolve/error.txt --
 A1 -> A1: cycle
   sheet/A1:1: =A1
@@ -2610,7 +2706,9 @@ A1 -> A1: cycle
 error.txt
   perturbation/looped/in/sheet/A1:1-1
 -- perturbation/looped/out/resolve/outcome --
-rejected S201
+passed
+codes S201
+reads circular dangling
 -- perturbation/renamed/in/sheet/A2 --
 =B2/C2
 -- perturbation/renamed/in/sheet/B2 --
@@ -2627,7 +2725,8 @@ stderr.txt
 stdout.txt
   all inputs
 -- perturbation/renamed/out/calc/outcome --
-accepted
+passed
+reads circular dangling malformed
 -- perturbation/renamed/out/calc/stderr.txt --
 A2: divides by zero
 -- perturbation/renamed/out/calc/stdout.txt --
@@ -2639,7 +2738,7 @@ values.txt
   perturbation/renamed/in/sheet/B2
   perturbation/renamed/in/sheet/C2
 -- perturbation/renamed/out/evaluate/outcome --
-accepted div-zero
+passed div-zero
 -- perturbation/renamed/out/evaluate/values.txt --
 A2 #DIV/0!
 B2 1
@@ -2650,13 +2749,15 @@ A2 =B2 / C2
 formulas.txt
   perturbation/renamed/in/sheet/A2
 -- perturbation/renamed/out/format/outcome --
-accepted
+passed
 -- perturbation/renamed/out/parse/inputs --
 -- perturbation/renamed/out/parse/outcome --
-accepted
+passed
+reads malformed
 -- perturbation/renamed/out/resolve/inputs --
 -- perturbation/renamed/out/resolve/outcome --
-accepted
+passed
+reads circular dangling
 ```
 
 A sheet with no formulas has `format`'s outcome `skipped no formulas`, as
@@ -2758,11 +2859,11 @@ whose design isn't settled.
 ```go
 var codes = hypercase.Check{
 	Name:        "codes",
-	Description: "Every code the formula evaluator defines is the code of some rejected cell.",
+	Description: "Every code the formula evaluator defines is the code of some case's error.",
 	Run: func(cells []hypercase.Cell) ([]string, error) {
 		seen := map[string]bool{}
 		for _, c := range cells {
-			for _, code := range c.Outcome.Codes { // empty unless rejected
+			for _, code := range c.Outcome.Codes { // empty unless the case's test wrote an error
 				seen[code] = true
 			}
 		}
@@ -2775,7 +2876,7 @@ var codes = hypercase.Check{
 			}
 		}
 		if len(missing) > 0 {
-			return nil, fmt.Errorf("no rejected cell has %s", strings.Join(missing, ", "))
+			return nil, fmt.Errorf("no case's error has %s", strings.Join(missing, ", "))
 		}
 		return found, nil
 	},
@@ -2963,7 +3064,9 @@ notes: not a cell name
 error.txt
   in/sheet/notes
 -- out/calc/outcome --
-rejected S101
+passed
+codes S101
+reads circular dangling malformed
 -- out/evaluate/outcome --
 stopped parse
 -- out/format/outcome --
@@ -2975,7 +3078,9 @@ notes: not a cell name
 error.txt
   in/sheet/notes
 -- out/parse/outcome --
-rejected S101
+passed
+codes S101
+reads malformed
 -- out/resolve/outcome --
 stopped parse
 -- perturbation/looped/declined --
@@ -3113,28 +3218,28 @@ change,
 <!-- source: walkthrough/sheets/step09/testdata/report.txt -->
 ```
 outcome changed
-  sheet/divide calc: accepted -> accepted warned
-  sheet/divide/perturbation/renamed calc: accepted -> accepted warned
+  sheet/divide calc: passed; reads circular dangling malformed -> passed warned; reads circular dangling malformed
+  sheet/divide/perturbation/renamed calc: passed; reads circular dangling malformed -> passed warned; reads circular dangling malformed
 appeared
-  sheet/empty calc: rejected S101
+  sheet/empty calc: passed; codes S101; reads circular dangling malformed
     error.txt added
   sheet/empty evaluate: stopped parse
   sheet/empty format: stopped parse
-  sheet/empty parse: rejected S101
+  sheet/empty parse: passed; codes S101; reads malformed
     error.txt added
   sheet/empty resolve: stopped parse
 disappeared
-  sheet/blank calc: rejected S101
+  sheet/blank calc: passed; codes S101; reads circular dangling malformed
     error.txt removed
   sheet/blank evaluate: stopped parse
   sheet/blank format: stopped parse
-  sheet/blank parse: rejected S101
+  sheet/blank parse: passed; codes S101; reads malformed
     error.txt removed
   sheet/blank resolve: stopped parse
 bytes changed
-  sheet/notes calc: rejected S101
+  sheet/notes calc: passed; codes S101; reads circular dangling malformed
     error.txt changed
-  sheet/notes parse: rejected S101
+  sheet/notes parse: passed; codes S101; reads malformed
     error.txt changed
 ```
 
@@ -3211,7 +3316,33 @@ var OutOfRange = decl.Property{
 	Description: "Some field that is not empty lies past the sheet's last column, XFD, or its last row, 1048576.",
 }
 
-var Import = decl.Lift[CSV, Sheet]{
+// Importer is the jenny that makes a sheet of a CSV export.
+var Importer = jenny.For[CSV]().New("import", func(in CSV) (jenny.Files, error) {
+	var paths []string
+	err := fs.WalkDir(in, ".", func(p string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			paths = append(paths, p)
+		}
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	var name string
+	ok := len(paths) == 1 && path.Dir(paths[0]) == "csv"
+	if ok {
+		name, ok = strings.CutSuffix(path.Base(paths[0]), ".csv")
+	}
+	ok = ok && strings.ContainsFunc(name, func(r rune) bool {
+		return !unicode.In(r, unicode.White_Space, unicode.Cf)
+	})
+	if !ok {
+		return nil, fmt.Errorf("the input holds %q, and a CSV export is one file, csv/<name>.csv, with a name holding a character that is neither white space nor a format character", paths)
+	}
+	return view(sheet.ImportCSV(in, paths[0]))
+})
+
+var Import = hypercase.FileLift[CSV, Sheet]{
 	Name:        "import",
 	Description: "Turns each CSV field into a cell: row 1, field 2 is B1.",
 	Outputs: []decl.Output{
@@ -3220,39 +3351,21 @@ var Import = decl.Lift[CSV, Sheet]{
 	Product: []decl.Output{
 		{Pattern: "sheet/*", Description: "One file per cell, as a sheet's in/sheet/ holds them.", Inputs: Export},
 	},
-	Rejects: []decl.Property{Unterminated, StrayQuote, OutOfRange},
-	Jenny: jenny.For[CSV]().New("import", func(in CSV) (jenny.Files, error) {
-		var paths []string
-		err := fs.WalkDir(in, ".", func(p string, d fs.DirEntry, err error) error {
-			if err == nil && !d.IsDir() {
-				paths = append(paths, p)
-			}
-			return err
-		})
-		if err != nil {
-			return nil, err
-		}
-		var name string
-		ok := len(paths) == 1 && path.Dir(paths[0]) == "csv"
-		if ok {
-			name, ok = strings.CutSuffix(path.Base(paths[0]), ".csv")
-		}
-		ok = ok && strings.ContainsFunc(name, func(r rune) bool {
-			return !unicode.In(r, unicode.White_Space, unicode.Cf)
-		})
-		if !ok {
-			return nil, fmt.Errorf("the input holds %q, and a CSV export is one file, csv/<name>.csv, with a name holding a character that is neither white space nor a format character", paths)
-		}
-		s, err := sheet.ImportCSV(in, paths[0])
+	Run: func(t *hypercase.T, in CSV) (jenny.Files, error) {
+		files, err := Importer.GenerateWith(t.Calls, in)
 		var e *sheet.Error
-		if errors.As(err, &e) {
-			return nil, decl.Reject(err)
+		switch {
+		case err != nil && !errors.As(err, &e):
+			// Only the importer's own error has a code: any other means the
+			// input is no CSV export the importer can read.
+			t.Fatalf("can't read the export: %v", err)
+		case err != nil && !t.Has(Unterminated, StrayQuote, OutOfRange):
+			t.Errorf("can't import the export: %v", err)
+		case err == nil && t.Has(Unterminated, StrayQuote, OutOfRange):
+			t.Error("imported an export the importer can't read")
 		}
-		if err != nil {
-			return nil, err
-		}
-		return view(s, nil)
-	}),
+		return files, err
+	},
 }
 ```
 
@@ -3317,7 +3430,8 @@ Two prices and their total, exported as CSV.
 stdout.txt
   all inputs
 -- out/calc/outcome --
-accepted
+passed
+reads circular dangling malformed
 -- out/calc/stdout.txt --
 4,6,10
 -- out/evaluate/inputs --
@@ -3326,7 +3440,7 @@ values.txt
   via/import/sheet/B1
   via/import/sheet/C1
 -- out/evaluate/outcome --
-accepted
+passed
 -- out/evaluate/values.txt --
 A1 4
 B1 6
@@ -3337,7 +3451,7 @@ C1 =A1 + B1
 formulas.txt
   via/import/sheet/C1
 -- out/format/outcome --
-accepted
+passed
 -- out/import/inputs --
 via/import/sheet/A1
   in/csv/prices.csv
@@ -3346,13 +3460,16 @@ via/import/sheet/B1
 via/import/sheet/C1
   in/csv/prices.csv
 -- out/import/outcome --
-accepted
+passed
+reads out-of-range stray-quote unterminated
 -- out/parse/inputs --
 -- out/parse/outcome --
-accepted
+passed
+reads malformed
 -- out/resolve/inputs --
 -- out/resolve/outcome --
-accepted
+passed
+reads circular dangling
 ```
 
 `testdata/csv/open-quote.txtar`. Lifting stops at `import`, before every
@@ -3378,7 +3495,9 @@ import: line 1: quote never closes
 error.txt
   in/csv/open-quote.csv:1-1
 -- out/import/outcome --
-rejected C101
+passed
+codes C101
+reads out-of-range stray-quote unterminated
 -- out/parse/outcome --
 stopped import
 -- out/resolve/outcome --
@@ -3431,7 +3550,9 @@ error.txt
   via/import/sheet/A1:1-1
   via/import/sheet/B1:1-1
 -- out/calc/outcome --
-rejected S201
+passed
+codes S201
+reads circular dangling malformed
 -- out/evaluate/outcome --
 stopped resolve
 -- out/format/formulas.txt --
@@ -3442,17 +3563,19 @@ formulas.txt
   via/import/sheet/A1
   via/import/sheet/B1
 -- out/format/outcome --
-accepted
+passed
 -- out/import/inputs --
 via/import/sheet/A1
   in/csv/loop.csv
 via/import/sheet/B1
   in/csv/loop.csv
 -- out/import/outcome --
-accepted
+passed
+reads out-of-range stray-quote unterminated
 -- out/parse/inputs --
 -- out/parse/outcome --
-accepted
+passed
+reads malformed
 -- out/resolve/error.txt --
 A1 -> B1 -> A1: cycle
   sheet/A1:1: =B1
@@ -3462,7 +3585,9 @@ error.txt
   via/import/sheet/A1:1-1
   via/import/sheet/B1:1-1
 -- out/resolve/outcome --
-rejected S201
+passed
+codes S201
+reads circular dangling
 ```
 
 `hypercase.json` gives every lift `"bytes"`, true for a bytes lift, and

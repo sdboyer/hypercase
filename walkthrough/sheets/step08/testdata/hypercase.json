@@ -1,5 +1,5 @@
 {
-  "format": 11,
+  "format": 12,
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "corpusRoot": "step08",
   "rootPackage": true,
@@ -57,7 +57,7 @@
       "input": "github.com/sdboyer/hypercase/walkthrough/sheets/step08/sheetcorpus.Sheet",
       "product": "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
       "owned": true,
-      "bytes": false,
+      "file": false,
       "corpora": [
         "sheet"
       ],
@@ -74,10 +74,7 @@
           "inputs": "positions"
         }
       ],
-      "productFiles": [],
-      "rejects": [
-        "malformed"
-      ]
+      "productFiles": []
     },
     {
       "name": "resolve",
@@ -85,7 +82,7 @@
       "input": "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
       "product": "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Graph",
       "owned": true,
-      "bytes": false,
+      "file": false,
       "corpora": [
         "sheet"
       ],
@@ -104,11 +101,7 @@
           "inputs": "positions"
         }
       ],
-      "productFiles": [],
-      "rejects": [
-        "circular",
-        "dangling"
-      ]
+      "productFiles": []
     }
   ],
   "suites": [
@@ -136,7 +129,6 @@
           "inputs": "func"
         }
       ],
-      "rejects": [],
       "classifier": {
         "name": "div-zero",
         "description": "Adds div-zero when some cell divides by zero."
@@ -146,7 +138,7 @@
   "checks": [
     {
       "name": "codes",
-      "description": "Every code the formula evaluator defines is the code of some rejected cell."
+      "description": "Every code the formula evaluator defines is the code of some case's error."
     }
   ]
 }

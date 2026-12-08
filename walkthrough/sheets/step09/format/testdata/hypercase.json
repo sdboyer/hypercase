@@ -1,5 +1,5 @@
 {
-  "format": 11,
+  "format": 12,
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "corpusRoot": "step09",
   "rootPackage": false,
@@ -58,7 +58,7 @@
       "input": "github.com/sdboyer/hypercase/walkthrough/sheets/step09/sheetcorpus.Sheet",
       "product": "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
       "owned": false,
-      "bytes": false,
+      "file": false,
       "corpora": [
         "sheet"
       ],
@@ -75,10 +75,7 @@
           "inputs": "positions"
         }
       ],
-      "productFiles": [],
-      "rejects": [
-        "malformed"
-      ]
+      "productFiles": []
     }
   ],
   "suites": [
@@ -105,7 +102,6 @@
           "inputs": "func"
         }
       ],
-      "rejects": [],
       "classifier": null
     }
   ],

@@ -2,7 +2,6 @@
 package format
 
 import (
-	"io"
 	"io/fs"
 	"testing"
 
@@ -31,13 +30,19 @@ var format = hypercase.Suite[fs.FS]{
 		{Pattern: "formulas.txt", Description: "Each formula cell and its formula, in cell order.", Inputs: sheetcorpus.Formulas},
 		{Pattern: "error.txt", Description: "Why the sheet doesn't parse.", Inputs: decl.FromPositions},
 	},
-	Rejects: []decl.Property{sheetcorpus.Malformed},
-	Run: func(t testing.TB, archive string, in fs.FS, stdout, stderr io.Writer) ([]hypercase.File, error) {
+	Run: func(t *hypercase.T, in fs.FS) {
 		p, err := sheet.Parse(in)
 		if err != nil {
-			return nil, err
+			if !t.Has(sheetcorpus.Malformed) {
+				t.Errorf("can't parse the sheet: %v", err)
+			}
+			t.WriteError(err)
+			return
 		}
-		return []hypercase.File{{Path: "formulas.txt", Data: sheet.Format(p)}}, nil
+		if t.Has(sheetcorpus.Malformed) {
+			t.Error("parsed a malformed sheet")
+		}
+		t.WriteFile("formulas.txt", sheet.Format(p))
 	},
 }
 

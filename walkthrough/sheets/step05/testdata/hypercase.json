@@ -1,5 +1,5 @@
 {
-  "format": 11,
+  "format": 12,
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "corpusRoot": "step05",
   "rootPackage": true,
@@ -48,11 +48,6 @@
           "description": "Each cell's value, one per line, in cell order.",
           "inputs": "func"
         }
-      ],
-      "rejects": [
-        "circular",
-        "dangling",
-        "malformed"
       ],
       "classifier": null
     }

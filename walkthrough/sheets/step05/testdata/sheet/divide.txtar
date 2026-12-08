@@ -11,7 +11,8 @@ stderr.txt
 stdout.txt
   all inputs
 -- out/calc/outcome --
-accepted
+passed
+reads circular dangling malformed
 -- out/calc/stderr.txt --
 A1: divides by zero
 -- out/calc/stdout.txt --
@@ -22,7 +23,8 @@ values.txt
   in/sheet/B1
   in/sheet/C1
 -- out/evaluate/outcome --
-accepted
+passed
+reads circular dangling malformed
 -- out/evaluate/values.txt --
 A1 #DIV/0!
 B1 1
@@ -33,4 +35,5 @@ A1 =B1 / C1
 formulas.txt
   in/sheet/A1
 -- out/format/outcome --
-accepted
+passed
+reads malformed

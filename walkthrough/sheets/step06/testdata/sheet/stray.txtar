@@ -16,7 +16,8 @@ D1: not a number or a formula: "total"
 error.txt
   in/sheet/D1:1-1
 -- out/calc/outcome --
-rejected
+passed
+reads circular dangling malformed
 -- out/evaluate/outcome --
 stopped parse
 -- out/format/outcome --
@@ -28,6 +29,7 @@ D1: not a number or a formula: "total"
 error.txt
   in/sheet/D1:1-1
 -- out/parse/outcome --
-rejected
+passed
+reads malformed
 -- out/resolve/outcome --
 stopped parse

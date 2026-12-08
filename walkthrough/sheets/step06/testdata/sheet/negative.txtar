@@ -7,11 +7,14 @@ calc A negative number is valid, and evaluates to itself. Waits on sheets#3.
 -- out/calc/error.txt --
 A1: unexpected "-"
   sheet/A1:1: -3
+-- out/calc/failure --
+calc failed: A1: unexpected "-"
 -- out/calc/inputs --
 error.txt
   in/sheet/A1:1-1
 -- out/calc/outcome --
-rejected
+failed
+reads circular dangling malformed
 -- out/evaluate/outcome --
 stopped parse
 -- out/format/outcome --
@@ -19,10 +22,13 @@ stopped parse
 -- out/parse/error.txt --
 A1: unexpected "-"
   sheet/A1:1: -3
+-- out/parse/failure --
+can't parse the sheet: A1: unexpected "-"
 -- out/parse/inputs --
 error.txt
   in/sheet/A1:1-1
 -- out/parse/outcome --
-rejected
+failed
+reads malformed
 -- out/resolve/outcome --
 stopped parse

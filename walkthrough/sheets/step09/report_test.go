@@ -37,9 +37,9 @@ import (
 // update, another package can be writing while this test copies it. Each
 // file is copied as it was before such a write or after it, and the update
 // before each commit rewrites what the toy's code writes, so each revision
-// holds what the code writes for it either way. The test makes a cell of the
+// holds what the code writes for it either way. The test makes a case of the
 // copy stale, as such a copy can find it, to show that main's update
-// rewrites it. After a strip, the copy can hold none of that cell's
+// rewrites it. After a strip, the copy can hold none of that case's
 // sections, and the test then adds the one it makes stale.
 func TestReport(t *testing.T) {
 	update := updating(t)
@@ -71,13 +71,13 @@ type edit struct {
 	old, new string
 }
 
-// change is the branch's change: three edits, each of which moves cells of
+// change is the branch's change: three edits, each of which moves cases of
 // one rank or two.
 var change = []edit{
-	// calc gains a classifier, which refines the outcome of each cell where
+	// calc gains a classifier, which refines the outcome of each case where
 	// calc warns: outcome changed.
 	{path: "step09/cli/corpus_test.go", old: calcRun, new: calcRun + warned},
-	// blank is renamed empty: the cells of blank disappear, and the cells of
+	// blank is renamed empty: the cases of blank disappear, and the cases of
 	// empty appear.
 	{path: "step09/testdata/sheet/blank.txtar", to: "step09/testdata/sheet/empty.txtar"},
 	// A file that is not a cell is worded otherwise, under the same
@@ -85,8 +85,8 @@ var change = []edit{
 	{path: "sheet/sheet.go", old: `"%s: not a cell name"`, new: `"%s: not the name of a cell"`},
 }
 
-// stale makes a cell of the copy differ from what the code writes for it, as
-// a copy taken in the module's update can find a cell the update has yet to
+// stale makes a case of the copy differ from what the code writes for it, as
+// a copy taken in the module's update can find a case the update has yet to
 // rewrite: it puts a line before whatever prices' calc stdout.txt holds. In
 // the update after a strip, the copy can be taken before step09/cli, the
 // package that writes the section, has written it back, so where the copy
@@ -113,8 +113,17 @@ func stale(t *testing.T, repo string) {
 	}
 }
 
-const calcRun = `	Run: func(t testing.TB, archive string, in sheetcorpus.Sheet, stdout, stderr io.Writer) ([]hypercase.File, error) {
-		return nil, sheet.Calc(in, stdout, stderr)
+const calcRun = `	Run: func(t *hypercase.T, in sheetcorpus.Sheet) {
+		err := sheet.Calc(in, t.Stdout(), t.Stderr())
+		if err != nil {
+			t.WriteError(err)
+		}
+		switch bad := t.Has(sheetcorpus.Malformed, sheetcorpus.Circular, sheetcorpus.Dangling); {
+		case err != nil && !bad:
+			t.Errorf("calc failed: %v", err)
+		case err == nil && bad:
+			t.Error("calc ran a sheet it can't compute")
+		}
 	},
 `
 

@@ -2,7 +2,6 @@
 package step03
 
 import (
-	"io"
 	"io/fs"
 	"testing"
 
@@ -23,12 +22,12 @@ var evaluate = hypercase.Suite[fs.FS]{
 	Outputs: []decl.Output{
 		{Pattern: "values.txt", Description: "Each cell's value, one per line, in cell order.", Inputs: sheetcorpus.Cells},
 	},
-	Run: func(t testing.TB, archive string, in fs.FS, stdout, stderr io.Writer) ([]hypercase.File, error) {
+	Run: func(t *hypercase.T, in fs.FS) {
 		values, err := sheet.Eval(in) // the cells under sheet/
 		if err != nil {
-			return nil, err
+			t.Fatal(err)
 		}
-		return []hypercase.File{{Path: "values.txt", Data: values.Format()}}, nil
+		t.WriteFile("values.txt", values.Format())
 	},
 }
 
