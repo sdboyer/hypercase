@@ -1337,7 +1337,6 @@
       (mc.files.length ? mc.files.map(diffHTML).join('') : `<p>${fw('no file changed')}</p>`) + '</div>';
   }
 
-  const sectionChanges = new Map(C ? C.sections.map(s => [s.archive + '\u0000' + s.section, s]) : []);
   const stageIn = (row, id) => row && (row.stages || []).find(s => s.id === id);
   // pathOf returns the stages of the case the view shows: its cell's first
   // path, or, for a variant's input view, the input and the variant's.
@@ -1411,11 +1410,11 @@
     const files = s.files.map((f, i) => {
       const marks = newMarks();
       let chips = '';
-      const sc = sectionChanges.get(row.archive + '\u0000' + f.section);
-      if (mode === 'since' && sc) {
-        markDiff(marks, sc.diff);
+      const sc = f.since;
+      if (sc) {
+        if (mode === 'since') markDiff(marks, sc.diff);
         chips += ' ' + fw(sc.how, HOW[sc.how] || 'chg', `${sc.how} since before`);
-      } else if (sc) chips += ' ' + fw(sc.how, HOW[sc.how] || 'chg', `${sc.how} since before`);
+      }
       if (mode === 'lr' && lr && sideName === 'r') {
         const fd = lr.files.find(x => x.path === f.path);
         if (fd) { markDiff(marks, fd.diff); chips += ' ' + fw(fd.how === 'changed' ? 'differs' : fd.how, HOW[fd.how] || 'chg', `${fd.how} from the left stage`); }
@@ -1437,10 +1436,9 @@
     const gone = removedHere.map(fd => `<details open class="sf gone"><summary><code>${esc(fd.path)}</code> ${fw('only left', 'del', 'only the left stage has this path')}</summary></details>`).join('');
     // A file the stage had before and lacks now shows, under since, as its
     // removed lines.
-    const mc = mode === 'since' && s.gone ? memberChanges.get(hkey(row.archive, s.column) + '\u0000' + row.case) : null;
-    const lost = mc ? s.gone.map(g => {
-      const fc = mc.files.find(x => x.section === g.section);
-      return fc ? `<details open class="sf gone"><summary><code>${esc(g.path)}</code> ${fw('removed', 'del', 'removed since before')}</summary><pre class="diff">${fc.diff.map(lineHTML).join('')}</pre></details>` : '';
+    const lost = mode === 'since' && s.gone ? s.gone.map(g => {
+      const rm = g.diff.removed.flatMap(r => r.lines);
+      return `<details open class="sf gone"><summary><code>${esc(g.path)}</code> ${fw('removed', 'del', 'removed since before')}</summary>${rm.length ? `<pre class="diff">${rm.map(x => `<span class="d-del">${esc(x)}</span>`).join('')}</pre>` : ''}</details>`;
     }).join('') : '';
     return head + (files + gone + lost || `<p class="hint">${fw('no files')}</p>`);
   }

@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
-	"strings"
 	"testing"
 )
 
@@ -205,14 +204,21 @@ func TestStageSources(t *testing.T) {
 
 // TestStageSame: a stage records how its files differ from each earlier
 // stage's of its layout, an input view's with the archive's input, and
-// none from a stage of another.
+// none from a stage of another. A file that isn't text, whose bytes
+// differ, or that one stage alone has, differs with no line diff.
 func TestStageSame(t *testing.T) {
 	t.Parallel()
 	m := layouts()
+	m.Archives[0].Sections = append(m.Archives[0].Sections,
+		Section{Name: "in/bin", Data: "AAE=", Base64: true}, Section{Name: "variant/wide/in/bin", Data: "AAI=", Base64: true},
+		Section{Name: "variant/wide/in/new.bin", Data: "AAM=", Base64: true})
 	m.AddStages()
 	wide := m.Corpora[0].Rows[1]
 	got := stageOf(t, wide, "variant/wide").Same
+	none := LineDiff{Added: [][2]int{}, Removed: []Removed{}}
 	want := []StageDiff{{Stage: "in", Files: []FileDiff{
+		{Path: "bin", How: "changed", Diff: none},
+		{Path: "new.bin", How: "added", Diff: none},
 		{Path: "sheet/B1", How: "changed", Diff: LineDiff{Added: [][2]int{{1, 1}}, Removed: []Removed{{At: 1, From: 1, Lines: []string{"4"}}}}},
 		{Path: "sheet/D1", How: "added", Diff: LineDiff{Added: [][2]int{{1, 1}}, Removed: []Removed{}}},
 	}}}
@@ -247,42 +253,93 @@ func TestStagesWithoutCells(t *testing.T) {
 	}
 }
 
-// TestStageGone: a lift's or a test's stage lists the files its case's
-// cell had at the base and lacks at the head, by their path in the stage:
-// a file lift's own files apart from its product's, and a variant's apart
-// from its base's. A file that changed, or that only the head has, isn't
-// one, nor is a cell's file in another stage.
-func TestStageGone(t *testing.T) {
-	m := layouts()
-	m.AddStages()
-	gone := func(section string) FileChange { return FileChange{Section: section, How: "removed"} }
-	m.AddGone([]CellChange{
-		{Case: "sheet/divide", Column: "parse", Files: []FileChange{gone("out/parse/error.txt"), {Section: "out/parse/parsed.txt", How: "changed"}}},
-		{Case: "sheet/divide", Column: "layout", Files: []FileChange{gone("via/layout/old.txt"), gone("out/layout/error.txt"), {Section: "via/layout/grid.txt", How: "added"}}},
-		{Case: "sheet/divide", Column: "render", Files: []FileChange{gone("out/render/a/page.txt")}},
-		{Case: "sheet/divide/variant/wide", Column: "format", Files: []FileChange{gone("variant/wide/out/format/old.txt"), gone("out/format/base.txt")}},
-	})
-	for _, tt := range []struct {
-		row  int
-		id   string
-		want string
-	}{
-		{0, "in", "[]"},
-		{0, "out/parse", "[{error.txt out/parse/error.txt}]"},
-		{0, "via/layout", "[{old.txt via/layout/old.txt}]"},
-		{0, "out/layout", "[{error.txt out/layout/error.txt}]"},
-		{0, "out/render", "[{a/page.txt out/render/a/page.txt}]"},
-		{0, "out/format", "[]"},
-		{1, "variant/wide", "[]"},
-		{1, "out/format", "[{old.txt variant/wide/out/format/old.txt}]"},
-	} {
-		s := stageOf(t, m.Corpora[0].Rows[tt.row], tt.id)
-		var got []string
-		for _, f := range s.Gone {
-			got = append(got, "{"+f.Path+" "+f.Section+"}")
+// TestStageSince: each file of a stage records how it differs from the
+// file of its path in the same stage at the base, as the stage shows it:
+// a variant's input view's file by the bytes its view takes, whichever
+// section commits them, so one an overlay now commits with the bytes it
+// had is unchanged, and one whose overlay is gone changed. A file that
+// isn't text at either revision changed with no line diff. Each stage
+// lists the files it had at the base and lacks at the head, each removed
+// with its lines; a stage the base's row lacks, or a row the base lacks,
+// had no files.
+func TestStageSince(t *testing.T) {
+	t.Parallel()
+	base, head := layouts(), layouts()
+	divide := &head.Corpora[0].Rows[0]
+	divide.Cells[2].Files = []string{}                        // format's formulas.txt, gone
+	divide.Cells[3].Files = []string{"extra.txt", "page.txt"} // render's extra.txt, added
+	secs := []Section{}
+	for _, sec := range head.Archives[0].Sections {
+		switch sec.Name {
+		case "out/parse/parsed.txt":
+			sec.Data = "A1 = B1 / C1\nB1 = 4\nC1 = 3\n"
+		case "out/format/formulas.txt", "variant/wide/in/sheet/B1":
+			continue
+		case "out/render/page.txt":
+			sec.Data, sec.Base64 = "AAE=", true
 		}
-		if g := "[" + strings.Join(got, " ") + "]"; g != tt.want {
-			t.Errorf("%s's %s: gone %s, want %s", m.Corpora[0].Rows[tt.row].Case, tt.id, g, tt.want)
+		secs = append(secs, sec)
+	}
+	head.Archives[0].Sections = append(secs,
+		Section{Name: "out/render/extra.txt", Data: "x\n"},
+		Section{Name: "variant/wide/in/sheet/C1", Data: "2\n"},
+		Section{Name: "variant/wide/delete", Data: "sheet/A1\n"})
+	for i := range base.Archives[0].Sections {
+		if sec := &base.Archives[0].Sections[i]; sec.Name == "out/render/page.txt" {
+			sec.Data, sec.Base64 = "AAI=", true
+		}
+	}
+	base.AddStages()
+	head.AddStages()
+	head.AddSince(base)
+	none := LineDiff{Added: [][2]int{}, Removed: []Removed{}}
+	for _, tt := range []struct {
+		row   int
+		id    string
+		since map[string]FileDiff
+		gone  []FileDiff
+	}{
+		{0, "in", nil, nil},
+		{0, "out/parse", map[string]FileDiff{"parsed.txt": {Path: "parsed.txt", How: "changed", Diff: LineDiff{Added: [][2]int{{3, 3}}, Removed: []Removed{{At: 3, From: 3, Lines: []string{"C1 = 2"}}}}}}, nil},
+		{0, "out/format", nil, []FileDiff{{Path: "formulas.txt", How: "removed", Diff: LineDiff{Added: [][2]int{}, Removed: []Removed{{At: 1, From: 1, Lines: []string{"A1 =B1 / C1"}}}}}}},
+		{0, "out/render", map[string]FileDiff{
+			"extra.txt": {Path: "extra.txt", How: "added", Diff: LineDiff{Added: [][2]int{{1, 1}}, Removed: []Removed{}}},
+			"page.txt":  {Path: "page.txt", How: "changed", Diff: none},
+		}, nil},
+		{1, "in", nil, nil},
+		{1, "variant/wide", map[string]FileDiff{
+			"sheet/B1": {Path: "sheet/B1", How: "changed", Diff: LineDiff{Added: [][2]int{{1, 1}}, Removed: []Removed{{At: 1, From: 1, Lines: []string{"5"}}}}},
+		}, []FileDiff{{Path: "sheet/A1", How: "removed", Diff: LineDiff{Added: [][2]int{}, Removed: []Removed{{At: 1, From: 1, Lines: []string{"=B1/C1"}}}}}}},
+		{1, "out/format", nil, nil},
+	} {
+		s := stageOf(t, head.Corpora[0].Rows[tt.row], tt.id)
+		got := map[string]FileDiff{}
+		for _, f := range s.Files {
+			if f.Since != nil {
+				got[f.Path] = *f.Since
+			}
+		}
+		if len(got) == 0 {
+			got = nil
+		}
+		if !reflect.DeepEqual(got, tt.since) {
+			t.Errorf("%s's %s: since\n got %+v\nwant %+v", head.Corpora[0].Rows[tt.row].Case, tt.id, got, tt.since)
+		}
+		if !reflect.DeepEqual(s.Gone, tt.gone) {
+			t.Errorf("%s's %s: gone\n got %+v\nwant %+v", head.Corpora[0].Rows[tt.row].Case, tt.id, s.Gone, tt.gone)
+		}
+	}
+	// A row the base lacks: each of its stages' files is added.
+	base, head = layouts(), layouts()
+	base.Corpora[0].Rows = base.Corpora[0].Rows[:1]
+	base.AddStages()
+	head.AddStages()
+	head.AddSince(base)
+	for _, s := range head.Corpora[0].Rows[1].Stages {
+		for _, f := range s.Files {
+			if f.Since == nil || f.Since.How != "added" {
+				t.Errorf("wide's %s's %s: since %+v, want added", s.ID, f.Path, f.Since)
+			}
 		}
 	}
 }
@@ -380,37 +437,5 @@ func TestNavigate(t *testing.T) {
 	}
 	if got := neighbours(m); !reflect.DeepEqual(got, want) {
 		t.Errorf("the neighbours given changes\n got %v\nwant %v", got, want)
-	}
-}
-
-// TestCompareSections: the sections whose bytes differ between the base
-// and the head, those only one has among them, each have the head's
-// line diff from the base's; a section that isn't text has none, nor
-// does one the loader dropped at either revision.
-func TestCompareSections(t *testing.T) {
-	t.Parallel()
-	base, head := layouts(), layouts()
-	secs := head.Archives[0].Sections
-	secs[1].Data = "4\n5\n"          // in/sheet/B1, changed
-	secs = slices.Delete(secs, 2, 3) // in/sheet/C1, removed
-	secs = append(secs, Section{Name: "in/sheet/E1", Data: "9\n"}, Section{Name: "in/bin", Data: "AAE=", Base64: true})
-	// A section the loader dropped at one revision alone, the same at both
-	// or not, is left out, as is one it dropped at both.
-	base.Archives[0].Sections = append(base.Archives[0].Sections,
-		Section{Name: "via/nolift/sheet/A1", Data: "1\n", Dropped: true}, Section{Name: "via/nolift/sheet/B1", Data: "2\n"},
-		Section{Name: "via/nolift/sheet/C1", Data: "3\n", Dropped: true}, Section{Name: "via/nolift/sheet/D1", Data: "4\n", Dropped: true})
-	secs = append(secs,
-		Section{Name: "via/nolift/sheet/A1", Data: "1\n"}, Section{Name: "via/nolift/sheet/B1", Data: "2\n", Dropped: true},
-		Section{Name: "via/nolift/sheet/C1", Data: "3\n3\n"}, Section{Name: "via/nolift/sheet/D1", Data: "5\n", Dropped: true})
-	head.Archives[0].Sections = secs
-	base.Matrix, head.Matrix = NewMatrix(base), NewMatrix(head)
-	got := Compare(base, head, nil).Sections
-	want := []SectionChange{
-		{Archive: layoutA, Section: "in/sheet/B1", How: "changed", Diff: LineDiff{Added: [][2]int{{2, 2}}, Removed: []Removed{}}},
-		{Archive: layoutA, Section: "in/sheet/C1", How: "removed", Diff: LineDiff{Added: [][2]int{}, Removed: []Removed{{At: 1, From: 1, Lines: []string{"2"}}}}},
-		{Archive: layoutA, Section: "in/sheet/E1", How: "added", Diff: LineDiff{Added: [][2]int{{1, 1}}, Removed: []Removed{}}},
-	}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("the sections that changed\n got %+v\nwant %+v", got, want)
 	}
 }

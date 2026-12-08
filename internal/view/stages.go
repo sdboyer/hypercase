@@ -45,11 +45,10 @@ type Stage struct {
 	Column string `json:"column,omitempty"`
 	// Files are the stage's files, by path.
 	Files []StageFile `json:"files"`
-	// Gone are, under the changes view, the files of a lift's or a test's
-	// stage that its case's cell had at the base and lacks at the head, as
-	// the cell's changes name them, by path: a page shows what the stage
-	// lost beside what it has. AddGone fills them.
-	Gone []StageFile `json:"gone,omitempty"`
+	// Gone are, under the changes view, the files the stage had at the
+	// base and lacks at the head, each removed, by path: a page shows what
+	// the stage lost beside what it has. AddSince fills them.
+	Gone []FileDiff `json:"gone,omitempty"`
 	// Error is the section of the column's error.txt, where its case
 	// wrote one, or "".
 	Error string `json:"error,omitempty"`
@@ -85,6 +84,10 @@ type StageFile struct {
 	// its source there comes from. A stage none of whose files this one
 	// comes from is absent.
 	From map[string][]Source `json:"from"`
+	// Since is, under the changes view, how the file differs from the
+	// file of its path in the same stage at the base, or nil where the two
+	// have the same bytes. AddSince fills it.
+	Since *FileDiff `json:"since,omitempty"`
 }
 
 // A Source is a file of an earlier stage that a file comes from.
@@ -110,7 +113,9 @@ type StageDiff struct {
 
 // A FileDiff is one path's diff between two stages: How is added, for a
 // path only the later stage has, removed, for one only the earlier has,
-// or changed.
+// or changed. Diff is the later file's lines' diff from the earlier's,
+// where both are text, and empty where either isn't, as no line diff
+// shows such a file.
 type FileDiff struct {
 	Path string   `json:"path"`
 	How  string   `json:"how"`
@@ -171,12 +176,12 @@ func (m *Model) AddStages() {
 	for _, c := range m.Columns {
 		cols[c.Name] = c
 	}
-	secs := sectionsOf(m)
+	secs, all := sectionsOf(m), allSections(m)
 	for ci := range m.Corpora {
 		c := &m.Corpora[ci]
 		for ri := range c.Rows {
 			r := &c.Rows[ri]
-			b := &stager{row: r, corpus: c.Name, cols: cols, secs: secs[r.Archive], at: map[string]int{}}
+			b := &stager{row: r, corpus: c.Name, cols: cols, secs: secs[r.Archive], all: all[r.Archive], at: map[string]int{}}
 			// A row's input view is its stages' first, whether or not a
 			// cell's path passes it, as a row with no cells has none.
 			b.input()
@@ -201,42 +206,69 @@ func (m *Model) AddStages() {
 	}
 }
 
-// AddGone gives each stage of a lift's or a test's files, its own or its
-// product, the files its case's cell had at the base and lacks at the
-// head: those the cells' changes record as removed, in the stage's
-// directory, in the changes' order.
-func (m *Model) AddGone(cells []CellChange) {
-	removed := map[[2]string][]FileChange{}
-	for _, c := range cells {
-		for _, f := range c.Files {
-			if f.How == "removed" {
-				k := [2]string{c.Case, c.Column}
-				removed[k] = append(removed[k], f)
-			}
-		}
-	}
+// AddSince gives each stage of each row, under the changes view, how
+// each of its files differs from the file of its path in the same stage
+// of the case's row at base, the base's model, and the files that stage
+// has and this one lacks: a stage's files are compared as the stage shows
+// them, an input view's as its variant lays them out. Where the base has
+// no such row, or the row no such stage, every file of the stage is one
+// the base lacks.
+func (m *Model) AddSince(base *Model) {
+	rows := rowsByCase(base)
+	bsecs, hsecs := allSections(base), allSections(m)
 	for ci := range m.Corpora {
 		for ri := range m.Corpora[ci].Rows {
 			r := &m.Corpora[ci].Rows[ri]
+			br, inBase := rows[r.Case]
 			for si := range r.Stages {
 				s := &r.Stages[si]
-				var dir string
-				switch s.Kind {
-				case StageProduct:
-					dir = r.Prefix + "via/" + s.Column + "/"
-				case StageLift, StageTest:
-					dir = r.Prefix + "out/" + s.Column + "/"
-				default:
-					continue
+				was := map[string]Section{}
+				var before []StageFile
+				if i := slices.IndexFunc(br.Stages, func(x Stage) bool { return x.ID == s.ID }); inBase && i >= 0 {
+					before = br.Stages[i].Files
+					for _, f := range before {
+						was[f.Path] = bsecs[br.Archive][f.Section]
+					}
 				}
-				for _, f := range removed[[2]string{r.Case, s.Column}] {
-					if p, ok := strings.CutPrefix(f.Section, dir); ok {
-						s.Gone = append(s.Gone, StageFile{Path: p, Section: f.Section})
+				now := map[string]bool{}
+				for fi := range s.Files {
+					f := &s.Files[fi]
+					now[f.Path] = true
+					a, inA := was[f.Path]
+					c := hsecs[r.Archive][f.Section]
+					if fd, ok := diffFile(f.Path, a, inA, c, true); ok {
+						f.Since = &fd
+					}
+				}
+				for _, f := range before {
+					if !now[f.Path] {
+						fd, _ := diffFile(f.Path, was[f.Path], true, Section{}, false)
+						s.Gone = append(s.Gone, fd)
 					}
 				}
 			}
 		}
 	}
+}
+
+// diffFile returns how a path's file differs between two stages, from a,
+// the earlier's section, to c, the later's, where inA and inC say each
+// stage has the path; and false where both have it with the same bytes.
+func diffFile(path string, a Section, inA bool, c Section, inC bool) (FileDiff, bool) {
+	fd := FileDiff{Path: path, How: "changed", Diff: LineDiff{Added: [][2]int{}, Removed: []Removed{}}}
+	switch {
+	case !inA:
+		fd.How = "added"
+	case !inC:
+		fd.How = "removed"
+	case a.Base64 == c.Base64 && a.Data == c.Data:
+		return fd, false
+	}
+	if inA && a.Base64 || inC && c.Base64 {
+		return fd, true
+	}
+	fd.Diff = NewLineDiff([]byte(a.Data), []byte(c.Data))
+	return fd, true
 }
 
 // pathsOf returns the lifts of a column's paths from a corpus, nearest
@@ -261,6 +293,7 @@ type stager struct {
 	corpus string
 	cols   map[string]Column
 	secs   map[string]Section
+	all    map[string]Section // secs, with the sections the loader dropped
 	stages []Stage
 	at     map[string]int // a stage's index in stages, by ID
 }
@@ -614,38 +647,14 @@ func (b *stager) same(p []string, k int) {
 			paths[p] = true
 		}
 		for _, path := range slices.Sorted(maps.Keys(paths)) {
-			a, inA := b.bytes(was[path])
-			c, inC := b.bytes(now[path])
-			fd := FileDiff{Path: path, How: "changed"}
-			switch {
-			case was[path] == "":
-				fd.How, inA = "added", true
-			case now[path] == "":
-				fd.How, inC = "removed", true
-			case was[path] == now[path] || string(a) == string(c):
-				continue
+			a, inA := was[path]
+			c, inC := now[path]
+			if fd, ok := diffFile(path, b.all[a], inA, b.all[c], inC); ok {
+				d.Files = append(d.Files, fd)
 			}
-			if !inA || !inC {
-				continue // a file that isn't text, which no line diff shows
-			}
-			fd.Diff = NewLineDiff(a, c)
-			d.Files = append(d.Files, fd)
 		}
 		s.Same = append(s.Same, d)
 	}
-}
-
-// bytes returns a section's bytes, and whether it is one whose bytes a
-// line diff can show: one the archive has, as text; "" has none.
-func (b *stager) bytes(section string) ([]byte, bool) {
-	if section == "" {
-		return nil, true
-	}
-	s, ok := b.secs[section]
-	if !ok || s.Base64 {
-		return nil, false
-	}
-	return []byte(s.Data), true
 }
 
 // Navigate gives each cell a page opens its neighbours: the nearest cells

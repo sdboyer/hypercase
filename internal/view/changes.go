@@ -2,7 +2,6 @@ package view
 
 import (
 	"cmp"
-	"maps"
 	"slices"
 )
 
@@ -68,24 +67,6 @@ type Changes struct {
 	// Unplaced are the report's changes of cells in no hypercase, in the
 	// report's order, so a page can show them apart.
 	Unplaced []CellChange `json:"unplaced"`
-	// Sections are the sections of the head's archives whose bytes differ
-	// from the base's, those only one revision has among them, by archive,
-	// then by name, each with its line diff, which a page marks on the
-	// head's file. A section that isn't text at a revision that has it,
-	// which no line diff shows, or that the loader dropped there, is left
-	// out.
-	Sections []SectionChange `json:"sections"`
-}
-
-// A SectionChange is one archive section whose bytes differ between the
-// base and the head: How is added, for one only the head has, removed, for
-// one only the base has, or changed; Diff is the head's lines' diff from
-// the base's.
-type SectionChange struct {
-	Archive string   `json:"archive"`
-	Section string   `json:"section"`
-	How     string   `json:"how"`
-	Diff    LineDiff `json:"diff"`
 }
 
 // The kinds of a member's change, in order of significance. The first
@@ -445,40 +426,10 @@ func Compare(base, head *Model, cells []CellChange) *Changes {
 		Base: base.Rev, Hypercases: []HypercaseChange{}, Marks: []MarkCount{}, Kinds: []KindCount{}, Gone: []GoneVariant{},
 		Inputs: []GoneInput{}, Tests: []GoneTest{}, NewInputs: []string{}, NewTests: []string{},
 		Rows: []RowOrder{}, Columns: []ColumnOrder{}, Findings: []FindingsChange{}, Problems: []Problem{},
-		Unplaced: []CellChange{}, Sections: []SectionChange{},
+		Unplaced: []CellChange{},
 	}
 	bm, hm := NewMatrix(base), NewMatrix(head)
 	bs, hs := side{rows: rowsByCase(base), secs: sectionsOf(base)}, side{rows: rowsByCase(head), secs: sectionsOf(head)}
-	// The sections are compared with those the loader dropped among them,
-	// so that one it dropped at one revision alone is left out, not taken
-	// for one only the other has.
-	bsecs, hsecs := allSections(base), allSections(head)
-	for _, a := range head.Archives {
-		was, now := bsecs[a.Path], hsecs[a.Path]
-		names := map[string]bool{}
-		for n := range was {
-			names[n] = true
-		}
-		for n := range now {
-			names[n] = true
-		}
-		for _, n := range slices.Sorted(maps.Keys(names)) {
-			b, inB := was[n]
-			h, inH := now[n]
-			if inB && (b.Base64 || b.Dropped) || inH && (h.Base64 || h.Dropped) || inB && inH && b.Data == h.Data {
-				continue
-			}
-			sc := SectionChange{Archive: a.Path, Section: n, How: "changed"}
-			switch {
-			case !inB:
-				sc.How = "added"
-			case !inH:
-				sc.How = "removed"
-			}
-			sc.Diff = NewLineDiff([]byte(b.Data), []byte(h.Data))
-			ch.Sections = append(ch.Sections, sc)
-		}
-	}
 	byCell := map[[2]string]CellChange{}
 	for _, c := range cells {
 		byCell[[2]string{c.Case, c.Column}] = c
@@ -1083,7 +1034,8 @@ func sectionsOf(m *Model) map[string]map[string]Section {
 }
 
 // allSections is each archive's sections by name, as sectionsOf gives
-// them, with those the loader dropped among them.
+// them, with those the loader dropped among them, as a cell lists an
+// inputs file it drops.
 func allSections(m *Model) map[string]map[string]Section {
 	secs := map[string]map[string]Section{}
 	for _, a := range m.Archives {

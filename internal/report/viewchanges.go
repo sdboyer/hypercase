@@ -33,7 +33,7 @@ func viewChanges(bs, hs *snapshot, bm, hm *view.Model, links *linker) *view.Chan
 		cells = append(cells, cc)
 	}
 	ch := view.Compare(bm, hm, cells)
-	hm.AddGone(cells)
+	hm.AddSince(bm)
 	for _, f := range findingsChanges(bs, hs, links) {
 		ch.Findings = append(ch.Findings, view.FindingsChange{
 			Package: f.Package, Check: f.Check, Description: list(viewText(f.Description)),
