@@ -1279,7 +1279,9 @@
     const s = sections.get(archive) && sections.get(archive).get(section);
     const f = (F[archive] || {})[section];
     if (!s) return `<p>${fw('no such section')}</p>`;
-    if (s.dropped) return `<p>${fw('left out')} <button class="link" ${data('pop', ['problems'])}>a problem</button></p>`;
+    // A section the loader drops is left out, but for an inputs file a
+    // cell lists among its files, which the page holds.
+    if (s.dropped && !f) return `<p>${fw('left out')} <button class="link" ${data('pop', ['problems'])}>a problem</button></p>`;
     if (s.base64) return `<p>${fw(`${atob(s.data).length} bytes, not UTF-8`)}</p>`;
     if (!f) return `<p>${fw('not shown')}</p>`;
     if (!marks) return f.html;
@@ -1835,8 +1837,14 @@
       moveHandle(i < h.l || (i < h.r && i - h.l <= h.r - i) ? 'l' : 'r', i);
       return;
     }
-    const ln = t.closest('#case [data-pane="l"] .line[data-n]');
-    if (ln) { const lf = ln.closest('[data-lf]'); pin = pin && pin[0] === 'l' && pin[2] === Number(ln.dataset.n) ? null : ['l', Number(lf.dataset.lf), Number(ln.dataset.n)]; pointAt(null, pin ? pin[1] : null, pin ? pin[2] : null); return; }
+    // A line of a left file pairs only where the pane has a right one.
+    const ln = t.closest('#case [data-pane="l"] [data-lf] .line[data-n]');
+    if (ln) {
+      const at = ['l', Number(ln.closest('[data-lf]').dataset.lf), Number(ln.dataset.n)];
+      pin = pin && pin.join() === at.join() ? null : at;
+      pointAt(null, pin ? pin[1] : null, pin ? pin[2] : null);
+      return;
+    }
     const stopped = t.closest('[data-stopped]');
     if (stopped) { flashStopped(stopped.closest('td'), JSON.parse(stopped.dataset.stopped)); return; }
     const td = t.closest('td[data-rc]');
