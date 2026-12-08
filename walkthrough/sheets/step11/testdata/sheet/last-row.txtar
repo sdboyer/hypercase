@@ -10,7 +10,9 @@ A1048576 -> A1048576: cycle
 error.txt
   in/sheet/A1048576:1-1
 -- out/calc/outcome --
-rejected S201
+passed
+codes S201
+reads circular dangling malformed
 -- out/evaluate/outcome --
 stopped resolve
 -- out/format/formulas.txt --
@@ -19,10 +21,11 @@ A1048576 =A1048576
 formulas.txt
   in/sheet/A1048576
 -- out/format/outcome --
-accepted
+passed
 -- out/parse/inputs --
 -- out/parse/outcome --
-accepted
+passed
+reads malformed
 -- out/resolve/error.txt --
 A1048576 -> A1048576: cycle
   sheet/A1048576:1: =A1048576
@@ -30,7 +33,9 @@ A1048576 -> A1048576: cycle
 error.txt
   in/sheet/A1048576:1-1
 -- out/resolve/outcome --
-rejected S201
+passed
+codes S201
+reads circular dangling
 -- perturbation/looped/declined --
 A1048576 already refers to itself
 -- perturbation/renamed/declined --

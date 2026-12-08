@@ -16,7 +16,9 @@ import: line 1: quote inside an unquoted field
 error.txt
   in/csv/stray-quote.csv:1-1
 -- out/import/outcome --
-rejected C102
+passed
+codes C102
+reads out-of-range stray-quote unterminated
 -- out/parse/outcome --
 stopped import
 -- out/resolve/outcome --
