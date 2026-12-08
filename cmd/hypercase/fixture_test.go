@@ -52,6 +52,11 @@ func sheetsRegistries(link, codes string) map[string]string {
 	evaluate := suite("evaluate", "Evaluates every cell of the sheet.", graph, path("resolve", "parse"),
 		registry.Output{Pattern: "values.txt", Description: "Each cell's value, one per line, in cell order.", Inputs: registry.InputsFunc})
 	evaluate.Classifier = &registry.Classifier{Name: "div-zero", Description: "Adds div-zero when some cell divides by zero."}
+	// format has a probe, as the walkthrough's does, which skips the
+	// fixture's sheets with no formulas.
+	format := suite("format", "Prints each formula back in canonical form.", parsed, path("parse"),
+		registry.Output{Pattern: "formulas.txt", Description: "Each formula, in canonical form, one per line.", Inputs: registry.InputsFunc})
+	format.Probe = new(true)
 	return map[string]string{
 		"go.mod": "module example.com/sheets\n\ngo 1.27\n",
 		"step09/testdata/hypercase.json": string(registry.Registry{
@@ -64,9 +69,8 @@ func sheetsRegistries(link, codes string) map[string]string {
 		"step09/testdata/checks/codes.txt": codes,
 		"step09/format/testdata/hypercase.json": string(registry.Registry{
 			UpdateVar: "SHEETS_UPDATE_GOLDEN", CorpusRoot: "step09", Codes: true, Positions: true, IssueLinks: links, Properties: props, Types: []registry.Type{sheet},
-			Lifts: []registry.Lift{used},
-			Suites: []registry.Suite{suite("format", "Prints each formula back in canonical form.", parsed, path("parse"),
-				registry.Output{Pattern: "formulas.txt", Description: "Each formula, in canonical form, one per line.", Inputs: registry.InputsFunc})},
+			Lifts:  []registry.Lift{used},
+			Suites: []registry.Suite{format},
 		}.Marshal()),
 		"step09/cli/testdata/hypercase.json": string(registry.Registry{
 			UpdateVar: "SHEETS_UPDATE_GOLDEN", CorpusRoot: "step09", Codes: true, Positions: true, IssueLinks: links, Properties: props, Types: []registry.Type{sheet},

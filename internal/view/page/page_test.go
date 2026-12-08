@@ -1,0 +1,779 @@
+package page
+
+import (
+	"encoding/json"
+	"errors"
+	"html"
+	"math"
+	"reflect"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/alecthomas/chroma/v2"
+	"github.com/alecthomas/chroma/v2/lexers"
+
+	"github.com/sdboyer/hypercase/internal/view"
+)
+
+// highlighted returns a file's HTML from Highlight, and, where it shows the
+// file as plain text for its lexer's failing, why, as an error.
+func highlighted(name, data string) (string, error) {
+	f := Highlight(name, data)
+	if f.Plain != "" {
+		return f.HTML, errors.New(f.Plain)
+	}
+	return f.HTML, nil
+}
+
+// TestHighlight: a file is highlighted by the lexer for its name's
+// extension, and is plain text where the name has no extension or chroma
+// has no lexer for it; every file's lines are numbered, and its text is
+// escaped.
+func TestHighlight(t *testing.T) {
+	for _, tt := range []struct {
+		name, data string
+		token      string // a token's span, which only a lexer for the file's language gives
+	}{
+		{"out/format/sheet.go", "package sheet\n", `<span class="kn">package</span>`},
+		{"in/sheet/schema.cue", "package sheet\n\nA1: 1\n", `<span class="k">package</span>`},
+		{"out/calc/values.json", "{\"A1\": 1}\n", `<span class="nt">&#34;A1&#34;</span>`},
+		{"in/sheet/style.yaml", "A1: bold\n", `<span class="nt">A1</span>`},
+	} {
+		got, err := highlighted(tt.name, tt.data)
+		if err != nil {
+			t.Fatalf("%s: %v", tt.name, err)
+		}
+		if !strings.Contains(got, tt.token) {
+			t.Errorf("%s isn't highlighted as its extension says, with %s:\n%s", tt.name, tt.token, got)
+		}
+		if !strings.Contains(got, `<span class="ln">1</span>`) {
+			t.Errorf("%s's lines aren't numbered:\n%s", tt.name, got)
+		}
+	}
+	for _, name := range []string{"in/sheet/A1", "out/calc/stdout.zzz", "out/calc/error.txt"} {
+		got, err := highlighted(name, "package <x> & y: 1\n")
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		for _, m := range regexp.MustCompile(`class="([^"]*)"`).FindAllStringSubmatch(got, -1) {
+			if !slices.Contains([]string{"chroma", "line", "ln", "cl"}, m[1]) {
+				t.Errorf("%s has a token of class %s, where it should be plain text:\n%s", name, m[1], got)
+			}
+		}
+		if !strings.Contains(got, "package &lt;x&gt; &amp; y: 1") {
+			t.Errorf("%s's text isn't escaped as plain text:\n%s", name, got)
+		}
+	}
+}
+
+// TestHighlightCR: a file's lines are numbered by its line feeds, as an
+// inputs file's ranges count them, so a carriage return, alone or before a
+// line feed, starts no line, and shows as ␍, in its own span and in no
+// error token, since it is none.
+func TestHighlightCR(t *testing.T) {
+	for name, data := range map[string]string{
+		// A file of its lexer's own language, and two whose lexers hand
+		// part of the file to another's: a code fence, a script block.
+		"in/sheet/x.csv":       "a,b\r\nc\rd\n",
+		"out/calc/values.json": "{\"A1\": 1,\r\n \"B1\": 2}\r\n",
+		"in/doc/README.md":     "# T\n\n```go\npackage x\rvar y = 1\r\n```\nafter\n",
+		"in/ui/App.svelte":     "<script lang=\"ts\">\r\nlet a = 1;\r</script>\n",
+		"out/format/sheet.go":  "package sheet\r\n\r\n",
+	} {
+		got, err := highlighted(name, data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n, want := strings.Count(got, `<span class="ln">`), strings.Count(data, "\n"); n != want {
+			t.Errorf("%s: %d numbered lines, want %d:\n%s", name, n, want, got)
+		}
+		if n, want := strings.Count(got, `<span class="`+ControlClass+`">␍</span>`), strings.Count(data, "\r"); strings.Contains(got, "\r") || n != want {
+			t.Errorf("%s: %d carriage returns show as ␍ in their own span, want %d:\n%q", name, n, want, got)
+		}
+		if strings.Contains(got, `<span class="err"><span class="`+ControlClass+`">`) {
+			t.Errorf("%s: a carriage return shows as an error token:\n%q", name, got)
+		}
+	}
+}
+
+// TestHighlightCRLF: a file with CRLF line ends highlights as its form
+// with LF ones does, each of its carriage returns shown as ␍ before its
+// line feed, in files whose lexers stumble on a character they don't
+// expect and those that hand part of a file to another lexer.
+func TestHighlightCRLF(t *testing.T) {
+	for name, lf := range map[string]string{
+		"in/app.properties":   "key=value\nempty\n",
+		"in/a.scss":           "$w: 1px;\n.a {\n  width: $w;\n}\n",
+		"in/README.md":        "# T\n\n```go\npackage x\n```\nafter\n",
+		"in/a.json":           "{\"a\": 1}x\n",
+		"in/CMakeLists.cmake": "project(x)\nadd_executable(x a.c)\n",
+		"in/ui/App.svelte":    "<script lang=\"ts\">\n// c\nlet a = 1;\n</script>\n<p>{a}</p>\n",
+		"in/x.csv":            "a,b\nc,d\n",
+	} {
+		lfHTML, err := highlighted(name, lf)
+		if err != nil {
+			t.Fatal(err)
+		}
+		crlfHTML, err := highlighted(name, strings.ReplaceAll(lf, "\n", "\r\n"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		lfText, lfClasses := shown(lfHTML)
+		crlfText, crlfClasses := shown(crlfHTML)
+		if crlfText != strings.ReplaceAll(lf, "\n", "␍\n") {
+			t.Errorf("%s with CRLF line ends shows %q, want each carriage return as ␍ before its line feed", name, crlfText)
+			continue
+		}
+		var classes []string
+		for _, c := range crlfClasses {
+			if c != ControlClass {
+				classes = append(classes, c)
+			}
+		}
+		if n := len(crlfClasses) - len(classes); n != len("␍")*strings.Count(lf, "\n") {
+			t.Errorf("%s: %d bytes in spans of class %s, want each ␍'s", name, n, ControlClass)
+		}
+		if lfText != strings.ReplaceAll(crlfText, "␍", "") || !slices.Equal(classes, lfClasses) {
+			t.Errorf("%s highlights with CRLF line ends unlike with LF ones:\n%q\n%q", name, crlfHTML, lfHTML)
+		}
+	}
+}
+
+// TestHighlightEmbedded: a lexer that hands an embedded block to another
+// lexer can add a line feed to its end, which the file doesn't hold; the
+// file shows as it is, with its own lines.
+func TestHighlightEmbedded(t *testing.T) {
+	const data = "<script lang=\"ts\">let n = 1; // count</script>\n<p>{n}</p>\n"
+	got, err := highlighted("in/ui/App.svelte", data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text, _ := shown(got); text != data || strings.Count(got, `<span class="ln">`) != 2 {
+		t.Errorf("the file shows as %q, in %d lines, want %q, in 2:\n%s", text, strings.Count(got, `<span class="ln">`), data, got)
+	}
+}
+
+// shown returns the text a highlighted file shows, less its line numbers,
+// and the classes of the spans each byte of it is in, but a line's.
+func shown(h string) (string, []string) {
+	var text strings.Builder
+	var classes, stack []string
+	class := regexp.MustCompile(`class="([^"]*)"`)
+	for h != "" {
+		switch {
+		case strings.HasPrefix(h, "<span"):
+			end := strings.IndexByte(h, '>')
+			cls := ""
+			if m := class.FindStringSubmatch(h[:end]); m != nil {
+				cls = m[1]
+			}
+			stack = append(stack, cls)
+			h = h[end+1:]
+		case strings.HasPrefix(h, "</span>"):
+			stack = stack[:len(stack)-1]
+			h = h[len("</span>"):]
+		case strings.HasPrefix(h, "<"):
+			h = h[strings.IndexByte(h, '>')+1:]
+		default:
+			n := strings.IndexByte(h, '<')
+			if n < 0 {
+				n = len(h)
+			}
+			s := html.UnescapeString(h[:n])
+			h = h[n:]
+			if slices.Contains(stack, "ln") {
+				continue
+			}
+			var spans []string
+			for _, c := range stack {
+				if c != "line" && c != "cl" {
+					spans = append(spans, c)
+				}
+			}
+			cls := strings.Join(spans, " ")
+			text.WriteString(s)
+			for range len(s) {
+				classes = append(classes, cls)
+			}
+		}
+	}
+	return text.String(), classes
+}
+
+// TestHighlightGlyphs: a file that holds the glyphs ␍ and ␀ shows them as
+// text, apart from a carriage return and a NUL, and from the runes that
+// stand in for them while the lexer runs.
+func TestHighlightGlyphs(t *testing.T) {
+	glyphs, err := highlighted("in/a.txt", "press ␍ or ␀ \ue000\ue001\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bytes, err := highlighted("in/a.txt", "press \r or \x00 \ue000\ue001\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(glyphs, `class="`+ControlClass+`"`) || !strings.Contains(glyphs, "press ␍ or ␀ \ue000\ue001") {
+		t.Errorf("the glyphs show as control characters:\n%q", glyphs)
+	}
+	if strings.Count(bytes, `class="`+ControlClass+`"`) != 2 || !strings.Contains(bytes, "\ue000\ue001") {
+		t.Errorf("a carriage return and a NUL don't each show marked, apart from the runes the file holds:\n%q", bytes)
+	}
+}
+
+// TestHighlightNUL: a NUL, which the page's HTML parser would drop, shows
+// as ␀ in its own span, in no token of the lexer's, though a lexer can
+// take it for an error.
+func TestHighlightNUL(t *testing.T) {
+	for name, data := range map[string]string{
+		"in/csv/loop.csv":      "=B1\x00,=A1\n",
+		"out/calc/values.json": "{\"A1\": 1}\x00\n",
+	} {
+		got, err := highlighted(name, data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		text, classes := shown(got)
+		i := strings.Index(text, "␀")
+		if strings.Contains(got, "\x00") || i < 0 || classes[i] != ControlClass {
+			t.Errorf("%s: the NUL doesn't show as ␀ in its own span alone:\n%q", name, got)
+		}
+	}
+}
+
+// A countLexer counts the reads of its configuration, which choosing a
+// lexer for a file's name makes.
+type countLexer struct{}
+
+var countReads atomic.Int64
+
+func (countLexer) Config() *chroma.Config {
+	countReads.Add(1)
+	return &chroma.Config{Name: "count", Filenames: []string{"*.hccount"}}
+}
+func (countLexer) Tokenise(_ *chroma.TokeniseOptions, text string) (chroma.Iterator, error) {
+	return chroma.Literator(chroma.Token{Type: chroma.Text, Value: text}), nil
+}
+func (l countLexer) SetRegistry(*chroma.LexerRegistry) chroma.Lexer { return l }
+func (l countLexer) SetAnalyser(func(string) float32) chroma.Lexer  { return l }
+func (countLexer) AnalyseText(string) float32                       { return 0 }
+
+var _ = lexers.Register(countLexer{})
+
+// TestHighlightLexerOnce: the lexer for an extension is chosen once, as
+// choosing one reads every lexer's configuration.
+func TestHighlightLexerOnce(t *testing.T) {
+	if _, err := highlighted("in/a.hccount", "a\n"); err != nil {
+		t.Fatal(err)
+	}
+	before := countReads.Load()
+	if _, err := highlighted("in/b.hccount", "b\n"); err != nil {
+		t.Fatal(err)
+	}
+	if n := countReads.Load() - before; n != 0 {
+		t.Errorf("a second file of the extension read the lexers' configurations %d times, want none", n)
+	}
+}
+
+// A badLexer fails on every file of its extension: by panicking, by
+// returning an error, or by returning tokens that leave out the file's
+// first byte, that add one before it, or that change its last.
+type badLexer struct {
+	ext, fails string
+}
+
+func (l badLexer) Config() *chroma.Config {
+	return &chroma.Config{Name: "bad" + l.ext, Filenames: []string{"*." + l.ext}}
+}
+
+func (l badLexer) Tokenise(_ *chroma.TokeniseOptions, text string) (chroma.Iterator, error) {
+	switch l.fails {
+	case "panic":
+		panic("a lexer's bug")
+	case "drop":
+		return chroma.Literator(chroma.Token{Type: chroma.Text, Value: text[1:]}), nil
+	case "add":
+		return chroma.Literator(chroma.Token{Type: chroma.Text, Value: "x" + text}), nil
+	case "swap":
+		return chroma.Literator(chroma.Token{Type: chroma.Text, Value: text[:len(text)-1] + "y"}), nil
+	}
+	return nil, errors.New("a lexer's error")
+}
+func (l badLexer) SetRegistry(*chroma.LexerRegistry) chroma.Lexer { return l }
+func (l badLexer) SetAnalyser(func(string) float32) chroma.Lexer  { return l }
+func (badLexer) AnalyseText(string) float32                       { return 0 }
+
+var _ = []chroma.Lexer{
+	lexers.Register(badLexer{"hcpanic", "panic"}), lexers.Register(badLexer{"hcerror", "error"}),
+	lexers.Register(badLexer{"hcdrop", "drop"}), lexers.Register(badLexer{"hcadd", "add"}), lexers.Register(badLexer{"hcswap", "swap"}),
+}
+
+// A hangLexer never ends on a file of its extension: its iterator never
+// returns from its first call, and the goroutine it runs on is left
+// blocked until the tests end.
+type hangLexer struct{}
+
+func (hangLexer) Config() *chroma.Config {
+	return &chroma.Config{Name: "hang", Filenames: []string{"*.hchang"}}
+}
+func (hangLexer) Tokenise(*chroma.TokeniseOptions, string) (chroma.Iterator, error) {
+	return func() chroma.Token { select {} }, nil
+}
+func (l hangLexer) SetRegistry(*chroma.LexerRegistry) chroma.Lexer { return l }
+func (l hangLexer) SetAnalyser(func(string) float32) chroma.Lexer  { return l }
+func (hangLexer) AnalyseText(string) float32                       { return 0 }
+
+var _ = lexers.Register(hangLexer{})
+
+// A stuckLexer's iterator, in its first call, closes entered and waits on
+// release; it gives a token from each of its first four calls and then
+// ends, counting its calls.
+type stuckLexer struct {
+	entered, release chan struct{}
+	calls            *atomic.Int32
+}
+
+func (stuckLexer) Config() *chroma.Config { return &chroma.Config{Name: "stuck"} }
+func (l stuckLexer) Tokenise(*chroma.TokeniseOptions, string) (chroma.Iterator, error) {
+	return func() chroma.Token {
+		switch n := l.calls.Add(1); {
+		case n == 1:
+			close(l.entered)
+			<-l.release
+		case n > 4:
+			return chroma.EOF
+		}
+		return chroma.Token{Type: chroma.Text, Value: "a"}
+	}, nil
+}
+func (l stuckLexer) SetRegistry(*chroma.LexerRegistry) chroma.Lexer { return l }
+func (l stuckLexer) SetAnalyser(func(string) float32) chroma.Lexer  { return l }
+func (stuckLexer) AnalyseText(string) float32                       { return 0 }
+
+// plainText reports whether a file's HTML shows a text as plain text:
+// each of its bytes, in no token of a lexer's, but a carriage return or a
+// NUL in its own span.
+func plainText(h, text string) bool {
+	got, classes := shown(h)
+	return got == text && !slices.ContainsFunc(classes, func(c string) bool { return c != "" && c != ControlClass })
+}
+
+// TestHighlightFails: a file whose lexer panics, errs, or gives tokens
+// that don't hold the file's text shows as plain text, and Highlight,
+// Files and the page's files say why, naming the lexer.
+func TestHighlightFails(t *testing.T) {
+	for _, ext := range []string{"hcpanic", "hcerror", "hcdrop", "hcadd", "hcswap"} {
+		name := "out/calc/x." + ext
+		if f := Highlight(name, "a\n"); !plainText(f.HTML, "a\n") || !strings.Contains(f.Plain, "chroma's bad"+ext+" lexer") {
+			t.Errorf("%s: %+v, want plain text and why, naming its lexer", name, f)
+		}
+		m := &view.Model{Archives: []view.Archive{{Path: "testdata/sheet/a.txtar", Sections: []view.Section{{Name: name, Data: "a\n"}}}}}
+		if f := Files(m)["testdata/sheet/a.txtar"][name]; !plainText(f.HTML, "a\n") || !strings.Contains(f.Plain, "bad"+ext) {
+			t.Errorf("Files with %s: %+v, want plain text and why", name, f)
+		}
+		m.Matrix = view.NewMatrix(m)
+		var b strings.Builder
+		if err := Write(&b, m); err != nil {
+			t.Fatalf("Write with %s: %v", name, err)
+		}
+		_, after, _ := strings.Cut(b.String(), `<script type="application/json" id="`+FilesID+`">`)
+		data, _, _ := strings.Cut(after, "</script>")
+		var files map[string]map[string]File
+		if err := json.Unmarshal([]byte(data), &files); err != nil {
+			t.Fatalf("Write with %s: the page's files: %v", name, err)
+		}
+		if f := files["testdata/sheet/a.txtar"][name]; !plainText(f.HTML, "a\n") || !strings.Contains(f.Plain, "bad"+ext) {
+			t.Errorf("Write with %s: the page's file is %+v, want plain text and why", name, f)
+		}
+	}
+}
+
+// TestHighlightBound: a file whose lexer doesn't end within the bound
+// shows as plain text, saying highlighting took longer.
+func TestHighlightBound(t *testing.T) {
+	const bound = 20 * time.Millisecond
+	f := highlight("in/a.hchang", "a\rb\n", bound)
+	if !plainText(f.HTML, "a␍b\n") || f.Plain != "highlighting with chroma's hang lexer took longer than 20ms" {
+		t.Errorf("%+v, want plain text, and that highlighting took longer than %v", f, bound)
+	}
+}
+
+// TestHighlightStops: past the bound, a lexer's iterator is called no
+// more once it gives its next token, so what is rendered is the token it
+// gives then. The bound passes while the lexer's first call waits, and
+// the lexer would give four tokens in all.
+func TestHighlightStops(t *testing.T) {
+	l := stuckLexer{entered: make(chan struct{}), release: make(chan struct{}), calls: new(atomic.Int32)}
+	late := make(chan time.Time)
+	go func() { <-l.entered; close(late) }()
+	rendered := make(chan []chroma.Token)
+	_, err := run(l, "a", late, func(toks []chroma.Token) (string, error) {
+		rendered <- toks
+		return "", nil
+	})
+	if !errors.Is(err, errLate) {
+		t.Errorf("run: %v, want errLate", err)
+	}
+	close(l.release)
+	toks := <-rendered
+	if n := l.calls.Load(); n != 1 || len(toks) != 1 {
+		t.Errorf("the lexer's iterator was called %d times, and %d tokens were rendered; want 1 and 1", n, len(toks))
+	}
+}
+
+// TestHighlightPlainUnbounded: a file of chroma's plaintext lexer, or one
+// chroma has no lexer for, is plain text, which no lexer reads, so no
+// bound applies to it and it is never marked as plain for a lexer's
+// failing.
+func TestHighlightPlainUnbounded(t *testing.T) {
+	for _, name := range []string{"in/sheet/A1", "in/a.hcnolexer", "out/calc/stdout.txt"} {
+		if f := highlight(name, "a\rb\n", 0); f.Plain != "" || !plainText(f.HTML, "a␍b\n") {
+			t.Errorf("%s: %+v, want plain text, and no reason", name, f)
+		}
+	}
+}
+
+// A plainLexer is chroma's plaintext lexer under an extension of its own,
+// so a file of it is read by the lexer, as any other lexer's is.
+type plainLexer struct{ chroma.Lexer }
+
+func (plainLexer) Config() *chroma.Config {
+	return &chroma.Config{Name: "plain", Filenames: []string{"*.hcplain"}}
+}
+
+var _ = lexers.Register(plainLexer{lexers.Get("plaintext")})
+
+// TestHighlightPlainAsLexed: a plain-text file, which no lexer reads, has
+// the HTML chroma's plaintext lexer would give it, with CRLFs, CRs, NULs,
+// a long line, no last line feed, and no text.
+func TestHighlightPlainAsLexed(t *testing.T) {
+	for _, data := range []string{"a\r\nb\n", "a\rb\x00c\n", strings.Repeat("x", 9000) + "\ny\n", "no line feed", "\n\n", ""} {
+		plain, lexed := Highlight("in/a.txt", data), Highlight("in/a.hcplain", data)
+		if lexed.Plain != "" || plain.HTML != lexed.HTML {
+			t.Errorf("%.20q: plain %q, lexed %+v, want the same HTML", data, plain.HTML, lexed)
+		}
+	}
+}
+
+// TestHighlightLoops: chroma v2.27.0's Jungle and JSONata lexers never end
+// on some ordinary text, giving empty tokens without end, so such a file
+// shows as plain text once Bound has passed. When chroma's lexer ends,
+// this fails, and the file highlights.
+func TestHighlightLoops(t *testing.T) {
+	for _, tc := range []struct{ name, data, lexer string }{
+		{"in/monkey.jungle", "a = [b, c]\n", "Jungle"},
+		{"in/q.jsonata", "a | b\n", "JSONata"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			f := Highlight(tc.name, tc.data)
+			want := "highlighting with chroma's " + tc.lexer + " lexer took longer than 1s"
+			if f.Plain != want || !plainText(f.HTML, tc.data) {
+				t.Errorf("%+v, want plain text, and %q", f, want)
+			}
+		})
+	}
+}
+
+// An lfLexer adds a line feed before each rune of the private use area,
+// such as one that stands for a carriage return or a NUL, as a lexer of
+// embedded languages can add one before a block's end.
+type lfLexer struct{}
+
+func (lfLexer) Config() *chroma.Config {
+	return &chroma.Config{Name: "lf", Filenames: []string{"*.hclf"}}
+}
+func (lfLexer) Tokenise(_ *chroma.TokeniseOptions, text string) (chroma.Iterator, error) {
+	var b strings.Builder
+	for _, r := range text {
+		if r >= 0xE000 && r <= 0xF8FF {
+			b.WriteByte('\n')
+		}
+		b.WriteRune(r)
+	}
+	return chroma.Literator(chroma.Token{Type: chroma.Text, Value: b.String()}), nil
+}
+func (l lfLexer) SetRegistry(*chroma.LexerRegistry) chroma.Lexer { return l }
+func (l lfLexer) SetAnalyser(func(string) float32) chroma.Lexer  { return l }
+func (lfLexer) AnalyseText(string) float32                       { return 0 }
+
+var _ = lexers.Register(lfLexer{})
+
+// TestHighlightAddedLineFeed: a line feed a lexer adds before a lone
+// carriage return or a NUL is dropped, as one it adds anywhere else is.
+func TestHighlightAddedLineFeed(t *testing.T) {
+	for _, tt := range []struct{ data, want string }{{"a\rb", "a␍b"}, {"a\x00b", "a␀b"}} {
+		got, err := highlighted("in/a.hclf", tt.data)
+		if err != nil {
+			t.Errorf("%q: %v", tt.data, err)
+			continue
+		}
+		if text, _ := shown(got); text != tt.want {
+			t.Errorf("%q shows as %q, want %q", tt.data, text, tt.want)
+		}
+	}
+}
+
+// TestHighlightWhere: where tokens differ from a file, the reason the file
+// shows as plain text names the byte of the file, which a carriage return
+// of a CRLF, which the lexer doesn't read, and the runes that stand in for
+// a carriage return or a NUL, which are longer, would move.
+func TestHighlightWhere(t *testing.T) {
+	for _, tt := range []struct{ name, data, want string }{
+		{"in/a.hcswap", "a\r\n\x00\rb", "differ from the file at byte 5"},
+		{"in/a.hcdrop", "a\r\n", "end at byte 0 of the file's 3"},
+		{"in/a.hcdrop", "\r\n\r\n", "end at byte 2 of the file's 4"},
+		{"in/a.hcswap", "a\r", "differ from the file at byte 1"},
+		{"in/a.hcswap", "a\x00", "differ from the file at byte 1"},
+		{"in/a.hcswap", "\r\na\r", "differ from the file at byte 3"},
+		{"in/a.hcswap", "\x00a\r", "differ from the file at byte 2"},
+	} {
+		if _, err := highlighted(tt.name, tt.data); err == nil || !strings.Contains(err.Error(), tt.want) {
+			t.Errorf("%s of %q: %v, want an error whose tokens %s", tt.name, tt.data, err, tt.want)
+		}
+	}
+}
+
+// TestHighlightDevicetreeDrops: chroma v2.27.0's Devicetree lexer drops
+// the semicolon after a status value it doesn't name, so such a file shows
+// as plain text, as for any lexer whose tokens don't hold the file's text.
+// When chroma's lexer holds the text, this fails, and the file highlights.
+func TestHighlightDevicetreeDrops(t *testing.T) {
+	for _, tt := range []struct{ data, want string }{
+		{"/ {\n\tstatus = \"ok\";\n};\n", "differ from the file at byte 18"},
+		{"/ {\n\tstatus = \"okay\";\n};\n", ""},
+	} {
+		h, err := highlighted("in/board.dts", tt.data)
+		if tt.want == "" && err != nil {
+			t.Errorf("%q: %v, want none", tt.data, err)
+		}
+		if tt.want != "" && (err == nil || !strings.Contains(err.Error(), tt.want) || !plainText(h, tt.data)) {
+			t.Errorf("%q: %v, want plain text, its tokens %s:\n%s", tt.data, err, tt.want, h)
+		}
+	}
+}
+
+// TestFiles: the files a page holds are each variant's input files and
+// each cell's outputs, under out/ and via/, but its outcome and inputs
+// files; no other section, and none that isn't UTF-8 or that the loader
+// dropped.
+func TestFiles(t *testing.T) {
+	sections := []view.Section{
+		{Name: "in/sheet/A1", Data: "1\n"},
+		{Name: "gaps", Data: "calc A gap (#1)\n"},
+		{Name: "properties", Data: "malformed\n"},
+		{Name: "out/calc/outcome", Data: "passed\n"},
+		{Name: "out/calc/inputs", Data: "stdout.txt\n  all inputs\n"},
+		{Name: "out/calc/stdout.txt", Data: "1\n"},
+		{Name: "out/calc/sub/outcome", Data: "a file named outcome\n"},
+		{Name: "via/import/sheet/A1", Data: "1\n"},
+		{Name: "variant/cycle/about", Data: "A cycle.\n"},
+		{Name: "variant/cycle/in/sheet/B1", Data: "=A1\n"},
+		{Name: "variant/cycle/delete", Data: "sheet/C1\n"},
+		{Name: "variant/cycle/out/calc/error.txt", Data: "cycle\n"},
+		{Name: "variant/cycle/out/calc/outcome", Data: "failed\n"},
+		{Name: "variant/cycle/out/calc/failure", Data: "calc missed the cycle\n"},
+		{Name: "perturbation/looped/declined", Data: "no cell\n"},
+		{Name: "perturbation/renamed/in/sheet/A2", Data: "1\n"},
+		{Name: "perturbation/renamed/via/import/sheet/A2", Data: "1\n"},
+		{Name: "out/calc/data.bin", Data: "AAEC", Base64: true},
+		{Name: "out/calc/dropped.txt", Data: "x\n", Dropped: true},
+	}
+	files := Files(&view.Model{Archives: []view.Archive{{Path: "testdata/sheet/a.txtar", Sections: sections}}})
+	var got []string
+	for _, s := range sections {
+		if _, ok := files["testdata/sheet/a.txtar"][s.Name]; ok {
+			got = append(got, s.Name)
+		}
+	}
+	want := []string{"in/sheet/A1", "out/calc/stdout.txt", "out/calc/sub/outcome", "via/import/sheet/A1", "variant/cycle/in/sheet/B1",
+		"variant/cycle/out/calc/error.txt", "variant/cycle/out/calc/failure", "perturbation/renamed/in/sheet/A2", "perturbation/renamed/via/import/sheet/A2"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("the page's files are\n %q\nwant\n %q", got, want)
+	}
+	if len(files["testdata/sheet/a.txtar"]) != len(want) {
+		t.Errorf("the page holds %d files, want %d", len(files["testdata/sheet/a.txtar"]), len(want))
+	}
+}
+
+// TestStyleContrast: in each theme, the page's marks meet WCAG's
+// contrast: the act color, which draws whatever a click acts on, 4.5:1 on
+// each background a cell or the panel has, and its text 4.5:1 on it; a
+// chip's text 4.5:1 on its own background, each state's and standing's
+// too; the frozen dot 3:1 on the matrix; and a selected or flashed cell's
+// outline 3:1, the selection's 60° of hue at least from the act color.
+// The rules draw them with those colors, chips in capitals; no rule draws
+// in the act color what a click doesn't act on; and a dimmed cell fades
+// its body alone, so no opacity fades its outline.
+func TestStyleContrast(t *testing.T) {
+	tokens := func(block string) map[string]string {
+		out := map[string]string{}
+		for _, m := range regexp.MustCompile(`--([\w-]+):\s*(#[0-9a-fA-F]{3,6});`).FindAllStringSubmatch(block, -1) {
+			out[m[1]] = m[2]
+		}
+		return out
+	}
+	light, dark, ok := strings.Cut(style, "@media (prefers-color-scheme: dark) {")
+	if !ok {
+		t.Fatal("the style sheet has no dark theme")
+	}
+	dark, _, _ = strings.Cut(dark, "\n}\n")
+	themes := map[string]map[string]string{"light": tokens(light[:strings.Index(light, "}")]), "dark": tokens(dark)}
+	for name, tk := range themes {
+		for _, c := range []struct {
+			fg, bg string
+			min    float64
+		}{
+			{"act", "bg", 4.5}, {"act", "panel", 4.5}, {"act", "sub", 4.5}, {"act", "st-stopped", 4.5}, {"act", "st-declined", 4.5}, {"on-act", "act", 4.5},
+			{"fw-fg", "fw-bg", 4.5}, {"frozen-fg", "frozen-bg", 4.5}, {"panicked-fg", "panicked", 4.5},
+			{"passed-fg", "passed", 4.5}, {"failed-fg", "failed", 4.5}, {"stopped-fg", "stopped", 4.5},
+			{"skipped-fg", "skipped", 4.5},
+			{"frozen", "bg", 3}, {"frozen", "sub", 3},
+			{"hl", "bg", 3}, {"hl", "sub", 3}, {"hl", "st-stopped", 3}, {"hl", "st-declined", 3},
+			{"flash", "bg", 3}, {"flash", "sub", 3}, {"flash", "st-stopped", 3},
+		} {
+			if r := contrast(t, tk[c.fg], tk[c.bg]); r < c.min {
+				t.Errorf("%s theme: --%s (%s) on --%s (%s) is %.2f:1, want %.1f:1", name, c.fg, tk[c.fg], c.bg, tk[c.bg], r, c.min)
+			}
+		}
+	}
+	for _, rule := range []struct{ sel, want, not string }{
+		{"button.ax.open {", "color: var(--on-act)", ""},
+		{".toggle button.on {", "color: var(--on-act)", ""},
+		{"table.hx td.flash {", "var(--flash)", ""},
+		{".fw {", "text-transform: uppercase", ""},
+		{".fw.frozen {", "color: var(--frozen-fg)", ""},
+		{"table.hx td.act::after {", "var(--act)", ""},
+		{"table.hx td.dim > .cb {", "opacity: .4", ""},
+	} {
+		i := strings.Index(style, "\n"+rule.sel)
+		if i < 0 {
+			t.Errorf("the style sheet has no rule %q", rule.sel)
+			continue
+		}
+		body, _, _ := strings.Cut(style[i+1:], "}")
+		if rule.want != "" && !strings.Contains(body, rule.want) || rule.not != "" && strings.Contains(body, rule.not) {
+			t.Errorf("%s}: want %q in it and no %q", body, rule.want, rule.not)
+		}
+	}
+	if m := regexp.MustCompile(`td\.dim[^>{}]*\{[^}]*opacity[^}]*\}`).FindString(style); m != "" {
+		t.Errorf("%s: an opacity on a dimmed cell fades its outline too", m)
+	}
+	for name, tk := range themes {
+		d := math.Abs(hue(t, tk["hl"]) - hue(t, tk["act"]))
+		if d = min(d, 360-d); d < 60 {
+			t.Errorf("%s theme: the selection's outline, %s, is %.0f° of hue from the act color, %s, want 60° at least", name, tk["hl"], d, tk["act"])
+		}
+	}
+	acts := regexp.MustCompile(`(^|[\s>])(button|a)\b|summary|td\.act|\.toggle|\.level`)
+	for _, m := range regexp.MustCompile(`([^{}]+)\{([^{}]*)\}`).FindAllStringSubmatch(style, -1) {
+		if !strings.Contains(m[2], "var(--act") {
+			continue
+		}
+		sels := m[1]
+		if i := strings.LastIndex(sels, "*/"); i >= 0 {
+			sels = sels[i+2:]
+		}
+		for _, sel := range strings.Split(sels, ",") {
+			if sel = strings.TrimSpace(sel); !acts.MatchString(sel) {
+				t.Errorf("%s draws in the act color, and a click doesn't act on it", sel)
+			}
+		}
+	}
+}
+
+// rgb returns a hex color's channels, each from 0 to 1.
+func rgb(t *testing.T, c string) [3]float64 {
+	t.Helper()
+	c = strings.TrimPrefix(c, "#")
+	if len(c) == 3 {
+		c = string([]byte{c[0], c[0], c[1], c[1], c[2], c[2]})
+	}
+	v, err := strconv.ParseUint(c, 16, 32)
+	if len(c) != 6 || err != nil {
+		t.Fatalf("%q is no color", c)
+	}
+	return [3]float64{float64(v>>16&0xff) / 255, float64(v>>8&0xff) / 255, float64(v&0xff) / 255}
+}
+
+// hue returns a hex color's hue, in degrees.
+func hue(t *testing.T, c string) float64 {
+	t.Helper()
+	ch := rgb(t, c)
+	r, g, b := ch[0], ch[1], ch[2]
+	hi, lo := max(r, g, b), min(r, g, b)
+	var h float64
+	switch d := hi - lo; {
+	case d == 0:
+		return 0
+	case hi == r:
+		h = math.Mod((g-b)/d, 6)
+	case hi == g:
+		h = (b-r)/d + 2
+	default:
+		h = (r-g)/d + 4
+	}
+	return math.Mod(h*60+360, 360)
+}
+
+// contrast is WCAG's contrast ratio of two colors, each #rgb or #rrggbb.
+func contrast(t *testing.T, a, b string) float64 {
+	t.Helper()
+	lum := func(c string) float64 {
+		ch := func(s float64) float64 {
+			if s <= 0.03928 {
+				return s / 12.92
+			}
+			return math.Pow((s+0.055)/1.055, 2.4)
+		}
+		v := rgb(t, c)
+		return 0.2126*ch(v[0]) + 0.7152*ch(v[1]) + 0.0722*ch(v[2])
+	}
+	la, lb := lum(a), lum(b)
+	if la < lb {
+		la, lb = lb, la
+	}
+	return (la + 0.05) / (lb + 0.05)
+}
+
+// TestChromaCSS: the dark style's rules apply under the page's dark theme
+// alone, after a rule that takes every token back to the text's color and
+// background, so no light rule colors a token the dark style leaves
+// alone, as the light style's background of an error token; neither style
+// gives a file a background.
+func TestChromaCSS(t *testing.T) {
+	css := chromaCSS()
+	light, dark, ok := strings.Cut(css, "@media (prefers-color-scheme: dark) {\n")
+	if !ok {
+		t.Fatalf("the style sheet has no dark theme:\n%s", css)
+	}
+	const scope = `:root:not([data-theme="light"]) `
+	lines := strings.Split(strings.TrimSuffix(dark, "}\n"), "\n")
+	if lines[0] != scope+".chroma span { color: inherit; background: none; font-weight: inherit; font-style: inherit; }" {
+		t.Errorf("the dark theme starts %q, not by taking tokens back to the text's color and background", lines[0])
+	}
+	if i := strings.Index(light, ".chroma .err {"); i < 0 || !strings.Contains(strings.SplitN(light[i:], "\n", 2)[0], "background-color") {
+		t.Errorf("the light style no longer gives an error token a background, which the dark theme's first rule takes away:\n%s", light)
+	}
+	for _, l := range lines {
+		if l != "" && !strings.HasPrefix(l, scope) {
+			t.Errorf("a dark rule applies outside the dark theme: %q", l)
+		}
+	}
+	if strings.Contains(light, scope) {
+		t.Errorf("a light rule is scoped to the dark theme:\n%s", light)
+	}
+	for _, l := range strings.Split(css, "\n") {
+		sel, _, _ := strings.Cut(l, " {")
+		if (strings.HasSuffix(sel, ".chroma") || strings.HasSuffix(sel, ".bg")) && strings.Contains(l, "background") {
+			t.Errorf("a style gives files a background: %q", l)
+		}
+	}
+	if !strings.Contains(light, ".chroma .k {") || !strings.Contains(dark, scope+".chroma .k {") {
+		t.Errorf("a style's keyword rule is missing:\n%s", css)
+	}
+}

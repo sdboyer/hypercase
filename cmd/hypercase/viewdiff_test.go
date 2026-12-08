@@ -1,0 +1,228 @@
+package main
+
+import (
+	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/sdboyer/hypercase/internal/gittest"
+	"github.com/sdboyer/hypercase/internal/report"
+	"github.com/sdboyer/hypercase/internal/view"
+)
+
+// TestViewRanks: with -base, each cell the report ranks, in each of
+// TestRanks's cases, is a member of its hypercase whose first kind is the
+// cell's rank and whose files are the cell's, and no member takes a rank
+// the report gives no cell.
+func TestViewRanks(t *testing.T) {
+	t.Parallel()
+	ranks := view.Kinds[:slices.Index(view.Kinds, view.KindRanges)+1]
+	for _, tt := range rankCases() {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			g := gittest.New(t)
+			c := revisions(t, g, module(tt.a), module(tt.b))
+			r, err := report.Build(report.Options{Dir: g.Dir, Env: gittest.Env(), A: c[0], B: c[1]})
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := map[string]bool{}
+			for _, ch := range r.Changes {
+				var files []string
+				for _, f := range ch.Files {
+					files = append(files, f.Path+" "+f.How)
+				}
+				want[fmt.Sprint(ch.Case, " ", ch.Column, " ", ch.Rank, " ", files)] = true
+			}
+			m := model(t, g, "", "-base", c[0], "-rev", c[1])
+			got := map[string]bool{}
+			for _, h := range m.Changes.Hypercases {
+				for _, mc := range h.Members {
+					if !slices.Contains(ranks, mc.Kinds[0]) {
+						continue
+					}
+					var files []string
+					for _, f := range mc.Files {
+						files = append(files, f.Path+" "+f.How)
+					}
+					got[fmt.Sprint(mc.Case, " ", h.Test, " ", mc.Kinds[0], " ", files)] = true
+				}
+			}
+			if !maps.Equal(got, want) {
+				t.Errorf("the members the report ranks\n got %v\nwant %v", slices.Sorted(maps.Keys(got)), slices.Sorted(maps.Keys(want)))
+			}
+			if len(m.Changes.Unplaced) != 0 {
+				t.Errorf("unplaced %+v", m.Changes.Unplaced)
+			}
+		})
+	}
+}
+
+// TestViewBaseUnregistered: a base from before the project used
+// hypercase, with no registry, is a base with no inputs, whose cells each
+// appear; a head with no registry is refused, saying
+// so of the base too where the base has one.
+func TestViewBaseUnregistered(t *testing.T) {
+	t.Parallel()
+	g := gittest.New(t)
+	bare := map[string]string{"go.mod": "module example.com/m\n\ngo 1.27\n"}
+	c := revisions(t, g, bare, module(map[string]string{"x": "A case.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n"}), bare)
+	m := model(t, g, "", "-base", c[0], "-rev", c[1])
+	if want := []string{"testdata/sheet/x.txtar"}; !slices.Equal(m.Changes.NewInputs, want) {
+		t.Errorf("the inputs only the head has %v, want %v", m.Changes.NewInputs, want)
+	}
+	if mc := memberAt(m, "testdata/sheet/x.txtar", "calc", "sheet/x"); mc == nil || !slices.Equal(mc.Kinds, []string{view.KindAppeared}) {
+		t.Errorf("x × calc: %+v, want appeared", mc)
+	}
+	fails(t, g, "", 1, []string{"view", "-base", c[1], "-rev", c[2]}, "hypercase view: no registry records the corpus root . at "+c[2]+", though some do at "+c[1]+", and the view shows the corpus at "+c[2]+".\n")
+	fails(t, g, "", 1, []string{"view", "-base", c[0], "-rev", c[2]}, "hypercase view: no registry records the corpus root . at "+c[2]+".\n")
+}
+
+// memberAt returns a model's change of a variant in a hypercase, or nil.
+func memberAt(m *view.Model, archive, test, variant string) *view.MemberChange {
+	for _, h := range m.Changes.Hypercases {
+		if h.Archive != archive || h.Test != test {
+			continue
+		}
+		for i := range h.Members {
+			if h.Members[i].Case == variant {
+				return &h.Members[i]
+			}
+		}
+	}
+	return nil
+}
+
+// TestViewInputsChange: with -base, a change records how its cell's
+// inputs file changed, which is none of its files: changed beside a cell
+// that didn't run, whose change it alone can be, or with a file, or
+// where it maps a file the cell lacks; added and removed with its cell;
+// and not at all where it is the same.
+func TestViewInputsChange(t *testing.T) {
+	t.Parallel()
+	const head = "A case.\n-- in/sheet/A1 --\n1\n"
+	inputs := func(data string) string { return "-- out/calc/inputs --\n" + data }
+	passed := func(stdout string) string {
+		return "-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n" + stdout + "\n"
+	}
+	skipped := func(stdout string) string {
+		return "-- out/calc/outcome --\nskipped no formulas\n-- out/calc/stdout.txt --\n" + stdout + "\n"
+	}
+	for _, tt := range []struct {
+		name string
+		a, b string
+		// want is the member's kinds, files and inputs, or "" for none.
+		want string
+	}{
+		{
+			name: "alone, beside a cell that didn't run",
+			a:    head + inputs("stdout.txt\n  in/sheet/A1\n") + skipped("1"),
+			b:    head + inputs("stdout.txt\n  in/sheet/A1:1-1\n") + skipped("1"),
+			want: "[ranges changed] [] changed",
+		},
+		{
+			name: "with a file, beside a cell that didn't run",
+			a:    head + inputs("stdout.txt\n  in/sheet/A1\n") + skipped("1"),
+			b:    head + inputs("stdout.txt\n  in/sheet/A1:1-1\n") + skipped("2"),
+			want: "[bytes changed] [stdout.txt changed] changed",
+		},
+		{
+			name: "mapping a file the cell lacks",
+			a:    head + inputs("stdout.txt\n  in/sheet/A1\n") + passed("1"),
+			b:    head + inputs("stdout.txt\n  in/sheet/A1\nvalues.txt\n") + passed("1"),
+			want: "[ranges changed] [] changed",
+		},
+		{
+			name: "the same, with a file",
+			a:    head + inputs("stdout.txt\n") + passed("1"),
+			b:    head + inputs("stdout.txt\n") + passed("2"),
+			want: "[bytes changed] [stdout.txt changed] ",
+		},
+		{
+			name: "added with its cell",
+			a:    head,
+			b:    head + inputs("stdout.txt\n") + passed("1"),
+			want: "[appeared] [stdout.txt added] added",
+		},
+		{
+			name: "removed with its cell",
+			a:    head + inputs("stdout.txt\n") + passed("1"),
+			b:    head,
+			want: "[disappeared] [stdout.txt removed] removed",
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			g := gittest.New(t)
+			c := revisions(t, g, rangesModule(map[string]string{"x": tt.a}), rangesModule(map[string]string{"x": tt.b}))
+			m := model(t, g, "", "-base", c[0], "-rev", c[1])
+			got := ""
+			if mc := memberAt(m, "testdata/sheet/x.txtar", "calc", "sheet/x"); mc != nil {
+				var files []string
+				for _, f := range mc.Files {
+					files = append(files, f.Path+" "+f.How)
+				}
+				got = fmt.Sprint(mc.Kinds, " [", strings.Join(files, ", "), "] ", mc.Inputs)
+			}
+			if got != tt.want {
+				t.Errorf("x × calc: %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+// TestViewUnreached: with -base, the inputs and the tests with no change
+// that the change doesn't reach count apart, as unreached, from those it
+// does, unchanged. An input added to the toy's sheet corpus reaches every
+// test but import, which runs over csv alone, and no csv input is out of
+// its tests' reach. A change to csv/prices under import alone reaches
+// prices' other tests, and none of the sheet corpus's inputs.
+func TestViewUnreached(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	g.Commit("the toy")
+	inputs := map[string]int{} // the inputs of each corpus, by name
+	for _, c := range model(t, g, "step11").Corpora {
+		seen := map[string]bool{}
+		for _, r := range c.Rows {
+			seen[r.Archive] = true
+		}
+		inputs[c.Name] = len(seen)
+	}
+	tests := len(model(t, g, "step11").Matrix.Tests)
+
+	g.Write(map[string]string{"step11/testdata/sheet/fresh.txtar": "A sheet the base doesn't have.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n"})
+	ch := model(t, g, "step11", "-base", "HEAD").Changes
+	if want := (view.Unchanged{Inputs: inputs["csv"] + inputs["sheet"]}); ch.Unchanged != want {
+		t.Errorf("fresh added: unchanged %+v, want %+v", ch.Unchanged, want)
+	}
+	if want := (view.Unreached{Tests: 1}); ch.Unreached != want {
+		t.Errorf("fresh added: unreached %+v, want %+v, import", ch.Unreached, want)
+	}
+	g.Remove("step11/testdata/sheet/fresh.txtar")
+
+	const prices = "step11/testdata/csv/prices.txtar"
+	data, err := os.ReadFile(filepath.Join(g.Dir, prices))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const a1 = "via/import/sheet/A1\n  in/csv/prices.csv:1-1\n"
+	if !strings.Contains(string(data), a1) {
+		t.Fatalf("%s maps no A1 of import's to its first line", prices)
+	}
+	g.Write(map[string]string{prices: strings.Replace(string(data), a1, "via/import/sheet/A1\n  in/csv/prices.csv\n", 1)})
+	ch = model(t, g, "step11", "-base", "HEAD").Changes
+	if len(ch.Hypercases) != 1 || ch.Hypercases[0].Archive != prices || ch.Hypercases[0].Test != "import" {
+		t.Fatalf("prices' import inputs changed: hypercases %+v, want prices × import alone", ch.Hypercases)
+	}
+	if want := (view.Unchanged{Inputs: inputs["csv"] - 1, Tests: tests - 1}); ch.Unchanged != want {
+		t.Errorf("prices × import changed: unchanged %+v, want %+v", ch.Unchanged, want)
+	}
+	if want := (view.Unreached{Inputs: inputs["sheet"]}); ch.Unreached != want {
+		t.Errorf("prices × import changed: unreached %+v, want %+v, the sheet corpus's inputs", ch.Unreached, want)
+	}
+}

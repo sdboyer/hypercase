@@ -17,6 +17,7 @@ import (
 	"maps"
 	"os/exec"
 	"path"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -62,6 +63,17 @@ func Open(dir string, env []string) (*Repo, error) {
 // Prefix returns the directory the repository was opened in, as a slash
 // path relative to the top of the working tree: "." for the top.
 func (r *Repo) Prefix() string { return r.prefix }
+
+// Top returns the top of the working tree, as git rev-parse gives it, so a
+// caller that reads the working tree itself reads it from the top, as Tree
+// gives a revision.
+func (r *Repo) Top() (string, error) {
+	out, err := r.git("rev-parse", "--show-toplevel")
+	if err != nil {
+		return "", err
+	}
+	return filepath.FromSlash(strings.TrimSuffix(string(out), "\n")), nil
+}
 
 // Resolve returns the commit a revision names, such as main or HEAD~2. A
 // revision git can't resolve names no commit: git rev-parse exits 1,
