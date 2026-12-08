@@ -28,8 +28,9 @@ type Suite[In any] struct {
 	// says which archives it runs over.
 	Corpus string
 	// Probe decides whether an input is for the suite, from the value of the
-	// type it consumes alone. When it says no, it gives the reason, and the
-	// case is skipped: it runs nothing. A suite with no probe is for every
+	// type it consumes alone. When it says no, it gives the reason, one line
+	// with no space at either end and no semicolon, as an outcome's detail
+	// is, and the case is skipped: it runs nothing. A suite with no probe is for every
 	// input. A probe says no only to an input the suite can never apply to.
 	// An input the test gets wrong today is a known gap, a line in its
 	// archive's gaps section.

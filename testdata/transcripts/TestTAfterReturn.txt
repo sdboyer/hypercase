@@ -1,0 +1,11 @@
+$ edit testdata/script/straggler.txtar  # a case whose test leaves a goroutine running
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+hypercase: a failure came on the T of echo on straggler after its run returned. Wait for the goroutines the run starts before it returns.
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/straggler
+            --- PASS: TestCorpus/script/straggler/echo
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+PASS

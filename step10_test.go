@@ -1878,10 +1878,11 @@ func TestChainLiftEntries(t *testing.T) {
 	})
 }
 
-// TestFileLiftUncalled: a file lift whose Run returns files with no call
-// of its jenny pipeline recorded, as one that calls Generate rather than
-// GenerateWith(t.Calls, in) does, fails its case, which jenny's own
-// checks then can't watch. The update writes nothing for the case.
+// TestFileLiftUncalled: a file lift whose Run returns its product with no
+// call of its jenny pipeline recorded, as one that calls Generate rather
+// than GenerateWith(t.Calls, in) does, fails its case, which jenny's own
+// checks then can't watch, and so does one whose product is empty. The
+// update writes nothing for the case.
 func TestFileLiftUncalled(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "chain")
@@ -1898,12 +1899,13 @@ func TestFileLiftUncalled(t *testing.T) {
 		return m
 	}
 	before := importCase()
-	want := "import's Run returned files, and recorded no call of the jenny pipeline that makes them.\nFix import's Run: call the pipeline with GenerateWith(t.Calls, in), so the case records each call it makes. An update writes nothing for this cell."
+	want := "import's Run returned its product, and recorded no call of the jenny pipeline that makes it.\nFix import's Run: call the pipeline with GenerateWith(t.Calls, in), so the case records each call it makes. An update writes nothing for this cell."
 	s.fails(s.update("chain-uncalled"), "--- FAIL: TestCorpus/export/prices/import", want)
 	if after := importCase(); !maps.Equal(after, before) {
 		t.Errorf("the update rewrote import's case:\n%v\nwas:\n%v", after, before)
 	}
 	s.fails(s.normal("chain-uncalled"), "--- FAIL: TestCorpus/export/prices/import", want)
+	s.fails(s.normal("chain-uncalled-empty"), "--- FAIL: TestCorpus/export/prices/import", want)
 	s.done()
 }
 

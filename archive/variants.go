@@ -214,7 +214,7 @@ func (b Base) VariantSections(kind, name string, view map[string][]byte) []Secti
 // empty, with no space at either end, as an outcome's detail is, and is
 // held as written, so no line shaped like a section marker.
 func CheckDeclined(reason string) error {
-	if CheckDetail(reason) != nil {
+	if !oneLine(reason) {
 		return fmt.Errorf("%q can't be held in a declined section: a reason is one line, not empty, with no space at either end", reason)
 	}
 	if err := Holds([]byte(reason + "\n")); err != nil {

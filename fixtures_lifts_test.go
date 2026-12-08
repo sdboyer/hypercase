@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -84,8 +85,10 @@ var writtenFrom = decl.InputsFunc(func(in fs.FS, p string) ([]decl.Range, error)
 // steerLift runs a lift's instructions, under <lift>/ in its input view:
 // stderr and archive write to stderr, stdout to stdout, write-error is
 // given to t.WriteError, write/<path> is written as <path>,
-// fatal is given to t.Fatal, panic panics, errorf fails the case with its
-// text, and error is the error the lift returns.
+// fatal is given to t.Fatal, and recover-fatal too, under a recover, as
+// code that recovers around a callback has; goexit calls runtime.Goexit,
+// as the testing.TB T embeds does on FailNow; panic panics, errorf fails
+// the case with its text, and error is the error the lift returns.
 func steerLift(t *hypercase.T, name string, in fs.FS) error {
 	logRun("%s ran on %s", name, t.Archive())
 	if data, err := fs.ReadFile(in, name+"/errorf"); err == nil {
@@ -106,6 +109,15 @@ func steerLift(t *hypercase.T, name string, in fs.FS) error {
 	}
 	if data, err := fs.ReadFile(in, name+"/fatal"); err == nil {
 		t.Fatal(strings.TrimSuffix(string(data), "\n"))
+	}
+	if data, err := fs.ReadFile(in, name+"/recover-fatal"); err == nil {
+		func() {
+			defer func() { _ = recover() }()
+			t.Fatal(strings.TrimSuffix(string(data), "\n"))
+		}()
+	}
+	if _, err := fs.ReadFile(in, name+"/goexit"); err == nil {
+		runtime.Goexit()
 	}
 	if data, err := fs.ReadFile(in, name+"/panic"); err == nil {
 		panic(strings.TrimSuffix(string(data), "\n"))
@@ -403,6 +415,16 @@ var liftRegistrations = map[string]func(){
 	},
 	"lift-no-run": func() {
 		hypercase.Register(project, scriptType, own(hypercase.Lift[Script, *Parsed]{Name: "parse", Description: "Parses nothing."}))
+	},
+	"lift-stdout": func() {
+		l := parse
+		l.Outputs = append(slices.Clone(l.Outputs), decl.Output{Pattern: "stdout.txt", Description: "What it prints.", Inputs: decl.AllInputs})
+		hypercase.Register(project, scriptType, own(l))
+	},
+	"lift-txt": func() {
+		l := parse
+		l.Outputs = append(slices.Clone(l.Outputs), decl.Output{Pattern: "*.txt", Description: "Its renderings.", Inputs: decl.AllInputs})
+		hypercase.Register(project, scriptType, own(l))
 	},
 	"lift-bad-name": func() {
 		l := parse

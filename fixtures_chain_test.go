@@ -433,6 +433,13 @@ var chainRegistrations = map[string]func(){
 		l.Run = func(t *hypercase.T, in Export) (jenny.Files, error) { return importJenny.Generate(in) }
 		chain(project, exportType, own(l, parse, resolve, evaluate, list, louder))
 	},
+	// chain-uncalled-empty's import returns an empty product, and records
+	// no call of its pipeline.
+	"chain-uncalled-empty": func() {
+		l := importLift
+		l.Run = func(t *hypercase.T, in Export) (jenny.Files, error) { return nil, nil }
+		chain(project, exportType, own(l, parse, resolve, evaluate, list, louder))
+	},
 	"chain-unjudged": func() {
 		l := importLift
 		l.Run = func(t *hypercase.T, in Export) (jenny.Files, error) { return importJenny.GenerateWith(t.Calls, in) }
