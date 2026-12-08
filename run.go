@@ -744,7 +744,7 @@ const (
 	stderrFile  = "stderr.txt"
 	outcomeFile = archive.OutcomeFile
 	inputsFile  = "inputs"
-	failureFile = "failure"
+	failureFile = archive.FailureFile
 )
 
 var frameworkFiles = []string{errorFile, stdoutFile, stderrFile, outcomeFile, inputsFile, failureFile}
