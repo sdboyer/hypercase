@@ -628,8 +628,10 @@ func TestFiles(t *testing.T) {
 // contrast: the act color, which draws whatever a click acts on, 4.5:1 on
 // each background a cell or the panel has, and its text 4.5:1 on it; a
 // chip's text 4.5:1 on its own background, each state's and standing's
-// too; the frozen dot 3:1 on the matrix; and a selected or flashed cell's
-// outline 3:1, the selection's 60° of hue at least from the act color.
+// too; the frozen dot 3:1 on the matrix; a selected or flashed cell's
+// outline 3:1, the selection's 60° of hue at least from the act color; and
+// each of a case's two panes' colors, the left's the selection's, 3:1 on
+// the panel, with the text a chip draws on the act color 4.5:1 on each.
 // The rules draw them with those colors, chips in capitals; no rule draws
 // in the act color what a click doesn't act on; and a dimmed cell fades
 // its body alone, so no opacity fades its outline.
@@ -656,6 +658,7 @@ func TestStyleContrast(t *testing.T) {
 			{"fw-fg", "fw-bg", 4.5}, {"frozen-fg", "frozen-bg", 4.5}, {"panicked-fg", "panicked", 4.5},
 			{"passed-fg", "passed", 4.5}, {"failed-fg", "failed", 4.5}, {"stopped-fg", "stopped", 4.5},
 			{"skipped-fg", "skipped", 4.5},
+			{"hl", "panel", 3}, {"side-r", "panel", 3}, {"on-act", "hl", 4.5}, {"on-act", "side-r", 4.5},
 			{"frozen", "bg", 3}, {"frozen", "sub", 3},
 			{"hl", "bg", 3}, {"hl", "sub", 3}, {"hl", "st-stopped", 3}, {"hl", "st-declined", 3},
 			{"flash", "bg", 3}, {"flash", "sub", 3}, {"flash", "st-stopped", 3},

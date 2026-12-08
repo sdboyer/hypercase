@@ -340,7 +340,7 @@
         `<span class="stat">${count(C.hypercases.length, 'hypercase')} ${fw('changed')}${C.hypercases.length ? ` · ${byMark} · ${byKind}` : ''}</span>` +
         (folded.length ? `<span class="stat">${folded.join(' · ')}</span>` : '') +
         (C.findings.length ? `<button class="link" ${data('pop', ['findings'])}>${C.findings.length === 1 ? 'a check’s' : C.findings.length + ' checks’'} findings changed</button>` : '') +
-        (C.unplaced.length ? `<button class="link" ${data('pop', ['unplaced'])}>${plural(C.unplaced.length, 'cell change')} in no hypercase</button>` : '') +
+        (C.unplaced.length ? `<button class="link" ${data('pop', ['unplaced'])}>${plural(C.unplaced.length, 'changed case')} in no hypercase</button>` : '') +
         (C.problems.length ? `<button class="link" ${data('pop', ['problems', 'base'])}>${plural(C.problems.length, 'problem')} before</button>` : '') +
         (M.problems.length ? `<button class="link" ${data('pop', ['problems'])}>${plural(M.problems.length, 'problem')} after</button>` : '');
       return;
@@ -383,9 +383,9 @@
       html += `<label>${fw('variant')} <select data-f="align"><option value="">pick one</option>` + alignOptions().map(o =>
         `<option value="${esc(o.k)}"${o.k === S.align ? ' selected' : ''}>${esc(o.v.kind === 'base' ? 'base' : `${KIND[o.v.kind]} ${o.v.name}`)} (${o.made}${o.declined || o.missing || o.unrecorded ? `, ${noVariantN(o.declined, o.missing, o.unrecorded)}` : ''}${o.gone ? `, ${o.gone} only before` : ''})</option>`).join('') + '</select></label>';
     } else {
-      html += `<span class="ctl">${fw('a click on a cell')} ${seg('click', S.click, [
+      html += `<span class="ctl">${fw('a click on a hypercase')} ${seg('click', S.click, [
         ['expand', 'expand', 'Expands the hypercase’s axes that have more than one member, for it alone.'],
-        ['drill', 'cases', 'As a pivot table does: headers expand, and a click on a cell lists its cases.'],
+        ['drill', 'cases', 'As a pivot table does: headers expand, and a click on a hypercase lists its cases.'],
       ])}</span>`;
       // A level control is there for each axis that opens somewhere.
       const level = (axis, label) => levelAxes.has(axis[0]) ? `<span class="level">${fw(label)} <button data-level="${axis}" data-v="1">expand all</button><button data-level="${axis}" data-v="0">collapse all</button></span>` : '';
@@ -881,7 +881,7 @@
     const reason = x => x ? (html ? prose(esc(x)) : x) : w(html ? 'no reason' : 'no reason given');
     const ranNothing = s => s === 'na' || s === 'stopped';
     const kind = s => ranNothing(s) ? 'gaps line' : 'known gap';
-    const fails = s => ranNothing(s) ? (html ? ' ' + fw('run fails it', 'bad', 'the run fails it, as the cell ran nothing') : ', which the run fails, as the cell ran nothing') : '';
+    const fails = s => ranNothing(s) ? (html ? ' ' + fw('run fails it', 'bad', 'the run fails it, as the case ran nothing') : ', which the run fails, as the case ran nothing') : '';
     const out = [];
     if (m.from !== m.to) out.push(`${w(standText(m.from))} → ${w(standText(m.to))}`);
     if (m.fromOutcome !== m.toOutcome && m.fromOutcome && m.toOutcome) out.push(`${n(m.fromOutcome)} → ${n(m.toOutcome)}`);
@@ -1222,7 +1222,7 @@
   }
   // unplacedPop lists the report's changes of cells in no hypercase.
   function unplacedPop() {
-    return `<h3>${fw('cell changes in no hypercase', '', 'cells the report ranks that are in no hypercase of the matrix')}</h3><ul>` +
+    return `<h3>${fw('changed cases in no hypercase', '', 'cases the report ranks that are in no hypercase of the matrix')}</h3><ul>` +
       C.unplaced.map(c => `<li>${glyph(c.rank)} ${nm(c.case)} × ${nm(c.column)} ${fw(c.rank)}${c.files.length ? ' ' + c.files.map(f => nm(f.path)).join(', ') : ''}</li>`).join('') + '</ul>';
   }
   // problemsPop lists what the loader found that it can't show as it is,

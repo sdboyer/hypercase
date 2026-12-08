@@ -5,6 +5,7 @@
   --muted: #6b6b66;
   --line: #deddd8;
   --hl: #b0289f;
+  --side-r: #3d3d39;
   --passed: #e3f3e3;
   --passed-fg: #1d5c25;
   --failed: #fbe7d3;
@@ -46,6 +47,7 @@
     --muted: #a09f98;
     --line: #3a3a36;
     --hl: #e27ad9;
+    --side-r: #cfcec7;
     --passed: #1d3320;
     --passed-fg: #9ad7a2;
     --failed: #3d2a17;
@@ -252,20 +254,20 @@ pre.diff .d-skip, pre.diff .d-unaligned { color: var(--muted); }
 /* The rail: each stage a node, in order, the handles on tracks of their own below them. */
 #case .rail { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 0 18px; padding: 10px 16px 4px; border-bottom: 1px solid var(--line); }
 #case .rail .node { position: relative; text-align: left; background: var(--bg); border: 1px solid var(--line); border-radius: 5px; padding: 4px 6px; cursor: pointer; min-width: 0; overflow: hidden; white-space: normal; line-height: 18px; }
-#case .rail .node:hover { border-color: var(--act); }
+#case .rail button.node:hover { border-color: var(--act); }
 #case .rail .node:not(:last-of-type)::after { content: "→"; position: absolute; right: -15px; top: 50%; transform: translateY(-50%); color: var(--muted); }
 #case .rail .node { overflow: visible; }
 #case .rail .node.opaque { border-style: dashed; background: none; }
 #case .rail .node.at-l { box-shadow: inset 3px 0 0 var(--hl); }
-#case .rail .node.at-r { box-shadow: inset -3px 0 0 var(--act); }
-#case .rail .node.at-l.at-r { box-shadow: inset 3px 0 0 var(--hl), inset -3px 0 0 var(--act); }
+#case .rail .node.at-r { box-shadow: inset -3px 0 0 var(--side-r); }
+#case .rail .node.at-l.at-r { box-shadow: inset 3px 0 0 var(--hl), inset -3px 0 0 var(--side-r); }
 #case .nfiles { color: var(--muted); font-size: 11px; white-space: nowrap; }
 #case .track { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 0 18px; margin-top: 3px; }
 #case .slot { height: 18px; border-radius: 3px; cursor: pointer; display: flex; justify-content: center; }
 #case .slot:hover { background: var(--fw-bg); }
 #case .handle { display: inline-block; min-width: 34px; text-align: center; font: 700 10px/18px system-ui, sans-serif; border-radius: 3px; cursor: grab; touch-action: none; user-select: none; color: var(--on-act); }
 #case .handle.h-l { background: var(--hl); }
-#case .handle.h-r { background: var(--act); }
+#case .handle.h-r { background: var(--side-r); }
 #case .handle.dragging { cursor: grabbing; opacity: .85; }
 #case .handle:focus-visible { outline: 2px solid var(--fg); outline-offset: 1px; }
 #case .cbar { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: center; padding: 6px 16px; border-bottom: 1px solid var(--line); }
@@ -278,7 +280,7 @@ pre.diff .d-skip, pre.diff .d-unaligned { color: var(--muted); }
 #case .phead { position: sticky; top: -6px; background: var(--panel); padding: 4px 0 6px; z-index: 1; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
 .fw.pside { color: var(--on-act); }
 [data-pane="l"] .fw.pside { background: var(--hl); }
-[data-pane="r"] .fw.pside { background: var(--act); }
+[data-pane="r"] .fw.pside { background: var(--side-r); }
 #case details.sf { margin: 6px 0 10px; border-radius: 4px; }
 #case details.sf > summary { cursor: pointer; margin: 2px 0 4px; }
 #case details.sf.gone > summary { color: var(--muted); }
