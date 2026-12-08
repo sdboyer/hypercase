@@ -5,8 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
+	"path"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -217,8 +220,15 @@ var (
 // withJudge reads. A test binary runs one case at a time.
 var steeredErr error
 
+// runSteered runs the instructions of a case's tree, by the file under it
+// each is in: out/<path> writes <path>, error writes the error, errorf
+// fails the case with its text, and fail-on fails it where a file that
+// out/ writes contains its text, as a perturbation's variant may where the
+// base doesn't; fail-on/<test> does so only in that test's case.
 func runSteered(t *hypercase.T, tree string, in fs.FS) {
 	steeredErr = nil
+	var failOn string
+	wrote := map[string][]byte{}
 	paths, err := archive.Paths(in)
 	if err != nil {
 		t.Fatal(err)
@@ -237,6 +247,11 @@ func runSteered(t *hypercase.T, tree string, in fs.FS) {
 		switch kind {
 		case "out":
 			t.WriteFile(sub, data)
+			wrote[sub] = data
+		case "fail-on":
+			if sub == "" || sub == path.Base(t.Name()) {
+				failOn = text
+			}
 		case "nonl":
 			t.WriteFile(sub, bytes.TrimSuffix(data, []byte("\n")))
 		case "crlf":
@@ -274,6 +289,11 @@ func runSteered(t *hypercase.T, tree string, in fs.FS) {
 		case "probe", "probe-panic", "ranges":
 		default:
 			t.Fatalf("%s: no instruction %s", tree, p)
+		}
+	}
+	for _, p := range slices.Sorted(maps.Keys(wrote)) {
+		if failOn != "" && bytes.Contains(wrote[p], []byte(failOn)) {
+			t.Errorf("%s contains %s", p, failOn)
 		}
 	}
 }

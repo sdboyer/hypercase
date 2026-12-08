@@ -35,10 +35,6 @@ $ go test  # perturbations
           values.txt
             in/do/out/values.txt
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
-        out/echo/outcome differs (-golden +got):
-        - accepted
-        + rejected
-        If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
     script/twice/perturbation/looped: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
         perturbation/looped/in/do/error and perturbation/looped/in/resolve/error are written, and looped declines the base: the base's do/ tree already errs
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to remove them.
@@ -60,10 +56,6 @@ $ go test  # perturbations
         + error.txt
           values.txt
             perturbation/upper/in/do/out/values.txt
-        If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
-        perturbation/upper/out/echo/outcome differs (-golden +got):
-        - accepted
-        + rejected
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script

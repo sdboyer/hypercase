@@ -140,7 +140,8 @@ the base is too big
 values.txt
   in/do/out/values.txt
 -- out/echo/outcome --
-accepted
+passed
+reads circular dangling
 -- out/echo/values.txt --
 x
 $ cat testdata/script/same.txtar
@@ -152,7 +153,8 @@ x
 values.txt
   in/do/out/values.txt
 -- out/echo/outcome --
-accepted
+passed
+reads circular dangling
 -- out/echo/values.txt --
 x
 $ cat testdata/script/probe-no.txtar
@@ -165,7 +167,8 @@ the base is too small
 values.txt
   in/do/out/values.txt
 -- out/echo/outcome --
-accepted
+passed
+reads circular dangling
 -- out/echo/values.txt --
 x
 -- perturbation/poke/declined --

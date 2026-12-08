@@ -11,7 +11,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # variants
             --- PASS: TestCorpus/script/twice/variant/more
                 --- PASS: TestCorpus/script/twice/variant/more/echo
 PASS
-$ edit testdata/script/twice.txtar  # mark more's cell, and change what it prints
+$ edit testdata/script/twice.txtar  # mark more's cell, and change what it prints, which its test fails
 $ go test  # variants
     script/twice/variant/more: The do/ tree gains a second output.
         echo: Does what the case's do/ tree says.
@@ -20,6 +20,11 @@ $ go test  # variants
         variant/more/out/echo/b.txt differs (-committed +got):
         - b1 three
         + b1 3
+        variant/more/out/echo/failure is new
+        variant/more/out/echo/outcome differs (-committed +got):
+        - passed
+        + failed
+          reads circular dangling
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the cell's files.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -42,6 +47,11 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # variants
         variant/more/out/echo/b.txt differs (-committed +got):
         - b1 three
         + b1 3
+        variant/more/out/echo/failure is new
+        variant/more/out/echo/outcome differs (-committed +got):
+        - passed
+        + failed
+          reads circular dangling
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the cell's files.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script

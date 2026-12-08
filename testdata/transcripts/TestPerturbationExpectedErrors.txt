@@ -5,15 +5,16 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-props
     script/garbled/perturbation/upper: upper declines the base: the base states malformed, which upper neither gives nor keeps
     script/twice/perturbation/looped: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
         echo: Does what the case's do/ tree says.
-        echo returned an error, but the variant states no property echo rejects:
-          A1 -> A1: cycle
-        The variant states what looped gives, and each property it keeps that the base states.
-        Fix the code or looped's jenny, or give the variant the property, in looped's Gives or Keeps, and list it in echo's Rejects.
+        echo failed:
+          an error, and the input states none of circular, dangling: A1 -> A1: cycle
+        The variant states what looped gives, and each property it keeps that the base states. Here, that is nothing.
+        Fix the code or the test, or looped's jenny, Gives or Keeps. An update writes nothing for this cell.
     script/twice/perturbation/upper: Uppercases every file under do/out/.
         echo: Does what the case's do/ tree says.
-        echo returned no error, but the variant states circular, which echo rejects.
-        The variant states what upper gives, and each property it keeps that the base states.
-        Fix the code or upper's jenny, or correct upper's Gives or Keeps, or echo's Rejects.
+        echo failed:
+          no error, and the input states one of circular, dangling
+        The variant states what upper gives, and each property it keeps that the base states. Here, that is circular.
+        Fix the code or the test, or upper's jenny, Gives or Keeps. An update writes nothing for this cell.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- PASS: TestCorpus/script/errs
