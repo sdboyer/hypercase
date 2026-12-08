@@ -365,7 +365,7 @@ func matrix(step string, tests []string) ([]byte, error) {
 				prefix, label = v.Prefix(), name+"/"+v.Case()
 			}
 			row := []string{label}
-			if _, ok := a.Section(prefix + archive.Declined); ok {
+			if _, ok := a.Section(prefix + archive.Declined); ok && v.Kind == archive.Perturbation {
 				for range tests {
 					row = append(row, archive.Declined)
 				}
@@ -488,13 +488,35 @@ func TestUnified(t *testing.T) {
 // TestRegenerate: a near miss of a marker, a block that opens with more
 // than three backticks, contents that don't end with a newline or have a
 // line CommonMark reads as a closing fence, and a matrix of a test with no
-// case are each a problem, and leave the block as it was. A case with
-// files runs in a temp directory that holds them.
+// case are each a problem, and leave the block as it was. A block ends at
+// the first line CommonMark reads as its closing fence, and contents with
+// lines that only look like one are shown. A case with files runs in a
+// temp directory that holds them.
 func TestRegenerate(t *testing.T) {
 	tests := []struct {
-		name, doc, problem string
-		files              map[string]string
+		name, doc string
+		want      string // the doc regenerated, when not the doc as it was
+		problem   string // the start of the one problem, or "" for none
+		files     map[string]string
 	}{
+		{
+			name:  "closed by an indented, longer fence",
+			doc:   "<!-- tutorial: file f.txt -->\n```\nold\n  ````\t\n",
+			want:  "<!-- tutorial: file f.txt -->\n```\nnew\n  ````\t\n",
+			files: map[string]string{"f.txt": "new\n"},
+		},
+		{
+			name:  "lines that are no closing fence",
+			doc:   "<!-- tutorial: file f.txt -->\n```\nold\n```\n",
+			want:  "<!-- tutorial: file f.txt -->\n```\n    ```\n```go\n`` \n```\n",
+			files: map[string]string{"f.txt": "    ```\n```go\n`` \n"},
+		},
+		{
+			name:    "a closing fence then a tab",
+			doc:     "<!-- tutorial: file fence.txt -->\n```\nx\n```\n",
+			problem: "TUTORIAL.md:1: what the marker names has a line that is a closing fence",
+			files:   map[string]string{"fence.txt": "a\n```\t\nb\n"},
+		},
 		{
 			name:    "a marker in upper case",
 			doc:     "<!-- Tutorial: file step01/evaluate_test.go -->\n```\nx\n```\n",
@@ -545,18 +567,26 @@ func TestRegenerate(t *testing.T) {
 				}
 			}
 			out, _, problems := regenerate([]byte(tt.doc))
-			if len(problems) != 1 || !strings.HasPrefix(problems[0], tt.problem) {
+			switch {
+			case tt.problem == "" && len(problems) != 0:
+				t.Errorf("got problems %q, want none", problems)
+			case tt.problem != "" && (len(problems) != 1 || !strings.HasPrefix(problems[0], tt.problem)):
 				t.Errorf("got problems %q, want one starting %q", problems, tt.problem)
 			}
-			if string(out) != tt.doc {
-				t.Errorf("got\n%s\nwant the doc as it was", out)
+			want := tt.want
+			if want == "" {
+				want = tt.doc
+			}
+			if string(out) != want {
+				t.Errorf("got\n%s\nwant\n%s", out, want)
 			}
 		})
 	}
 }
 
 // TestMatrix: a perturbation's variant that the perturbation declines has
-// an entry for each test, as every other row does.
+// an entry for each test, as every other row does, and a declined section
+// elsewhere declines nothing.
 func TestMatrix(t *testing.T) {
 	t.Chdir(t.TempDir())
 	if err := os.MkdirAll(filepath.Join("step07", "testdata", "sheet"), 0o755); err != nil {
@@ -565,7 +595,9 @@ func TestMatrix(t *testing.T) {
 	a := "-- in/sheet/A1 --\n=A1\n" +
 		"-- out/parse/outcome --\npassed\n" +
 		"-- out/evaluate/outcome --\nfailed\n" +
-		"-- perturbation/looped/declined --\nA1 already refers to itself.\n"
+		"-- perturbation/looped/declined --\nA1 already refers to itself.\n" +
+		"-- variant/stray/declined --\nnot a perturbation's\n" +
+		"-- variant/stray/out/parse/outcome --\npassed\n"
 	if err := os.WriteFile(filepath.Join("step07", "testdata", "sheet", "self.txtar"), []byte(a), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -575,6 +607,7 @@ func TestMatrix(t *testing.T) {
 	}
 	want := "input                           parse     evaluate\n" +
 		"sheet/self                      passed    failed\n" +
+		"sheet/self/variant/stray        passed    -\n" +
 		"sheet/self/perturbation/looped  declined  declined\n"
 	if string(got) != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
