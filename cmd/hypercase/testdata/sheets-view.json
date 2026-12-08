@@ -1177,7 +1177,6 @@
               "name": "import",
               "column": "import",
               "files": [],
-              "opaque": true,
               "layout": "",
               "same": []
             },
@@ -1610,7 +1609,6 @@
                 }
               ],
               "error": "out/import/error.txt",
-              "opaque": true,
               "layout": "error.txt",
               "same": []
             },
@@ -1943,7 +1941,6 @@
                 }
               ],
               "error": "out/import/error.txt",
-              "opaque": true,
               "layout": "error.txt",
               "same": []
             },
@@ -2454,7 +2451,6 @@
               "name": "import",
               "column": "import",
               "files": [],
-              "opaque": true,
               "layout": "",
               "same": []
             },
@@ -2907,7 +2903,6 @@
                 }
               ],
               "error": "out/import/error.txt",
-              "opaque": true,
               "layout": "error.txt",
               "same": []
             },
@@ -3313,7 +3308,6 @@
               "name": "import",
               "column": "import",
               "files": [],
-              "opaque": true,
               "layout": "",
               "same": []
             },

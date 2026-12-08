@@ -53,11 +53,12 @@ type Stage struct {
 	// Error is the section of the column's error.txt, where its case
 	// wrote one, or "".
 	Error string `json:"error,omitempty"`
-	// Opaque records a lift's stage whose case wrote no file of its own:
-	// none but its error.txt, its stderr.txt or its failure. A value
+	// Opaque records a value lift's stage whose case wrote no file of its
+	// own: none but its error.txt, its stderr.txt or its failure. A value
 	// lift's product is a Go value no archive commits, so its stage shows
 	// what its case wrote with WriteFile, or, where it wrote nothing, the
-	// lift alone.
+	// lift alone. A file lift's product is its own stage's, so the stage
+	// of its own files is never opaque.
 	Opaque bool `json:"opaque,omitempty"`
 	// Layout is what a stage's files are laid out as: "input" for an
 	// input view, the archive's or a variant's, which share the corpus's
@@ -331,7 +332,7 @@ func (b *stager) own(column string) string {
 	return b.add("out/"+column, func() Stage {
 		s := Stage{Kind: StageTest, Name: column, Column: column}
 		if b.cols[column].Kind == Lift {
-			s.Kind, s.Opaque = StageLift, true
+			s.Kind, s.Opaque = StageLift, !b.cols[column].File
 		}
 		cell, _ := cellAt(*b.row, column)
 		for _, p := range cell.Files {
