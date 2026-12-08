@@ -203,11 +203,18 @@ func TestFrozenCellChanges(t *testing.T) {
 	s.fails(s.update("judged", "-test.run=TestCorpus/script/negative/"), "gaps, line 1, marks the cell, and its test passes.\nIf the gap is closed, remove the line.")
 	s.same("testdata/script/negative.txtar", stopped)
 
-	// The gap closed: with the line removed, the next update writes the cell.
+	// The gap closed: with the line removed, a normal run says the update
+	// removes the failure file, which is the verdict's, and leaves the
+	// error.txt the code no longer writes to a person. The update writes
+	// the case.
 	noGap := strings.Replace(string(stopped), "-- gaps --\necho A negative number is valid, and evaluates to itself. Waits on sheets#3.\n", "", 1)
 	s.write("testdata/script/negative.txtar", []byte(noGap), "remove the gaps line")
-	s.fails(s.update("judged", "-test.run=TestCorpus/script/negative/"), "out/echo/error.txt records an error, but the run has none.", "out/echo/failure records a failure, but the test passes.")
-	s.note("the orphaned error.txt and failure are a person's to remove")
+	s.fails(s.normal("judged", "-test.run=TestCorpus/script/negative/"), "out/echo/error.txt records an error, but the run has none.", "out/echo/failure records a failure, and the test reported none.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./..., which removes it, and read the diff before committing.")
+	r := s.update("judged", "-test.run=TestCorpus/script/negative/")
+	s.fails(r, "out/echo/error.txt records an error, but the run has none.")
+	s.lacks(r, "out/echo/failure")
+	s.hasSections("testdata/script/negative.txtar", map[string]string{"out/echo/outcome": "passed\nreads circular dangling\n"}, "out/echo/failure")
+	s.note("the orphaned error.txt is a person's to remove")
 
 	// The wrong behavior changed shape: with the files deleted and the line
 	// kept, the next update writes them, and the cell is frozen again.
