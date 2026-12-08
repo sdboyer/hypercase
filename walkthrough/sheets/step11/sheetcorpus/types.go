@@ -69,6 +69,7 @@ var Parse = hypercase.Lift[Sheet, *sheet.Parsed]{
 	Description: "Parses every cell.",
 	Outputs: []decl.Output{
 		{Pattern: "error.txt", Description: "The cell that is neither a number nor a formula.", Inputs: decl.FromPositions},
+		{Pattern: "parsed.txt", Description: "Every cell as parsed, one per line, in cell order: a number, or a formula in canonical form.", Inputs: Cells},
 	},
 	Run: func(t *hypercase.T, in Sheet) (*sheet.Parsed, error) {
 		p, err := sheet.Parse(in)
@@ -77,6 +78,9 @@ var Parse = hypercase.Lift[Sheet, *sheet.Parsed]{
 			t.Errorf("can't parse the sheet: %v", err)
 		case err == nil && t.Has(Malformed):
 			t.Error("parsed a malformed sheet")
+		}
+		if err == nil {
+			t.WriteFile("parsed.txt", sheet.FormatAll(p))
 		}
 		return p, err
 	},
@@ -87,6 +91,7 @@ var Resolve = hypercase.Lift[*sheet.Parsed, *sheet.Graph]{
 	Description: "Orders the cells so that each comes after the cells it refers to.",
 	Outputs: []decl.Output{
 		{Pattern: "error.txt", Description: "The cycle, or the reference to a missing cell.", Inputs: decl.FromPositions},
+		{Pattern: "order.txt", Description: "The cells in the order evaluate computes them, one per line.", Inputs: Cells},
 	},
 	Run: func(t *hypercase.T, p *sheet.Parsed) (*sheet.Graph, error) {
 		g, err := sheet.Resolve(p)
@@ -95,6 +100,13 @@ var Resolve = hypercase.Lift[*sheet.Parsed, *sheet.Graph]{
 			t.Errorf("can't resolve the sheet: %v", err)
 		case err == nil && t.Has(Circular, Dangling):
 			t.Error("resolved a circular or dangling sheet")
+		}
+		if err == nil {
+			var b []byte
+			for _, name := range g.Order() {
+				b = append(append(b, name...), '\n')
+			}
+			t.WriteFile("order.txt", b)
 		}
 		return g, err
 	},

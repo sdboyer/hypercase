@@ -55,6 +55,10 @@ ranges changed
     formulas.txt ranges changed
       - in/sheet/A1
       + variant/cycle/in/sheet/A1
+  sheet/twice/variant/cycle parse: passed; reads malformed
+    parsed.txt ranges changed
+      - in/sheet/A1
+      + variant/cycle/in/sheet/A1
   sheet/twice/variant/cycle resolve: passed; codes S201; reads circular dangling
     error.txt ranges changed
       - in/sheet/A1:1-1
