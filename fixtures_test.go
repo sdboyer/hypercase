@@ -234,9 +234,11 @@ var steeredErr error
 // base doesn't; fail-on/<test> does so only in that test's case.
 // concurrent fails with its text, reads circular and writes to stderr
 // from goroutines of the run's own, 1024 times in all; has asks Has of a
-// property named by its text, which no package registers; and late fails
+// property named by its text, which no package registers; late fails
 // with its text from a goroutine the run doesn't wait for, once the run
-// has returned, and prints what that panics with.
+// has returned, and prints what that panics with; cleanup fails with its
+// text from a cleanup; and subtest-go calls T.Run from a goroutine of the
+// run's.
 func runSteered(t *hypercase.T, tree string, in fs.FS) {
 	steeredErr = nil
 	var failOn string
@@ -305,6 +307,15 @@ func runSteered(t *hypercase.T, tree string, in fs.FS) {
 			t.WriteError(errors.New(text))
 		case "has-none":
 			t.Has()
+		case "cleanup":
+			t.Cleanup(func() { t.Errorf("%s", text) })
+		case "subtest-go":
+			done := make(chan struct{})
+			go func() {
+				defer close(done)
+				t.Run(text, func(*hypercase.T) {})
+			}()
+			<-done
 		case "has":
 			t.Has(decl.Property{Name: text, Description: "A property no package registers."})
 		case "concurrent":
@@ -329,7 +340,7 @@ func runSteered(t *hypercase.T, tree string, in fs.FS) {
 				<-start
 				t.Errorf("%s", text)
 			}()
-			t.Cleanup(func() {
+			t.TB.Cleanup(func() {
 				close(start)
 				fmt.Fprintln(os.Stderr, <-panicked)
 			})

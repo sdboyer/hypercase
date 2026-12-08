@@ -6,6 +6,7 @@ $ edit testdata/script/error-twice.txtar  # a case whose test misuses T, or fail
 $ edit testdata/script/has-none.txtar  # a case whose test misuses T, or fails with no message
 $ edit testdata/script/fail.txtar  # a case whose test misuses T, or fails with no message
 $ edit testdata/script/fail-and-misuse.txtar  # a case whose test misuses T, or fails with no message
+$ edit testdata/script/fail-only-and-misuse.txtar  # a case whose test misuses T, or fails with no message
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/error-twice: A test that misuses T: error-twice.
@@ -18,6 +19,12 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
         Fix the test: give Has the properties it reads. An update writes nothing for this cell.
         echo failed too:
           wrong value
+        Fix the code or the test. An update writes nothing for this cell.
+    script/fail-only-and-misuse: A test that fails, and misuses T.
+        echo: Does what the case's do/ tree says.
+        The test called Has with no property.
+        Fix the test: give Has the properties it reads. An update writes nothing for this cell.
+        echo failed too, with no message.
         Fix the code or the test. An update writes nothing for this cell.
     script/fail: A test that fails with no message.
         echo: Does what the case's do/ tree says.
@@ -49,6 +56,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
             --- FAIL: TestCorpus/script/error-twice/echo
         --- FAIL: TestCorpus/script/fail-and-misuse
             --- FAIL: TestCorpus/script/fail-and-misuse/echo
+        --- FAIL: TestCorpus/script/fail-only-and-misuse
+            --- FAIL: TestCorpus/script/fail-only-and-misuse/echo
         --- FAIL: TestCorpus/script/fail
             --- FAIL: TestCorpus/script/fail/echo
         --- FAIL: TestCorpus/script/has-none
@@ -77,6 +86,12 @@ $ go test  # echo
         echo failed too:
           wrong value
         Fix the code or the test. An update writes nothing for this cell.
+    script/fail-only-and-misuse: A test that fails, and misuses T.
+        echo: Does what the case's do/ tree says.
+        The test called Has with no property.
+        Fix the test: give Has the properties it reads. An update writes nothing for this cell.
+        echo failed too, with no message.
+        Fix the code or the test. An update writes nothing for this cell.
     script/fail: A test that fails with no message.
         echo: Does what the case's do/ tree says.
         echo failed, with no message.
@@ -107,6 +122,8 @@ $ go test  # echo
             --- FAIL: TestCorpus/script/error-twice/echo
         --- FAIL: TestCorpus/script/fail-and-misuse
             --- FAIL: TestCorpus/script/fail-and-misuse/echo
+        --- FAIL: TestCorpus/script/fail-only-and-misuse
+            --- FAIL: TestCorpus/script/fail-only-and-misuse/echo
         --- FAIL: TestCorpus/script/fail
             --- FAIL: TestCorpus/script/fail/echo
         --- FAIL: TestCorpus/script/has-none

@@ -394,8 +394,9 @@ Its `.gitignore` names the corpus root's lock, which an update takes
 - `t.FailNow`, and so `t.Fatal`, ends the run as `testing.T`'s does: no
   `recover` in the code under test stops it. As with `testing.T`, the run
   may call `T` from goroutines it starts, and `FailNow` only from its own.
-  Those goroutines finish before the run returns: a call to `T` that comes
-  after panics.
+  Those goroutines finish before the run returns, and its `t.Cleanup`
+  functions run then, before the case's verdict, so a cleanup may fail the
+  case. A call to `T` that comes after panics.
 - What the run writes to `t.Stdout()` and `t.Stderr()` is compared as the
   `stdout.txt` and `stderr.txt` goldens. Each of those files exists when the
   run wrote to its stream. The process's `os.Stdout` is never replaced.
@@ -2895,7 +2896,9 @@ lists `codes`.
   byte, each once, each after a space, where it read any. A stopped or a
   skipped case ran nothing, and has none.
 - A code has no space, semicolon, carriage return or newline. A reason or a
-  classifier's detail is one line, not empty, with no space at either end.
+  classifier's detail is one line, not empty, with no space at either end,
+  and has no semicolon, which joins an outcome's lines when a report shows
+  it on one.
   A case whose code, reason or detail breaks this fails, naming it, and an
   update writes nothing for that case.
 

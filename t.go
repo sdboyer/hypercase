@@ -19,7 +19,8 @@ import (
 // the case's files and reads its input's properties.
 //
 // T overrides testing.TB's failure methods, Error, Errorf, Fatal, Fatalf,
-// Fail and FailNow, and its Failed, so the framework decides what a
+// Fail and FailNow, its Failed, and its Cleanup, so the framework decides
+// what a
 // failure means: a case whose test fails is a failed case, which fails its
 // Go test unless a gaps line marks it, and on a frozen case is recorded
 // and compared with what the case commits. Each message given to Error,
@@ -32,14 +33,17 @@ import (
 //
 // T.Run and T.Parallel panic, and fail the case whether or not a gaps line
 // marks it: hypercase expands inputs and tests itself, so a subtest or a
-// parallel run inside a case has no meaning. Code that goes around T to
-// the testing.TB it embeds gets undefined behavior.
+// parallel run inside a case has no meaning. Called on a goroutine the run
+// starts, the panic, as any there, ends the test binary. Code that goes
+// around T to the testing.TB it embeds gets undefined behavior.
 //
 // As with testing.T, a test may call T's methods from goroutines it
 // starts, but FailNow, Fatal, Fatalf and the skips only from the
 // goroutine that runs it: elsewhere, each ends only its own goroutine.
-// The run's goroutines finish before it returns: once it has, a call of
-// T's that writes panics.
+// Failures and writes from several goroutines are recorded in the order
+// they come, so on a frozen case, whose failure and files are compared,
+// the test orders them. The run's goroutines finish before it returns, and
+// its cleanups run then: once they have, a call of T's that writes panics.
 type T struct {
 	testing.TB
 
@@ -54,6 +58,7 @@ type T struct {
 	returned bool   // the run returned, so T takes no more
 	ended    ending // how T ended the run, through FailNow or a skip
 	files    []wrote
+	cleanups []func()
 	stdout   bytes.Buffer
 	stderr   bytes.Buffer
 	err      error
@@ -94,6 +99,8 @@ const (
 // misuse is what T.Run and T.Parallel panic with, once the fault is
 // recorded: runT recovers it, and the fault fails the case.
 type misuse string
+
+func (m misuse) Error() string { return string(m) }
 
 // lock locks t for what writes, a call from the run's goroutine or one it
 // started. Once the run has returned, its case's files and verdict are
@@ -266,6 +273,15 @@ func (t *T) Fatal(args ...any) {
 func (t *T) Fatalf(format string, args ...any) {
 	t.Errorf(format, args...)
 	t.FailNow()
+}
+
+// Cleanup registers a function to call when the test's run ends, however
+// it ends, last registered first, as testing.T's does. It runs before the
+// case's files and verdict are made, so it may fail the case.
+func (t *T) Cleanup(f func()) {
+	t.lock("a call of Cleanup")
+	defer t.mu.Unlock()
+	t.cleanups = append(t.cleanups, f)
 }
 
 // Failed reports whether the test failed on the case.

@@ -1,0 +1,16 @@
+$ edit testdata/script/leaky.txtar  # a case whose test fails in its cleanup
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    script/leaky: A test whose cleanup finds a leak.
+        echo: Does what the case's do/ tree says.
+        echo failed:
+          leaked
+        Fix the code or the test. An update writes nothing for this cell.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/leaky
+            --- FAIL: TestCorpus/script/leaky/echo
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+FAIL
+[exit 1]

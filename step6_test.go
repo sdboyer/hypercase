@@ -334,7 +334,9 @@ func TestLiftWriteFile(t *testing.T) {
 // and no error, a fault of its case, whose message quotes what the lift
 // said. An update writes nothing for the case, and lifting stops at the
 // lift for the cases past it. t.Fatal ends the run as testing.T's does, so
-// a recover in the code under test doesn't stop it.
+// a recover in the code under test doesn't stop it. A runtime.Goexit that
+// T didn't make, as the testing.TB T embeds makes on FailNow, ends the
+// lift's run alone, as t.Fatal does.
 func TestLiftFatal(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "ladder")
@@ -354,6 +356,13 @@ func TestLiftFatal(t *testing.T) {
 		insert("in/parse/recover-fatal", "can't read the script\n", "out/")(a)
 	})
 	s.fails(s.normal("ladder"), "--- FAIL: TestCorpus/script/fine/parse", fault)
+	s.edit(fine, "parse calls runtime.Goexit", func(a *archive.Archive) {
+		drop("in/parse/recover-fatal")(a)
+		insert("in/parse/goexit", "yes\n", "out/")(a)
+	})
+	r := s.normal("ladder")
+	s.fails(r, "--- FAIL: TestCorpus/script/fine/parse", "parse ended its run through FailNow, as t.Fatal does, so it returned no product and no error.\nFix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this cell.")
+	s.contains(r, "--- PASS: TestCorpus/script/noisy/parse")
 	s.done()
 }
 
@@ -410,6 +419,9 @@ func TestLiftRefusals(t *testing.T) {
 		s.fails(r, tt.want)
 		s.lacks(r, "--- ")
 	}
+	// A pattern that matches stdout.txt among others, as one for the
+	// lift's renderings does, is accepted.
+	s.lacks(s.normal("lift-txt"), "panic: hypercase")
 	s.done()
 }
 

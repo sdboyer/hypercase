@@ -803,7 +803,64 @@ func call(fn func(c *called)) (c *called) {
 // the goroutine that called it, and ends the Go test.
 func runT(t *T, fn func(c *called)) *called {
 	c := &called{t: t}
-	exited := false
+	e := goRun(func() { fn(c) })
+	t.mu.Lock()
+	ended := t.ended
+	t.mu.Unlock()
+	// T's cleanups, last registered first, once the run has ended, however
+	// it ended. A cleanup that ends through FailNow ends only itself.
+	for {
+		t.mu.Lock()
+		n := len(t.cleanups)
+		if n == 0 {
+			t.returned = true
+			t.mu.Unlock()
+			break
+		}
+		f := t.cleanups[n-1]
+		t.cleanups = t.cleanups[:n-1]
+		t.mu.Unlock()
+		ce := goRun(f)
+		e.misused = e.misused || ce.misused
+		if ce.panicked && !e.panicked {
+			e.panicked, e.value, e.stack = true, ce.value, ce.stack
+		}
+	}
+	c.misused = e.misused
+	c.panicked, c.panicValue, c.stack = e.panicked, e.value, e.stack
+	if e.exited {
+		switch {
+		case ended == endedFatal:
+			c.fatal = true
+		case ended == endedSkip:
+			c.skipped = true
+		case t.isLift:
+			// A lift's T embeds the Go test of whichever case first
+			// needed its product, so a Goexit T didn't make ends the
+			// lift's run alone, as FailNow does.
+			c.fatal = true
+		default:
+			runtime.Goexit()
+		}
+	}
+	if c.err == nil {
+		c.err = t.err
+	}
+	return c
+}
+
+// A runEnd is how a function goRun ran ended, if not by returning.
+type runEnd struct {
+	exited   bool // through runtime.Goexit
+	misused  bool // through the panic of T.Run or T.Parallel
+	panicked bool // through another panic, recovered
+	value    any
+	stack    []byte
+}
+
+// goRun runs fn on a goroutine of its own, as testing runs a test, and
+// reports how it ended.
+func goRun(fn func()) (e runEnd) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -814,35 +871,18 @@ func runT(t *T, fn func(c *called)) *called {
 			}
 			switch v := recover(); v.(type) {
 			case nil:
-				exited = true
+				e.exited = true
 			case misuse:
-				c.misused = true
+				e.misused = true
 			default:
-				c.panicked, c.panicValue, c.stack = true, v, debug.Stack()
+				e.panicked, e.value, e.stack = true, v, debug.Stack()
 			}
 		}()
-		fn(c)
+		fn()
 		returned = true
 	}()
 	<-done
-	t.mu.Lock()
-	t.returned = true
-	ended := t.ended
-	t.mu.Unlock()
-	if exited {
-		switch ended {
-		case endedFatal:
-			c.fatal = true
-		case endedSkip:
-			c.skipped = true
-		default:
-			runtime.Goexit()
-		}
-	}
-	if c.err == nil {
-		c.err = t.err
-	}
-	return c
+	return e
 }
 
 // none reports whether a lift's run left no product: it panicked, returned
@@ -1448,7 +1488,11 @@ func (r *runner) ranNothing(ns *notes, c *aCase, col *column, o archive.Outcome,
 func (r *runner) outcome(ns *notes, col *column, in any, out *called, files map[string][]byte) (o archive.Outcome, ok bool) {
 	quoted := false // a note quotes the test's failure
 	defer func() {
-		if !ok && !quoted && out.t != nil && len(out.t.failures) > 0 {
+		switch {
+		case ok || quoted || out.t == nil || !out.t.failed:
+		case len(out.t.failures) == 0:
+			ns.add(aboutFault, fmt.Sprintf("%s failed too, with no message.", col.name), closing{"Fix the code or the test.", claims{Nothing: true}})
+		default:
 			ns.add(aboutFault, fmt.Sprintf("%s failed too:\n  %s", col.name, indent(strings.TrimSuffix(string(out.t.failure()), "\n"), "  ")), closing{"Fix the code or the test.", claims{Nothing: true}})
 		}
 	}()

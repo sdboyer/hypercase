@@ -409,6 +409,7 @@ func TestTMisuse(t *testing.T) {
 		{"has-none", "-- in/do/has-none --\nyes\n", "The test called Has with no property.\nFix the test: give Has the properties it reads. An update writes nothing for this cell."},
 		{"fail", "-- in/do/fail --\nyes\n", "echo failed, with no message.\nFix the code or the test. An update writes nothing for this cell."},
 		{"fail-and-misuse", "-- in/do/errorf --\nwrong value\n-- in/do/has-none --\nyes\n", "The test called Has with no property.\nFix the test: give Has the properties it reads. An update writes nothing for this cell.\necho failed too:\n  wrong value\nFix the code or the test. An update writes nothing for this cell."},
+		{"fail-only-and-misuse", "-- in/do/fail --\nyes\n-- in/do/has-none --\nyes\n", "The test called Has with no property.\nFix the test: give Has the properties it reads. An update writes nothing for this cell.\necho failed too, with no message.\nFix the code or the test. An update writes nothing for this cell."},
 	}
 	var want []string
 	for _, m := range misuses {
@@ -428,7 +429,7 @@ func misuseAbout(name string) string {
 	switch name {
 	case "fail":
 		return "A test that fails with no message.\n"
-	case "fail-and-misuse":
+	case "fail-and-misuse", "fail-only-and-misuse":
 		return "A test that fails, and misuses T.\n"
 	}
 	return "A test that misuses T: " + name + ".\n"
@@ -449,6 +450,28 @@ func TestTConcurrent(t *testing.T) {
 		"out/echo/outcome":    "failed\nreads circular dangling\n",
 	})
 	s.passes(s.normal("judged"))
+	s.done()
+}
+
+// TestTCleanup: a test's cleanup runs once its run has ended, before the
+// case's verdict is made, so a failure in it fails the case, as with
+// testing.T.
+func TestTCleanup(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "basic")
+	const leaky = "testdata/script/leaky.txtar"
+	s.write(leaky, []byte("A test whose cleanup finds a leak.\n-- in/do/cleanup --\nleaked\n"), "a case whose test fails in its cleanup")
+	s.fails(s.update("echo"), "--- FAIL: TestCorpus/script/leaky/echo", "echo failed:\n  leaked\nFix the code or the test. An update writes nothing for this cell.")
+	s.done()
+}
+
+// TestTRunOffGoroutine records what T.Run does on a goroutine the run
+// starts: its panic, as any there, ends the test binary.
+func TestTRunOffGoroutine(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "basic")
+	s.write("testdata/script/fanned.txtar", []byte("A test that runs a subtest from a goroutine of its own.\n-- in/do/subtest-go --\nsub\n"), "a case whose test calls T.Run from a goroutine")
+	s.fails(s.normal("echo"), `panic: hypercase: The test called T.Run("sub"), and a case runs no subtests: hypercase expands inputs and tests itself.`)
 	s.done()
 }
 

@@ -591,7 +591,7 @@ var messageSites = map[string][]messageSite{
 		{"compose", "tWriter{t, &t.stderr, \"a write to Stderr\"}", "the writer of the case's stderr.txt, which writes under T's lock: no message"},
 	},
 	"runner.outcome": {
-		{"use", "out.t != nil", "whether a case with no outcome had a test's run, which has a T, whose failure a note then reports: no message"},
+		{"use", "out.t == nil", "whether a case with no outcome had a test's run, which has a T, whose failure a note then reports: no message"},
 		{"use", "out.t != nil", "whether a test's run, which has a T, made the call: no message"},
 		{"use", "out.t != nil", "whether the lift's run, which has a T, failed with a text, which its fault quotes: no message"},
 		{"use", "out.t != nil", "whether a test's run, which has a T, made the call: no message"},
