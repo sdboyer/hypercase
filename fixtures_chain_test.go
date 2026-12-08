@@ -44,10 +44,15 @@ import (
 //	import/panic          panicked with, less its final newline
 //	import/ranges/<path>  read by importedFrom, as steeredRanges reads it,
 //	                      in place of its own map of the product's <path>
+//	import/fail-on        read by import's Run, which fails its case where
+//	                      a file of the product contains its text, less
+//	                      its final newline
 //
 // An import/ tree with more than one of error, fail and coded returns
 // their errors joined, with errors.Join, in that order. An export whose
-// import/ tree has none of these is imported as an empty product.
+// import/ tree has none of these is imported as an empty product. list
+// reads list/fail-on in its view as import's Run reads import/fail-on,
+// and fails where another file of the view contains its text.
 type (
 	Export   struct{ fs.FS }
 	Unpacked struct{ view fs.FS }
@@ -148,6 +153,33 @@ func steerImport(name string, in fs.FS) (jenny.Files, error) {
 	return append(out, faulty...), nil
 }
 
+// failOn fails a case where in holds <name>/fail-on and one of files, by
+// path, contains its text, less its final newline: a case whose test
+// fails on what some inputs make, as a known gap's does.
+func failOn(t *hypercase.T, in fs.FS, name string, files map[string][]byte) {
+	data, err := fs.ReadFile(in, name+"/fail-on")
+	if err != nil {
+		return
+	}
+	text := strings.TrimSuffix(string(data), "\n")
+	for _, p := range slices.Sorted(maps.Keys(files)) {
+		if bytes.Contains(files[p], []byte(text)) {
+			t.Errorf("%s contains %s", p, text)
+		}
+	}
+}
+
+// rendered is the bytes of each file that renders, by path.
+func rendered(files jenny.Files) map[string][]byte {
+	out := map[string][]byte{}
+	for _, f := range files {
+		if data, err := f.Render(); err == nil {
+			out[f.Path()] = data
+		}
+	}
+	return out
+}
+
 // importProduct declares the product files of the file lift whose jenny
 // steerImport steers as name: each comes from the instruction that makes
 // it, as importedFrom maps it.
@@ -161,6 +193,7 @@ func importProduct(name string) []decl.Output {
 		{Pattern: "quote/*", Description: "What a renderer of errors quotes.", Inputs: in},
 		{Pattern: "names/*", Description: "Files named as a cell's own files are.", Inputs: in},
 		{Pattern: "inputs/*", Description: "A tree named as a cell's inputs file is.", Inputs: in},
+		{Pattern: "list/*", Description: "What list does, as a script's list/ tree says.", Inputs: in},
 	}
 }
 
@@ -198,7 +231,7 @@ var wholeView = decl.InputsFunc(func(in fs.FS, _ string) ([]decl.Range, error) {
 })
 
 var (
-	importOutputs = []decl.Output{{Pattern: "error.txt", Description: "Why the importer rejects the export.", Inputs: decl.FromPositions}}
+	importOutputs = []decl.Output{{Pattern: "error.txt", Description: "Why the importer errs on the export.", Inputs: decl.FromPositions}}
 
 	importJenny = jenny.For[Export]().New("import", func(in Export) (jenny.Files, error) {
 		return steerImport("import", in)
@@ -211,6 +244,7 @@ var (
 		Run: func(t *hypercase.T, in Export) (jenny.Files, error) {
 			files, err := importJenny.GenerateWith(t.Calls, in)
 			judgeErr(t, err, unterminated)
+			failOn(t, in, "import", rendered(files))
 			return files, err
 		},
 	}
@@ -261,11 +295,16 @@ var (
 	exportGrid = hypercase.FileLift[Grid, Export]{
 		Name:        "export",
 		Description: "Exports the grid, as its export/ tree says.",
-		Outputs:     []decl.Output{{Pattern: "error.txt", Description: "Why the exporter rejects the grid.", Inputs: decl.FromPositions}},
-		Product:     []decl.Output{{Pattern: "import/out/quote/*", Description: "What import makes as its product's quote/ tree.", Inputs: importedFrom("export")}},
+		Outputs:     []decl.Output{{Pattern: "error.txt", Description: "Why the exporter errs on the grid.", Inputs: decl.FromPositions}},
+		Product: []decl.Output{
+			{Pattern: "import/out/quote/*", Description: "What import makes as its product's quote/ tree.", Inputs: importedFrom("export")},
+			{Pattern: "import/out/list/*", Description: "What import makes as its product's list/ tree.", Inputs: importedFrom("export")},
+			{Pattern: "import/fail-on", Description: "What import's Run fails on.", Inputs: importedFrom("export")},
+		},
 		Run: func(t *hypercase.T, in Grid) (jenny.Files, error) {
 			files, err := exportJenny.GenerateWith(t.Calls, in)
 			judgeErr(t, err, unterminated)
+			failOn(t, in, "export", rendered(files))
 			return files, err
 		},
 	}
@@ -290,6 +329,15 @@ var (
 				fmt.Fprintf(&b, "%s %q\n", p, data)
 			}
 			t.WriteFile("files.txt", []byte(b.String()))
+			others := map[string][]byte{}
+			for _, p := range paths {
+				if !strings.HasPrefix(p, "list/") {
+					if others[p], err = fs.ReadFile(in, p); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			failOn(t, in, "list", others)
 		},
 	}
 

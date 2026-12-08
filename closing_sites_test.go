@@ -21,7 +21,9 @@ import (
 // a testing value: a value of *testing.T, testing.TB, a type that embeds
 // one, or any type that implements testing.TB. Each use is a site but as
 // the receiver of a method quietMethods lists, which neither writes a
-// message nor ends a test, or as an argument to a function the package
+// message nor ends a test, or of a method the package declares on a
+// concrete type, as T's, whose body the check reads, or as an argument to
+// a function the package
 // declares, whose parameter, as the function declares it, has the value's
 // own type, and whose body the check reads. A site is a message method,
 // called or taken as a method value or a method expression, also through
@@ -366,7 +368,13 @@ func (s *source) messageSites(t *testing.T) map[string][]site {
 				if ms == nil || ms.Kind() == types.FieldVal {
 					return true
 				}
-				if fn := ms.Obj().(*types.Func); !isMessage(fn) && !isQuiet(fn) {
+				fn := ms.Obj().(*types.Func)
+				if recv := fn.Signature().Recv(); fn.Pkg() == s.pkg && recv != nil && !types.IsInterface(recv.Type()) {
+					// A method the package declares, as T's, whose body
+					// the check reads.
+					return true
+				}
+				if !isMessage(fn) && !isQuiet(fn) {
 					add("method "+fn.Name(), s.src(p), p.Sel.Pos())
 				}
 			case *ast.CallExpr:
@@ -549,6 +557,44 @@ type messageSite struct{ what, msg, reports string }
 // messageSites are the sites of each function but report, each by what it
 // is and its message, with what it reports. Their order is free.
 var messageSites = map[string][]messageSite{
+	"FileLift.lift": {
+		{"pass", "run", "the file lift's Run, given the lift's T, which records what Run reports through it: runLift follows that with the lift's run, whose case's note gives it"},
+	},
+	"Lift.lift": {
+		{"pass", "run", "the value lift's Run, given the lift's T, which records what Run reports through it: runLift follows that with the lift's run, whose case's note gives it"},
+	},
+	"aCase.setView": {
+		{"compose", "caseState{ r: r, c: c, tb: tb, plan: p, root: p.root.new(from.view), origin: from, runs: map[*lift]*liftRun{}, reads: map[*lift]*liftRead{}, update: r.update, }", "the case's Go test, which the case's state keeps to make each lift's T: no message"},
+	},
+	"caseState.newT": {
+		{"return", "return newT(tb, s.c.archive, test, isLift, s.c.properties, s.r.property)", "a test's or a lift's T on the case, which records what it reports: no message"},
+	},
+	"caseState.runLift": {
+		{"assign", "t := s.newT(s.tb, l.name, true)", "the lift's T on the case, which records what its Run reports: no message"},
+		{"pass", "l.run", "the value lift's Run, given its T: the lift's run records what it reports, and its case's note gives it"},
+		{"pass", "l.files", "the file lift's Run, given its T: the lift's run records what it reports, and its case's note gives it"},
+	},
+	"caseState.updateFate": {
+		{"assign", "s.asUpdate.tb = s.tb", "the case's Go test, which the state an update would run keeps to make each lift's T: no message"},
+	},
+	"newT": {
+		{"compose", "T{TB: tb, archive: archive, test: test, isLift: isLift, stated: stated, property: property, reads: map[string]bool{}}", "the Go test a T embeds, whose failure methods T overrides to record: no message"},
+		{"return", "return &T{TB: tb, archive: archive, test: test, isLift: isLift, stated: stated, property: property, reads: map[string]bool{}}", "a T, which records what its test reports: no message"},
+	},
+	"runT": {
+		{"assign", "c.t = t", "the T of a test's run, which the call keeps for its note: no message"},
+	},
+	"runner.outcome": {
+		{"use", "out.t != nil", "whether a test's run, which has a T, made the call: no message"},
+		{"use", "out.t != nil", "whether a test's run, which has a T, made the call: no message"},
+	},
+	"runner.outputs": {
+		{"assign", "t := out.t", "the T of the test's run, whose files the case's outputs are: no message"},
+		{"use", "t != nil", "whether a test's run, which has a T, made the call: no message"},
+	},
+	"runner.runCase": {
+		{"pass", "base.setView", "the archive's Go test, which the base's state keeps to make each lift's T: no message"},
+	},
 	"Suite.column": {
 		{"pass", "run", "the suite's Run, which may fail the cell's test through it: runCell follows that with failedTest's note"},
 	},
@@ -607,7 +653,7 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "%s differs from what the package registers (-committed +registered): %s Run %s to write it, and read the diff before committing.", "a registry that differs from what the package registers"},
 	},
 	"runner.checkRelations": {
-		{"Errorf", "the lift %s's product, %s, is shaped as a corpus type, and the package registers no such corpus type. Register the corpus type, whose input view the lift's product is, or make the product a stage, a type that isn't a named fs.FS wrapper.", "a lift's product shaped as a corpus type the package doesn't register"},
+		{"Errorf", "the file lift %s's product, %s, is a corpus type the package doesn't register. Register the corpus type, whose input view the lift's product is.", "a file lift's product, a corpus type the package doesn't register"},
 		{"Log", "No case runs until the registrations agree.", "that no case runs until the registrations agree"},
 	},
 	"runner.checkStatements": {
@@ -671,6 +717,8 @@ var messageSites = map[string][]messageSite{
 	},
 	"runner.runCell": {
 		{"pass", "col.run", "the column's run, which may fail the cell's test through it: failedTest follows that with a note"},
+		{"assign", "tt := c.state.newT(t, col.name, false)", "the test's T on the case, which records what it reports: no message"},
+		{"pass", "c.state.newT", "the case's Go test, which the test's T embeds: no message"},
 		{"Logf", "stack of the panic: %s", "the stack of a panic, after report gives the panic's note: a log, it fails nothing"},
 	},
 	"runner.runCheck": {
@@ -690,6 +738,9 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "the corpus check %s can't read its cells: %v Fix what the message names. No check runs, and an update writes no findings.", "a corpus check that can't read its cells"},
 	},
 	"runner.runVariant": {
+		{"pass", "c.setView", "the variant's Go test, which the variant's state keeps to make each lift's T: no message"},
+		{"pass", "c.setView", "the variant's Go test, which the variant's state keeps to make each lift's T: no message"},
+		{"pass", "c.setView", "the variant's Go test, which the variant's state keeps to make each lift's T: no message"},
 		{"Skipf", "%s: the perturbation %s failed on the base, and the package that owns it reports why.", "a variant whose perturbation failed on the base, which the perturbation's owner reports: it fails nothing"},
 	},
 	"runner.skipped": {
@@ -701,6 +752,10 @@ var messageSites = map[string][]messageSite{
 		{"Skipf", "%s: lifting stopped at %s, on %s's path, where %s, %s, records the lift's outcome as %q.", "a cell before which lifting stopped at a file lift by its committed outcome, which it skips: it fails nothing"},
 		{"Skipf", "%s: lifting stopped at %s, on %s's path, where the lift has no product for the case: it returned no product and no error.", "a cell before which lifting stopped at a lift with no product and no error, which it skips: it fails nothing"},
 		{"Skipf", "%s: lifting stopped at %s, on %s's path, where the lift returned an error, so it has no product for the case, and %s, %s, records the error.", "a cell before which lifting stopped at a lift whose committed error matches, which it skips: it fails nothing"},
+		{"Skipf", "%s: lifting stopped at %s, on %s's path, where the lift returned an error, so it has no product for the case.", "a cell before which lifting stopped at a lift that returned an error no section records yet, as in an update, which it skips: it fails nothing"},
+		{"Skipf", "%s: lifting stopped at %s, on %s's path, where %s, %s, records the lift's error.", "a cell before which lifting stopped at a file lift by its committed error, which it skips: it fails nothing"},
+		{"Skipf", "%s: lifting stopped at %s, on %s's path, where the lift has no product for the case: its run ended before it returned.", "a cell before which lifting stopped at a lift whose run ended through FailNow, which the lift's own case reports, and which it skips: it fails nothing"},
+		{"Skipf", "%s: lifting stopped at %s, on %s's path, where the lift panicked on the case.", "a cell before which lifting stopped at a lift that panicked, which the lift's own case reports, and which it skips: it fails nothing"},
 	},
 	"runner.usedPaths": {
 		{"Errorf", "the lift %s is used by %s on the path %s, and %s, which owns it, doesn't run it over testdata/%s/, so no package writes its cells of that corpus's cases, which %s's cells past it are built through. A package that uses a lift reaches it from each corpus by the path the lift's owner does: either %s runs %s over testdata/%s/ by that path, or %s doesn't reach %s from testdata/%s/. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run %s, which rewrites the registry of every package with tests.", "a lift used from a corpus its owner doesn't run it over, in the root-package check"},
