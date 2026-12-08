@@ -92,7 +92,7 @@ $ edit step09/testdata/export/prices.txtar  # a removed column's outcome
 $ go test  # strip-a
     testdata/hypercase.json differs from what the package registers (-committed +registered):
           {
-            "format": 11,
+            "format": 12,
             "updateVar": "FIXTURE_UPDATE_GOLDEN",
         -   "corpusRoot": "step09",
         +   "corpusRoot": ".",
@@ -116,36 +116,36 @@ $ go test  # strip-a
         If a column should write them, register the column. If not, run hypercase strip -root . -column parse at the module root. It removes parse's sections from every archive under the module-root corpus, but a frozen cell's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
     testdata/export/prices.txtar: no registry claims out/resolve/inputs, out/resolve/outcome, variant/doubled/out/resolve/inputs, variant/doubled/out/resolve/outcome, perturbation/louder/out/resolve/inputs and perturbation/louder/out/resolve/outcome: no column named resolve runs over the corpus export.
         If a column should write them, register the column. If not, run hypercase strip -root . -column resolve at the module root. It removes resolve's sections from every archive under the module-root corpus, but a frozen cell's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
-    testdata/export/prices.txtar: no registry claims via/import/evaluate/out/values.txt, via/import/quote/A1, via/import/quote/B1, variant/doubled/via/import/evaluate/out/values.txt, variant/doubled/via/import/quote/A1, variant/doubled/via/import/quote/B1, perturbation/louder/via/import/evaluate/out/values.txt, perturbation/louder/via/import/quote/A1 and perturbation/louder/via/import/quote/B1: no bytes lift named import runs over the corpus export.
-        If a bytes lift should write them, register it. If not, run hypercase strip -root . -column import at the module root. It removes import's sections from every archive under the module-root corpus, but a frozen cell's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    testdata/export/prices.txtar: no registry claims via/import/evaluate/out/values.txt, via/import/quote/A1, via/import/quote/B1, variant/doubled/via/import/evaluate/out/values.txt, variant/doubled/via/import/quote/A1, variant/doubled/via/import/quote/B1, perturbation/louder/via/import/evaluate/out/values.txt, perturbation/louder/via/import/quote/A1 and perturbation/louder/via/import/quote/B1: no file lift named import runs over the corpus export.
+        If a file lift should write them, register it. If not, run hypercase strip -root . -column import at the module root. It removes import's sections from every archive under the module-root corpus, but a frozen cell's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
     testdata/script/plain.txtar: no registry claims out/parse/inputs, out/parse/outcome, variant/more/out/parse/inputs and variant/more/out/parse/outcome: no column named parse runs over the corpus script.
         If a column should write them, register the column. If not, run hypercase strip -root . -column parse at the module root. It removes parse's sections from every archive under the module-root corpus, but a frozen cell's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
     testdata/script/plain.txtar: no registry claims out/resolve/inputs, out/resolve/outcome, variant/more/out/resolve/inputs and variant/more/out/resolve/outcome: no column named resolve runs over the corpus script.
         If a column should write them, register the column. If not, run hypercase strip -root . -column resolve at the module root. It removes resolve's sections from every archive under the module-root corpus, but a frozen cell's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
     testdata/checks/cells.txt, the corpus check cells's findings, differs (-golden +got):
-          export/prices evaluate: accepted; the suite evaluate of ./b, rejecting []; states []; files [inputs outcome values.txt]
-        - export/prices import: accepted; the lift import of ., rejecting [unterminated]; states []; files [inputs outcome]
-          export/prices list: accepted; the suite list of ./b, rejecting []; states []; files [files.txt inputs outcome]
-        - export/prices parse: accepted; the lift parse of ., rejecting [malformed]; states []; files [inputs outcome]
-        - export/prices resolve: accepted; the lift resolve of ., rejecting [circular dangling]; states []; files [inputs outcome]
-          export/prices/perturbation/louder evaluate: accepted; the suite evaluate of ./b, rejecting []; states []; files [inputs outcome values.txt]
-        - export/prices/perturbation/louder import: accepted; the lift import of ., rejecting [unterminated]; states []; files [inputs outcome]
-          export/prices/perturbation/louder list: accepted; the suite list of ./b, rejecting []; states []; files [files.txt inputs outcome]
-        - export/prices/perturbation/louder parse: accepted; the lift parse of ., rejecting [malformed]; states []; files [inputs outcome]
-        - export/prices/perturbation/louder resolve: accepted; the lift resolve of ., rejecting [circular dangling]; states []; files [inputs outcome]
-          export/prices/variant/doubled evaluate: accepted; the suite evaluate of ./b, rejecting []; states []; files [inputs outcome values.txt]
-        - export/prices/variant/doubled import: accepted; the lift import of ., rejecting [unterminated]; states []; files [inputs outcome]
-          export/prices/variant/doubled list: accepted; the suite list of ./b, rejecting []; states []; files [files.txt inputs outcome]
-        - export/prices/variant/doubled parse: accepted; the lift parse of ., rejecting [malformed]; states []; files [inputs outcome]
-        - export/prices/variant/doubled resolve: accepted; the lift resolve of ., rejecting [circular dangling]; states []; files [inputs outcome]
-          script/plain evaluate: accepted; the suite evaluate of ./b, rejecting []; states []; files [inputs outcome values.txt]
-          script/plain list: accepted; the suite list of ./b, rejecting []; states []; files [files.txt inputs outcome]
-        - script/plain parse: accepted; the lift parse of ., rejecting [malformed]; states []; files [inputs outcome]
-        - script/plain resolve: accepted; the lift resolve of ., rejecting [circular dangling]; states []; files [inputs outcome]
-          script/plain/variant/more evaluate: accepted; the suite evaluate of ./b, rejecting []; states []; files [inputs outcome values.txt]
-          script/plain/variant/more list: accepted; the suite list of ./b, rejecting []; states []; files [files.txt inputs outcome]
-        - script/plain/variant/more parse: accepted; the lift parse of ., rejecting [malformed]; states []; files [inputs outcome]
-        - script/plain/variant/more resolve: accepted; the lift resolve of ., rejecting [circular dangling]; states []; files [inputs outcome]
+          export/prices evaluate: passed; the suite evaluate of ./b; states []; files [inputs outcome values.txt]
+        - export/prices import: passed; reads unterminated; the lift import of .; states []; files [inputs outcome]
+          export/prices list: passed; the suite list of ./b; states []; files [files.txt inputs outcome]
+        - export/prices parse: passed; reads malformed; the lift parse of .; states []; files [inputs outcome]
+        - export/prices resolve: passed; reads circular dangling; the lift resolve of .; states []; files [inputs outcome]
+          export/prices/perturbation/louder evaluate: passed; the suite evaluate of ./b; states []; files [inputs outcome values.txt]
+        - export/prices/perturbation/louder import: passed; reads unterminated; the lift import of .; states []; files [inputs outcome]
+          export/prices/perturbation/louder list: passed; the suite list of ./b; states []; files [files.txt inputs outcome]
+        - export/prices/perturbation/louder parse: passed; reads malformed; the lift parse of .; states []; files [inputs outcome]
+        - export/prices/perturbation/louder resolve: passed; reads circular dangling; the lift resolve of .; states []; files [inputs outcome]
+          export/prices/variant/doubled evaluate: passed; the suite evaluate of ./b; states []; files [inputs outcome values.txt]
+        - export/prices/variant/doubled import: passed; reads unterminated; the lift import of .; states []; files [inputs outcome]
+          export/prices/variant/doubled list: passed; the suite list of ./b; states []; files [files.txt inputs outcome]
+        - export/prices/variant/doubled parse: passed; reads malformed; the lift parse of .; states []; files [inputs outcome]
+        - export/prices/variant/doubled resolve: passed; reads circular dangling; the lift resolve of .; states []; files [inputs outcome]
+          script/plain evaluate: passed; the suite evaluate of ./b; states []; files [inputs outcome values.txt]
+          script/plain list: passed; the suite list of ./b; states []; files [files.txt inputs outcome]
+        - script/plain parse: passed; reads malformed; the lift parse of .; states []; files [inputs outcome]
+        - script/plain resolve: passed; reads circular dangling; the lift resolve of .; states []; files [inputs outcome]
+          script/plain/variant/more evaluate: passed; the suite evaluate of ./b; states []; files [inputs outcome values.txt]
+          script/plain/variant/more list: passed; the suite list of ./b; states []; files [files.txt inputs outcome]
+        - script/plain/variant/more parse: passed; reads malformed; the lift parse of .; states []; files [inputs outcome]
+        - script/plain/variant/more resolve: passed; reads circular dangling; the lift resolve of .; states []; files [inputs outcome]
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
     what ran, in order:
         import ran
