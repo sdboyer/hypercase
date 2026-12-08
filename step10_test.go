@@ -1626,6 +1626,23 @@ func TestChainShared(t *testing.T) {
 // case unwritten under any Project: its own Project doesn't judge the
 // lift's case, and the owner's may differ. So what the owner's Project
 // alone does to the lift's case, the using package's update can't follow.
+// TestChainUsedLiftReads: a package that uses a file lift another package
+// owns needn't register the properties the lift reads: the owner checks
+// them, and the user's cases past the lift run.
+func TestChainUsedLiftReads(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "chain-shared")
+	// ./b's update runs first: the paths check of . reads ./b's registry,
+	// which ./b's update rewrites.
+	s.passes(s.run("b", "used-unregistered-b", true))
+	s.passes(s.update("used-unowned-a-fixed"))
+	s.passes(s.normal("used-unowned-a-fixed"))
+	r := s.run("b", "used-unregistered-b", false)
+	s.passes(r)
+	s.contains(r, "--- PASS: TestCorpus/export/prices/evaluate")
+	s.done()
+}
+
 func TestChainSharedProjects(t *testing.T) {
 	t.Parallel()
 

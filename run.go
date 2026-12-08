@@ -1424,7 +1424,11 @@ func (r *runner) outcome(ns *notes, col *column, in any, out *called, files map[
 	case out.fatal:
 		// Only a lift's: a suite's test that ends through FailNow failed.
 		if col.lift != nil {
-			ns.add(aboutFault, fmt.Sprintf("%s ended its run through FailNow, as t.Fatal does, so the input has no product, and no error says why.", col.name), closing{"Fix the lift: it returns its product, or an error that says why the input has none.", claims{Nothing: true}})
+			msg := fmt.Sprintf("%s ended its run through FailNow, as t.Fatal does, so it returned no product and no error.", col.name)
+			if out.t != nil && len(out.t.failures) > 0 {
+				msg += fmt.Sprintf(" It failed:\n  %s", indent(strings.TrimSuffix(string(out.t.failure()), "\n"), "  "))
+			}
+			ns.add(aboutFault, msg, closing{"Fix the lift: it returns its product, or an error that says why the input has none.", claims{Nothing: true}})
 			return o, false
 		}
 	case out.noProduct:

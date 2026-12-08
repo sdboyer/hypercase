@@ -470,7 +470,14 @@ var chainRegistrations = map[string]func(){
 		hypercase.Register(append([]any{project, scriptType, plainExportType, own(evaluate), hypercase.Use(importLift, parse, resolve)}, chainProps...)...)
 	},
 	"used-unowned-a-fixed": func() { chain(project, plainExportType, own(importLift, parse, resolve, pathsCheck)) },
-	"chain-b-render":       func() { chainB(projectRender) },
+	// used-unregistered-b is used-unowned-b registering none of the
+	// properties import reads, which import's owner, used-unowned-a-fixed,
+	// registers.
+	"used-unregistered-b": func() {
+		hypercase.Register(project, scriptType, plainExportType, malformed, circular, dangling, own(evaluate), hypercase.Use(importLift, parse, resolve))
+	},
+	"chain-b-render": func() { chainB(projectRender) },
+
 	// chain-b-nooutputs is chain-b with a copy of import that declares no
 	// outputs.
 	"chain-b-nooutputs": func() {

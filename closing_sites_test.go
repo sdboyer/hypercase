@@ -586,6 +586,7 @@ var messageSites = map[string][]messageSite{
 	},
 	"runner.outcome": {
 		{"use", "out.t != nil", "whether a test's run, which has a T, made the call: no message"},
+		{"use", "out.t != nil", "whether the lift's run, which has a T, failed with a text, which its fault quotes: no message"},
 		{"use", "out.t != nil", "whether a test's run, which has a T, made the call: no message"},
 	},
 	"runner.outputs": {

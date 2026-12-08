@@ -587,6 +587,11 @@ func (s *caseState) runLift(l *lift, in any) *liftRun {
 		observe.lift(s, l)
 	}
 	t := s.newT(s.tb, l.name, true)
+	if !l.owned {
+		// The owner's run checks the properties the lift reads against
+		// its registrations, which needn't be this package's.
+		t.property = nil
+	}
 	if !l.file {
 		lr.out = runT(t, func(o *called) { lr.value, o.err = l.run(t, in) })
 		lr.out.noProduct = !lr.out.none() && lr.value == nil

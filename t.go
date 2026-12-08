@@ -37,7 +37,7 @@ type T struct {
 	test     string // the test's name
 	isLift   bool   // a lift's test
 	stated   []string
-	property func(name string) (decl.Property, bool)
+	property func(name string) (decl.Property, bool) // nil for a lift another package owns
 
 	files    []wrote
 	stdout   bytes.Buffer
@@ -129,7 +129,8 @@ func (t *T) Archive() string { return t.archive }
 // Has reports whether the input states any of the properties given, and
 // records that the test read each: the case's outcome lists the properties
 // its test read. Each is a property the package registers, as it registers
-// it.
+// it. A package that uses a lift another package owns needn't register
+// what the lift reads: the owner's run checks it.
 func (t *T) Has(properties ...decl.Property) bool {
 	if len(properties) == 0 {
 		t.fault("The test called Has with no property.", "Fix the test: give Has the properties it reads.")
@@ -137,7 +138,7 @@ func (t *T) Has(properties ...decl.Property) bool {
 	}
 	has := false
 	for _, p := range properties {
-		switch q, ok := t.property(p.Name); {
+		switch q, ok := t.lookup(p); {
 		case !ok:
 			t.fault(fmt.Sprintf("The test called Has with the property %s, and the package registers no property of that name.", p.Name), "Register the property, or fix the test.")
 			continue
@@ -241,6 +242,15 @@ func (t *T) failure() []byte {
 		b = append(b, '\n')
 	}
 	return b
+}
+
+// lookup finds a property the package registers, by the name of p; p
+// itself, for a lift another package owns.
+func (t *T) lookup(p decl.Property) (decl.Property, bool) {
+	if t.property == nil {
+		return p, true
+	}
+	return t.property(p.Name)
 }
 
 // read returns the properties the test read, sorted.
