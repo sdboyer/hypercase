@@ -43,6 +43,12 @@ var (
 	docMarkerStart = regexp.MustCompile(`(?i)^ *<!--\s*tutorial\b`)
 	docMarker      = regexp.MustCompile(`^<!-- tutorial: (file|diff|sections|matrix) ([^ ]+(?: [^ ]+)*) -->$`)
 	stepDir        = regexp.MustCompile(`^step(\d\d)$`)
+	// A marked block opens with three backticks and an optional info
+	// string, and any line that CommonMark reads as its closing fence
+	// closes it: three backticks or more, indented by at most three spaces,
+	// then only spaces or tabs.
+	openFence  = regexp.MustCompile("^```[^`]*$")
+	closeFence = regexp.MustCompile("^ {0,3}```+[ \t]*$")
 )
 
 // TestDoc checks that each marked block of TUTORIAL.md shows what its
@@ -110,12 +116,12 @@ func regenerate(doc []byte) (out []byte, blocks int, problems []string) {
 			fail("malformed marker; want <!-- tutorial: file|diff|sections|matrix <args> -->")
 			continue
 		}
-		if i+1 >= len(lines) || !strings.HasPrefix(lines[i+1], "```") {
-			fail("the marker is not directly followed by a code block")
+		if i+1 >= len(lines) || !openFence.MatchString(strings.TrimSuffix(lines[i+1], "\n")) {
+			fail("the marker is not directly followed by a code block that opens with three backticks")
 			continue
 		}
 		end := i + 2
-		for end < len(lines) && strings.TrimSuffix(lines[end], "\n") != "```" {
+		for end < len(lines) && !closeFence.MatchString(strings.TrimSuffix(lines[end], "\n")) {
 			end++
 		}
 		if end == len(lines) {
@@ -128,7 +134,7 @@ func regenerate(doc []byte) (out []byte, blocks int, problems []string) {
 		case err != nil:
 		case len(body) > 0 && body[len(body)-1] != '\n':
 			err = fmt.Errorf("what the marker names doesn't end with a newline, and the block's closing fence starts a line")
-		case slices.Contains(strings.Split(string(body), "\n"), "```"):
+		case slices.ContainsFunc(strings.Split(string(body), "\n"), closeFence.MatchString):
 			err = fmt.Errorf("what the marker names has a line that is a closing fence, which would end the block early")
 		}
 		if err != nil {
@@ -330,9 +336,9 @@ func sections(p string, names []string) ([]byte, error) {
 // matrix returns the outcome of each case of the step's corpus root, for
 // the tests named: one row per input, each base followed by its variants
 // in the archive's order, and one entry per test. A case with no outcome
-// is "-", one a gaps line marks says so, and each of a perturbation's
-// variant that the perturbation declines is "declined", whose reason is
-// in the archive. Each test named has an outcome in some row.
+// is "-", one a gaps line marks says so, and each case of a variant that
+// its perturbation declines is "declined", whose reason is in the
+// archive. Each test named has an outcome in some row.
 func matrix(step string, tests []string) ([]byte, error) {
 	archives, err := filepath.Glob(filepath.Join(step, "testdata", "*", "*.txtar"))
 	if err != nil {
@@ -479,8 +485,9 @@ func TestUnified(t *testing.T) {
 	}
 }
 
-// TestRegenerate: a near miss of a marker, a block whose contents don't end
-// with a newline or have a closing fence, and a matrix of a test with no
+// TestRegenerate: a near miss of a marker, a block that opens with more
+// than three backticks, contents that don't end with a newline or have a
+// line CommonMark reads as a closing fence, and a matrix of a test with no
 // case are each a problem, and leave the block as it was. A case with
 // files runs in a temp directory that holds them.
 func TestRegenerate(t *testing.T) {
@@ -509,6 +516,17 @@ func TestRegenerate(t *testing.T) {
 			doc:     "<!-- tutorial: file fence.txt -->\n```\nx\n```\n",
 			problem: "TUTORIAL.md:1: what the marker names has a line that is a closing fence",
 			files:   map[string]string{"fence.txt": "a\n```\nb\n"},
+		},
+		{
+			name:    "an indented closing fence",
+			doc:     "<!-- tutorial: file fence.txt -->\n```\nx\n```\n",
+			problem: "TUTORIAL.md:1: what the marker names has a line that is a closing fence",
+			files:   map[string]string{"fence.txt": "a\n ```` \nb\n"},
+		},
+		{
+			name:    "four backticks",
+			doc:     "<!-- tutorial: file step01/evaluate_test.go -->\n````\nx\n````\n",
+			problem: "TUTORIAL.md:1: the marker is not directly followed by a code block that opens with three backticks",
 		},
 		{
 			name:    "a test with no case",
