@@ -167,6 +167,44 @@ func TestEndStatesGenerated(t *testing.T) {
 	}
 }
 
+// TestConflictKind: a column two registries claim takes its kind from
+// the first claim, a suite or a lift its registry owns, not from a lift
+// that registry only uses.
+func TestConflictKind(t *testing.T) {
+	sheet := []string{"sheet"}
+	paths := []registry.Path{{Corpus: "sheet"}}
+	lift := func(name string, owned bool) registry.Lift {
+		return registry.Lift{Name: name, Description: "Lifts.", Input: "a.In", Product: "a.Out", Owned: owned, Corpora: sheet, Paths: paths}
+	}
+	suite := func(name string) registry.Suite {
+		return registry.Suite{Name: name, Description: "Runs.", Consumes: registry.RawInput, Corpora: sheet, Paths: paths, Probe: new(true)}
+	}
+	a := &registry.Registry{
+		Format: registry.Format,
+		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet."}},
+		Lifts:  []registry.Lift{lift("mixed", false), lift("lifted", true)},
+		Suites: []registry.Suite{suite("mixed")},
+	}
+	b := &registry.Registry{
+		Format: registry.Format,
+		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet."}},
+		Lifts:  []registry.Lift{lift("mixed", true)},
+		Suites: []registry.Suite{suite("lifted")},
+	}
+	regs := []found{{path: "a/testdata/hypercase.json", reg: a}, {path: "b/testdata/hypercase.json", reg: b}}
+	tree := fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n")}}
+	s, err := load(command, true, Rev{Name: "a"}, tree, ".", regs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cols, _ := viewColumns(s, regs, func(string) view.Text { return nil })
+	for name, want := range map[string]string{"mixed": view.Suite, "lifted": view.Lift} {
+		if c := cols[name]; !c.Conflict || c.Kind != want {
+			t.Errorf("%s: conflict %v, kind %s; want in conflict, a %s", name, c.Conflict, c.Kind, want)
+		}
+	}
+}
+
 // TestSnapshotNoProbe: a column skips nothing where one registry alone
 // claims it with no probe, as a lift or as a suite whose registry records
 // none, or where it is a lift no registry owns; not where two registries

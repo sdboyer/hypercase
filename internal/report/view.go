@@ -365,17 +365,18 @@ func viewColumns(s *snapshot, regs []found, text func(string) view.Text) (map[st
 		case claimed && sc.conflict:
 			// The report shows none of a column's declarations that two
 			// registries claim, and nor does the model: only the kind of
-			// the first, and the corpora they claim it over.
+			// the first claim, a suite or a lift its registry owns, and
+			// the corpora they claim it over.
 			c.Conflict = true
 			c.Registries = append(c.Registries, sc.registries...)
 			slices.Sort(c.Registries)
 			c.Corpora = slices.Sorted(maps.Keys(sc.corpora))
-			for _, x := range ds {
-				if x.f.path == c.Registries[0] {
-					c.Kind = view.Lift
-					if x.suite != nil {
-						c.Kind = view.Suite
-					}
+			if i := slices.IndexFunc(ds, func(x colDecl) bool {
+				return x.f.path == sc.registries[0] && (x.suite != nil || x.lift.Owned)
+			}); i >= 0 {
+				c.Kind = view.Lift
+				if ds[i].suite != nil {
+					c.Kind = view.Suite
 				}
 			}
 			continue
