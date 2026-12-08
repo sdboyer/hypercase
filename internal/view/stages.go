@@ -45,6 +45,11 @@ type Stage struct {
 	Column string `json:"column,omitempty"`
 	// Files are the stage's files, by path.
 	Files []StageFile `json:"files"`
+	// Gone are, under the changes view, the files of a lift's or a test's
+	// stage that its case's cell had at the base and lacks at the head, as
+	// the cell's changes name them, by path: a page shows what the stage
+	// lost beside what it has. AddGone fills them.
+	Gone []StageFile `json:"gone,omitempty"`
 	// Error is the section of the column's error.txt, where its case
 	// wrote one, or "".
 	Error string `json:"error,omitempty"`
@@ -182,6 +187,44 @@ func (m *Model) AddStages() {
 			r.Stages = b.stages
 			if r.Stages == nil {
 				r.Stages = []Stage{}
+			}
+		}
+	}
+}
+
+// AddGone gives each stage of a lift's or a test's files, its own or its
+// product, the files its case's cell had at the base and lacks at the
+// head: those the cells' changes record as removed, in the stage's
+// directory, in the changes' order.
+func (m *Model) AddGone(cells []CellChange) {
+	removed := map[[2]string][]FileChange{}
+	for _, c := range cells {
+		for _, f := range c.Files {
+			if f.How == "removed" {
+				k := [2]string{c.Case, c.Column}
+				removed[k] = append(removed[k], f)
+			}
+		}
+	}
+	for ci := range m.Corpora {
+		for ri := range m.Corpora[ci].Rows {
+			r := &m.Corpora[ci].Rows[ri]
+			for si := range r.Stages {
+				s := &r.Stages[si]
+				var dir string
+				switch s.Kind {
+				case StageProduct:
+					dir = r.Prefix + "via/" + s.Column + "/"
+				case StageLift, StageTest:
+					dir = r.Prefix + "out/" + s.Column + "/"
+				default:
+					continue
+				}
+				for _, f := range removed[[2]string{r.Case, s.Column}] {
+					if p, ok := strings.CutPrefix(f.Section, dir); ok {
+						s.Gone = append(s.Gone, StageFile{Path: p, Section: f.Section})
+					}
+				}
 			}
 		}
 	}

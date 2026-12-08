@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -219,6 +220,46 @@ func TestStageSame(t *testing.T) {
 	for _, s := range m.Corpora[0].Rows[0].Stages {
 		if len(s.Same) != 0 {
 			t.Errorf("divide's %s has diffs %+v, and no earlier stage on its paths has its layout", s.ID, s.Same)
+		}
+	}
+}
+
+// TestStageGone: a lift's or a test's stage lists the files its case's
+// cell had at the base and lacks at the head, by their path in the stage:
+// a file lift's own files apart from its product's, and a variant's apart
+// from its base's. A file that changed, or that only the head has, isn't
+// one, nor is a cell's file in another stage.
+func TestStageGone(t *testing.T) {
+	m := layouts()
+	m.AddStages()
+	gone := func(section string) FileChange { return FileChange{Section: section, How: "removed"} }
+	m.AddGone([]CellChange{
+		{Case: "sheet/divide", Column: "parse", Files: []FileChange{gone("out/parse/error.txt"), {Section: "out/parse/parsed.txt", How: "changed"}}},
+		{Case: "sheet/divide", Column: "layout", Files: []FileChange{gone("via/layout/old.txt"), gone("out/layout/error.txt"), {Section: "via/layout/grid.txt", How: "added"}}},
+		{Case: "sheet/divide", Column: "render", Files: []FileChange{gone("out/render/a/page.txt")}},
+		{Case: "sheet/divide/variant/wide", Column: "format", Files: []FileChange{gone("variant/wide/out/format/old.txt"), gone("out/format/base.txt")}},
+	})
+	for _, tt := range []struct {
+		row  int
+		id   string
+		want string
+	}{
+		{0, "in", "[]"},
+		{0, "out/parse", "[{error.txt out/parse/error.txt}]"},
+		{0, "via/layout", "[{old.txt via/layout/old.txt}]"},
+		{0, "out/layout", "[{error.txt out/layout/error.txt}]"},
+		{0, "out/render", "[{a/page.txt out/render/a/page.txt}]"},
+		{0, "out/format", "[]"},
+		{1, "variant/wide", "[]"},
+		{1, "out/format", "[{old.txt variant/wide/out/format/old.txt}]"},
+	} {
+		s := stageOf(t, m.Corpora[0].Rows[tt.row], tt.id)
+		var got []string
+		for _, f := range s.Gone {
+			got = append(got, "{"+f.Path+" "+f.Section+"}")
+		}
+		if g := "[" + strings.Join(got, " ") + "]"; g != tt.want {
+			t.Errorf("%s's %s: gone %s, want %s", m.Corpora[0].Rows[tt.row].Case, tt.id, g, tt.want)
 		}
 	}
 }
