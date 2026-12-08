@@ -8,21 +8,21 @@ trail.txt
 values.txt
   in/format/out/values.txt
 -- out/format/outcome --
-accepted
+passed
 -- out/format/trail.txt --
 unpick
 -- out/format/values.txt --
 A1 6
 -- out/pick/inputs --
 -- out/pick/outcome --
-accepted
+passed
 -- out/unpick/inputs --
 -- out/unpick/outcome --
-accepted
+passed
 -- out/walk/inputs --
 values.txt
   in/walk/out/values.txt
 -- out/walk/outcome --
-accepted
+passed
 -- out/walk/values.txt --
 A1 6

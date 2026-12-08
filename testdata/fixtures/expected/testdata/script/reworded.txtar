@@ -8,4 +8,5 @@ A1 -> A1: cycle
 -- out/echo/inputs --
 error.txt
 -- out/echo/outcome --
-rejected
+passed
+reads circular dangling

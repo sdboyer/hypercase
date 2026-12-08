@@ -27,6 +27,6 @@ b.txt
 stdout.txt
   in/do/stdout
 -- out/echo/outcome --
-accepted
+passed
 -- out/echo/stdout.txt --
 printed

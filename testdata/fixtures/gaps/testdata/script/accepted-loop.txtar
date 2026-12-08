@@ -6,11 +6,14 @@ B1 0
 circular
 -- gaps --
 echo A cycle is an error. Waits on sheets#4.
+-- out/echo/failure --
+no error, and the input states one of circular, dangling
 -- out/echo/inputs --
 values.txt
   in/do/out/values.txt
 -- out/echo/outcome --
-accepted
+failed
+reads circular dangling
 -- out/echo/values.txt --
 A1 0
 B1 0

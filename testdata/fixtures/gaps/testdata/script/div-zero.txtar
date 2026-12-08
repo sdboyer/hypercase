@@ -1,12 +1,17 @@
-A1 divides by zero, and the code prints a number.
+A1 divides by zero, and the code prints a number, which its test finds wrong.
+-- in/do/errorf --
+A1 is 0, and should be #DIV/0!.
 -- in/do/out/values.txt --
 A1 0
 -- gaps --
 echo A division by zero evaluates to #DIV/0!. Waits on sheets#5.
+-- out/echo/failure --
+A1 is 0, and should be #DIV/0!.
 -- out/echo/inputs --
 values.txt
   in/do/out/values.txt
 -- out/echo/outcome --
-accepted
+failed
+reads circular dangling
 -- out/echo/values.txt --
 A1 0

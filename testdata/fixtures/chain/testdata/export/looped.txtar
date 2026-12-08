@@ -1,4 +1,4 @@
-import makes a script with a cycle, which resolve rejects, and the export states.
+import makes a script with a cycle, on which resolve errs, and the export states.
 -- properties --
 circular
 -- in/import/out/resolve/error --

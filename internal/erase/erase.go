@@ -4,20 +4,11 @@
 package erase
 
 import (
-	"io"
 	"io/fs"
 	"reflect"
 
 	"github.com/sdboyer/jenny"
 )
-
-// An Output mirrors decl.Output. Its Inputs holds the declaration's
-// decl.Inputs, opaquely, since erase can't import decl.
-type Output struct {
-	Pattern     string
-	Description string
-	Inputs      any
-}
 
 // A Property mirrors decl.Property.
 type Property struct {
@@ -51,28 +42,7 @@ type Perturbation struct {
 	Generate func(view fs.FS) (*jenny.FS, error)
 }
 
-// A Lift is a decl.Lift with its type arguments erased.
-type Lift struct {
-	Name        string
-	Description string
-	Outputs     []Output
-	Product     []Output
-	Rejects     []Property
-	In, Out     reflect.Type
-	// Run calls the lift's Run, or is nil when it has none.
-	Run func(archive string, in any, stderr io.Writer) (any, error)
-	// Jenny reports that the lift gives a jenny.
-	Jenny bool
-	// Generate runs the lift's jenny on its input, or is nil when it gives
-	// none.
-	Generate func(in any) (*jenny.FS, error)
-}
-
-// Of returns the erased form of a decl declaration, a *Type, a *Perturbation
-// or a *Lift, and false for anything else. decl sets it when it is
+// Of returns the erased form of a decl declaration, a *Type or a
+// *Perturbation, and false for anything else. decl sets it when it is
 // initialized.
 var Of func(v any) (any, bool)
-
-// IsRejection reports whether decl.Reject marks all of an error a bytes
-// lift's jenny returned. decl sets it when it is initialized.
-var IsRejection func(err error) bool

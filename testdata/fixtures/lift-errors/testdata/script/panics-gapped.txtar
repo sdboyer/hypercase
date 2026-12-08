@@ -5,7 +5,8 @@ parse: boom
 parse panics on any script with a panic tree. Waits on sheets#5.
 -- out/calc/inputs --
 -- out/calc/outcome --
-accepted
+passed
+reads malformed
 -- out/evaluate/outcome --
 stopped parse
 -- out/format/outcome --

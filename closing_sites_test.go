@@ -582,7 +582,7 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "%s: %s, line %d, names perturbation/%s, and no corpus type of testdata/%s/ lists a perturbation of that name. List the perturbation, or remove the line.", "a gaps line naming no perturbation, in the root-package check"},
 		{"Errorf", "%s: %s, line %d, names %s, and no registry has a column of that name over the corpus %s. Register the column, or remove the line.", "a gaps line naming no column, in the root-package check"},
 		{"Errorf", "%s: no registry claims %s: %s. %s leaves them in place. Delete them by hand, or run %s at the module root: with no flags, it removes every section an update writes, from every archive under %s but a frozen cell's, and the registries and findings files of the root, and lists what it leaves. Then run %s until it changes nothing, and read what it reports.", "sections no registry claims, of a column whose name hypercase strip refuses, in the root-package check"},
-		{"Errorf", "%s: no registry claims %s: %s. If not, first settle whether %s is a bytes lift, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether %s strip from removing them.", "sections no registry claims, of a lift the registries differ on, in the root-package check"},
+		{"Errorf", "%s: no registry claims %s: %s. If not, first settle whether %s is a file lift, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether %s strip from removing them.", "sections no registry claims, of a lift the registries differ on, in the root-package check"},
 		{"Errorf", "%s: no registry claims %s: %s. If not, %srun %s at the module root. It removes %s from every archive under %s, but a frozen cell's, and lists what it leaves. Then run %s until it changes nothing, and read what it reports.", "sections no registry claims, in the root-package check"},
 	},
 	"runner.checkColumnDescriptions": {
@@ -697,8 +697,8 @@ var messageSites = map[string][]messageSite{
 	},
 	"runner.stopped": {
 		{"Skipf", "%s: lifting stopped at %s, on %s's path, where %s holds no %s, the lift's outcome, which the cells past it read in a normal run.", "a cell before which lifting stopped at a lift with no committed outcome, which it skips: it fails nothing"},
-		{"Skipf", "%s: the lift %s, on %s's path, has the committed outcome %q, in %s, %s, which records that lifting stopped at %s.", "a cell past a bytes lift whose committed outcome records that lifting stopped at another lift, which it skips: it fails nothing"},
-		{"Skipf", "%s: lifting stopped at %s, on %s's path, where %s, %s, records the lift's outcome as %q.", "a cell before which lifting stopped at a bytes lift by its committed outcome, which it skips: it fails nothing"},
+		{"Skipf", "%s: the lift %s, on %s's path, has the committed outcome %q, in %s, %s, which records that lifting stopped at %s.", "a cell past a file lift whose committed outcome records that lifting stopped at another lift, which it skips: it fails nothing"},
+		{"Skipf", "%s: lifting stopped at %s, on %s's path, where %s, %s, records the lift's outcome as %q.", "a cell before which lifting stopped at a file lift by its committed outcome, which it skips: it fails nothing"},
 		{"Skipf", "%s: lifting stopped at %s, on %s's path, where the lift failed on the case: it returned no product and no error.", "a cell before which lifting stopped at a lift with no product and no error, which it skips: it fails nothing"},
 		{"Skipf", "%s: lifting stopped at %s, on %s's path, where the lift failed on the case, and %s, %s, records its error.", "a cell before which lifting stopped at a lift whose committed error matches, which it skips: it fails nothing"},
 	},

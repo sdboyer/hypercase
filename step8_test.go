@@ -204,8 +204,8 @@ func TestFrozenOutcome(t *testing.T) {
 	const negative = "testdata/script/negative.txtar"
 	before := s.read(negative)
 	s.edit(negative, "drop the frozen cell's outcome, as before outcomes were written", drop("out/echo/outcome"))
-	s.fails(s.normal("rejects"), "script/negative: A1 is a negative number, which the code wrongly rejects.\n    echo: Does what the case's do/ tree says.\n    The cell is frozen by its known gap, gaps line 1: \"echo A negative number is valid, and evaluates to itself. Waits on sheets#3.\"\n    Its committed files match the run, and it has no out/echo/outcome, which every cell that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the outcome and changes nothing else.")
-	s.passes(s.update("rejects"))
+	s.fails(s.normal("judged"), "script/negative: A1 is a negative number, which the code wrongly rejects.\n    echo: Does what the case's do/ tree says.\n    The cell is frozen by its known gap, gaps line 1: \"echo A negative number is valid, and evaluates to itself. Waits on sheets#3.\"\n    Its committed files match the run, and it has no out/echo/outcome, which every cell that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the outcome and changes nothing else.")
+	s.passes(s.update("judged"))
 	s.same(negative, before)
 
 	s.edit(negative, "drop the outcome, and change the recorded error", func(a *archive.Archive) {
@@ -214,10 +214,10 @@ func TestFrozenOutcome(t *testing.T) {
 	})
 	edited := s.read(negative)
 	want := "Its committed files record today's behavior, and the run now produces different ones:\n    out/echo/error.txt differs (-committed +got):"
-	r := s.normal("rejects")
+	r := s.normal("judged")
 	s.fails(r, want)
 	s.lacks(r, "which every cell that ran has")
-	s.fails(s.update("rejects"), want)
+	s.fails(s.update("judged"), want)
 	s.same(negative, edited)
 
 	// A frozen cell whose run fails otherwise gains no outcome: an update
@@ -230,11 +230,11 @@ func TestFrozenOutcome(t *testing.T) {
 	})
 	edited = s.read(negative)
 	undeclared := "out/echo/zz.undeclared is not declared.\n    Declare it in echo's Outputs, with a description, or fix the code. An update writes nothing for this cell."
-	r = s.update("rejects")
+	r = s.update("judged")
 	s.fails(r, undeclared)
 	s.lacks(r, "which every cell that ran has")
 	s.same(negative, edited)
-	r = s.normal("rejects")
+	r = s.normal("judged")
 	s.fails(r, undeclared)
 	s.lacks(r, "which every cell that ran has")
 	s.done()
@@ -257,26 +257,26 @@ func TestFrozenOutcomeCodes(t *testing.T) {
 		set("out/echo/error.txt", "codes S1\n")(a)
 	})
 	edited := s.read(negative)
-	s.passes(s.update("rejects"))
+	s.passes(s.update("judged"))
 	s.same(negative, edited)
-	s.passes(s.normal("rejects"))
+	s.passes(s.normal("judged"))
 
 	want := "Its committed files record today's behavior, and the run now produces different ones:\n    out/echo/outcome differs (-committed +got):"
-	s.fails(s.update("rejects-codes"), want)
+	s.fails(s.update("judged-codes"), want)
 	s.same(negative, edited)
-	s.fails(s.normal("rejects-codes"), want)
+	s.fails(s.normal("judged-codes"), want)
 
 	s.edit(negative, "drop the frozen cell's outcome", drop("out/echo/outcome"))
 	files := s.snapshot()
 	a := archive.Parse(edited)
 	set("out/echo/outcome", "rejected S1\n")(a)
 	files[negative] = a.Format()
-	s.passes(s.update("rejects-codes"))
+	s.passes(s.update("judged-codes"))
 	s.unchanged(files)
-	s.passes(s.normal("rejects-codes"))
+	s.passes(s.normal("judged-codes"))
 
 	s.write(negative, original, "restore the frozen cell, whose error Codes gives no code")
-	s.passes(s.normal("rejects-codes"))
+	s.passes(s.normal("judged-codes"))
 	s.done()
 }
 

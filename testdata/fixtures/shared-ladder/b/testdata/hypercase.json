@@ -1,5 +1,5 @@
 {
-  "format": 11,
+  "format": 12,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": false,
@@ -22,7 +22,7 @@
       "input": "github.com/sdboyer/hypercase_test.Script",
       "product": "*github.com/sdboyer/hypercase_test.Parsed",
       "owned": false,
-      "bytes": false,
+      "file": false,
       "corpora": [
         "script"
       ],
@@ -35,7 +35,7 @@
       "outputs": [
         {
           "pattern": "error.txt",
-          "description": "Why the lift rejects the case.",
+          "description": "Why the lift has no product for the case.",
           "inputs": "positions"
         },
         {
@@ -44,10 +44,7 @@
           "inputs": "all"
         }
       ],
-      "productFiles": [],
-      "rejects": [
-        "malformed"
-      ]
+      "productFiles": []
     }
   ],
   "suites": [
@@ -104,7 +101,6 @@
           "inputs": "func"
         }
       ],
-      "rejects": [],
       "classifier": null
     }
   ],

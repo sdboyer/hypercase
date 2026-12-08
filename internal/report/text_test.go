@@ -10,18 +10,18 @@ import (
 // it has one, then the ranked changes. With no problems, it gives the
 // changes alone.
 func TestWriteText(t *testing.T) {
-	changes := []Change{{Rank: Appeared, Case: "sheet/x", Column: "calc", After: "accepted"}}
+	changes := []Change{{Rank: Appeared, Case: "sheet/x", Column: "calc", After: "passed"}}
 	for _, tt := range []struct {
 		name     string
 		problems []Problem
 		want     string
 	}{
-		{"none", nil, "appeared\n  sheet/x calc: accepted\n"},
+		{"none", nil, "appeared\n  sheet/x calc: passed\n"},
 		{"both revisions", []Problem{
 			{At: "b", Where: "testdata/sheet/x.txtar, gaps, line 1", Msg: "the line names the column y."},
 			{At: "b", Msg: "two registries claim calc."},
 			{At: "a", Where: "testdata/sheet/", Msg: "the directory holds 1 cell of z."},
-		}, "problems\n  at b\n    testdata/sheet/x.txtar, gaps, line 1: the line names the column y.\n    two registries claim calc.\n  at a\n    testdata/sheet/: the directory holds 1 cell of z.\nappeared\n  sheet/x calc: accepted\n"},
+		}, "problems\n  at b\n    testdata/sheet/x.txtar, gaps, line 1: the line names the column y.\n    two registries claim calc.\n  at a\n    testdata/sheet/: the directory holds 1 cell of z.\nappeared\n  sheet/x calc: passed\n"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var b strings.Builder

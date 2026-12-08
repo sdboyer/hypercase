@@ -7,7 +7,7 @@ values.txt
 -- out/echo/old.txt --
 A1 6
 -- out/echo/outcome --
-accepted
+passed
 -- out/echo/values.txt --
 A1 6
 -- out/other/values.txt --

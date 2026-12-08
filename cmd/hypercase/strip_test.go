@@ -26,7 +26,7 @@ import (
 // packages over it, ., ./format and ./a/b/c, and a second corpus root,
 // step09. Its archives are the sheets': twice, a sheet with a hand-written
 // variant, cycle, and the variants of the perturbations looped and renamed;
-// and prices, a CSV that the bytes lift import makes a sheet of, with a
+// and prices, a CSV that the file lift import makes a sheet of, with a
 // hand-written variant, doubled, and the variant of the perturbation padded.
 // The packages' registries record only what strip reads, and two hold
 // findings.
@@ -37,12 +37,12 @@ const twiceFull = `A1 is twice B1.
 -- in/sheet/B1 --
 3
 -- out/evaluate/outcome --
-accepted
+passed
 -- out/evaluate/values.txt --
 A1 6
 B1 3
 -- out/resolve/outcome --
-accepted
+passed
 -- variant/cycle/about --
 B1 refers back to A1, so the sheet has a cycle.
 -- variant/cycle/properties --
@@ -54,7 +54,7 @@ stopped resolve
 -- variant/cycle/out/resolve/error.txt --
 A1 -> B1 -> A1: cycle
 -- variant/cycle/out/resolve/outcome --
-rejected
+failed
 -- perturbation/looped/in/sheet/A1 --
 =A1
 -- perturbation/looped/out/evaluate/outcome --
@@ -62,7 +62,7 @@ stopped resolve
 -- perturbation/looped/out/resolve/error.txt --
 A1 -> A1: cycle
 -- perturbation/looped/out/resolve/outcome --
-rejected
+failed
 -- perturbation/renamed/in/sheet/A2 --
 =B2*2
 -- perturbation/renamed/in/sheet/B2 --
@@ -71,12 +71,12 @@ rejected
 sheet/A1
 sheet/B1
 -- perturbation/renamed/out/evaluate/outcome --
-accepted
+passed
 -- perturbation/renamed/out/evaluate/values.txt --
 A2 6
 B2 3
 -- perturbation/renamed/out/resolve/outcome --
-accepted
+passed
 `
 
 // twiceHand is twice's hand-written sections, written out by hand.
@@ -99,11 +99,11 @@ A1,3
 -- via/import/sheet/A1 --
 3
 -- out/evaluate/outcome --
-accepted
+passed
 -- out/evaluate/values.txt --
 A1 3
 -- out/import/outcome --
-accepted
+passed
 -- variant/doubled/about --
 The price is doubled.
 -- variant/doubled/in/csv/prices.csv --
@@ -111,21 +111,21 @@ A1,6
 -- variant/doubled/via/import/sheet/A1 --
 6
 -- variant/doubled/out/evaluate/outcome --
-accepted
+passed
 -- variant/doubled/out/evaluate/values.txt --
 A1 6
 -- variant/doubled/out/import/outcome --
-accepted
+passed
 -- perturbation/padded/in/csv/prices.csv --
  A1 , 3
 -- perturbation/padded/via/import/sheet/A1 --
 3
 -- perturbation/padded/out/evaluate/outcome --
-accepted
+passed
 -- perturbation/padded/out/evaluate/values.txt --
 A1 3
 -- perturbation/padded/out/import/outcome --
-accepted
+passed
 `
 
 const pricesHand = `A CSV of one price, which import makes a sheet of.
@@ -340,7 +340,7 @@ func TestStripNoRegistry(t *testing.T) {
 }
 
 // TestStripColumn: -column limits strip to the column's sections, at every
-// level, a bytes lift's via/ among them, and leaves the registries and
+// level, a file lift's via/ among them, and leaves the registries and
 // findings files.
 func TestStripColumn(t *testing.T) {
 	t.Parallel()
@@ -421,8 +421,8 @@ func TestStripNoMatch(t *testing.T) {
 // read is listed with them, since it may hold them.
 func TestStripNoMatchLeft(t *testing.T) {
 	t.Parallel()
-	const twin = "A1 is 3.\n-- in/sheet/A1 --\n3\n-- out/nutrition/outcome --\naccepted\n-- out/nutrition/outcome --\naccepted\n"
-	const stray = "A1 is 3.\n-- in/sheet/A1 --\n3\n-- out/nutrition/outcome --\naccepted\n"
+	const twin = "A1 is 3.\n-- in/sheet/A1 --\n3\n-- out/nutrition/outcome --\npassed\n-- out/nutrition/outcome --\npassed\n"
+	const stray = "A1 is 3.\n-- in/sheet/A1 --\n3\n-- out/nutrition/outcome --\npassed\n"
 	files := with(stripModule(), map[string]string{
 		"testdata/sheet/twin.txtar":  twin,
 		"testdata/sheet/old/y.txtar": stray,
@@ -469,7 +469,7 @@ Fix them, then run hypercase strip -column nutrition again.
 // and doesn't list them.
 func TestStripWalk(t *testing.T) {
 	t.Parallel()
-	const stray = "A1 is 3.\n-- in/sheet/A1 --\n3\n-- out/evaluate/outcome --\naccepted\n"
+	const stray = "A1 is 3.\n-- in/sheet/A1 --\n3\n-- out/evaluate/outcome --\npassed\n"
 	files := with(stripModule(), map[string]string{
 		"testdata/nested/go.mod":                  "module example.com/nested\n\ngo 1.27\n",
 		"testdata/nested/testdata/sheet/a.txtar":  stray,
@@ -581,7 +581,7 @@ testdata/sheet/twice.txtar: left the cell perturbation/looped/resolve, frozen by
 3
 -- gaps --
 ` + twiceGaps + `-- out/evaluate/outcome --
-accepted
+passed
 -- out/evaluate/values.txt --
 A1 6
 B1 3
@@ -595,11 +595,11 @@ circular
 -- variant/cycle/out/resolve/error.txt --
 A1 -> B1 -> A1: cycle
 -- variant/cycle/out/resolve/outcome --
-rejected
+failed
 -- perturbation/looped/out/resolve/error.txt --
 A1 -> A1: cycle
 -- perturbation/looped/out/resolve/outcome --
-rejected
+failed
 `},
 		{"testdata/csv/prices.txtar", `A CSV of one price, which import makes a sheet of.
 -- in/csv/prices.csv --
@@ -608,7 +608,7 @@ A1,3
 ` + pricesGaps + `-- via/import/sheet/A1 --
 3
 -- out/import/outcome --
-accepted
+passed
 -- variant/doubled/about --
 The price is doubled.
 -- variant/doubled/in/csv/prices.csv --
@@ -693,22 +693,22 @@ func resolveViaTwice() string {
 
 // liftsRegistry is the module-root package's registry, recording the
 // lifts over the corpora: resolve, which makes no bytes, and import, a
-// bytes lift.
+// file lift.
 func liftsRegistry() string {
 	return string(registry.Registry{UpdateVar: sheetsVar, CorpusRoot: ".", Lifts: []registry.Lift{
 		{Name: "resolve", Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}},
-		{Name: "import", Bytes: true, Corpora: []string{"csv"}, Paths: []registry.Path{{Corpus: "csv"}}},
+		{Name: "import", File: true, Corpora: []string{"csv"}, Paths: []registry.Path{{Corpus: "csv"}}},
 	}}.Marshal())
 }
 
 // TestStripFrozenVia: a via/<column>/… goes with a frozen cell only for a
-// bytes lift, as the runner reads a cell. Where the registries say the
+// file lift, as the runner reads a cell. Where the registries say the
 // column is a lift of no bytes, resolve here, a via/resolve/… is part of
 // no cell, and -column resolve removes it while it leaves the frozen
-// out/resolve/…. Where no registry says, it may be a bytes lift's, and is
+// out/resolve/…. Where no registry says, it may be a file lift's, and is
 // left with the cell: the registries record no column, or one of them is
 // of another format. Where they disagree, which the root-package check
-// fails on, one saying it is a bytes lift is enough to leave it. A
+// fails on, one saying it is a file lift is enough to leave it. A
 // registry that names the corpus root and can't be read fails strip, and
 // nothing is written: one that isn't a registry, and one whose paths
 // don't follow its corpora.
@@ -720,7 +720,7 @@ func TestStripFrozenVia(t *testing.T) {
 	if older == lifts {
 		t.Fatalf("the registry holds no format %d", registry.Format)
 	}
-	bytesResolve := string(registry.Registry{UpdateVar: sheetsVar, CorpusRoot: ".", Lifts: []registry.Lift{{Name: "resolve", Bytes: true, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}}}}.Marshal())
+	bytesResolve := string(registry.Registry{UpdateVar: sheetsVar, CorpusRoot: ".", Lifts: []registry.Lift{{Name: "resolve", File: true, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}}}}.Marshal())
 	const frozen = "testdata/sheet/twice.txtar: left the cell resolve, frozen by its known gap, gaps line 1; hypercase strip -column resolve -frozen strips it, and resolve's other frozen cells\n"
 	for _, tt := range []struct {
 		name, registry, format string
@@ -758,13 +758,13 @@ func TestStripFrozenVia(t *testing.T) {
 
 	files := with(stripModule(), map[string]string{"testdata/hypercase.json": strings.Replace(lifts, "{\n", "{\n  \"nope\": 1,\n", 1), "testdata/sheet/twice.txtar": twice})
 	top := writeTree(t, files)
-	stripFails(t, top, "", 1, []string{"-column", "resolve"}, "hypercase strip: testdata/hypercase.json can't be read as a registry: it is not a registry: json: unknown field \"nope\". So strip can't tell which of the columns it registers are bytes lifts. Nothing was removed.\nFix the file or delete it, then run hypercase strip -column resolve again.\n")
+	stripFails(t, top, "", 1, []string{"-column", "resolve"}, "hypercase strip: testdata/hypercase.json can't be read as a registry: it is not a registry: json: unknown field \"nope\". So strip can't tell which of the columns it registers are file lifts. Nothing was removed.\nFix the file or delete it, then run hypercase strip -column resolve again.\n")
 	sameTree(t, top, files)
 
 	noPaths := string(registry.Registry{UpdateVar: sheetsVar, CorpusRoot: ".", Lifts: []registry.Lift{{Name: "resolve", Corpora: []string{"sheet"}}}}.Marshal())
 	files = with(stripModule(), map[string]string{"testdata/hypercase.json": noPaths, "testdata/sheet/twice.txtar": twice})
 	top = writeTree(t, files)
-	stripFails(t, top, "", 1, []string{"-column", "resolve"}, "hypercase strip: testdata/hypercase.json can't be read as a registry: the lift resolve runs over testdata/sheet/, and has paths from none, where a registry gives each column one path from each corpus it runs over, in the same order. So strip can't tell which of the columns it registers are bytes lifts. Nothing was removed.\nFix the file or delete it, then run hypercase strip -column resolve again.\n")
+	stripFails(t, top, "", 1, []string{"-column", "resolve"}, "hypercase strip: testdata/hypercase.json can't be read as a registry: the lift resolve runs over testdata/sheet/, and has paths from none, where a registry gives each column one path from each corpus it runs over, in the same order. So strip can't tell which of the columns it registers are file lifts. Nothing was removed.\nFix the file or delete it, then run hypercase strip -column resolve again.\n")
 	sameTree(t, top, files)
 }
 
@@ -776,9 +776,9 @@ func TestStripFrozenVia(t *testing.T) {
 // registries stay while any of them is left.
 func TestStripProblems(t *testing.T) {
 	t.Parallel()
-	const twin = "A1 is 3.\n-- in/sheet/A1 --\n3\n-- out/evaluate/outcome --\naccepted\n-- out/evaluate/outcome --\naccepted\n"
-	const notes = "A1 is 3.\n-- in/sheet/A1 --\n3\n-- out/evaluate/outcome --\naccepted\n-- variant/cycle/about --\nA cycle.\n-- variant/cycle/notes --\nA note.\n"
-	const stray = "A1 is 3.\n-- in/sheet/A1 --\n3\n-- out/evaluate/outcome --\naccepted\n"
+	const twin = "A1 is 3.\n-- in/sheet/A1 --\n3\n-- out/evaluate/outcome --\npassed\n-- out/evaluate/outcome --\npassed\n"
+	const notes = "A1 is 3.\n-- in/sheet/A1 --\n3\n-- out/evaluate/outcome --\npassed\n-- variant/cycle/about --\nA cycle.\n-- variant/cycle/notes --\nA note.\n"
+	const stray = "A1 is 3.\n-- in/sheet/A1 --\n3\n-- out/evaluate/outcome --\npassed\n"
 	files := with(stripModule(), map[string]string{
 		"testdata/sheet/twin.txtar":   twin,
 		"testdata/sheet/notes.txtar":  notes,
@@ -1579,7 +1579,7 @@ func TestStripToys(t *testing.T) {
 	stale := map[string]string{"step06/testdata/checks/gone.txt": "sheet/twice gone\n"}
 	for _, r := range roots {
 		p := r + "/testdata/sheet/twice.txtar"
-		stale[p] = want[p] + "-- out/gone/outcome --\naccepted\n"
+		stale[p] = want[p] + "-- out/gone/outcome --\npassed\n"
 	}
 	for p, data := range stale {
 		full := filepath.Join(dir, filepath.FromSlash(p))

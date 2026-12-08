@@ -49,7 +49,7 @@ func TestParse(t *testing.T) {
 	if trs := got.Types[0].Perturbations; trs[0].Name != "looped" || !slices.Equal(trs[1].Keeps, []string{"circular", "dangling"}) || trs[0].Keeps == nil {
 		t.Errorf("the perturbations are written as %+v", trs)
 	}
-	if want := []Check{{Name: "codes", Description: "Lists the codes."}, {Name: "rejected", Description: "Lists the rejected cells."}}; !slices.Equal(got.Checks, want) {
+	if want := []Check{{Name: "codes", Description: "Lists the codes."}, {Name: "failed", Description: "Lists the failed cases."}}; !slices.Equal(got.Checks, want) {
 		t.Errorf("the corpus checks are written as %+v, want %+v", got.Checks, want)
 	}
 	if p, q := got.Suites[0].Probe, got.Suites[1].Probe; p == nil || !*p || q == nil || *q || !bytes.Contains(now.Marshal(), []byte(`"probe": true,`)) || !bytes.Contains(now.Marshal(), []byte(`"probe": false,`)) {
@@ -134,7 +134,6 @@ func parseNow() Registry {
 				{Pattern: "stdout.txt", Description: "What it prints.", Inputs: InputsFunc},
 				{Pattern: "error.txt", Description: "Why it fails.", Inputs: InputsPositions},
 			},
-			Rejects: []string{"circular"},
 		}, {
 			Name: "evaluate", Description: "Evaluates.", Consumes: "*example.com/m.Graph", Corpora: []string{"sheet", "csv"},
 			Paths: []Path{{Corpus: "sheet", Lifts: []string{"resolve", "parse"}}, {Corpus: "csv", Lifts: []string{"resolve", "parse", "import"}}}, Probe: new(false),
@@ -149,10 +148,10 @@ func parseNow() Registry {
 			{Name: "resolve", Corpora: []string{"sheet"}, Paths: []Path{{Corpus: "sheet", Lifts: []string{"parse"}}}},
 			// A product file's pattern may match error.txt: no product file
 			// is a cell's error.txt.
-			{Name: "import", Corpora: []string{"csv"}, Paths: []Path{{Corpus: "csv"}}, Bytes: true,
+			{Name: "import", Corpora: []string{"csv"}, Paths: []Path{{Corpus: "csv"}}, File: true,
 				ProductFiles: []Output{{Pattern: "*", Description: "A file.", Inputs: InputsFunc}}},
 		},
-		Checks: []Check{{Name: "rejected", Description: "Lists the rejected cells."}, {Name: "codes", Description: "Lists the codes."}},
+		Checks: []Check{{Name: "failed", Description: "Lists the failed cases."}, {Name: "codes", Description: "Lists the codes."}},
 	}
 }
 
@@ -204,7 +203,7 @@ func TestParseAny(t *testing.T) {
 	now := Registry{CorpusRoot: ".", Codes: true, Positions: true, Suites: []Suite{{Name: "evaluate", Classifier: &Classifier{Name: "div-zero", Description: "Divides by zero."},
 		Corpora: []string{"csv"}, Paths: []Path{{Corpus: "csv", Lifts: []string{"import"}}}, Probe: new(true),
 		Outputs: []Output{{Pattern: "error.txt", Description: "Why it fails.", Inputs: InputsPositions}}}},
-		Lifts:  []Lift{{Name: "import", Bytes: true, ProductFiles: []Output{{Pattern: "sheet/*", Description: "A cell.", Inputs: InputsFunc}}, Corpora: []string{"csv"}, Paths: []Path{{Corpus: "csv"}}}},
+		Lifts:  []Lift{{Name: "import", File: true, ProductFiles: []Output{{Pattern: "sheet/*", Description: "A cell.", Inputs: InputsFunc}}, Corpora: []string{"csv"}, Paths: []Path{{Corpus: "csv"}}}},
 		Checks: []Check{{Name: "codes", Description: "Lists the codes."}}}
 	if g, err := ParseAny(now.Marshal()); err != nil || !bytes.Equal(g.Marshal(), now.Marshal()) || len(g.Checks) != 1 || g.Suites[0].Probe == nil || !*g.Suites[0].Probe {
 		t.Errorf("format %d: got %+v, %v", Format, g, err)
@@ -336,7 +335,7 @@ const keysVar = "HYPERCASE_UPDATE_GOLDEN"
 // holds today's format, a change to its keys is a new format, which only
 // the person changing them knows, so no update rewrites the sum.
 var frozenKeys = map[int]string{
-	11: "9e88eda38202b2622a075075d564fcfc2883a79dcc2d134b80de64425c0fe96c",
+	12: "898e417ced6e936407831bc47fb2a49b16d701da913695d6adbdd1df18174d74",
 }
 
 // TestFormatKeys: testdata/keys-<N>.txt holds the key paths of a registry

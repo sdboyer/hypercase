@@ -3,4 +3,4 @@ A grid, which grid-parse makes a *Parsed of.
 format b
 -- out/grid-parse/inputs --
 -- out/grid-parse/outcome --
-accepted
+passed

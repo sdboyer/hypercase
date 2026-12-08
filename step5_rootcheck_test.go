@@ -101,19 +101,19 @@ func TestRootCheckRemovedSuiteMarked(t *testing.T) {
 }
 
 // TestRootCheckViaMarked: a via/ of no column, in a cell a gaps line
-// marks. No registry says the column is no bytes lift, so strip reads the
+// marks. No registry says the column is no file lift, so strip reads the
 // via/ as part of the marked cell and leaves it, and the message says to
 // remove the line before the strip, as for a removed suite's sections.
 // Once the line is gone, strip and the update leave the check passing.
 func TestRootCheckViaMarked(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared")
-	s.edit(twice, "a product no bytes lift makes, in a cell a gaps line marks", func(a *archive.Archive) {
+	s.edit(twice, "a product no file lift makes, in a cell a gaps line marks", func(a *archive.Archive) {
 		insert("gaps", "nobody Writes A1's product. Waits on sheets#16.\n", "out/")(a)
 		insert("via/nobody/script/A1", "3\n", "out/")(a)
 	})
 	const line = "testdata/script/twice.txtar: gaps, line 1, names nobody, and no registry has a column of that name over the corpus script.\nRegister the column, or remove the line."
-	const want = "testdata/script/twice.txtar: no registry claims via/nobody/script/A1: no bytes lift named nobody runs over the corpus script.\nIf a bytes lift should write them, register it. If not, remove gaps line 1, which marks a cell of theirs, so that strip removes them; then run hypercase strip -root . -column nobody at the module root."
+	const want = "testdata/script/twice.txtar: no registry claims via/nobody/script/A1: no file lift named nobody runs over the corpus script.\nIf a file lift should write them, register it. If not, remove gaps line 1, which marks a cell of theirs, so that strip removes them; then run hypercase strip -root . -column nobody at the module root."
 	r := s.normal("pkg-a")
 	s.fails(r, line, want)
 	cmd := s.printedStrip(r, "-column", "nobody")
@@ -312,7 +312,7 @@ func TestRootCheckOtherRoots(t *testing.T) {
 	s.write("sib/corpus_test.go", []byte(packageTestFile), "a package over the corpus root sib")
 	for _, tt := range []struct{ why, data string }{
 		{"its registry, in format 1", `{"format": 1, "updateVar": "FIXTURE_UPDATE_GOLDEN", "corpusRoot": "sib", "rootPackage": true, "properties": [],` +
-			` "suites": [{"name": "calc", "description": "Runs calc.", "corpus": "sheet", "outputs": [], "rejects": []}]}` + "\n"},
+			` "suites": [{"name": "calc", "description": "Runs calc.", "corpus": "sheet", "outputs": [], "judged": []}]}` + "\n"},
 		{"its registry, from a later hypercase", fmt.Sprintf(`{"format": %d, "corpusRoot": "sib", "a field of a later hypercase": {}}`+"\n", registry.Format+1)},
 	} {
 		s.write("sib/testdata/hypercase.json", []byte(tt.data), tt.why)

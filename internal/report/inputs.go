@@ -324,7 +324,7 @@ func excerptLines(data []byte, ranges [2][]revmap.Range, marks bool) []ExcerptLi
 
 // note says why lines of a section that a cell's ranges point at may not
 // be the ones the cell read, where the report can tell from the
-// revision's files, or is "": past a frozen bytes lift, whose product
+// revision's files, or is "": past a frozen file lift, whose product
 // stays as committed while the cells past it run on what the lift makes
 // now; and in the own inputs of a perturbation's variant that no registry
 // owns, which no update writes. c is the cell's case.

@@ -1,4 +1,4 @@
-$ go test  # rejects
+$ go test  # judged
     testdata/script/lines.txtar has problems of form, so none of its cells run, and no update writes it:
           properties, line 2: the line is blank
           properties, line 3: circular is stated twice, on lines 1 and 3
@@ -19,7 +19,7 @@ $ go test  # rejects
             --- PASS: TestCorpus/script/fine/echo
 FAIL
 [exit 1]
-$ FIXTURE_UPDATE_GOLDEN=1 go test  # rejects
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # judged
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     testdata/script/lines.txtar has problems of form, so none of its cells run, and no update writes it. The root-package check reports them.
     testdata/script/sections.txtar has problems of form, so none of its cells run, and no update writes it. The root-package check reports them.

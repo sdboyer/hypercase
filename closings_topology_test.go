@@ -2,7 +2,6 @@ package hypercase_test
 
 import (
 	"fmt"
-	"io"
 	"io/fs"
 	"maps"
 	"path"
@@ -23,23 +22,23 @@ import (
 // The topology grids are TestClosings' grids made from every shape a chain
 // of lifts takes, where each hand-picked grid takes one. A topology is a
 // chain of one to maxChain lifts from the corpus type Top0, of
-// testdata/top0/, each a bytes lift (B) or a stage (N), then the suite list
+// testdata/top0/, each a file lift (B) or a stage (N), then the suite list
 // over the type the chain ends in, and the package that owns each of them:
 // the module's root package, a, or ./b, with a owning one at least, and
 // every stage. A package uses the lifts on its columns' paths that it
 // doesn't own.
 //
 // The lift at position k is lk. It rejects the property pk, and follows its
-// input view's lk/ tree: a bytes lift as steerImport does, making its
+// input view's lk/ tree: a file lift as steerImport does, making its
 // lk/out/ tree its product, and a stage as steerLift does, passing its input
 // view on. So the base's data, data/A1 and data/B1, sits below the out/ tree
-// of each bytes lift in turn, and list lists the view the chain ends in.
+// of each file lift in turn, and list lists the view the chain ends in.
 //
 // A topology's grid crosses each way the hand-picked grids make a lift fail,
 // for each lift on the chain, with each edit of what the archive commits
 // that they make. A lift fails by rejecting the case, which states the
-// property it rejects or doesn't, by its jenny's fault, for a bytes lift, or
-// by its panic. The archive commits a bytes lift's product with a file
+// property it rejects or doesn't, by its jenny's fault, for a file lift, or
+// by its panic. The archive commits a file lift's product with a file
 // changed, a file short or a file extra, or with a lift's tree saying it
 // fails, in each way, for each lift that reads the product, a lift's outcome
 // as rejected, or list's files stale or with a stray. Every scenario is a
@@ -48,9 +47,9 @@ import (
 // an archive, so its scenarios each run on an archive of its own.
 
 // maxChain is the longest chain a topology has. On a cell's path, a
-// closing tells apart the lift that fails, F, the last bytes lift at or
-// before it, R, which the update reruns, the bytes lift whose committed
-// product the scenario edits, E, the last bytes lift, L, and the last one
+// closing tells apart the lift that fails, F, the last file lift at or
+// before it, R, which the update reruns, the file lift whose committed
+// product the scenario edits, E, the last file lift, L, and the last one
 // the cell's package doesn't own, U. Chains of up to four lifts stand
 // them, and the cell, in every order but the eight that ordersPastMaxChain
 // lists, which take five lifts, and TestTopologyOrders checks that the
@@ -59,7 +58,7 @@ import (
 const maxChain = 4
 
 // The types a topology's lifts take and make: Top0, the corpus type, and at
-// position k, TopkB, the product of a bytes lift, a corpus type of
+// position k, TopkB, the product of a file lift, a corpus type of
 // testdata/topk/, which holds no archive, or *TopkN, a stage's.
 type (
 	Top0  struct{ fs.FS }
@@ -92,7 +91,7 @@ func (v *Top4N) topologyView() fs.FS { return v.view }
 // is set, Top0 has the perturbation t, which a owns. starts gives, for a and
 // then b, the position of the first lift the package registers, after the
 // corpus type it starts from: 1, after Top0, or k+1, after the product of
-// the bytes lift at k, and 0 for 1. Where shadow is set, b registers, in
+// the file lift at k, and 0 for 1. Where shadow is set, b registers, in
 // place of the stage at that position, which a owns, a copy of it it
 // owns, named for it with an x: l2x for l2. Where third is set, a third
 // package, ./c, starts at that position, as starts gives it, and owns
@@ -116,13 +115,13 @@ func (tp topology) start(pkg byte) int {
 }
 
 // topologies are every chain of one to maxChain lifts, crossed with every
-// assignment of its bytes lifts and list to a and b in which a owns one
+// assignment of its file lifts and list to a and b in which a owns one
 // at least, with a owning every stage. A stage's owner moves only the
 // stage's own cell: a package runs the stages on its columns' paths in
-// both runs, owned or used, where it reads a bytes lift's committed
+// both runs, owned or used, where it reads a file lift's committed
 // product in a normal run unless it owns the lift. And where b owns a
 // stage, swapping a and b gives a topology here in which a does, whose
-// cells stand to the bytes lifts' owners as the stage's did.
+// cells stand to the file lifts' owners as the stage's did.
 func topologies() []topology {
 	chains := []string{""}
 	var all []string
@@ -270,7 +269,7 @@ func (tp topology) register(pkg byte) {
 }
 
 // topologyTop0 is the corpus type Top0, of testdata/top0/.
-var topologyTop0 = decl.Type[Top0]{Dir: "top0", Description: "Trees of instructions, under in/<lift>/, that a chain of lifts follows, and the data, under in/data/ or below a bytes lift's tree."}
+var topologyTop0 = decl.Type[Top0]{Dir: "top0", Description: "Trees of instructions, under in/<lift>/, that a chain of lifts follows, and the data, under in/data/ or below a file lift's tree."}
 
 // renamed is a copy of a lift declared as a decl.Lift, or of a suite, under
 // another name.
@@ -317,7 +316,7 @@ func topologyProperty(k int) decl.Property {
 }
 
 func topologyType(k int) any {
-	desc := fmt.Sprintf("The products of the bytes lift l%d.", k)
+	desc := fmt.Sprintf("The products of the file lift l%d.", k)
 	switch k {
 	case 1:
 		return decl.Type[Top1B]{Dir: "top1", Description: desc}
@@ -393,7 +392,7 @@ func topologyTree(kinds string, from, j int) string {
 	return b.String() + fmt.Sprintf("l%d/", j)
 }
 
-func topologyBytes[In topologyValue, Out ~struct{ fs.FS }](kinds string, k int) decl.Lift[In, Out] {
+func topologyBytes[In topologyValue, Out ~struct{ fs.FS }](kinds string, k int) hypercase.FileLift[In, Out] {
 	in := importedFrom(fmt.Sprintf("l%d", k))
 	var product []decl.Output
 	for j := k + 1; j <= len(kinds); j++ {
@@ -403,31 +402,36 @@ func topologyBytes[In topologyValue, Out ~struct{ fs.FS }](kinds string, k int) 
 	return topologyBytesOf[In, Out](k, product)
 }
 
-// topologyBytesOf is the bytes lift at position k, whose product holds
+// topologyBytesOf is the file lift at position k, whose product holds
 // the files product declares.
-func topologyBytesOf[In topologyValue, Out ~struct{ fs.FS }](k int, product []decl.Output) decl.Lift[In, Out] {
+func topologyBytesOf[In topologyValue, Out ~struct{ fs.FS }](k int, product []decl.Output) hypercase.FileLift[In, Out] {
 	name := fmt.Sprintf("l%d", k)
-	return decl.Lift[In, Out]{
+	j := jenny.For[In]().New(name, func(in In) (jenny.Files, error) {
+		return steerImport(name, in.topologyView())
+	})
+	return hypercase.FileLift[In, Out]{
 		Name:        name,
 		Description: fmt.Sprintf("Makes its input view's %s/out/ tree its product, as its %s/ tree says.", name, name),
 		Outputs:     []decl.Output{{Pattern: "error.txt", Description: "Why the lift rejects the case.", Inputs: decl.FromPositions}},
 		Product:     product,
-		Rejects:     []decl.Property{topologyProperty(k)},
-		Jenny: jenny.For[In]().New(name, func(in In) (jenny.Files, error) {
-			return steerImport(name, in.topologyView())
-		}),
+		Run: func(t *hypercase.T, in In) (jenny.Files, error) {
+			files, err := j.GenerateWith(t.Calls, in)
+			judgeErr(t, err, topologyProperty(k))
+			return files, err
+		},
 	}
 }
 
-func topologyStage[In topologyValue, Out any](k int, mk func(fs.FS) Out) decl.Lift[In, Out] {
+func topologyStage[In topologyValue, Out any](k int, mk func(fs.FS) Out) hypercase.Lift[In, Out] {
 	name := fmt.Sprintf("l%d", k)
-	return decl.Lift[In, Out]{
+	return hypercase.Lift[In, Out]{
 		Name:        name,
 		Description: fmt.Sprintf("Passes its input view on, as its %s/ tree says.", name),
 		Outputs:     liftOutputs,
-		Rejects:     []decl.Property{topologyProperty(k)},
-		Run: func(archiveName string, in In, stderr io.Writer) (Out, error) {
-			if err := steerLift(name, archiveName, in.topologyView(), stderr); err != nil {
+		Run: func(t *hypercase.T, in In) (Out, error) {
+			err := steerLift(t, name, in.topologyView())
+			judgeErr(t, err, topologyProperty(k))
+			if err != nil {
 				var none Out
 				return none, err
 			}
@@ -462,22 +466,22 @@ func topologySuite[T topologyValue]() hypercase.Suite[T] {
 		Name:        "list",
 		Description: "Lists the files of the input view the chain ends in, with their bytes.",
 		Outputs:     []decl.Output{{Pattern: "files.txt", Description: "How many files the view holds, then each one's path and bytes, quoted.", Inputs: wholeView}},
-		Run: func(t testing.TB, _ string, in T, _, _ io.Writer) ([]hypercase.File, error) {
+		Run: func(t *hypercase.T, in T) {
 			view := in.topologyView()
 			paths, err := archive.Paths(view)
 			if err != nil {
-				return nil, err
+				t.Fatal(err)
 			}
 			var b strings.Builder
 			fmt.Fprintf(&b, "%d files\n", len(paths))
 			for _, p := range paths {
 				data, err := fs.ReadFile(view, p)
 				if err != nil {
-					return nil, err
+					t.Fatal(err)
 				}
 				fmt.Fprintf(&b, "%s %q\n", p, data)
 			}
-			return []hypercase.File{{Path: "files.txt", Data: []byte(b.String())}}, nil
+			t.WriteFile("files.txt", []byte(b.String()))
 		},
 	}
 }
@@ -498,7 +502,7 @@ func topologyGrids() []closingGrid {
 // with t's variant. One that adds l1's error to the base's t/add/ tree
 // makes l1 reject what t makes, which the update stages the variant on,
 // and not the inputs the archive holds for it: in the update, lifting
-// stops at l1, before the variant's cells past it and every bytes lift on
+// stops at l1, before the variant's cells past it and every file lift on
 // their paths. Each is crossed with an edit of what the archive commits
 // for the variant.
 func perturbationGrid() closingGrid {
@@ -525,7 +529,7 @@ func perturbationGrid() closingGrid {
 // A topologyEdit is one side of a topology's scenario: an edit of the
 // variant whose sections start with a prefix, which says what it does.
 // at is the position of the lift it makes fail, for a way a lift fails,
-// and of the bytes lift whose committed product it edits, for an edit of
+// and of the file lift whose committed product it edits, for an edit of
 // what the archive commits, and 0 for an edit that does neither.
 type topologyEdit struct {
 	name, does string
@@ -569,7 +573,7 @@ func (tp topology) scenarios() []topologyScenario {
 				topologyEdit{l + "-product-changed", "the archive commits " + l + "'s product with a file changed", k, setAt(data(k)+"A1", "9\n")},
 				topologyEdit{l + "-product-short", "the archive commits " + l + "'s product short of a file", k, short},
 				topologyEdit{l + "-product-extra", "the archive commits " + l + "'s product with a file it doesn't make", k, setAt(data(k)+"Z9", "9\n")})
-			// A lift that reads the product, up to the next bytes lift, fails on
+			// A lift that reads the product, up to the next file lift, fails on
 			// what it commits, in each way, where it doesn't on what lk makes.
 			for j := k + 1; j <= n; j++ {
 				lj, at := fmt.Sprintf("l%d", j), fmt.Sprintf("via/l%d/%s", k, topologyTree(tp.kinds, k, j))
@@ -634,7 +638,7 @@ func (tp topology) grid() closingGrid {
 		f, c := sc.fail, sc.commit
 		prefix := packedPrefix(sc.name) + "/"
 		// A variant changes a file of the base: each adds its name, in a
-		// tree no lift reads, which no bytes lift's product holds.
+		// tree no lift reads, which no file lift's product holds.
 		fmt.Fprintf(&b, "-- %sabout --\n%s, and %s.\n-- %sin/scenario/name --\n%s\n", prefix, strings.ToUpper(f.does[:1])+f.does[1:], c.does, prefix, sc.name)
 		g.scenarios = append(g.scenarios, gridScenario{name: sc.name, edits: []gridEdit{{f.name, f.fn(prefix)}, {c.name, c.fn(prefix)}}})
 	}
@@ -650,10 +654,10 @@ func (tp topology) grid() closingGrid {
 // pathOrder words the order in which the lifts a closing tells apart
 // stand on the path of a cell, and the cell, c, on a chain of kinds: the
 // cell is the column at position c, list's past the chain. The lift at
-// position f fails, F, for f other than 0, and R is the last bytes lift at
-// or before it, where it is on the cell's path; E is the bytes lift at
+// position f fails, F, for f other than 0, and R is the last file lift at
+// or before it, where it is on the cell's path; E is the file lift at
 // position e, whose committed product the scenario edits, for e other than
-// 0; L is the last bytes lift on the cell's path, and U the last there
+// 0; L is the last file lift on the cell's path, and U the last there
 // that unowned says the cell's package doesn't own. A lift past the cell
 // is none of its: neither the cell's run nor what the archive commits for
 // it reads what that lift makes. Labels at one position are joined by =,
@@ -693,7 +697,7 @@ func pathOrder(kinds string, c, f, e int, unowned func(j int) bool) string {
 
 // An orderChain is the shortest chain that gives an order, as
 // chainOrders finds it: its kinds, the cell's position, the failing lift's,
-// the edited product's, and the last unowned bytes lift's, 0 for none.
+// the edited product's, and the last unowned file lift's, 0 for none.
 type orderChain struct {
 	kinds         string
 	c, f, e, last int
@@ -701,7 +705,7 @@ type orderChain struct {
 
 // chainOrders gives each order pathOrder words on some chain of up to
 // longest lifts, of each kind, for each cell, failing lift or none, edited
-// product or none, and last bytes lift on the cell's path that its package
+// product or none, and last file lift on the cell's path that its package
 // doesn't own or none, with the shortest such chain.
 func chainOrders(longest int) map[string]orderChain {
 	out := map[string]orderChain{}
@@ -806,7 +810,7 @@ const maxUsedChain = 3
 // lifts, in which packages reach the lifts they use in every way the
 // root-package check tells apart, and topologies doesn't give: a and b
 // each own a column, a package starts from Top0 or from the product of
-// any bytes lift before the first column it owns, owns or uses each lift
+// any file lift before the first column it owns, owns or uses each lift
 // past its start up to its last column, and finds the owner of each lift
 // it uses starting at or before it; and b may register, in place of a
 // stage a owns that b would use, a copy of it it owns, its shadow. So a
@@ -1145,7 +1149,7 @@ type pathTopology interface {
 // usedPathTopologies', thirdPackageTopologies' and the branchings', the
 // registry of each package records each column's paths as the topology
 // gives them: one from the corpus type the package starts from, and one
-// from the product of each bytes lift past it before the column, each
+// from the product of each file lift past it before the column, each
 // naming the lifts between, nearest the column first, with b's shadow for
 // the stage it replaces. And after the first update, the root-package
 // check fails exactly where refusals, worked out from the topology alone,
@@ -1228,7 +1232,7 @@ func TestTopologyPaths(t *testing.T) {
 					if !slices.ContainsFunc(want, func(w usedRefusal) bool {
 						return w.user == user && w.corpus == corpus && slices.Contains(o.Path, w.lift)
 					}) {
-						t.Errorf("%s's cell %s of %s failed, past the bytes lifts %v, of which refusals gives it none from testdata/%s/:\n%s", user, o.Column, o.Case, o.Path, corpus, s.shown(r))
+						t.Errorf("%s's cell %s of %s failed, past the file lifts %v, of which refusals gives it none from testdata/%s/:\n%s", user, o.Column, o.Case, o.Path, corpus, s.shown(r))
 					}
 				}
 				if i > 0 && len(failed) == 0 {
@@ -1243,7 +1247,7 @@ func TestTopologyPaths(t *testing.T) {
 	}
 }
 
-// TestTopologyUsedPathLeft: in the topology BN, ./b owns the bytes lift
+// TestTopologyUsedPathLeft: in the topology BN, ./b owns the file lift
 // l1, and . the stage l2 and list, starting from Top1B, the product of
 // l1; ./c, which owns listc, starts from Top0, and so reaches l2 from
 // testdata/top0/ through l1, where . doesn't run l2. The root-package
@@ -1282,7 +1286,7 @@ func TestTopologyUsedPathLeft(t *testing.T) {
 }
 
 // cycleRegistrations are TestUsedPathWayClosesCycle's: . owns the stages
-// l2, from Top0, and l3, from l2's product, and the bytes lift l1, from
+// l2, from Top0, and l3, from l2's product, and the file lift l1, from
 // l3's product to Top1B, and ./b starts from Top1B, owns l2b, a stage from
 // Top1B to l2's product, and list, over l3's, and uses l3. cycle-a-l2b
 // has . use l2b too, and cycle-a-l2b-no-l1 also gives up l1.
@@ -1474,7 +1478,7 @@ func (tp topology) checkPaths(t *testing.T, s *sandbox) {
 }
 
 // A branching is a topology of two branches from Top0, where topologies
-// gives chains alone: the bytes lifts l1 and l2 take Top0 and make Top1B
+// gives chains alone: the file lifts l1 and l2 take Top0 and make Top1B
 // and Top2B, the stages l3 and l4 take those, and the suites list3 and
 // list4 list what l3 and l4 make. owners gives the owner, a or b, of the
 // columns of branchCols, in their order, and late, for a and then b, that
@@ -1493,7 +1497,7 @@ type branching struct {
 var branchCols = []string{"l1", "l2", "l3", "l4", "list3", "list4"}
 
 // branchings are every branching in which a and b each own a column, and
-// a package that starts late owns neither bytes lift: one starts from
+// a package that starts late owns neither file lift: one starts from
 // Top0. A package uses a lift from a corpus its owner doesn't run it over
 // where it starts early and the owner late, and two such uses on two
 // branches are two failures; every package reaches a column from a corpus
@@ -1555,7 +1559,7 @@ func (br branching) columns(pkg byte) (owned, used []int) {
 // paths are the paths by which the package pkg reaches the column at
 // index i in branchCols, as a registry records them: from Top0, where the
 // package starts there, through the lifts before the column on its
-// branch, and from the product of the branch's bytes lift, past it,
+// branch, and from the product of the branch's file lift, past it,
 // through the stage, for a suite.
 func (br branching) paths(pkg byte, i int) []registry.Path {
 	branch, depth := i%2+1, i/2
@@ -1583,7 +1587,7 @@ func (br branching) paths(pkg byte, i int) []registry.Path {
 
 // column is the branching's column at index i in branchCols.
 func (br branching) column(i int) any {
-	// product is the product of the bytes lift at position j, which holds
+	// product is the product of the file lift at position j, which holds
 	// the tree of the stage at position k.
 	product := func(j, k int) []decl.Output {
 		in := importedFrom(fmt.Sprintf("l%d", j))
@@ -1640,7 +1644,7 @@ func (br branching) register(pkg byte) {
 }
 
 // sandbox is a sandbox holding the branching's packages, a base archive
-// at Top0, whose data sits below each bytes lift's out/ tree, and one at
+// at Top0, whose data sits below each file lift's out/ tree, and one at
 // the product of each branch a late package registers, after the first
 // update, and the grid of its packages.
 func (br branching) sandbox(t *testing.T) (*sandbox, closingGrid) {

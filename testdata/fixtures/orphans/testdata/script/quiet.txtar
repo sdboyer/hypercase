@@ -7,7 +7,7 @@ A1: unexpected "-"
 values.txt
   in/do/out/values.txt
 -- out/echo/outcome --
-accepted
+passed
 -- out/echo/stderr.txt --
 warning
 -- out/echo/stdout.txt --

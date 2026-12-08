@@ -7,6 +7,7 @@ format A1 prints as =6. Waits on sheets#8.
 values.txt
   in/do/out/values.txt
 -- out/echo/outcome --
-accepted
+passed
+reads circular dangling
 -- out/echo/values.txt --
 A1 6

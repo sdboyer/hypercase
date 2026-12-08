@@ -8,14 +8,14 @@ import (
 	"strings"
 )
 
-// OutcomeFile is the name of a cell's outcome, in its column's directory:
-// out/<column>/outcome, and the same under a variant's prefix.
+// OutcomeFile is the name of a case's outcome, in its test's directory:
+// out/<test>/outcome, and the same under a variant's prefix.
 const OutcomeFile = "outcome"
 
-// The states of an outcome, its first word.
+// The states of an outcome, the first word of its first line.
 const (
-	Accepted = "accepted"
-	Rejected = "rejected"
+	Passed   = "passed"
+	Failed   = "failed"
 	Panicked = "panicked"
 	Stopped  = "stopped"
 	Skipped  = "skipped"
@@ -23,69 +23,100 @@ const (
 
 // States are the states an outcome may have, in the order a reader meets
 // them.
-var States = []string{Accepted, Rejected, Panicked, Stopped, Skipped}
+var States = []string{Passed, Failed, Panicked, Stopped, Skipped}
 
-// An Outcome is the code's verdict on a cell's case, as its outcome file
-// holds it.
+// The keys of an outcome's lines after its first, in the order they come.
+const (
+	codesKey = "codes"
+	readsKey = "reads"
+)
+
+// An Outcome is a case's outcome, as its outcome file holds it: the test's
+// verdict on the case, with the codes of the error the case wrote and the
+// properties its test read.
 type Outcome struct {
 	// State is one of [States].
 	State string
-	// Codes are a rejected cell's codes, sorted byte by byte, each once.
-	// Every other state has none.
-	Codes []string
-	// Detail is what follows the state: a classifier's detail, for an
-	// accepted or a rejected cell; the lift where lifting stopped, for a
-	// stopped one; the probe's reason, for a skipped one. A panicked cell
+	// Detail is what follows the state: a classifier's detail, for a
+	// passed or a failed case; the lift where lifting stopped, for a
+	// stopped one; the probe's reason, for a skipped one. A panicked case
 	// has none.
 	Detail string
+	// Codes are the codes of the error a passed or a failed case wrote,
+	// as the project's Codes gives them, sorted byte by byte, each once.
+	// Every other state has none.
+	Codes []string
+	// Reads are the properties the case's test read, by name, sorted byte
+	// by byte, each once. A stopped or a skipped case ran nothing, and has
+	// none.
+	Reads []string
 }
 
-// Format returns the outcome file's bytes: one line, ending with a
-// newline.
+// Format returns the outcome file's bytes: the state, then the detail
+// after a space, if any, on the first line; then a line of the codes, if
+// any; then a line of the reads, if any. Each line ends with a newline.
 //
-//	accepted
-//	accepted <detail>
-//	rejected
-//	rejected <code> <code>
-//	rejected <code>; <detail>
-//	rejected; <detail>
+//	passed
+//	passed <detail>
+//	failed
+//	failed <detail>
 //	panicked
 //	stopped <lift>
 //	skipped <reason>
+//	codes <code> <code>
+//	reads <property> <property>
 func (o Outcome) Format() []byte {
 	var b strings.Builder
 	b.WriteString(o.State)
-	for _, c := range o.Codes {
-		b.WriteString(" " + c)
-	}
-	switch {
-	case o.Detail == "":
-	case o.State == Rejected:
-		b.WriteString("; " + o.Detail)
-	default:
+	if o.Detail != "" {
 		b.WriteString(" " + o.Detail)
 	}
 	b.WriteString("\n")
+	if len(o.Codes) > 0 {
+		b.WriteString(codesKey + " " + strings.Join(o.Codes, " ") + "\n")
+	}
+	if len(o.Reads) > 0 {
+		b.WriteString(readsKey + " " + strings.Join(o.Reads, " ") + "\n")
+	}
 	return []byte(b.String())
+}
+
+// Line is the outcome on one line, as a message or a report gives it: its
+// lines joined by a semicolon and a space.
+func (o Outcome) Line() string {
+	return strings.ReplaceAll(strings.TrimSuffix(string(o.Format()), "\n"), "\n", "; ")
 }
 
 // Check reports what makes the outcome one no outcome file holds. Each
 // code holds no space, semicolon, carriage return or newline, and the
-// codes are sorted, each once; the detail is one line with no space at
+// codes are sorted, each once; each read is a property's name, and the
+// reads are sorted, each once; the detail is one line with no space at
 // either end; and each state has the parts its format gives it.
 func (o Outcome) Check() error {
 	if !slices.Contains(States, o.State) {
 		return fmt.Errorf("an outcome starts with its state, one of %s, not %q", strings.Join(States, ", "), o.State)
 	}
-	if len(o.Codes) > 0 && o.State != Rejected {
-		return fmt.Errorf("only a rejected outcome has codes, and this one is %s", o.State)
+	ran := o.State == Passed || o.State == Failed
+	if len(o.Codes) > 0 && !ran {
+		return fmt.Errorf("only a passed or a failed outcome has codes, and this one is %s", o.State)
+	}
+	if len(o.Reads) > 0 && !ran && o.State != Panicked {
+		return fmt.Errorf("only a passed, a failed or a panicked outcome has reads, and this one is %s", o.State)
 	}
 	for i, c := range o.Codes {
 		if err := CheckCode(c); err != nil {
 			return err
 		}
 		if i > 0 && o.Codes[i-1] >= c {
-			return fmt.Errorf("a rejected outcome's codes are sorted byte by byte, each once, and %s follows %s", c, o.Codes[i-1])
+			return fmt.Errorf("an outcome's codes are sorted byte by byte, each once, and %s follows %s", c, o.Codes[i-1])
+		}
+	}
+	for i, r := range o.Reads {
+		if !ValidName(r) {
+			return fmt.Errorf("an outcome's reads are properties' names, and %q is no property's name", r)
+		}
+		if i > 0 && o.Reads[i-1] >= r {
+			return fmt.Errorf("an outcome's reads are sorted byte by byte, each once, and %s follows %s", r, o.Reads[i-1])
 		}
 	}
 	if o.Detail != "" {
@@ -95,7 +126,7 @@ func (o Outcome) Check() error {
 	}
 	switch {
 	case o.State == Panicked && o.Detail != "":
-		return errors.New("panicked stands alone")
+		return errors.New("panicked has no detail")
 	case o.State == Stopped && o.Detail == "":
 		return errors.New("stopped is followed by the lift where lifting stopped")
 	case o.State == Stopped && !ValidName(o.Detail):
@@ -128,24 +159,25 @@ func CheckDetail(text string) error {
 // ParseOutcome reads an outcome file. It accepts only the bytes
 // [Outcome.Format] writes, so an outcome reads one way.
 func ParseOutcome(data []byte) (Outcome, error) {
-	line, ok := bytes.CutSuffix(data, []byte("\n"))
-	if !ok || bytes.ContainsAny(line, "\n\r") {
-		return Outcome{}, errors.New("an outcome is one line, ending with a newline")
+	text, ok := bytes.CutSuffix(data, []byte("\n"))
+	if !ok || bytes.ContainsRune(text, '\r') {
+		return Outcome{}, errors.New("an outcome is lines, each ending with a newline, with no carriage return")
 	}
-	text := string(line)
+	lines := strings.Split(string(text), "\n")
 	var o Outcome
-	if rest, ok := strings.CutPrefix(text, Rejected); ok && (rest == "" || rest[0] == ' ' || rest[0] == ';') {
-		o.State = Rejected
-		codes, detail, _ := strings.Cut(rest, "; ")
-		o.Detail = detail
-		if codes != "" {
-			if codes[0] != ' ' {
-				return Outcome{}, fmt.Errorf("the outcome %q is not one an outcome file holds: rejected is followed by its codes, each after a space, then a semicolon and a space before a detail", text)
-			}
-			o.Codes = strings.Split(codes[1:], " ")
+	o.State, o.Detail, _ = strings.Cut(lines[0], " ")
+	for _, line := range lines[1:] {
+		key, list, _ := strings.Cut(line, " ")
+		var into *[]string
+		switch {
+		case key == codesKey && o.Codes == nil && o.Reads == nil:
+			into = &o.Codes
+		case key == readsKey && o.Reads == nil:
+			into = &o.Reads
+		default:
+			return Outcome{}, fmt.Errorf("the outcome line %q is not one an outcome file holds: the state's line is followed by a line of codes, then a line of reads, each at most once", line)
 		}
-	} else {
-		o.State, o.Detail, _ = strings.Cut(text, " ")
+		*into = strings.Split(list, " ")
 	}
 	if err := o.Check(); err != nil {
 		return Outcome{}, err

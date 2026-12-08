@@ -1,4 +1,4 @@
-resolve rejects the script, and a gaps line names evaluate, before which lifting stops at resolve.
+resolve errs on the script, and a gaps line names evaluate, before which lifting stops at resolve.
 -- in/resolve/error --
 A1 -> A1: cycle
 -- properties --
@@ -7,21 +7,24 @@ circular
 evaluate prints A1 wrongly. Waits on sheets#4.
 -- out/calc/inputs --
 -- out/calc/outcome --
-accepted
+passed
+reads malformed
 -- out/evaluate/outcome --
 stopped resolve
 -- out/format/inputs --
 trail.txt
 -- out/format/outcome --
-accepted
+passed
 -- out/format/trail.txt --
 parse
 -- out/parse/inputs --
 -- out/parse/outcome --
-accepted
+passed
+reads malformed
 -- out/resolve/error.txt --
 A1 -> A1: cycle
 -- out/resolve/inputs --
 error.txt
 -- out/resolve/outcome --
-rejected
+passed
+reads circular dangling

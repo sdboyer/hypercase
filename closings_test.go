@@ -34,15 +34,15 @@ import (
 // Each grid takes a fixture whose archive one update has written, and runs
 // scenarios on it: an edit of what a lift or the case makes now (the
 // code's side, F) crossed with an edit of what the archive commits for a
-// bytes lift, a perturbation's variant or a cell (the committed side, C).
+// file lift, a perturbation's variant or a cell (the committed side, C).
 // The hand-picked grids, closingGrids, each take one fixture's chain of
 // lifts and its packages. The topology grids, topologyGrids, take every
-// chain of up to maxChain lifts, bytes lifts or stages, with each
+// chain of up to maxChain lifts, file lifts or stages, with each
 // assignment of its lifts and its suite to two packages that topologies
 // keeps, and every way the hand-picked grids make one lift on the chain
 // fail, crossed with each edit of what the archive commits that they make;
 // and, in perturbationGrid, one chain with a perturbation's variant, on which
-// the perturbation makes the stage before the bytes lift fail.
+// the perturbation makes the stage before the file lift fail.
 // Each scenario runs a normal run, then an update, of each of the grid's
 // packages, as go test ./... runs them, in children that record each
 // cell's fate and files and whether its test failed, each run of a lift's
@@ -65,7 +65,7 @@ import (
 //     for, skips it for the probe's reason, or fails it with the probe's
 //     fault.
 //   - In a normal run, a closing that says the package can't tell only in a
-//     package that doesn't own a bytes lift on the cell's path, where every
+//     package that doesn't own a file lift on the cell's path, where every
 //     closing of such a cell says so.
 //   - Each of its claims, which give every sentence it says of the update,
 //     holds of what the update did (claimChecks): the outcome it writes, a
@@ -89,8 +89,8 @@ import (
 // its closing that a note can give (closingPairs), every field of a
 // closing's claims, set in some note and unset in another, and a closing
 // in which the update stages a perturbation's variant on what the perturbation
-// makes and lifting stops at a lift before every bytes lift on the cell's
-// path, where the closing names no bytes lift.
+// makes and lifting stops at a lift before every file lift on the cell's
+// path, where the closing names no file lift.
 func TestClosings(t *testing.T) {
 	t.Parallel()
 	kinds := hypercase.NoteKinds(t)
@@ -181,9 +181,9 @@ func TestClosings(t *testing.T) {
 		}
 	}
 	if restaged == "" {
-		t.Errorf("no scenario gives a closing in which the update stages a perturbation's variant on what the perturbation makes, and lifting stops at a lift before every bytes lift on the cell's path.\nAdd a scenario that does to perturbationGrid.")
+		t.Errorf("no scenario gives a closing in which the update stages a perturbation's variant on what the perturbation makes, and lifting stops at a lift before every file lift on the cell's path.\nAdd a scenario that does to perturbationGrid.")
 	} else {
-		t.Logf("the update stages a perturbation's variant, and lifting stops at a lift before every bytes lift on a cell's path, first in %s", restaged)
+		t.Logf("the update stages a perturbation's variant, and lifting stops at a lift before every file lift on a cell's path, first in %s", restaged)
 	}
 }
 
@@ -231,7 +231,7 @@ func closingPairs(t *testing.T, kinds map[int]string) []closingPair {
 		{"frozen", []string{"runs"}, "a frozen cell's note is of its run on a value, or its committed files, which a cell that ran nothing has none of"},
 		{"gap", []string{"runs-another"}, "a gaps line's note is of a cell that ran nothing, which the update never runs on another value"},
 		{"probeFault", []string{"runs-another"}, "a probe's fault is of a cell that ran nothing, which the update never runs on another value"},
-		{"productOrphan", []string{"skipped", "panicked", "fault"}, "a bytes lift's product is a lift's, which has no probe to skip it or fail it"},
+		{"productOrphan", []string{"skipped", "panicked", "fault"}, "a file lift's product is a lift's, which has no probe to skip it or fail it"},
 		{"inputs", staged, "a note of a variant's inputs is about no one cell, so it closes on its default"},
 	}
 	names := slices.Sorted(maps.Values(kinds))
@@ -330,7 +330,7 @@ type closingGrid struct {
 	prep          func(s *sandbox)  // what is done before the first update
 	archive       string            // the archive the scenarios edit
 	pkgs          []childRun        // the packages, as go test ./... runs them
-	unowned       map[string]string // in a package that doesn't own a bytes lift: each column past it, "<pkg> <column>", and the lift
+	unowned       map[string]string // in a package that doesn't own a file lift: each column past it, "<pkg> <column>", and the lift
 	scenarios     []gridScenario
 	packed        bool
 }
@@ -380,7 +380,7 @@ func (g closingGrid) runAll(s *sandbox, update bool, observe string) []rawResult
 // the fields of the claims some note sets, and some note leaves unset, and
 // whether a normal run's closing says the update stages a perturbation's
 // variant on what the perturbation makes and lifting stops at a lift before
-// every bytes lift on the cell's path, where it names no bytes lift:
+// every file lift on the cell's path, where it names no file lift:
 // restaged.
 type reach struct {
 	pairs      []closingPair
@@ -953,7 +953,7 @@ var claimChecks = map[string]claimCheck{
 		}
 		return ""
 	}},
-	// The lift a closing says the update reruns is the last bytes lift on
+	// The lift a closing says the update reruns is the last file lift on
 	// the cell's path whose function the package's update ran on the case,
 	// as its records of each run of a lift show, and none where the
 	// closing says nothing of what the update does with the cell: in its
@@ -969,18 +969,18 @@ var claimChecks = map[string]claimCheck{
 			}
 		}
 		if c.cl.Reruns != want {
-			return fmt.Sprintf("the closing says the update reruns %q, and the last bytes lift on the cell's path, %v, whose function the update ran on the case is %q", c.cl.Reruns, u.cell.Path, want)
+			return fmt.Sprintf("the closing says the update reruns %q, and the last file lift on the cell's path, %v, whose function the update ran on the case is %q", c.cl.Reruns, u.cell.Path, want)
 		}
 		return ""
 	}},
 	// Where the closing says what the update does with the cell, and the
-	// update stages no variant and runs no bytes lift on the cell's path,
+	// update stages no variant and runs no file lift on the cell's path,
 	// as its records of each run of a lift show, the closing names the
 	// last of them, and this run's cell took what the archive commits for
 	// it. At an outcome other than accepted, lifting stops before the cell,
 	// at the lift a stopped one names, or at the lift itself. An accepted
 	// one gives its product, which is the cell's input view, or which a
-	// lift past it fails on: one that isn't a bytes lift, and isn't the
+	// lift past it fails on: one that isn't a file lift, and isn't the
 	// lift the update fails before them.
 	"Reads": {check: func(c *noteCheck, u *updated) string {
 		var want string
@@ -990,13 +990,13 @@ var claimChecks = map[string]claimCheck{
 		}
 		switch {
 		case c.cl.Reads != want:
-			return fmt.Sprintf("the closing says a normal run reads %q's outcome and product, where the update reaches no bytes lift on the cell's path, and the last of %v, which the update reaches none of: %v, is %q", c.cl.Reads, u.cell.Path, !reached, want)
+			return fmt.Sprintf("the closing says a normal run reads %q's outcome and product, where the update reaches no file lift on the cell's path, and the last of %v, which the update reaches none of: %v, is %q", c.cl.Reads, u.cell.Path, !reached, want)
 		case want == "":
 			return ""
 		}
 		return readsCommitted(c.before, c.n.Prefix, want, c.this, u.cell.Path, c.cl.Does)
 	}},
-	// Where the update writes nothing for a cell past a bytes lift whose
+	// Where the update writes nothing for a cell past a file lift whose
 	// cell it writes nothing for, its fate there, a closing that says what
 	// the update does with the cell names the lift, as does the update's
 	// own note of the cell. The update wrote neither cell, as each of its
@@ -1036,13 +1036,13 @@ var claimChecks = map[string]claimCheck{
 		}
 		return ""
 	}},
-	// The bytes lift a closing says the package can't tell past is the
+	// The file lift a closing says the package can't tell past is the
 	// last on the cell's path that the package doesn't own, as the grid's
 	// registrations say. Only its owner runs it in a normal run: this
 	// package's normal run ran its function on the case nowhere, in its
 	// staging as the update stages it neither, and took what the archive
 	// commits for it, as its record of the cell past the lift, the next
-	// bytes lift on the path or the cell itself, shows.
+	// file lift on the path or the cell itself, shows.
 	"CantTell": {check: func(c *noteCheck, u *updated) string {
 		var want string
 		if c.cell && !c.n.Update {
@@ -1050,7 +1050,7 @@ var claimChecks = map[string]claimCheck{
 		}
 		switch {
 		case c.cl.CantTell != want:
-			return fmt.Sprintf("the closing says the package can't tell, as it doesn't own %q, and the bytes lift on the cell's path it doesn't own is %q", c.cl.CantTell, want)
+			return fmt.Sprintf("the closing says the package can't tell, as it doesn't own %q, and the file lift on the cell's path it doesn't own is %q", c.cl.CantTell, want)
 		case want == "":
 			return ""
 		case u.normalLifts[liftKey{c.n.Pkg, c.n.Case, want}]:
@@ -1058,7 +1058,7 @@ var claimChecks = map[string]claimCheck{
 		}
 		i := slices.Index(u.cell.Path, want)
 		if i < 0 {
-			return fmt.Sprintf("the closing names %s, which no bytes lift on the cell's path, %v, is", want, u.cell.Path)
+			return fmt.Sprintf("the closing names %s, which no file lift on the cell's path, %v, is", want, u.cell.Path)
 		}
 		col := c.n.Column
 		if i > 0 {
@@ -1231,7 +1231,7 @@ var claimChecks = map[string]claimCheck{
 			}
 			return ""
 		}
-		// A file of the cell's, or of its bytes lift's product.
+		// A file of the cell's, or of its file lift's product.
 		want, made := "", false
 		if rel, ok := strings.CutPrefix(c.cl.Writes, c.n.Prefix+"out/"+c.n.Column+"/"); ok {
 			want, made = u.cell.Files[rel]
@@ -1376,17 +1376,19 @@ func inputsMade(c *noteCheck, u *updated, tr string) string {
 }
 
 // readsCommitted checks that r, a normal run's record of a cell with no
-// bytes lift between it and the bytes lift l on its path, took what the
-// archive before the runs commits for l. At an outcome other than
-// accepted, lifting stops before the cell, at the lift a stopped one
-// names, or at l itself. An accepted one gives its product, which is the
+// file lift between it and the file lift l on its path, took what the
+// archive before the runs commits for l. At an outcome other than passed
+// or failed, or one with an error.txt, lifting stops before the cell, at
+// the lift a stopped one names, or at l itself. Any other gives its
+// product, which is the
 // cell's input view, or which a lift past l fails on: one that isn't a
-// bytes lift on path, and whose stop isn't the fate notFate. It returns
+// file lift on path, and whose stop isn't the fate notFate. It returns
 // what is wrong, or "".
 func readsCommitted(before *indexed, prefix, l string, r hypercase.Observed, path []string, notFate string) string {
 	data, _ := section(before, prefix+"out/"+l+"/"+archive.OutcomeFile)
 	o, err := archive.ParseOutcome([]byte(data))
-	accepted := err == nil && o.State == archive.Accepted
+	_, erred := section(before, prefix+"out/"+l+"/error.txt")
+	accepted := err == nil && (o.State == archive.Passed || o.State == archive.Failed) && !erred
 	wantFate := "stopped " + l
 	if err == nil && o.State == archive.Stopped {
 		wantFate = "stopped " + o.Detail
@@ -1397,9 +1399,9 @@ func readsCommitted(before *indexed, prefix, l string, r hypercase.Observed, pat
 		return fmt.Sprintf("the closing says a normal run reads %s's outcome, which the archive commits as %q, and the normal run's fate of %s is %q", l, data, r.Column, r.Fate)
 	case !accepted:
 	case !stopped && !maps.Equal(r.View, product(before, prefix, l)):
-		return fmt.Sprintf("the closing says a normal run reads %s's product, whose committed outcome is accepted, and the normal run's input view of %s isn't the committed product: %v", l, r.Column, r.View)
+		return fmt.Sprintf("the closing says a normal run reads %s's product, whose committed outcome gives it, and the normal run's input view of %s isn't the committed product: %v", l, r.Column, r.View)
 	case stopped && (slices.Contains(path, stoppedAt) || r.Fate == notFate):
-		return fmt.Sprintf("the closing says a normal run reads %s's product, whose committed outcome is accepted, and lifting stops before %s in the normal run at %s, a bytes lift on its path or the lift the update fails", l, r.Column, stoppedAt)
+		return fmt.Sprintf("the closing says a normal run reads %s's product, whose committed outcome is accepted, and lifting stops before %s in the normal run at %s, a file lift on its path or the lift the update fails", l, r.Column, stoppedAt)
 	}
 	return ""
 }
@@ -2007,7 +2009,7 @@ func cellSections(x *indexed, prefix, col string) map[string]string {
 	return maps.Clone(x.cells[cellAt{prefix, col}])
 }
 
-// product returns a bytes lift's cell's product in an archive, by its
+// product returns a file lift's cell's product in an archive, by its
 // files' paths below via/<column>/.
 func product(x *indexed, prefix, col string) map[string]string {
 	return maps.Clone(x.products[cellAt{prefix, col}])
@@ -2020,7 +2022,7 @@ func inputs(x *indexed, tr string) map[string]string {
 }
 
 // written checks each cell the update records against the archive after
-// it: a cell it wrote holds its files, and a bytes lift's its product, and
+// it: a cell it wrote holds its files, and a file lift's its product, and
 // a cell it didn't write is as it was. Each range of an inputs file it
 // wrote names a section of the cell's view's directories, which holds the
 // bytes the view had at the range's path, and lines of them (inputsHeld).
@@ -2056,7 +2058,7 @@ func (j *judge) unowned(ur hypercase.Observed) bool {
 	return kind == archive.Perturbation && !j.u.owners[name]
 }
 
-// frozenOnPath reports whether the last bytes lift on a cell's path, the
+// frozenOnPath reports whether the last file lift on a cell's path, the
 // one whose product the cell's ranges name, has a frozen cell in the
 // update, in any package: the archive then keeps the lift's committed
 // product, and the cell's view is what the lift made.
@@ -2074,11 +2076,11 @@ func (j *judge) frozenOnPath(ur hypercase.Observed) bool {
 
 // inputsHeld says how the inputs file an update wrote for a cell doesn't
 // map it into the cell's view, or "". Each range names a section under the
-// directory that commits the view's files: past a bytes lift, the last
+// directory that commits the view's files: past a file lift, the last
 // one's product's, <prefix>via/<lift>/; otherwise in/, or the case's own
 // <prefix>in/. The section holds the bytes the view had at its path, and
 // the range's lines are lines of them, unless the update left the section
-// as it was: past a bytes lift whose cell is frozen, frozen, or in the
+// as it was: past a file lift whose cell is frozen, frozen, or in the
 // own in/ of a perturbation's variant no package owns, unowned.
 func inputsHeld(x *indexed, ur hypercase.Observed, frozen, unowned bool) string {
 	files, err := revmap.Parse([]byte(ur.Files["inputs"]))
@@ -2124,7 +2126,7 @@ func inputsHeld(x *indexed, ur hypercase.Observed, frozen, unowned bool) string 
 }
 
 // holdsCell says how an archive doesn't hold what an update records it
-// wrote for a cell: its files, and a bytes lift's product, or "".
+// wrote for a cell: its files, and a file lift's product, or "".
 func holdsCell(x *indexed, ur hypercase.Observed) string {
 	out := ur.Prefix + "out/" + ur.Column + "/"
 	for _, p := range slices.Sorted(maps.Keys(ur.Files)) {
@@ -2246,7 +2248,7 @@ var (
 )
 
 // The perturbations fixture's edits of twice's base, and of what upper's
-// variant commits, on a path with no bytes lift.
+// variant commits, on a path with no file lift.
 var (
 	perturbationsF = []gridEdit{
 		{"B0 none", func(*archive.Archive) {}},
@@ -2293,7 +2295,7 @@ func closingGrids() []closingGrid {
 		g.name, g.scenarios = name, scs
 		gs = append(gs, g)
 	}
-	// chain: one package owns import, a bytes lift, and the ladder and
+	// chain: one package owns import, a file lift, and the ladder and
 	// suites past it.
 	add("chain", chain, cross(chainF, chainC))
 	// louder: the perturbation's variant past import, which it declines where
@@ -2315,7 +2317,7 @@ func closingGrids() []closingGrid {
 		{"R0 none", func(*archive.Archive) {}},
 		{"R1 import rejects, and the renderer panics", seq(set("properties", "circular\nunterminated\n"), insert("in/import/error", "line 1: unclosed quote\n", "in/quote/"), insert("in/render/panic", "the renderer panicked\n", "via/"))},
 	}))
-	// chain-twice: export, then import, two bytes lifts in sequence.
+	// chain-twice: export, then import, two file lifts in sequence.
 	add("chain-twice", twice, cross(twiceF, twiceC))
 	add("chain-twice-frozen", twice, cross([]gridEdit{gapOn("export"), gapOn("import"), gapOn("list")}, editsOf(twiceF, "T0", "T1", "T3", "T7"), editsOf(twiceC, "D0", "D1", "D2", "D5", "D7", "D11")))
 	// chain-twice-shared: ./b owns import and list, and only uses export.
@@ -2332,7 +2334,7 @@ func closingGrids() []closingGrid {
 		unowned: map[string]string{"b evaluate": "import", "b list": "import"},
 	}
 	add("chain-shared", cs, cross([]gridEdit{{"no gap", func(*archive.Archive) {}}, gapOn("evaluate")}, editsOf(chainF, "F0", "F1", "F3", "F5", "F9", "F12"), slices.Concat(editsOf(chainC, "C0", "C1", "C4", "C5", "C10", "C13"), editsOf(louderC, "V1", "V5"))))
-	// perturbations: upper's variant, with no bytes lift on any path.
+	// perturbations: upper's variant, with no file lift on any path.
 	tr := closingGrid{
 		fixture: "perturbations", archive: "testdata/script/twice.txtar",
 		remove: []string{"testdata/script/errs.txtar", "testdata/script/garbled.txtar"},

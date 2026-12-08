@@ -3,16 +3,21 @@ A known gap whose committed sections sit out of their place.
 b
 -- out/echo/b.txt --
 b
+-- in/do/errorf --
+b.txt says b, and should say a.
 -- in/do/out/a.txt --
 a
 -- gaps --
 echo b.txt should say a. Waits on sheets#7.
 -- out/echo/a.txt --
 a
+-- out/echo/failure --
+b.txt says b, and should say a.
 -- out/echo/inputs --
 a.txt
   in/do/out/a.txt
 b.txt
   in/do/out/b.txt
 -- out/echo/outcome --
-accepted
+failed
+reads circular dangling

@@ -2,28 +2,28 @@ findings changed
   step09 codes
     + S202
 outcome changed
-  sheet/div calc: accepted -> rejected S202
+  sheet/div calc: passed -> passed; codes S202
     error.txt added
     stdout.txt removed
-  sheet/div evaluate: accepted -> accepted div-zero
+  sheet/div evaluate: passed -> passed div-zero
 appeared
-  sheet/ratio calc: accepted
+  sheet/ratio calc: passed
     stdout.txt added
-  sheet/ratio evaluate: accepted
+  sheet/ratio evaluate: passed
     values.txt added
-  sheet/ratio format: accepted
+  sheet/ratio format: passed
     formulas.txt added
-  sheet/ratio parse: accepted
-  sheet/ratio resolve: accepted
+  sheet/ratio parse: passed
+  sheet/ratio resolve: passed
 disappeared
   sheet/blank format: skipped no formulas
-  sheet/blank parse: accepted
+  sheet/blank parse: passed
 bytes changed
-  sheet/loop calc: rejected S201
+  sheet/loop calc: passed; codes S201
     error.txt changed
-  sheet/loop resolve: rejected S201
+  sheet/loop resolve: passed; codes S201
     error.txt changed
-  sheet/twice/variant/cycle calc: rejected S201
+  sheet/twice/variant/cycle calc: passed; codes S201
     error.txt changed
-  sheet/twice/variant/cycle resolve: rejected S201
+  sheet/twice/variant/cycle resolve: passed; codes S201
     error.txt changed

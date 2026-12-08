@@ -30,18 +30,18 @@ func Of(section string) (Cell, bool) {
 // Part reports whether the named section, one whose name gives a cell, is
 // part of that cell. An out/<column>/… is. A via/<column>/… is a bytes
 // lift's product, part of the lift's cell and of no other column's, so it
-// is unless bytesLifts gives its column false. bytesLifts says, of the
+// is unless fileLifts gives its column false. fileLifts says, of the
 // columns over the archive's corpus that the caller knows, which are bytes
-// lifts. A column it doesn't hold may be a bytes lift, so a via/ of one is
+// lifts. A column it doesn't hold may be a file lift, so a via/ of one is
 // part of its cell; nil knows no column.
-func Part(section string, bytesLifts map[string]bool) bool {
+func Part(section string, fileLifts map[string]bool) bool {
 	_, _, rest := archive.SplitCase(section)
 	col, ok := strings.CutPrefix(rest, archive.Via+"/")
 	if !ok {
 		return true
 	}
 	col, _, _ = strings.Cut(col, "/")
-	bytes, known := bytesLifts[col]
+	bytes, known := fileLifts[col]
 	return bytes || !known
 }
 

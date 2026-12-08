@@ -138,7 +138,7 @@ func TestInputsRequired(t *testing.T) {
 // gives such a range, each fail the cell in a note that names the file,
 // what gave its ranges, and the range, and says to fix it. An update
 // writes nothing for the cell, and writes the others. Each holds for a
-// suite's output, a stage lift's error.txt and a bytes lift's product
+// suite's output, a stage lift's error.txt and a file lift's product
 // file.
 func TestInputsFaults(t *testing.T) {
 	t.Parallel()
@@ -164,12 +164,12 @@ func TestInputsFaults(t *testing.T) {
 			s.write("testdata/script/"+f.name+".txtar", []byte(f.archive), "a case whose echo cell has a fault in its inputs")
 			want = append(want, f.want)
 		}
-		s.fails(s.update("rejects"), want...)
+		s.fails(s.update("judged"), want...)
 		for _, f := range faults {
 			s.same("testdata/script/"+f.name+".txtar", []byte(f.archive))
 		}
 		s.hasSections(twice, map[string]string{"out/echo/outcome": "accepted\n", "out/echo/inputs": "values.txt\n  in/do/out/values.txt\n"})
-		s.fails(s.normal("rejects"), want...)
+		s.fails(s.normal("judged"), want...)
 		s.done()
 	})
 	t.Run("lift", func(t *testing.T) {
@@ -218,26 +218,26 @@ func TestFrozenInputs(t *testing.T) {
 	before := s.read(loop)
 
 	s.edit(loop, "drop the frozen cell's inputs, as before inputs files were written", drop("out/echo/inputs"))
-	s.fails(s.normal("rejects"), head+"Its committed files match the run, and it has no out/echo/inputs, which every cell that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the inputs file and changes nothing else.")
-	s.passes(s.update("rejects"))
+	s.fails(s.normal("judged"), head+"Its committed files match the run, and it has no out/echo/inputs, which every cell that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the inputs file and changes nothing else.")
+	s.passes(s.update("judged"))
 	s.same(loop, before)
 
 	s.edit(loop, "drop the frozen cell's outcome and inputs, as before outcomes were written", func(a *archive.Archive) {
 		drop("out/echo/inputs")(a)
 		drop("out/echo/outcome")(a)
 	})
-	s.fails(s.normal("rejects"), head+"Its committed files match the run, and it has no out/echo/outcome or out/echo/inputs, which every cell that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add them. The update adds the outcome and the inputs file and changes nothing else.")
-	s.passes(s.update("rejects"))
+	s.fails(s.normal("judged"), head+"Its committed files match the run, and it has no out/echo/outcome or out/echo/inputs, which every cell that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add them. The update adds the outcome and the inputs file and changes nothing else.")
+	s.passes(s.update("judged"))
 	s.same(loop, before)
 
 	s.edit(loop, "the code now maps values.txt to its first line alone", insert("in/do/ranges/values.txt", "1 1 do/out/values.txt\n", "properties"))
 	edited := s.read(loop)
 	want := head + "Its committed files record today's behavior, and the run now produces different ones:\n    out/echo/inputs differs (-committed +got):\n      values.txt\n    -   in/do/out/values.txt\n    +   in/do/out/values.txt:1-1\n    If the gap is closed, remove the line. If the wrong behavior changed shape, delete the cell's files."
-	s.fails(s.normal("rejects"), want)
-	s.fails(s.update("rejects"), want)
+	s.fails(s.normal("judged"), want)
+	s.fails(s.update("judged"), want)
 	s.same(loop, edited)
 	s.edit(loop, "delete the frozen cell's files", drop("out/echo/"))
-	s.passes(s.update("rejects"))
+	s.passes(s.update("judged"))
 	s.hasSections(loop, map[string]string{"out/echo/inputs": "values.txt\n  in/do/out/values.txt:1-1\n", "out/echo/outcome": "accepted\n"})
 	s.done()
 }
@@ -291,7 +291,7 @@ func TestInputsShared(t *testing.T) {
 	s.done()
 }
 
-// TestInputsPositionsOfAnotherPackage: a package that uses a bytes lift
+// TestInputsPositionsOfAnotherPackage: a package that uses a file lift
 // holds the cells past it back on what keeps the update from writing the
 // lift's cell under any Project, and its own Positions is no part of that.
 // Here Positions panics on import's error in both packages: the owner's
@@ -329,12 +329,12 @@ func TestInputsPositionsReadTheView(t *testing.T) {
 	s := newSandbox(t, "basic")
 	const rooted = "testdata/script/rooted.txtar"
 	s.write(rooted, []byte("The error names its file by an absolute path, under the root the view names.\n-- in/do/error --\nA1 -> A1: cycle\nat 2 2 /sheets@v1/do/error\n-- in/loader/root --\n/sheets@v1\n-- properties --\ncircular\n-- variant/moved/about --\nThe root moves, and the error names its file under the new one.\n-- variant/moved/properties --\ncircular\n-- variant/moved/in/do/error --\nA1 -> A1: cycle\nat 1 2 /sheets@v2/do/error\n-- variant/moved/in/loader/root --\n/sheets@v2\n"), "a case whose error names its file under the root its view names")
-	s.passes(s.update("rejects"))
+	s.passes(s.update("judged"))
 	s.hasSections(rooted, map[string]string{
 		"out/echo/inputs":               "error.txt\n  in/do/error:2-2\n",
 		"variant/moved/out/echo/inputs": "error.txt\n  variant/moved/in/do/error:1-2\n",
 	})
-	s.passes(s.normal("rejects"))
+	s.passes(s.normal("judged"))
 	s.done()
 }
 
@@ -347,9 +347,9 @@ func TestInputsPositionsReadTheView(t *testing.T) {
 // received, is the cell's error.txt, and whose view is the cell's input
 // view, as its Observed records them. It doesn't check RenderError's view:
 // TestChainRenderError finds RenderError alone receiving another view past
-// a bytes lift, and at a variant's or a perturbation's cells no test does
+// a file lift, and at a variant's or a perturbation's cells no test does
 // (#77). Among the cells it checks are a base's, a hand-written variant's,
-// a perturbation's variant's, one past a bytes lift, and a bytes lift's own.
+// a perturbation's variant's, one past a file lift, and a file lift's own.
 func TestInputsPositionsView(t *testing.T) {
 	t.Parallel()
 	var mu sync.Mutex
@@ -394,7 +394,7 @@ func TestInputsPositionsView(t *testing.T) {
 			})
 		}
 	})
-	for _, k := range []string{"a base's", "a hand-written variant's", "a perturbation's variant's", "one past a bytes lift", "a bytes lift's own"} {
+	for _, k := range []string{"a base's", "a hand-written variant's", "a perturbation's variant's", "one past a file lift", "a file lift's own"} {
 		if !checked[k] {
 			t.Errorf("no cell checked is %s", k)
 		}
@@ -531,10 +531,10 @@ func viewKinds(o hypercase.Observed) []string {
 		kinds = append(kinds, "a base's")
 	}
 	if len(o.Path) > 0 {
-		kinds = append(kinds, "one past a bytes lift")
+		kinds = append(kinds, "one past a file lift")
 	}
 	if o.Via {
-		kinds = append(kinds, "a bytes lift's own")
+		kinds = append(kinds, "a file lift's own")
 	}
 	return kinds
 }

@@ -5,6 +5,6 @@ A1 6
 values.txt
   in/do/extranl/values.txt
 -- out/echo/outcome --
-accepted
+passed
 -- out/echo/values.txt --
 A1 6

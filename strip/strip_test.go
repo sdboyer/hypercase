@@ -344,8 +344,8 @@ func TestRefusals(t *testing.T) {
 }
 
 // TestFrozenVia: a via/<column>/… section is part of a frozen cell when
-// BytesLifts says the column is a bytes lift, or doesn't know the column,
-// and of no cell when BytesLifts says it is no bytes lift: then the
+// FileLifts says the column is a file lift, or doesn't know the column,
+// and of no cell when FileLifts says it is no file lift: then the
 // section is removed, and the cell's out/<column>/… is left.
 func TestFrozenVia(t *testing.T) {
 	t.Parallel()
@@ -379,7 +379,7 @@ accepted
 		{"import alone", map[string]bool{"import": true}, nil, []string{"via/resolve/sheet/A1", "out/resolve/outcome"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			for _, sel := range []Selection{{BytesLifts: tt.lifts}, {Column: "resolve", BytesLifts: tt.lifts}} {
+			for _, sel := range []Selection{{FileLifts: tt.lifts}, {Column: "resolve", FileLifts: tt.lifts}} {
 				r := Plan(a, sel)
 				if !slices.Equal(r.Removed, tt.removed) {
 					t.Errorf("Plan(%+v) removes %q, not %q", sel, r.Removed, tt.removed)

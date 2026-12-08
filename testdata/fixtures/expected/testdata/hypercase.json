@@ -1,5 +1,5 @@
 {
-  "format": 11,
+  "format": 12,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -80,10 +80,6 @@
           "description": "The values the case's instructions give.",
           "inputs": "func"
         }
-      ],
-      "rejects": [
-        "circular",
-        "dangling"
       ],
       "classifier": null
     }

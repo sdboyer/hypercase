@@ -7,7 +7,7 @@ b1 6
 -- in/import/out/quote/B1 --
 =A1*2
 -- variant/unclosed/about --
-An unclosed quote, which the importer rejects.
+An unclosed quote, on which the importer errs.
 -- variant/unclosed/properties --
 unterminated
 -- variant/unclosed/in/import/error --

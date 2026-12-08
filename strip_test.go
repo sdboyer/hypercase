@@ -129,7 +129,7 @@ func (s *sandbox) settle(runs ...childRun) []result {
 }
 
 // stale leaves files that no update removes: a removed column's sections,
-// a dropped perturbation's, a dropped bytes lift's, an output the run no
+// a dropped perturbation's, a dropped file lift's, an output the run no
 // longer produces, and a findings file no check writes.
 func (s *sandbox) stale() {
 	s.t.Helper()
@@ -138,7 +138,7 @@ func (s *sandbox) stale() {
 		set("variant/doubled/out/nutrition/outcome", "accepted\n")(a)
 	})
 	s.edit(prices, "a dropped perturbation's sections", set("perturbation/gone/in/import/out/quote/A1", "3\n"))
-	s.edit(prices, "a dropped bytes lift's product", set("via/gone/quote/A1", "3\n"))
+	s.edit(prices, "a dropped file lift's product", set("via/gone/quote/A1", "3\n"))
 	s.edit(prices, "an output list no longer produces", set("out/list/old.txt", "stale\n"))
 	s.write("b/testdata/checks/old.txt", []byte("export/prices old\n"), "a findings file no check writes")
 }
@@ -254,7 +254,7 @@ func TestStripRootCheck(t *testing.T) {
 	s.done()
 }
 
-// TestStripRootCheckVia: via/ sections no bytes lift claims, as in
+// TestStripRootCheckVia: via/ sections no file lift claims, as in
 // TestChainRootCheck: via/nobody/…, of no column, and via/parse/…, of
 // parse, a lift whose product is a stage, whose cell a gaps line marks.
 // The root-package check's messages name hypercase strip -column nobody
@@ -265,7 +265,7 @@ func TestStripRootCheckVia(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "strip")
 	s.settle(stripModule...)
-	s.edit(prices, "products no bytes lift makes, and a known gap in parse's cell", func(a *archive.Archive) {
+	s.edit(prices, "products no file lift makes, and a known gap in parse's cell", func(a *archive.Archive) {
 		insert("gaps", "parse Parses every quote. Waits on sheets#2.\n", "via/")(a)
 		insert("via/nobody/quote/A1", "3\n", "out/")(a)
 		insert("via/parse/quote/A1", "3\n", "out/")(a)
@@ -274,8 +274,8 @@ func TestStripRootCheckVia(t *testing.T) {
 	const update = " at the module root. It removes "
 	r := s.normal("strip-a")
 	s.fails(r,
-		"testdata/export/prices.txtar: no registry claims via/nobody/quote/A1 and variant/doubled/via/nobody/quote/A1: no bytes lift named nobody runs over the corpus export.\nIf a bytes lift should write them, register it. If not, run hypercase strip -root . -column nobody"+update+"nobody's sections",
-		"testdata/export/prices.txtar: no registry claims via/parse/quote/A1: no bytes lift named parse runs over the corpus export.\nIf a bytes lift should write them, register it. If not, run hypercase strip -root . -column parse"+update+"parse's sections")
+		"testdata/export/prices.txtar: no registry claims via/nobody/quote/A1 and variant/doubled/via/nobody/quote/A1: no file lift named nobody runs over the corpus export.\nIf a file lift should write them, register it. If not, run hypercase strip -root . -column nobody"+update+"nobody's sections",
+		"testdata/export/prices.txtar: no registry claims via/parse/quote/A1: no file lift named parse runs over the corpus export.\nIf a file lift should write them, register it. If not, run hypercase strip -root . -column parse"+update+"parse's sections")
 	parse := s.printedStrip(r, "-column", "parse")
 	s.passes(s.strip(s.printedStrip(r, "-column", "nobody")...))
 	r = s.strip(parse...)
@@ -296,9 +296,9 @@ func TestStripRootCheckVia(t *testing.T) {
 // viaDisputed sets up TestStripRootCheckViaBytesDisagree and
 // TestStripRootCheckViaUntested: a via/parse/… in parse's cell, which a
 // gaps line marks, as in TestStripRootCheckVia, and a registry at reg, a
-// copy of ./b's, that records parse, which ./b uses, as a bytes lift,
+// copy of ./b's, that records parse, which ./b uses, as a file lift,
 // where the root package, its owner, records none. One registry that says
-// parse is a bytes lift is enough for strip to read the via/ as part of
+// parse is a file lift is enough for strip to read the via/ as part of
 // the frozen cell, and leave it.
 func viaDisputed(t *testing.T, reg string) *sandbox {
 	s := newSandbox(t, "strip")
@@ -309,11 +309,11 @@ func viaDisputed(t *testing.T, reg string) *sandbox {
 		t.Fatal(err)
 	}
 	i := slices.IndexFunc(g.Lifts, func(l registry.Lift) bool { return l.Name == "parse" })
-	if i < 0 || g.Lifts[i].Owned || g.Lifts[i].Bytes {
-		t.Fatalf("%s records no parse that b uses and that is no bytes lift:\n%s", b, s.read(b))
+	if i < 0 || g.Lifts[i].Owned || g.Lifts[i].File {
+		t.Fatalf("%s records no parse that b uses and that is no file lift:\n%s", b, s.read(b))
 	}
-	g.Lifts[i].Bytes = true
-	s.write(reg, g.Marshal(), "a copy of b's registry, recording parse as a bytes lift")
+	g.Lifts[i].File = true
+	s.write(reg, g.Marshal(), "a copy of b's registry, recording parse as a file lift")
 	s.edit(prices, "a product parse doesn't make, in parse's cell, which a gaps line marks", func(a *archive.Archive) {
 		insert("gaps", viaGap, "via/")(a)
 		insert("via/parse/quote/A1", "3\n", "out/")(a)
@@ -325,25 +325,25 @@ const (
 	// viaGap is the gaps line that marks parse's cell.
 	viaGap = "parse Parses every quote. Waits on sheets#2.\n"
 	// viaLeft is strip's line for parse's frozen cell, which it leaves,
-	// with its via/ while a registry says parse is a bytes lift.
+	// with its via/ while a registry says parse is a file lift.
 	viaLeft = "testdata/export/prices.txtar: left the cell parse, frozen by its known gap, gaps line 1; hypercase strip -column parse -frozen strips it, and parse's other frozen cells\n"
 )
 
 // TestStripRootCheckViaBytesDisagree: ./b's registry records parse as a
-// bytes lift (viaDisputed). The root-package check fails on the lift's
+// file lift (viaDisputed). The root-package check fails on the lift's
 // entries, which differ, and says to run the update. Strip, run then,
 // leaves via/parse/…, so the message for it names no strip: it says to
 // settle the registries first. The update does, and then the message says
 // to strip, and no gaps line keeps strip from the section, since parse is
-// no bytes lift. Strip removes it and leaves parse's frozen cell, gaps
+// no file lift. Strip removes it and leaves parse's frozen cell, gaps
 // line and all, and the update then leaves the check passing.
 func TestStripRootCheckViaBytesDisagree(t *testing.T) {
 	t.Parallel()
 	s := viaDisputed(t, "b/testdata/hypercase.json")
-	const claims = "testdata/export/prices.txtar: no registry claims via/parse/quote/A1: no bytes lift named parse runs over the corpus export.\nIf a bytes lift should write them, register it. If not, "
+	const claims = "testdata/export/prices.txtar: no registry claims via/parse/quote/A1: no file lift named parse runs over the corpus export.\nIf a file lift should write them, register it. If not, "
 	r := s.normal("strip-a")
 	s.fails(r, "the registries that own or use the lift parse differ in bytes:\n  bytes:\n    .: false\n    ./b: true\n",
-		claims+"first settle whether parse is a bytes lift, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether gaps line 1, which marks a cell of theirs, keeps strip from removing them.")
+		claims+"first settle whether parse is a file lift, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether gaps line 1, which marks a cell of theirs, keeps strip from removing them.")
 	s.lacks(r, "remove gaps line")
 	r = s.strip("-column", "parse")
 	s.passes(r)
@@ -369,7 +369,7 @@ func TestStripRootCheckViaBytesDisagree(t *testing.T) {
 }
 
 // TestStripRootCheckViaUntested: c, a package with no tests, holds a
-// registry that records parse as a bytes lift (viaDisputed), and the
+// registry that records parse as a file lift (viaDisputed), and the
 // hand-written variant doubled holds a via/parse/… too, in its parse
 // cell, which its own gaps line marks. The root-package check doesn't
 // compare c's entries, and fails on the registry itself, saying to delete
@@ -387,13 +387,13 @@ func TestStripRootCheckViaUntested(t *testing.T) {
 		insert("variant/doubled/via/parse/quote/A1", "6\n", "variant/doubled/out/")(a)
 	})
 	const (
-		claims      = "testdata/export/prices.txtar: no registry claims via/parse/quote/A1 and variant/doubled/via/parse/quote/A1: no bytes lift named parse runs over the corpus export.\nIf a bytes lift should write them, register it. If not, "
+		claims      = "testdata/export/prices.txtar: no registry claims via/parse/quote/A1 and variant/doubled/via/parse/quote/A1: no file lift named parse runs over the corpus export.\nIf a file lift should write them, register it. If not, "
 		variantLeft = "testdata/export/prices.txtar: left the cell variant/doubled/parse, frozen by its known gap, variant/doubled/gaps line 1; hypercase strip -column parse -frozen strips it, and parse's other frozen cells\n"
 	)
 	gaps := map[string]string{"gaps": viaGap, "variant/doubled/gaps": viaGap}
 	r := s.normal("strip-a")
 	s.fails(r, "c/testdata/hypercase.json is a registry, and c holds no _test.go file, so no test compares it, and it still claims sections.\nDelete it, or restore the package's tests.",
-		claims+"first settle whether parse is a bytes lift, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether gaps line 1 and variant/doubled/gaps line 1, which mark cells of theirs, keep strip from removing them.")
+		claims+"first settle whether parse is a file lift, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether gaps line 1 and variant/doubled/gaps line 1, which mark cells of theirs, keep strip from removing them.")
 	s.lacks(r, "differ in bytes", "remove gaps line")
 	r = s.strip("-column", "parse")
 	s.passes(r)
@@ -495,7 +495,7 @@ func TestStripRootCheckRefusedName(t *testing.T) {
 			s.fails(r,
 				"testdata/export/prices.txtar: no registry claims out/Old/outcome: no column named Old runs over the corpus export"+none+advice,
 				"testdata/export/prices.txtar: no registry claims out/my col/outcome: no column named my col runs over the corpus export"+none+advice,
-				"testdata/export/prices.txtar: no registry claims via/Old/quote/A1: no bytes lift named Old runs over the corpus export"+none+advice)
+				"testdata/export/prices.txtar: no registry claims via/Old/quote/A1: no file lift named Old runs over the corpus export"+none+advice)
 			s.lacks(r, "-column Old", "-column my col", "register")
 			for _, col := range []string{"Old", "my col"} {
 				if got := s.strip("-root", ".", "-column", col); got.code != 2 {

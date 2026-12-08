@@ -26,50 +26,50 @@ func TestRanks(t *testing.T) {
 	}{
 		{
 			name: "unchanged",
-			a:    map[string]string{"x": head + "-- out/calc/outcome --\naccepted\n-- out/calc/stdout.txt --\n1\n"},
-			b:    map[string]string{"x": head + "-- out/calc/outcome --\naccepted\n-- out/calc/stdout.txt --\n1\n"},
+			a:    map[string]string{"x": head + "-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n1\n"},
+			b:    map[string]string{"x": head + "-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n1\n"},
 			want: "",
 		},
 		{
 			name: "the outcome alone",
-			a:    map[string]string{"x": head + "-- out/calc/outcome --\naccepted\n"},
-			b:    map[string]string{"x": head + "-- out/calc/outcome --\nrejected S101\n"},
-			want: "outcome changed\n  sheet/x calc: accepted -> rejected S101\n",
+			a:    map[string]string{"x": head + "-- out/calc/outcome --\npassed\n"},
+			b:    map[string]string{"x": head + "-- out/calc/outcome --\nfailed\n"},
+			want: "outcome changed\n  sheet/x calc: passed -> failed\n",
 		},
 		{
 			name: "the outcome's detail",
-			a:    map[string]string{"x": head + "-- out/calc/outcome --\nrejected S101\n"},
-			b:    map[string]string{"x": head + "-- out/calc/outcome --\nrejected S101 S102\n"},
-			want: "outcome changed\n  sheet/x calc: rejected S101 -> rejected S101 S102\n",
+			a:    map[string]string{"x": head + "-- out/calc/outcome --\npassed\ncodes S101\n"},
+			b:    map[string]string{"x": head + "-- out/calc/outcome --\npassed\ncodes S101 S102\n"},
+			want: "outcome changed\n  sheet/x calc: passed; codes S101 -> passed; codes S101 S102\n",
 		},
 		{
 			name: "the outcome and files, ranked once",
-			a:    map[string]string{"x": head + "-- out/calc/outcome --\naccepted\n-- out/calc/stdout.txt --\n1\n"},
-			b:    map[string]string{"x": head + "-- out/calc/error.txt --\nno\n-- out/calc/outcome --\nrejected\n"},
-			want: "outcome changed\n  sheet/x calc: accepted -> rejected\n    error.txt added\n    stdout.txt removed\n",
+			a:    map[string]string{"x": head + "-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n1\n"},
+			b:    map[string]string{"x": head + "-- out/calc/error.txt --\nno\n-- out/calc/outcome --\nfailed\n"},
+			want: "outcome changed\n  sheet/x calc: passed -> failed\n    error.txt added\n    stdout.txt removed\n",
 		},
 		{
 			name: "files alone",
-			a: map[string]string{"x": head + "-- out/calc/outcome --\naccepted\n-- out/calc/stderr.txt --\nwarn\n" +
+			a: map[string]string{"x": head + "-- out/calc/outcome --\npassed\n-- out/calc/stderr.txt --\nwarn\n" +
 				"-- out/calc/stdout.txt --\n1\n-- out/calc/tables/a.csv --\n1\n"},
-			b: map[string]string{"x": head + "-- out/calc/outcome --\naccepted\n-- out/calc/stdout.txt --\n1\n" +
+			b: map[string]string{"x": head + "-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n1\n" +
 				"-- out/calc/tables/a.csv --\n2\n-- out/calc/values.txt --\nA1 1\n"},
-			want: "bytes changed\n  sheet/x calc: accepted\n    stderr.txt removed\n    tables/a.csv changed\n    values.txt added\n",
+			want: "bytes changed\n  sheet/x calc: passed\n    stderr.txt removed\n    tables/a.csv changed\n    values.txt added\n",
 		},
 		{
 			// A cell exists where its outcome file does, so one that gains
 			// its outcome appears, with every file it has.
 			name: "an outcome file added",
 			a:    map[string]string{"x": head + "-- out/calc/stdout.txt --\n1\n"},
-			b:    map[string]string{"x": head + "-- out/calc/outcome --\naccepted\n-- out/calc/stdout.txt --\n1\n"},
-			want: "appeared\n  sheet/x calc: accepted\n    stdout.txt added\n",
+			b:    map[string]string{"x": head + "-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n1\n"},
+			want: "appeared\n  sheet/x calc: passed\n    stdout.txt added\n",
 			text: [2]string{noCell, ""},
 		},
 		{
 			name: "an outcome file removed",
-			a:    map[string]string{"x": head + "-- out/calc/outcome --\naccepted\n-- out/calc/stdout.txt --\n1\n"},
+			a:    map[string]string{"x": head + "-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n1\n"},
 			b:    map[string]string{"x": head + "-- out/calc/stdout.txt --\n2\n"},
-			want: "disappeared\n  sheet/x calc: accepted\n    stdout.txt removed\n",
+			want: "disappeared\n  sheet/x calc: passed\n    stdout.txt removed\n",
 			text: [2]string{"", noCell},
 		},
 		{
@@ -81,66 +81,66 @@ func TestRanks(t *testing.T) {
 		},
 		{
 			name: "a perturbation's inputs are no cell's files",
-			a:    map[string]string{"x": head + "-- perturbation/doubled/in/sheet/A1 --\n2\n-- perturbation/doubled/out/calc/outcome --\naccepted\n"},
-			b:    map[string]string{"x": head + "-- perturbation/doubled/delete --\nsheet/B1\n-- perturbation/doubled/in/sheet/A1 --\n3\n-- perturbation/doubled/out/calc/outcome --\naccepted\n"},
+			a:    map[string]string{"x": head + "-- perturbation/doubled/in/sheet/A1 --\n2\n-- perturbation/doubled/out/calc/outcome --\npassed\n"},
+			b:    map[string]string{"x": head + "-- perturbation/doubled/delete --\nsheet/B1\n-- perturbation/doubled/in/sheet/A1 --\n3\n-- perturbation/doubled/out/calc/outcome --\npassed\n"},
 			want: "",
 			text: [2]string{unlisted("sheet", "doubled"), unlisted("sheet", "doubled")},
 		},
 		{
 			name: "a column's cell appears in a case",
-			a:    map[string]string{"x": head + "-- out/calc/outcome --\naccepted\n"},
-			b:    map[string]string{"x": head + "-- out/calc/outcome --\naccepted\n-- out/evaluate/outcome --\naccepted\n-- out/evaluate/values.txt --\nA1 1\n"},
-			want: "appeared\n  sheet/x evaluate: accepted\n    values.txt added\n",
+			a:    map[string]string{"x": head + "-- out/calc/outcome --\npassed\n"},
+			b:    map[string]string{"x": head + "-- out/calc/outcome --\npassed\n-- out/evaluate/outcome --\npassed\n-- out/evaluate/values.txt --\nA1 1\n"},
+			want: "appeared\n  sheet/x evaluate: passed\n    values.txt added\n",
 		},
 		{
 			name: "a variant's cell disappears",
-			a: map[string]string{"x": head + "-- out/calc/outcome --\naccepted\n" +
+			a: map[string]string{"x": head + "-- out/calc/outcome --\npassed\n" +
 				"-- variant/two/about --\nA1 is 2.\n-- variant/two/in/sheet/A1 --\n2\n" +
-				"-- variant/two/out/calc/outcome --\naccepted\n-- variant/two/out/calc/stdout.txt --\n2\n"},
-			b:    map[string]string{"x": head + "-- out/calc/outcome --\naccepted\n"},
-			want: "disappeared\n  sheet/x/variant/two calc: accepted\n    stdout.txt removed\n",
+				"-- variant/two/out/calc/outcome --\npassed\n-- variant/two/out/calc/stdout.txt --\n2\n"},
+			b:    map[string]string{"x": head + "-- out/calc/outcome --\npassed\n"},
+			want: "disappeared\n  sheet/x/variant/two calc: passed\n    stdout.txt removed\n",
 		},
 		{
 			name: "a perturbation's cell changes",
-			a:    map[string]string{"x": head + "-- perturbation/doubled/in/sheet/A1 --\n2\n-- perturbation/doubled/out/calc/outcome --\naccepted\n"},
+			a:    map[string]string{"x": head + "-- perturbation/doubled/in/sheet/A1 --\n2\n-- perturbation/doubled/out/calc/outcome --\npassed\n"},
 			b:    map[string]string{"x": head + "-- perturbation/doubled/in/sheet/A1 --\n2\n-- perturbation/doubled/out/calc/outcome --\nskipped no formulas\n"},
-			want: "outcome changed\n  sheet/x/perturbation/doubled calc: accepted -> skipped no formulas\n",
+			want: "outcome changed\n  sheet/x/perturbation/doubled calc: passed -> skipped no formulas\n",
 			text: [2]string{unlisted("sheet", "doubled"), unlisted("sheet", "doubled")},
 		},
 		{
 			name: "by rank, then case, then column",
 			a: map[string]string{
-				"a": head + "-- out/calc/outcome --\naccepted\n-- out/calc/stdout.txt --\n1\n",
-				"b": head + "-- out/calc/inputs --\nstdout.txt\n  in/sheet/A1\n-- out/calc/outcome --\naccepted\n-- out/calc/stdout.txt --\n1\n",
-				"m": head + "-- out/calc/outcome --\naccepted\n-- out/evaluate/outcome --\naccepted\n",
+				"a": head + "-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n1\n",
+				"b": head + "-- out/calc/inputs --\nstdout.txt\n  in/sheet/A1\n-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n1\n",
+				"m": head + "-- out/calc/outcome --\npassed\n-- out/evaluate/outcome --\npassed\n",
 			},
 			b: map[string]string{
-				"a": head + "-- out/calc/outcome --\naccepted\n-- out/calc/stdout.txt --\n2\n",
-				"b": head + "-- out/calc/inputs --\nstdout.txt\n  in/sheet/A1:1-1\n-- out/calc/outcome --\naccepted\n-- out/calc/stdout.txt --\n1\n",
-				"m": head + "-- out/evaluate/outcome --\nrejected\n",
-				"z": head + "-- out/evaluate/outcome --\naccepted\n-- out/calc/outcome --\naccepted\n",
+				"a": head + "-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n2\n",
+				"b": head + "-- out/calc/inputs --\nstdout.txt\n  in/sheet/A1:1-1\n-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n1\n",
+				"m": head + "-- out/evaluate/outcome --\nfailed\n",
+				"z": head + "-- out/evaluate/outcome --\npassed\n-- out/calc/outcome --\npassed\n",
 			},
-			want: "outcome changed\n  sheet/m evaluate: accepted -> rejected\n" +
-				"appeared\n  sheet/z calc: accepted\n  sheet/z evaluate: accepted\n" +
-				"disappeared\n  sheet/m calc: accepted\n" +
-				"bytes changed\n  sheet/a calc: accepted\n    stdout.txt changed\n" +
-				"ranges changed\n  sheet/b calc: accepted\n    stdout.txt ranges changed\n      - in/sheet/A1\n      + in/sheet/A1:1-1\n",
+			want: "outcome changed\n  sheet/m evaluate: passed -> failed\n" +
+				"appeared\n  sheet/z calc: passed\n  sheet/z evaluate: passed\n" +
+				"disappeared\n  sheet/m calc: passed\n" +
+				"bytes changed\n  sheet/a calc: passed\n    stdout.txt changed\n" +
+				"ranges changed\n  sheet/b calc: passed\n    stdout.txt ranges changed\n      - in/sheet/A1\n      + in/sheet/A1:1-1\n",
 		},
 		{
 			name: "an archive's cases sit together",
 			a:    map[string]string{},
 			b: map[string]string{
-				"x":     head + "-- out/calc/outcome --\naccepted\n-- perturbation/t/in/sheet/A1 --\n2\n-- perturbation/t/out/calc/outcome --\naccepted\n-- variant/v/in/sheet/A1 --\n3\n-- variant/v/out/calc/outcome --\naccepted\n",
-				"x-and": head + "-- out/calc/outcome --\naccepted\n",
+				"x":     head + "-- out/calc/outcome --\npassed\n-- perturbation/t/in/sheet/A1 --\n2\n-- perturbation/t/out/calc/outcome --\npassed\n-- variant/v/in/sheet/A1 --\n3\n-- variant/v/out/calc/outcome --\npassed\n",
+				"x-and": head + "-- out/calc/outcome --\npassed\n",
 			},
-			want: "appeared\n  sheet/x calc: accepted\n  sheet/x/variant/v calc: accepted\n  sheet/x/perturbation/t calc: accepted\n  sheet/x-and calc: accepted\n",
+			want: "appeared\n  sheet/x calc: passed\n  sheet/x/variant/v calc: passed\n  sheet/x/perturbation/t calc: passed\n  sheet/x-and calc: passed\n",
 			text: [2]string{"", unlisted("sheet", "t")},
 		},
 		{
 			name: "a case's description, inputs, properties and gaps are no cell's files",
-			a:    map[string]string{"x": head + "-- out/calc/outcome --\naccepted\n"},
+			a:    map[string]string{"x": head + "-- out/calc/outcome --\npassed\n"},
 			b: map[string]string{"x": "Another description.\n-- in/sheet/A1 --\n2\n-- properties --\ncircular\n" +
-				"-- gaps --\ncalc Waits on sheets#1.\n-- out/calc/outcome --\naccepted\n"},
+				"-- gaps --\ncalc Waits on sheets#1.\n-- out/calc/outcome --\npassed\n"},
 			want: "",
 		},
 	} {
@@ -170,7 +170,7 @@ func productModule(archives map[string]string) map[string]string {
 	return files
 }
 
-// productRegistry declares the bytes lift import, which makes a sheet of
+// productRegistry declares the file lift import, which makes a sheet of
 // a CSV, and the suite calc, which runs on sheets, the CSVs' among them.
 func productRegistry() registry.Registry {
 	csv := registry.Type{Dir: "csv", Description: "A CSV export.", GoType: "example.com/m.CSV"}
@@ -180,7 +180,7 @@ func productRegistry() registry.Registry {
 		Types: []registry.Type{csv, sheet},
 		Lifts: []registry.Lift{{
 			Name: "import", Description: "Imports the CSV as a sheet.", Input: csv.GoType, Product: sheet.GoType,
-			Owned: true, Bytes: true, Corpora: []string{"csv"}, Paths: []registry.Path{{Corpus: "csv"}},
+			Owned: true, File: true, Corpora: []string{"csv"}, Paths: []registry.Path{{Corpus: "csv"}},
 			Outputs:      []registry.Output{{Pattern: "error.txt", Description: "Why the importer rejects the CSV.", Inputs: registry.InputsAll}},
 			ProductFiles: []registry.Output{{Pattern: "sheet/*", Description: "One file per cell, as a sheet's in/sheet/ holds them.", Inputs: registry.InputsFunc}},
 		}},
@@ -189,7 +189,7 @@ func productRegistry() registry.Registry {
 	}
 }
 
-// TestProducts: a bytes lift's product, under via/<lift>/, is files of the
+// TestProducts: a file lift's product, under via/<lift>/, is files of the
 // lift's cell, each shown as via/<lift>/<path>, after the cell's own
 // files. A change to the product alone ranks the lift's cell bytes
 // changed, and each cell past the lift ranks on its own files.
@@ -219,8 +219,8 @@ func TestProducts(t *testing.T) {
 	const head = "A CSV.\n-- in/csv/x.csv --\n4\n"
 	const noCellProduct = "testdata/csv/x.txtar, via/import/: the cell has its product and no outcome file. A cell exists where its outcome file does, so the report shows no cell here."
 	const noCellFilesProduct = "testdata/csv/x.txtar, out/import/ and via/import/: the cell has files and its product, and no outcome file. A cell exists where its outcome file does, so the report shows no cell here."
-	accepted := func(product string) string {
-		return head + "-- via/import/sheet/A1 --\n" + product + "\n-- out/import/outcome --\naccepted\n"
+	passed := func(product string) string {
+		return head + "-- via/import/sheet/A1 --\n" + product + "\n-- out/import/outcome --\npassed\n"
 	}
 	for _, tt := range []struct {
 		name string
@@ -233,63 +233,63 @@ func TestProducts(t *testing.T) {
 	}{
 		{
 			name: "the product alone",
-			a:    accepted("4") + "-- out/calc/outcome --\naccepted\n-- out/calc/stdout.txt --\n4\n",
-			b:    accepted("=2*2") + "-- out/calc/outcome --\naccepted\n-- out/calc/stdout.txt --\n4\n",
-			want: "bytes changed\n  csv/x import: accepted\n    via/import/sheet/A1 changed\n",
+			a:    passed("4") + "-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n4\n",
+			b:    passed("=2*2") + "-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n4\n",
+			want: "bytes changed\n  csv/x import: passed\n    via/import/sheet/A1 changed\n",
 		},
 		{
 			name: "the product and a cell past the lift, each its own cell's",
-			a:    accepted("4") + "-- out/calc/outcome --\naccepted\n-- out/calc/stdout.txt --\n4\n",
-			b:    accepted("5") + "-- out/calc/outcome --\naccepted\n-- out/calc/stdout.txt --\n5\n",
-			want: "bytes changed\n  csv/x calc: accepted\n    stdout.txt changed\n  csv/x import: accepted\n    via/import/sheet/A1 changed\n",
+			a:    passed("4") + "-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n4\n",
+			b:    passed("5") + "-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n5\n",
+			want: "bytes changed\n  csv/x calc: passed\n    stdout.txt changed\n  csv/x import: passed\n    via/import/sheet/A1 changed\n",
 		},
 		{
 			name: "a product's files added and removed",
-			a:    accepted("4"),
-			b:    head + "-- via/import/sheet/B1 --\n4\n-- out/import/outcome --\naccepted\n",
-			want: "bytes changed\n  csv/x import: accepted\n    via/import/sheet/A1 removed\n    via/import/sheet/B1 added\n",
+			a:    passed("4"),
+			b:    head + "-- via/import/sheet/B1 --\n4\n-- out/import/outcome --\npassed\n",
+			want: "bytes changed\n  csv/x import: passed\n    via/import/sheet/A1 removed\n    via/import/sheet/B1 added\n",
 		},
 		{
 			name: "the outcome and the product, ranked once",
-			a:    accepted("4") + "-- out/calc/outcome --\naccepted\n-- out/calc/stdout.txt --\n4\n",
+			a:    passed("4") + "-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n4\n",
 			b: head + "-- out/calc/outcome --\nstopped import\n" +
-				"-- out/import/error.txt --\nline 1: no\n-- out/import/outcome --\nrejected C101\n",
-			want: "outcome changed\n  csv/x calc: accepted -> stopped import\n    stdout.txt removed\n" +
-				"  csv/x import: accepted -> rejected C101\n    error.txt added\n    via/import/sheet/A1 removed\n",
+				"-- out/import/error.txt --\nline 1: no\n-- out/import/outcome --\npassed\ncodes C101\n",
+			want: "outcome changed\n  csv/x calc: passed -> stopped import\n    stdout.txt removed\n" +
+				"  csv/x import: passed -> passed; codes C101\n    error.txt added\n    via/import/sheet/A1 removed\n",
 		},
 		{
 			name: "the cell's own files, then its product's",
-			a:    accepted("4"),
-			b:    accepted("5") + "-- out/import/zz.txt --\nz\n",
-			want: "bytes changed\n  csv/x import: accepted\n    zz.txt added\n    via/import/sheet/A1 changed\n",
+			a:    passed("4"),
+			b:    passed("5") + "-- out/import/zz.txt --\nz\n",
+			want: "bytes changed\n  csv/x import: passed\n    zz.txt added\n    via/import/sheet/A1 changed\n",
 		},
 		{
 			name: "a variant's product and a perturbation's",
-			a: accepted("4") + "-- variant/v/in/csv/x.csv --\n5\n-- variant/v/via/import/sheet/A1 --\n5\n-- variant/v/out/import/outcome --\naccepted\n" +
-				"-- perturbation/t/in/csv/x.csv --\n6\n-- perturbation/t/via/import/sheet/A1 --\n6\n-- perturbation/t/out/import/outcome --\naccepted\n",
-			b: accepted("4") + "-- variant/v/in/csv/x.csv --\n5\n-- variant/v/via/import/sheet/A1 --\n=2+3\n-- variant/v/out/import/outcome --\naccepted\n" +
-				"-- perturbation/t/in/csv/x.csv --\n6\n-- perturbation/t/via/import/sheet/A1 --\n=3+3\n-- perturbation/t/out/import/outcome --\naccepted\n",
-			want: "bytes changed\n  csv/x/variant/v import: accepted\n    via/import/sheet/A1 changed\n  csv/x/perturbation/t import: accepted\n    via/import/sheet/A1 changed\n",
+			a: passed("4") + "-- variant/v/in/csv/x.csv --\n5\n-- variant/v/via/import/sheet/A1 --\n5\n-- variant/v/out/import/outcome --\npassed\n" +
+				"-- perturbation/t/in/csv/x.csv --\n6\n-- perturbation/t/via/import/sheet/A1 --\n6\n-- perturbation/t/out/import/outcome --\npassed\n",
+			b: passed("4") + "-- variant/v/in/csv/x.csv --\n5\n-- variant/v/via/import/sheet/A1 --\n=2+3\n-- variant/v/out/import/outcome --\npassed\n" +
+				"-- perturbation/t/in/csv/x.csv --\n6\n-- perturbation/t/via/import/sheet/A1 --\n=3+3\n-- perturbation/t/out/import/outcome --\npassed\n",
+			want: "bytes changed\n  csv/x/variant/v import: passed\n    via/import/sheet/A1 changed\n  csv/x/perturbation/t import: passed\n    via/import/sheet/A1 changed\n",
 			text: [2]string{unlisted("csv", "t"), unlisted("csv", "t")},
 		},
 		{
 			name: "a lift's cell appears with its product",
 			a:    head,
-			b:    accepted("4"),
-			want: "appeared\n  csv/x import: accepted\n    via/import/sheet/A1 added\n",
+			b:    passed("4"),
+			want: "appeared\n  csv/x import: passed\n    via/import/sheet/A1 added\n",
 		},
 		{
 			// A product's file is mapped as via/<lift>/<path>.
 			name: "a product file's ranges alone",
-			a:    accepted("4") + "-- out/import/inputs --\nvia/import/sheet/A1\n  in/csv/x.csv\n",
-			b:    accepted("4") + "-- out/import/inputs --\nvia/import/sheet/A1\n  in/csv/x.csv:1-1\n",
-			want: "ranges changed\n  csv/x import: accepted\n    via/import/sheet/A1 ranges changed\n      - in/csv/x.csv\n      + in/csv/x.csv:1-1\n",
+			a:    passed("4") + "-- out/import/inputs --\nvia/import/sheet/A1\n  in/csv/x.csv\n",
+			b:    passed("4") + "-- out/import/inputs --\nvia/import/sheet/A1\n  in/csv/x.csv:1-1\n",
+			want: "ranges changed\n  csv/x import: passed\n    via/import/sheet/A1 ranges changed\n      - in/csv/x.csv\n      + in/csv/x.csv:1-1\n",
 		},
 		{
 			name: "a product file the map doesn't name",
-			a:    accepted("4") + "-- out/import/inputs --\nvia/import/sheet/A1\n",
-			b:    accepted("4") + "-- out/import/inputs --\n",
-			want: "ranges changed\n  csv/x import: accepted\n",
+			a:    passed("4") + "-- out/import/inputs --\nvia/import/sheet/A1\n",
+			b:    passed("4") + "-- out/import/inputs --\n",
+			want: "ranges changed\n  csv/x import: passed\n",
 			text: [2]string{"", "testdata/csv/x.txtar, out/import/inputs: the inputs file doesn't map via/import/sheet/A1, a file of the cell, so the report shows no ranges for it."},
 		},
 		{
@@ -327,7 +327,7 @@ func TestProducts(t *testing.T) {
 	}
 }
 
-// TestProductsLeftOut: a revision whose registries declare no bytes lift
+// TestProductsLeftOut: a revision whose registries declare no file lift
 // of a via/<lift>/ section's name leaves the section out, and the report
 // compares no product of its cell with the other revision's, either way
 // round, so a product only one revision places is no change of its cell.
@@ -335,9 +335,9 @@ func TestProducts(t *testing.T) {
 // the plain text.
 func TestProductsLeftOut(t *testing.T) {
 	t.Parallel()
-	const x = "A CSV.\n-- in/csv/x.csv --\n4\n-- via/import/sheet/A1 --\nV\n-- out/import/outcome --\naccepted\n"
+	const x = "A CSV.\n-- in/csv/x.csv --\n4\n-- via/import/sheet/A1 --\nV\n-- out/import/outcome --\npassed\n"
 	plain := productRegistry()
-	plain.Lifts[0].Bytes, plain.Lifts[0].ProductFiles = false, nil
+	plain.Lifts[0].File, plain.Lifts[0].ProductFiles = false, nil
 	for _, tt := range []struct {
 		name string
 		at   int // the revision that leaves the product out
@@ -351,13 +351,13 @@ func TestProductsLeftOut(t *testing.T) {
 			mods[tt.at]["testdata/hypercase.json"] = string(plain.Marshal())
 			g := gittest.New(t)
 			c := revisions(t, g, mods[0], mods[1])
-			want := "problems\n  at " + c[tt.at] + "\n    testdata/csv/x.txtar, via/import/sheet/A1: the section is a product of import, and no registry declares a bytes lift of that name over testdata/csv/, so the report leaves it out, and doesn't compare its cell's product.\n"
+			want := "problems\n  at " + c[tt.at] + "\n    testdata/csv/x.txtar, via/import/sheet/A1: the section is a product of import, and no registry declares a file lift of that name over testdata/csv/, so the report leaves it out, and doesn't compare its cell's product.\n"
 			if got := ok(t, g, "", "report", "-text", c[0], c[1]); got != want {
 				t.Errorf("got:\n%s\nwant the problem, and no change:\n%s", got, want)
 			}
 			ps := section(t, ok(t, g, "", "report", c[0], c[1]), `<section id="problems">`, "</section>")
 			holds(t, "the problems", ps, `<h3>At <span class="rev">`+c[tt.at]+`</span></h3>`,
-				"<code>testdata/csv/x.txtar, via/import/sheet/A1</code>: the section is a product of import, and no registry declares a bytes lift of that name over testdata/csv/, so the report leaves it out, and doesn&#39;t compare its cell&#39;s product.</li>")
+				"<code>testdata/csv/x.txtar, via/import/sheet/A1</code>: the section is a product of import, and no registry declares a file lift of that name over testdata/csv/, so the report leaves it out, and doesn&#39;t compare its cell&#39;s product.</li>")
 			lacks(t, "the problems", ps, `<h3>At <span class="rev">`+c[1-tt.at]+`</span></h3>`)
 		})
 	}

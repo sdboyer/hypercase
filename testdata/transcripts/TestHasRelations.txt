@@ -1,0 +1,140 @@
+$ go test  # has-unregistered
+    testdata/hypercase.json differs from what the package registers (-committed +registered):
+            "codes": false,
+            "positions": true,
+            "issueLinks": [],
+        -   "properties": [
+        -     {
+        -       "name": "circular",
+        -       "description": "Some cell's formula refers back to itself, directly or through other cells."
+        -     },
+        -     {
+        -       "name": "dangling",
+        -       "description": "Some formula refers to a cell the sheet doesn't have."
+        -     },
+        -     {
+        -       "name": "malformed",
+        -       "description": "Some cell holds neither a number nor a formula."
+        -     }
+        -   ],
+        +   "properties": [],
+            "types": [
+              {
+                "dir": "script",
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
+    script/loop: A1 and B1 refer to each other.
+        echo: Does what the case's do/ tree says.
+        The test called Has with the property circular, and the package registers no property of that name.
+        Register the property, or fix the test. An update writes nothing for this cell.
+    script/reworded: A1 refers to itself, and the error is now worded differently.
+        echo: Does what the case's do/ tree says.
+        The test called Has with the property circular, and the package registers no property of that name.
+        Register the property, or fix the test. An update writes nothing for this cell.
+        out/echo/error.txt differs (-golden +got):
+        - A1 -> A1: cycle
+        + cycle: A1 -> A1
+        Fix the problems above first. An update writes nothing for this cell.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/loop
+            --- FAIL: TestCorpus/script/loop/echo
+        --- FAIL: TestCorpus/script/reworded
+            --- FAIL: TestCorpus/script/reworded/echo
+FAIL
+[exit 1]
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # has-unregistered
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    script/loop: A1 and B1 refer to each other.
+        echo: Does what the case's do/ tree says.
+        The test called Has with the property circular, and the package registers no property of that name.
+        Register the property, or fix the test. An update writes nothing for this cell.
+    script/reworded: A1 refers to itself, and the error is now worded differently.
+        echo: Does what the case's do/ tree says.
+        The test called Has with the property circular, and the package registers no property of that name.
+        Register the property, or fix the test. An update writes nothing for this cell.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/loop
+            --- FAIL: TestCorpus/script/loop/echo
+        --- FAIL: TestCorpus/script/reworded
+            --- FAIL: TestCorpus/script/reworded/echo
+FAIL
+[exit 1]
+$ go test  # has-other-description
+    testdata/hypercase.json differs from what the package registers (-committed +registered):
+            "codes": false,
+            "positions": true,
+            "issueLinks": [],
+        -   "properties": [],
+        +   "properties": [
+        +     {
+        +       "name": "circular",
+        +       "description": "A loop."
+        +     }
+        +   ],
+            "types": [
+              {
+                "dir": "script",
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
+    testdata/script/loop.txtar: properties states circular, and no registry under the module-root corpus lists a property of that name.
+        Declare the property, or correct the line.
+    testdata/script/reworded.txtar: properties states circular, and no registry under the module-root corpus lists a property of that name.
+        Declare the property, or correct the line.
+    script/loop: A1 and B1 refer to each other.
+        echo: Does what the case's do/ tree says.
+        The test called Has with a property named circular, which the package registers with another description.
+        Keep one declaration of circular, with one description: register it, and give it to Has. An update writes nothing for this cell.
+    script/reworded: A1 refers to itself, and the error is now worded differently.
+        echo: Does what the case's do/ tree says.
+        The test called Has with a property named circular, which the package registers with another description.
+        Keep one declaration of circular, with one description: register it, and give it to Has. An update writes nothing for this cell.
+        out/echo/error.txt differs (-golden +got):
+        - A1 -> A1: cycle
+        + cycle: A1 -> A1
+        Fix the problems above first. An update writes nothing for this cell.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/loop
+            --- FAIL: TestCorpus/script/loop/echo
+        --- FAIL: TestCorpus/script/reworded
+            --- FAIL: TestCorpus/script/reworded/echo
+FAIL
+[exit 1]
+$ go test  # has-registered-later
+    testdata/hypercase.json differs from what the package registers (-committed +registered):
+            "codes": false,
+            "positions": true,
+            "issueLinks": [],
+        -   "properties": [],
+        +   "properties": [
+        +     {
+        +       "name": "circular",
+        +       "description": "Some cell's formula refers back to itself, directly or through other cells."
+        +     },
+        +     {
+        +       "name": "dangling",
+        +       "description": "Some formula refers to a cell the sheet doesn't have."
+        +     }
+        +   ],
+            "types": [
+              {
+                "dir": "script",
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
+    testdata/script/loop.txtar: properties states circular, and no registry under the module-root corpus lists a property of that name.
+        Declare the property, or correct the line.
+    testdata/script/reworded.txtar: properties states circular, and no registry under the module-root corpus lists a property of that name.
+        Declare the property, or correct the line.
+    script/reworded: A1 refers to itself, and the error is now worded differently.
+        echo: Does what the case's do/ tree says.
+        out/echo/error.txt differs (-golden +got):
+        - A1 -> A1: cycle
+        + cycle: A1 -> A1
+        If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- PASS: TestCorpus/script/loop
+            --- PASS: TestCorpus/script/loop/echo
+        --- FAIL: TestCorpus/script/reworded
+            --- FAIL: TestCorpus/script/reworded/echo
+FAIL
+[exit 1]

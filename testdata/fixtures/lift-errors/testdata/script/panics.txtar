@@ -10,7 +10,8 @@ D1: not a number
 -- out/calc/inputs --
 error.txt
 -- out/calc/outcome --
-rejected
+passed
+reads malformed
 -- out/evaluate/outcome --
 stopped parse
 -- out/format/outcome --

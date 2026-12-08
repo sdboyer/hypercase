@@ -24,7 +24,7 @@ import (
 //
 // A refusal, such as two columns with one name, panics with the message
 // the framework would otherwise print, so no test in the package runs. A
-// check that needs the whole set, such as a Rejects entry naming a
+// check that needs the whole set, such as a perturbation's Gives naming a
 // property, or the paths from the corpus types to the types the columns
 // consume, waits until initialization is over, and fails the run before
 // any case runs.
@@ -46,13 +46,13 @@ func Register(items ...any) {
 			reg.addColumn(v.column())
 		case Check:
 			reg.addCheck(v)
+		case liftDecl:
+			refuse(fmt.Sprintf("Register was given the lift %s. Pass it to hypercase.Own, in the package that owns its test, or to hypercase.Use, in a package that only reads its product.", v.lift(false).name))
 		default:
 			e, _ := erase.Of(item)
 			switch e := e.(type) {
 			case *erase.Type:
 				reg.addType(e)
-			case *erase.Lift:
-				refuse(fmt.Sprintf("Register was given the lift %s. Pass it to hypercase.Own, in the package that owns its column, or to hypercase.Use, in a package that only reads its product.", e.Name))
 			case *erase.Perturbation:
 				refuse(fmt.Sprintf("Register was given the perturbation %s. List it in its corpus type's Perturbations, and pass it to hypercase.Own in the package that owns it.", e.Name))
 			default:
@@ -69,9 +69,9 @@ type Option struct {
 	apply func(r *registrations)
 }
 
-// Own is the option that registers the columns the package owns: suites,
-// and lifts, [decl.Lift] values. The package runs their cells, and writes
-// and judges their sections. One package owns each column.
+// Own is the option that registers the tests the package owns: suites, and
+// lifts, [Lift] and [FileLift] values. The package runs their cases, and
+// writes and judges their sections. One package owns each test.
 //
 // Own also takes the corpus checks the package owns, [Check] values, as
 // Register does: it runs them, and writes and judges their findings.
@@ -99,45 +99,45 @@ func Own(columns ...any) Option {
 				r.addCheck(c)
 				continue
 			}
+			if l, ok := item.(liftDecl); ok {
+				r.addLift(l.lift(true))
+				continue
+			}
 			if e, _ := erase.Of(item); e != nil {
-				switch e := e.(type) {
-				case *erase.Lift:
-					r.addLift(newLift(e, true))
-					continue
-				case *erase.Perturbation:
+				if e, ok := e.(*erase.Perturbation); ok {
 					r.ownPerturbation(newPerturbation(e))
 					continue
 				}
 			}
-			refuse(fmt.Sprintf("hypercase.Own was given a %T. It takes the columns the package owns, hypercase.Suite and decl.Lift values, the perturbations it owns, decl.Perturbation values, and the corpus checks it owns, hypercase.Check values.", item))
+			refuse(fmt.Sprintf("hypercase.Own was given a %T. It takes the tests the package owns, hypercase.Suite, hypercase.Lift and hypercase.FileLift values, the perturbations it owns, decl.Perturbation values, and the corpus checks it owns, hypercase.Check values.", item))
 		}
 	}}
 }
 
-// Use is the option that registers lifts, [decl.Lift] values, whose
-// products the package's columns read, and whose columns another package
+// Use is the option that registers lifts, [Lift] and [FileLift] values,
+// whose products the package's tests read, and whose tests another package
 // owns. The package computes their products, and neither writes nor judges
-// their sections. Lifting still stops at a failing lift, before the
-// package's cells past it, and what the lift writes to stderr is dropped.
-// A bytes lift's product is the exception in a normal run: the package's
-// cells past it read the product and the outcome the archive commits, as
-// every package's do, and the lift doesn't run.
+// their sections. Lifting still stops at a lift that has no product, before
+// the package's cases past it, and what the lift writes to stderr is
+// dropped. A file lift's product is the exception in a normal run: the
+// package's cases past it read the product and the outcome the archive
+// commits, as every package's do, and the lift doesn't run.
 func Use(lifts ...any) Option {
 	return Option{apply: func(r *registrations) {
 		for _, item := range lifts {
+			if l, ok := item.(liftDecl); ok {
+				r.addLift(l.lift(false))
+				continue
+			}
 			if e, _ := erase.Of(item); e != nil {
-				switch e := e.(type) {
-				case *erase.Lift:
-					r.addLift(newLift(e, false))
-					continue
-				case *erase.Perturbation:
+				if e, ok := e.(*erase.Perturbation); ok {
 					refuse(fmt.Sprintf("hypercase.Use was given the perturbation %s. It takes lifts only: every package that runs a corpus type runs its perturbations, from the type's declaration. Pass the perturbation to hypercase.Own in the package that owns it.", e.Name))
 				}
 			}
 			if c, ok := item.(columnDecl); ok {
 				refuse(fmt.Sprintf("hypercase.Use was given the suite %s. It takes lifts only: a package runs only its own suites. Register the suite, or give it to hypercase.Own, in the package that runs it.", c.column().name))
 			}
-			refuse(fmt.Sprintf("hypercase.Use was given a %T. It takes lifts, decl.Lift values.", item))
+			refuse(fmt.Sprintf("hypercase.Use was given a %T. It takes lifts, hypercase.Lift and hypercase.FileLift values.", item))
 		}
 	}}
 }
@@ -253,7 +253,6 @@ func (r *registrations) addColumn(c *column) {
 			refuse(fmt.Sprintf("the suite %s's classifier %s has no Classify. Give it the function that gives a cell's detail.", c.name, cl.name))
 		}
 	}
-	checkListed("the suite "+c.name, "Rejects", c.rejects)
 	checkPatterns("suite", c.name, c.outputs)
 	checkInputs("suite", c.name, c.outputs)
 	r.checkColumnName("suite", c.name, c.describe())
@@ -264,39 +263,29 @@ func (r *registrations) addLift(l *lift) {
 	if !validName(l.name) {
 		refuse(fmt.Sprintf("the lift name %q breaks the naming rule: %s. Rename the lift.", l.name, nameRule))
 	}
-	if l.bytes {
+	if l.file {
 		switch {
-		case l.jenny && l.run != nil:
-			refuse(fmt.Sprintf("the lift %s gives both Run and Jenny. Its product, %s, is a corpus type, whose files the jenny makes: remove Run.", l.name, l.out))
-		case l.run != nil:
-			refuse(fmt.Sprintf("the lift %s's product, %s, is a corpus type, and the lift gives Run. Give it Jenny in place of Run: the files the jenny generates from the input are the product's input view.", l.name, l.out))
-		case !l.jenny:
-			refuse(fmt.Sprintf("the lift %s's product, %s, is a corpus type, and the lift gives no Jenny. Give it the jenny that makes the product's files.", l.name, l.out))
+		case l.files == nil:
+			refuse(fmt.Sprintf("the file lift %s has no Run. Give it the function that makes its product's files.", l.name))
 		case len(l.product) == 0:
-			refuse(fmt.Sprintf("the lift %s's product, %s, is a corpus type, and the lift declares no Product. Declare the product's files in Product, each with a pattern and a description, as a suite declares its outputs.", l.name, l.out))
+			refuse(fmt.Sprintf("the file lift %s declares no Product. Declare the product's files in Product, each with a pattern and a description, as a suite declares its outputs.", l.name))
 		}
 		checkProductPatterns(l)
 		checkProductInputs(l)
 	} else {
 		switch {
-		case l.jenny:
-			refuse(fmt.Sprintf("the lift %s gives a Jenny, which makes a product that is a corpus type, and its product is %s. Give it Run, which makes the product.", l.name, l.out))
+		case isCorpusShape(l.out):
+			refuse(fmt.Sprintf("the lift %s is a hypercase.Lift, and its product, %s, is shaped as a corpus type, whose input view is files. Declare it as a hypercase.FileLift, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper.", l.name, l.out))
 		case l.run == nil:
 			refuse(fmt.Sprintf("the lift %s has no Run. Give it the function that makes its product.", l.name))
-		case len(l.product) > 0:
-			refuse(fmt.Sprintf("the lift %s declares a Product, and its product, %s, isn't a corpus type, so it makes no files. Remove Product.", l.name, l.out))
 		}
 	}
-	checkListed("the lift "+l.name, "Rejects", l.rejects)
 	checkPatterns("lift", l.name, l.outputs)
 	for _, o := range l.outputs {
 		a, _ := path.Match(o.Pattern, errorFile)
 		b, _ := path.Match(o.Pattern, stderrFile)
-		switch {
-		case l.bytes && !a:
-			refuse(fmt.Sprintf("the lift %s declares an output with the pattern %q, which doesn't match %s, the only file a bytes lift's cell writes: its jenny has no stderr. Remove the declaration.", l.name, o.Pattern, errorFile))
-		case !a && !b:
-			refuse(fmt.Sprintf("the lift %s declares an output with the pattern %q, which matches neither %s nor %s, the only files a lift's cell writes. Remove the declaration.", l.name, o.Pattern, errorFile, stderrFile))
+		if !a && !b {
+			refuse(fmt.Sprintf("the lift %s declares an output with the pattern %q, which matches neither %s nor %s, the only files a lift's case writes. Remove the declaration.", l.name, o.Pattern, errorFile, stderrFile))
 		}
 	}
 	checkInputs("lift", l.name, l.outputs)
@@ -341,8 +330,8 @@ func (r *registrations) checkColumnName(kind, name, what string) {
 }
 
 // checkListed refuses a property one of a registration's lists of
-// properties holds twice: what names the registration, as "the suite
-// echo", and field the list, as "Rejects".
+// properties holds twice: what names the registration, as "the
+// perturbation circle", and field the list, as "Gives".
 func checkListed(what, field string, ps []decl.Property) {
 	for i, p := range ps {
 		for _, q := range ps[:i] {
@@ -361,7 +350,7 @@ func checkPatterns(kind, name string, outputs []decl.Output) {
 	}
 }
 
-// checkProductPatterns refuses a bytes lift's product declaration whose
+// checkProductPatterns refuses a file lift's product declaration whose
 // pattern is no pattern of paths in an input view, or matches only files
 // no input view holds: one outside any tree, or in the tree params, which
 // every input view reserves. A pattern that could match a file of params,

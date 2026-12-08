@@ -1,11 +1,12 @@
-resolve now rejects the script, so evaluate's committed values are orphans.
+resolve now errs on the script, so evaluate's committed values are orphans.
 -- in/resolve/error --
 A1 -> A1: cycle
 -- properties --
 circular
 -- out/calc/inputs --
 -- out/calc/outcome --
-accepted
+passed
+reads malformed
 -- out/evaluate/outcome --
 stopped resolve
 -- out/evaluate/values.txt --
@@ -13,15 +14,17 @@ evaluate 1
 -- out/format/inputs --
 trail.txt
 -- out/format/outcome --
-accepted
+passed
 -- out/format/trail.txt --
 parse
 -- out/parse/inputs --
 -- out/parse/outcome --
-accepted
+passed
+reads malformed
 -- out/resolve/error.txt --
 A1 -> A1: cycle
 -- out/resolve/inputs --
 error.txt
 -- out/resolve/outcome --
-rejected
+passed
+reads circular dangling

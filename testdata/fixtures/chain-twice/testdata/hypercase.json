@@ -1,5 +1,5 @@
 {
-  "format": 11,
+  "format": 12,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -51,7 +51,7 @@
       "input": "github.com/sdboyer/hypercase_test.Grid",
       "product": "github.com/sdboyer/hypercase_test.Export",
       "owned": true,
-      "bytes": true,
+      "file": true,
       "corpora": [
         "grid"
       ],
@@ -74,9 +74,6 @@
           "description": "What import makes as its product's quote/ tree.",
           "inputs": "func"
         }
-      ],
-      "rejects": [
-        "unterminated"
       ]
     },
     {
@@ -85,7 +82,7 @@
       "input": "github.com/sdboyer/hypercase_test.Export",
       "product": "github.com/sdboyer/hypercase_test.Script",
       "owned": true,
-      "bytes": true,
+      "file": true,
       "corpora": [
         "export",
         "grid"
@@ -145,9 +142,6 @@
           "description": "What resolve does, as a script's resolve/ tree says.",
           "inputs": "func"
         }
-      ],
-      "rejects": [
-        "unterminated"
       ]
     }
   ],
@@ -188,7 +182,6 @@
           "inputs": "func"
         }
       ],
-      "rejects": [],
       "classifier": null
     }
   ],

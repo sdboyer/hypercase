@@ -1,5 +1,5 @@
 {
-  "format": 11,
+  "format": 12,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -45,7 +45,7 @@
       "input": "github.com/sdboyer/hypercase_test.Export",
       "product": "github.com/sdboyer/hypercase_test.Script",
       "owned": true,
-      "bytes": true,
+      "file": true,
       "corpora": [
         "export"
       ],
@@ -98,9 +98,6 @@
           "description": "What resolve does, as a script's resolve/ tree says.",
           "inputs": "func"
         }
-      ],
-      "rejects": [
-        "unterminated"
       ]
     },
     {
@@ -109,7 +106,7 @@
       "input": "github.com/sdboyer/hypercase_test.Script",
       "product": "*github.com/sdboyer/hypercase_test.Parsed",
       "owned": true,
-      "bytes": false,
+      "file": false,
       "corpora": [
         "export",
         "script"
@@ -129,7 +126,7 @@
       "outputs": [
         {
           "pattern": "error.txt",
-          "description": "Why the lift rejects the case.",
+          "description": "Why the lift has no product for the case.",
           "inputs": "positions"
         },
         {
@@ -138,10 +135,7 @@
           "inputs": "all"
         }
       ],
-      "productFiles": [],
-      "rejects": [
-        "malformed"
-      ]
+      "productFiles": []
     },
     {
       "name": "resolve",
@@ -149,7 +143,7 @@
       "input": "*github.com/sdboyer/hypercase_test.Parsed",
       "product": "*github.com/sdboyer/hypercase_test.Graph",
       "owned": true,
-      "bytes": false,
+      "file": false,
       "corpora": [
         "export",
         "script"
@@ -172,7 +166,7 @@
       "outputs": [
         {
           "pattern": "error.txt",
-          "description": "Why the lift rejects the case.",
+          "description": "Why the lift has no product for the case.",
           "inputs": "positions"
         },
         {
@@ -181,11 +175,7 @@
           "inputs": "all"
         }
       ],
-      "productFiles": [],
-      "rejects": [
-        "circular",
-        "dangling"
-      ]
+      "productFiles": []
     }
   ],
   "suites": [
@@ -252,7 +242,6 @@
           "inputs": "func"
         }
       ],
-      "rejects": [],
       "classifier": null
     }
   ],

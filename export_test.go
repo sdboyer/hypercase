@@ -51,7 +51,7 @@ type Observed struct {
 	Frozen   bool              `json:"frozen,omitempty"`
 	// OnValue records that the cell ran on a value, View the files of the
 	// input view the value comes from, Root those of the case's input view,
-	// and Path the bytes lifts on the cell's path, the last first.
+	// and Path the file lifts on the cell's path, the last first.
 	OnValue bool              `json:"onValue,omitempty"`
 	View    map[string]string `json:"view,omitempty"`
 	Root    map[string]string `json:"root,omitempty"`
@@ -163,7 +163,7 @@ func observeTo(path string) {
 		var path []string
 		for typ := col.consumes; typ != c.state.plan.root.goType; {
 			l := c.state.plan.producer[typ]
-			if l.bytes {
+			if l.file {
 				path = append(path, l.name)
 			}
 			typ = l.in

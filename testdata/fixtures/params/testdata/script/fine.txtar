@@ -5,6 +5,7 @@ calc 1
 values.txt
   in/calc/out/values.txt
 -- out/calc/outcome --
-accepted
+passed
+reads malformed
 -- out/calc/values.txt --
 calc 1

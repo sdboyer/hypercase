@@ -1,4 +1,4 @@
-$ go test  # rejects
+$ go test  # judged
     testdata/script/loopy.txtar: properties states loopy, and no registry under the module-root corpus lists a property of that name.
         Declare the property, or correct the line.
     script/loopy: The case states a property nothing declares.
@@ -15,7 +15,7 @@ $ go test  # rejects
             --- FAIL: TestCorpus/script/loopy/echo
 FAIL
 [exit 1]
-$ FIXTURE_UPDATE_GOLDEN=1 go test  # rejects
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # judged
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script
@@ -32,6 +32,7 @@ loopy
 values.txt
   in/do/out/values.txt
 -- out/echo/outcome --
-accepted
+passed
+reads circular dangling
 -- out/echo/values.txt --
 A1 6

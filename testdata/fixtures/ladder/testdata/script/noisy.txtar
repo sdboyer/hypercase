@@ -3,10 +3,12 @@ parse warns on stderr, and goes on.
 parse: a warning
 -- out/calc/inputs --
 -- out/calc/outcome --
-accepted
+passed
+reads malformed
 -- out/evaluate/inputs --
 -- out/evaluate/outcome --
-accepted
+passed
 -- out/resolve/inputs --
 -- out/resolve/outcome --
-accepted
+passed
+reads circular dangling

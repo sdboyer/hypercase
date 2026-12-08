@@ -9,7 +9,7 @@ dangling
 values.txt
   in/do/out/values.txt
 -- out/echo/outcome --
-accepted
+passed
 -- out/echo/values.txt --
 A1 0
 B1 0

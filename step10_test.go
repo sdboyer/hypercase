@@ -42,7 +42,7 @@ func move(name, before string) func(a *archive.Archive) {
 	}
 }
 
-// TestChain: a bytes lift's product is committed under via/<lift>/, which
+// TestChain: a file lift's product is committed under via/<lift>/, which
 // holds nothing else, at every level of a case, and the lift's own files
 // stay under out/<lift>/. A case it rejects has no via/<lift>/. A product
 // may use any names, a cell's own files' included, and an empty one is
@@ -124,7 +124,7 @@ func TestChain(t *testing.T) {
 	s.done()
 }
 
-// TestChainExpectedErrors: a bytes lift's cell goes through the
+// TestChainExpectedErrors: a file lift's cell goes through the
 // expected-error check, and a case's properties hold for the columns it
 // reaches through the lift, as through any other. A cell past the lift,
 // where lifting stops at it, isn't checked.
@@ -138,7 +138,7 @@ func TestChainExpectedErrors(t *testing.T) {
 	s.edit(prices, "unclosed states nothing", drop("variant/unclosed/properties"))
 	s.fails(s.normal("chain"), unexpected)
 	s.write(prices, clean, "restore it")
-	s.fails(s.normal("chain-norejects"), unexpected)
+	s.fails(s.normal("chain-unjudged"), unexpected)
 
 	s.edit(prices, "the base states unterminated, and imports", insert("properties", "unterminated\n", "via/"))
 	s.fails(s.normal("chain"), "export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.\nimport: Imports the export as a script, as its import/ tree says.\nimport returned no error, but the case states unterminated, which import rejects.\nFix the code, or correct the case's properties or import's Rejects.")
@@ -160,7 +160,7 @@ func TestChainExpectedErrors(t *testing.T) {
 	s.done()
 }
 
-// TestChainReadsCommitted: in a normal run, the cells past a bytes lift
+// TestChainReadsCommitted: in a normal run, the cells past a file lift
 // read its committed product, as its committed outcome decides, so a
 // change in what the lift makes fails its own column alone. A cell
 // before which lifting stops at the committed outcome, or at a lift that
@@ -184,7 +184,7 @@ func TestChainReadsCommitted(t *testing.T) {
 	// whatever else import's cell commits.
 	s.edit(prices, "accepted, with an error committed", insert("out/import/error.txt", "a stale error\n", "out/import/outcome"))
 	r = s.normal("chain")
-	s.fails(r, "out/import/error.txt records an error, but the run returned none.")
+	s.fails(r, "out/import/error.txt records an error, but the run has none.")
 	s.contains(r, "--- PASS: TestCorpus/export/prices/evaluate", "--- PASS: TestCorpus/export/prices/list")
 	s.write(prices, clean, "restore it")
 	// import accepts prices now, so the update runs the cells past it, and
@@ -222,7 +222,7 @@ func TestChainReadsCommitted(t *testing.T) {
 }
 
 // TestChainPastAFailingLift: lifting stops at a lift that fails, before
-// a bytes lift past it and every cell past the bytes lift, in an update
+// a file lift past it and every cell past the file lift, in an update
 // and as the archive commits it.
 func TestChainPastAFailingLift(t *testing.T) {
 	t.Parallel()
@@ -245,7 +245,7 @@ func TestChainPastAFailingLift(t *testing.T) {
 		"export/stuck: lifting stopped at unpack, on repack's path, where the lift failed on the case, and testdata/export/stuck.txtar, out/unpack/error.txt, records its error.",
 		"export/stuck: the lift repack, on evaluate's path, has the committed outcome \"stopped unpack\", in testdata/export/stuck.txtar, out/repack/outcome, which records that lifting stopped at unpack.")
 
-	// A bytes lift before which lifting newly stops has no product: its
+	// A file lift before which lifting newly stops has no product: its
 	// committed one fails its column, and the update removes it.
 	packed := "testdata/export/packed.txtar"
 	s.edit(packed, "unpack now rejects packed, which says so", func(a *archive.Archive) {
@@ -259,7 +259,7 @@ func TestChainPastAFailingLift(t *testing.T) {
 	s.done()
 }
 
-// TestChainUpdate: an update's cells past a bytes lift read the product
+// TestChainUpdate: an update's cells past a file lift read the product
 // it makes, so one update moves the product and what is past it together,
 // the normal run after it passes, and a second changes nothing.
 func TestChainUpdate(t *testing.T) {
@@ -279,7 +279,7 @@ func TestChainUpdate(t *testing.T) {
 	s.done()
 }
 
-// TestChainTwice: a grid reaches Script through two bytes lifts, export
+// TestChainTwice: a grid reaches Script through two file lifts, export
 // then import, each with its product under its via/. In a normal run, a
 // committed outcome of export or import that stops lifting before a cell
 // past it may not be what the update does: the normal run runs export and
@@ -364,7 +364,7 @@ func TestChainTwice(t *testing.T) {
 }
 
 // updateRuns is the advice a normal run gives on the committed files of
-// a cell before which it finds lifting stopped, past a bytes lift, when
+// a cell before which it finds lifting stopped, past a file lift, when
 // the update runs it.
 func updateRuns(col, lift string) string {
 	return "\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs " + col + ": it reruns " + lift + ", whose outcome and product a normal run reads from the archive. Delete nothing by hand before it has run."
@@ -530,7 +530,7 @@ func TestChainVariantAsUpdate(t *testing.T) {
 	s.fails(r,
 		"louder's variant of the base differs from its committed inputs:\nperturbation/louder/delete is no longer made",
 		orphan+"has the committed outcome \"rejected\", in perturbation/louder/out/import/outcome."+deleteByHand,
-		"perturbation/louder/out/import/error.txt records an error, but the run returned none.\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs import on another value than this run: it runs the variant on what louder makes now, where a normal run reads the inputs the archive holds. Its run may still write the file: delete nothing by hand before it has run.")
+		"perturbation/louder/out/import/error.txt records an error, but the run has none.\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs import on another value than this run: it runs the variant on what louder makes now, where a normal run reads the inputs the archive holds. Its run may still write the file: delete nothing by hand before it has run.")
 	s.lacks(r, "runs list")
 	s.fails(s.update("chain"), orphan+"failed on the case."+deleteByHand)
 	s.hasSections(prices, map[string]string{"perturbation/louder/out/import/error.txt": "import: line 2: unclosed quote\n"}, "perturbation/louder/delete")
@@ -538,7 +538,7 @@ func TestChainVariantAsUpdate(t *testing.T) {
 }
 
 // TestChainProbeAsUpdate: a normal run tells what the update does with a
-// cell past a bytes lift, before which it finds lifting stopped or which it
+// cell past a file lift, before which it finds lifting stopped or which it
 // skips, by the cell's probe too, on the value the update stages, and says
 // it of the cell's outcome and its files. Here import's committed outcome
 // or product is stale. import now makes evaluate/probe, so the update skips
@@ -671,7 +671,7 @@ func TestChainProbeAsUpdate(t *testing.T) {
 }
 
 // TestChainOutcomeAsUpdate: when a normal run finds lifting stopped before
-// a cell past a bytes lift, and in the update it stops at another lift, the
+// a cell past a file lift, and in the update it stops at another lift, the
 // normal run says what outcome the update writes. When the update runs the
 // cell, it says that what the update writes is the run's, which may be
 // nothing. Here import's committed outcome is stale, and import now makes a
@@ -726,7 +726,7 @@ func TestChainOutcomeAsUpdate(t *testing.T) {
 	s.done()
 }
 
-// TestChainOrphanAsUpdate: a cell past a bytes lift that runs on a stale
+// TestChainOrphanAsUpdate: a cell past a file lift that runs on a stale
 // committed product, and no longer produces a file it commits, may write
 // it in the update, which runs the cell on what the lift makes: the
 // normal run says to delete nothing by hand. When the committed product
@@ -804,7 +804,7 @@ func TestChainDeclined(t *testing.T) {
 	s.done()
 }
 
-// TestChainFrozen: a gaps line that marks a bytes lift's cell freezes its
+// TestChainFrozen: a gaps line that marks a file lift's cell freezes its
 // product with its files. No update writes either; one whose product
 // changed writes the cells past it from the new product, which then fail
 // in normal runs until the frozen cell is resolved.
@@ -840,7 +840,7 @@ func TestChainFrozen(t *testing.T) {
 	s.done()
 }
 
-// TestChainFrozenOutcome: the cells past a frozen bytes lift's cell part
+// TestChainFrozenOutcome: the cells past a frozen file lift's cell part
 // from normal runs whenever the cell's outcome accepts differently, as
 // they do when its product changes: an update writes them from what the
 // lift does now, and a normal run reads what the cell commits. empty's
@@ -910,7 +910,7 @@ func TestChainSectionOrder(t *testing.T) {
 	s.done()
 }
 
-// TestChainRenderError: past a bytes lift, RenderError receives the
+// TestChainRenderError: past a file lift, RenderError receives the
 // lift's product as the view: the one it makes in an update, and the one
 // committed in a normal run.
 func TestChainRenderError(t *testing.T) {
@@ -925,7 +925,7 @@ func TestChainRenderError(t *testing.T) {
 	s.done()
 }
 
-// TestChainHeldBack: an update writes the cells past a bytes lift only
+// TestChainHeldBack: an update writes the cells past a file lift only
 // when it writes the lift's cell, since a normal run reads what that cell
 // commits. Here import now rejects quoted, and the renderer panics on its
 // error, so no update writes import's cell, and its committed product and
@@ -951,7 +951,7 @@ func TestChainHeldBack(t *testing.T) {
 	s.done()
 }
 
-// TestChainFrozenHeldBack: a frozen bytes lift's cell whose run differs,
+// TestChainFrozenHeldBack: a frozen file lift's cell whose run differs,
 // and that an update couldn't write even unfrozen, holds the cells past
 // it back, so it doesn't say an update writes them.
 func TestChainFrozenHeldBack(t *testing.T) {
@@ -973,7 +973,7 @@ func TestChainFrozenHeldBack(t *testing.T) {
 	s.done()
 }
 
-// TestChainTwoPaths: from a corpus type, a path through a bytes lift
+// TestChainTwoPaths: from a corpus type, a path through a file lift
 // counts, so a second path to a type a column consumes fails the run
 // before any case runs.
 func TestChainTwoPaths(t *testing.T) {
@@ -1021,7 +1021,7 @@ func TestChainProductProblems(t *testing.T) {
 // when it writes nothing for import's cell.
 const listHeldBack = "export/names: import makes files named as a cell's own files are, which list reads.\nlist: Lists the files of the script's input view, with their bytes.\nThe cell of the lift import, on list's path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this cell runs nothing.\nFix what import's cell reports."
 
-// TestChainJennyFaults: a bytes lift's jenny rejects a case only by an
+// TestChainJennyFaults: a file lift's jenny rejects a case only by an
 // error decl.Reject marks. Any other error, jenny's own included, is a
 // fault of the jenny: it fails the lift's cell even on a case that states
 // a property the lift rejects, and an update writes nothing for the cell,
@@ -1069,7 +1069,7 @@ func TestChainJennyFaults(t *testing.T) {
 	s.done()
 }
 
-// TestChainCodesThroughJenny: a bytes lift's rejection wraps the error its
+// TestChainCodesThroughJenny: a file lift's rejection wraps the error its
 // generator returned, through decl.Reject and the jenny's own wrapping, so
 // the project's Codes finds it with errors.As.
 func TestChainCodesThroughJenny(t *testing.T) {
@@ -1098,7 +1098,7 @@ func TestChainCodesThroughJenny(t *testing.T) {
 	s.done()
 }
 
-// TestChainCheck: a corpus check's Cell holds a bytes lift's committed
+// TestChainCheck: a corpus check's Cell holds a file lift's committed
 // product, which it reads when the lift now makes another.
 func TestChainCheck(t *testing.T) {
 	t.Parallel()
@@ -1118,7 +1118,7 @@ func TestChainCheck(t *testing.T) {
 		}
 	}
 	if strings.Contains(string(committed), " list ") || strings.Contains(string(committed), " parse ") {
-		t.Errorf("a column that isn't a bytes lift has a product:\n%s", committed)
+		t.Errorf("a column that isn't a file lift has a product:\n%s", committed)
 	}
 	s.edit(prices, "import makes other values", set("in/import/out/evaluate/out/values.txt", "a1 4\nb1 8\n"))
 	r := s.normal("chain-check")
@@ -1128,11 +1128,11 @@ func TestChainCheck(t *testing.T) {
 	s.done()
 }
 
-// TestChainCheckPaths: a cell's path runs through a bytes lift whose
+// TestChainCheckPaths: a cell's path runs through a file lift whose
 // product is another corpus type, on to the cell's own corpus type: an
 // export's cell of evaluate is built through resolve, parse and import,
 // and a script's, of the type import makes, through resolve and parse.
-// Past two bytes lifts, the path runs through both. The registry records
+// Past two file lifts, the path runs through both. The registry records
 // each path, and a check reads it there.
 func TestChainCheckPaths(t *testing.T) {
 	t.Parallel()
@@ -1465,21 +1465,21 @@ func TestUpdateMalformedPaths(t *testing.T) {
 }
 
 // TestChainRootCheck: the root-package check claims via/<lift>/ for each
-// bytes lift over the corpus, and reports any other via/ section, naming
+// file lift over the corpus, and reports any other via/ section, naming
 // the archive and the section.
 func TestChainRootCheck(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "chain")
 	s.passes(s.update("chain"))
-	s.edit(prices, "products no bytes lift makes", func(a *archive.Archive) {
+	s.edit(prices, "products no file lift makes", func(a *archive.Archive) {
 		insert("via/nobody/quote/A1", "3\n", "out/")(a)
 		insert("via/parse/quote/A1", "3\n", "out/")(a)
 		insert("variant/doubled/via/nobody/quote/A1", "3\n", "variant/doubled/out/")(a)
 	})
 	r := s.normal("chain")
 	s.fails(r,
-		"testdata/export/prices.txtar: no registry claims via/nobody/quote/A1 and variant/doubled/via/nobody/quote/A1: no bytes lift named nobody runs over the corpus export.\nIf a bytes lift should write them, register it. If not, run hypercase strip -root . -column nobody at the module root.",
-		"testdata/export/prices.txtar: no registry claims via/parse/quote/A1: no bytes lift named parse runs over the corpus export.")
+		"testdata/export/prices.txtar: no registry claims via/nobody/quote/A1 and variant/doubled/via/nobody/quote/A1: no file lift named nobody runs over the corpus export.\nIf a file lift should write them, register it. If not, run hypercase strip -root . -column nobody at the module root.",
+		"testdata/export/prices.txtar: no registry claims via/parse/quote/A1: no file lift named parse runs over the corpus export.")
 	s.contains(r, "--- PASS: TestCorpus/export/prices/import")
 	s.done()
 }
@@ -1509,7 +1509,7 @@ func TestSameViewUnownedPerturbation(t *testing.T) {
 
 // TestChainShared: across packages. The root package owns import, parse
 // and resolve; ./b uses them, and owns evaluate, list and the perturbation
-// louder. A package that only uses a bytes lift reads its committed
+// louder. A package that only uses a file lift reads its committed
 // product in a normal run, and doesn't run it; its update runs it, and
 // writes only its own sections. import's owner writes its product in
 // louder's variant, and louder's owner the variant's inputs.
@@ -1690,7 +1690,7 @@ func TestChainSharedProjects(t *testing.T) {
 func TestChainLiftEntries(t *testing.T) {
 	t.Parallel()
 	const breakage = "the registries that own or use the lift import differ in "
-	const fix = "\nEvery package that owns or uses a lift registers one declaration of it: a package that only uses a bytes lift tells by its own declaration whether an update writes the lift's cell, and so the cells past it. Declare the lift once, in a package the others import, and register that declaration." + staleRegistry
+	const fix = "\nEvery package that owns or uses a lift registers one declaration of it: a package that only uses a file lift tells by its own declaration whether an update writes the lift's cell, and so the cells past it. Declare the lift once, in a package the others import, and register that declaration." + staleRegistry
 
 	// ./b uses a copy of import that declares no outputs, so its update
 	// holds the cells past import back on an error.txt it doesn't declare,
@@ -1748,12 +1748,11 @@ func TestChainLiftEntries(t *testing.T) {
 			{"description", description, "description:\n  .: \"Imports the export as a script, as its import/ tree says.\"\n  ./b: \"Imports the export.\""},
 			{"input", func(l *registry.Lift) { l.Input = "github.com/sdboyer/hypercase_test.Grid" }, "input:\n  .: github.com/sdboyer/hypercase_test.Export\n  ./b: github.com/sdboyer/hypercase_test.Grid"},
 			{"product", func(l *registry.Lift) { l.Product = "*github.com/sdboyer/hypercase_test.Parsed" }, "product:\n  .: github.com/sdboyer/hypercase_test.Script\n  ./b: *github.com/sdboyer/hypercase_test.Parsed"},
-			{"bytes", func(l *registry.Lift) { l.Bytes = false }, "bytes:\n  .: true\n  ./b: false"},
+			{"file", func(l *registry.Lift) { l.File = false }, "file:\n  .: true\n  ./b: false"},
 			{"outputs", func(l *registry.Lift) { l.Outputs[0].Description = "Why." }, "outputs:\n  .: error.txt \"Why the importer rejects the export.\" (inputs: positions)\n  ./b: error.txt \"Why.\" (inputs: positions)"},
 			{"outputs", func(l *registry.Lift) { l.Outputs[0].Inputs = registry.InputsAll }, "outputs:\n  .: error.txt \"Why the importer rejects the export.\" (inputs: positions)\n  ./b: error.txt \"Why the importer rejects the export.\" (inputs: all)"},
 			{"productFiles", func(l *registry.Lift) { l.ProductFiles = l.ProductFiles[:1] }, "productFiles:\n  .: " + products("func") + "\n  ./b: evaluate/* \"What evaluate does, as a script's evaluate/ tree says.\" (inputs: func)"},
 			{"productFiles", func(l *registry.Lift) { l.ProductFiles[0].Inputs = registry.InputsAll }, "productFiles:\n  .: " + products("func") + "\n  ./b: " + products("all")},
-			{"rejects", func(l *registry.Lift) { l.Rejects = nil }, "rejects:\n  .: unterminated\n  ./b: none"},
 		} {
 			r := edit("import", "b's registry records another "+tt.field+" for import", tt.change)
 			s.fails(r, breakage+tt.field+":\n"+tt.want+fix)
@@ -1763,11 +1762,11 @@ func TestChainLiftEntries(t *testing.T) {
 		}
 
 		// Two fields that differ give one error, which names both.
-		r := edit("import", "b's registry records another description and other rejects for import", func(l *registry.Lift) {
+		r := edit("import", "b's registry records another description and other outputs for import", func(l *registry.Lift) {
 			description(l)
-			l.Rejects = nil
+			l.Outputs[0].Description = "Why."
 		})
-		s.fails(r, breakage+"description and rejects:\n  description:\n    .: \"Imports the export as a script, as its import/ tree says.\"\n    ./b: \"Imports the export.\"\n  rejects:\n    .: unterminated\n    ./b: none"+fix)
+		s.fails(r, breakage+"description and outputs:\n  description:\n    .: \"Imports the export as a script, as its import/ tree says.\"\n    ./b: \"Imports the export.\"\n  outputs:\n    .: error.txt \"Why the importer rejects the export.\" (inputs: positions)\n    ./b: error.txt \"Why.\" (inputs: positions)"+fix)
 		if n := strings.Count(r.out, breakage); n != 1 {
 			t.Errorf("two fields: the check reports import %d times, want once:\n%s", n, r.out)
 		}
@@ -1810,7 +1809,7 @@ func TestChainLiftEntries(t *testing.T) {
 	})
 }
 
-// TestBytesLiftRefusals: a bytes lift gives a jenny, and declares its
+// TestBytesLiftRefusals: a file lift gives a jenny, and declares its
 // product's files, each in a tree other than params, and its cell's
 // error.txt alone. No other lift declares a product.
 func TestBytesLiftRefusals(t *testing.T) {
@@ -1821,7 +1820,7 @@ func TestBytesLiftRefusals(t *testing.T) {
 		{"bytes-both", "panic: hypercase: the lift import gives both Run and Jenny. Its product, hypercase_test.Script, is a corpus type, whose files the jenny makes: remove Run."},
 		{"bytes-no-jenny", "panic: hypercase: the lift import's product, hypercase_test.Script, is a corpus type, and the lift gives no Jenny. Give it the jenny that makes the product's files."},
 		{"bytes-no-product", "panic: hypercase: the lift import's product, hypercase_test.Script, is a corpus type, and the lift declares no Product. Declare the product's files in Product, each with a pattern and a description, as a suite declares its outputs."},
-		{"bytes-stderr", `panic: hypercase: the lift import declares an output with the pattern "stderr.txt", which doesn't match error.txt, the only file a bytes lift's cell writes: its jenny has no stderr. Remove the declaration.`},
+		{"bytes-stderr", `panic: hypercase: the lift import declares an output with the pattern "stderr.txt", which doesn't match error.txt, the only file a file lift's cell writes: its jenny has no stderr. Remove the declaration.`},
 		{"bytes-product-flat", `panic: hypercase: the lift import declares a product file with the pattern "*", which matches only files outside any tree. A product's file is in a tree, a top-level directory of its input view, as sheet/A1 is: fix the pattern.`},
 		{"bytes-product-params", `panic: hypercase: the lift import declares a product file with the pattern "params/*", in the tree params, which every input view reserves. Fix the pattern.`},
 		{"bytes-product-pattern", `panic: hypercase: the lift import declares a product file with the pattern "parse/[", which is not a pattern of slash paths in its product's input view, in the syntax of path.Match. Fix the pattern.`},

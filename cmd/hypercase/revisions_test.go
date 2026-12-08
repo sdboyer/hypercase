@@ -20,7 +20,7 @@ func TestObjectStore(t *testing.T) {
 	want := ok(t, g, "step09", "report", "-text", a, b)
 	g.Write(map[string]string{
 		sheetDir + "loop.txtar":              "Rewritten.\n-- out/calc/outcome --\npanicked\n",
-		sheetDir + "new.txtar":               "Uncommitted.\n-- out/calc/outcome --\naccepted\n",
+		sheetDir + "new.txtar":               "Uncommitted.\n-- out/calc/outcome --\npassed\n",
 		"step09/testdata/hypercase.json":     `{"format": 99}`,
 		"step09/cli/testdata/hypercase.json": "not json",
 	})
@@ -74,7 +74,7 @@ func TestRoot(t *testing.T) {
 func TestNestedModule(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
-	arch := map[string]string{"x": "A case.\n-- out/calc/outcome --\naccepted\n"}
+	arch := map[string]string{"x": "A case.\n-- out/calc/outcome --\npassed\n"}
 	nest := func(files map[string]string) map[string]string {
 		out := map[string]string{"go.mod": "module example.com/top\n\ngo 1.27\n"}
 		for p, data := range files {
@@ -83,7 +83,7 @@ func TestNestedModule(t *testing.T) {
 		return out
 	}
 	c := revisions(t, g, nest(module(nil)), nest(module(arch)))
-	want := "appeared\n  sheet/x calc: accepted\n"
+	want := "appeared\n  sheet/x calc: passed\n"
 	for _, tt := range []struct{ dir, root string }{{"tools", ""}, {"", "tools"}, {"tools/testdata", ".."}} {
 		args := []string{"report", "-text"}
 		if tt.root != "" {
@@ -108,7 +108,7 @@ func TestNestedModule(t *testing.T) {
 // root, or that the update couldn't have written, is refused by name.
 func TestFormats(t *testing.T) {
 	t.Parallel()
-	arch := map[string]string{"x": "A case about sheets#4.\n-- out/calc/outcome --\naccepted\n"}
+	arch := map[string]string{"x": "A case about sheets#4.\n-- out/calc/outcome --\npassed\n"}
 	v1 := `{"format": 1, "updateVar": "M_UPDATE_GOLDEN", "corpusRoot": ".", "rootPackage": true, "properties": [],` +
 		` "suites": [{"name": "calc", "description": "Runs calc.", "corpus": "sheet", "outputs": [], "rejects": []}]}` + "\n"
 	withRegistry := func(files map[string]string, data string) map[string]string {
@@ -132,7 +132,7 @@ func TestFormats(t *testing.T) {
 	c := revisions(t, g,
 		sibling(module(nil), strings.Replace(v1, `"corpusRoot": "."`, `"corpusRoot": "sib"`, 1)),
 		sibling(module(arch), fmt.Sprintf(`{"format": %d, "corpusRoot": "sib", "a field of a later hypercase": {}}`+"\n", later)))
-	if got, want := ok(t, g, "", "report", "-text", c[0], c[1]), "appeared\n  sheet/x calc: accepted\n"; got != want {
+	if got, want := ok(t, g, "", "report", "-text", c[0], c[1]), "appeared\n  sheet/x calc: passed\n"; got != want {
 		t.Errorf("beside another corpus root's registries, the report is:\n%s\nwant:\n%s", got, want)
 	}
 
@@ -200,8 +200,8 @@ func TestDeclinedSection(t *testing.T) {
 		files["testdata/hypercase.json"] = string(reg.Marshal())
 		return files
 	}
-	arch := map[string]string{"x": "A case.\n-- out/calc/outcome --\naccepted\n-- perturbation/looped/declined --\nthe base's first cell already refers to itself\n"}
-	gone := map[string]string{"x": "A case.\n-- out/calc/outcome --\naccepted\n-- perturbation/gone/declined --\nthe base is too small\n"}
+	arch := map[string]string{"x": "A case.\n-- out/calc/outcome --\npassed\n-- perturbation/looped/declined --\nthe base's first cell already refers to itself\n"}
+	gone := map[string]string{"x": "A case.\n-- out/calc/outcome --\npassed\n-- perturbation/gone/declined --\nthe base is too small\n"}
 	g := gittest.New(t)
 	c := revisions(t, g, at(arch), at(gone))
 	if got := ok(t, g, "", "report", "-text", c[0], c[0]); got != "" {

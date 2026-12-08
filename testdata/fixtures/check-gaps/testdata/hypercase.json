@@ -1,5 +1,5 @@
 {
-  "format": 11,
+  "format": 12,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -103,17 +103,13 @@
           "inputs": "func"
         }
       ],
-      "rejects": [
-        "circular",
-        "dangling"
-      ],
       "classifier": null
     }
   ],
   "checks": [
     {
       "name": "located",
-      "description": "Every rejected cell's error starts with the cell it is about, but a known gap's."
+      "description": "Every cell's error starts with the cell it is about, but a known gap's."
     }
   ]
 }

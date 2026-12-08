@@ -36,11 +36,11 @@ func lines(section string, start, end int) revmap.Range {
 // its own lines where they aren't. A section whose bytes changed shows its
 // line diff, folded, after its last excerpt. A map of all inputs, or of no
 // ranges, is shown as such. Ranges are shown into a hand variant's
-// overlay, a perturbation's variant's own inputs, a bytes lift's product and
+// overlay, a perturbation's variant's own inputs, a file lift's product and
 // a variant's product.
 //
 // Lines that may not be the ones the cell read carry a note: past a
-// frozen bytes lift, in the base, a variant or a perturbation's variant, and
+// frozen file lift, in the base, a variant or a perturbation's variant, and
 // in the own inputs of a perturbation's variant no registry owns. A gaps line
 // that marks a lift's cell the revision doesn't hold freezes nothing. A
 // range into a section the archive doesn't hold, or past its last line,
@@ -64,46 +64,46 @@ func TestInputLines(t *testing.T) {
 		return [2]string{strings.ReplaceAll(s, "V", "1"), strings.ReplaceAll(s, "V", "2")}
 	}
 	sheet := map[string][2]string{
-		"later": both("A case.\n" + w4 + cellOf("", "calc", "accepted", out("V\n"), std(a1(1, 1), a1(3, 3)))),
+		"later": both("A case.\n" + w4 + cellOf("", "calc", "passed", out("V\n"), std(a1(1, 1), a1(3, 3)))),
 		"gone": {
-			"A case.\n" + w4 + cellOf("", "calc", "accepted", [][2]string{{"stderr.txt", "w\n"}, {"stdout.txt", "1\n"}}, revmap.File{Path: "stderr.txt", Ranges: []revmap.Range{a1(2, 2)}}, std()),
-			"A case.\n" + w4 + cellOf("", "calc", "accepted", out("1\n"), std()),
+			"A case.\n" + w4 + cellOf("", "calc", "passed", [][2]string{{"stderr.txt", "w\n"}, {"stdout.txt", "1\n"}}, revmap.File{Path: "stderr.txt", Ranges: []revmap.Range{a1(2, 2)}}, std()),
+			"A case.\n" + w4 + cellOf("", "calc", "passed", out("1\n"), std()),
 		},
 		"edited": {
-			"A case.\n-- in/sheet/A1 --\n1\n2\n" + cellOf("", "calc", "accepted", out("1\n"), std(a1(0, 0))),
-			"A case.\n-- in/sheet/A1 --\n1\n3\n" + cellOf("", "calc", "accepted", out("2\n"), std(a1(0, 0))),
+			"A case.\n-- in/sheet/A1 --\n1\n2\n" + cellOf("", "calc", "passed", out("1\n"), std(a1(0, 0))),
+			"A case.\n-- in/sheet/A1 --\n1\n3\n" + cellOf("", "calc", "passed", out("2\n"), std(a1(0, 0))),
 		},
 		"marked": {
-			"A case.\n" + w4 + cellOf("", "calc", "accepted", out("1\n"), std(a1(1, 2))),
-			"A case.\n" + w4 + cellOf("", "calc", "accepted", out("1\n"), std(a1(2, 3))),
+			"A case.\n" + w4 + cellOf("", "calc", "passed", out("1\n"), std(a1(1, 2))),
+			"A case.\n" + w4 + cellOf("", "calc", "passed", out("1\n"), std(a1(2, 3))),
 		},
 		"shifted": {
-			"A case.\n-- in/sheet/A1 --\nw\nx\n" + cellOf("", "calc", "accepted", out("1\n"), std(a1(2, 2))),
-			"A case.\n-- in/sheet/A1 --\nv\nw\nx\n" + cellOf("", "calc", "accepted", out("1\n"), std(a1(3, 3))),
+			"A case.\n-- in/sheet/A1 --\nw\nx\n" + cellOf("", "calc", "passed", out("1\n"), std(a1(2, 2))),
+			"A case.\n-- in/sheet/A1 --\nv\nw\nx\n" + cellOf("", "calc", "passed", out("1\n"), std(a1(3, 3))),
 		},
-		"all":    both("A case.\n" + w4 + cellOf("", "calc", "accepted", out("V\n"), revmap.File{Path: "stdout.txt", All: true})),
-		"allerr": both("A case.\n" + w4 + cellOf("", "calc", "rejected S201", [][2]string{{"error.txt", "V\n"}}, revmap.File{Path: "error.txt", All: true})),
-		"none":   both("A case.\n" + w4 + cellOf("", "calc", "accepted", out("V\n"), std())),
-		"overlay": both("A case.\n-- in/sheet/A1 --\n1\n" + cellOf("", "calc", "accepted", out("1\n"), std(a1(0, 0))) +
+		"all":    both("A case.\n" + w4 + cellOf("", "calc", "passed", out("V\n"), revmap.File{Path: "stdout.txt", All: true})),
+		"allerr": both("A case.\n" + w4 + cellOf("", "calc", "failed\ncodes S201", [][2]string{{"error.txt", "V\n"}}, revmap.File{Path: "error.txt", All: true})),
+		"none":   both("A case.\n" + w4 + cellOf("", "calc", "passed", out("V\n"), std())),
+		"overlay": both("A case.\n-- in/sheet/A1 --\n1\n" + cellOf("", "calc", "passed", out("1\n"), std(a1(0, 0))) +
 			"-- variant/v/about --\nA variant.\n-- variant/v/in/sheet/A1 --\n2\n" +
-			cellOf("variant/v/", "calc", "accepted", out("V\n"), std(lines("variant/v/in/sheet/A1", 0, 0)))),
-		"owned": both("A case.\n-- in/sheet/A1 --\n1\n" + cellOf("", "calc", "accepted", out("1\n"), std(a1(0, 0))) +
+			cellOf("variant/v/", "calc", "passed", out("V\n"), std(lines("variant/v/in/sheet/A1", 0, 0)))),
+		"owned": both("A case.\n-- in/sheet/A1 --\n1\n" + cellOf("", "calc", "passed", out("1\n"), std(a1(0, 0))) +
 			"-- perturbation/t/in/sheet/A1 --\n=A1\n" +
-			cellOf("perturbation/t/", "calc", "accepted", out("V\n"), std(lines("perturbation/t/in/sheet/A1", 0, 0)))),
-		"unowned": both("A case.\n-- in/sheet/A1 --\n1\n" + cellOf("", "calc", "accepted", out("1\n"), std(a1(0, 0))) +
+			cellOf("perturbation/t/", "calc", "passed", out("V\n"), std(lines("perturbation/t/in/sheet/A1", 0, 0)))),
+		"unowned": both("A case.\n-- in/sheet/A1 --\n1\n" + cellOf("", "calc", "passed", out("1\n"), std(a1(0, 0))) +
 			"-- perturbation/u/in/sheet/A1 --\n=A1\n" +
-			cellOf("perturbation/u/", "calc", "accepted", out("V\n"), std(lines("perturbation/u/in/sheet/A1", 0, 0)))),
+			cellOf("perturbation/u/", "calc", "passed", out("V\n"), std(lines("perturbation/u/in/sheet/A1", 0, 0)))),
 		"bad": {
-			"A case.\n" + w4 + cellOf("", "calc", "accepted", out("1\n"), std(a1(1, 1))),
-			"A case.\n" + w4 + cellOf("", "calc", "accepted", out("2\n"), std(a1(1, 1), a1(3, 9), lines("in/sheet/Z9", 0, 0))),
+			"A case.\n" + w4 + cellOf("", "calc", "passed", out("1\n"), std(a1(1, 1))),
+			"A case.\n" + w4 + cellOf("", "calc", "passed", out("2\n"), std(a1(1, 1), a1(3, 9), lines("in/sheet/Z9", 0, 0))),
 		},
 	}
 	// A CSV's cell past its import reads the product import makes.
 	csv := func(prefix, gap string) string {
 		via := prefix + "via/import/sheet/A1"
 		return "-- " + prefix + "in/csv/data --\na\n" + gap +
-			cellOf(prefix, "import", "accepted", nil, revmap.File{Path: "via/import/sheet/A1"}) + "-- " + via + " --\n4\n" +
-			cellOf(prefix, "calc", "accepted", out("V\n"), std(lines(via, 0, 0)))
+			cellOf(prefix, "import", "passed", nil, revmap.File{Path: "via/import/sheet/A1"}) + "-- " + via + " --\n4\n" +
+			cellOf(prefix, "calc", "passed", out("V\n"), std(lines(via, 0, 0)))
 	}
 	const variant = "-- variant/v/about --\nA variant.\n"
 	csvs := map[string][2]string{
@@ -116,7 +116,7 @@ func TestInputLines(t *testing.T) {
 		// A gaps line marks import's cell, and the archive holds its
 		// product but no outcome, so no such cell.
 		"unborn": both("A CSV.\n-- in/csv/data --\na\n-- gaps --\nimport Waits on sheets#4.\n-- via/import/sheet/A1 --\n4\n" +
-			cellOf("", "calc", "accepted", out("V\n"), std(lines("via/import/sheet/A1", 0, 0)))),
+			cellOf("", "calc", "passed", out("V\n"), std(lines("via/import/sheet/A1", 0, 0)))),
 		// A gaps line freezes import at B alone, and calc's map changes.
 		"freezing": {
 			both("A CSV.\n" + csv("", ""))[0],

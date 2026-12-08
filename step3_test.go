@@ -64,16 +64,19 @@ func TestChangedOutput(t *testing.T) {
 	s.done()
 }
 
-func TestErrorFailsItsCase(t *testing.T) {
+// TestErrorIsWritten: the error a test writes is its case's error.txt,
+// which an update writes like any other output. The error fails nothing:
+// what it means is the test's to decide.
+func TestErrorIsWritten(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "error")
-	s.fails(s.normal("echo"), "echo returned an error, but the case states no property echo rejects:\n", `A1: unexpected "-"`, "out/echo/values.txt differs", "out/echo/error.txt has no golden.")
-	s.fails(s.update("echo"), "echo returned an error, but the case states no property echo rejects:\n")
+	s.fails(s.normal("echo"), "out/echo/values.txt differs", "out/echo/error.txt has no golden.")
+	s.passes(s.update("echo"))
 	s.cat("testdata/script/negative.txtar")
 	if !bytes.Contains(s.read("testdata/script/negative.txtar"), []byte("-- out/echo/error.txt --\nA1: unexpected \"-\"\n")) {
 		t.Error("the update didn't write error.txt with the error's text and a final newline")
 	}
-	s.fails(s.normal("echo"), "echo returned an error, but the case states no property echo rejects:\n")
+	s.passes(s.normal("echo"))
 	s.done()
 }
 
@@ -82,17 +85,26 @@ func TestPanicFailsItsCase(t *testing.T) {
 	s := newSandbox(t, "panic")
 	r := s.normal("echo")
 	s.fails(r, "--- FAIL: TestCorpus/script/boom/echo", "echo panicked: index out of range", "--- PASS: TestCorpus/script/calm/echo")
-	s.fails(s.update("echo"), "echo panicked: index out of range")
+	boom := s.read("testdata/script/boom.txtar")
+	s.fails(s.update("echo"), "echo panicked: index out of range\nFix the code. An update writes nothing for this cell.")
+	s.same("testdata/script/boom.txtar", boom)
+	// Marked as a known gap, the case is written: its error.txt is the
+	// panic's value, with no stack, the same from any process.
+	marked := []byte(string(boom) + "-- gaps --\necho Panics on a panic tree. Waits on sheets#9.\n")
+	s.write("testdata/script/boom.txtar", marked, "mark the case as a known gap")
+	s.passes(s.update("echo"))
 	s.cat("testdata/script/boom.txtar")
 	got := s.read("testdata/script/boom.txtar")
 	if !bytes.Contains(got, []byte("-- out/echo/error.txt --\nindex out of range\n")) || bytes.Contains(got, []byte("goroutine")) {
 		t.Error("error.txt should hold the panic value and no stack")
 	}
 	again := newSandbox(t, "panic")
+	again.write("testdata/script/boom.txtar", marked, "mark the case as a known gap")
 	again.update("echo")
 	if a, b := got, again.read("testdata/script/boom.txtar"); !bytes.Equal(a, b) {
 		t.Errorf("two processes wrote different archives:\n%s\nand:\n%s", a, b)
 	}
+	s.passes(s.normal("echo"))
 	s.done()
 }
 
@@ -102,7 +114,7 @@ func TestFrameworkNamesFail(t *testing.T) {
 	before := s.read("testdata/script/names.txtar")
 	r := s.normal("echo")
 	for _, name := range []string{"error.txt", "inputs", "outcome", "stderr.txt", "stdout.txt"} {
-		s.contains(r, "The run returned an output at "+name+", a name the framework owns under out/echo/.")
+		s.contains(r, "The test wrote a file at "+name+", a name the framework owns under out/echo/.")
 	}
 	// No update writes the cell, so no file of it is one to write.
 	s.lacks(r, "has no golden")
@@ -121,9 +133,9 @@ func TestUnwritableCell(t *testing.T) {
 	s := newSandbox(t, "basic")
 	s.remove("testdata/script/twice.txtar", "leave only the unwritable cells")
 	causes := []struct{ name, comment, input, want string }{
-		{"framework", "The run returns an output at a name the framework owns.", "-- in/do/out/outcome --\nx\n", "The run returned an output at outcome, a name the framework owns under out/echo/."},
-		{"doubled", "The run returns two outputs at one path.", "-- in/do/twice/b.txt --\nx\n", "The run returned two outputs at b.txt."},
-		{"up", "The run returns an output outside its cell's directory.", "-- in/do/up/b.txt --\nx\n", `The run returned an output at "../b.txt", which is not a valid slash path under out/echo/.`},
+		{"framework", "The run returns an output at a name the framework owns.", "-- in/do/out/outcome --\nx\n", "The test wrote a file at outcome, a name the framework owns under out/echo/."},
+		{"doubled", "The run returns two outputs at one path.", "-- in/do/twice/b.txt --\nx\n", "The test wrote two files at b.txt."},
+		{"up", "The run returns an output outside its cell's directory.", "-- in/do/up/b.txt --\nx\n", `The test wrote a file at "../b.txt", which is not a valid slash path under out/echo/.`},
 		{"render", "RenderError panics on the run's error.", "-- in/do/error --\nboom\n-- in/render/panic --\nrender boom\n", "The project's RenderError panicked on echo's error: render boom"},
 		{"render-nonl", "RenderError gives the run's error with no final newline.", "-- in/do/error --\nboom\n-- in/render/nonl --\n", `The project's RenderError returned "rendered: boom" for echo's error, which doesn't end with a newline.`},
 		{"conflict", "The run returns c.txt, and c.txt/d below it.", "-- in/do/extranl/c.txt/d --\nx\n-- in/do/out/c.txt --\nx\n", "out/echo/c.txt can't be held in an archive: the section is also the directory of out/echo/c.txt/d."},
@@ -189,7 +201,7 @@ func TestFailedTestWritesNothing(t *testing.T) {
 	s := newSandbox(t, "fatal")
 	before := s.read("testdata/script/fatal.txtar")
 	s.fails(s.normal("echo"), "the fixture's database won't start")
-	s.fails(s.update("echo"), "The run failed its test, through its testing.TB.\nFix the code. An update writes nothing for this cell.")
+	s.fails(s.update("echo"), "echo failed:\n  the fixture's database won't start\nFix the code or the test. An update writes nothing for this cell.")
 	s.same("testdata/script/fatal.txtar", before)
 	s.done()
 }
@@ -211,7 +223,7 @@ func TestOrphans(t *testing.T) {
 	gone, quiet := s.read("testdata/script/gone.txtar"), s.read("testdata/script/quiet.txtar")
 	want := []string{
 		"out/echo/old.txt is an output the run no longer produces.",
-		"out/echo/error.txt records an error, but the run returned none.",
+		"out/echo/error.txt records an error, but the run has none.",
 		"out/echo/stdout.txt records output, but the run wrote nothing to stdout.",
 		"out/echo/stderr.txt records output, but the run wrote nothing to stderr.",
 		"If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.",
@@ -374,7 +386,7 @@ func TestOutputsFileAndDirectory(t *testing.T) {
 func TestRunCantSkip(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "skip")
-	s.fails(s.normal("echo"), "--- FAIL: TestCorpus/script/skip/echo", "The run skipped its cell.")
+	s.fails(s.normal("echo"), "--- FAIL: TestCorpus/script/skip/echo", "The test skipped its case: not today.\nA test can't skip a case: a probe decides which cases are for a suite.")
 	s.done()
 }
 

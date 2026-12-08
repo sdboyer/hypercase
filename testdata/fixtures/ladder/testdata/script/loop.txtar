@@ -1,4 +1,4 @@
-resolve rejects the script, which states circular. format reads the parsed script, and runs.
+resolve errs on the script, which states circular. format reads the parsed script, and runs.
 -- in/resolve/error --
 A1 -> A1: cycle
 -- in/format/out/values.txt --
@@ -7,9 +7,11 @@ format 2
 circular
 -- out/calc/inputs --
 -- out/calc/outcome --
-accepted
+passed
+reads malformed
 -- out/evaluate/outcome --
 stopped resolve
 -- out/parse/inputs --
 -- out/parse/outcome --
-accepted
+passed
+reads malformed

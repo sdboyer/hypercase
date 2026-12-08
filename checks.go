@@ -60,7 +60,7 @@ type Cell struct {
 	// Path names the lifts the column's input passes through from the
 	// cell's corpus type, nearest the column first, as the registry of the
 	// column's package records them: resolve, then parse, for evaluate's
-	// cell of a sheet, and past a bytes lift, resolve, parse, then import,
+	// cell of a sheet, and past a file lift, resolve, parse, then import,
 	// for its cell of a CSV that import makes a sheet of. Each is a lift's
 	// column. Where the root-package check passes, each lift's cell of the
 	// case is the one the cell is built through: a package that uses a lift
@@ -75,7 +75,7 @@ type Cell struct {
 	// Files are the cell's committed files, the outcome among them, by
 	// their paths under out/<Column>/.
 	Files map[string][]byte
-	// Product is a bytes lift's committed product, by its files' paths
+	// Product is a file lift's committed product, by its files' paths
 	// under via/<Column>/, and empty when the case commits none. It is nil
 	// for every other column.
 	Product map[string][]byte
@@ -98,8 +98,6 @@ type Entry struct {
 	// Package is the package that owns the column, by its directory
 	// relative to the module root, as go test names it: ., ./format.
 	Package string
-	// Rejects names the properties the column rejects.
-	Rejects []string
 	// Classifier names a suite's classifier, or is "" for none.
 	Classifier string
 }
@@ -257,7 +255,7 @@ func (r *runner) readCells(found []registry.Found) ([]Cell, error) {
 		path  []string
 	}
 	columns := map[string][]col{}                                  // corpus → its columns
-	products := map[string]bool{}                                  // the bytes lifts, by name
+	products := map[string]bool{}                                  // the file lifts, by name
 	perturbations := map[string]map[string]registry.Perturbation{} // corpus → perturbation → its declaration
 	for _, f := range found {
 		data, err := os.ReadFile(f.Path)
@@ -280,7 +278,7 @@ func (r *runner) readCells(found []registry.Found) ([]Cell, error) {
 			}
 		}
 		for _, s := range g.Suites {
-			e := Entry{Kind: "suite", Name: s.Name, Description: s.Description, Package: pkg, Rejects: s.Rejects}
+			e := Entry{Kind: "suite", Name: s.Name, Description: s.Description, Package: pkg}
 			if s.Classifier != nil {
 				e.Classifier = s.Classifier.Name
 			}
@@ -290,8 +288,8 @@ func (r *runner) readCells(found []registry.Found) ([]Cell, error) {
 			if !l.Owned {
 				continue
 			}
-			products[l.Name] = l.Bytes
-			add(Entry{Kind: "lift", Name: l.Name, Description: l.Description, Package: pkg, Rejects: l.Rejects}, l.Corpora, l.Paths)
+			products[l.Name] = l.File
+			add(Entry{Kind: "lift", Name: l.Name, Description: l.Description, Package: pkg}, l.Corpora, l.Paths)
 		}
 		for _, ct := range g.Types {
 			if perturbations[ct.Dir] == nil {
@@ -416,7 +414,7 @@ func cloneCells(cells []Cell) []Cell {
 	out := make([]Cell, len(cells))
 	for i, c := range cells {
 		c.Outcome.Codes = slices.Clone(c.Outcome.Codes)
-		c.Entry.Rejects = slices.Clone(c.Entry.Rejects)
+		c.Outcome.Reads = slices.Clone(c.Outcome.Reads)
 		c.Path = slices.Clone(c.Path)
 		c.Properties = slices.Clone(c.Properties)
 		files := make(map[string][]byte, len(c.Files))

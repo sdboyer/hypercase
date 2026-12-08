@@ -8,9 +8,9 @@
 // does: it reads no registry and runs no Go. A frozen cell's sections,
 // those of a cell a gaps line marks, are left in place unless the
 // selection says to strip them too. Whether a via/<column>/… section is
-// part of a cell turns on whether the column is a bytes lift, which no
+// part of a cell turns on whether the column is a file lift, which no
 // name tells, so the caller says what it knows in
-// [Selection.BytesLifts].
+// [Selection.FileLifts].
 //
 // The package doesn't import testing.
 package strip
@@ -40,15 +40,15 @@ type Selection struct {
 	Perturbation string
 	// Frozen strips frozen cells' sections too.
 	Frozen bool
-	// BytesLifts says, of the columns over the archive's corpus that the
-	// caller knows, which are bytes lifts: true for a bytes lift, false
-	// for any other column. A via/<column>/… section is a bytes lift's
+	// FileLifts says, of the columns over the archive's corpus that the
+	// caller knows, which are file lifts: true for a file lift, false
+	// for any other column. A via/<column>/… section is a file lift's
 	// product, part of the lift's cell, and of no other column's. So a
-	// frozen cell keeps its via/<column>/… unless BytesLifts gives its
+	// frozen cell keeps its via/<column>/… unless FileLifts gives its
 	// column false, and then that section is removed like one of no cell.
-	// A column BytesLifts doesn't hold may be a bytes lift, so its cell
+	// A column FileLifts doesn't hold may be a file lift, so its cell
 	// keeps its via/<column>/… when frozen. nil knows no column.
-	BytesLifts map[string]bool
+	FileLifts map[string]bool
 }
 
 // Selects reports whether sel selects the named section: an
@@ -94,7 +94,7 @@ type Frozen struct {
 	Line int
 	// Sections are the cell's sections left, in the order the archive
 	// holds them: its out/<Column>/…, and its via/<Column>/… unless the
-	// selection's BytesLifts says the column is no bytes lift.
+	// selection's FileLifts says the column is no file lift.
 	Sections []string
 }
 
@@ -109,7 +109,7 @@ func Plan(a *archive.Archive, sel Selection) Result {
 		if !selected(s.Name, sel) {
 			continue
 		}
-		if c, ok := cells.Of(s.Name); ok && !sel.Frozen && cells.Part(s.Name, sel.BytesLifts) {
+		if c, ok := cells.Of(s.Name); ok && !sel.Frozen && cells.Part(s.Name, sel.FileLifts) {
 			if m, ok := marked[c]; ok {
 				i, seen := frozen[c]
 				if !seen {

@@ -52,12 +52,11 @@ func (r *runner) ownRegistry() registry.Registry {
 			Input:        goTypeName(l.in),
 			Product:      goTypeName(l.out),
 			Owned:        l.owned,
-			Bytes:        l.bytes,
+			File:         l.file,
 			Corpora:      r.corpora[l.name],
 			Paths:        r.paths[l.name],
 			Outputs:      registryOutputs(l.outputs),
 			ProductFiles: registryOutputs(l.product),
-			Rejects:      propertyNames(l.rejects),
 		})
 	}
 	for _, c := range r.columns {
@@ -76,7 +75,6 @@ func (r *runner) ownRegistry() registry.Registry {
 			Paths:       r.paths[c.name],
 			Probe:       new(c.probe != nil),
 			Outputs:     registryOutputs(c.outputs),
-			Rejects:     propertyNames(c.rejects),
 		}
 		if cl := c.classifier; cl != nil {
 			s.Classifier = &registry.Classifier{Name: cl.name, Description: cl.description}

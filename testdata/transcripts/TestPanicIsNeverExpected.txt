@@ -1,14 +1,8 @@
-$ go test  # rejects
-    script/loop: A1 and B1 refer to each other, and the code panics instead of rejecting the sheet.
+$ go test  # judged
+    script/loop: A1 and B1 refer to each other, and the code panics instead of erring on the sheet.
         echo: Does what the case's do/ tree says.
         echo panicked: stack overflow
-        Fix the code. A panic is never an expected error.
-        out/echo/error.txt has no golden.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/echo/inputs has no golden.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/echo/outcome has no golden.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        Fix the code. An update writes nothing for this cell.
     stack of the panic: [stack]
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -16,12 +10,12 @@ $ go test  # rejects
             --- FAIL: TestCorpus/script/loop/echo
 FAIL
 [exit 1]
-$ FIXTURE_UPDATE_GOLDEN=1 go test  # rejects
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # judged
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    script/loop: A1 and B1 refer to each other, and the code panics instead of rejecting the sheet.
+    script/loop: A1 and B1 refer to each other, and the code panics instead of erring on the sheet.
         echo: Does what the case's do/ tree says.
         echo panicked: stack overflow
-        Fix the code. A panic is never an expected error.
+        Fix the code. An update writes nothing for this cell.
     stack of the panic: [stack]
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -29,20 +23,29 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # rejects
             --- FAIL: TestCorpus/script/loop/echo
 FAIL
 [exit 1]
+$ edit testdata/script/loop.txtar  # mark the cell as a known gap
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # judged
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/loop
+            --- PASS: TestCorpus/script/loop/echo
+PASS
 $ cat testdata/script/loop.txtar
-A1 and B1 refer to each other, and the code panics instead of rejecting the sheet.
+A1 and B1 refer to each other, and the code panics instead of erring on the sheet.
 -- in/do/panic --
 stack overflow
 -- properties --
 circular
+-- gaps --
+echo A cycle is an error, not a crash. Waits on sheets#9.
 -- out/echo/error.txt --
 stack overflow
 -- out/echo/inputs --
 error.txt
 -- out/echo/outcome --
 panicked
-$ edit testdata/script/loop.txtar  # mark the cell as a known gap
-$ go test  # rejects
+$ go test  # judged
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/loop

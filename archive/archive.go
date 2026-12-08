@@ -213,7 +213,7 @@ func checkOut(section, rest string) []Problem {
 	return nil
 }
 
-// checkVia reports the problems of the name of one file of a bytes lift's
+// checkVia reports the problems of the name of one file of a file lift's
 // product: section is the whole name, and rest its part below via/, empty
 // for a section named via itself. The product is an input view, laid out
 // as an archive's in/ is.

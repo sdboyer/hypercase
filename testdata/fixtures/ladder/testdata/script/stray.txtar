@@ -1,4 +1,4 @@
-parse rejects the script, which states malformed. calc reads the raw trees, and rejects it too.
+parse errs on the script, which states malformed. calc reads the raw trees, and errs on it too.
 -- in/parse/error --
 D1: not a number or a formula: "total"
 -- in/calc/error --

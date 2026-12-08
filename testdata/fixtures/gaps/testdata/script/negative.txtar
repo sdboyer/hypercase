@@ -1,11 +1,14 @@
-A1 is a negative number, which the code wrongly rejects.
+A1 is a negative number, on which the code wrongly errs.
 -- in/do/error --
 A1: unexpected "-"
 -- gaps --
 echo A negative number is valid, and evaluates to itself. Waits on sheets#3.
 -- out/echo/error.txt --
 A1: unexpected "-"
+-- out/echo/failure --
+an error, and the input states none of circular, dangling: A1: unexpected "-"
 -- out/echo/inputs --
 error.txt
 -- out/echo/outcome --
-rejected
+failed
+reads circular dangling
