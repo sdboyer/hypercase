@@ -49,6 +49,8 @@ import (
 //	                      its final newline
 //	import/write/<path>   written by import's Run, with WriteFile, as
 //	                      <path> under out/import/
+//	import/errorf         failed the case with, by import's Run, less its
+//	                      final newline
 //
 // An import/ tree with more than one of error, fail and coded returns
 // their errors joined, with errors.Join, in that order. An export whose
@@ -247,6 +249,9 @@ var (
 			files, err := importJenny.GenerateWith(t.Calls, in)
 			judgeErr(t, err, unterminated)
 			failOn(t, in, "import", rendered(files))
+			if data, err := fs.ReadFile(in, "import/errorf"); err == nil {
+				t.Errorf("%s", strings.TrimSuffix(string(data), "\n"))
+			}
 			writeSteered(t, "import", in.FS)
 			return files, err
 		},

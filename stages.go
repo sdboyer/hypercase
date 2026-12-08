@@ -292,12 +292,13 @@ type liftRead struct {
 }
 
 // A stoppage is what keeps a cell from running: a lift on its path that
-// failed on the case, where lifting stopped.
+// has no product for the case, where lifting stopped.
 type stoppage struct {
-	// lift is the lift that failed, or the file lift whose committed
-	// outcome stops lifting before the cell.
+	// lift is the lift that has no product, or the file lift whose
+	// committed outcome or error stops lifting before the cell.
 	lift *lift
-	// failed names the lift that failed, which the cell's outcome names.
+	// failed names the lift that has no product, which the cell's outcome
+	// names.
 	failed string
 	// outcome is, for a stop a file lift's committed outcome makes, the
 	// section that holds it, and committed its line; missing records that

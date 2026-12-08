@@ -598,11 +598,11 @@ func (st *staging) does(cl claims) string {
 		return fmt.Sprintf("%s writes nothing for %s: %s, and it writes nothing for the cell of the lift %s, on %s's path.", u, col, how, detail, col)
 	case fateStopped:
 		// The update runs every lift on the cell's path, so the lift where
-		// lifting stops there failed on the case. One that fails before
-		// every file lift on the path, with no variant, leaves the update
-		// nothing it stages otherwise than this run: what differs is the
-		// outcome and product of the last one, which this run reads from
-		// the archive, as Reads names it.
+		// lifting stops there has no product for the case. One before every
+		// file lift on the path, with no variant, leaves the update nothing
+		// it stages otherwise than this run: what differs is the outcome
+		// and product of the last one, which this run reads from the
+		// archive, as Reads names it.
 		if cl.Reads != "" {
 			return fmt.Sprintf("%s doesn't run %s: lifting stopped at %s, on %s's path, where the lift has no product for the case, before %s, whose outcome and product a normal run reads from the archive.", u, col, detail, col, cl.Reads)
 		}

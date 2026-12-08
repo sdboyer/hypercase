@@ -1345,7 +1345,10 @@ func (r *runner) stopped(t *testing.T, c *aCase, header string, col *column, b *
 		t.Skipf("%s: lifting stopped at %s, on %s's path, where the lift has no product for the case: its run ended before it returned.", c.name, b.failed, col.name)
 	case c.state.runs[b.lift].out.panicked:
 		t.Skipf("%s: lifting stopped at %s, on %s's path, where the lift panicked on the case.", c.name, b.failed, col.name)
-	case hasSection(c.a, c.out(b.failed, errorFile)):
+	case !r.update && hasSection(c.a, c.out(b.failed, errorFile)):
+		// An update's archive may be another package's to write, in its
+		// own update, which go test ./... runs at once: only a normal run
+		// reads what it commits.
 		t.Skipf("%s: lifting stopped at %s, on %s's path, where the lift returned an error, so it has no product for the case, and %s, %s, records the error.", c.name, b.failed, col.name, r.rel(c.path), c.out(b.failed, errorFile))
 	default:
 		t.Skipf("%s: lifting stopped at %s, on %s's path, where the lift returned an error, so it has no product for the case.", c.name, b.failed, col.name)
@@ -1702,7 +1705,7 @@ func (r *runner) compareProduct(ns *notes, c *aCase, l *lift, out *called, produ
 		}
 		if failed {
 			ns.addFile(aboutProductOrphan, dir+p,
-				fmt.Sprintf("%s is recorded, and %s failed on the case in this run, so this run has no product.", dir+p, l.name),
+				fmt.Sprintf("%s is recorded, and %s has no product for the case in this run.", dir+p, l.name),
 				cl)
 			continue
 		}
