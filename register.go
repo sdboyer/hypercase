@@ -118,8 +118,8 @@ func Own(columns ...any) Option {
 // whose products the package's tests read, and whose tests another package
 // owns. The package computes their products, and neither writes nor judges
 // their sections. Lifting still stops at a lift that has no product, before
-// the package's cases past it, and what the lift writes to stderr is
-// dropped. A file lift's product is the exception in a normal run: the
+// the package's cases past it, and what the lift writes, to stderr and with
+// WriteFile, is dropped. A file lift's product is the exception in a normal run: the
 // package's cases past it read the product and the outcome the archive
 // commits, as every package's do, and the lift doesn't run.
 func Use(lifts ...any) Option {
@@ -281,13 +281,6 @@ func (r *registrations) addLift(l *lift) {
 		}
 	}
 	checkPatterns("lift", l.name, l.outputs)
-	for _, o := range l.outputs {
-		a, _ := path.Match(o.Pattern, errorFile)
-		b, _ := path.Match(o.Pattern, stderrFile)
-		if !a && !b {
-			refuse(fmt.Sprintf("the lift %s declares an output with the pattern %q, which matches neither %s nor %s, the only files a lift's case writes. Remove the declaration.", l.name, o.Pattern, errorFile, stderrFile))
-		}
-	}
 	checkInputs("lift", l.name, l.outputs)
 	for _, o := range r.lifts {
 		if o.name != l.name || o.in != l.in || o.out != l.out {

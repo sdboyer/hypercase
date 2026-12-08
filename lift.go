@@ -15,16 +15,18 @@ import (
 // the type it reaches, which the tests past it consume. It runs once per
 // input, for whichever case first needs its product, and its own case is
 // tested once, as every test's is. Its case's files go under out/<Name>/:
-// error.txt when its Run returns an error, and stderr.txt when it writes to
-// t.Stderr.
+// error.txt when its Run returns an error, stderr.txt when it writes to
+// t.Stderr, and each file it writes with t.WriteFile, such as a rendering
+// of its product.
 type Lift[In, Out any] struct {
 	// Name is the test's name, and names its directory, out/<Name>/. Lifts
 	// and suites share one name space.
 	Name string
 	// Description says what the lift does. It is required.
 	Description string
-	// Outputs declares error.txt and stderr.txt, as a suite declares its
-	// outputs, each with a description.
+	// Outputs declares the case's files, error.txt, stderr.txt and those
+	// Run writes with t.WriteFile, as a suite declares its outputs, each
+	// with a description.
 	Outputs []decl.Output
 	// Run makes the product from the input. An error it returns means only
 	// that the input has no product: it is the case's error.txt, and every
@@ -40,15 +42,18 @@ type Lift[In, Out any] struct {
 // of the corpus type Out. Its product is committed in the input's archive
 // under via/<Name>/, laid out as the type's in/ would be: via/<Name>/sheet/A1
 // is sheet/A1 in the view its readers get. A normal run gives the tests past
-// it the committed product, and an update the product the lift makes.
+// it the committed product, and an update the product the lift makes. The
+// files its Run writes with t.WriteFile are its case's, under out/<Name>/,
+// as a value lift's are, and never part of the product.
 type FileLift[In any, Out ~struct{ fs.FS }] struct {
 	// Name is the test's name, and names its directory, out/<Name>/, and its
 	// product's, via/<Name>/. Lifts and suites share one name space.
 	Name string
 	// Description says what the lift does. It is required.
 	Description string
-	// Outputs declares error.txt and stderr.txt, as a suite declares its
-	// outputs, each with a description.
+	// Outputs declares the case's files, error.txt, stderr.txt and those
+	// Run writes with t.WriteFile, as a suite declares its outputs, each
+	// with a description.
 	Outputs []decl.Output
 	// Product declares the product's files, by their paths in its input
 	// view, as Outputs declares the case's files: sheet/*. Each file is in a

@@ -1646,9 +1646,11 @@ stopped parse
 - A lift's function receives the archive's name, which is the same for the
   base and every variant (step 7), its typed input and a writer for stderr.
   It takes no `testing.TB`, and the error it returns is its rejection.
-- A lift's cell writes `error.txt` when its function returns an error, and
-  `stderr.txt` when it writes to stderr. Each is declared like a suite's
-  output.
+- A lift's cell writes `error.txt` when its function returns an error,
+  `stderr.txt` when it writes to stderr, and each file it writes with
+  `t.WriteFile`, such as a rendering of its product. Each is declared like a
+  suite's output. A file lift's are its cell's own, never part of its
+  product.
 - A test that produces nothing new, such as "every reference names a cell
   that exists", is a suite over the value it tests. A lift always has a
   product.
