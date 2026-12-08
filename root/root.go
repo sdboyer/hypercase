@@ -1,4 +1,4 @@
-// Package root finds the corpus root a package's tests read their cases
+// Package root finds the corpus root a package's tests read their inputs
 // under, and the module root above it. It doesn't import testing, so a
 // command finds them the same way a test does.
 package root
@@ -19,11 +19,11 @@ type Corpus struct {
 }
 
 // Find returns the corpus root of a package in dir whose corpus root is
-// rel: the path the package passes to hypercase.Root, a slash path
-// relative to the module root, or "." for a package that passes none. The
-// module root is the nearest directory, from dir upward, that holds a
-// go.mod. A command that writes a case under the corpus root Find returns
-// writes where the package's tests read.
+// rel: the path the package passes to hypercase.Root, a slash path relative
+// to the module root, or "." for a package that passes none. The module root
+// is the nearest directory, from dir upward, that holds a go.mod. A command
+// that writes an archive under the corpus root Find returns writes where the
+// package's tests read.
 func Find(dir, rel string) (Corpus, error) {
 	if !fs.ValidPath(rel) {
 		return Corpus{}, fmt.Errorf("the corpus root %q isn't a slash path relative to the module root, such as walkthrough/step05", rel)

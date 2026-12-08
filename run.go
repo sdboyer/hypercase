@@ -23,11 +23,11 @@ import (
 	"github.com/sdboyer/hypercase/root"
 )
 
-// Test runs every case through every column the package registered, as
-// subtests of t: one per corpus, one per case within it, named for its
-// archive, and one per cell within that, named for its column. So
-// TestCorpus/recipe/pancakes/scale is the cell of the case recipe/pancakes
-// in the column scale. In the package that registers [RootPackage], Test
+// Test runs every input through every test the package registered, as
+// subtests of t: one per corpus, one per input within it, named for its
+// archive, and one per case within that, named for its test. So
+// TestCorpus/recipe/pancakes/scale is the case of the input
+// recipe/pancakes through the test scale. In the package that registers [RootPackage], Test
 // first runs the root-package check, on t itself.
 //
 // Without the project's update variable, Test only reads: each output is

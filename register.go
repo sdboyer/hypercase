@@ -16,16 +16,16 @@ import (
 
 // Register registers what a package declares to hypercase: its project,
 // its properties, its corpus types, its suites, and its options, among
-// them the columns it owns and the lifts it uses. A suite given to
+// them the tests it owns and the lifts it uses. A suite given to
 // Register is one the package owns, as one given to [Own] is. It is called
 // when the package is initialized, from an init function, before any test
 // runs. A test function runs what was registered with [Test], and
 // registers nothing.
 //
-// A refusal, such as two columns with one name, panics with the message
+// A refusal, such as two tests with one name, panics with the message
 // the framework would otherwise print, so no test in the package runs. A
 // check that needs the whole set, such as a perturbation's Gives naming a
-// property, or the paths from the corpus types to the types the columns
+// property, or the paths from the corpus types to the types the tests
 // consume, waits until initialization is over, and fails the run before
 // any case runs.
 func Register(items ...any) {
@@ -62,7 +62,7 @@ func Register(items ...any) {
 	}
 }
 
-// An Option is a registration that isn't a declaration: the columns the
+// An Option is a registration that isn't a declaration: the tests the
 // package owns, the lifts it uses, where its corpus root is, or that it
 // runs the root-package check. [Register] takes it.
 type Option struct {
@@ -81,11 +81,12 @@ type Option struct {
 // the perturbations make. Every package's normal run fails a variant the
 // perturbation makes whose inputs make no input view; for a base the
 // perturbation declines, the owner's normal run fails on any inputs the
-// archive holds. Every package's update runs the variants' cells on what
-// the perturbations make, and every normal run on the inputs the archive
-// holds. So after a perturbation changed, the update of a package that
-// doesn't own it, alone, leaves that package's normal run failing on each
-// cell whose output on those inputs differs from what the update wrote,
+// archive commits. Every package's update runs the variants' cases on
+// what the perturbations make, and every normal run on the inputs the
+// archive commits. So after a perturbation changed, the update of a
+// package that doesn't own it, alone, leaves that package's normal run
+// failing on each case whose output on those inputs differs from what the
+// update wrote,
 // until the module's update rewrites them. A corpus type the package
 // registers lists each, and one package owns each perturbation.
 func Own(columns ...any) Option {
@@ -161,8 +162,8 @@ func Root(dir string) Option {
 // RootPackage is the option that registers the root-package check for the
 // package's corpus root. One package per corpus root registers it: for the
 // module-root corpus, the module's root package. [Test] runs the check on
-// the test itself, before the package's cells. It reads every package's
-// registry and every archive under the root, and reports what no column
+// the test itself, before the package's cases. It reads every package's
+// registry and every archive under the root, and reports what no test
 // owns.
 func RootPackage() Option {
 	return Option{apply: func(r *registrations) {

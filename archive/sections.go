@@ -11,7 +11,7 @@ import (
 var nameRE = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`)
 
 // ValidName reports whether s follows hypercase's naming rule, which covers
-// archives, columns and properties.
+// archives, tests and properties.
 func ValidName(s string) bool { return nameRE.MatchString(s) }
 
 // NameRule says the naming rule in words.
@@ -60,21 +60,22 @@ func ParsePropertiesIn(section string, data []byte) ([]string, []Problem) {
 	return names, ps
 }
 
-// A Gap is one line of a gaps section: a known gap, which marks one cell as
+// A Gap is one line of a gaps section: a known gap, which marks one case as
 // known to be wrong, and freezes it.
 type Gap struct {
-	// Perturbation names the perturbation whose variant holds the cell, for a
-	// line of the base's gaps that starts perturbation/<name>. It is "" for a
-	// line that marks the case's own cell.
+	// Perturbation names the perturbation whose variant is the input of the
+	// case the line marks, for a line of the base's gaps that starts
+	// perturbation/<name>. It is "" for a line that marks a case of the
+	// section's own input.
 	Perturbation string
-	Column       string // the column whose cell the line marks
+	Column       string // the test whose case the line marks
 	Text         string // what is right, and the issue it waits on
 	Line         int    // the line's number in the section
 	Raw          string // the line as written
 }
 
-// Cell names the cell the line marks, in a message: the column, after
-// perturbation/<name> for a cell of a perturbation's variant.
+// Cell names the case the line marks, in a message: the test, after
+// perturbation/<name> for a case of a perturbation's variant.
 func (g Gap) Cell() string {
 	if g.Perturbation != "" {
 		return Perturbation + "/" + g.Perturbation + " " + g.Column
@@ -82,19 +83,19 @@ func (g Gap) Cell() string {
 	return g.Column
 }
 
-// ParseGaps parses the base's gaps section. Each line is a column's name,
+// ParseGaps parses the base's gaps section. Each line is a test's name,
 // one space, then the text, to the end of the line; a line that marks a
-// cell of a perturbation's variant starts with perturbation/<name> and one
+// case of a perturbation's variant starts with perturbation/<name> and one
 // space. Text that is empty or starts with a space, a blank line, two lines
-// for one cell and an empty section are each a problem of form.
+// for one case and an empty section are each a problem of form.
 func ParseGaps(data []byte) ([]Gap, []Problem) {
 	return ParseGapsIn(Gaps, data)
 }
 
 // ParseGapsIn parses the gaps section of the given name: the base's, gaps,
-// or a hand-written variant's, variant/<name>/gaps. Only the base's holds
+// or a hand-written variant's, variant/<name>/gaps. Only the base's has
 // lines for perturbations' variants: a hand-written variant's marks its own
-// cells. Its problems name the section.
+// cases. Its problems name the section.
 func ParseGapsIn(section string, data []byte) ([]Gap, []Problem) {
 	kind, _, _ := SplitCase(section)
 	perturbations := kind == ""
@@ -146,7 +147,7 @@ func gapLead(isPerturbation bool, head string) string {
 	return "starts with"
 }
 
-// Properties returns the properties the case states, in the order written.
+// Properties returns the properties the base states, in the order written.
 // It is meant for an archive [Archive.Check] passes.
 func (a *Archive) Properties() []string {
 	data, ok := a.Section(Properties)
@@ -157,7 +158,8 @@ func (a *Archive) Properties() []string {
 	return names
 }
 
-// Gaps returns the case's known gaps, in the order written. It is meant
+// Gaps returns the known gaps of the base's gaps section, in the order
+// written. It is meant
 // for an archive [Archive.Check] passes.
 func (a *Archive) Gaps() []Gap {
 	data, ok := a.Section(Gaps)

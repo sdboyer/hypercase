@@ -324,7 +324,7 @@ var outcomeRegistrations = map[string]func(){
 	"tr-b-checks": func() {
 		hypercase.Register(append([]any{project, perturbationType, own(withName(echoJudged, "copy"), cellsCheck)}, sheetsProps...)...)
 	},
-	"check-error": func() { checks(own(echo), steeredCheck("fails", nil, errors.New("no cell is rejected"))) },
+	"check-error": func() { checks(own(echo), steeredCheck("fails", nil, errors.New("no case failed"))) },
 	"check-panic": func() {
 		checks(own(echo, hypercase.Check{Name: "boom", Description: "Panics.", Run: func([]hypercase.Cell) ([]string, error) { panic("check boom") }}))
 	},

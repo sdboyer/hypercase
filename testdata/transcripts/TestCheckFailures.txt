@@ -1,6 +1,6 @@
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # check-error
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    the corpus check fails fails: no cell is rejected
+    the corpus check fails fails: no case failed
         The cells violate what the check requires. Fix the code or the corpus, or the check. An update writes no findings.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
@@ -11,7 +11,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # check-error
 FAIL
 [exit 1]
 $ go test  # check-error
-    the corpus check fails fails: no cell is rejected
+    the corpus check fails fails: no case failed
         The cells violate what the check requires. Fix the code or the corpus, or the check. An update writes no findings.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script

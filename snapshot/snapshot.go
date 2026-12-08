@@ -1,16 +1,16 @@
-// Package snapshot holds the primitives a project's own command uses to
-// make a case from real input, and to work on a case's inputs as files:
-// serialize trees of files as an archive's inputs, write a new case, load
-// it back through its corpus type, extract a case's input view to a
-// directory, and rewrite a case's inputs. What it writes reads back as the
-// runner reads it.
+// Package snapshot provides the primitives a project's own command uses
+// to make an input from real files, and to work on an input's files:
+// serialize trees of files as an archive's in/ sections, write a new
+// archive, load its input back through its corpus type, extract an input
+// view to a directory, and rewrite an archive's in/ sections. What it
+// writes reads back as the runner reads it.
 //
-// Which real files make a good case is the project's to say, so the
+// Which real files make a good input is the project's to say, so the
 // command that takes them is the project's, and so is the update command
-// it prints, which fills a new case's outputs. The command finds the
+// it prints, which fills a new archive's outputs. The command finds the
 // corpus root it passes them with root.Find, as a run finds it.
 //
-// Create and RewriteInputs write a case's inputs, which no update writes,
+// Create and RewriteInputs write in/ sections, which no update writes,
 // so each refuses while the project's update variable is set. Serialize,
 // Load and Extract write no archive.
 //
@@ -116,54 +116,53 @@ func noCorpus(fn string) error {
 	return fmt.Errorf("%s was given no corpus root.\nFind it with root.Find, from the command's directory and the path the package passes to hypercase.Root.", fn)
 }
 
-// Create writes sections, under an empty comment, as the new case
+// Create writes sections, under an empty comment, as the new archive
 // testdata/<typ.Dir>/<name>.txtar under the corpus root c, and returns its
 // path. c is as root.Find finds it, and its directory exists; Create makes
-// testdata/<typ.Dir>/ under it if it is missing. A registry under the
-// module root, in a package with a _test.go file, records c as its
-// package's corpus root and declares typ.Dir, as a corpus type's directory
-// or the corpus of a suite over the raw input, so that package's tests
-// read the case: the path a package passes to hypercase.Root and the one a
-// command passes to root.Find are written apart, and Create checks one
-// against the other. Of typ, it checks the directory alone, not the Go
-// type: the package's tests read the case as the corpus type they register
-// with that directory. Every update writes the package's registry, so
-// Create works once the package's first update has run. With no case yet,
-// that update fails for each suite the package registers, since the suite
-// applies to no case, and writes the registry still. Create reads every
-// registry under the module root, and each must be valid JSON. Of another
-// corpus root's registry it uses only the head's fields, which name the
-// corpus root; each registry of c it parses whole, in a package with a
-// _test.go file or not. While one of those reads fails, Create writes
-// nothing. project is the project's declaration, as the project registers
-// it: no update creates a case, so while the variable its UpdateVar names
-// is set, Create fails, naming it, and writes nothing.
+// testdata/<typ.Dir>/ under it if it is missing. A registry under the module
+// root, in a package with a _test.go file, records c as its package's corpus
+// root and declares typ.Dir, as a corpus type's directory or the corpus of a
+// suite over the raw input, so that package's tests read the archive: the
+// path a package passes to hypercase.Root and the one a command passes to
+// root.Find are written apart, and Create checks one against the other. Of
+// typ, it checks the directory alone, not the Go type: the package's tests
+// read its input as the corpus type they register with that directory. Every
+// update writes the package's registry, so Create works once the package's
+// first update has run. With no archive yet, that update fails for each
+// suite the package registers, since the suite applies to no input, and
+// writes the registry still. Create reads every registry under the module
+// root, and each must be valid JSON. Of another corpus root's registry it
+// uses only the head's fields, which name the corpus root; each registry of
+// c it parses whole, in a package with a _test.go file or not. While one of
+// those reads fails, Create writes nothing. project is the project's
+// declaration, as the project registers it: no update creates an archive, so
+// while the variable its UpdateVar names is set, Create fails, naming it,
+// and writes nothing.
 //
-// name is the case's name, without .txtar, and follows the naming rule,
-// which no path does. A new case holds only inputs, so every section is
-// under in/, and there is at least one. The sections are an archive with
-// no problem of form, and they read back as written. When any of these
-// fails, nothing is written, and the error names what failed.
+// name is the archive's name, without .txtar, and follows the naming rule,
+// which no path does. A new archive has only its base's in/ files, so every
+// section is under in/, and there is at least one. The sections are an
+// archive with no problem of form, and they read back as written. When any
+// of these fails, nothing is written, and the error names what failed.
 //
-// The case is written with [archive.CreateFile], under the corpus root's
-// lock, testdata/.hypercase.lock under the corpus root, which
-// RewriteInputs and every update take too. Under the lock, a case that
-// exists is refused, and otherwise the case is written to a temp file
-// beside it and renamed to its name. So Create never replaces a case that
-// is there when it takes the lock, one another Create made while it
-// waited included, and no reader sees part of one. A writer that takes no
-// lock, such as a person's editor, is outside that order: a case it
-// writes after Create looked is replaced. A write cut short leaves only a temp file,
-// which blocks no later Create, and which the root-package check reports.
-// A write that fails leaves no file, and keeps the directories Create
-// made for it: a concurrent Create may have found one, and removing it
-// would fail that write. A run reads an empty testdata/<typ.Dir>/ as it
-// reads a missing one.
+// The archive is written with [archive.CreateFile], under the corpus root's
+// lock, testdata/.hypercase.lock under the corpus root, which RewriteInputs
+// and every update take too. Under the lock, an archive that exists is
+// refused, and otherwise the archive is written to a temp file beside it and
+// renamed to its name. So Create never replaces an archive that is there
+// when it takes the lock, one another Create made while it waited included,
+// and no reader sees part of one. A writer that takes no lock, such as a
+// person's editor, is outside that order: an archive it writes after Create
+// looked is replaced. A write cut short leaves only a temp file, which
+// blocks no later Create, and which the root-package check reports. A write
+// that fails leaves no file, and keeps the directories Create made for it: a
+// concurrent Create may have found one, and removing it would fail that
+// write. A run reads an empty testdata/<typ.Dir>/ as it reads a missing one.
 //
 // The comment is left empty, since the description is for a person to
-// write: until they do, the root-package check fails on the case, and an
-// update still writes its outputs. Nor does the new case state any
-// property: a case states its properties by hand.
+// write: until they do, the root-package check fails on the archive, and
+// an update still writes its outputs. Nor does the new input state any
+// property: an input states its properties by hand.
 func Create[T ~struct{ fs.FS }](c root.Corpus, project decl.Project, typ decl.Type[T], name string, sections []archive.Section) (string, error) {
 	if err := notDuringUpdate("Create", project, "creates a case", "Create the case"); err != nil {
 		return "", err
@@ -373,14 +372,14 @@ func checkDir[T ~struct{ fs.FS }](typ decl.Type[T]) error {
 	return nil
 }
 
-// Load reads the case at path back through its corpus type, typ: it reads
-// the archive as the runner does, makes the base's input view from its
-// in/ sections as the runner does, and wraps the view in the type. So
-// what a project checks after Load is what its tests see. Running lifts
-// on the result is the project's choice.
+// Load reads the archive at path back through its corpus type, typ: it reads
+// the archive as the runner does, makes the base's input view from its in/
+// sections as the runner does, and wraps the view in the type. So what a
+// project checks after Load is what its tests see. Running lifts on the
+// result is the project's choice.
 //
 // A read error fails Load, and so does an archive the runner doesn't run
-// as a case of typ: one outside testdata/<typ.Dir>/, a file name that
+// as an archive of typ: one outside testdata/<typ.Dir>/, a file name that
 // isn't <name>.txtar by the naming rule, and an archive with a problem of
 // form, such as an in/params/ tree or a top-level name outside the closed
 // set. Each failure names the path. Load isn't given the corpus root, so
@@ -469,7 +468,7 @@ func problemList(ps []archive.Problem) string {
 	return strings.Join(lines, "\n")
 }
 
-// Extract writes the input view of the case at path under dir, which it
+// Extract writes the input view of the archive at path under dir, which it
 // creates: each file of the view at <dir>/<tree>/<path>, with its bytes
 // exactly as read. The view is made as Load makes it. A non-empty variant
 // names the hand-written variant variant/<variant>/, whose overlay and
@@ -479,7 +478,7 @@ func problemList(ps []archive.Problem) string {
 //
 // dir must not exist, and its parent must. Each of these fails before dir
 // is created, naming the path or the variant: what Load refuses, a variant
-// the archive doesn't have, and one that defines no case. Extract reads
+// the archive doesn't have, and one that defines no input. Extract reads
 // back what it wrote, and a write that fails part-way, or files that read
 // back otherwise, as on a filesystem that folds names, remove dir.
 func Extract(path, variant, dir string) error {
@@ -604,19 +603,20 @@ func writeView(view fs.FS, dir string) error {
 	return nil
 }
 
-// RewriteInputs replaces named in/ sections of the case at path, under the
-// corpus root c: the base's in/<tree>/<path>, or, with a non-empty
+// RewriteInputs replaces named in/ sections of the archive at path, under
+// the corpus root c: the base's in/<tree>/<path>, or, with a non-empty
 // variant, those of the overlay of variant/<variant>/. Each section is
 // passed by its in/ name either way, and each must be in the archive
 // already. Every other byte of the archive comes back as it was, and a
 // replaced section keeps its place.
 //
-// No update changes a case's inputs, and RewriteInputs is the explicit way
-// to change them. It refuses during an update, so who writes a section
-// stays readable from its name: project is the project's declaration, and
-// while the variable its UpdateVar names is set, RewriteInputs fails,
-// naming it, before it takes any lock, and writes nothing. It reads no
-// registry, so it works before a project's first update.
+// No update changes an archive's in/ sections, and RewriteInputs is the
+// explicit way to change them. It refuses during an update, so who writes a
+// section stays readable from its name: project is the project's
+// declaration, and while the variable its UpdateVar names is set,
+// RewriteInputs fails, naming it, before it takes any lock, and writes
+// nothing. It reads no registry, so it works before a project's first
+// update.
 //
 // It writes as an update does: it takes the corpus root's lock,
 // testdata/.hypercase.lock under the corpus root, re-reads the archive,

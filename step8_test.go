@@ -846,7 +846,7 @@ func TestCheckFailures(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "basic")
 	for _, tt := range []struct{ reg, check, want string }{
-		{"check-error", "fails", "the corpus check fails fails: no cell is rejected\n    The cells violate what the check requires. Fix the code or the corpus, or the check. An update writes no findings."},
+		{"check-error", "fails", "the corpus check fails fails: no case failed\n    The cells violate what the check requires. Fix the code or the corpus, or the check. An update writes no findings."},
 		{"check-panic", "boom", "the corpus check boom panicked: check boom\n    Fix the check. An update writes no findings."},
 		{"check-newline", "lines", "the corpus check lines gave a finding that holds a newline: \"one\\ntwo\".\n    Fix the check: a finding is one line. An update writes no findings."},
 		{"check-empty", "empty", "the corpus check empty gave an empty finding.\n    Fix the check: a finding says something, on one line. An update writes no findings."},
