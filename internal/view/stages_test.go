@@ -226,6 +226,27 @@ func TestStageSame(t *testing.T) {
 	}
 }
 
+// TestStagesWithoutCells: a row with no cells has its input view's stages
+// still, the input's and its variant's, as a page shows its input view.
+// A value lift's stage whose case's only file is an inputs file the run
+// doesn't run beside it is opaque, as the lift wrote none.
+func TestStagesWithoutCells(t *testing.T) {
+	m := layouts()
+	m.Corpora[0].Rows[1].Cells = []Cell{}
+	m.Corpora[0].Rows[0].Cells[0].Files = []string{"inputs"}
+	m.AddStages()
+	var ids []string
+	for _, s := range m.Corpora[0].Rows[1].Stages {
+		ids = append(ids, s.ID)
+	}
+	if want := []string{"in", "variant/wide"}; !slices.Equal(ids, want) {
+		t.Errorf("wide's stages %v, want %v", ids, want)
+	}
+	if s := stageOf(t, m.Corpora[0].Rows[0], "out/parse"); !s.Opaque || len(s.Files) != 1 {
+		t.Errorf("divide's out/parse: opaque %v, files %v; want opaque, with its inputs file", s.Opaque, s.Files)
+	}
+}
+
 // TestStageGone: a lift's or a test's stage lists the files its case's
 // cell had at the base and lacks at the head, by their path in the stage:
 // a file lift's own files apart from its product's, and a variant's apart

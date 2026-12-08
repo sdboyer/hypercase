@@ -159,8 +159,10 @@ func NewLineDiff(a, b []byte) LineDiff {
 	return d
 }
 
-// Files a lift's case can hold though it wrote none itself.
-var framework = map[string]bool{"error.txt": true, "stderr.txt": true, "failure": true}
+// Files a lift's case can hold though it wrote none itself: inputs is
+// among a cell's files where the run doesn't run it, as one committed
+// beside it is a file the run fails.
+var framework = map[string]bool{"error.txt": true, "stderr.txt": true, "failure": true, "inputs": true}
 
 // AddStages gives each row its stages, and each of its cells its paths
 // and its address, from the rows, the columns and the archives' sections.
@@ -175,6 +177,12 @@ func (m *Model) AddStages() {
 		for ri := range c.Rows {
 			r := &c.Rows[ri]
 			b := &stager{row: r, corpus: c.Name, cols: cols, secs: secs[r.Archive], at: map[string]int{}}
+			// A row's input view is its stages' first, whether or not a
+			// cell's path passes it, as a row with no cells has none.
+			b.input()
+			if r.Prefix != "" {
+				b.variant()
+			}
 			for k := range r.Cells {
 				cell := &r.Cells[k]
 				cell.Address = r.Case + "#" + cell.Column
