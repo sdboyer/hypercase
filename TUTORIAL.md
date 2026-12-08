@@ -743,9 +743,6 @@ The text:
 
 <!-- tutorial: file step09/testdata/report.txt -->
 ```
-problems
-  at fa98124d2dcf5954856a2cfa9427c3cb57b33f79
-    tutorial/step09/testdata/sheet/negative.txtar, out/parse/inputs: the inputs file doesn't map failure, a file of the cell, so the report shows no ranges for it.
 outcome changed
   sheet/negative evaluate: stopped parse -> passed; reads circular
     values.txt added
