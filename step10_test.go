@@ -124,6 +124,30 @@ func TestChain(t *testing.T) {
 	s.done()
 }
 
+// TestFileLiftWriteFile: a file lift writes files with WriteFile as a
+// value lift does, under out/<lift>/, as its Outputs declare them. They are
+// its case's own files, never part of its product: via/<lift>/ has only
+// what its Run returns, and the tests past it read only that.
+func TestFileLiftWriteFile(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "chain")
+	s.passes(s.update("chain"))
+	s.edit(prices, "import writes a rendering", insert("in/import/write/render/trail", "imported\n", "via/"))
+	s.passes(s.update("chain-writes"))
+	s.hasSections(prices, map[string]string{
+		"out/import/render/trail": "imported\n",
+		"out/list/files.txt":      "3 files\nevaluate/out/values.txt \"a1 3\\nb1 6\\n\"\nquote/A1 \"3\\n\"\nquote/B1 \"=A1*2\\n\"\n",
+	})
+	if got, want := s.under(prices, "via/"), []string{"via/import/evaluate/out/values.txt", "via/import/quote/A1", "via/import/quote/B1"}; !slices.Equal(got, want) {
+		t.Errorf("the base's via/ sections are %q, want %q", got, want)
+	}
+	if data, _ := archive.Parse(s.read(prices)).Section("out/import/inputs"); !strings.Contains(string(data), "render/trail\n  in/import/write/render/trail\n") {
+		t.Errorf("import's inputs file doesn't map render/trail to in/import/write/render/trail:\n%s", data)
+	}
+	s.passes(s.normal("chain-writes"))
+	s.done()
+}
+
 // TestChainExpectedErrors: a file lift's cell goes through the
 // expected-error check, and a case's properties hold for the columns it
 // reaches through the lift, as through any other. A cell past the lift,

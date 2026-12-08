@@ -47,6 +47,8 @@ import (
 //	import/fail-on        read by import's Run, which fails its case where
 //	                      a file of the product contains its text, less
 //	                      its final newline
+//	import/write/<path>   written by import's Run, with WriteFile, as
+//	                      <path> under out/import/
 //
 // An import/ tree with more than one of error, fail and coded returns
 // their errors joined, with errors.Join, in that order. An export whose
@@ -245,6 +247,7 @@ var (
 			files, err := importJenny.GenerateWith(t.Calls, in)
 			judgeErr(t, err, unterminated)
 			failOn(t, in, "import", rendered(files))
+			writeSteered(t, "import", in.FS)
 			return files, err
 		},
 	}
@@ -413,6 +416,11 @@ func chainB(p decl.Project) {
 // chainRegistrations are step 10's declaration sets, by name.
 var chainRegistrations = map[string]func(){
 	"chain": func() { chain(project, exportType, own(importLift, parse, resolve, evaluate, list, louder)) },
+	"chain-writes": func() {
+		l := importLift
+		l.Outputs = append(slices.Clone(l.Outputs), renderOutput)
+		chain(project, exportType, own(l, parse, resolve, evaluate, list, louder))
+	},
 	"chain-unjudged": func() {
 		l := importLift
 		l.Run = func(t *hypercase.T, in Export) (jenny.Files, error) { return importJenny.GenerateWith(t.Calls, in) }
