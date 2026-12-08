@@ -34,11 +34,13 @@ import (
 // section under it, and any other name the section of that name. A matrix
 // block shows the outcome of each case of the step's corpus root: a row
 // for each input, by archive and variant, and an entry for each test
-// named, in that order.
+// named, in that order. A marker starts at the line's first column, in
+// lower case; a line that starts as one otherwise is reported, not read as
+// prose.
 const docPath = "../../../TUTORIAL.md"
 
 var (
-	docMarkerStart = regexp.MustCompile(`^<!--\s*tutorial\b`)
+	docMarkerStart = regexp.MustCompile(`(?i)^ *<!--\s*tutorial\b`)
 	docMarker      = regexp.MustCompile(`^<!-- tutorial: (file|diff|sections|matrix) ([^ ]+(?: [^ ]+)*) -->$`)
 	stepDir        = regexp.MustCompile(`^step(\d\d)$`)
 )
@@ -86,7 +88,7 @@ func TestDoc(t *testing.T) {
 		}
 		return "<end>"
 	}
-	t.Errorf("TUTORIAL.md differs from the code it shows, first at line %d:\n\tdoc:  %s\n\tcode: %s\nIf the change is intended, run SHEETS_UPDATE_GOLDEN=1 go test ./... and read the diff.", n+1, line(got), line(want))
+	t.Errorf("TUTORIAL.md differs from the code it shows, first at line %d:\n\tdoc:  %s\n\tcode: %s\nIf the change is intended, run SHEETS_UPDATE_GOLDEN=1 go test ./... until a run changes nothing, and read the diff: the update writes the steps' archives while this test reads them.", n+1, line(got), line(want))
 }
 
 // regenerate returns doc with each marked block's contents regenerated, how
@@ -122,6 +124,9 @@ func regenerate(doc []byte) (out []byte, blocks int, problems []string) {
 		}
 		blocks++
 		body, err := generate(m[1], strings.Fields(m[2]))
+		if err == nil && len(body) > 0 && body[len(body)-1] != '\n' {
+			err = fmt.Errorf("what the marker names doesn't end with a newline, and the block's closing fence starts a line")
+		}
 		if err != nil {
 			fail("%v", err)
 			body = []byte(strings.Join(lines[i+2:end], ""))
@@ -245,13 +250,13 @@ func unified(oldName string, old []byte, curName string, cur []byte) []byte {
 			continue
 		}
 		// A hunk runs from context lines before this change to context
-		// lines after its last change, taking in each change that starts
-		// at most twice context lines after the one before.
+		// lines after its last change, taking in each later change that at
+		// most twice context unchanged lines separate from the one before.
 		start, end := max(0, k-context), k
 		for n := k; n < len(edits); n++ {
 			if edits[n].op != ' ' {
 				end = n + 1
-			} else if n-end > 2*context {
+			} else if n-end >= 2*context {
 				break
 			}
 		}
@@ -319,9 +324,10 @@ func sections(p string, names []string) ([]byte, error) {
 }
 
 // matrix returns the outcome of each case of the step's corpus root, for
-// the tests named: one row per input, each base followed by its variants,
-// and one entry per test. A case with no outcome is "-", and one a gaps
-// line marks says so.
+// the tests named: one row per input, each base followed by its variants
+// in the archive's order, and one entry per test. A case with no outcome
+// is "-", and one a gaps line marks says so. Each test named has an
+// outcome in some row.
 func matrix(step string, tests []string) ([]byte, error) {
 	archives, err := filepath.Glob(filepath.Join(step, "testdata", "*", "*.txtar"))
 	if err != nil {
@@ -332,6 +338,7 @@ func matrix(step string, tests []string) ([]byte, error) {
 	}
 	slices.Sort(archives)
 	rows := [][]string{append([]string{"input"}, tests...)}
+	ran := make([]bool, len(tests))
 	for _, p := range archives {
 		data, err := os.ReadFile(p)
 		if err != nil {
@@ -339,36 +346,44 @@ func matrix(step string, tests []string) ([]byte, error) {
 		}
 		a := archive.Parse(data)
 		name := filepath.Base(filepath.Dir(p)) + "/" + strings.TrimSuffix(filepath.Base(p), ".txtar")
-		var variants []string
-		for _, s := range a.Sections {
-			for _, kind := range []string{"variant/", "perturbation/"} {
-				if rest, ok := strings.CutPrefix(s.Name, kind); ok {
-					v, _, _ := strings.Cut(rest, "/")
-					if prefix := kind + v + "/"; !slices.Contains(variants, prefix) {
-						variants = append(variants, prefix)
-					}
-				}
+		inputs := []archive.VariantCase{{}} // the base, whose prefix is ""
+		inputs = append(inputs, a.Variants()...)
+		for _, v := range inputs {
+			prefix, label := "", name
+			if v.Kind != "" {
+				prefix, label = v.Prefix(), name+"/"+v.Case()
 			}
-		}
-		for _, prefix := range append([]string{""}, variants...) {
-			row := []string{strings.TrimSuffix(name+"/"+prefix, "/")}
-			if why, ok := a.Section(prefix + "declined"); ok {
+			row := []string{label}
+			if why, ok := a.Section(prefix + archive.Declined); ok {
 				rows = append(rows, append(row, "declined: "+strings.TrimSpace(string(why))))
 				continue
 			}
-			for _, test := range tests {
-				outcome, ok := a.Section(prefix + "out/" + test + "/outcome")
+			for i, test := range tests {
+				data, ok := a.Section(prefix + archive.Out + "/" + test + "/" + archive.OutcomeFile)
 				if !ok {
 					row = append(row, "-")
 					continue
 				}
-				state, _, _ := strings.Cut(string(outcome), "\n")
-				if marked(a, prefix, test) {
+				o, err := archive.ParseOutcome(data)
+				if err != nil {
+					return nil, fmt.Errorf("%s: %s's %s case: %v", p, label, test, err)
+				}
+				ran[i] = true
+				state := o.State
+				if o.Detail != "" {
+					state += " " + o.Detail
+				}
+				if marked(a, v, test) {
 					state += " (known gap)"
 				}
 				row = append(row, state)
 			}
 			rows = append(rows, row)
+		}
+	}
+	for i, test := range tests {
+		if !ran[i] {
+			return nil, fmt.Errorf("%s's corpus has no case of a test named %s", step, test)
 		}
 	}
 	widths := make([]int, len(rows[0]))
@@ -391,17 +406,19 @@ func matrix(step string, tests []string) ([]byte, error) {
 	return b.Bytes(), nil
 }
 
-// marked reports whether a gaps line marks the test's case of the input at
-// prefix: a line of the input's own gaps section, or, for a perturbation's
-// variant, a line of the base's that names the perturbation.
-func marked(a *archive.Archive, prefix, test string) bool {
-	section, want := prefix+"gaps", test
-	if rest, ok := strings.CutPrefix(prefix, "perturbation/"); ok {
-		section, want = "gaps", "perturbation/"+strings.TrimSuffix(rest, "/")+" "+test
+// marked reports whether a gaps line marks the test's case of the input v
+// of the archive: a line of a hand-written variant's own gaps, or of the
+// base's, which also marks its perturbations' variants.
+func marked(a *archive.Archive, v archive.VariantCase, test string) bool {
+	gaps, perturbation := a.Gaps(), ""
+	switch v.Kind {
+	case archive.Variant:
+		gaps = v.Gaps
+	case archive.Perturbation:
+		perturbation = v.Name
 	}
-	gaps, _ := a.Section(section)
-	for _, l := range strings.Split(string(gaps), "\n") {
-		if strings.HasPrefix(l, want+" ") {
+	for _, g := range gaps {
+		if g.Perturbation == perturbation && g.Column == test {
 			return true
 		}
 	}
@@ -409,8 +426,8 @@ func marked(a *archive.Archive, prefix, test string) bool {
 }
 
 // TestUnified: a diff of two changes far apart is two hunks, and of two
-// changes close together one, as patch applies them; and texts that are the
-// same have none.
+// changes close together one, as diff -U3 writes them; and texts that are
+// the same have none.
 func TestUnified(t *testing.T) {
 	old := "a\nb\nc\nd\ne\nf\ng\nh\ni\nj\nk\nl\nm\nn\n"
 	tests := []struct {
@@ -430,6 +447,13 @@ func TestUnified(t *testing.T) {
 				"@@ -1,12 +1,12 @@\n a\n-b\n+B\n c\n d\n e\n f\n g\n h\n-i\n+I\n j\n k\n l\n",
 		},
 		{
+			name: "seven lines apart",
+			cur:  "A\nb\nc\nd\ne\nf\ng\nh\nI\nj\nk\nl\nm\nn\n",
+			want: "--- old\n+++ cur\n" +
+				"@@ -1,4 +1,4 @@\n-a\n+A\n b\n c\n d\n" +
+				"@@ -6,7 +6,7 @@\n f\n g\n h\n-i\n+I\n j\n k\n l\n",
+		},
+		{
 			name: "added at the start, deleted at the end",
 			cur:  "0\na\nb\nc\nd\ne\nf\ng\nh\ni\nj\nk\nl\nm\n",
 			want: "--- old\n+++ cur\n" +
@@ -444,5 +468,48 @@ func TestUnified(t *testing.T) {
 	}
 	if got := unified("old", []byte(old), "cur", []byte(old)); got != nil {
 		t.Errorf("the same texts: got\n%s\nwant none", got)
+	}
+}
+
+// TestRegenerate: a near miss of a marker, a block whose contents don't end
+// with a newline, and a matrix of a test with no case are each a problem,
+// and leave the block as it was.
+func TestRegenerate(t *testing.T) {
+	nonl := filepath.Join(t.TempDir(), "nonl.txt")
+	if err := os.WriteFile(nonl, []byte("no newline"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name, doc, problem string
+	}{
+		{
+			name:    "a marker in upper case",
+			doc:     "<!-- Tutorial: file step01/evaluate_test.go -->\n```\nx\n```\n",
+			problem: "TUTORIAL.md:1: malformed marker",
+		},
+		{
+			name:    "an indented marker",
+			doc:     "  <!-- tutorial: file step01/evaluate_test.go -->\n```\nx\n```\n",
+			problem: "TUTORIAL.md:1: malformed marker",
+		},
+		{
+			name:    "no final newline",
+			doc:     "<!-- tutorial: file " + filepath.ToSlash(nonl) + " -->\n```\nx\n```\n",
+			problem: "TUTORIAL.md:1: what the marker names doesn't end with a newline",
+		},
+		{
+			name:    "a test with no case",
+			doc:     "<!-- tutorial: matrix step06 evalute -->\n```\nx\n```\n",
+			problem: "TUTORIAL.md:1: step06's corpus has no case of a test named evalute",
+		},
+	}
+	for _, tt := range tests {
+		out, _, problems := regenerate([]byte(tt.doc))
+		if len(problems) != 1 || !strings.HasPrefix(problems[0], tt.problem) {
+			t.Errorf("%s: got problems %q, want one starting %q", tt.name, problems, tt.problem)
+		}
+		if string(out) != tt.doc {
+			t.Errorf("%s: got\n%s\nwant the doc as it was", tt.name, out)
+		}
 	}
 }
