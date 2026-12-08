@@ -64,7 +64,7 @@ func TestEvaluate(t *testing.T) {
 }
 ```
 
-`go test ./tutorial/step01` reports each row by name.
+`go test -v ./tutorial/step01` runs each row as a subtest of its name.
 
 ## 2. Goldens
 
@@ -494,10 +494,10 @@ input, its base, inside the base's archive under `variant/<name>/`: its
 `in/` sections replace or add the base's files. A variant has its own
 cases, and states its own properties.
 
-A **perturbation** makes a variant of every input of a corpus type, by one
-mechanical change. `looped` replaces a sheet's first cell with a reference
-to itself, and so gives each of its variants the property `circular`. Its
-`Jenny` makes the variant's files, through
+A **perturbation** makes a variant of the base input of each archive of a
+corpus type, by one mechanical change. `looped` replaces a sheet's first
+cell with a reference to itself, and so gives each of its variants the
+property `circular`. Its `Jenny` makes the variant's files, through
 [jenny](https://github.com/sdboyer/jenny), a library of file generators,
 and its `Probe` declines an input that the change can't apply to. The
 corpus type lists it, and `hypercase.Own` registers it as this package's.
