@@ -101,6 +101,11 @@ func TestDoc(t *testing.T) {
 // many marked blocks it has, and a message for each problem, in doc order.
 func regenerate(doc []byte) (out []byte, blocks int, problems []string) {
 	lines := strings.SplitAfter(string(doc), "\n")
+	for i, l := range lines {
+		if strings.ContainsRune(l, '\r') {
+			problems = append(problems, fmt.Sprintf("TUTORIAL.md:%d: the line has a carriage return; the doc's lines end with a newline alone, as its fences are read", i+1))
+		}
+	}
 	var b strings.Builder
 	for i := 0; i < len(lines); i++ {
 		b.WriteString(lines[i])
@@ -132,6 +137,8 @@ func regenerate(doc []byte) (out []byte, blocks int, problems []string) {
 		body, err := generate(m[1], strings.Fields(m[2]))
 		switch {
 		case err != nil:
+		case bytes.ContainsRune(body, '\r'):
+			err = fmt.Errorf("what the marker names has a carriage return, and a block's lines end with a newline alone, as its fences are read")
 		case len(body) > 0 && body[len(body)-1] != '\n':
 			err = fmt.Errorf("what the marker names doesn't end with a newline, and the block's closing fence starts a line")
 		case slices.ContainsFunc(strings.Split(string(body), "\n"), closeFence.MatchString):
@@ -356,6 +363,9 @@ func matrix(step string, tests []string) ([]byte, error) {
 			return nil, err
 		}
 		a := archive.Parse(data)
+		if ps := a.Check(); len(ps) > 0 {
+			return nil, fmt.Errorf("%s: %s: %s", p, ps[0].Section, ps[0].Msg)
+		}
 		name := filepath.Base(filepath.Dir(p)) + "/" + strings.TrimSuffix(filepath.Base(p), ".txtar")
 		inputs := []archive.VariantCase{{}} // the base, whose prefix is ""
 		inputs = append(inputs, a.Variants()...)
@@ -365,7 +375,7 @@ func matrix(step string, tests []string) ([]byte, error) {
 				prefix, label = v.Prefix(), name+"/"+v.Case()
 			}
 			row := []string{label}
-			if _, ok := a.Section(prefix + archive.Declined); ok && v.Kind == archive.Perturbation {
+			if _, ok := a.Section(prefix + archive.Declined); ok && v.Kind == archive.Perturbation && !v.Inputs {
 				for range tests {
 					row = append(row, archive.Declined)
 				}
@@ -551,6 +561,17 @@ func TestRegenerate(t *testing.T) {
 			problem: "TUTORIAL.md:1: the marker is not directly followed by a code block that opens with three backticks",
 		},
 		{
+			name:    "a carriage return in the doc",
+			doc:     "prose\r\n",
+			problem: "TUTORIAL.md:1: the line has a carriage return",
+		},
+		{
+			name:    "a carriage return in a file",
+			doc:     "<!-- tutorial: file crlf.txt -->\n```\nx\n```\n",
+			problem: "TUTORIAL.md:1: what the marker names has a carriage return",
+			files:   map[string]string{"crlf.txt": "a\n```\r\nb\n"},
+		},
+		{
 			name:    "a test with no case",
 			doc:     "<!-- tutorial: matrix step06 evalute -->\n```\nx\n```\n",
 			problem: "TUTORIAL.md:1: step06's corpus has no case of a test named evalute",
@@ -584,32 +605,58 @@ func TestRegenerate(t *testing.T) {
 	}
 }
 
-// TestMatrix: a perturbation's variant that the perturbation declines has
-// an entry for each test, as every other row does, and a declined section
-// elsewhere declines nothing.
+// TestMatrix: a perturbation's variant that the perturbation declines, one
+// with a declined section and no inputs, has an entry for each test, as
+// every other row does; one whose declined section sits beside its inputs
+// is a case like any other. An archive that hypercase refuses is a problem.
 func TestMatrix(t *testing.T) {
-	t.Chdir(t.TempDir())
-	if err := os.MkdirAll(filepath.Join("step07", "testdata", "sheet"), 0o755); err != nil {
-		t.Fatal(err)
+	write := func(t *testing.T, archives map[string]string) {
+		t.Chdir(t.TempDir())
+		dir := filepath.Join("step07", "testdata", "sheet")
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		for name, data := range archives {
+			if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
 	}
-	a := "-- in/sheet/A1 --\n=A1\n" +
-		"-- out/parse/outcome --\npassed\n" +
-		"-- out/evaluate/outcome --\nfailed\n" +
-		"-- perturbation/looped/declined --\nA1 already refers to itself.\n" +
-		"-- variant/stray/declined --\nnot a perturbation's\n" +
-		"-- variant/stray/out/parse/outcome --\npassed\n"
-	if err := os.WriteFile(filepath.Join("step07", "testdata", "sheet", "self.txtar"), []byte(a), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	got, err := matrix("step07", []string{"parse", "evaluate"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := "input                           parse     evaluate\n" +
-		"sheet/self                      passed    failed\n" +
-		"sheet/self/variant/stray        passed    -\n" +
-		"sheet/self/perturbation/looped  declined  declined\n"
-	if string(got) != want {
-		t.Errorf("got\n%s\nwant\n%s", got, want)
-	}
+	t.Run("declined", func(t *testing.T) {
+		write(t, map[string]string{
+			"self.txtar": "-- in/sheet/A1 --\n=A1\n" +
+				"-- out/evaluate/outcome --\nfailed\n" +
+				"-- out/parse/outcome --\npassed\n" +
+				"-- perturbation/looped/declined --\nA1 already refers to itself.\n",
+			"two.txtar": "-- in/sheet/A1 --\n2\n" +
+				"-- out/evaluate/outcome --\npassed\n" +
+				"-- out/parse/outcome --\npassed\n" +
+				"-- perturbation/looped/in/sheet/A1 --\n=A1\n" +
+				"-- perturbation/looped/declined --\nA1 already refers to itself.\n" +
+				"-- perturbation/looped/out/evaluate/outcome --\npassed\n" +
+				"-- perturbation/looped/out/parse/outcome --\npassed\n",
+		})
+		got, err := matrix("step07", []string{"parse", "evaluate"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := "input                           parse     evaluate\n" +
+			"sheet/self                      passed    failed\n" +
+			"sheet/self/perturbation/looped  declined  declined\n" +
+			"sheet/two                       passed    passed\n" +
+			"sheet/two/perturbation/looped   passed    passed\n"
+		if string(got) != want {
+			t.Errorf("got\n%s\nwant\n%s", got, want)
+		}
+	})
+	t.Run("refused", func(t *testing.T) {
+		write(t, map[string]string{
+			"self.txtar": "-- in/sheet/A1 --\n1\n" +
+				"-- declined --\nnot a perturbation's\n" +
+				"-- out/parse/outcome --\npassed\n",
+		})
+		if _, err := matrix("step07", []string{"parse"}); err == nil || !strings.Contains(err.Error(), "self.txtar: declined: ") {
+			t.Errorf("got error %v, want the archive's problem with its declined section", err)
+		}
+	})
 }
