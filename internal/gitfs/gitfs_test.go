@@ -146,6 +146,26 @@ func TestPrefixAndResolve(t *testing.T) {
 	}
 }
 
+// TestSubject: a commit's subject is the first paragraph of its message,
+// its lines joined, whichever revision names the commit.
+func TestSubject(t *testing.T) {
+	t.Parallel()
+	g := gittest.New(t)
+	g.Write(map[string]string{"f.txt": "f\n"})
+	c := g.Commit("Add f\nand its line\n\nThe body, which is no part of it.")
+	g.Write(map[string]string{"f.txt": "g\n"})
+	d := g.Commit("Change f")
+	r := open(t, g.Dir)
+	for commit, want := range map[string]string{c: "Add f and its line", d: "Change f"} {
+		if got, err := r.Subject(commit); err != nil || got != want {
+			t.Errorf("Subject(%s) = %q, %v; want %q", commit, got, err, want)
+		}
+	}
+	if _, err := r.Subject("nope"); err == nil {
+		t.Error("Subject of no commit: got no error")
+	}
+}
+
 // TestMissingBlob: a blob the object store has lost is an error that says
 // so, never an absent or empty file.
 func TestMissingBlob(t *testing.T) {

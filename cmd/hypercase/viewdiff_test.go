@@ -226,3 +226,19 @@ func TestViewUnreached(t *testing.T) {
 		t.Errorf("prices × import changed: unreached %+v, want %+v, the sheet corpus's inputs", ch.Unreached, want)
 	}
 }
+
+// TestViewSubjects: each revision a view shows carries its commit's
+// subject, which a page names it by, and the working tree has none.
+func TestViewSubjects(t *testing.T) {
+	t.Parallel()
+	g := gittest.New(t)
+	c := revisions(t, g, module(map[string]string{"x": "A case.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n"}),
+		module(map[string]string{"x": "A case.\n-- in/sheet/A1 --\n2\n-- out/calc/outcome --\npassed\n"}))
+	m := model(t, g, "", "-base", c[0], "-rev", c[1])
+	if got := []view.Rev{m.Changes.Base, m.Rev}; !slices.Equal(got, []view.Rev{{Name: c[0], Commit: c[0], Subject: "revision 0"}, {Name: c[1], Commit: c[1], Subject: "revision 1"}}) {
+		t.Errorf("the base and the head %+v, want their subjects", got)
+	}
+	if w := model(t, g, "", "-base", c[0]); w.Rev != (view.Rev{Name: report.WorkingTree}) || w.Changes.Base.Subject != "revision 0" {
+		t.Errorf("the working tree %+v over %+v, want no subject over revision 0's", w.Rev, w.Changes.Base)
+	}
+}

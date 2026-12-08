@@ -115,6 +115,9 @@ button { font: inherit; color: inherit; }
 /* The page's header and controls */
 header { padding: 8px 16px; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; }
 header h1 { font-size: 15px; margin: 0; }
+/* A revision is named before or after, by the name it was given and its subject; its hash is secondary. */
+.fw.rev { background: none; border: 1px solid var(--line); line-height: 13px; }
+.hash { font-family: var(--mono); font-size: 11px; color: var(--muted); }
 #controls { padding: 6px 16px; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
 #controls .ctl, #controls label { display: inline-flex; gap: 6px; align-items: center; }
 .toggle { display: inline-flex; border: 1px solid var(--act-line); border-radius: 4px; overflow: hidden; }

@@ -561,6 +561,30 @@ func TestHighlightDevicetreeDrops(t *testing.T) {
 // each cell's outputs, under out/ and via/, but its outcome and inputs
 // files; no other section, and none that isn't UTF-8 or that the loader
 // dropped.
+// TestLabel: a page's title names a revision by the name it was given,
+// unless that is its commit's hash, which names it by its subject.
+func TestLabel(t *testing.T) {
+	t.Parallel()
+	const c = "8c1f0e2a9b7d4c3e5f6a1b2c3d4e5f6a7b8c9d0e"
+	for _, tt := range []struct {
+		rev  view.Rev
+		want string
+	}{
+		{view.Rev{Name: "HEAD~1", Commit: c, Subject: "Add a sheet"}, "HEAD~1"},
+		{view.Rev{Name: "main", Commit: c, Subject: "Add a sheet"}, "main"},
+		{view.Rev{Name: c, Commit: c, Subject: "Add a sheet"}, "Add a sheet"},
+		{view.Rev{Name: "8C1F0E2", Commit: c, Subject: "Add a sheet"}, "Add a sheet"},
+		{view.Rev{Name: c[:7], Commit: c}, c[:12]},
+		// A name of hex digits that isn't the commit's hash is a name.
+		{view.Rev{Name: "deadbeef", Commit: c, Subject: "Add a sheet"}, "deadbeef"},
+		{view.Rev{Name: "the working tree"}, "the working tree"},
+	} {
+		if got := Label(tt.rev); got != tt.want {
+			t.Errorf("Label(%+v) = %q, want %q", tt.rev, got, tt.want)
+		}
+	}
+}
+
 func TestFiles(t *testing.T) {
 	sections := []view.Section{
 		{Name: "in/sheet/A1", Data: "1\n"},

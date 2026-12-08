@@ -116,14 +116,26 @@ func BuildView(opts ViewOptions) (*view.Model, error) {
 			return nil, err
 		}
 	}
+	// Each revision's subject, which the loader doesn't read.
+	subjects := make([]string, len(revs))
+	for i, r := range revs {
+		if r.Commit == "" {
+			continue
+		}
+		if subjects[i], err = repo.Subject(r.Commit); err != nil {
+			return nil, err
+		}
+	}
 	hs := snaps[head]
 	links := hs.linker()
 	m := newModel(hs, regs[head], links)
+	m.Rev.Subject = subjects[head]
 	if opts.Base == "" {
 		return m, nil
 	}
 	bs := snaps[0]
 	m.Changes = viewChanges(bs, hs, newModel(bs, regs[0], links), m, links)
+	m.Changes.Base.Subject = subjects[0]
 	return m, nil
 }
 

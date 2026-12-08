@@ -66,9 +66,9 @@ func Write(w io.Writer, m *view.Model) error {
 	if err != nil {
 		return err
 	}
-	title := "hypercase view: " + m.Rev.Name
+	title := "hypercase view: " + Label(m.Rev)
 	if m.Changes != nil {
-		title = "hypercase view: " + m.Changes.Base.Name + " to " + m.Rev.Name
+		title = "hypercase view: " + Label(m.Changes.Base) + " to " + Label(m.Rev)
 	}
 	var b strings.Builder
 	b.WriteString(`<!doctype html>
@@ -102,6 +102,29 @@ func Write(w io.Writer, m *view.Model) error {
 `)
 	_, err = io.WriteString(w, b.String())
 	return err
+}
+
+// Label names a revision in a page's title: by the name it was given, but
+// where that is its commit's hash, or a prefix of it, which says nothing of
+// what the revision is: then by its commit's subject, or, for a commit
+// with none, the hash's first 12 digits.
+func Label(r view.Rev) string {
+	if r.Commit == "" || !isHash(r.Name, r.Commit) {
+		return r.Name
+	}
+	if r.Subject != "" {
+		return r.Subject
+	}
+	return r.Commit[:min(12, len(r.Commit))]
+}
+
+// isHash reports whether a revision's name is its commit's hash, or a
+// prefix of it, in hexadecimal digits of either case.
+func isHash(name, commit string) bool {
+	if name == "" || !strings.HasPrefix(commit, strings.ToLower(name)) {
+		return false
+	}
+	return strings.Trim(strings.ToLower(name), "0123456789abcdef") == ""
 }
 
 // Files returns, for each archive, by path, each of its sections that is

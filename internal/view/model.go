@@ -52,11 +52,14 @@ type Model struct {
 	Changes *Changes `json:"changes,omitempty"`
 }
 
-// A Rev is a revision: the name it was given by, and its commit, or "" for
-// the working tree.
+// A Rev is a revision: the name it was given by, and its commit and the
+// commit's subject, or "" for each for the working tree. A page names a
+// revision by its name and its subject, which say what it is, and gives
+// its commit only beside them.
 type Rev struct {
-	Name   string `json:"name"`
-	Commit string `json:"commit"`
+	Name    string `json:"name"`
+	Commit  string `json:"commit"`
+	Subject string `json:"subject"`
 }
 
 // A Problem is one the report's loader found: where, as a file, then the
