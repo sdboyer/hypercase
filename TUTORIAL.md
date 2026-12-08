@@ -206,7 +206,8 @@ func TestCorpus(t *testing.T) { hypercase.Test(t) }
 - `hypercase.Root` makes the step's directory its **corpus root**, the
   directory whose `testdata/` has the corpora.
 - `hypercase.RootPackage` makes this package the one that checks the whole
-  corpus root: it reports any archive or section that no test owns.
+  corpus root: it reports an archive no test runs on, and a section no
+  test writes.
 - Each output declares its `Inputs`, the input files it comes from:
   `decl.AllInputs` says all of them.
 - `TestCorpus` runs every case.
@@ -449,8 +450,8 @@ var parse = hypercase.Lift[Sheet, *sheet.Parsed]{
  
 ```
 
-`negative`'s gaps line moves to `parse`, whose case is the one that fails.
-`evaluate`'s sections go, since lifting stops before `evaluate`. After the
+`negative`'s gaps line moves to `parse`, whose case is the one that fails,
+and `evaluate`'s sections go, since `evaluate` is stopped. After the
 update:
 
 <!-- tutorial: file step06/testdata/sheet/negative.txtar -->
@@ -576,47 +577,22 @@ func files(fsys fs.FS, err error) (jenny.Files, error) {
  var evaluate = hypercase.Suite[*sheet.Parsed]{
 ```
 
-`twice` gains the variant `cycle` by hand: its `about`, `properties` and
-`in/` sections. The update writes the rest, `looped`'s variant included:
+`twice.txtar` gains the variant `cycle` by hand: its `about`, which
+describes it, and its `properties` and `in/` sections. The update writes
+each input's `looped` variant under `perturbation/looped/`, and each
+variant's cases under its prefix, such as `variant/cycle/out/`. In
+`twice.txtar`:
 
-<!-- tutorial: diff step07/testdata/sheet/twice.txtar -->
-```diff
---- step06/testdata/sheet/twice.txtar
-+++ step07/testdata/sheet/twice.txtar
-@@ -15,3 +15,33 @@
- -- out/parse/inputs --
- -- out/parse/outcome --
- passed
-+-- variant/cycle/about --
-+B1 refers back to A1, so the sheet has a cycle.
-+-- variant/cycle/properties --
-+circular
-+-- variant/cycle/in/sheet/B1 --
-+=A1
-+-- variant/cycle/out/evaluate/error.txt --
-+A1 -> B1 -> A1: cycle
-+-- variant/cycle/out/evaluate/inputs --
-+error.txt
-+  all inputs
-+-- variant/cycle/out/evaluate/outcome --
-+passed
-+reads circular
-+-- variant/cycle/out/parse/inputs --
-+-- variant/cycle/out/parse/outcome --
-+passed
-+-- perturbation/looped/in/sheet/A1 --
-+=A1
-+-- perturbation/looped/out/evaluate/error.txt --
-+A1 -> A1: cycle
-+-- perturbation/looped/out/evaluate/inputs --
-+error.txt
-+  all inputs
-+-- perturbation/looped/out/evaluate/outcome --
-+passed
-+reads circular
-+-- perturbation/looped/out/parse/inputs --
-+-- perturbation/looped/out/parse/outcome --
-+passed
+<!-- tutorial: sections step07/testdata/sheet/twice.txtar variant/cycle/about variant/cycle/properties variant/cycle/in/ perturbation/looped/in/ -->
+```
+-- variant/cycle/about --
+B1 refers back to A1, so the sheet has a cycle.
+-- variant/cycle/properties --
+circular
+-- variant/cycle/in/sheet/B1 --
+=A1
+-- perturbation/looped/in/sheet/A1 --
+=A1
 ```
 
 <!-- tutorial: matrix step07 parse evaluate -->
@@ -704,12 +680,12 @@ var importCSV = hypercase.FileLift[CSV, Sheet]{
  var evaluate = hypercase.Suite[*sheet.Parsed]{
 ```
 
-`testdata/csv/prices.txtar`, after the update. Its comment and
-`in/csv/sheet.csv` are written by hand:
+`testdata/csv/prices.txtar`'s comment and `in/csv/sheet.csv` are written
+by hand. The update writes the lift's files, and `evaluate`'s values from
+them:
 
-<!-- tutorial: file step08/testdata/csv/prices.txtar -->
+<!-- tutorial: sections step08/testdata/csv/prices.txtar in/csv/sheet.csv via/import/ out/evaluate/values.txt -->
 ```
-Two prices and their total, exported as CSV.
 -- in/csv/sheet.csv --
 4,6,=A1+B1
 -- via/import/sheet/A1 --
@@ -718,32 +694,15 @@ Two prices and their total, exported as CSV.
 6
 -- via/import/sheet/C1 --
 =A1+B1
--- out/evaluate/inputs --
-values.txt
-  all inputs
--- out/evaluate/outcome --
-passed
-reads circular
 -- out/evaluate/values.txt --
 A1 4
 B1 6
 C1 10
--- out/import/inputs --
-via/import/sheet/A1
-  all inputs
-via/import/sheet/B1
-  all inputs
-via/import/sheet/C1
-  all inputs
--- out/import/outcome --
-passed
--- out/parse/inputs --
--- out/parse/outcome --
-passed
 ```
 
-`import` consumes CSV inputs alone, so a sheet input has no `import` case,
-shown as `-`:
+`csv/loop.txtar` states `circular`, as `sheet/loop.txtar` does. `import`
+consumes CSV inputs alone, so a sheet input has no `import` case, shown as
+`-`:
 
 <!-- tutorial: matrix step08 import parse evaluate -->
 ```

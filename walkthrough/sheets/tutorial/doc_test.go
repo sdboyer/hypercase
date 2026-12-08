@@ -22,19 +22,24 @@ import (
 //
 //	<!-- tutorial: file step06/parse_test.go -->
 //	<!-- tutorial: diff step06/evaluate_test.go -->
+//	<!-- tutorial: sections step07/testdata/sheet/twice.txtar variant/cycle/ -->
 //	<!-- tutorial: matrix step06 parse evaluate -->
 //
 // A file block shows the file whole. A diff block shows the file's unified
 // diff from the previous step's file at the same path, with the previous
 // step's name, such as step05, written as this step's throughout, so that
-// the diff shows only what the step changes. A matrix block shows the
-// outcome of each case of the step's corpus root: a row for each input, by
-// archive and variant, and a column for each test named, in that order.
+// the diff shows only what the step changes. A sections block shows the
+// sections of an archive that the names given match, in the archive's
+// order, as txtar writes them: a name ending in a slash matches every
+// section under it, and any other name the section of that name. A matrix
+// block shows the outcome of each case of the step's corpus root: a row
+// for each input, by archive and variant, and a column for each test
+// named, in that order.
 const docPath = "../../../TUTORIAL.md"
 
 var (
 	docMarkerStart = regexp.MustCompile(`^<!--\s*tutorial\b`)
-	docMarker      = regexp.MustCompile(`^<!-- tutorial: (file|diff|matrix) ([^ ]+(?: [^ ]+)*) -->$`)
+	docMarker      = regexp.MustCompile(`^<!-- tutorial: (file|diff|sections|matrix) ([^ ]+(?: [^ ]+)*) -->$`)
 	stepDir        = regexp.MustCompile(`^step(\d\d)$`)
 )
 
@@ -100,7 +105,7 @@ func regenerate(doc []byte) (out []byte, blocks int, problems []string) {
 		}
 		m := docMarker.FindStringSubmatch(line)
 		if m == nil {
-			fail("malformed marker; want <!-- tutorial: file|diff|matrix <args> -->")
+			fail("malformed marker; want <!-- tutorial: file|diff|sections|matrix <args> -->")
 			continue
 		}
 		if i+1 >= len(lines) || !strings.HasPrefix(lines[i+1], "```") {
@@ -143,6 +148,11 @@ func generate(kind string, args []string) ([]byte, error) {
 			return nil, fmt.Errorf("a diff marker names one file")
 		}
 		return stepDiff(args[0])
+	case "sections":
+		if len(args) < 2 {
+			return nil, fmt.Errorf("a sections marker names an archive and its sections")
+		}
+		return sections(args[0], args[1:])
 	default:
 		if len(args) < 2 {
 			return nil, fmt.Errorf("a matrix marker names a step and its tests")
@@ -275,6 +285,37 @@ func unified(oldName string, old []byte, curName string, cur []byte) []byte {
 		return nil
 	}
 	return out.Bytes()
+}
+
+// sections returns the sections of the archive at p that names match, in
+// the archive's order, as txtar writes them. Each name matches at least one
+// section.
+func sections(p string, names []string) ([]byte, error) {
+	data, err := os.ReadFile(filepath.FromSlash(p))
+	if err != nil {
+		return nil, err
+	}
+	a := archive.Parse(data)
+	var b bytes.Buffer
+	matched := make([]bool, len(names))
+	for _, s := range a.Sections {
+		hit := false
+		for i, n := range names {
+			if s.Name == n || strings.HasSuffix(n, "/") && strings.HasPrefix(s.Name, n) {
+				matched[i], hit = true, true
+			}
+		}
+		if hit {
+			fmt.Fprintf(&b, "-- %s --\n", s.Name)
+			b.Write(s.Data)
+		}
+	}
+	for i, n := range names {
+		if !matched[i] {
+			return nil, fmt.Errorf("%s has no section %s", p, n)
+		}
+	}
+	return b.Bytes(), nil
 }
 
 // matrix returns the outcome of each case of the step's corpus root, for
