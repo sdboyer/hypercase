@@ -213,8 +213,8 @@ func TestInputsFaults(t *testing.T) {
 func TestFrozenInputs(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "gaps")
-	const loop = "testdata/script/accepted-loop.txtar"
-	const head = "script/accepted-loop: A1 and B1 refer to each other, and the code wrongly accepts the sheet.\n    echo: Does what the case's do/ tree says.\n    The cell is frozen by its known gap, gaps line 1: \"echo A cycle is an error. Waits on sheets#4.\"\n    "
+	const loop = "testdata/script/missed-loop.txtar"
+	const head = "script/missed-loop: A1 and B1 refer to each other, and the code wrongly evaluates the sheet with no error.\n    echo: Does what the case's do/ tree says.\n    The cell is frozen by its known gap, gaps line 1: \"echo A cycle is an error. Waits on sheets#4.\"\n    "
 	before := s.read(loop)
 
 	s.edit(loop, "drop the frozen cell's inputs, as before inputs files were written", drop("out/echo/inputs"))

@@ -1,18 +1,18 @@
-$ edit testdata/script/gapped-parse.txtar  # a script whose cells of parse a gaps line marks
-$ edit testdata/script/gapped-resolve.txtar  # a script whose cells of resolve a gaps line marks
-$ edit testdata/script/gapped-evaluate.txtar  # a script whose cells of evaluate a gaps line marks
-$ edit testdata/script/gapped-format.txtar  # a script whose cells of format a gaps line marks
-$ edit testdata/script/gapped-calc.txtar  # a script whose cells of calc a gaps line marks
-$ edit testdata/script/gapped-both.txtar  # a script whose cells of parse and resolve a gaps line marks
+$ edit testdata/script/gapped-parse.txtar  # a script whose cells of parse a gaps line marks, and whose tests fail on it
+$ edit testdata/script/gapped-resolve.txtar  # a script whose cells of resolve a gaps line marks, and whose tests fail on it
+$ edit testdata/script/gapped-evaluate.txtar  # a script whose cells of evaluate a gaps line marks, and whose tests fail on it
+$ edit testdata/script/gapped-format.txtar  # a script whose cells of format a gaps line marks, and whose tests fail on it
+$ edit testdata/script/gapped-calc.txtar  # a script whose cells of calc a gaps line marks, and whose tests fail on it
+$ edit testdata/script/gapped-both.txtar  # a script whose cells of parse and resolve a gaps line marks, and whose tests fail on it
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder-page
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    script/both: lifting stopped at parse, on evaluate's path, where the lift failed on the case, and testdata/script/both.txtar, out/parse/error.txt, records its error.
-    script/both: lifting stopped at parse, on format's path, where the lift failed on the case, and testdata/script/both.txtar, out/parse/error.txt, records its error.
-    script/both: lifting stopped at parse, on resolve's path, where the lift failed on the case, and testdata/script/both.txtar, out/parse/error.txt, records its error.
-    script/loop: lifting stopped at resolve, on evaluate's path, where the lift failed on the case, and testdata/script/loop.txtar, out/resolve/error.txt, records its error.
-    script/stray: lifting stopped at parse, on evaluate's path, where the lift failed on the case, and testdata/script/stray.txtar, out/parse/error.txt, records its error.
-    script/stray: lifting stopped at parse, on format's path, where the lift failed on the case, and testdata/script/stray.txtar, out/parse/error.txt, records its error.
-    script/stray: lifting stopped at parse, on resolve's path, where the lift failed on the case, and testdata/script/stray.txtar, out/parse/error.txt, records its error.
+    script/both: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    script/both: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case.
+    script/both: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case.
+    script/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    script/stray: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    script/stray: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case.
+    script/stray: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case.
     what ran, in order:
         calc ran on both
         parse ran on both
@@ -151,13 +151,13 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder-page
         --- PASS: TestCorpus/checks/page
 PASS
 $ go test  # ladder-page
-    script/both: lifting stopped at parse, on evaluate's path, where the lift failed on the case, and testdata/script/both.txtar, out/parse/error.txt, records its error.
-    script/both: lifting stopped at parse, on format's path, where the lift failed on the case, and testdata/script/both.txtar, out/parse/error.txt, records its error.
-    script/both: lifting stopped at parse, on resolve's path, where the lift failed on the case, and testdata/script/both.txtar, out/parse/error.txt, records its error.
-    script/loop: lifting stopped at resolve, on evaluate's path, where the lift failed on the case, and testdata/script/loop.txtar, out/resolve/error.txt, records its error.
-    script/stray: lifting stopped at parse, on evaluate's path, where the lift failed on the case, and testdata/script/stray.txtar, out/parse/error.txt, records its error.
-    script/stray: lifting stopped at parse, on format's path, where the lift failed on the case, and testdata/script/stray.txtar, out/parse/error.txt, records its error.
-    script/stray: lifting stopped at parse, on resolve's path, where the lift failed on the case, and testdata/script/stray.txtar, out/parse/error.txt, records its error.
+    script/both: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/script/both.txtar, out/parse/error.txt, records the error.
+    script/both: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case, and testdata/script/both.txtar, out/parse/error.txt, records the error.
+    script/both: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case, and testdata/script/both.txtar, out/parse/error.txt, records the error.
+    script/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.
+    script/stray: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
+    script/stray: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
+    script/stray: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
     what ran, in order:
         calc ran on both
         parse ran on both
@@ -297,10 +297,10 @@ $ go test  # ladder-page
 PASS
 $ cat testdata/checks/page.txt
 script/fine: shown
-script/gapped-both: held back, built through the known gaps of resolve, parse
+script/gapped-both: left out, built through the known gaps of resolve, parse
 script/gapped-calc: shown
-script/gapped-evaluate: held back, a known gap
+script/gapped-evaluate: left out, a known gap
 script/gapped-format: shown
-script/gapped-parse: held back, built through the known gaps of parse
-script/gapped-resolve: held back, built through the known gaps of resolve
+script/gapped-parse: left out, built through the known gaps of parse
+script/gapped-resolve: left out, built through the known gaps of resolve
 script/noisy: shown

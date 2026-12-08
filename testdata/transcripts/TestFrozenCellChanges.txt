@@ -1,12 +1,20 @@
 $ edit testdata/script/negative.txtar  # the code's error is worded differently
 $ edit testdata/script/div-zero.txtar  # the code's wrong output changes
-$ edit testdata/script/accepted-loop.txtar  # the code writes a new file
-$ go test -run=TestCorpus/script/(negative|div-zero|accepted-loop)/  # judged
+$ edit testdata/script/missed-loop.txtar  # the code writes a new file
+$ go test -run=TestCorpus/script/(negative|div-zero|missed-loop)/  # judged
     testdata/script/other-column.txtar: gaps, line 1, names format, and no registry has a column of that name over the corpus script.
         Register the column, or remove the line.
     testdata/script/out-of-place.txtar has update-written sections out of their place.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to put them in place.
-    script/accepted-loop: A1 and B1 refer to each other, and the code wrongly accepts the sheet.
+    script/div-zero: A1 divides by zero, and the code prints a number, which its test finds wrong.
+        echo: Does what the case's do/ tree says.
+        The cell is frozen by its known gap, gaps line 1: "echo A division by zero evaluates to #DIV/0!. Waits on sheets#5."
+        Its committed files record today's behavior, and the run now produces different ones:
+        out/echo/values.txt differs (-committed +got):
+        - A1 0
+        + A1 0.0
+        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the cell's files.
+    script/missed-loop: A1 and B1 refer to each other, and the code wrongly evaluates the sheet with no error.
         echo: Does what the case's do/ tree says.
         The cell is frozen by its known gap, gaps line 1: "echo A cycle is an error. Waits on sheets#4."
         Its committed files record today's behavior, and the run now produces different ones:
@@ -16,14 +24,6 @@ $ go test -run=TestCorpus/script/(negative|div-zero|accepted-loop)/  # judged
         +   in/do/out/c.txt
           values.txt
             in/do/out/values.txt
-        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the cell's files.
-    script/div-zero: A1 divides by zero, and the code prints a number, which its test finds wrong.
-        echo: Does what the case's do/ tree says.
-        The cell is frozen by its known gap, gaps line 1: "echo A division by zero evaluates to #DIV/0!. Waits on sheets#5."
-        Its committed files record today's behavior, and the run now produces different ones:
-        out/echo/values.txt differs (-committed +got):
-        - A1 0
-        + A1 0.0
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the cell's files.
     script/negative: A1 is a negative number, on which the code wrongly errs.
         echo: Does what the case's do/ tree says.
@@ -38,17 +38,25 @@ $ go test -run=TestCorpus/script/(negative|div-zero|accepted-loop)/  # judged
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the cell's files.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
-        --- FAIL: TestCorpus/script/accepted-loop
-            --- FAIL: TestCorpus/script/accepted-loop/echo
         --- FAIL: TestCorpus/script/div-zero
             --- FAIL: TestCorpus/script/div-zero/echo
+        --- FAIL: TestCorpus/script/missed-loop
+            --- FAIL: TestCorpus/script/missed-loop/echo
         --- FAIL: TestCorpus/script/negative
             --- FAIL: TestCorpus/script/negative/echo
 FAIL
 [exit 1]
-$ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/(negative|div-zero|accepted-loop)/  # judged
+$ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/(negative|div-zero|missed-loop)/  # judged
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    script/accepted-loop: A1 and B1 refer to each other, and the code wrongly accepts the sheet.
+    script/div-zero: A1 divides by zero, and the code prints a number, which its test finds wrong.
+        echo: Does what the case's do/ tree says.
+        The cell is frozen by its known gap, gaps line 1: "echo A division by zero evaluates to #DIV/0!. Waits on sheets#5."
+        Its committed files record today's behavior, and the run now produces different ones:
+        out/echo/values.txt differs (-committed +got):
+        - A1 0
+        + A1 0.0
+        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the cell's files.
+    script/missed-loop: A1 and B1 refer to each other, and the code wrongly evaluates the sheet with no error.
         echo: Does what the case's do/ tree says.
         The cell is frozen by its known gap, gaps line 1: "echo A cycle is an error. Waits on sheets#4."
         Its committed files record today's behavior, and the run now produces different ones:
@@ -58,14 +66,6 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/(negative|div-zero|acce
         +   in/do/out/c.txt
           values.txt
             in/do/out/values.txt
-        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the cell's files.
-    script/div-zero: A1 divides by zero, and the code prints a number, which its test finds wrong.
-        echo: Does what the case's do/ tree says.
-        The cell is frozen by its known gap, gaps line 1: "echo A division by zero evaluates to #DIV/0!. Waits on sheets#5."
-        Its committed files record today's behavior, and the run now produces different ones:
-        out/echo/values.txt differs (-committed +got):
-        - A1 0
-        + A1 0.0
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the cell's files.
     script/negative: A1 is a negative number, on which the code wrongly errs.
         echo: Does what the case's do/ tree says.
@@ -80,10 +80,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/(negative|div-zero|acce
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the cell's files.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
-        --- FAIL: TestCorpus/script/accepted-loop
-            --- FAIL: TestCorpus/script/accepted-loop/echo
         --- FAIL: TestCorpus/script/div-zero
             --- FAIL: TestCorpus/script/div-zero/echo
+        --- FAIL: TestCorpus/script/missed-loop
+            --- FAIL: TestCorpus/script/missed-loop/echo
         --- FAIL: TestCorpus/script/negative
             --- FAIL: TestCorpus/script/negative/echo
 FAIL
