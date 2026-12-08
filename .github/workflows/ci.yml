@@ -54,7 +54,10 @@ jobs:
 
       - name: Test the sheets toy
         working-directory: walkthrough/sheets
-        run: go test ./...
+        # -count=1: the tutorial's doc test reads TUTORIAL.md, which is
+        # outside this module, and go test's cache doesn't recheck such a
+        # file, so a cached pass could stand for a doc that has changed.
+        run: go test -count=1 ./...
 
       - name: Tests change no tracked file
         run: git diff --exit-code && test -z "$(git status --porcelain)"
