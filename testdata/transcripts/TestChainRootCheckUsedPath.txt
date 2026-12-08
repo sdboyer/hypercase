@@ -100,7 +100,7 @@ $ edit testdata/hypercase.json  # drop export from the corpora and paths of pars
 $ go test  # used-fewer-a-fixed
     testdata/hypercase.json differs from what the package registers (-committed +registered):
                 "owned": true,
-                "bytes": false,
+                "file": false,
                 "corpora": [
         +         "export",
                   "script"
@@ -118,7 +118,7 @@ $ go test  # used-fewer-a-fixed
                   }
           ...
                 "owned": true,
-                "bytes": false,
+                "file": false,
                 "corpora": [
         +         "export",
                   "script"

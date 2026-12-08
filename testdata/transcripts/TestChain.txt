@@ -1,13 +1,13 @@
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift failed on the case, and testdata/export/looped.txtar, out/resolve/error.txt, records its error.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift failed on the case, and testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records its error.
-    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift failed on the case, and testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records its error.
-    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift failed on the case, and testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records its error.
-    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift failed on the case, and testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records its error.
+    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the case.
+    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the case.
+    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the case.
     what ran, in order:
         import ran
         parse ran on empty
@@ -116,7 +116,7 @@ b1 6
 values.txt
   via/import/evaluate/out/values.txt
 -- out/evaluate/outcome --
-accepted
+passed
 -- out/evaluate/values.txt --
 a1 3
 b1 6
@@ -128,7 +128,8 @@ via/import/quote/A1
 via/import/quote/B1
   in/import/out/quote/B1
 -- out/import/outcome --
-accepted
+passed
+reads unterminated
 -- out/list/files.txt --
 3 files
 evaluate/out/values.txt "a1 3\nb1 6\n"
@@ -140,15 +141,17 @@ files.txt
   via/import/quote/A1
   via/import/quote/B1
 -- out/list/outcome --
-accepted
+passed
 -- out/parse/inputs --
 -- out/parse/outcome --
-accepted
+passed
+reads malformed
 -- out/resolve/inputs --
 -- out/resolve/outcome --
-accepted
+passed
+reads circular dangling
 -- variant/unclosed/about --
-An unclosed quote, which the importer rejects.
+An unclosed quote, on which the importer errs.
 -- variant/unclosed/properties --
 unterminated
 -- variant/unclosed/in/import/error --
@@ -160,7 +163,8 @@ import: line 1: unclosed quote
 -- variant/unclosed/out/import/inputs --
 error.txt
 -- variant/unclosed/out/import/outcome --
-rejected
+passed
+reads unterminated
 -- variant/unclosed/out/list/outcome --
 stopped import
 -- variant/unclosed/out/parse/outcome --
@@ -183,7 +187,7 @@ b1 12
 values.txt
   variant/doubled/via/import/evaluate/out/values.txt
 -- variant/doubled/out/evaluate/outcome --
-accepted
+passed
 -- variant/doubled/out/evaluate/values.txt --
 a1 6
 b1 12
@@ -195,7 +199,8 @@ via/import/quote/A1
 via/import/quote/B1
   in/import/out/quote/B1
 -- variant/doubled/out/import/outcome --
-accepted
+passed
+reads unterminated
 -- variant/doubled/out/list/files.txt --
 3 files
 evaluate/out/values.txt "a1 6\nb1 12\n"
@@ -207,13 +212,15 @@ files.txt
   variant/doubled/via/import/quote/A1
   variant/doubled/via/import/quote/B1
 -- variant/doubled/out/list/outcome --
-accepted
+passed
 -- variant/doubled/out/parse/inputs --
 -- variant/doubled/out/parse/outcome --
-accepted
+passed
+reads malformed
 -- variant/doubled/out/resolve/inputs --
 -- variant/doubled/out/resolve/outcome --
-accepted
+passed
+reads circular dangling
 -- perturbation/louder/in/import/out/evaluate/out/values.txt --
 A1 3
 B1 6
@@ -228,7 +235,7 @@ B1 6
 values.txt
   perturbation/louder/via/import/evaluate/out/values.txt
 -- perturbation/louder/out/evaluate/outcome --
-accepted
+passed
 -- perturbation/louder/out/evaluate/values.txt --
 A1 3
 B1 6
@@ -240,7 +247,8 @@ via/import/quote/A1
 via/import/quote/B1
   in/import/out/quote/B1
 -- perturbation/louder/out/import/outcome --
-accepted
+passed
+reads unterminated
 -- perturbation/louder/out/list/files.txt --
 3 files
 evaluate/out/values.txt "A1 3\nB1 6\n"
@@ -252,13 +260,15 @@ files.txt
   perturbation/louder/via/import/quote/A1
   perturbation/louder/via/import/quote/B1
 -- perturbation/louder/out/list/outcome --
-accepted
+passed
 -- perturbation/louder/out/parse/inputs --
 -- perturbation/louder/out/parse/outcome --
-accepted
+passed
+reads malformed
 -- perturbation/louder/out/resolve/inputs --
 -- perturbation/louder/out/resolve/outcome --
-accepted
+passed
+reads circular dangling
 $ cat testdata/export/names.txtar
 import makes files named as a cell's own files are, which list reads.
 -- in/import/out/inputs/x --
@@ -275,7 +285,7 @@ not an error
 not an outcome
 -- out/evaluate/inputs --
 -- out/evaluate/outcome --
-accepted
+passed
 -- out/import/inputs --
 via/import/inputs/x
   in/import/out/inputs/x
@@ -284,7 +294,8 @@ via/import/names/error.txt
 via/import/names/outcome
   in/import/out/names/outcome
 -- out/import/outcome --
-accepted
+passed
+reads unterminated
 -- out/list/files.txt --
 3 files
 inputs/x "a tree named inputs\n"
@@ -296,13 +307,15 @@ files.txt
   via/import/names/error.txt
   via/import/names/outcome
 -- out/list/outcome --
-accepted
+passed
 -- out/parse/inputs --
 -- out/parse/outcome --
-accepted
+passed
+reads malformed
 -- out/resolve/inputs --
 -- out/resolve/outcome --
-accepted
+passed
+reads circular dangling
 -- perturbation/louder/declined --
 the export makes no output of evaluate
 $ cat testdata/export/empty.txtar
@@ -311,27 +324,30 @@ import makes no file of this export, so its product is empty, and list reads an 
 Nothing for import to make.
 -- out/evaluate/inputs --
 -- out/evaluate/outcome --
-accepted
+passed
 -- out/import/inputs --
 -- out/import/outcome --
-accepted
+passed
+reads unterminated
 -- out/list/files.txt --
 0 files
 -- out/list/inputs --
 files.txt
 -- out/list/outcome --
-accepted
+passed
 -- out/parse/inputs --
 -- out/parse/outcome --
-accepted
+passed
+reads malformed
 -- out/resolve/inputs --
 -- out/resolve/outcome --
-accepted
+passed
+reads circular dangling
 -- perturbation/louder/declined --
 the export makes no output of evaluate
 $ cat testdata/hypercase.json
 {
-  "format": 11,
+  "format": 12,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -388,7 +404,7 @@ $ cat testdata/hypercase.json
       "input": "github.com/sdboyer/hypercase_test.Export",
       "product": "github.com/sdboyer/hypercase_test.Script",
       "owned": true,
-      "bytes": true,
+      "file": true,
       "corpora": [
         "export"
       ],
@@ -401,7 +417,7 @@ $ cat testdata/hypercase.json
       "outputs": [
         {
           "pattern": "error.txt",
-          "description": "Why the importer rejects the export.",
+          "description": "Why the importer errs on the export.",
           "inputs": "positions"
         }
       ],
@@ -419,6 +435,11 @@ $ cat testdata/hypercase.json
         {
           "pattern": "inputs/*",
           "description": "A tree named as a cell's inputs file is.",
+          "inputs": "func"
+        },
+        {
+          "pattern": "list/*",
+          "description": "What list does, as a script's list/ tree says.",
           "inputs": "func"
         },
         {
@@ -441,9 +462,6 @@ $ cat testdata/hypercase.json
           "description": "What resolve does, as a script's resolve/ tree says.",
           "inputs": "func"
         }
-      ],
-      "rejects": [
-        "unterminated"
       ]
     },
     {
@@ -452,7 +470,7 @@ $ cat testdata/hypercase.json
       "input": "github.com/sdboyer/hypercase_test.Script",
       "product": "*github.com/sdboyer/hypercase_test.Parsed",
       "owned": true,
-      "bytes": false,
+      "file": false,
       "corpora": [
         "export",
         "script"
@@ -472,7 +490,7 @@ $ cat testdata/hypercase.json
       "outputs": [
         {
           "pattern": "error.txt",
-          "description": "Why the lift rejects the case.",
+          "description": "Why the lift has no product for the case.",
           "inputs": "positions"
         },
         {
@@ -481,10 +499,7 @@ $ cat testdata/hypercase.json
           "inputs": "all"
         }
       ],
-      "productFiles": [],
-      "rejects": [
-        "malformed"
-      ]
+      "productFiles": []
     },
     {
       "name": "resolve",
@@ -492,7 +507,7 @@ $ cat testdata/hypercase.json
       "input": "*github.com/sdboyer/hypercase_test.Parsed",
       "product": "*github.com/sdboyer/hypercase_test.Graph",
       "owned": true,
-      "bytes": false,
+      "file": false,
       "corpora": [
         "export",
         "script"
@@ -515,7 +530,7 @@ $ cat testdata/hypercase.json
       "outputs": [
         {
           "pattern": "error.txt",
-          "description": "Why the lift rejects the case.",
+          "description": "Why the lift has no product for the case.",
           "inputs": "positions"
         },
         {
@@ -524,11 +539,7 @@ $ cat testdata/hypercase.json
           "inputs": "all"
         }
       ],
-      "productFiles": [],
-      "rejects": [
-        "circular",
-        "dangling"
-      ]
+      "productFiles": []
     }
   ],
   "suites": [
@@ -595,7 +606,6 @@ $ cat testdata/hypercase.json
           "inputs": "func"
         }
       ],
-      "rejects": [],
       "classifier": null
     },
     {
@@ -626,7 +636,6 @@ $ cat testdata/hypercase.json
           "inputs": "func"
         }
       ],
-      "rejects": [],
       "classifier": null
     }
   ],
@@ -634,13 +643,13 @@ $ cat testdata/hypercase.json
 }
 $ go test  # chain
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift failed on the case, and testdata/export/looped.txtar, out/resolve/error.txt, records its error.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/outcome, records the lift's outcome as "rejected".
-    export/prices/variant/unclosed: lifting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/outcome, records the lift's outcome as "rejected".
-    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/outcome, records the lift's outcome as "rejected".
-    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/outcome, records the lift's outcome as "rejected".
+    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
+    export/prices/variant/unclosed: lifting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
+    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
+    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
     what ran, in order:
         parse ran on empty
         resolve ran on empty
