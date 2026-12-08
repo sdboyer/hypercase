@@ -579,9 +579,10 @@ func files(fsys fs.FS, err error) (jenny.Files, error) {
 
 `twice.txtar` gains the variant `cycle` by hand: its `about`, which
 describes it, and its `properties` and `in/` sections. The update writes
-each archive's `looped` variant under `perturbation/looped/`, and each
-variant's cases under its prefix, such as `variant/cycle/out/`. In
-`twice.txtar`:
+each archive's `looped` variant under `perturbation/looped/`, or, for an
+archive the probe declines, only a `declined` section there, with the
+reason. It writes each variant's cases under its prefix, such as
+`variant/cycle/out/`. In `twice.txtar`:
 
 <!-- tutorial: sections step07/testdata/sheet/twice.txtar variant/cycle/about variant/cycle/properties variant/cycle/in/ perturbation/looped/in/ -->
 ```
