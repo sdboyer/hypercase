@@ -89,8 +89,8 @@ func TestViewModel(t *testing.T) {
 	}
 	commit := g.Commit("the toy")
 	head := model(t, g, "step11", "-rev", "HEAD")
-	if head.Rev != (view.Rev{Name: "HEAD", Commit: commit}) {
-		t.Errorf("HEAD's model names the revision %+v, want HEAD at %s", head.Rev, commit)
+	if head.Rev != (view.Rev{Name: "HEAD", Commit: commit, Subject: "the toy"}) {
+		t.Errorf("HEAD's model names the revision %+v, want HEAD at %s, with its subject", head.Rev, commit)
 	}
 	head.Rev = tree.Rev
 	if !reflect.DeepEqual(head, tree) {
@@ -148,7 +148,7 @@ func TestViewBase(t *testing.T) {
 	if !said(m) {
 		t.Errorf("with -base, no problem ends %q: %q", compares, m.Problems)
 	}
-	if want := (view.Rev{Name: "HEAD", Commit: commit}); m.Changes.Base != want {
+	if want := (view.Rev{Name: "HEAD", Commit: commit, Subject: "the toy"}); m.Changes.Base != want {
 		t.Errorf("the changes' base is %+v, want %+v", m.Changes.Base, want)
 	}
 	var found *view.MemberChange
@@ -936,7 +936,7 @@ func TestViewNoProbeSkippedNoInputs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	edited := strings.Replace(string(data), "-- out/import/outcome --\npassed\n", "-- out/import/outcome --\nskipped no formulas\n", 1)
+	edited := strings.Replace(string(data), "-- out/import/outcome --\npassed\nreads out-of-range stray-quote unterminated\n", "-- out/import/outcome --\nskipped no formulas\n", 1)
 	a := archive.Parse([]byte(edited))
 	n := len(a.Sections)
 	a.Sections = slices.DeleteFunc(a.Sections, func(s archive.Section) bool { return s.Name == "out/import/inputs" })
@@ -962,7 +962,7 @@ func TestViewNoProbeSkippedNoInputs(t *testing.T) {
 func TestViewNoProbeSkipped(t *testing.T) {
 	t.Parallel()
 	for _, tt := range []struct{ archive, column, from string }{
-		{"step11/testdata/csv/loop.txtar", "import", "passed"},
+		{"step11/testdata/csv/loop.txtar", "import", "passed\nreads out-of-range stray-quote unterminated"},
 		{"step11/testdata/sheet/prices.txtar", "evaluate", "passed"},
 	} {
 		t.Run(tt.column, func(t *testing.T) {
@@ -975,7 +975,7 @@ func TestViewNoProbeSkipped(t *testing.T) {
 			head := "-- out/" + tt.column + "/outcome --\n"
 			edited := strings.Replace(string(data), head+tt.from+"\n", head+"skipped no formulas\n", 1)
 			if edited == string(data) {
-				t.Fatalf("%s's %s outcome isn't %s", tt.archive, tt.column, tt.from)
+				t.Fatalf("%s's %s outcome isn't %q", tt.archive, tt.column, tt.from)
 			}
 			g.Write(map[string]string{tt.archive: edited})
 			m := model(t, g, "step11")
