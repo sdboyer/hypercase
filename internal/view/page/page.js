@@ -1381,7 +1381,7 @@
       const cls = ['node', 'k-' + s.kind, s.opaque ? 'opaque' : '', i === h.l ? 'at-l' : '', i === h.r ? 'at-r' : ''].filter(Boolean).join(' ');
       const err = s.error ? ' ' + fw('error', 'bad', 'its case wrote an error.txt') : '';
       const name = s.name && s.kind !== 'variant' ? ' ' + nm(s.name) : s.kind === 'variant' ? ' ' + nm(row.name) : '';
-      const what = s.opaque ? ' ' + fw('wrote no files', '', 'its product is a Go value, and its case wrote no file of its own') : ` <span class="nfiles">${plural(s.files.length, 'file')}</span>`;
+      const what = s.opaque && !s.files.length ? ' ' + fw('wrote no files', '', 'its product is a Go value, and its case wrote no file of its own') : ` <span class="nfiles">${plural(s.files.length, 'file')}</span>`;
       return `<button class="${cls}" data-node="${i}" title="${esc(s.id)}">${stageWord(row, s)}${name}${stageState(row, s)}${err}${what}</button>`;
     }).join('');
     const track = side => Array.from({ length: n }, (_, i) => {
@@ -1416,7 +1416,7 @@
         markDiff(marks, sc.diff);
         chips += ' ' + fw(sc.how, HOW[sc.how] || 'chg', `${sc.how} since before`);
       } else if (sc) chips += ' ' + fw(sc.how, HOW[sc.how] || 'chg', `${sc.how} since before`);
-      if (mode === 'lr' && lr) {
+      if (mode === 'lr' && lr && sideName === 'r') {
         const fd = lr.files.find(x => x.path === f.path);
         if (fd) { markDiff(marks, fd.diff); chips += ' ' + fw(fd.how === 'changed' ? 'differs' : fd.how, HOW[fd.how] || 'chg', `${fd.how} from the left stage`); }
       }
@@ -1424,7 +1424,7 @@
       if (sideName === 'l') {
         const m = pairs.lMarks[i];
         for (const n of m.lines) markLine(marks, n, 'pl');
-        if (m.whole || m.at) chips += ' ' + fw(m.at ? 'meets' : 'whole file', 'pair', m.at ? 'a file on the right comes from lines of the lift’s input this file comes from too' : 'a file on the right comes from the whole file');
+        if (m.whole || m.at) chips += ' ' + fw(m.at ? 'same input' : 'whole file', 'pair', m.at ? 'a file on the right comes from lines of the lift’s input that this file comes from too' : 'a file on the right comes from the whole file');
         else if (m.lines.size) chips += ' ' + fw(plural(m.lines.size, 'line'), 'pair', 'lines files on the right come from');
         attrs = ` data-lf="${i}"${m.whole || m.at ? ' data-whole="1"' : ''}`;
       } else if (pairs) {
@@ -1435,7 +1435,14 @@
       return `<details open class="sf"${attrs}><summary tabindex="0"><code>${esc(f.path)}</code>${chips}${plainMark(row.archive, f.section)}</summary>${codeHTML(row.archive, f.section, marks)}</details>`;
     }).join('');
     const gone = removedHere.map(fd => `<details open class="sf gone"><summary><code>${esc(fd.path)}</code> ${fw('only left', 'del', 'only the left stage has this path')}</summary></details>`).join('');
-    return head + (files + gone || `<p class="hint">${fw('no files')}</p>`);
+    // A file the stage had before and lacks now shows, under since, as its
+    // removed lines.
+    const mc = mode === 'since' && s.gone ? memberChanges.get(hkey(row.archive, s.column) + '\u0000' + row.case) : null;
+    const lost = mc ? s.gone.map(g => {
+      const fc = mc.files.find(x => x.section === g.section);
+      return fc ? `<details open class="sf gone"><summary><code>${esc(g.path)}</code> ${fw('removed', 'del', 'removed since before')}</summary><pre class="diff">${fc.diff.map(lineHTML).join('')}</pre></details>` : '';
+    }).join('') : '';
+    return head + (files + gone + lost || `<p class="hint">${fw('no files')}</p>`);
   }
   const pathTail = p => p.slice(p.lastIndexOf('/') + 1);
   const sourceWords = (L, src) => 'comes from ' + src.map(s => L.files[s.file].path + (s.lines && s.lines.length ? ':' + s.lines.map(([a, b]) => a === b ? a : `${a}-${b}`).join(',') : s.at ? ` (where both come from ${s.at})` : ' (whole)')).join(', ');
