@@ -113,11 +113,10 @@
 // each chain of lifts stays together. Where an input meets a test its
 // corpus reaches is a hypercase: the cases the test ran on the input's
 // variants, its base, its hand-written variants and its perturbations'
-// variants. Each shows how many cases it holds, marked unmet where
-// one that no gaps line freezes contradicts its expectation, panicked, or
-// says a probe skipped it under a test with none, as a lift, else frozen
-// where a gaps line freezes one, else unknown where one's expectation isn't
-// known, as under a test no registry alone declares, else met; variants
+// variants. Each shows how many cases it holds, marked failed where the
+// run fails one that no gaps line freezes, as its test failed or panicked
+// on it, or its outcome says a probe skipped it under a test with none, as
+// a lift, else frozen where a gaps line freezes one, else passed; variants
 // the test's probe skipped are
 // counted apart, as n/a. An input's variants and its paths expand into rows
 // below it, and a test's variants into columns beside it, each axis of more
@@ -149,22 +148,31 @@
 // cell, unless the hypercase changed since -base, where either lists its
 // variants with their changes. Another switch shows one variant,
 // such as a perturbation's, in every input that has it.
-// Selecting a case opens its cell, which shows its known gap and its files:
-// its input, its error and its outputs, each highlighted, or plain text,
-// marked so, where its lexer fails on it or takes longer than a second,
-// with the ranges of input lines each output comes from. Selecting a
+// Selecting a case opens it in a modal, which shows its known gap and its
+// stages, on a rail: its input, its variant's, each lift's product on its
+// test's path, the first where it has more than one, and its test's
+// outputs. A value lift's stage holds the files its case wrote, as its
+// product is a Go value. Two panes show the files of two stages the reader
+// picks on the rail, the left one's before the right one's, each file
+// highlighted, or plain text, marked so, where its lexer fails on it or
+// takes longer than a second; a file on the right is marked by the files
+// and lines on the left it comes from, as the inputs files map them,
+// composed through the stages between. With -base, each file shows its
+// diff since the base, and each stage the files it lost; two stages whose
+// files are laid out alike also diff file by file. The arrow keys move to
+// the nearest cases, and the page's address names the case. Selecting a
 // variant the probe skipped, or one where lifting stopped whose cell a gaps
 // line marks or holds files, opens its cell too, which ran nothing: it
 // shows the variant's input, the gaps line, and the files an earlier run
 // left beside it, an inputs file among them, each of which the run fails,
-// but for the product of a bytes lift where lifting stopped, which it keeps
+// but for the product of a file lift where lifting stopped, which it keeps
 // where a gaps line marks the cell. Selecting a variant's name shows its
 // input; an input's name, its archive, its corpus and its variants, with
 // each perturbation's description and what it gives and keeps; a test's
 // name, what its registry declares of it: its description, its owner, a
-// lift's users and the type it makes, the type it consumes, its paths, what
-// it rejects, its probe and the reasons it gave, a suite's classifier, the
-// tests whose input a lift makes, its variants, its outputs, and a bytes
+// lift's users and the type it makes, the type it consumes, its paths,
+// its probe and the reasons it gave, a suite's classifier, the tests whose
+// input a lift makes, its variants, its outputs, and a file
 // lift's product; and the page's problems, what the loader found that it
 // can't show as it is.
 //
@@ -173,22 +181,21 @@
 // Its kinds are first the rank report gives its cell: its outcome changed,
 // it appeared, it disappeared, its files' bytes changed, or its inputs file
 // alone changed; then what report ranks no cell on: its gaps line was
-// added, removed or reworded, the properties it is expected to err for
-// changed, a perturbation's declined section changed, or its standing
+// added, removed or reworded, a perturbation's declined section changed, or its standing
 // changed where no cell records it, as a perturbation's that is added or
 // removed where it makes no variant, a perturbation that made no variant at
 // either revision counting as unchanged where either couldn't record
 // whether it declined the base, and one in a hypercase only one revision
 // has, of an input the other doesn't have or under a test the other doesn't
-// have or doesn't reach the input from, as no change. Its mark is unmet
-// where its case at -rev, or in the working tree without it, is unmet or
-// panicked and no gaps line freezes it, frozen where a known gap opened,
-// closed or moved, and met otherwise. Each kind is a glyph and each mark a
+// have or doesn't reach the input from, as no change. Its mark is failed
+// where the run fails its case at -rev, or in the working tree without
+// it, frozen where a known gap opened, closed or moved, and passed
+// otherwise. Each kind is a glyph and each mark a
 // dot, and a hypercase shows its most significant variant's mark and how
 // many of its variants have each kind. The matrix keeps only the inputs and
 // the tests with a hypercase that changed, and those only one revision has,
 // and within an input, its variants that changed; each comes in order of
-// its most significant change, by mark, unmet, frozen, then met, then by
+// its most significant change, by mark, failed, frozen, then passed, then by
 // kind, in the order above, ties in the matrix's order, and an input or a
 // test only one revision has with no change after those with one. The
 // inputs at both revisions with no change fold into one row, the tests with
