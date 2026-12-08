@@ -114,6 +114,16 @@
     changes.set(hkey(h.archive, h.test), h);
     for (const m of h.members) memberChanges.set(hkey(h.archive, h.test) + '\u0000' + m.case, m);
   }
+  // The cases the view opens, by address: each cell's, at the head, and
+  // each variant's input view, by its case; and, given a base, each
+  // change's, whose case or cell only the base may have.
+  const byAddress = new Map();
+  for (const r of rows.values()) {
+    byAddress.set(r.case, [r.archive, r.case, '']);
+    for (const c of r.cells) byAddress.set(c.address, [r.archive, r.case, c.column]);
+  }
+  if (C) for (const h of C.hypercases) for (const m of h.members) if (!byAddress.has(m.case + '#' + h.test)) byAddress.set(m.case + '#' + h.test, [h.archive, m.case, h.test]);
+  const addressOf = sel => sel[2] ? sel[1] + '#' + sel[2] : sel[1];
   // The axes each hypercase, input and test expands, those with more than
   // one member, as the model says, each by its letter: an input's
   // variants, v, its paths, p, and a test's variants, t. An axis of one
@@ -239,10 +249,17 @@
   // ---- state, kept in the location's hash ----
   // ui and ut show the inputs and the tests with no change, and uv each
   // input's variants with none, where a base is given.
-  const S = { mode: 'expand', click: 'expand', vo: new Set(), po: new Set(), to: new Set(), ho: new Map(), align: '', sel: null, pop: null, ui: false, ut: false, uv: new Set() };
+  // sel is the case the modal shows, as [archive, case, test], test ""
+  // for a variant's input view; l and r the stages its handles are at, by
+  // ID, null for the path's last two; dm the diff its panes show.
+  const S = { mode: 'expand', click: 'expand', vo: new Set(), po: new Set(), to: new Set(), ho: new Map(), align: '', sel: null, l: null, r: null, dm: '', pop: null, ui: false, ut: false, uv: new Set() };
   let act = null; // a click the hash asks the page to make once, as it loads
+  // The hash is a query: case, the modal's case by its address, l and r its
+  // handles' stages, dm its diff, and m the matrix's state, as JSON. Each
+  // is encoded as a URI component, so an address's # is %23.
+  const Q = (() => { try { return new URLSearchParams(location.hash.slice(1)); } catch (e) { return new URLSearchParams(); } })();
   try {
-    const h = JSON.parse(decodeURIComponent(location.hash.slice(1)) || 'null');
+    const h = JSON.parse(Q.get('m') || 'null');
     if (h) {
       if (C) { S.ui = h.ui === true; S.ut = h.ut === true; if (Array.isArray(h.uv)) S.uv = new Set(h.uv.filter(a => inputOrder.has(a))); }
       if (h.mode === 'expand' || h.mode === 'align') S.mode = h.mode;
@@ -258,7 +275,6 @@
         if (o) S.ho.set(hkey(x[0], x[1]), o);
       }
       if (typeof h.align === 'string') S.align = h.align;
-      if (Array.isArray(h.sel)) S.sel = h.sel;
       if (Array.isArray(h.pop)) S.pop = h.pop;
       if (h.act && Array.isArray(h.act.cell)) act = h.act;
     }
@@ -275,11 +291,23 @@
     if (!testAt.has(sel[2])) return false;
     return opens(f.input.hypercases[testAt.get(sel[2])].members[vi]) && !!cellOf(sel[1], sel[2]);
   };
+  if (Q.get('case')) {
+    S.sel = byAddress.get(Q.get('case')) || null;
+    S.l = Q.get('l'); S.r = Q.get('r'); S.dm = Q.get('dm') || '';
+  }
   if (!isShown(S.sel)) S.sel = null;
   const remember = () => {
-    const h = { mode: S.mode, click: S.click, vo: [...S.vo], po: [...S.po], to: [...S.to], ho: [...S.ho].map(([k, o]) => [...k.split('\u0000'), o]), align: S.align, sel: S.sel, pop: S.pop };
+    const h = { mode: S.mode, click: S.click, vo: [...S.vo], po: [...S.po], to: [...S.to], ho: [...S.ho].map(([k, o]) => [...k.split('\u0000'), o]), align: S.align, pop: S.pop };
     if (C) Object.assign(h, { ui: S.ui, ut: S.ut, uv: [...S.uv] });
-    try { history.replaceState(null, '', '#' + encodeURIComponent(JSON.stringify(h))); } catch (e) { /* history this page can't write */ }
+    const q = [];
+    if (S.sel) {
+      q.push('case=' + encodeURIComponent(addressOf(S.sel)));
+      if (S.l) q.push('l=' + encodeURIComponent(S.l));
+      if (S.r) q.push('r=' + encodeURIComponent(S.r));
+      if (S.dm) q.push('dm=' + encodeURIComponent(S.dm));
+    }
+    q.push('m=' + encodeURIComponent(JSON.stringify(h)));
+    try { history.replaceState(null, '', '#' + q.join('&')); } catch (e) { /* history this page can't write */ }
   };
 
   // ---- the page's header: the revision and its overview ----
@@ -1237,45 +1265,54 @@
     pop.style.top = Math.max(8, Math.min(top, innerHeight - hgt - 8)) + 'px';
   }
 
-  // ---- the side pane: one case's files ----
-  // fileHTML is a file of a case: its section's HTML, marked where its
-  // highlighter failed on it, so it shows as plain text.
-  function fileHTML(archive, section, label, extra, closed) {
+  // ---- the case view: one case's stages, in a modal ----
+  const plainMark = (archive, section) => {
     const s = sections.get(archive) && sections.get(archive).get(section);
     const f = (F[archive] || {})[section];
-    let body;
-    if (!s) body = `<p>${fw('no such section')}</p>`;
-    else if (s.dropped) body = `<p>${fw('left out')} <button class="link" ${data('pop', ['problems'])}>a problem</button></p>`;
-    else if (s.base64) body = `<p>${fw(`${atob(s.data).length} bytes, not UTF-8`)}</p>`;
-    else body = f ? f.html : `<p>${fw('not shown')}</p>`;
-    const plainly = s && f && f.plain ? ' ' + fw('not highlighted', '', `${f.plain}, so the file shows as plain text`) : '';
-    return `<details${closed ? '' : ' open'}><summary><code>${esc(label)}</code>${extra || ''}${plainly}</summary>${body}</details>`;
+    return s && f && f.plain ? ' ' + fw('not highlighted', '', `${f.plain}, so the file shows as plain text`) : '';
+  };
+  // codeHTML is a section's file as the page shows it, or why it shows
+  // none; marks, where given, mark its lines: classes by line number, from
+  // 1, and runs of lines another revision or stage has that it lacks, each
+  // shown before the line it comes before.
+  function codeHTML(archive, section, marks) {
+    const s = sections.get(archive) && sections.get(archive).get(section);
+    const f = (F[archive] || {})[section];
+    if (!s) return `<p>${fw('no such section')}</p>`;
+    if (s.dropped) return `<p>${fw('left out')} <button class="link" ${data('pop', ['problems'])}>a problem</button></p>`;
+    if (s.base64) return `<p>${fw(`${atob(s.data).length} bytes, not UTF-8`)}</p>`;
+    if (!f) return `<p>${fw('not shown')}</p>`;
+    if (!marks) return f.html;
+    const t = document.createElement('template');
+    t.innerHTML = f.html;
+    const code = t.content.querySelector('code') || t.content;
+    const lines = [...t.content.querySelectorAll('.line')];
+    lines.forEach((l, i) => {
+      l.dataset.n = i + 1;
+      const cls = marks.lines.get(i + 1);
+      if (cls) l.classList.add(...cls);
+    });
+    // A run before a line one past the last goes at the end.
+    for (const [at, texts] of [...marks.removed].sort((a, b) => b[0] - a[0])) {
+      const frag = document.createElement('template');
+      frag.innerHTML = texts.map(x => `<span class="line rm"><span class="ln">−</span><span class="cl">${esc(x)}\n</span></span>`).join('');
+      const before = lines[at - 1];
+      if (before) before.before(frag.content); else code.append(frag.content);
+    }
+    return t.innerHTML;
   }
-  // inputHTML is a variant's input view: each file, marked where the
-  // variant's own replaces the base's, and the base's paths it deletes.
-  function inputHTML(archive, v, row, closed) {
-    let html = `<h4>${fw('input')} ${count(v.input.length, 'file')}</h4>`;
-    const own = row.prefix;
-    // Many files start closed, so the case's error and outputs show too.
-    html += v.input.map(x => fileHTML(archive, x.section, x.path, own && x.section.startsWith(own) ? ' ' + fw(`the ${KIND[v.kind]}’s`) : '', closed || v.input.length > 4)).join('');
-    if (v.deleted.length) html += `<p>${fw('deleted from the base')} ${v.deleted.map(nm).join(', ')}</p>`;
-    return html;
-  }
-  const CLOSE = '<button class="link close" data-close="1" title="close">×</button>';
-  // variantHTML is a variant's panel, with no test: its input view, where
-  // a run of each test it reaches starts, before any lift on the test's
-  // path.
-  function variantHTML(archive, caseName) {
-    const f = inputs.get(archive);
-    const v = f && f.input.variants.find(x => x.case === caseName);
-    const row = rows.get(caseName);
-    if (!v || !row || !made(v)) return `<div class="casehead">${CLOSE}<p>${fw('no such variant')}</p></div>`;
-    return `<div class="casehead">${CLOSE}<h3>${nm(inputLabel(f.input))} · ${vlabel(v)}</h3>` +
-      `<p>${fw('input view', '', 'its input view, where each test it reaches starts, before any lift on the test’s path')}</p></div>` + inputHTML(archive, v, row);
-  }
-  // diffHTML is a changed file of a case: its diff from the base, what
-  // changed in its reverse map, and the input lines it comes from, as the
-  // report shows them.
+  // newMarks are a file's marks, none yet.
+  const newMarks = () => ({ lines: new Map(), removed: new Map() });
+  const markLine = (marks, n, cls) => { if (!marks.lines.has(n)) marks.lines.set(n, []); marks.lines.get(n).push(cls); };
+  // markDiff marks a line diff on its later file: its added lines, and the
+  // earlier file's lines it lacks.
+  const markDiff = (marks, d) => {
+    for (const [a, b] of d.added) for (let n = a; n <= b; n++) markLine(marks, n, 'd-add');
+    for (const r of d.removed) marks.removed.set(r.at, [...(marks.removed.get(r.at) || []), ...r.lines]);
+  };
+  // diffHTML is a changed file of a case only the base has, or of a cell
+  // only the base has: its diff from the base, what changed in its reverse
+  // map, and the input lines it comes from, as the report shows them.
   const lineHTML = l => `<span class="d-${esc(l.kind)}">${esc(l.text)}</span>`;
   const statHTML = x => x.unaligned ? fw('partly unaligned') : `<span class="add">+${x.added}</span> <span class="del">−${x.removed}</span>`;
   const HOW = { added: 'add', removed: 'del' };
@@ -1284,150 +1321,297 @@
     let html = `<details open class="fdiff"><summary><code>${esc(fc.path)}</code> ${fw(fc.how, HOW[fc.how] || 'chg')}${ranged ? '' : ' ' + statHTML(fc)}</summary>`;
     if (!ranged) html += `<pre class="diff">${fc.diff.map(lineHTML).join('')}</pre>`;
     if (fc.ranges.length) html += `<div class="from">${fw('its reverse map')}</div><pre class="diff">${fc.ranges.map(lineHTML).join('')}</pre>`;
-    const inp = fc.inputs;
-    if (inp) {
-      html += `<div class="from">${fw('comes from')}`;
-      for (const m of inp.maps) if (m) {
-        if (m.all) html += ` ${fw('at')} ${nm(m.at)} ${fw('all inputs')}`;
-        else if (!m.ranges) html += ` ${fw('at')} ${nm(m.at)} ${fw('no ranges')}`;
-      }
-      html += '</div>';
-      for (const m of inp.maps) if (m && m.note) html += `<p class="note">${fw('at')} ${nm(m.at)} ${esc(m.note)}</p>`;
-      for (const e of inp.excerpts) {
-        html += `<div class="excerpt"><code>${esc(e.section)}</code> ${fw('at')} ${e.at.map(nm).join(' ' + fw('and') + ' ')}<pre class="diff">${e.lines.map(lineHTML).join('')}</pre>` +
-          (e.note ? `<p class="note">${esc(e.note)}</p>` : '') +
-          (e.diff.length ? `<details><summary><code>${esc(e.section)}</code> ${fw('changed', 'chg')} ${statHTML(e)}</summary><pre class="diff">${e.diff.map(lineHTML).join('')}</pre></details>`
-            : e.diffAt ? `<p class="note">${fw('what changed in it is under')} ${nm(e.diffAt)}</p>` : '') + '</div>';
-      }
-      if (inp.cut) html += `<p class="note">${esc(inp.cut)}</p>`;
-    }
     return html + '</details>';
   }
   // changeDL is what a case's change says: since when, and what changed.
   const changeDL = mc => [{ html: `${fw('since')} ${side('before')}` }, changeHTML(mc)];
-  // changedHTML is a change's changed files, with their diffs, or, where
-  // it has none, that none changed, or that its inputs file alone did,
-  // which the report lists as none of them.
-  const changedHTML = mc => mc.files.length ? `<h4>${fw('changed files')} ${count(mc.files.length, 'file')}</h4>` + mc.files.map(diffHTML).join('')
-    : `<p>${mc.inputs ? `${fw('only its inputs file')} ${fw(mc.inputs, HOW[mc.inputs] || 'chg', `${mc.inputs} since before`)}` : fw('no file changed')}</p>`;
-  // goneCaseHTML is the panel of a change whose case the head doesn't
-  // have, or whose cell it doesn't: what changed, and the files' diffs.
+  const CLOSE = '<button class="link close" data-close="1" title="close (Esc)">×</button>';
+  // goneCaseHTML is the view of a change whose case the head doesn't have,
+  // or whose cell it doesn't: what changed, and the files' diffs, with no
+  // stages, which the head has none of.
   function goneCaseHTML(archive, caseName, test, mc) {
     const gin = goneInputs.get(archive), f = inputs.get(archive);
     const name = gin ? inputLabel(gin) : f ? inputLabel(f.input) : archive;
-    return `<div class="casehead">${CLOSE}<h3>${nm(name)} · ${vlabel(mc)} × ${nm(test)}</h3>` +
-      `<p>${memberChange(mc)}</p>` + dl([changeDL(mc)]) + '</div>' + changedHTML(mc);
+    return `<div class="chead">${CLOSE}<h3>${nm(name)} · ${vlabel(mc)} × ${nm(test)}</h3>` +
+      `<p>${memberChange(mc)}</p>` + dl([changeDL(mc)]) + '</div><div class="gonebody">' +
+      (mc.files.length ? mc.files.map(diffHTML).join('') : `<p>${fw('no file changed')}</p>`) + '</div>';
   }
-  function caseHTML(archive, caseName, test) {
-    if (test === '') return variantHTML(archive, caseName);
-    const f = inputs.get(archive);
-    const row = rows.get(caseName);
-    const cell = cellOf(caseName, test);
-    const v = f && f.input.variants.find(x => x.case === caseName);
-    const mc = C ? memberChanges.get(hkey(archive, test) + '\u0000' + caseName) : null;
-    if ((!row || !cell || !v || !testAt.has(test)) && mc) return goneCaseHTML(archive, caseName, test, mc);
-    if (!row || !cell || !v || !testAt.has(test)) return `<div class="casehead">${CLOSE}<p>${fw('no such case')}</p></div>`;
+
+  const sectionChanges = new Map(C ? C.sections.map(s => [s.archive + '\u0000' + s.section, s]) : []);
+  const stageIn = (row, id) => row && (row.stages || []).find(s => s.id === id);
+  // pathOf returns the stages of the case the view shows: its cell's first
+  // path, or, for a variant's input view, the input and the variant's.
+  function pathOf(row, test) {
+    if (!row) return [];
+    let ids;
+    if (test) { const c = cellOf(row.case, test); ids = c && c.paths && c.paths.length ? c.paths[0] : []; }
+    else ids = ['in', ...(row.prefix ? [row.prefix.replace(/\/$/, '')] : [])];
+    return ids.map(id => stageIn(row, id)).filter(Boolean);
+  }
+  // handles returns the stages the two handles are at: the reader's,
+  // where the path has them in order, or else the path's last two.
+  function handles(path) {
+    const n = path.length;
+    let l = path.findIndex(s => s.id === S.l), r = path.findIndex(s => s.id === S.r);
+    if (r < 0) r = n - 1;
+    if (l < 0 || l >= r) l = Math.max(0, r - 1);
+    return { l, r };
+  }
+  // KIND_WORD names a stage's kind: its framework word.
+  function stageWord(row, s) {
+    switch (s.kind) {
+      case 'input': return fw('input');
+      case 'variant': return fw(KIND_SHORT[row.kind] || row.kind);
+      case 'product': return fw('file lift');
+      case 'lift': return fw((cols.get(s.column) || {}).file ? 'file lift’s own' : 'value lift');
+      default: return fw('test');
+    }
+  }
+  // stageState is the verdict of a lift's or a test's stage's case.
+  function stageState(row, s) {
+    if (!s.column) return '';
+    const c = cellOf(row.case, s.column);
+    return c && c.present ? ' ' + fw(c.state, 's-' + c.state) : ' ' + fw('no outcome');
+  }
+  // railHTML is the case's path: each stage a node, the two handles below
+  // it, each on a track of its own, so each moves alone.
+  function railHTML(row, path, h) {
+    const n = path.length;
+    const nodes = path.map((s, i) => {
+      const cls = ['node', 'k-' + s.kind, s.opaque ? 'opaque' : '', i === h.l ? 'at-l' : '', i === h.r ? 'at-r' : ''].filter(Boolean).join(' ');
+      const err = s.error ? ' ' + fw('error', 'bad', 'its case wrote an error.txt') : '';
+      const name = s.name && s.kind !== 'variant' ? ' ' + nm(s.name) : s.kind === 'variant' ? ' ' + nm(row.name) : '';
+      const what = s.opaque ? ' ' + fw('wrote no files', '', 'its product is a Go value, and its case wrote no file of its own') : ` <span class="nfiles">${plural(s.files.length, 'file')}</span>`;
+      return `<button class="${cls}" data-node="${i}" title="${esc(s.id)}">${stageWord(row, s)}${name}${stageState(row, s)}${err}${what}</button>`;
+    }).join('');
+    const track = side => Array.from({ length: n }, (_, i) => {
+      const at = h[side] === i;
+      const on = at ? `<span class="handle h-${side}" role="slider" tabindex="0" aria-label="${side === 'l' ? 'left' : 'right'} pane’s stage" aria-valuemin="1" aria-valuemax="${n}" aria-valuenow="${i + 1}" aria-valuetext="${esc(path[i].id)}" data-handle="${side}">${side.toUpperCase()}</span>` : '';
+      return `<span class="slot" data-slot="${side}" data-i="${i}" title="${side === 'l' ? 'show it left' : 'show it right'}">${on}</span>`;
+    }).join('');
+    return `<div class="rail" style="--n:${n}">${nodes}<div class="track t-l">${track('l')}</div><div class="track t-r">${track('r')}</div></div>`;
+  }
+  // diffModes are the diffs a pair of stages offers: since the base, given
+  // one, and the left stage's files to the right's, where the right stage
+  // has the left's layout.
+  function diffModes(L, R) {
+    const modes = [];
+    if (C) modes.push(['since', 'since before', 'each file’s diff since the before revision']);
+    if (L !== R && R.same.some(d => d.stage === L.id)) modes.push(['lr', 'L → R', 'the left stage’s files to the right’s, path by path']);
+    modes.push(['none', 'none', 'no diff']);
+    return modes;
+  }
+  // paneHTML is one pane: a stage's files, each marked with its diff and,
+  // on the left, with the lines the right's files come from.
+  function paneHTML(row, s, sideName, opts) {
+    const { mode, pairs, lr } = opts;
+    const head = `<div class="phead">${fw(sideName === 'l' ? 'L' : 'R', 'pside')} ${stageWord(row, s)}${s.name ? ' ' + nm(s.kind === 'variant' ? row.name : s.name) : ''}${stageState(row, s)} <span class="nfiles">${plural(s.files.length, 'file')}</span></div>`;
+    if (s.opaque && !s.files.length) return head + `<p class="hint">${fw('wrote no files', '', 'its product is a Go value no archive commits, and its case wrote no file of its own')}</p>`;
+    const removedHere = sideName === 'r' && lr ? lr.files.filter(fd => fd.how === 'removed') : [];
+    const files = s.files.map((f, i) => {
+      const marks = newMarks();
+      let chips = '';
+      const sc = sectionChanges.get(row.archive + '\u0000' + f.section);
+      if (mode === 'since' && sc) {
+        markDiff(marks, sc.diff);
+        chips += ' ' + fw(sc.how, HOW[sc.how] || 'chg', `${sc.how} since before`);
+      } else if (sc) chips += ' ' + fw(sc.how, HOW[sc.how] || 'chg', `${sc.how} since before`);
+      if (mode === 'lr' && lr) {
+        const fd = lr.files.find(x => x.path === f.path);
+        if (fd) { markDiff(marks, fd.diff); chips += ' ' + fw(fd.how === 'changed' ? 'differs' : fd.how, HOW[fd.how] || 'chg', `${fd.how} from the left stage`); }
+      }
+      let attrs = '';
+      if (sideName === 'l') {
+        const m = pairs.lMarks[i];
+        for (const n of m.lines) markLine(marks, n, 'pl');
+        if (m.whole || m.at) chips += ' ' + fw(m.at ? 'meets' : 'whole file', 'pair', m.at ? 'a file on the right comes from lines of the lift’s input this file comes from too' : 'a file on the right comes from the whole file');
+        else if (m.lines.size) chips += ' ' + fw(plural(m.lines.size, 'line'), 'pair', 'lines files on the right come from');
+        attrs = ` data-lf="${i}"${m.whole || m.at ? ' data-whole="1"' : ''}`;
+      } else if (pairs) {
+        const src = pairs.toL[i];
+        if (src.length) chips += ` <span class="from" title="${esc(sourceWords(pairs.L, src))}">${fw('◂', 'pair')} ${src.length === 1 ? nm(pathTail(pairs.L.files[src[0].file].path)) : `${src.length} ${fw('files')}`}</span>`;
+        attrs = ` data-rf="${i}"`;
+      }
+      return `<details open class="sf"${attrs}><summary tabindex="0"><code>${esc(f.path)}</code>${chips}${plainMark(row.archive, f.section)}</summary>${codeHTML(row.archive, f.section, marks)}</details>`;
+    }).join('');
+    const gone = removedHere.map(fd => `<details open class="sf gone"><summary><code>${esc(fd.path)}</code> ${fw('only left', 'del', 'only the left stage has this path')}</summary></details>`).join('');
+    return head + (files + gone || `<p class="hint">${fw('no files')}</p>`);
+  }
+  const pathTail = p => p.slice(p.lastIndexOf('/') + 1);
+  const sourceWords = (L, src) => 'comes from ' + src.map(s => L.files[s.file].path + (s.lines && s.lines.length ? ':' + s.lines.map(([a, b]) => a === b ? a : `${a}-${b}`).join(',') : s.at ? ` (where both come from ${s.at})` : ' (whole)')).join(', ');
+  // pairsOf are the files of R and the lines of L's that they come from,
+  // as the model composes them.
+  function pairsOf(L, R) {
+    const toL = R.files.map(f => (f.from && f.from[L.id]) || []);
+    const lMarks = L.files.map(() => ({ whole: false, at: false, lines: new Set() }));
+    for (const src of toL) for (const s of src) {
+      const m = lMarks[s.file];
+      if (s.lines && s.lines.length) { for (const [a, b] of s.lines) for (let n = a; n <= b; n++) m.lines.add(n); }
+      else if (s.at) m.at = true;
+      else m.whole = true;
+    }
+    return { L, R, toL, lMarks };
+  }
+  // caseHead is what the view says of its case first: its name and
+  // verdict, and on demand, what it read, what the run makes of it, its
+  // gaps line and its change.
+  function caseHead(archive, row, cell, test, v, f) {
+    const mc = C ? memberChanges.get(hkey(archive, test) + '\u0000' + row.case) : null;
+    const title = `<h3>${nm(inputLabel(f.input))} · ${vlabel(v)}${test ? ` × ${nm(test)}` : ` ${fw('input view')}`}</h3>`;
+    if (!test) return title;
     const h = f.input.hypercases[testAt.get(test)];
-    // A cell that ran nothing, one the probe skipped or one where lifting
-    // stopped, has no case to freeze: the run fails a gaps line that marks
-    // it, and each file an earlier run left beside it, but for a bytes
-    // lift's product where lifting stopped before the lift and a gaps line
-    // marks the cell, which the run keeps. A column with no probe skips
-    // nothing, so the model counts a case there whose outcome says skipped:
-    // the run runs the test, fails the outcome, and compares each file.
     const ran = h.members[f.input.variants.indexOf(v)].standing === 'case';
     const b = caseBody(cell, false, ran);
-    // What the run makes of the verdict: a case whose test failed and
-    // that no gaps line freezes, and one whose outcome says skipped under a
-    // test with no probe, which the run runs, the run fails.
     const flags = [];
     if (cell.state === 'skipped' && ran) flags.push(fw('no probe', '', `Its outcome says a probe skipped it, but ${cols.get(test).kind === 'lift' ? 'a lift has none' : 'the suite has none'}, so the run runs the test and fails the outcome.`));
     if (cell.fails) flags.push(fw('the run fails it', 'bad', 'no gaps line freezes it'));
-    let html = `<div class="casehead">${CLOSE}` +
-      `<h3>${nm(inputLabel(f.input))} · ${vlabel(v)} × ${nm(test)}</h3>` +
-      `<p class="m-${b.mark}">${b.html}</p>` +
-      dl([
-        ran && ['reads', cell.reads.length ? cell.reads.map(nm).join(', ') : fw('nothing', '', 'its test read none of the properties')],
-        flags.length && ['run', flags.join(' ')],
-        cell.gap && ran && ['known gap', `${b.mark === 'frozen' ? fw('frozen', 'frozen') + ' ' : ''}${prose(text(cell.gap))}`],
-        cell.gap && !ran && ['gaps line', `${prose(text(cell.gap))} ${fw('run fails it', 'bad', 'The cell ran nothing, so the run fails this line.')}`],
-        h.paths && h.paths.length && ['path', h.paths.map(p => pathText(p.lifts)).join('; ')],
-        mc && changeDL(mc),
-      ]) + '</div>';
-    // A case that changed shows its files' diffs first, and its files
-    // after, those that didn't change closed.
-    if (mc) html += changedHTML(mc);
-    const out = row.prefix + 'out/' + test + '/';
-    const via = row.prefix + 'via/' + test + '/';
-    // A file that changed is marked as its change says: added, changed,
-    // or its ranges alone changed. The inputs file beside a cell that
-    // didn't run is one of its files.
-    const changed = new Map(mc ? mc.files.map(x => [x.section, x.how]) : []);
-    if (mc && mc.inputs) changed.set(out + 'inputs', mc.inputs);
-    const mark = s => changed.has(s) ? ' ' + fw(changed.get(s), HOW[changed.get(s)] || 'chg', `${changed.get(s)} since before`) : '';
-    const shut = s => !!mc && !changed.has(s);
-    html += inputHTML(archive, v, row, !!mc);
-    const maps = new Map((cell.inputs || []).map(m => [m.path, m]));
-    const shown = new Set();
-    const lines = m => {
-      if (m.all) return fw('all of its input');
-      if (!m.ranges.length) return fw('no input line');
-      return m.ranges.map(r => `${nm(r.section + (r.start ? `:${r.start}-${r.end}` : ''))}${r.bad ? ' ' + fw('no lines', 'bad', r.bad) : ''}`).join(', ');
-    };
-    const from = p => {
-      shown.add(p);
-      const m = maps.get(p);
-      return m ? `<div class="from">${fw('comes from')} ${lines(m)}</div>` : '';
-    };
-    if (!ran) {
-      const kept = cell.state === 'stopped' && cell.gap ? cell.product : [];
-      const failed = cell.product.filter(x => !kept.includes(x));
-      if (cell.files.length || failed.length) {
-        html += `<h4>${fw('files left beside it')} ${fw('run fails each', 'bad', 'the test didn’t run, so the run fails each')}</h4>` +
-          cell.files.map(x => fileHTML(archive, out + x, out + x, mark(out + x), shut(out + x)) + from(x)).join('') +
-          failed.map(x => fileHTML(archive, via + x, via + x, mark(via + x), shut(via + x)) + from('via/' + test + '/' + x)).join('');
-      }
-      if (kept.length) {
-        html += `<h4>${fw('product kept beside it', '', 'a gaps line marks the cell, so the run keeps it')}</h4>` +
-          kept.map(x => fileHTML(archive, via + x, via + x, mark(via + x), shut(via + x)) + from('via/' + test + '/' + x)).join('');
-      }
-    } else {
-      if (cell.files.includes('error.txt')) html += `<h4>${fw('error')}</h4>` + fileHTML(archive, out + 'error.txt', out + 'error.txt', mark(out + 'error.txt'), shut(out + 'error.txt')) + from('error.txt');
-      const outputs = cell.files.filter(x => x !== 'error.txt');
-      if (outputs.length || cell.product.length) {
-        html += `<h4>${fw('outputs')}</h4>` + outputs.map(x => fileHTML(archive, out + x, out + x, mark(out + x), shut(out + x)) + from(x)).join('') +
-          cell.product.map(x => fileHTML(archive, via + x, via + x, mark(via + x), shut(via + x)) + from('via/' + test + '/' + x)).join('');
-      }
-      if (!cell.files.length && !cell.product.length) html += `<p>${fw('no files', '', 'The case wrote no files.')}</p>`;
-    }
-    const unmatched = (cell.inputs || []).filter(m => !shown.has(m.path));
-    if (unmatched.length) html += `<h4>${fw('inputs entries for no file')}</h4>` + unmatched.map(m => `<div class="from">${nm(m.path)} ${fw('comes from')} ${lines(m)}</div>`).join('');
-    // A range can name a section the panel shows nowhere above, such as a
-    // lift's product the test reads: it shows here, so its lines can be
-    // looked up.
-    const above = new Set([...v.input.map(x => x.section), ...cell.files.map(x => out + x), ...cell.product.map(x => via + x)]);
-    const cited = [...new Set((cell.inputs || []).flatMap(m => m.ranges.filter(r => !r.bad).map(r => r.section)))].filter(x => !above.has(x));
-    if (cited.length) html += `<h4>${fw('other sections the ranges name')} ${count(cited.length, 'file')}</h4>` + cited.map(x => fileHTML(archive, x, x, '', cited.length > 4)).join('');
-    return html;
+    const state = `<p class="state m-${b.mark}">${b.html}${flags.length ? ' ' + flags.join(' ') : ''}${mc ? ` <span class="since">${markDot(mc.mark)}${glyphs(mc.kinds)} ${fw('since')} ${side('before')}</span>` : ''}</p>`;
+    const more = dl([
+      ran && ['reads', cell.reads.length ? cell.reads.map(nm).join(', ') : fw('nothing', '', 'its test read none of the properties')],
+      cell.gap && ran && ['known gap', `${b.mark === 'frozen' ? fw('frozen', 'frozen') + ' ' : ''}${prose(text(cell.gap))}`],
+      cell.gap && !ran && ['gaps line', `${prose(text(cell.gap))} ${fw('run fails it', 'bad', 'The case ran nothing, so the run fails this line.')}`],
+      h.paths && h.paths.length > 1 && ['paths', `${h.paths.map(p => pathText(p.lifts)).join('; ')} ${fw('the first shows')}`],
+      mc && changeDL(mc),
+    ]);
+    return title + state + (more !== '<dl></dl>' ? `<details class="more"${cell.gap ? ' open' : ''}><summary>${fw('more')}</summary>${more}</details>` : '');
   }
-  // renderPanel rebuilds the panel only when its case changes, so a
-  // matrix action keeps the files the reader opened or closed and
-  // scrolled; a new case shows from its head.
-  let panelOf = { sel: undefined };
-  // reveal records that a reader selected a case, which render brings
-  // into view where the panel is below the matrix.
-  let reveal = false;
-  // It returns whether it shows a case it didn't show before.
-  function renderPanel() {
-    const has = !!S.sel;
-    document.body.classList.toggle('with-panel', has);
-    const sel = JSON.stringify(S.sel);
-    if (sel === panelOf.sel) return false;
-    const fresh = sel !== panelOf.sel;
-    if (fresh) document.getElementById('detail-pane').scrollTop = 0;
-    panelOf = { sel };
-    document.getElementById('detail').innerHTML = has ? caseHTML(...S.sel) : '';
-    return fresh && has;
+  // compassHTML is the four nearest cases the view opens, each a button,
+  // which the arrow keys press too.
+  function compassHTML(cell) {
+    const n = (cell && cell.neighbours) || ['', '', '', ''];
+    const label = a => { const s = byAddress.get(a); if (!s) return a; const r = rows.get(s[1]); const f = inputs.get(s[0]); const v = f && f.input.variants.find(x => x.case === s[1]); return `${f ? inputLabel(f.input) : s[0]} · ${v ? variantLabel(v) : s[1]} × ${s[2]}` + (r ? '' : ''); };
+    const b = (i, glyph, where) => n[i] ? `<button class="go g${i}" data-go="${esc(n[i])}" title="${esc(where + ': ' + label(n[i]))}">${glyph}</button>` : `<span class="go g${i} none" title="no case ${where}">${glyph}</span>`;
+    return `<nav class="compass" aria-label="nearest cases">${b(0, '↑', 'above')}${b(2, '←', 'before')}${b(3, '→', 'after')}${b(1, '↓', 'below')}</nav>`;
+  }
+  // caseView is the modal's content for a selection: its head, its rail,
+  // and its two panes.
+  function caseView(archive, caseName, test) {
+    const f = inputs.get(archive);
+    const row = rows.get(caseName);
+    const cell = test ? cellOf(caseName, test) : null;
+    const v = f && f.input.variants.find(x => x.case === caseName);
+    const mc = C && test ? memberChanges.get(hkey(archive, test) + '\u0000' + caseName) : null;
+    if ((!row || !v || test && (!cell || !testAt.has(test))) && mc) return goneCaseHTML(archive, caseName, test, mc);
+    if (!row || !v || test && (!cell || !testAt.has(test))) return `<div class="chead">${CLOSE}<p>${fw('no such case')}</p></div>`;
+    const path = pathOf(row, test);
+    const head = `<div class="chead">${CLOSE}${compassHTML(cell)}${caseHead(archive, row, cell, test, v, f)}</div>`;
+    if (!path.length) return head + `<p class="hint">${fw('no stages', '', 'the model gives this case none')}</p>`;
+    const h = handles(path);
+    const L = path[h.l], R = path[h.r];
+    const modes = diffModes(L, R);
+    if (!modes.some(m => m[0] === S.dm)) S.dm = modes[0][0];
+    const lr = S.dm === 'lr' ? R.same.find(d => d.stage === L.id) : null;
+    const one = L === R;
+    const pairs = one ? null : pairsOf(L, R);
+    const bar = `<div class="cbar"><span class="ctl">${fw('diff')} ${seg('dm', S.dm, modes)}</span>` +
+      (one ? '' : `<span class="hint">${pairs.toL.some(x => x.length) ? `${fw('◂', 'pair')} marks a file on the right by the files on the left it comes from; point at one to see its lines` : `no file on the right comes from the left stage’s`}</span>`) + '</div>';
+    const panes = one ? `<div class="panes one"><section class="pane" data-pane="l">${paneHTML(row, L, 'l', { mode: S.dm })}</section></div>`
+      : `<div class="panes"><section class="pane" data-pane="l">${paneHTML(row, L, 'l', { mode: S.dm, pairs, lr })}</section><section class="pane" data-pane="r">${paneHTML(row, R, 'r', { mode: S.dm, pairs, lr })}</section></div>`;
+    const keys = `<p class="keys">${fw('keys')} ←↑↓→ the nearest cases · a focused handle moves with ← → · Esc closes</p>`;
+    return head + railHTML(row, path, h) + bar + panes + keys;
+  }
+  // The modal shows S.sel's case; renderCase rebuilds it only when what it
+  // shows changes, so a matrix action keeps the files the reader opened,
+  // closed and scrolled. It returns whether it opened the modal.
+  let caseOf = null;
+  let casePairs = null; // the pairs the panes show, for pointing
+  // pin is the line on the left whose files on the right a click marks, as
+  // [side, file, line], or null; dragged records that a handle's drag just
+  // ended, so its click moves nothing.
+  let pin = null, dragged = false;
+  function renderCase() {
+    if (!S.sel) {
+      caseOf = null;
+      if (dlg.open) dlg.close();
+      return false;
+    }
+    const key = JSON.stringify([S.sel, S.l, S.r, S.dm]);
+    if (key === caseOf && dlg.open) return false;
+    const fresh = !caseOf || JSON.stringify(JSON.parse(caseOf)[0]) !== JSON.stringify(S.sel);
+    caseOf = key;
+    pin = null;
+    const had = dlg.contains(document.activeElement) && document.activeElement !== dlg;
+    document.getElementById('case-body').innerHTML = caseView(...S.sel);
+    if (had && !dlg.contains(document.activeElement)) dlg.focus({ preventScroll: true });
+    const row = rows.get(S.sel[1]);
+    const path = pathOf(row, S.sel[2]);
+    const h = path.length ? handles(path) : null;
+    casePairs = h && h.l !== h.r ? pairsOf(path[h.l], path[h.r]) : null;
+    if (fresh) document.querySelectorAll('#case .pane').forEach(p => { p.scrollTop = 0; });
+    const opened = !dlg.open;
+    if (opened) dlg.showModal();
+    return opened;
+  }
+  // pointAt marks, for a file on the right, the lines and files on the left
+  // it comes from, and for a line on the left, the files on the right that
+  // come from it; with nothing, it marks none.
+  function pointAt(rf, lf, line) {
+    document.querySelectorAll('#case .hot').forEach(x => x.classList.remove('hot'));
+    document.querySelectorAll('#case .panes').forEach(x => x.classList.toggle('pointing', rf !== null || lf !== null));
+    if (!casePairs) return;
+    const lpane = document.querySelector('#case [data-pane="l"]'), rpane = document.querySelector('#case [data-pane="r"]');
+    if (rf !== null) {
+      const box = rpane.querySelector(`[data-rf="${rf}"]`);
+      if (box) box.classList.add('hot');
+      let first = null;
+      for (const s of casePairs.toL[rf] || []) {
+        const lbox = lpane.querySelector(`[data-lf="${s.file}"]`);
+        if (!lbox) continue;
+        if (s.lines && s.lines.length) for (const [a, b] of s.lines) for (let n = a; n <= b; n++) { const el = lbox.querySelector(`.line[data-n="${n}"]`); if (el) { el.classList.add('hot'); first = first || el; } }
+        else { lbox.classList.add('hot'); first = first || lbox; }
+      }
+      if (first) first.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    if (lf !== null) {
+      const lbox = lpane.querySelector(`[data-lf="${lf}"]`);
+      if (lbox && line) { const el = lbox.querySelector(`.line[data-n="${line}"]`); if (el) el.classList.add('hot'); } else if (lbox) lbox.classList.add('hot');
+      casePairs.toL.forEach((src, i) => {
+        if (src.some(s => s.file === lf && (!line || !s.lines || !s.lines.length || s.lines.some(([a, b]) => a <= line && line <= b)))) {
+          const box = rpane.querySelector(`[data-rf="${i}"]`);
+          if (box) box.classList.add('hot');
+        }
+      });
+    }
+  }
+  // moveHandle puts a handle at a stage of the path, keeping the left
+  // handle before the right.
+  function moveHandle(which, i) {
+    const row = rows.get(S.sel[1]);
+    const path = pathOf(row, S.sel[2]);
+    const h = handles(path);
+    if (which === 'l') h.l = Math.max(0, Math.min(i, h.r - 1));
+    else h.r = Math.min(path.length - 1, Math.max(i, h.l + 1));
+    S.l = path[h.l].id; S.r = path[h.r].id;
+    renderCase();
+    remember();
+    const el = document.querySelector(`#case [data-handle="${which}"]`);
+    if (el) el.focus({ preventScroll: true });
+  }
+  // openCase shows a case, by its address, in the modal, its handles at
+  // the path's last two stages.
+  function openCase(sel) {
+    S.sel = sel; S.l = S.r = null;
+    render();
+    const cell = document.querySelector('#matrix td.sel');
+    if (cell) scrollToCell(cell);
+  }
+  // closeCase closes the modal, and gives the focus to what stands for its
+  // case in the matrix: its variant's name, its case's cell, or its input's
+  // name, or else the matrix's first input's name, or, with none, its
+  // first test's; and the matrix scrolls to it.
+  function closeCase() {
+    if (!S.sel) return;
+    const key = JSON.stringify(S.sel), input = JSON.stringify(['input', S.sel[0]]);
+    const back = [...document.querySelectorAll('#matrix [data-open]')].find(x => x.dataset.open === key) ||
+      document.querySelector('#matrix td.sel[tabindex]') ||
+      [...document.querySelectorAll('#matrix [data-pop]')].find(x => x.dataset.pop === input) ||
+      document.querySelector('#matrix th.rh button.name') || document.querySelector('#matrix button.name');
+    const f = back ? focusOf(back) : null;
+    S.sel = null; S.l = S.r = null;
+    render();
+    if (f) refocus(f);
+    if (document.activeElement && document.activeElement.closest('#matrix')) scrollToCell(document.activeElement);
   }
 
   function render() {
@@ -1444,22 +1628,14 @@
     renderControls();
     renderMatrix();
     renderLegend();
-    const opened = renderPanel();
+    renderCase();
     remember();
-    if (f) refocus(f);
-    // Beside the matrix, the panel narrows it, so its case's cell comes
-    // into view; below it, on a narrow page, the panel comes into view,
-    // and does again whenever a reader selects its case.
-    const sel = opened && document.querySelector('#matrix td.sel');
-    if (sel) scrollToCell(sel);
-    const detail = document.getElementById('detail');
-    if ((opened || reveal) && S.sel && detail.getBoundingClientRect().top >= document.getElementById('matrix-pane').getBoundingClientRect().bottom) detail.scrollIntoView({ block: 'start' });
-    reveal = false;
+    if (f && !document.getElementById('case').open) refocus(f);
   }
   // focusOf names the focused element by what it stands for, not by the
   // element, which a render replaces: its part of the page, its cell's
   // row and column, and its data attributes.
-  const ROOTS = '#top, #controls, #matrix, #legend, #detail';
+  const ROOTS = '#top, #controls, #matrix, #legend, #case';
   const rowId = r => JSON.stringify([r.kind, r.g, r.input ? r.input.archive : null, r.v, r.p, r.gone ? r.gone.case : null]);
   const colId = c => JSON.stringify([c.test, c.tv]);
   function focusOf(el) {
@@ -1509,7 +1685,7 @@
   // merges cells of several tests. A cell it returns an action for takes
   // the keyboard's focus and shows a pointer.
   function clickAction(r, col, c, cols) {
-    const select = cs => () => { S.sel = [r.input.archive, cs, col.test]; reveal = true; render(); };
+    const select = cs => () => openCase([r.input.archive, cs, col.test]);
     const cs = selectsCase(r, c);
     if (cs !== null) return select(cs);
     if (c.kind === 'gtotal' || c.kind === 'lost') return () => openPop(['drill', r.input.archive, col.test], cellElement(r, col));
@@ -1520,7 +1696,7 @@
     // it has one.
     const open = c.h.members.filter(opens).length;
     const only = c.h.members.findIndex(opens);
-    const openOnly = () => { S.sel = [archive, r.input.variants[only].case, col.test]; reveal = true; render(); };
+    const openOnly = () => openCase([archive, r.input.variants[only].case, col.test]);
     if (S.click === 'drill') {
       // A hypercase whose only cell to open is its one case, or its one
       // variant the probe skipped, every other variant stopped or making
@@ -1637,24 +1813,25 @@
     const p = t.closest('[data-pop]');
     if (p) { openPop(JSON.parse(p.dataset.pop), p); return; }
     const o = t.closest('[data-open]');
-    if (o) { S.sel = JSON.parse(o.dataset.open); reveal = true; document.getElementById('pop').hidePopover(); render(); return; }
-    if (t.closest('[data-close]')) {
-      // The focus goes back to what stands for the panel in the matrix:
-      // its variant's name, its case's cell, or its input's name, or else
-      // the matrix's first input's name, or, with none, its first test's;
-      // and the matrix scrolls to it.
-      const key = JSON.stringify(S.sel), input = JSON.stringify(['input', S.sel[0]]);
-      const back = [...document.querySelectorAll('#matrix [data-open]')].find(x => x.dataset.open === key) ||
-        document.querySelector('#matrix td.sel[tabindex]') ||
-        [...document.querySelectorAll('#matrix [data-pop]')].find(x => x.dataset.pop === input) ||
-        document.querySelector('#matrix th.rh button.name') || document.querySelector('#matrix button.name');
-      const f = back ? focusOf(back) : null;
-      S.sel = null;
-      render();
-      if (f) refocus(f);
-      if (document.activeElement && document.activeElement.closest('#matrix')) scrollToCell(document.activeElement);
+    if (o) { document.getElementById('pop').hidePopover(); openCase(JSON.parse(o.dataset.open)); return; }
+    if (t.closest('[data-close]')) { closeCase(); return; }
+    // In the modal: a neighbour's button opens it; a slot of a handle's
+    // track moves the handle there, and a stage's node moves the handle
+    // nearer it, the left one where it is before the left handle, the
+    // right one where it is after the right.
+    const go = t.closest('[data-go]');
+    if (go) { const sel = byAddress.get(go.dataset.go); if (sel) openCase(sel); return; }
+    if (t.closest('[data-handle]') || dragged) { dragged = false; return; }
+    const slot = t.closest('[data-slot]');
+    if (slot) { moveHandle(slot.dataset.slot, Number(slot.dataset.i)); return; }
+    const node = t.closest('[data-node]');
+    if (node) {
+      const i = Number(node.dataset.node), path = pathOf(rows.get(S.sel[1]), S.sel[2]), h = handles(path);
+      moveHandle(i < h.l || (i < h.r && i - h.l <= h.r - i) ? 'l' : 'r', i);
       return;
     }
+    const ln = t.closest('#case [data-pane="l"] .line[data-n]');
+    if (ln) { const lf = ln.closest('[data-lf]'); pin = pin && pin[0] === 'l' && pin[2] === Number(ln.dataset.n) ? null : ['l', Number(lf.dataset.lf), Number(ln.dataset.n)]; pointAt(null, pin ? pin[1] : null, pin ? pin[2] : null); return; }
     const stopped = t.closest('[data-stopped]');
     if (stopped) { flashStopped(stopped.closest('td'), JSON.parse(stopped.dataset.stopped)); return; }
     const td = t.closest('td[data-rc]');
@@ -1676,6 +1853,76 @@
     if (e.target.dataset.f === 'align') { S.align = e.target.value; render(); }
   });
   document.getElementById('pop').addEventListener('toggle', e => { if (e.newState === 'closed') { S.pop = null; remember(); } });
+  // The modal closes on Escape, as a dialog does, and on a click outside
+  // its box.
+  const dlg = document.getElementById('case');
+  dlg.addEventListener('close', () => { if (S.sel) closeCase(); });
+  dlg.addEventListener('click', e => {
+    if (e.target !== dlg) return;
+    const r = dlg.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeCase();
+  });
+  // In the modal, a focused handle moves with the arrow keys before and
+  // after, and Home and End; anywhere else, the arrow keys open the
+  // nearest case that way.
+  document.addEventListener('keydown', e => {
+    if (!dlg.open || !S.sel) return;
+    const hd = e.target.closest && e.target.closest('[data-handle]');
+    if (hd && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
+      e.preventDefault();
+      const path = pathOf(rows.get(S.sel[1]), S.sel[2]), at = handles(path)[hd.dataset.handle];
+      moveHandle(hd.dataset.handle, e.key === 'Home' ? 0 : e.key === 'End' ? path.length - 1 : at + (e.key === 'ArrowLeft' ? -1 : 1));
+      return;
+    }
+    if (e.target.closest && e.target.closest('select, input, textarea')) return;
+    const dir = { ArrowUp: 0, ArrowDown: 1, ArrowLeft: 2, ArrowRight: 3 }[e.key];
+    if (dir === undefined || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const cell = S.sel[2] ? cellOf(S.sel[1], S.sel[2]) : null;
+    const to = cell && cell.neighbours ? byAddress.get(cell.neighbours[dir]) : null;
+    if (!to) return;
+    e.preventDefault();
+    openCase(to);
+  });
+  // A handle drags along its track: it follows the pointer from slot to
+  // slot, and lands where the pointer lets go.
+  document.addEventListener('pointerdown', e => {
+    const hd = e.target.closest && e.target.closest('#case [data-handle]');
+    dragged = false;
+    if (!hd || e.button !== 0) return;
+    e.preventDefault();
+    const which = hd.dataset.handle;
+    const slots = [...document.querySelectorAll(`#case [data-slot="${which}"]`)];
+    const from = Number(hd.closest('[data-slot]').dataset.i);
+    let at = from;
+    hd.setPointerCapture(e.pointerId);
+    hd.classList.add('dragging');
+    const move = ev => {
+      const i = slots.findIndex(x => { const r = x.getBoundingClientRect(); return ev.clientX >= r.left && ev.clientX < r.right; });
+      if (i < 0 || i === at) return;
+      at = i;
+      hd.style.transform = `translateX(${slots[i].getBoundingClientRect().left - slots[from].getBoundingClientRect().left}px)`;
+    };
+    const up = () => {
+      hd.removeEventListener('pointermove', move); hd.removeEventListener('pointerup', up); hd.removeEventListener('pointercancel', up);
+      dragged = at !== from;
+      moveHandle(which, at);
+    };
+    hd.addEventListener('pointermove', move); hd.addEventListener('pointerup', up); hd.addEventListener('pointercancel', up);
+  });
+  // Pointing at a file on the right, or focusing it, marks the lines and
+  // files on the left it comes from, until a click on a line on the left
+  // pins that line's files on the right, and a second click unpins it.
+  let pointed = null;
+  const point = el => {
+    if (pin) return;
+    const rf = el && el.closest && el.closest('#case [data-rf]');
+    const k = rf ? Number(rf.dataset.rf) : null;
+    if (k === pointed) return;
+    pointed = k;
+    pointAt(k, null, null);
+  };
+  document.addEventListener('mouseover', e => point(e.target));
+  document.addEventListener('focusin', e => { if (dlg.contains(e.target)) point(e.target); });
 
   render();
   // inputRow and testCol are an input's row and a test's column, an input

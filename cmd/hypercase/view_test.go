@@ -686,7 +686,7 @@ func checkElements(t *testing.T, page string) {
 	if len(stack) > 0 {
 		t.Errorf("the page leaves %v open", stack)
 	}
-	for _, id := range []string{"top", "controls", "matrix", "legend", "detail", "pop", "model", "files"} {
+	for _, id := range []string{"top", "controls", "matrix", "legend", "case", "case-body", "pop", "model", "files"} {
 		if !ids[id] {
 			t.Errorf("the page has no element with the id %s", id)
 		}

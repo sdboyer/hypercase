@@ -128,19 +128,15 @@ header h1 { font-size: 15px; margin: 0; }
 .level button { background: var(--bg); border: 1px solid var(--act-line); border-radius: 3px; padding: 0 6px; margin-left: 3px; cursor: pointer; color: var(--act); }
 select { font: inherit; }
 
-/* The matrix and the side pane */
+/* The matrix */
 main { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1; min-height: 0; }
-body.with-panel main { grid-template-columns: minmax(0, 1fr) minmax(380px, 42%); }
-main > section, main > aside { padding: 10px 16px; min-width: 0; }
+main > section { padding: 10px 16px; min-width: 0; }
 #matrix-pane { overflow: auto; }
-#detail-pane { display: none; overflow: auto; border-left: 1px solid var(--line); background: var(--panel); }
-body.with-panel #detail-pane { display: block; }
 @media (max-width: 900px) {
   body { display: block; height: auto; }
-  main, body.with-panel main { display: block; }
+  main { display: block; }
   /* The pane scrolls on both axes, so the column headers stick. */
   #matrix-pane { max-height: 75vh; }
-  #detail-pane { border-left: 0; }
 }
 
 table.hx { border-collapse: separate; border-spacing: 0; }
@@ -177,7 +173,7 @@ table.hx td.c { min-width: 76px; font-variant-numeric: tabular-nums; vertical-al
 table.hx td.act { cursor: pointer; position: relative; }
 table.hx td.act::after { content: ""; position: absolute; top: 0; right: 0; border-style: solid; border-width: 0 6px 6px 0; border-color: transparent var(--act) transparent transparent; }
 table.hx td.act:hover { box-shadow: inset 0 0 0 1px var(--act); }
-table.hx td.c .dot, table.hx th .dot, header .dot, #legend .dot, .drill .dot, .casehead .dot, #detail .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+table.hx td.c .dot, table.hx th .dot, header .dot, #legend .dot, .drill .dot, #case .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
 .m-passed .dot, .dot.m-passed { background: var(--ok); }
 .m-frozen .dot, .dot.m-frozen { background: var(--frozen); }
 .m-failed .dot, .dot.m-failed { background: var(--bad); }
@@ -214,8 +210,7 @@ pre.diff .d-add { background: var(--passed); color: var(--passed-fg); }
 pre.diff .d-del { background: var(--panicked); color: var(--panicked-fg); }
 pre.diff .d-skip, pre.diff .d-unaligned { color: var(--muted); }
 .note { color: var(--muted); margin: 4px 0; }
-#detail .excerpt { margin: 6px 0 10px; }
-#detail details.fdiff { margin-bottom: 10px; }
+#case details.fdiff { margin-bottom: 10px; }
 
 /* Legend */
 #legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 10px 0 0; align-items: center; }
@@ -226,22 +221,89 @@ pre.diff .d-skip, pre.diff .d-unaligned { color: var(--muted); }
 
 /* Popovers */
 #pop { position: fixed; inset: auto; margin: 0; max-width: min(560px, 90vw); max-height: 70vh; overflow: auto; padding: 10px 14px; background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 24px rgba(0, 0, 0, .18); }
-#pop dl, #detail dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 10px; margin: 0 0 8px; }
-#pop dt, #detail dt { padding-top: 1px; }
-#pop dd, #detail dd { margin: 0; overflow-wrap: anywhere; }
+#pop dl, #case dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 10px; margin: 0 0 8px; }
+#pop dt, #case dt { padding-top: 1px; }
+#pop dd, #case dd { margin: 0; overflow-wrap: anywhere; }
 #pop table { border-collapse: collapse; width: 100%; }
 #pop td, #pop th { border-bottom: 1px solid var(--line); padding: 3px 6px; text-align: left; vertical-align: top; }
 #pop ul.drill { list-style: none; padding-left: 0; margin: 4px 0; }
 #pop ul.drill li { margin: 3px 0; }
 #pop ul.drill .since { margin-left: 1.4em; }
 
-/* One case's files */
-#detail .casehead { position: relative; }
-#detail .close { position: absolute; right: 0; top: 0; font-size: 18px; text-decoration: none; }
-#detail details > summary { cursor: pointer; margin: 8px 0 4px; color: var(--act); }
-#detail .chroma { background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px; overflow: auto; max-height: 420px; margin: 4px 0 4px; white-space: pre; }
-#detail .chroma .line { display: block; }
-#detail .chroma .ln { color: var(--muted); }
-#detail .from { margin: 0 0 8px; }
+/* The case view: a modal of one case's stages, its rail and two panes */
+#case { width: min(1500px, 96vw); height: 92vh; max-width: none; max-height: none; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--fg); box-shadow: 0 10px 40px rgba(0, 0, 0, .3); }
+#case::backdrop { background: rgba(20, 20, 18, .45); }
+#case:focus { outline: none; }
+#case-body { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+#case .chead { position: relative; padding: 10px 150px 6px 16px; border-bottom: 1px solid var(--line); }
+#case .chead h3 { margin: 0 0 4px; }
+#case .chead .state { margin: 0 0 4px; }
+#case .chead .since { margin-left: 8px; }
+#case .chead details.more > summary { cursor: pointer; display: inline-block; margin: 2px 0; }
+#case .chead dl { margin-top: 4px; }
+#case .close { position: absolute; right: 10px; top: 6px; font-size: 20px; text-decoration: none; }
+/* The nearest cases: one button each way, in a corner. */
+#case .compass { position: absolute; right: 44px; top: 6px; display: grid; grid-template-columns: repeat(3, 24px); grid-template-rows: repeat(3, 20px); gap: 1px; }
+#case .compass .go { display: flex; align-items: center; justify-content: center; font-size: 13px; border-radius: 3px; }
+#case .compass button.go { background: none; border: 1px solid var(--act-line); color: var(--act); cursor: pointer; padding: 0; }
+#case .compass button.go:hover, #case .compass button.go:focus-visible { border-color: var(--act); background: var(--act); color: var(--on-act); }
+#case .compass .go.none { color: var(--line); }
+#case .compass .g0 { grid-area: 1 / 2; } #case .compass .g2 { grid-area: 2 / 1; } #case .compass .g3 { grid-area: 2 / 3; } #case .compass .g1 { grid-area: 3 / 2; }
+/* The rail: each stage a node, in order, the handles on tracks of their own below them. */
+#case .rail { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 0 18px; padding: 10px 16px 4px; border-bottom: 1px solid var(--line); }
+#case .rail .node { position: relative; text-align: left; background: var(--bg); border: 1px solid var(--line); border-radius: 5px; padding: 4px 6px; cursor: pointer; min-width: 0; overflow: hidden; white-space: normal; line-height: 18px; }
+#case .rail .node:hover { border-color: var(--act); }
+#case .rail .node:not(:last-of-type)::after { content: "→"; position: absolute; right: -15px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+#case .rail .node { overflow: visible; }
+#case .rail .node.opaque { border-style: dashed; background: none; }
+#case .rail .node.at-l { box-shadow: inset 3px 0 0 var(--hl); }
+#case .rail .node.at-r { box-shadow: inset -3px 0 0 var(--act); }
+#case .rail .node.at-l.at-r { box-shadow: inset 3px 0 0 var(--hl), inset -3px 0 0 var(--act); }
+#case .nfiles { color: var(--muted); font-size: 11px; white-space: nowrap; }
+#case .track { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 0 18px; margin-top: 3px; }
+#case .slot { height: 18px; border-radius: 3px; cursor: pointer; display: flex; justify-content: center; }
+#case .slot:hover { background: var(--fw-bg); }
+#case .handle { display: inline-block; min-width: 34px; text-align: center; font: 700 10px/18px system-ui, sans-serif; border-radius: 3px; cursor: grab; touch-action: none; user-select: none; color: var(--on-act); }
+#case .handle.h-l { background: var(--hl); }
+#case .handle.h-r { background: var(--act); }
+#case .handle.dragging { cursor: grabbing; opacity: .85; }
+#case .handle:focus-visible { outline: 2px solid var(--fg); outline-offset: 1px; }
+#case .cbar { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: center; padding: 6px 16px; border-bottom: 1px solid var(--line); }
+#case .cbar .ctl { display: inline-flex; gap: 6px; align-items: center; }
+/* The panes: the left stage's files and the right's, each scrolling. */
+#case .panes { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+#case .panes.one { grid-template-columns: minmax(0, 1fr); }
+#case .pane { overflow: auto; padding: 6px 14px 14px; min-width: 0; }
+#case .pane + .pane { border-left: 1px solid var(--line); }
+#case .phead { position: sticky; top: -6px; background: var(--panel); padding: 4px 0 6px; z-index: 1; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.fw.pside { color: var(--on-act); }
+[data-pane="l"] .fw.pside { background: var(--hl); }
+[data-pane="r"] .fw.pside { background: var(--act); }
+#case details.sf { margin: 6px 0 10px; border-radius: 4px; }
+#case details.sf > summary { cursor: pointer; margin: 2px 0 4px; }
+#case details.sf.gone > summary { color: var(--muted); }
+.fw.pair { background: none; border: 1px solid var(--hl); color: var(--hl); line-height: 13px; }
+#case .chroma, #case .gonebody pre { background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 6px 0; overflow: auto; margin: 2px 0; white-space: pre; }
+#case .chroma .line { display: block; padding: 0 8px; }
+#case .chroma .ln { color: var(--muted); display: inline-block; min-width: 3ch; margin-right: 8px; text-align: right; user-select: none; }
+#case [data-pane="l"] .chroma .line { cursor: pointer; }
+/* A line some file on the right comes from is tinted; under the pointer, its own are drawn, and the rest fade. */
+#case .chroma .line.pl { background: color-mix(in srgb, var(--hl) 10%, transparent); }
+#case .chroma .line.d-add { background: var(--passed); }
+#case .chroma .line.d-add .ln::before { content: "+"; color: var(--passed-fg); }
+#case .chroma .line.rm { background: var(--panicked); color: var(--panicked-fg); }
+#case .chroma .line.hot { background: color-mix(in srgb, var(--hl) 32%, transparent); box-shadow: inset 3px 0 0 var(--hl); }
+#case .panes.pointing details.sf[data-rf]:not(.hot) { opacity: .45; }
+#case details.sf.hot { box-shadow: 0 0 0 2px var(--hl); }
+#case .gonebody { overflow: auto; padding: 6px 16px; }
+#case .keys { margin: 0; padding: 4px 16px 6px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; }
+@media (max-width: 900px) {
+  #case { width: 100vw; height: 100vh; border-radius: 0; }
+  #case .chead { padding-right: 130px; }
+  #case .panes { grid-template-columns: minmax(0, 1fr); overflow: auto; }
+  #case .pane { overflow: visible; }
+  #case .pane + .pane { border-left: 0; border-top: 1px solid var(--line); }
+  #case .rail { gap: 0 14px; overflow-x: auto; }
+}
 .chroma span.ctl { color: var(--muted) !important; }
 button.link code, button.name code { color: inherit; }

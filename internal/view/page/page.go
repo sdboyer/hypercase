@@ -85,8 +85,8 @@ func Write(w io.Writer, m *view.Model) error {
 <div id="controls"></div>
 <main id="app">
 <section id="matrix-pane" aria-label="Hypercases"><div id="matrix"></div><div id="legend"></div></section>
-<aside id="detail-pane" aria-label="A case's files"><div id="detail"></div></aside>
 </main>
+<dialog id="case" aria-label="A case" tabindex="-1"><div id="case-body"></div></dialog>
 <div id="pop" popover></div>
 <noscript><p>The page renders its model with a script, which this browser doesn't run. hypercase view -json writes the model as JSON.</p></noscript>
 <script type="application/json" id="` + ModelID + `">`)
