@@ -83,13 +83,10 @@ func (t *T) fault(body, advice string) {
 
 // WriteFile writes a file of the case, at a slash path under the test's
 // directory, out/<test>/. The test's Outputs declare it, and an update
-// writes it as the case's golden. A lift writes no files: its product is
-// what its Run returns.
+// writes it as the case's golden. A lift writes its files as a suite's test
+// does, a rendering of its product among them: they are its own case's,
+// and never part of its product, which is what its Run returns.
 func (t *T) WriteFile(path string, data []byte) {
-	if t.isLift {
-		t.fault(fmt.Sprintf("The lift %s called WriteFile, and a lift writes no files: its product is what its Run returns.", t.test), "Fix the lift.")
-		return
-	}
 	t.files = append(t.files, wrote{path: path, data: bytes.Clone(data)})
 }
 

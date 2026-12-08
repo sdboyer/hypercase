@@ -305,13 +305,37 @@ func TestLiftNoProduct(t *testing.T) {
 	s.done()
 }
 
+// TestLiftWriteFile: a value lift writes files with WriteFile, a rendering
+// of its product among them, as a suite's test does: they are its case's,
+// under out/<lift>/, its Outputs declare them, and a normal run compares
+// each with its golden, apart from the product the tests past it read.
+func TestLiftWriteFile(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "ladder")
+	const fine = "testdata/script/fine.txtar"
+	s.passes(s.update("ladder"))
+	s.edit(fine, "parse writes a rendering", insert("in/parse/write/render/trail", "parsed\n", "out/"))
+	s.fails(s.normal("ladder"), "out/parse/render/trail is not declared.\nDeclare it in parse's Outputs, with a description, or fix the code.")
+	s.passes(s.update("ladder-writes"))
+	s.hasSections(fine, map[string]string{
+		"out/parse/render/trail": "parsed\n",
+		"out/parse/inputs":       "render/trail\n  in/parse/write/render/trail\n",
+		"out/parse/outcome":      "passed\n",
+	})
+	s.passes(s.normal("ladder-writes"))
+	s.edit(fine, "parse writes another rendering", set("in/parse/write/render/trail", "reparsed\n"))
+	r := s.normal("ladder-writes")
+	s.fails(r, "--- FAIL: TestCorpus/script/fine/parse", "out/parse/render/trail differs (-golden +got):\n- parsed\n+ reparsed")
+	s.contains(r, "--- PASS: TestCorpus/script/fine/format", "--- PASS: TestCorpus/script/fine/evaluate")
+	s.done()
+}
+
 func TestLiftRefusals(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "ladder")
 	for _, tt := range []struct{ reg, want string }{
 		{"fs-product", "panic: hypercase: the lift copy is a hypercase.Lift, and its product, hypercase_test.Other, is shaped as a corpus type, whose input view is files. Declare it as a hypercase.FileLift, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper."},
 		{"lift-no-run", "panic: hypercase: the lift parse has no Run. Give it the function that makes its product."},
-		{"lift-bad-output", `panic: hypercase: the lift parse declares an output with the pattern "values.txt", which matches neither error.txt nor stderr.txt, the only files a lift's case writes. Remove the declaration.`},
 		{"lift-bad-name", `panic: hypercase: the lift name "Parse" breaks the naming rule`},
 		{"checks-dir", "panic: hypercase: the corpus type hypercase_test.Script declares the directory checks, a name reserved for the findings of corpus checks. Name another directory."},
 		{"type-twice", "panic: hypercase: the corpus type hypercase_test.Script is registered twice. Register it once."},
