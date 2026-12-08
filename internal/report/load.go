@@ -483,7 +483,7 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 	var perturbations []caseKey        // the archive's perturbations' variants
 	var declined []caseKey             // the variants whose declined section the archive holds
 	withSections := map[caseKey]bool{} // the cases a section is placed in
-	var cells []cellKey                // the archive's cells, in the order met
+	var cells []cellKey                // the archive's cells, in the order found
 	caseOf := func(k caseKey) *caseAt {
 		if s.cases[k] == nil {
 			s.cases[k] = &caseAt{path: p}

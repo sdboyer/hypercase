@@ -1,0 +1,97 @@
+$ edit testdata/script/subtest.txtar  # a case whose test misuses T, or fails with no message
+$ edit testdata/script/parallel.txtar  # a case whose test misuses T, or fails with no message
+$ edit testdata/script/nil-error.txtar  # a case whose test misuses T, or fails with no message
+$ edit testdata/script/error-twice.txtar  # a case whose test misuses T, or fails with no message
+$ edit testdata/script/has-none.txtar  # a case whose test misuses T, or fails with no message
+$ edit testdata/script/fail.txtar  # a case whose test misuses T, or fails with no message
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    script/error-twice: A test that misuses T: error-twice.
+        echo: Does what the case's do/ tree says.
+        The test called WriteError twice, and a case has one error.txt.
+        Fix the test: write the error the code under test returned, once. An update writes nothing for this cell.
+    script/fail: A test that fails with no message.
+        echo: Does what the case's do/ tree says.
+        echo failed, with no message.
+        Fix the code or the test. An update writes nothing for this cell.
+    script/has-none: A test that misuses T: has-none.
+        echo: Does what the case's do/ tree says.
+        The test called Has with no property.
+        Fix the test: give Has the properties it reads. An update writes nothing for this cell.
+    script/nil-error: A test that misuses T: nil-error.
+        echo: Does what the case's do/ tree says.
+        The test called WriteError with a nil error.
+        Fix the test: write the error the code under test returned, when it returned one. An update writes nothing for this cell.
+    script/parallel: A test that misuses T: parallel.
+        echo: Does what the case's do/ tree says.
+        echo panicked: hypercase: T.Parallel was called. A case doesn't run in parallel: hypercase runs each case's tests itself.
+        Fix the code. An update writes nothing for this cell.
+    stack of the panic: [stack]
+    script/subtest: A test that misuses T: subtest.
+        echo: Does what the case's do/ tree says.
+        echo panicked: hypercase: T.Run("sub") was called. A case runs no subtests: hypercase expands inputs and tests itself.
+        Fix the code. An update writes nothing for this cell.
+    stack of the panic: [stack]
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/error-twice
+            --- FAIL: TestCorpus/script/error-twice/echo
+        --- FAIL: TestCorpus/script/fail
+            --- FAIL: TestCorpus/script/fail/echo
+        --- FAIL: TestCorpus/script/has-none
+            --- FAIL: TestCorpus/script/has-none/echo
+        --- FAIL: TestCorpus/script/nil-error
+            --- FAIL: TestCorpus/script/nil-error/echo
+        --- FAIL: TestCorpus/script/parallel
+            --- FAIL: TestCorpus/script/parallel/echo
+        --- FAIL: TestCorpus/script/subtest
+            --- FAIL: TestCorpus/script/subtest/echo
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+FAIL
+[exit 1]
+$ go test  # echo
+    script/error-twice: A test that misuses T: error-twice.
+        echo: Does what the case's do/ tree says.
+        The test called WriteError twice, and a case has one error.txt.
+        Fix the test: write the error the code under test returned, once. An update writes nothing for this cell.
+    script/fail: A test that fails with no message.
+        echo: Does what the case's do/ tree says.
+        echo failed, with no message.
+        Fix the code or the test. An update writes nothing for this cell.
+    script/has-none: A test that misuses T: has-none.
+        echo: Does what the case's do/ tree says.
+        The test called Has with no property.
+        Fix the test: give Has the properties it reads. An update writes nothing for this cell.
+    script/nil-error: A test that misuses T: nil-error.
+        echo: Does what the case's do/ tree says.
+        The test called WriteError with a nil error.
+        Fix the test: write the error the code under test returned, when it returned one. An update writes nothing for this cell.
+    script/parallel: A test that misuses T: parallel.
+        echo: Does what the case's do/ tree says.
+        echo panicked: hypercase: T.Parallel was called. A case doesn't run in parallel: hypercase runs each case's tests itself.
+        Fix the code. An update writes nothing for this cell.
+    stack of the panic: [stack]
+    script/subtest: A test that misuses T: subtest.
+        echo: Does what the case's do/ tree says.
+        echo panicked: hypercase: T.Run("sub") was called. A case runs no subtests: hypercase expands inputs and tests itself.
+        Fix the code. An update writes nothing for this cell.
+    stack of the panic: [stack]
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/error-twice
+            --- FAIL: TestCorpus/script/error-twice/echo
+        --- FAIL: TestCorpus/script/fail
+            --- FAIL: TestCorpus/script/fail/echo
+        --- FAIL: TestCorpus/script/has-none
+            --- FAIL: TestCorpus/script/has-none/echo
+        --- FAIL: TestCorpus/script/nil-error
+            --- FAIL: TestCorpus/script/nil-error/echo
+        --- FAIL: TestCorpus/script/parallel
+            --- FAIL: TestCorpus/script/parallel/echo
+        --- FAIL: TestCorpus/script/subtest
+            --- FAIL: TestCorpus/script/subtest/echo
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+FAIL
+[exit 1]

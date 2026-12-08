@@ -7,12 +7,12 @@
 //	hypercase view [-root dir] [-base rev] [-rev rev] [-json]
 //
 // report compares two git revisions of a corpus root, read from the
-// repository's object store, never the working tree. A cell exists at a
+// repository's object store, never the working tree. A case exists at a
 // revision when its outcome file does. The report writes one HTML page on
 // stdout, which runs no script and loads nothing: the problems it found
 // and doesn't pick between; the corpus checks whose findings changed; the
-// cells that changed, ranked, with changed outcomes first, then cells that
-// appeared, then cells that disappeared, then files that changed under the
+// cases that changed, ranked, with changed outcomes first, then cases that
+// appeared, then cases that disappeared, then files that changed under the
 // same outcome, then inputs files that alone changed, each file with its
 // line diff, what changed in its reverse map and the input lines it comes
 // from; the matrix of each corpus at <b>; and the descriptions of what the
@@ -48,18 +48,18 @@
 // and every registry while it leaves a *.txtar file as it was, for a
 // problem of form, a failed write or a place that is no archive's, so that
 // strip run again reads the registries as this run did.
-// -column limits it to a column's sections, at every level, and
+// -column limits it to a test's sections, at every level, and
 // -perturbation to those under a perturbation's variant,
-// perturbation/<name>/; given together, they limit it to the column's
+// perturbation/<name>/; given together, they limit it to the test's
 // sections under that variant. Either leaves the registries and findings
-// files as they are. It leaves a frozen cell's sections in place, and lists
-// the cell; -frozen strips them too. It prints a line for each archive it
-// changed, each frozen cell it left and each file it left with a problem,
-// then the update to run. A frozen cell's line gives the command that
-// strips it: -column with its column, -perturbation for a cell of a
+// files as they are. It leaves a frozen case's sections in place, and lists
+// the case; -frozen strips them too. It prints a line for each archive it
+// changed, each frozen case it left and each file it left with a problem,
+// then the update to run. A frozen case's line gives the command that
+// strips it: -column with its test, -perturbation for a case of a
 // perturbation's variant, and -frozen. No flag limits strip to one archive
-// or to a hand-written variant, so that command strips the column's other
-// frozen cells too. A line that says to run strip again gives the command,
+// or to a hand-written variant, so that command strips the test's other
+// frozen cases too. A line that says to run strip again gives the command,
 // with -root unless strip ran at the module root on the module-root corpus
 // and the registry there, if there is one, records that corpus. A command
 // quotes the root's path where a shell would read it as other than itself.
@@ -71,8 +71,8 @@
 // registries that record the corpus root record different update variables;
 // when reading the corpus root's testdata/ fails, or testdata/, or anything
 // strip reaches under it, is a symbolic link; and when no archive that
-// strip strips holds a section -column or -perturbation selects, counting a
-// frozen cell's sections, which it leaves. It exits 1 too when it left an
+// strip strips has a section -column or -perturbation selects, counting a
+// frozen case's sections, which it leaves. It exits 1 too when it left an
 // archive or a file in place for a problem, a failed write or removal
 // included. It exits 2 for a usage error: a flag given twice, an unknown
 // flag, an argument, an empty -root, or an empty or ill-formed -column or

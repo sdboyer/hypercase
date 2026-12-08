@@ -1,0 +1,203 @@
+$ edit testdata/script/write-error.txtar  # a case whose lift misuses T
+$ edit testdata/script/stdout.txtar  # a case whose lift misuses T
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    script/both: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    script/both: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case.
+    script/both: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case.
+    script/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    script/stdout: A lift that misuses T: stdout.
+        parse: Parses the script, as its parse/ tree says.
+        The lift parse called Stdout, and a lift writes no stdout.txt.
+        Fix the lift: what it writes to Stderr is its stderr.txt. An update writes nothing for this cell.
+    script/stray: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    script/stray: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case.
+    script/stray: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case.
+    script/write-error: A lift that misuses T: write-error.
+        parse: Parses the script, as its parse/ tree says.
+        The lift parse called WriteError, and a lift's error is the one its Run returns.
+        Fix the lift. An update writes nothing for this cell.
+    what ran, in order:
+        calc ran on both
+        parse ran on both
+        calc ran on fine
+        parse ran on fine
+        resolve ran on fine
+        evaluate's probe ran
+        evaluate ran on fine
+        format's probe ran
+        format ran on fine
+        calc ran on loop
+        parse ran on loop
+        resolve ran on loop
+        format's probe ran
+        format ran on loop
+        calc ran on noisy
+        parse ran on noisy
+        resolve ran on noisy
+        evaluate's probe ran
+        evaluate ran on noisy
+        format's probe ran
+        format ran on noisy
+        calc ran on stdout
+        parse ran on stdout
+        resolve ran on stdout
+        evaluate's probe ran
+        evaluate ran on stdout
+        format's probe ran
+        format ran on stdout
+        calc ran on stray
+        parse ran on stray
+        calc ran on write-error
+        parse ran on write-error
+        resolve ran on write-error
+        evaluate's probe ran
+        evaluate ran on write-error
+        format's probe ran
+        format ran on write-error
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- PASS: TestCorpus/script/both
+            --- PASS: TestCorpus/script/both/calc
+            --- SKIP: TestCorpus/script/both/evaluate
+            --- SKIP: TestCorpus/script/both/format
+            --- PASS: TestCorpus/script/both/parse
+            --- SKIP: TestCorpus/script/both/resolve
+        --- PASS: TestCorpus/script/fine
+            --- PASS: TestCorpus/script/fine/calc
+            --- PASS: TestCorpus/script/fine/evaluate
+            --- PASS: TestCorpus/script/fine/format
+            --- PASS: TestCorpus/script/fine/parse
+            --- PASS: TestCorpus/script/fine/resolve
+        --- PASS: TestCorpus/script/loop
+            --- PASS: TestCorpus/script/loop/calc
+            --- SKIP: TestCorpus/script/loop/evaluate
+            --- PASS: TestCorpus/script/loop/format
+            --- PASS: TestCorpus/script/loop/parse
+            --- PASS: TestCorpus/script/loop/resolve
+        --- PASS: TestCorpus/script/noisy
+            --- PASS: TestCorpus/script/noisy/calc
+            --- PASS: TestCorpus/script/noisy/evaluate
+            --- PASS: TestCorpus/script/noisy/format
+            --- PASS: TestCorpus/script/noisy/parse
+            --- PASS: TestCorpus/script/noisy/resolve
+        --- FAIL: TestCorpus/script/stdout
+            --- PASS: TestCorpus/script/stdout/calc
+            --- PASS: TestCorpus/script/stdout/evaluate
+            --- PASS: TestCorpus/script/stdout/format
+            --- FAIL: TestCorpus/script/stdout/parse
+            --- PASS: TestCorpus/script/stdout/resolve
+        --- PASS: TestCorpus/script/stray
+            --- PASS: TestCorpus/script/stray/calc
+            --- SKIP: TestCorpus/script/stray/evaluate
+            --- SKIP: TestCorpus/script/stray/format
+            --- PASS: TestCorpus/script/stray/parse
+            --- SKIP: TestCorpus/script/stray/resolve
+        --- FAIL: TestCorpus/script/write-error
+            --- PASS: TestCorpus/script/write-error/calc
+            --- PASS: TestCorpus/script/write-error/evaluate
+            --- PASS: TestCorpus/script/write-error/format
+            --- FAIL: TestCorpus/script/write-error/parse
+            --- PASS: TestCorpus/script/write-error/resolve
+FAIL
+[exit 1]
+$ go test  # ladder
+    script/both: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/script/both.txtar, out/parse/error.txt, records the error.
+    script/both: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case, and testdata/script/both.txtar, out/parse/error.txt, records the error.
+    script/both: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case, and testdata/script/both.txtar, out/parse/error.txt, records the error.
+    script/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.
+    script/stdout: A lift that misuses T: stdout.
+        parse: Parses the script, as its parse/ tree says.
+        The lift parse called Stdout, and a lift writes no stdout.txt.
+        Fix the lift: what it writes to Stderr is its stderr.txt. An update writes nothing for this cell.
+    script/stray: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
+    script/stray: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
+    script/stray: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
+    script/write-error: A lift that misuses T: write-error.
+        parse: Parses the script, as its parse/ tree says.
+        The lift parse called WriteError, and a lift's error is the one its Run returns.
+        Fix the lift. An update writes nothing for this cell.
+    what ran, in order:
+        calc ran on both
+        parse ran on both
+        calc ran on fine
+        parse ran on fine
+        resolve ran on fine
+        evaluate's probe ran
+        evaluate ran on fine
+        format's probe ran
+        format ran on fine
+        calc ran on loop
+        parse ran on loop
+        resolve ran on loop
+        format's probe ran
+        format ran on loop
+        calc ran on noisy
+        parse ran on noisy
+        resolve ran on noisy
+        evaluate's probe ran
+        evaluate ran on noisy
+        format's probe ran
+        format ran on noisy
+        calc ran on stdout
+        parse ran on stdout
+        resolve ran on stdout
+        evaluate's probe ran
+        evaluate ran on stdout
+        format's probe ran
+        format ran on stdout
+        calc ran on stray
+        parse ran on stray
+        calc ran on write-error
+        parse ran on write-error
+        resolve ran on write-error
+        evaluate's probe ran
+        evaluate ran on write-error
+        format's probe ran
+        format ran on write-error
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- PASS: TestCorpus/script/both
+            --- PASS: TestCorpus/script/both/calc
+            --- SKIP: TestCorpus/script/both/evaluate
+            --- SKIP: TestCorpus/script/both/format
+            --- PASS: TestCorpus/script/both/parse
+            --- SKIP: TestCorpus/script/both/resolve
+        --- PASS: TestCorpus/script/fine
+            --- PASS: TestCorpus/script/fine/calc
+            --- PASS: TestCorpus/script/fine/evaluate
+            --- PASS: TestCorpus/script/fine/format
+            --- PASS: TestCorpus/script/fine/parse
+            --- PASS: TestCorpus/script/fine/resolve
+        --- PASS: TestCorpus/script/loop
+            --- PASS: TestCorpus/script/loop/calc
+            --- SKIP: TestCorpus/script/loop/evaluate
+            --- PASS: TestCorpus/script/loop/format
+            --- PASS: TestCorpus/script/loop/parse
+            --- PASS: TestCorpus/script/loop/resolve
+        --- PASS: TestCorpus/script/noisy
+            --- PASS: TestCorpus/script/noisy/calc
+            --- PASS: TestCorpus/script/noisy/evaluate
+            --- PASS: TestCorpus/script/noisy/format
+            --- PASS: TestCorpus/script/noisy/parse
+            --- PASS: TestCorpus/script/noisy/resolve
+        --- FAIL: TestCorpus/script/stdout
+            --- PASS: TestCorpus/script/stdout/calc
+            --- PASS: TestCorpus/script/stdout/evaluate
+            --- PASS: TestCorpus/script/stdout/format
+            --- FAIL: TestCorpus/script/stdout/parse
+            --- PASS: TestCorpus/script/stdout/resolve
+        --- PASS: TestCorpus/script/stray
+            --- PASS: TestCorpus/script/stray/calc
+            --- SKIP: TestCorpus/script/stray/evaluate
+            --- SKIP: TestCorpus/script/stray/format
+            --- PASS: TestCorpus/script/stray/parse
+            --- SKIP: TestCorpus/script/stray/resolve
+        --- FAIL: TestCorpus/script/write-error
+            --- PASS: TestCorpus/script/write-error/calc
+            --- PASS: TestCorpus/script/write-error/evaluate
+            --- PASS: TestCorpus/script/write-error/format
+            --- FAIL: TestCorpus/script/write-error/parse
+            --- PASS: TestCorpus/script/write-error/resolve
+FAIL
+[exit 1]

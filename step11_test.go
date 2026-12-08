@@ -133,12 +133,12 @@ func TestInputsRequired(t *testing.T) {
 	})
 }
 
-// TestInputsFaults: a range that names no lines of the view the cell ran
+// TestInputsFaults: a range that names no lines of the view the case ran
 // on, an Inputs that fails or panics, and a Positions that panics or
-// gives such a range, each fail the cell in a note that names the file,
+// gives such a range, each fail the case in a note that names the file,
 // what gave its ranges, and the range, and says to fix it. An update
-// writes nothing for the cell, and writes the others. Each holds for a
-// suite's output, a stage lift's error.txt and a file lift's product
+// writes nothing for the case, and writes the others. Each holds for a
+// suite's output, a value lift's error.txt and a file lift's product
 // file.
 func TestInputsFaults(t *testing.T) {
 	t.Parallel()
@@ -176,11 +176,11 @@ func TestInputsFaults(t *testing.T) {
 		t.Parallel()
 		s := newSandbox(t, "ladder")
 		const finder = "testdata/script/finder.txtar"
-		data := []byte("A Positions that panics on parse's error.\n-- in/parse/error --\nD1: not a number\nat panic the finder panicked\n-- properties --\nmalformed\n")
+		data := []byte("A Positions that panics on parse's error.\n-- in/calc/error --\nD1: not a number\n-- in/parse/error --\nD1: not a number\nat panic the finder panicked\n-- properties --\nmalformed\n")
 		s.write(finder, data, "a case whose parse cell's Positions panics")
 		want := "The project's Positions panicked on parse's error: the finder panicked\n    Fix Positions. An update writes nothing for this cell."
 		s.fails(s.update("ladder"), want)
-		s.hasSections(finder, map[string]string{"out/calc/outcome": "passed\n", "out/resolve/outcome": "stopped parse\n"})
+		s.hasSections(finder, map[string]string{"out/calc/outcome": "passed\nreads malformed\n", "out/resolve/outcome": "stopped parse\n"})
 		if strings.Contains(string(s.read(finder)), "-- out/parse/") {
 			t.Errorf("the update wrote parse's cell, whose Positions panicked")
 		}
@@ -238,7 +238,7 @@ func TestFrozenInputs(t *testing.T) {
 	s.same(loop, edited)
 	s.edit(loop, "delete the frozen cell's files", drop("out/echo/"))
 	s.passes(s.update("judged"))
-	s.hasSections(loop, map[string]string{"out/echo/inputs": "values.txt\n  in/do/out/values.txt:1-1\n", "out/echo/outcome": "passed\n"})
+	s.hasSections(loop, map[string]string{"out/echo/inputs": "values.txt\n  in/do/out/values.txt:1-1\n", "out/echo/outcome": "failed\nreads circular dangling\n"})
 	s.done()
 }
 

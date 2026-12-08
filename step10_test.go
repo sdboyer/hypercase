@@ -3,6 +3,7 @@ package hypercase_test
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -1875,6 +1876,35 @@ func TestChainLiftEntries(t *testing.T) {
 		s.lacks(r, "the registries that own or use the lift")
 		s.done()
 	})
+}
+
+// TestFileLiftUncalled: a file lift whose Run returns files with no call
+// of its jenny pipeline recorded, as one that calls Generate rather than
+// GenerateWith(t.Calls, in) does, fails its case, which jenny's own
+// checks then can't watch. The update writes nothing for the case.
+func TestFileLiftUncalled(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "chain")
+	s.passes(s.update("chain"))
+	const prices = "testdata/export/prices.txtar"
+	// import's case of the base: its outcome and its product.
+	importCase := func() map[string]string {
+		m := map[string]string{}
+		for _, sec := range archive.Parse(s.read(prices)).Sections {
+			if strings.HasPrefix(sec.Name, "out/import/") || strings.HasPrefix(sec.Name, "via/import/") {
+				m[sec.Name] = string(sec.Data)
+			}
+		}
+		return m
+	}
+	before := importCase()
+	want := "import's Run returned files, and recorded no call of the jenny pipeline that makes them.\nFix import's Run: call the pipeline with GenerateWith(t.Calls, in), so the case records each call it makes. An update writes nothing for this cell."
+	s.fails(s.update("chain-uncalled"), "--- FAIL: TestCorpus/export/prices/import", want)
+	if after := importCase(); !maps.Equal(after, before) {
+		t.Errorf("the update rewrote import's case:\n%v\nwas:\n%v", after, before)
+	}
+	s.fails(s.normal("chain-uncalled"), "--- FAIL: TestCorpus/export/prices/import", want)
+	s.done()
 }
 
 // TestFileLiftRefusals: a file lift has a Run, and declares its product's

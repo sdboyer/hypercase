@@ -351,6 +351,33 @@ func TestLiftFatal(t *testing.T) {
 	s.done()
 }
 
+// TestLiftTMisuse: a lift's error is the one its Run returns, and a lift
+// writes no stdout.txt, so a lift that calls WriteError or Stdout misuses
+// T, a fault of its case. The update writes nothing for the case, and
+// lifting stops at the lift for the cases past it.
+func TestLiftTMisuse(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "ladder")
+	misuses := []struct{ name, instruction, want string }{
+		{"write-error", "-- in/parse/write-error --\nA1: unexpected \"-\"\n", "The lift parse called WriteError, and a lift's error is the one its Run returns.\nFix the lift. An update writes nothing for this cell."},
+		{"stdout", "-- in/parse/stdout --\nparsed\n", "The lift parse called Stdout, and a lift writes no stdout.txt.\nFix the lift: what it writes to Stderr is its stderr.txt. An update writes nothing for this cell."},
+	}
+	var want []string
+	for _, m := range misuses {
+		s.write("testdata/script/"+m.name+".txtar", []byte("A lift that misuses T: "+m.name+".\n"+m.instruction), "a case whose lift misuses T")
+		want = append(want, "--- FAIL: TestCorpus/script/"+m.name+"/parse", m.want)
+	}
+	s.fails(s.update("ladder"), want...)
+	for _, m := range misuses {
+		s.hasSections("testdata/script/"+m.name+".txtar", nil, "out/parse/")
+		if _, ok := archive.Parse(s.read("testdata/script/" + m.name + ".txtar")).Section("out/parse/outcome"); ok {
+			t.Errorf("the update wrote parse's outcome for %s, whose lift misuses T", m.name)
+		}
+	}
+	s.fails(s.normal("ladder"), want...)
+	s.done()
+}
+
 func TestLiftRefusals(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "ladder")
