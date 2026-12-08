@@ -1,0 +1,146 @@
+{
+  "format": 12,
+  "updateVar": "SHEETS_UPDATE_GOLDEN",
+  "corpusRoot": "tutorial/step09",
+  "rootPackage": true,
+  "codes": false,
+  "positions": false,
+  "issueLinks": [],
+  "properties": [
+    {
+      "name": "circular",
+      "description": "Some cell's formula refers back to itself, directly or through other cells."
+    }
+  ],
+  "types": [
+    {
+      "dir": "csv",
+      "description": "A sheet exported as CSV: one file, in/csv/sheet.csv, with one record per row of the sheet.",
+      "goType": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step09.CSV",
+      "perturbations": []
+    },
+    {
+      "dir": "sheet",
+      "description": "A spreadsheet: one file per cell under in/sheet/, containing a number or a formula.",
+      "goType": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step09.Sheet",
+      "perturbations": [
+        {
+          "name": "looped",
+          "description": "The first cell, in cell order, replaced by a reference to itself, so the sheet has a cycle.",
+          "gives": [
+            "circular"
+          ],
+          "keeps": [],
+          "probe": true,
+          "owned": true
+        }
+      ]
+    }
+  ],
+  "lifts": [
+    {
+      "name": "import",
+      "description": "Turns each CSV field into a cell: record 1's field 2 is B1.",
+      "input": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step09.CSV",
+      "product": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step09.Sheet",
+      "owned": true,
+      "file": true,
+      "corpora": [
+        "csv"
+      ],
+      "paths": [
+        {
+          "corpus": "csv",
+          "lifts": []
+        }
+      ],
+      "outputs": [
+        {
+          "pattern": "error.txt",
+          "description": "Why the CSV can't be imported.",
+          "inputs": "all"
+        }
+      ],
+      "productFiles": [
+        {
+          "pattern": "sheet/*",
+          "description": "One file per cell, as in a sheet's in/sheet/.",
+          "inputs": "all"
+        }
+      ]
+    },
+    {
+      "name": "parse",
+      "description": "Parses every cell.",
+      "input": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step09.Sheet",
+      "product": "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
+      "owned": true,
+      "file": false,
+      "corpora": [
+        "csv",
+        "sheet"
+      ],
+      "paths": [
+        {
+          "corpus": "csv",
+          "lifts": [
+            "import"
+          ]
+        },
+        {
+          "corpus": "sheet",
+          "lifts": []
+        }
+      ],
+      "outputs": [
+        {
+          "pattern": "error.txt",
+          "description": "Why some cell can't be parsed.",
+          "inputs": "all"
+        }
+      ],
+      "productFiles": []
+    }
+  ],
+  "suites": [
+    {
+      "name": "evaluate",
+      "description": "Evaluates every cell of the sheet.",
+      "consumes": "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
+      "corpora": [
+        "csv",
+        "sheet"
+      ],
+      "paths": [
+        {
+          "corpus": "csv",
+          "lifts": [
+            "parse",
+            "import"
+          ]
+        },
+        {
+          "corpus": "sheet",
+          "lifts": [
+            "parse"
+          ]
+        }
+      ],
+      "probe": false,
+      "outputs": [
+        {
+          "pattern": "error.txt",
+          "description": "Why the sheet can't be evaluated.",
+          "inputs": "all"
+        },
+        {
+          "pattern": "values.txt",
+          "description": "Each cell's value, one per line, in cell order.",
+          "inputs": "all"
+        }
+      ],
+      "classifier": null
+    }
+  ],
+  "checks": []
+}
