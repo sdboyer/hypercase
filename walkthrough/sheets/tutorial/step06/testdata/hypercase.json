@@ -1,0 +1,83 @@
+{
+  "format": 12,
+  "updateVar": "SHEETS_UPDATE_GOLDEN",
+  "corpusRoot": "tutorial/step06",
+  "rootPackage": true,
+  "codes": false,
+  "positions": false,
+  "issueLinks": [],
+  "properties": [
+    {
+      "name": "circular",
+      "description": "Some cell's formula refers back to itself, directly or through other cells."
+    }
+  ],
+  "types": [
+    {
+      "dir": "sheet",
+      "description": "A spreadsheet: one file per cell under in/sheet/, containing a number or a formula.",
+      "goType": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step06.Sheet",
+      "perturbations": []
+    }
+  ],
+  "lifts": [
+    {
+      "name": "parse",
+      "description": "Parses every cell.",
+      "input": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step06.Sheet",
+      "product": "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
+      "owned": true,
+      "file": false,
+      "corpora": [
+        "sheet"
+      ],
+      "paths": [
+        {
+          "corpus": "sheet",
+          "lifts": []
+        }
+      ],
+      "outputs": [
+        {
+          "pattern": "error.txt",
+          "description": "Why some cell can't be parsed.",
+          "inputs": "all"
+        }
+      ],
+      "productFiles": []
+    }
+  ],
+  "suites": [
+    {
+      "name": "evaluate",
+      "description": "Evaluates every cell of the sheet.",
+      "consumes": "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
+      "corpora": [
+        "sheet"
+      ],
+      "paths": [
+        {
+          "corpus": "sheet",
+          "lifts": [
+            "parse"
+          ]
+        }
+      ],
+      "probe": false,
+      "outputs": [
+        {
+          "pattern": "error.txt",
+          "description": "Why the sheet can't be evaluated.",
+          "inputs": "all"
+        },
+        {
+          "pattern": "values.txt",
+          "description": "Each cell's value, one per line, in cell order.",
+          "inputs": "all"
+        }
+      ],
+      "classifier": null
+    }
+  ],
+  "checks": []
+}
