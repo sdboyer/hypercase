@@ -3899,7 +3899,9 @@ B1: more than one line
 error.txt
   via/import/sheet/B1:2-2
 -- out/calc/outcome --
-rejected S101
+passed
+codes S101
+reads circular dangling malformed
 -- out/evaluate/outcome --
 stopped parse
 -- out/format/outcome --
@@ -3910,7 +3912,8 @@ via/import/sheet/A1
 via/import/sheet/B1
   in/csv/wrapped.csv:1-2
 -- out/import/outcome --
-accepted
+passed
+reads out-of-range stray-quote unterminated
 -- out/parse/error.txt --
 B1: more than one line
   sheet/B1:2: 2
@@ -3918,7 +3921,9 @@ B1: more than one line
 error.txt
   via/import/sheet/B1:2-2
 -- out/parse/outcome --
-rejected S101
+passed
+codes S101
+reads malformed
 -- out/resolve/outcome --
 stopped parse
 ```
@@ -3970,59 +3975,59 @@ findings changed
     - C103
     + C104
 outcome changed
-  csv/past-xfd import: rejected C103 -> rejected C104
-  sheet/divide calc: accepted -> accepted warned
-  sheet/divide/perturbation/renamed calc: accepted -> accepted warned
+  csv/past-xfd import: passed; codes C103; reads out-of-range stray-quote unterminated -> passed; codes C104; reads out-of-range stray-quote unterminated
+  sheet/divide calc: passed; reads circular dangling malformed -> passed warned; reads circular dangling malformed
+  sheet/divide/perturbation/renamed calc: passed; reads circular dangling malformed -> passed warned; reads circular dangling malformed
 appeared
-  sheet/empty calc: rejected S101
+  sheet/empty calc: passed; codes S101; reads circular dangling malformed
     error.txt added
   sheet/empty evaluate: stopped parse
   sheet/empty format: stopped parse
-  sheet/empty parse: rejected S101
+  sheet/empty parse: passed; codes S101; reads malformed
     error.txt added
   sheet/empty resolve: stopped parse
 disappeared
-  sheet/blank calc: rejected S101
+  sheet/blank calc: passed; codes S101; reads circular dangling malformed
     error.txt removed
   sheet/blank evaluate: stopped parse
   sheet/blank format: stopped parse
-  sheet/blank parse: rejected S101
+  sheet/blank parse: passed; codes S101; reads malformed
     error.txt removed
   sheet/blank resolve: stopped parse
 bytes changed
-  csv/wrapped calc: rejected S101
+  csv/wrapped calc: passed; codes S101; reads circular dangling malformed
     error.txt changed
       - via/import/sheet/B1:2-2
       + via/import/sheet/A1:2-2
-  csv/wrapped import: accepted
+  csv/wrapped import: passed; reads out-of-range stray-quote unterminated
     via/import/sheet/A1 changed
       - in/csv/wrapped.csv:1-1
       + in/csv/wrapped.csv:1-2
     via/import/sheet/B1 ranges changed
       - in/csv/wrapped.csv:1-2
       + in/csv/wrapped.csv:2-3
-  csv/wrapped parse: rejected S101
+  csv/wrapped parse: passed; codes S101; reads malformed
     error.txt changed
       - via/import/sheet/B1:2-2
       + via/import/sheet/A1:2-2
-  sheet/notes calc: rejected S101
+  sheet/notes calc: passed; codes S101; reads circular dangling malformed
     error.txt changed
-  sheet/notes parse: rejected S101
+  sheet/notes parse: passed; codes S101; reads malformed
     error.txt changed
-  sheet/notes-directory calc: rejected S101
+  sheet/notes-directory calc: passed; codes S101; reads circular dangling malformed
     error.txt changed
-  sheet/notes-directory parse: rejected S101
+  sheet/notes-directory parse: passed; codes S101; reads malformed
     error.txt changed
 ranges changed
-  sheet/twice/variant/cycle calc: rejected S201
+  sheet/twice/variant/cycle calc: passed; codes S201; reads circular dangling malformed
     error.txt ranges changed
       - in/sheet/A1:1-1
       + variant/cycle/in/sheet/A1:1-1
-  sheet/twice/variant/cycle format: accepted
+  sheet/twice/variant/cycle format: passed
     formulas.txt ranges changed
       - in/sheet/A1
       + variant/cycle/in/sheet/A1
-  sheet/twice/variant/cycle resolve: rejected S201
+  sheet/twice/variant/cycle resolve: passed; codes S201; reads circular dangling
     error.txt ranges changed
       - in/sheet/A1:1-1
       + variant/cycle/in/sheet/A1:1-1

@@ -37,9 +37,9 @@ import (
 // update, another package can be writing while this test copies it. Each
 // file is copied as it was before such a write or after it, and the update
 // before each commit rewrites what the toy's code writes, so each revision
-// holds what the code writes for it either way. The test makes a cell of the
+// holds what the code writes for it either way. The test makes a case of the
 // copy stale, as such a copy can find it, to show that main's update
-// rewrites it. After a strip, the copy can hold none of that cell's
+// rewrites it. After a strip, the copy can hold none of that case's
 // sections, and the test then adds the one it makes stale.
 func TestReport(t *testing.T) {
 	update := updating(t)
@@ -72,13 +72,13 @@ type edit struct {
 }
 
 // change is the branch's change: six edits. Each of the first three moves
-// cells of one rank or two, as at step 9. The last three move what step 11
+// cases of one rank or two, as at step 9. The last three move what step 11
 // adds to the report: input lines, ranges alone, and findings.
 var change = []edit{
-	// calc gains a classifier, which refines the outcome of each cell where
+	// calc gains a classifier, which refines the outcome of each case where
 	// calc warns: outcome changed.
 	{path: "step11/cli/corpus_test.go", old: calcRun, new: calcRun + warned},
-	// blank is renamed empty: the cells of blank disappear, and the cells of
+	// blank is renamed empty: the cases of blank disappear, and the cases of
 	// empty appear.
 	{path: "step11/testdata/sheet/blank.txtar", to: "step11/testdata/sheet/empty.txtar"},
 	// A file that is not a cell is worded otherwise, under the same
@@ -92,17 +92,17 @@ var change = []edit{
 		old: "A price and a formula the export wrapped onto a second line, in a quoted field.\n-- in/csv/wrapped.csv --\n4,\"=A1*\n2\"\n",
 		new: "Two formulas the export wrapped onto a second line each, in quoted fields.\n-- in/csv/wrapped.csv --\n\"=1+\n3\",\"=A1*\n2\"\n"},
 	// twice's variant cycle writes out A1 too, as the base has it: its
-	// cells' files don't change, and each range that named the base's A1
+	// cases' files don't change, and each range that named the base's A1
 	// names the variant's, so they change their ranges alone.
 	{path: "step11/testdata/sheet/twice.txtar", old: "-- variant/cycle/in/sheet/B1 --\n", new: "-- variant/cycle/in/sheet/A1 --\n=B1*2\n-- variant/cycle/in/sheet/B1 --\n"},
 	// The importer's code for a field past the last column or row is
-	// renumbered: past-xfd's import is rejected under the new code, and
+	// renumbered: past-xfd's import errs under the new code, and
 	// the findings of codes trade the old code for the new.
 	{path: "sheet/error.go", old: `codeTooLarge     = "C103"`, new: `codeTooLarge     = "C104"`},
 }
 
-// stale makes a cell of the copy differ from what the code writes for it, as
-// a copy taken in the module's update can find a cell the update has yet to
+// stale makes a case of the copy differ from what the code writes for it, as
+// a copy taken in the module's update can find a case the update has yet to
 // rewrite: it puts a line before whatever prices' calc stdout.txt holds. In
 // the update after a strip, the copy can be taken before step11/cli, the
 // package that writes the section, has written it back, so where the copy
@@ -129,8 +129,17 @@ func stale(t *testing.T, repo string) {
 	}
 }
 
-const calcRun = `	Run: func(t testing.TB, archive string, in sheetcorpus.Sheet, stdout, stderr io.Writer) ([]hypercase.File, error) {
-		return nil, sheet.Calc(in, stdout, stderr)
+const calcRun = `	Run: func(t *hypercase.T, in sheetcorpus.Sheet) {
+		err := sheet.Calc(in, t.Stdout(), t.Stderr())
+		if err != nil {
+			t.WriteError(err)
+		}
+		switch bad := t.Has(sheetcorpus.Malformed, sheetcorpus.Circular, sheetcorpus.Dangling); {
+		case err != nil && !bad:
+			t.Errorf("calc failed: %v", err)
+		case err == nil && bad:
+			t.Error("calc ran a sheet it can't compute")
+		}
 	},
 `
 

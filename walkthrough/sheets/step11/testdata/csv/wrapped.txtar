@@ -16,7 +16,9 @@ B1: more than one line
 error.txt
   via/import/sheet/B1:2-2
 -- out/calc/outcome --
-rejected S101
+passed
+codes S101
+reads circular dangling malformed
 -- out/evaluate/outcome --
 stopped parse
 -- out/format/outcome --
@@ -27,7 +29,8 @@ via/import/sheet/A1
 via/import/sheet/B1
   in/csv/wrapped.csv:1-2
 -- out/import/outcome --
-accepted
+passed
+reads out-of-range stray-quote unterminated
 -- out/parse/error.txt --
 B1: more than one line
   sheet/B1:2: 2
@@ -35,6 +38,8 @@ B1: more than one line
 error.txt
   via/import/sheet/B1:2-2
 -- out/parse/outcome --
-rejected S101
+passed
+codes S101
+reads malformed
 -- out/resolve/outcome --
 stopped parse

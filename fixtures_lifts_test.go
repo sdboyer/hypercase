@@ -22,6 +22,7 @@ import (
 //
 //	<lift>/error          returned as the error, less its final newline
 //	<lift>/errorf         failed the case with, less its final newline
+//	<lift>/fatal          given to t.Fatal, less its final newline
 //	<lift>/panic          panicked with, less its final newline
 //	<lift>/stderr         written to stderr
 //	<lift>/archive        the archive's name, written to stderr
@@ -80,8 +81,8 @@ var writtenFrom = decl.InputsFunc(func(in fs.FS, p string) ([]decl.Range, error)
 
 // steerLift runs a lift's instructions, under <lift>/ in its input view:
 // stderr and archive write to stderr, write/<path> is written as <path>,
-// panic panics, errorf fails the case with its text, and error is the
-// error the lift returns.
+// fatal is given to t.Fatal, panic panics, errorf fails the case with its
+// text, and error is the error the lift returns.
 func steerLift(t *hypercase.T, name string, in fs.FS) error {
 	logRun("%s ran on %s", name, t.Archive())
 	if data, err := fs.ReadFile(in, name+"/errorf"); err == nil {
@@ -93,6 +94,9 @@ func steerLift(t *hypercase.T, name string, in fs.FS) error {
 	writeSteered(t, name, in)
 	if _, err := fs.ReadFile(in, name+"/archive"); err == nil {
 		fmt.Fprintf(t.Stderr(), "archive: %s\n", t.Archive())
+	}
+	if data, err := fs.ReadFile(in, name+"/fatal"); err == nil {
+		t.Fatal(strings.TrimSuffix(string(data), "\n"))
 	}
 	if data, err := fs.ReadFile(in, name+"/panic"); err == nil {
 		panic(strings.TrimSuffix(string(data), "\n"))

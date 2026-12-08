@@ -33,10 +33,11 @@ func init() {
 	)
 }
 
-// TestImportFault: a CSV archive with two CSVs fails import's cell as a
-// fault, not a rejection, and an update writes nothing for it. The test
-// runs an update over a throwaway root, holding that one archive, in a
-// child of this test binary.
+// TestImportFault: a CSV archive with two CSVs is a fault of import's case,
+// not a failure of its test: import ends its run through t.Fatalf on an
+// error that isn't the importer's own, and an update writes nothing for the
+// case. The test runs an update over a throwaway root, whose one archive is
+// that one, in a child of this test binary.
 func TestImportFault(t *testing.T) {
 	if os.Getenv(throwaway) != "" {
 		hypercase.Test(t)
@@ -76,7 +77,7 @@ func TestImportFault(t *testing.T) {
 	case !errors.As(err, &exit):
 		t.Fatalf("running the update: %v\n%s", err, out)
 	}
-	// The child fails import's cell, and the tests above it, and nothing
+	// The child fails import's case, and the tests above it, and nothing
 	// else: any other failure adds lines. Durations and file:line prefixes
 	// are dropped, so the output reads the same wherever the code moves, and
 	// so is the coverage line a coverage-built binary prints, as the child
@@ -129,15 +130,15 @@ var (
 	coverage  = regexp.MustCompile(`(?m)^coverage: .*\n`)
 )
 
-// importFault is the child's output, whose one failure is import's cell.
+// importFault is the child's output, whose one failure is import's case.
 const importFault = `--- FAIL: TestImportFault
     --- FAIL: TestImportFault/csv
         --- FAIL: TestImportFault/csv/two
             --- FAIL: TestImportFault/csv/two/import
                 csv/two: Two CSVs.
                     import: Turns each CSV field into a cell: row 1, field 2 is B1.
-                    import's jenny failed on the case, with an error that is no rejection:
-                      import: the input holds ["csv/a.csv" "csv/b.csv"], and a CSV export is one file, csv/<name>.csv, with a name holding a character that is neither white space nor a format character
-                    If import rejects the case, return the error as decl.Reject(err). If not, fix import's jenny. An update writes nothing for this cell.
+                    import ended its run through FailNow, as t.Fatal does, so it returned no product and no error. It failed:
+                      can't read the export: import: the input holds ["csv/a.csv" "csv/b.csv"], and a CSV export is one file, csv/<name>.csv, with a name holding a character that is neither white space nor a format character
+                    Fix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this cell.
 FAIL
 `

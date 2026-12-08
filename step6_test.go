@@ -330,6 +330,27 @@ func TestLiftWriteFile(t *testing.T) {
 	s.done()
 }
 
+// TestLiftFatal: a lift whose Run ends through t.Fatal returns no product
+// and no error, a fault of its case, whose message quotes what the lift
+// said. An update writes nothing for the case, and lifting stops at the
+// lift for the cases past it.
+func TestLiftFatal(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "ladder")
+	const fine = "testdata/script/fine.txtar"
+	s.passes(s.update("ladder"))
+	s.edit(fine, "parse ends its run through t.Fatal", insert("in/parse/fatal", "can't read the script\n", "out/"))
+	const fault = "parse ended its run through FailNow, as t.Fatal does, so it returned no product and no error. It failed:\n  can't read the script\nFix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this cell."
+	s.fails(s.update("ladder"), "--- FAIL: TestCorpus/script/fine/parse", fault)
+	s.hasSections(fine, map[string]string{
+		"out/parse/outcome":   "passed\nreads malformed\n",
+		"out/format/outcome":  "stopped parse\n",
+		"out/resolve/outcome": "stopped parse\n",
+	})
+	s.fails(s.normal("ladder"), "--- FAIL: TestCorpus/script/fine/parse", fault)
+	s.done()
+}
+
 func TestLiftRefusals(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "ladder")
