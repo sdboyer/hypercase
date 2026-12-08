@@ -60,7 +60,13 @@ var (
 //	<tree>/panic           panicked with, less its final newline
 //	<tree>/fatal           given to t.Fatal
 //	<tree>/errorf          given to t.Errorf, less its final newline
+//	<tree>/fail            calls t.Fail, which gives no text
 //	<tree>/skip            given to t.Skip
+//	<tree>/subtest         given to t.Run as the subtest's name
+//	<tree>/parallel        calls t.Parallel
+//	<tree>/nil-error       calls t.WriteError with a nil error
+//	<tree>/error-twice     written as the error twice, less its final newline
+//	<tree>/has-none        calls t.Has with no property
 //	<tree>/tempdir         written as dir.txt: the path of a t.TempDir
 //	<tree>/archive         written as archive.txt: the archive's name
 //	<tree>/edit            names a section of the archive, or "comment", then
@@ -278,8 +284,21 @@ func runSteered(t *hypercase.T, tree string, in fs.FS) {
 			t.Fatal(text)
 		case "errorf":
 			t.Errorf("%s", text)
+		case "fail":
+			t.Fail()
 		case "skip":
 			t.Skip(text)
+		case "subtest":
+			t.Run(text, func(*hypercase.T) {})
+		case "parallel":
+			t.Parallel()
+		case "nil-error":
+			t.WriteError(nil)
+		case "error-twice":
+			t.WriteError(errors.New(text))
+			t.WriteError(errors.New(text))
+		case "has-none":
+			t.Has()
 		case "tempdir":
 			t.WriteFile("dir.txt", []byte(t.TempDir()+"\n"))
 		case "archive":

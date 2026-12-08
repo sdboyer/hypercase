@@ -59,6 +59,22 @@ func TestOutcomes(t *testing.T) {
 	s.done()
 }
 
+// TestClassifierReadsVerdict: a classifier reads whether the case's test
+// failed, as it reads the error and the files: here, on a frozen case,
+// whose test fails, and on one whose test passes.
+func TestClassifierReadsVerdict(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "outcomes")
+	const failed, passed = "testdata/script/verdict-failed.txtar", "testdata/script/verdict-passed.txtar"
+	s.write(failed, []byte("echo's test fails, where a known gap marks the case.\n-- in/cl/failed --\nyes\n-- in/do/errorf --\nthe values are wrong\n-- gaps --\necho The values are wrong. Waits on sheets#9.\n"), "a frozen case, whose classifier reads the verdict")
+	s.write(passed, []byte("echo's test passes.\n-- in/cl/failed --\nyes\n"), "a case whose classifier reads the verdict")
+	s.passes(s.update("outcomes"))
+	s.hasSections(failed, map[string]string{"out/echo/outcome": "failed saw-failure\nreads circular\n"})
+	s.hasSections(passed, map[string]string{"out/echo/outcome": "passed saw-pass\nreads circular\n"})
+	s.passes(s.normal("outcomes"))
+	s.done()
+}
+
 // TestOutcomeFailures: a cell whose code, classifier or probe gives what
 // an outcome can't hold fails, naming it, and so does a classifier or a
 // Codes that fails or panics, whether or not a gaps line marks the cell.

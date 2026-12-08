@@ -426,6 +426,13 @@ var chainRegistrations = map[string]func(){
 		l.Outputs = append(slices.Clone(l.Outputs), renderOutput)
 		chain(project, exportType, own(l, parse, resolve, evaluate, list, louder))
 	},
+	// chain-uncalled's import returns its pipeline's files and records no
+	// call of it.
+	"chain-uncalled": func() {
+		l := importLift
+		l.Run = func(t *hypercase.T, in Export) (jenny.Files, error) { return importJenny.Generate(in) }
+		chain(project, exportType, own(l, parse, resolve, evaluate, list, louder))
+	},
 	"chain-unjudged": func() {
 		l := importLift
 		l.Run = func(t *hypercase.T, in Export) (jenny.Files, error) { return importJenny.GenerateWith(t.Calls, in) }

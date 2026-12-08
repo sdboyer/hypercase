@@ -390,6 +390,43 @@ func TestRunCantSkip(t *testing.T) {
 	s.done()
 }
 
+// TestTMisuse: a test that runs a subtest or asks to run in parallel
+// panics, through T, which runs neither; one that writes a nil error, or
+// two, or asks Has of no property, misuses T, a fault of its case; and one
+// that fails through Fail fails with no message, which says so. Each fails
+// its case, and the update writes nothing for it.
+func TestTMisuse(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "basic")
+	misuses := []struct{ name, instruction, want string }{
+		{"subtest", "-- in/do/subtest --\nsub\n", "echo panicked: hypercase: T.Run(\"sub\") was called. A case runs no subtests: hypercase expands inputs and tests itself.\nFix the code. An update writes nothing for this cell."},
+		{"parallel", "-- in/do/parallel --\nyes\n", "echo panicked: hypercase: T.Parallel was called. A case doesn't run in parallel: hypercase runs each case's tests itself.\nFix the code. An update writes nothing for this cell."},
+		{"nil-error", "-- in/do/nil-error --\nyes\n", "The test called WriteError with a nil error.\nFix the test: write the error the code under test returned, when it returned one. An update writes nothing for this cell."},
+		{"error-twice", "-- in/do/error-twice --\nA1: unexpected \"-\"\n", "The test called WriteError twice, and a case has one error.txt.\nFix the test: write the error the code under test returned, once. An update writes nothing for this cell."},
+		{"has-none", "-- in/do/has-none --\nyes\n", "The test called Has with no property.\nFix the test: give Has the properties it reads. An update writes nothing for this cell."},
+		{"fail", "-- in/do/fail --\nyes\n", "echo failed, with no message.\nFix the code or the test. An update writes nothing for this cell."},
+	}
+	var want []string
+	for _, m := range misuses {
+		s.write("testdata/script/"+m.name+".txtar", []byte(misuseAbout(m.name)+m.instruction), "a case whose test misuses T, or fails with no message")
+		want = append(want, "--- FAIL: TestCorpus/script/"+m.name+"/echo", m.want)
+	}
+	s.fails(s.update("echo"), want...)
+	for _, m := range misuses {
+		s.same("testdata/script/"+m.name+".txtar", []byte(misuseAbout(m.name)+m.instruction))
+	}
+	s.fails(s.normal("echo"), want...)
+	s.done()
+}
+
+// misuseAbout is the description of TestTMisuse's case of an instruction.
+func misuseAbout(name string) string {
+	if name == "fail" {
+		return "A test that fails with no message.\n"
+	}
+	return "A test that misuses T: " + name + ".\n"
+}
+
 func TestLeftoverTempFile(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "temp-left")
