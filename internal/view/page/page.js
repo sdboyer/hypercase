@@ -1421,7 +1421,7 @@
         if (fd) { markDiff(marks, fd.diff); chips += ' ' + fw(fd.how === 'changed' ? 'differs' : fd.how, HOW[fd.how] || 'chg', `${fd.how} from the left stage`); }
       }
       let attrs = '';
-      if (sideName === 'l') {
+      if (sideName === 'l' && pairs) {
         const m = pairs.lMarks[i];
         for (const n of m.lines) markLine(marks, n, 'pl');
         if (m.whole || m.at) chips += ' ' + fw(m.at ? 'same input' : 'whole file', 'pair', m.at ? 'a file on the right comes from lines of the lift’s input that this file comes from too' : 'a file on the right comes from the whole file');
@@ -1486,7 +1486,7 @@
   // which the arrow keys press too.
   function compassHTML(cell) {
     const n = (cell && cell.neighbours) || ['', '', '', ''];
-    const label = a => { const s = byAddress.get(a); if (!s) return a; const r = rows.get(s[1]); const f = inputs.get(s[0]); const v = f && f.input.variants.find(x => x.case === s[1]); return `${f ? inputLabel(f.input) : s[0]} · ${v ? variantLabel(v) : s[1]} × ${s[2]}` + (r ? '' : ''); };
+    const label = a => { const s = byAddress.get(a); if (!s) return a; const f = inputs.get(s[0]); const v = f && f.input.variants.find(x => x.case === s[1]); return `${f ? inputLabel(f.input) : s[0]} · ${v ? variantLabel(v) : s[1]} × ${s[2]}`; };
     const b = (i, glyph, where) => n[i] ? `<button class="go g${i}" data-go="${esc(n[i])}" title="${esc(where + ': ' + label(n[i]))}">${glyph}</button>` : `<span class="go g${i} none" title="no case ${where}">${glyph}</span>`;
     return `<nav class="compass" aria-label="nearest cases">${b(0, '↑', 'above')}${b(2, '←', 'before')}${b(3, '→', 'after')}${b(1, '↓', 'below')}</nav>`;
   }
@@ -1514,7 +1514,7 @@
       (one ? '' : `<span class="hint">${pairs.toL.some(x => x.length) ? `${fw('◂', 'pair')} marks a file on the right by the files on the left it comes from; point at one to see its lines` : `no file on the right comes from the left stage’s`}</span>`) + '</div>';
     const panes = one ? `<div class="panes one"><section class="pane" data-pane="l">${paneHTML(row, L, 'l', { mode: S.dm })}</section></div>`
       : `<div class="panes"><section class="pane" data-pane="l">${paneHTML(row, L, 'l', { mode: S.dm, pairs, lr })}</section><section class="pane" data-pane="r">${paneHTML(row, R, 'r', { mode: S.dm, pairs, lr })}</section></div>`;
-    const keys = `<p class="keys">${fw('keys')} ←↑↓→ the nearest cases · a focused handle moves with ← → · Esc closes</p>`;
+    const keys = `<p class="keys">${fw('keys')} ←↑↓→ the nearest cases, outside the panes · a focused handle moves with ← → · Esc closes</p>`;
     return head + railHTML(row, path, h) + bar + panes + keys;
   }
   // The modal shows S.sel's case; renderCase rebuilds it only when what it
@@ -1881,7 +1881,8 @@
       moveHandle(hd.dataset.handle, e.key === 'Home' ? 0 : e.key === 'End' ? path.length - 1 : at + (e.key === 'ArrowLeft' ? -1 : 1));
       return;
     }
-    if (e.target.closest && e.target.closest('select, input, textarea')) return;
+    // In a pane, the arrow keys scroll it.
+    if (e.target.closest && e.target.closest('select, input, textarea, #case .pane')) return;
     const dir = { ArrowUp: 0, ArrowDown: 1, ArrowLeft: 2, ArrowRight: 3 }[e.key];
     if (dir === undefined || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     const cell = S.sel[2] ? cellOf(S.sel[1], S.sel[2]) : null;
