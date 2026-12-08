@@ -64,7 +64,7 @@ func TestEvaluate(t *testing.T) {
 }
 ```
 
-`go test -v ./tutorial/step01` runs each row as a subtest of its name.
+`go test -v ./tutorial/step01` lists each row, a subtest of its name.
 
 ## 2. Goldens
 
@@ -579,7 +579,7 @@ func files(fsys fs.FS, err error) (jenny.Files, error) {
 
 `twice.txtar` gains the variant `cycle` by hand: its `about`, which
 describes it, and its `properties` and `in/` sections. The update writes
-each input's `looped` variant under `perturbation/looped/`, and each
+each archive's `looped` variant under `perturbation/looped/`, and each
 variant's cases under its prefix, such as `variant/cycle/out/`. In
 `twice.txtar`:
 
