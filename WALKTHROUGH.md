@@ -389,8 +389,13 @@ Its `.gitignore` names the corpus root's lock, which an update takes
   `t.Stderr()`. `t.Archive()` names the archive.
 - The framework expands inputs and tests itself. `T`'s `Skip`, `Skipf` and
   `SkipNow` fail the case, since a probe decides which cases are for a suite
-  (step 5), and `T.Run` and `T.Parallel` panic. Code that goes around `T` to
-  the `testing.TB` it embeds gets undefined behavior.
+  (step 5), and `T.Run` and `T.Parallel` panic and fail it. Code that goes
+  around `T` to the `testing.TB` it embeds gets undefined behavior.
+- `t.FailNow`, and so `t.Fatal`, ends the run as `testing.T`'s does: no
+  `recover` in the code under test stops it. As with `testing.T`, the run
+  may call `T` from goroutines it starts, and `FailNow` only from its own.
+  Those goroutines finish before the run returns: a call to `T` that comes
+  after panics.
 - What the run writes to `t.Stdout()` and `t.Stderr()` is compared as the
   `stdout.txt` and `stderr.txt` goldens. Each of those files exists when the
   run wrote to its stream. The process's `os.Stdout` is never replaced.
@@ -1214,7 +1219,9 @@ stays empty, until step 8:
 - A suite has a name, a description, a corpus, a probe, its declared
   outputs and a run. Step 3 says what the run receives.
 - A suite's test reads the properties it needs with `t.Has`, and its
-  package registers each one it reads.
+  package registers each one it reads. Registration can't see what a test
+  reads, so each call of `Has` is checked as it runs, and one that no
+  input's run reaches is never checked.
 - Test names are unique per corpus root, not per package or per corpus
   type.
 
@@ -1741,7 +1748,8 @@ stopped parse
   `stderr.txt` when it writes to `t.Stderr()`, and each file it writes with
   `t.WriteFile`, such as a rendering of its product. Each is declared in its
   `Outputs`, as a suite's outputs are. They are its case's own, never part
-  of its product. A lift writes no `stdout.txt`.
+  of its product. A lift writes no `stdout.txt`, and registration refuses
+  a lift that declares one.
 - A test that produces nothing new, such as "every reference names a cell
   that exists", is a suite over the value it tests. A lift always has a
   product: one that returns neither a product nor an error fails its case.
@@ -2853,8 +2861,9 @@ lists `codes`.
 - A test that misuses `T` gives its case no outcome, and so does a lift
   that ends its run through `FailNow`, as `t.Fatal` does, or returns neither
   a product nor an error: the test gave no verdict. The case fails, and an
-  update writes nothing for it. Such a lift has no product, so lifting
-  stops there, and the cases past it are `stopped`.
+  update writes nothing for it. What the test failed with, if it failed, is
+  reported beside the reason. Such a lift has no product, so lifting stops
+  there, and the cases past it are `stopped`.
 - A case with no outcome fails whether or not a `gaps` line marks it: the
   line freezes the test's verdict, and such a case has none. That applies
   to the cases above, and to a case whose classifier or `Codes` fails, or
@@ -3685,8 +3694,8 @@ lift.
   are never part of its product.
 - `Run` makes the files through the jenny pipeline that makes them, which
   it calls with `GenerateWith(t.Calls, in)`: `t.Calls` records each call
-  the pipeline makes. A `Run` that returns files with no call recorded
-  fails its case. A check of jenny's own that fails, such as two files
+  the pipeline makes. A `Run` that returns a product with no call
+  recorded, an empty one included, fails its case. A check of jenny's own that fails, such as two files
   whose paths are equal ignoring case, reaches `t.Calls` as a call of kind
   `jenny.Check`, and fails the case whether or not a `gaps` line marks it.
 - The error `Run` returns means only that the input has no product, as a

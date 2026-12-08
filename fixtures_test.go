@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/sdboyer/hypercase"
@@ -231,6 +232,11 @@ var steeredErr error
 // fails the case with its text, and fail-on fails it where a file that
 // out/ writes contains its text, as a perturbation's variant may where the
 // base doesn't; fail-on/<test> does so only in that test's case.
+// concurrent fails with its text, reads circular and writes to stderr
+// from goroutines of the run's own, 1024 times in all; has asks Has of a
+// property named by its text, which no package registers; and late fails
+// with its text from a goroutine the run doesn't wait for, once the run
+// has returned, and prints what that panics with.
 func runSteered(t *hypercase.T, tree string, in fs.FS) {
 	steeredErr = nil
 	var failOn string
@@ -299,6 +305,34 @@ func runSteered(t *hypercase.T, tree string, in fs.FS) {
 			t.WriteError(errors.New(text))
 		case "has-none":
 			t.Has()
+		case "has":
+			t.Has(decl.Property{Name: text, Description: "A property no package registers."})
+		case "concurrent":
+			var wg sync.WaitGroup
+			for range 16 {
+				wg.Go(func() {
+					for range 64 {
+						t.Errorf("%s", text)
+						t.Has(circular)
+						fmt.Fprintln(t.Stderr(), ".")
+					}
+				})
+			}
+			wg.Wait()
+		case "late":
+			// The Go test's cleanup comes after the run returned: it
+			// lets the goroutine go, and prints what its call panicked
+			// with.
+			start, panicked := make(chan struct{}), make(chan string)
+			go func() {
+				defer func() { panicked <- fmt.Sprint(recover()) }()
+				<-start
+				t.Errorf("%s", text)
+			}()
+			t.Cleanup(func() {
+				close(start)
+				fmt.Fprintln(os.Stderr, <-panicked)
+			})
 		case "tempdir":
 			t.WriteFile("dir.txt", []byte(t.TempDir()+"\n"))
 		case "archive":

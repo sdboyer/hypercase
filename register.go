@@ -283,6 +283,11 @@ func (r *registrations) addLift(l *lift) {
 	}
 	checkPatterns("lift", l.name, l.outputs)
 	checkInputs("lift", l.name, l.outputs)
+	for _, o := range l.outputs {
+		if o.Pattern == stdoutFile {
+			refuse(fmt.Sprintf("the lift %s declares the output stdout.txt, which a lift never writes: what it writes to t.Stderr is its stderr.txt. Remove the declaration.", l.name))
+		}
+	}
 	for _, o := range r.lifts {
 		if o.name != l.name || o.in != l.in || o.out != l.out {
 			continue

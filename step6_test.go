@@ -333,7 +333,8 @@ func TestLiftWriteFile(t *testing.T) {
 // TestLiftFatal: a lift whose Run ends through t.Fatal returns no product
 // and no error, a fault of its case, whose message quotes what the lift
 // said. An update writes nothing for the case, and lifting stops at the
-// lift for the cases past it.
+// lift for the cases past it. t.Fatal ends the run as testing.T's does, so
+// a recover in the code under test doesn't stop it.
 func TestLiftFatal(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "ladder")
@@ -346,6 +347,11 @@ func TestLiftFatal(t *testing.T) {
 		"out/parse/outcome":   "passed\nreads malformed\n",
 		"out/format/outcome":  "stopped parse\n",
 		"out/resolve/outcome": "stopped parse\n",
+	})
+	s.fails(s.normal("ladder"), "--- FAIL: TestCorpus/script/fine/parse", fault)
+	s.edit(fine, "parse calls t.Fatal under a recover", func(a *archive.Archive) {
+		drop("in/parse/fatal")(a)
+		insert("in/parse/recover-fatal", "can't read the script\n", "out/")(a)
 	})
 	s.fails(s.normal("ladder"), "--- FAIL: TestCorpus/script/fine/parse", fault)
 	s.done()
@@ -384,6 +390,7 @@ func TestLiftRefusals(t *testing.T) {
 	for _, tt := range []struct{ reg, want string }{
 		{"fs-product", "panic: hypercase: the lift copy is a hypercase.Lift, and its product, hypercase_test.Other, is shaped as a corpus type, whose input view is files. Declare it as a hypercase.FileLift, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper."},
 		{"lift-no-run", "panic: hypercase: the lift parse has no Run. Give it the function that makes its product."},
+		{"lift-stdout", "panic: hypercase: the lift parse declares the output stdout.txt, which a lift never writes: what it writes to t.Stderr is its stderr.txt. Remove the declaration."},
 		{"lift-bad-name", `panic: hypercase: the lift name "Parse" breaks the naming rule`},
 		{"checks-dir", "panic: hypercase: the corpus type hypercase_test.Script declares the directory checks, a name reserved for the findings of corpus checks. Name another directory."},
 		{"type-twice", "panic: hypercase: the corpus type hypercase_test.Script is registered twice. Register it once."},

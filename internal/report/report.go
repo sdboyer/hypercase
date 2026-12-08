@@ -314,7 +314,7 @@ func changes(a, b *snapshot, props map[string]string, links *linker) []Change {
 		case cb == nil:
 			ch.Rank, ch.Before = Disappeared, ca.line
 			at = a
-		case ca.line != cb.line:
+		case !bytes.Equal(ca.outcome.Format(), cb.outcome.Format()):
 			ch.Rank, ch.Before, ch.After = OutcomeChanged, ca.line, cb.line
 		default:
 			ch.Rank, ch.Before, ch.After = BytesChanged, ca.line, cb.line

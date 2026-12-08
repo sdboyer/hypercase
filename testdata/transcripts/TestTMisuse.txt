@@ -1,15 +1,24 @@
 $ edit testdata/script/subtest.txtar  # a case whose test misuses T, or fails with no message
+$ edit testdata/script/subtest-marked.txtar  # a case whose test misuses T, or fails with no message
 $ edit testdata/script/parallel.txtar  # a case whose test misuses T, or fails with no message
 $ edit testdata/script/nil-error.txtar  # a case whose test misuses T, or fails with no message
 $ edit testdata/script/error-twice.txtar  # a case whose test misuses T, or fails with no message
 $ edit testdata/script/has-none.txtar  # a case whose test misuses T, or fails with no message
 $ edit testdata/script/fail.txtar  # a case whose test misuses T, or fails with no message
+$ edit testdata/script/fail-and-misuse.txtar  # a case whose test misuses T, or fails with no message
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/error-twice: A test that misuses T: error-twice.
         echo: Does what the case's do/ tree says.
         The test called WriteError twice, and a case has one error.txt.
         Fix the test: write the error the code under test returned, once. An update writes nothing for this cell.
+    script/fail-and-misuse: A test that fails, and misuses T.
+        echo: Does what the case's do/ tree says.
+        The test called Has with no property.
+        Fix the test: give Has the properties it reads. An update writes nothing for this cell.
+        echo failed too:
+          wrong value
+        Fix the code or the test. An update writes nothing for this cell.
     script/fail: A test that fails with no message.
         echo: Does what the case's do/ tree says.
         echo failed, with no message.
@@ -24,18 +33,22 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
         Fix the test: write the error the code under test returned, when it returned one. An update writes nothing for this cell.
     script/parallel: A test that misuses T: parallel.
         echo: Does what the case's do/ tree says.
-        echo panicked: hypercase: T.Parallel was called. A case doesn't run in parallel: hypercase runs each case's tests itself.
-        Fix the code. An update writes nothing for this cell.
-    stack of the panic: [stack]
+        The test called T.Parallel, and a case doesn't run in parallel: hypercase runs each case's tests itself.
+        Fix the test. An update writes nothing for this cell.
+    script/subtest-marked: A test that misuses T: subtest-marked.
+        echo: Does what the case's do/ tree says.
+        The test called T.Run("sub"), and a case runs no subtests: hypercase expands inputs and tests itself.
+        Fix the test. An update writes nothing for this cell.
     script/subtest: A test that misuses T: subtest.
         echo: Does what the case's do/ tree says.
-        echo panicked: hypercase: T.Run("sub") was called. A case runs no subtests: hypercase expands inputs and tests itself.
-        Fix the code. An update writes nothing for this cell.
-    stack of the panic: [stack]
+        The test called T.Run("sub"), and a case runs no subtests: hypercase expands inputs and tests itself.
+        Fix the test. An update writes nothing for this cell.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/error-twice
             --- FAIL: TestCorpus/script/error-twice/echo
+        --- FAIL: TestCorpus/script/fail-and-misuse
+            --- FAIL: TestCorpus/script/fail-and-misuse/echo
         --- FAIL: TestCorpus/script/fail
             --- FAIL: TestCorpus/script/fail/echo
         --- FAIL: TestCorpus/script/has-none
@@ -44,6 +57,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
             --- FAIL: TestCorpus/script/nil-error/echo
         --- FAIL: TestCorpus/script/parallel
             --- FAIL: TestCorpus/script/parallel/echo
+        --- FAIL: TestCorpus/script/subtest-marked
+            --- FAIL: TestCorpus/script/subtest-marked/echo
         --- FAIL: TestCorpus/script/subtest
             --- FAIL: TestCorpus/script/subtest/echo
         --- PASS: TestCorpus/script/twice
@@ -55,6 +70,13 @@ $ go test  # echo
         echo: Does what the case's do/ tree says.
         The test called WriteError twice, and a case has one error.txt.
         Fix the test: write the error the code under test returned, once. An update writes nothing for this cell.
+    script/fail-and-misuse: A test that fails, and misuses T.
+        echo: Does what the case's do/ tree says.
+        The test called Has with no property.
+        Fix the test: give Has the properties it reads. An update writes nothing for this cell.
+        echo failed too:
+          wrong value
+        Fix the code or the test. An update writes nothing for this cell.
     script/fail: A test that fails with no message.
         echo: Does what the case's do/ tree says.
         echo failed, with no message.
@@ -69,18 +91,22 @@ $ go test  # echo
         Fix the test: write the error the code under test returned, when it returned one. An update writes nothing for this cell.
     script/parallel: A test that misuses T: parallel.
         echo: Does what the case's do/ tree says.
-        echo panicked: hypercase: T.Parallel was called. A case doesn't run in parallel: hypercase runs each case's tests itself.
-        Fix the code. An update writes nothing for this cell.
-    stack of the panic: [stack]
+        The test called T.Parallel, and a case doesn't run in parallel: hypercase runs each case's tests itself.
+        Fix the test. An update writes nothing for this cell.
+    script/subtest-marked: A test that misuses T: subtest-marked.
+        echo: Does what the case's do/ tree says.
+        The test called T.Run("sub"), and a case runs no subtests: hypercase expands inputs and tests itself.
+        Fix the test. An update writes nothing for this cell.
     script/subtest: A test that misuses T: subtest.
         echo: Does what the case's do/ tree says.
-        echo panicked: hypercase: T.Run("sub") was called. A case runs no subtests: hypercase expands inputs and tests itself.
-        Fix the code. An update writes nothing for this cell.
-    stack of the panic: [stack]
+        The test called T.Run("sub"), and a case runs no subtests: hypercase expands inputs and tests itself.
+        Fix the test. An update writes nothing for this cell.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/error-twice
             --- FAIL: TestCorpus/script/error-twice/echo
+        --- FAIL: TestCorpus/script/fail-and-misuse
+            --- FAIL: TestCorpus/script/fail-and-misuse/echo
         --- FAIL: TestCorpus/script/fail
             --- FAIL: TestCorpus/script/fail/echo
         --- FAIL: TestCorpus/script/has-none
@@ -89,6 +115,8 @@ $ go test  # echo
             --- FAIL: TestCorpus/script/nil-error/echo
         --- FAIL: TestCorpus/script/parallel
             --- FAIL: TestCorpus/script/parallel/echo
+        --- FAIL: TestCorpus/script/subtest-marked
+            --- FAIL: TestCorpus/script/subtest-marked/echo
         --- FAIL: TestCorpus/script/subtest
             --- FAIL: TestCorpus/script/subtest/echo
         --- PASS: TestCorpus/script/twice

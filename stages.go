@@ -604,7 +604,7 @@ func (s *caseState) runLift(l *lift, in any) *liftRun {
 	}
 	if len(t.calls) == 0 {
 		lr.problems.add(aboutFault,
-			fmt.Sprintf("%s's Run returned files, and recorded no call of the jenny pipeline that makes them.", l.name),
+			fmt.Sprintf("%s's Run returned its product, and recorded no call of the jenny pipeline that makes it.", l.name),
 			closing{fmt.Sprintf("Fix %s's Run: call the pipeline with GenerateWith(t.Calls, in), so the case records each call it makes.", l.name), claims{Nothing: true}})
 	}
 	made := jenny.NewFS()

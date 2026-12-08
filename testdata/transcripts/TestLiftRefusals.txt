@@ -6,6 +6,10 @@ $ go test  # lift-no-run
 panic: hypercase: the lift parse has no Run. Give it the function that makes its product.
 [stack]
 [exit 2]
+$ go test  # lift-stdout
+panic: hypercase: the lift parse declares the output stdout.txt, which a lift never writes: what it writes to t.Stderr is its stderr.txt. Remove the declaration.
+[stack]
+[exit 2]
 $ go test  # lift-bad-name
 panic: hypercase: the lift name "Parse" breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Rename the lift.
 [stack]

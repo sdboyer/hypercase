@@ -252,7 +252,9 @@ func TestPanicIsNeverExpected(t *testing.T) {
 
 // TestHasRelations: a test that asks Has of a property the package doesn't
 // register, or registers with another description, fails its case, and no
-// update writes it.
+// update writes it. Only a call that runs is checked: a test whose call
+// of Has with an unregistered property runs on one input fails that case
+// alone.
 func TestHasRelations(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "expected")
@@ -265,6 +267,10 @@ func TestHasRelations(t *testing.T) {
 	// A property registered in a later Register call, as from a file
 	// initialized after the suite's, is accepted.
 	s.contains(s.normal("has-registered-later"), "--- PASS: TestCorpus/script/loop/echo")
+	s.edit("testdata/script/loop.txtar", "echo asks Has of an unregistered property on loop alone", insert("in/do/has", "typo\n", "out/"))
+	r := s.update("judged")
+	s.fails(r, "--- FAIL: TestCorpus/script/loop/echo", "The test called Has with the property typo, and the package registers no property of that name.")
+	s.contains(r, "--- PASS: TestCorpus/script/reworded/echo")
 	s.done()
 }
 
