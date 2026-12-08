@@ -88,7 +88,7 @@ func TestDoc(t *testing.T) {
 		}
 		return "<end>"
 	}
-	t.Errorf("TUTORIAL.md differs from the code it shows, first at line %d:\n\tdoc:  %s\n\tcode: %s\nIf the change is intended, run SHEETS_UPDATE_GOLDEN=1 go test ./... until a run changes nothing, and read the diff: the update writes the steps' archives while this test reads them.", n+1, line(got), line(want))
+	t.Errorf("TUTORIAL.md differs from the code it shows, first at line %d:\n\tdoc:  %s\n\tcode: %s\nIf the change is intended, run SHEETS_UPDATE_GOLDEN=1 go test -count=1 ./... in walkthrough/sheets until a run changes nothing, and read the diff: the update writes the steps' archives while this test reads them, and go test's cache doesn't recheck TUTORIAL.md, which is outside the module.", n+1, line(got), line(want))
 }
 
 // regenerate returns doc with each marked block's contents regenerated, how
@@ -124,8 +124,12 @@ func regenerate(doc []byte) (out []byte, blocks int, problems []string) {
 		}
 		blocks++
 		body, err := generate(m[1], strings.Fields(m[2]))
-		if err == nil && len(body) > 0 && body[len(body)-1] != '\n' {
+		switch {
+		case err != nil:
+		case len(body) > 0 && body[len(body)-1] != '\n':
 			err = fmt.Errorf("what the marker names doesn't end with a newline, and the block's closing fence starts a line")
+		case slices.Contains(strings.Split(string(body), "\n"), "```"):
+			err = fmt.Errorf("what the marker names has a line that is a closing fence, which would end the block early")
 		}
 		if err != nil {
 			fail("%v", err)
@@ -326,8 +330,9 @@ func sections(p string, names []string) ([]byte, error) {
 // matrix returns the outcome of each case of the step's corpus root, for
 // the tests named: one row per input, each base followed by its variants
 // in the archive's order, and one entry per test. A case with no outcome
-// is "-", and one a gaps line marks says so. Each test named has an
-// outcome in some row.
+// is "-", one a gaps line marks says so, and each of a perturbation's
+// variant that the perturbation declines is "declined", whose reason is
+// in the archive. Each test named has an outcome in some row.
 func matrix(step string, tests []string) ([]byte, error) {
 	archives, err := filepath.Glob(filepath.Join(step, "testdata", "*", "*.txtar"))
 	if err != nil {
@@ -354,8 +359,11 @@ func matrix(step string, tests []string) ([]byte, error) {
 				prefix, label = v.Prefix(), name+"/"+v.Case()
 			}
 			row := []string{label}
-			if why, ok := a.Section(prefix + archive.Declined); ok {
-				rows = append(rows, append(row, "declined: "+strings.TrimSpace(string(why))))
+			if _, ok := a.Section(prefix + archive.Declined); ok {
+				for range tests {
+					row = append(row, archive.Declined)
+				}
+				rows = append(rows, row)
 				continue
 			}
 			for i, test := range tests {
@@ -472,15 +480,13 @@ func TestUnified(t *testing.T) {
 }
 
 // TestRegenerate: a near miss of a marker, a block whose contents don't end
-// with a newline, and a matrix of a test with no case are each a problem,
-// and leave the block as it was.
+// with a newline or have a closing fence, and a matrix of a test with no
+// case are each a problem, and leave the block as it was. A case with
+// files runs in a temp directory that holds them.
 func TestRegenerate(t *testing.T) {
-	nonl := filepath.Join(t.TempDir(), "nonl.txt")
-	if err := os.WriteFile(nonl, []byte("no newline"), 0o644); err != nil {
-		t.Fatal(err)
-	}
 	tests := []struct {
 		name, doc, problem string
+		files              map[string]string
 	}{
 		{
 			name:    "a marker in upper case",
@@ -494,8 +500,15 @@ func TestRegenerate(t *testing.T) {
 		},
 		{
 			name:    "no final newline",
-			doc:     "<!-- tutorial: file " + filepath.ToSlash(nonl) + " -->\n```\nx\n```\n",
+			doc:     "<!-- tutorial: file nonl.txt -->\n```\nx\n```\n",
 			problem: "TUTORIAL.md:1: what the marker names doesn't end with a newline",
+			files:   map[string]string{"nonl.txt": "no newline"},
+		},
+		{
+			name:    "a closing fence",
+			doc:     "<!-- tutorial: file fence.txt -->\n```\nx\n```\n",
+			problem: "TUTORIAL.md:1: what the marker names has a line that is a closing fence",
+			files:   map[string]string{"fence.txt": "a\n```\nb\n"},
 		},
 		{
 			name:    "a test with no case",
@@ -504,12 +517,48 @@ func TestRegenerate(t *testing.T) {
 		},
 	}
 	for _, tt := range tests {
-		out, _, problems := regenerate([]byte(tt.doc))
-		if len(problems) != 1 || !strings.HasPrefix(problems[0], tt.problem) {
-			t.Errorf("%s: got problems %q, want one starting %q", tt.name, problems, tt.problem)
-		}
-		if string(out) != tt.doc {
-			t.Errorf("%s: got\n%s\nwant the doc as it was", tt.name, out)
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.files != nil {
+				t.Chdir(t.TempDir())
+				for name, data := range tt.files {
+					if err := os.WriteFile(name, []byte(data), 0o644); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			out, _, problems := regenerate([]byte(tt.doc))
+			if len(problems) != 1 || !strings.HasPrefix(problems[0], tt.problem) {
+				t.Errorf("got problems %q, want one starting %q", problems, tt.problem)
+			}
+			if string(out) != tt.doc {
+				t.Errorf("got\n%s\nwant the doc as it was", out)
+			}
+		})
+	}
+}
+
+// TestMatrix: a perturbation's variant that the perturbation declines has
+// an entry for each test, as every other row does.
+func TestMatrix(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if err := os.MkdirAll(filepath.Join("step07", "testdata", "sheet"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	a := "-- in/sheet/A1 --\n=A1\n" +
+		"-- out/parse/outcome --\npassed\n" +
+		"-- out/evaluate/outcome --\nfailed\n" +
+		"-- perturbation/looped/declined --\nA1 already refers to itself.\n"
+	if err := os.WriteFile(filepath.Join("step07", "testdata", "sheet", "self.txtar"), []byte(a), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, err := matrix("step07", []string{"parse", "evaluate"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "input                           parse     evaluate\n" +
+		"sheet/self                      passed    failed\n" +
+		"sheet/self/perturbation/looped  declined  declined\n"
+	if string(got) != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
 }

@@ -121,11 +121,11 @@ func golden(t *testing.T, update bool, name string, got []byte) {
 	}
 	want, err := os.ReadFile(name)
 	if err != nil {
-		t.Fatalf("%v\nRun %s=1 go test ./... to write it, and read it.", err, project.UpdateVar)
+		t.Fatalf("%v\nRun %s=1 go test -count=1 ./... in walkthrough/sheets to write it, and read it.", err, project.UpdateVar)
 	}
 	if !bytes.Equal(got, want) {
 		n, g, w := firstDiff(got, want)
-		t.Errorf("%s differs from the report, first at line %d:\n\treport: %s\n\tgolden: %s\nIf the change is intended, run %s=1 go test ./... and read the diff.", name, n, g, w, project.UpdateVar)
+		t.Errorf("%s differs from the report, first at line %d:\n\treport: %s\n\tgolden: %s\nIf the change is intended, run %s=1 go test -count=1 ./... in walkthrough/sheets and read the diff.", name, n, g, w, project.UpdateVar)
 	}
 }
 
