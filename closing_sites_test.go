@@ -579,7 +579,8 @@ var messageSites = map[string][]messageSite{
 	},
 	"newT": {
 		{"compose", "T{TB: tb, archive: archive, test: test, isLift: isLift, stated: stated, property: property, reads: map[string]bool{}}", "the Go test a T embeds, whose failure methods T overrides to record: no message"},
-		{"return", "return &T{TB: tb, archive: archive, test: test, isLift: isLift, stated: stated, property: property, reads: map[string]bool{}}", "a T, which records what its test reports: no message"},
+		{"assign", "t := &T{TB: tb, archive: archive, test: test, isLift: isLift, stated: stated, property: property, reads: map[string]bool{}}", "a T, which records what its test reports: no message"},
+		{"return", "return t", "the T, with a suite's Context: no message"},
 	},
 	"runT": {
 		{"compose", "called{t: t}", "the T of a test's run, which the call keeps for its note: no message"},

@@ -211,8 +211,8 @@ func (b Base) VariantSections(kind, name string, view map[string][]byte) []Secti
 
 // CheckDeclined reports what makes a reason one that a perturbation's
 // declined section can't hold as its one line: a reason is one line, not
-// empty, with no space at either end, as an outcome's detail is, and is
-// held as written, so no line shaped like a section marker.
+// empty, with no space at either end, and is kept as written, so no line
+// shaped like a section marker.
 func CheckDeclined(reason string) error {
 	if !oneLine(reason) {
 		return fmt.Errorf("%q can't be held in a declined section: a reason is one line, not empty, with no space at either end", reason)

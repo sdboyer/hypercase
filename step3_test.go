@@ -453,15 +453,46 @@ func TestTConcurrent(t *testing.T) {
 	s.done()
 }
 
-// TestTCleanup: a test's cleanup runs once its run has ended, before the
-// case's verdict is made, so a failure in it fails the case, as with
-// testing.T.
+// TestTCleanup: a test's cleanups run once its run has ended, however it
+// ended, last registered first, before the case's verdict is made, so a
+// failure in one fails the case, as with testing.T. A cleanup's FailNow
+// ends only that cleanup, and the test's Context is canceled just before
+// the cleanups run. The first panic, the run's or a cleanup's, is the
+// case's, and a later one a fault that names both. A runtime.Goexit that
+// T didn't make, in a cleanup, ends the case's Go test once the cleanups
+// have run, unless a cleanup panicked.
 func TestTCleanup(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "basic")
-	const leaky = "testdata/script/leaky.txtar"
-	s.write(leaky, []byte("A test whose cleanup finds a leak.\n-- in/do/cleanup --\nleaked\n"), "a case whose test fails in its cleanup")
-	s.fails(s.update("echo"), "--- FAIL: TestCorpus/script/leaky/echo", "echo failed:\n  leaked\nFix the code or the test. An update writes nothing for this cell.")
+	cases := []struct{ name, desc, body string }{
+		{"leaky", "A test whose cleanup finds a leak.", "-- in/do/cleanup --\nleaked\n"},
+		{"ordered", "A test with three cleanups.", "-- in/do/cleanup-order --\nyes\n"},
+		{"timed", "A test whose cleanup reads its context.", "-- in/do/cleanup-context --\nyes\n"},
+		{"fatal", "A test that calls Fatal after it registers a cleanup.\n-- gaps --\necho Fails, as it should.", "-- in/do/cleanup-fatal --\nbroke\n"},
+		{"panicky", "A test that panics after it registers a cleanup.\n-- gaps --\necho Panics, as it should.", "-- in/do/cleanup-panic --\nboom\n"},
+		{"stopper", "A test whose cleanup calls Fatal, before another cleanup.\n-- gaps --\necho Fails, as it should.", "-- in/do/cleanup-failnow --\nbroke in cleanup\n"},
+		{"twopanics", "A test whose cleanup panics after the test panicked.", "-- in/do/cleanup-panics --\nboom\n"},
+		{"exitpanic", "A test whose cleanup panics after another called runtime.Goexit.\n-- gaps --\necho Panics, as it should.", "-- in/do/cleanup-goexit-panic --\nboom\n"},
+	}
+	for _, c := range cases {
+		s.write("testdata/script/"+c.name+".txtar", []byte(c.desc+"\n"+c.body), "a case whose test has cleanups")
+	}
+	r := s.update("echo")
+	s.fails(r,
+		"--- FAIL: TestCorpus/script/leaky/echo", "echo failed:\n  leaked\nFix the code or the test. An update writes nothing for this cell.",
+		"--- FAIL: TestCorpus/script/twopanics/echo", "A cleanup of echo's run panicked, after an earlier panic: cleanup: boom\nFix the code. An update writes nothing for this cell.", "echo panicked too: boom\nFix the code.",
+		"--- PASS: TestCorpus/script/exitpanic/echo",
+	)
+	s.hasSections("testdata/script/ordered.txtar", map[string]string{"out/echo/stderr.txt": "cleanup 3\ncleanup 2\ncleanup 1\n", "out/echo/outcome": "passed\n"})
+	s.hasSections("testdata/script/timed.txtar", map[string]string{"out/echo/stderr.txt": "run: <nil>\ncleanup: context canceled\n", "out/echo/outcome": "passed\n"})
+	s.hasSections("testdata/script/fatal.txtar", map[string]string{"out/echo/stderr.txt": "cleaned up\n", "out/echo/failure": "broke\n", "out/echo/outcome": "failed\n"})
+	s.hasSections("testdata/script/panicky.txtar", map[string]string{"out/echo/stderr.txt": "cleaned up\n", "out/echo/error.txt": "boom\n", "out/echo/outcome": "panicked\n"})
+	s.hasSections("testdata/script/stopper.txtar", map[string]string{"out/echo/stderr.txt": "the next cleanup ran\n", "out/echo/failure": "broke in cleanup\n", "out/echo/outcome": "failed\n"})
+	s.hasSections("testdata/script/exitpanic.txtar", map[string]string{"out/echo/error.txt": "boom\n", "out/echo/outcome": "panicked\n"})
+	// A bare runtime.Goexit ends a Go test as testing reports it: by
+	// ending the test binary.
+	s.write("testdata/script/exits.txtar", []byte("A test whose cleanup calls runtime.Goexit.\n-- in/do/cleanup-goexit --\nyes\n"), "a case whose test's cleanup calls runtime.Goexit")
+	s.fails(s.normal("echo", "-test.run=TestCorpus/script/exits/"), "--- FAIL: TestCorpus/script/exits/echo", "panic: test executed panic(nil) or runtime.Goexit")
 	s.done()
 }
 

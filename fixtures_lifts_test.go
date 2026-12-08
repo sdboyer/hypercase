@@ -86,9 +86,12 @@ var writtenFrom = decl.InputsFunc(func(in fs.FS, p string) ([]decl.Range, error)
 // stderr and archive write to stderr, stdout to stdout, write-error is
 // given to t.WriteError, write/<path> is written as <path>,
 // fatal is given to t.Fatal, and recover-fatal too, under a recover, as
-// code that recovers around a callback has; goexit calls runtime.Goexit,
-// as the testing.TB T embeds does on FailNow; panic panics, errorf fails
-// the case with its text, and error is the error the lift returns.
+// code that recovers around a callback has; failnow calls t.FailNow;
+// goexit calls runtime.Goexit, as the testing.TB T embeds does on
+// FailNow; panic panics, errorf fails the case with its text, and error is
+// the error the lift returns. cleanup logs whether t.Context is canceled,
+// and registers a cleanup that logs it again, then fails the case,
+// logging what that panics with.
 func steerLift(t *hypercase.T, name string, in fs.FS) error {
 	logRun("%s ran on %s", name, t.Archive())
 	if data, err := fs.ReadFile(in, name+"/errorf"); err == nil {
@@ -109,6 +112,18 @@ func steerLift(t *hypercase.T, name string, in fs.FS) error {
 	}
 	if data, err := fs.ReadFile(in, name+"/fatal"); err == nil {
 		t.Fatal(strings.TrimSuffix(string(data), "\n"))
+	}
+	if _, err := fs.ReadFile(in, name+"/cleanup"); err == nil {
+		ctx, archive := t.Context(), t.Archive()
+		logRun("%s's context in its run on %s: %v", name, archive, ctx.Err())
+		t.Cleanup(func() {
+			logRun("%s's cleanup ran on %s, its context: %v", name, archive, ctx.Err())
+			defer func() { logRun("%v", recover()) }()
+			t.Errorf("a failure from the cleanup")
+		})
+	}
+	if _, err := fs.ReadFile(in, name+"/failnow"); err == nil {
+		t.FailNow()
 	}
 	if data, err := fs.ReadFile(in, name+"/recover-fatal"); err == nil {
 		func() {

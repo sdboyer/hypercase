@@ -361,8 +361,32 @@ func TestLiftFatal(t *testing.T) {
 		insert("in/parse/goexit", "yes\n", "out/")(a)
 	})
 	r := s.normal("ladder")
-	s.fails(r, "--- FAIL: TestCorpus/script/fine/parse", "parse ended its run through FailNow, as t.Fatal does, so it returned no product and no error.\nFix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this cell.")
+	s.fails(r, "--- FAIL: TestCorpus/script/fine/parse", "parse ended its run through a runtime.Goexit that T didn't make, as t.TB.FailNow and t.TB.SkipNow make, so it returned no product and no error.\nFix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this cell.")
 	s.contains(r, "--- PASS: TestCorpus/script/noisy/parse")
+	// FailNow with no message is one fault: the failure it records is the
+	// fault's.
+	s.edit(fine, "parse calls t.FailNow", func(a *archive.Archive) {
+		drop("in/parse/goexit")(a)
+		insert("in/parse/failnow", "yes\n", "out/")(a)
+	})
+	r = s.normal("ladder")
+	s.fails(r, "--- FAIL: TestCorpus/script/fine/parse", "parse ended its run through FailNow, as t.Fatal does, so it returned no product and no error.\nFix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this cell.")
+	s.lacks(r, "parse failed too")
+	s.done()
+}
+
+// TestLiftCleanup: a lift's cleanups run when its input's Go test ends,
+// once every case past the lift has read its product, with its Context,
+// the input's Go test's, canceled just before. They come after the lift's
+// verdict, so a failure from one panics, and says so.
+func TestLiftCleanup(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "ladder")
+	const fine = "testdata/script/fine.txtar"
+	s.edit(fine, "parse registers a cleanup", insert("in/parse/cleanup", "yes\n", "out/"))
+	r := s.update("ladder")
+	s.passes(r)
+	s.contains(r, "calc ran on fine\nparse ran on fine\nparse's context in its run on fine: <nil>\nresolve ran on fine\nevaluate's probe ran\nevaluate ran on fine\nformat's probe ran\nformat ran on fine\nparse's cleanup ran on fine, its context: context canceled\nhypercase: a failure came on the T of parse on fine after its run returned. Wait for the goroutines the run starts before it returns. A lift's cleanups run once every case of its input has run, after the lift's verdict, so they call nothing of T's that writes.\ncalc ran on loop\n")
 	s.done()
 }
 

@@ -17,8 +17,8 @@ type Classifier[In any] struct {
 	Description string
 	// Classify returns the case's detail, or "" for none, from the value
 	// the suite consumed and what its run produced. A detail is one line,
-	// with no space at either end, and has no semicolon. An error, or a panic, fails the case,
-	// and an update then writes nothing for it.
+	// with no space at either end, and has no semicolon. An error, or a
+	// panic, fails the case, and an update then writes nothing for it.
 	Classify func(in In, got Result) (string, error)
 }
 
