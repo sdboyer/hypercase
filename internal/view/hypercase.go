@@ -294,8 +294,9 @@ type Member struct {
 	// none, so each shows apart. Any other member's key is its standing and its
 	// reason, with what the reason is about: the corpus's type for a test
 	// it doesn't reach by type, the corpus for one that doesn't run over
-	// it, and otherwise the input, with, for a perturbation of no recorded
-	// decline, its owner, whom its reason names.
+	// it, and otherwise the input. A perturbation of no recorded decline,
+	// missing or unrecorded, has no reason, so two such members next to
+	// each other share a key, whoever owns each.
 	Key string `json:"key,omitempty"`
 	// Opens records that a page opens the member's cell, to show its
 	// files: a case's, one the test's probe skipped, and a stopped one whose

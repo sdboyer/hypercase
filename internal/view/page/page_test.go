@@ -20,10 +20,13 @@ import (
 	"github.com/sdboyer/hypercase/internal/view"
 )
 
-// highlighted returns a file's HTML from Highlight, and, where it shows the
-// file as plain text for its lexer's failing, why, as an error.
+// highlighted returns a file's HTML as Highlight does, and, where it shows
+// the file as plain text for its lexer's failing, why, as an error. Its
+// lexer's time is bounded by a minute, not Bound, which a lexer that ends
+// can pass on a loaded machine, so what a test reads of it doesn't depend
+// on the clock.
 func highlighted(name, data string) (string, error) {
-	f := Highlight(name, data)
+	f := highlight(name, data, time.Minute)
 	if f.Plain != "" {
 		return f.HTML, errors.New(f.Plain)
 	}
