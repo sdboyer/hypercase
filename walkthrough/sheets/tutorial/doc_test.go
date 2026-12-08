@@ -33,7 +33,7 @@ import (
 // order, as txtar writes them: a name ending in a slash matches every
 // section under it, and any other name the section of that name. A matrix
 // block shows the outcome of each case of the step's corpus root: a row
-// for each input, by archive and variant, and a column for each test
+// for each input, by archive and variant, and an entry for each test
 // named, in that order.
 const docPath = "../../../TUTORIAL.md"
 
@@ -320,7 +320,7 @@ func sections(p string, names []string) ([]byte, error) {
 
 // matrix returns the outcome of each case of the step's corpus root, for
 // the tests named: one row per input, each base followed by its variants,
-// and one column per test. A case with no outcome is "-", and one a gaps
+// and one entry per test. A case with no outcome is "-", and one a gaps
 // line marks says so.
 func matrix(step string, tests []string) ([]byte, error) {
 	archives, err := filepath.Glob(filepath.Join(step, "testdata", "*", "*.txtar"))
@@ -328,7 +328,7 @@ func matrix(step string, tests []string) ([]byte, error) {
 		return nil, err
 	}
 	if len(archives) == 0 {
-		return nil, fmt.Errorf("%s holds no archive", step)
+		return nil, fmt.Errorf("%s has no archive", step)
 	}
 	slices.Sort(archives)
 	rows := [][]string{append([]string{"input"}, tests...)}

@@ -25,7 +25,7 @@ import (
 // testdata/report.txt, and the page is testdata/report.html. The update
 // rewrites both.
 //
-// The scratch repository's commits hold what the report reads, and nothing
+// The scratch repository's commits contain what the report reads, and nothing
 // else: go.mod, which places the module root, and the corpus root's
 // registry and archives. The Go source the update builds is in its working
 // tree, out of the commits, so the page's commits move only when what the
@@ -88,7 +88,7 @@ func (e edit) apply(t *testing.T, repo string) {
 		t.Fatal(err)
 	}
 	if n := bytes.Count(data, []byte(e.old)); n != 1 {
-		t.Fatalf("%s holds %q %d times, and the change replaces it once", e.path, e.old, n)
+		t.Fatalf("%s contains %q %d times, and the change replaces it once", e.path, e.old, n)
 	}
 	if err := os.WriteFile(p, bytes.Replace(data, []byte(e.old), []byte(e.new), 1), 0o644); err != nil {
 		t.Fatal(err)
@@ -154,7 +154,7 @@ func firstDiff(got, want []byte) (n int, g, w string) {
 // module cache fails the build.
 //
 // The go command reads a variable that is empty from the go env file, so
-// GOFLAGS is a space, which holds no flag and keeps the file's GOFLAGS out.
+// GOFLAGS is a space, which sets no flag and keeps the file's GOFLAGS out.
 // GOWORK, GOPROXY and GOTOOLCHAIN are set, which keeps the file's out too.
 func goEnv(updateVar string) []string {
 	var env []string
@@ -175,7 +175,7 @@ func goEnv(updateVar string) []string {
 
 // TestGoEnv: the go env file applies to the go commands the test runs, but
 // for its GOFLAGS and the variables goEnv sets. The file, where go env -w
-// writes it, holds a module cache's location, which they use, GOFLAGS with
+// writes it, sets a module cache's location, which they use, GOFLAGS with
 // an overlay, which would build the probe from another source, and a
 // GOWORK, GOPROXY and GOTOOLCHAIN, which goEnv's replace. A file that the
 // caller's GOENV names elsewhere applies too.
@@ -338,7 +338,7 @@ func scratch(t *testing.T, repo string) (modfile string) {
 func scratchModfile(mod []byte, root string) ([]byte, error) {
 	const replace = "replace github.com/sdboyer/hypercase => ../..\n"
 	if n := bytes.Count(mod, []byte(replace)); n != 1 {
-		return nil, fmt.Errorf("go.mod holds %q %d times, and the copy rewrites it once", replace, n)
+		return nil, fmt.Errorf("go.mod contains %q %d times, and the copy rewrites it once", replace, n)
 	}
 	abs := "replace github.com/sdboyer/hypercase => " + strconv.Quote(root) + "\n"
 	return bytes.Replace(mod, []byte(replace), []byte(abs), 1), nil
@@ -406,7 +406,7 @@ func TestGitInit(t *testing.T) {
 // copyDir copies the files under from to the same paths under to. It skips
 // the temp files an update writes through, since the scratch update's root
 // check refuses one copied, and it refuses what is neither a directory nor
-// a regular file, a symlink among them, which the toy holds none of.
+// a regular file, a symlink among them, which the toy has none of.
 func copyDir(t *testing.T, from, to string) {
 	t.Helper()
 	if err := copyTree(from, to); err != nil {
@@ -516,7 +516,7 @@ func writeFile(name string, data []byte) error {
 	return os.WriteFile(name, data, 0o644)
 }
 
-// read is what the report reads, as pathspecs: everything the commits hold.
+// read is what the report reads, as pathspecs: everything the commits contain.
 var read = []string{
 	"go.mod",
 	"tutorial/step09/testdata/hypercase.json",
@@ -530,7 +530,7 @@ func commit(t *testing.T, repo, msg string) {
 	git(t, repo, "commit", "-q", "-m", msg)
 }
 
-// TestCommit: a commit holds go.mod, the registry and the archives, and
+// TestCommit: a commit contains go.mod, the registry and the archives, and
 // none of the rest of the toy: its Go source and the report's own goldens.
 func TestCommit(t *testing.T) {
 	repo := t.TempDir()
@@ -552,7 +552,7 @@ func TestCommit(t *testing.T) {
 	got := git(t, repo, "ls-tree", "-r", "--name-only", "HEAD")
 	const want = "go.mod\ntutorial/step09/testdata/csv/prices.txtar\ntutorial/step09/testdata/hypercase.json\ntutorial/step09/testdata/sheet/negative.txtar\n"
 	if got != want {
-		t.Errorf("the commit holds:\n%s\nwant:\n%s", got, want)
+		t.Errorf("the commit contains:\n%s\nwant:\n%s", got, want)
 	}
 }
 
