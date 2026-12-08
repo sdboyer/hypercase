@@ -1300,11 +1300,15 @@ func (r *runner) stopped(t *testing.T, c *aCase, header string, col *column, b *
 	case b.outcome != "":
 		t.Skipf("%s: lifting stopped at %s, on %s's path, where %s, %s, records the lift's outcome as %q.", c.name, b.lift.name, col.name, r.rel(c.path), b.outcome, b.committed)
 	case c.state.runs[b.lift].out.noProduct:
-		t.Skipf("%s: lifting stopped at %s, on %s's path, where the lift failed on the case: it returned no product and no error.", c.name, b.failed, col.name)
+		t.Skipf("%s: lifting stopped at %s, on %s's path, where the lift has no product for the case: it returned no product and no error.", c.name, b.failed, col.name)
 	case c.state.runs[b.lift].out.fatal || c.state.runs[b.lift].out.skipped:
-		t.Skipf("%s: lifting stopped at %s, on %s's path, where the lift failed on the case: its run ended before it returned.", c.name, b.failed, col.name)
+		t.Skipf("%s: lifting stopped at %s, on %s's path, where the lift has no product for the case: its run ended before it returned.", c.name, b.failed, col.name)
+	case c.state.runs[b.lift].out.panicked:
+		t.Skipf("%s: lifting stopped at %s, on %s's path, where the lift panicked on the case.", c.name, b.failed, col.name)
+	case hasSection(c.a, c.out(b.failed, errorFile)):
+		t.Skipf("%s: lifting stopped at %s, on %s's path, where the lift returned an error, so it has no product for the case, and %s, %s, records the error.", c.name, b.failed, col.name, r.rel(c.path), c.out(b.failed, errorFile))
 	default:
-		t.Skipf("%s: lifting stopped at %s, on %s's path, where the lift failed on the case, and %s, %s, records its error.", c.name, b.failed, col.name, r.rel(c.path), c.out(b.failed, errorFile))
+		t.Skipf("%s: lifting stopped at %s, on %s's path, where the lift returned an error, so it has no product for the case.", c.name, b.failed, col.name)
 	}
 }
 
@@ -1323,7 +1327,7 @@ func (b *stoppage) why(col *column) string {
 	case b.outcome != "":
 		return fmt.Sprintf("lifting stopped at %s, on %s's path, where the lift has the committed outcome %q, in %s", b.lift.name, col.name, b.committed, b.outcome)
 	}
-	return fmt.Sprintf("lifting stopped at %s, on %s's path, where the lift failed on the case", b.failed, col.name)
+	return fmt.Sprintf("lifting stopped at %s, on %s's path, where the lift has no product for the case", b.failed, col.name)
 }
 
 // ranNothing records the outcome of a cell that ran nothing, its one file:
@@ -1555,7 +1559,7 @@ func (r *runner) render(ns *notes, col *column, view fs.FS, err error) ([]byte, 
 func holds(p string) string {
 	switch p {
 	case errorFile:
-		return ", which holds the cell's error,"
+		return ", which holds the error the test wrote,"
 	case stdoutFile:
 		return ", which holds what the run wrote to stdout,"
 	case stderrFile:

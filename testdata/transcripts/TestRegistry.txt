@@ -6,7 +6,7 @@ $ go test  # echo
 PASS
 $ cat testdata/hypercase.json
 {
-  "format": 11,
+  "format": 12,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -75,7 +75,6 @@ $ cat testdata/hypercase.json
           "inputs": "func"
         }
       ],
-      "rejects": [],
       "classifier": null
     }
   ],
@@ -83,8 +82,8 @@ $ cat testdata/hypercase.json
 }
 $ go test  # echo-shout
     testdata/hypercase.json differs from what the package registers (-committed +registered):
+                  }
                 ],
-                "rejects": [],
                 "classifier": null
         +     },
         +     {
@@ -138,7 +137,6 @@ $ go test  # echo-shout
         +           "inputs": "func"
         +         }
         +       ],
-        +       "rejects": [],
         +       "classifier": null
               }
             ],
@@ -272,7 +270,7 @@ $ go test  # echo-shout-checks
 PASS
 $ cat testdata/hypercase.json
 {
-  "format": 11,
+  "format": 12,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -341,7 +339,6 @@ $ cat testdata/hypercase.json
           "inputs": "func"
         }
       ],
-      "rejects": [],
       "classifier": null
     },
     {
@@ -395,7 +392,6 @@ $ cat testdata/hypercase.json
           "inputs": "func"
         }
       ],
-      "rejects": [],
       "classifier": null
     }
   ],

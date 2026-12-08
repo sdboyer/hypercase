@@ -1,12 +1,12 @@
 $ edit testdata/script/frozen.txtar  # both columns now print something else
 $ go test  # echo-shout
-    script/frozen: shout prints A1 wrongly, a known gap in its cell alone.
+    script/frozen: shout prints A1 wrongly, which its test finds, a known gap in its cell alone.
         echo: Does what the case's do/ tree says.
         out/echo/values.txt differs (-golden +got):
         - A1 6
         + A1 7
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
-    script/frozen: shout prints A1 wrongly, a known gap in its cell alone.
+    script/frozen: shout prints A1 wrongly, which its test finds, a known gap in its cell alone.
         shout: Does what the case's shout/ tree says.
         The cell is frozen by its known gap, gaps line 1: "shout A1 is SIX, not SIX!. Waits on sheets#11."
         Its committed files record today's behavior, and the run now produces different ones:
@@ -26,7 +26,7 @@ FAIL
 [exit 1]
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo-shout
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    script/frozen: shout prints A1 wrongly, a known gap in its cell alone.
+    script/frozen: shout prints A1 wrongly, which its test finds, a known gap in its cell alone.
         shout: Does what the case's shout/ tree says.
         The cell is frozen by its known gap, gaps line 1: "shout A1 is SIX, not SIX!. Waits on sheets#11."
         Its committed files record today's behavior, and the run now produces different ones:
@@ -45,9 +45,11 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo-shout
 FAIL
 [exit 1]
 $ cat testdata/script/frozen.txtar
-shout prints A1 wrongly, a known gap in its cell alone.
+shout prints A1 wrongly, which its test finds, a known gap in its cell alone.
 -- in/do/out/values.txt --
 A1 7
+-- in/shout/errorf --
+A1 is SIX!, and should be SIX.
 -- in/shout/out/values.txt --
 A1 SEVEN!
 -- gaps --
@@ -56,18 +58,20 @@ shout A1 is SIX, not SIX!. Waits on sheets#11.
 values.txt
   in/do/out/values.txt
 -- out/echo/outcome --
-accepted
+passed
 -- out/echo/values.txt --
 A1 7
+-- out/shout/failure --
+A1 is SIX!, and should be SIX.
 -- out/shout/inputs --
 values.txt
   in/shout/out/values.txt
 -- out/shout/outcome --
-accepted
+failed
 -- out/shout/values.txt --
 A1 SIX!
 $ go test  # echo-shout
-    script/frozen: shout prints A1 wrongly, a known gap in its cell alone.
+    script/frozen: shout prints A1 wrongly, which its test finds, a known gap in its cell alone.
         shout: Does what the case's shout/ tree says.
         The cell is frozen by its known gap, gaps line 1: "shout A1 is SIX, not SIX!. Waits on sheets#11."
         Its committed files record today's behavior, and the run now produces different ones:

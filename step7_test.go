@@ -78,7 +78,7 @@ func TestVariants(t *testing.T) {
 		"variant/more/out/echo/b.txt":       "b1 three\n",
 		"variant/more/out/echo/values.txt":  "a1 six\n",
 		"variant/blank/out/echo/inputs":     "",
-		"variant/blank/out/echo/outcome":    "accepted\n",
+		"variant/blank/out/echo/outcome":    "passed\n",
 	}, "variant/blank/out/")
 	s.passes(s.normal("variants"))
 
@@ -452,7 +452,7 @@ func TestPerturbationLifts(t *testing.T) {
 	})
 	r := s.update("tr-ladder")
 	s.passes(r)
-	s.contains(r, "script/twice/variant/bad: lifting stopped at parse, on resolve's path, where the lift failed on the case, and testdata/script/twice.txtar, variant/bad/out/parse/error.txt, records its error.")
+	s.contains(r, "script/twice/variant/bad: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case, and testdata/script/twice.txtar, variant/bad/out/parse/error.txt, records the error.")
 	s.hasSections(twice, map[string]string{
 		"variant/bad/out/parse/error.txt":           "A1: not a number\n",
 		"perturbation/looped/out/resolve/error.txt": "A1 -> A1: cycle\n",

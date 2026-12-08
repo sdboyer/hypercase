@@ -134,8 +134,8 @@ func (s *sandbox) settle(runs ...childRun) []result {
 func (s *sandbox) stale() {
 	s.t.Helper()
 	s.edit(prices, "a removed column's sections", func(a *archive.Archive) {
-		set("out/nutrition/outcome", "accepted\n")(a)
-		set("variant/doubled/out/nutrition/outcome", "accepted\n")(a)
+		set("out/nutrition/outcome", "passed\n")(a)
+		set("variant/doubled/out/nutrition/outcome", "passed\n")(a)
 	})
 	s.edit(prices, "a dropped perturbation's sections", set("perturbation/gone/in/import/out/quote/A1", "3\n"))
 	s.edit(prices, "a dropped file lift's product", set("via/gone/quote/A1", "3\n"))
@@ -145,8 +145,8 @@ func (s *sandbox) stale() {
 
 // staleSections are the sections stale leaves.
 var staleSections = map[string]string{
-	"out/nutrition/outcome":                    "accepted\n",
-	"variant/doubled/out/nutrition/outcome":    "accepted\n",
+	"out/nutrition/outcome":                    "passed\n",
+	"variant/doubled/out/nutrition/outcome":    "passed\n",
 	"perturbation/gone/in/import/out/quote/A1": "3\n",
 	"via/gone/quote/A1":                        "3\n",
 	"out/list/old.txt":                         "stale\n",
@@ -456,7 +456,7 @@ func TestStripRootCheckNamesRoot(t *testing.T) {
 	s.write(reg, g.Marshal(), "the module root's registry, recording another corpus root, step09")
 	s.write(step09, s.read(prices), "a copy of prices under step09")
 	for _, p := range []string{prices, step09} {
-		s.edit(p, "a removed column's outcome", insert(section, "accepted\n", "out/parse/"))
+		s.edit(p, "a removed column's outcome", insert(section, "passed\n", "out/parse/"))
 	}
 	r := s.normal("strip-a")
 	s.fails(r, "testdata/export/prices.txtar: no registry claims out/nobody/outcome: no column named nobody runs over the corpus export.\nIf a column should write them, register the column. If not, run hypercase strip ")
@@ -486,8 +486,8 @@ func TestStripRootCheckRefusedName(t *testing.T) {
 			s.settle(stripModule...)
 			s.edit(prices, "outcomes and a product of columns whose names break the naming rule", func(a *archive.Archive) {
 				insert("via/Old/quote/A1", "3\n", "via/")(a)
-				insert("out/Old/outcome", "accepted\n", "out/")(a)
-				insert("out/my col/outcome", "accepted\n", "out/parse/")(a)
+				insert("out/Old/outcome", "passed\n", "out/")(a)
+				insert("out/my col/outcome", "passed\n", "out/parse/")(a)
 			})
 			const none = ", and none can, since the name breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter.\n"
 			const advice = "FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves them in place. Delete them by hand, or run hypercase strip -root . at the module root: with no flags, it removes every section an update writes, from every archive under the module-root corpus but a frozen cell's, and the registries and findings files of the root, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports."
@@ -503,7 +503,7 @@ func TestStripRootCheckRefusedName(t *testing.T) {
 				}
 			}
 			s.settle(stripModule...)
-			s.hasSections(prices, map[string]string{"out/Old/outcome": "accepted\n", "out/my col/outcome": "accepted\n", "via/Old/quote/A1": "3\n"})
+			s.hasSections(prices, map[string]string{"out/Old/outcome": "passed\n", "out/my col/outcome": "passed\n", "via/Old/quote/A1": "3\n"})
 
 			if how == "by-hand" {
 				s.edit(prices, "delete them by hand, as the messages say", func(a *archive.Archive) {
@@ -541,7 +541,7 @@ func TestStripRootCheckRefusedArchive(t *testing.T) {
 	s.settle(stripModule...)
 	const bad, renamed = "testdata/export/Bad.txtar", "testdata/export/copy.txtar"
 	s.write(bad, s.read(prices), "a copy of prices, under a name that breaks the naming rule")
-	s.edit(bad, "a removed column's outcome", insert("out/nobody/outcome", "accepted\n", "out/parse/"))
+	s.edit(bad, "a removed column's outcome", insert("out/nobody/outcome", "passed\n", "out/parse/"))
 	r := s.normal("strip-a")
 	s.fails(r, `testdata/export/Bad.txtar is no archive a run reads: the archive's name, "Bad", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, so none of its cells run, and no update writes it.`+"\nRename the archive.")
 	s.lacks(r, "no registry claims", "hypercase strip")
@@ -580,7 +580,7 @@ func TestStripFaultingLift(t *testing.T) {
 	s := newSandbox(t, "strip")
 	s.settle(stripModule...)
 	s.edit(prices, "import's jenny now fails on the export, with an error decl.Reject doesn't mark", insert("in/import/fail", "the generator's error\n", "variant/"))
-	stale := map[string]string{"out/import/outcome": "accepted\n", "via/import/quote/A1": "3\n"}
+	stale := map[string]string{"out/import/outcome": "passed\n", "via/import/quote/A1": "3\n"}
 	s.settle(stripModule...)
 	s.hasSections(prices, stale)
 

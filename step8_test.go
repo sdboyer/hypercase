@@ -24,7 +24,7 @@ func TestOutcomes(t *testing.T) {
 	s := newSandbox(t, "outcomes")
 	s.passes(s.update("outcomes"))
 	for _, c := range []struct{ name, outcome string }{
-		{"accepted", "accepted\n"},
+		{"accepted", "passed\n"},
 		{"codes", "rejected S1 S2\n"},
 		{"no-codes", "rejected\n"},
 		{"panicked", "panicked\n"},
@@ -82,7 +82,7 @@ func TestOutcomeFailures(t *testing.T) {
 			t.Errorf("the update wrote to %s, whose cell failed", name)
 		}
 	}
-	s.hasSections("testdata/script/fine.txtar", map[string]string{"out/echo/outcome": "accepted\n"})
+	s.hasSections("testdata/script/fine.txtar", map[string]string{"out/echo/outcome": "passed\n"})
 	r := s.normal("outcomes")
 	s.fails(r, want...)
 	// No update writes these cells, so no file of theirs is one to write,
@@ -119,7 +119,7 @@ func TestOutcomeFailures(t *testing.T) {
 	// frozen or not, and the update leaves it.
 	const clError = "testdata/script/cl-error.txtar"
 	s.edit(clError, "commit the cell's files, as before the classifier failed", func(a *archive.Archive) {
-		set("out/echo/outcome", "accepted\n")(a)
+		set("out/echo/outcome", "passed\n")(a)
 		set("out/echo/values.txt", "A1 6\n")(a)
 	})
 	committed := s.read(clError)
@@ -325,7 +325,7 @@ func TestFrozenOutcomeStaleInputs(t *testing.T) {
 	s.passes(s.update("tr-jenny"))
 	s.hasSections(twice, map[string]string{
 		"perturbation/upper/in/do/out/values.txt": doubled,
-		"perturbation/upper/out/echo/outcome":     "accepted\n",
+		"perturbation/upper/out/echo/outcome":     "passed\n",
 		"perturbation/upper/out/echo/values.txt":  doubled,
 	})
 	s.passes(s.normal("tr-jenny"))
@@ -353,7 +353,7 @@ func TestFrozenRanNothing(t *testing.T) {
 			s.remove("testdata/script/"+a+".txtar", "leave yes, which echo runs on")
 		}
 		const frozen = "testdata/script/frozen.txtar"
-		s.write(frozen, []byte("The probe now says no to a cell a gaps line freezes.\n-- in/do/probe --\nno formulas\n-- gaps --\necho A1 should be 7. Waits on sheets#13.\n-- out/echo/outcome --\naccepted\n"), "a frozen cell the probe now skips")
+		s.write(frozen, []byte("The probe now says no to a cell a gaps line freezes.\n-- in/do/probe --\nno formulas\n-- gaps --\necho A1 should be 7. Waits on sheets#13.\n-- out/echo/outcome --\npassed\n"), "a frozen cell the probe now skips")
 		before := s.read(frozen)
 		skipped := "gaps, line 1, marks the cell, and echo's probe says the case isn't for it: no formulas\n    Remove the line, or fix the probe."
 		s.fails(s.update("probe"), skipped)
@@ -371,10 +371,10 @@ func TestFrozenRanNothing(t *testing.T) {
 		s.passes(s.update("tr-ladder-eval"))
 		s.edit(twice, "mark looped's stopped cell, and record another outcome for it", func(a *archive.Archive) {
 			insert("gaps", "perturbation/looped evaluate Waits on sheets#9.\n", "out/")(a)
-			set("perturbation/looped/out/evaluate/outcome", "accepted\n")(a)
+			set("perturbation/looped/out/evaluate/outcome", "passed\n")(a)
 		})
 		before := s.read(twice)
-		stopped := "gaps, line 1, marks the cell, and lifting stopped at resolve, on evaluate's path, where the lift failed on the case, so the cell runs nothing."
+		stopped := "gaps, line 1, marks the cell, and lifting stopped at resolve, on evaluate's path, where the lift has no product for the case, so the cell runs nothing."
 		s.fails(s.update("tr-ladder-eval"), stopped)
 		s.same(twice, before)
 		r := s.normal("tr-ladder-eval")
@@ -404,9 +404,9 @@ func TestVariantOutcomes(t *testing.T) {
 	s := newSandbox(t, "perturbations")
 	s.passes(s.update("perturbations"))
 	s.hasSections(twice, map[string]string{
-		"out/echo/outcome":                     "accepted\n",
+		"out/echo/outcome":                     "passed\n",
 		"perturbation/looped/out/echo/outcome": "rejected\n",
-		"perturbation/upper/out/echo/outcome":  "accepted\n",
+		"perturbation/upper/out/echo/outcome":  "passed\n",
 	})
 	s.hasSections("testdata/script/errs.txtar", map[string]string{"perturbation/upper/out/echo/outcome": "rejected\n", "perturbation/looped/declined": "the base's do/ tree already errs\n"}, "perturbation/looped/")
 	s.done()
@@ -428,8 +428,8 @@ func TestStoppedPerturbationVariant(t *testing.T) {
 	})
 	r := s.normal("tr-ladder-eval")
 	s.fails(r,
-		"gaps, line 1, marks the cell, and lifting stopped at resolve, on evaluate's path, where the lift failed on the case, so the cell runs nothing.\n    Remove the line, or fix the lift or looped's jenny, which makes the variant.",
-		"perturbation/looped/out/evaluate/a.txt is recorded, and lifting stopped at resolve, on evaluate's path, where the lift failed on the case.\n    If the cell should run, fix the lift or looped's jenny, which makes the variant. If not, delete the section by hand;")
+		"gaps, line 1, marks the cell, and lifting stopped at resolve, on evaluate's path, where the lift has no product for the case, so the cell runs nothing.\n    Remove the line, or fix the lift or looped's jenny, which makes the variant.",
+		"perturbation/looped/out/evaluate/a.txt is recorded, and lifting stopped at resolve, on evaluate's path, where the lift has no product for the case.\n    If the cell should run, fix the lift or looped's jenny, which makes the variant. If not, delete the section by hand;")
 	s.lacks(r, "fix the lift or the case", "out of their place")
 	s.done()
 }
@@ -455,7 +455,7 @@ func TestStoppedStalePerturbationVariant(t *testing.T) {
 	s.fails(r,
 		"upper's variant of the base differs from its committed inputs:\nperturbation/upper/in/resolve/error is no longer made",
 		"perturbation/upper/out/evaluate/outcome differs (-golden +got):\n- accepted\n+ stopped resolve\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: "+why+". What it writes for the cell, if anything, is its run's.",
-		"perturbation/upper/out/evaluate/values.txt is recorded, and lifting stopped at resolve, on evaluate's path, where the lift failed on the case.\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: "+why+". Delete nothing by hand before it has run.")
+		"perturbation/upper/out/evaluate/values.txt is recorded, and lifting stopped at resolve, on evaluate's path, where the lift has no product for the case.\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: "+why+". Delete nothing by hand before it has run.")
 	s.lacks(r, "delete the section by hand")
 	s.passes(s.update("tr-ladder-eval"))
 	s.same(twice, clean)
@@ -625,7 +625,7 @@ func TestChecks(t *testing.T) {
 	// no corpus type lists, or one its perturbation declines for the
 	// properties the base states, where the archive records no decline.
 	before := s.read(twice)
-	s.edit(twice, "leave the cells of a perturbation no corpus type lists", insert("perturbation/gone/out/echo/outcome", "accepted\n", "perturbation/looped/"))
+	s.edit(twice, "leave the cells of a perturbation no corpus type lists", insert("perturbation/gone/out/echo/outcome", "passed\n", "perturbation/looped/"))
 	gone := "can't read its cells: testdata/script/twice.txtar holds perturbation/gone, and no corpus type of testdata/script/ lists a perturbation named gone\n    Fix what the message names. No check runs, and an update writes no findings."
 	for _, update := range []bool{false, true} {
 		s.fails(s.run(".", "tr-checks", update), "the corpus check alters "+gone, "the corpus check cells "+gone, "the corpus check unsorted "+gone)

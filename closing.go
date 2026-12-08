@@ -604,9 +604,9 @@ func (st *staging) does(cl claims) string {
 		// outcome and product of the last one, which this run reads from
 		// the archive, as Reads names it.
 		if cl.Reads != "" {
-			return fmt.Sprintf("%s doesn't run %s: lifting stopped at %s, on %s's path, where the lift failed on the case, before %s, whose outcome and product a normal run reads from the archive.", u, col, detail, col, cl.Reads)
+			return fmt.Sprintf("%s doesn't run %s: lifting stopped at %s, on %s's path, where the lift has no product for the case, before %s, whose outcome and product a normal run reads from the archive.", u, col, detail, col, cl.Reads)
 		}
-		return fmt.Sprintf("%s doesn't run %s: %s, and lifting stopped at %s, on %s's path, where the lift failed on the case.", u, col, how, detail, col)
+		return fmt.Sprintf("%s doesn't run %s: %s, and lifting stopped at %s, on %s's path, where the lift has no product for the case.", u, col, how, detail, col)
 	}
 	panic(fmt.Sprintf("hypercase: no words for what an update does with a cell, %q", cl.Does))
 }

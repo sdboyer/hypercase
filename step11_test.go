@@ -69,7 +69,7 @@ func TestInputsRequired(t *testing.T) {
 		}
 		s.edit("testdata/script/twice.txtar", "echo's outputs, for the update to write", drop("out/echo/"))
 		s.fails(s.update("inputs-none-suite"), want...)
-		s.hasSections("testdata/script/twice.txtar", map[string]string{"out/echo/outcome": "accepted\n", "out/echo/values.txt": "A1 6\nB1 3\n"}, "out/echo/inputs")
+		s.hasSections("testdata/script/twice.txtar", map[string]string{"out/echo/outcome": "passed\n", "out/echo/values.txt": "A1 6\nB1 3\n"}, "out/echo/inputs")
 		s.fails(s.normal("inputs-none-suite"), want...)
 		s.done()
 	})
@@ -168,7 +168,7 @@ func TestInputsFaults(t *testing.T) {
 		for _, f := range faults {
 			s.same("testdata/script/"+f.name+".txtar", []byte(f.archive))
 		}
-		s.hasSections(twice, map[string]string{"out/echo/outcome": "accepted\n", "out/echo/inputs": "values.txt\n  in/do/out/values.txt\n"})
+		s.hasSections(twice, map[string]string{"out/echo/outcome": "passed\n", "out/echo/inputs": "values.txt\n  in/do/out/values.txt\n"})
 		s.fails(s.normal("judged"), want...)
 		s.done()
 	})
@@ -180,7 +180,7 @@ func TestInputsFaults(t *testing.T) {
 		s.write(finder, data, "a case whose parse cell's Positions panics")
 		want := "The project's Positions panicked on parse's error: the finder panicked\n    Fix Positions. An update writes nothing for this cell."
 		s.fails(s.update("ladder"), want)
-		s.hasSections(finder, map[string]string{"out/calc/outcome": "accepted\n", "out/resolve/outcome": "stopped parse\n"})
+		s.hasSections(finder, map[string]string{"out/calc/outcome": "passed\n", "out/resolve/outcome": "stopped parse\n"})
 		if strings.Contains(string(s.read(finder)), "-- out/parse/") {
 			t.Errorf("the update wrote parse's cell, whose Positions panicked")
 		}
@@ -238,7 +238,7 @@ func TestFrozenInputs(t *testing.T) {
 	s.same(loop, edited)
 	s.edit(loop, "delete the frozen cell's files", drop("out/echo/"))
 	s.passes(s.update("judged"))
-	s.hasSections(loop, map[string]string{"out/echo/inputs": "values.txt\n  in/do/out/values.txt:1-1\n", "out/echo/outcome": "accepted\n"})
+	s.hasSections(loop, map[string]string{"out/echo/inputs": "values.txt\n  in/do/out/values.txt:1-1\n", "out/echo/outcome": "passed\n"})
 	s.done()
 }
 
@@ -310,9 +310,9 @@ func TestInputsPositionsOfAnotherPackage(t *testing.T) {
 		insert("in/import/error", "line 1: unclosed quote\nat panic the finder panicked\n", "in/import/out/")(a)
 	})
 	s.fails(s.update("chain-a"), "The project's Positions panicked on import's error: the finder panicked\n    Fix Positions. An update writes nothing for this cell.")
-	s.fails(s.run("b", "chain-b", true), "out/list/files.txt is recorded, and lifting stopped at import, on list's path, where the lift failed on the case.")
+	s.fails(s.run("b", "chain-b", true), "out/list/files.txt is recorded, and lifting stopped at import, on list's path, where the lift has no product for the case.")
 	s.hasSections(prices, map[string]string{
-		"out/import/outcome":   "accepted\n",
+		"out/import/outcome":   "passed\n",
 		"out/evaluate/outcome": "stopped import\n",
 		"out/list/outcome":     "stopped import\n",
 	})

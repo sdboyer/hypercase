@@ -1,9 +1,5 @@
 $ go test  # fs-product
-panic: hypercase: the lift copy's product, hypercase_test.Other, is a corpus type, and the lift gives Run. Give it Jenny in place of Run: the files the jenny generates from the input are the product's input view.
-[stack]
-[exit 2]
-$ go test  # jenny-lift
-panic: hypercase: the lift parse gives a Jenny, which makes a product that is a corpus type, and its product is *hypercase_test.Parsed. Give it Run, which makes the product.
+panic: hypercase: the lift copy is a hypercase.Lift, and its product, hypercase_test.Other, is shaped as a corpus type, whose input view is files. Declare it as a hypercase.FileLift, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper.
 [stack]
 [exit 2]
 $ go test  # lift-no-run
@@ -11,7 +7,7 @@ panic: hypercase: the lift parse has no Run. Give it the function that makes its
 [stack]
 [exit 2]
 $ go test  # lift-bad-output
-panic: hypercase: the lift parse declares an output with the pattern "values.txt", which matches neither error.txt nor stderr.txt, the only files a lift's cell writes. Remove the declaration.
+panic: hypercase: the lift parse declares an output with the pattern "values.txt", which matches neither error.txt nor stderr.txt, the only files a lift's case writes. Remove the declaration.
 [stack]
 [exit 2]
 $ go test  # lift-bad-name
@@ -59,7 +55,7 @@ panic: hypercase: the lift parse is given to both hypercase.Own and hypercase.Us
 [stack]
 [exit 2]
 $ go test  # bare-lift
-panic: hypercase: Register was given the lift parse. Pass it to hypercase.Own, in the package that owns its column, or to hypercase.Use, in a package that only reads its product.
+panic: hypercase: Register was given the lift parse. Pass it to hypercase.Own, in the package that owns its test, or to hypercase.Use, in a package that only reads its product.
 [stack]
 [exit 2]
 $ go test  # use-suite
@@ -67,6 +63,6 @@ panic: hypercase: hypercase.Use was given the suite calc. It takes lifts only: a
 [stack]
 [exit 2]
 $ go test  # own-other
-panic: hypercase: hypercase.Own was given a decl.Property. It takes the columns the package owns, hypercase.Suite and decl.Lift values, the perturbations it owns, decl.Perturbation values, and the corpus checks it owns, hypercase.Check values.
+panic: hypercase: hypercase.Own was given a decl.Property. It takes the tests the package owns, hypercase.Suite, hypercase.Lift and hypercase.FileLift values, the perturbations it owns, decl.Perturbation values, and the corpus checks it owns, hypercase.Check values.
 [stack]
 [exit 2]

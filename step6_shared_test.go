@@ -1,6 +1,7 @@
 package hypercase_test
 
 import (
+	"bytes"
 	"strings"
 	"testing"
 )
@@ -18,19 +19,25 @@ func TestUse(t *testing.T) {
 	s.passes(s.normal("ladder-a"))
 	s.passes(s.run("b", "ladder-b", false))
 
-	// parse errs where no property says it should. Its owner fails; b
-	// neither judges nor writes parse's cell, drops what parse writes to
-	// stderr, and lifting stops at parse, before its cell past it.
-	s.write("testdata/script/bad.txtar", []byte("parse rejects the script, and nothing says it should.\n-- in/parse/error --\nA1: not a number\n-- in/parse/stderr --\nparse: a warning\n-- in/outline/out/values.txt --\noutline 2\n"), "a case parse wrongly rejects")
+	// parse errs where no property says it should, so its test fails. Its
+	// owner fails; b neither judges nor writes parse's case, drops what
+	// parse writes to stderr, and lifting stops at parse, before its case
+	// past it.
+	s.write("testdata/script/bad.txtar", []byte("parse errs on the script, and nothing says it should.\n-- in/parse/error --\nA1: not a number\n-- in/parse/stderr --\nparse: a warning\n-- in/outline/out/values.txt --\noutline 2\n"), "a case parse wrongly errs on")
 	b := s.run("b", "ladder-b", true)
 	s.passes(b)
-	s.contains(b, "script/bad: lifting stopped at parse, on outline's path, where the lift failed on the case, and testdata/script/bad.txtar, out/parse/error.txt, records its error.")
+	s.contains(b, "script/bad: lifting stopped at parse, on outline's path, where the lift returned an error, so it has no product for the case.")
 	s.hasSections("testdata/script/bad.txtar", map[string]string{"out/outline/outcome": "stopped parse\n"}, "out/")
 	s.passes(s.run("b", "ladder-b", false))
-	s.fails(s.normal("ladder-a"), "parse returned an error, but the case states no property parse rejects:")
-	// The owner's update fails on the cell too, and writes it.
-	s.fails(s.update("ladder-a"), "parse returned an error, but the case states no property parse rejects:")
-	s.hasSections("testdata/script/bad.txtar", map[string]string{"out/parse/error.txt": "A1: not a number\n", "out/parse/stderr.txt": "parse: a warning\n"}, "out/outline/")
+	failed := "parse failed:\n  an error, and the input states none of malformed: A1: not a number"
+	s.fails(s.normal("ladder-a"), failed)
+	// The owner's update fails on the case too, and writes nothing for it,
+	// only the outcomes of the cases past it.
+	s.fails(s.update("ladder-a"), failed)
+	s.hasSections("testdata/script/bad.txtar", map[string]string{"out/evaluate/outcome": "stopped parse\n", "out/resolve/outcome": "stopped parse\n"}, "out/parse/")
+	if bytes.Contains(s.read("testdata/script/bad.txtar"), []byte("-- out/parse/")) {
+		t.Error("the owner's update wrote parse's case, whose test fails")
+	}
 	s.done()
 }
 
