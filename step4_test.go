@@ -136,7 +136,7 @@ func TestKnownGaps(t *testing.T) {
 	// A marked case passes while its run reproduces its files and its test
 	// still fails: one that errs wrongly, one that doesn't err though the
 	// input states circular, and one whose test finds its output wrong.
-	s.contains(r, "--- PASS: TestCorpus/script/negative/echo", "--- PASS: TestCorpus/script/accepted-loop/echo", "--- PASS: TestCorpus/script/div-zero/echo")
+	s.contains(r, "--- PASS: TestCorpus/script/negative/echo", "--- PASS: TestCorpus/script/missed-loop/echo", "--- PASS: TestCorpus/script/div-zero/echo")
 	s.fails(r,
 		"testdata/script/other-column.txtar: gaps, line 1, names format, and no registry has a column of that name over the corpus script.\nRegister the column, or remove the line.",
 		"testdata/script/out-of-place.txtar has update-written sections out of their place.",
@@ -170,7 +170,7 @@ func TestFrozenCellChanges(t *testing.T) {
 	edits := []struct{ name, old, new, why string }{
 		{"negative", "-- in/do/error --\nA1: unexpected \"-\"\n", "-- in/do/error --\nA1: bad number\n", "the code's error is worded differently"},
 		{"div-zero", "-- in/do/out/values.txt --\nA1 0\n", "-- in/do/out/values.txt --\nA1 0.0\n", "the code's wrong output changes"},
-		{"accepted-loop", "-- in/do/out/values.txt --\n", "-- in/do/out/c.txt --\nx\n-- in/do/out/values.txt --\n", "the code writes a new file"},
+		{"missed-loop", "-- in/do/out/values.txt --\n", "-- in/do/out/c.txt --\nx\n-- in/do/out/values.txt --\n", "the code writes a new file"},
 	}
 	for _, e := range edits {
 		rel := "testdata/script/" + e.name + ".txtar"
@@ -183,15 +183,15 @@ func TestFrozenCellChanges(t *testing.T) {
 	want := []string{
 		"--- FAIL: TestCorpus/script/negative/echo",
 		"--- FAIL: TestCorpus/script/div-zero/echo",
-		"--- FAIL: TestCorpus/script/accepted-loop/echo",
+		"--- FAIL: TestCorpus/script/missed-loop/echo",
 		`The cell is frozen by its known gap, gaps line 1: "echo A negative number is valid, and evaluates to itself. Waits on sheets#3."`,
 		"out/echo/error.txt differs (-committed +got):",
 		"out/echo/values.txt differs (-committed +got):",
 		"out/echo/c.txt is new",
 		"If the gap is closed, remove the line. If the wrong behavior changed shape, delete the cell's files.",
 	}
-	s.fails(s.normal("judged", "-test.run=TestCorpus/script/(negative|div-zero|accepted-loop)/"), want...)
-	s.fails(s.update("judged", "-test.run=TestCorpus/script/(negative|div-zero|accepted-loop)/"), want...)
+	s.fails(s.normal("judged", "-test.run=TestCorpus/script/(negative|div-zero|missed-loop)/"), want...)
+	s.fails(s.update("judged", "-test.run=TestCorpus/script/(negative|div-zero|missed-loop)/"), want...)
 	for _, e := range edits {
 		s.same("testdata/script/"+e.name+".txtar", edited[e.name])
 	}

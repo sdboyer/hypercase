@@ -98,7 +98,7 @@
       "outputs": [
         {
           "pattern": "error.txt",
-          "description": "Why the importer rejects the export.",
+          "description": "Why the importer errs on the export.",
           "inputs": "positions"
         }
       ],
@@ -116,6 +116,11 @@
         {
           "pattern": "inputs/*",
           "description": "A tree named as a cell's inputs file is.",
+          "inputs": "func"
+        },
+        {
+          "pattern": "list/*",
+          "description": "What list does, as a script's list/ tree says.",
           "inputs": "func"
         },
         {

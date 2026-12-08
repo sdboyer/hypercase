@@ -609,7 +609,7 @@ func (r *runner) runCells(t *testing.T, c *aCase, cols []*column, w *caseWrites)
 			for p, data := range res.files {
 				w.set[c.out(col.name, p)] = data
 			}
-			if _, ok := res.files[failureFile]; !ok {
+			if _, ok := res.files[failureFile]; !ok && !res.upgrade {
 				w.verdicts = append(w.verdicts, c.out(col.name, failureFile))
 			}
 			if res.via {
@@ -733,6 +733,9 @@ type cellResult struct {
 	ran      bool
 	writable bool              // whether an update writes the cell's files
 	files    map[string][]byte // the cell's outputs, by path under out/<column>/
+	// upgrade records that files are only the framework's files a frozen
+	// cell lacks, which an update adds, changing nothing the cell has.
+	upgrade bool
 	// onValue records that the cell ran on a value: its run, or its
 	// lift's, past its probe, if it has one. origin is the input view the
 	// value comes from, or nil where lifting stops on the cell's path.
@@ -953,7 +956,7 @@ func (r *runner) runCell(t *testing.T, c *aCase, col *column, res *cellResult) {
 			// The upgrade, the one write an update makes to a frozen cell:
 			// it adds the framework's files the cell lacks, and changes
 			// nothing the cell has.
-			writable = true
+			writable, res.upgrade = true, true
 			upgrade := map[string][]byte{}
 			for _, p := range adds {
 				upgrade[p] = files[p]

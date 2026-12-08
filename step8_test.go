@@ -14,29 +14,30 @@ import (
 
 // Step 8: outcomes, Codes, classifiers and corpus checks.
 
-// TestOutcomes: every cell has an outcome, the code's verdict, whatever its
-// state: accepted, rejected with the codes the project's Codes gives,
-// sorted and each once, panicked, and skipped with the probe's reason. A
-// classifier adds a detail to a cell that ran and returned, from what it
-// consumed and what the run produced.
+// TestOutcomes: every case has an outcome, its test's verdict, whatever its
+// state: passed or failed, with the codes the project's Codes gives the
+// error the test wrote, sorted and each once, and the properties the test
+// read; panicked; and skipped with the probe's reason. A classifier adds a
+// detail to a case that ran and returned, from what it consumed and what
+// the run produced.
 func TestOutcomes(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "outcomes")
 	s.passes(s.update("outcomes"))
 	for _, c := range []struct{ name, outcome string }{
-		{"accepted", "passed\n"},
-		{"codes", "rejected S1 S2\n"},
-		{"no-codes", "rejected\n"},
+		{"passed", "passed\nreads circular\n"},
+		{"codes", "passed\ncodes S1 S2\nreads circular\n"},
+		{"no-codes", "passed\nreads circular\n"},
 		{"panicked", "panicked\n"},
 		{"skipped", "skipped the case is for no one\n"},
-		{"detail", "accepted div-zero\n"},
-		{"file-detail", "accepted big\n"},
-		{"rejected-detail", "rejected S1; saw-error\n"},
+		{"detail", "passed div-zero\nreads circular\n"},
+		{"file-detail", "passed big\nreads circular\n"},
+		{"error-detail", "passed saw-error\ncodes S1\nreads circular\n"},
 	} {
 		s.hasSections("testdata/script/"+c.name+".txtar", map[string]string{"out/echo/outcome": c.outcome})
 	}
 	s.hasSections("testdata/script/skipped.txtar", nil, "out/echo/")
-	for _, name := range []string{"accepted", "codes", "skipped", "rejected-detail"} {
+	for _, name := range []string{"passed", "codes", "skipped", "error-detail"} {
 		s.cat("testdata/script/" + name + ".txtar")
 	}
 	// The registry records the classifier, and that the project gives
@@ -51,8 +52,8 @@ func TestOutcomes(t *testing.T) {
 	s.passes(s.normal("outcomes"))
 
 	// The outcome is a golden.
-	s.edit("testdata/script/codes.txtar", "record another code", set("out/echo/outcome", "rejected S1\n"))
-	s.fails(s.normal("outcomes"), "script/codes: echo errs with two codes, one of them twice.\n    echo: Does what the case's do/ tree says.\n    out/echo/outcome differs (-golden +got):\n    - rejected S1\n    + rejected S1 S2")
+	s.edit("testdata/script/codes.txtar", "record another code", set("out/echo/outcome", "passed\ncodes S1\nreads circular\n"))
+	s.fails(s.normal("outcomes"), "script/codes: echo errs with two codes, one of them twice.\n    echo: Does what the case's do/ tree says.\n    out/echo/outcome differs (-golden +got):\n      passed\n    - codes S1\n    + codes S1 S2\n      reads circular")
 	s.edit("testdata/script/skipped.txtar", "record another reason", set("out/echo/outcome", "skipped no reason\n"))
 	s.fails(s.normal("outcomes"), "out/echo/outcome differs (-golden +got):\n    - skipped no reason\n    + skipped the case is for no one")
 	s.done()
@@ -204,7 +205,7 @@ func TestFrozenOutcome(t *testing.T) {
 	const negative = "testdata/script/negative.txtar"
 	before := s.read(negative)
 	s.edit(negative, "drop the frozen cell's outcome, as before outcomes were written", drop("out/echo/outcome"))
-	s.fails(s.normal("judged"), "script/negative: A1 is a negative number, which the code wrongly rejects.\n    echo: Does what the case's do/ tree says.\n    The cell is frozen by its known gap, gaps line 1: \"echo A negative number is valid, and evaluates to itself. Waits on sheets#3.\"\n    Its committed files match the run, and it has no out/echo/outcome, which every cell that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the outcome and changes nothing else.")
+	s.fails(s.normal("judged"), "script/negative: A1 is a negative number, on which the code wrongly errs.\n    echo: Does what the case's do/ tree says.\n    The cell is frozen by its known gap, gaps line 1: \"echo A negative number is valid, and evaluates to itself. Waits on sheets#3.\"\n    Its committed files match the run, and it has no out/echo/outcome, which every cell that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the outcome and changes nothing else.")
 	s.passes(s.update("judged"))
 	s.same(negative, before)
 
@@ -241,11 +242,11 @@ func TestFrozenOutcome(t *testing.T) {
 }
 
 // TestFrozenOutcomeCodes: a project that starts supplying Codes changes the
-// outcome of each rejected cell whose error Codes gives a code, a frozen
-// one included. The frozen cell fails, and the update writes nothing for
-// it, until a person deletes its outcome: the next update adds it, and
-// changes nothing else. A frozen rejected cell whose error Codes gives no
-// code keeps its outcome.
+// outcome of each case whose error Codes gives a code, a frozen one
+// included. The frozen case fails, and the update writes nothing for it,
+// until a person deletes its outcome: the next update adds it, and
+// changes nothing else. A frozen case whose error Codes gives no code
+// keeps its outcome.
 func TestFrozenOutcomeCodes(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "gaps")
@@ -255,6 +256,7 @@ func TestFrozenOutcomeCodes(t *testing.T) {
 	s.edit(negative, "give the frozen cell an error that Codes, once supplied, gives the code S1", func(a *archive.Archive) {
 		set("in/do/error", "codes S1\n")(a)
 		set("out/echo/error.txt", "codes S1\n")(a)
+		set("out/echo/failure", "an error, and the input states none of circular, dangling: codes S1\n")(a)
 	})
 	edited := s.read(negative)
 	s.passes(s.update("judged"))
@@ -269,7 +271,7 @@ func TestFrozenOutcomeCodes(t *testing.T) {
 	s.edit(negative, "drop the frozen cell's outcome", drop("out/echo/outcome"))
 	files := s.snapshot()
 	a := archive.Parse(edited)
-	set("out/echo/outcome", "rejected S1\n")(a)
+	set("out/echo/outcome", "failed\ncodes S1\nreads circular dangling\n")(a)
 	files[negative] = a.Format()
 	s.passes(s.update("judged-codes"))
 	s.unchanged(files)
@@ -293,7 +295,7 @@ func TestFrozenVariantOutcome(t *testing.T) {
 		drop("perturbation/looped/out/echo/outcome")(a)
 	})
 	s.fails(s.normal("check-gaps"),
-		"script/loop/variant/neg: A1 is a negative number, which the code wrongly rejects.\n    echo: Does what the case's do/ tree says.\n    The cell is frozen by its known gap, variant/neg/gaps line 1: \"echo A negative number is valid, and evaluates to itself. Waits on sheets#3.\"\n    Its committed files match the run, and it has no variant/neg/out/echo/outcome, which every cell that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the outcome and changes nothing else.",
+		"script/loop/variant/neg: A1 is a negative number, on which the code wrongly errs.\n    echo: Does what the case's do/ tree says.\n    The cell is frozen by its known gap, variant/neg/gaps line 1: \"echo A negative number is valid, and evaluates to itself. Waits on sheets#3.\"\n    Its committed files match the run, and it has no variant/neg/out/echo/outcome, which every cell that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the outcome and changes nothing else.",
 		"script/loop/perturbation/looped: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    echo: Does what the case's do/ tree says.\n    The cell is frozen by its known gap, gaps line 1: \"perturbation/looped echo A cycle's error starts with the cell where it starts. Waits on sheets#4.\"\n    Its committed files match the run, and it has no perturbation/looped/out/echo/outcome, which every cell that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the outcome and changes nothing else.")
 	s.passes(s.update("check-gaps"))
 	s.same(loop, before)
@@ -310,11 +312,15 @@ func TestFrozenOutcomeStaleInputs(t *testing.T) {
 	s := newSandbox(t, "perturbations")
 	s.passes(s.update("perturbations"))
 	settled := s.read(twice)
+	// The frozen case's test fails on what upper makes, which is in upper
+	// case, as a person who marked it would have found.
 	freeze := func(values string) func(*archive.Archive) {
 		return func(a *archive.Archive) {
+			insert("in/do/fail-on/echo", "SIX\n", "in/do/out/")(a)
 			insert("gaps", "perturbation/upper echo The values are printed once. Waits on sheets#9.\n", "out/")(a)
 			drop("perturbation/upper/out/echo/outcome")(a)
 			set("perturbation/upper/out/echo/values.txt", values)(a)
+			insert("perturbation/upper/out/echo/failure", "values.txt contains SIX\n", "perturbation/upper/out/echo/inputs")(a)
 		}
 	}
 	const doubled = "A1 SIX\nA1 SIX\n"
@@ -325,7 +331,7 @@ func TestFrozenOutcomeStaleInputs(t *testing.T) {
 	s.passes(s.update("tr-jenny"))
 	s.hasSections(twice, map[string]string{
 		"perturbation/upper/in/do/out/values.txt": doubled,
-		"perturbation/upper/out/echo/outcome":     "passed\n",
+		"perturbation/upper/out/echo/outcome":     "failed\nreads circular dangling\n",
 		"perturbation/upper/out/echo/values.txt":  doubled,
 	})
 	s.passes(s.normal("tr-jenny"))
@@ -396,19 +402,25 @@ func TestOutcomeClash(t *testing.T) {
 	s.done()
 }
 
-// TestVariantOutcomes: a variant's cells have outcomes too, under its
-// prefix. A perturbation's variant the perturbation declines has no cells, so
-// no outcome: the archive holds its declined section alone.
+// TestVariantOutcomes: a variant's cases have outcomes too, under its
+// prefix, and an error.txt where the code erred. A perturbation's variant
+// the perturbation declines has no cases, so no outcome: the archive has
+// its declined section alone.
 func TestVariantOutcomes(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "perturbations")
 	s.passes(s.update("perturbations"))
 	s.hasSections(twice, map[string]string{
-		"out/echo/outcome":                     "passed\n",
-		"perturbation/looped/out/echo/outcome": "rejected\n",
-		"perturbation/upper/out/echo/outcome":  "passed\n",
+		"out/echo/outcome":                       "passed\nreads circular dangling\n",
+		"perturbation/looped/out/echo/error.txt": "A1 -> A1: cycle\n",
+		"perturbation/looped/out/echo/outcome":   "passed\nreads circular dangling\n",
+		"perturbation/upper/out/echo/outcome":    "passed\nreads circular dangling\n",
 	})
-	s.hasSections("testdata/script/errs.txtar", map[string]string{"perturbation/upper/out/echo/outcome": "rejected\n", "perturbation/looped/declined": "the base's do/ tree already errs\n"}, "perturbation/looped/")
+	s.hasSections("testdata/script/errs.txtar", map[string]string{
+		"perturbation/upper/out/echo/error.txt": "A1 -> A1: cycle\n",
+		"perturbation/upper/out/echo/outcome":   "passed\nreads circular dangling\n",
+		"perturbation/looped/declined":          "the base's do/ tree already errs\n",
+	}, "perturbation/looped/")
 	s.done()
 }
 
@@ -454,7 +466,7 @@ func TestStoppedStalePerturbationVariant(t *testing.T) {
 	r := s.normal("tr-ladder-eval")
 	s.fails(r,
 		"upper's variant of the base differs from its committed inputs:\nperturbation/upper/in/resolve/error is no longer made",
-		"perturbation/upper/out/evaluate/outcome differs (-golden +got):\n- accepted\n+ stopped resolve\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: "+why+". What it writes for the cell, if anything, is its run's.",
+		"perturbation/upper/out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped resolve\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: "+why+". What it writes for the cell, if anything, is its run's.",
 		"perturbation/upper/out/evaluate/values.txt is recorded, and lifting stopped at resolve, on evaluate's path, where the lift has no product for the case.\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: "+why+". Delete nothing by hand before it has run.")
 	s.lacks(r, "delete the section by hand")
 	s.passes(s.update("tr-ladder-eval"))
@@ -533,7 +545,7 @@ func TestSkippedStalePerturbationVariant(t *testing.T) {
 	r := s.normal("tr-ladder-eval")
 	s.fails(r,
 		"upper's variant of the base differs from its committed inputs:\nperturbation/upper/in/evaluate/probe is no longer made",
-		"perturbation/upper/out/evaluate/outcome differs (-golden +got):\n- accepted\n+ skipped a stale reason\n"+runs+" What it writes for the cell, if anything, is its run's.",
+		"perturbation/upper/out/evaluate/outcome differs (-golden +got):\n- passed\n+ skipped a stale reason\n"+runs+" What it writes for the cell, if anything, is its run's.",
 		"perturbation/upper/out/evaluate/values.txt is recorded, and evaluate's probe says the case isn't for it: a stale reason\n"+runs+" Delete nothing by hand before it has run.")
 	s.lacks(r, "delete the section by hand")
 	s.passes(s.update("tr-ladder-eval"))
@@ -593,10 +605,10 @@ func TestChecks(t *testing.T) {
 
 	// A check reads committed files: a hand edit to an outcome moves the
 	// findings, as well as failing the cell.
-	s.edit(twice, "record another outcome by hand", set("out/echo/outcome", "rejected\n"))
+	s.edit(twice, "record another outcome by hand", set("out/echo/outcome", "passed\n"))
 	r := s.normal("tr-checks")
 	s.fails(r, "out/echo/outcome differs (-golden +got):", "testdata/checks/cells.txt, the corpus check cells's findings, differs (-golden +got):",
-		"- script/twice echo: accepted; the suite echo of .", "+ script/twice echo: rejected; the suite echo of .")
+		"- script/twice echo: passed; reads circular dangling; the suite echo of .", "+ script/twice echo: passed; the suite echo of .")
 	s.passes(s.update("tr-checks"))
 	s.passes(s.normal("tr-checks"))
 
@@ -771,22 +783,23 @@ func TestCheckPaths(t *testing.T) {
 	s.done()
 }
 
-// TestCheckPathGaps: a check that makes a page of evaluate's cells holds
-// back, by each cell's Path, a cell built through a lift's cell that a
-// gaps line marks, as well as a cell a gaps line marks. The line freezes
-// the lift's cell, and the lift's product still reaches evaluate's cell,
-// which runs on it. A line on a column off evaluate's path holds nothing
-// back, and nor does a line on another case.
+// TestCheckPathGaps: a check that makes a page of evaluate's cases leaves
+// out, by each case's Path, a case built through a lift's case that a gaps
+// line marks, as well as a case a gaps line marks. The line freezes the
+// lift's case, whose test fails, and the lift's product still reaches
+// evaluate's case, which runs on it. A line on a test off evaluate's path
+// leaves nothing out, and nor does a line on another case.
 func TestCheckPathGaps(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "ladder")
 	gapped := func(name string, cols ...string) {
-		var gaps strings.Builder
+		var gaps, fails strings.Builder
 		for _, c := range cols {
 			gaps.WriteString(c + " The script is one " + c + " should treat otherwise. Waits on sheets#5.\n")
+			fails.WriteString("-- in/" + c + "/errorf --\n" + c + " treats the script wrongly\n")
 		}
-		s.write("testdata/script/"+name+".txtar", []byte("A script every column accepts, and a gaps line marks the cells of "+strings.Join(cols, " and ")+".\n-- in/evaluate/out/values.txt --\nevaluate 1\n-- gaps --\n"+gaps.String()),
-			"a script whose cells of "+strings.Join(cols, " and ")+" a gaps line marks")
+		s.write("testdata/script/"+name+".txtar", []byte("A script whose cases of "+strings.Join(cols, " and ")+" a gaps line marks, and whose tests fail on it.\n"+fails.String()+"-- in/evaluate/out/values.txt --\nevaluate 1\n-- gaps --\n"+gaps.String()),
+			"a script whose cells of "+strings.Join(cols, " and ")+" a gaps line marks, and whose tests fail on it")
 	}
 	for _, c := range []string{"parse", "resolve", "evaluate", "format", "calc"} {
 		gapped("gapped-"+c, c)
@@ -797,12 +810,12 @@ func TestCheckPathGaps(t *testing.T) {
 	const findings = "testdata/checks/page.txt"
 	s.cat(findings)
 	const want = "script/fine: shown\n" +
-		"script/gapped-both: held back, built through the known gaps of resolve, parse\n" +
+		"script/gapped-both: left out, built through the known gaps of resolve, parse\n" +
 		"script/gapped-calc: shown\n" +
-		"script/gapped-evaluate: held back, a known gap\n" +
+		"script/gapped-evaluate: left out, a known gap\n" +
 		"script/gapped-format: shown\n" +
-		"script/gapped-parse: held back, built through the known gaps of parse\n" +
-		"script/gapped-resolve: held back, built through the known gaps of resolve\n" +
+		"script/gapped-parse: left out, built through the known gaps of parse\n" +
+		"script/gapped-resolve: left out, built through the known gaps of resolve\n" +
 		"script/noisy: shown\n"
 	if got := string(s.read(findings)); got != want {
 		t.Errorf("the page is\n%s\nwant\n%s", got, want)

@@ -229,6 +229,7 @@ func closingPairs(t *testing.T, kinds map[int]string) []closingPair {
 		{"fault", []string{"runs"}, "a fault is of a cell the normal run ran on a value, which the update doesn't run as a cell that ran nothing"},
 		{"file", []string{"runs"}, "a file is one the normal run's run of the cell made, so the cell ran on a value"},
 		{"frozen", []string{"runs"}, "a frozen cell's note is of its run on a value, or its committed files, which a cell that ran nothing has none of"},
+		{"closed", []string{"runs"}, "a closed gap's note is of a cell whose test ran on a value and passed, which the update doesn't run as a cell that ran nothing"},
 		{"gap", []string{"runs-another"}, "a gaps line's note is of a cell that ran nothing, which the update never runs on another value"},
 		{"probeFault", []string{"runs-another"}, "a probe's fault is of a cell that ran nothing, which the update never runs on another value"},
 		{"productOrphan", []string{"skipped", "panicked", "fault"}, "a file lift's product is a lift's, which has no probe to skip it or fail it"},
@@ -313,9 +314,25 @@ func seq(fns ...func(a *archive.Archive)) func(a *archive.Archive) {
 	}
 }
 
-// gapOn marks a column's cell of the base with a gaps line.
-func gapOn(col string) gridEdit {
-	return gridEdit{"gap " + col, insert("gaps", col+" The importer reads quoted fields. Waits on sheets#9.\n", "in/")}
+// A gap marks a column's cell of a grid's base with a gaps line, in the
+// grid's prep, before the first update, which writes the cell, frozen:
+// its test fails on the base, through the fail-on instruction at the
+// section at, whose text a file the test reads contains. The instruction
+// goes before the first section whose name starts with before. A variant
+// that changes what the text is found in passes the test.
+type gap struct{ col, at, text, before string }
+
+// prep returns the grid's prep that marks the cell, in archive, after
+// first, if it isn't nil.
+func (gp gap) prep(archive string, first func(*sandbox)) func(*sandbox) {
+	return func(s *sandbox) {
+		if first != nil {
+			first(s)
+		}
+		s.edit(archive, "mark "+gp.col+"'s cell, whose test fails on the base", seq(
+			insert("gaps", gp.col+" The importer reads quoted fields. Waits on sheets#9.\n", "in/"),
+			insert(gp.at, gp.text+"\n", gp.before)))
+	}
 }
 
 // A closingGrid is a fixture, the packages that run over it, and the
@@ -977,9 +994,10 @@ var claimChecks = map[string]claimCheck{
 	// update stages no variant and runs no file lift on the cell's path,
 	// as its records of each run of a lift show, the closing names the
 	// last of them, and this run's cell took what the archive commits for
-	// it. At an outcome other than accepted, lifting stops before the cell,
-	// at the lift a stopped one names, or at the lift itself. An accepted
-	// one gives its product, which is the cell's input view, or which a
+	// it. At an outcome other than passed or failed, or beside a committed
+	// error.txt, lifting stops before the cell, at the lift a stopped
+	// outcome names, or at the lift itself. A passed or failed one gives
+	// its product, which is the cell's input view, or which a
 	// lift past it fails on: one that isn't a file lift, and isn't the
 	// lift the update fails before them.
 	"Reads": {check: func(c *noteCheck, u *updated) string {
@@ -1388,20 +1406,20 @@ func readsCommitted(before *indexed, prefix, l string, r hypercase.Observed, pat
 	data, _ := section(before, prefix+"out/"+l+"/"+archive.OutcomeFile)
 	o, err := archive.ParseOutcome([]byte(data))
 	_, erred := section(before, prefix+"out/"+l+"/error.txt")
-	accepted := err == nil && (o.State == archive.Passed || o.State == archive.Failed) && !erred
+	gives := err == nil && (o.State == archive.Passed || o.State == archive.Failed) && !erred
 	wantFate := "stopped " + l
 	if err == nil && o.State == archive.Stopped {
 		wantFate = "stopped " + o.Detail
 	}
 	stoppedAt, stopped := strings.CutPrefix(r.Fate, "stopped ")
 	switch {
-	case !accepted && r.Fate != wantFate:
+	case !gives && r.Fate != wantFate:
 		return fmt.Sprintf("the closing says a normal run reads %s's outcome, which the archive commits as %q, and the normal run's fate of %s is %q", l, data, r.Column, r.Fate)
-	case !accepted:
+	case !gives:
 	case !stopped && !maps.Equal(r.View, product(before, prefix, l)):
 		return fmt.Sprintf("the closing says a normal run reads %s's product, whose committed outcome gives it, and the normal run's input view of %s isn't the committed product: %v", l, r.Column, r.View)
 	case stopped && (slices.Contains(path, stoppedAt) || r.Fate == notFate):
-		return fmt.Sprintf("the closing says a normal run reads %s's product, whose committed outcome is accepted, and lifting stops before %s in the normal run at %s, a file lift on its path or the lift the update fails", l, r.Column, stoppedAt)
+		return fmt.Sprintf("the closing says a normal run reads %s's product, whose committed outcome gives it, and lifting stops before %s in the normal run at %s, a file lift on its path or the lift the update fails", l, r.Column, stoppedAt)
 	}
 	return ""
 }
@@ -2162,18 +2180,18 @@ var (
 		{"F4 probe bad", insert("in/import/out/evaluate/probe", "one\ntwo\n", "in/import/out/quote/")},
 		{"F5 resolve error", insert("in/import/out/resolve/error", "boom\n", "in/import/out/quote/")},
 		{"F6 parse error", insert("in/import/out/parse/error", "bad\n", "in/import/out/quote/")},
-		{"F7 import rejects, stated", seq(insert("properties", "unterminated\n", "in/"), insert("in/import/error", "line 1\n", "in/import/out/"))},
+		{"F7 import errs, stated", seq(insert("properties", "unterminated\n", "in/"), insert("in/import/error", "line 1\n", "in/import/out/"))},
 		{"F8 import fault", insert("in/import/fail", "gen\n", "in/import/out/")},
 		{"F9 values change", set("in/import/out/evaluate/out/values.txt", "a1 4\nb1 8\n")},
 		{"F10 evaluate error", insert("in/import/out/evaluate/error", "e\n", "in/import/out/quote/")},
 		{"F11 evaluate panic", insert("in/import/out/evaluate/panic", "ep\n", "in/import/out/quote/")},
-		{"F12 import rejects", insert("in/import/error", "line 1\n", "in/import/out/")},
+		{"F12 import errs", insert("in/import/error", "line 1\n", "in/import/out/")},
 		{"F13 evaluate errorf", insert("in/import/out/evaluate/errorf", "e\n", "in/import/out/quote/")},
 		{"F14 evaluate makes no output", drop("in/import/out/evaluate/out/values.txt")},
 	}
 	chainC = []gridEdit{
 		{"C0 none", func(*archive.Archive) {}},
-		{"C1 import outcome rejected", set("out/import/outcome", "rejected\n")},
+		{"C1 import error committed", insert("out/import/error.txt", "stale\n", "out/import/inputs")},
 		{"C2 import outcome missing", drop("out/import/outcome")},
 		{"C3 import outcome stopped foo", set("out/import/outcome", "stopped foo\n")},
 		{"C4 via probe stale", insert("via/import/evaluate/probe", "stale\n", "via/import/quote/")},
@@ -2194,6 +2212,8 @@ var (
 		{"C19 via undeclared out and values", seq(insert("via/import/evaluate/out/zz.json", "x\n", "via/import/evaluate/out/values.txt"), set("via/import/evaluate/out/values.txt", "a1 9\n"))},
 		{"C20 via evaluate errorf", insert("via/import/evaluate/errorf", "stale\n", "via/import/quote/")},
 		{"C21 via evaluate fatal", insert("via/import/evaluate/fatal", "stale\n", "via/import/quote/")},
+		{"C22 via values, b1 kept", set("via/import/evaluate/out/values.txt", "a1 9\nb1 6\n")},
+		{"C23 evaluate's files deleted", drop("out/evaluate/")},
 	}
 	// louderC edits louder's variant of prices: its committed inputs, and
 	// what its cells commit.
@@ -2218,8 +2238,8 @@ var (
 var (
 	twiceF = []gridEdit{
 		{"T0 none", func(*archive.Archive) {}},
-		{"T1 export rejects, stated", seq(insert("properties", "unterminated\n", "in/"), insert("in/export/error", "x\n", "in/export/out/"))},
-		{"T2 export rejects", insert("in/export/error", "x\n", "in/export/out/")},
+		{"T1 export errs, stated", seq(insert("properties", "unterminated\n", "in/"), insert("in/export/error", "x\n", "in/export/out/"))},
+		{"T2 export errs", insert("in/export/error", "x\n", "in/export/out/")},
 		{"T3 export fault", insert("in/export/fail", "gen\n", "in/export/out/")},
 		{"T4 export panic", insert("in/export/panic", "xp\n", "in/export/out/")},
 		{"T5 export makes import/error", insert("in/export/out/import/error", "ie\n", "in/export/out/import/out/")},
@@ -2235,11 +2255,11 @@ var (
 		{"D2 via export import/error", insert("via/export/import/error", "stale\n", "via/export/import/out/")},
 		{"D3 via export import/fail", insert("via/export/import/fail", "stale\n", "via/export/import/out/")},
 		{"D4 via export import/panic", insert("via/export/import/panic", "stale\n", "via/export/import/out/")},
-		{"D5 export outcome rejected", set("out/export/outcome", "rejected\n")},
+		{"D5 export error committed", insert("out/export/error.txt", "stale\n", "out/export/inputs")},
 		{"D6 export outcome missing", drop("out/export/outcome")},
 		{"D7 via import Z9", insert("via/import/quote/Z9", "9\n", "out/")},
 		{"D8 via import drops A1", drop("via/import/quote/A1")},
-		{"D9 import outcome rejected", set("out/import/outcome", "rejected\n")},
+		{"D9 import error committed", insert("out/import/error.txt", "stale\n", "out/import/inputs")},
 		{"D10 list files stale", set("out/list/files.txt", "0 files\n")},
 		{"D11 via export A1 changed", set("via/export/import/out/quote/A1", "4\n")},
 		{"D12 via export import undeclared", insert("via/export/import/out/undeclared/x", "x\n", "via/import/")},
@@ -2275,12 +2295,6 @@ var (
 	}
 )
 
-// gapNoOutcome marks a column's cell of the base with a gaps line, and
-// removes the outcome it commits.
-func gapNoOutcome(col string) gridEdit {
-	return gridEdit{"gap " + col + ", no outcome", seq(gapOn(col).fn, drop("out/"+col+"/outcome"))}
-}
-
 // closingGrids are the grids TestClosings runs.
 func closingGrids() []closingGrid {
 	const prices = "testdata/export/prices.txtar"
@@ -2301,31 +2315,60 @@ func closingGrids() []closingGrid {
 	// louder: the perturbation's variant past import, which it declines where
 	// evaluate makes no output.
 	add("louder", chain, cross(editsOf(chainF, "F0", "F1", "F5", "F9", "F12", "F14"), louderC))
-	// frozen: a gaps line freezes a cell of import, or past it.
-	var frozenF []gridEdit
-	for _, col := range []string{"import", "evaluate", "list"} {
-		frozenF = append(frozenF, gapOn(col))
+	// frozen-<column>: a gaps line freezes a cell of import, or past it,
+	// whose test fails on the base's b1, which the doubled variant and
+	// louder's change.
+	chainGaps := map[string]gap{
+		"import":   {"import", "in/import/fail-on", "b1 6", "in/import/out/"},
+		"evaluate": {"evaluate", "in/import/out/evaluate/fail-on", "b1 6", "in/import/out/evaluate/out/"},
+		"list":     {"list", "in/import/out/list/fail-on", "b1 6", "in/import/out/quote/"},
 	}
-	add("frozen", chain, cross(frozenF, editsOf(chainF, "F0", "F1", "F2", "F3", "F5", "F8", "F9", "F12"), editsOf(chainC, "C0", "C1", "C4", "C5", "C8", "C10", "C11")))
-	// frozen-outcome: a gaps line freezes a cell that commits no outcome.
-	add("frozen-outcome", chain, cross([]gridEdit{gapNoOutcome("evaluate"), gapNoOutcome("import")}, editsOf(chainF, "F0", "F9")))
-	// chain-render: import rejects quoted, and the project's RenderError
+	for _, col := range []string{"import", "evaluate", "list"} {
+		g := chain
+		g.prep = chainGaps[col].prep(prices, nil)
+		add("frozen-"+col, g, cross(editsOf(chainF, "F0", "F1", "F2", "F3", "F5", "F8", "F9", "F12"), editsOf(chainC, "C0", "C1", "C4", "C5", "C8", "C10", "C11", "C22", "C23")))
+	}
+	// frozen-outcome-<column>: a gaps line freezes a cell that commits no
+	// outcome.
+	for _, col := range []string{"evaluate", "import"} {
+		g := chain
+		g.prep = chainGaps[col].prep(prices, nil)
+		add("frozen-outcome-"+col, g, cross([]gridEdit{{"no outcome", drop("out/" + col + "/outcome")}}, editsOf(chainF, "F0", "F9")))
+	}
+	// chain-render: import errs on quoted, and the project's RenderError
 	// panics on its error, so the update writes nothing for import's cell,
-	// and holds back the cells past it.
+	// or for the cells past it.
 	render := closingGrid{fixture: "chain-render", archive: "testdata/export/quoted.txtar", pkgs: []childRun{{pkg: "", registration: "chain-render"}}}
 	add("chain-render", render, cross([]gridEdit{
 		{"R0 none", func(*archive.Archive) {}},
-		{"R1 import rejects, and the renderer panics", seq(set("properties", "circular\nunterminated\n"), insert("in/import/error", "line 1: unclosed quote\n", "in/quote/"), insert("in/render/panic", "the renderer panicked\n", "via/"))},
+		{"R1 import errs, and the renderer panics", seq(set("properties", "circular\nunterminated\n"), insert("in/import/error", "line 1: unclosed quote\n", "in/quote/"), insert("in/render/panic", "the renderer panicked\n", "via/"))},
 	}))
 	// chain-twice: export, then import, two file lifts in sequence.
 	add("chain-twice", twice, cross(twiceF, twiceC))
-	add("chain-twice-frozen", twice, cross([]gridEdit{gapOn("export"), gapOn("import"), gapOn("list")}, editsOf(twiceF, "T0", "T1", "T3", "T7"), editsOf(twiceC, "D0", "D1", "D2", "D5", "D7", "D11")))
+	// chain-twice-frozen-<column>: a gaps line freezes a cell of export,
+	// or past it, whose test fails on the grid's A1, which T7 changes.
+	twiceGaps := map[string]gap{
+		"export": {"export", "in/export/fail-on", "3", "in/export/out/"},
+		"import": {"import", "in/export/out/import/fail-on", "3", "in/export/out/import/out/"},
+		"list":   {"list", "in/export/out/import/out/list/fail-on", "3", "in/export/out/import/out/quote/"},
+	}
+	for _, col := range []string{"export", "import", "list"} {
+		g := twice
+		g.prep = twiceGaps[col].prep(sheet, nil)
+		add("chain-twice-frozen-"+col, g, cross(editsOf(twiceF, "T0", "T1", "T3", "T7"), editsOf(twiceC, "D0", "D1", "D2", "D5", "D7", "D11")))
+	}
 	// chain-twice-shared: ./b owns import and list, and only uses export.
 	shared := twice
 	shared.prep = writeB
 	shared.pkgs = []childRun{{pkg: "", registration: "chain-twice-a"}, {pkg: "b", registration: "chain-twice-b"}}
 	shared.unowned = map[string]string{"b import": "export", "b list": "export"}
-	add("chain-twice-shared", shared, cross(slices.Concat(twiceF, []gridEdit{gapOn("import"), gapOn("list")}), editsOf(twiceC, "D0", "D1", "D2", "D5", "D7", "D8", "D10", "D11", "D12")))
+	sharedC := editsOf(twiceC, "D0", "D1", "D2", "D5", "D7", "D8", "D10", "D11", "D12")
+	add("chain-twice-shared", shared, cross(twiceF, sharedC))
+	for _, col := range []string{"import", "list"} {
+		g := shared
+		g.prep = twiceGaps[col].prep(sheet, writeB)
+		add("chain-twice-shared-frozen-"+col, g, cross(sharedC))
+	}
 	// chain-shared: ./b owns evaluate, whose probe runs past import, which
 	// it only uses, and louder, which the root package only uses.
 	cs := closingGrid{
@@ -2333,7 +2376,13 @@ func closingGrids() []closingGrid {
 		pkgs:    []childRun{{pkg: "", registration: "chain-a"}, {pkg: "b", registration: "chain-b"}},
 		unowned: map[string]string{"b evaluate": "import", "b list": "import"},
 	}
-	add("chain-shared", cs, cross([]gridEdit{{"no gap", func(*archive.Archive) {}}, gapOn("evaluate")}, editsOf(chainF, "F0", "F1", "F3", "F5", "F9", "F12"), slices.Concat(editsOf(chainC, "C0", "C1", "C4", "C5", "C10", "C13"), editsOf(louderC, "V1", "V5"))))
+	csF, csC := editsOf(chainF, "F0", "F1", "F3", "F5", "F9", "F12"), slices.Concat(editsOf(chainC, "C0", "C1", "C4", "C5", "C10", "C13"), editsOf(louderC, "V1", "V5"))
+	add("chain-shared", cs, cross(csF, csC))
+	// chain-shared-frozen-evaluate: a gaps line freezes evaluate's cell,
+	// whose test fails on the base's a1.
+	csFrozen := cs
+	csFrozen.prep = gap{"evaluate", "in/import/out/evaluate/fail-on", "a1 3", "in/import/out/evaluate/out/"}.prep(prices, nil)
+	add("chain-shared-frozen-evaluate", csFrozen, cross(csF, csC))
 	// perturbations: upper's variant, with no file lift on any path.
 	tr := closingGrid{
 		fixture: "perturbations", archive: "testdata/script/twice.txtar",

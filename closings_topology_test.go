@@ -28,20 +28,20 @@ import (
 // every stage. A package uses the lifts on its columns' paths that it
 // doesn't own.
 //
-// The lift at position k is lk. It rejects the property pk, and follows its
-// input view's lk/ tree: a file lift as steerImport does, making its
-// lk/out/ tree its product, and a stage as steerLift does, passing its input
-// view on. So the base's data, data/A1 and data/B1, sits below the out/ tree
+// The lift at position k is lk, whose test passes where it errs just on a
+// case that states the property pk. It follows its input view's lk/ tree:
+// a file lift as steerImport does, making its lk/out/ tree its product,
+// and a stage as steerLift does, passing its input view on. So the base's data, data/A1 and data/B1, sits below the out/ tree
 // of each file lift in turn, and list lists the view the chain ends in.
 //
 // A topology's grid crosses each way the hand-picked grids make a lift fail,
 // for each lift on the chain, with each edit of what the archive commits
-// that they make. A lift fails by rejecting the case, which states the
-// property it rejects or doesn't, by its jenny's fault, for a file lift, or
+// that they make. A lift fails by erring on the case, which states the
+// property it errs on or doesn't, by its jenny's fault, for a file lift, or
 // by its panic. The archive commits a file lift's product with a file
 // changed, a file short or a file extra, or with a lift's tree saying it
 // fails, in each way, for each lift that reads the product, a lift's outcome
-// as rejected, or list's files stale or with a stray. Every scenario is a
+// beside an error.txt, or list's files stale or with a stray. Every scenario is a
 // hand-written variant of one archive, which each run reads at once.
 // perturbationGrid gives one chain the perturbation t, whose variant is one to
 // an archive, so its scenarios each run on an archive of its own.
@@ -312,7 +312,7 @@ var topologyPerturbation = decl.Perturbation[Top0]{
 }
 
 func topologyProperty(k int) decl.Property {
-	return decl.Property{Name: fmt.Sprintf("p%d", k), Description: fmt.Sprintf("The case is one the lift l%d rejects.", k)}
+	return decl.Property{Name: fmt.Sprintf("p%d", k), Description: fmt.Sprintf("The case is one the lift l%d errs on.", k)}
 }
 
 func topologyType(k int) any {
@@ -412,7 +412,7 @@ func topologyBytesOf[In topologyValue, Out ~struct{ fs.FS }](k int, product []de
 	return hypercase.FileLift[In, Out]{
 		Name:        name,
 		Description: fmt.Sprintf("Makes its input view's %s/out/ tree its product, as its %s/ tree says.", name, name),
-		Outputs:     []decl.Output{{Pattern: "error.txt", Description: "Why the lift rejects the case.", Inputs: decl.FromPositions}},
+		Outputs:     []decl.Output{{Pattern: "error.txt", Description: "Why the lift errs on the case.", Inputs: decl.FromPositions}},
 		Product:     product,
 		Run: func(t *hypercase.T, in In) (jenny.Files, error) {
 			files, err := j.GenerateWith(t.Calls, in)
@@ -500,7 +500,7 @@ func topologyGrids() []closingGrid {
 // lift, l2, then list, which a owns, with the perturbation t. Its scenarios
 // run on archives of their own, each of which the first update writes,
 // with t's variant. One that adds l1's error to the base's t/add/ tree
-// makes l1 reject what t makes, which the update stages the variant on,
+// makes l1 err on what t makes, which the update stages the variant on,
 // and not the inputs the archive holds for it: in the update, lifting
 // stops at l1, before the variant's cells past it and every file lift on
 // their paths. Each is crossed with an edit of what the archive commits
@@ -514,11 +514,11 @@ func perturbationGrid() closingGrid {
 	const v = "perturbation/t/"
 	fails := []gridEdit{
 		{"no lift fails", func(*archive.Archive) {}},
-		{"t makes l1 reject", insert("in/t/add/l1/error", "l1 rejects the case\n", "out/")},
+		{"t makes l1 err", insert("in/t/add/l1/error", "l1 errs on the case\n", "out/")},
 	}
 	commits := []gridEdit{
 		{"the archive commits what the first update wrote", func(*archive.Archive) {}},
-		{"l1's outcome rejected", set(v+"out/l1/outcome", "rejected\n")},
+		{"l1's error committed", set(v+"out/l1/error.txt", "stale\n")},
 		{"l2's product with a file changed", set(v+"via/l2/"+topologyTree(tp.kinds, 2, len(tp.kinds)+1)+"A1", "9\n")},
 		{"list's files stale", set(v+"out/list/files.txt", "0 files\n")},
 	}
@@ -561,11 +561,11 @@ func (tp topology) scenarios() []topologyScenario {
 		l := fmt.Sprintf("l%d", k)
 		tree := "in/" + topologyTree(tp.kinds, 0, k)
 		stated := func(prefix string) func(*archive.Archive) {
-			return seq(set(prefix+"properties", fmt.Sprintf("p%d\n", k)), set(prefix+tree+"error", l+" rejects the case\n"))
+			return seq(set(prefix+"properties", fmt.Sprintf("p%d\n", k)), set(prefix+tree+"error", l+" errs on the case\n"))
 		}
 		fails = append(fails,
-			topologyEdit{l + "-rejects-stated", fmt.Sprintf("%s rejects the case, which states p%d", l, k), k, stated},
-			topologyEdit{l + "-rejects", l + " rejects the case, which states no property", k, setAt(tree+"error", l+" rejects the case\n")})
+			topologyEdit{l + "-errs-stated", fmt.Sprintf("%s errs on the case, which states p%d", l, k), k, stated},
+			topologyEdit{l + "-errs", l + " errs on the case, which states no property", k, setAt(tree+"error", l+" errs on the case\n")})
 		if tp.kinds[k-1] == 'B' {
 			short := func(prefix string) func(*archive.Archive) { return drop(prefix + data(k) + "A1") }
 			fails = append(fails, topologyEdit{l + "-faults", l + "'s jenny fails", k, setAt(tree+"fail", l+"'s jenny fails\n")})
@@ -578,7 +578,7 @@ func (tp topology) scenarios() []topologyScenario {
 			for j := k + 1; j <= n; j++ {
 				lj, at := fmt.Sprintf("l%d", j), fmt.Sprintf("via/l%d/%s", k, topologyTree(tp.kinds, k, j))
 				was := "the archive commits " + l + "'s product with " + lj + "'s tree saying "
-				commits = append(commits, topologyEdit{l + "-product-makes-" + lj + "-reject", was + "it rejects the case", k, setAt(at+"error", lj+" rejects the case\n")})
+				commits = append(commits, topologyEdit{l + "-product-makes-" + lj + "-err", was + "it errs on the case", k, setAt(at+"error", lj+" errs on the case\n")})
 				if tp.kinds[j-1] == 'B' {
 					commits = append(commits, topologyEdit{l + "-product-makes-" + lj + "-fault", was + "its jenny fails", k, setAt(at+"fail", lj+"'s jenny fails\n")})
 				}
@@ -589,7 +589,7 @@ func (tp topology) scenarios() []topologyScenario {
 			}
 		}
 		fails = append(fails, topologyEdit{l + "-panics", l + " panics", k, setAt(tree+"panic", l+" panics\n")})
-		commits = append(commits, topologyEdit{l + "-outcome-rejected", "the archive commits " + l + "'s outcome as rejected", 0, setAt("out/"+l+"/outcome", "rejected\n")})
+		commits = append(commits, topologyEdit{l + "-error-committed", "the archive commits an error.txt of " + l + "'s that its run doesn't write", 0, setAt("out/"+l+"/error.txt", "stale\n")})
 	}
 	commits = append(commits,
 		topologyEdit{"list-files-stale", "the archive commits list's files stale", 0, setAt("out/list/files.txt", "0 files\n")},

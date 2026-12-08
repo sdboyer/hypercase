@@ -1,4 +1,4 @@
-A1 and B1 refer to each other, and the code wrongly accepts the sheet.
+A1 and B1 refer to each other, and the code wrongly evaluates the sheet with no error.
 -- in/do/out/values.txt --
 A1 0
 B1 0

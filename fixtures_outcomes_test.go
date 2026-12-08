@@ -90,7 +90,7 @@ var cellsCheck = hypercase.Check{
 			if c.Case != "" {
 				name += "/" + c.Case
 			}
-			outcome := strings.TrimSuffix(string(c.Outcome.Format()), "\n")
+			outcome := c.Outcome.Line()
 			if c.Outcome.State == "" {
 				outcome = "no outcome"
 			}
@@ -237,14 +237,14 @@ var pathMutatingCheck = hypercase.Check{
 	},
 }
 
-// pageCheck lists what a page made of evaluate's accepted cells shows. It
-// holds back each cell a gaps line marks, and each cell built through a
-// lift's cell a gaps line marks: the line freezes the lift's cell, and the
-// lift's product still reaches the cells past it, which may be built on
-// what the case says is wrong.
+// pageCheck lists what a page made of evaluate's cases that ran shows. It
+// leaves out each case a gaps line marks, and each case built through a
+// lift's case a gaps line marks: the line freezes the lift's case, and the
+// lift's product still reaches the cases past it, which may be built on
+// what the gap says is wrong.
 var pageCheck = hypercase.Check{
 	Name:        "page",
-	Description: "Lists what a page of evaluate's accepted cells shows, holding back each known gap and each cell built through one.",
+	Description: "Lists what a page of evaluate's cases that ran shows, leaving out each known gap and each case built through one.",
 	Run: func(cells []hypercase.Cell) ([]string, error) {
 		gapped := map[string]bool{} // a cell, by its case and its column
 		for _, c := range cells {
@@ -254,7 +254,7 @@ var pageCheck = hypercase.Check{
 		}
 		var findings []string
 		for _, c := range cells {
-			if c.Column != "evaluate" || c.Outcome.State != archive.Passed {
+			if ran := c.Outcome.State == archive.Passed || c.Outcome.State == archive.Failed; c.Column != "evaluate" || !ran {
 				continue
 			}
 			var through []string
@@ -265,9 +265,9 @@ var pageCheck = hypercase.Check{
 			}
 			switch {
 			case c.Gap != "":
-				findings = append(findings, cellCase(c)+": held back, a known gap")
+				findings = append(findings, cellCase(c)+": left out, a known gap")
 			case len(through) > 0:
-				findings = append(findings, cellCase(c)+": held back, built through the known gaps of "+strings.Join(through, ", "))
+				findings = append(findings, cellCase(c)+": left out, built through the known gaps of "+strings.Join(through, ", "))
 			default:
 				findings = append(findings, cellCase(c)+": shown")
 			}

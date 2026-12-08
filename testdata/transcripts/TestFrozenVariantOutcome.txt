@@ -1,6 +1,6 @@
 $ edit testdata/script/loop.txtar  # drop the frozen variants' outcomes, as before outcomes were written
 $ go test  # check-gaps
-    script/loop/variant/neg: A1 is a negative number, which the code wrongly rejects.
+    script/loop/variant/neg: A1 is a negative number, on which the code wrongly errs.
         echo: Does what the case's do/ tree says.
         The cell is frozen by its known gap, variant/neg/gaps line 1: "echo A negative number is valid, and evaluates to itself. Waits on sheets#3."
         Its committed files match the run, and it has no variant/neg/out/echo/outcome, which every cell that ran has.
