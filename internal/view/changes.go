@@ -449,8 +449,12 @@ func Compare(base, head *Model, cells []CellChange) *Changes {
 	}
 	bm, hm := NewMatrix(base), NewMatrix(head)
 	bs, hs := side{rows: rowsByCase(base), secs: sectionsOf(base)}, side{rows: rowsByCase(head), secs: sectionsOf(head)}
+	// The sections are compared with those the loader dropped among them,
+	// so that one it dropped at one revision alone is left out, not taken
+	// for one only the other has.
+	bsecs, hsecs := allSections(base), allSections(head)
 	for _, a := range head.Archives {
-		was, now := bs.secs[a.Path], hs.secs[a.Path]
+		was, now := bsecs[a.Path], hsecs[a.Path]
 		names := map[string]bool{}
 		for n := range was {
 			names[n] = true
@@ -461,7 +465,7 @@ func Compare(base, head *Model, cells []CellChange) *Changes {
 		for _, n := range slices.Sorted(maps.Keys(names)) {
 			b, inB := was[n]
 			h, inH := now[n]
-			if inB && b.Base64 || inH && h.Base64 || inB && inH && b.Data == h.Data {
+			if inB && (b.Base64 || b.Dropped) || inH && (h.Base64 || h.Dropped) || inB && inH && b.Data == h.Data {
 				continue
 			}
 			sc := SectionChange{Archive: a.Path, Section: n, How: "changed"}
@@ -1072,6 +1076,20 @@ func sectionsOf(m *Model) map[string]map[string]Section {
 			if !sec.Dropped {
 				s[sec.Name] = sec
 			}
+		}
+		secs[a.Path] = s
+	}
+	return secs
+}
+
+// allSections is each archive's sections by name, as sectionsOf gives
+// them, with those the loader dropped among them.
+func allSections(m *Model) map[string]map[string]Section {
+	secs := map[string]map[string]Section{}
+	for _, a := range m.Archives {
+		s := map[string]Section{}
+		for _, sec := range a.Sections {
+			s[sec.Name] = sec
 		}
 		secs[a.Path] = s
 	}

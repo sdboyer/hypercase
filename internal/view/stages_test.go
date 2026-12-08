@@ -123,8 +123,10 @@ func TestStagePaths(t *testing.T) {
 	if want := []string{"in input", "out/parse lift", "via/layout product", "out/layout lift", "out/format test", "out/render test"}; !slices.Equal(kinds, want) {
 		t.Errorf("divide's stages %v, want %v", kinds, want)
 	}
-	// A lift's stage whose case wrote nothing of its own is opaque, as is
-	// one that wrote only its error, which the stage names.
+	// A value lift's stage whose case wrote nothing of its own is opaque,
+	// as is one that wrote only its error, which the stage names. A file
+	// lift's own files' stage isn't, though it has none: its product is
+	// the stage before it.
 	for _, tt := range []struct {
 		row          Row
 		id           string
@@ -132,7 +134,7 @@ func TestStagePaths(t *testing.T) {
 		error, files string
 	}{
 		{rows[0], "out/parse", false, "", "[parsed.txt]"},
-		{rows[0], "out/layout", true, "", "[]"},
+		{rows[0], "out/layout", false, "", "[]"},
 		{rows[0], "via/layout", false, "", "[grid.txt]"},
 		{rows[1], "out/parse", true, "variant/wide/out/parse/error.txt", "[error.txt]"},
 		{rows[1], "variant/wide", false, "", "[sheet/A1 sheet/B1 sheet/C1 sheet/D1]"},
@@ -362,7 +364,8 @@ func TestNavigate(t *testing.T) {
 
 // TestCompareSections: the sections whose bytes differ between the base
 // and the head, those only one has among them, each have the head's
-// line diff from the base's; a section that isn't text has none.
+// line diff from the base's; a section that isn't text has none, nor
+// does one the loader dropped at either revision.
 func TestCompareSections(t *testing.T) {
 	t.Parallel()
 	base, head := layouts(), layouts()
@@ -370,6 +373,14 @@ func TestCompareSections(t *testing.T) {
 	secs[1].Data = "4\n5\n"          // in/sheet/B1, changed
 	secs = slices.Delete(secs, 2, 3) // in/sheet/C1, removed
 	secs = append(secs, Section{Name: "in/sheet/E1", Data: "9\n"}, Section{Name: "in/bin", Data: "AAE=", Base64: true})
+	// A section the loader dropped at one revision alone, the same at both
+	// or not, is left out, as is one it dropped at both.
+	base.Archives[0].Sections = append(base.Archives[0].Sections,
+		Section{Name: "via/nolift/sheet/A1", Data: "1\n", Dropped: true}, Section{Name: "via/nolift/sheet/B1", Data: "2\n"},
+		Section{Name: "via/nolift/sheet/C1", Data: "3\n", Dropped: true}, Section{Name: "via/nolift/sheet/D1", Data: "4\n", Dropped: true})
+	secs = append(secs,
+		Section{Name: "via/nolift/sheet/A1", Data: "1\n"}, Section{Name: "via/nolift/sheet/B1", Data: "2\n", Dropped: true},
+		Section{Name: "via/nolift/sheet/C1", Data: "3\n3\n"}, Section{Name: "via/nolift/sheet/D1", Data: "5\n", Dropped: true})
 	head.Archives[0].Sections = secs
 	base.Matrix, head.Matrix = NewMatrix(base), NewMatrix(head)
 	got := Compare(base, head, nil).Sections
