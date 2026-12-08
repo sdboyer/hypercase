@@ -3913,8 +3913,9 @@ func positions(_ fs.FS, err error) []decl.Range {
 }
 ```
 
-`evaluate`'s `values.txt` states `Cells`, and `format`'s `formulas.txt`
-states `Formulas`. Every `error.txt` states `decl.FromPositions`, and
+`evaluate`'s `values.txt` states `Cells`, as do the renderings the two
+value lifts write of their products, `parse`'s `parsed.txt` and
+`resolve`'s `order.txt`. `format`'s `formulas.txt` states `Formulas`. Every `error.txt` states `decl.FromPositions`, and
 `calc`'s `stdout.txt` and `stderr.txt` state `decl.AllInputs`.
 
 A bytes lift's product declarations are output declarations too. `import`'s
