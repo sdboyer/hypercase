@@ -450,9 +450,9 @@ var parse = hypercase.Lift[Sheet, *sheet.Parsed]{
  
 ```
 
-`negative`'s gaps line moves to `parse`, whose case is the one that fails,
-and `evaluate`'s sections go, since `evaluate` is stopped. After the
-update:
+`negative`'s gaps line moves to `parse`, whose case is the one that fails.
+`evaluate` is stopped, so it writes only its outcome, and its old sections
+are deleted by hand, since an update deletes no section. After the update:
 
 <!-- tutorial: file step06/testdata/sheet/negative.txtar -->
 ```
@@ -732,7 +732,8 @@ plain text.
 The change fixes the known gap of step 5. `sheet` parses `-3` as a number,
 and `negative.txtar` loses its gaps line. It loses `parse`'s `error.txt`
 and `failure` too, by hand, since an update deletes no section. On the
-branch, after the update and a commit:
+branch, after the update and a commit, from
+`walkthrough/sheets/tutorial/step09`:
 
 ```sh
 hypercase report "$(git merge-base main HEAD)" HEAD > report.html
