@@ -71,7 +71,7 @@ func TestDoc(t *testing.T) {
 	for _, p := range problems {
 		t.Error(p)
 	}
-	if blocks == 0 {
+	if blocks == 0 && len(problems) == 0 {
 		t.Error("TUTORIAL.md has no marked blocks, so nothing in it is checked")
 	}
 	if bytes.Equal(out, doc) {
@@ -99,12 +99,18 @@ func TestDoc(t *testing.T) {
 
 // regenerate returns doc with each marked block's contents regenerated, how
 // many marked blocks it has, and a message for each problem, in doc order.
+// A doc with a carriage return is returned as it is, with a problem for
+// each line that has one: CommonMark ends a line at one, so its fences
+// can't be found by splitting at newlines.
 func regenerate(doc []byte) (out []byte, blocks int, problems []string) {
 	lines := strings.SplitAfter(string(doc), "\n")
 	for i, l := range lines {
 		if strings.ContainsRune(l, '\r') {
-			problems = append(problems, fmt.Sprintf("TUTORIAL.md:%d: the line has a carriage return; the doc's lines end with a newline alone, as its fences are read", i+1))
+			problems = append(problems, fmt.Sprintf("TUTORIAL.md:%d: the line has a carriage return; the doc's lines end with a newline alone", i+1))
 		}
+	}
+	if problems != nil {
+		return doc, 0, problems
 	}
 	var b strings.Builder
 	for i := 0; i < len(lines); i++ {
@@ -343,9 +349,11 @@ func sections(p string, names []string) ([]byte, error) {
 // matrix returns the outcome of each case of the step's corpus root, for
 // the tests named: one row per input, each base followed by its variants
 // in the archive's order, and one entry per test. A case with no outcome
-// is "-", one a gaps line marks says so, and each case of a variant that
-// its perturbation declines is "declined", whose reason is in the
-// archive. Each test named has an outcome in some row.
+// is "-", and one a gaps line marks says so. A perturbation's variant that
+// the perturbation declines, one with a declined section and no inputs
+// beside it, is "declined" for each test; the reason is in the archive.
+// Each archive is one archive.Check accepts, and each test named has an
+// outcome in some row.
 func matrix(step string, tests []string) ([]byte, error) {
 	archives, err := filepath.Glob(filepath.Join(step, "testdata", "*", "*.txtar"))
 	if err != nil {
@@ -364,7 +372,11 @@ func matrix(step string, tests []string) ([]byte, error) {
 		}
 		a := archive.Parse(data)
 		if ps := a.Check(); len(ps) > 0 {
-			return nil, fmt.Errorf("%s: %s: %s", p, ps[0].Section, ps[0].Msg)
+			msgs := make([]string, len(ps))
+			for i, pr := range ps {
+				msgs[i] = pr.String()
+			}
+			return nil, fmt.Errorf("%s has problems of form:\n\t%s", p, strings.Join(msgs, "\n\t"))
 		}
 		name := filepath.Base(filepath.Dir(p)) + "/" + strings.TrimSuffix(filepath.Base(p), ".txtar")
 		inputs := []archive.VariantCase{{}} // the base, whose prefix is ""
@@ -497,8 +509,10 @@ func TestUnified(t *testing.T) {
 
 // TestRegenerate: a near miss of a marker, a block that opens with more
 // than three backticks, contents that don't end with a newline or have a
-// line CommonMark reads as a closing fence, and a matrix of a test with no
-// case are each a problem, and leave the block as it was. A block ends at
+// line CommonMark reads as a closing fence or a carriage return, and a
+// matrix of a test with no case are each a problem, and leave the block as
+// it was. A carriage return in the doc is a problem, and leaves the whole
+// doc as it was. A block ends at
 // the first line CommonMark reads as its closing fence, and contents with
 // lines that only look like one are shown. A case with files runs in a
 // temp directory that holds them.
@@ -566,6 +580,12 @@ func TestRegenerate(t *testing.T) {
 			problem: "TUTORIAL.md:1: the line has a carriage return",
 		},
 		{
+			name:    "a carriage return on a fence",
+			doc:     "<!-- tutorial: file f.txt -->\n```\nold\n```\r\nprose\n\n```\nunmarked\n```\n",
+			problem: "TUTORIAL.md:4: the line has a carriage return",
+			files:   map[string]string{"f.txt": "new\n"},
+		},
+		{
 			name:    "a carriage return in a file",
 			doc:     "<!-- tutorial: file crlf.txt -->\n```\nx\n```\n",
 			problem: "TUTORIAL.md:1: what the marker names has a carriage return",
@@ -608,7 +628,8 @@ func TestRegenerate(t *testing.T) {
 // TestMatrix: a perturbation's variant that the perturbation declines, one
 // with a declined section and no inputs, has an entry for each test, as
 // every other row does; one whose declined section sits beside its inputs
-// is a case like any other. An archive that hypercase refuses is a problem.
+// is a case like any other. An archive that archive.Check refuses is a
+// problem.
 func TestMatrix(t *testing.T) {
 	write := func(t *testing.T, archives map[string]string) {
 		t.Chdir(t.TempDir())
@@ -655,7 +676,7 @@ func TestMatrix(t *testing.T) {
 				"-- declined --\nnot a perturbation's\n" +
 				"-- out/parse/outcome --\npassed\n",
 		})
-		if _, err := matrix("step07", []string{"parse"}); err == nil || !strings.Contains(err.Error(), "self.txtar: declined: ") {
+		if _, err := matrix("step07", []string{"parse"}); err == nil || !strings.Contains(err.Error(), "self.txtar has problems of form:\n\tdeclined: ") {
 			t.Errorf("got error %v, want the archive's problem with its declined section", err)
 		}
 	})
