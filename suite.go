@@ -53,7 +53,7 @@ type Suite[In any] struct {
 }
 
 // column is a test with its type erased: a suite's, or a lift's.
-type column struct {
+type aTest struct {
 	name        string
 	description string
 	corpus      string // a Suite[fs.FS]'s Corpus
@@ -66,7 +66,7 @@ type column struct {
 }
 
 // kind names what the column is, in a message.
-func (c *column) kind() string {
+func (c *aTest) kind() string {
 	if c.lift != nil {
 		return "lift"
 	}
@@ -74,7 +74,7 @@ func (c *column) kind() string {
 }
 
 // describe names the column and what it consumes, in a message.
-func (c *column) describe() string {
+func (c *aTest) describe() string {
 	if c.lift != nil {
 		return c.lift.describe()
 	}
@@ -86,7 +86,7 @@ func (c *column) describe() string {
 
 // declared returns the patterns of the column's output declarations that
 // match a file's path.
-func (c *column) declared(p string) []string {
+func (c *aTest) declared(p string) []string {
 	var hit []string
 	for _, o := range c.outputs {
 		if ok, _ := path.Match(o.Pattern, p); ok {
@@ -97,12 +97,12 @@ func (c *column) declared(p string) []string {
 }
 
 // columnDecl is what Own accepts as a suite.
-type columnDecl interface {
-	column() *column
+type testDecl interface {
+	test() *aTest
 }
 
-func (s Suite[In]) column() *column {
-	c := &column{
+func (s Suite[In]) test() *aTest {
+	c := &aTest{
 		name:        s.Name,
 		description: s.Description,
 		corpus:      s.Corpus,

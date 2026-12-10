@@ -27,19 +27,19 @@ func section(t *testing.T, page, start, end string) string {
 
 // matrixRow returns the head of a case's row in a corpus's matrix, and
 // its cells, one per column.
-func matrixRow(t *testing.T, page, corpus, name string) (head string, cells []string) {
+func matrixRow(t *testing.T, page, corpus, name string) (head string, cases []string) {
 	t.Helper()
 	m := section(t, page, `<section class="matrix" id="corpus-`+corpus+`">`, "</section>")
-	row := section(t, m, `<th scope="row"><span class="case">`+name+`</span>`, "</tr>")
+	row := section(t, m, `<th scope="row"><span class="input">`+name+`</span>`, "</tr>")
 	parts := strings.Split(row, "<td ")
 	return parts[0], parts[1:]
 }
 
 // change returns a cell's entry in the ranked changes.
-func change(t *testing.T, page, name, column string) string {
+func change(t *testing.T, page, name, test string) string {
 	t.Helper()
 	changes := section(t, page, `<section id="changes">`, "</section>")
-	start := `<span class="case">` + name + `</span> <span class="col">` + column + `</span>`
+	start := `<span class="input">` + name + `</span> <span class="test">` + test + `</span>`
 	i := strings.Index(changes, start)
 	if i < 0 {
 		t.Fatalf("the changes don't hold %q", start)
@@ -100,15 +100,15 @@ func TestPageMatrix(t *testing.T) {
 	g, a, b := sheets(t)
 	page := ok(t, g, "step09", "report", a, b)
 	m := section(t, page, `<section class="matrix" id="corpus-sheet">`, "</section>")
-	var cols []string
+	var tests []string
 	for _, c := range regexp.MustCompile(`<th scope="col"[^>]*>([^<]*)</th>`).FindAllStringSubmatch(m, -1) {
-		cols = append(cols, c[1])
+		tests = append(tests, c[1])
 	}
-	if want := []string{"case", "calc", "evaluate", "format", "parse", "resolve"}; !slices.Equal(cols, want) {
-		t.Errorf("the matrix's columns are %q, want %q", cols, want)
+	if want := []string{"input", "calc", "evaluate", "format", "parse", "resolve"}; !slices.Equal(tests, want) {
+		t.Errorf("the matrix's columns are %q, want %q", tests, want)
 	}
 	var rows []string
-	for _, r := range regexp.MustCompile(`<th scope="row"><span class="case">([^<]*)</span>`).FindAllStringSubmatch(m, -1) {
+	for _, r := range regexp.MustCompile(`<th scope="row"><span class="input">([^<]*)</span>`).FindAllStringSubmatch(m, -1) {
 		rows = append(rows, r[1])
 	}
 	want := []string{"sheet/div", "sheet/loop", "sheet/negative", "sheet/negative/variant/positive", "sheet/ratio", "sheet/twice", "sheet/twice/variant/cycle", "sheet/twice/perturbation/looped"}
@@ -116,16 +116,16 @@ func TestPageMatrix(t *testing.T) {
 		t.Errorf("the matrix's rows are %q, want %q", rows, want)
 	}
 
-	_, cells := matrixRow(t, page, "sheet", "sheet/loop")
-	holds(t, "loop's calc", cells[0], `class="cell s-passed bytes-changed"`, "passed; codes S201")
-	holds(t, "loop's evaluate", cells[1], `class="cell s-stopped"`, "stopped resolve")
-	_, cells = matrixRow(t, page, "sheet", "sheet/div")
-	holds(t, "div's evaluate", cells[1], `class="cell s-passed outcome-changed"`, "passed div-zero")
-	holds(t, "div's format", cells[2], `class="cell s-empty"`)
-	_, cells = matrixRow(t, page, "sheet", "sheet/ratio")
-	holds(t, "ratio's parse", cells[3], `class="cell s-passed appeared"`)
-	_, cells = matrixRow(t, page, "sheet", "sheet/twice")
-	lacks(t, "twice's calc", cells[0], "changed", "appeared")
+	_, cases := matrixRow(t, page, "sheet", "sheet/loop")
+	holds(t, "loop's calc", cases[0], `class="cell s-passed bytes-changed"`, "passed; codes S201")
+	holds(t, "loop's evaluate", cases[1], `class="cell s-stopped"`, "stopped resolve")
+	_, cases = matrixRow(t, page, "sheet", "sheet/div")
+	holds(t, "div's evaluate", cases[1], `class="cell s-passed outcome-changed"`, "passed div-zero")
+	holds(t, "div's format", cases[2], `class="cell s-empty"`)
+	_, cases = matrixRow(t, page, "sheet", "sheet/ratio")
+	holds(t, "ratio's parse", cases[3], `class="cell s-passed appeared"`)
+	_, cases = matrixRow(t, page, "sheet", "sheet/twice")
+	lacks(t, "twice's calc", cases[0], "changed", "appeared")
 	lacks(t, "the matrix", m, "sheet/blank")
 	holds(t, "the matrix", m, `<p class="desc">A sheet: one file per cell, under sheet/, named for the cell.</p>`)
 
@@ -245,35 +245,35 @@ func TestPageGaps(t *testing.T) {
 	t.Parallel()
 	g, a, b := sheets(t)
 	page := ok(t, g, "step09", "report", a, b)
-	_, cells := matrixRow(t, page, "sheet", "sheet/negative")
-	holds(t, "negative's evaluate", cells[1], "frozen", `<div class="gap">A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div>`)
-	holds(t, "negative's calc", cells[0], `class="cell s-empty"`, `<div class="gap">A negative number is valid. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div>`)
-	lacks(t, "negative's calc", cells[0], "frozen")
-	lacks(t, "negative's format", cells[2], "gap")
-	_, cells = matrixRow(t, page, "sheet", "sheet/negative/variant/positive")
-	holds(t, "negative/variant/positive's evaluate", cells[1], `class="cell s-passed"`)
-	lacks(t, "negative/variant/positive's evaluate", cells[1], "frozen", "gap")
+	_, cases := matrixRow(t, page, "sheet", "sheet/negative")
+	holds(t, "negative's evaluate", cases[1], "frozen", `<div class="gap">A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div>`)
+	holds(t, "negative's calc", cases[0], `class="cell s-empty"`, `<div class="gap">A negative number is valid. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div>`)
+	lacks(t, "negative's calc", cases[0], "frozen")
+	lacks(t, "negative's format", cases[2], "gap")
+	_, cases = matrixRow(t, page, "sheet", "sheet/negative/variant/positive")
+	holds(t, "negative/variant/positive's evaluate", cases[1], `class="cell s-passed"`)
+	lacks(t, "negative/variant/positive's evaluate", cases[1], "frozen", "gap")
 
-	_, cells = matrixRow(t, page, "sheet", "sheet/twice/perturbation/looped")
-	holds(t, "twice/perturbation/looped's format", cells[2], "frozen", `Waits on <a href="https://example.com/sheets/issues/7">sheets#7</a>.`)
-	_, cells = matrixRow(t, page, "sheet", "sheet/twice")
-	lacks(t, "twice's format", cells[2], "frozen", "gap")
-	_, cells = matrixRow(t, page, "sheet", "sheet/twice/variant/cycle")
-	lacks(t, "twice/variant/cycle's format", cells[2], "frozen", "gap")
+	_, cases = matrixRow(t, page, "sheet", "sheet/twice/perturbation/looped")
+	holds(t, "twice/perturbation/looped's format", cases[2], "frozen", `Waits on <a href="https://example.com/sheets/issues/7">sheets#7</a>.`)
+	_, cases = matrixRow(t, page, "sheet", "sheet/twice")
+	lacks(t, "twice's format", cases[2], "frozen", "gap")
+	_, cases = matrixRow(t, page, "sheet", "sheet/twice/variant/cycle")
+	lacks(t, "twice/variant/cycle's format", cases[2], "frozen", "gap")
 }
 
 // TestPageGapWithoutCell: a gaps line is shown on the cell it marks even
 // where the cell, or its case, has no sections.
-func TestPageGapWithoutCell(t *testing.T) {
+func TestPageGapWithoutCase(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
 	c := revisions(t, g, module(nil), module(map[string]string{
 		"x": "A case.\n-- in/sheet/A1 --\n1\n-- gaps --\nperturbation/doubled evaluate Waits on sheets#5.\n-- out/calc/outcome --\npassed\n",
 	}))
 	page := ok(t, g, "", "report", c[0], c[1])
-	_, cells := matrixRow(t, page, "sheet", "sheet/x/perturbation/doubled")
-	holds(t, "x/perturbation/doubled's evaluate", cells[1], `class="cell s-empty"`, `Waits on <a href="https://example.com/sheets/issues/5">sheets#5</a>.`)
-	lacks(t, "x/perturbation/doubled's evaluate", cells[1], "frozen")
+	_, cases := matrixRow(t, page, "sheet", "sheet/x/perturbation/doubled")
+	holds(t, "x/perturbation/doubled's evaluate", cases[1], `class="cell s-empty"`, `Waits on <a href="https://example.com/sheets/issues/5">sheets#5</a>.`)
+	lacks(t, "x/perturbation/doubled's evaluate", cases[1], "frozen")
 }
 
 // TestPageLinks: text that matches a link pattern, in a gaps line or a
@@ -315,10 +315,10 @@ func TestPageTwoTrackers(t *testing.T) {
 	g := gittest.New(t)
 	c := revisions(t, g, module(nil), files)
 	page := ok(t, g, "", "report", c[0], c[1])
-	head, cells := matrixRow(t, page, "sheet", "sheet/x")
+	head, cases := matrixRow(t, page, "sheet", "sheet/x")
 	holds(t, "x's description", head, `Waits on <a href="https://example.com/sheets/issues/1">sheets#1</a> and <a href="https://example.com/calc-lib/pull/2">calc-lib#2</a>, and not on other#3.`)
-	holds(t, "x's calc", cells[0], `<div class="gap">Waits on <a href="https://example.com/calc-lib/pull/4">calc-lib#4</a>.</div>`)
-	holds(t, "x's evaluate", cells[1], `<div class="gap">Waits on <a href="https://example.com/sheets/issues/5">sheets#5</a>, not other#6.</div>`)
+	holds(t, "x's calc", cases[0], `<div class="gap">Waits on <a href="https://example.com/calc-lib/pull/4">calc-lib#4</a>.</div>`)
+	holds(t, "x's evaluate", cases[1], `<div class="gap">Waits on <a href="https://example.com/sheets/issues/5">sheets#5</a>, not other#6.</div>`)
 	holds(t, "calc's description", page, `<dt>calc</dt><dd>Runs calc, which <a href="https://example.com/calc-lib/pull/2">calc-lib#2</a> changes.</dd>`)
 	for _, m := range regexp.MustCompile(`<a href="([^"]*)">([^<]*)</a>`).FindAllStringSubmatch(page, -1) {
 		if strings.HasPrefix(m[2], "other#") {

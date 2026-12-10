@@ -12,8 +12,8 @@ import (
 func TestHTMLChangeGap(t *testing.T) {
 	r := &Report{Changes: []Change{{
 		Rank:   OutcomeChanged,
-		Case:   "sheet/negative",
-		Column: "parse",
+		Input:  "sheet/negative",
+		Test:   "parse",
 		Before: "failed; codes S101",
 		After:  "passed",
 		Gap: Text{
@@ -39,8 +39,8 @@ func TestHTMLChangeGap(t *testing.T) {
 func TestHTMLOutcomeState(t *testing.T) {
 	r := &Report{Changes: []Change{{
 		Rank:   OutcomeChanged,
-		Case:   "sheet/div",
-		Column: "calc",
+		Input:  "sheet/div",
+		Test:   "calc",
 		Before: "passed div-zero",
 		After:  "failed; codes S202",
 	}}}

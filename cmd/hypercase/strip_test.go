@@ -342,17 +342,17 @@ func TestStripNoRegistry(t *testing.T) {
 // TestStripColumn: -column limits strip to the column's sections, at every
 // level, a file lift's via/ among them, and leaves the registries and
 // findings files.
-func TestStripColumn(t *testing.T) {
+func TestStripTest(t *testing.T) {
 	t.Parallel()
 	for _, tt := range []struct {
-		column         string
+		test           string
 		twice, prices  string
 		twiceN, priceN int
 	}{
 		{"evaluate", filtered(twiceFull, `^((variant|perturbation)/[^/]+/)?out/evaluate/`), filtered(pricesFull, `^((variant|perturbation)/[^/]+/)?out/evaluate/`), 6, 6},
 		{"import", twiceFull, filtered(pricesFull, `^((variant|perturbation)/[^/]+/)?(via|out)/import/`), 0, 6},
 	} {
-		t.Run(tt.column, func(t *testing.T) {
+		t.Run(tt.test, func(t *testing.T) {
 			t.Parallel()
 			files := stripModule()
 			top := writeTree(t, files)
@@ -363,7 +363,7 @@ func TestStripColumn(t *testing.T) {
 			if tt.twiceN > 0 {
 				want += fmt.Sprintf("testdata/sheet/twice.txtar: removed %d sections\n", tt.twiceN)
 			}
-			stripOK(t, top, "", want+nextLine, "-column", tt.column)
+			stripOK(t, top, "", want+nextLine, "-column", tt.test)
 			sameTree(t, top, with(files, map[string]string{
 				"testdata/sheet/twice.txtar": tt.twice,
 				"testdata/csv/prices.txtar":  tt.prices,
@@ -662,7 +662,7 @@ func TestStripThaw(t *testing.T) {
 		t.Fatalf("strip printed the commands %q for four frozen cells:\n%s", cmds, r.stdout)
 	}
 	for _, tt := range []struct {
-		cell, archive string
+		kase, archive string
 		removed       []string
 	}{
 		{"evaluate", "testdata/sheet/twice.txtar", []string{"out/evaluate/outcome", "out/evaluate/values.txt"}},
@@ -670,11 +670,11 @@ func TestStripThaw(t *testing.T) {
 		{"variant/cycle/resolve", "testdata/sheet/twice.txtar", []string{"variant/cycle/out/resolve/error.txt", "variant/cycle/out/resolve/outcome", "perturbation/looped/out/resolve/error.txt", "perturbation/looped/out/resolve/outcome"}},
 		{"perturbation/looped/resolve", "testdata/sheet/twice.txtar", []string{"perturbation/looped/out/resolve/error.txt", "perturbation/looped/out/resolve/outcome"}},
 	} {
-		t.Run(strings.ReplaceAll(tt.cell, "/", "_"), func(t *testing.T) {
+		t.Run(strings.ReplaceAll(tt.kase, "/", "_"), func(t *testing.T) {
 			t.Parallel()
 			dir := writeTree(t, stripped)
-			if r := stripIn(t, dir, "", cmds[tt.cell]...); r.code != 0 || r.stderr != "" {
-				t.Fatalf("hypercase strip %s exited %d:\n%s", strings.Join(cmds[tt.cell], " "), r.code, r.stderr)
+			if r := stripIn(t, dir, "", cmds[tt.kase]...); r.code != 0 || r.stderr != "" {
+				t.Fatalf("hypercase strip %s exited %d:\n%s", strings.Join(cmds[tt.kase], " "), r.code, r.stderr)
 			}
 			var names []string
 			for _, n := range tt.removed {

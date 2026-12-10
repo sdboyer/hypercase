@@ -154,8 +154,8 @@ func (l *lift) declaredProduct(p string) []string {
 }
 
 // column is the lift's test, in the package that owns it.
-func (l *lift) column() *column {
-	return &column{
+func (l *lift) test() *aTest {
+	return &aTest{
 		name:        l.name,
 		description: l.description,
 		outputs:     l.outputs,

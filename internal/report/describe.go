@@ -20,16 +20,16 @@ type Described struct {
 // Its Name is its directory, and its Description its corpus type's.
 type Corpus struct {
 	Described
-	Columns       []ColumnDescribed       // by name
+	Tests         []TestDescribed         // by name
 	Perturbations []PerturbationDescribed // its corpus type's, by name
 	// Cases are the archives and hand-written variants only at A, by case,
 	// which no row of the matrix at B describes.
-	Cases []Described
+	Inputs []Described
 }
 
 // A ColumnDescribed is a column, with its output declarations and its
 // classifier.
-type ColumnDescribed struct {
+type TestDescribed struct {
 	Described
 	Outputs    []OutputDescribed // by pattern
 	Classifier *Described
@@ -73,39 +73,39 @@ func describe(a, b *snapshot, links *linker) ([]Corpus, []Described) {
 		}
 		c := Corpus{Described: Described{Name: dir, Description: links.text(desc), OnlyAtA: !inB[dir]}}
 
-		for _, name := range union(a.columnsOver(dir), b.columnsOver(dir)) {
-			colB, atB := b.column(dir, name)
-			colA, atA := a.column(dir, name)
-			col, onlyA := colB, false
+		for _, name := range union(a.testsOver(dir), b.testsOver(dir)) {
+			testB, atB := b.test(dir, name)
+			testA, atA := a.test(dir, name)
+			test, onlyA := testB, false
 			if !atB {
-				col, onlyA = colA, true
+				test, onlyA = testA, true
 			}
-			cd := ColumnDescribed{Described: Described{Name: name, Description: links.text(col.description), OnlyAtA: onlyA}}
-			output := func(o registry.Output, col *column, onlyA bool) OutputDescribed {
-				return OutputDescribed{Described: Described{Name: o.Pattern, Description: links.text(o.Description), OnlyAtA: onlyA}, Inputs: o.Inputs, Positions: col.positions}
+			cd := TestDescribed{Described: Described{Name: name, Description: links.text(test.description), OnlyAtA: onlyA}}
+			output := func(o registry.Output, test *aTest, onlyA bool) OutputDescribed {
+				return OutputDescribed{Described: Described{Name: o.Pattern, Description: links.text(o.Description), OnlyAtA: onlyA}, Inputs: o.Inputs, Positions: test.positions}
 			}
-			for _, o := range col.outputs {
-				cd.Outputs = append(cd.Outputs, output(o, col, onlyA))
+			for _, o := range test.outputs {
+				cd.Outputs = append(cd.Outputs, output(o, test, onlyA))
 			}
-			if cl := col.classifier; cl != nil {
+			if cl := test.classifier; cl != nil {
 				cd.Classifier = &Described{Name: cl.Name, Description: links.text(cl.Description), OnlyAtA: onlyA}
 			}
 			// What the column declares at A and not at B, B lacks: an
 			// output declaration of another pattern, or a classifier. A
 			// column in conflict at either revision has no declarations to
 			// take from.
-			if atA && atB && !colA.conflict && !colB.conflict {
-				for _, o := range colA.outputs {
-					if !slices.ContainsFunc(colB.outputs, func(p registry.Output) bool { return p.Pattern == o.Pattern }) {
-						cd.Outputs = append(cd.Outputs, output(o, colA, true))
+			if atA && atB && !testA.conflict && !testB.conflict {
+				for _, o := range testA.outputs {
+					if !slices.ContainsFunc(testB.outputs, func(p registry.Output) bool { return p.Pattern == o.Pattern }) {
+						cd.Outputs = append(cd.Outputs, output(o, testA, true))
 					}
 				}
-				if cl := colA.classifier; cl != nil && colB.classifier == nil {
+				if cl := testA.classifier; cl != nil && testB.classifier == nil {
 					cd.Classifier = &Described{Name: cl.Name, Description: links.text(cl.Description), OnlyAtA: true}
 				}
 			}
 			slices.SortFunc(cd.Outputs, func(x, y OutputDescribed) int { return cmp.Compare(x.Name, y.Name) })
-			c.Columns = append(c.Columns, cd)
+			c.Tests = append(c.Tests, cd)
 		}
 
 		for _, name := range union(a.perturbations[dir], b.perturbations[dir]) {
@@ -118,15 +118,15 @@ func describe(a, b *snapshot, links *linker) ([]Corpus, []Described) {
 			})
 		}
 
-		var gone []caseKey
-		for k := range a.cases {
-			if _, ok := b.cases[k]; !ok && k.corpus == dir && k.kind != perturbation {
+		var gone []inputKey
+		for k := range a.inputs {
+			if _, ok := b.inputs[k]; !ok && k.corpus == dir && k.kind != perturbation {
 				gone = append(gone, k)
 			}
 		}
-		slices.SortFunc(gone, caseKey.compare)
+		slices.SortFunc(gone, inputKey.compare)
 		for _, k := range gone {
-			c.Cases = append(c.Cases, Described{Name: k.String(), Description: links.text(a.cases[k].description), OnlyAtA: true})
+			c.Inputs = append(c.Inputs, Described{Name: k.String(), Description: links.text(a.inputs[k].description), OnlyAtA: true})
 		}
 		corpora = append(corpora, c)
 	}
@@ -147,7 +147,7 @@ func (s *snapshot) corpora() map[string]bool {
 	for dir := range s.types {
 		out[dir] = true
 	}
-	for _, c := range s.columns {
+	for _, c := range s.tests {
 		for dir := range c.corpora {
 			out[dir] = true
 		}
@@ -156,9 +156,9 @@ func (s *snapshot) corpora() map[string]bool {
 }
 
 // columnsOver returns the columns the registries claim over a corpus.
-func (s *snapshot) columnsOver(corpus string) map[string]bool {
+func (s *snapshot) testsOver(corpus string) map[string]bool {
 	out := map[string]bool{}
-	for name, c := range s.columns {
+	for name, c := range s.tests {
 		if c.corpora[corpus] {
 			out[name] = true
 		}

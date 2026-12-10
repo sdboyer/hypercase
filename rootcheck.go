@@ -12,7 +12,7 @@ import (
 	"testing"
 
 	"github.com/sdboyer/hypercase/archive"
-	"github.com/sdboyer/hypercase/internal/cells"
+	"github.com/sdboyer/hypercase/internal/cases"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/walk"
 )
@@ -196,15 +196,15 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 	// Lifts and suites draw their names from one set, the column names,
 	// so the duplicate-column check runs over both. A lift that no package
 	// owns draws from it too, since owning it would make it a column.
-	columns := map[string]bool{}
+	tests := map[string]bool{}
 	for name := range suitePkgs {
-		columns[name] = true
+		tests[name] = true
 	}
 	for name := range liftPkgs {
-		columns[name] = true
+		tests[name] = true
 	}
-	for _, name := range slices.Sorted(maps.Keys(columns)) {
-		if holders, why, fix := duplicateColumn(suitePkgs[name], liftPkgs[name], usedPkgs[name]); holders != "" {
+	for _, name := range slices.Sorted(maps.Keys(tests)) {
+		if holders, why, fix := duplicateTest(suitePkgs[name], liftPkgs[name], usedPkgs[name]); holders != "" {
 			t.Errorf("the column %s is %s. %s\n%s", name, holders, why, fix)
 		}
 	}
@@ -376,9 +376,9 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 		disputed[name] = len(s) > 1
 	}
 	for _, corpus := range slices.Sorted(maps.Keys(archives)) {
-		cols := claimed[corpus]
+		tests := claimed[corpus]
 		for _, file := range archives[corpus] {
-			r.checkArchive(t, filepath.Join(td, corpus, file), corpus, cols, products[corpus], fileLifts[corpus], disputed, perturbations[corpus], props)
+			r.checkArchive(t, filepath.Join(td, corpus, file), corpus, tests, products[corpus], fileLifts[corpus], disputed, perturbations[corpus], props)
 		}
 	}
 }
@@ -394,7 +394,7 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 // column of the name. Only a lift's owners are offered hypercase.Use, and
 // only when more than one owns the lift, since a lift that one package
 // owns has an owner it needs.
-func duplicateColumn(suites, lifts, users []string) (holders, why, fix string) {
+func duplicateTest(suites, lifts, users []string) (holders, why, fix string) {
 	if len(lifts) > 0 {
 		users = nil
 	}
@@ -604,7 +604,7 @@ func typeEntry(ct registry.Type) string {
 // [registry.FileLifts]), disputed the lifts whose entries in the
 // registries differ on whether they are file lifts, and perturbations its
 // corpus type's.
-func (r *runner) checkArchive(t *testing.T, p, corpus string, cols, products, fileLifts, disputed, perturbations map[string]bool, props func(string) bool) {
+func (r *runner) checkArchive(t *testing.T, p, corpus string, tests, products, fileLifts, disputed, perturbations map[string]bool, props func(string) bool) {
 	t.Helper()
 	rel := r.rel(p)
 	// An archive hypercase strip refuses by its path runs no cell, and
@@ -644,8 +644,8 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, cols, products, fi
 			switch {
 			case g.Perturbation != "" && !perturbations[g.Perturbation]:
 				t.Errorf("%s: %s, line %d, names perturbation/%s, and no corpus type of testdata/%s/ lists a perturbation of that name.\nList the perturbation, or remove the line.", rel, section, g.Line, g.Perturbation, corpus)
-			case !cols[g.Column]:
-				t.Errorf("%s: %s, line %d, names %s, and no registry has a column of that name over the corpus %s.\nRegister the column, or remove the line.", rel, section, g.Line, g.Column, corpus)
+			case !tests[g.Test]:
+				t.Errorf("%s: %s, line %d, names %s, and no registry has a column of that name over the corpus %s.\nRegister the column, or remove the line.", rel, section, g.Line, g.Test, corpus)
 			}
 		}
 	}
@@ -669,24 +669,24 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, cols, products, fi
 	// do if one should. A name that breaks the naming rule, by
 	// archive.ValidName, no column or lift can have, and hypercase strip
 	// refuses it as -column, so such a claim has no register and no strip.
-	columnClaim := func(what, fact, register, col, whose, lift string) claim {
-		if !archive.ValidName(col) {
+	testClaim := func(what, fact, register, test, whose, lift string) claim {
+		if !archive.ValidName(test) {
 			return claim{what, fact + ", and none can, since the name breaks the naming rule: " + nameRule, "", whose, lift}
 		}
-		return claim{what, fact + ".\n" + register, "-column " + col, whose, lift}
+		return claim{what, fact + ".\n" + register, "-column " + test, whose, lift}
 	}
 	// The gaps lines that keep strip from removing a claim's sections, as
 	// strip reads the archive's cells, knowing what the registries say of
 	// the columns over the corpus.
 	kept := map[claim][]string{}
-	marks := cells.Marks(a)
+	marks := cases.Marks(a)
 	keep := func(c claim, section string) {
 		if l, ok := stripKeeps(marks, section, fileLifts); ok && !slices.Contains(kept[c], l) {
 			kept[c] = append(kept[c], l)
 		}
 	}
 	for _, s := range a.Sections {
-		kind, name, rest := archive.SplitCase(s.Name)
+		kind, name, rest := archive.SplitInput(s.Name)
 		if kind == archive.Perturbation && !perturbations[name] {
 			// archive.Check refuses a perturbation's name that breaks the
 			// naming rule, so strip takes this one as -perturbation.
@@ -696,15 +696,15 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, cols, products, fi
 			continue
 		}
 		if out, ok := strings.CutPrefix(rest, archive.Out+"/"); ok {
-			if col, _, _ := strings.Cut(out, "/"); !cols[col] {
-				c := columnClaim(col, fmt.Sprintf("no column named %s runs over the corpus %s", col, corpus), "If a column should write them, register the column", col, col+"'s sections", "")
+			if test, _, _ := strings.Cut(out, "/"); !tests[test] {
+				c := testClaim(test, fmt.Sprintf("no column named %s runs over the corpus %s", test, corpus), "If a column should write them, register the column", test, test+"'s sections", "")
 				unclaimed[c] = append(unclaimed[c], s.Name)
 				keep(c, s.Name)
 			}
 		}
 		if via, ok := strings.CutPrefix(rest, archive.Via+"/"); ok {
 			if l, _, _ := strings.Cut(via, "/"); !products[l] {
-				c := columnClaim(archive.Via+"/"+l, fmt.Sprintf("no file lift named %s runs over the corpus %s", l, corpus), "If a file lift should write them, register it", l, l+"'s sections", l)
+				c := testClaim(archive.Via+"/"+l, fmt.Sprintf("no file lift named %s runs over the corpus %s", l, corpus), "If a file lift should write them, register it", l, l+"'s sections", l)
 				unclaimed[c] = append(unclaimed[c], s.Name)
 				keep(c, s.Name)
 			}
@@ -746,9 +746,9 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, cols, products, fi
 // archive's cells, and whether one does: the line that marks the cell the
 // section is part of. marks are the cells the archive's gaps lines mark,
 // and fileLifts says which columns over its corpus are file lifts.
-func stripKeeps(marks map[cells.Cell]cells.Mark, section string, fileLifts map[string]bool) (string, bool) {
-	c, ok := cells.Of(section)
-	if !ok || !cells.Part(section, fileLifts) {
+func stripKeeps(marks map[cases.Case]cases.Mark, section string, fileLifts map[string]bool) (string, bool) {
+	c, ok := cases.Of(section)
+	if !ok || !cases.Part(section, fileLifts) {
 		return "", false
 	}
 	m, ok := marks[c]

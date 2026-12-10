@@ -618,8 +618,8 @@ func TestPerturbationJennyFrozen(t *testing.T) {
 
 	// upper's jenny now doubles what it uppercases. b's update fails on
 	// its frozen cell, and b's normal run, on the old inputs, passes it.
-	frozen := func(col, line string) string {
-		return "script/twice/perturbation/upper: Uppercases every file under do/out/.\n    " + col + ": Does what the case's do/ tree says.\n    The cell is frozen by its known gap, gaps line " + line + ": \"perturbation/upper " + col + " Waits on sheets#"
+	frozen := func(test, line string) string {
+		return "script/twice/perturbation/upper: Uppercases every file under do/out/.\n    " + test + ": Does what the case's do/ tree says.\n    The cell is frozen by its known gap, gaps line " + line + ": \"perturbation/upper " + test + " Waits on sheets#"
 	}
 	s.fails(s.run("b", "tr-b-jenny", true), frozen("copy", "2"))
 	r := s.run("b", "tr-b-jenny", false)

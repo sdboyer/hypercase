@@ -53,7 +53,7 @@ func (r *Report) WriteText(w io.Writer) error {
 		if i == 0 || r.Changes[i-1].Rank != ch.Rank {
 			bw.WriteString(ch.Rank.String() + "\n")
 		}
-		bw.WriteString("  " + ch.Case + " " + ch.Column + ": " + strings.Join(ch.Outcomes(), " -> ") + "\n")
+		bw.WriteString("  " + ch.Input + " " + ch.Test + ": " + strings.Join(ch.Outcomes(), " -> ") + "\n")
 		for _, f := range ch.Files {
 			bw.WriteString("    " + f.Path + " " + f.How + "\n")
 			for _, l := range f.Ranges {

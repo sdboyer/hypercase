@@ -163,7 +163,7 @@ func TestKnownGaps(t *testing.T) {
 	s.done()
 }
 
-func TestFrozenCellChanges(t *testing.T) {
+func TestFrozenCaseChanges(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "gaps")
 	negative := s.read("testdata/script/negative.txtar")

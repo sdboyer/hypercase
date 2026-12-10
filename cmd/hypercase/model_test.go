@@ -25,11 +25,11 @@ func TestPageStates(t *testing.T) {
 	files["testdata/hypercase.json"] = string(reg.Marshal())
 	g := gittest.New(t)
 	c := revisions(t, g, module(nil), files)
-	_, cells := matrixRow(t, ok(t, g, "", "report", c[0], c[1]), "sheet", "sheet/x")
+	_, cases := matrixRow(t, ok(t, g, "", "report", c[0], c[1]), "sheet", "sheet/x")
 	for i, want := range []string{"passed div-zero", "stopped resolve", "skipped no formulas", "panicked", "failed; codes S201 S202"} {
 		state, _, _ := strings.Cut(want, " ")
 		state = strings.TrimSuffix(state, ";")
-		holds(t, "x's "+state+" cell", cells[i], `class="cell s-`+state+` appeared"><span class="outcome">`+want+`</span>`)
+		holds(t, "x's "+state+" cell", cases[i], `class="cell s-`+state+` appeared"><span class="outcome">`+want+`</span>`)
 	}
 }
 
@@ -38,7 +38,7 @@ func rowNames(t *testing.T, page, corpus string) []string {
 	t.Helper()
 	m := section(t, page, `<section class="matrix" id="corpus-`+corpus+`">`, "</section>")
 	var rows []string
-	for _, r := range regexp.MustCompile(`<th scope="row"><span class="case">([^<]*)</span>`).FindAllStringSubmatch(m, -1) {
+	for _, r := range regexp.MustCompile(`<th scope="row"><span class="input">([^<]*)</span>`).FindAllStringSubmatch(m, -1) {
 		rows = append(rows, r[1])
 	}
 	return rows
@@ -220,17 +220,17 @@ func TestProblems(t *testing.T) {
 	// The report doesn't pick a description for evaluate, and shows what
 	// it placed.
 	holds(t, "evaluate's description", page, "<dt>evaluate</dt><dd></dd>")
-	_, cells := matrixRow(t, page, "sheet", "sheet/x")
-	var cols []string
+	_, cases := matrixRow(t, page, "sheet", "sheet/x")
+	var tests []string
 	m := section(t, page, `<section class="matrix" id="corpus-sheet">`, "</section>")
 	for _, c := range regexp.MustCompile(`<th scope="col"[^>]*>([^<]*)</th>`).FindAllStringSubmatch(m, -1) {
-		cols = append(cols, c[1])
+		tests = append(tests, c[1])
 	}
-	if want := []string{"case", "calc", "evaluate", "nope", "old"}; !slices.Equal(cols, want) {
-		t.Errorf("the matrix's columns are %q, want %q", cols, want)
+	if want := []string{"input", "calc", "evaluate", "nope", "old"}; !slices.Equal(tests, want) {
+		t.Errorf("the matrix's columns are %q, want %q", tests, want)
 	}
-	holds(t, "x's old", cells[3], `class="cell s-passed appeared"`)
-	holds(t, "x's nope", cells[2], `<div class="gap">Waits on`)
+	holds(t, "x's old", cases[3], `class="cell s-passed appeared"`)
+	holds(t, "x's nope", cases[2], `<div class="gap">Waits on`)
 	if got := rowNames(t, page, "sheet"); !slices.Equal(got, []string{"sheet/x", "sheet/x/variant/v", "sheet/x/perturbation/gone", "sheet/x/perturbation/t"}) {
 		t.Errorf("the matrix's rows are %q", got)
 	}
@@ -343,9 +343,9 @@ func TestPageEscapes(t *testing.T) {
 	page := ok(t, g, "", "report", c[0], c[1])
 	lacks(t, "the page", page, "<script", "</script")
 	const escaped = `&lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt;`
-	head, cells := matrixRow(t, page, "sheet", "sheet/x")
+	head, cases := matrixRow(t, page, "sheet", "sheet/x")
 	holds(t, "x's row", head, "A case "+escaped+".")
-	holds(t, "x's calc", cells[0], "Waits on "+escaped+".")
+	holds(t, "x's calc", cases[0], "Waits on "+escaped+".")
 	holds(t, "x calc's change", change(t, page, "sheet/x", "calc"), `<span class="add">&#43; `+escaped+`</span>`)
 }
 
@@ -405,8 +405,8 @@ func TestPageDescriptions(t *testing.T) {
 		"<dt>old"+only+"</dt><dd>A column only a has.<ul class=\"outputs\"><li><code>old.txt</code>: What old wrote. <span class=\"statement\">It depends on all inputs.</span></li></ul></dd>",
 		"<dt>doubled"+only+"</dt><dd>A perturbation only a has.<p>Keeps <span class=\"prop\">dangling</span>.</p></dd>",
 		"<dt>looped</dt><dd>Loops, at b.<p>Gives <span class=\"prop\">circular</span>.</p></dd>",
-		`<dt><span class="case">sheet/gone</span></dt><dd>A case only a has.</dd>`,
-		`<dt><span class="case">sheet/gone/variant/w</span></dt><dd>A variant only a has.</dd>`)
+		`<dt><span class="input">sheet/gone</span></dt><dd>A case only a has.</dd>`,
+		`<dt><span class="input">sheet/gone/variant/w</span></dt><dd>A variant only a has.</dd>`)
 	lacks(t, "the sheet corpus's descriptions", d, "A sheet, at a.", "Runs calc, at a.", "What calc warns, at a.", "Adds slow, at a.", "Loops, at a.", "sheet/kept")
 	holds(t, "the csv corpus's description", section(t, page, `<section class="corpus" id="describe-csv">`, "</section>"), "<h3>csv</h3>\n<p>A CSV, only at b.</p>")
 	holds(t, "the tsv corpus's description", section(t, page, `<section class="corpus" id="describe-tsv">`, "</section>"), "<h3>tsv"+only+"</h3>\n<p>A TSV, only at a.</p>")
@@ -465,7 +465,7 @@ func TestPageProducts(t *testing.T) {
 	holds(t, "x import's change", change(t, page, "csv/x", "import"),
 		`<li class="changed"><details><summary><code>via/import/sheet/A1</code> changed <span class="stat"><span class="add">+1</span> <span class="del">-1</span></span></summary>`+"\n"+
 			`<pre class="diff"><span class="del">- 4</span><span class="add">&#43; 5</span></pre></details>`+"\n")
-	lacks(t, "the changes", section(t, page, `<section id="changes">`, "</section>"), `<span class="case">csv/x</span> <span class="col">calc</span>`)
+	lacks(t, "the changes", section(t, page, `<section id="changes">`, "</section>"), `<span class="input">csv/x</span> <span class="test">calc</span>`)
 
 	only := ` <span class="badge">only at ` + c[0] + `</span>`
 	holds(t, "the csv corpus's descriptions", section(t, page, `<section class="corpus" id="describe-csv">`, "</section>"),

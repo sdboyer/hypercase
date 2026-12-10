@@ -136,7 +136,7 @@ func TestRootCheckViaMarked(t *testing.T) {
 
 // TestRootCheckColumnTwice: a suite two packages own is one rename or
 // removal from a unique name, and one three own is two.
-func TestRootCheckColumnTwice(t *testing.T) {
+func TestRootCheckTestTwice(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared")
 	s.run("b", "pkg-b-echo", true)

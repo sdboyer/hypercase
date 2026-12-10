@@ -9,29 +9,29 @@ import (
 // A Matrix is one corpus at B: its cases by its columns.
 type Matrix struct {
 	Corpus      string
-	Description Text     // its corpus type's, or nil
-	Columns     []Column // by name
-	Rows        []Row    // by case
+	Description Text   // its corpus type's, or nil
+	Tests       []Test // by name
+	Rows        []Row  // by case
 }
 
 // A Column is one of a corpus's columns: each the registries at B claim
 // over the corpus, and each that some cell or gaps line names.
-type Column struct {
+type Test struct {
 	Name        string
 	Description Text // nil for a column no registry claims
 }
 
 // A Row is one case of a corpus.
 type Row struct {
-	Case        string
+	Input       string
 	Description Text
 	Properties  []Property
-	Cells       []Cell // one per column, in the matrix's column order
+	Cases       []Case // one per column, in the matrix's column order
 }
 
 // A Cell is one cell of the matrix.
-type Cell struct {
-	Column string
+type Case struct {
+	Test string
 	// Present says the cell exists: its outcome file does.
 	Present bool
 	// Outcome is its outcome, as the outcome file holds it less its
@@ -52,57 +52,57 @@ func matrices(b *snapshot, changes []Change, props map[string]string, links *lin
 	changed := map[[2]string]Rank{}
 	for _, ch := range changes {
 		if ch.Rank != Disappeared {
-			changed[[2]string{ch.Case, ch.Column}] = ch.Rank
+			changed[[2]string{ch.Input, ch.Test}] = ch.Rank
 		}
 	}
 	var out []Matrix
 	for _, corpus := range slices.Sorted(maps.Keys(b.corpora())) {
 		m := Matrix{Corpus: corpus, Description: links.text(b.types[corpus])}
-		cols := b.columnsOver(corpus)
-		for k := range b.cells {
+		tests := b.testsOver(corpus)
+		for k := range b.cases {
 			if k.c.corpus == corpus {
-				cols[k.column] = true
+				tests[k.test] = true
 			}
 		}
 		for k := range b.gaps {
 			if k.c.corpus == corpus {
-				cols[k.column] = true
+				tests[k.test] = true
 			}
 		}
-		for _, name := range slices.Sorted(maps.Keys(cols)) {
-			col := Column{Name: name}
-			if c, ok := b.column(corpus, name); ok {
-				col.Description = links.text(c.description)
+		for _, name := range slices.Sorted(maps.Keys(tests)) {
+			test := Test{Name: name}
+			if c, ok := b.test(corpus, name); ok {
+				test.Description = links.text(c.description)
 			}
-			m.Columns = append(m.Columns, col)
+			m.Tests = append(m.Tests, test)
 		}
-		var cases []caseKey
-		for k := range b.cases {
+		var inputs []inputKey
+		for k := range b.inputs {
 			if k.corpus == corpus {
-				cases = append(cases, k)
+				inputs = append(inputs, k)
 			}
 		}
-		slices.SortFunc(cases, caseKey.compare)
-		for _, k := range cases {
+		slices.SortFunc(inputs, inputKey.compare)
+		for _, k := range inputs {
 			row := Row{
-				Case:        k.String(),
-				Description: links.text(b.cases[k].description),
+				Input:       k.String(),
+				Description: links.text(b.inputs[k].description),
 				Properties:  b.properties(k, props, links),
 			}
-			for _, col := range m.Columns {
-				ck := cellKey{c: k, column: col.Name}
-				cell := Cell{Column: col.Name}
-				if c := b.cells[ck]; c != nil {
-					cell.Present, cell.Outcome, cell.State = true, c.line, c.outcome.State
+			for _, test := range m.Tests {
+				ck := caseKey{c: k, test: test.Name}
+				kase := Case{Test: test.Name}
+				if c := b.cases[ck]; c != nil {
+					kase.Present, kase.Outcome, kase.State = true, c.line, c.outcome.State
 				}
 				if text, ok := b.gaps[ck]; ok {
-					cell.Gap = links.text(text)
-					cell.Frozen = cell.Present
+					kase.Gap = links.text(text)
+					kase.Frozen = kase.Present
 				}
-				if r, ok := changed[[2]string{row.Case, col.Name}]; ok {
-					cell.Changed, cell.Change = true, r
+				if r, ok := changed[[2]string{row.Input, test.Name}]; ok {
+					kase.Changed, kase.Change = true, r
 				}
-				row.Cells = append(row.Cells, cell)
+				row.Cases = append(row.Cases, kase)
 			}
 			m.Rows = append(m.Rows, row)
 		}

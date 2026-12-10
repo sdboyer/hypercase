@@ -188,7 +188,7 @@ A1: B1048576 is on the last row, so it can't move down
 	}{
 		{Selection{}, []string{"out/evaluate/outcome", "perturbation/looped/declined", "perturbation/renamed/declined"}},
 		{Selection{Perturbation: "looped"}, []string{"perturbation/looped/declined"}},
-		{Selection{Column: "evaluate"}, []string{"out/evaluate/outcome"}},
+		{Selection{Test: "evaluate"}, []string{"out/evaluate/outcome"}},
 	} {
 		root := corpusRoot(t, map[string]string{"sheet/last-row-ref.txtar": data})
 		p := filepath.Join(root, "testdata", "sheet", "last-row-ref.txtar")
@@ -334,7 +334,7 @@ func TestRefusals(t *testing.T) {
 		sel  Selection
 		want string
 	}{
-		{Selection{Column: "out/evaluate"}, `the column "out/evaluate" is no column's name, which is lowercase ASCII letters`},
+		{Selection{Test: "out/evaluate"}, `the column "out/evaluate" is no column's name, which is lowercase ASCII letters`},
 		{Selection{Perturbation: "Looped"}, `the perturbation "Looped" is no perturbation's name, which is lowercase ASCII letters`},
 	} {
 		if _, err := Archive(root, p, tt.sel); err == nil || !strings.Contains(err.Error(), tt.want) {
@@ -367,7 +367,7 @@ accepted
 	if ps := a.Check(); len(ps) > 0 {
 		t.Fatalf("the archive has problems of form: %v", ps)
 	}
-	importCell := []string{"via/import/sheet/A1", "out/import/outcome"}
+	importCase := []string{"via/import/sheet/A1", "out/import/outcome"}
 	for _, tt := range []struct {
 		name    string
 		lifts   map[string]bool
@@ -379,19 +379,19 @@ accepted
 		{"import alone", map[string]bool{"import": true}, nil, []string{"via/resolve/sheet/A1", "out/resolve/outcome"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			for _, sel := range []Selection{{FileLifts: tt.lifts}, {Column: "resolve", FileLifts: tt.lifts}} {
+			for _, sel := range []Selection{{FileLifts: tt.lifts}, {Test: "resolve", FileLifts: tt.lifts}} {
 				r := Plan(a, sel)
 				if !slices.Equal(r.Removed, tt.removed) {
 					t.Errorf("Plan(%+v) removes %q, not %q", sel, r.Removed, tt.removed)
 				}
 				frozen := map[string][]string{}
 				for _, f := range r.Frozen {
-					frozen[f.Column] = f.Sections
+					frozen[f.Test] = f.Sections
 				}
 				if !slices.Equal(frozen["resolve"], tt.resolve) {
 					t.Errorf("Plan(%+v) leaves resolve's frozen cell %q, not %q", sel, frozen["resolve"], tt.resolve)
 				}
-				if want := importCell; sel.Column != "" {
+				if want := importCase; sel.Test != "" {
 					if _, ok := frozen["import"]; ok {
 						t.Errorf("Plan(%+v) leaves import's cell, which the selection doesn't select", sel)
 					}
@@ -440,8 +440,8 @@ accepted
 		frozen  []string
 	}{
 		{Selection{}, list, evaluate},
-		{Selection{Column: "evaluate"}, nil, evaluate},
-		{Selection{Column: "evaluate", Frozen: true}, evaluate, nil},
+		{Selection{Test: "evaluate"}, nil, evaluate},
+		{Selection{Test: "evaluate", Frozen: true}, evaluate, nil},
 		{Selection{Frozen: true}, slices.Concat(evaluate, list), nil},
 	} {
 		r := Plan(a, tt.sel)

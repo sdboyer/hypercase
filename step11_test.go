@@ -370,21 +370,21 @@ func TestInputsPositionsView(t *testing.T) {
 					if !r.ok() {
 						t.Fatalf("the %s run failed:\n%s", run, s.shown(r))
 					}
-					var cells []hypercase.Observed
+					var cases []hypercase.Observed
 					for _, o := range readObserved(t, observed) {
-						if o.Record == "cell" && positioned(t, o) {
-							cells = append(cells, o)
+						if o.Record == "case" && positioned(t, o) {
+							cases = append(cases, o)
 						}
 					}
-					uncalled, unclaimed := unmatched(readViewRecords(t, hooks), cells)
+					uncalled, unclaimed := unmatched(readViewRecords(t, hooks), cases)
 					for _, o := range uncalled {
-						t.Errorf("in the %s run, %s: no call of Positions received the cell's error.txt and input view", run, cellName(o))
+						t.Errorf("in the %s run, %s: no call of Positions received the cell's error.txt and input view", run, caseName(o))
 					}
 					for _, rec := range unclaimed {
 						t.Errorf("the %s run called Positions on the error %q, on the view %.12s, which no cell checked has with that error.txt", run, rec.Error, rec.Positions)
 					}
 					mu.Lock()
-					for _, o := range cells {
+					for _, o := range cases {
 						for _, k := range viewKinds(o) {
 							checked[k] = true
 						}
@@ -407,17 +407,17 @@ func TestInputsPositionsView(t *testing.T) {
 // case, prefix and column, the order the cells take the calls in; and the
 // records of the calls no cell takes, in order of what they rendered, then
 // of their view.
-func unmatched(records []viewRecord, cells []hypercase.Observed) (uncalled []hypercase.Observed, unclaimed []viewRecord) {
+func unmatched(records []viewRecord, cases []hypercase.Observed) (uncalled []hypercase.Observed, unclaimed []viewRecord) {
 	type call struct{ rendered, view string }
 	calls := map[call]int{}
 	for _, rec := range records {
 		calls[call{rec.Rendered, rec.Positions}]++
 	}
-	cells = slices.Clone(cells)
-	slices.SortFunc(cells, func(a, b hypercase.Observed) int {
-		return cmp.Or(strings.Compare(a.Pkg, b.Pkg), strings.Compare(a.Case, b.Case), strings.Compare(a.Prefix, b.Prefix), strings.Compare(a.Column, b.Column))
+	cases = slices.Clone(cases)
+	slices.SortFunc(cases, func(a, b hypercase.Observed) int {
+		return cmp.Or(strings.Compare(a.Pkg, b.Pkg), strings.Compare(a.Input, b.Input), strings.Compare(a.Prefix, b.Prefix), strings.Compare(a.Test, b.Test))
 	})
-	for _, o := range cells {
+	for _, o := range cases {
 		c := call{o.Files["error.txt"], viewDigest(o.View)}
 		if calls[c] == 0 {
 			uncalled = append(uncalled, o)
@@ -439,8 +439,8 @@ func unmatched(records []viewRecord, cells []hypercase.Observed) (uncalled []hyp
 }
 
 // cellName names a cell by its Observed, in a message.
-func cellName(o hypercase.Observed) string {
-	return fmt.Sprintf("%s %s%s, in the package %s", o.Case, o.Prefix, o.Column, o.Pkg)
+func caseName(o hypercase.Observed) string {
+	return fmt.Sprintf("%s %s%s, in the package %s", o.Input, o.Prefix, o.Test, o.Pkg)
 }
 
 // TestUnmatched: of two cells with one error.txt on one view, and one
@@ -449,15 +449,15 @@ func cellName(o hypercase.Observed) string {
 func TestUnmatched(t *testing.T) {
 	t.Parallel()
 	view, other := map[string]string{"do/error": "boom\n"}, map[string]string{"do/error": "boom\n", "do/x": "x\n"}
-	cell := func(c string) hypercase.Observed {
-		return hypercase.Observed{Pkg: ".", Case: c, Column: "echo", Files: map[string]string{"error.txt": "boom\n"}, View: view}
+	kase := func(c string) hypercase.Observed {
+		return hypercase.Observed{Pkg: ".", Input: c, Test: "echo", Files: map[string]string{"error.txt": "boom\n"}, View: view}
 	}
 	records := []viewRecord{
 		{Error: "boom", Rendered: "boom\n", Positions: viewDigest(view)},
 		{Error: "boom", Rendered: "boom\n", Positions: viewDigest(other)},
 	}
-	uncalled, unclaimed := unmatched(records, []hypercase.Observed{cell("script/b"), cell("script/a")})
-	if len(uncalled) != 1 || uncalled[0].Case != "script/b" {
+	uncalled, unclaimed := unmatched(records, []hypercase.Observed{kase("script/b"), kase("script/a")})
+	if len(uncalled) != 1 || uncalled[0].Input != "script/b" {
 		t.Errorf("the cells with no call are %v, want script/b's alone", uncalled)
 	}
 	if want := records[1:2]; !slices.Equal(unclaimed, want) {
@@ -512,7 +512,7 @@ func positioned(t *testing.T, o hypercase.Observed) bool {
 	}
 	files, err := revmap.Parse([]byte(inputs))
 	if err != nil {
-		t.Fatalf("%s %s%s: its inputs file: %v", o.Case, o.Prefix, o.Column, err)
+		t.Fatalf("%s %s%s: its inputs file: %v", o.Input, o.Prefix, o.Test, err)
 	}
 	i := slices.IndexFunc(files, func(f revmap.File) bool { return f.Path == "error.txt" })
 	return i >= 0 && !files[i].All

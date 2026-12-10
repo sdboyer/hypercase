@@ -203,7 +203,7 @@ func stageOrigin(t *testing.T, name string, p *plan, products map[*lift]*corpusT
 		t.Fatalf("%s: the archive has problems: %v", name, ps)
 	}
 	b := a.Base()
-	var committed archive.VariantCase
+	var committed archive.VariantInput
 	if vs := a.Variants(); len(vs) > 0 {
 		committed = vs[0]
 	}
@@ -227,7 +227,7 @@ func stageOrigin(t *testing.T, name string, p *plan, products map[*lift]*corpusT
 		from = overlayOrigin(v, prefix, committed.Overlay)
 	}
 	r := &runner{update: update, products: products}
-	c := &aCase{name: "origins/x", archive: "x", prefix: prefix, a: a}
+	c := &anInput{name: "origins/x", archive: "x", prefix: prefix, a: a}
 	c.setView(r, p, from, t)
 	_, got, stop := c.state.stage(typ)
 	if stop != nil {

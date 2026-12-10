@@ -533,7 +533,7 @@ func inVariant(section, variant string) bool {
 
 // handWritten returns the archive's hand-written variant of the given
 // name, or why it has none.
-func handWritten(path string, a *archive.Archive, variant string) (archive.VariantCase, error) {
+func handWritten(path string, a *archive.Archive, variant string) (archive.VariantInput, error) {
 	var names []string
 	perturbation, inputs := false, false
 	for _, v := range a.Variants() {
@@ -547,15 +547,15 @@ func handWritten(path string, a *archive.Archive, variant string) (archive.Varia
 		}
 	}
 	if _, declined := a.Section(archive.Perturbation + "/" + variant + "/" + archive.Declined); perturbation && declined && !inputs {
-		return archive.VariantCase{}, fmt.Errorf("%s has no variant/%s/, and perturbation/%s/declined records that the perturbation declines the base, so the archive holds no variant of it.\nName the base, with no variant, or a hand-written variant.", path, variant, variant)
+		return archive.VariantInput{}, fmt.Errorf("%s has no variant/%s/, and perturbation/%s/declined records that the perturbation declines the base, so the archive holds no variant of it.\nName the base, with no variant, or a hand-written variant.", path, variant, variant)
 	}
 	if perturbation {
-		return archive.VariantCase{}, fmt.Errorf("%s has no variant/%s/, only perturbation/%s/, and a perturbation's variant isn't extracted: its inputs are what the perturbation makes, which an update writes.\nExtract the base, or name a hand-written variant.", path, variant, variant)
+		return archive.VariantInput{}, fmt.Errorf("%s has no variant/%s/, only perturbation/%s/, and a perturbation's variant isn't extracted: its inputs are what the perturbation makes, which an update writes.\nExtract the base, or name a hand-written variant.", path, variant, variant)
 	}
 	if len(names) == 0 {
-		return archive.VariantCase{}, fmt.Errorf("%s has no variant/%s/, and no hand-written variant at all.\nExtract the base, with no variant named.", path, variant)
+		return archive.VariantInput{}, fmt.Errorf("%s has no variant/%s/, and no hand-written variant at all.\nExtract the base, with no variant named.", path, variant)
 	}
-	return archive.VariantCase{}, fmt.Errorf("%s has no variant/%s/.\nName one of its hand-written variants: %s.", path, variant, strings.Join(names, ", "))
+	return archive.VariantInput{}, fmt.Errorf("%s has no variant/%s/.\nName one of its hand-written variants: %s.", path, variant, strings.Join(names, ", "))
 }
 
 // writeView writes a view's files under dir, then reads them back.

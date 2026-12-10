@@ -325,8 +325,8 @@ func parse2() hypercase.Lift[Script, *Parsed] {
 	return p
 }
 
-func ladder(p decl.Project, columns ...any) {
-	hypercase.Register(append([]any{p, rootPkg, scriptType, own(columns...)}, ladderProps...)...)
+func ladder(p decl.Project, tests ...any) {
+	hypercase.Register(append([]any{p, rootPkg, scriptType, own(tests...)}, ladderProps...)...)
 }
 
 // writeSteered writes, with WriteFile, each file of the input view's

@@ -1,4 +1,4 @@
-package cells
+package cases
 
 import (
 	"maps"
@@ -13,17 +13,17 @@ import (
 func TestOf(t *testing.T) {
 	for _, tt := range []struct {
 		section string
-		want    Cell
+		want    Case
 		ok      bool
 	}{
-		{"out/evaluate/outcome", Cell{Column: "evaluate"}, true},
-		{"via/import/sheet/A1", Cell{Column: "import"}, true},
-		{"variant/cycle/out/resolve/error.txt", Cell{archive.Variant, "cycle", "resolve"}, true},
-		{"perturbation/looped/via/import/sheet/A1", Cell{archive.Perturbation, "looped", "import"}, true},
-		{"in/sheet/A1", Cell{}, false},
-		{"gaps", Cell{}, false},
-		{"perturbation/looped/in/sheet/A1", Cell{}, false},
-		{"variant/cycle/about", Cell{}, false},
+		{"out/evaluate/outcome", Case{Test: "evaluate"}, true},
+		{"via/import/sheet/A1", Case{Test: "import"}, true},
+		{"variant/cycle/out/resolve/error.txt", Case{archive.Variant, "cycle", "resolve"}, true},
+		{"perturbation/looped/via/import/sheet/A1", Case{archive.Perturbation, "looped", "import"}, true},
+		{"in/sheet/A1", Case{}, false},
+		{"gaps", Case{}, false},
+		{"perturbation/looped/in/sheet/A1", Case{}, false},
+		{"variant/cycle/about", Case{}, false},
 	} {
 		if got, ok := Of(tt.section); got != tt.want || ok != tt.ok {
 			t.Errorf("Of(%q) = %v, %v, want %v, %v", tt.section, got, ok, tt.want, tt.ok)
@@ -71,10 +71,10 @@ resolve Says which cell to break the cycle at. Waits on sheets#6.
 -- variant/cycle/in/sheet/B1 --
 =A1
 `))
-	want := map[Cell]Mark{
-		{Column: "evaluate"}:                        {Case: "", Gaps: "gaps", Line: 1},
-		{archive.Perturbation, "looped", "resolve"}: {Case: "perturbation/looped", Gaps: "gaps", Line: 2},
-		{archive.Variant, "cycle", "resolve"}:       {Case: "variant/cycle", Gaps: "variant/cycle/gaps", Line: 1},
+	want := map[Case]Mark{
+		{Test: "evaluate"}:                          {Input: "", Gaps: "gaps", Line: 1},
+		{archive.Perturbation, "looped", "resolve"}: {Input: "perturbation/looped", Gaps: "gaps", Line: 2},
+		{archive.Variant, "cycle", "resolve"}:       {Input: "variant/cycle", Gaps: "variant/cycle/gaps", Line: 1},
 	}
 	if got := Marks(a); !maps.Equal(got, want) {
 		t.Errorf("Marks = %v, want %v", got, want)

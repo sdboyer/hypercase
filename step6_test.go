@@ -36,9 +36,9 @@ func (s *sandbox) hasSections(rel string, want map[string]string, lacking ...str
 // isOutcome reports whether a section is a cell's outcome: out/<column>/outcome,
 // under a case's prefix.
 func isOutcome(section string) bool {
-	_, _, rest := archive.SplitCase(section)
-	col, file, _ := strings.Cut(strings.TrimPrefix(rest, archive.Out+"/"), "/")
-	return strings.HasPrefix(rest, archive.Out+"/") && col != "" && file == archive.OutcomeFile
+	_, _, rest := archive.SplitInput(section)
+	test, file, _ := strings.Cut(strings.TrimPrefix(rest, archive.Out+"/"), "/")
+	return strings.HasPrefix(rest, archive.Out+"/") && test != "" && file == archive.OutcomeFile
 }
 
 func TestLadder(t *testing.T) {
@@ -97,16 +97,16 @@ func TestLadder(t *testing.T) {
 // TestCellOrder: a case's cells run in column-name order, whatever order
 // they were registered in, and each lift's function runs once per case,
 // when the first cell that needs its product runs.
-func TestCellOrder(t *testing.T) {
+func TestCaseOrder(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "ladder")
 	s.passes(s.update("ladder"))
-	cells := "--- PASS: TestCorpus/script/fine/calc\n--- PASS: TestCorpus/script/fine/evaluate\n--- PASS: TestCorpus/script/fine/format\n--- PASS: TestCorpus/script/fine/parse\n--- PASS: TestCorpus/script/fine/resolve\n"
+	cases := "--- PASS: TestCorpus/script/fine/calc\n--- PASS: TestCorpus/script/fine/evaluate\n--- PASS: TestCorpus/script/fine/format\n--- PASS: TestCorpus/script/fine/parse\n--- PASS: TestCorpus/script/fine/resolve\n"
 	ran := "what ran, in order:\ncalc ran on fine\nparse ran on fine\nresolve ran on fine\nevaluate's probe ran\nevaluate ran on fine\nformat's probe ran\nformat ran on fine\n"
 	for _, reg := range []string{"ladder", "ladder-shuffled"} {
 		r := s.normal(reg, "-test.run=TestCorpus/script/fine/")
 		s.passes(r)
-		s.contains(r, ran, cells)
+		s.contains(r, ran, cases)
 	}
 	// The internal switch runs them in reverse.
 	r := s.runEnv("", "ladder", []string{reverseEnv + "=1"}, "-test.run=TestCorpus/script/fine/")

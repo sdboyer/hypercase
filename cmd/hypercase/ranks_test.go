@@ -16,7 +16,7 @@ import (
 func TestRanks(t *testing.T) {
 	t.Parallel()
 	const head = "A case.\n-- in/sheet/A1 --\n1\n"
-	const noCell = "testdata/sheet/x.txtar, out/calc/: the cell has files and no outcome file. A cell exists where its outcome file does, so the report shows no cell here."
+	const noCase = "testdata/sheet/x.txtar, out/calc/: the cell has files and no outcome file. A cell exists where its outcome file does, so the report shows no cell here."
 	for _, tt := range []struct {
 		name string
 		a, b map[string]string
@@ -63,21 +63,21 @@ func TestRanks(t *testing.T) {
 			a:    map[string]string{"x": head + "-- out/calc/stdout.txt --\n1\n"},
 			b:    map[string]string{"x": head + "-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n1\n"},
 			want: "appeared\n  sheet/x calc: passed\n    stdout.txt added\n",
-			text: [2]string{noCell, ""},
+			text: [2]string{noCase, ""},
 		},
 		{
 			name: "an outcome file removed",
 			a:    map[string]string{"x": head + "-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n1\n"},
 			b:    map[string]string{"x": head + "-- out/calc/stdout.txt --\n2\n"},
 			want: "disappeared\n  sheet/x calc: passed\n    stdout.txt removed\n",
-			text: [2]string{"", noCell},
+			text: [2]string{"", noCase},
 		},
 		{
 			name: "files with no outcome file are no cell's",
 			a:    map[string]string{"x": head + "-- out/calc/stdout.txt --\n1\n"},
 			b:    map[string]string{"x": head + "-- out/calc/stdout.txt --\n2\n"},
 			want: "",
-			text: [2]string{noCell, noCell},
+			text: [2]string{noCase, noCase},
 		},
 		{
 			name: "a perturbation's inputs are no cell's files",
@@ -217,8 +217,8 @@ func unlisted(typ, perturbation string) string {
 func TestProducts(t *testing.T) {
 	t.Parallel()
 	const head = "A CSV.\n-- in/csv/x.csv --\n4\n"
-	const noCellProduct = "testdata/csv/x.txtar, via/import/: the cell has its product and no outcome file. A cell exists where its outcome file does, so the report shows no cell here."
-	const noCellFilesProduct = "testdata/csv/x.txtar, out/import/ and via/import/: the cell has files and its product, and no outcome file. A cell exists where its outcome file does, so the report shows no cell here."
+	const noCaseProduct = "testdata/csv/x.txtar, via/import/: the cell has its product and no outcome file. A cell exists where its outcome file does, so the report shows no cell here."
+	const noCaseFilesProduct = "testdata/csv/x.txtar, out/import/ and via/import/: the cell has files and its product, and no outcome file. A cell exists where its outcome file does, so the report shows no cell here."
 	passed := func(product string) string {
 		return head + "-- via/import/sheet/A1 --\n" + product + "\n-- out/import/outcome --\npassed\n"
 	}
@@ -300,7 +300,7 @@ func TestProducts(t *testing.T) {
 			b:       head + "-- via/import/sheet/A1 --\n5\n",
 			want:    "",
 			problem: "<code>testdata/csv/x.txtar, via/import/</code>: the cell has its product and no outcome file.",
-			text:    [2]string{noCellProduct, noCellProduct},
+			text:    [2]string{noCaseProduct, noCaseProduct},
 		},
 		{
 			name:    "nor are files and a product",
@@ -308,7 +308,7 @@ func TestProducts(t *testing.T) {
 			b:       head + "-- out/import/error.txt --\nno\n-- via/import/sheet/A1 --\n5\n",
 			want:    "",
 			problem: "<code>testdata/csv/x.txtar, out/import/ and via/import/</code>: the cell has files and its product, and no outcome file.",
-			text:    [2]string{noCellFilesProduct, noCellFilesProduct},
+			text:    [2]string{noCaseFilesProduct, noCaseFilesProduct},
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

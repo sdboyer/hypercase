@@ -34,21 +34,21 @@ func TestInputBounds(t *testing.T) {
 	t.Parallel()
 	const m, f = report.MaxRangeLines, report.MaxFileLines
 	n := 3 * m // each section's lines
-	type cell struct{ k, l, outs int }
-	var cells []cell
+	type kase struct{ k, l, outs int }
+	var cases []kase
 	for _, k := range []int{1, f / m, f/m + 1, 2 * f / m} {
 		for _, l := range []int{m - 1, m, m + 1, n} {
 			for _, outs := range []int{1, 2} {
-				cells = append(cells, cell{k, l, outs})
+				cases = append(cases, kase{k, l, outs})
 			}
 		}
 	}
-	name := func(c cell) string { return fmt.Sprintf("k%d-l%d-o%d", c.k, c.l, c.outs) }
+	name := func(c kase) string { return fmt.Sprintf("k%d-l%d-o%d", c.k, c.l, c.outs) }
 	outputs := []string{"one.txt", "two.txt"}
 	var revs [2]map[string]string
 	for i := range 2 {
 		revs[i] = map[string]string{"go.mod": "module example.com/m\n\ngo 1.27\n", "testdata/hypercase.json": string(moduleRegistry().Marshal())}
-		for _, c := range cells {
+		for _, c := range cases {
 			s := "A case.\n"
 			var ranges []revmap.Range
 			for sec := 1; sec <= c.k; sec++ {
@@ -68,7 +68,7 @@ func TestInputBounds(t *testing.T) {
 				files = append(files, [2]string{o, fmt.Sprintf("%d\n", i)})
 				maps = append(maps, revmap.File{Path: o, Ranges: ranges})
 			}
-			revs[i]["testdata/sheet/"+name(c)+".txtar"] = s + cellOf("", "calc", "passed", files, maps...)
+			revs[i]["testdata/sheet/"+name(c)+".txtar"] = s + caseOf("", "calc", "passed", files, maps...)
 		}
 		// Sections A to E of m lines each, of which E changed, and a file
 		// mapping all their lines beside one mapping E's first.
@@ -87,9 +87,9 @@ func TestInputBounds(t *testing.T) {
 		}
 		e := []revmap.Range{lines("in/sheet/E", 1, 1)}
 		v := fmt.Sprintf("%d\n", i)
-		revs[i]["testdata/sheet/shared-first.txtar"] = five + cellOf("", "calc", "passed", [][2]string{{"one.txt", v}, {"two.txt", v}},
+		revs[i]["testdata/sheet/shared-first.txtar"] = five + caseOf("", "calc", "passed", [][2]string{{"one.txt", v}, {"two.txt", v}},
 			revmap.File{Path: "one.txt", Ranges: e}, revmap.File{Path: "two.txt", Ranges: all})
-		revs[i]["testdata/sheet/shared-last.txtar"] = five + cellOf("", "calc", "passed", [][2]string{{"one.txt", v}, {"two.txt", v}},
+		revs[i]["testdata/sheet/shared-last.txtar"] = five + caseOf("", "calc", "passed", [][2]string{{"one.txt", v}, {"two.txt", v}},
 			revmap.File{Path: "one.txt", Ranges: all}, revmap.File{Path: "two.txt", Ranges: e})
 		// One section, whose ranges' first f lines end where the last of
 		// them leaves out lines past its first m.
@@ -99,7 +99,7 @@ func TestInputBounds(t *testing.T) {
 		}
 		ranges := []revmap.Range{lines("in/sheet/S", 1, m), lines("in/sheet/S", m+6, 2*m+5), lines("in/sheet/S", 2*m+11, 3*m+10),
 			lines("in/sheet/S", 3*m+16, 4*m+20), lines("in/sheet/S", 4*m+25, 4*m+26)}
-		revs[i]["testdata/sheet/cut-at-cap.txtar"] = s + cellOf("", "calc", "passed", [][2]string{{"one.txt", v}}, revmap.File{Path: "one.txt", Ranges: ranges})
+		revs[i]["testdata/sheet/cut-at-cap.txtar"] = s + caseOf("", "calc", "passed", [][2]string{{"one.txt", v}}, revmap.File{Path: "one.txt", Ranges: ranges})
 	}
 	g := gittest.New(t)
 	c := revisions(t, g, revs[0], revs[1])
@@ -127,7 +127,7 @@ func TestInputBounds(t *testing.T) {
 	cut := change(t, page, "sheet/cut-at-cap", "calc")
 	holds(t, "cut-at-cap calc's change", cut, fmt.Sprintf(`<span class="ctx">  %d  S line %d</span></pre>`, 4*m+15, 4*m+15), cutNote(2+5))
 	lacks(t, "cut-at-cap calc's change", cut, "past the first")
-	for _, cl := range cells {
+	for _, cl := range cases {
 		entry := change(t, page, "sheet/"+name(cl), "calc")
 		what := name(cl) + " calc's change"
 		shown := min(cl.l, m) // each range's lines

@@ -247,15 +247,15 @@ func (tp topology) register(pkg byte) {
 	last := tp.last(pkg) - 1
 	var owned, used []any
 	for i := range tp.owners {
-		switch col := tp.column(i); {
+		switch test := tp.test(i); {
 		case pkg == 'c' && i == len(tp.kinds):
-			owned = append(owned, renamed(col, "listc"))
+			owned = append(owned, renamed(test, "listc"))
 		case tp.owners[i] == pkg:
-			owned = append(owned, col)
+			owned = append(owned, test)
 		case pkg == 'b' && i+1 == tp.shadow:
-			owned = append(owned, renamed(col, fmt.Sprintf("l%dx", i+1)))
+			owned = append(owned, renamed(test, fmt.Sprintf("l%dx", i+1)))
 		case i < last && i+1 >= start:
-			used = append(used, col)
+			used = append(used, test)
 		}
 	}
 	if tp.perturbation && pkg == 'a' {
@@ -330,7 +330,7 @@ func topologyType(k int) any {
 
 // column is the topology's column at index i: the lift at position i+1, or
 // list, past the chain.
-func (tp topology) column(i int) any {
+func (tp topology) test(i int) any {
 	if i == len(tp.kinds) {
 		return topologyList(tp.kinds)
 	}
@@ -616,7 +616,7 @@ func (tp topology) grid() closingGrid {
 	}
 	// Each column's cell, in the package that owns it, past the last bytes
 	// lift on its path that the package doesn't own.
-	colName := func(i int) string {
+	testName := func(i int) string {
 		if i == n {
 			return "list"
 		}
@@ -626,7 +626,7 @@ func (tp topology) grid() closingGrid {
 		for j := i - 1; j >= 0; j-- {
 			if tp.kinds[j] == 'B' && tp.owners[j] != tp.owners[i] {
 				pkg := map[byte]string{'a': ".", 'b': "b"}[tp.owners[i]]
-				g.unowned[pkg+" "+colName(i)] = colName(j)
+				g.unowned[pkg+" "+testName(i)] = testName(j)
 				break
 			}
 		}
@@ -1224,15 +1224,15 @@ func TestTopologyPaths(t *testing.T) {
 				}
 				failed := map[string]bool{}
 				for _, o := range readObserved(t, filepath.Join(dir, fmt.Sprintf("normal-%d.jsonl", i))) {
-					if o.Record != "cell" || !o.Failed {
+					if o.Record != "case" || !o.Failed {
 						continue
 					}
-					failed["TestCorpus/"+o.Case+"/"+o.Column] = true
-					corpus, _, _ := strings.Cut(o.Case, "/")
+					failed["TestCorpus/"+o.Input+"/"+o.Test] = true
+					corpus, _, _ := strings.Cut(o.Input, "/")
 					if !slices.ContainsFunc(want, func(w usedRefusal) bool {
 						return w.user == user && w.corpus == corpus && slices.Contains(o.Path, w.lift)
 					}) {
-						t.Errorf("%s's cell %s of %s failed, past the file lifts %v, of which refusals gives it none from testdata/%s/:\n%s", user, o.Column, o.Case, o.Path, corpus, s.shown(r))
+						t.Errorf("%s's cell %s of %s failed, past the file lifts %v, of which refusals gives it none from testdata/%s/:\n%s", user, o.Test, o.Input, o.Path, corpus, s.shown(r))
 					}
 				}
 				if i > 0 && len(failed) == 0 {
@@ -1344,14 +1344,14 @@ var messageHead = regexp.MustCompile(`^\s*\w+\.go:\d+: (.*)$`)
 // test gives other than the failed cells, which cells names, and the test
 // that gives it. It passes over the harness's log of what ran, and, where
 // root is set, the root-package check's failures on used lifts.
-func failureOutside(out string, cells map[string]bool, root bool) (test, msg string, ok bool) {
+func failureOutside(out string, cases map[string]bool, root bool) (test, msg string, ok bool) {
 	for _, line := range strings.Split(out, "\n") {
 		if f := strings.Fields(line); len(f) == 3 && (f[0]+" "+f[1] == "=== RUN" || f[0]+" "+f[1] == "=== CONT" || f[0]+" "+f[1] == "=== NAME") {
 			test = f[2]
 			continue
 		}
 		m := messageHead.FindStringSubmatch(line)
-		if m == nil || cells[test] || m[1] == "what ran, in order:" || root && strings.Contains(m[1], " is used by ") {
+		if m == nil || cases[test] || m[1] == "what ran, in order:" || root && strings.Contains(m[1], " is used by ") {
 			continue
 		}
 		return test, m[1], true
@@ -1430,7 +1430,7 @@ func (tp topology) startCorpora() []int {
 // registryColumns are the columns, suites and lifts, owned or used, that
 // the registry of the package in the directory dir in s records, by name,
 // with their paths.
-func registryColumns(t *testing.T, s *sandbox, dir string) map[string][]registry.Path {
+func registryTests(t *testing.T, s *sandbox, dir string) map[string][]registry.Path {
 	t.Helper()
 	g, err := registry.Parse(s.read(path.Join(dir, "testdata/hypercase.json")))
 	if err != nil {
@@ -1452,26 +1452,26 @@ func (tp topology) checkPaths(t *testing.T, s *sandbox) {
 	t.Helper()
 	n := len(tp.kinds)
 	for _, p := range tp.pkgs() {
-		got := registryColumns(t, s, pkgDir(p))
+		got := registryTests(t, s, pkgDir(p))
 		if len(got) == 0 {
 			t.Errorf("%s's registry records no column", pkgDir(p))
 		}
 		for j := 1; j <= n+1; j++ {
-			col := fmt.Sprintf("l%d", j)
+			test := fmt.Sprintf("l%d", j)
 			switch {
 			case j == n+1 && p == 'c':
-				col = "listc"
+				test = "listc"
 			case j == n+1:
-				col = "list"
+				test = "list"
 			case j == tp.shadow && tp.owner(p, j) == 'b':
-				col += "x"
+				test += "x"
 			}
 			var want []registry.Path
 			for _, c := range tp.corpora(p, j) {
 				want = append(want, registry.Path{Corpus: fmt.Sprintf("top%d", c), Lifts: tp.lifts(p, j, c)})
 			}
-			if ps, ok := got[col]; ok && !reflect.DeepEqual(ps, want) {
-				t.Errorf("%s's registry records %s's paths as %+v, and the chain gives %+v", pkgDir(p), col, ps, want)
+			if ps, ok := got[test]; ok && !reflect.DeepEqual(ps, want) {
+				t.Errorf("%s's registry records %s's paths as %+v, and the chain gives %+v", pkgDir(p), test, ps, want)
 			}
 		}
 	}
@@ -1494,7 +1494,7 @@ type branching struct {
 // branchCols are a branching's columns: l1 and l2, then l3 and l4, then
 // list3 and list4. The column at index i is on branch i%2+1, at depth
 // i/2.
-var branchCols = []string{"l1", "l2", "l3", "l4", "list3", "list4"}
+var branchTests = []string{"l1", "l2", "l3", "l4", "list3", "list4"}
 
 // branchings are every branching in which a and b each own a column, and
 // a package that starts late owns neither file lift: one starts from
@@ -1504,9 +1504,9 @@ var branchCols = []string{"l1", "l2", "l3", "l4", "list3", "list4"}
 // by one path, so none uses a lift by another.
 func branchings() []branching {
 	var out []branching
-	for mask := range 1 << len(branchCols) {
+	for mask := range 1 << len(branchTests) {
 		var ob strings.Builder
-		for i := range branchCols {
+		for i := range branchTests {
 			ob.WriteByte("ab"[mask>>i&1])
 		}
 		owners := ob.String()
@@ -1539,8 +1539,8 @@ func (br branching) registration(pkg byte) string { return br.name() + "-" + str
 
 // columns are the indices in branchCols of the columns the package pkg
 // owns, and of the lifts it uses.
-func (br branching) columns(pkg byte) (owned, used []int) {
-	for i := range branchCols {
+func (br branching) tests(pkg byte) (owned, used []int) {
+	for i := range branchTests {
 		if br.owners[i] == pkg {
 			owned = append(owned, i)
 		}
@@ -1586,7 +1586,7 @@ func (br branching) paths(pkg byte, i int) []registry.Path {
 }
 
 // column is the branching's column at index i in branchCols.
-func (br branching) column(i int) any {
+func (br branching) test(i int) any {
 	// product is the product of the file lift at position j, which holds
 	// the tree of the stage at position k.
 	product := func(j, k int) []decl.Output {
@@ -1613,7 +1613,7 @@ func (br branching) column(i int) any {
 
 // register registers the package pkg, a or b, of the branching.
 func (br branching) register(pkg byte) {
-	owned, used := br.columns(pkg)
+	owned, used := br.tests(pkg)
 	items := []any{project}
 	if !br.late[pkg-'a'] {
 		items = append(items, topologyTop0)
@@ -1629,16 +1629,16 @@ func (br branching) register(pkg byte) {
 	for k := 1; k <= 4; k++ {
 		items = append(items, topologyProperty(k))
 	}
-	var ownedCols, usedCols []any
+	var ownedTests, usedTests []any
 	for _, i := range owned {
-		ownedCols = append(ownedCols, br.column(i))
+		ownedTests = append(ownedTests, br.test(i))
 	}
 	for _, i := range used {
-		usedCols = append(usedCols, br.column(i))
+		usedTests = append(usedTests, br.test(i))
 	}
-	items = append(items, own(ownedCols...))
-	if len(usedCols) > 0 {
-		items = append(items, hypercase.Use(usedCols...))
+	items = append(items, own(ownedTests...))
+	if len(usedTests) > 0 {
+		items = append(items, hypercase.Use(usedTests...))
 	}
 	hypercase.Register(items...)
 }
@@ -1655,7 +1655,7 @@ func (br branching) sandbox(t *testing.T) (*sandbox, closingGrid) {
 	s.write("testdata/top0/base.txtar", []byte("Two branches of lifts, each following its tree.\n-- in/l1/out/data/A1 --\n1\n-- in/l2/out/data/B1 --\n2\n"), "the branching's base at Top0")
 	for b := 1; b <= 2; b++ {
 		for _, p := range []byte("ab") {
-			owned, used := br.columns(p)
+			owned, used := br.tests(p)
 			if br.late[p-'a'] && slices.ContainsFunc(append(owned, used...), func(i int) bool { return i%2+1 == b }) {
 				s.write(fmt.Sprintf("testdata/top%d/base.txtar", b), fmt.Appendf(nil, "A branch's data.\n-- in/data/A%d --\n%d\n", b, b), "the branching's base where a package starts late")
 				break
@@ -1673,9 +1673,9 @@ func (br branching) sandbox(t *testing.T) (*sandbox, closingGrid) {
 func (br branching) refusals() []usedRefusal {
 	var out []usedRefusal
 	for _, u := range []byte("ab") {
-		_, used := br.columns(u)
+		_, used := br.tests(u)
 		for _, i := range used {
-			o, lift := br.owners[i], branchCols[i]
+			o, lift := br.owners[i], branchTests[i]
 			theirs := br.paths(o, i)
 			for _, p := range br.paths(u, i) {
 				r := usedRefusal{pkgDir(u), pkgDir(o), p.Corpus, lift, usedRoute(p.Corpus, p.Lifts, lift), ""}
@@ -1699,11 +1699,11 @@ func (br branching) refusals() []usedRefusal {
 func (br branching) checkPaths(t *testing.T, s *sandbox) {
 	t.Helper()
 	for _, p := range []byte("ab") {
-		got := registryColumns(t, s, pkgDir(p))
-		owned, used := br.columns(p)
+		got := registryTests(t, s, pkgDir(p))
+		owned, used := br.tests(p)
 		want := map[string][]registry.Path{}
 		for _, i := range append(owned, used...) {
-			want[branchCols[i]] = br.paths(p, i)
+			want[branchTests[i]] = br.paths(p, i)
 		}
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("%s's registry records the columns and paths\n%+v\nand the branching gives\n%+v", pkgDir(p), got, want)

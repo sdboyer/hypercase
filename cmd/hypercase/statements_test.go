@@ -43,7 +43,7 @@ func TestPageStatements(t *testing.T) {
 	t.Parallel()
 	csv := registry.Type{Dir: "csv", Description: "A CSV export.", GoType: "example.com/m.CSV"}
 	sheet := registry.Type{Dir: "sheet", Description: "A sheet.", GoType: "example.com/m.Sheet"}
-	type want struct{ corpus, column, pattern, sentence string }
+	type want struct{ corpus, test, pattern, sentence string }
 	var wants []want
 	files := map[string]string{"go.mod": "module example.com/m\n\ngo 1.27\n"}
 	for _, supplied := range []bool{true, false} {
@@ -92,7 +92,7 @@ func TestPageStatements(t *testing.T) {
 	page := ok(t, g, "", "report", c[0], c[1])
 	for _, w := range wants {
 		desc := section(t, page, `<section class="corpus" id="describe-`+w.corpus+`">`, "</section>")
-		item := section(t, section(t, desc, "<dt>"+w.column+"</dt>", "</dd>"), "<li><code>"+w.pattern+"</code>", "</li>")
+		item := section(t, section(t, desc, "<dt>"+w.test+"</dt>", "</dd>"), "<li><code>"+w.pattern+"</code>", "</li>")
 		holds(t, w.pattern+"'s description", item, `<span class="statement">`+strings.ReplaceAll(w.sentence, "'", "&#39;")+`</span>`)
 	}
 }
@@ -130,16 +130,16 @@ func TestInputLinesKept(t *testing.T) {
 	whole := lines("in/sheet/A1", 0, 0)
 	archives := func(v string) map[string]string {
 		return map[string]string{
-			"kept": "A case.\n" + a1 + cellOf("", "calc", "passed", [][2]string{{"kept.txt", "k\n"}, {"stdout.txt", v}}, revmap.File{Path: "kept.txt"}, std(whole)),
-			"unsupplied": "A case.\n" + a1 + cellOf("", "evaluate", "failed", [][2]string{{"error.txt", v}},
+			"kept": "A case.\n" + a1 + caseOf("", "calc", "passed", [][2]string{{"kept.txt", "k\n"}, {"stdout.txt", v}}, revmap.File{Path: "kept.txt"}, std(whole)),
+			"unsupplied": "A case.\n" + a1 + caseOf("", "evaluate", "failed", [][2]string{{"error.txt", v}},
 				revmap.File{Path: "error.txt", Ranges: []revmap.Range{lines("in/sheet/A1", 1, 1)}}),
-			"all-kept": "A case.\n" + a1 + cellOf("", "evaluate", "failed", [][2]string{{"error.txt", v}}, revmap.File{Path: "error.txt", All: true}),
-			"supplied": "A case.\n" + a1 + cellOf("", "calc", "failed", [][2]string{{"error.txt", v}},
+			"all-kept": "A case.\n" + a1 + caseOf("", "evaluate", "failed", [][2]string{{"error.txt", v}}, revmap.File{Path: "error.txt", All: true}),
+			"supplied": "A case.\n" + a1 + caseOf("", "calc", "failed", [][2]string{{"error.txt", v}},
 				revmap.File{Path: "error.txt", Ranges: []revmap.Range{lines("in/sheet/A1", 1, 1)}}),
-			"plain": "A case.\n" + a1 + cellOf("", "evaluate", "passed", [][2]string{{"stdout.txt", v}}, std(whole)),
-			"dup":   "A case.\n" + a1 + cellOf("", "calc", "passed", [][2]string{{"dup.txt", v}}, revmap.File{Path: "dup.txt", Ranges: []revmap.Range{whole}}),
+			"plain": "A case.\n" + a1 + caseOf("", "evaluate", "passed", [][2]string{{"stdout.txt", v}}, std(whole)),
+			"dup":   "A case.\n" + a1 + caseOf("", "calc", "passed", [][2]string{{"dup.txt", v}}, revmap.File{Path: "dup.txt", Ranges: []revmap.Range{whole}}),
 			// kept.txt's one range is into a section the archive lacks.
-			"kept-bad": "A case.\n" + a1 + cellOf("", "calc", "passed", [][2]string{{"kept.txt", v}}, revmap.File{Path: "kept.txt", Ranges: []revmap.Range{lines("in/sheet/Z9", 0, 0)}}),
+			"kept-bad": "A case.\n" + a1 + caseOf("", "calc", "passed", [][2]string{{"kept.txt", v}}, revmap.File{Path: "kept.txt", Ranges: []revmap.Range{lines("in/sheet/Z9", 0, 0)}}),
 		}
 	}
 	var revs [2]map[string]string
@@ -149,7 +149,7 @@ func TestInputLinesKept(t *testing.T) {
 			"testdata/hypercase.json":   string(supplied.Marshal()),
 			"p/testdata/hypercase.json": string(unsupplied.Marshal()),
 			"q/testdata/hypercase.json": string(lift.Marshal()),
-			"testdata/csv/product.txtar": "A CSV.\n-- in/csv/data --\na\n" + cellOf("", "import", "passed", nil, revmap.File{Path: "via/import/sheet/A1"}) +
+			"testdata/csv/product.txtar": "A CSV.\n-- in/csv/data --\na\n" + caseOf("", "import", "passed", nil, revmap.File{Path: "via/import/sheet/A1"}) +
 				"-- via/import/sheet/A1 --\n" + v,
 		}
 		for name, data := range archives(v) {
@@ -172,9 +172,9 @@ func TestInputLinesKept(t *testing.T) {
 		`<p class="map">At <span class="rev">`+c[1]+`</span>: no ranges.</p>`+"\n"+at+`via/import/sheet/A1&#39;s declaration states no source of ranges`+tail)
 	holds(t, "kept-bad calc's change", change(t, page, "sheet/kept-bad", "calc"),
 		`<details class="inputs"><summary>input lines</summary>`+"\n"+at+`kept.txt&#39;s declaration states no source of ranges`+tail+"\n</details>")
-	for _, cell := range [][2]string{{"sheet/supplied", "calc"}, {"sheet/plain", "evaluate"}, {"sheet/dup", "calc"}} {
-		entry := change(t, page, cell[0], cell[1])
-		holds(t, cell[0]+" "+cell[1]+"'s change", entry, `<div class="excerpt"><code>in/sheet/A1</code>`)
-		lacks(t, cell[0]+" "+cell[1]+"'s change", entry, `<p class="note">`)
+	for _, kase := range [][2]string{{"sheet/supplied", "calc"}, {"sheet/plain", "evaluate"}, {"sheet/dup", "calc"}} {
+		entry := change(t, page, kase[0], kase[1])
+		holds(t, kase[0]+" "+kase[1]+"'s change", entry, `<div class="excerpt"><code>in/sheet/A1</code>`)
+		lacks(t, kase[0]+" "+kase[1]+"'s change", entry, `<p class="note">`)
 	}
 }

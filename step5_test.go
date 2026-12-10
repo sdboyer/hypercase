@@ -8,7 +8,7 @@ import (
 
 // Step 5: suites and the matrix.
 
-func TestTwoColumns(t *testing.T) {
+func TestTwoTests(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "two-columns")
 	s.passes(s.normal("echo-shout"))
@@ -19,7 +19,7 @@ func TestTwoColumns(t *testing.T) {
 	s.done()
 }
 
-func TestGapFreezesOneCell(t *testing.T) {
+func TestGapFreezesOneCase(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "two-columns")
 	frozen := string(s.read("testdata/script/frozen.txtar"))
@@ -45,7 +45,7 @@ func TestGapFreezesOneCell(t *testing.T) {
 	s.done()
 }
 
-func TestCaseNames(t *testing.T) {
+func TestInputNames(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "two-corpora")
 	// Two archives with one name in two corpora are two cases.
@@ -116,7 +116,7 @@ func TestProbeSkipsTheCheck(t *testing.T) {
 	s.done()
 }
 
-func TestAppliesToNoCase(t *testing.T) {
+func TestAppliesToNoInput(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "no-case")
 	want := "the suite echo applies to no case: its probe says no to every case of script.\nA suite that applies to no case checks nothing. Add a case it applies to, or fix the probe."

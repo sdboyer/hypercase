@@ -233,7 +233,7 @@ const (
 // check's advice on a frozen cell's via/ of the lift waits on them.
 func FileLifts(regs []*Registry) map[string]map[string]bool {
 	lifts := map[string]map[string]bool{}
-	column := func(name string, file bool, corpora []string) {
+	test := func(name string, file bool, corpora []string) {
 		for _, c := range corpora {
 			if lifts[c] == nil {
 				lifts[c] = map[string]bool{}
@@ -243,10 +243,10 @@ func FileLifts(regs []*Registry) map[string]map[string]bool {
 	}
 	for _, r := range regs {
 		for _, s := range r.Suites {
-			column(s.Name, false, s.Corpora)
+			test(s.Name, false, s.Corpora)
 		}
 		for _, l := range r.Lifts {
-			column(l.Name, l.File, l.Corpora)
+			test(l.Name, l.File, l.Corpora)
 		}
 	}
 	return lifts

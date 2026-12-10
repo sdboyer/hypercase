@@ -159,9 +159,9 @@ func TestSnapshotRewriteAfterUpdate(t *testing.T) {
 func TestSnapshotCorpusRoot(t *testing.T) {
 	t.Setenv(fixtureUpdate, "")
 	for _, c := range []struct {
-		name, rel, other, registration, column string
-		trees                                  map[string]fs.FS
-		out                                    map[string]string
+		name, rel, other, registration, test string
+		trees                                map[string]fs.FS
+		out                                  map[string]string
 	}{
 		{"module", ".", "corp", "ladder", "calc", map[string]fs.FS{"calc": fstest.MapFS{"out/values.txt": {Data: []byte("6\n")}}}, map[string]string{"out/calc/values.txt": "6\n"}},
 		{"corp", "corp", ".", "corp-a", "echo", map[string]fs.FS{"do": fstest.MapFS{"out/values.txt": {Data: []byte("A1 6\n")}}}, map[string]string{"out/echo/values.txt": "A1 6\n"}},
@@ -197,7 +197,7 @@ func TestSnapshotCorpusRoot(t *testing.T) {
 			})
 			u := s.update(c.registration)
 			s.passes(u)
-			s.contains(u, "--- PASS: TestCorpus/script/six/"+c.column)
+			s.contains(u, "--- PASS: TestCorpus/script/six/"+c.test)
 			s.cat(rel)
 			s.hasSections(rel, c.out)
 			s.passes(s.normal(c.registration))

@@ -397,8 +397,8 @@ func TestChainTwice(t *testing.T) {
 // updateRuns is the advice a normal run gives on the committed files of
 // a cell before which it finds lifting stopped, past a file lift, when
 // the update runs it.
-func updateRuns(col, lift string) string {
-	return "\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs " + col + ": it reruns " + lift + ", whose outcome and product a normal run reads from the archive. Delete nothing by hand before it has run."
+func updateRuns(test, lift string) string {
+	return "\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs " + test + ": it reruns " + lift + ", whose outcome and product a normal run reads from the archive. Delete nothing by hand before it has run."
 }
 
 // TestChainTwiceShared: a package that owns import but only uses export
@@ -994,8 +994,8 @@ func TestChainHeldBack(t *testing.T) {
 	before := s.snapshot()
 	u := s.update("chain-render")
 	s.fails(u, "The project's RenderError panicked on import's error: the renderer panicked\nFix RenderError. An update writes nothing for this cell.")
-	for _, col := range []string{"evaluate", "parse", "resolve"} {
-		s.fails(u, "The cell of the lift import, on "+col+"'s path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this cell runs nothing.\nFix what import's cell reports.")
+	for _, test := range []string{"evaluate", "parse", "resolve"} {
+		s.fails(u, "The cell of the lift import, on "+test+"'s path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this cell runs nothing.\nFix what import's cell reports.")
 	}
 	s.unchanged(before)
 	s.done()
@@ -1730,8 +1730,8 @@ func TestChainSharedProjects(t *testing.T) {
 		s.write("testdata/export/faulty.txtar", []byte("import errs on the export, which states nothing, so its test fails.\n-- in/import/fail --\nthe generator's error\n"+declined), "an export on which import's test fails")
 		s.write("testdata/export/stray.txtar", []byte("import makes a file its Product doesn't declare.\n-- in/import/out/stray/x --\nx\n"+declined), "an export of which import makes an undeclared file")
 		before := s.snapshot()
-		heldBack := func(name, about, col, desc string) string {
-			return "export/" + name + ": " + about + "\n" + col + ": " + desc + "\nThe cell of the lift import, on " + col + "'s path, has a problem, which that cell reports, in the package that owns it."
+		heldBack := func(name, about, test, desc string) string {
+			return "export/" + name + ": " + about + "\n" + test + ": " + desc + "\nThe cell of the lift import, on " + test + "'s path, has a problem, which that cell reports, in the package that owns it."
 		}
 		const (
 			faultyAbout = "import errs on the export, which states nothing, so its test fails."

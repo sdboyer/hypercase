@@ -108,7 +108,7 @@ var topLevel = map[string]bool{
 // person and never touched by an update. The answer depends on the name
 // alone.
 func HandWritten(name string) bool {
-	kind, _, rest := SplitCase(name)
+	kind, _, rest := SplitInput(name)
 	if kind == Perturbation {
 		return false
 	}
@@ -179,7 +179,7 @@ func (a *Archive) Check() []Problem {
 				ps = append(ps, lps...)
 			}
 		case Variant, Perturbation:
-			kind, name, vrest := SplitCase(s.Name)
+			kind, name, vrest := SplitInput(s.Name)
 			ps = append(ps, checkVariant(s, kind, name, vrest)...)
 		}
 	}
@@ -207,8 +207,8 @@ func checkIn(section, rest string) []Problem {
 // checkOut reports the problems of an output's name: section is the whole
 // name, and rest its part below out/.
 func checkOut(section, rest string) []Problem {
-	col, file, _ := strings.Cut(rest, "/")
-	if col == "" || file == "" {
+	test, file, _ := strings.Cut(rest, "/")
+	if test == "" || file == "" {
 		return []Problem{{Section: section, Msg: fmt.Sprintf("an output belongs under its column, as %s<column>/<file>", strings.TrimSuffix(section, rest))}}
 	}
 	return nil
@@ -352,7 +352,7 @@ func (a *Archive) Place() *Archive {
 	groups := map[string]*group{}
 	var perturbations []string
 	for _, s := range a.Sections {
-		kind, name, rest := SplitCase(s.Name)
+		kind, name, rest := SplitInput(s.Name)
 		c := ""
 		if kind != "" {
 			c = kind + "/" + name

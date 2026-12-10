@@ -62,21 +62,21 @@ func mapped(data string) string {
 	if !strings.HasSuffix(data, "\n") {
 		return data
 	}
-	type cell struct {
+	type kase struct {
 		ran, has bool
 		files    []revmap.File
 	}
-	cells := map[string]*cell{} // by the cell's directory, <prefix>out/<column>/
+	cases := map[string]*kase{} // by the cell's directory, <prefix>out/<column>/
 	var order []string
-	cellOf := func(dir string) *cell {
-		if cells[dir] == nil {
-			cells[dir] = &cell{}
+	caseOf := func(dir string) *kase {
+		if cases[dir] == nil {
+			cases[dir] = &kase{}
 			order = append(order, dir)
 		}
-		return cells[dir]
+		return cases[dir]
 	}
 	for _, s := range archive.Parse([]byte(data)).Sections {
-		kind, name, rest := archive.SplitCase(s.Name)
+		kind, name, rest := archive.SplitInput(s.Name)
 		prefix := ""
 		switch {
 		case kind != "" && name == "":
@@ -85,13 +85,13 @@ func mapped(data string) string {
 			prefix = kind + "/" + name + "/"
 		}
 		top, below, _ := strings.Cut(rest, "/")
-		col, file, _ := strings.Cut(below, "/")
-		if col == "" || file == "" {
+		test, file, _ := strings.Cut(below, "/")
+		if test == "" || file == "" {
 			continue
 		}
 		switch top {
 		case archive.Out:
-			c := cellOf(prefix + archive.Out + "/" + col + "/")
+			c := caseOf(prefix + archive.Out + "/" + test + "/")
 			switch file {
 			case archive.OutcomeFile:
 				o, err := archive.ParseOutcome(s.Data)
@@ -102,12 +102,12 @@ func mapped(data string) string {
 				c.files = append(c.files, revmap.File{Path: file})
 			}
 		case archive.Via:
-			c := cellOf(prefix + archive.Out + "/" + col + "/")
+			c := caseOf(prefix + archive.Out + "/" + test + "/")
 			c.files = append(c.files, revmap.File{Path: rest})
 		}
 	}
 	for _, dir := range order {
-		if c := cells[dir]; c.ran && !c.has {
+		if c := cases[dir]; c.ran && !c.has {
 			data += "-- " + dir + revmap.Name + " --\n" + string(revmap.Format(c.files))
 		}
 	}

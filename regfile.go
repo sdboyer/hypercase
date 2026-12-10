@@ -59,7 +59,7 @@ func (r *runner) ownRegistry() registry.Registry {
 			ProductFiles: registryOutputs(l.product),
 		})
 	}
-	for _, c := range r.columns {
+	for _, c := range r.tests {
 		if c.lift != nil {
 			continue
 		}

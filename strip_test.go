@@ -32,10 +32,10 @@ import (
 // hand-written variant more.
 
 var stripRegistrations = map[string]func(){
-	"strip-a": func() { chain(project, exportType, own(importLift, parse, resolve, cellsCheck)) },
+	"strip-a": func() { chain(project, exportType, own(importLift, parse, resolve, casesCheck)) },
 	"strip-b": func() { stripB(exportType, own(evaluate, list, louder, exportCheck)) },
 	// louder dropped from the export type, as both packages register it.
-	"strip-a-plain": func() { chain(project, plainExportType, own(importLift, parse, resolve, cellsCheck)) },
+	"strip-a-plain": func() { chain(project, plainExportType, own(importLift, parse, resolve, casesCheck)) },
 	"strip-b-plain": func() { stripB(plainExportType, own(evaluate, list, exportCheck)) },
 	// A corpus root inside the module-root corpus's testdata/, with its own
 	// root-package check.
@@ -506,9 +506,9 @@ func TestStripRootCheckRefusedName(t *testing.T) {
 				"testdata/export/prices.txtar: no registry claims out/my col/outcome: no column named my col runs over the corpus export"+none+advice,
 				"testdata/export/prices.txtar: no registry claims via/Old/quote/A1: no file lift named Old runs over the corpus export"+none+advice)
 			s.lacks(r, "-column Old", "-column my col", "register")
-			for _, col := range []string{"Old", "my col"} {
-				if got := s.strip("-root", ".", "-column", col); got.code != 2 {
-					t.Errorf("hypercase strip -column %q exited %d, not 2, for a name that breaks the naming rule:\n%s", col, got.code, got.out)
+			for _, test := range []string{"Old", "my col"} {
+				if got := s.strip("-root", ".", "-column", test); got.code != 2 {
+					t.Errorf("hypercase strip -column %q exited %d, not 2, for a name that breaks the naming rule:\n%s", test, got.code, got.out)
 				}
 			}
 			s.settle(stripModule...)

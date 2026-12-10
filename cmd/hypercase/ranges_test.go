@@ -191,13 +191,13 @@ func TestRangesRank(t *testing.T) {
 func TestRangesPage(t *testing.T) {
 	t.Parallel()
 	const head = "A case.\n-- in/sheet/A1 --\n1\n"
-	cell := func(lines, stdout string) string {
+	kase := func(lines, stdout string) string {
 		return head + "-- out/calc/inputs --\nstdout.txt\n" + lines + "-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n" + stdout + "\n"
 	}
 	g := gittest.New(t)
 	c := revisions(t, g,
-		rangesModule(map[string]string{"r": cell("  in/sheet/A1\n", "1"), "s": cell("  in/sheet/A1\n", "1")}),
-		rangesModule(map[string]string{"r": cell("  in/sheet/A1:1-1\n", "1"), "s": cell("  all inputs\n", "2")}))
+		rangesModule(map[string]string{"r": kase("  in/sheet/A1\n", "1"), "s": kase("  in/sheet/A1\n", "1")}),
+		rangesModule(map[string]string{"r": kase("  in/sheet/A1:1-1\n", "1"), "s": kase("  all inputs\n", "2")}))
 	page := ok(t, g, "", "report", c[0], c[1])
 	changes := section(t, page, `<section id="changes">`, "</section>")
 	holds(t, "the changes", changes, `<h3 class="rank ranges-changed">ranges changed <span class="count">1</span></h3>`)
@@ -207,8 +207,8 @@ func TestRangesPage(t *testing.T) {
 	holds(t, "s calc's change", change(t, page, "sheet/s", "calc"),
 		`<pre class="diff"><span class="del">- 1</span><span class="add">&#43; 2</span></pre></details>`+"\n"+
 			`<pre class="ranges"><span class="del">- in/sheet/A1</span><span class="add">&#43; all inputs</span></pre>`+"\n"+`<details class="inputs">`)
-	_, cells := matrixRow(t, page, "sheet", "sheet/r")
-	holds(t, "r's calc", cells[0], `class="cell s-passed ranges-changed"`, `<span class="badge">ranges changed</span>`)
+	_, cases := matrixRow(t, page, "sheet", "sheet/r")
+	holds(t, "r's calc", cases[0], `class="cell s-passed ranges-changed"`, `<span class="badge">ranges changed</span>`)
 	lacks(t, "the page", page, "<code>inputs</code>")
 }
 

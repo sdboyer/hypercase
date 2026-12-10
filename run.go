@@ -65,7 +65,7 @@ func Test(t *testing.T) {
 		}
 	}
 	r.runCorpora(t)
-	r.appliesToNoCase(t)
+	r.appliesToNoInput(t)
 	r.runChecks(t, found)
 }
 
@@ -119,11 +119,11 @@ type runner struct {
 	properties  []decl.Property
 	types       []*corpusType
 	lifts       []*lift                    // owned and used
-	columns     []*column                  // sorted by name
+	tests       []*aTest                   // sorted by name
 	plans       []*plan                    // one per corpus type and per suite's Corpus, by directory
 	corpora     map[string][]string        // each lift's and suite's corpus directories, sorted
 	paths       map[string][]registry.Path // each lift's and suite's path from each of its corpora, in their order
-	stats       map[string]*colStats
+	stats       map[string]*testStats
 	owned       map[*perturbation]bool // the types' perturbations the package owns
 	products    map[*lift]*corpusType  // each file lift's product's corpus type
 	checks      []Check                // sorted by name
@@ -131,7 +131,7 @@ type runner struct {
 
 // colStats counts a suite's cells, for the check that it applies to some
 // case.
-type colStats struct {
+type testStats struct {
 	total   int // the cells the suite has: its corpora's archives whose cells run
 	ran     int // those that ran, which -run can make fewer
 	applied int // those the suite's probe said were for it
@@ -140,7 +140,7 @@ type colStats struct {
 func newRunner(t *testing.T) (*runner, bool) {
 	t.Helper()
 	reg.mu.Lock()
-	project, properties, columns := reg.project, slices.Clone(reg.properties), slices.Clone(reg.columns)
+	project, properties, tests := reg.project, slices.Clone(reg.properties), slices.Clone(reg.tests)
 	types, lifts := slices.Clone(reg.types), slices.Clone(reg.lifts)
 	ownedPerturbations, checks := slices.Clone(reg.ownedPerturbations), slices.Clone(reg.checks)
 	rootRel, rootPackage := reg.root, reg.rootPackage
@@ -160,16 +160,16 @@ func newRunner(t *testing.T) (*runner, bool) {
 		properties:  properties,
 		types:       types,
 		lifts:       lifts,
-		columns:     columns,
+		tests:       tests,
 		checks:      checks,
 		corpora:     map[string][]string{},
 		paths:       map[string][]registry.Path{},
-		stats:       map[string]*colStats{},
+		stats:       map[string]*testStats{},
 	}
-	slices.SortFunc(r.columns, func(a, b *column) int { return strings.Compare(a.name, b.name) })
+	slices.SortFunc(r.tests, func(a, b *aTest) int { return strings.Compare(a.name, b.name) })
 	slices.SortFunc(r.checks, func(a, b Check) int { return strings.Compare(a.Name, b.Name) })
-	for _, c := range r.columns {
-		r.stats[c.name] = &colStats{}
+	for _, c := range r.tests {
+		r.stats[c.name] = &testStats{}
 	}
 	switch v := os.Getenv(project.UpdateVar); v {
 	case "":
@@ -313,7 +313,7 @@ func (r *runner) checkDescriptions(t *testing.T) {
 	}
 	for _, l := range r.lifts {
 		if !l.owned {
-			r.checkColumnDescriptions(t, "lift", l.name, l.description, l.outputs)
+			r.checkTestDescriptions(t, "lift", l.name, l.description, l.outputs)
 		}
 		for _, o := range l.product {
 			if strings.TrimSpace(o.Description) == "" {
@@ -321,8 +321,8 @@ func (r *runner) checkDescriptions(t *testing.T) {
 			}
 		}
 	}
-	for _, c := range r.columns {
-		r.checkColumnDescriptions(t, c.kind(), c.name, c.description, c.outputs)
+	for _, c := range r.tests {
+		r.checkTestDescriptions(t, c.kind(), c.name, c.description, c.outputs)
 		if cl := c.classifier; cl != nil && strings.TrimSpace(cl.description) == "" {
 			t.Errorf("the suite %s's classifier %s has no description.\nAdd one: it says what the classifier's details mean, in prose.", c.name, cl.name)
 		}
@@ -334,7 +334,7 @@ func (r *runner) checkDescriptions(t *testing.T) {
 	}
 }
 
-func (r *runner) checkColumnDescriptions(t *testing.T, kind, name, description string, outputs []decl.Output) {
+func (r *runner) checkTestDescriptions(t *testing.T, kind, name, description string, outputs []decl.Output) {
 	t.Helper()
 	if strings.TrimSpace(description) == "" {
 		t.Errorf("the %s %s has no description.\nAdd one: it says what the %s does, in prose.", kind, name, kind)
@@ -376,7 +376,7 @@ func (r *runner) requireRootCheck(t *testing.T, found []registry.Found) {
 }
 
 // A plannedCase is an archive whose cells run, with its variants.
-type plannedCase struct {
+type plannedArchive struct {
 	name     string // the archive's name
 	path     string
 	data     []byte
@@ -387,7 +387,7 @@ type plannedCase struct {
 
 // cases counts the archive's cases whose cells run: its base, and each
 // variant a perturbation doesn't decline or fail on.
-func (pc plannedCase) cases() int {
+func (pc plannedArchive) inputs() int {
 	n := 1
 	for _, v := range pc.variants {
 		if v.runs() {
@@ -404,20 +404,20 @@ func (pc plannedCase) cases() int {
 func (r *runner) runCorpora(t *testing.T) {
 	t.Helper()
 	for _, p := range r.plans {
-		if len(p.cols) == 0 && !slices.ContainsFunc(p.root.perturbations, func(tr *perturbation) bool { return r.owned[tr] }) {
+		if len(p.tests) == 0 && !slices.ContainsFunc(p.root.perturbations, func(tr *perturbation) bool { return r.owned[tr] }) {
 			continue
 		}
-		cases := r.planCorpus(t, p)
-		for _, col := range p.cols {
-			if col.lift == nil {
-				for _, pc := range cases {
-					r.stats[col.name].total += pc.cases()
+		archives := r.planCorpus(t, p)
+		for _, test := range p.tests {
+			if test.lift == nil {
+				for _, pc := range archives {
+					r.stats[test.name].total += pc.inputs()
 				}
 			}
 		}
 		t.Run(p.root.dir, func(t *testing.T) {
-			for _, pc := range cases {
-				t.Run(pc.name, func(t *testing.T) { r.runCase(t, p, pc) })
+			for _, pc := range archives {
+				t.Run(pc.name, func(t *testing.T) { r.runArchive(t, p, pc) })
 			}
 		})
 	}
@@ -425,7 +425,7 @@ func (r *runner) runCorpora(t *testing.T) {
 
 // planCorpus reads a corpus's archives. One the package can't run is left
 // out, with a line in the log: the root-package check reports it.
-func (r *runner) planCorpus(t *testing.T, p *plan) []plannedCase {
+func (r *runner) planCorpus(t *testing.T, p *plan) []plannedArchive {
 	t.Helper()
 	dir := filepath.Join(r.corpusRoot, "testdata", p.root.dir)
 	entries, err := os.ReadDir(dir)
@@ -433,7 +433,7 @@ func (r *runner) planCorpus(t *testing.T, p *plan) []plannedCase {
 		t.Errorf("reading %s: %v", r.rel(dir), err)
 		return nil
 	}
-	var cases []plannedCase
+	var archives []plannedArchive
 	for _, e := range entries {
 		if e.IsDir() || !strings.HasSuffix(e.Name(), ".txtar") {
 			continue
@@ -455,13 +455,13 @@ func (r *runner) planCorpus(t *testing.T, p *plan) []plannedCase {
 			continue
 		}
 		base := a.Base()
-		cases = append(cases, plannedCase{name: name, path: path, data: data, a: a, base: base, variants: r.planVariants(p, a, base)})
+		archives = append(archives, plannedArchive{name: name, path: path, data: data, a: a, base: base, variants: r.planVariants(p, a, base)})
 	}
-	return cases
+	return archives
 }
 
 // aCase is one case: an archive's base, or one of its variants.
-type aCase struct {
+type anInput struct {
 	name       string // <corpus>/<archive>, then /variant/<name> or /perturbation/<name> for a variant
 	archive    string // the archive's name
 	path       string // the archive's file
@@ -471,14 +471,14 @@ type aCase struct {
 	a          *archive.Archive
 	properties []string
 	gaps       []archive.Gap // the lines that mark the case's cells
-	state      *caseState
+	state      *inputState
 	tr         *perturbation // the perturbation whose variant the case is, if any
 }
 
 // inputsAt names what to fix for the case's inputs to change: the case,
 // or, for a perturbation's variant, which an update rewrites, the jenny that
 // makes it.
-func (c *aCase) inputsAt() string {
+func (c *anInput) inputsAt() string {
 	if c.tr != nil {
 		return c.tr.name + "'s jenny, which makes the variant"
 	}
@@ -486,12 +486,12 @@ func (c *aCase) inputsAt() string {
 }
 
 // newCase makes a case of an archive, with no input view yet.
-func (r *runner) newCase(p *plan, pc plannedCase, prefix string, about []byte, gapsAt string, properties []string, gaps []archive.Gap) *aCase {
+func (r *runner) newInput(p *plan, pc plannedArchive, prefix string, about []byte, gapsAt string, properties []string, gaps []archive.Gap) *anInput {
 	name := p.root.dir + "/" + pc.name
 	if prefix != "" {
 		name += "/" + strings.TrimSuffix(prefix, "/")
 	}
-	return &aCase{
+	return &anInput{
 		name:       name,
 		archive:    pc.name,
 		path:       pc.path,
@@ -507,8 +507,8 @@ func (r *runner) newCase(p *plan, pc plannedCase, prefix string, about []byte, g
 // setView gives the case its input view, and the values its cells read.
 // tb is the input's Go test, which the T of each lift's run on it embeds:
 // it outlives each of the input's cases.
-func (c *aCase) setView(r *runner, p *plan, from *origin, tb testing.TB) {
-	c.state = &caseState{
+func (c *anInput) setView(r *runner, p *plan, from *origin, tb testing.TB) {
+	c.state = &inputState{
 		r:      r,
 		c:      c,
 		tb:     tb,
@@ -522,9 +522,9 @@ func (c *aCase) setView(r *runner, p *plan, from *origin, tb testing.TB) {
 }
 
 // gap returns the known gap that marks a column's cell, if any.
-func (c *aCase) gap(col string) (archive.Gap, bool) {
+func (c *anInput) gap(test string) (archive.Gap, bool) {
 	for _, g := range c.gaps {
-		if g.Column == col {
+		if g.Test == test {
 			return g, true
 		}
 	}
@@ -532,50 +532,50 @@ func (c *aCase) gap(col string) (archive.Gap, bool) {
 }
 
 // gapAt names a gaps line in a message.
-func (c *aCase) gapAt(g archive.Gap) string {
+func (c *anInput) gapAt(g archive.Gap) string {
 	return fmt.Sprintf("%s, line %d,", c.gapsAt, g.Line)
 }
 
 // outDir is the prefix of a column's files in the case.
-func (c *aCase) outDir(col string) string {
-	return c.prefix + archive.Out + "/" + col + "/"
+func (c *anInput) outDir(test string) string {
+	return c.prefix + archive.Out + "/" + test + "/"
 }
 
 // out names one of a column's files in the case.
-func (c *aCase) out(col, p string) string { return c.outDir(col) + p }
+func (c *anInput) out(test, p string) string { return c.outDir(test) + p }
 
 // goldens returns a column's committed files, by path under its directory.
-func (c *aCase) goldens(col string) map[string][]byte {
-	return committedUnder(c.a, c.outDir(col))
+func (c *anInput) goldens(test string) map[string][]byte {
+	return committedUnder(c.a, c.outDir(test))
 }
 
-func (c *aCase) header() string {
+func (c *anInput) header() string {
 	return c.name + ": " + indent(strings.TrimSpace(string(c.about)), "  ")
 }
 
 // reverseCells runs each case's cells in reverse column-name order. Only
 // hypercase's own tests set it, to show that no cell's bytes depend on the
 // cells before it.
-var reverseCells bool
+var reverseCases bool
 
 // runCase runs an archive's cases: its base's cells, then each variant's,
 // as a subtest named for the variant. An update then writes what they made
 // to the archive, at once.
-func (r *runner) runCase(t *testing.T, p *plan, pc plannedCase) {
+func (r *runner) runArchive(t *testing.T, p *plan, pc plannedArchive) {
 	var gaps []archive.Gap
 	for _, g := range pc.a.Gaps() {
 		if g.Perturbation == "" {
 			gaps = append(gaps, g)
 		}
 	}
-	base := r.newCase(p, pc, "", pc.a.Comment, archive.Gaps, pc.a.Properties(), gaps)
+	base := r.newInput(p, pc, "", pc.a.Comment, archive.Gaps, pc.a.Properties(), gaps)
 	// The view copies the base's files, so it is made here, where the
 	// base's cells read it, and held no longer than they run.
 	base.setView(r, p, baseOrigin(pc.base.View()), t)
-	w := &caseWrites{set: map[string][]byte{}}
-	r.runCells(t, base, p.cols, w)
+	w := &archiveWrites{set: map[string][]byte{}}
+	r.runCases(t, base, p.tests, w)
 	for _, v := range pc.variants {
-		t.Run(v.caseName(), func(t *testing.T) { r.runVariant(t, p, pc, v, w) })
+		t.Run(v.inputName(), func(t *testing.T) { r.runVariant(t, p, pc, v, w) })
 	}
 	if r.update {
 		r.write(t, pc, w)
@@ -585,36 +585,36 @@ func (r *runner) runCase(t *testing.T, p *plan, pc plannedCase) {
 // runCells runs a case's cells, one subtest each, named for its column, and
 // adds what an update writes for them to w. It returns each cell's result,
 // in the order of cols.
-func (r *runner) runCells(t *testing.T, c *aCase, cols []*column, w *caseWrites) []*cellResult {
-	results := make([]*cellResult, len(cols))
-	for i := range cols {
-		results[i] = &cellResult{}
+func (r *runner) runCases(t *testing.T, c *anInput, tests []*aTest, w *archiveWrites) []*caseResult {
+	results := make([]*caseResult, len(tests))
+	for i := range tests {
+		results[i] = &caseResult{}
 	}
-	order := make([]int, len(cols))
+	order := make([]int, len(tests))
 	for i := range order {
 		order[i] = i
 	}
-	if reverseCells {
+	if reverseCases {
 		slices.Reverse(order)
 	}
-	passed := make([]bool, len(cols))
+	passed := make([]bool, len(tests))
 	for _, i := range order {
-		col, res := cols[i], results[i]
-		passed[i] = t.Run(col.name, func(t *testing.T) { r.runCell(t, c, col, res) })
+		test, res := tests[i], results[i]
+		passed[i] = t.Run(test.name, func(t *testing.T) { r.runCase(t, c, test, res) })
 	}
-	for i, col := range cols {
-		if observe.cell != nil {
-			observe.cell(c, col, results[i], !passed[i])
+	for i, test := range tests {
+		if observe.kase != nil {
+			observe.kase(c, test, results[i], !passed[i])
 		}
 		if res := results[i]; res.ran && res.writable {
 			for p, data := range res.files {
-				w.set[c.out(col.name, p)] = data
+				w.set[c.out(test.name, p)] = data
 			}
 			if _, ok := res.files[failureFile]; !ok && !res.upgrade {
-				w.verdicts = append(w.verdicts, c.out(col.name, failureFile))
+				w.verdicts = append(w.verdicts, c.out(test.name, failureFile))
 			}
 			if res.via {
-				w.replaceProduct(col.lift.viaDir(c.prefix), res.product)
+				w.replaceProduct(test.lift.viaDir(c.prefix), res.product)
 			}
 		}
 	}
@@ -625,7 +625,7 @@ func (r *runner) runCells(t *testing.T, c *aCase, cols []*column, w *caseWrites)
 // sets, the perturbations whose inputs it replaces whole, the file lifts'
 // products it replaces whole, and the failure files of the cases it writes
 // with none, which it removes.
-type caseWrites struct {
+type archiveWrites struct {
 	set      map[string][]byte
 	replace  []string // perturbations' names
 	products []string // the prefixes of the products' sections, via/<lift>/ after a case's prefix
@@ -636,7 +636,7 @@ type caseWrites struct {
 // declined section, with the given sections: a file it no longer makes is
 // removed, and so is the declined section of a perturbation that makes its
 // variant, or the inputs of one that declines the base.
-func (w *caseWrites) replaceInputs(name string, sections []archive.Section) {
+func (w *archiveWrites) replaceInputs(name string, sections []archive.Section) {
 	w.replace = append(w.replace, name)
 	for _, s := range sections {
 		w.set[s.Name] = s.Data
@@ -647,7 +647,7 @@ func (w *caseWrites) replaceInputs(name string, sections []archive.Section) {
 // under dir, with the given files, by their paths in the product: a file
 // it no longer makes is removed, and so is every file, for a lift with no
 // product.
-func (w *caseWrites) replaceProduct(dir string, files map[string][]byte) {
+func (w *archiveWrites) replaceProduct(dir string, files map[string][]byte) {
 	w.products = append(w.products, dir)
 	for p, data := range files {
 		w.set[dir+p] = data
@@ -656,7 +656,7 @@ func (w *caseWrites) replaceProduct(dir string, files map[string][]byte) {
 
 // replaced reports whether a section is one of the inputs, products or
 // failure files w replaces.
-func (w *caseWrites) replaced(section string) bool {
+func (w *archiveWrites) replaced(section string) bool {
 	if slices.Contains(w.verdicts, section) {
 		return true
 	}
@@ -665,7 +665,7 @@ func (w *caseWrites) replaced(section string) bool {
 			return true
 		}
 	}
-	kind, name, rest := archive.SplitCase(section)
+	kind, name, rest := archive.SplitInput(section)
 	if kind != archive.Perturbation || !slices.Contains(w.replace, name) {
 		return false
 	}
@@ -678,7 +678,7 @@ var errChanged = errors.New("the archive's hand-written sections changed")
 // read-modify-write under the corpus root's lock. The bytes of every
 // section the package doesn't own come back as they were, though a
 // section may move to its place.
-func (r *runner) write(t *testing.T, pc plannedCase, w *caseWrites) {
+func (r *runner) write(t *testing.T, pc plannedArchive, w *archiveWrites) {
 	t.Helper()
 	apply := func(a *archive.Archive) *archive.Archive {
 		next := &archive.Archive{Comment: bytes.Clone(a.Comment)}
@@ -727,7 +727,7 @@ func setSection(a *archive.Archive, name string, data []byte) {
 }
 
 // cellResult is what a cell leaves for its case's update.
-type cellResult struct {
+type caseResult struct {
 	// fate is the cell's fate in this run, as updateFate words the
 	// update's: stopped, skipped, failed by its probe, or run.
 	fate     updateFate
@@ -920,15 +920,15 @@ func (c *called) none() bool {
 	return c.panicked || c.err != nil || c.noProduct || c.fatal || c.skipped || c.misused || c.goexit
 }
 
-func (r *runner) runCell(t *testing.T, c *aCase, col *column, res *cellResult) {
-	st := r.stats[col.name]
+func (r *runner) runCase(t *testing.T, c *anInput, test *aTest, res *caseResult) {
+	st := r.stats[test.name]
 	st.ran++
-	header := c.header() + "\n" + col.name + ": " + col.description
-	gap, marked := c.gap(col.name)
-	cf := c.committed(col)
+	header := c.header() + "\n" + test.name + ": " + test.description
+	gap, marked := c.gap(test.name)
+	cf := c.committed(test)
 	goldens := cf.goldens
 
-	in, from, by := c.state.stage(col.consumes)
+	in, from, by := c.state.stage(test.consumes)
 	res.origin = from
 	if by != nil {
 		st.applied++
@@ -937,40 +937,40 @@ func (r *runner) runCell(t *testing.T, c *aCase, col *column, res *cellResult) {
 			// Only an update runs a file lift past which it finds this.
 			var ns notes
 			ns.add(aboutFault,
-				fmt.Sprintf("The cell of the lift %s, on %s's path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for %s, so this cell runs nothing.", by.lift.name, col.name, by.lift.name),
+				fmt.Sprintf("The cell of the lift %s, on %s's path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for %s, so this cell runs nothing.", by.lift.name, test.name, by.lift.name),
 				closing{advice: fmt.Sprintf("Fix what %s's cell reports.", by.lift.name), claims: claims{Unwritten: by.lift.name}})
-			report(t, header, ns, r.staging(c, col, res.fate, false, cf.frozen(marked), nil))
+			report(t, header, ns, r.staging(c, test, res.fate, false, cf.frozen(marked), nil))
 			return
 		}
-		r.stopped(t, c, header, col, by, gap, marked, cf, res)
+		r.stopped(t, c, header, test, by, gap, marked, cf, res)
 		return
 	}
 
 	var out *called
 	var lr *liftRun
-	if col.lift != nil {
+	if test.lift != nil {
 		// A lift's cell records its function's one run on the case, which
 		// an earlier cell may have made.
-		lr = c.state.runLift(col.lift, in)
+		lr = c.state.runLift(test.lift, in)
 		out = lr.out
-	} else if col.probe != nil {
+	} else if test.probe != nil {
 		var why string
 		var ok bool
-		p := call(func(*called) { why, ok = col.probe(in) })
+		p := call(func(*called) { why, ok = test.probe(in) })
 		switch {
 		case p.panicked:
 			p.inProbe = true
 			out = p
-			res.fate = updateFate{fault: probePanics(col, p.panicValue), panicked: true}
+			res.fate = updateFate{fault: probePanics(test, p.panicValue), panicked: true}
 		case !ok:
-			if fault := probeFault(col, why); fault != "" {
+			if fault := probeFault(test, why); fault != "" {
 				st.applied++
 				res.fate = updateFate{fault: fault}
-				r.probeFailed(t, c, header, col, why, marked, cf, res)
+				r.probeFailed(t, c, header, test, why, marked, cf, res)
 				return
 			}
 			res.fate = updateFate{skip: why}
-			r.skipped(t, c, header, col, why, gap, marked, goldens, res)
+			r.skipped(t, c, header, test, why, gap, marked, goldens, res)
 			return
 		}
 	}
@@ -979,26 +979,26 @@ func (r *runner) runCell(t *testing.T, c *aCase, col *column, res *cellResult) {
 	frozen := cf.frozen(marked)
 	// What the update does with the cell, which a normal run tells once,
 	// when a closing first needs it.
-	stg := r.staging(c, col, res.fate, true, frozen, nil)
+	stg := r.staging(c, test, res.fate, true, frozen, nil)
 
 	if out == nil {
-		tt := c.state.newT(t, col.name, false)
-		out = runT(tt, func(*called) { col.run(tt, in) })
+		tt := c.state.newT(t, test.name, false)
+		out = runT(tt, func(*called) { test.run(tt, in) })
 	}
 
 	var ns notes
-	fileLift := col.lift != nil && col.lift.file
+	fileLift := test.lift != nil && test.lift.file
 	var files map[string][]byte
 	var unjudged map[string]bool
 	var writable bool
 	if fileLift {
 		// In an update, the cells past the lift may have asked for the
 		// verdict first, to learn whether the update writes this cell.
-		v := c.state.liftVerdict(col.lift, lr, in, from)
+		v := c.state.liftVerdict(test.lift, lr, in, from)
 		ns = append(ns, v.notes...)
 		files, unjudged, writable = maps.Clone(v.files), maps.Clone(v.unjudged), v.writable
 	} else {
-		files, unjudged, writable = r.verdict(&ns, c, col, in, from, out, nil)
+		files, unjudged, writable = r.verdict(&ns, c, test, in, from, out, nil)
 	}
 	// A file lift's cell includes its product. A fault of its jenny
 	// leaves the product uncompared: the fault comes first.
@@ -1020,10 +1020,10 @@ func (r *runner) runCell(t *testing.T, c *aCase, col *column, res *cellResult) {
 		couldWrite := writable
 		writable = false
 		missing := lacking(goldens)
-		diffs := frozenDiffs(c.outDir(col.name), goldens, files, unjudged)
+		diffs := frozenDiffs(c.outDir(test.name), goldens, files, unjudged)
 		var productDiffs []string
 		if fileLift && held {
-			productDiffs = frozenDiffs(col.lift.viaDir(c.prefix), cf.product, product, nil)
+			productDiffs = frozenDiffs(test.lift.viaDir(c.prefix), cf.product, product, nil)
 			diffs = append(diffs, productDiffs...)
 		}
 		// The upgrade adds the missing files the run made.
@@ -1039,7 +1039,7 @@ func (r *runner) runCell(t *testing.T, c *aCase, col *column, res *cellResult) {
 			var cl closing
 			cl.advice = "If the gap is closed, remove the line. If the wrong behavior changed shape, delete the cell's files."
 			if fileLift {
-				cl.advice = fmt.Sprintf("If the gap is closed, remove the line. If the wrong behavior changed shape, delete the cell's files and its product, under %s and %s.", c.outDir(col.name), col.lift.viaDir(c.prefix))
+				cl.advice = fmt.Sprintf("If the gap is closed, remove the line. If the wrong behavior changed shape, delete the cell's files and its product, under %s and %s.", c.outDir(test.name), test.lift.viaDir(c.prefix))
 			}
 			if !couldWrite {
 				cl = closing{"Fix the problems above.", claims{Nothing: true, Frozen: true}}
@@ -1070,16 +1070,16 @@ func (r *runner) runCell(t *testing.T, c *aCase, col *column, res *cellResult) {
 		default:
 			var sections []string
 			for _, p := range adds {
-				sections = append(sections, c.out(col.name, p))
+				sections = append(sections, c.out(test.name, p))
 			}
 			ns.add(aboutFrozen,
 				fmt.Sprintf("The cell is frozen by its known gap, %s line %d: %q\nIts committed files match the run, and %s.", c.gapsAt, gap.Line, gap.Raw, lacks(sections)),
 				closing{claims: claims{OnlyAdds: sections}})
 		}
 	} else {
-		r.compare(&ns, c, col, files, goldens, unjudged, writable)
+		r.compare(&ns, c, test, files, goldens, unjudged, writable)
 		if fileLift && held {
-			r.compareProduct(&ns, c, col.lift, out, product, cf.product, writable)
+			r.compareProduct(&ns, c, test.lift, out, product, cf.product, writable)
 		}
 	}
 	if len(ns) > 0 {
@@ -1102,11 +1102,11 @@ func (r *runner) runCell(t *testing.T, c *aCase, col *column, res *cellResult) {
 // and whether an update may write the cell, its freeze aside. It adds what
 // is wrong to ns. from is the cell's input view, and lr the run of a file
 // lift's cell, nil for any other column.
-func (r *runner) verdict(ns *notes, c *aCase, col *column, in any, from *origin, out *called, lr *liftRun) (files map[string][]byte, unjudged map[string]bool, writable bool) {
-	files, unjudged, writable = r.outputs(ns, c, col, from.view, out)
-	if o, ok := r.outcome(ns, col, in, out, files); ok {
+func (r *runner) verdict(ns *notes, c *anInput, test *aTest, in any, from *origin, out *called, lr *liftRun) (files map[string][]byte, unjudged map[string]bool, writable bool) {
+	files, unjudged, writable = r.outputs(ns, c, test, from.view, out)
+	if o, ok := r.outcome(ns, test, in, out, files); ok {
 		files[outcomeFile] = o.Format()
-		if !r.judge(ns, c, col, o, out, unjudged) {
+		if !r.judge(ns, c, test, o, out, unjudged) {
 			writable = false
 		}
 	} else {
@@ -1114,7 +1114,7 @@ func (r *runner) verdict(ns *notes, c *aCase, col *column, in any, from *origin,
 		writable = false
 		unjudged[outcomeFile] = true
 	}
-	data, ok, fault := r.mapInputs(ns, c, col, from, files, unjudged, out, lr)
+	data, ok, fault := r.mapInputs(ns, c, test, from, files, unjudged, out, lr)
 	switch {
 	case ok:
 		files[inputsFile] = data
@@ -1143,7 +1143,7 @@ type liftVerdict struct {
 // the jenny keeps the update from writing the cell. A package that only
 // uses the lift holds the cells past it back on the cell's verdict under a
 // bare Project instead, which heldBack gives.
-func (s *caseState) liftVerdict(l *lift, lr *liftRun, in any, from *origin) *liftVerdict {
+func (s *inputState) liftVerdict(l *lift, lr *liftRun, in any, from *origin) *liftVerdict {
 	if lr.verdict == nil {
 		lr.verdict = s.judgeLift(s.r, l, lr, in, from)
 	}
@@ -1152,9 +1152,9 @@ func (s *caseState) liftVerdict(l *lift, lr *liftRun, in any, from *origin) *lif
 
 // judgeLift judges a file lift's cell on the case, from its one run, as
 // the runner r judges a cell.
-func (s *caseState) judgeLift(r *runner, l *lift, lr *liftRun, in any, from *origin) *liftVerdict {
+func (s *inputState) judgeLift(r *runner, l *lift, lr *liftRun, in any, from *origin) *liftVerdict {
 	v := &liftVerdict{}
-	v.files, v.unjudged, v.writable = r.verdict(&v.notes, s.c, l.column(), in, from, lr.out, lr)
+	v.files, v.unjudged, v.writable = r.verdict(&v.notes, s.c, l.test(), in, from, lr.out, lr)
 	if len(lr.problems) > 0 {
 		v.notes = append(v.notes, lr.problems...)
 		v.writable = false
@@ -1178,13 +1178,13 @@ func (r *runner) bare() *runner {
 // cellFiles is what a case commits for a column's cell: its files, by path
 // under out/<column>/, and a file lift's product, by path under
 // via/<column>/, which is nil for any other column.
-type cellFiles struct{ goldens, product map[string][]byte }
+type caseFiles struct{ goldens, product map[string][]byte }
 
 // committed reads what the case commits for a column's cell.
-func (c *aCase) committed(col *column) cellFiles {
-	cf := cellFiles{goldens: c.goldens(col.name)}
-	if col.lift != nil && col.lift.file {
-		cf.product = c.product(col.lift)
+func (c *anInput) committed(test *aTest) caseFiles {
+	cf := caseFiles{goldens: c.goldens(test.name)}
+	if test.lift != nil && test.lift.file {
+		cf.product = c.product(test.lift)
 	}
 	return cf
 }
@@ -1192,13 +1192,13 @@ func (c *aCase) committed(col *column) cellFiles {
 // frozen reports whether a gaps line freezes the cell: marked says whether
 // one marks it, and the cell has committed files, a file lift's product
 // included.
-func (cf cellFiles) frozen(marked bool) bool {
+func (cf caseFiles) frozen(marked bool) bool {
 	return marked && (len(cf.goldens) > 0 || len(cf.product) > 0)
 }
 
 // product returns a file lift's committed product in the case, by path in
 // it.
-func (c *aCase) product(l *lift) map[string][]byte {
+func (c *anInput) product(l *lift) map[string][]byte {
 	return committedUnder(c.a, l.viaDir(c.prefix))
 }
 
@@ -1219,12 +1219,12 @@ func committedUnder(a *archive.Archive, dir string) map[string][]byte {
 // passes says its gap is closed, and no update writes it either. It
 // reports whether an update may write the cell. A cell that fails leaves
 // its outcome and failure unjudged: its note says what they hold.
-func (r *runner) judge(ns *notes, c *aCase, col *column, o archive.Outcome, out *called, unjudged map[string]bool) bool {
-	gap, marked := c.gap(col.name)
+func (r *runner) judge(ns *notes, c *anInput, test *aTest, o archive.Outcome, out *called, unjudged map[string]bool) bool {
+	gap, marked := c.gap(test.name)
 	switch {
 	case marked && o.State == archive.Passed:
 		cl := closing{"If the gap is closed, remove the line.", claims{Nothing: true}}
-		if c.committed(col).frozen(marked) {
+		if c.committed(test).frozen(marked) {
 			cl.claims.Frozen = true
 		}
 		ns.add(aboutClosed, fmt.Sprintf("%s marks the cell, and its test passes.", c.gapAt(gap)), cl)
@@ -1232,13 +1232,13 @@ func (r *runner) judge(ns *notes, c *aCase, col *column, o archive.Outcome, out 
 	case marked:
 		return true
 	case o.State == archive.Panicked && out.inProbe:
-		ns.add(aboutFault, fmt.Sprintf("%s's probe panicked: %v", col.name, out.panicValue), closing{"Fix the probe.", claims{Nothing: true}})
+		ns.add(aboutFault, fmt.Sprintf("%s's probe panicked: %v", test.name, out.panicValue), closing{"Fix the probe.", claims{Nothing: true}})
 	case o.State == archive.Panicked:
-		ns.add(aboutFault, fmt.Sprintf("%s panicked: %v", col.name, out.panicValue), closing{"Fix the code.", claims{Nothing: true}})
+		ns.add(aboutFault, fmt.Sprintf("%s panicked: %v", test.name, out.panicValue), closing{"Fix the code.", claims{Nothing: true}})
 	case o.State == archive.Failed && len(out.t.failures) == 0:
-		ns.add(aboutFault, fmt.Sprintf("%s failed, with no message.", col.name), closing{"Fix the code or the test.", claims{Nothing: true}})
+		ns.add(aboutFault, fmt.Sprintf("%s failed, with no message.", test.name), closing{"Fix the code or the test.", claims{Nothing: true}})
 	case o.State == archive.Failed:
-		msg, advice := fmt.Sprintf("%s failed:\n  %s", col.name, indent(strings.TrimSuffix(string(out.t.failure()), "\n"), "  ")), "Fix the code or the test."
+		msg, advice := fmt.Sprintf("%s failed:\n  %s", test.name, indent(strings.TrimSuffix(string(out.t.failure()), "\n"), "  ")), "Fix the code or the test."
 		if c.tr != nil && len(out.t.reads) > 0 {
 			// The test read what the variant states, which the
 			// perturbation gives and keeps, not the archive.
@@ -1333,34 +1333,34 @@ func frozenDiffs(dir string, committed, got map[string][]byte, unjudged map[stri
 // The cell runs nothing: its outcome is its one file, and its other
 // committed files are orphans, which an update leaves in place, but for a
 // failure file, which an update that writes the outcome removes.
-func (r *runner) skipped(t *testing.T, c *aCase, header string, col *column, why string, gap archive.Gap, marked bool, goldens map[string][]byte, res *cellResult) {
+func (r *runner) skipped(t *testing.T, c *anInput, header string, test *aTest, why string, gap archive.Gap, marked bool, goldens map[string][]byte, res *caseResult) {
 	var ns notes
 	frozen := marked && len(goldens) > 0
 	if marked {
-		ns.add(aboutGap, fmt.Sprintf("%s marks the cell, and %s's probe says the case isn't for it: %s", c.gapAt(gap), col.name, why), closing{advice: "Remove the line, or fix the probe."})
+		ns.add(aboutGap, fmt.Sprintf("%s marks the cell, and %s's probe says the case isn't for it: %s", c.gapAt(gap), test.name, why), closing{advice: "Remove the line, or fix the probe."})
 	}
 	o := archive.Outcome{State: archive.Skipped, Detail: why}
-	r.ranNothing(&ns, c, col, o, frozen, goldens, res)
+	r.ranNothing(&ns, c, test, o, frozen, goldens, res)
 	for _, p := range slices.Sorted(maps.Keys(goldens)) {
 		switch {
 		case p == outcomeFile:
 		case p == failureFile && !frozen:
 			if !r.update {
-				ns.addFile(aboutOrphan, c.out(col.name, p),
-					fmt.Sprintf("%s records a failure, and %s's probe says the case isn't for it: %s", c.out(col.name, p), col.name, why),
-					closing{claims: claims{Removes: c.out(col.name, p)}})
+				ns.addFile(aboutOrphan, c.out(test.name, p),
+					fmt.Sprintf("%s records a failure, and %s's probe says the case isn't for it: %s", c.out(test.name, p), test.name, why),
+					closing{claims: claims{Removes: c.out(test.name, p)}})
 			}
 		default:
-			ns.addFile(aboutOrphan, c.out(col.name, p),
-				fmt.Sprintf("%s is recorded, and %s's probe says the case isn't for it: %s", c.out(col.name, p), col.name, why),
-				closing{"If the suite should run on the case, fix the probe. If not, delete the section by hand;", claims{Leaves: c.out(col.name, p)}})
+			ns.addFile(aboutOrphan, c.out(test.name, p),
+				fmt.Sprintf("%s is recorded, and %s's probe says the case isn't for it: %s", c.out(test.name, p), test.name, why),
+				closing{"If the suite should run on the case, fix the probe. If not, delete the section by hand;", claims{Leaves: c.out(test.name, p)}})
 		}
 	}
 	if len(ns) > 0 {
-		report(t, header, ns, r.staging(c, col, res.fate, false, frozen, o.Format()))
+		report(t, header, ns, r.staging(c, test, res.fate, false, frozen, o.Format()))
 		return
 	}
-	t.Skipf("%s: %s's probe says the case isn't for it: %s", c.name, col.name, why)
+	t.Skipf("%s: %s's probe says the case isn't for it: %s", c.name, test.name, why)
 }
 
 // probeFailed finishes a cell whose probe said the case isn't for its
@@ -1370,18 +1370,18 @@ func (r *runner) skipped(t *testing.T, c *aCase, header string, col *column, why
 // perturbation's variant whose committed inputs give another input view than
 // the one the perturbation makes, where the probe reads another value, a
 // normal run says so of the cell's committed files too.
-func (r *runner) probeFailed(t *testing.T, c *aCase, header string, col *column, why string, marked bool, cf cellFiles, res *cellResult) {
-	stg := r.staging(c, col, res.fate, false, cf.frozen(marked), nil)
+func (r *runner) probeFailed(t *testing.T, c *anInput, header string, test *aTest, why string, marked bool, cf caseFiles, res *caseResult) {
+	stg := r.staging(c, test, res.fate, false, cf.frozen(marked), nil)
 	var ns notes
 	if strings.TrimSpace(why) == "" {
-		ns.add(aboutProbeFault, fmt.Sprintf("%s's probe said the case isn't for it, and gave no reason.", col.name), closing{advice: "Fix the probe: when it says no, it says why."})
+		ns.add(aboutProbeFault, fmt.Sprintf("%s's probe said the case isn't for it, and gave no reason.", test.name), closing{advice: "Fix the probe: when it says no, it says why."})
 	} else {
-		ns.add(aboutProbeFault, fmt.Sprintf("%s's probe said the case isn't for it, with a reason an outcome can't hold: %v.", col.name, archive.CheckDetail(why)), closing{"Fix the probe.", claims{Nothing: true}})
+		ns.add(aboutProbeFault, fmt.Sprintf("%s's probe said the case isn't for it, with a reason an outcome can't hold: %v.", test.name, archive.CheckDetail(why)), closing{"Fix the probe.", claims{Nothing: true}})
 	}
 	if !r.update && stg.differs() {
 		for _, p := range slices.Sorted(maps.Keys(cf.goldens)) {
 			if p != outcomeFile {
-				ns.addFile(aboutOrphan, c.out(col.name, p), fmt.Sprintf("%s is recorded, and %s.", c.out(col.name, p), res.fate.fault), closing{claims: claims{Nothing: true, Leaves: c.out(col.name, p)}})
+				ns.addFile(aboutOrphan, c.out(test.name, p), fmt.Sprintf("%s is recorded, and %s.", c.out(test.name, p), res.fate.fault), closing{claims: claims{Nothing: true, Leaves: c.out(test.name, p)}})
 			}
 		}
 	}
@@ -1395,68 +1395,68 @@ func (r *runner) probeFailed(t *testing.T, c *aCase, header string, col *column,
 // for a failure file, which an update that writes the outcome removes. A
 // file lift before which lifting stopped has no product, so its owner's
 // update removes the committed one, which other cells read.
-func (r *runner) stopped(t *testing.T, c *aCase, header string, col *column, b *stoppage, gap archive.Gap, marked bool, cf cellFiles, res *cellResult) {
+func (r *runner) stopped(t *testing.T, c *anInput, header string, test *aTest, b *stoppage, gap archive.Gap, marked bool, cf caseFiles, res *caseResult) {
 	var ns notes
-	why := b.why(col)
+	why := b.why(test)
 	goldens := cf.goldens
 	if marked {
 		ns.add(aboutGap, fmt.Sprintf("%s marks the cell, and %s, so the cell runs nothing.", c.gapAt(gap), why), closing{advice: fmt.Sprintf("Remove the line, or fix the lift or %s.", c.inputsAt())})
 	}
 	frozen := cf.frozen(marked)
 	o := archive.Outcome{State: archive.Stopped, Detail: b.failed}
-	r.ranNothing(&ns, c, col, o, frozen, goldens, res)
+	r.ranNothing(&ns, c, test, o, frozen, goldens, res)
 	for _, p := range slices.Sorted(maps.Keys(goldens)) {
 		switch {
 		case p == outcomeFile:
 		case p == failureFile && !frozen:
 			if !r.update {
-				ns.addFile(aboutOrphan, c.out(col.name, p),
-					fmt.Sprintf("%s records a failure, and %s.", c.out(col.name, p), why),
-					closing{claims: claims{Removes: c.out(col.name, p)}})
+				ns.addFile(aboutOrphan, c.out(test.name, p),
+					fmt.Sprintf("%s records a failure, and %s.", c.out(test.name, p), why),
+					closing{claims: claims{Removes: c.out(test.name, p)}})
 			}
 		default:
-			ns.addFile(aboutOrphan, c.out(col.name, p),
-				fmt.Sprintf("%s is recorded, and %s.", c.out(col.name, p), why),
-				closing{fmt.Sprintf("If the cell should run, fix the lift or %s. If not, delete the section by hand;", c.inputsAt()), claims{Leaves: c.out(col.name, p)}})
+			ns.addFile(aboutOrphan, c.out(test.name, p),
+				fmt.Sprintf("%s is recorded, and %s.", c.out(test.name, p), why),
+				closing{fmt.Sprintf("If the cell should run, fix the lift or %s. If not, delete the section by hand;", c.inputsAt()), claims{Leaves: c.out(test.name, p)}})
 		}
 	}
-	if col.lift != nil && col.lift.file && !frozen {
+	if test.lift != nil && test.lift.file && !frozen {
 		res.via = true
 		if !r.update {
-			dir := col.lift.viaDir(c.prefix)
+			dir := test.lift.viaDir(c.prefix)
 			for _, p := range slices.Sorted(maps.Keys(cf.product)) {
 				ns.addFile(aboutProductOrphan, dir+p,
-					fmt.Sprintf("%s is recorded, and %s, so %s has no product in this run.", dir+p, why, col.name),
+					fmt.Sprintf("%s is recorded, and %s, so %s has no product in this run.", dir+p, why, test.name),
 					closing{claims: claims{Removes: dir + p}})
 			}
 		}
 	}
 	if len(ns) > 0 {
-		report(t, header, ns, r.staging(c, col, res.fate, false, frozen, o.Format()))
+		report(t, header, ns, r.staging(c, test, res.fate, false, frozen, o.Format()))
 		return
 	}
 	switch {
 	case b.missing:
-		t.Skipf("%s: lifting stopped at %s, on %s's path, where %s holds no %s, the lift's outcome, which the cells past it read in a normal run.", c.name, b.lift.name, col.name, r.rel(c.path), b.outcome)
+		t.Skipf("%s: lifting stopped at %s, on %s's path, where %s holds no %s, the lift's outcome, which the cells past it read in a normal run.", c.name, b.lift.name, test.name, r.rel(c.path), b.outcome)
 	case b.outcome != "" && b.failed != b.lift.name:
-		t.Skipf("%s: the lift %s, on %s's path, has the committed outcome %q, in %s, %s, which records that lifting stopped at %s.", c.name, b.lift.name, col.name, b.committed, r.rel(c.path), b.outcome, b.failed)
+		t.Skipf("%s: the lift %s, on %s's path, has the committed outcome %q, in %s, %s, which records that lifting stopped at %s.", c.name, b.lift.name, test.name, b.committed, r.rel(c.path), b.outcome, b.failed)
 	case b.erred != "":
-		t.Skipf("%s: lifting stopped at %s, on %s's path, where %s, %s, records the lift's error.", c.name, b.lift.name, col.name, r.rel(c.path), b.erred)
+		t.Skipf("%s: lifting stopped at %s, on %s's path, where %s, %s, records the lift's error.", c.name, b.lift.name, test.name, r.rel(c.path), b.erred)
 	case b.outcome != "":
-		t.Skipf("%s: lifting stopped at %s, on %s's path, where %s, %s, records the lift's outcome as %q.", c.name, b.lift.name, col.name, r.rel(c.path), b.outcome, b.committed)
+		t.Skipf("%s: lifting stopped at %s, on %s's path, where %s, %s, records the lift's outcome as %q.", c.name, b.lift.name, test.name, r.rel(c.path), b.outcome, b.committed)
 	case c.state.runs[b.lift].out.noProduct:
-		t.Skipf("%s: lifting stopped at %s, on %s's path, where the lift has no product for the case: it returned no product and no error.", c.name, b.failed, col.name)
+		t.Skipf("%s: lifting stopped at %s, on %s's path, where the lift has no product for the case: it returned no product and no error.", c.name, b.failed, test.name)
 	case c.state.runs[b.lift].out.fatal || c.state.runs[b.lift].out.skipped || c.state.runs[b.lift].out.goexit:
-		t.Skipf("%s: lifting stopped at %s, on %s's path, where the lift has no product for the case: its run ended before it returned.", c.name, b.failed, col.name)
+		t.Skipf("%s: lifting stopped at %s, on %s's path, where the lift has no product for the case: its run ended before it returned.", c.name, b.failed, test.name)
 	case c.state.runs[b.lift].out.panicked || c.state.runs[b.lift].out.misused:
-		t.Skipf("%s: lifting stopped at %s, on %s's path, where the lift panicked on the case.", c.name, b.failed, col.name)
+		t.Skipf("%s: lifting stopped at %s, on %s's path, where the lift panicked on the case.", c.name, b.failed, test.name)
 	case !r.update && hasSection(c.a, c.out(b.failed, errorFile)):
 		// An update's archive may be another package's to write, in its
 		// own update, which go test ./... runs at once: only a normal run
 		// reads what it commits.
-		t.Skipf("%s: lifting stopped at %s, on %s's path, where the lift returned an error, so it has no product for the case, and %s, %s, records the error.", c.name, b.failed, col.name, r.rel(c.path), c.out(b.failed, errorFile))
+		t.Skipf("%s: lifting stopped at %s, on %s's path, where the lift returned an error, so it has no product for the case, and %s, %s, records the error.", c.name, b.failed, test.name, r.rel(c.path), c.out(b.failed, errorFile))
 	default:
-		t.Skipf("%s: lifting stopped at %s, on %s's path, where the lift returned an error, so it has no product for the case.", c.name, b.failed, col.name)
+		t.Skipf("%s: lifting stopped at %s, on %s's path, where the lift returned an error, so it has no product for the case.", c.name, b.failed, test.name)
 	}
 }
 
@@ -1464,18 +1464,18 @@ func (r *runner) stopped(t *testing.T, c *aCase, header string, col *column, b *
 // and why. Where a file lift's committed outcome says lifting stopped at
 // another lift, it says that the outcome records so, naming the lift the
 // cell's outcome names, which nothing checks against the path (#100).
-func (b *stoppage) why(col *column) string {
+func (b *stoppage) why(test *aTest) string {
 	switch {
 	case b.missing:
-		return fmt.Sprintf("lifting stopped at %s, on %s's path, where the lift has no committed outcome, %s, which a normal run reads", b.lift.name, col.name, b.outcome)
+		return fmt.Sprintf("lifting stopped at %s, on %s's path, where the lift has no committed outcome, %s, which a normal run reads", b.lift.name, test.name, b.outcome)
 	case b.outcome != "" && b.failed != b.lift.name:
-		return fmt.Sprintf("the lift %s, on %s's path, has the committed outcome %q, in %s, which records that lifting stopped at %s", b.lift.name, col.name, b.committed, b.outcome, b.failed)
+		return fmt.Sprintf("the lift %s, on %s's path, has the committed outcome %q, in %s, which records that lifting stopped at %s", b.lift.name, test.name, b.committed, b.outcome, b.failed)
 	case b.erred != "":
-		return fmt.Sprintf("lifting stopped at %s, on %s's path, where the lift has a committed error, %s, which a normal run reads", b.lift.name, col.name, b.erred)
+		return fmt.Sprintf("lifting stopped at %s, on %s's path, where the lift has a committed error, %s, which a normal run reads", b.lift.name, test.name, b.erred)
 	case b.outcome != "":
-		return fmt.Sprintf("lifting stopped at %s, on %s's path, where the lift has the committed outcome %q, in %s", b.lift.name, col.name, b.committed, b.outcome)
+		return fmt.Sprintf("lifting stopped at %s, on %s's path, where the lift has the committed outcome %q, in %s", b.lift.name, test.name, b.committed, b.outcome)
 	}
-	return fmt.Sprintf("lifting stopped at %s, on %s's path, where the lift has no product for the case", b.failed, col.name)
+	return fmt.Sprintf("lifting stopped at %s, on %s's path, where the lift has no product for the case", b.failed, test.name)
 }
 
 // ranNothing records the outcome of a cell that ran nothing, its one file:
@@ -1484,7 +1484,7 @@ func (b *stoppage) why(col *column) string {
 // as they are: its line fails it already, and since the run made none of
 // its files but the outcome, the upgrade that adds a missing outcome to a
 // frozen cell whose files match the run's doesn't apply.
-func (r *runner) ranNothing(ns *notes, c *aCase, col *column, o archive.Outcome, frozen bool, goldens map[string][]byte, res *cellResult) {
+func (r *runner) ranNothing(ns *notes, c *anInput, test *aTest, o archive.Outcome, frozen bool, goldens map[string][]byte, res *caseResult) {
 	data := o.Format()
 	res.ran, res.writable, res.files = true, true, map[string][]byte{outcomeFile: data}
 	if frozen {
@@ -1497,9 +1497,9 @@ func (r *runner) ranNothing(ns *notes, c *aCase, col *column, o archive.Outcome,
 	u := r.updateCmd()
 	switch g, ok := goldens[outcomeFile]; {
 	case !ok:
-		ns.addFile(aboutOutcome, c.out(col.name, outcomeFile), fmt.Sprintf("%s has no golden.", c.out(col.name, outcomeFile)), closing{claims: claims{Writes: c.out(col.name, outcomeFile)}})
+		ns.addFile(aboutOutcome, c.out(test.name, outcomeFile), fmt.Sprintf("%s has no golden.", c.out(test.name, outcomeFile)), closing{claims: claims{Writes: c.out(test.name, outcomeFile)}})
 	case !bytes.Equal(g, data):
-		ns.addFile(aboutOutcome, c.out(col.name, outcomeFile), fmt.Sprintf("%s differs (-golden +got):\n%s", c.out(col.name, outcomeFile), strings.TrimSuffix(diff.Lines(g, data), "\n")), closing{advice: fmt.Sprintf("If the change is intended, run %s and read the diff before committing.", u)})
+		ns.addFile(aboutOutcome, c.out(test.name, outcomeFile), fmt.Sprintf("%s differs (-golden +got):\n%s", c.out(test.name, outcomeFile), strings.TrimSuffix(diff.Lines(g, data), "\n")), closing{advice: fmt.Sprintf("If the change is intended, run %s and read the diff before committing.", u)})
 	}
 }
 
@@ -1514,15 +1514,15 @@ func (r *runner) ranNothing(ns *notes, c *aCase, col *column, o archive.Outcome,
 // verdict, and such a case has none. The test's panic and its failure, if
 // it panicked or failed, are then reported too, which no other note
 // shows.
-func (r *runner) outcome(ns *notes, col *column, in any, out *called, files map[string][]byte) (o archive.Outcome, ok bool) {
+func (r *runner) outcome(ns *notes, test *aTest, in any, out *called, files map[string][]byte) (o archive.Outcome, ok bool) {
 	quoted := false // a note covers the test's failure
 	defer func() {
 		switch {
 		case ok || quoted || out.t == nil || !out.t.failed:
 		case len(out.t.failures) == 0:
-			ns.add(aboutFault, fmt.Sprintf("%s failed too, with no message.", col.name), closing{"Fix the code or the test.", claims{Nothing: true}})
+			ns.add(aboutFault, fmt.Sprintf("%s failed too, with no message.", test.name), closing{"Fix the code or the test.", claims{Nothing: true}})
 		default:
-			ns.add(aboutFault, fmt.Sprintf("%s failed too:\n  %s", col.name, indent(strings.TrimSuffix(string(out.t.failure()), "\n"), "  ")), closing{"Fix the code or the test.", claims{Nothing: true}})
+			ns.add(aboutFault, fmt.Sprintf("%s failed too:\n  %s", test.name, indent(strings.TrimSuffix(string(out.t.failure()), "\n"), "  ")), closing{"Fix the code or the test.", claims{Nothing: true}})
 		}
 	}()
 	if out.t != nil {
@@ -1531,7 +1531,7 @@ func (r *runner) outcome(ns *notes, col *column, in any, out *called, files map[
 		}
 		if len(out.t.faults) > 0 {
 			if out.panicked {
-				ns.add(aboutFault, fmt.Sprintf("%s panicked too: %v", col.name, out.panicValue), closing{"Fix the code.", claims{Nothing: true}})
+				ns.add(aboutFault, fmt.Sprintf("%s panicked too: %v", test.name, out.panicValue), closing{"Fix the code.", claims{Nothing: true}})
 			}
 			return o, false
 		}
@@ -1544,10 +1544,10 @@ func (r *runner) outcome(ns *notes, col *column, in any, out *called, files map[
 	case out.fatal || out.goexit:
 		// Only a lift's: a suite's test that ends through FailNow failed,
 		// and a Goexit T didn't make ends a suite's Go test.
-		if col.lift != nil {
-			msg := fmt.Sprintf("%s ended its run through FailNow, as t.Fatal does, so it returned no product and no error.", col.name)
+		if test.lift != nil {
+			msg := fmt.Sprintf("%s ended its run through FailNow, as t.Fatal does, so it returned no product and no error.", test.name)
 			if out.goexit {
-				msg = fmt.Sprintf("%s ended its run through a runtime.Goexit that T didn't make, as t.TB.FailNow and t.TB.SkipNow make, so it returned no product and no error.", col.name)
+				msg = fmt.Sprintf("%s ended its run through a runtime.Goexit that T didn't make, as t.TB.FailNow and t.TB.SkipNow make, so it returned no product and no error.", test.name)
 			}
 			if out.t != nil && len(out.t.failures) > 0 {
 				msg += fmt.Sprintf(" It failed:\n  %s", indent(strings.TrimSuffix(string(out.t.failure()), "\n"), "  "))
@@ -1557,7 +1557,7 @@ func (r *runner) outcome(ns *notes, col *column, in any, out *called, files map[
 			return o, false
 		}
 	case out.noProduct:
-		ns.add(aboutFault, fmt.Sprintf("%s returned no product and no error, so the cell has no outcome.", col.name), closing{"Fix the lift: it returns its product, or an error that says why the input has none.", claims{Nothing: true}})
+		ns.add(aboutFault, fmt.Sprintf("%s returned no product and no error, so the cell has no outcome.", test.name), closing{"Fix the lift: it returns its product, or an error that says why the input has none.", claims{Nothing: true}})
 		return o, false
 	}
 	o.State = archive.Passed
@@ -1565,13 +1565,13 @@ func (r *runner) outcome(ns *notes, col *column, in any, out *called, files map[
 		o.State = archive.Failed
 	}
 	if out.err != nil {
-		codes, ok := r.errorCodes(ns, col, out.err)
+		codes, ok := r.errorCodes(ns, test, out.err)
 		if !ok {
 			return o, false
 		}
 		o.Codes = codes
 	}
-	cl := col.classifier
+	cl := test.classifier
 	if cl == nil {
 		return o, true
 	}
@@ -1580,15 +1580,15 @@ func (r *runner) outcome(ns *notes, col *column, in any, out *called, files map[
 	p := call(func(*called) { detail, err = cl.classify(in, newResult(files, out.err, out.t.failed)) })
 	switch {
 	case p.panicked:
-		ns.add(aboutFault, fmt.Sprintf("%s's classifier %s panicked: %v", col.name, cl.name, p.panicValue), closing{"Fix the classifier.", claims{Nothing: true}})
+		ns.add(aboutFault, fmt.Sprintf("%s's classifier %s panicked: %v", test.name, cl.name, p.panicValue), closing{"Fix the classifier.", claims{Nothing: true}})
 		return o, false
 	case err != nil:
-		ns.add(aboutFault, fmt.Sprintf("%s's classifier %s failed: %v", col.name, cl.name, err), closing{"Fix the classifier.", claims{Nothing: true}})
+		ns.add(aboutFault, fmt.Sprintf("%s's classifier %s failed: %v", test.name, cl.name, err), closing{"Fix the classifier.", claims{Nothing: true}})
 		return o, false
 	case detail == "":
 	default:
 		if err := archive.CheckDetail(detail); err != nil {
-			ns.add(aboutFault, fmt.Sprintf("%s's classifier %s gave a detail an outcome can't hold: %v.", col.name, cl.name, err), closing{"Fix the classifier.", claims{Nothing: true}})
+			ns.add(aboutFault, fmt.Sprintf("%s's classifier %s gave a detail an outcome can't hold: %v.", test.name, cl.name, err), closing{"Fix the classifier.", claims{Nothing: true}})
 			return o, false
 		}
 		o.Detail = detail
@@ -1599,19 +1599,19 @@ func (r *runner) outcome(ns *notes, col *column, in any, out *called, files map[
 // errorCodes gives an error's codes, through the project's Codes: sorted,
 // each once. It reports a Codes that panics, or gives a code an outcome
 // can't hold.
-func (r *runner) errorCodes(ns *notes, col *column, err error) ([]string, bool) {
+func (r *runner) errorCodes(ns *notes, test *aTest, err error) ([]string, bool) {
 	if r.codes == nil {
 		return nil, true
 	}
 	var codes []string
 	p := call(func(*called) { codes = r.codes(err) })
 	if p.panicked {
-		ns.add(aboutFault, fmt.Sprintf("The project's Codes panicked on %s's error: %v", col.name, p.panicValue), closing{"Fix Codes.", claims{Nothing: true}})
+		ns.add(aboutFault, fmt.Sprintf("The project's Codes panicked on %s's error: %v", test.name, p.panicValue), closing{"Fix Codes.", claims{Nothing: true}})
 		return nil, false
 	}
 	for _, code := range codes {
 		if err := archive.CheckCode(code); err != nil {
-			ns.add(aboutFault, fmt.Sprintf("The project's Codes gave %s's error a code an outcome can't hold: %v.", col.name, err), closing{"Fix Codes.", claims{Nothing: true}})
+			ns.add(aboutFault, fmt.Sprintf("The project's Codes gave %s's error a code an outcome can't hold: %v.", test.name, err), closing{"Fix Codes.", claims{Nothing: true}})
 			return nil, false
 		}
 	}
@@ -1627,16 +1627,16 @@ func (r *runner) errorCodes(ns *notes, col *column, err error) ([]string, bool) 
 // no declaration matches, which are left unjudged, and whether an update
 // may write the cell. view is the cell's input view, which a renderer of
 // the error reads.
-func (r *runner) outputs(ns *notes, c *aCase, col *column, view fs.FS, out *called) (files map[string][]byte, unjudged map[string]bool, writable bool) {
+func (r *runner) outputs(ns *notes, c *anInput, test *aTest, view fs.FS, out *called) (files map[string][]byte, unjudged map[string]bool, writable bool) {
 	files, unjudged, writable = map[string][]byte{}, map[string]bool{}, true
 	if t := out.t; t != nil {
 		for _, f := range t.files {
 			switch {
 			case !fs.ValidPath(f.path) || f.path == ".":
-				ns.add(aboutFault, fmt.Sprintf("The test wrote a file at %q, which is not a valid slash path under %s.", f.path, c.outDir(col.name)), closing{"Fix the test.", claims{Nothing: true}})
+				ns.add(aboutFault, fmt.Sprintf("The test wrote a file at %q, which is not a valid slash path under %s.", f.path, c.outDir(test.name)), closing{"Fix the test.", claims{Nothing: true}})
 				writable = false
 			case slices.Contains(frameworkFiles, f.path):
-				ns.add(aboutFault, fmt.Sprintf("The test wrote a file at %s, a name the framework owns under %s.", f.path, c.outDir(col.name)), closing{"Rename the file.", claims{Nothing: true}})
+				ns.add(aboutFault, fmt.Sprintf("The test wrote a file at %s, a name the framework owns under %s.", f.path, c.outDir(test.name)), closing{"Rename the file.", claims{Nothing: true}})
 				writable = false
 			case files[f.path] != nil:
 				ns.add(aboutFault, fmt.Sprintf("The test wrote two files at %s.", f.path), closing{"Fix the test.", claims{Nothing: true}})
@@ -1662,7 +1662,7 @@ func (r *runner) outputs(ns *notes, c *aCase, col *column, view fs.FS, out *call
 	case out.panicked:
 		files[errorFile] = fmt.Appendf(nil, "%v\n", out.panicValue)
 	case out.err != nil:
-		data, ok := r.render(ns, col, view, out.err)
+		data, ok := r.render(ns, test, view, out.err)
 		files[errorFile] = data
 		if !ok {
 			writable = false
@@ -1671,10 +1671,10 @@ func (r *runner) outputs(ns *notes, c *aCase, col *column, view fs.FS, out *call
 	}
 	var names []string
 	for _, p := range append(slices.Clone(ranFiles), failureFile) { // every cell that ran has them, and a failed one its failure
-		names = append(names, c.out(col.name, p))
+		names = append(names, c.out(test.name, p))
 	}
 	for _, p := range slices.Sorted(maps.Keys(files)) {
-		names = append(names, c.out(col.name, p))
+		names = append(names, c.out(test.name, p))
 	}
 	for _, p := range archive.Conflicts(names) {
 		ns.add(aboutFault, fmt.Sprintf("%s can't be held in an archive: %s.", p.Section, p.Msg), closing{"Fix the code.", claims{Nothing: true}})
@@ -1684,21 +1684,21 @@ func (r *runner) outputs(ns *notes, c *aCase, col *column, view fs.FS, out *call
 		if unjudged[p] || p == failureFile {
 			continue
 		}
-		switch hit := col.declared(p); len(hit) {
+		switch hit := test.declared(p); len(hit) {
 		case 0:
-			ns.add(aboutFault, fmt.Sprintf("%s%s is not declared.", c.out(col.name, p), holds(p)), closing{fmt.Sprintf("Declare it in %s's Outputs, with a description, or fix the code.", col.name), claims{Nothing: true}})
+			ns.add(aboutFault, fmt.Sprintf("%s%s is not declared.", c.out(test.name, p), holds(p)), closing{fmt.Sprintf("Declare it in %s's Outputs, with a description, or fix the code.", test.name), claims{Nothing: true}})
 			writable = false
 			unjudged[p] = true
 		case 1:
 		default:
-			ns.add(aboutFault, fmt.Sprintf("%s matches two of %s's output declarations, %s and %s.", c.out(col.name, p), col.name, hit[0], hit[1]), closing{"Change the patterns so that one declaration matches each file.", claims{Nothing: true}})
+			ns.add(aboutFault, fmt.Sprintf("%s matches two of %s's output declarations, %s and %s.", c.out(test.name, p), test.name, hit[0], hit[1]), closing{"Change the patterns so that one declaration matches each file.", claims{Nothing: true}})
 			writable = false
 			unjudged[p] = true
 		}
 	}
 	for _, p := range slices.Sorted(maps.Keys(files)) {
 		if err := archive.Holds(files[p]); err != nil && !unjudged[p] {
-			ns.add(aboutFault, fmt.Sprintf("%s can't be held in an archive: %v.", c.out(col.name, p), err), closing{"Fix the code so the output can be held.", claims{Nothing: true}})
+			ns.add(aboutFault, fmt.Sprintf("%s can't be held in an archive: %v.", c.out(test.name, p), err), closing{"Fix the code so the output can be held.", claims{Nothing: true}})
 			writable = false
 			unjudged[p] = true
 		}
@@ -1710,7 +1710,7 @@ func (r *runner) outputs(ns *notes, c *aCase, col *column, view fs.FS, out *call
 // through the project's RenderError, which receives the cell's input view,
 // or as the error's text. It reports a RenderError that panics, or whose
 // bytes don't end with a newline.
-func (r *runner) render(ns *notes, col *column, view fs.FS, err error) ([]byte, bool) {
+func (r *runner) render(ns *notes, test *aTest, view fs.FS, err error) ([]byte, bool) {
 	if r.renderError == nil {
 		return []byte(err.Error() + "\n"), true
 	}
@@ -1718,10 +1718,10 @@ func (r *runner) render(ns *notes, col *column, view fs.FS, err error) ([]byte, 
 	p := call(func(*called) { data = r.renderError(view, err) })
 	switch {
 	case p.panicked:
-		ns.add(aboutFault, fmt.Sprintf("The project's RenderError panicked on %s's error: %v", col.name, p.panicValue), closing{"Fix RenderError.", claims{Nothing: true}})
+		ns.add(aboutFault, fmt.Sprintf("The project's RenderError panicked on %s's error: %v", test.name, p.panicValue), closing{"Fix RenderError.", claims{Nothing: true}})
 		return []byte{}, false
 	case !bytes.HasSuffix(data, []byte("\n")):
-		ns.add(aboutFault, fmt.Sprintf("The project's RenderError returned %q for %s's error, which doesn't end with a newline.", data, col.name), closing{"Its output must end with a newline: fix RenderError.", claims{Nothing: true}})
+		ns.add(aboutFault, fmt.Sprintf("The project's RenderError returned %q for %s's error, which doesn't end with a newline.", data, test.name), closing{"Its output must end with a newline: fix RenderError.", claims{Nothing: true}})
 		return []byte{}, false
 	}
 	return bytes.Clone(data), true
@@ -1743,7 +1743,7 @@ func holds(p string) string {
 // compare compares a cell's files with its goldens, and reports orphans.
 // In a cell no update writes, a file with no golden isn't reported, and
 // one that differs says the cell's problems come first.
-func (r *runner) compare(ns *notes, c *aCase, col *column, files, goldens map[string][]byte, unjudged map[string]bool, writable bool) {
+func (r *runner) compare(ns *notes, c *anInput, test *aTest, files, goldens map[string][]byte, unjudged map[string]bool, writable bool) {
 	if !r.update {
 		for _, p := range slices.Sorted(maps.Keys(files)) {
 			if !unjudged[p] {
@@ -1752,7 +1752,7 @@ func (r *runner) compare(ns *notes, c *aCase, col *column, files, goldens map[st
 					kind = aboutOutcome
 				}
 				g, ok := goldens[p]
-				r.compareFile(ns, kind, c.out(col.name, p), g, ok, files[p], writable)
+				r.compareFile(ns, kind, c.out(test.name, p), g, ok, files[p], writable)
 			}
 		}
 	}
@@ -1774,16 +1774,16 @@ func (r *runner) compare(ns *notes, c *aCase, col *column, files, goldens map[st
 			if r.update {
 				continue
 			}
-			cl := closing{claims: claims{Removes: c.out(col.name, p)}}
+			cl := closing{claims: claims{Removes: c.out(test.name, p)}}
 			if !writable {
 				cl = closing{"Fix the problems above first.", claims{Nothing: true}}
 			}
-			ns.addFile(aboutOrphan, c.out(col.name, p), fmt.Sprintf("%s records a failure, and the test reported none.", c.out(col.name, p)), cl)
+			ns.addFile(aboutOrphan, c.out(test.name, p), fmt.Sprintf("%s records a failure, and the test reported none.", c.out(test.name, p)), cl)
 			continue
 		default:
 			what = "is an output the run no longer produces"
 		}
-		ns.addFile(aboutOrphan, c.out(col.name, p), fmt.Sprintf("%s %s.", c.out(col.name, p), what), closing{"If the run should still write it, fix the code. If not, delete the section by hand;", claims{Leaves: c.out(col.name, p)}})
+		ns.addFile(aboutOrphan, c.out(test.name, p), fmt.Sprintf("%s %s.", c.out(test.name, p), what), closing{"If the run should still write it, fix the code. If not, delete the section by hand;", claims{Leaves: c.out(test.name, p)}})
 	}
 }
 
@@ -1810,7 +1810,7 @@ func (r *runner) compareFile(ns *notes, kind noteKind, name string, golden []byt
 // files with its goldens. An update that writes the lift's cell replaces
 // the committed product whole, so a committed file the lift doesn't make
 // is no orphan: the update removes it.
-func (r *runner) compareProduct(ns *notes, c *aCase, l *lift, out *called, product, committed map[string][]byte, writable bool) {
+func (r *runner) compareProduct(ns *notes, c *anInput, l *lift, out *called, product, committed map[string][]byte, writable bool) {
 	if r.update {
 		return
 	}
@@ -1850,9 +1850,9 @@ func (r *runner) compareProduct(ns *notes, c *aCase, l *lift, out *called, produ
 // under a -run that leaves some out, it isn't given. A lift's column that
 // no archive reaches is no failure: a lift is declared with its type,
 // often before the type's first archive.
-func (r *runner) appliesToNoCase(t *testing.T) {
+func (r *runner) appliesToNoInput(t *testing.T) {
 	t.Helper()
-	for _, c := range r.columns {
+	for _, c := range r.tests {
 		if c.lift != nil {
 			continue
 		}

@@ -10,7 +10,7 @@ import (
 // it has one, then the ranked changes. With no problems, it gives the
 // changes alone.
 func TestWriteText(t *testing.T) {
-	changes := []Change{{Rank: Appeared, Case: "sheet/x", Column: "calc", After: "passed"}}
+	changes := []Change{{Rank: Appeared, Input: "sheet/x", Test: "calc", After: "passed"}}
 	for _, tt := range []struct {
 		name     string
 		problems []Problem

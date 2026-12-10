@@ -23,7 +23,7 @@ const (
 // A VariantCase is an input an archive has beside its base: a hand-written
 // variant, under variant/<name>/, or a perturbation's, under
 // perturbation/<name>/.
-type VariantCase struct {
+type VariantInput struct {
 	Kind string // Variant or Perturbation
 	Name string
 	// Overlay holds the variant's in/ files, by their paths in the input
@@ -47,16 +47,16 @@ type VariantCase struct {
 
 // Case names the variant as the subtests and the report do, after its
 // archive's name: variant/<name> or perturbation/<name>.
-func (v VariantCase) Case() string { return v.Kind + "/" + v.Name }
+func (v VariantInput) Input() string { return v.Kind + "/" + v.Name }
 
 // Prefix is the prefix of the variant's sections: variant/<name>/ or
 // perturbation/<name>/.
-func (v VariantCase) Prefix() string { return v.Case() + "/" }
+func (v VariantInput) Prefix() string { return v.Input() + "/" }
 
 // SplitCase splits a section's name into the input it belongs to and its
 // name within the input's sections. For the base's sections, kind and name
 // are "".
-func SplitCase(section string) (kind, name, rest string) {
+func SplitInput(section string) (kind, name, rest string) {
 	top, r, _ := strings.Cut(section, "/")
 	if top == Variant || top == Perturbation {
 		name, rest, _ = strings.Cut(r, "/")
@@ -69,7 +69,7 @@ func SplitCase(section string) (kind, name, rest string) {
 func (a *Archive) baseFiles() map[string][]byte {
 	files := map[string][]byte{}
 	for _, s := range a.Sections {
-		if kind, _, rest := SplitCase(s.Name); kind == "" {
+		if kind, _, rest := SplitInput(s.Name); kind == "" {
 			if p, ok := strings.CutPrefix(rest, In+"/"); ok {
 				files[p] = s.Data
 			}
@@ -81,15 +81,15 @@ func (a *Archive) baseFiles() map[string][]byte {
 // Variants returns the archive's variants: the hand-written ones in the
 // order written, then the perturbations' by name. It is meant for an archive
 // [Archive.Check] passes.
-func (a *Archive) Variants() []VariantCase {
-	byCase := map[string]*VariantCase{}
+func (a *Archive) Variants() []VariantInput {
+	byInput := map[string]*VariantInput{}
 	var order []string
 	for _, kind := range []string{Variant, Perturbation} {
 		var names []string
 		for _, s := range a.Sections {
-			k, name, _ := SplitCase(s.Name)
-			if k == kind && byCase[kind+"/"+name] == nil {
-				byCase[kind+"/"+name] = &VariantCase{Kind: kind, Name: name, Overlay: map[string][]byte{}}
+			k, name, _ := SplitInput(s.Name)
+			if k == kind && byInput[kind+"/"+name] == nil {
+				byInput[kind+"/"+name] = &VariantInput{Kind: kind, Name: name, Overlay: map[string][]byte{}}
 				names = append(names, name)
 			}
 		}
@@ -103,8 +103,8 @@ func (a *Archive) Variants() []VariantCase {
 		}
 	}
 	for _, s := range a.Sections {
-		kind, name, rest := SplitCase(s.Name)
-		v := byCase[kind+"/"+name]
+		kind, name, rest := SplitInput(s.Name)
+		v := byInput[kind+"/"+name]
 		if v == nil {
 			continue
 		}
@@ -124,9 +124,9 @@ func (a *Archive) Variants() []VariantCase {
 			v.Gaps, _ = ParseGapsIn(s.Name, s.Data)
 		}
 	}
-	vs := make([]VariantCase, 0, len(order))
+	vs := make([]VariantInput, 0, len(order))
 	for _, c := range order {
-		vs = append(vs, *byCase[c])
+		vs = append(vs, *byInput[c])
 	}
 	return vs
 }
@@ -138,14 +138,14 @@ func (a *Archive) variantOrder() []string {
 	var names []string
 	seen := map[string]bool{}
 	for _, s := range a.Sections {
-		if kind, name, _ := SplitCase(s.Name); kind == Variant && HandWritten(s.Name) && !seen[name] {
+		if kind, name, _ := SplitInput(s.Name); kind == Variant && HandWritten(s.Name) && !seen[name] {
 			seen[name] = true
 			names = append(names, name)
 		}
 	}
 	var rest []string
 	for _, s := range a.Sections {
-		if kind, name, _ := SplitCase(s.Name); kind == Variant && !seen[name] {
+		if kind, name, _ := SplitInput(s.Name); kind == Variant && !seen[name] {
 			seen[name] = true
 			rest = append(rest, name)
 		}
@@ -168,11 +168,11 @@ func (b Base) View() fs.FS { return NewFS(b.files) }
 
 // VariantView returns a variant's input view: the base's, with the overlay
 // laid over it path by path and the deleted paths removed.
-func (b Base) VariantView(v VariantCase) fs.FS {
+func (b Base) VariantView(v VariantInput) fs.FS {
 	return NewFS(variantFiles(b.files, v))
 }
 
-func variantFiles(base map[string][]byte, v VariantCase) map[string][]byte {
+func variantFiles(base map[string][]byte, v VariantInput) map[string][]byte {
 	files := maps.Clone(base)
 	for p, data := range v.Overlay {
 		files[p] = data
@@ -282,7 +282,7 @@ func (a *Archive) checkVariants() []Problem {
 		}
 		view := variantFiles(base, v)
 		if maps.EqualFunc(view, base, bytes.Equal) {
-			ps = append(ps, Problem{Section: v.Case(), Msg: "the variant's input view equals the base's; a variant changes a file or two of the base"})
+			ps = append(ps, Problem{Section: v.Input(), Msg: "the variant's input view equals the base's; a variant changes a file or two of the base"})
 		}
 		ps = append(ps, checkNested(v, view)...)
 	}
@@ -295,7 +295,7 @@ func (a *Archive) checkVariants() []Problem {
 		if !HandWritten(s.Name) {
 			continue
 		}
-		kind, name, _ := SplitCase(s.Name)
+		kind, name, _ := SplitInput(s.Name)
 		c := ""
 		if kind != "" {
 			c = kind + "/" + name
@@ -320,7 +320,7 @@ func (a *Archive) checkVariants() []Problem {
 // holds. A delete line naming a path the base lacks, or one the inputs lay
 // over, still leaves a view, which the package that owns the perturbation
 // judges against what the perturbation makes.
-func (b Base) InputView(v VariantCase) (fs.FS, []Problem) {
+func (b Base) InputView(v VariantInput) (fs.FS, []Problem) {
 	if ps := checkDelete(v, b.files); len(ps) > 0 {
 		return nil, ps
 	}
@@ -336,7 +336,7 @@ func (b Base) InputView(v VariantCase) (fs.FS, []Problem) {
 // view or that repeats one. For a hand-written variant, it also reports
 // each line the base can't satisfy: a path the base lacks, or one the
 // variant lays over it.
-func checkDelete(v VariantCase, base map[string][]byte) []Problem {
+func checkDelete(v VariantInput, base map[string][]byte) []Problem {
 	var ps []Problem
 	section := v.Prefix() + Delete
 	seen := map[string]int{}
@@ -364,10 +364,10 @@ func checkDelete(v VariantCase, base map[string][]byte) []Problem {
 
 // checkNested reports each path of a variant's input view that is the
 // directory of another.
-func checkNested(v VariantCase, view map[string][]byte) []Problem {
+func checkNested(v VariantInput, view map[string][]byte) []Problem {
 	var ps []Problem
 	for _, n := range Nested(view) {
-		ps = append(ps, Problem{Section: v.Case(), Msg: "the variant's input view holds " + n})
+		ps = append(ps, Problem{Section: v.Input(), Msg: "the variant's input view holds " + n})
 	}
 	return ps
 }

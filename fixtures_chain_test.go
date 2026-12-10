@@ -390,18 +390,18 @@ var (
 	exportCheck = hypercase.Check{
 		Name:        "products",
 		Description: "Lists each file of import's committed product.",
-		Run: func(cells []hypercase.Cell) ([]string, error) {
+		Run: func(cases []hypercase.Case) ([]string, error) {
 			var findings []string
-			for _, c := range cells {
+			for _, c := range cases {
 				if c.Product == nil {
 					continue
 				}
 				name := c.Type + "/" + c.Archive
-				if c.Case != "" {
-					name += "/" + c.Case
+				if c.Input != "" {
+					name += "/" + c.Input
 				}
 				for _, p := range slices.Sorted(maps.Keys(c.Product)) {
-					findings = append(findings, fmt.Sprintf("%s %s %s %q", name, c.Column, p, c.Product[p]))
+					findings = append(findings, fmt.Sprintf("%s %s %s %q", name, c.Test, p, c.Product[p]))
 				}
 			}
 			return findings, nil

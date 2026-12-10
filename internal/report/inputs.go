@@ -110,19 +110,19 @@ type ExcerptLine struct {
 // or each range it maps names lines the archive doesn't hold, which the
 // problems list. at says whether the file is at A and at B, and cells are
 // the cell at each, nil where it isn't.
-func inputsOf(snaps [2]*snapshot, cells [2]*cellAt, k cellKey, fc FileChange, at [2]bool) *Inputs {
+func inputsOf(snaps [2]*snapshot, cases [2]*caseAt, k caseKey, fc FileChange, at [2]bool) *Inputs {
 	shown := [2]bool{!at[1] || len(fc.Ranges) > 0, at[1]}
 	in := &Inputs{}
 	var ranges [2]map[string][]revmap.Range // by section
 	for i := range 2 {
 		var m *revmap.File
 		if shown[i] {
-			m = cells[i].mapOf(fc.Path)
+			m = cases[i].mapOf(fc.Path)
 		}
 		if m == nil {
 			continue
 		}
-		in.Maps[i] = &Map{At: snaps[i].rev.Name, All: m.All, Ranges: len(m.Ranges) > 0, Note: snaps[i].kept(k, cells[i])}
+		in.Maps[i] = &Map{At: snaps[i].rev.Name, All: m.All, Ranges: len(m.Ranges) > 0, Note: snaps[i].kept(k, cases[i])}
 		ranges[i] = map[string][]revmap.Range{}
 		for _, r := range m.Ranges {
 			ranges[i][r.Section] = append(ranges[i][r.Section], r)
@@ -328,21 +328,21 @@ func excerptLines(data []byte, ranges [2][]revmap.Range, marks bool) []ExcerptLi
 // stays as committed while the cells past it run on what the lift makes
 // now; and in the own inputs of a perturbation's variant that no registry
 // owns, which no update writes. c is the cell's case.
-func (s *snapshot) note(c caseKey, section string) string {
-	kind, name, rest := archive.SplitCase(section)
+func (s *snapshot) note(c inputKey, section string) string {
+	kind, name, rest := archive.SplitInput(section)
 	top, below, _ := strings.Cut(rest, "/")
 	switch {
 	case top == archive.Via:
 		lift, _, _ := strings.Cut(below, "/")
-		k := caseKey{corpus: c.corpus, archive: c.archive, kind: base}
+		k := inputKey{corpus: c.corpus, archive: c.archive, kind: base}
 		switch kind {
 		case archive.Variant:
 			k.kind, k.name = variant, name
 		case archive.Perturbation:
 			k.kind, k.name = perturbation, name
 		}
-		ck := cellKey{c: k, column: lift}
-		if _, marked := s.gaps[ck]; marked && s.cells[ck] != nil {
+		ck := caseKey{c: k, test: lift}
+		if _, marked := s.gaps[ck]; marked && s.cases[ck] != nil {
 			return fmt.Sprintf("The cell of %s that makes these lines is frozen, so they stay as committed while the cells past it run on what %s makes now, and they may not be the lines this cell read.", lift, lift)
 		}
 	case top == archive.In && kind == archive.Perturbation && !s.owned[c.corpus][name]:
@@ -358,18 +358,18 @@ func (s *snapshot) note(c caseKey, section string) string {
 // project doesn't supply Positions. Such a declaration fails the run, and
 // the update leaves the cell's inputs file as it is. A file that more than
 // one declaration matches can't be judged, so no declaration decides it.
-func (s *snapshot) kept(k cellKey, c *cellAt) string {
-	col, ok := s.column(k.c.corpus, k.column)
+func (s *snapshot) kept(k caseKey, c *caseAt) string {
+	test, ok := s.test(k.c.corpus, k.test)
 	if !ok {
 		return ""
 	}
 	files := slices.Sorted(maps.Keys(c.files))
 	for _, f := range slices.Sorted(maps.Keys(c.product)) {
-		files = append(files, archive.Via+"/"+k.column+"/"+f)
+		files = append(files, archive.Via+"/"+k.test+"/"+f)
 	}
 	for _, f := range files {
 		var decls []registry.Output
-		for _, o := range col.outputs {
+		for _, o := range test.outputs {
 			if ok, _ := path.Match(o.Pattern, f); ok {
 				decls = append(decls, o)
 			}
@@ -381,7 +381,7 @@ func (s *snapshot) kept(k cellKey, c *cellAt) string {
 		switch {
 		case decls[0].Inputs == registry.InputsNone:
 			why = fmt.Sprintf("%s's declaration states no source of ranges", f)
-		case decls[0].Inputs == registry.InputsPositions && !col.positions:
+		case decls[0].Inputs == registry.InputsPositions && !test.positions:
 			why = fmt.Sprintf("%s takes its ranges from Positions, which the project doesn't supply", f)
 		default:
 			continue

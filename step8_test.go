@@ -599,11 +599,11 @@ func TestChecks(t *testing.T) {
 	}
 
 	// The findings are a golden.
-	cells := s.read("testdata/checks/cells.txt")
-	s.write("testdata/checks/cells.txt", append([]byte("a finding by hand\n"), cells...), "add a finding by hand")
+	cases := s.read("testdata/checks/cells.txt")
+	s.write("testdata/checks/cells.txt", append([]byte("a finding by hand\n"), cases...), "add a finding by hand")
 	s.fails(s.normal("tr-checks"), "testdata/checks/cells.txt, the corpus check cells's findings, differs (-golden +got):\n    - a finding by hand")
 	s.passes(s.update("tr-checks"))
-	s.same("testdata/checks/cells.txt", cells)
+	s.same("testdata/checks/cells.txt", cases)
 	s.remove("testdata/checks/unsorted.txt", "remove a check's findings")
 	s.fails(s.normal("tr-checks"), "testdata/checks/unsorted.txt, the corpus check unsorted's findings, has no golden.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.")
 	s.passes(s.update("tr-checks"))
@@ -683,8 +683,8 @@ func TestChecks(t *testing.T) {
 		"perturbation/looped/declined": "the base states malformed, which looped neither gives nor keeps\n",
 		"perturbation/upper/declined":  "the base states malformed, which upper neither gives nor keeps\n",
 	})
-	if cells := string(s.read("testdata/checks/cells.txt")); strings.Contains(cells, "script/twice/perturbation/") || !strings.Contains(cells, "script/twice echo:") {
-		t.Errorf("the cells check should list twice's base cell, and none of its declined variants:\n%s", cells)
+	if cases := string(s.read("testdata/checks/cells.txt")); strings.Contains(cases, "script/twice/perturbation/") || !strings.Contains(cases, "script/twice echo:") {
+		t.Errorf("the cells check should list twice's base cell, and none of its declined variants:\n%s", cases)
 	}
 	s.done()
 }
@@ -704,7 +704,7 @@ func TestCheckGaps(t *testing.T) {
 	for _, tt := range []struct {
 		archive, why string
 		edit         func(*archive.Archive)
-		cell         string
+		kase         string
 	}{
 		{"negative", "remove the line that marks the base's cell", drop("gaps"), "script/negative echo"},
 		{"loop", "remove the line that marks the hand-written variant's cell", drop("variant/neg/gaps"), "script/loop/variant/neg echo"},
@@ -713,7 +713,7 @@ func TestCheckGaps(t *testing.T) {
 		p := "testdata/script/" + tt.archive + ".txtar"
 		before := s.read(p)
 		s.edit(p, tt.why, tt.edit)
-		s.fails(s.normal("check-gaps"), "the corpus check located fails: the error.txt of "+tt.cell+" starts with no cell\n    The cells violate what the check requires.")
+		s.fails(s.normal("check-gaps"), "the corpus check located fails: the error.txt of "+tt.kase+" starts with no cell\n    The cells violate what the check requires.")
 		s.write(p, before, "restore the line")
 	}
 	s.passes(s.normal("check-gaps"))
@@ -722,7 +722,7 @@ func TestCheckGaps(t *testing.T) {
 
 // columnPaths returns the paths a registry records for its column of the
 // given kind, suite or lift, and name.
-func (s *sandbox) columnPaths(reg, kind, name string) []registry.Path {
+func (s *sandbox) testPaths(reg, kind, name string) []registry.Path {
 	s.t.Helper()
 	g, err := registry.Parse(s.read(reg))
 	if err != nil {
@@ -743,10 +743,10 @@ func (s *sandbox) columnPaths(reg, kind, name string) []registry.Path {
 // kind and name, as "<kind> <name>".
 func (s *sandbox) wantPaths(reg string, want map[string][]registry.Path) {
 	s.t.Helper()
-	for _, col := range slices.Sorted(maps.Keys(want)) {
-		kind, name, _ := strings.Cut(col, " ")
-		if got := s.columnPaths(reg, kind, name); !reflect.DeepEqual(got, want[col]) {
-			s.t.Errorf("%s records the paths of the %s as %+v, want %+v", reg, col, got, want[col])
+	for _, test := range slices.Sorted(maps.Keys(want)) {
+		kind, name, _ := strings.Cut(test, " ")
+		if got := s.testPaths(reg, kind, name); !reflect.DeepEqual(got, want[test]) {
+			s.t.Errorf("%s records the paths of the %s as %+v, want %+v", reg, test, got, want[test])
 		}
 	}
 }
@@ -808,14 +808,14 @@ func TestCheckPaths(t *testing.T) {
 func TestCheckPathGaps(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "ladder")
-	gapped := func(name string, cols ...string) {
+	gapped := func(name string, tests ...string) {
 		var gaps, fails strings.Builder
-		for _, c := range cols {
+		for _, c := range tests {
 			gaps.WriteString(c + " The script is one " + c + " should treat otherwise. Waits on sheets#5.\n")
 			fails.WriteString("-- in/" + c + "/errorf --\n" + c + " treats the script wrongly\n")
 		}
-		s.write("testdata/script/"+name+".txtar", []byte("A script whose cases of "+strings.Join(cols, " and ")+" a gaps line marks, and whose tests fail on it.\n"+fails.String()+"-- in/evaluate/out/values.txt --\nevaluate 1\n-- gaps --\n"+gaps.String()),
-			"a script whose cells of "+strings.Join(cols, " and ")+" a gaps line marks, and whose tests fail on it")
+		s.write("testdata/script/"+name+".txtar", []byte("A script whose cases of "+strings.Join(tests, " and ")+" a gaps line marks, and whose tests fail on it.\n"+fails.String()+"-- in/evaluate/out/values.txt --\nevaluate 1\n-- gaps --\n"+gaps.String()),
+			"a script whose cells of "+strings.Join(tests, " and ")+" a gaps line marks, and whose tests fail on it")
 	}
 	for _, c := range []string{"parse", "resolve", "evaluate", "format", "calc"} {
 		gapped("gapped-"+c, c)

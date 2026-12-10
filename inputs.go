@@ -135,7 +135,7 @@ func (r *runner) checkStatements(t *testing.T) {
 			}
 		}
 	}
-	for _, c := range r.columns {
+	for _, c := range r.tests {
 		check(c.kind(), c.name, c.outputs)
 	}
 	if r.positions == nil && len(positioned) > 0 {
@@ -338,7 +338,7 @@ type mapped struct {
 // Positions fails, which it reports in a note, and in fault, which keeps
 // an update from writing the cell. A panic's error.txt, under
 // FromPositions, maps to no range: there is no error to find positions of.
-func (r *runner) mapInputs(ns *notes, c *aCase, col *column, from *origin, files map[string][]byte, unjudged map[string]bool, out *called, lr *liftRun) (data []byte, ok, fault bool) {
+func (r *runner) mapInputs(ns *notes, c *anInput, test *aTest, from *origin, files map[string][]byte, unjudged map[string]bool, out *called, lr *liftRun) (data []byte, ok, fault bool) {
 	if len(unjudged) > 0 || lr != nil && len(lr.problems) > 0 {
 		return nil, false, false
 	}
@@ -347,10 +347,10 @@ func (r *runner) mapInputs(ns *notes, c *aCase, col *column, from *origin, files
 		if p == outcomeFile || p == failureFile {
 			continue
 		}
-		each = append(each, mapped{rel: p, section: c.out(col.name, p), decl: declaration(col.outputs, p)})
+		each = append(each, mapped{rel: p, section: c.out(test.name, p), decl: declaration(test.outputs, p)})
 	}
 	if lr != nil {
-		l := col.lift
+		l := test.lift
 		for _, p := range slices.Sorted(maps.Keys(lr.product)) {
 			each = append(each, mapped{rel: p, section: l.viaDir(c.prefix) + p, product: true, decl: declaration(l.product, p)})
 		}
@@ -369,14 +369,14 @@ func (r *runner) mapInputs(ns *notes, c *aCase, col *column, from *origin, files
 	for _, f := range each {
 		m := revmap.File{Path: f.rel}
 		if f.product {
-			m.Path = col.lift.viaDir("") + f.rel
+			m.Path = test.lift.viaDir("") + f.rel
 		}
 		var ranges []decl.Range
 		// says names the declaration whose Inputs gave the ranges, and fix
 		// is the closing of a note about them.
-		says := fmt.Sprintf("The Inputs of %s's output %s", col.name, f.decl.Pattern)
+		says := fmt.Sprintf("The Inputs of %s's output %s", test.name, f.decl.Pattern)
 		if f.product {
-			says = fmt.Sprintf("The Inputs of %s's product file %s", col.name, f.decl.Pattern)
+			says = fmt.Sprintf("The Inputs of %s's product file %s", test.name, f.decl.Pattern)
 		}
 		fix := closing{fmt.Sprintf("Fix %s's Inputs.", f.decl.Pattern), claims{Nothing: true}}
 		switch stated(f.decl.Inputs) {
@@ -386,10 +386,10 @@ func (r *runner) mapInputs(ns *notes, c *aCase, col *column, from *origin, files
 			if out.panicked {
 				break
 			}
-			says, fix = fmt.Sprintf("The project's Positions, on %s's error,", col.name), closing{"Fix Positions.", claims{Nothing: true}}
+			says, fix = fmt.Sprintf("The project's Positions, on %s's error,", test.name), closing{"Fix Positions.", claims{Nothing: true}}
 			p := call(func(*called) { ranges = r.positions(from.view, out.err) })
 			if p.panicked {
-				ns.add(aboutFault, fmt.Sprintf("The project's Positions panicked on %s's error: %v", col.name, p.panicValue), fix)
+				ns.add(aboutFault, fmt.Sprintf("The project's Positions panicked on %s's error: %v", test.name, p.panicValue), fix)
 				fault = true
 				continue
 			}

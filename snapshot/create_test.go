@@ -22,7 +22,7 @@ import (
 	"github.com/sdboyer/hypercase/root"
 )
 
-var cells = map[string]fs.FS{"sheet": fstest.MapFS{"A1": {Data: []byte("=B1*2\n")}, "B1": {Data: []byte("3\n")}}}
+var cases = map[string]fs.FS{"sheet": fstest.MapFS{"A1": {Data: []byte("=B1*2\n")}, "B1": {Data: []byte("3\n")}}}
 
 // dirs returns the paths under dir, with slashes, in the walk's order.
 func dirs(t *testing.T, dir string) []string {
@@ -63,7 +63,7 @@ func noTemps(t *testing.T, dir string) {
 // returns the path.
 func TestCreate(t *testing.T) {
 	corp := newCorpus(t)
-	path, err := Create(corp, project, sheetType, "twice", serialize(t, cells))
+	path, err := Create(corp, project, sheetType, "twice", serialize(t, cases))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +80,7 @@ func TestCreate(t *testing.T) {
 func TestCreateExisting(t *testing.T) {
 	corp, path := corpus(t)
 	before := readFile(t, path)
-	_, err := Create(corp, project, sheetType, "twice", serialize(t, cells))
+	_, err := Create(corp, project, sheetType, "twice", serialize(t, cases))
 	fails(t, err, path+" exists, and Create never replaces a case.")
 	same(t, path, before)
 	noTemps(t, filepath.Dir(path))
@@ -90,7 +90,7 @@ func TestCreateExisting(t *testing.T) {
 // succeeds, the others say the case exists, and no temp file is left.
 func TestCreateConcurrent(t *testing.T) {
 	corp := newCorpus(t)
-	ss := serialize(t, cells)
+	ss := serialize(t, cases)
 	errs := make([]error, 8)
 	var wg sync.WaitGroup
 	for i := range errs {
@@ -122,7 +122,7 @@ func TestCreateConcurrent(t *testing.T) {
 // one whose parent is a file, and no corpus root; and a corpus type's directory no type can declare:
 // each fails, naming it, and nothing is written.
 func TestCreateRefuses(t *testing.T) {
-	ss := serialize(t, cells)
+	ss := serialize(t, cases)
 	for _, c := range []struct {
 		name     string
 		typ      decl.Type[Sheet]
@@ -179,16 +179,16 @@ func TestCreateRefuses(t *testing.T) {
 func TestCreateUnrecordedRoot(t *testing.T) {
 	mod := newModule(t)
 	before := dirs(t, mod)
-	_, err := Create(corpusIn(t, mod, "."), project, sheetType, "twice", serialize(t, cells))
+	_, err := Create(corpusIn(t, mod, "."), project, sheetType, "twice", serialize(t, cases))
 	fails(t, err, `no registry under the module root `+mod+` records the corpus root ".", so no package's tests would read the case: its registries record "corp".`, "Pass root.Find the path a package passes to hypercase.Root")
-	_, err = Create(corpusIn(t, mod, "other"), project, sheetType, "twice", serialize(t, cells))
+	_, err = Create(corpusIn(t, mod, "other"), project, sheetType, "twice", serialize(t, cases))
 	fails(t, err, `records the corpus root "other"`, `its registries record "corp".`)
 	if got := dirs(t, mod); !slices.Equal(got, before) {
 		t.Errorf("a refused Create left %q, not %q", got, before)
 	}
 
 	bare := newBareModule(t)
-	_, err = Create(corpusIn(t, bare, "."), project, sheetType, "twice", serialize(t, cells))
+	_, err = Create(corpusIn(t, bare, "."), project, sheetType, "twice", serialize(t, cases))
 	fails(t, err, `records the corpus root ".", so no package's tests would read the case: no registry of a package with tests is under it.`, "A new package's first update, "+updateVar+"=1 go test ./..., writes its registry: with no case yet, it fails for each suite the package registers, which applies to no case, and writes the registry still.")
 	if got := dirs(t, bare); !slices.Equal(got, []string{"go.mod"}) {
 		t.Errorf("a refused Create left %q", got)
@@ -196,11 +196,11 @@ func TestCreateUnrecordedRoot(t *testing.T) {
 
 	// ./pkg records the module root.
 	writeRegistry(t, filepath.Join(mod, "pkg"), ".")
-	if _, err := Create(corpusIn(t, mod, "."), project, sheetType, "twice", serialize(t, cells)); err != nil {
+	if _, err := Create(corpusIn(t, mod, "."), project, sheetType, "twice", serialize(t, cases)); err != nil {
 		t.Errorf("Create refused a root ./pkg's registry records: %v", err)
 	}
 	writeFile(t, filepath.Join(mod, "pkg", "testdata", registry.Name), []byte("{"))
-	_, err = Create(corpusIn(t, mod, "corp"), project, sheetType, "twice", serialize(t, cells))
+	_, err = Create(corpusIn(t, mod, "corp"), project, sheetType, "twice", serialize(t, cases))
 	fails(t, err, "pkg/testdata/hypercase.json can't be read: it is not a registry", ", and Create writes nothing while a registry under the module root can't be read. Each path is from the module root, "+mod+".\nRun the update, "+updateVar+"=1 go test ./..., to write it again.")
 	begins(t, err, "pkg/testdata/hypercase.json can't be read")
 }
@@ -222,16 +222,16 @@ func TestCreateStaleRegistry(t *testing.T) {
 	}
 	before := dirs(t, mod)
 	fromModule := " Each path is from the module root, " + mod + ".\n"
-	_, err := Create(corpusIn(t, mod, "corp"), project, sheetType, "twice", serialize(t, cells))
+	_, err := Create(corpusIn(t, mod, "corp"), project, sheetType, "twice", serialize(t, cases))
 	fails(t, err, `the corpus root "corp" is recorded only by a registry in a package with no _test.go file, testdata/hypercase.json, so no test reads cases under it.`+fromModule+"Restore the package's tests, or pass root.Find the corpus root of a package that has them.")
 	if got := dirs(t, mod); !slices.Equal(got, before) {
 		t.Errorf("a refused Create left %q, not %q", got, before)
 	}
 	writeRegistryOf(t, filepath.Join(mod, "old"), registry.Registry{CorpusRoot: "corp"}, false)
-	_, err = Create(corpusIn(t, mod, "corp"), project, sheetType, "twice", serialize(t, cells))
+	_, err = Create(corpusIn(t, mod, "corp"), project, sheetType, "twice", serialize(t, cases))
 	fails(t, err, `the corpus root "corp" is recorded only by registries in packages with no _test.go file, testdata/hypercase.json, old/testdata/hypercase.json, so no test reads cases under it.`+fromModule+"Restore the tests of one of those packages and restore or delete the others' registries, or pass root.Find the corpus root of a package that has them.")
 	writeRegistry(t, filepath.Join(mod, "pkg"), "corp")
-	if _, err := Create(corpusIn(t, mod, "corp"), project, sheetType, "twice", serialize(t, cells)); err != nil {
+	if _, err := Create(corpusIn(t, mod, "corp"), project, sheetType, "twice", serialize(t, cases)); err != nil {
 		t.Errorf("Create refused a root a tested package's registry records: %v", err)
 	}
 }
@@ -272,7 +272,7 @@ func TestCreateUnreadableRegistry(t *testing.T) {
 			writeFile(t, filepath.Join(pkg, testFile), []byte("package corpus\n"))
 		}
 		before := dirs(t, corp.Module())
-		_, err := Create(corp, project, sheetType, "twice", serialize(t, cells))
+		_, err := Create(corp, project, sheetType, "twice", serialize(t, cases))
 		if c.want == nil {
 			if err != nil {
 				t.Errorf("with the registry %s, Create failed: %v", c.data, err)
@@ -305,7 +305,7 @@ func TestCreateRegistryReadFails(t *testing.T) {
 	}
 	t.Cleanup(func() { os.Chmod(reg, 0o644) })
 	before := dirs(t, corp.Module())
-	_, err := Create(corp, project, sheetType, "twice", serialize(t, cells))
+	_, err := Create(corp, project, sheetType, "twice", serialize(t, cases))
 	fails(t, err, "reading testdata/hypercase.json: open testdata/hypercase.json: permission denied. Each path is from the module root, "+corp.Module()+".\nFix what stopped the read, and create the case again.")
 	if got := dirs(t, corp.Module()); !slices.Equal(got, before) {
 		t.Errorf("a refused Create left %q, not %q", got, before)
@@ -325,7 +325,7 @@ func TestCreateRegistryReadFails(t *testing.T) {
 // anything.
 func TestCreateUndeclaredDir(t *testing.T) {
 	corp := newCorpus(t)
-	ss := serialize(t, cells)
+	ss := serialize(t, cases)
 	fromModule := " Each path is from the module root, " + corp.Module() + ".\n"
 	_, err := Create(corp, project, decl.Type[Sheet]{Dir: "undeclared"}, "twice", ss)
 	fails(t, err, `no registry of the corpus root "corp" declares the directory corp/testdata/undeclared/, as a corpus type's directory or the corpus of a suite over the raw input, so no package's tests would read the case: the registries in packages with tests declare corp/testdata/sheet/.`+fromModule+"Pass the corpus type a package of the corpus root registers.")
@@ -368,14 +368,14 @@ func TestCreateNoneDeclared(t *testing.T) {
 	corp := corpusIn(t, mod, "corp")
 	before := dirs(t, mod)
 	fromModule := " Each path is from the module root, " + mod + ".\n"
-	_, err := Create(corp, project, sheetType, "twice", serialize(t, cells))
+	_, err := Create(corp, project, sheetType, "twice", serialize(t, cases))
 	fails(t, err, `no registry of the corpus root "corp" declares the directory corp/testdata/sheet/, as a corpus type's directory or the corpus of a suite over the raw input, so no package's tests would read the case: the registries in packages with tests declare none.`+fromModule+"Pass the corpus type a package of the corpus root registers.")
 	if got := dirs(t, mod); !slices.Equal(got, before) {
 		t.Errorf("a refused Create left %q, not %q", got, before)
 	}
 	writeRegistryOf(t, filepath.Join(mod, "stale"), registry.Registry{CorpusRoot: "corp", Types: []registry.Type{{Dir: sheetType.Dir}}}, false)
 	before = dirs(t, mod)
-	_, err = Create(corp, project, sheetType, "twice", serialize(t, cells))
+	_, err = Create(corp, project, sheetType, "twice", serialize(t, cases))
 	fails(t, err, `the directory corp/testdata/sheet/, of the corpus root "corp", is declared only by a registry in a package with no _test.go file, stale/testdata/hypercase.json, so no test would read the case: the registries in packages with tests declare none.`+fromModule+"Restore the package's tests, or pass the corpus type a package with tests registers.")
 	if got := dirs(t, mod); !slices.Equal(got, before) {
 		t.Errorf("a refused Create left %q, not %q", got, before)
@@ -393,7 +393,7 @@ func TestCreateChecksTheDirectoryAlone(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(mod, "corp"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	ss := serialize(t, cells)
+	ss := serialize(t, cases)
 	path, err := Create(corpusIn(t, mod, "corp"), project, decl.Type[Grid]{Dir: "sheet"}, "twice", ss)
 	if err != nil {
 		t.Fatalf("Create refused a type of another Go type, with a declared directory: %v", err)
@@ -413,7 +413,7 @@ func TestCreateMkdirFails(t *testing.T) {
 		corp := newCorpus(t)
 		writeFile(t, filepath.Join(corp.Dir(), filepath.FromSlash(file)), nil)
 		before := dirs(t, corp.Dir())
-		_, err := Create(corp, project, sheetType, "twice", serialize(t, cells))
+		_, err := Create(corp, project, sheetType, "twice", serialize(t, cases))
 		fails(t, err, fmt.Sprintf(want, corp.Dir(), corp.Module()))
 		if got := dirs(t, corp.Dir()); !slices.Equal(got, before) {
 			t.Errorf("with %s a file, a failed Create left %q, not %q", file, got, before)
@@ -427,9 +427,9 @@ func TestCreateMkdirFails(t *testing.T) {
 func TestCreateDuringUpdate(t *testing.T) {
 	corp := newCorpus(t)
 	t.Setenv(updateVar, "1")
-	_, err := Create(corp, project, sheetType, "twice", serialize(t, cells))
+	_, err := Create(corp, project, sheetType, "twice", serialize(t, cases))
 	fails(t, err, updateVar+" is set, so this may be an update, and no update creates a case.\nCreate the case from the project's command, or from a test run without "+updateVar+".")
-	_, err = Create(corp, decl.Project{}, sheetType, "twice", serialize(t, cells))
+	_, err = Create(corp, decl.Project{}, sheetType, "twice", serialize(t, cases))
 	fails(t, err, "Create has no update variable to check: the project's UpdateVar is empty, and Create refuses during an update.\nPass the decl.Project the project registers.")
 	if got := dirs(t, corp.Dir()); len(got) > 0 {
 		t.Errorf("a refused Create wrote %q", got)
@@ -442,7 +442,7 @@ func TestCreateDuringUpdate(t *testing.T) {
 // moment finds no case, never part of one. No temp file is left after.
 func TestCreateNoPartialFile(t *testing.T) {
 	corp := newCorpus(t)
-	ss := serialize(t, cells)
+	ss := serialize(t, cases)
 	path := filepath.Join(corp.Dir(), "testdata", "sheet", "twice.txtar")
 	var temp string
 	hooks.AfterTemp = func(tmp string) error {
@@ -488,7 +488,7 @@ func TestCreateFailsPartWay(t *testing.T) {
 			temp = tmp
 			return errors.New("the disk is full")
 		}
-		_, err := Create(corp, project, sheetType, "twice", serialize(t, cells))
+		_, err := Create(corp, project, sheetType, "twice", serialize(t, cases))
 		hooks.AfterTemp = nil
 		path := filepath.Join(corp.Dir(), "testdata", "sheet", "twice.txtar")
 		fails(t, err, "creating "+path+": the disk is full.\nFix what stopped the write, and create the case again.")
@@ -498,7 +498,7 @@ func TestCreateFailsPartWay(t *testing.T) {
 		if got := dirs(t, corp.Dir()); !slices.Equal(got, want) {
 			t.Errorf("with %q there, a failed Create left %q, not %q", pre, got, want)
 		}
-		if _, err := Create(corp, project, sheetType, "twice", serialize(t, cells)); err != nil {
+		if _, err := Create(corp, project, sheetType, "twice", serialize(t, cases)); err != nil {
 			t.Errorf("the next Create failed: %v", err)
 		}
 	}
@@ -516,7 +516,7 @@ func TestCreateOpenFails(t *testing.T) {
 		t.Skip("the filesystem holds a name of 300 bytes, so the temp file's open doesn't fail")
 	}
 	name := strings.Repeat("a", 240)
-	_, err := Create(corp, project, sheetType, name, serialize(t, cells))
+	_, err := Create(corp, project, sheetType, name, serialize(t, cases))
 	fails(t, err, "creating "+filepath.Join(corp.Dir(), "testdata", "sheet", name+".txtar")+": open ", "file name too long")
 	if got, want := dirs(t, corp.Dir()), []string{"testdata", "testdata/" + archive.LockFile, "testdata/sheet"}; !slices.Equal(got, want) {
 		t.Errorf("a Create that couldn't open its temp file left %q, not %q", got, want)
@@ -550,7 +550,7 @@ func TestCreateFailsBesideAnother(t *testing.T) {
 		hooks.AfterMkdir, hooks.AfterTemp = nil, nil
 	})
 	corp := newCorpus(t)
-	ss := serialize(t, cells)
+	ss := serialize(t, cases)
 	var bPath string
 	var bErr error
 	bReturned := false
@@ -619,7 +619,7 @@ func TestCreateBesideARemoval(t *testing.T) {
 		hooks.AfterMkdir, hooks.AfterTemp = nil, nil
 	})
 	corp := newCorpus(t)
-	ss := serialize(t, cells)
+	ss := serialize(t, cases)
 	var calls atomic.Int32 // AfterMkdir calls since A's hook started B
 	var gaveUp atomic.Bool // B's hook stopped waiting for A to fail
 	bFound := make(chan struct{})
@@ -687,7 +687,7 @@ func TestCreateBesideARemoval(t *testing.T) {
 // temp file, which no run reads as an archive. It blocks no later Create.
 func TestCreateAfterACrash(t *testing.T) {
 	corp := newCorpus(t)
-	ss := serialize(t, cells)
+	ss := serialize(t, cases)
 	var temp string
 	hooks.AfterTemp = func(tmp string) error {
 		temp = tmp
@@ -712,7 +712,7 @@ func TestCreateAfterACrash(t *testing.T) {
 // TestCreateNoProperties: a new case states no property, and its comment
 // is empty.
 func TestCreateNoProperties(t *testing.T) {
-	path, err := Create(newCorpus(t), project, sheetType, "twice", serialize(t, cells))
+	path, err := Create(newCorpus(t), project, sheetType, "twice", serialize(t, cases))
 	if err != nil {
 		t.Fatal(err)
 	}

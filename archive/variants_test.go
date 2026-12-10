@@ -63,12 +63,12 @@ func TestVariantsWellFormed(t *testing.T) {
 	if !Placed([]byte(twiceWithVariants)) {
 		t.Errorf("it isn't placed; in place it is:\n%s", a.Place().Format())
 	}
-	var cases []string
+	var inputs []string
 	for _, v := range a.Variants() {
-		cases = append(cases, v.Case())
+		inputs = append(inputs, v.Input())
 	}
-	if want := []string{"variant/cycle", "variant/missing", "perturbation/looped", "perturbation/renamed"}; !slices.Equal(cases, want) {
-		t.Errorf("the variants are %q, want %q", cases, want)
+	if want := []string{"variant/cycle", "variant/missing", "perturbation/looped", "perturbation/renamed"}; !slices.Equal(inputs, want) {
+		t.Errorf("the variants are %q, want %q", inputs, want)
 	}
 	vs := a.Variants()
 	if got := vs[0].Properties; !slices.Equal(got, []string{"circular"}) {
@@ -78,10 +78,10 @@ func TestVariantsWellFormed(t *testing.T) {
 		t.Errorf("the base states %q: a variant's properties are its own", got)
 	}
 	gaps := a.Gaps()
-	if len(gaps) != 1 || gaps[0].Perturbation != "renamed" || gaps[0].Column != "evaluate" || gaps[0].Text != "A2 prints as 6.0. Waits on sheets#9." {
+	if len(gaps) != 1 || gaps[0].Perturbation != "renamed" || gaps[0].Test != "evaluate" || gaps[0].Text != "A2 prints as 6.0. Waits on sheets#9." {
 		t.Errorf("the base's gaps are %+v", gaps)
 	}
-	if got := gaps[0].Cell(); got != "perturbation/renamed evaluate" {
+	if got := gaps[0].Case(); got != "perturbation/renamed evaluate" {
 		t.Errorf("the gap's cell is %q", got)
 	}
 
@@ -93,14 +93,14 @@ func TestVariantsWellFormed(t *testing.T) {
 	}
 	base := a.Base()
 	for _, v := range vs {
-		want := views[v.Case()]
+		want := views[v.Input()]
 		view := base.VariantView(v)
 		var paths []string
 		for p := range want {
 			paths = append(paths, p)
 		}
 		if err := fstest.TestFS(view, paths...); err != nil {
-			t.Errorf("%s's view: %v", v.Case(), err)
+			t.Errorf("%s's view: %v", v.Input(), err)
 		}
 		got := map[string]string{}
 		fs.WalkDir(view, ".", func(p string, d fs.DirEntry, err error) error {
@@ -111,7 +111,7 @@ func TestVariantsWellFormed(t *testing.T) {
 			return nil
 		})
 		if !mapsEqual(got, want) {
-			t.Errorf("%s's view is %q, want %q", v.Case(), got, want)
+			t.Errorf("%s's view is %q, want %q", v.Input(), got, want)
 		}
 		// The sections that record the view are those the archive holds.
 		files := map[string][]byte{}
@@ -122,7 +122,7 @@ func TestVariantsWellFormed(t *testing.T) {
 		for _, s := range base.VariantSections(v.Kind, v.Name, files) {
 			names = append(names, s.Name)
 			if d, ok := a.Section(s.Name); !ok || string(d) != string(s.Data) {
-				t.Errorf("%s: VariantSections gives %s as %q, and the archive holds %q", v.Case(), s.Name, s.Data, d)
+				t.Errorf("%s: VariantSections gives %s as %q, and the archive holds %q", v.Input(), s.Name, s.Data, d)
 			}
 		}
 		for _, s := range a.Sections {
@@ -131,7 +131,7 @@ func TestVariantsWellFormed(t *testing.T) {
 			}
 		}
 		if !slices.Equal(names, held) {
-			t.Errorf("%s: VariantSections names %q, and the archive's inputs are %q", v.Case(), names, held)
+			t.Errorf("%s: VariantSections names %q, and the archive's inputs are %q", v.Input(), names, held)
 		}
 	}
 	if got := base.VariantSections(Perturbation, "same", map[string][]byte{"sheet/A1": []byte("=B1*2\n"), "sheet/B1": []byte("3\n")}); len(got) != 0 {
@@ -151,7 +151,7 @@ func mapsEqual(a, b map[string]string) bool {
 	return true
 }
 
-func TestSplitCase(t *testing.T) {
+func TestSplitInput(t *testing.T) {
 	for _, tt := range []struct{ section, kind, name, rest string }{
 		{"in/sheet/A1", "", "", "in/sheet/A1"},
 		{"gaps", "", "", "gaps"},
@@ -161,7 +161,7 @@ func TestSplitCase(t *testing.T) {
 		{"perturbation/looped", Perturbation, "looped", ""},
 		{"variant", Variant, "", ""},
 	} {
-		kind, name, rest := SplitCase(tt.section)
+		kind, name, rest := SplitInput(tt.section)
 		if kind != tt.kind || name != tt.name || rest != tt.rest {
 			t.Errorf("SplitCase(%q) = %q, %q, %q, want %q, %q, %q", tt.section, kind, name, rest, tt.kind, tt.name, tt.rest)
 		}
@@ -286,12 +286,12 @@ func TestBaseGapsWithPerturbations(t *testing.T) {
 	if len(ps) > 0 {
 		t.Fatal(ps)
 	}
-	var cells []string
+	var cases []string
 	for _, g := range gaps {
-		cells = append(cells, g.Cell()+": "+g.Text)
+		cases = append(cases, g.Case()+": "+g.Text)
 	}
-	if want := []string{"calc: x. Waits on sheets#1.", "perturbation/looped calc: y. Waits on sheets#2.", "perturbation/renamed calc: z."}; !slices.Equal(cells, want) {
-		t.Errorf("the cells are %q, want %q", cells, want)
+	if want := []string{"calc: x. Waits on sheets#1.", "perturbation/looped calc: y. Waits on sheets#2.", "perturbation/renamed calc: z."}; !slices.Equal(cases, want) {
+		t.Errorf("the cells are %q, want %q", cases, want)
 	}
 	for _, tt := range []struct{ data, want string }{
 		{"perturbation/looped calc x.\nperturbation/looped calc y.\n", "gaps, line 2: lines 1 and 2 both mark the cell of perturbation/looped calc"},

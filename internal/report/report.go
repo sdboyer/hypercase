@@ -104,9 +104,9 @@ func (r Rank) String() string {
 
 // A Change is one cell's change.
 type Change struct {
-	Rank   Rank
-	Case   string
-	Column string
+	Rank  Rank
+	Input string
+	Test  string
 	// Before and After are the outcome at A and at B, as the outcome file
 	// holds it less its newline, or "" where the cell isn't.
 	Before, After string
@@ -294,19 +294,19 @@ func findModule(tree fs.FS, dir string) (string, bool) {
 // byte for byte, less the maps of a product either revision leaves out.
 // props holds each property's description.
 func changes(a, b *snapshot, props map[string]string, links *linker) []Change {
-	keys := map[cellKey]bool{}
-	for k := range a.cells {
+	keys := map[caseKey]bool{}
+	for k := range a.cases {
 		keys[k] = true
 	}
-	for k := range b.cells {
+	for k := range b.cases {
 		keys[k] = true
 	}
-	sorted := slices.SortedFunc(maps.Keys(keys), cellKey.compare)
+	sorted := slices.SortedFunc(maps.Keys(keys), caseKey.compare)
 
 	var out []Change
 	for _, k := range sorted {
-		ca, cb := a.cells[k], b.cells[k]
-		ch := Change{Case: k.c.String(), Column: k.column}
+		ca, cb := a.cases[k], b.cases[k]
+		ch := Change{Input: k.c.String(), Test: k.test}
 		at := b
 		switch {
 		case ca == nil:
@@ -325,7 +325,7 @@ func changes(a, b *snapshot, props map[string]string, links *linker) []Change {
 		if ch.Rank == BytesChanged && !slices.ContainsFunc(ch.Files, func(f FileChange) bool { return f.How != RangesOnly }) {
 			var product string
 			if leftOut {
-				product = archive.Via + "/" + k.column + "/"
+				product = archive.Via + "/" + k.test + "/"
 			}
 			if inputsEqual(ca.inputs, cb.inputs, product) {
 				continue
@@ -357,10 +357,10 @@ func inputsEqual(a, b *inputsAt, product string) bool {
 // do, by path, then its product's, by path, each with its diff and its
 // input lines, when products says to compare them. snaps are the
 // revisions, either of which may lack the cell.
-func fileChanges(snaps [2]*snapshot, k cellKey, products bool) []FileChange {
-	cells := [2]*cellAt{snaps[0].cells[k], snaps[1].cells[k]}
+func fileChanges(snaps [2]*snapshot, k caseKey, products bool) []FileChange {
+	cases := [2]*caseAt{snaps[0].cases[k], snaps[1].cases[k]}
 	var files, product [2]map[string][]byte
-	for i, c := range cells {
+	for i, c := range cases {
 		if c != nil {
 			files[i], product[i] = c.files, c.product
 		}
@@ -368,7 +368,7 @@ func fileChanges(snaps [2]*snapshot, k cellKey, products bool) []FileChange {
 	if !products {
 		product = [2]map[string][]byte{}
 	}
-	return append(changedFiles(snaps, cells, k, files, ""), changedFiles(snaps, cells, k, product, archive.Via+"/"+k.column+"/")...)
+	return append(changedFiles(snaps, cases, k, files, ""), changedFiles(snaps, cases, k, product, archive.Via+"/"+k.test+"/")...)
 }
 
 // changedFiles returns the files that differ between two revisions' sets
@@ -376,8 +376,8 @@ func fileChanges(snaps [2]*snapshot, k cellKey, products bool) []FileChange {
 // its diff, what changed in its map and its input lines, and each path
 // after the prefix, which is also the path its map is under. Either cell
 // may be nil.
-func changedFiles(snaps [2]*snapshot, cells [2]*cellAt, k cellKey, set [2]map[string][]byte, prefix string) []FileChange {
-	ca, cb := cells[0], cells[1]
+func changedFiles(snaps [2]*snapshot, cases [2]*caseAt, k caseKey, set [2]map[string][]byte, prefix string) []FileChange {
+	ca, cb := cases[0], cases[1]
 	fa, fb := set[0], set[1]
 	paths := map[string]bool{}
 	for p := range fa {
@@ -409,7 +409,7 @@ func changedFiles(snaps [2]*snapshot, cells [2]*cellAt, k cellKey, set [2]map[st
 		if fc.How != RangesOnly {
 			fc.Diff, fc.Added, fc.Removed, fc.Unaligned = lineDiff(da, db)
 		}
-		fc.Inputs = inputsOf(snaps, cells, k, fc, [2]bool{inA, inB})
+		fc.Inputs = inputsOf(snaps, cases, k, fc, [2]bool{inA, inB})
 		out = append(out, fc)
 	}
 	return out
@@ -436,8 +436,8 @@ func rangeChanges(a, b *revmap.File) []RangeLine {
 
 // properties returns what a case states, each with its description from
 // props.
-func (s *snapshot) properties(k caseKey, props map[string]string, links *linker) []Property {
-	c := s.cases[k]
+func (s *snapshot) properties(k inputKey, props map[string]string, links *linker) []Property {
+	c := s.inputs[k]
 	if c == nil {
 		return nil
 	}

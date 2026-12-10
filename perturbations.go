@@ -144,7 +144,7 @@ type plannedVariant struct {
 	gapsAt     string // the section that holds the variant's gaps lines
 	properties []string
 	gaps       []archive.Gap
-	committed  archive.VariantCase
+	committed  archive.VariantInput
 
 	// A perturbation's variant.
 	tr       *perturbation
@@ -155,7 +155,7 @@ type plannedVariant struct {
 	sections []archive.Section // the sections that record it
 }
 
-func (v *plannedVariant) caseName() string { return v.kind + "/" + v.name }
+func (v *plannedVariant) inputName() string { return v.kind + "/" + v.name }
 
 // states says what the perturbation's variants state, for a message about
 // what one of them states.
@@ -176,7 +176,7 @@ func (v *plannedVariant) runs() bool {
 // archive is planned; runCase makes it again for the base's cells.
 func (r *runner) planVariants(p *plan, a *archive.Archive, base archive.Base) []*plannedVariant {
 	var vs []*plannedVariant
-	committed := map[string]archive.VariantCase{}
+	committed := map[string]archive.VariantInput{}
 	for _, v := range a.Variants() {
 		if v.Kind == archive.Perturbation {
 			committed[v.Name] = v
@@ -327,8 +327,8 @@ func (v *plannedVariant) inputs(a *archive.Archive) []archive.Section {
 
 // runVariant runs one variant's cells, and, in the package that owns its
 // perturbation, judges the variant's inputs.
-func (r *runner) runVariant(t *testing.T, p *plan, pc plannedCase, v *plannedVariant, w *caseWrites) {
-	c := r.newCase(p, pc, v.kind+"/"+v.name+"/", v.about, v.gapsAt, v.properties, v.gaps)
+func (r *runner) runVariant(t *testing.T, p *plan, pc plannedArchive, v *plannedVariant, w *archiveWrites) {
+	c := r.newInput(p, pc, v.kind+"/"+v.name+"/", v.about, v.gapsAt, v.properties, v.gaps)
 	c.tr = v.tr
 	owner := v.tr != nil && r.owned[v.tr]
 	// stale is whether a failing cell may be one the module's update
@@ -382,7 +382,7 @@ func (r *runner) runVariant(t *testing.T, p *plan, pc plannedCase, v *plannedVar
 			stale = !owner
 		}
 	}
-	r.runCells(t, c, p.cols, w)
+	r.runCases(t, c, p.tests, w)
 	if !stale || !t.Failed() {
 		return
 	}
@@ -448,7 +448,7 @@ func holdsExactly(view fs.FS, files map[string][]byte) bool {
 // as goldens, in the package that owns it, and fails on a declined section
 // the archive holds for the variant, which the perturbation makes. An update
 // writes the inputs whole, in place of the declined section.
-func (r *runner) judgeInputs(t *testing.T, c *aCase, pc plannedCase, v *plannedVariant, w *caseWrites) {
+func (r *runner) judgeInputs(t *testing.T, c *anInput, pc plannedArchive, v *plannedVariant, w *archiveWrites) {
 	t.Helper()
 	if r.update {
 		w.replaceInputs(v.name, v.sections)
@@ -475,7 +475,7 @@ func (r *runner) judgeInputs(t *testing.T, c *aCase, pc plannedCase, v *plannedV
 // perturbation/<name>/out/ is each column's orphan. A file lift has no
 // product on the variant, so its owner's update removes the committed one,
 // which other cells read, unless a gaps line marks its cell.
-func (r *runner) declined(t *testing.T, c *aCase, p *plan, pc plannedCase, v *plannedVariant, owner bool, w *caseWrites) {
+func (r *runner) declined(t *testing.T, c *anInput, p *plan, pc plannedArchive, v *plannedVariant, owner bool, w *archiveWrites) {
 	t.Helper()
 	var ns notes
 	switch {
@@ -496,23 +496,23 @@ func (r *runner) declined(t *testing.T, c *aCase, p *plan, pc plannedCase, v *pl
 			ns.add(aboutInputs, fmt.Sprintf("%s differs (-golden +got):\n%s", v.declinedSection(), strings.TrimSuffix(diff.Lines(g, v.declinedData()), "\n")), closing{advice: fmt.Sprintf("If the change is intended, run %s and read the diff before committing.", r.updateCmd())})
 		}
 	}
-	for _, col := range p.cols {
-		g, marked := c.gap(col.name)
+	for _, test := range p.tests {
+		g, marked := c.gap(test.name)
 		if marked {
-			ns.add(aboutGap, fmt.Sprintf("%s marks the cell of %s, and %s declines the base: %s", c.gapAt(g), g.Cell(), v.name, v.declined), closing{advice: "Remove the line, or fix the perturbation."})
+			ns.add(aboutGap, fmt.Sprintf("%s marks the cell of %s, and %s declines the base: %s", c.gapAt(g), g.Case(), v.name, v.declined), closing{advice: "Remove the line, or fix the perturbation."})
 		}
-		for _, f := range slices.Sorted(maps.Keys(c.goldens(col.name))) {
-			ns.addFile(aboutOrphan, c.out(col.name, f), fmt.Sprintf("%s is recorded, and %s declines the base: %s", c.out(col.name, f), v.name, v.declined), closing{"If the perturbation should make the variant, fix it. If not, delete the section by hand;", claims{Leaves: c.out(col.name, f)}})
+		for _, f := range slices.Sorted(maps.Keys(c.goldens(test.name))) {
+			ns.addFile(aboutOrphan, c.out(test.name, f), fmt.Sprintf("%s is recorded, and %s declines the base: %s", c.out(test.name, f), v.name, v.declined), closing{"If the perturbation should make the variant, fix it. If not, delete the section by hand;", claims{Leaves: c.out(test.name, f)}})
 		}
-		if col.lift == nil || !col.lift.file || marked {
+		if test.lift == nil || !test.lift.file || marked {
 			continue
 		}
-		dir := col.lift.viaDir(c.prefix)
+		dir := test.lift.viaDir(c.prefix)
 		if r.update {
 			w.replaceProduct(dir, nil)
 			continue
 		}
-		for _, f := range slices.Sorted(maps.Keys(c.product(col.lift))) {
+		for _, f := range slices.Sorted(maps.Keys(c.product(test.lift))) {
 			ns.addFile(aboutProductOrphan, dir+f, fmt.Sprintf("%s is recorded, and %s declines the base: %s", dir+f, v.name, v.declined), closing{claims: claims{Removes: dir + f}})
 		}
 	}

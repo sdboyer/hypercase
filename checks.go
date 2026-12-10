@@ -36,13 +36,13 @@ type Check struct {
 	// and returns the check's findings, each one line, not empty. An error
 	// is a requirement the cases violate: it fails every run, updates
 	// included, and an update then writes no findings. So does a panic.
-	Run func(cells []Cell) ([]string, error)
+	Run func(cases []Case) ([]string, error)
 }
 
 // A Cell is a case as a corpus check sees it, one input through one test:
 // what the archives and the registries under the corpus root commit, read
 // from disk.
-type Cell struct {
+type Case struct {
 	// Type names the input's corpus by its directory, testdata/<Type>/
 	// under the corpus root.
 	Type string
@@ -50,9 +50,9 @@ type Cell struct {
 	Archive string
 	// Case names the input within the archive: "" for the archive's base,
 	// or variant/<name> or perturbation/<name> for one of its variants.
-	Case string
+	Input string
 	// Column is the test's name.
-	Column string
+	Test string
 	// Outcome is the case's committed outcome. It is the zero Outcome
 	// when the case has no outcome file.
 	Outcome archive.Outcome
@@ -133,7 +133,7 @@ func (r *runner) runChecks(t *testing.T, found []registry.Found) {
 	if len(r.checks) == 0 {
 		return
 	}
-	cells, err := r.readCells(found)
+	cases, err := r.readCases(found)
 	t.Run(archive.ChecksDir, func(t *testing.T) {
 		for _, c := range r.checks {
 			t.Run(c.Name, func(t *testing.T) {
@@ -149,7 +149,7 @@ func (r *runner) runChecks(t *testing.T, found []registry.Found) {
 					t.Errorf("the corpus check %s can't read its cells: %v\nFix what the message names. No check runs, and an update writes no findings.", c.Name, err)
 					return
 				}
-				r.runCheck(t, c, cloneCells(cells))
+				r.runCheck(t, c, cloneCases(cases))
 			})
 		}
 	})
@@ -157,10 +157,10 @@ func (r *runner) runChecks(t *testing.T, found []registry.Found) {
 
 // runCheck runs one check, and compares its findings with their golden,
 // or writes them in an update.
-func (r *runner) runCheck(t *testing.T, c Check, cells []Cell) {
+func (r *runner) runCheck(t *testing.T, c Check, cases []Case) {
 	var findings []string
 	var err error
-	p := call(func(*called) { findings, err = c.Run(cells) })
+	p := call(func(*called) { findings, err = c.Run(cases) })
 	switch {
 	case p.panicked:
 		t.Errorf("the corpus check %s panicked: %v\nFix the check. An update writes no findings.", c.Name, p.panicValue)
@@ -249,13 +249,13 @@ func (r *runner) orphanFindings(t *testing.T) {
 // declined section and none of its inputs. A variant whose decline the
 // archive records has no cells. A registry that registry.Parse refuses is
 // an *unreadableRegistry.
-func (r *runner) readCells(found []registry.Found) ([]Cell, error) {
-	// A col is a column over one corpus, and its path from the corpus.
-	type col struct {
+func (r *runner) readCases(found []registry.Found) ([]Case, error) {
+	// A corpusTest is a test over one corpus, and its path from the corpus.
+	type corpusTest struct {
 		entry Entry
 		path  []string
 	}
-	columns := map[string][]col{}                                  // corpus → its columns
+	byCorpus := map[string][]corpusTest{}                          // corpus → its tests
 	products := map[string]bool{}                                  // the file lifts, by name
 	perturbations := map[string]map[string]registry.Perturbation{} // corpus → perturbation → its declaration
 	for _, f := range found {
@@ -275,7 +275,7 @@ func (r *runner) readCells(found []registry.Found) ([]Cell, error) {
 		// corpus has its path at its index.
 		add := func(e Entry, corpora []string, paths []registry.Path) {
 			for i, corpus := range corpora {
-				columns[corpus] = append(columns[corpus], col{e, paths[i].Lifts})
+				byCorpus[corpus] = append(byCorpus[corpus], corpusTest{e, paths[i].Lifts})
 			}
 		}
 		for _, s := range g.Suites {
@@ -303,10 +303,10 @@ func (r *runner) readCells(found []registry.Found) ([]Cell, error) {
 			}
 		}
 	}
-	var cells []Cell
-	for _, corpus := range slices.Sorted(maps.Keys(columns)) {
-		cols := columns[corpus]
-		slices.SortStableFunc(cols, func(a, b col) int { return strings.Compare(a.entry.Name, b.entry.Name) })
+	var cases []Case
+	for _, corpus := range slices.Sorted(maps.Keys(byCorpus)) {
+		tests := byCorpus[corpus]
+		slices.SortStableFunc(tests, func(a, b corpusTest) int { return strings.Compare(a.entry.Name, b.entry.Name) })
 		dir := filepath.Join(r.corpusRoot, "testdata", corpus)
 		entries, err := os.ReadDir(dir)
 		if errors.Is(err, fs.ErrNotExist) {
@@ -332,20 +332,20 @@ func (r *runner) readCells(found []registry.Found) ([]Cell, error) {
 			if ps := a.Check(); len(ps) > 0 {
 				return nil, fmt.Errorf("%s has problems of form:\n%s", r.rel(p), problemList(ps))
 			}
-			type checkedCase struct {
+			type checkedInput struct {
 				name, prefix string
 				properties   []string
 				gaps         map[string]string // column → the text of the line that marks its cell
 			}
 			stated, gaps := a.Properties(), a.Gaps()
-			cases := []checkedCase{{properties: stated, gaps: gapTexts("", gaps)}}
+			inputs := []checkedInput{{properties: stated, gaps: gapTexts("", gaps)}}
 			for _, v := range a.Variants() {
-				c := checkedCase{name: v.Case(), prefix: v.Prefix(), properties: v.Properties, gaps: gapTexts("", v.Gaps)}
+				c := checkedInput{name: v.Input(), prefix: v.Prefix(), properties: v.Properties, gaps: gapTexts("", v.Gaps)}
 				if v.Kind == archive.Perturbation {
 					c.gaps = gapTexts(v.Name, gaps)
 					tr, ok := perturbations[corpus][v.Name]
 					if !ok {
-						return nil, fmt.Errorf("%s holds %s, and no corpus type of testdata/%s/ lists a perturbation named %s", r.rel(p), v.Case(), corpus, v.Name)
+						return nil, fmt.Errorf("%s holds %s, and no corpus type of testdata/%s/ lists a perturbation named %s", r.rel(p), v.Input(), corpus, v.Name)
 					}
 					_, declined := a.Section(v.Prefix() + archive.Declined)
 					if declined && !v.Inputs {
@@ -357,34 +357,34 @@ func (r *runner) readCells(found []registry.Found) ([]Cell, error) {
 						if declined {
 							unrecorded = "The archive's declined section sits beside the variant's inputs, so it records no decline"
 						}
-						return nil, fmt.Errorf("%s holds %s, and %s declines the base: the base states %s, which %s neither gives nor keeps. %s: the update of the package that owns %s records it", r.rel(p), v.Case(), v.Name, andList(neither), v.Name, unrecorded, v.Name)
+						return nil, fmt.Errorf("%s holds %s, and %s declines the base: the base states %s, which %s neither gives nor keeps. %s: the update of the package that owns %s records it", r.rel(p), v.Input(), v.Name, andList(neither), v.Name, unrecorded, v.Name)
 					}
 				}
-				cases = append(cases, c)
+				inputs = append(inputs, c)
 			}
-			for _, c := range cases {
-				for _, col := range cols {
-					e := col.entry
-					cell := Cell{Type: corpus, Archive: name, Case: c.name, Column: e.Name, Entry: e, Path: col.path, Properties: c.properties, Files: map[string][]byte{}, Gap: c.gaps[e.Name]}
+			for _, c := range inputs {
+				for _, test := range tests {
+					e := test.entry
+					kase := Case{Type: corpus, Archive: name, Input: c.name, Test: e.Name, Entry: e, Path: test.path, Properties: c.properties, Files: map[string][]byte{}, Gap: c.gaps[e.Name]}
 					for _, s := range a.Sections {
 						if f, ok := strings.CutPrefix(s.Name, c.prefix+archive.Out+"/"+e.Name+"/"); ok {
-							cell.Files[f] = s.Data
+							kase.Files[f] = s.Data
 						}
 					}
 					if e.Kind == "lift" && products[e.Name] {
-						cell.Product = committedUnder(a, c.prefix+archive.Via+"/"+e.Name+"/")
+						kase.Product = committedUnder(a, c.prefix+archive.Via+"/"+e.Name+"/")
 					}
-					if data, ok := cell.Files[archive.OutcomeFile]; ok {
-						if cell.Outcome, err = archive.ParseOutcome(data); err != nil {
+					if data, ok := kase.Files[archive.OutcomeFile]; ok {
+						if kase.Outcome, err = archive.ParseOutcome(data); err != nil {
 							return nil, fmt.Errorf("%s, %s%s/%s/%s: %v", r.rel(p), c.prefix, archive.Out, e.Name, archive.OutcomeFile, err)
 						}
 					}
-					cells = append(cells, cell)
+					cases = append(cases, kase)
 				}
 			}
 		}
 	}
-	return cells, nil
+	return cases, nil
 }
 
 // gapTexts gives the text of each line of gaps that marks a cell of the
@@ -393,7 +393,7 @@ func gapTexts(perturbation string, gaps []archive.Gap) map[string]string {
 	m := map[string]string{}
 	for _, g := range gaps {
 		if g.Perturbation == perturbation {
-			m[g.Column] = g.Text
+			m[g.Test] = g.Text
 		}
 	}
 	return m
@@ -411,9 +411,9 @@ type unreadableRegistry struct {
 func (e *unreadableRegistry) Error() string { return e.path + ": " + e.err.Error() }
 
 // cloneCells copies cells deeply, so no check sees what another changed.
-func cloneCells(cells []Cell) []Cell {
-	out := make([]Cell, len(cells))
-	for i, c := range cells {
+func cloneCases(cases []Case) []Case {
+	out := make([]Case, len(cases))
+	for i, c := range cases {
 		c.Outcome.Codes = slices.Clone(c.Outcome.Codes)
 		c.Outcome.Reads = slices.Clone(c.Outcome.Reads)
 		c.Path = slices.Clone(c.Path)

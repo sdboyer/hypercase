@@ -320,7 +320,7 @@ func seq(fns ...func(a *archive.Archive)) func(a *archive.Archive) {
 // section at, whose text a file the test reads contains. The instruction
 // goes before the first section whose name starts with before. A variant
 // that changes what the text is found in passes the test.
-type gap struct{ col, at, text, before string }
+type gap struct{ test, at, text, before string }
 
 // prep returns the grid's prep that marks the cell, in archive, after
 // first, if it isn't nil.
@@ -329,8 +329,8 @@ func (gp gap) prep(archive string, first func(*sandbox)) func(*sandbox) {
 		if first != nil {
 			first(s)
 		}
-		s.edit(archive, "mark "+gp.col+"'s cell, whose test fails on the base", seq(
-			insert("gaps", gp.col+" The importer reads quoted fields. Waits on sheets#9.\n", "in/"),
+		s.edit(archive, "mark "+gp.test+"'s cell, whose test fails on the base", seq(
+			insert("gaps", gp.test+" The importer reads quoted fields. Waits on sheets#9.\n", "in/"),
 			insert(gp.at, gp.text+"\n", gp.before)))
 	}
 }
@@ -430,9 +430,9 @@ func (g closingGrid) run(t *testing.T, clean map[string][]byte, sc gridScenario,
 	j := &judge{g: g, t: t, kinds: kinds, before: before}
 	j.normal = runs("normal", false)
 	j.update = runs("update", true)
-	j.u = &updated{after: index(archive.Parse(s.read(g.archive))), cells: cells(j.update), lifts: liftRuns(j.update, false), owners: g.owners(t, s), normal: cells(j.normal), normalLifts: liftRuns(j.normal, true)}
+	j.u = &updated{after: index(archive.Parse(s.read(g.archive))), cases: cases(j.update), lifts: liftRuns(j.update, false), owners: g.owners(t, s), normal: cases(j.normal), normalLifts: liftRuns(j.normal, true)}
 	if j.needsPost() {
-		j.u.post = cells(runs("post", false))
+		j.u.post = cases(runs("post", false))
 	}
 	j.judge()
 	if t.Failed() {
@@ -474,7 +474,7 @@ func (g closingGrid) runPacked(t *testing.T, clean map[string][]byte, kinds map[
 		of := map[string][]archive.Section{}
 		for _, sec := range a.Sections {
 			prefix := ""
-			if kind, name, _ := archive.SplitCase(sec.Name); kind != "" {
+			if kind, name, _ := archive.SplitInput(sec.Name); kind != "" {
 				prefix = kind + "/" + name + "/"
 			}
 			if _, ok := of[prefix]; !ok {
@@ -520,19 +520,19 @@ func (g closingGrid) runPacked(t *testing.T, clean map[string][]byte, kinds map[
 			}
 			obs = append(obs, got...)
 		}
-		return byCase(obs)
+		return byInput(obs)
 	}
 	normal, update := runs("normal", false), runs("update", true)
 	u := updated{after: index(archive.Parse(s.read(g.archive))), owners: g.owners(t, s)}
 	// The cases judged: the base, and each scenario's variant. Every record
 	// is of one of them.
 	base := strings.TrimSuffix(strings.TrimPrefix(g.archive, "testdata/"), ".txtar")
-	cases := []string{base}
+	inputNames := []string{base}
 	for _, sc := range g.scenarios {
-		cases = append(cases, base+"/"+packedPrefix(sc.name))
+		inputNames = append(inputNames, base+"/"+packedPrefix(sc.name))
 	}
 	judged := map[string]bool{}
-	for _, c := range cases {
+	for _, c := range inputNames {
 		judged[c] = true
 	}
 	for _, run := range []map[string][]hypercase.Observed{normal, update} {
@@ -542,21 +542,21 @@ func (g closingGrid) runPacked(t *testing.T, clean map[string][]byte, kinds map[
 			}
 		}
 	}
-	judges := make([]*judge, len(cases))
+	judges := make([]*judge, len(inputNames))
 	post := false
-	for i, c := range cases {
+	for i, c := range inputNames {
 		j := &judge{g: g, kinds: kinds, before: before, normal: normal[c], update: update[c]}
 		ju := u
-		ju.cells, ju.lifts = cells(j.update), liftRuns(j.update, false)
-		ju.normal, ju.normalLifts = cells(j.normal), liftRuns(j.normal, true)
+		ju.cases, ju.lifts = cases(j.update), liftRuns(j.update, false)
+		ju.normal, ju.normalLifts = cases(j.normal), liftRuns(j.normal, true)
 		j.u = &ju
 		post = post || j.needsPost()
 		judges[i] = j
 	}
 	if post {
 		obs := runs("post", false)
-		for i, c := range cases {
-			judges[i].u.post = cells(obs[c])
+		for i, c := range inputNames {
+			judges[i].u.post = cases(obs[c])
 		}
 	}
 	// The base is judged as each scenario is, and what its notes reach is
@@ -584,10 +584,10 @@ func (g closingGrid) runPacked(t *testing.T, clean map[string][]byte, kinds map[
 func packedPrefix(scenario string) string { return "variant/" + scenario }
 
 // byCase returns records by their case.
-func byCase(obs []hypercase.Observed) map[string][]hypercase.Observed {
+func byInput(obs []hypercase.Observed) map[string][]hypercase.Observed {
 	out := map[string][]hypercase.Observed{}
 	for _, o := range obs {
-		out[o.Case] = append(out[o.Case], o)
+		out[o.Input] = append(out[o.Input], o)
 	}
 	return out
 }
@@ -618,11 +618,11 @@ func (g closingGrid) owners(t *testing.T, s *sandbox) map[string]bool {
 // archive package: the base's gaps marks the base's cells and, with lines
 // that start with perturbation/<name>, a perturbation's variant's, and a
 // hand-written variant's own gaps mark its cells.
-func marked(x *indexed, prefix, col string) bool {
-	section, lead := "gaps", col+" "
+func marked(x *indexed, prefix, test string) bool {
+	section, lead := "gaps", test+" "
 	switch kind, name, _ := strings.Cut(strings.TrimSuffix(prefix, "/"), "/"); kind {
 	case "perturbation":
-		lead = "perturbation/" + name + " " + col + " "
+		lead = "perturbation/" + name + " " + test + " "
 	case "variant":
 		section = prefix + "gaps"
 	}
@@ -676,23 +676,23 @@ type judge struct {
 // each cell's record and the lifts whose functions it ran, in its staging
 // of a case as its update stages it too.
 type updated struct {
-	cell        hypercase.Observed
-	cells       map[cellKey]hypercase.Observed
+	kase        hypercase.Observed
+	cases       map[caseKey]hypercase.Observed
 	after       *indexed
 	lifts       map[liftKey]bool
 	owners      map[string]bool
-	post        map[cellKey]hypercase.Observed
-	normal      map[cellKey]hypercase.Observed
+	post        map[caseKey]hypercase.Observed
+	normal      map[caseKey]hypercase.Observed
 	normalLifts map[liftKey]bool
 }
 
-type cellKey struct{ pkg, c, prefix, col string }
+type caseKey struct{ pkg, c, prefix, test string }
 
-func cells(obs []hypercase.Observed) map[cellKey]hypercase.Observed {
-	m := map[cellKey]hypercase.Observed{}
+func cases(obs []hypercase.Observed) map[caseKey]hypercase.Observed {
+	m := map[caseKey]hypercase.Observed{}
 	for _, o := range obs {
-		if o.Record == "cell" {
-			m[cellKey{o.Pkg, o.Case, o.Prefix, o.Column}] = o
+		if o.Record == "case" {
+			m[caseKey{o.Pkg, o.Input, o.Prefix, o.Test}] = o
 		}
 	}
 	return m
@@ -708,7 +708,7 @@ func liftRuns(obs []hypercase.Observed, asUpdate bool) map[liftKey]bool {
 	m := map[liftKey]bool{}
 	for _, o := range obs {
 		if o.Record == "lift" && (asUpdate || !o.AsUpdate) {
-			m[liftKey{o.Pkg, o.Case, o.Lift}] = true
+			m[liftKey{o.Pkg, o.Input, o.Lift}] = true
 		}
 	}
 	return m
@@ -720,7 +720,7 @@ func liftRuns(obs []hypercase.Observed, asUpdate bool) map[liftKey]bool {
 // they do.
 func (j *judge) needsPost() bool {
 	for _, n := range slices.Concat(j.normal, j.update) {
-		if n.Record == "note" && (n.Claims.PastFresh || j.kinds[n.Kind] == "frozen" && len(past(j.u.cells, n)) > 0) {
+		if n.Record == "note" && (n.Claims.PastFresh || j.kinds[n.Kind] == "frozen" && len(past(j.u.cases, n)) > 0) {
 			return true
 		}
 	}
@@ -729,10 +729,10 @@ func (j *judge) needsPost() bool {
 
 // past returns the cells past a note's cell, in its package and case, by
 // the update's records: those whose path holds the cell's column.
-func past(cells map[cellKey]hypercase.Observed, n hypercase.Observed) []cellKey {
-	var out []cellKey
-	for _, k := range slices.SortedFunc(maps.Keys(cells), compareCells) {
-		if n.Column != "" && k.pkg == n.Pkg && k.c == n.Case && slices.Contains(cells[k].Path, n.Column) {
+func past(cases map[caseKey]hypercase.Observed, n hypercase.Observed) []caseKey {
+	var out []caseKey
+	for _, k := range slices.SortedFunc(maps.Keys(cases), compareCases) {
+		if n.Test != "" && k.pkg == n.Pkg && k.c == n.Input && slices.Contains(cases[k].Path, n.Test) {
 			out = append(out, k)
 		}
 	}
@@ -742,32 +742,32 @@ func past(cells map[cellKey]hypercase.Observed, n hypercase.Observed) []cellKey 
 func (j *judge) judge() {
 	t := j.t
 	t.Helper()
-	nc := cells(j.normal)
+	nc := cases(j.normal)
 	fields := claimFields()
 	j.reach.set, j.reach.unset = map[string]bool{}, map[string]bool{}
 	for _, n := range slices.Concat(j.normal, j.update) {
 		if n.Record != "note" {
 			continue
 		}
-		key := cellKey{n.Pkg, n.Case, n.Prefix, n.Column}
+		key := caseKey{n.Pkg, n.Input, n.Prefix, n.Test}
 		u := *j.u
 		c := &noteCheck{g: j.g, n: n, cl: *n.Claims, kind: j.kinds[n.Kind], before: j.before}
 		var nr hypercase.Observed
 		bad := func(format string, args ...any) {
-			t.Errorf("%s, %s, in %s, in the %s: %s\nthe note: %s\n%s\nits claims: %+v\nthe normal run's cell: %+v\nthe update's: %+v", n.Case, n.Column, n.Pkg, runName(n.Update), fmt.Sprintf(format, args...), n.Body, n.Closing, *n.Claims, nr, u.cell)
+			t.Errorf("%s, %s, in %s, in the %s: %s\nthe note: %s\n%s\nits claims: %+v\nthe normal run's cell: %+v\nthe update's: %+v", n.Input, n.Test, n.Pkg, runName(n.Update), fmt.Sprintf(format, args...), n.Body, n.Closing, *n.Claims, nr, u.kase)
 		}
-		if n.Column != "" {
+		if n.Test != "" {
 			// A normal run's note is of a cell both runs record, and an
 			// update's of one the update records: a normal run that finds a
 			// variant's inputs invalid runs none of its cells.
 			var nok, uok bool
 			nr, nok = nc[key]
-			u.cell, uok = j.u.cells[key]
+			u.kase, uok = j.u.cases[key]
 			if !uok || !nok && !n.Update {
 				bad("the normal run recorded the cell: %v, the update: %v", nok, uok)
 				continue
 			}
-			c.cell, c.this = true, map[bool]hypercase.Observed{false: nr, true: u.cell}[n.Update]
+			c.kase, c.this = true, map[bool]hypercase.Observed{false: nr, true: u.kase}[n.Update]
 			if c.this.Fate != n.This {
 				bad("the note's staging has this run's fate as %q, and the cell's is %q", n.This, c.this.Fate)
 			}
@@ -812,17 +812,17 @@ func (j *judge) judge() {
 			}
 			continue
 		}
-		if n.Column == "" && form != "default" {
+		if n.Test == "" && form != "default" {
 			bad("a variant's note about no one cell has a %s closing", form)
 		}
-		if c.cl.Variant != "" && strings.HasPrefix(c.cl.Does, "stopped ") && c.cl.Reruns == "" && len(u.cell.Path) > 0 {
+		if c.cl.Variant != "" && strings.HasPrefix(c.cl.Does, "stopped ") && c.cl.Reruns == "" && len(u.kase.Path) > 0 {
 			j.reach.restaged = true
 		}
 		if n.Declined {
 			// The update declines the variant too.
-			for k := range j.u.cells {
-				if k.pkg == n.Pkg && k.c == n.Case {
-					bad("the update runs %s's cell of the variant the normal run finds declined", k.col)
+			for k := range j.u.cases {
+				if k.pkg == n.Pkg && k.c == n.Input {
+					bad("the update runs %s's cell of the variant the normal run finds declined", k.test)
 				}
 			}
 		}
@@ -856,21 +856,21 @@ func updateInBody(body string) string {
 // run gives notes of the cell, which report closes, and only there.
 func (j *judge) failedWithNotes() {
 	for _, run := range [][]hypercase.Observed{j.normal, j.update} {
-		noted := map[cellKey]bool{}
+		noted := map[caseKey]bool{}
 		for _, o := range run {
-			if o.Record == "note" && o.Column != "" {
-				noted[cellKey{o.Pkg, o.Case, o.Prefix, o.Column}] = true
+			if o.Record == "note" && o.Test != "" {
+				noted[caseKey{o.Pkg, o.Input, o.Prefix, o.Test}] = true
 			}
 		}
 		for _, o := range run {
-			if o.Record != "cell" {
+			if o.Record != "case" {
 				continue
 			}
-			switch k := (cellKey{o.Pkg, o.Case, o.Prefix, o.Column}); {
+			switch k := (caseKey{o.Pkg, o.Input, o.Prefix, o.Test}); {
 			case o.Failed && !noted[k]:
-				j.t.Errorf("%s, %s, in %s: the cell's test fails in the %s with no note of the cell: %+v", o.Case, o.Column, o.Pkg, runName(o.Update), o)
+				j.t.Errorf("%s, %s, in %s: the cell's test fails in the %s with no note of the cell: %+v", o.Input, o.Test, o.Pkg, runName(o.Update), o)
 			case !o.Failed && noted[k]:
-				j.t.Errorf("%s, %s, in %s: the %s gives notes of the cell, and its test passes: %+v", o.Case, o.Column, o.Pkg, runName(o.Update), o)
+				j.t.Errorf("%s, %s, in %s: the %s gives notes of the cell, and its test passes: %+v", o.Input, o.Test, o.Pkg, runName(o.Update), o)
 			}
 		}
 	}
@@ -896,7 +896,7 @@ type noteCheck struct {
 	n      hypercase.Observed
 	cl     hypercase.Claims
 	kind   string
-	cell   bool
+	kase   bool
 	this   hypercase.Observed
 	before *indexed
 }
@@ -912,7 +912,7 @@ func section(x *indexed, name string) (string, bool) {
 }
 
 // out names a file of the note's cell, by its path under out/<column>/.
-func (c *noteCheck) out(p string) string { return c.n.Prefix + "out/" + c.n.Column + "/" + p }
+func (c *noteCheck) out(p string) string { return c.n.Prefix + "out/" + c.n.Test + "/" + p }
 
 // A claimCheck checks one field of a closing's claims against what the
 // runs did, u, and returns what is wrong, or "". unobserved says why
@@ -933,32 +933,32 @@ var checkNames = slices.Sorted(maps.Keys(claimChecks))
 var claimChecks = map[string]claimCheck{
 	"Does": {check: func(c *noteCheck, u *updated) string {
 		switch {
-		case !c.cell && c.cl.Does != "":
+		case !c.kase && c.cl.Does != "":
 			return "a variant's note about no one cell says what the update does with a cell"
 		case c.n.Update && c.cl.Does != "":
 			return "an update's note says what the update does otherwise than itself"
-		case !c.cell || c.n.Update:
-		case c.cl.Does != "" && c.cl.Does != u.cell.Fate:
-			return fmt.Sprintf("the closing says the update's fate is %q, and it is %q", c.cl.Does, u.cell.Fate)
-		case c.cl.Does != "" && sameCell(c.this, u.cell):
+		case !c.kase || c.n.Update:
+		case c.cl.Does != "" && c.cl.Does != u.kase.Fate:
+			return fmt.Sprintf("the closing says the update's fate is %q, and it is %q", c.cl.Does, u.kase.Fate)
+		case c.cl.Does != "" && sameCase(c.this, u.kase):
 			return "the closing says the update does otherwise with the cell than the normal run, and it does the same"
-		case !c.staged() && !sameCell(c.this, u.cell):
+		case !c.staged() && !sameCase(c.this, u.kase):
 			return "the closing is the note's default, and the update does otherwise with the cell"
 		}
 		return ""
 	}},
 	"Another": {check: func(c *noteCheck, u *updated) string {
-		want := c.cell && c.cl.Does == "runs" && c.this.OnValue
+		want := c.kase && c.cl.Does == "runs" && c.this.OnValue
 		switch {
 		case c.cl.Another != want:
 			return fmt.Sprintf("the closing says the update runs the cell on another value: %v, and the update runs a cell the normal run ran on a value: %v", c.cl.Another, want)
-		case c.cl.Another && maps.Equal(c.this.View, u.cell.View):
+		case c.cl.Another && maps.Equal(c.this.View, u.kase.View):
 			return "the closing says the update runs the cell on another value, and it ran the cell on the input view the normal run did"
 		}
 		return ""
 	}},
 	"Variant": {check: func(c *noteCheck, u *updated) string {
-		differs := c.cell && !maps.Equal(c.this.Root, u.cell.Root)
+		differs := c.kase && !maps.Equal(c.this.Root, u.kase.Root)
 		switch {
 		case !c.staged() && c.cl.Variant != "":
 			return "the note's default says the update stages the variant otherwise"
@@ -966,7 +966,7 @@ var claimChecks = map[string]claimCheck{
 		case (c.cl.Variant != "") != differs:
 			return fmt.Sprintf("the closing says the update stages the variant on what %q makes, and the update's input view of the case differs from the normal run's: %v", c.cl.Variant, differs)
 		case c.cl.Variant != "" && c.n.Prefix != "perturbation/"+c.cl.Variant+"/":
-			return fmt.Sprintf("the closing names the perturbation %s, and the case is %s", c.cl.Variant, c.n.Case)
+			return fmt.Sprintf("the closing names the perturbation %s, and the case is %s", c.cl.Variant, c.n.Input)
 		}
 		return ""
 	}},
@@ -978,15 +978,15 @@ var claimChecks = map[string]claimCheck{
 	"Reruns": {check: func(c *noteCheck, u *updated) string {
 		var want string
 		if c.cl.Does != "" {
-			for _, l := range u.cell.Path {
-				if u.lifts[liftKey{c.n.Pkg, c.n.Case, l}] {
+			for _, l := range u.kase.Path {
+				if u.lifts[liftKey{c.n.Pkg, c.n.Input, l}] {
 					want = l
 					break
 				}
 			}
 		}
 		if c.cl.Reruns != want {
-			return fmt.Sprintf("the closing says the update reruns %q, and the last file lift on the cell's path, %v, whose function the update ran on the case is %q", c.cl.Reruns, u.cell.Path, want)
+			return fmt.Sprintf("the closing says the update reruns %q, and the last file lift on the cell's path, %v, whose function the update ran on the case is %q", c.cl.Reruns, u.kase.Path, want)
 		}
 		return ""
 	}},
@@ -1002,17 +1002,17 @@ var claimChecks = map[string]claimCheck{
 	// lift the update fails before them.
 	"Reads": {check: func(c *noteCheck, u *updated) string {
 		var want string
-		reached := slices.ContainsFunc(u.cell.Path, func(l string) bool { return u.lifts[liftKey{c.n.Pkg, c.n.Case, l}] })
-		if c.cl.Does != "" && c.cl.Variant == "" && len(u.cell.Path) > 0 && !reached {
-			want = u.cell.Path[0]
+		reached := slices.ContainsFunc(u.kase.Path, func(l string) bool { return u.lifts[liftKey{c.n.Pkg, c.n.Input, l}] })
+		if c.cl.Does != "" && c.cl.Variant == "" && len(u.kase.Path) > 0 && !reached {
+			want = u.kase.Path[0]
 		}
 		switch {
 		case c.cl.Reads != want:
-			return fmt.Sprintf("the closing says a normal run reads %q's outcome and product, where the update reaches no file lift on the cell's path, and the last of %v, which the update reaches none of: %v, is %q", c.cl.Reads, u.cell.Path, !reached, want)
+			return fmt.Sprintf("the closing says a normal run reads %q's outcome and product, where the update reaches no file lift on the cell's path, and the last of %v, which the update reaches none of: %v, is %q", c.cl.Reads, u.kase.Path, !reached, want)
 		case want == "":
 			return ""
 		}
-		return readsCommitted(c.before, c.n.Prefix, want, c.this, u.cell.Path, c.cl.Does)
+		return readsCommitted(c.before, c.n.Prefix, want, c.this, u.kase.Path, c.cl.Does)
 	}},
 	// Where the update writes nothing for a cell past a file lift whose
 	// cell it writes nothing for, its fate there, a closing that says what
@@ -1022,31 +1022,31 @@ var claimChecks = map[string]claimCheck{
 	// as they were.
 	"Unwritten": {check: func(c *noteCheck, u *updated) string {
 		var want string
-		if l, ok := strings.CutPrefix(u.cell.Fate, "broken "); ok && c.cell && (c.n.Update || c.cl.Does != "") {
+		if l, ok := strings.CutPrefix(u.kase.Fate, "broken "); ok && c.kase && (c.n.Update || c.cl.Does != "") {
 			want = l
 		}
 		switch {
 		case c.cl.Unwritten != want:
-			return fmt.Sprintf("the closing says the update writes nothing for the cell of the lift %q, and the lift whose cell the update's fate of the cell, %q, says it writes nothing for is %q", c.cl.Unwritten, u.cell.Fate, want)
+			return fmt.Sprintf("the closing says the update writes nothing for the cell of the lift %q, and the lift whose cell the update's fate of the cell, %q, says it writes nothing for is %q", c.cl.Unwritten, u.kase.Fate, want)
 		case want == "":
 			return ""
 		}
-		var recs []cellKey
-		for _, k := range slices.SortedFunc(maps.Keys(u.cells), compareCells) {
-			if k.c == c.n.Case && k.prefix == c.n.Prefix && (k.col == want || k.col == c.n.Column && k.pkg == c.n.Pkg) {
+		var recs []caseKey
+		for _, k := range slices.SortedFunc(maps.Keys(u.cases), compareCases) {
+			if k.c == c.n.Input && k.prefix == c.n.Prefix && (k.test == want || k.test == c.n.Test && k.pkg == c.n.Pkg) {
 				recs = append(recs, k)
 			}
 		}
 		var lift bool
 		for _, k := range recs {
-			lift = lift || k.col == want
-			if o := u.cells[k]; o.Ran && o.Writable {
-				return fmt.Sprintf("the closing says the update writes nothing for the cell of the lift %s, nor for %s, and the update of %s wrote %s's", want, c.n.Column, k.pkg, k.col)
+			lift = lift || k.test == want
+			if o := u.cases[k]; o.Ran && o.Writable {
+				return fmt.Sprintf("the closing says the update writes nothing for the cell of the lift %s, nor for %s, and the update of %s wrote %s's", want, c.n.Test, k.pkg, k.test)
 			}
 		}
-		for _, col := range []string{want, c.n.Column} {
-			if !maps.Equal(cellSections(c.before, c.n.Prefix, col), cellSections(u.after, c.n.Prefix, col)) {
-				return fmt.Sprintf("the closing says the update writes nothing for the cell of the lift %s, nor for %s, and %s's changed", want, c.n.Column, col)
+		for _, test := range []string{want, c.n.Test} {
+			if !maps.Equal(caseSections(c.before, c.n.Prefix, test), caseSections(u.after, c.n.Prefix, test)) {
+				return fmt.Sprintf("the closing says the update writes nothing for the cell of the lift %s, nor for %s, and %s's changed", want, c.n.Test, test)
 			}
 		}
 		if !lift {
@@ -1063,30 +1063,30 @@ var claimChecks = map[string]claimCheck{
 	// file lift on the path or the cell itself, shows.
 	"CantTell": {check: func(c *noteCheck, u *updated) string {
 		var want string
-		if c.cell && !c.n.Update {
-			want = c.g.unowned[c.n.Pkg+" "+c.n.Column]
+		if c.kase && !c.n.Update {
+			want = c.g.unowned[c.n.Pkg+" "+c.n.Test]
 		}
 		switch {
 		case c.cl.CantTell != want:
 			return fmt.Sprintf("the closing says the package can't tell, as it doesn't own %q, and the file lift on the cell's path it doesn't own is %q", c.cl.CantTell, want)
 		case want == "":
 			return ""
-		case u.normalLifts[liftKey{c.n.Pkg, c.n.Case, want}]:
+		case u.normalLifts[liftKey{c.n.Pkg, c.n.Input, want}]:
 			return fmt.Sprintf("the closing says only the package that owns %s runs it in a normal run, and this package's normal run ran it on the case", want)
 		}
-		i := slices.Index(u.cell.Path, want)
+		i := slices.Index(u.kase.Path, want)
 		if i < 0 {
-			return fmt.Sprintf("the closing names %s, which no file lift on the cell's path, %v, is", want, u.cell.Path)
+			return fmt.Sprintf("the closing names %s, which no file lift on the cell's path, %v, is", want, u.kase.Path)
 		}
-		col := c.n.Column
+		test := c.n.Test
 		if i > 0 {
-			col = u.cell.Path[i-1]
+			test = u.kase.Path[i-1]
 		}
-		r, ok := u.normal[cellKey{c.n.Pkg, c.n.Case, c.n.Prefix, col}]
+		r, ok := u.normal[caseKey{c.n.Pkg, c.n.Input, c.n.Prefix, test}]
 		if !ok {
-			return fmt.Sprintf("the closing says a normal run reads %s's outcome and product, and the normal run recorded no cell of %s, past it", want, col)
+			return fmt.Sprintf("the closing says a normal run reads %s's outcome and product, and the normal run recorded no cell of %s, past it", want, test)
 		}
-		return readsCommitted(c.before, c.n.Prefix, want, r, u.cell.Path, "")
+		return readsCommitted(c.before, c.n.Prefix, want, r, u.kase.Path, "")
 	}},
 	// The cells past a frozen lift fail in normal runs when the update
 	// writes them from what the lift makes now, and a normal run reads the
@@ -1099,37 +1099,37 @@ var claimChecks = map[string]claimCheck{
 	// update's own note of the cell closes on its default, and says it.
 	"PastFresh": {check: func(c *noteCheck, u *updated) string {
 		switch {
-		case !c.cell && c.cl.PastFresh:
+		case !c.kase && c.cl.PastFresh:
 			return "a variant's note about no one cell says the cells past it fail"
-		case !c.cell, !c.cl.PastFresh && (c.kind != "frozen" || c.staged()):
+		case !c.kase, !c.cl.PastFresh && (c.kind != "frozen" || c.staged()):
 			return ""
-		case c.cl.PastFresh && !maps.Equal(cellSections(c.before, c.n.Prefix, c.n.Column), cellSections(u.after, c.n.Prefix, c.n.Column)):
+		case c.cl.PastFresh && !maps.Equal(caseSections(c.before, c.n.Prefix, c.n.Test), caseSections(u.after, c.n.Prefix, c.n.Test)):
 			return "the closing says the update leaves the cell's committed outcome and product in place, and they changed"
 		}
 		var parted []string
-		for _, k := range slices.SortedFunc(maps.Keys(u.cells), compareCells) {
-			uk := u.cells[k]
-			if k.pkg != c.n.Pkg || k.c != c.n.Case || !slices.Contains(uk.Path, c.n.Column) || !uk.Ran || !uk.Writable {
+		for _, k := range slices.SortedFunc(maps.Keys(u.cases), compareCases) {
+			uk := u.cases[k]
+			if k.pkg != c.n.Pkg || k.c != c.n.Input || !slices.Contains(uk.Path, c.n.Test) || !uk.Ran || !uk.Writable {
 				continue
 			}
 			pk, ok := u.post[k]
 			if !ok {
-				return fmt.Sprintf("the normal run after the update recorded no cell of %s", k.col)
+				return fmt.Sprintf("the normal run after the update recorded no cell of %s", k.test)
 			}
 			if pk.Failed && (pk.Fate != uk.Fate || !maps.Equal(pk.Files, uk.Files) || !maps.Equal(pk.Product, uk.Product)) {
-				parted = append(parted, k.col)
+				parted = append(parted, k.test)
 			}
 		}
 		switch {
 		case c.cl.PastFresh && len(parted) == 0:
-			return fmt.Sprintf("the closing says the cells past %s fail in normal runs, and a normal run after the update fails none the update wrote, giving it other than the update wrote", c.n.Column)
+			return fmt.Sprintf("the closing says the cells past %s fail in normal runs, and a normal run after the update fails none the update wrote, giving it other than the update wrote", c.n.Test)
 		case !c.cl.PastFresh && len(parted) > 0:
-			return fmt.Sprintf("the closing doesn't say the cells past %s fail in normal runs, and a normal run after the update fails %v, giving them other than the update wrote", c.n.Column, parted)
+			return fmt.Sprintf("the closing doesn't say the cells past %s fail in normal runs, and a normal run after the update fails %v, giving them other than the update wrote", c.n.Test, parted)
 		}
 		return ""
 	}},
 	"RunWrites": {check: func(c *noteCheck, u *updated) string {
-		if c.cl.RunWrites && (u.cell.Fate != "runs" || !u.cell.OnValue) {
+		if c.cl.RunWrites && (u.kase.Fate != "runs" || !u.kase.OnValue) {
 			return "the closing says what the update writes for the cell is its run's, and the update didn't run it"
 		}
 		return ""
@@ -1144,8 +1144,8 @@ var claimChecks = map[string]claimCheck{
 		case c.cl.MayWrite == "":
 		case c.cl.MayWrite != c.n.File:
 			return fmt.Sprintf("the closing says the update's run may still write %s, and the note is about %s", c.cl.MayWrite, c.n.File)
-		case u.cell.Fate != "runs" || !u.cell.OnValue || maps.Equal(c.this.View, u.cell.View):
-			return fmt.Sprintf("the closing says the update's run of the cell may still write the file, and the update didn't run the cell on another value than this run: its fate is %q, on a value: %v, on this run's view: %v", u.cell.Fate, u.cell.OnValue, maps.Equal(c.this.View, u.cell.View))
+		case u.kase.Fate != "runs" || !u.kase.OnValue || maps.Equal(c.this.View, u.kase.View):
+			return fmt.Sprintf("the closing says the update's run of the cell may still write the file, and the update didn't run the cell on another value than this run: its fate is %q, on a value: %v, on this run's view: %v", u.kase.Fate, u.kase.OnValue, maps.Equal(c.this.View, u.kase.View))
 		}
 		return ""
 	}},
@@ -1164,8 +1164,8 @@ var claimChecks = map[string]claimCheck{
 		switch {
 		case c.cl.Outcome != "":
 			writes = c.cl.Outcome + "\n"
-		case c.cl.RunWrites && u.cell.Ran && u.cell.Writable:
-			writes = u.cell.Files["outcome"]
+		case c.cl.RunWrites && u.kase.Ran && u.kase.Writable:
+			writes = u.kase.Files["outcome"]
 		}
 		this, ok := c.this.Files["outcome"]
 		switch {
@@ -1180,13 +1180,13 @@ var claimChecks = map[string]claimCheck{
 		if !c.cl.Panic {
 			return ""
 		}
-		_, v, ok := strings.Cut(u.cell.Fate, "'s probe panics: ")
+		_, v, ok := strings.Cut(u.kase.Fate, "'s probe panics: ")
 		got, _ := section(u.after, c.out("error.txt"))
 		switch {
 		case c.cl.Outcome != "panicked":
 			return fmt.Sprintf("the closing says the update writes a panic, and the outcome %q", c.cl.Outcome)
 		case !ok:
-			return fmt.Sprintf("the closing says the update writes the probe's panic, and its fate is %q", u.cell.Fate)
+			return fmt.Sprintf("the closing says the update writes the probe's panic, and its fate is %q", u.kase.Fate)
 		case got != v+"\n":
 			return fmt.Sprintf("the closing says the update writes the panic %q in error.txt, and the archive has %q", v, got)
 		}
@@ -1195,11 +1195,11 @@ var claimChecks = map[string]claimCheck{
 	"Nothing": {check: func(c *noteCheck, u *updated) string {
 		switch {
 		case !c.cl.Nothing:
-		case !c.cell:
+		case !c.kase:
 			return "a variant's note about no one cell says the update writes nothing for a cell"
-		case u.cell.Ran && u.cell.Writable:
+		case u.kase.Ran && u.kase.Writable:
 			return "the closing says the update writes nothing for the cell, and it records that it wrote it"
-		case !maps.Equal(cellSections(c.before, c.n.Prefix, c.n.Column), cellSections(u.after, c.n.Prefix, c.n.Column)):
+		case !maps.Equal(caseSections(c.before, c.n.Prefix, c.n.Test), caseSections(u.after, c.n.Prefix, c.n.Test)):
 			return "the closing says the update writes nothing for the cell, and it changed"
 		}
 		return ""
@@ -1211,15 +1211,15 @@ var claimChecks = map[string]claimCheck{
 		if !c.cl.Frozen {
 			return ""
 		}
-		was := cellSections(c.before, c.n.Prefix, c.n.Column)
+		was := caseSections(c.before, c.n.Prefix, c.n.Test)
 		switch {
-		case !c.cell:
+		case !c.kase:
 			return "a variant's note about no one cell says a gaps line freezes a cell"
-		case !marked(c.before, c.n.Prefix, c.n.Column):
+		case !marked(c.before, c.n.Prefix, c.n.Test):
 			return "the closing says a gaps line freezes the cell, and no gaps line marks it"
 		case len(was) == 0:
 			return "the closing says a gaps line freezes the cell, and the cell has no committed files"
-		case !maps.Equal(was, cellSections(u.after, c.n.Prefix, c.n.Column)):
+		case !maps.Equal(was, caseSections(u.after, c.n.Prefix, c.n.Test)):
 			return "the closing says a gaps line freezes the cell, and the update changed it"
 		}
 		return ""
@@ -1238,9 +1238,9 @@ var claimChecks = map[string]claimCheck{
 				return fmt.Sprintf("the closing says the update writes %s, with the reason the note gives, %q, and the archive has %q", c.cl.Writes, why, got)
 			}
 			var ran []string
-			for k, o := range u.cells {
-				if k.pkg == c.n.Pkg && k.c == c.n.Case && k.prefix == c.n.Prefix && o.Ran {
-					ran = append(ran, k.col)
+			for k, o := range u.cases {
+				if k.pkg == c.n.Pkg && k.c == c.n.Input && k.prefix == c.n.Prefix && o.Ran {
+					ran = append(ran, k.test)
 				}
 			}
 			if len(ran) > 0 {
@@ -1251,12 +1251,12 @@ var claimChecks = map[string]claimCheck{
 		}
 		// A file of the cell's, or of its file lift's product.
 		want, made := "", false
-		if rel, ok := strings.CutPrefix(c.cl.Writes, c.n.Prefix+"out/"+c.n.Column+"/"); ok {
-			want, made = u.cell.Files[rel]
-		} else if rel, ok := strings.CutPrefix(c.cl.Writes, c.n.Prefix+"via/"+c.n.Column+"/"); ok && u.cell.Via {
-			want, made = u.cell.Product[rel]
+		if rel, ok := strings.CutPrefix(c.cl.Writes, c.n.Prefix+"out/"+c.n.Test+"/"); ok {
+			want, made = u.kase.Files[rel]
+		} else if rel, ok := strings.CutPrefix(c.cl.Writes, c.n.Prefix+"via/"+c.n.Test+"/"); ok && u.kase.Via {
+			want, made = u.kase.Product[rel]
 		}
-		if !ok || !made || !u.cell.Ran || !u.cell.Writable || got != want {
+		if !ok || !made || !u.kase.Ran || !u.kase.Writable || got != want {
 			return fmt.Sprintf("the closing says the update writes %s, and the archive has %q", c.cl.Writes, got)
 		}
 		return ""
@@ -1265,14 +1265,14 @@ var claimChecks = map[string]claimCheck{
 		if len(c.cl.OnlyAdds) == 0 {
 			return ""
 		}
-		was, is := cellSections(c.before, c.n.Prefix, c.n.Column), cellSections(u.after, c.n.Prefix, c.n.Column)
+		was, is := caseSections(c.before, c.n.Prefix, c.n.Test), caseSections(u.after, c.n.Prefix, c.n.Test)
 		for _, s := range c.cl.OnlyAdds {
 			rel, ok := strings.CutPrefix(s, c.out(""))
 			_, had := was[s]
 			if !ok || had || !slices.Contains(upgraded, rel) {
 				return fmt.Sprintf("the closing says the update adds %v and changes nothing else of the cell, and %s is no framework file of the cell's that the upgrade adds, or the cell had it: %v", c.cl.OnlyAdds, s, had)
 			}
-			was[s] = u.cell.Files[rel]
+			was[s] = u.kase.Files[rel]
 		}
 		if !maps.Equal(was, is) {
 			return fmt.Sprintf("the closing says the update adds %v and changes nothing else of the cell, and the cell is %v", c.cl.OnlyAdds, is)
@@ -1359,9 +1359,9 @@ var claimChecks = map[string]claimCheck{
 // update ran the variant's cells on: what the perturbation makes.
 func inputsMade(c *noteCheck, u *updated, tr string) string {
 	if c.n.Prefix != archive.Perturbation+"/"+tr+"/" {
-		return fmt.Sprintf("the closing names %s's inputs, and the note is of %s", tr, c.n.Case)
+		return fmt.Sprintf("the closing names %s's inputs, and the note is of %s", tr, c.n.Input)
 	}
-	var vc *archive.VariantCase
+	var vc *archive.VariantInput
 	for _, v := range u.after.a.Variants() {
 		if v.Kind == archive.Perturbation && v.Name == tr {
 			vc = &v
@@ -1379,11 +1379,11 @@ func inputsMade(c *noteCheck, u *updated, tr string) string {
 		return err.Error()
 	}
 	ran := false
-	for _, k := range slices.SortedFunc(maps.Keys(u.cells), compareCells) {
-		if uk := u.cells[k]; k.c == c.n.Case && uk.OnValue {
+	for _, k := range slices.SortedFunc(maps.Keys(u.cases), compareCases) {
+		if uk := u.cases[k]; k.c == c.n.Input && uk.OnValue {
 			ran = true
 			if !maps.Equal(uk.Root, files) {
-				return fmt.Sprintf("the closing says the update writes %s's inputs, which give %v, and it ran %s, in %s, on %v", tr, files, k.col, k.pkg, uk.Root)
+				return fmt.Sprintf("the closing says the update writes %s's inputs, which give %v, and it ran %s, in %s, on %v", tr, files, k.test, k.pkg, uk.Root)
 			}
 		}
 	}
@@ -1414,12 +1414,12 @@ func readsCommitted(before *indexed, prefix, l string, r hypercase.Observed, pat
 	stoppedAt, stopped := strings.CutPrefix(r.Fate, "stopped ")
 	switch {
 	case !gives && r.Fate != wantFate:
-		return fmt.Sprintf("the closing says a normal run reads %s's outcome, which the archive commits as %q, and the normal run's fate of %s is %q", l, data, r.Column, r.Fate)
+		return fmt.Sprintf("the closing says a normal run reads %s's outcome, which the archive commits as %q, and the normal run's fate of %s is %q", l, data, r.Test, r.Fate)
 	case !gives:
 	case !stopped && !maps.Equal(r.View, product(before, prefix, l)):
-		return fmt.Sprintf("the closing says a normal run reads %s's product, whose committed outcome gives it, and the normal run's input view of %s isn't the committed product: %v", l, r.Column, r.View)
+		return fmt.Sprintf("the closing says a normal run reads %s's product, whose committed outcome gives it, and the normal run's input view of %s isn't the committed product: %v", l, r.Test, r.View)
 	case stopped && (slices.Contains(path, stoppedAt) || r.Fate == notFate):
-		return fmt.Sprintf("the closing says a normal run reads %s's product, whose committed outcome gives it, and lifting stops before %s in the normal run at %s, a file lift on its path or the lift the update fails", l, r.Column, stoppedAt)
+		return fmt.Sprintf("the closing says a normal run reads %s's product, whose committed outcome gives it, and lifting stops before %s in the normal run at %s, a file lift on its path or the lift the update fails", l, r.Test, stoppedAt)
 	}
 	return ""
 }
@@ -1849,11 +1849,11 @@ var checks = map[string]func(c int, u *updated) string{
 		"passed explicit": true, "passed a literal": true,
 	}
 	got := map[string]bool{}
-	var cases []string
+	var inputNames []string
 	ast.Inspect(f, func(n ast.Node) bool {
 		if kv, ok := n.(*ast.KeyValueExpr); ok {
 			name, _ := strconv.Unquote(kv.Key.(*ast.BasicLit).Value)
-			cases = append(cases, name)
+			inputNames = append(inputNames, name)
 			if readsParam(info, []*ast.File{f}, kv.Value.(*ast.FuncLit), 1) {
 				got[name] = true
 			}
@@ -1861,7 +1861,7 @@ var checks = map[string]func(c int, u *updated) string{
 		return true
 	})
 	for name := range want {
-		if !slices.Contains(cases, name) {
+		if !slices.Contains(inputNames, name) {
 			t.Errorf("the case %q is no check of the source", name)
 		}
 	}
@@ -1941,7 +1941,7 @@ func xtestTypes(t *testing.T) typedFiles {
 // fails it alike on any value. An update writes a frozen cell only to add
 // framework files it lacks, upgraded, which the normal run says, as the
 // normal run made them.
-func sameCell(n, u hypercase.Observed) bool {
+func sameCase(n, u hypercase.Observed) bool {
 	if n.Fate != u.Fate || n.Frozen != u.Frozen || !maps.Equal(n.Product, u.Product) || n.Via != u.Via || n.Ran != u.Ran {
 		return false
 	}
@@ -1963,8 +1963,8 @@ func sameCell(n, u hypercase.Observed) bool {
 // that lacks them, by path under its column's directory.
 var upgraded = []string{"outcome", "inputs"}
 
-func compareCells(a, b cellKey) int {
-	return strings.Compare(a.pkg+" "+a.c+" "+a.col, b.pkg+" "+b.c+" "+b.col)
+func compareCases(a, b caseKey) int {
+	return strings.Compare(a.pkg+" "+a.c+" "+a.test, b.pkg+" "+b.c+" "+b.test)
 }
 
 // An indexed is an archive whose sections are indexed once: by name, by
@@ -1978,19 +1978,19 @@ type indexed struct {
 	// cells holds each cell's out/<column>/ and via/<column>/ sections, by
 	// name, under its case's prefix and its column, and products its
 	// via/<column>/ files, by their paths below it.
-	cells, products map[cellAt]map[string]string
+	cases, products map[caseAt]map[string]string
 	// inputs holds each perturbation's variant's in/ and delete sections, by
 	// name, under the perturbation's name.
 	inputs map[string]map[string]string
 }
 
 // A cellAt is a cell of an archive: its case's prefix, and its column.
-type cellAt struct{ prefix, col string }
+type caseAt struct{ prefix, test string }
 
 // index indexes an archive's sections.
 func index(a *archive.Archive) *indexed {
-	x := &indexed{a: a, byName: map[string]string{}, cells: map[cellAt]map[string]string{}, products: map[cellAt]map[string]string{}, inputs: map[string]map[string]string{}}
-	add := func(m map[cellAt]map[string]string, k cellAt, name, data string) {
+	x := &indexed{a: a, byName: map[string]string{}, cases: map[caseAt]map[string]string{}, products: map[caseAt]map[string]string{}, inputs: map[string]map[string]string{}}
+	add := func(m map[caseAt]map[string]string, k caseAt, name, data string) {
 		if m[k] == nil {
 			m[k] = map[string]string{}
 		}
@@ -1999,17 +1999,17 @@ func index(a *archive.Archive) *indexed {
 	for _, s := range a.Sections {
 		data := string(s.Data)
 		x.byName[s.Name] = data
-		kind, name, rest := archive.SplitCase(s.Name)
+		kind, name, rest := archive.SplitInput(s.Name)
 		prefix := ""
 		if kind != "" {
 			prefix = kind + "/" + name + "/"
 		}
 		top, below, _ := strings.Cut(rest, "/")
-		switch col, file, ok := strings.Cut(below, "/"); {
+		switch test, file, ok := strings.Cut(below, "/"); {
 		case (top == archive.Out || top == archive.Via) && ok:
-			add(x.cells, cellAt{prefix, col}, s.Name, data)
+			add(x.cases, caseAt{prefix, test}, s.Name, data)
 			if top == archive.Via {
-				add(x.products, cellAt{prefix, col}, file, data)
+				add(x.products, caseAt{prefix, test}, file, data)
 			}
 		case kind == archive.Perturbation && (top == archive.In && below != "" || rest == archive.Delete):
 			if x.inputs[name] == nil {
@@ -2023,14 +2023,14 @@ func index(a *archive.Archive) *indexed {
 
 // cellSections returns a cell's files and product in an archive, by
 // section.
-func cellSections(x *indexed, prefix, col string) map[string]string {
-	return maps.Clone(x.cells[cellAt{prefix, col}])
+func caseSections(x *indexed, prefix, test string) map[string]string {
+	return maps.Clone(x.cases[caseAt{prefix, test}])
 }
 
 // product returns a file lift's cell's product in an archive, by its
 // files' paths below via/<column>/.
-func product(x *indexed, prefix, col string) map[string]string {
-	return maps.Clone(x.products[cellAt{prefix, col}])
+func product(x *indexed, prefix, test string) map[string]string {
+	return maps.Clone(x.products[caseAt{prefix, test}])
 }
 
 // inputs returns a perturbation's variant's committed inputs in an archive,
@@ -2047,21 +2047,21 @@ func inputs(x *indexed, tr string) map[string]string {
 func (j *judge) written() {
 	t := j.t
 	t.Helper()
-	for _, k := range slices.SortedFunc(maps.Keys(j.u.cells), func(a, b cellKey) int { return strings.Compare(a.c+" "+a.col, b.c+" "+b.col) }) {
-		ur := j.u.cells[k]
+	for _, k := range slices.SortedFunc(maps.Keys(j.u.cases), func(a, b caseKey) int { return strings.Compare(a.c+" "+a.test, b.c+" "+b.test) }) {
+		ur := j.u.cases[k]
 		prefix := ur.Prefix
 		if !ur.Ran || !ur.Writable {
-			if !maps.Equal(cellSections(j.before, prefix, k.col), cellSections(j.u.after, prefix, k.col)) {
-				t.Errorf("%s, %s, in %s: the update records it wrote nothing for the cell, and the cell changed: %+v", k.c, k.col, k.pkg, ur)
+			if !maps.Equal(caseSections(j.before, prefix, k.test), caseSections(j.u.after, prefix, k.test)) {
+				t.Errorf("%s, %s, in %s: the update records it wrote nothing for the cell, and the cell changed: %+v", k.c, k.test, k.pkg, ur)
 			}
 			continue
 		}
-		if msg := holdsCell(j.u.after, ur); msg != "" {
-			t.Errorf("%s, %s, in %s: %s", k.c, k.col, k.pkg, msg)
+		if msg := caseWritten(j.u.after, ur); msg != "" {
+			t.Errorf("%s, %s, in %s: %s", k.c, k.test, k.pkg, msg)
 		}
 		if _, ok := ur.Files["inputs"]; ok {
 			if msg := inputsHeld(j.u.after, ur, j.frozenOnPath(ur), j.unowned(ur)); msg != "" {
-				t.Errorf("%s, %s, in %s: %s", k.c, k.col, k.pkg, msg)
+				t.Errorf("%s, %s, in %s: %s", k.c, k.test, k.pkg, msg)
 			}
 		}
 	}
@@ -2072,7 +2072,7 @@ func (j *judge) written() {
 // sections keep the bytes they had, and the update ran the cell on what
 // the perturbation makes.
 func (j *judge) unowned(ur hypercase.Observed) bool {
-	kind, name, _ := archive.SplitCase(ur.Prefix)
+	kind, name, _ := archive.SplitInput(ur.Prefix)
 	return kind == archive.Perturbation && !j.u.owners[name]
 }
 
@@ -2084,8 +2084,8 @@ func (j *judge) frozenOnPath(ur hypercase.Observed) bool {
 	if len(ur.Path) == 0 {
 		return false
 	}
-	for k, o := range j.u.cells {
-		if k.c == ur.Case && k.prefix == ur.Prefix && k.col == ur.Path[0] && o.Frozen {
+	for k, o := range j.u.cases {
+		if k.c == ur.Input && k.prefix == ur.Prefix && k.test == ur.Path[0] && o.Frozen {
 			return true
 		}
 	}
@@ -2145,8 +2145,8 @@ func inputsHeld(x *indexed, ur hypercase.Observed, frozen, unowned bool) string 
 
 // holdsCell says how an archive doesn't hold what an update records it
 // wrote for a cell: its files, and a file lift's product, or "".
-func holdsCell(x *indexed, ur hypercase.Observed) string {
-	out := ur.Prefix + "out/" + ur.Column + "/"
+func caseWritten(x *indexed, ur hypercase.Observed) string {
+	out := ur.Prefix + "out/" + ur.Test + "/"
 	for _, p := range slices.Sorted(maps.Keys(ur.Files)) {
 		data := ur.Files[p]
 		if got, ok := section(x, out+p); !ok || got != data {
@@ -2154,7 +2154,7 @@ func holdsCell(x *indexed, ur hypercase.Observed) string {
 		}
 	}
 	if ur.Via {
-		got := product(x, ur.Prefix, ur.Column)
+		got := product(x, ur.Prefix, ur.Test)
 		if got == nil {
 			got = map[string]string{}
 		}
@@ -2323,17 +2323,17 @@ func closingGrids() []closingGrid {
 		"evaluate": {"evaluate", "in/import/out/evaluate/fail-on", "b1 6", "in/import/out/evaluate/out/"},
 		"list":     {"list", "in/import/out/list/fail-on", "b1 6", "in/import/out/quote/"},
 	}
-	for _, col := range []string{"import", "evaluate", "list"} {
+	for _, test := range []string{"import", "evaluate", "list"} {
 		g := chain
-		g.prep = chainGaps[col].prep(prices, nil)
-		add("frozen-"+col, g, cross(editsOf(chainF, "F0", "F1", "F2", "F3", "F5", "F8", "F9", "F12"), editsOf(chainC, "C0", "C1", "C4", "C5", "C8", "C10", "C11", "C22", "C23")))
+		g.prep = chainGaps[test].prep(prices, nil)
+		add("frozen-"+test, g, cross(editsOf(chainF, "F0", "F1", "F2", "F3", "F5", "F8", "F9", "F12"), editsOf(chainC, "C0", "C1", "C4", "C5", "C8", "C10", "C11", "C22", "C23")))
 	}
 	// frozen-outcome-<column>: a gaps line freezes a cell that commits no
 	// outcome.
-	for _, col := range []string{"evaluate", "import"} {
+	for _, test := range []string{"evaluate", "import"} {
 		g := chain
-		g.prep = chainGaps[col].prep(prices, nil)
-		add("frozen-outcome-"+col, g, cross([]gridEdit{{"no outcome", drop("out/" + col + "/outcome")}}, editsOf(chainF, "F0", "F9")))
+		g.prep = chainGaps[test].prep(prices, nil)
+		add("frozen-outcome-"+test, g, cross([]gridEdit{{"no outcome", drop("out/" + test + "/outcome")}}, editsOf(chainF, "F0", "F9")))
 	}
 	// chain-render: import errs on quoted, and the project's RenderError
 	// panics on its error, so the update writes nothing for import's cell,
@@ -2352,10 +2352,10 @@ func closingGrids() []closingGrid {
 		"import": {"import", "in/export/out/import/fail-on", "3", "in/export/out/import/out/"},
 		"list":   {"list", "in/export/out/import/out/list/fail-on", "3", "in/export/out/import/out/quote/"},
 	}
-	for _, col := range []string{"export", "import", "list"} {
+	for _, test := range []string{"export", "import", "list"} {
 		g := twice
-		g.prep = twiceGaps[col].prep(sheet, nil)
-		add("chain-twice-frozen-"+col, g, cross(editsOf(twiceF, "T0", "T1", "T3", "T7"), editsOf(twiceC, "D0", "D1", "D2", "D5", "D7", "D11")))
+		g.prep = twiceGaps[test].prep(sheet, nil)
+		add("chain-twice-frozen-"+test, g, cross(editsOf(twiceF, "T0", "T1", "T3", "T7"), editsOf(twiceC, "D0", "D1", "D2", "D5", "D7", "D11")))
 	}
 	// chain-twice-shared: ./b owns import and list, and only uses export.
 	shared := twice
@@ -2364,10 +2364,10 @@ func closingGrids() []closingGrid {
 	shared.unowned = map[string]string{"b import": "export", "b list": "export"}
 	sharedC := editsOf(twiceC, "D0", "D1", "D2", "D5", "D7", "D8", "D10", "D11", "D12")
 	add("chain-twice-shared", shared, cross(twiceF, sharedC))
-	for _, col := range []string{"import", "list"} {
+	for _, test := range []string{"import", "list"} {
 		g := shared
-		g.prep = twiceGaps[col].prep(sheet, writeB)
-		add("chain-twice-shared-frozen-"+col, g, cross(sharedC))
+		g.prep = twiceGaps[test].prep(sheet, writeB)
+		add("chain-twice-shared-frozen-"+test, g, cross(sharedC))
 	}
 	// chain-shared: ./b owns evaluate, whose probe runs past import, which
 	// it only uses, and louder, which the root package only uses.

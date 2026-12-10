@@ -128,7 +128,7 @@ func TestFrameworkNamesFail(t *testing.T) {
 // with no golden isn't asked for, and one that differs from its golden
 // says to fix the problems above first, and that an update writes nothing
 // for the cell. An orphan is reported as in any other cell.
-func TestUnwritableCell(t *testing.T) {
+func TestUnwritableCase(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "basic")
 	s.remove("testdata/script/twice.txtar", "leave only the unwritable cells")
@@ -549,7 +549,7 @@ func TestArchiveNameRule(t *testing.T) {
 	s.done()
 }
 
-func TestRunSelectsOneCell(t *testing.T) {
+func TestRunSelectsOneCase(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "panic")
 	r := s.normal("echo", "-test.run=TestCorpus/script/calm/echo")

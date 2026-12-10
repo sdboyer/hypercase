@@ -184,9 +184,9 @@ type claims struct {
 // told once, when a closing first needs it, since telling may run lifts
 // again.
 type staging struct {
-	r   *runner
-	c   *aCase
-	col *column
+	r    *runner
+	c    *anInput
+	test *aTest
 	// this is the cell's fate in this run, and ran says whether this run
 	// ran the cell on a value, so that the update does what this run does
 	// only when it runs the cell on that value too.
@@ -220,20 +220,20 @@ type staging struct {
 // staging makes a cell's staging, untold: this is the cell's fate in this
 // run, ran whether this run ran it on a value, frozen whether a gaps line
 // freezes it, and outcome its outcome in this run, if it has one.
-func (r *runner) staging(c *aCase, col *column, this updateFate, ran, frozen bool, outcome []byte) *staging {
-	return &staging{r: r, c: c, col: col, this: this, ran: ran, frozen: frozen, outcome: outcome}
+func (r *runner) staging(c *anInput, test *aTest, this updateFate, ran, frozen bool, outcome []byte) *staging {
+	return &staging{r: r, c: c, test: test, this: this, ran: ran, frozen: frozen, outcome: outcome}
 }
 
 // variantStaging is the staging of the notes of a perturbation's variant
 // that are about no one cell, which close on their defaults.
-func (r *runner) variantStaging(c *aCase) *staging {
+func (r *runner) variantStaging(c *anInput) *staging {
 	return &staging{r: r, c: c, told: true}
 }
 
 // declinedStaging is the staging of the notes of a perturbation's variant
 // that the perturbation declines: the update stages the variant from the same
 // base, and declines it too.
-func (r *runner) declinedStaging(c *aCase) *staging {
+func (r *runner) declinedStaging(c *anInput) *staging {
 	return &staging{r: r, c: c, told: true, declined: true}
 }
 
@@ -248,7 +248,7 @@ func (st *staging) tell() {
 		return
 	}
 	s := st.c.state
-	last, unowned := s.plan.fileLiftsOnPath(st.col.consumes)
+	last, unowned := s.plan.fileLiftsOnPath(st.test.consumes)
 	st.last = last
 	switch {
 	case last == nil && s.made == nil:
@@ -257,14 +257,14 @@ func (st *staging) tell() {
 		st.unowned = unowned
 		return
 	}
-	st.f = s.updateFate(st.col)
+	st.f = s.updateFate(st.test)
 	// A cell this run ran meets another value in the update when the last
 	// file lift on its path makes another product, or, with none, when
 	// the update stages the variant on what the perturbation makes.
-	if st.f.same(st.this) && !(st.ran && st.this.runs() && s.restages(st.col)) {
+	if st.f.same(st.this) && !(st.ran && st.this.runs() && s.restages(st.test)) {
 		return
 	}
-	st.otherwise, st.reran = true, s.plan.reran(st.col.consumes, st.f)
+	st.otherwise, st.reran = true, s.plan.reran(st.test.consumes, st.f)
 }
 
 // differs reports whether the update does otherwise with the cell than
@@ -384,7 +384,7 @@ func (st *staging) tail(n note) closing {
 // the panic in error.txt; for a panic on any other cell, and for any other
 // fault, nothing.
 func (st *staging) faultWrites() claims {
-	if _, marked := st.c.gap(st.col.name); !st.f.panicked || !marked {
+	if _, marked := st.c.gap(st.test.name); !st.f.panicked || !marked {
 		return claims{Nothing: true}
 	}
 	cl := st.writes(archive.Outcome{State: archive.Panicked})
@@ -424,7 +424,7 @@ func (st *staging) text(n note, c closing) string {
 		if s := staged(cl); s != "" {
 			how = s + ", and " + how
 		}
-		lead = append(lead, fmt.Sprintf("Only the package that owns %s runs it in a normal run, so this one can't tell what %s does with %s: %s.", cl.CantTell, u, st.col.name, how))
+		lead = append(lead, fmt.Sprintf("Only the package that owns %s runs it in a normal run, so this one can't tell what %s does with %s: %s.", cl.CantTell, u, st.test.name, how))
 	case cl.Does != "":
 		lead = append(lead, st.does(cl))
 		if strings.HasPrefix(cl.Does, fateSkipped+" ") {
@@ -433,7 +433,7 @@ func (st *staging) text(n note, c closing) string {
 		}
 	}
 	if cl.PastFresh {
-		lead = append(lead, fmt.Sprintf("The cells past %s fail in normal runs until the frozen cell is resolved: an update writes them from what %s makes now, and leaves the cell's committed outcome and product in place, which a normal run reads.", st.col.name, st.col.name))
+		lead = append(lead, fmt.Sprintf("The cells past %s fail in normal runs until the frozen cell is resolved: an update writes them from what %s makes now, and leaves the cell's committed outcome and product in place, which a normal run reads.", st.test.name, st.test.name))
 		sep = "\n"
 	}
 	staged := cl.Does != "" || cl.CantTell != ""
@@ -461,8 +461,8 @@ func (st *staging) text(n note, c closing) string {
 	if cl.Unwritten != "" && !staged {
 		// Where the closing says what the update does with the cell, its
 		// fate's sentence says it.
-		l, col := cl.Unwritten, st.col.name
-		says = append(says, said{fmt.Sprintf("An update writes nothing for the cell of the lift %s, on %s's path, nor for this cell.", l, col), fmt.Sprintf("an update writes nothing for the cell of the lift %s, on %s's path, nor for this cell.", l, col)})
+		l, test := cl.Unwritten, st.test.name
+		says = append(says, said{fmt.Sprintf("An update writes nothing for the cell of the lift %s, on %s's path, nor for this cell.", l, test), fmt.Sprintf("an update writes nothing for the cell of the lift %s, on %s's path, nor for this cell.", l, test)})
 	}
 	if cl.Nothing {
 		s := said{"An update writes nothing for this cell", "an update writes nothing for this cell"}
@@ -574,18 +574,18 @@ func staged(cl claims) string {
 // its fate there, and how it stages the case otherwise than this normal
 // run. A skip's sentence ends with the probe's reason.
 func (st *staging) does(cl claims) string {
-	u, col, how := st.r.updateCmd(), st.col.name, staged(cl)
+	u, test, how := st.r.updateCmd(), st.test.name, staged(cl)
 	verb, detail, _ := strings.Cut(cl.Does, " ")
 	switch verb {
 	case fateRuns:
 		if cl.Another {
-			return fmt.Sprintf("%s runs %s on another value than this run: %s.", u, col, how)
+			return fmt.Sprintf("%s runs %s on another value than this run: %s.", u, test, how)
 		}
-		return fmt.Sprintf("%s runs %s: %s.", u, col, how)
+		return fmt.Sprintf("%s runs %s: %s.", u, test, how)
 	case fateFault, fatePanicked:
-		return fmt.Sprintf("%s fails %s: %s, and %s.", u, col, how, detail)
+		return fmt.Sprintf("%s fails %s: %s, and %s.", u, test, how, detail)
 	case fateSkipped:
-		return fmt.Sprintf("%s skips %s: %s, and %s's probe says the case isn't for it: %s", u, col, how, col, detail)
+		return fmt.Sprintf("%s skips %s: %s, and %s's probe says the case isn't for it: %s", u, test, how, test, detail)
 	case fateBroken:
 		// The update reruns the lift whose cell it writes nothing for: the
 		// last file lift it runs on the cell's path, as Reruns names it. Its
@@ -595,7 +595,7 @@ func (st *staging) does(cl claims) string {
 		if cl.Reruns != detail || cl.Unwritten != detail {
 			panic(fmt.Sprintf("hypercase: an update that writes nothing for a cell past the lift %s, whose claims say it reruns %q, and writes nothing for the cell of %q", detail, cl.Reruns, cl.Unwritten))
 		}
-		return fmt.Sprintf("%s writes nothing for %s: %s, and it writes nothing for the cell of the lift %s, on %s's path.", u, col, how, detail, col)
+		return fmt.Sprintf("%s writes nothing for %s: %s, and it writes nothing for the cell of the lift %s, on %s's path.", u, test, how, detail, test)
 	case fateStopped:
 		// The update runs every lift on the cell's path, so the lift where
 		// lifting stops there has no product for the case. One before every
@@ -604,9 +604,9 @@ func (st *staging) does(cl claims) string {
 		// and product of the last one, which this run reads from the
 		// archive, as Reads names it.
 		if cl.Reads != "" {
-			return fmt.Sprintf("%s doesn't run %s: lifting stopped at %s, on %s's path, where the lift has no product for the case, before %s, whose outcome and product a normal run reads from the archive.", u, col, detail, col, cl.Reads)
+			return fmt.Sprintf("%s doesn't run %s: lifting stopped at %s, on %s's path, where the lift has no product for the case, before %s, whose outcome and product a normal run reads from the archive.", u, test, detail, test, cl.Reads)
 		}
-		return fmt.Sprintf("%s doesn't run %s: %s, and lifting stopped at %s, on %s's path, where the lift has no product for the case.", u, col, how, detail, col)
+		return fmt.Sprintf("%s doesn't run %s: %s, and lifting stopped at %s, on %s's path, where the lift has no product for the case.", u, test, how, detail, test)
 	}
 	panic(fmt.Sprintf("hypercase: no words for what an update does with a cell, %q", cl.Does))
 }
@@ -668,9 +668,9 @@ func report(t *testing.T, header string, ns notes, st *staging) {
 // function, and check what a normal run says the update does against what
 // the update did.
 var observe struct {
-	cell func(c *aCase, col *column, res *cellResult, failed bool)
+	kase func(c *anInput, test *aTest, res *caseResult, failed bool)
 	note func(st *staging, n note, closing string, cl claims)
-	lift func(s *caseState, l *lift)
+	lift func(s *inputState, l *lift)
 }
 
 // outcomeLine is an outcome as its file holds it, less its newline.

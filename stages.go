@@ -22,7 +22,7 @@ import (
 type plan struct {
 	root     *corpusType
 	producer map[reflect.Type]*lift
-	cols     []*column // the columns over the corpus type, by name
+	tests    []*aTest // the columns over the corpus type, by name
 }
 
 // planPaths finds, from each corpus type, the one path to each type a
@@ -46,7 +46,7 @@ func (r *runner) planPaths(t *testing.T) bool {
 		}
 		consumers[typ] = append(consumers[typ], who)
 	}
-	for _, c := range r.columns {
+	for _, c := range r.tests {
 		if c.corpus == "" {
 			addConsumer(c.consumes, "the "+c.kind()+" "+c.name)
 		}
@@ -90,9 +90,9 @@ func (r *runner) planPaths(t *testing.T) bool {
 				p.producer[l.out] = l
 			}
 		}
-		for _, c := range r.columns {
+		for _, c := range r.tests {
 			if c.corpus == "" && len(paths[c.consumes]) == 1 && cyclic[c.consumes] == "" {
-				p.cols = append(p.cols, c)
+				p.tests = append(p.tests, c)
 			}
 		}
 		for _, l := range lifts {
@@ -101,7 +101,7 @@ func (r *runner) planPaths(t *testing.T) bool {
 				r.paths[l.name] = append(r.paths[l.name], pathFrom(ct.dir, paths[l.in][0]))
 			}
 		}
-		for _, c := range p.cols {
+		for _, c := range p.tests {
 			if c.lift == nil {
 				r.corpora[c.name] = append(r.corpora[c.name], ct.dir)
 				r.paths[c.name] = append(r.paths[c.name], pathFrom(ct.dir, paths[c.consumes][0]))
@@ -133,7 +133,7 @@ func (r *runner) planPaths(t *testing.T) bool {
 // corpus types', in the order of their directories.
 func (r *runner) planRaw() {
 	raw := map[string]*plan{}
-	for _, c := range r.columns {
+	for _, c := range r.tests {
 		if c.corpus == "" {
 			continue
 		}
@@ -146,7 +146,7 @@ func (r *runner) planRaw() {
 			raw[c.corpus] = p
 			r.plans = append(r.plans, p)
 		}
-		p.cols = append(p.cols, c)
+		p.tests = append(p.tests, c)
 		r.corpora[c.name] = []string{c.corpus}
 		r.paths[c.name] = []registry.Path{pathFrom(c.corpus, nil)}
 	}
@@ -236,9 +236,9 @@ func pathString(ct *corpusType, path []*lift) string {
 // normal run reads the product and the outcome that the archive commits
 // for the case, and runs nothing before them; an update reads the product
 // the lift makes.
-type caseState struct {
+type inputState struct {
 	r *runner
-	c *aCase
+	c *anInput
 	// tb is the input's Go test, which the T of each lift's run embeds.
 	tb     testing.TB
 	plan   *plan
@@ -263,8 +263,8 @@ type caseState struct {
 	// in both. A lift past a file lift runs once in each. When the update
 	// stages the case on made, no lift's input need be the same in both,
 	// so it has no normal, and shares no run.
-	asUpdate *caseState
-	normal   *caseState
+	asUpdate *inputState
+	normal   *inputState
 }
 
 // A liftRun is what one call of a lift's function left. A file lift's
@@ -320,7 +320,7 @@ type stoppage struct {
 // it comes from, with where the archive commits its files: the case's, or,
 // past a file lift, the last one's product. It returns where lifting
 // stops before the type instead, when it does.
-func (s *caseState) stage(typ reflect.Type) (any, *origin, *stoppage) {
+func (s *inputState) stage(typ reflect.Type) (any, *origin, *stoppage) {
 	if typ == s.plan.root.goType {
 		return s.root, s.origin, nil
 	}
@@ -360,7 +360,7 @@ func (s *caseState) stage(typ reflect.Type) (any, *origin, *stoppage) {
 // hold, when it registers
 // the owner's declaration of l. The root-package check fails on two
 // declarations whose registry entries differ.
-func (s *caseState) heldBack(l *lift, lr *liftRun, in any, from *origin) bool {
+func (s *inputState) heldBack(l *lift, lr *liftRun, in any, from *origin) bool {
 	if l.owned {
 		return !s.liftVerdict(l, lr, in, from).writable
 	}
@@ -407,8 +407,8 @@ func (f updateFate) same(g updateFate) bool {
 }
 
 // probePanics is the fault of col's probe that panics with v.
-func probePanics(col *column, v any) string {
-	return fmt.Sprintf("%s's probe panics: %v", col.name, v)
+func probePanics(test *aTest, v any) string {
+	return fmt.Sprintf("%s's probe panics: %v", test.name, v)
 }
 
 // updateFate tells, in a normal run, what the package's update does with
@@ -420,9 +420,9 @@ func probePanics(col *column, v any) string {
 // reads what the archive commits for it. A normal run runs only the bytes
 // lifts the package owns, so only a package that owns every file lift on
 // the way asks.
-func (s *caseState) updateFate(col *column) updateFate {
+func (s *inputState) updateFate(test *aTest) updateFate {
 	if s.asUpdate == nil {
-		s.asUpdate = &caseState{
+		s.asUpdate = &inputState{
 			r:      s.r,
 			c:      s.c,
 			plan:   s.plan,
@@ -438,23 +438,23 @@ func (s *caseState) updateFate(col *column) updateFate {
 			s.asUpdate.root, s.asUpdate.origin, s.asUpdate.normal = s.plan.root.new(s.made.view), s.made, nil
 		}
 	}
-	in, _, b := s.asUpdate.stage(col.consumes)
+	in, _, b := s.asUpdate.stage(test.consumes)
 	if b != nil {
 		return updateFate{stop: b}
 	}
-	if col.probe == nil {
+	if test.probe == nil {
 		return updateFate{}
 	}
 	var why string
 	var ok bool
-	p := call(func(*called) { why, ok = col.probe(in) })
+	p := call(func(*called) { why, ok = test.probe(in) })
 	switch {
 	case p.panicked:
-		return updateFate{fault: probePanics(col, p.panicValue), panicked: true}
+		return updateFate{fault: probePanics(test, p.panicValue), panicked: true}
 	case ok:
 		return updateFate{}
 	}
-	if fault := probeFault(col, why); fault != "" {
+	if fault := probeFault(test, why); fault != "" {
 		return updateFate{fault: fault}
 	}
 	return updateFate{skip: why}
@@ -463,12 +463,12 @@ func (s *caseState) updateFate(col *column) updateFate {
 // probeFault says how col's probe, which said the case isn't for it, with
 // the reason why, fails the cell: with no reason, or with one an outcome
 // can't hold. It returns "" for a reason an outcome holds.
-func probeFault(col *column, why string) string {
+func probeFault(test *aTest, why string) string {
 	if strings.TrimSpace(why) == "" {
-		return fmt.Sprintf("%s's probe says the case isn't for it, and gives no reason", col.name)
+		return fmt.Sprintf("%s's probe says the case isn't for it, and gives no reason", test.name)
 	}
 	if err := archive.CheckDetail(why); err != nil {
-		return fmt.Sprintf("%s's probe says the case isn't for it, with a reason an outcome can't hold: %v", col.name, err)
+		return fmt.Sprintf("%s's probe says the case isn't for it, with a reason an outcome can't hold: %v", test.name, err)
 	}
 	return ""
 }
@@ -481,8 +481,8 @@ func probeFault(col *column, why string) string {
 // path, it differs when the update stages a perturbation's variant on what
 // the perturbation makes, whose input view differs from the committed
 // inputs'.
-func (s *caseState) restages(col *column) bool {
-	last, _ := s.plan.fileLiftsOnPath(col.consumes)
+func (s *inputState) restages(test *aTest) bool {
+	last, _ := s.plan.fileLiftsOnPath(test.consumes)
 	if last == nil {
 		return s.made != nil
 	}
@@ -533,7 +533,7 @@ func (p *plan) reran(typ reflect.Type, f updateFate) *lift {
 // another lift stops lifting before the cells past it at that lift;
 // anything else, a committed error.txt, and no outcome, stops it at the
 // lift itself.
-func (s *caseState) read(l *lift) *liftRead {
+func (s *inputState) read(l *lift) *liftRead {
 	if rd, ok := s.reads[l]; ok {
 		return rd
 	}
@@ -572,7 +572,7 @@ func (s *caseState) read(l *lift) *liftRead {
 // jenny pipeline it calls with t.Calls, which records each call: one that
 // returns files with no call recorded fails the case, and so do files jenny
 // refuses, and a product an archive can't hold.
-func (s *caseState) runLift(l *lift, in any) *liftRun {
+func (s *inputState) runLift(l *lift, in any) *liftRun {
 	if s.normal != nil {
 		if last, _ := s.plan.fileLiftsOnPath(l.in); last == nil {
 			return s.normal.runLift(l, in)
@@ -625,7 +625,7 @@ func (s *caseState) runLift(l *lift, in any) *liftRun {
 
 // newT is the T of a test's run on the case: tb is the Go test it embeds,
 // the case's cell's for a suite, the input's for a lift.
-func (s *caseState) newT(tb testing.TB, test string, isLift bool) *T {
+func (s *inputState) newT(tb testing.TB, test string, isLift bool) *T {
 	return newT(tb, s.c.archive, test, isLift, s.c.properties, s.r.property)
 }
 

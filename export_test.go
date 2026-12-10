@@ -21,7 +21,7 @@ const reverseEnv = "HYPERCASE_SELFTEST_REVERSE"
 const observeEnv = "HYPERCASE_SELFTEST_OBSERVE"
 
 func init() {
-	reverseCells = os.Getenv(reverseEnv) == "1"
+	reverseCases = os.Getenv(reverseEnv) == "1"
 	if p := os.Getenv(observeEnv); p != "" {
 		observeTo(p)
 	}
@@ -34,12 +34,12 @@ type Claims = claims
 // An Observed is one record of a child's run: a cell's result and fate,
 // a note's closing, or a run of a lift's function.
 type Observed struct {
-	Record string `json:"record"` // "cell", "note" or "lift"
+	Record string `json:"record"` // "case", "note" or "lift"
 	Update bool   `json:"update"`
 	Pkg    string `json:"pkg"` // the package's directory, from the module root
-	Case   string `json:"case"`
+	Input  string `json:"input"`
 	Prefix string `json:"prefix"` // what the case's sections' names start with
-	Column string `json:"column"` // "" for a note of a variant about no one cell
+	Test   string `json:"test"`   // "" for a note of a variant about no one cell
 
 	// A cell's.
 	Fate     string            `json:"fate,omitempty"` // as FateString words it
@@ -157,11 +157,11 @@ func observeTo(path string) {
 		}
 		return out
 	}
-	observe.cell = func(c *aCase, col *column, res *cellResult, failed bool) {
+	observe.kase = func(c *anInput, test *aTest, res *caseResult, failed bool) {
 		r := c.state.r
-		_, marked := c.gap(col.name)
+		_, marked := c.gap(test.name)
 		var path []string
-		for typ := col.consumes; typ != c.state.plan.root.goType; {
+		for typ := test.consumes; typ != c.state.plan.root.goType; {
 			l := c.state.plan.producer[typ]
 			if l.file {
 				path = append(path, l.name)
@@ -173,20 +173,20 @@ func observeTo(path string) {
 			view = res.origin.view
 		}
 		write(Observed{
-			Record: "cell", Update: r.update, Pkg: r.rel(r.pkgDir), Case: c.name, Prefix: c.prefix, Column: col.name,
+			Record: "case", Update: r.update, Pkg: r.rel(r.pkgDir), Input: c.name, Prefix: c.prefix, Test: test.name,
 			Fate: FateString(res.fate), Ran: res.ran, Writable: res.writable, Files: strs(res.files),
-			Via: res.via, Product: strs(res.product), Frozen: c.committed(col).frozen(marked),
+			Via: res.via, Product: strs(res.product), Frozen: c.committed(test).frozen(marked),
 			OnValue: res.onValue, View: files(view), Root: files(c.state.origin.view), Path: path, Failed: failed,
 		})
 	}
 	observe.note = func(st *staging, n note, closing string, cl claims) {
 		o := Observed{
-			Record: "note", Update: st.r.update, Pkg: st.r.rel(st.r.pkgDir), Case: st.c.name, Prefix: st.c.prefix,
+			Record: "note", Update: st.r.update, Pkg: st.r.rel(st.r.pkgDir), Input: st.c.name, Prefix: st.c.prefix,
 			Kind: int(n.kind), File: n.file, Body: n.body, Closing: closing, Default: st.text(n, n.def), Frozen: st.frozen,
 			Claims: &cl, Declined: st.declined,
 		}
-		if st.col != nil {
-			o.Column, o.This, o.Ran = st.col.name, FateString(st.this), st.ran
+		if st.test != nil {
+			o.Test, o.This, o.Ran = st.test.name, FateString(st.this), st.ran
 		}
 		switch {
 		case cl.CantTell != "":
@@ -198,10 +198,10 @@ func observeTo(path string) {
 		}
 		write(o)
 	}
-	observe.lift = func(s *caseState, l *lift) {
+	observe.lift = func(s *inputState, l *lift) {
 		r := s.r
 		write(Observed{
-			Record: "lift", Update: r.update, Pkg: r.rel(r.pkgDir), Case: s.c.name, Prefix: s.c.prefix,
+			Record: "lift", Update: r.update, Pkg: r.rel(r.pkgDir), Input: s.c.name, Prefix: s.c.prefix,
 			Lift: l.name, AsUpdate: s.update && !r.update,
 		})
 	}
