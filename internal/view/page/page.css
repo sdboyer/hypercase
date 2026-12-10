@@ -124,7 +124,7 @@ main > section { padding: 10px 16px; min-width: 0; }
 @media (max-width: 900px) {
   body { display: block; height: auto; }
   main { display: block; }
-  /* The pane scrolls on both axes, so the column headers stick. */
+  /* The pane scrolls on both axes, so the test headers stick. */
   #matrix-pane { max-height: 75vh; }
 }
 
@@ -139,7 +139,7 @@ table.hx th.tv { font-weight: normal; }
 table.hx th.tv.total { font-style: italic; }
 table.hx th.test button.ax { margin-top: 3px; }
 
-/* Row headers, in one column, indented by level */
+/* Row headers, at the left, indented by level */
 table.hx th.rh { position: sticky; left: 0; z-index: 1; background: var(--bg); font-weight: normal; border-left: 1px solid var(--line); }
 table.hx th.rh > button.name { display: inline-block; max-width: 260px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 table.hx th.rh .axes { margin-left: 8px; }
@@ -158,7 +158,7 @@ table.hx tr.total > th.rh, table.hx td.c.sub, #legend .sub-key { font-style: ita
 
 /* Cells */
 table.hx td.c { min-width: 76px; font-variant-numeric: tabular-nums; vertical-align: middle; }
-/* A cell a click acts on carries the act color in its corner, and outlines in it under the pointer. */
+/* An entry a click acts on carries the act color in its corner, and outlines in it under the pointer. */
 table.hx td.act { cursor: pointer; position: relative; }
 table.hx td.act::after { content: ""; position: absolute; top: 0; right: 0; border-style: solid; border-width: 0 6px 6px 0; border-color: transparent var(--act) transparent transparent; }
 table.hx td.act:hover { box-shadow: inset 0 0 0 1px var(--act); }
@@ -181,9 +181,9 @@ table.hx td.u .whytext { display: inline-block; max-width: 240px; }
 table.hx td.abs { color: var(--muted); white-space: normal; }
 table.hx td.st-declined { font-style: italic; }
 table.hx td.gone { color: var(--muted); }
-/* A dimmed cell fades its body alone, so its outline, as a flash, a selection or the keyboard's focus draws it, keeps its contrast. */
+/* A dimmed entry fades its body alone, so its outline, as a flash, a selection or the keyboard's focus draws it, keeps its contrast. */
 table.hx td.dim > .cb { opacity: .4; }
-/* The selected cell, and the keyboard's focus, are outlined in a hue of their own, apart from the act color. */
+/* The selected entry, and the keyboard's focus, are outlined in a hue of their own, apart from the act color. */
 table.hx td.sel, table.hx td[tabindex]:focus-visible { outline: 2px solid var(--hl); outline-offset: -2px; }
 table.hx td.flash { outline: 3px solid var(--flash); outline-offset: -3px; }
 table.hx th.gone { color: var(--muted); }

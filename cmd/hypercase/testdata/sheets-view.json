@@ -181,7 +181,7 @@
       "packages": []
     }
   ],
-  "columns": [
+  "tests": [
     {
       "name": "calc",
       "kind": "suite",
@@ -251,7 +251,7 @@
         {
           "state": "passed",
           "basis": "possible",
-          "cells": 7
+          "cases": 7
         },
         {
           "state": "passed",
@@ -259,7 +259,7 @@
             "S101"
           ],
           "basis": "reached",
-          "cells": 6
+          "cases": 6
         },
         {
           "state": "passed",
@@ -267,7 +267,7 @@
             "S201"
           ],
           "basis": "reached",
-          "cells": 10
+          "cases": 10
         },
         {
           "state": "passed",
@@ -275,12 +275,12 @@
             "S202"
           ],
           "basis": "reached",
-          "cells": 4
+          "cases": 4
         },
         {
           "state": "failed",
           "basis": "possible",
-          "cells": 0
+          "cases": 0
         },
         {
           "state": "failed",
@@ -288,18 +288,18 @@
             "S101"
           ],
           "basis": "reached",
-          "cells": 2
+          "cases": 2
         },
         {
           "state": "panicked",
           "basis": "possible",
-          "cells": 0
+          "cases": 0
         },
         {
           "state": "stopped",
           "lift": "import",
           "basis": "possible",
-          "cells": 3
+          "cases": 3
         }
       ]
     },
@@ -366,35 +366,35 @@
         {
           "state": "passed",
           "basis": "possible",
-          "cells": 7
+          "cases": 7
         },
         {
           "state": "failed",
           "basis": "possible",
-          "cells": 0
+          "cases": 0
         },
         {
           "state": "panicked",
           "basis": "possible",
-          "cells": 0
+          "cases": 0
         },
         {
           "state": "stopped",
           "lift": "import",
           "basis": "possible",
-          "cells": 3
+          "cases": 3
         },
         {
           "state": "stopped",
           "lift": "parse",
           "basis": "possible",
-          "cells": 8
+          "cases": 8
         },
         {
           "state": "stopped",
           "lift": "resolve",
           "basis": "possible",
-          "cells": 14
+          "cases": 14
         }
       ]
     },
@@ -452,34 +452,34 @@
         {
           "state": "passed",
           "basis": "possible",
-          "cells": 21
+          "cases": 21
         },
         {
           "state": "failed",
           "basis": "possible",
-          "cells": 0
+          "cases": 0
         },
         {
           "state": "panicked",
           "basis": "possible",
-          "cells": 0
+          "cases": 0
         },
         {
           "state": "stopped",
           "lift": "import",
           "basis": "possible",
-          "cells": 3
+          "cases": 3
         },
         {
           "state": "stopped",
           "lift": "parse",
           "basis": "possible",
-          "cells": 8
+          "cases": 8
         },
         {
           "state": "skipped",
           "basis": "possible",
-          "cells": 0
+          "cases": 0
         }
       ]
     },
@@ -541,7 +541,7 @@
         {
           "state": "passed",
           "basis": "possible",
-          "cells": 3
+          "cases": 3
         },
         {
           "state": "passed",
@@ -549,7 +549,7 @@
             "C101"
           ],
           "basis": "reached",
-          "cells": 1
+          "cases": 1
         },
         {
           "state": "passed",
@@ -557,7 +557,7 @@
             "C102"
           ],
           "basis": "reached",
-          "cells": 1
+          "cases": 1
         },
         {
           "state": "passed",
@@ -565,17 +565,17 @@
             "C103"
           ],
           "basis": "reached",
-          "cells": 1
+          "cases": 1
         },
         {
           "state": "failed",
           "basis": "possible",
-          "cells": 0
+          "cases": 0
         },
         {
           "state": "panicked",
           "basis": "possible",
-          "cells": 0
+          "cases": 0
         }
       ]
     },
@@ -642,7 +642,7 @@
         {
           "state": "passed",
           "basis": "possible",
-          "cells": 21
+          "cases": 21
         },
         {
           "state": "passed",
@@ -650,12 +650,12 @@
             "S101"
           ],
           "basis": "reached",
-          "cells": 6
+          "cases": 6
         },
         {
           "state": "failed",
           "basis": "possible",
-          "cells": 0
+          "cases": 0
         },
         {
           "state": "failed",
@@ -663,18 +663,18 @@
             "S101"
           ],
           "basis": "reached",
-          "cells": 2
+          "cases": 2
         },
         {
           "state": "panicked",
           "basis": "possible",
-          "cells": 0
+          "cases": 0
         },
         {
           "state": "stopped",
           "lift": "import",
           "basis": "possible",
-          "cells": 3
+          "cases": 3
         }
       ]
     },
@@ -742,7 +742,7 @@
         {
           "state": "passed",
           "basis": "possible",
-          "cells": 7
+          "cases": 7
         },
         {
           "state": "passed",
@@ -750,7 +750,7 @@
             "S201"
           ],
           "basis": "reached",
-          "cells": 10
+          "cases": 10
         },
         {
           "state": "passed",
@@ -758,29 +758,29 @@
             "S202"
           ],
           "basis": "reached",
-          "cells": 4
+          "cases": 4
         },
         {
           "state": "failed",
           "basis": "possible",
-          "cells": 0
+          "cases": 0
         },
         {
           "state": "panicked",
           "basis": "possible",
-          "cells": 0
+          "cases": 0
         },
         {
           "state": "stopped",
           "lift": "import",
           "basis": "possible",
-          "cells": 3
+          "cases": 3
         },
         {
           "state": "stopped",
           "lift": "parse",
           "basis": "possible",
-          "cells": 8
+          "cases": 8
         }
       ]
     }
@@ -795,7 +795,7 @@
         }
       ],
       "perturbations": [],
-      "columns": [
+      "tests": [
         "import",
         "parse",
         "resolve",
@@ -805,7 +805,7 @@
       ],
       "rows": [
         {
-          "case": "csv/loop",
+          "input": "csv/loop",
           "archive": "step11/testdata/csv/loop.txtar",
           "prefix": "",
           "kind": "base",
@@ -819,9 +819,9 @@
               "name": "circular"
             }
           ],
-          "cells": [
+          "cases": [
             {
-              "column": "import",
+              "test": "import",
               "present": true,
               "outcome": "passed; reads out-of-range stray-quote unterminated",
               "state": "passed",
@@ -880,7 +880,7 @@
               ]
             },
             {
-              "column": "parse",
+              "test": "parse",
               "present": true,
               "outcome": "passed; reads malformed",
               "state": "passed",
@@ -930,7 +930,7 @@
               ]
             },
             {
-              "column": "resolve",
+              "test": "resolve",
               "present": true,
               "outcome": "passed; codes S201; reads circular dangling",
               "state": "passed",
@@ -984,7 +984,7 @@
               ]
             },
             {
-              "column": "calc",
+              "test": "calc",
               "present": true,
               "outcome": "passed; codes S201; reads circular dangling malformed",
               "state": "passed",
@@ -1038,7 +1038,7 @@
               ]
             },
             {
-              "column": "format",
+              "test": "format",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -1087,7 +1087,7 @@
               ]
             },
             {
-              "column": "evaluate",
+              "test": "evaluate",
               "present": true,
               "outcome": "stopped resolve",
               "state": "stopped",
@@ -1131,7 +1131,7 @@
               "id": "via/import",
               "kind": "product",
               "name": "import",
-              "column": "import",
+              "test": "import",
               "files": [
                 {
                   "path": "sheet/A1",
@@ -1175,7 +1175,7 @@
               "id": "out/import",
               "kind": "lift",
               "name": "import",
-              "column": "import",
+              "test": "import",
               "files": [],
               "layout": "",
               "same": []
@@ -1184,7 +1184,7 @@
               "id": "out/parse",
               "kind": "lift",
               "name": "parse",
-              "column": "parse",
+              "test": "parse",
               "files": [
                 {
                   "path": "parsed.txt",
@@ -1219,7 +1219,7 @@
               "id": "out/resolve",
               "kind": "lift",
               "name": "resolve",
-              "column": "resolve",
+              "test": "resolve",
               "files": [
                 {
                   "path": "error.txt",
@@ -1274,7 +1274,7 @@
               "id": "out/calc",
               "kind": "test",
               "name": "calc",
-              "column": "calc",
+              "test": "calc",
               "files": [
                 {
                   "path": "error.txt",
@@ -1322,7 +1322,7 @@
               "id": "out/format",
               "kind": "test",
               "name": "format",
-              "column": "format",
+              "test": "format",
               "files": [
                 {
                   "path": "formulas.txt",
@@ -1363,7 +1363,7 @@
               "id": "out/evaluate",
               "kind": "test",
               "name": "evaluate",
-              "column": "evaluate",
+              "test": "evaluate",
               "files": [],
               "layout": "",
               "same": []
@@ -1371,7 +1371,7 @@
           ]
         },
         {
-          "case": "csv/open-quote",
+          "input": "csv/open-quote",
           "archive": "step11/testdata/csv/open-quote.txtar",
           "prefix": "",
           "kind": "base",
@@ -1385,9 +1385,9 @@
               "name": "unterminated"
             }
           ],
-          "cells": [
+          "cases": [
             {
-              "column": "import",
+              "test": "import",
               "present": true,
               "outcome": "passed; codes C101; reads out-of-range stray-quote unterminated",
               "state": "passed",
@@ -1436,7 +1436,7 @@
               ]
             },
             {
-              "column": "parse",
+              "test": "parse",
               "present": true,
               "outcome": "stopped import",
               "state": "stopped",
@@ -1460,7 +1460,7 @@
               "neighbours": null
             },
             {
-              "column": "resolve",
+              "test": "resolve",
               "present": true,
               "outcome": "stopped import",
               "state": "stopped",
@@ -1485,7 +1485,7 @@
               "neighbours": null
             },
             {
-              "column": "calc",
+              "test": "calc",
               "present": true,
               "outcome": "stopped import",
               "state": "stopped",
@@ -1509,7 +1509,7 @@
               "neighbours": null
             },
             {
-              "column": "format",
+              "test": "format",
               "present": true,
               "outcome": "stopped import",
               "state": "stopped",
@@ -1534,7 +1534,7 @@
               "neighbours": null
             },
             {
-              "column": "evaluate",
+              "test": "evaluate",
               "present": true,
               "outcome": "stopped import",
               "state": "stopped",
@@ -1578,7 +1578,7 @@
               "id": "via/import",
               "kind": "product",
               "name": "import",
-              "column": "import",
+              "test": "import",
               "files": [],
               "error": "out/import/error.txt",
               "layout": "",
@@ -1588,7 +1588,7 @@
               "id": "out/import",
               "kind": "lift",
               "name": "import",
-              "column": "import",
+              "test": "import",
               "files": [
                 {
                   "path": "error.txt",
@@ -1616,7 +1616,7 @@
               "id": "out/parse",
               "kind": "lift",
               "name": "parse",
-              "column": "parse",
+              "test": "parse",
               "files": [],
               "opaque": true,
               "layout": "",
@@ -1631,7 +1631,7 @@
               "id": "out/resolve",
               "kind": "lift",
               "name": "resolve",
-              "column": "resolve",
+              "test": "resolve",
               "files": [],
               "opaque": true,
               "layout": "",
@@ -1650,7 +1650,7 @@
               "id": "out/calc",
               "kind": "test",
               "name": "calc",
-              "column": "calc",
+              "test": "calc",
               "files": [],
               "layout": "",
               "same": [
@@ -1664,7 +1664,7 @@
               "id": "out/format",
               "kind": "test",
               "name": "format",
-              "column": "format",
+              "test": "format",
               "files": [],
               "layout": "",
               "same": [
@@ -1682,7 +1682,7 @@
               "id": "out/evaluate",
               "kind": "test",
               "name": "evaluate",
-              "column": "evaluate",
+              "test": "evaluate",
               "files": [],
               "layout": "",
               "same": [
@@ -1703,7 +1703,7 @@
           ]
         },
         {
-          "case": "csv/past-xfd",
+          "input": "csv/past-xfd",
           "archive": "step11/testdata/csv/past-xfd.txtar",
           "prefix": "",
           "kind": "base",
@@ -1717,9 +1717,9 @@
               "name": "out-of-range"
             }
           ],
-          "cells": [
+          "cases": [
             {
-              "column": "import",
+              "test": "import",
               "present": true,
               "outcome": "passed; codes C103; reads out-of-range stray-quote unterminated",
               "state": "passed",
@@ -1768,7 +1768,7 @@
               ]
             },
             {
-              "column": "parse",
+              "test": "parse",
               "present": true,
               "outcome": "stopped import",
               "state": "stopped",
@@ -1792,7 +1792,7 @@
               "neighbours": null
             },
             {
-              "column": "resolve",
+              "test": "resolve",
               "present": true,
               "outcome": "stopped import",
               "state": "stopped",
@@ -1817,7 +1817,7 @@
               "neighbours": null
             },
             {
-              "column": "calc",
+              "test": "calc",
               "present": true,
               "outcome": "stopped import",
               "state": "stopped",
@@ -1841,7 +1841,7 @@
               "neighbours": null
             },
             {
-              "column": "format",
+              "test": "format",
               "present": true,
               "outcome": "stopped import",
               "state": "stopped",
@@ -1866,7 +1866,7 @@
               "neighbours": null
             },
             {
-              "column": "evaluate",
+              "test": "evaluate",
               "present": true,
               "outcome": "stopped import",
               "state": "stopped",
@@ -1910,7 +1910,7 @@
               "id": "via/import",
               "kind": "product",
               "name": "import",
-              "column": "import",
+              "test": "import",
               "files": [],
               "error": "out/import/error.txt",
               "layout": "",
@@ -1920,7 +1920,7 @@
               "id": "out/import",
               "kind": "lift",
               "name": "import",
-              "column": "import",
+              "test": "import",
               "files": [
                 {
                   "path": "error.txt",
@@ -1948,7 +1948,7 @@
               "id": "out/parse",
               "kind": "lift",
               "name": "parse",
-              "column": "parse",
+              "test": "parse",
               "files": [],
               "opaque": true,
               "layout": "",
@@ -1963,7 +1963,7 @@
               "id": "out/resolve",
               "kind": "lift",
               "name": "resolve",
-              "column": "resolve",
+              "test": "resolve",
               "files": [],
               "opaque": true,
               "layout": "",
@@ -1982,7 +1982,7 @@
               "id": "out/calc",
               "kind": "test",
               "name": "calc",
-              "column": "calc",
+              "test": "calc",
               "files": [],
               "layout": "",
               "same": [
@@ -1996,7 +1996,7 @@
               "id": "out/format",
               "kind": "test",
               "name": "format",
-              "column": "format",
+              "test": "format",
               "files": [],
               "layout": "",
               "same": [
@@ -2014,7 +2014,7 @@
               "id": "out/evaluate",
               "kind": "test",
               "name": "evaluate",
-              "column": "evaluate",
+              "test": "evaluate",
               "files": [],
               "layout": "",
               "same": [
@@ -2035,7 +2035,7 @@
           ]
         },
         {
-          "case": "csv/prices",
+          "input": "csv/prices",
           "archive": "step11/testdata/csv/prices.txtar",
           "prefix": "",
           "kind": "base",
@@ -2045,9 +2045,9 @@
             }
           ],
           "properties": [],
-          "cells": [
+          "cases": [
             {
-              "column": "import",
+              "test": "import",
               "present": true,
               "outcome": "passed; reads out-of-range stray-quote unterminated",
               "state": "passed",
@@ -2118,7 +2118,7 @@
               ]
             },
             {
-              "column": "parse",
+              "test": "parse",
               "present": true,
               "outcome": "passed; reads malformed",
               "state": "passed",
@@ -2173,7 +2173,7 @@
               ]
             },
             {
-              "column": "resolve",
+              "test": "resolve",
               "present": true,
               "outcome": "passed; reads circular dangling",
               "state": "passed",
@@ -2230,7 +2230,7 @@
               ]
             },
             {
-              "column": "calc",
+              "test": "calc",
               "present": true,
               "outcome": "passed; reads circular dangling malformed",
               "state": "passed",
@@ -2271,7 +2271,7 @@
               ]
             },
             {
-              "column": "format",
+              "test": "format",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -2315,7 +2315,7 @@
               ]
             },
             {
-              "column": "evaluate",
+              "test": "evaluate",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -2388,7 +2388,7 @@
               "id": "via/import",
               "kind": "product",
               "name": "import",
-              "column": "import",
+              "test": "import",
               "files": [
                 {
                   "path": "sheet/A1",
@@ -2449,7 +2449,7 @@
               "id": "out/import",
               "kind": "lift",
               "name": "import",
-              "column": "import",
+              "test": "import",
               "files": [],
               "layout": "",
               "same": []
@@ -2458,7 +2458,7 @@
               "id": "out/parse",
               "kind": "lift",
               "name": "parse",
-              "column": "parse",
+              "test": "parse",
               "files": [
                 {
                   "path": "parsed.txt",
@@ -2496,7 +2496,7 @@
               "id": "out/resolve",
               "kind": "lift",
               "name": "resolve",
-              "column": "resolve",
+              "test": "resolve",
               "files": [
                 {
                   "path": "order.txt",
@@ -2540,7 +2540,7 @@
               "id": "out/calc",
               "kind": "test",
               "name": "calc",
-              "column": "calc",
+              "test": "calc",
               "files": [
                 {
                   "path": "stdout.txt",
@@ -2578,7 +2578,7 @@
               "id": "out/format",
               "kind": "test",
               "name": "format",
-              "column": "format",
+              "test": "format",
               "files": [
                 {
                   "path": "formulas.txt",
@@ -2616,7 +2616,7 @@
               "id": "out/evaluate",
               "kind": "test",
               "name": "evaluate",
-              "column": "evaluate",
+              "test": "evaluate",
               "files": [
                 {
                   "path": "values.txt",
@@ -2665,7 +2665,7 @@
           ]
         },
         {
-          "case": "csv/stray-quote",
+          "input": "csv/stray-quote",
           "archive": "step11/testdata/csv/stray-quote.txtar",
           "prefix": "",
           "kind": "base",
@@ -2679,9 +2679,9 @@
               "name": "stray-quote"
             }
           ],
-          "cells": [
+          "cases": [
             {
-              "column": "import",
+              "test": "import",
               "present": true,
               "outcome": "passed; codes C102; reads out-of-range stray-quote unterminated",
               "state": "passed",
@@ -2730,7 +2730,7 @@
               ]
             },
             {
-              "column": "parse",
+              "test": "parse",
               "present": true,
               "outcome": "stopped import",
               "state": "stopped",
@@ -2754,7 +2754,7 @@
               "neighbours": null
             },
             {
-              "column": "resolve",
+              "test": "resolve",
               "present": true,
               "outcome": "stopped import",
               "state": "stopped",
@@ -2779,7 +2779,7 @@
               "neighbours": null
             },
             {
-              "column": "calc",
+              "test": "calc",
               "present": true,
               "outcome": "stopped import",
               "state": "stopped",
@@ -2803,7 +2803,7 @@
               "neighbours": null
             },
             {
-              "column": "format",
+              "test": "format",
               "present": true,
               "outcome": "stopped import",
               "state": "stopped",
@@ -2828,7 +2828,7 @@
               "neighbours": null
             },
             {
-              "column": "evaluate",
+              "test": "evaluate",
               "present": true,
               "outcome": "stopped import",
               "state": "stopped",
@@ -2872,7 +2872,7 @@
               "id": "via/import",
               "kind": "product",
               "name": "import",
-              "column": "import",
+              "test": "import",
               "files": [],
               "error": "out/import/error.txt",
               "layout": "",
@@ -2882,7 +2882,7 @@
               "id": "out/import",
               "kind": "lift",
               "name": "import",
-              "column": "import",
+              "test": "import",
               "files": [
                 {
                   "path": "error.txt",
@@ -2910,7 +2910,7 @@
               "id": "out/parse",
               "kind": "lift",
               "name": "parse",
-              "column": "parse",
+              "test": "parse",
               "files": [],
               "opaque": true,
               "layout": "",
@@ -2925,7 +2925,7 @@
               "id": "out/resolve",
               "kind": "lift",
               "name": "resolve",
-              "column": "resolve",
+              "test": "resolve",
               "files": [],
               "opaque": true,
               "layout": "",
@@ -2944,7 +2944,7 @@
               "id": "out/calc",
               "kind": "test",
               "name": "calc",
-              "column": "calc",
+              "test": "calc",
               "files": [],
               "layout": "",
               "same": [
@@ -2958,7 +2958,7 @@
               "id": "out/format",
               "kind": "test",
               "name": "format",
-              "column": "format",
+              "test": "format",
               "files": [],
               "layout": "",
               "same": [
@@ -2976,7 +2976,7 @@
               "id": "out/evaluate",
               "kind": "test",
               "name": "evaluate",
-              "column": "evaluate",
+              "test": "evaluate",
               "files": [],
               "layout": "",
               "same": [
@@ -2997,7 +2997,7 @@
           ]
         },
         {
-          "case": "csv/wrapped",
+          "input": "csv/wrapped",
           "archive": "step11/testdata/csv/wrapped.txtar",
           "prefix": "",
           "kind": "base",
@@ -3011,9 +3011,9 @@
               "name": "malformed"
             }
           ],
-          "cells": [
+          "cases": [
             {
-              "column": "import",
+              "test": "import",
               "present": true,
               "outcome": "passed; reads out-of-range stray-quote unterminated",
               "state": "passed",
@@ -3072,7 +3072,7 @@
               ]
             },
             {
-              "column": "parse",
+              "test": "parse",
               "present": true,
               "outcome": "passed; codes S101; reads malformed",
               "state": "passed",
@@ -3119,7 +3119,7 @@
               ]
             },
             {
-              "column": "resolve",
+              "test": "resolve",
               "present": true,
               "outcome": "stopped parse",
               "state": "stopped",
@@ -3144,7 +3144,7 @@
               "neighbours": null
             },
             {
-              "column": "calc",
+              "test": "calc",
               "present": true,
               "outcome": "passed; codes S101; reads circular dangling malformed",
               "state": "passed",
@@ -3193,7 +3193,7 @@
               ]
             },
             {
-              "column": "format",
+              "test": "format",
               "present": true,
               "outcome": "stopped parse",
               "state": "stopped",
@@ -3218,7 +3218,7 @@
               "neighbours": null
             },
             {
-              "column": "evaluate",
+              "test": "evaluate",
               "present": true,
               "outcome": "stopped parse",
               "state": "stopped",
@@ -3262,7 +3262,7 @@
               "id": "via/import",
               "kind": "product",
               "name": "import",
-              "column": "import",
+              "test": "import",
               "files": [
                 {
                   "path": "sheet/A1",
@@ -3306,7 +3306,7 @@
               "id": "out/import",
               "kind": "lift",
               "name": "import",
-              "column": "import",
+              "test": "import",
               "files": [],
               "layout": "",
               "same": []
@@ -3315,7 +3315,7 @@
               "id": "out/parse",
               "kind": "lift",
               "name": "parse",
-              "column": "parse",
+              "test": "parse",
               "files": [
                 {
                   "path": "error.txt",
@@ -3355,7 +3355,7 @@
               "id": "out/resolve",
               "kind": "lift",
               "name": "resolve",
-              "column": "resolve",
+              "test": "resolve",
               "files": [],
               "opaque": true,
               "layout": "",
@@ -3365,7 +3365,7 @@
               "id": "out/calc",
               "kind": "test",
               "name": "calc",
-              "column": "calc",
+              "test": "calc",
               "files": [
                 {
                   "path": "error.txt",
@@ -3404,7 +3404,7 @@
               "id": "out/format",
               "kind": "test",
               "name": "format",
-              "column": "format",
+              "test": "format",
               "files": [],
               "layout": "",
               "same": []
@@ -3413,7 +3413,7 @@
               "id": "out/evaluate",
               "kind": "test",
               "name": "evaluate",
-              "column": "evaluate",
+              "test": "evaluate",
               "files": [],
               "layout": "",
               "same": [
@@ -3466,7 +3466,7 @@
           "owner": "step11"
         }
       ],
-      "columns": [
+      "tests": [
         "parse",
         "resolve",
         "calc",
@@ -3475,7 +3475,7 @@
       ],
       "rows": [
         {
-          "case": "sheet/blank",
+          "input": "sheet/blank",
           "archive": "step11/testdata/sheet/blank.txtar",
           "prefix": "",
           "kind": "base",
@@ -3489,9 +3489,9 @@
               "name": "malformed"
             }
           ],
-          "cells": [
+          "cases": [
             {
-              "column": "parse",
+              "test": "parse",
               "present": true,
               "outcome": "passed; codes S101; reads malformed",
               "state": "passed",
@@ -3537,7 +3537,7 @@
               ]
             },
             {
-              "column": "resolve",
+              "test": "resolve",
               "present": true,
               "outcome": "stopped parse",
               "state": "stopped",
@@ -3561,7 +3561,7 @@
               "neighbours": null
             },
             {
-              "column": "calc",
+              "test": "calc",
               "present": true,
               "outcome": "passed; codes S101; reads circular dangling malformed",
               "state": "passed",
@@ -3609,7 +3609,7 @@
               ]
             },
             {
-              "column": "format",
+              "test": "format",
               "present": true,
               "outcome": "stopped parse",
               "state": "stopped",
@@ -3633,7 +3633,7 @@
               "neighbours": null
             },
             {
-              "column": "evaluate",
+              "test": "evaluate",
               "present": true,
               "outcome": "stopped parse",
               "state": "stopped",
@@ -3681,7 +3681,7 @@
               "id": "out/parse",
               "kind": "lift",
               "name": "parse",
-              "column": "parse",
+              "test": "parse",
               "files": [
                 {
                   "path": "error.txt",
@@ -3704,7 +3704,7 @@
               "id": "out/resolve",
               "kind": "lift",
               "name": "resolve",
-              "column": "resolve",
+              "test": "resolve",
               "files": [],
               "opaque": true,
               "layout": "",
@@ -3714,7 +3714,7 @@
               "id": "out/calc",
               "kind": "test",
               "name": "calc",
-              "column": "calc",
+              "test": "calc",
               "files": [
                 {
                   "path": "error.txt",
@@ -3736,7 +3736,7 @@
               "id": "out/format",
               "kind": "test",
               "name": "format",
-              "column": "format",
+              "test": "format",
               "files": [],
               "layout": "",
               "same": []
@@ -3745,7 +3745,7 @@
               "id": "out/evaluate",
               "kind": "test",
               "name": "evaluate",
-              "column": "evaluate",
+              "test": "evaluate",
               "files": [],
               "layout": "",
               "same": [
@@ -3758,7 +3758,7 @@
           ]
         },
         {
-          "case": "sheet/directory",
+          "input": "sheet/directory",
           "archive": "step11/testdata/sheet/directory.txtar",
           "prefix": "",
           "kind": "base",
@@ -3772,9 +3772,9 @@
               "name": "malformed"
             }
           ],
-          "cells": [
+          "cases": [
             {
-              "column": "parse",
+              "test": "parse",
               "present": true,
               "outcome": "passed; codes S101; reads malformed",
               "state": "passed",
@@ -3825,7 +3825,7 @@
               ]
             },
             {
-              "column": "resolve",
+              "test": "resolve",
               "present": true,
               "outcome": "stopped parse",
               "state": "stopped",
@@ -3849,7 +3849,7 @@
               "neighbours": null
             },
             {
-              "column": "calc",
+              "test": "calc",
               "present": true,
               "outcome": "passed; codes S101; reads circular dangling malformed",
               "state": "passed",
@@ -3902,7 +3902,7 @@
               ]
             },
             {
-              "column": "format",
+              "test": "format",
               "present": true,
               "outcome": "stopped parse",
               "state": "stopped",
@@ -3926,7 +3926,7 @@
               "neighbours": null
             },
             {
-              "column": "evaluate",
+              "test": "evaluate",
               "present": true,
               "outcome": "stopped parse",
               "state": "stopped",
@@ -3979,7 +3979,7 @@
               "id": "out/parse",
               "kind": "lift",
               "name": "parse",
-              "column": "parse",
+              "test": "parse",
               "files": [
                 {
                   "path": "error.txt",
@@ -4005,7 +4005,7 @@
               "id": "out/resolve",
               "kind": "lift",
               "name": "resolve",
-              "column": "resolve",
+              "test": "resolve",
               "files": [],
               "opaque": true,
               "layout": "",
@@ -4015,7 +4015,7 @@
               "id": "out/calc",
               "kind": "test",
               "name": "calc",
-              "column": "calc",
+              "test": "calc",
               "files": [
                 {
                   "path": "error.txt",
@@ -4040,7 +4040,7 @@
               "id": "out/format",
               "kind": "test",
               "name": "format",
-              "column": "format",
+              "test": "format",
               "files": [],
               "layout": "",
               "same": []
@@ -4049,7 +4049,7 @@
               "id": "out/evaluate",
               "kind": "test",
               "name": "evaluate",
-              "column": "evaluate",
+              "test": "evaluate",
               "files": [],
               "layout": "",
               "same": [
@@ -4062,7 +4062,7 @@
           ]
         },
         {
-          "case": "sheet/divide",
+          "input": "sheet/divide",
           "archive": "step11/testdata/sheet/divide.txtar",
           "prefix": "",
           "kind": "base",
@@ -4072,9 +4072,9 @@
             }
           ],
           "properties": [],
-          "cells": [
+          "cases": [
             {
-              "column": "parse",
+              "test": "parse",
               "present": true,
               "outcome": "passed; reads malformed",
               "state": "passed",
@@ -4128,7 +4128,7 @@
               ]
             },
             {
-              "column": "resolve",
+              "test": "resolve",
               "present": true,
               "outcome": "passed; reads circular dangling",
               "state": "passed",
@@ -4184,7 +4184,7 @@
               ]
             },
             {
-              "column": "calc",
+              "test": "calc",
               "present": true,
               "outcome": "passed; reads circular dangling malformed",
               "state": "passed",
@@ -4230,7 +4230,7 @@
               ]
             },
             {
-              "column": "format",
+              "test": "format",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -4273,7 +4273,7 @@
               ]
             },
             {
-              "column": "evaluate",
+              "test": "evaluate",
               "present": true,
               "outcome": "passed div-zero",
               "state": "passed",
@@ -4355,7 +4355,7 @@
               "id": "out/parse",
               "kind": "lift",
               "name": "parse",
-              "column": "parse",
+              "test": "parse",
               "files": [
                 {
                   "path": "parsed.txt",
@@ -4382,7 +4382,7 @@
               "id": "out/resolve",
               "kind": "lift",
               "name": "resolve",
-              "column": "resolve",
+              "test": "resolve",
               "files": [
                 {
                   "path": "order.txt",
@@ -4415,7 +4415,7 @@
               "id": "out/calc",
               "kind": "test",
               "name": "calc",
-              "column": "calc",
+              "test": "calc",
               "files": [
                 {
                   "path": "stderr.txt",
@@ -4459,7 +4459,7 @@
               "id": "out/format",
               "kind": "test",
               "name": "format",
-              "column": "format",
+              "test": "format",
               "files": [
                 {
                   "path": "formulas.txt",
@@ -4486,7 +4486,7 @@
               "id": "out/evaluate",
               "kind": "test",
               "name": "evaluate",
-              "column": "evaluate",
+              "test": "evaluate",
               "files": [
                 {
                   "path": "values.txt",
@@ -4524,7 +4524,7 @@
           ]
         },
         {
-          "case": "sheet/divide/perturbation/looped",
+          "input": "sheet/divide/perturbation/looped",
           "archive": "step11/testdata/sheet/divide.txtar",
           "prefix": "perturbation/looped/",
           "kind": "perturbation",
@@ -4536,9 +4536,9 @@
               "how": "given"
             }
           ],
-          "cells": [
+          "cases": [
             {
-              "column": "parse",
+              "test": "parse",
               "present": true,
               "outcome": "passed; reads malformed",
               "state": "passed",
@@ -4593,7 +4593,7 @@
               ]
             },
             {
-              "column": "resolve",
+              "test": "resolve",
               "present": true,
               "outcome": "passed; codes S201; reads circular dangling",
               "state": "passed",
@@ -4642,7 +4642,7 @@
               ]
             },
             {
-              "column": "calc",
+              "test": "calc",
               "present": true,
               "outcome": "passed; codes S201; reads circular dangling malformed",
               "state": "passed",
@@ -4691,7 +4691,7 @@
               ]
             },
             {
-              "column": "format",
+              "test": "format",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -4735,7 +4735,7 @@
               ]
             },
             {
-              "column": "evaluate",
+              "test": "evaluate",
               "present": true,
               "outcome": "stopped resolve",
               "state": "stopped",
@@ -4858,7 +4858,7 @@
               "id": "out/parse",
               "kind": "lift",
               "name": "parse",
-              "column": "parse",
+              "test": "parse",
               "files": [
                 {
                   "path": "parsed.txt",
@@ -4896,7 +4896,7 @@
               "id": "out/resolve",
               "kind": "lift",
               "name": "resolve",
-              "column": "resolve",
+              "test": "resolve",
               "files": [
                 {
                   "path": "error.txt",
@@ -4936,7 +4936,7 @@
               "id": "out/calc",
               "kind": "test",
               "name": "calc",
-              "column": "calc",
+              "test": "calc",
               "files": [
                 {
                   "path": "error.txt",
@@ -4969,7 +4969,7 @@
               "id": "out/format",
               "kind": "test",
               "name": "format",
-              "column": "format",
+              "test": "format",
               "files": [
                 {
                   "path": "formulas.txt",
@@ -5001,7 +5001,7 @@
               "id": "out/evaluate",
               "kind": "test",
               "name": "evaluate",
-              "column": "evaluate",
+              "test": "evaluate",
               "files": [],
               "layout": "",
               "same": []
@@ -5009,16 +5009,16 @@
           ]
         },
         {
-          "case": "sheet/divide/perturbation/renamed",
+          "input": "sheet/divide/perturbation/renamed",
           "archive": "step11/testdata/sheet/divide.txtar",
           "prefix": "perturbation/renamed/",
           "kind": "perturbation",
           "name": "renamed",
           "description": null,
           "properties": [],
-          "cells": [
+          "cases": [
             {
-              "column": "parse",
+              "test": "parse",
               "present": true,
               "outcome": "passed; reads malformed",
               "state": "passed",
@@ -5073,7 +5073,7 @@
               ]
             },
             {
-              "column": "resolve",
+              "test": "resolve",
               "present": true,
               "outcome": "passed; reads circular dangling",
               "state": "passed",
@@ -5130,7 +5130,7 @@
               ]
             },
             {
-              "column": "calc",
+              "test": "calc",
               "present": true,
               "outcome": "passed; reads circular dangling malformed",
               "state": "passed",
@@ -5177,7 +5177,7 @@
               ]
             },
             {
-              "column": "format",
+              "test": "format",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -5221,7 +5221,7 @@
               ]
             },
             {
-              "column": "evaluate",
+              "test": "evaluate",
               "present": true,
               "outcome": "passed div-zero",
               "state": "passed",
@@ -5421,7 +5421,7 @@
               "id": "out/parse",
               "kind": "lift",
               "name": "parse",
-              "column": "parse",
+              "test": "parse",
               "files": [
                 {
                   "path": "parsed.txt",
@@ -5448,7 +5448,7 @@
               "id": "out/resolve",
               "kind": "lift",
               "name": "resolve",
-              "column": "resolve",
+              "test": "resolve",
               "files": [
                 {
                   "path": "order.txt",
@@ -5481,7 +5481,7 @@
               "id": "out/calc",
               "kind": "test",
               "name": "calc",
-              "column": "calc",
+              "test": "calc",
               "files": [
                 {
                   "path": "stderr.txt",
@@ -5525,7 +5525,7 @@
               "id": "out/format",
               "kind": "test",
               "name": "format",
-              "column": "format",
+              "test": "format",
               "files": [
                 {
                   "path": "formulas.txt",
@@ -5552,7 +5552,7 @@
               "id": "out/evaluate",
               "kind": "test",
               "name": "evaluate",
-              "column": "evaluate",
+              "test": "evaluate",
               "files": [
                 {
                   "path": "values.txt",
@@ -5590,7 +5590,7 @@
           ]
         },
         {
-          "case": "sheet/last-row",
+          "input": "sheet/last-row",
           "archive": "step11/testdata/sheet/last-row.txtar",
           "prefix": "",
           "kind": "base",
@@ -5604,9 +5604,9 @@
               "name": "circular"
             }
           ],
-          "cells": [
+          "cases": [
             {
-              "column": "parse",
+              "test": "parse",
               "present": true,
               "outcome": "passed; reads malformed",
               "state": "passed",
@@ -5650,7 +5650,7 @@
               ]
             },
             {
-              "column": "resolve",
+              "test": "resolve",
               "present": true,
               "outcome": "passed; codes S201; reads circular dangling",
               "state": "passed",
@@ -5698,7 +5698,7 @@
               ]
             },
             {
-              "column": "calc",
+              "test": "calc",
               "present": true,
               "outcome": "passed; codes S201; reads circular dangling malformed",
               "state": "passed",
@@ -5746,7 +5746,7 @@
               ]
             },
             {
-              "column": "format",
+              "test": "format",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -5789,7 +5789,7 @@
               ]
             },
             {
-              "column": "evaluate",
+              "test": "evaluate",
               "present": true,
               "outcome": "stopped resolve",
               "state": "stopped",
@@ -5832,7 +5832,7 @@
               "id": "out/parse",
               "kind": "lift",
               "name": "parse",
-              "column": "parse",
+              "test": "parse",
               "files": [
                 {
                   "path": "parsed.txt",
@@ -5853,7 +5853,7 @@
               "id": "out/resolve",
               "kind": "lift",
               "name": "resolve",
-              "column": "resolve",
+              "test": "resolve",
               "files": [
                 {
                   "path": "error.txt",
@@ -5888,7 +5888,7 @@
               "id": "out/calc",
               "kind": "test",
               "name": "calc",
-              "column": "calc",
+              "test": "calc",
               "files": [
                 {
                   "path": "error.txt",
@@ -5916,7 +5916,7 @@
               "id": "out/format",
               "kind": "test",
               "name": "format",
-              "column": "format",
+              "test": "format",
               "files": [
                 {
                   "path": "formulas.txt",
@@ -5943,7 +5943,7 @@
               "id": "out/evaluate",
               "kind": "test",
               "name": "evaluate",
-              "column": "evaluate",
+              "test": "evaluate",
               "files": [],
               "layout": "",
               "same": []
@@ -5951,7 +5951,7 @@
           ]
         },
         {
-          "case": "sheet/last-row-ref",
+          "input": "sheet/last-row-ref",
           "archive": "step11/testdata/sheet/last-row-ref.txtar",
           "prefix": "",
           "kind": "base",
@@ -5965,9 +5965,9 @@
               "name": "dangling"
             }
           ],
-          "cells": [
+          "cases": [
             {
-              "column": "parse",
+              "test": "parse",
               "present": true,
               "outcome": "passed; reads malformed",
               "state": "passed",
@@ -6011,7 +6011,7 @@
               ]
             },
             {
-              "column": "resolve",
+              "test": "resolve",
               "present": true,
               "outcome": "passed; codes S202; reads circular dangling",
               "state": "passed",
@@ -6059,7 +6059,7 @@
               ]
             },
             {
-              "column": "calc",
+              "test": "calc",
               "present": true,
               "outcome": "passed; codes S202; reads circular dangling malformed",
               "state": "passed",
@@ -6107,7 +6107,7 @@
               ]
             },
             {
-              "column": "format",
+              "test": "format",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -6150,7 +6150,7 @@
               ]
             },
             {
-              "column": "evaluate",
+              "test": "evaluate",
               "present": true,
               "outcome": "stopped resolve",
               "state": "stopped",
@@ -6193,7 +6193,7 @@
               "id": "out/parse",
               "kind": "lift",
               "name": "parse",
-              "column": "parse",
+              "test": "parse",
               "files": [
                 {
                   "path": "parsed.txt",
@@ -6214,7 +6214,7 @@
               "id": "out/resolve",
               "kind": "lift",
               "name": "resolve",
-              "column": "resolve",
+              "test": "resolve",
               "files": [
                 {
                   "path": "error.txt",
@@ -6249,7 +6249,7 @@
               "id": "out/calc",
               "kind": "test",
               "name": "calc",
-              "column": "calc",
+              "test": "calc",
               "files": [
                 {
                   "path": "error.txt",
@@ -6277,7 +6277,7 @@
               "id": "out/format",
               "kind": "test",
               "name": "format",
-              "column": "format",
+              "test": "format",
               "files": [
                 {
                   "path": "formulas.txt",
@@ -6304,7 +6304,7 @@
               "id": "out/evaluate",
               "kind": "test",
               "name": "evaluate",
-              "column": "evaluate",
+              "test": "evaluate",
               "files": [],
               "layout": "",
               "same": []
@@ -6312,7 +6312,7 @@
           ]
         },
         {
-          "case": "sheet/loop",
+          "input": "sheet/loop",
           "archive": "step11/testdata/sheet/loop.txtar",
           "prefix": "",
           "kind": "base",
@@ -6326,9 +6326,9 @@
               "name": "circular"
             }
           ],
-          "cells": [
+          "cases": [
             {
-              "column": "parse",
+              "test": "parse",
               "present": true,
               "outcome": "passed; reads malformed",
               "state": "passed",
@@ -6377,7 +6377,7 @@
               ]
             },
             {
-              "column": "resolve",
+              "test": "resolve",
               "present": true,
               "outcome": "passed; codes S201; reads circular dangling",
               "state": "passed",
@@ -6430,7 +6430,7 @@
               ]
             },
             {
-              "column": "calc",
+              "test": "calc",
               "present": true,
               "outcome": "passed; codes S201; reads circular dangling malformed",
               "state": "passed",
@@ -6483,7 +6483,7 @@
               ]
             },
             {
-              "column": "format",
+              "test": "format",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -6531,7 +6531,7 @@
               ]
             },
             {
-              "column": "evaluate",
+              "test": "evaluate",
               "present": true,
               "outcome": "stopped resolve",
               "state": "stopped",
@@ -6579,7 +6579,7 @@
               "id": "out/parse",
               "kind": "lift",
               "name": "parse",
-              "column": "parse",
+              "test": "parse",
               "files": [
                 {
                   "path": "parsed.txt",
@@ -6603,7 +6603,7 @@
               "id": "out/resolve",
               "kind": "lift",
               "name": "resolve",
-              "column": "resolve",
+              "test": "resolve",
               "files": [
                 {
                   "path": "error.txt",
@@ -6647,7 +6647,7 @@
               "id": "out/calc",
               "kind": "test",
               "name": "calc",
-              "column": "calc",
+              "test": "calc",
               "files": [
                 {
                   "path": "error.txt",
@@ -6684,7 +6684,7 @@
               "id": "out/format",
               "kind": "test",
               "name": "format",
-              "column": "format",
+              "test": "format",
               "files": [
                 {
                   "path": "formulas.txt",
@@ -6714,7 +6714,7 @@
               "id": "out/evaluate",
               "kind": "test",
               "name": "evaluate",
-              "column": "evaluate",
+              "test": "evaluate",
               "files": [],
               "layout": "",
               "same": []
@@ -6722,7 +6722,7 @@
           ]
         },
         {
-          "case": "sheet/loop/perturbation/looped",
+          "input": "sheet/loop/perturbation/looped",
           "archive": "step11/testdata/sheet/loop.txtar",
           "prefix": "perturbation/looped/",
           "kind": "perturbation",
@@ -6734,9 +6734,9 @@
               "how": "given"
             }
           ],
-          "cells": [
+          "cases": [
             {
-              "column": "parse",
+              "test": "parse",
               "present": true,
               "outcome": "passed; reads malformed",
               "state": "passed",
@@ -6786,7 +6786,7 @@
               ]
             },
             {
-              "column": "resolve",
+              "test": "resolve",
               "present": true,
               "outcome": "passed; codes S201; reads circular dangling",
               "state": "passed",
@@ -6835,7 +6835,7 @@
               ]
             },
             {
-              "column": "calc",
+              "test": "calc",
               "present": true,
               "outcome": "passed; codes S201; reads circular dangling malformed",
               "state": "passed",
@@ -6884,7 +6884,7 @@
               ]
             },
             {
-              "column": "format",
+              "test": "format",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -6933,7 +6933,7 @@
               ]
             },
             {
-              "column": "evaluate",
+              "test": "evaluate",
               "present": true,
               "outcome": "stopped resolve",
               "state": "stopped",
@@ -7040,7 +7040,7 @@
               "id": "out/parse",
               "kind": "lift",
               "name": "parse",
-              "column": "parse",
+              "test": "parse",
               "files": [
                 {
                   "path": "parsed.txt",
@@ -7072,7 +7072,7 @@
               "id": "out/resolve",
               "kind": "lift",
               "name": "resolve",
-              "column": "resolve",
+              "test": "resolve",
               "files": [
                 {
                   "path": "error.txt",
@@ -7112,7 +7112,7 @@
               "id": "out/calc",
               "kind": "test",
               "name": "calc",
-              "column": "calc",
+              "test": "calc",
               "files": [
                 {
                   "path": "error.txt",
@@ -7145,7 +7145,7 @@
               "id": "out/format",
               "kind": "test",
               "name": "format",
-              "column": "format",
+              "test": "format",
               "files": [
                 {
                   "path": "formulas.txt",
@@ -7183,7 +7183,7 @@
               "id": "out/evaluate",
               "kind": "test",
               "name": "evaluate",
-              "column": "evaluate",
+              "test": "evaluate",
               "files": [],
               "layout": "",
               "same": []
@@ -7191,7 +7191,7 @@
           ]
         },
         {
-          "case": "sheet/loop/perturbation/renamed",
+          "input": "sheet/loop/perturbation/renamed",
           "archive": "step11/testdata/sheet/loop.txtar",
           "prefix": "perturbation/renamed/",
           "kind": "perturbation",
@@ -7203,9 +7203,9 @@
               "how": "kept"
             }
           ],
-          "cells": [
+          "cases": [
             {
-              "column": "parse",
+              "test": "parse",
               "present": true,
               "outcome": "passed; reads malformed",
               "state": "passed",
@@ -7255,7 +7255,7 @@
               ]
             },
             {
-              "column": "resolve",
+              "test": "resolve",
               "present": true,
               "outcome": "passed; codes S201; reads circular dangling",
               "state": "passed",
@@ -7309,7 +7309,7 @@
               ]
             },
             {
-              "column": "calc",
+              "test": "calc",
               "present": true,
               "outcome": "passed; codes S201; reads circular dangling malformed",
               "state": "passed",
@@ -7363,7 +7363,7 @@
               ]
             },
             {
-              "column": "format",
+              "test": "format",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -7412,7 +7412,7 @@
               ]
             },
             {
-              "column": "evaluate",
+              "test": "evaluate",
               "present": true,
               "outcome": "stopped resolve",
               "state": "stopped",
@@ -7544,7 +7544,7 @@
               "id": "out/parse",
               "kind": "lift",
               "name": "parse",
-              "column": "parse",
+              "test": "parse",
               "files": [
                 {
                   "path": "parsed.txt",
@@ -7568,7 +7568,7 @@
               "id": "out/resolve",
               "kind": "lift",
               "name": "resolve",
-              "column": "resolve",
+              "test": "resolve",
               "files": [
                 {
                   "path": "error.txt",
@@ -7612,7 +7612,7 @@
               "id": "out/calc",
               "kind": "test",
               "name": "calc",
-              "column": "calc",
+              "test": "calc",
               "files": [
                 {
                   "path": "error.txt",
@@ -7649,7 +7649,7 @@
               "id": "out/format",
               "kind": "test",
               "name": "format",
-              "column": "format",
+              "test": "format",
               "files": [
                 {
                   "path": "formulas.txt",
@@ -7679,7 +7679,7 @@
               "id": "out/evaluate",
               "kind": "test",
               "name": "evaluate",
-              "column": "evaluate",
+              "test": "evaluate",
               "files": [],
               "layout": "",
               "same": []
@@ -7687,7 +7687,7 @@
           ]
         },
         {
-          "case": "sheet/missing",
+          "input": "sheet/missing",
           "archive": "step11/testdata/sheet/missing.txtar",
           "prefix": "",
           "kind": "base",
@@ -7701,9 +7701,9 @@
               "name": "dangling"
             }
           ],
-          "cells": [
+          "cases": [
             {
-              "column": "parse",
+              "test": "parse",
               "present": true,
               "outcome": "passed; reads malformed",
               "state": "passed",
@@ -7747,7 +7747,7 @@
               ]
             },
             {
-              "column": "resolve",
+              "test": "resolve",
               "present": true,
               "outcome": "passed; codes S202; reads circular dangling",
               "state": "passed",
@@ -7795,7 +7795,7 @@
               ]
             },
             {
-              "column": "calc",
+              "test": "calc",
               "present": true,
               "outcome": "passed; codes S202; reads circular dangling malformed",
               "state": "passed",
@@ -7843,7 +7843,7 @@
               ]
             },
             {
-              "column": "format",
+              "test": "format",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -7886,7 +7886,7 @@
               ]
             },
             {
-              "column": "evaluate",
+              "test": "evaluate",
               "present": true,
               "outcome": "stopped resolve",
               "state": "stopped",
@@ -7929,7 +7929,7 @@
               "id": "out/parse",
               "kind": "lift",
               "name": "parse",
-              "column": "parse",
+              "test": "parse",
               "files": [
                 {
                   "path": "parsed.txt",
@@ -7950,7 +7950,7 @@
               "id": "out/resolve",
               "kind": "lift",
               "name": "resolve",
-              "column": "resolve",
+              "test": "resolve",
               "files": [
                 {
                   "path": "error.txt",
@@ -7985,7 +7985,7 @@
               "id": "out/calc",
               "kind": "test",
               "name": "calc",
-              "column": "calc",
+              "test": "calc",
               "files": [
                 {
                   "path": "error.txt",
@@ -8013,7 +8013,7 @@
               "id": "out/format",
               "kind": "test",
               "name": "format",
-              "column": "format",
+              "test": "format",
               "files": [
                 {
                   "path": "formulas.txt",
@@ -8040,7 +8040,7 @@
               "id": "out/evaluate",
               "kind": "test",
               "name": "evaluate",
-              "column": "evaluate",
+              "test": "evaluate",
               "files": [],
               "layout": "",
               "same": []
@@ -8048,7 +8048,7 @@
           ]
         },
         {
-          "case": "sheet/missing/perturbation/renamed",
+          "input": "sheet/missing/perturbation/renamed",
           "archive": "step11/testdata/sheet/missing.txtar",
           "prefix": "perturbation/renamed/",
           "kind": "perturbation",
@@ -8060,9 +8060,9 @@
               "how": "kept"
             }
           ],
-          "cells": [
+          "cases": [
             {
-              "column": "parse",
+              "test": "parse",
               "present": true,
               "outcome": "passed; reads malformed",
               "state": "passed",
@@ -8107,7 +8107,7 @@
               ]
             },
             {
-              "column": "resolve",
+              "test": "resolve",
               "present": true,
               "outcome": "passed; codes S202; reads circular dangling",
               "state": "passed",
@@ -8156,7 +8156,7 @@
               ]
             },
             {
-              "column": "calc",
+              "test": "calc",
               "present": true,
               "outcome": "passed; codes S202; reads circular dangling malformed",
               "state": "passed",
@@ -8205,7 +8205,7 @@
               ]
             },
             {
-              "column": "format",
+              "test": "format",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -8249,7 +8249,7 @@
               ]
             },
             {
-              "column": "evaluate",
+              "test": "evaluate",
               "present": true,
               "outcome": "stopped resolve",
               "state": "stopped",
@@ -8342,7 +8342,7 @@
               "id": "out/parse",
               "kind": "lift",
               "name": "parse",
-              "column": "parse",
+              "test": "parse",
               "files": [
                 {
                   "path": "parsed.txt",
@@ -8363,7 +8363,7 @@
               "id": "out/resolve",
               "kind": "lift",
               "name": "resolve",
-              "column": "resolve",
+              "test": "resolve",
               "files": [
                 {
                   "path": "error.txt",
@@ -8398,7 +8398,7 @@
               "id": "out/calc",
               "kind": "test",
               "name": "calc",
-              "column": "calc",
+              "test": "calc",
               "files": [
                 {
                   "path": "error.txt",
@@ -8426,7 +8426,7 @@
               "id": "out/format",
               "kind": "test",
               "name": "format",
-              "column": "format",
+              "test": "format",
               "files": [
                 {
                   "path": "formulas.txt",
@@ -8453,7 +8453,7 @@
               "id": "out/evaluate",
               "kind": "test",
               "name": "evaluate",
-              "column": "evaluate",
+              "test": "evaluate",
               "files": [],
               "layout": "",
               "same": []
@@ -8461,7 +8461,7 @@
           ]
         },
         {
-          "case": "sheet/negative",
+          "input": "sheet/negative",
           "archive": "step11/testdata/sheet/negative.txtar",
           "prefix": "",
           "kind": "base",
@@ -8471,9 +8471,9 @@
             }
           ],
           "properties": [],
-          "cells": [
+          "cases": [
             {
-              "column": "parse",
+              "test": "parse",
               "present": true,
               "outcome": "failed; codes S101; reads malformed",
               "state": "failed",
@@ -8531,7 +8531,7 @@
               ]
             },
             {
-              "column": "resolve",
+              "test": "resolve",
               "present": true,
               "outcome": "stopped parse",
               "state": "stopped",
@@ -8555,7 +8555,7 @@
               "neighbours": null
             },
             {
-              "column": "calc",
+              "test": "calc",
               "present": true,
               "outcome": "failed; codes S101; reads circular dangling malformed",
               "state": "failed",
@@ -8615,7 +8615,7 @@
               ]
             },
             {
-              "column": "format",
+              "test": "format",
               "present": true,
               "outcome": "stopped parse",
               "state": "stopped",
@@ -8639,7 +8639,7 @@
               "neighbours": null
             },
             {
-              "column": "evaluate",
+              "test": "evaluate",
               "present": true,
               "outcome": "stopped parse",
               "state": "stopped",
@@ -8682,7 +8682,7 @@
               "id": "out/parse",
               "kind": "lift",
               "name": "parse",
-              "column": "parse",
+              "test": "parse",
               "files": [
                 {
                   "path": "error.txt",
@@ -8716,7 +8716,7 @@
               "id": "out/resolve",
               "kind": "lift",
               "name": "resolve",
-              "column": "resolve",
+              "test": "resolve",
               "files": [],
               "opaque": true,
               "layout": "",
@@ -8726,7 +8726,7 @@
               "id": "out/calc",
               "kind": "test",
               "name": "calc",
-              "column": "calc",
+              "test": "calc",
               "files": [
                 {
                   "path": "error.txt",
@@ -8759,7 +8759,7 @@
               "id": "out/format",
               "kind": "test",
               "name": "format",
-              "column": "format",
+              "test": "format",
               "files": [],
               "layout": "",
               "same": []
@@ -8768,7 +8768,7 @@
               "id": "out/evaluate",
               "kind": "test",
               "name": "evaluate",
-              "column": "evaluate",
+              "test": "evaluate",
               "files": [],
               "layout": "",
               "same": [
@@ -8781,7 +8781,7 @@
           ]
         },
         {
-          "case": "sheet/negative/perturbation/looped",
+          "input": "sheet/negative/perturbation/looped",
           "archive": "step11/testdata/sheet/negative.txtar",
           "prefix": "perturbation/looped/",
           "kind": "perturbation",
@@ -8793,9 +8793,9 @@
               "how": "given"
             }
           ],
-          "cells": [
+          "cases": [
             {
-              "column": "parse",
+              "test": "parse",
               "present": true,
               "outcome": "passed; reads malformed",
               "state": "passed",
@@ -8840,7 +8840,7 @@
               ]
             },
             {
-              "column": "resolve",
+              "test": "resolve",
               "present": true,
               "outcome": "passed; codes S201; reads circular dangling",
               "state": "passed",
@@ -8889,7 +8889,7 @@
               ]
             },
             {
-              "column": "calc",
+              "test": "calc",
               "present": true,
               "outcome": "passed; codes S201; reads circular dangling malformed",
               "state": "passed",
@@ -8938,7 +8938,7 @@
               ]
             },
             {
-              "column": "format",
+              "test": "format",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -8982,7 +8982,7 @@
               ]
             },
             {
-              "column": "evaluate",
+              "test": "evaluate",
               "present": true,
               "outcome": "stopped resolve",
               "state": "stopped",
@@ -9073,7 +9073,7 @@
               "id": "out/parse",
               "kind": "lift",
               "name": "parse",
-              "column": "parse",
+              "test": "parse",
               "files": [
                 {
                   "path": "parsed.txt",
@@ -9099,7 +9099,7 @@
               "id": "out/resolve",
               "kind": "lift",
               "name": "resolve",
-              "column": "resolve",
+              "test": "resolve",
               "files": [
                 {
                   "path": "error.txt",
@@ -9139,7 +9139,7 @@
               "id": "out/calc",
               "kind": "test",
               "name": "calc",
-              "column": "calc",
+              "test": "calc",
               "files": [
                 {
                   "path": "error.txt",
@@ -9172,7 +9172,7 @@
               "id": "out/format",
               "kind": "test",
               "name": "format",
-              "column": "format",
+              "test": "format",
               "files": [
                 {
                   "path": "formulas.txt",
@@ -9204,7 +9204,7 @@
               "id": "out/evaluate",
               "kind": "test",
               "name": "evaluate",
-              "column": "evaluate",
+              "test": "evaluate",
               "files": [],
               "layout": "",
               "same": []
@@ -9212,16 +9212,16 @@
           ]
         },
         {
-          "case": "sheet/negative/perturbation/renamed",
+          "input": "sheet/negative/perturbation/renamed",
           "archive": "step11/testdata/sheet/negative.txtar",
           "prefix": "perturbation/renamed/",
           "kind": "perturbation",
           "name": "renamed",
           "description": null,
           "properties": [],
-          "cells": [
+          "cases": [
             {
-              "column": "parse",
+              "test": "parse",
               "present": true,
               "outcome": "failed; codes S101; reads malformed",
               "state": "failed",
@@ -9280,7 +9280,7 @@
               ]
             },
             {
-              "column": "resolve",
+              "test": "resolve",
               "present": true,
               "outcome": "stopped parse",
               "state": "stopped",
@@ -9305,7 +9305,7 @@
               "neighbours": null
             },
             {
-              "column": "calc",
+              "test": "calc",
               "present": true,
               "outcome": "failed; codes S101; reads circular dangling malformed",
               "state": "failed",
@@ -9366,7 +9366,7 @@
               ]
             },
             {
-              "column": "format",
+              "test": "format",
               "present": true,
               "outcome": "stopped parse",
               "state": "stopped",
@@ -9391,7 +9391,7 @@
               "neighbours": null
             },
             {
-              "column": "evaluate",
+              "test": "evaluate",
               "present": true,
               "outcome": "stopped parse",
               "state": "stopped",
@@ -9484,7 +9484,7 @@
               "id": "out/parse",
               "kind": "lift",
               "name": "parse",
-              "column": "parse",
+              "test": "parse",
               "files": [
                 {
                   "path": "error.txt",
@@ -9518,7 +9518,7 @@
               "id": "out/resolve",
               "kind": "lift",
               "name": "resolve",
-              "column": "resolve",
+              "test": "resolve",
               "files": [],
               "opaque": true,
               "layout": "",
@@ -9528,7 +9528,7 @@
               "id": "out/calc",
               "kind": "test",
               "name": "calc",
-              "column": "calc",
+              "test": "calc",
               "files": [
                 {
                   "path": "error.txt",
@@ -9561,7 +9561,7 @@
               "id": "out/format",
               "kind": "test",
               "name": "format",
-              "column": "format",
+              "test": "format",
               "files": [],
               "layout": "",
               "same": []
@@ -9570,7 +9570,7 @@
               "id": "out/evaluate",
               "kind": "test",
               "name": "evaluate",
-              "column": "evaluate",
+              "test": "evaluate",
               "files": [],
               "layout": "",
               "same": [
@@ -9583,7 +9583,7 @@
           ]
         },
         {
-          "case": "sheet/notes",
+          "input": "sheet/notes",
           "archive": "step11/testdata/sheet/notes.txtar",
           "prefix": "",
           "kind": "base",
@@ -9597,9 +9597,9 @@
               "name": "malformed"
             }
           ],
-          "cells": [
+          "cases": [
             {
-              "column": "parse",
+              "test": "parse",
               "present": true,
               "outcome": "passed; codes S101; reads malformed",
               "state": "passed",
@@ -9645,7 +9645,7 @@
               ]
             },
             {
-              "column": "resolve",
+              "test": "resolve",
               "present": true,
               "outcome": "stopped parse",
               "state": "stopped",
@@ -9669,7 +9669,7 @@
               "neighbours": null
             },
             {
-              "column": "calc",
+              "test": "calc",
               "present": true,
               "outcome": "passed; codes S101; reads circular dangling malformed",
               "state": "passed",
@@ -9717,7 +9717,7 @@
               ]
             },
             {
-              "column": "format",
+              "test": "format",
               "present": true,
               "outcome": "stopped parse",
               "state": "stopped",
@@ -9741,7 +9741,7 @@
               "neighbours": null
             },
             {
-              "column": "evaluate",
+              "test": "evaluate",
               "present": true,
               "outcome": "stopped parse",
               "state": "stopped",
@@ -9789,7 +9789,7 @@
               "id": "out/parse",
               "kind": "lift",
               "name": "parse",
-              "column": "parse",
+              "test": "parse",
               "files": [
                 {
                   "path": "error.txt",
@@ -9812,7 +9812,7 @@
               "id": "out/resolve",
               "kind": "lift",
               "name": "resolve",
-              "column": "resolve",
+              "test": "resolve",
               "files": [],
               "opaque": true,
               "layout": "",
@@ -9822,7 +9822,7 @@
               "id": "out/calc",
               "kind": "test",
               "name": "calc",
-              "column": "calc",
+              "test": "calc",
               "files": [
                 {
                   "path": "error.txt",
@@ -9844,7 +9844,7 @@
               "id": "out/format",
               "kind": "test",
               "name": "format",
-              "column": "format",
+              "test": "format",
               "files": [],
               "layout": "",
               "same": []
@@ -9853,7 +9853,7 @@
               "id": "out/evaluate",
               "kind": "test",
               "name": "evaluate",
-              "column": "evaluate",
+              "test": "evaluate",
               "files": [],
               "layout": "",
               "same": [
@@ -9866,7 +9866,7 @@
           ]
         },
         {
-          "case": "sheet/notes-directory",
+          "input": "sheet/notes-directory",
           "archive": "step11/testdata/sheet/notes-directory.txtar",
           "prefix": "",
           "kind": "base",
@@ -9880,9 +9880,9 @@
               "name": "malformed"
             }
           ],
-          "cells": [
+          "cases": [
             {
-              "column": "parse",
+              "test": "parse",
               "present": true,
               "outcome": "passed; codes S101; reads malformed",
               "state": "passed",
@@ -9928,7 +9928,7 @@
               ]
             },
             {
-              "column": "resolve",
+              "test": "resolve",
               "present": true,
               "outcome": "stopped parse",
               "state": "stopped",
@@ -9952,7 +9952,7 @@
               "neighbours": null
             },
             {
-              "column": "calc",
+              "test": "calc",
               "present": true,
               "outcome": "passed; codes S101; reads circular dangling malformed",
               "state": "passed",
@@ -10000,7 +10000,7 @@
               ]
             },
             {
-              "column": "format",
+              "test": "format",
               "present": true,
               "outcome": "stopped parse",
               "state": "stopped",
@@ -10024,7 +10024,7 @@
               "neighbours": null
             },
             {
-              "column": "evaluate",
+              "test": "evaluate",
               "present": true,
               "outcome": "stopped parse",
               "state": "stopped",
@@ -10072,7 +10072,7 @@
               "id": "out/parse",
               "kind": "lift",
               "name": "parse",
-              "column": "parse",
+              "test": "parse",
               "files": [
                 {
                   "path": "error.txt",
@@ -10095,7 +10095,7 @@
               "id": "out/resolve",
               "kind": "lift",
               "name": "resolve",
-              "column": "resolve",
+              "test": "resolve",
               "files": [],
               "opaque": true,
               "layout": "",
@@ -10105,7 +10105,7 @@
               "id": "out/calc",
               "kind": "test",
               "name": "calc",
-              "column": "calc",
+              "test": "calc",
               "files": [
                 {
                   "path": "error.txt",
@@ -10127,7 +10127,7 @@
               "id": "out/format",
               "kind": "test",
               "name": "format",
-              "column": "format",
+              "test": "format",
               "files": [],
               "layout": "",
               "same": []
@@ -10136,7 +10136,7 @@
               "id": "out/evaluate",
               "kind": "test",
               "name": "evaluate",
-              "column": "evaluate",
+              "test": "evaluate",
               "files": [],
               "layout": "",
               "same": [
@@ -10149,7 +10149,7 @@
           ]
         },
         {
-          "case": "sheet/prices",
+          "input": "sheet/prices",
           "archive": "step11/testdata/sheet/prices.txtar",
           "prefix": "",
           "kind": "base",
@@ -10159,9 +10159,9 @@
             }
           ],
           "properties": [],
-          "cells": [
+          "cases": [
             {
-              "column": "parse",
+              "test": "parse",
               "present": true,
               "outcome": "passed; reads malformed",
               "state": "passed",
@@ -10215,7 +10215,7 @@
               ]
             },
             {
-              "column": "resolve",
+              "test": "resolve",
               "present": true,
               "outcome": "passed; reads circular dangling",
               "state": "passed",
@@ -10271,7 +10271,7 @@
               ]
             },
             {
-              "column": "calc",
+              "test": "calc",
               "present": true,
               "outcome": "passed; reads circular dangling malformed",
               "state": "passed",
@@ -10311,7 +10311,7 @@
               ]
             },
             {
-              "column": "format",
+              "test": "format",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -10354,7 +10354,7 @@
               ]
             },
             {
-              "column": "evaluate",
+              "test": "evaluate",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -10436,7 +10436,7 @@
               "id": "out/parse",
               "kind": "lift",
               "name": "parse",
-              "column": "parse",
+              "test": "parse",
               "files": [
                 {
                   "path": "parsed.txt",
@@ -10463,7 +10463,7 @@
               "id": "out/resolve",
               "kind": "lift",
               "name": "resolve",
-              "column": "resolve",
+              "test": "resolve",
               "files": [
                 {
                   "path": "order.txt",
@@ -10496,7 +10496,7 @@
               "id": "out/calc",
               "kind": "test",
               "name": "calc",
-              "column": "calc",
+              "test": "calc",
               "files": [
                 {
                   "path": "stdout.txt",
@@ -10523,7 +10523,7 @@
               "id": "out/format",
               "kind": "test",
               "name": "format",
-              "column": "format",
+              "test": "format",
               "files": [
                 {
                   "path": "formulas.txt",
@@ -10550,7 +10550,7 @@
               "id": "out/evaluate",
               "kind": "test",
               "name": "evaluate",
-              "column": "evaluate",
+              "test": "evaluate",
               "files": [
                 {
                   "path": "values.txt",
@@ -10588,7 +10588,7 @@
           ]
         },
         {
-          "case": "sheet/prices/perturbation/looped",
+          "input": "sheet/prices/perturbation/looped",
           "archive": "step11/testdata/sheet/prices.txtar",
           "prefix": "perturbation/looped/",
           "kind": "perturbation",
@@ -10600,9 +10600,9 @@
               "how": "given"
             }
           ],
-          "cells": [
+          "cases": [
             {
-              "column": "parse",
+              "test": "parse",
               "present": true,
               "outcome": "passed; reads malformed",
               "state": "passed",
@@ -10657,7 +10657,7 @@
               ]
             },
             {
-              "column": "resolve",
+              "test": "resolve",
               "present": true,
               "outcome": "passed; codes S201; reads circular dangling",
               "state": "passed",
@@ -10706,7 +10706,7 @@
               ]
             },
             {
-              "column": "calc",
+              "test": "calc",
               "present": true,
               "outcome": "passed; codes S201; reads circular dangling malformed",
               "state": "passed",
@@ -10755,7 +10755,7 @@
               ]
             },
             {
-              "column": "format",
+              "test": "format",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -10804,7 +10804,7 @@
               ]
             },
             {
-              "column": "evaluate",
+              "test": "evaluate",
               "present": true,
               "outcome": "stopped resolve",
               "state": "stopped",
@@ -10927,7 +10927,7 @@
               "id": "out/parse",
               "kind": "lift",
               "name": "parse",
-              "column": "parse",
+              "test": "parse",
               "files": [
                 {
                   "path": "parsed.txt",
@@ -10965,7 +10965,7 @@
               "id": "out/resolve",
               "kind": "lift",
               "name": "resolve",
-              "column": "resolve",
+              "test": "resolve",
               "files": [
                 {
                   "path": "error.txt",
@@ -11005,7 +11005,7 @@
               "id": "out/calc",
               "kind": "test",
               "name": "calc",
-              "column": "calc",
+              "test": "calc",
               "files": [
                 {
                   "path": "error.txt",
@@ -11038,7 +11038,7 @@
               "id": "out/format",
               "kind": "test",
               "name": "format",
-              "column": "format",
+              "test": "format",
               "files": [
                 {
                   "path": "formulas.txt",
@@ -11076,7 +11076,7 @@
               "id": "out/evaluate",
               "kind": "test",
               "name": "evaluate",
-              "column": "evaluate",
+              "test": "evaluate",
               "files": [],
               "layout": "",
               "same": []
@@ -11084,16 +11084,16 @@
           ]
         },
         {
-          "case": "sheet/prices/perturbation/renamed",
+          "input": "sheet/prices/perturbation/renamed",
           "archive": "step11/testdata/sheet/prices.txtar",
           "prefix": "perturbation/renamed/",
           "kind": "perturbation",
           "name": "renamed",
           "description": null,
           "properties": [],
-          "cells": [
+          "cases": [
             {
-              "column": "parse",
+              "test": "parse",
               "present": true,
               "outcome": "passed; reads malformed",
               "state": "passed",
@@ -11148,7 +11148,7 @@
               ]
             },
             {
-              "column": "resolve",
+              "test": "resolve",
               "present": true,
               "outcome": "passed; reads circular dangling",
               "state": "passed",
@@ -11205,7 +11205,7 @@
               ]
             },
             {
-              "column": "calc",
+              "test": "calc",
               "present": true,
               "outcome": "passed; reads circular dangling malformed",
               "state": "passed",
@@ -11246,7 +11246,7 @@
               ]
             },
             {
-              "column": "format",
+              "test": "format",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -11290,7 +11290,7 @@
               ]
             },
             {
-              "column": "evaluate",
+              "test": "evaluate",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -11490,7 +11490,7 @@
               "id": "out/parse",
               "kind": "lift",
               "name": "parse",
-              "column": "parse",
+              "test": "parse",
               "files": [
                 {
                   "path": "parsed.txt",
@@ -11517,7 +11517,7 @@
               "id": "out/resolve",
               "kind": "lift",
               "name": "resolve",
-              "column": "resolve",
+              "test": "resolve",
               "files": [
                 {
                   "path": "order.txt",
@@ -11550,7 +11550,7 @@
               "id": "out/calc",
               "kind": "test",
               "name": "calc",
-              "column": "calc",
+              "test": "calc",
               "files": [
                 {
                   "path": "stdout.txt",
@@ -11577,7 +11577,7 @@
               "id": "out/format",
               "kind": "test",
               "name": "format",
-              "column": "format",
+              "test": "format",
               "files": [
                 {
                   "path": "formulas.txt",
@@ -11604,7 +11604,7 @@
               "id": "out/evaluate",
               "kind": "test",
               "name": "evaluate",
-              "column": "evaluate",
+              "test": "evaluate",
               "files": [
                 {
                   "path": "values.txt",
@@ -11642,7 +11642,7 @@
           ]
         },
         {
-          "case": "sheet/stray",
+          "input": "sheet/stray",
           "archive": "step11/testdata/sheet/stray.txtar",
           "prefix": "",
           "kind": "base",
@@ -11656,9 +11656,9 @@
               "name": "malformed"
             }
           ],
-          "cells": [
+          "cases": [
             {
-              "column": "parse",
+              "test": "parse",
               "present": true,
               "outcome": "passed; codes S101; reads malformed",
               "state": "passed",
@@ -11704,7 +11704,7 @@
               ]
             },
             {
-              "column": "resolve",
+              "test": "resolve",
               "present": true,
               "outcome": "stopped parse",
               "state": "stopped",
@@ -11728,7 +11728,7 @@
               "neighbours": null
             },
             {
-              "column": "calc",
+              "test": "calc",
               "present": true,
               "outcome": "passed; codes S101; reads circular dangling malformed",
               "state": "passed",
@@ -11776,7 +11776,7 @@
               ]
             },
             {
-              "column": "format",
+              "test": "format",
               "present": true,
               "outcome": "stopped parse",
               "state": "stopped",
@@ -11800,7 +11800,7 @@
               "neighbours": null
             },
             {
-              "column": "evaluate",
+              "test": "evaluate",
               "present": true,
               "outcome": "stopped parse",
               "state": "stopped",
@@ -11858,7 +11858,7 @@
               "id": "out/parse",
               "kind": "lift",
               "name": "parse",
-              "column": "parse",
+              "test": "parse",
               "files": [
                 {
                   "path": "error.txt",
@@ -11887,7 +11887,7 @@
               "id": "out/resolve",
               "kind": "lift",
               "name": "resolve",
-              "column": "resolve",
+              "test": "resolve",
               "files": [],
               "opaque": true,
               "layout": "",
@@ -11897,7 +11897,7 @@
               "id": "out/calc",
               "kind": "test",
               "name": "calc",
-              "column": "calc",
+              "test": "calc",
               "files": [
                 {
                   "path": "error.txt",
@@ -11925,7 +11925,7 @@
               "id": "out/format",
               "kind": "test",
               "name": "format",
-              "column": "format",
+              "test": "format",
               "files": [],
               "layout": "",
               "same": []
@@ -11934,7 +11934,7 @@
               "id": "out/evaluate",
               "kind": "test",
               "name": "evaluate",
-              "column": "evaluate",
+              "test": "evaluate",
               "files": [],
               "layout": "",
               "same": [
@@ -11947,7 +11947,7 @@
           ]
         },
         {
-          "case": "sheet/twice",
+          "input": "sheet/twice",
           "archive": "step11/testdata/sheet/twice.txtar",
           "prefix": "",
           "kind": "base",
@@ -11957,9 +11957,9 @@
             }
           ],
           "properties": [],
-          "cells": [
+          "cases": [
             {
-              "column": "parse",
+              "test": "parse",
               "present": true,
               "outcome": "passed; reads malformed",
               "state": "passed",
@@ -12008,7 +12008,7 @@
               ]
             },
             {
-              "column": "resolve",
+              "test": "resolve",
               "present": true,
               "outcome": "passed; reads circular dangling",
               "state": "passed",
@@ -12059,7 +12059,7 @@
               ]
             },
             {
-              "column": "calc",
+              "test": "calc",
               "present": true,
               "outcome": "passed; reads circular dangling malformed",
               "state": "passed",
@@ -12099,7 +12099,7 @@
               ]
             },
             {
-              "column": "format",
+              "test": "format",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -12142,7 +12142,7 @@
               ]
             },
             {
-              "column": "evaluate",
+              "test": "evaluate",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -12214,7 +12214,7 @@
               "id": "out/parse",
               "kind": "lift",
               "name": "parse",
-              "column": "parse",
+              "test": "parse",
               "files": [
                 {
                   "path": "parsed.txt",
@@ -12238,7 +12238,7 @@
               "id": "out/resolve",
               "kind": "lift",
               "name": "resolve",
-              "column": "resolve",
+              "test": "resolve",
               "files": [
                 {
                   "path": "order.txt",
@@ -12268,7 +12268,7 @@
               "id": "out/calc",
               "kind": "test",
               "name": "calc",
-              "column": "calc",
+              "test": "calc",
               "files": [
                 {
                   "path": "stdout.txt",
@@ -12292,7 +12292,7 @@
               "id": "out/format",
               "kind": "test",
               "name": "format",
-              "column": "format",
+              "test": "format",
               "files": [
                 {
                   "path": "formulas.txt",
@@ -12319,7 +12319,7 @@
               "id": "out/evaluate",
               "kind": "test",
               "name": "evaluate",
-              "column": "evaluate",
+              "test": "evaluate",
               "files": [
                 {
                   "path": "values.txt",
@@ -12354,7 +12354,7 @@
           ]
         },
         {
-          "case": "sheet/twice/variant/cycle",
+          "input": "sheet/twice/variant/cycle",
           "archive": "step11/testdata/sheet/twice.txtar",
           "prefix": "variant/cycle/",
           "kind": "variant",
@@ -12369,9 +12369,9 @@
               "name": "circular"
             }
           ],
-          "cells": [
+          "cases": [
             {
-              "column": "parse",
+              "test": "parse",
               "present": true,
               "outcome": "passed; reads malformed",
               "state": "passed",
@@ -12421,7 +12421,7 @@
               ]
             },
             {
-              "column": "resolve",
+              "test": "resolve",
               "present": true,
               "outcome": "passed; codes S201; reads circular dangling",
               "state": "passed",
@@ -12475,7 +12475,7 @@
               ]
             },
             {
-              "column": "calc",
+              "test": "calc",
               "present": true,
               "outcome": "passed; codes S201; reads circular dangling malformed",
               "state": "passed",
@@ -12529,7 +12529,7 @@
               ]
             },
             {
-              "column": "format",
+              "test": "format",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -12578,7 +12578,7 @@
               ]
             },
             {
-              "column": "evaluate",
+              "test": "evaluate",
               "present": true,
               "outcome": "stopped resolve",
               "state": "stopped",
@@ -12685,7 +12685,7 @@
               "id": "out/parse",
               "kind": "lift",
               "name": "parse",
-              "column": "parse",
+              "test": "parse",
               "files": [
                 {
                   "path": "parsed.txt",
@@ -12717,7 +12717,7 @@
               "id": "out/resolve",
               "kind": "lift",
               "name": "resolve",
-              "column": "resolve",
+              "test": "resolve",
               "files": [
                 {
                   "path": "error.txt",
@@ -12775,7 +12775,7 @@
               "id": "out/calc",
               "kind": "test",
               "name": "calc",
-              "column": "calc",
+              "test": "calc",
               "files": [
                 {
                   "path": "error.txt",
@@ -12826,7 +12826,7 @@
               "id": "out/format",
               "kind": "test",
               "name": "format",
-              "column": "format",
+              "test": "format",
               "files": [
                 {
                   "path": "formulas.txt",
@@ -12864,7 +12864,7 @@
               "id": "out/evaluate",
               "kind": "test",
               "name": "evaluate",
-              "column": "evaluate",
+              "test": "evaluate",
               "files": [],
               "layout": "",
               "same": []
@@ -12872,7 +12872,7 @@
           ]
         },
         {
-          "case": "sheet/twice/variant/missing",
+          "input": "sheet/twice/variant/missing",
           "archive": "step11/testdata/sheet/twice.txtar",
           "prefix": "variant/missing/",
           "kind": "variant",
@@ -12887,9 +12887,9 @@
               "name": "dangling"
             }
           ],
-          "cells": [
+          "cases": [
             {
-              "column": "parse",
+              "test": "parse",
               "present": true,
               "outcome": "passed; reads malformed",
               "state": "passed",
@@ -12934,7 +12934,7 @@
               ]
             },
             {
-              "column": "resolve",
+              "test": "resolve",
               "present": true,
               "outcome": "passed; codes S202; reads circular dangling",
               "state": "passed",
@@ -12983,7 +12983,7 @@
               ]
             },
             {
-              "column": "calc",
+              "test": "calc",
               "present": true,
               "outcome": "passed; codes S202; reads circular dangling malformed",
               "state": "passed",
@@ -13032,7 +13032,7 @@
               ]
             },
             {
-              "column": "format",
+              "test": "format",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -13076,7 +13076,7 @@
               ]
             },
             {
-              "column": "evaluate",
+              "test": "evaluate",
               "present": true,
               "outcome": "stopped resolve",
               "state": "stopped",
@@ -13167,7 +13167,7 @@
               "id": "out/parse",
               "kind": "lift",
               "name": "parse",
-              "column": "parse",
+              "test": "parse",
               "files": [
                 {
                   "path": "parsed.txt",
@@ -13193,7 +13193,7 @@
               "id": "out/resolve",
               "kind": "lift",
               "name": "resolve",
-              "column": "resolve",
+              "test": "resolve",
               "files": [
                 {
                   "path": "error.txt",
@@ -13239,7 +13239,7 @@
               "id": "out/calc",
               "kind": "test",
               "name": "calc",
-              "column": "calc",
+              "test": "calc",
               "files": [
                 {
                   "path": "error.txt",
@@ -13278,7 +13278,7 @@
               "id": "out/format",
               "kind": "test",
               "name": "format",
-              "column": "format",
+              "test": "format",
               "files": [
                 {
                   "path": "formulas.txt",
@@ -13310,7 +13310,7 @@
               "id": "out/evaluate",
               "kind": "test",
               "name": "evaluate",
-              "column": "evaluate",
+              "test": "evaluate",
               "files": [],
               "layout": "",
               "same": []
@@ -13318,7 +13318,7 @@
           ]
         },
         {
-          "case": "sheet/twice/perturbation/looped",
+          "input": "sheet/twice/perturbation/looped",
           "archive": "step11/testdata/sheet/twice.txtar",
           "prefix": "perturbation/looped/",
           "kind": "perturbation",
@@ -13330,9 +13330,9 @@
               "how": "given"
             }
           ],
-          "cells": [
+          "cases": [
             {
-              "column": "parse",
+              "test": "parse",
               "present": true,
               "outcome": "passed; reads malformed",
               "state": "passed",
@@ -13382,7 +13382,7 @@
               ]
             },
             {
-              "column": "resolve",
+              "test": "resolve",
               "present": true,
               "outcome": "passed; codes S201; reads circular dangling",
               "state": "passed",
@@ -13431,7 +13431,7 @@
               ]
             },
             {
-              "column": "calc",
+              "test": "calc",
               "present": true,
               "outcome": "passed; codes S201; reads circular dangling malformed",
               "state": "passed",
@@ -13480,7 +13480,7 @@
               ]
             },
             {
-              "column": "format",
+              "test": "format",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -13524,7 +13524,7 @@
               ]
             },
             {
-              "column": "evaluate",
+              "test": "evaluate",
               "present": true,
               "outcome": "stopped resolve",
               "state": "stopped",
@@ -13631,7 +13631,7 @@
               "id": "out/parse",
               "kind": "lift",
               "name": "parse",
-              "column": "parse",
+              "test": "parse",
               "files": [
                 {
                   "path": "parsed.txt",
@@ -13663,7 +13663,7 @@
               "id": "out/resolve",
               "kind": "lift",
               "name": "resolve",
-              "column": "resolve",
+              "test": "resolve",
               "files": [
                 {
                   "path": "error.txt",
@@ -13703,7 +13703,7 @@
               "id": "out/calc",
               "kind": "test",
               "name": "calc",
-              "column": "calc",
+              "test": "calc",
               "files": [
                 {
                   "path": "error.txt",
@@ -13736,7 +13736,7 @@
               "id": "out/format",
               "kind": "test",
               "name": "format",
-              "column": "format",
+              "test": "format",
               "files": [
                 {
                   "path": "formulas.txt",
@@ -13768,7 +13768,7 @@
               "id": "out/evaluate",
               "kind": "test",
               "name": "evaluate",
-              "column": "evaluate",
+              "test": "evaluate",
               "files": [],
               "layout": "",
               "same": []
@@ -13776,16 +13776,16 @@
           ]
         },
         {
-          "case": "sheet/twice/perturbation/renamed",
+          "input": "sheet/twice/perturbation/renamed",
           "archive": "step11/testdata/sheet/twice.txtar",
           "prefix": "perturbation/renamed/",
           "kind": "perturbation",
           "name": "renamed",
           "description": null,
           "properties": [],
-          "cells": [
+          "cases": [
             {
-              "column": "parse",
+              "test": "parse",
               "present": true,
               "outcome": "passed; reads malformed",
               "state": "passed",
@@ -13835,7 +13835,7 @@
               ]
             },
             {
-              "column": "resolve",
+              "test": "resolve",
               "present": true,
               "outcome": "passed; reads circular dangling",
               "state": "passed",
@@ -13887,7 +13887,7 @@
               ]
             },
             {
-              "column": "calc",
+              "test": "calc",
               "present": true,
               "outcome": "passed; reads circular dangling malformed",
               "state": "passed",
@@ -13928,7 +13928,7 @@
               ]
             },
             {
-              "column": "format",
+              "test": "format",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -13972,7 +13972,7 @@
               ]
             },
             {
-              "column": "evaluate",
+              "test": "evaluate",
               "present": true,
               "outcome": "passed",
               "state": "passed",
@@ -14128,7 +14128,7 @@
               "id": "out/parse",
               "kind": "lift",
               "name": "parse",
-              "column": "parse",
+              "test": "parse",
               "files": [
                 {
                   "path": "parsed.txt",
@@ -14152,7 +14152,7 @@
               "id": "out/resolve",
               "kind": "lift",
               "name": "resolve",
-              "column": "resolve",
+              "test": "resolve",
               "files": [
                 {
                   "path": "order.txt",
@@ -14182,7 +14182,7 @@
               "id": "out/calc",
               "kind": "test",
               "name": "calc",
-              "column": "calc",
+              "test": "calc",
               "files": [
                 {
                   "path": "stdout.txt",
@@ -14206,7 +14206,7 @@
               "id": "out/format",
               "kind": "test",
               "name": "format",
-              "column": "format",
+              "test": "format",
               "files": [
                 {
                   "path": "formulas.txt",
@@ -14233,7 +14233,7 @@
               "id": "out/evaluate",
               "kind": "test",
               "name": "evaluate",
-              "column": "evaluate",
+              "test": "evaluate",
               "files": [
                 {
                   "path": "values.txt",
@@ -16388,7 +16388,7 @@
       "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
       "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Graph"
     ],
-    "columns": [
+    "testGroups": [
       {
         "type": "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.CSV",
         "tests": [
@@ -16508,9 +16508,9 @@
             "name": "loop",
             "variants": [
               {
-                "case": "csv/loop",
+                "input": "csv/loop",
                 "kind": "base",
-                "input": [
+                "files": [
                   {
                     "path": "csv/loop.csv",
                     "section": "in/csv/loop.csv"
@@ -16673,9 +16673,9 @@
             "name": "open-quote",
             "variants": [
               {
-                "case": "csv/open-quote",
+                "input": "csv/open-quote",
                 "kind": "base",
-                "input": [
+                "files": [
                   {
                     "path": "csv/open-quote.csv",
                     "section": "in/csv/open-quote.csv"
@@ -16854,9 +16854,9 @@
             "name": "past-xfd",
             "variants": [
               {
-                "case": "csv/past-xfd",
+                "input": "csv/past-xfd",
                 "kind": "base",
-                "input": [
+                "files": [
                   {
                     "path": "csv/past-xfd.csv",
                     "section": "in/csv/past-xfd.csv"
@@ -17035,9 +17035,9 @@
             "name": "prices",
             "variants": [
               {
-                "case": "csv/prices",
+                "input": "csv/prices",
                 "kind": "base",
-                "input": [
+                "files": [
                   {
                     "path": "csv/prices.csv",
                     "section": "in/csv/prices.csv"
@@ -17196,9 +17196,9 @@
             "name": "stray-quote",
             "variants": [
               {
-                "case": "csv/stray-quote",
+                "input": "csv/stray-quote",
                 "kind": "base",
-                "input": [
+                "files": [
                   {
                     "path": "csv/stray-quote.csv",
                     "section": "in/csv/stray-quote.csv"
@@ -17377,9 +17377,9 @@
             "name": "wrapped",
             "variants": [
               {
-                "case": "csv/wrapped",
+                "input": "csv/wrapped",
                 "kind": "base",
-                "input": [
+                "files": [
                   {
                     "path": "csv/wrapped.csv",
                     "section": "in/csv/wrapped.csv"
@@ -17587,9 +17587,9 @@
             "name": "blank",
             "variants": [
               {
-                "case": "sheet/blank",
+                "input": "sheet/blank",
                 "kind": "base",
-                "input": [
+                "files": [
                   {
                     "path": "sheet/A1",
                     "section": "in/sheet/A1"
@@ -17602,23 +17602,23 @@
                 "deleted": []
               },
               {
-                "case": "sheet/blank/perturbation/looped",
+                "input": "sheet/blank/perturbation/looped",
                 "kind": "perturbation",
                 "name": "looped",
                 "declined": {
                   "reason": "the base states malformed, which looped neither gives nor keeps"
                 },
-                "input": [],
+                "files": [],
                 "deleted": []
               },
               {
-                "case": "sheet/blank/perturbation/renamed",
+                "input": "sheet/blank/perturbation/renamed",
                 "kind": "perturbation",
                 "name": "renamed",
                 "declined": {
                   "reason": "the base states malformed, which renamed neither gives nor keeps"
                 },
-                "input": [],
+                "files": [],
                 "deleted": []
               }
             ],
@@ -17846,9 +17846,9 @@
             "name": "directory",
             "variants": [
               {
-                "case": "sheet/directory",
+                "input": "sheet/directory",
                 "kind": "base",
-                "input": [
+                "files": [
                   {
                     "path": "sheet/A1/note",
                     "section": "in/sheet/A1/note"
@@ -17865,23 +17865,23 @@
                 "deleted": []
               },
               {
-                "case": "sheet/directory/perturbation/looped",
+                "input": "sheet/directory/perturbation/looped",
                 "kind": "perturbation",
                 "name": "looped",
                 "declined": {
                   "reason": "the base states malformed, which looped neither gives nor keeps"
                 },
-                "input": [],
+                "files": [],
                 "deleted": []
               },
               {
-                "case": "sheet/directory/perturbation/renamed",
+                "input": "sheet/directory/perturbation/renamed",
                 "kind": "perturbation",
                 "name": "renamed",
                 "declined": {
                   "reason": "the base states malformed, which renamed neither gives nor keeps"
                 },
-                "input": [],
+                "files": [],
                 "deleted": []
               }
             ],
@@ -18109,9 +18109,9 @@
             "name": "divide",
             "variants": [
               {
-                "case": "sheet/divide",
+                "input": "sheet/divide",
                 "kind": "base",
-                "input": [
+                "files": [
                   {
                     "path": "sheet/A1",
                     "section": "in/sheet/A1"
@@ -18128,10 +18128,10 @@
                 "deleted": []
               },
               {
-                "case": "sheet/divide/perturbation/looped",
+                "input": "sheet/divide/perturbation/looped",
                 "kind": "perturbation",
                 "name": "looped",
-                "input": [
+                "files": [
                   {
                     "path": "sheet/A1",
                     "section": "perturbation/looped/in/sheet/A1"
@@ -18148,10 +18148,10 @@
                 "deleted": []
               },
               {
-                "case": "sheet/divide/perturbation/renamed",
+                "input": "sheet/divide/perturbation/renamed",
                 "kind": "perturbation",
                 "name": "renamed",
-                "input": [
+                "files": [
                   {
                     "path": "sheet/A2",
                     "section": "perturbation/renamed/in/sheet/A2"
@@ -18375,9 +18375,9 @@
             "name": "last-row",
             "variants": [
               {
-                "case": "sheet/last-row",
+                "input": "sheet/last-row",
                 "kind": "base",
-                "input": [
+                "files": [
                   {
                     "path": "sheet/A1048576",
                     "section": "in/sheet/A1048576"
@@ -18386,23 +18386,23 @@
                 "deleted": []
               },
               {
-                "case": "sheet/last-row/perturbation/looped",
+                "input": "sheet/last-row/perturbation/looped",
                 "kind": "perturbation",
                 "name": "looped",
                 "declined": {
                   "reason": "A1048576 already refers to itself"
                 },
-                "input": [],
+                "files": [],
                 "deleted": []
               },
               {
-                "case": "sheet/last-row/perturbation/renamed",
+                "input": "sheet/last-row/perturbation/renamed",
                 "kind": "perturbation",
                 "name": "renamed",
                 "declined": {
                   "reason": "A1048576 is on the last row, so it can't move down"
                 },
-                "input": [],
+                "files": [],
                 "deleted": []
               }
             ],
@@ -18622,9 +18622,9 @@
             "name": "last-row-ref",
             "variants": [
               {
-                "case": "sheet/last-row-ref",
+                "input": "sheet/last-row-ref",
                 "kind": "base",
-                "input": [
+                "files": [
                   {
                     "path": "sheet/A1",
                     "section": "in/sheet/A1"
@@ -18633,23 +18633,23 @@
                 "deleted": []
               },
               {
-                "case": "sheet/last-row-ref/perturbation/looped",
+                "input": "sheet/last-row-ref/perturbation/looped",
                 "kind": "perturbation",
                 "name": "looped",
                 "declined": {
                   "reason": "the base states dangling, which looped neither gives nor keeps"
                 },
-                "input": [],
+                "files": [],
                 "deleted": []
               },
               {
-                "case": "sheet/last-row-ref/perturbation/renamed",
+                "input": "sheet/last-row-ref/perturbation/renamed",
                 "kind": "perturbation",
                 "name": "renamed",
                 "declined": {
                   "reason": "A1: B1048576 is on the last row, so it can't move down"
                 },
-                "input": [],
+                "files": [],
                 "deleted": []
               }
             ],
@@ -18869,9 +18869,9 @@
             "name": "loop",
             "variants": [
               {
-                "case": "sheet/loop",
+                "input": "sheet/loop",
                 "kind": "base",
-                "input": [
+                "files": [
                   {
                     "path": "sheet/A1",
                     "section": "in/sheet/A1"
@@ -18884,10 +18884,10 @@
                 "deleted": []
               },
               {
-                "case": "sheet/loop/perturbation/looped",
+                "input": "sheet/loop/perturbation/looped",
                 "kind": "perturbation",
                 "name": "looped",
-                "input": [
+                "files": [
                   {
                     "path": "sheet/A1",
                     "section": "perturbation/looped/in/sheet/A1"
@@ -18900,10 +18900,10 @@
                 "deleted": []
               },
               {
-                "case": "sheet/loop/perturbation/renamed",
+                "input": "sheet/loop/perturbation/renamed",
                 "kind": "perturbation",
                 "name": "renamed",
-                "input": [
+                "files": [
                   {
                     "path": "sheet/A2",
                     "section": "perturbation/renamed/in/sheet/A2"
@@ -19127,9 +19127,9 @@
             "name": "missing",
             "variants": [
               {
-                "case": "sheet/missing",
+                "input": "sheet/missing",
                 "kind": "base",
-                "input": [
+                "files": [
                   {
                     "path": "sheet/A1",
                     "section": "in/sheet/A1"
@@ -19138,20 +19138,20 @@
                 "deleted": []
               },
               {
-                "case": "sheet/missing/perturbation/looped",
+                "input": "sheet/missing/perturbation/looped",
                 "kind": "perturbation",
                 "name": "looped",
                 "declined": {
                   "reason": "the base states dangling, which looped neither gives nor keeps"
                 },
-                "input": [],
+                "files": [],
                 "deleted": []
               },
               {
-                "case": "sheet/missing/perturbation/renamed",
+                "input": "sheet/missing/perturbation/renamed",
                 "kind": "perturbation",
                 "name": "renamed",
-                "input": [
+                "files": [
                   {
                     "path": "sheet/A2",
                     "section": "perturbation/renamed/in/sheet/A2"
@@ -19374,9 +19374,9 @@
             "name": "negative",
             "variants": [
               {
-                "case": "sheet/negative",
+                "input": "sheet/negative",
                 "kind": "base",
-                "input": [
+                "files": [
                   {
                     "path": "sheet/A1",
                     "section": "in/sheet/A1"
@@ -19385,10 +19385,10 @@
                 "deleted": []
               },
               {
-                "case": "sheet/negative/perturbation/looped",
+                "input": "sheet/negative/perturbation/looped",
                 "kind": "perturbation",
                 "name": "looped",
-                "input": [
+                "files": [
                   {
                     "path": "sheet/A1",
                     "section": "perturbation/looped/in/sheet/A1"
@@ -19397,10 +19397,10 @@
                 "deleted": []
               },
               {
-                "case": "sheet/negative/perturbation/renamed",
+                "input": "sheet/negative/perturbation/renamed",
                 "kind": "perturbation",
                 "name": "renamed",
-                "input": [
+                "files": [
                   {
                     "path": "sheet/A2",
                     "section": "perturbation/renamed/in/sheet/A2"
@@ -19620,9 +19620,9 @@
             "name": "notes",
             "variants": [
               {
-                "case": "sheet/notes",
+                "input": "sheet/notes",
                 "kind": "base",
-                "input": [
+                "files": [
                   {
                     "path": "sheet/A1",
                     "section": "in/sheet/A1"
@@ -19635,23 +19635,23 @@
                 "deleted": []
               },
               {
-                "case": "sheet/notes/perturbation/looped",
+                "input": "sheet/notes/perturbation/looped",
                 "kind": "perturbation",
                 "name": "looped",
                 "declined": {
                   "reason": "the base states malformed, which looped neither gives nor keeps"
                 },
-                "input": [],
+                "files": [],
                 "deleted": []
               },
               {
-                "case": "sheet/notes/perturbation/renamed",
+                "input": "sheet/notes/perturbation/renamed",
                 "kind": "perturbation",
                 "name": "renamed",
                 "declined": {
                   "reason": "the base states malformed, which renamed neither gives nor keeps"
                 },
-                "input": [],
+                "files": [],
                 "deleted": []
               }
             ],
@@ -19879,9 +19879,9 @@
             "name": "notes-directory",
             "variants": [
               {
-                "case": "sheet/notes-directory",
+                "input": "sheet/notes-directory",
                 "kind": "base",
-                "input": [
+                "files": [
                   {
                     "path": "sheet/A1",
                     "section": "in/sheet/A1"
@@ -19894,23 +19894,23 @@
                 "deleted": []
               },
               {
-                "case": "sheet/notes-directory/perturbation/looped",
+                "input": "sheet/notes-directory/perturbation/looped",
                 "kind": "perturbation",
                 "name": "looped",
                 "declined": {
                   "reason": "the base states malformed, which looped neither gives nor keeps"
                 },
-                "input": [],
+                "files": [],
                 "deleted": []
               },
               {
-                "case": "sheet/notes-directory/perturbation/renamed",
+                "input": "sheet/notes-directory/perturbation/renamed",
                 "kind": "perturbation",
                 "name": "renamed",
                 "declined": {
                   "reason": "the base states malformed, which renamed neither gives nor keeps"
                 },
-                "input": [],
+                "files": [],
                 "deleted": []
               }
             ],
@@ -20138,9 +20138,9 @@
             "name": "prices",
             "variants": [
               {
-                "case": "sheet/prices",
+                "input": "sheet/prices",
                 "kind": "base",
-                "input": [
+                "files": [
                   {
                     "path": "sheet/A1",
                     "section": "in/sheet/A1"
@@ -20157,10 +20157,10 @@
                 "deleted": []
               },
               {
-                "case": "sheet/prices/perturbation/looped",
+                "input": "sheet/prices/perturbation/looped",
                 "kind": "perturbation",
                 "name": "looped",
-                "input": [
+                "files": [
                   {
                     "path": "sheet/A1",
                     "section": "perturbation/looped/in/sheet/A1"
@@ -20177,10 +20177,10 @@
                 "deleted": []
               },
               {
-                "case": "sheet/prices/perturbation/renamed",
+                "input": "sheet/prices/perturbation/renamed",
                 "kind": "perturbation",
                 "name": "renamed",
-                "input": [
+                "files": [
                   {
                     "path": "sheet/A2",
                     "section": "perturbation/renamed/in/sheet/A2"
@@ -20404,9 +20404,9 @@
             "name": "stray",
             "variants": [
               {
-                "case": "sheet/stray",
+                "input": "sheet/stray",
                 "kind": "base",
-                "input": [
+                "files": [
                   {
                     "path": "sheet/A1",
                     "section": "in/sheet/A1"
@@ -20427,23 +20427,23 @@
                 "deleted": []
               },
               {
-                "case": "sheet/stray/perturbation/looped",
+                "input": "sheet/stray/perturbation/looped",
                 "kind": "perturbation",
                 "name": "looped",
                 "declined": {
                   "reason": "the base states malformed, which looped neither gives nor keeps"
                 },
-                "input": [],
+                "files": [],
                 "deleted": []
               },
               {
-                "case": "sheet/stray/perturbation/renamed",
+                "input": "sheet/stray/perturbation/renamed",
                 "kind": "perturbation",
                 "name": "renamed",
                 "declined": {
                   "reason": "the base states malformed, which renamed neither gives nor keeps"
                 },
-                "input": [],
+                "files": [],
                 "deleted": []
               }
             ],
@@ -20671,9 +20671,9 @@
             "name": "twice",
             "variants": [
               {
-                "case": "sheet/twice",
+                "input": "sheet/twice",
                 "kind": "base",
-                "input": [
+                "files": [
                   {
                     "path": "sheet/A1",
                     "section": "in/sheet/A1"
@@ -20686,10 +20686,10 @@
                 "deleted": []
               },
               {
-                "case": "sheet/twice/variant/cycle",
+                "input": "sheet/twice/variant/cycle",
                 "kind": "variant",
                 "name": "cycle",
-                "input": [
+                "files": [
                   {
                     "path": "sheet/A1",
                     "section": "in/sheet/A1"
@@ -20702,10 +20702,10 @@
                 "deleted": []
               },
               {
-                "case": "sheet/twice/variant/missing",
+                "input": "sheet/twice/variant/missing",
                 "kind": "variant",
                 "name": "missing",
-                "input": [
+                "files": [
                   {
                     "path": "sheet/A1",
                     "section": "in/sheet/A1"
@@ -20716,10 +20716,10 @@
                 ]
               },
               {
-                "case": "sheet/twice/perturbation/looped",
+                "input": "sheet/twice/perturbation/looped",
                 "kind": "perturbation",
                 "name": "looped",
-                "input": [
+                "files": [
                   {
                     "path": "sheet/A1",
                     "section": "perturbation/looped/in/sheet/A1"
@@ -20732,10 +20732,10 @@
                 "deleted": []
               },
               {
-                "case": "sheet/twice/perturbation/renamed",
+                "input": "sheet/twice/perturbation/renamed",
                 "kind": "perturbation",
                 "name": "renamed",
-                "input": [
+                "files": [
                   {
                     "path": "sheet/A2",
                     "section": "perturbation/renamed/in/sheet/A2"

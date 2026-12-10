@@ -35,21 +35,21 @@ const (
 type Stage struct {
 	// ID names the stage among its row's: in for the input, the variant's
 	// prefix less its slash (variant/<name> or perturbation/<name>), via/<lift>
-	// for a file lift's product, and out/<column> for a column's own files.
+	// for a file lift's product, and out/<test> for a test's own files.
 	ID   string `json:"id"`
 	Kind string `json:"kind"`
-	// Name is the variant's name, or the column's, or "" for the input.
+	// Name is the variant's name, or the test's, or "" for the input.
 	Name string `json:"name,omitempty"`
-	// Column is the lift's or the test's column, whose cell the stage
-	// shows, or "" for the input and the variant.
-	Column string `json:"column,omitempty"`
+	// Test is the lift or the suite whose case the stage shows, or ""
+	// for the input and the variant.
+	Test string `json:"test,omitempty"`
 	// Files are the stage's files, by path.
 	Files []StageFile `json:"files"`
 	// Gone are, under the changes view, the files the stage had at the
 	// base and lacks at the head, each removed, by path: a page shows what
 	// the stage lost beside what it has. AddSince fills them.
 	Gone []FileDiff `json:"gone,omitempty"`
-	// Error is the section of the column's error.txt, where its case
+	// Error is the section of the test's error.txt, where its case
 	// wrote one, or "".
 	Error string `json:"error,omitempty"`
 	// Opaque records a value lift's stage whose case wrote no file of its
@@ -165,36 +165,36 @@ func NewLineDiff(a, b []byte) LineDiff {
 }
 
 // Files a lift's case can hold though it wrote none itself: inputs is
-// among a cell's files where the run doesn't run it, as one committed
+// among a case's files where the run doesn't run it, as one committed
 // beside it is a file the run fails.
 var framework = map[string]bool{"error.txt": true, "stderr.txt": true, "failure": true, "inputs": true}
 
-// AddStages gives each row its stages, and each of its cells its paths
-// and its address, from the rows, the columns and the archives' sections.
+// AddStages gives each row its stages, and each of its cases its paths
+// and its address, from the rows, the tests and the archives' sections.
 func (m *Model) AddStages() {
-	cols := map[string]Column{}
-	for _, c := range m.Columns {
-		cols[c.Name] = c
+	decls := map[string]Test{}
+	for _, c := range m.Tests {
+		decls[c.Name] = c
 	}
 	secs, all := sectionsOf(m), allSections(m)
 	for ci := range m.Corpora {
 		c := &m.Corpora[ci]
 		for ri := range c.Rows {
 			r := &c.Rows[ri]
-			b := &stager{row: r, corpus: c.Name, cols: cols, secs: secs[r.Archive], all: all[r.Archive], at: map[string]int{}}
+			b := &stager{row: r, corpus: c.Name, decls: decls, secs: secs[r.Archive], all: all[r.Archive], at: map[string]int{}}
 			// A row's input view is its stages' first, whether or not a
-			// cell's path passes it, as a row with no cells has none.
+			// case's path passes it, as a row with no cases has none.
 			b.input()
 			if r.Prefix != "" {
 				b.variant()
 			}
-			for k := range r.Cells {
-				cell := &r.Cells[k]
-				cell.Address = r.Case + "#" + cell.Column
-				cell.Paths = [][]string{}
-				for _, lifts := range pathsOf(cols[cell.Column], c.Name) {
-					p := b.path(lifts, cell.Column)
-					cell.Paths = append(cell.Paths, p)
+			for k := range r.Cases {
+				kase := &r.Cases[k]
+				kase.Address = r.Input + "#" + kase.Test
+				kase.Paths = [][]string{}
+				for _, lifts := range pathsOf(decls[kase.Test], c.Name) {
+					p := b.path(lifts, kase.Test)
+					kase.Paths = append(kase.Paths, p)
 					b.compose(p)
 				}
 			}
@@ -208,18 +208,18 @@ func (m *Model) AddStages() {
 
 // AddSince gives each stage of each row, under the changes view, how
 // each of its files differs from the file of its path in the same stage
-// of the case's row at base, the base's model, and the files that stage
+// of the input's row at base, the base's model, and the files that stage
 // has and this one lacks: a stage's files are compared as the stage shows
 // them, an input view's as its variant lays them out. Where the base has
 // no such row, or the row no such stage, every file of the stage is one
 // the base lacks.
 func (m *Model) AddSince(base *Model) {
-	rows := rowsByCase(base)
+	rows := rowsByInput(base)
 	bsecs, hsecs := allSections(base), allSections(m)
 	for ci := range m.Corpora {
 		for ri := range m.Corpora[ci].Rows {
 			r := &m.Corpora[ci].Rows[ri]
-			br, inBase := rows[r.Case]
+			br, inBase := rows[r.Input]
 			for si := range r.Stages {
 				s := &r.Stages[si]
 				was := map[string]Section{}
@@ -271,12 +271,12 @@ func diffFile(path string, a Section, inA bool, c Section, inC bool) (FileDiff, 
 	return fd, true
 }
 
-// pathsOf returns the lifts of a column's paths from a corpus, nearest
-// the column first: one with no lifts where the column records none from
-// it, as a column no registry alone declares doesn't.
-func pathsOf(col Column, corpus string) [][]string {
+// pathsOf returns the lifts of a test's paths from a corpus, nearest
+// the test first: one with no lifts where the test records none from
+// it, as a test no registry alone declares doesn't.
+func pathsOf(decl Test, corpus string) [][]string {
 	var out [][]string
-	for _, p := range col.Paths {
+	for _, p := range decl.Paths {
 		if p.Corpus == corpus {
 			out = append(out, p.Lifts)
 		}
@@ -291,31 +291,31 @@ func pathsOf(col Column, corpus string) [][]string {
 type stager struct {
 	row    *Row
 	corpus string
-	cols   map[string]Column
+	decls  map[string]Test
 	secs   map[string]Section
 	all    map[string]Section // secs, with the sections the loader dropped
 	stages []Stage
 	at     map[string]int // a stage's index in stages, by ID
 }
 
-// path returns the stages of a path of lifts to a column, by ID, making
+// path returns the stages of a path of lifts to a test, by ID, making
 // each the row doesn't have yet.
-func (b *stager) path(lifts []string, column string) []string {
+func (b *stager) path(lifts []string, test string) []string {
 	ids := []string{b.input()}
 	if b.row.Prefix != "" {
 		ids = append(ids, b.variant())
 	}
 	for i := len(lifts) - 1; i >= 0; i-- {
-		if b.cols[lifts[i]].File {
+		if b.decls[lifts[i]].File {
 			ids = append(ids, b.product(lifts[i]))
 		} else {
 			ids = append(ids, b.own(lifts[i]))
 		}
 	}
-	if b.cols[column].Kind == Lift && b.cols[column].File {
-		ids = append(ids, b.product(column))
+	if b.decls[test].Kind == Lift && b.decls[test].File {
+		ids = append(ids, b.product(test))
 	}
-	return append(ids, b.own(column))
+	return append(ids, b.own(test))
 }
 
 // add returns a stage's ID, adding it first where the row lacks it.
@@ -343,47 +343,47 @@ func (b *stager) stage(id string) *Stage { return &b.stages[b.at[id]] }
 
 func (b *stager) input() string {
 	return b.add("in", func() Stage {
-		return Stage{Kind: StageInput, Layout: "input", Files: viewFiles(newVariant(&Row{}, b.secs).Input)}
+		return Stage{Kind: StageInput, Layout: "input", Files: viewFiles(newVariant(&Row{}, b.secs).Files)}
 	})
 }
 
 func (b *stager) variant() string {
 	return b.add(strings.TrimSuffix(b.row.Prefix, "/"), func() Stage {
-		return Stage{Kind: StageVariant, Name: b.row.Name, Layout: "input", Files: viewFiles(newVariant(b.row, b.secs).Input)}
+		return Stage{Kind: StageVariant, Name: b.row.Name, Layout: "input", Files: viewFiles(newVariant(b.row, b.secs).Files)}
 	})
 }
 
 // product is a file lift's product's stage.
 func (b *stager) product(lift string) string {
 	return b.add("via/"+lift, func() Stage {
-		s := Stage{Kind: StageProduct, Name: lift, Column: lift}
-		cell, _ := cellAt(*b.row, lift)
-		for _, p := range cell.Product {
+		s := Stage{Kind: StageProduct, Name: lift, Test: lift}
+		kase, _ := caseAt(*b.row, lift)
+		for _, p := range kase.Product {
 			s.Files = append(s.Files, StageFile{Path: p, Section: b.row.Prefix + "via/" + lift + "/" + p})
 		}
-		if slices.Contains(cell.Files, "error.txt") {
+		if slices.Contains(kase.Files, "error.txt") {
 			s.Error = b.row.Prefix + "out/" + lift + "/error.txt"
 		}
 		return s
 	})
 }
 
-// own is a column's own files' stage: a lift's or a suite's.
-func (b *stager) own(column string) string {
-	return b.add("out/"+column, func() Stage {
-		s := Stage{Kind: StageTest, Name: column, Column: column}
-		if b.cols[column].Kind == Lift {
-			s.Kind, s.Opaque = StageLift, !b.cols[column].File
+// own is a test's own files' stage: a lift's or a suite's.
+func (b *stager) own(test string) string {
+	return b.add("out/"+test, func() Stage {
+		s := Stage{Kind: StageTest, Name: test, Test: test}
+		if b.decls[test].Kind == Lift {
+			s.Kind, s.Opaque = StageLift, !b.decls[test].File
 		}
-		cell, _ := cellAt(*b.row, column)
-		for _, p := range cell.Files {
-			s.Files = append(s.Files, StageFile{Path: p, Section: b.row.Prefix + "out/" + column + "/" + p})
+		kase, _ := caseAt(*b.row, test)
+		for _, p := range kase.Files {
+			s.Files = append(s.Files, StageFile{Path: p, Section: b.row.Prefix + "out/" + test + "/" + p})
 			if !framework[p] {
 				s.Opaque = false
 			}
 		}
-		if slices.Contains(cell.Files, "error.txt") {
-			s.Error = b.row.Prefix + "out/" + column + "/error.txt"
+		if slices.Contains(kase.Files, "error.txt") {
+			s.Error = b.row.Prefix + "out/" + test + "/error.txt"
 		}
 		return s
 	})
@@ -398,20 +398,20 @@ func viewFiles(in []InputFile) []StageFile {
 	return out
 }
 
-// onDisk reports whether a stage's files are an input view a column
+// onDisk reports whether a stage's files are an input view a test
 // reads: an input, a variant's or a file lift's product.
 func onDisk(s *Stage) bool {
 	return s.Kind == StageInput || s.Kind == StageVariant || s.Kind == StageProduct
 }
 
-// inputOf returns the index on a path of the input view that the column
+// inputOf returns the index on a path of the input view that the test
 // of the stage at k reads, or -1 for the input, which reads none: the
-// nearest stage on disk before the column's first, which for a file
+// nearest stage on disk before the test's first, which for a file
 // lift's own files is its product's.
 func (b *stager) inputOf(p []string, k int) int {
 	s := b.stage(p[k])
 	first := k
-	if s.Kind == StageLift && k > 0 && b.stage(p[k-1]).Kind == StageProduct && b.stage(p[k-1]).Column == s.Column {
+	if s.Kind == StageLift && k > 0 && b.stage(p[k-1]).Kind == StageProduct && b.stage(p[k-1]).Test == s.Test {
 		first = k - 1
 	}
 	for i := first - 1; i >= 0; i-- {
@@ -465,12 +465,12 @@ func (b *stager) mapOf(s *Stage, f *StageFile) ([]Range, bool) {
 		}
 		return nil, false
 	}
-	cell, _ := cellAt(*b.row, s.Column)
+	kase, _ := caseAt(*b.row, s.Test)
 	key := f.Path
 	if s.Kind == StageProduct {
-		key = "via/" + s.Column + "/" + f.Path
+		key = "via/" + s.Test + "/" + f.Path
 	}
-	for _, m := range cell.Inputs {
+	for _, m := range kase.Inputs {
 		if m.Path == key {
 			return m.Ranges, m.All
 		}
@@ -657,15 +657,15 @@ func (b *stager) same(p []string, k int) {
 	}
 }
 
-// Navigate gives each cell a page opens its neighbours: the nearest cells
+// Navigate gives each case a page opens its neighbours: the nearest cases
 // a page opens above it, below it, before it and after it, in the matrix
-// with every axis open, a row for each variant of each input and a column
-// for each test, as a page lays them out. Given Changes, that is the
+// with every axis open, a row for each variant of each input and a place
+// across for each test, as a page lays them out. Given Changes, that is the
 // inputs, the variants and the tests that changed first, as Changes
 // orders them, then the rest; otherwise the matrix's order. A page opens a
-// member's cell where Member.Opens says it does, or, given Changes, where
-// its change is recorded and the head has its cell. A variant or a test
-// only the base has is in no row or column.
+// member's case where Member.Opens says it does, or, given Changes, where
+// its change is recorded and the head has its case. A variant or a test
+// only the base has is in no row and no place across.
 func (m *Model) Navigate() {
 	if m.Matrix == nil {
 		return
@@ -691,7 +691,7 @@ func (m *Model) Navigate() {
 	if ch := m.Changes; ch != nil {
 		for _, h := range ch.Hypercases {
 			for _, mc := range h.Members {
-				changed[[3]string{h.Archive, h.Test, mc.Case}] = true
+				changed[[3]string{h.Archive, h.Test, mc.Input}] = true
 			}
 		}
 		for _, ro := range ch.Rows {
@@ -714,8 +714,8 @@ func (m *Model) Navigate() {
 				}
 			}
 		}
-		for _, co := range ch.Columns {
-			for _, to := range co.Tests {
+		for _, tg := range ch.TestGroups {
+			for _, to := range tg.Tests {
 				if _, ok := testAt[to.Name]; ok && !to.Gone {
 					tests = append(tests, to.Name)
 				}
@@ -732,25 +732,25 @@ func (m *Model) Navigate() {
 		}
 		tests = m.Matrix.Tests
 	}
-	cells := map[[2]string]*Cell{}
+	cases := map[[2]string]*Case{}
 	for ci := range m.Corpora {
 		for ri := range m.Corpora[ci].Rows {
 			r := &m.Corpora[ci].Rows[ri]
-			for k := range r.Cells {
-				cells[[2]string{r.Case, r.Cells[k].Column}] = &r.Cells[k]
+			for k := range r.Cases {
+				cases[[2]string{r.Input, r.Cases[k].Test}] = &r.Cases[k]
 			}
 		}
 	}
-	// at is the cell a page opens at a row and a test, or nil.
-	at := func(i, j int) *Cell {
+	// at is the case a page opens at a row and a test, or nil.
+	at := func(i, j int) *Case {
 		r, t := rows[i], tests[j]
-		c := r.in.Variants[r.v].Case
-		cell := cells[[2]string{c, t}]
-		if cell == nil {
+		c := r.in.Variants[r.v].Input
+		kase := cases[[2]string{c, t}]
+		if kase == nil {
 			return nil
 		}
 		if r.in.Hypercases[testAt[t]].Members[r.v].Opens || changed[[3]string{r.in.Archive, t, c}] {
-			return cell
+			return kase
 		}
 		return nil
 	}
@@ -762,8 +762,8 @@ func (m *Model) Navigate() {
 	}
 	for i := range rows {
 		for j := range tests {
-			cell := at(i, j)
-			if cell == nil {
+			kase := at(i, j)
+			if kase == nil {
 				continue
 			}
 			n := []string{"", "", "", ""}
@@ -779,7 +779,7 @@ func (m *Model) Navigate() {
 			for b := j + 1; b < len(tests) && n[3] == ""; b++ {
 				n[3] = address(i, b)
 			}
-			cell.Neighbours = n
+			kase.Neighbours = n
 		}
 	}
 }
