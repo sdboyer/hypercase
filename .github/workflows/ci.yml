@@ -97,6 +97,61 @@ jobs:
         working-directory: internal/view/browsertest
         run: go test ./...
 
+  startdiag:
+    name: startdiag (${{ matrix.mode }} ${{ matrix.shard }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [cold, preread, dbus]
+        shard: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: internal/view/browsertest/go.mod
+          cache: true
+          cache-dependency-path: internal/view/browsertest/go.sum
+
+      - name: Vet
+        working-directory: internal/view/browsertest
+        run: go vet ./...
+
+      - name: Build
+        working-directory: internal/view/browsertest
+        run: go build -o "$RUNNER_TEMP/startdiag" ./startdiag
+
+      - name: Environment
+        run: |
+          env | grep -E '^(DBUS|XDG|DISPLAY|WAYLAND|HOME)' || true
+          ls -la "/run/user/$(id -u)" || true
+          for n in headless_shell headless-shell chromium chromium-browser google-chrome; do
+            p=$(command -v $n) && echo "$n: $p -> $(readlink -f "$p")"
+          done
+          command -v dbus-run-session strace perf || true
+          nproc; free -m; uptime; df -h /; lsblk -o NAME,SIZE,ROTA,TYPE,MOUNTPOINT || true
+          ls -la ~/.cache ~/.pki 2>&1 || true
+
+      - name: Measure
+        env:
+          MODE: ${{ matrix.mode }}
+        run: |
+          for n in headless_shell headless-shell chromium chromium-browser google-chrome; do
+            if p=$(command -v $n); then exe=$(readlink -f "$p"); break; fi
+          done
+          dir=$(dirname "$exe")
+          echo "browser: $exe in $dir ($(du -sh "$dir" | cut -f1))"
+          case "$MODE" in
+            cold) "$RUNNER_TEMP/startdiag" -n 3 -log ;;
+            preread)
+              s=$(date +%s.%N)
+              find "$dir" -type f -exec cat {} + > /dev/null
+              echo "STARTDIAG preread=$(echo "$(date +%s.%N) - $s" | bc)s"
+              "$RUNNER_TEMP/startdiag" -n 2 -log ;;
+            dbus) dbus-run-session -- sh -c 'echo "DBUS_SESSION_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS"; exec "$0" -n 2 -log' "$RUNNER_TEMP/startdiag" ;;
+          esac
+
   report:
     name: report
     if: github.event_name == 'pull_request'
