@@ -241,6 +241,9 @@ func TestMarkdownCut(t *testing.T) {
 	if len(md) > limit {
 		t.Errorf("the report is %d bytes, over the cap of %d", len(md), limit)
 	}
+	// The golden records a known gap, #130: a rank's heading gives the
+	// rank's whole count, here appeared: 5, over the two of its cases
+	// shown before the details stop.
 	golden(t, "sheets-cut.md", md)
 }
 

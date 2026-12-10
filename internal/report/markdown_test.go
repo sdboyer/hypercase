@@ -283,3 +283,16 @@ func TestMDCodeBlank(t *testing.T) {
 		}
 	}
 }
+
+// TestWriteMarkdownZeroCap records a known gap, #130: options with no
+// MaxBytes cap the report at 0 bytes, so WriteMarkdown fails, writing
+// nothing, though DefaultMaxBytes exists. Only the command sets the
+// options today, and it always sets the cap. What is right is undecided:
+// a zero cap that means the default, or one refused as unset.
+func TestWriteMarkdownZeroCap(t *testing.T) {
+	var b strings.Builder
+	err := mdReport().WriteMarkdown(&b, MarkdownOptions{ViewURL: "https://example.com/view.html"})
+	if err == nil || b.Len() > 0 {
+		t.Errorf("with no cap, WriteMarkdown wrote %d bytes and returned %v, where today it fails, writing nothing (#130). If #130 is fixed, make this test require what it decides.", b.Len(), err)
+	}
+}
