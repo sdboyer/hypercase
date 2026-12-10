@@ -220,7 +220,7 @@ func (p *part) name() string {
 
 var (
 	stepHeading = regexp.MustCompile(`^## (\d+)\. (.+)$`)
-	partHeading = regexp.MustCompile(`^# Part ([1-9]\d*): (.+)$`)
+	partHeading = regexp.MustCompile(`^# Part (\d+): (.+)$`)
 )
 
 // splitDoc splits the doc into the lines before the first part's heading,
@@ -262,6 +262,9 @@ func splitDoc(doc string) (intro []docLine, steps []step, err error) {
 			m := partHeading.FindStringSubmatch(l)
 			if m == nil {
 				return nil, nil, fmt.Errorf("TUTORIAL.md:%d: a heading of the first level, but the doc's title on its first line, is a part's, %q", i+1, "# Part <n>: <title>")
+			}
+			if m[1][0] == '0' {
+				return nil, nil, fmt.Errorf("TUTORIAL.md:%d: a part's number counts from 1, with no leading zero", i+1)
 			}
 			if empty() {
 				return nil, nil, fmt.Errorf("TUTORIAL.md:%d: part %d has no step", curAt, cur.num)

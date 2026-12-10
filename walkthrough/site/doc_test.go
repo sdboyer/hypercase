@@ -121,10 +121,15 @@ func TestPartHeadings(t *testing.T) {
 		{"not a part", "# T\n\n# Part 1: P\n\n## 1. One\n\n# Interlude\n", "TUTORIAL.md:7: " + heading},
 		{"a part on the first line", "# Part 1: P\n\n## 1. One\n",
 			"TUTORIAL.md:1: the doc's first line is its title, and a part's heading comes below it"},
-		{"a leading zero", "# T\n\n# Part 01: P\n\n## 1. One\n", "TUTORIAL.md:3: " + heading},
+		{"a leading zero", "# T\n\n# Part 01: P\n\n## 1. One\n", "TUTORIAL.md:3: a part's number counts from 1, with no leading zero"},
+		{"part 0", "# T\n\n# Part 0: P\n\n## 1. One\n", "TUTORIAL.md:3: a part's number counts from 1, with no leading zero"},
+		{"part 0 on the first line", "# Part 0: P\n\n# Part 1: Q\n\n## 1. One\n",
+			"TUTORIAL.md:1: the doc's first line is its title, and a part's heading comes below it"},
 		{"a number past int", "# T\n\n# Part 1: P\n\n## 1. One\n\n# Part 99999999999999999999: Q\n\n## 2. Two\n",
 			"TUTORIAL.md:7: part 99999999999999999999 follows part 1"},
 		{"a code span in a title", "# T\n\n# Part 1: Reading `hypercase report`\n\n## 1. One\n",
+			"TUTORIAL.md:3: a part's title is plain text, with no code span, bold term or link"},
+		{"a bold term in a title", "# T\n\n# Part 1: Reading **cells**\n\n## 1. One\n",
 			"TUTORIAL.md:3: a part's title is plain text, with no code span, bold term or link"},
 		{"a link in a title", "# T\n\n# Part 1: Reading [the report](README.md)\n\n## 1. One\n",
 			"TUTORIAL.md:3: a part's title is plain text, with no code span, bold term or link"},
@@ -247,6 +252,19 @@ func TestKnownGaps(t *testing.T) {
 		}
 		if got, want := steps[0].part.text, []string{"### Sub", "Text.", "> quoted", "1. one"}; !slices.Equal(got, want) {
 			t.Errorf("the part's paragraph is %q, want today's %q", got, want)
+		}
+	})
+	t.Run("step number", func(t *testing.T) {
+		// A step's number may have a leading zero, and a number past int
+		// is reported as int's largest; a part's number may not, and is
+		// quoted as written.
+		_, steps, err := splitDoc(tutorialDoc("Text.\n", "Text.\n\n## 02. Two\n"))
+		if err != nil || len(steps) != 2 {
+			t.Errorf("got %d steps and %v, want today's 2 steps and no error", len(steps), err)
+		}
+		_, _, err = splitDoc(tutorialDoc("Text.\n", "Text.\n\n## 99999999999999999999. Two\n"))
+		if want := "TUTORIAL.md:11: step 9223372036854775807 follows step 1"; err == nil || err.Error() != want {
+			t.Errorf("got %v, want today's %q", err, want)
 		}
 	})
 	t.Run("code span in a link", func(t *testing.T) {
