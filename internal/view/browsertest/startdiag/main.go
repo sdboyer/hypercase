@@ -55,7 +55,31 @@ func (s *stamped) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
+// readSectors is what the disk dev has read since boot, in 512-byte sectors,
+// and the milliseconds it spent reading.
+func readSectors(dev string) (sectors, ms int64) {
+	data, err := os.ReadFile("/proc/diskstats")
+	if err != nil {
+		return -1, -1
+	}
+	for _, l := range strings.Split(string(data), "\n") {
+		f := strings.Fields(l)
+		if len(f) > 6 && f[2] == dev {
+			fmt.Sscan(f[5], &sectors)
+			fmt.Sscan(f[6], &ms)
+		}
+	}
+	return sectors, ms
+}
+
+var disk = flag.String("disk", "nvme0n1", "the disk whose reads are counted")
+
 func start(i int, logs bool) {
+	s0, ms0 := readSectors(*disk)
+	defer func() {
+		s1, ms1 := readSectors(*disk)
+		fmt.Printf("STARTDIAG start=%d disk_read=%.1fMB disk_read_ms=%d\n", i, float64(s1-s0)*512/1e6, ms1-ms0)
+	}()
 	out := &stamped{}
 	opts := append(chromedp.DefaultExecAllocatorOptions[:], chromedp.NoSandbox,
 		chromedp.StartTimeout(5*time.Minute), chromedp.CombinedOutput(out))
