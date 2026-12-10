@@ -1749,7 +1749,9 @@ stopped parse
 - A lift's `t.Cleanup` functions run once every case of its input has run,
   since the cases past the lift read its product, and its `t.Context()` is
   canceled just before them. They come after the lift's verdict, so a call
-  to `T` from one that writes, a failure among them, panics.
+  to `T` from one that writes, a failure among them, panics. A panic in
+  one fails the input's Go test, which reports it, and the other inputs
+  run on.
 - A lift's case writes `error.txt` when its `Run` returns an error,
   `stderr.txt` when it writes to `t.Stderr()`, and each file it writes with
   `t.WriteFile`, such as a rendering of its product. Each is declared in its

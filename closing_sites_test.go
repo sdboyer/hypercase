@@ -584,6 +584,12 @@ var messageSites = map[string][]messageSite{
 	},
 	"runT": {
 		{"compose", "called{t: t}", "the T of a test's run, which the call keeps for its note: no message"},
+		{"Errorf", "A cleanup of %s's run panicked: %v", "a cleanup's panic, past which a Goexit through the testing.TB ends the case's Go test with no note"},
+		{"Logf", "stack of the panic: %s", "the stack of that panic"},
+	},
+	"T.Cleanup": {
+		{"Errorf", "A cleanup of the lift %s on %s panicked: %v", "a lift's cleanup's panic, on the input's Go test, past every case of the input"},
+		{"Logf", "stack of the panic: %s", "the stack of that panic"},
 	},
 	"T.Stdout": {
 		{"compose", "tWriter{t, &t.stdout, \"a write to Stdout\"}", "the writer of the case's stdout.txt, which writes under T's lock: no message"},
