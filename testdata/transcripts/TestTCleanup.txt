@@ -11,6 +11,8 @@ $ edit testdata/script/misusepanic.txtar  # a case whose test has cleanups
 $ edit testdata/script/misusexit.txtar  # a case whose test has cleanups
 $ edit testdata/script/tbleak.txtar  # a case whose test has cleanups
 $ edit testdata/script/tbskip.txtar  # a case whose test has cleanups
+$ edit testdata/script/tbskipped.txtar  # a case whose test has cleanups
+$ edit testdata/script/tbpanic.txtar  # a case whose test has cleanups
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/leaky: A test whose cleanup finds a leak.
@@ -38,6 +40,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
     stack of the panic: [stack]
     echo failed:
         stale handle
+    A cleanup of echo's run panicked: run broke
+    stack of the panic: [stack]
     echo failed:
         skipped too late
     script/twopanics: A test whose cleanup panics after the test panicked.
@@ -69,8 +73,12 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
             --- FAIL: TestCorpus/script/tbexit/echo
         --- FAIL: TestCorpus/script/tbleak
             --- FAIL: TestCorpus/script/tbleak/echo
+        --- FAIL: TestCorpus/script/tbpanic
+            --- FAIL: TestCorpus/script/tbpanic/echo
         --- FAIL: TestCorpus/script/tbskip
             --- FAIL: TestCorpus/script/tbskip/echo
+        --- PASS: TestCorpus/script/tbskipped
+            --- SKIP: TestCorpus/script/tbskipped/echo
         --- PASS: TestCorpus/script/timed
             --- PASS: TestCorpus/script/timed/echo
         --- PASS: TestCorpus/script/twice

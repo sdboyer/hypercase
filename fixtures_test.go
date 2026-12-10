@@ -252,8 +252,9 @@ var steeredErr error
 // and the second panicking with its text; cleanup-panic-parallel one
 // that panics with its text, before the run calls T.Parallel; and
 // cleanup-tb-failnow-panic one that panics with its text, before the run
-// calls the FailNow of the testing.TB T embeds. tb-skipnow calls the
-// SkipNow of that testing.TB.
+// calls the FailNow of the testing.TB T embeds; and cleanup-tb-failnow
+// one that calls that FailNow. tb-skipnow calls the SkipNow of that
+// testing.TB, and tb-errorf its Errorf, with its text.
 func runSteered(t *hypercase.T, tree string, in fs.FS) {
 	steeredErr = nil
 	var failOn string
@@ -364,8 +365,12 @@ func runSteered(t *hypercase.T, tree string, in fs.FS) {
 		case "cleanup-tb-failnow-panic":
 			t.Cleanup(func() { panic(text) })
 			t.TB.FailNow()
+		case "cleanup-tb-failnow":
+			t.Cleanup(t.TB.FailNow)
 		case "tb-skipnow":
 			t.TB.SkipNow()
+		case "tb-errorf":
+			t.TB.Errorf("%s", text)
 		case "subtest-go":
 			done := make(chan struct{})
 			go func() {
