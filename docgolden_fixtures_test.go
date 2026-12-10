@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/sdboyer/hypercase/internal/docmark"
 )
 
 // docFixture writes files, by slash-separated path, under a new temporary
@@ -256,23 +258,23 @@ func TestDocGoldenBroken(t *testing.T) {
 		{"a corpus root out of the tree", "<!-- matrix: walkthrough/.. evaluate -->\n```\n```\n", docGoSource,
 			"doc.md:1: the marker names walkthrough/.., which is not under walkthrough/"},
 		{"no space", "<!-- source:walkthrough/a/x.go -->\n```go\n```\n", docGoSource,
-			"doc.md:1: malformed marker; want " + docForms},
+			"doc.md:1: malformed marker; want " + docmark.Forms},
 		{"capitalized", "<!-- Source: walkthrough/a/x.go -->\n```go\n```\n", docGoSource,
-			"doc.md:1: malformed marker; want " + docForms},
+			"doc.md:1: malformed marker; want " + docmark.Forms},
 		{"no colon", "<!-- source walkthrough/a/x.go -->\n```go\n```\n", docGoSource,
-			"doc.md:1: malformed marker; want " + docForms},
+			"doc.md:1: malformed marker; want " + docmark.Forms},
 		{"fence indented four spaces", "<!-- source: walkthrough/a/x.go -->\n    ```go\n    ```\n", docGoSource,
 			"doc.md:1: the marker is not directly followed by a code block"},
 		{"header names another file", marked("walkthrough/a/x.go"), "// walkthrough/a/y.go: a test\npackage a\n",
 			"doc.md:1: walkthrough/a/x.go:1 names walkthrough/a/y.go; the file is walkthrough/a/x.go"},
 		{"indented with a tab", "\t<!-- source: walkthrough/a/x.go -->\n```go\n```\n", docGoSource,
-			"doc.md:1: malformed marker; want " + docForms},
+			"doc.md:1: malformed marker; want " + docmark.Forms},
 		{"sections without a name", "<!-- sections: walkthrough/a/x.go -->\n```\n```\n", docGoSource,
-			"doc.md:1: malformed marker; want " + docForms},
+			"doc.md:1: malformed marker; want " + docmark.Forms},
 		{"matrix without a test", "<!-- matrix: walkthrough/a -->\n```\n```\n", docGoSource,
-			"doc.md:1: malformed marker; want " + docForms},
+			"doc.md:1: malformed marker; want " + docmark.Forms},
 		{"source with two paths", "<!-- source: walkthrough/a/x.go walkthrough/a/y.go -->\n```\n```\n", docGoSource,
-			"doc.md:1: malformed marker; want " + docForms},
+			"doc.md:1: malformed marker; want " + docmark.Forms},
 		{"source has a carriage return", marked("walkthrough/a/x.go"), "package a\r\n",
 			"doc.md:1: walkthrough/a/x.go has a carriage return; a line ends with a newline alone, as CommonMark's fences are found here"},
 		{"source has a carriage return outside its region", marked("walkthrough/a/x.go#r"), "// doc:begin r\npackage a\n// doc:end r\n\r\n",
@@ -284,9 +286,9 @@ func TestDocGoldenBroken(t *testing.T) {
 		{"no final newline", marked("walkthrough/a/x.go"), "package a",
 			"doc.md:1: walkthrough/a/x.go doesn't end with a newline, and the block's closing fence starts a line"},
 		{"empty region", marked("walkthrough/a/x.go#"), docGoSource,
-			"doc.md:1: malformed marker; want " + docForms},
+			"doc.md:1: malformed marker; want " + docmark.Forms},
 		{"no path", marked(""), docGoSource,
-			"doc.md:1: malformed marker; want " + docForms},
+			"doc.md:1: malformed marker; want " + docmark.Forms},
 		{"blank line before the block", "<!-- source: walkthrough/a/x.go -->\n\n```go\n```\n", docGoSource,
 			"doc.md:1: the marker is not directly followed by a code block"},
 		{"two markers", "<!-- source: walkthrough/a/x.go -->\n" + marked("walkthrough/a/x.go"), "",
