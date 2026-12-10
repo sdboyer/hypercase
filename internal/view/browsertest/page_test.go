@@ -868,3 +868,65 @@ func TestClosedGap(t *testing.T) {
 		t.Errorf("the case's outcome reads %q, want it to say the run fails it until the gaps line goes", outcome)
 	}
 }
+
+// TestFlawWords: the row header of each of an input's variants gives
+// the flaws the variant states in a stated-flaws wrapper, titled with
+// them; the input's popover's variants table gives each variant's flaws
+// under states; and a case's reads entry names the flaws its test reads,
+// or says it reads no flaw.
+func TestFlawWords(t *testing.T) {
+	t.Parallel()
+	page, m := serve(t, toy(t), "")
+	ctx := tab(t)
+	do(t, ctx, load(page))
+
+	// sheet/loop's variants, opened, each give the flaws the model says
+	// it states, and no other row gives any.
+	loop := rowOf(t, m, "sheet/loop")
+	var want [][2]string
+	for _, c := range m.Corpora {
+		for _, r := range c.Rows {
+			if r.Archive != loop.Archive || len(r.Flaws) == 0 {
+				continue
+			}
+			var names []string
+			for _, f := range r.Flaws {
+				names = append(names, f.Name)
+			}
+			want = append(want, [2]string{"the flaws it states: " + strings.Join(names, ", "), strings.Join(names, ", ")})
+		}
+	}
+	if len(want) < 2 {
+		t.Fatalf("sheet/loop has %d variants that state flaws, and the test needs two or more", len(want))
+	}
+	k, _ := json.Marshal(loop.Archive)
+	do(t, ctx, chromedp.Click(chromedp.CSS(`#matrix button[data-act="vo"][data-k='`+string(k)+`']`)))
+	got := eval[[][2]string](t, ctx, `[...document.querySelectorAll('#matrix th.rh .stated-flaws')].map(s => [s.title, s.textContent])`)
+	less := func(a, b [2]string) int { return strings.Compare(a[0]+"\x00"+a[1], b[0]+"\x00"+b[1]) }
+	slices.SortFunc(got, less)
+	slices.SortFunc(want, less)
+	if !slices.Equal(got, want) {
+		t.Errorf("the row headers give the flaws their variants state as %q, want %q", got, want)
+	}
+
+	// csv/loop, of one variant, states circular.
+	pop, _ := json.Marshal([]string{"input", rowOf(t, m, "csv/loop").Archive})
+	do(t, ctx, chromedp.Click(chromedp.CSS(`#matrix th.rh button.name[data-pop='`+string(pop)+`']`)))
+	table := eval[[][]string](t, ctx, `[...document.querySelectorAll('#pop table tr')].map(tr => [...tr.children].map(c => c.textContent))`)
+	if want := [][]string{{"variant", "kind", "states"}, {"base", "base", "circular"}}; !slices.EqualFunc(table, want, slices.Equal) {
+		t.Errorf("csv/loop's popover's variants table is %q, want %q", table, want)
+	}
+
+	prices := rowOf(t, m, "csv/prices")
+	reads := `(() => { const d = [...document.querySelectorAll('#case .dim')].find(x => x.querySelector('.lab').textContent === 'reads'); return d ? d.querySelector('.val').textContent : ''; })()`
+	for _, tt := range []struct{ test, want string }{
+		{"evaluate", "no flaw"},
+		{"calc", "circular, dangling, malformed"},
+	} {
+		c := caseOf(t, prices, tt.test)
+		do(t, ctx, load(link(page, c.Address, "", "")))
+		if got := eval[string](t, ctx, reads); got != tt.want {
+			t.Errorf("%s's reads entry is %q, want %q", c.Address, got, tt.want)
+		}
+	}
+}
