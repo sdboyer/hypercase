@@ -33,7 +33,7 @@ func replaced(t *testing.T, name, old, new string) []byte {
 }
 
 // TestRewriteBase: RewriteInputs replaces a base section, and every other
-// byte of the archive is as it was: the comment, the properties and gaps
+// byte of the archive is as it was: the comment, the flaws and gaps
 // sections, the other inputs, the variants, the perturbation's sections and
 // the outputs, each in its place.
 func TestRewriteBase(t *testing.T) {
@@ -77,7 +77,7 @@ func TestRewriteRefuses(t *testing.T) {
 	}{
 		{corp, "", section("in/sheet/C1", "1\n"), path + " has no section in/sheet/C1"},
 		{corp, "cycle", section("in/sheet/A1", "1\n"), path + " has no section variant/cycle/in/sheet/A1"},
-		{corp, "", section("properties", "circular\n"), "the section properties isn't under in/"},
+		{corp, "", section("flaws", "circular\n"), "the section flaws isn't under in/"},
 		{corp, "cycle", section("variant/cycle/in/sheet/B1", "1\n"), "the section variant/cycle/in/sheet/B1 isn't under in/"},
 		{corp, "", append(section("in/sheet/B1", "4\n"), section("in/sheet/B1", "5\n")...), "the section in/sheet/B1 is passed twice"},
 		{corp, "gone", section("in/sheet/B1", "1\n"), path + " has no variant/gone/"},

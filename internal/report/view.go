@@ -48,7 +48,7 @@ const viewCommand = "view"
 
 // BuildView reads one revision of a corpus root, through the loader the
 // report reads each of its revisions with, and returns its model: its
-// registries' packages, properties, types and tests; each corpus's
+// registries' packages, flaws, types and tests; each corpus's
 // matrix; the archives' sections; and the problems the loader found.
 // Given a base, it reads the base too, and the model's changes are what
 // changed since it, of the cases as the report ranks them, of the corpus
@@ -159,7 +159,7 @@ func newModel(s *snapshot, regs []found, links *linker) *view.Model {
 		m.Problems = append(m.Problems, view.Problem{Where: p.Where, Msg: p.Msg})
 	}
 	m.Packages = viewPackages(s, regs, text)
-	m.Properties = viewProperties(s, regs, text)
+	m.Flaws = viewFlaws(s, regs, text)
 	tests, codes := viewTests(s, regs, text)
 	types := viewTypes(s, regs, tests, text)
 	m.Types = list(slices.SortedFunc(maps.Values(types), func(a, b view.Type) int {
@@ -258,23 +258,22 @@ func viewPackages(s *snapshot, regs []found, text func(string) view.Text) []view
 	return out
 }
 
-// viewProperties returns each property the registries list, by name, with
-// its description as the report gives it, and the packages that register
-// it.
-func viewProperties(s *snapshot, regs []found, text func(string) view.Text) []view.Property {
+// viewFlaws returns each flaw the registries list, by name, with its
+// description as the report gives it, and the packages that register it.
+func viewFlaws(s *snapshot, regs []found, text func(string) view.Text) []view.Flaw {
 	pkgs := map[string][]string{}
 	for _, f := range regs {
-		for _, p := range f.reg.Properties {
+		for _, p := range f.reg.Flaws {
 			if !slices.Contains(pkgs[p.Name], pkgOf(f)) {
 				pkgs[p.Name] = append(pkgs[p.Name], pkgOf(f))
 			}
 		}
 	}
-	out := []view.Property{}
-	for _, name := range slices.Sorted(maps.Keys(s.props)) {
+	out := []view.Flaw{}
+	for _, name := range slices.Sorted(maps.Keys(s.flaws)) {
 		ps := append([]string{}, pkgs[name]...)
 		slices.Sort(ps)
-		out = append(out, view.Property{Name: name, Description: text(s.props[name]), Packages: ps})
+		out = append(out, view.Flaw{Name: name, Description: text(s.flaws[name]), Packages: ps})
 	}
 	return out
 }
@@ -628,10 +627,10 @@ func viewRow(s *snapshot, k inputKey, names []string, tests map[string]*view.Tes
 	row := view.Row{
 		Input: k.String(), Archive: ca.path, Prefix: k.prefix(),
 		Kind: [...]string{view.Base, view.HandVariant, view.PerturbationVariant}[k.kind], Name: k.name,
-		Description: text(ca.description), Properties: []view.Stated{}, Cases: []view.Case{},
+		Description: text(ca.description), Flaws: []view.Stated{}, Cases: []view.Case{},
 	}
-	for _, st := range ca.properties {
-		row.Properties = append(row.Properties, view.Stated{Name: st.name, How: st.how})
+	for _, st := range ca.flaws {
+		row.Flaws = append(row.Flaws, view.Stated{Name: st.name, How: st.how})
 	}
 	for _, test := range names {
 		ck := caseKey{c: k, test: test}

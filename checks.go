@@ -69,10 +69,10 @@ type Case struct {
 	// records. Path is empty for a test that consumes its corpus type, and
 	// for a suite that runs over its Corpus's raw input views.
 	Path []string
-	// Properties are what the input states: the base's properties, a
+	// Flaws are what the input states: the base's flaws, a
 	// hand-written variant's own, or what a perturbation gives and each
-	// property it keeps that the base states.
-	Properties []string
+	// flaw it keeps that the base states.
+	Flaws []string
 	// Files are the case's committed files, the outcome among them, by
 	// their paths under out/<Test>/.
 	Files map[string][]byte
@@ -243,8 +243,8 @@ func (r *runner) orphanFindings(t *testing.T) {
 // then input, the base first, then its hand-written variants in the order
 // written, then its perturbations' by name, then test. A registry or an
 // archive that can't be read, or a case's outcome, is an error, and so is
-// a perturbation's variant whose properties can't be known: one no corpus
-// type lists, or one its perturbation declines by the properties the base
+// a perturbation's variant whose flaws can't be known: one no corpus
+// type lists, or one its perturbation declines by the flaws the base
 // states, unless the archive records the decline, holding the variant's
 // declined section and none of its inputs. A variant whose decline the
 // archive records has no cases. A registry that registry.Parse refuses is
@@ -334,13 +334,13 @@ func (r *runner) readCases(found []registry.Found) ([]Case, error) {
 			}
 			type checkedInput struct {
 				name, prefix string
-				properties   []string
+				flaws        []string
 				gaps         map[string]string // test → the text of the line that marks its case
 			}
-			stated, gaps := a.Properties(), a.Gaps()
-			inputs := []checkedInput{{properties: stated, gaps: gapTexts("", gaps)}}
+			stated, gaps := a.Flaws(), a.Gaps()
+			inputs := []checkedInput{{flaws: stated, gaps: gapTexts("", gaps)}}
 			for _, v := range a.Variants() {
-				c := checkedInput{name: v.Input(), prefix: v.Prefix(), properties: v.Properties, gaps: gapTexts("", v.Gaps)}
+				c := checkedInput{name: v.Input(), prefix: v.Prefix(), flaws: v.Flaws, gaps: gapTexts("", v.Gaps)}
 				if v.Kind == archive.Perturbation {
 					c.gaps = gapTexts(v.Name, gaps)
 					tr, ok := perturbations[corpus][v.Name]
@@ -352,7 +352,7 @@ func (r *runner) readCases(found []registry.Found) ([]Case, error) {
 						continue
 					}
 					var neither []string
-					if c.properties, neither = registry.VariantProperties(tr.Gives, tr.Keeps, stated); len(neither) > 0 {
+					if c.flaws, neither = registry.VariantFlaws(tr.Gives, tr.Keeps, stated); len(neither) > 0 {
 						unrecorded := "The archive doesn't record the decline"
 						if declined {
 							unrecorded = "The archive's declined section sits beside the variant's inputs, so it records no decline"
@@ -365,7 +365,7 @@ func (r *runner) readCases(found []registry.Found) ([]Case, error) {
 			for _, c := range inputs {
 				for _, test := range tests {
 					e := test.entry
-					kase := Case{Type: corpus, Archive: name, Input: c.name, Test: e.Name, Entry: e, Path: test.path, Properties: c.properties, Files: map[string][]byte{}, Gap: c.gaps[e.Name]}
+					kase := Case{Type: corpus, Archive: name, Input: c.name, Test: e.Name, Entry: e, Path: test.path, Flaws: c.flaws, Files: map[string][]byte{}, Gap: c.gaps[e.Name]}
 					for _, s := range a.Sections {
 						if f, ok := strings.CutPrefix(s.Name, c.prefix+archive.Out+"/"+e.Name+"/"); ok {
 							kase.Files[f] = s.Data
@@ -417,7 +417,7 @@ func cloneCases(cases []Case) []Case {
 		c.Outcome.Codes = slices.Clone(c.Outcome.Codes)
 		c.Outcome.Reads = slices.Clone(c.Outcome.Reads)
 		c.Path = slices.Clone(c.Path)
-		c.Properties = slices.Clone(c.Properties)
+		c.Flaws = slices.Clone(c.Flaws)
 		files := make(map[string][]byte, len(c.Files))
 		for p, data := range c.Files {
 			files[p] = bytes.Clone(data)

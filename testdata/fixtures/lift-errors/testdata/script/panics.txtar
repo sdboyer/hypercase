@@ -3,7 +3,7 @@ parse panics on the script, which states malformed.
 parse: boom
 -- in/calc/error --
 D1: not a number
--- properties --
+-- flaws --
 malformed
 -- out/calc/error.txt --
 D1: not a number

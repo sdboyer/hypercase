@@ -162,7 +162,7 @@ func noCorpus(fn string) error {
 // The comment is left empty, since the description is for a person to
 // write: until they do, the root-package check fails on the archive, and
 // an update still writes its outputs. Nor does the new input state any
-// property: an input states its properties by hand.
+// flaw: an input states its flaws by hand.
 func Create[T ~struct{ fs.FS }](c root.Corpus, project decl.Project, typ decl.Type[T], name string, sections []archive.Section) (string, error) {
 	if err := notDuringUpdate("Create", project, "creates an input", "Create the input"); err != nil {
 		return "", err

@@ -129,7 +129,7 @@ func moduleRegistry() registry.Registry {
 	return registry.Registry{
 		UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: ".", RootPackage: true,
 		IssueLinks: []registry.IssueLink{{Pattern: `sheets#(\d+)`, URL: sheetsLink}},
-		Properties: []registry.Property{{Name: "circular", Description: "A loop."}},
+		Flaws:      []registry.Flaw{{Name: "circular", Description: "A loop."}},
 		Suites: []registry.Suite{
 			// calc has a probe, which skips the fixtures' sheets with no
 			// formulas.

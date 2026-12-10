@@ -16,7 +16,7 @@ import (
 
 // TestOutcomes: every case has an outcome, its test's verdict, whatever its
 // state: passed or failed, with the codes the project's Codes gives the
-// error the test wrote, sorted and each once, and the properties the test
+// error the test wrote, sorted and each once, and the flaws the test
 // read; panicked; and skipped with the probe's reason. A classifier adds a
 // detail to a case that ran and returned, from what it consumed and what
 // the run produced.
@@ -649,9 +649,9 @@ func TestChecks(t *testing.T) {
 	s.same("testdata/checks/cases.txt", findings)
 	s.write(twice, settled, "remove the section")
 
-	// So does a perturbation's variant whose properties can't be known: one
+	// So does a perturbation's variant whose flaws can't be known: one
 	// no corpus type lists, or one its perturbation declines for the
-	// properties the base states, where the archive records no decline.
+	// flaws the base states, where the archive records no decline.
 	before := s.read(twice)
 	s.edit(twice, "leave the cases of a perturbation no corpus type lists", insert("perturbation/gone/out/echo/outcome", "passed\n", "perturbation/looped/"))
 	gone := "can't read its cases: testdata/script/twice.txtar holds perturbation/gone, and no corpus type of testdata/script/ lists a perturbation named gone\n    Fix what the message names. No check runs, and an update writes no findings."
@@ -660,7 +660,7 @@ func TestChecks(t *testing.T) {
 		s.same("testdata/checks/cases.txt", findings)
 	}
 	s.write(twice, before, "remove the perturbation's cases")
-	s.edit(twice, "state a property each perturbation declines", insert("properties", "malformed\n", "out/"))
+	s.edit(twice, "state a flaw each perturbation declines", insert("flaws", "malformed\n", "out/"))
 	declined := "can't read its cases: testdata/script/twice.txtar holds perturbation/looped, and looped declines the base: the base states malformed, which looped neither gives nor keeps. The archive doesn't record the decline: the update of the package that owns looped records it\n    Fix what the message names. No check runs, and an update writes no findings."
 	s.fails(s.normal("tr-checks"), "the corpus check alters "+declined, "the corpus check cases "+declined, "the corpus check unsorted "+declined)
 	s.same("testdata/checks/cases.txt", findings)

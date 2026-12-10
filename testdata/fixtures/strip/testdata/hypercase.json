@@ -1,12 +1,12 @@
 {
-  "format": 12,
+  "format": 13,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
   "codes": false,
   "positions": true,
   "issueLinks": [],
-  "properties": [
+  "flaws": [
     {
       "name": "circular",
       "description": "Some cell's formula refers back to itself, directly or through other cells."
@@ -198,7 +198,7 @@
   "checks": [
     {
       "name": "cases",
-      "description": "Lists every case, with its outcome, its test's entry, its input's properties and its files."
+      "description": "Lists every case, with its outcome, its test's entry, its input's flaws and its files."
     }
   ]
 }

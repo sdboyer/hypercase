@@ -45,7 +45,7 @@ var stripRegistrations = map[string]func(){
 }
 
 func stripB(export decl.Type[Export], owned hypercase.Option) {
-	hypercase.Register(append([]any{project, scriptType, export, hypercase.Use(importLift, parse, resolve), owned}, chainProps...)...)
+	hypercase.Register(append([]any{project, scriptType, export, hypercase.Use(importLift, parse, resolve), owned}, chainFlaws...)...)
 }
 
 // stripModule is the update over the whole fixture strip, as go test ./...
@@ -574,7 +574,7 @@ func TestStripRootCheckRefusedArchive(t *testing.T) {
 }
 
 // TestStripFailingLift: import's jenny now fails on prices, an error on
-// an export that states no property import reads, so import's test fails
+// an export that states no flaw import reads, so import's test fails
 // the case, and the case still holds the files it wrote when its test
 // passed. No update writes a case whose test fails, so the update leaves
 // them. hypercase strip -test import removes them, and the update then
@@ -588,7 +588,7 @@ func TestStripFailingLift(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "strip")
 	s.settle(stripModule...)
-	s.edit(prices, "import's jenny now fails on the export, which states no property import reads", insert("in/import/fail", "the generator's error\n", "variant/"))
+	s.edit(prices, "import's jenny now fails on the export, which states no flaw import reads", insert("in/import/fail", "the generator's error\n", "variant/"))
 	stale := map[string]string{"out/import/outcome": "passed\nreads unterminated\n", "via/import/quote/A1": "3\n"}
 	s.settle(stripModule...)
 	s.hasSections(prices, stale)

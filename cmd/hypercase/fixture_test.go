@@ -25,7 +25,7 @@ const sheetsLink = "https://example.com/sheets/issues/$1"
 // check codes.
 func sheetsRegistries(link, codes string) map[string]string {
 	links := []registry.IssueLink{{Pattern: `sheets#(\d+)`, URL: link}}
-	props := []registry.Property{
+	flaws := []registry.Flaw{
 		{Name: "circular", Description: "Some cell's formula refers back to itself, directly or through other cells."},
 		{Name: "dangling", Description: "Some formula refers to a cell the sheet doesn't have."},
 		{Name: "malformed", Description: "Some cell holds neither a number nor a formula."},
@@ -61,19 +61,19 @@ func sheetsRegistries(link, codes string) map[string]string {
 		"go.mod": "module example.com/sheets\n\ngo 1.27\n",
 		"step09/testdata/hypercase.json": string(registry.Registry{
 			UpdateVar: "SHEETS_UPDATE_GOLDEN", CorpusRoot: "step09", RootPackage: true, Codes: true, Positions: true,
-			IssueLinks: links, Properties: props, Types: []registry.Type{owner},
+			IssueLinks: links, Flaws: flaws, Types: []registry.Type{owner},
 			Lifts:  []registry.Lift{parse, resolve},
 			Suites: []registry.Suite{evaluate},
 			Checks: []registry.Check{{Name: "codes", Description: "Every code the formula evaluator defines is the code of some case's error."}},
 		}.Marshal()),
 		"step09/testdata/checks/codes.txt": codes,
 		"step09/format/testdata/hypercase.json": string(registry.Registry{
-			UpdateVar: "SHEETS_UPDATE_GOLDEN", CorpusRoot: "step09", Codes: true, Positions: true, IssueLinks: links, Properties: props, Types: []registry.Type{sheet},
+			UpdateVar: "SHEETS_UPDATE_GOLDEN", CorpusRoot: "step09", Codes: true, Positions: true, IssueLinks: links, Flaws: flaws, Types: []registry.Type{sheet},
 			Lifts:  []registry.Lift{used},
 			Suites: []registry.Suite{format},
 		}.Marshal()),
 		"step09/cli/testdata/hypercase.json": string(registry.Registry{
-			UpdateVar: "SHEETS_UPDATE_GOLDEN", CorpusRoot: "step09", Codes: true, Positions: true, IssueLinks: links, Properties: props, Types: []registry.Type{sheet},
+			UpdateVar: "SHEETS_UPDATE_GOLDEN", CorpusRoot: "step09", Codes: true, Positions: true, IssueLinks: links, Flaws: flaws, Types: []registry.Type{sheet},
 			Suites: []registry.Suite{suite("calc", "Runs the calc command on the sheet; see sheets#12.", sheet.GoType, path(),
 				registry.Output{Pattern: "stdout.txt", Description: "What calc prints: each cell's value, as one CSV line.", Inputs: registry.InputsAll})},
 		}.Marshal()),
@@ -119,7 +119,7 @@ const loopA = `A1 and B1 refer to each other.
 =B1
 -- in/sheet/B1 --
 =A1
--- properties --
+-- flaws --
 circular
 -- out/calc/error.txt --
 A1 -> B1 -> A1: cycle
@@ -151,7 +151,7 @@ const loopB = `A1 and B1 refer to each other.
 =B1
 -- in/sheet/B1 --
 =A1
--- properties --
+-- flaws --
 circular
 -- out/calc/error.txt --
 cycle: A1 -> B1 -> A1
@@ -204,7 +204,7 @@ passed
 passed
 -- variant/cycle/about --
 B1 refers back to A1, so the sheet has a cycle.
--- variant/cycle/properties --
+-- variant/cycle/flaws --
 circular
 -- variant/cycle/in/sheet/B1 --
 =A1

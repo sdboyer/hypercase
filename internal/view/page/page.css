@@ -146,8 +146,8 @@ table.hx th.rh .axes { margin-left: 8px; }
 table.hx th.rh .axes button.ax { margin-right: 4px; }
 table.hx th.lvl1 { padding-left: 22px; }
 table.hx th.lvl2 { padding-left: 40px; }
-table.hx th.rh .props { color: var(--muted); margin-left: 4px; }
-table.hx th.rh .props, table.hx th.rh .corpora, table.hx .tname, table.hx th.rh .vname code { display: inline-block; max-width: 200px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+table.hx th.rh .flaws { color: var(--muted); margin-left: 4px; }
+table.hx th.rh .flaws, table.hx th.rh .corpora, table.hx .tname, table.hx th.rh .vname code { display: inline-block; max-width: 200px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 table.hx th.rh.declined { color: var(--muted); }
 table.hx tr.r-group th, table.hx tr.r-group td { padding-top: 12px; border-bottom-color: var(--muted); }
 table.hx tr.r-group th.grp { font-weight: 600; }

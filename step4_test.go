@@ -15,7 +15,7 @@ func TestExpectedError(t *testing.T) {
 	r := s.normal("judged")
 	s.fails(r, "--- PASS: TestCorpus/script/loop/echo", "--- FAIL: TestCorpus/script/reworded/echo", "out/echo/error.txt differs (-golden +got):\n", "- A1 -> A1: cycle\n", "+ cycle: A1 -> A1\n")
 	s.passes(s.update("judged"))
-	// The update leaves the properties section as it was, and so the case.
+	// The update leaves the flaws section as it was, and so the case.
 	s.same("testdata/script/loop.txtar", loop)
 	s.passes(s.normal("judged"))
 	// With its outputs stripped, an update writes the same archive again.
@@ -54,30 +54,30 @@ func TestMissingError(t *testing.T) {
 	s.done()
 }
 
-// TestPropertyUnread: a property the input states and the test doesn't
+// TestFlawUnread: a flaw the input states and the test doesn't
 // read changes nothing of the test's verdict.
-func TestPropertyUnread(t *testing.T) {
+func TestFlawUnread(t *testing.T) {
 	t.Parallel()
-	s := newSandbox(t, "unread-property")
+	s := newSandbox(t, "unread-flaw")
 	s.fails(s.normal("judged"), "--- PASS: TestCorpus/script/calm/echo", "--- FAIL: TestCorpus/script/errs/echo", "echo failed:\n  an error, and the input states none of circular, dangling: D1: not a number")
 	s.done()
 }
 
-// TestWrongPropertyPasses records a known weakness of a test that judges
-// an error by the properties its input states: it tests that the code
+// TestWrongFlawPasses records a known weakness of a test that judges
+// an error by the flaws its input states: it tests that the code
 // errs, not why. An input with a cycle that states dangling passes a test
 // that fails on an error where neither is stated. #19 records this.
-func TestWrongPropertyPasses(t *testing.T) {
+func TestWrongFlawPasses(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "weakness")
 	s.passes(s.normal("judged"))
 	s.done()
 }
 
-func TestUnknownProperty(t *testing.T) {
+func TestUnknownFlaw(t *testing.T) {
 	t.Parallel()
-	s := newSandbox(t, "unknown-property")
-	want := "testdata/script/loopy.txtar: properties states loopy, and no registry under the module-root corpus lists a property of that name.\nDeclare the property, or correct the line."
+	s := newSandbox(t, "unknown-flaw")
+	want := "testdata/script/loopy.txtar: flaws states loopy, and no registry under the module-root corpus lists a flaw of that name.\nDeclare the flaw, or correct the line."
 	s.fails(s.normal("judged"), want, "out/echo/values.txt has no golden.")
 	s.passes(s.update("judged"))
 	s.cat("testdata/script/loopy.txtar")
@@ -87,19 +87,19 @@ func TestUnknownProperty(t *testing.T) {
 	s.done()
 }
 
-func TestPropertiesForm(t *testing.T) {
+func TestFlawsForm(t *testing.T) {
 	t.Parallel()
-	s := newSandbox(t, "properties-form")
+	s := newSandbox(t, "flaws-form")
 	lines, sections := s.read("testdata/script/lines.txtar"), s.read("testdata/script/sections.txtar")
 	want := []string{
 		"testdata/script/lines.txtar has problems of form",
-		"properties, line 2: the line is blank",
-		"properties, line 3: circular is stated twice, on lines 1 and 3",
-		`properties, line 4: "Circular" is not one property's name`,
-		`properties, line 5: "circular dangling" is not one property's name`,
+		"flaws, line 2: the line is blank",
+		"flaws, line 3: circular is stated twice, on lines 1 and 3",
+		`flaws, line 4: "Circular" is not one flaw's name`,
+		`flaws, line 5: "circular dangling" is not one flaw's name`,
 		"testdata/script/sections.txtar has problems of form",
-		"properties: the section is empty",
-		"properties/x: properties is one section, with nothing below it",
+		"flaws: the section is empty",
+		"flaws/x: flaws is one section, with nothing below it",
 		"gaps/x: gaps is one section, with nothing below it",
 	}
 	s.fails(s.normal("judged"), want...)
@@ -230,7 +230,7 @@ func TestFrozenCaseChanges(t *testing.T) {
 func TestPanicIsNeverExpected(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "panic-states")
-	// A panic fails its case though the input states a property the test
+	// A panic fails its case though the input states a flaw the test
 	// reads, and the update writes nothing for it.
 	want := "echo panicked: stack overflow\nFix the code. An update writes nothing for this case."
 	loop := s.read("testdata/script/loop.txtar")
@@ -250,50 +250,50 @@ func TestPanicIsNeverExpected(t *testing.T) {
 	s.done()
 }
 
-// TestHasRelations: a test that asks Has of a property the package doesn't
+// TestHasRelations: a test that asks Has of a flaw the package doesn't
 // register, or registers with another description, fails its case, and no
 // update writes it. Only a call that runs is checked: a test whose call
-// of Has with an unregistered property runs on one input fails that case
+// of Has with an unregistered flaw runs on one input fails that case
 // alone.
 func TestHasRelations(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "expected")
 	loop := s.read("testdata/script/loop.txtar")
-	unregistered := "The test called Has with the property circular, and the package registers no property of that name.\nRegister the property, or fix the test. An update writes nothing for this case."
+	unregistered := "The test called Has with the flaw circular, and the package registers no flaw of that name.\nRegister the flaw, or fix the test. An update writes nothing for this case."
 	s.fails(s.normal("has-unregistered"), "--- FAIL: TestCorpus/script/loop/echo", unregistered)
 	s.fails(s.update("has-unregistered"), unregistered)
 	s.same("testdata/script/loop.txtar", loop)
-	s.fails(s.normal("has-other-description"), "The test called Has with a property named circular, which the package registers with another description.\nKeep one declaration of circular, with one description: register it, and give it to Has.")
-	// A property registered in a later Register call, as from a file
+	s.fails(s.normal("has-other-description"), "The test called Has with a flaw named circular, which the package registers with another description.\nKeep one declaration of circular, with one description: register it, and give it to Has.")
+	// A flaw registered in a later Register call, as from a file
 	// initialized after the suite's, is accepted.
 	s.contains(s.normal("has-registered-later"), "--- PASS: TestCorpus/script/loop/echo")
-	s.edit("testdata/script/loop.txtar", "echo asks Has of an unregistered property on loop alone", insert("in/do/has", "typo\n", "out/"))
+	s.edit("testdata/script/loop.txtar", "echo asks Has of an unregistered flaw on loop alone", insert("in/do/has", "typo\n", "out/"))
 	r := s.update("judged")
-	s.fails(r, "--- FAIL: TestCorpus/script/loop/echo", "The test called Has with the property typo, and the package registers no property of that name.")
+	s.fails(r, "--- FAIL: TestCorpus/script/loop/echo", "The test called Has with the flaw typo, and the package registers no flaw of that name.")
 	s.contains(r, "--- PASS: TestCorpus/script/reworded/echo")
 	s.done()
 }
 
-func TestPropertyRefusals(t *testing.T) {
+func TestFlawRefusals(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "expected")
 	for _, tt := range []struct{ reg, want string }{
-		{"two-properties", "panic: hypercase: two properties are named circular. Register each property once."},
-		{"bad-property-name", `panic: hypercase: the property name "Circular" breaks the naming rule`},
+		{"two-flaws", "panic: hypercase: two flaws are named circular. Register each flaw once."},
+		{"bad-flaw-name", `panic: hypercase: the flaw name "Circular" breaks the naming rule`},
 	} {
 		s.fails(s.normal(tt.reg), tt.want)
 	}
 	s.done()
 }
 
-func TestPropertyWithoutDescription(t *testing.T) {
+func TestFlawWithoutDescription(t *testing.T) {
 	t.Parallel()
-	s := newSandbox(t, "unknown-property")
-	want := "the property circular has no description."
-	s.fails(s.update("property-nodesc"), want)
+	s := newSandbox(t, "unknown-flaw")
+	want := "the flaw circular has no description."
+	s.fails(s.update("flaw-nodesc"), want)
 	if !bytes.Contains(s.read("testdata/script/loopy.txtar"), []byte("-- out/echo/values.txt --")) {
 		t.Error("the update didn't write outputs")
 	}
-	s.fails(s.normal("property-nodesc"), want)
+	s.fails(s.normal("flaw-nodesc"), want)
 	s.done()
 }

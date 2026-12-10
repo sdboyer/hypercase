@@ -39,7 +39,7 @@ const (
 
 // An Outcome is a case's outcome, as its outcome file holds it: the test's
 // verdict on the case, with the codes of the error the case wrote and the
-// properties its test read.
+// flaws its test read.
 type Outcome struct {
 	// State is one of [States].
 	State string
@@ -52,7 +52,7 @@ type Outcome struct {
 	// as the project's Codes gives them, sorted byte by byte, each once.
 	// Every other state has none.
 	Codes []string
-	// Reads are the properties the case's test read, by name, sorted byte
+	// Reads are the flaws the case's test read, by name, sorted byte
 	// by byte, each once. A stopped or a skipped case ran nothing, and has
 	// none.
 	Reads []string
@@ -70,7 +70,7 @@ type Outcome struct {
 //	stopped <lift>
 //	skipped <reason>
 //	codes <code> <code>
-//	reads <property> <property>
+//	reads <flaw> <flaw>
 func (o Outcome) Format() []byte {
 	var b strings.Builder
 	b.WriteString(o.State)
@@ -95,7 +95,7 @@ func (o Outcome) Line() string {
 
 // Check reports what makes the outcome one no outcome file holds. Each
 // code holds no space, semicolon, carriage return or newline, and the
-// codes are sorted, each once; each read is a property's name, and the
+// codes are sorted, each once; each read is a flaw's name, and the
 // reads are sorted, each once; the detail is one line with no space at
 // either end and no semicolon; and each state has the parts its format
 // gives it.
@@ -120,7 +120,7 @@ func (o Outcome) Check() error {
 	}
 	for i, r := range o.Reads {
 		if !ValidName(r) {
-			return fmt.Errorf("an outcome's reads are properties' names, and %q is no property's name", r)
+			return fmt.Errorf("an outcome's reads are flaws' names, and %q is no flaw's name", r)
 		}
 		if i > 0 && o.Reads[i-1] >= r {
 			return fmt.Errorf("an outcome's reads are sorted byte by byte, each once, and %s follows %s", r, o.Reads[i-1])

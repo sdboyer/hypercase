@@ -363,7 +363,7 @@ Its `.gitignore` names the corpus root's lock, which an update takes
   run sees one **input view**: everything under `in/`, with the prefix
   removed, as an `fs.FS`. `in/sheet/A1` is `sheet/A1` in the view.
 - The top level of an archive is the framework's, a closed set: `in`, `out`,
-  `via`, `properties`, `gaps`, `variant` and `perturbation`. Any other top-level
+  `via`, `flaws`, `gaps`, `variant` and `perturbation`. Any other top-level
   name fails the run, so a typo such as `ni/sheet/A1` can't pass
   unread. Later steps give most of these names their meaning. `params` is
   reserved as a tree name under `in/` (step 6), and `checks` as a directory
@@ -443,7 +443,7 @@ Its `.gitignore` names the corpus root's lock, which an update takes
 
 | Hand-written, never touched by an update | Update-written |
 |---|---|
-| the comment, `in/**`, `properties`, `gaps` | `out/**`, `via/**` |
+| the comment, `in/**`, `flaws`, `gaps` | `out/**`, `via/**` |
 
 - Step 7 adds the variants' sections.
 - No update changes `in/…`. Of the snapshot primitives (#12), the two that
@@ -555,7 +555,7 @@ Its `.gitignore` names the corpus root's lock, which an update takes
 
 - A name is lowercase ASCII letters and digits, in words joined by single
   hyphens, starting with a letter: `twice`, `open-quote`. The rule covers
-  the names of archives, tests and corpus directories here, and property
+  the names of archives, tests and corpus directories here, and flaw
   names (step 4), variant and perturbation names (step 7) and check names
   (step 8). Such a name never collides with another on a case-insensitive
   filesystem, never needs quoting in `-run`, and never contains the space that
@@ -614,32 +614,33 @@ input, at the cost of a judgment call about what counts as a new point.
 At step 3 the test fails on every error, so an input the code should refuse
 can't pass. Committing its `error.txt` doesn't help: committed outputs say
 only that a run matches the last update, and regenerating them erases that.
-So what an input is, such as a sheet with a cycle, is stated by hand, with
-properties, where no update writes, and the test reads it to decide whether
-the code's error is right.
+So what makes an input one to refuse, such as a sheet with a cycle, is
+stated by hand, as a flaw, where no update writes, and the test reads it to
+decide whether the code's error is right.
 
 ### What the author writes
 
-A **property** is a named fact about an input, such as `circular`: a sheet in
-which some formula refers back to itself. The author declares properties in
-Go and states on each input the properties it has. The test reads them with
-`t.Has`, fails with `t.Errorf` where the code disagrees with them, and writes
-the code's error with `t.WriteError`.
+A **flaw** is a named fact about an input that the code under test should
+refuse it for, such as `circular`: a sheet in which some formula refers back
+to itself. The author declares flaws in Go and states on each input the
+flaws it has. The test reads them with `t.Has`, fails with `t.Errorf` where
+the code disagrees with them, and writes the code's error with
+`t.WriteError`.
 
-Proposed names: `decl.Property`, `T.Has` and `T.WriteError`.
+Proposed names: `decl.Flaw`, `T.Has` and `T.WriteError`.
 
-`walkthrough/sheets/step04/sheetcorpus/project.go` declares the property,
+`walkthrough/sheets/step04/sheetcorpus/project.go` declares the flaw,
 beside the project:
 
-<!-- source: walkthrough/sheets/step04/sheetcorpus/project.go#properties -->
+<!-- source: walkthrough/sheets/step04/sheetcorpus/project.go#flaws -->
 ```go
-var Circular = decl.Property{
+var Circular = decl.Flaw{
 	Name:        "circular",
 	Description: "Some cell's formula refers back to itself, directly or through other cells.",
 }
 ```
 
-`walkthrough/sheets/step04/evaluate_test.go` registers the property and
+`walkthrough/sheets/step04/evaluate_test.go` registers the flaw and
 declares `error.txt`, which a case writes when the sheet can't be evaluated.
 Its test fails when the code errs on a sheet that isn't circular, or
 evaluates one that is:
@@ -677,7 +678,7 @@ var evaluate = hypercase.Suite[fs.FS]{
 
 ### How the files change
 
-An archive gains a `properties` section, a `gaps` section, or both. Both are
+An archive gains a `flaws` section, a `gaps` section, or both. Both are
 hand-written. `testdata/sheet/loop.txtar` is circular, and its case passes:
 the code errs, and the test reads `circular`:
 
@@ -688,7 +689,7 @@ A1 and B1 refer to each other.
 =B1
 -- in/sheet/B1 --
 =A1
--- properties --
+-- flaws --
 circular
 -- out/evaluate/error.txt --
 A1 -> B1 -> A1: cycle
@@ -724,21 +725,21 @@ failed
 reads circular
 ```
 
-`hypercase.json` gains the property, and `evaluate`'s `error.txt`.
+`hypercase.json` gains the flaw, and `evaluate`'s `error.txt`.
 
 ### Rules
 
-**Properties.**
+**Flaws.**
 
-- A property is declared in Go, with a name and a description, in the
+- A flaw is declared in Go, with a name and a description, in the
   project's ordinary package, through `decl`. It is registered when the
-  package is initialized. A property without a description fails the run.
-- Property names are scoped to a corpus root (step 5). Two properties with
+  package is initialized. A flaw without a description fails the run.
+- Flaw names are scoped to a corpus root (step 5). Two flaws with
   one name are refused at registration (step 5).
-- An input states the properties it has, by hand, in its `properties`
-  section, one property name per line. An input with no section has none. A
-  name that no property declares fails the run.
-- The `properties` format (proposed): each line is exactly one name. A blank
+- An input states the flaws it has, by hand, in its `flaws`
+  section, one flaw name per line. An input with no section has none. A
+  name that no flaw declares fails the run.
+- The `flaws` format (proposed): each line is exactly one name. A blank
   line, a name stated twice, and an empty section each fail the run, naming
   the archive and the line. Trade-off: a careless hand edit fails loudly,
   at the cost of no blank lines or comments to group names.
@@ -746,8 +747,8 @@ reads circular
 **The test's verdict.** The test decides what an error means, in every run,
 updates included.
 
-- `t.Has` reports whether the input states any of the properties given, and
-  records that the test read each. Each is a property the package
+- `t.Has` reports whether the input states any of the flaws given, and
+  records that the test read each. Each is a flaw the package
   registers, as it registers it. Any other is a misuse of `T`, which fails
   the case whether or not a `gaps` line marks it.
 - The test fails with `t.Error` or `t.Errorf` where the code disagrees with
@@ -814,13 +815,13 @@ updates included.
 - An update may move a frozen case's sections into their place; it never
   changes their bytes.
 
-**Descriptions.** Properties, and the text of each `gaps` line, are required
+**Descriptions.** Flaws, and the text of each `gaps` line, are required
 under step 3's rule.
 
 ### What can now be seen
 
-- What each input is, stated where no update writes, and a test that reads
-  it and fails when the code disagrees.
+- Each input's flaws, stated where no update writes, and a test that reads
+  them and fails when the code disagrees.
 - Each known gap on the case it marks, saying what is right and which issue
   it waits on. The case's committed files record today's wrong behavior,
   what its test said among them, and any change to it fails until a person
@@ -838,10 +839,10 @@ under step 3's rule.
       If the run should still write it, fix the code. If not, delete the section by hand; SHEETS_UPDATE_GOLDEN=1 go test ./... leaves it in place.
   ```
 
-**When to declare a property** (proposed): for a fact about an input that
+**When to declare a flaw** (proposed): for a fact about an input that
 some test reads to decide what the code's error means. Name it for the fact
 (`circular`), never for the test that reads it or the code it reports. One
-fact is one property, however many tests read it. Trade-off: one property
+fact is one flaw, however many tests read it. Trade-off: one flaw
 per fact keeps the names few and shared across tests, at the cost of not
 saying which test an input is aimed at; only `error.txt` says why a case
 erred.
@@ -862,7 +863,7 @@ share one corpus root.
 Each function or command under test is a suite, in a package of its own,
 and the packages share one corpus root. A **probe** decides whether an
 input is for the suite: whether the suite can ever apply to it. Each
-suite's test reads, with `t.Has`, the properties that decide what its own
+suite's test reads, with `t.Has`, the flaws that decide what its own
 code's error means, and its package registers them.
 
 Packages over one corpus root share its archives, and each writes only its
@@ -875,16 +876,16 @@ Proposed names: the suite's `Probe` field.
 The example has three packages over one corpus root: the root package owns
 `evaluate`, `format/` owns `format`, and `cli/` owns `calc`.
 
-`walkthrough/sheets/step05/sheetcorpus/project.go` gains two properties:
+`walkthrough/sheets/step05/sheetcorpus/project.go` gains two flaws:
 
-<!-- source: walkthrough/sheets/step05/sheetcorpus/project.go#properties -->
+<!-- source: walkthrough/sheets/step05/sheetcorpus/project.go#flaws -->
 ```go
-var Malformed = decl.Property{
+var Malformed = decl.Flaw{
 	Name:        "malformed",
 	Description: "Some cell holds neither a number nor a formula.",
 }
 
-var Dangling = decl.Property{
+var Dangling = decl.Flaw{
 	Name:        "dangling",
 	Description: "Some formula refers to a cell the sheet doesn't have.",
 }
@@ -1071,7 +1072,7 @@ D1 holds a word, which is neither a number nor a formula.
 =A1+B1
 -- in/sheet/D1 --
 total
--- properties --
+-- flaws --
 malformed
 -- out/calc/error.txt --
 D1: not a number or a formula: "total"
@@ -1138,7 +1139,7 @@ skipped no formulas
 
 The root package's registry, `step05/testdata/hypercase.json`, records the
 update variable, the corpus root, that the package runs the root-package
-check, that the project supplies `Positions`, the properties it registers,
+check, that the project supplies `Positions`, the flaws it registers,
 and `evaluate`: the type it consumes, `io/fs.FS`, its corpora, its path
 from each, whether it has a probe, and its outputs, each with what its
 `Inputs` states. Step 11 explains `positions` and
@@ -1151,14 +1152,14 @@ stays empty, until step 8:
 <!-- source: walkthrough/sheets/step05/testdata/hypercase.json -->
 ```json
 {
-  "format": 12,
+  "format": 13,
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "corpusRoot": "step05",
   "rootPackage": true,
   "codes": false,
   "positions": true,
   "issueLinks": [],
-  "properties": [
+  "flaws": [
     {
       "name": "circular",
       "description": "Some cell's formula refers back to itself, directly or through other cells."
@@ -1220,7 +1221,7 @@ stays empty, until step 8:
   its outputs go under `out/<suite>/…`.
 - A suite has a name, a description, a corpus, a probe, its declared
   outputs and a run. Step 3 says what the run receives.
-- A suite's test reads the properties it needs with `t.Has`, and its
+- A suite's test reads the flaws it needs with `t.Has`, and its
   package registers each one it reads. Registration can't see what a test
   reads, so each call of `Has` is checked as it runs, and one that no
   input's run reaches is never checked.
@@ -1254,12 +1255,12 @@ stays empty, until step 8:
 **Registration.**
 
 - Everything a package registers is registered when the package is
-  initialized, before any test runs: properties, corpus types, lifts,
+  initialized, before any test runs: flaws, corpus types, lifts,
   suites, perturbations, the root-package check and corpus checks (step 8).
   Its registry lists them all. A test function runs what was registered,
   and registers nothing. So the registry and the orphan checks don't
   depend on `-run`.
-- A refusal at registration, such as two properties with one name, panics
+- A refusal at registration, such as two flaws with one name, panics
   during package initialization with the message the framework would
   otherwise print. So it doesn't depend on `-run` either.
 
@@ -1285,7 +1286,7 @@ stays empty, until step 8:
 - Every package over a corpus root shares its corpora,
   `testdata/<corpus>/*.txtar` (step 3).
 - A package owns the tests it registers, and writes and judges only their
-  sections. It reads the comment, `in/`, `properties` and `gaps` as input.
+  sections. It reads the comment, `in/`, `flaws` and `gaps` as input.
 - A normal run only reads.
 - An update is a read-modify-write per archive under the corpus root's lock,
   `testdata/.hypercase.lock`, which git ignores: take the lock, re-read the
@@ -1317,7 +1318,7 @@ stays empty, until step 8:
 - It reads every registry under the root and every archive in the
   directories they declare, and fails on:
   - a test two packages register;
-  - one property name with two different entries, which the packages
+  - one flaw name with two different entries, which the packages
     declare differently, or which a stale registry records, as one edited
     by hand: the update, which rewrites the registries, ends the second;
   - a section no registry claims, such as `out/<suite>/…` after that suite
@@ -1338,8 +1339,8 @@ stays empty, until step 8:
     that alone, as strip words it, and names no strip for its sections;
   - a problem of an archive as a whole: a missing description, a top-level
     name outside the closed set, hand-written sections that don't sit
-    together, a `properties`
-    line naming a property nothing declares, a `gaps` line naming a test
+    together, a `flaws`
+    line naming a flaw nothing declares, a `gaps` line naming a test
     no registry has;
   - a registry file whose directory has no `_test.go` file;
   - a registry it can't read, as one of another format version, whose
@@ -1369,9 +1370,9 @@ stays empty, until step 8:
   package with tests lists it in a corpus type. One that needs an owner,
   and that only such packages own, fails as owned by no package, and the
   failure names them. The registry's root-package check, corpus
-  types and properties still count where the check compares registries,
+  types and flaws still count where the check compares registries,
   which is the stricter choice: a second root-package check, or a corpus
-  type or property that another package declares differently, still
+  type or flaw that another package declares differently, still
   fails.
 - In a normal run, every package's run over a corpus root fails when no
   registry records a root-package check for that root.
@@ -1402,7 +1403,7 @@ cost of no built-in fast lane.
 **A suite, or another output of one** (proposed): another output when it
 comes from the same call as the suite's other outputs, so it changes with
 them; another suite when it calls something else, needs a different probe,
-or reads different properties. One suite per command or function under
+or reads different flaws. One suite per command or function under
 test, and one declared output per class of thing it writes. Trade-off:
 outputs that change together are judged together, at the cost of one case
 failing when any of a suite's outputs changes.
@@ -1412,7 +1413,7 @@ pairs every suite with every input of its corpus, so some cases have
 nothing to test: a sheet with no formulas gives `format` nothing to print.
 Never skip an input the suite will cover later, or one the code should
 refuse. If the code under test should err on the input, the input states a
-property, and the test reads it (step 4). If the suite gets the input wrong
+flaw, and the test reads it (step 4). If the suite gets the input wrong
 today, it is a known gap (step 4): a `gaps` line freezes the case and names
 the issue it waits on. Every run judges both: the first fails when the code
 stops erring, and the second when its files change. A skipped case runs
@@ -1597,7 +1598,7 @@ its run as in step 5.
 
 - The ordinary package gains the corpus type and the lifts, in
   `sheetcorpus/types.go`. Each suite drops `Corpus`, consumes a stage or the
-  corpus type in place of `fs.FS`, and reads only the properties its own
+  corpus type in place of `fs.FS`, and reads only the flaws its own
   code's error turns on. `evaluate` and `format`, whose code no longer errs,
   read none, and drop their `error.txt` declarations.
 - The step 3 to 5 examples run as written: a `hypercase.Suite[fs.FS]` that
@@ -1644,7 +1645,7 @@ D1 holds a word, which is neither a number nor a formula.
 =A1+B1
 -- in/sheet/D1 --
 total
--- properties --
+-- flaws --
 malformed
 -- out/calc/error.txt --
 D1: not a number or a formula: "total"
@@ -1841,7 +1842,7 @@ package owns every test it registers.
   outputs, only its `outcome`, `stopped <lift>`, from step 8 on. Its old
   outputs are orphans, but for a `failure` file, which the update removes.
 - A stopped case is not judged, because it did not run. So an input that is
-  invalid in more than one way states each property, the first lift whose
+  invalid in more than one way states each flaw, the first lift whose
   code meets one errs, and the cases past it run nothing.
 
 **`RenderError`.**
@@ -1899,7 +1900,7 @@ of the base. A hand-written variant is written in the archive. A
 **perturbation** is Go code that makes a variant from the base, and the
 update writes its variant's sections. Its `Gives` and `Keeps` say what its
 variant states, which a test's `t.Has` reads as it reads an archive's
-`properties`.
+`flaws`.
 
 Proposed names: `decl.Perturbation` with its `Name`, `Description`, `Gives`,
 `Keeps`, `Probe` and `Jenny` fields, and `decl.Type`'s `Perturbations` field.
@@ -1921,7 +1922,7 @@ jenny's files:
 var Looped = decl.Perturbation[Sheet]{
 	Name:        "looped",
 	Description: "The first cell in cell order, row by row then column by column, replaced by a reference to itself, so the sheet has a cycle.",
-	Gives:       []decl.Property{Circular},
+	Gives:       []decl.Flaw{Circular},
 	Probe:       func(base Sheet) (why string, ok bool) { return sheet.Loopable(base) },
 	Jenny: jenny.For[Sheet]().New("looped", func(base Sheet) (jenny.Files, error) {
 		return view(sheet.Loop(base))
@@ -1931,7 +1932,7 @@ var Looped = decl.Perturbation[Sheet]{
 var Renamed = decl.Perturbation[Sheet]{
 	Name:        "renamed",
 	Description: "Every cell moved one row down, A1 to A2, with every reference rewritten to the moved cell.",
-	Keeps:       []decl.Property{Circular, Dangling},
+	Keeps:       []decl.Flaw{Circular, Dangling},
 	Probe:       func(base Sheet) (why string, ok bool) { return sheet.Movable(base) },
 	Jenny: jenny.For[Sheet]().New("renamed", func(base Sheet) (jenny.Files, error) {
 		return view(sheet.MoveDown(base))
@@ -1984,7 +1985,7 @@ func init() {
 }
 ```
 
-Every package that registers the corpus type registers the properties its
+Every package that registers the corpus type registers the flaws its
 perturbations give and keep. `walkthrough/sheets/step07/format/corpus_test.go`
 adds `circular` and `dangling`, which `cli/` registers already, since its
 test reads them:
@@ -2050,7 +2051,7 @@ passed
 reads circular dangling
 -- variant/cycle/about --
 B1 refers back to A1, so the sheet has a cycle.
--- variant/cycle/properties --
+-- variant/cycle/flaws --
 circular
 -- variant/cycle/in/sheet/B1 --
 =A1
@@ -2093,7 +2094,7 @@ passed
 reads circular dangling
 -- variant/missing/about --
 B1 is gone, so A1 refers to a cell that doesn't exist.
--- variant/missing/properties --
+-- variant/missing/flaws --
 dangling
 -- variant/missing/delete --
 sheet/B1
@@ -2214,7 +2215,7 @@ reference is on the last row:
 A1 refers to B1048576, on the sheet's last row, which the sheet lacks.
 -- in/sheet/A1 --
 =B1048576
--- properties --
+-- flaws --
 dangling
 -- out/calc/error.txt --
 A1: B1048576 doesn't exist
@@ -2274,7 +2275,7 @@ whether each has a probe, and whether the package owns it.
 **Hand-written variants.**
 
 - Hand-written: `about`, which describes the variant; `in/**`, its overlay;
-  `delete`; `properties`; `gaps`. Update-written: `variant/<name>/out/**` and
+  `delete`; `flaws`; `gaps`. Update-written: `variant/<name>/out/**` and
   `variant/<name>/via/**`.
 - The overlay is laid over the base path by path: the same path replaces, a
   new path adds, and everything else is inherited.
@@ -2282,8 +2283,8 @@ whether each has a probe, and whether the package owns it.
   in the input view (proposed). A line naming a path the base lacks fails, naming the
   path. So does a path that the variant both overlays and deletes.
 - A variant whose input view equals the base's fails.
-- A variant inherits none of the base's properties or gaps: each input
-  states its own, in `variant/<name>/properties` and `variant/<name>/gaps`.
+- A variant inherits none of the base's flaws or gaps: each input
+  states its own, in `variant/<name>/flaws` and `variant/<name>/gaps`.
 
 **Perturbations.**
 
@@ -2292,14 +2293,14 @@ whether each has a probe, and whether the package owns it.
   declaration, so every package that runs the type has it.
 - Every section of its variant is update-written: `in/**`, `delete`,
   `declined`, `out/**` and `via/**`. It has no hand-written section.
-- It states `Gives` and `Keeps`. Its variant's properties are its `Gives`,
-  plus each `Keeps` property the base states, and `t.Has` reads them. When
-  a test that read properties fails on the variant, its message says how
-  the variant's properties come about, and names them.
-- A base that states a property the perturbation neither gives nor keeps is
+- It states `Gives` and `Keeps`. Its variant's flaws are its `Gives`,
+  plus each `Keeps` flaw the base states, and `t.Has` reads them. When
+  a test that read flaws fails on the variant, its message says how
+  the variant's flaws come about, and names them.
+- A base that states a flaw the perturbation neither gives nor keeps is
   declined automatically, with that as the reason.
 - Its probe decides from the input only: it receives the base's input view,
-  never property names or the archive's name, and gives a reason when it
+  never flaw names or the archive's name, and gives a reason when it
   declines: one line, not empty, with no space at either end, and not
   shaped like a section marker, such as `-- x --`.
 - Its `Jenny` makes the variant's input view from the base's: the files it
@@ -2307,9 +2308,9 @@ whether each has a probe, and whether the package owns it.
   as `sheet/A1`. It receives the base alone, not the archive's name.
 - The registry lists `Gives` and `Keeps`, so every package computes the same
   variants without running anything.
-- A package that registers the corpus type registers each property its
+- A package that registers the corpus type registers each flaw its
   perturbations give or keep. Without one, the package's run fails before any
-  case runs, naming the property.
+  case runs, naming the flaw.
 - A perturbation can fail on a base: its jenny errs or panics, or makes a view
   equal to the base's, or one that no archive or file tree can store, or its
   probe panics, or declines without a reason, or with one a `declined`
@@ -2330,15 +2331,15 @@ whether each has a probe, and whether the package owns it.
   By design, the probe leaves it to the jenny, which fails on it, and so the
   perturbation fails. No input in the sheets corpus reaches that: `parse`
   errs on such a sheet, so its base states `malformed`, and both perturbations
-  decline a base that states a property they neither give nor keep, before
+  decline a base that states a flaw they neither give nor keep, before
   their probes run.
 - It is materialized. An update writes `perturbation/<name>/in/…` and
   `perturbation/<name>/delete`, and the owner's normal run checks them like
   goldens.
 - So is a decline. Where the perturbation declines the base, the owner's
   update writes `perturbation/<name>/declined`, one line: the probe's reason
-  as the probe gives it, or, where the base states properties the
-  perturbation neither gives nor keeps, `the base states <properties>, which
+  as the probe gives it, or, where the base states flaws the
+  perturbation neither gives nor keeps, `the base states <flaws>, which
   <perturbation> neither gives nor keeps`. The owner's normal run compares it
   like a golden, so a missing section fails, and so does one edited by
   hand.
@@ -2552,8 +2553,8 @@ stopped parse
 
 | Hand-written, never touched by an update | Update-written |
 |---|---|
-| the comment, `in/**`, `properties`, `gaps` | `out/**`, `via/**` |
-| `variant/<name>/`: `about`, `in/**`, `delete`, `properties`, `gaps` | `variant/<name>/`: `out/**`, `via/**` |
+| the comment, `in/**`, `flaws`, `gaps` | `out/**`, `via/**` |
+| `variant/<name>/`: `about`, `in/**`, `delete`, `flaws`, `gaps` | `variant/<name>/`: `out/**`, `via/**` |
 | | everything under `perturbation/<name>/` |
 
 **Descriptions.** Each perturbation, and each hand-written variant's
@@ -2597,7 +2598,7 @@ the committed sections, not where they are written.
 
 A case passes or fails on its files and its test, and only a frozen case's
 `failure` commits any of the test's verdict. Nothing records which
-properties a test read, which codes an error has, that a case was skipped,
+flaws a test read, which codes an error has, that a case was skipped,
 or at which lift lifting stopped before it, and nothing asserts anything
 across cases.
 
@@ -2845,7 +2846,7 @@ lists `codes`.
 - It is the test's verdict: `passed`, `failed`, `panicked`,
   `stopped <lift>` or `skipped <why>`. The first word is the state, and the
   rest of the line is detail. A `codes` line follows where the case has an
-  error with codes, and a `reads` line where its test read properties.
+  error with codes, and a `reads` line where its test read flaws.
 - Whether the code erred is no part of the verdict: it shows as the
   presence of `error.txt`. A case may pass with one, as `loop`'s `evaluate`
   does at step 4, and fail with none, as it does after the change that
@@ -2899,7 +2900,7 @@ lists `codes`.
 - Then, where a passed or a failed case has an error that `Codes` gives
   codes, the error a suite's test wrote or a lift's `Run` returned, `codes`
   and those codes, sorted byte by byte, each once, each after a space.
-- Then `reads` and the properties the test read, by name, sorted byte by
+- Then `reads` and the flaws the test read, by name, sorted byte by
   byte, each once, each after a space, where it read any. A stopped or a
   skipped case ran nothing, and has none.
 - A code has no space, semicolon, carriage return or newline. A reason or a
@@ -2970,13 +2971,13 @@ S202
   it: `hypercase.Test` runs each as the subtest `checks/<name>`
   (proposed).
 - A case, as a check sees it, exposes its committed outcome, its committed
-  sections, its test's registry entry, its input's stated properties and
+  sections, its test's registry entry, its input's stated flaws and
   its known gap. `hypercase.Case` has (proposed) `Type`, `Archive`,
   `Input`, which names the input within the archive, and `Test`, the
   test's name; `Outcome`, with its `State`, `Detail`, `Codes` and `Reads`;
   `Entry`; `Path`, the lifts the test's input passes through from the
   input's corpus type, nearest the test first, as its `paths` in the
-  registry give them; `Properties`; `Files`, the case's committed files
+  registry give them; `Flaws`; `Files`, the case's committed files
   under its `out/<test>/`; and `Gap`, the text of the `gaps` line that
   marks the case, or empty when none does. A perturbation's variant's `Gap`
   is read from the base's `gaps`, from the line that starts
@@ -3000,8 +3001,8 @@ S202
 - A check reads only committed files, and never runs a suite, a lift or a
   perturbation. An archive that can't be read fails every check of the
   package, and an update writes no findings. So does a perturbation's variant
-  whose properties can't be known: one no corpus type lists, or one its
-  perturbation declines for the properties the base states, unless the
+  whose flaws can't be known: one no corpus type lists, or one its
+  perturbation declines for the flaws the base states, unless the
   archive records the decline (below). So does a registry that lists a
   suite or a lift name twice, or doesn't give each test, a lift the
   package uses included, one path from each corpus it runs over, each
@@ -3128,7 +3129,7 @@ A note kept beside the cells, in a file that is not a cell.
 1
 -- in/sheet/notes --
 remember the milk
--- properties --
+-- flaws --
 malformed
 -- out/calc/error.txt --
 notes: not a cell name
@@ -3196,13 +3197,13 @@ the same outcome.
   outcome changed, at both revisions; appeared, at `<b>` only; disappeared,
   at `<a>` only; bytes changed, under the same outcome, when another of its
   files is added, changed or removed. A change to an input's description,
-  inputs, properties or `gaps` lines alone ranks no case, and neither does
+  inputs, flaws or `gaps` lines alone ranks no case, and neither does
   a perturbation's `declined` section, which the report doesn't show.
 - Inputs go by corpus type, then archive, then the base, the hand-written
   variants by name, and the perturbations' variants by perturbation name; an
   input's cases by test; names byte by byte. Within a rank, changes go in
   that order.
-- Each input's stated properties are shown beside it: for a perturbation's
+- Each input's stated flaws are shown beside it: for a perturbation's
   variant, its perturbation's `Gives`, and each of its `Keeps` that the base
   states, marked given or kept. Each `gaps` line shows on the case it marks,
   linked to its issue through the patterns the project supplies, one per
@@ -3210,12 +3211,12 @@ the same outcome.
 - What the report can't show as it is, it lists as a problem at its
   revision, and doesn't pick: a test two registries claim, whose
   descriptions it shows neither of; a committed test no registry claims; a
-  stated property no registry lists; a `gaps` line naming a test, or a
+  stated flaw no registry lists; a `gaps` line naming a test, or a
   perturbation, no registry has; a section it can't place in an input or a
   case; a case with files and no `outcome`, whose files it leaves out; a
   perturbation's variant whose perturbation no corpus type lists; and a
   link pattern at `<b>` that is not a regular expression, which links
-  nothing. A `properties`, `gaps` or `outcome` section it can't parse, and
+  nothing. A `flaws`, `gaps` or `outcome` section it can't parse, and
   a section an archive has twice, each fail the report.
 - hypercase's own CI runs the report over the toy on each pull request, from
   its merge base to its head, once per corpus root, and keeps the pages.
@@ -3253,7 +3254,7 @@ styles are inline, and every archive's text is escaped. In order:
   rank if it changed, and the `gaps` line that marks it; a marked case that
   exists is frozen;
 - the descriptions of each corpus type, test, output declaration,
-  classifier, perturbation and property, from `<b>`, or from `<a>` for what
+  classifier, perturbation and flaw, from `<b>`, or from `<a>` for what
   `<b>` lacks, marked as such; and of each archive and hand-written variant
   only at `<a>`, from its `about`.
 
@@ -3362,7 +3363,7 @@ jenny's files.
 
 Whether the jenny's error is right is `import`'s call, as `parse`'s is for
 its own. The importer's own error, a `*sheet.Error`, is right on a CSV that
-states one of the three properties `import` reads. Any other error means the
+states one of the three flaws `import` reads. Any other error means the
 input is no CSV export the importer can read, and `import` ends its run with
 `t.Fatalf`, a fault of its case: an input that breaks the corpus type's rule
 (one file, `in/csv/<name>.csv`, with a name that has a character that is
@@ -3380,7 +3381,7 @@ Fix the lift: it returns its product, or an error that says why the input has no
 ```
 
 `walkthrough/sheets/step10/sheetcorpus/types.go` declares the corpus type,
-the three properties `import` reads, the jenny and the lift:
+the three flaws `import` reads, the jenny and the lift:
 
 <!-- source: walkthrough/sheets/step10/sheetcorpus/types.go#import -->
 ```go
@@ -3391,17 +3392,17 @@ var CSVType = decl.Type[CSV]{
 	Description: "A CSV export: one file, in/csv/<name>.csv, with a name holding a character that is neither white space nor a format character; one row of the sheet per record, where a quoted field may hold a newline.",
 }
 
-var Unterminated = decl.Property{
+var Unterminated = decl.Flaw{
 	Name:        "unterminated",
 	Description: "Some quoted field is never closed.",
 }
 
-var StrayQuote = decl.Property{
+var StrayQuote = decl.Flaw{
 	Name:        "stray-quote",
 	Description: "Some unquoted field holds a quote, or some quoted field has text after its closing quote.",
 }
 
-var OutOfRange = decl.Property{
+var OutOfRange = decl.Flaw{
 	Name:        "out-of-range",
 	Description: "Some field that is not empty lies past the sheet's last column, XFD, or its last row, 1048576.",
 }
@@ -3459,7 +3460,7 @@ var Import = hypercase.FileLift[CSV, Sheet]{
 }
 ```
 
-The root package registers the new type and properties, and owns the new
+The root package registers the new type and flaws, and owns the new
 lift. Its `codes` check (step 8) counts the importer's codes,
 `sheet.CSVCodes`, beside the evaluator's, `sheet.Codes`.
 `walkthrough/sheets/step10/corpus_test.go`:
@@ -3484,8 +3485,8 @@ func init() {
 Each other package whose tests read past it registers the type and adds
 the lift to its `Use`. `cli/` uses `sheetcorpus.Import`, for `calc`, and
 `format/` uses it beside `sheetcorpus.Parse`. Neither registers the CSV
-properties: a package that uses a lift another owns needn't register the
-properties the lift reads, which the owner's run checks:
+flaws: a package that uses a lift another owns needn't register the
+flaws the lift reads, which the owner's run checks:
 
 <!-- source: walkthrough/sheets/step10/format/corpus_test.go#register -->
 ```go
@@ -3574,7 +3575,7 @@ it:
 A quoted field that never closes.
 -- in/csv/open-quote.csv --
 4,"six,=A1+B1
--- properties --
+-- flaws --
 unterminated
 -- out/calc/outcome --
 stopped import
@@ -3630,7 +3631,7 @@ view.
 A1 and B1 refer to each other, exported as CSV.
 -- in/csv/loop.csv --
 =B1,=A1
--- properties --
+-- flaws --
 circular
 -- via/import/sheet/A1 --
 =B1
@@ -3832,12 +3833,12 @@ lift.
   registry that makes them disagree: on the lift, where registries of
   packages with tests record it differently, and on a registry in a
   package with no `_test.go` file, by that registry's own failure.
-- The properties an input states apply to every test the input reaches,
+- The flaws an input states apply to every test the input reaches,
   through the lift too, and each test reads those it needs. A CSV with a
   quote that never closes states `unterminated`, which `import` reads, and
   a CSV whose imported sheet has a cycle states `circular`, which `resolve`
   reads. A package that uses a lift another owns needn't register the
-  properties the lift reads: the owner's run checks them.
+  flaws the lift reads: the owner's run checks them.
 - One type's lift can feed another type's ladder: a `CSV`'s `import` makes a
   sheet. Paths through file lifts count toward the one path to each
   consumed type, and a test's path from `csv` in the registry, and so its
@@ -3867,7 +3868,7 @@ lift.
   runs what it records, and its own failure says to delete it. When the
   packages register one declaration already, a registry is stale, and the
   update, which rewrites the registries, ends the failure. The comparisons
-  of properties and corpus types (steps 5 and 6) say so too.
+  of flaws and corpus types (steps 5 and 6) say so too.
 - A corpus check (step 8) receives a file lift's committed product as its
   case's `Product`, by each file's path under `via/<lift>/`.
 - The report (step 9) shows a file lift's product as files of the lift's
@@ -4067,7 +4068,7 @@ passed
 reads circular dangling
 -- variant/cycle/about --
 B1 refers back to A1, so the sheet has a cycle.
--- variant/cycle/properties --
+-- variant/cycle/flaws --
 circular
 -- variant/cycle/in/sheet/B1 --
 =A1
@@ -4104,7 +4105,7 @@ A price and a formula the export wrapped onto a second line, in a quoted field.
 -- in/csv/wrapped.csv --
 4,"=A1*
 2"
--- properties --
+-- flaws --
 malformed
 -- via/import/sheet/A1 --
 4
@@ -4406,8 +4407,9 @@ of `via/import/sheet/B1` at `<a>`, and line 2 of `via/import/sheet/A1` at
 ## 12. Hypotheses
 
 > **Design not settled.** This step is target text. #20 settles its design.
-> Hypotheses classify inputs by names of their own, apart from the
-> properties tests read (#19, #90).
+> Hypotheses classify inputs by properties, which hypercase doesn't have
+> yet. Properties are apart from the flaws tests read (step 4), in names of
+> their own (#19).
 
 ### What step 11 leaves
 
@@ -4439,8 +4441,9 @@ The target text proposes:
   revisions come later.
 - A hypothesis carries a description, under step 3's rule.
 
-For illustration, `circular` is P for a sheet that parses and has a cycle,
-and anti-P for one that parses, has no cycle and refers to no missing cell.
+For illustration, take a property `circular`, apart from the flaw of that
+name. It is P for a sheet that parses and has a cycle, and anti-P for one
+that parses, has no cycle and refers to no missing cell.
 Every other sheet is neither: one that doesn't parse never reaches
 `resolve`, and `resolve` errs on a `dangling` sheet with no cycle for another
 reason, so no prediction about cycles can be made from either.

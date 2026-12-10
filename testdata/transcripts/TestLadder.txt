@@ -125,7 +125,7 @@ D1: not a number or a formula: "total"
 D1: not a number or a formula: "total"
 -- in/evaluate/probe --
 evaluate's probe says no, if it is called.
--- properties --
+-- flaws --
 malformed
 -- out/calc/error.txt --
 D1: not a number or a formula: "total"
@@ -153,7 +153,7 @@ resolve errs on the script, which states circular. format reads the parsed scrip
 A1 -> A1: cycle
 -- in/format/out/values.txt --
 format 2
--- properties --
+-- flaws --
 circular
 -- out/calc/inputs --
 -- out/calc/outcome --
@@ -190,7 +190,7 @@ D1: not a number
 A1 -> A1: cycle
 -- in/calc/error --
 D1: not a number
--- properties --
+-- flaws --
 malformed
 circular
 -- out/calc/error.txt --

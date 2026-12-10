@@ -133,41 +133,81 @@ func TestPageMatrix(t *testing.T) {
 	holds(t, "the tests' descriptions", dl, "<dt>parse</dt><dd>Parses every cell.<ul class=\"outputs\">")
 }
 
-// TestPageProperties: each input's stated properties are shown beside it,
+// TestPageFlaws: each input's stated flaws are shown beside it,
 // in the matrix and in the changes, each with its description. A variant
 // states its own.
-func TestPageProperties(t *testing.T) {
+func TestPageFlaws(t *testing.T) {
 	t.Parallel()
 	g, a, b := sheets(t)
 	page := ok(t, g, "step09", "report", a, b)
-	const circular = `<span class="prop" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span>`
+	const circular = `<span class="flaw" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span>`
 	head, _ := matrixRow(t, page, "sheet", "sheet/loop")
 	holds(t, "loop's row", head, circular)
 	head, _ = matrixRow(t, page, "sheet", "sheet/twice/variant/cycle")
 	holds(t, "twice/variant/cycle's row", head, circular)
 	head, _ = matrixRow(t, page, "sheet", "sheet/twice")
-	lacks(t, "twice's row", head, `class="prop"`)
+	lacks(t, "twice's row", head, `class="flaw"`)
 	holds(t, "loop calc's change", change(t, page, "sheet/loop", "calc"), circular)
-	lacks(t, "div calc's change", change(t, page, "sheet/div", "calc"), `class="prop"`)
+	lacks(t, "div calc's change", change(t, page, "sheet/div", "calc"), `class="flaw"`)
+
+	// The wrapper of an input's flaws is styled apart from the section that
+	// describes the flaws: it shares no class with the section or its list.
+	head, _ = matrixRow(t, page, "sheet", "sheet/loop")
+	wrapper := regexp.MustCompile(`<span class="([^"]+)"><span class="flaw[ "]`).FindStringSubmatch(head)
+	described := regexp.MustCompile(`<section class="([^"]+)" id="[^"]*">\n<h3>Flaws</h3>\n<dl class="([^"]+)">`).FindStringSubmatch(page)
+	if wrapper == nil || described == nil {
+		t.Fatalf("no wrapper of loop's flaws, %q, or no section describing the flaws, %q", wrapper, described)
+	}
+	for _, c := range strings.Fields(wrapper[1]) {
+		if slices.Contains(strings.Fields(described[1]+" "+described[2]), c) {
+			t.Errorf("the wrapper of an input's flaws has the class %s, which the section describing the flaws or its list has too", c)
+		}
+	}
 }
 
-// TestPagePerturbationProperties: a perturbation's variant states what the
-// registries say its perturbation gives, and each property the perturbation
+// TestPageIDs: every id on the page is unique, where a corpus's name is
+// one of the words the page uses for its own sections.
+func TestPageIDs(t *testing.T) {
+	t.Parallel()
+	r := moduleRegistry()
+	r.Types = []registry.Type{{Dir: "flaws", Description: "Flaws, as a corpus.", GoType: "example.com/m.Flaws"}}
+	rev := func(value string) map[string]string {
+		m := module(map[string]string{"x": "An input.\n-- in/sheet/A1 --\n" + value + "\n-- flaws --\ncircular\n-- out/calc/outcome --\npassed\n"})
+		m["testdata/hypercase.json"] = string(r.Marshal())
+		return m
+	}
+	g := gittest.New(t)
+	c := revisions(t, g, rev("1"), rev("2"))
+	page := ok(t, g, "", "report", c[0], c[1])
+	seen := map[string]bool{}
+	for _, m := range regexp.MustCompile(` id="([^"]*)"`).FindAllStringSubmatch(page, -1) {
+		if seen[m[1]] {
+			t.Errorf("the page has two elements with the id %s", m[1])
+		}
+		seen[m[1]] = true
+	}
+	if !seen["describe-flaws"] {
+		t.Errorf("the page doesn't describe the corpus flaws, as describe-flaws")
+	}
+}
+
+// TestPagePerturbationFlaws: a perturbation's variant states what the
+// registries say its perturbation gives, and each flaw the perturbation
 // keeps that its base states, each marked as given or kept. A base states
-// its own properties and a hand-written variant its own, none of the
-// base's. A perturbation declines a base that states a property it neither
+// its own flaws and a hand-written variant its own, none of the
+// base's. A perturbation declines a base that states a flaw it neither
 // gives nor keeps, and the variant's sections left in the archive state
 // nothing.
-func TestPagePerturbationProperties(t *testing.T) {
+func TestPagePerturbationFlaws(t *testing.T) {
 	t.Parallel()
-	const archive = "A dangling reference.\n-- in/sheet/A1 --\n=B9\n-- properties --\ndangling\n-- out/calc/outcome --\nfailed\n" +
-		"-- variant/v/about --\nA1 refers to itself instead.\n-- variant/v/in/sheet/A1 --\n=A1\n-- variant/v/properties --\ncircular\n-- variant/v/out/calc/outcome --\nfailed\n" +
+	const archive = "A dangling reference.\n-- in/sheet/A1 --\n=B9\n-- flaws --\ndangling\n-- out/calc/outcome --\nfailed\n" +
+		"-- variant/v/about --\nA1 refers to itself instead.\n-- variant/v/in/sheet/A1 --\n=A1\n-- variant/v/flaws --\ncircular\n-- variant/v/out/calc/outcome --\nfailed\n" +
 		"-- perturbation/t/in/sheet/A1 --\n=A1\n-- perturbation/t/in/sheet/B1 --\n=B9\n-- perturbation/t/out/calc/outcome --\nfailed\n"
 	const (
-		dangling = `<span class="prop" title="A reference to nothing.">dangling</span>`
-		circular = `<span class="prop" title="A loop.">circular</span>`
-		given    = `<span class="prop given" title="A loop.">circular <span class="how">given</span></span>`
-		kept     = `<span class="prop kept" title="A reference to nothing.">dangling <span class="how">kept</span></span>`
+		dangling = `<span class="flaw" title="A reference to nothing.">dangling</span>`
+		circular = `<span class="flaw" title="A loop.">circular</span>`
+		given    = `<span class="flaw given" title="A loop.">circular <span class="how">given</span></span>`
+		kept     = `<span class="flaw kept" title="A reference to nothing.">dangling <span class="how">kept</span></span>`
 	)
 	for _, tt := range []struct {
 		name    string
@@ -184,9 +224,9 @@ func TestPagePerturbationProperties(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			reg := moduleRegistry()
-			reg.Properties = append(reg.Properties,
-				registry.Property{Name: "dangling", Description: "A reference to nothing."},
-				registry.Property{Name: "orphan", Description: "A cell nothing refers to."})
+			reg.Flaws = append(reg.Flaws,
+				registry.Flaw{Name: "dangling", Description: "A reference to nothing."},
+				registry.Flaw{Name: "orphan", Description: "A cell nothing refers to."})
 			reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "example.com/m.Sheet", Perturbations: []registry.Perturbation{
 				{Name: "t", Description: "Makes A1 refer to itself.", Gives: []string{"circular"}, Keeps: tt.keeps, Owned: true},
 			}}}
@@ -212,7 +252,7 @@ func TestPagePerturbationProperties(t *testing.T) {
 	// variant's sections are left in the archive, or which a gaps line
 	// names.
 	reg := moduleRegistry()
-	reg.Properties = append(reg.Properties, registry.Property{Name: "dangling", Description: "A reference to nothing."})
+	reg.Flaws = append(reg.Flaws, registry.Flaw{Name: "dangling", Description: "A reference to nothing."})
 	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "example.com/m.Sheet", Perturbations: []registry.Perturbation{
 		{Name: "looped", Description: "Adds a cycle.", Gives: []string{"circular"}, Owned: true},
 		{Name: "kept", Description: "Adds a number.", Keeps: []string{"dangling", "circular"}, Owned: true},
@@ -220,20 +260,20 @@ func TestPagePerturbationProperties(t *testing.T) {
 	files := module(map[string]string{
 		"plain": "A number.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n-- perturbation/kept/in/sheet/B1 --\n1\n-- perturbation/kept/out/calc/outcome --\npassed\n-- perturbation/looped/in/sheet/A1 --\n=A1\n-- perturbation/looped/out/calc/outcome --\nfailed\n",
 		// looped declines both bases: it neither gives nor keeps dangling.
-		"orphan": "A dangling reference.\n-- in/sheet/A1 --\n=B9\n-- properties --\ndangling\n-- out/calc/outcome --\nfailed\n-- perturbation/looped/out/calc/outcome --\nfailed\n",
-		"gap":    "A dangling reference.\n-- in/sheet/A1 --\n=B9\n-- properties --\ndangling\n-- gaps --\nperturbation/looped calc Waits on sheets#5.\n-- out/calc/outcome --\nfailed\n",
+		"orphan": "A dangling reference.\n-- in/sheet/A1 --\n=B9\n-- flaws --\ndangling\n-- out/calc/outcome --\nfailed\n-- perturbation/looped/out/calc/outcome --\nfailed\n",
+		"gap":    "A dangling reference.\n-- in/sheet/A1 --\n=B9\n-- flaws --\ndangling\n-- gaps --\nperturbation/looped calc Waits on sheets#5.\n-- out/calc/outcome --\nfailed\n",
 	})
 	files["testdata/hypercase.json"] = string(reg.Marshal())
 	g := gittest.New(t)
 	c := revisions(t, g, module(nil), files)
 	page := ok(t, g, "", "report", c[0], c[1])
 	head, _ := matrixRow(t, page, "sheet", "sheet/plain/perturbation/looped")
-	holds(t, "plain/perturbation/looped's row", head, `<span class="prop given" title="A loop.">circular <span class="how">given</span></span>`)
+	holds(t, "plain/perturbation/looped's row", head, `<span class="flaw given" title="A loop.">circular <span class="how">given</span></span>`)
 	head, _ = matrixRow(t, page, "sheet", "sheet/plain/perturbation/kept")
-	lacks(t, "plain/perturbation/kept's row", head, `class="prop`)
+	lacks(t, "plain/perturbation/kept's row", head, `class="flaw`)
 	for _, c := range []string{"sheet/orphan/perturbation/looped", "sheet/gap/perturbation/looped"} {
 		head, _ = matrixRow(t, page, "sheet", c)
-		lacks(t, c+"'s row", head, `class="prop`)
+		lacks(t, c+"'s row", head, `class="flaw`)
 	}
 }
 

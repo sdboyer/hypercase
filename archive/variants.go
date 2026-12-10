@@ -38,11 +38,11 @@ type VariantInput struct {
 	// the archive holds its declined section, which records why, or the
 	// outputs it left, or both.
 	Inputs bool
-	// About, Properties and Gaps are a hand-written variant's own. A
+	// About, Flaws and Gaps are a hand-written variant's own. A
 	// perturbation's variant has none of them.
-	About      []byte
-	Properties []string
-	Gaps       []Gap
+	About []byte
+	Flaws []string
+	Gaps  []Gap
 }
 
 // Input names the variant as the subtests and the report do, after its
@@ -118,8 +118,8 @@ func (a *Archive) Variants() []VariantInput {
 			v.Inputs = true
 		case rest == About:
 			v.About = s.Data
-		case rest == Properties:
-			v.Properties, _ = ParsePropertiesIn(s.Name, s.Data)
+		case rest == Flaws:
+			v.Flaws, _ = ParseFlawsIn(s.Name, s.Data)
 		case rest == Gaps:
 			v.Gaps, _ = ParseGapsIn(s.Name, s.Data)
 		}
@@ -245,16 +245,16 @@ func checkVariant(s Section, kind, name, rest string) []Problem {
 		return nil // compared with what the perturbation says, as an outcome is
 	case kind == Variant && rest == About:
 		return nil
-	case kind == Variant && rest == Properties:
-		_, ps := ParsePropertiesIn(s.Name, s.Data)
+	case kind == Variant && rest == Flaws:
+		_, ps := ParseFlawsIn(s.Name, s.Data)
 		return ps
 	case kind == Variant && rest == Gaps:
 		_, ps := ParseGapsIn(s.Name, s.Data)
 		return ps
-	case kind == Variant && (top == About || top == Properties || top == Gaps || top == Delete):
+	case kind == Variant && (top == About || top == Flaws || top == Gaps || top == Delete):
 		return []Problem{{Section: s.Name, Msg: fmt.Sprintf("%s is one section, with nothing below it", top)}}
 	case kind == Variant:
-		return []Problem{{Section: s.Name, Msg: fmt.Sprintf("%s is not one of a hand-written variant's sections: about, in, delete, properties, gaps, via and out", top)}}
+		return []Problem{{Section: s.Name, Msg: fmt.Sprintf("%s is not one of a hand-written variant's sections: about, in, delete, flaws, gaps, via and out", top)}}
 	case top == Delete || top == Declined:
 		return []Problem{{Section: s.Name, Msg: fmt.Sprintf("%s is one section, with nothing below it", top)}}
 	}

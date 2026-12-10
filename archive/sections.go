@@ -11,7 +11,7 @@ import (
 var nameRE = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`)
 
 // ValidName reports whether s follows hypercase's naming rule, which covers
-// archives, tests and properties.
+// archives, tests and flaws.
 func ValidName(s string) bool { return nameRE.MatchString(s) }
 
 // NameRule says the naming rule in words.
@@ -25,23 +25,23 @@ func lines(data []byte) []string {
 	return strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
 }
 
-// ParseProperties parses a properties section: each line is exactly one
-// property's name. A blank line, a name stated twice and an empty section
+// ParseFlaws parses a flaws section: each line is exactly one
+// flaw's name. A blank line, a name stated twice and an empty section
 // are each a problem of form.
-func ParseProperties(data []byte) ([]string, []Problem) {
-	return ParsePropertiesIn(Properties, data)
+func ParseFlaws(data []byte) ([]string, []Problem) {
+	return ParseFlawsIn(Flaws, data)
 }
 
-// ParsePropertiesIn parses the properties section of the given name: the
-// base's, properties, or a hand-written variant's,
-// variant/<name>/properties. Its problems name the section.
-func ParsePropertiesIn(section string, data []byte) ([]string, []Problem) {
+// ParseFlawsIn parses the flaws section of the given name: the
+// base's, flaws, or a hand-written variant's,
+// variant/<name>/flaws. Its problems name the section.
+func ParseFlawsIn(section string, data []byte) ([]string, []Problem) {
 	var names []string
 	var ps []Problem
 	seen := map[string]int{}
 	ls := lines(data)
 	if len(ls) == 0 {
-		return nil, []Problem{{Section: section, Msg: "the section is empty; an input with no properties has no properties section"}}
+		return nil, []Problem{{Section: section, Msg: "the section is empty; an input with no flaws has no flaws section"}}
 	}
 	for i, l := range ls {
 		n := i + 1
@@ -49,7 +49,7 @@ func ParsePropertiesIn(section string, data []byte) ([]string, []Problem) {
 		case l == "":
 			ps = append(ps, Problem{Section: section, Line: n, Msg: "the line is blank"})
 		case !ValidName(l):
-			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("%q is not one property's name, which is %s", l, NameRule)})
+			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("%q is not one flaw's name, which is %s", l, NameRule)})
 		case seen[l] > 0:
 			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("%s is stated twice, on lines %d and %d", l, seen[l], n)})
 		default:
@@ -147,14 +147,14 @@ func gapLead(isPerturbation bool, head string) string {
 	return "starts with"
 }
 
-// Properties returns the properties the base states, in the order written.
+// Flaws returns the flaws the base states, in the order written.
 // It is meant for an archive [Archive.Check] passes.
-func (a *Archive) Properties() []string {
-	data, ok := a.Section(Properties)
+func (a *Archive) Flaws() []string {
+	data, ok := a.Section(Flaws)
 	if !ok {
 		return nil
 	}
-	names, _ := ParseProperties(data)
+	names, _ := ParseFlaws(data)
 	return names
 }
 

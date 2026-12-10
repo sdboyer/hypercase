@@ -19,7 +19,7 @@ func TestUse(t *testing.T) {
 	s.passes(s.normal("ladder-a"))
 	s.passes(s.run("b", "ladder-b", false))
 
-	// parse errs where no property says it should, so its test fails. Its
+	// parse errs where no flaw says it should, so its test fails. Its
 	// owner fails; b neither judges nor writes parse's case, drops what
 	// parse writes to stderr, and lifting stops at parse, before its case
 	// past it.

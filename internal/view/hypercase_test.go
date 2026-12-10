@@ -71,7 +71,7 @@ func sheets() *Model {
 				Name: "csv", Type: "CSV", Perturbations: []Perturbation{},
 				Tests: []string{"import", "parse", "calc"},
 				Rows: []Row{
-					{Input: "csv/prices", Archive: pricesA, Kind: Base, Properties: []Stated{}, Cases: []Case{
+					{Input: "csv/prices", Archive: pricesA, Kind: Base, Flaws: []Stated{}, Cases: []Case{
 						kase("import", "passed", ""), kase("parse", "passed", ""), kase("calc", "passed", ""),
 					}},
 				},
@@ -80,7 +80,7 @@ func sheets() *Model {
 				Name: "grid", Type: "Grid", Perturbations: []Perturbation{},
 				Tests: []string{"gridparse", "count", "evaluate"},
 				Rows: []Row{
-					{Input: "grid/wide", Archive: wideA, Kind: Base, Properties: []Stated{}, Cases: []Case{
+					{Input: "grid/wide", Archive: wideA, Kind: Base, Flaws: []Stated{}, Cases: []Case{
 						kase("gridparse", "passed", ""), kase("count", "passed", ""),
 						{Test: "evaluate", Gap: Text{{Text: "evaluate should run on wide (#4)"}}, Codes: []string{}, Files: []string{}, Product: []string{}},
 					}},
@@ -95,23 +95,23 @@ func sheets() *Model {
 				},
 				Tests: []string{"parse", "resolve", "calc", "format", "evaluate"},
 				Rows: []Row{
-					{Input: "sheet/divide", Archive: divideA, Kind: Base, Properties: []Stated{}, Cases: []Case{
+					{Input: "sheet/divide", Archive: divideA, Kind: Base, Flaws: []Stated{}, Cases: []Case{
 						kase("parse", "passed", ""), kase("resolve", "passed", ""), kase("calc", "passed", ""),
 						kase("format", "skipped", "no formulas"), kase("evaluate", "passed", ""),
 					}},
-					{Input: "sheet/divide/variant/broken", Archive: divideA, Prefix: "variant/broken/", Kind: HandVariant, Name: "broken", Properties: []Stated{{Name: "malformed"}}, Cases: []Case{
+					{Input: "sheet/divide/variant/broken", Archive: divideA, Prefix: "variant/broken/", Kind: HandVariant, Name: "broken", Flaws: []Stated{{Name: "malformed"}}, Cases: []Case{
 						kase("parse", "passed", ""), kase("resolve", "stopped", "parse"), kase("calc", "passed", ""),
 						kase("format", "stopped", "parse"), kase("evaluate", "stopped", "parse"),
 					}},
-					{Input: "sheet/divide/perturbation/looped", Archive: divideA, Prefix: "perturbation/looped/", Kind: PerturbationVariant, Name: "looped", Properties: []Stated{{Name: "circular", How: "given"}}, Cases: []Case{
+					{Input: "sheet/divide/perturbation/looped", Archive: divideA, Prefix: "perturbation/looped/", Kind: PerturbationVariant, Name: "looped", Flaws: []Stated{{Name: "circular", How: "given"}}, Cases: []Case{
 						kase("parse", "passed", ""), frozen(kase("resolve", "passed", ""), "resolve misses the cycle (#9)"), kase("calc", "passed", ""),
 						withFiles(kase("format", "passed", ""), "formulas.txt"), kase("evaluate", "passed", ""),
 					}},
-					{Input: "sheet/loop", Archive: loopA, Kind: Base, Properties: []Stated{{Name: "circular"}, {Name: "dangling"}}, Cases: []Case{
+					{Input: "sheet/loop", Archive: loopA, Kind: Base, Flaws: []Stated{{Name: "circular"}, {Name: "dangling"}}, Cases: []Case{
 						kase("parse", "passed", ""), kase("resolve", "passed", ""), fails(kase("calc", "failed", "")),
 						fails(kase("format", "panicked", "")), kase("evaluate", "stopped", "resolve"),
 					}},
-					{Input: "sheet/empty", Archive: emptyA, Kind: Base, Properties: []Stated{{Name: "malformed"}}, Cases: []Case{
+					{Input: "sheet/empty", Archive: emptyA, Kind: Base, Flaws: []Stated{{Name: "malformed"}}, Cases: []Case{
 						kase("parse", "passed", ""), kase("resolve", "stopped", "parse"), kase("calc", "passed", ""),
 						kase("format", "stopped", "parse"), kase("evaluate", "stopped", "parse"),
 					}},
@@ -522,7 +522,7 @@ func TestCompare(t *testing.T) {
 	base, head := sheets(), sheets()
 	sheet := &head.Corpora[2]
 	// A new hand-written variant of divide, in place of broken.
-	sheet.Rows[1] = Row{Input: "sheet/divide/variant/wide", Archive: divideA, Prefix: "variant/wide/", Kind: HandVariant, Name: "wide", Properties: []Stated{}, Cases: []Case{
+	sheet.Rows[1] = Row{Input: "sheet/divide/variant/wide", Archive: divideA, Prefix: "variant/wide/", Kind: HandVariant, Name: "wide", Flaws: []Stated{}, Cases: []Case{
 		{Test: "parse", Present: true, Outcome: "passed", State: "passed"},
 		{Test: "resolve", Present: true, Outcome: "passed", State: "passed"},
 		{Test: "calc", Present: true, Outcome: "passed", State: "passed"},
@@ -975,7 +975,7 @@ func TestCompareDeclinedBytes(t *testing.T) {
 // declined, with the head's reason.
 func TestCompareNowDeclined(t *testing.T) {
 	base := sheets()
-	base.Corpora[2].Rows = append(base.Corpora[2].Rows, Row{Input: "sheet/loop/perturbation/looped", Archive: loopA, Prefix: "perturbation/looped/", Kind: PerturbationVariant, Name: "looped", Properties: []Stated{}, Cases: []Case{
+	base.Corpora[2].Rows = append(base.Corpora[2].Rows, Row{Input: "sheet/loop/perturbation/looped", Archive: loopA, Prefix: "perturbation/looped/", Kind: PerturbationVariant, Name: "looped", Flaws: []Stated{}, Cases: []Case{
 		{Test: "calc", Present: true, Outcome: "passed", State: "passed"},
 	}})
 	base.Archives[1].Sections = base.Archives[1].Sections[:1]

@@ -3,6 +3,9 @@ checks[].description
 checks[].name
 codes
 corpusRoot
+flaws
+flaws[].description
+flaws[].name
 format
 issueLinks
 issueLinks[].pattern
@@ -27,9 +30,6 @@ lifts[].productFiles[].description
 lifts[].productFiles[].inputs
 lifts[].productFiles[].pattern
 positions
-properties
-properties[].description
-properties[].name
 rootPackage
 suites
 suites[].classifier

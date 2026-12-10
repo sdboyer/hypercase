@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>hypercase report: fa98124d2dcf5954856a2cfa9427c3cb57b33f79 to HEAD</title>
+<title>hypercase report: fdedde1609e2e04375cbb14d27049e118d4b4a8e to HEAD</title>
 <style>
 :root {
   color-scheme: light dark;
@@ -28,7 +28,7 @@ h1 { font-size: 1.5rem; margin: 24px 0 4px; }
 h2 { font-size: 1.2rem; margin: 32px 0 8px; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
 h3 { font-size: 1rem; margin: 20px 0 6px; }
 h4 { font-size: 0.95rem; margin: 12px 0 4px; color: var(--muted); }
-code, pre, .input, .test, .pkg, .check, .outcome, .prop { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; }
+code, pre, .input, .test, .pkg, .check, .outcome, .flaw { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; }
 a { color: var(--link); }
 .revs { color: var(--muted); margin: 0; }
 .rev { font-weight: 600; }
@@ -63,9 +63,9 @@ details.inputs { margin: 2px 0 6px; }
 details.inputs > summary, .excerpt { color: var(--muted); }
 .excerpt { margin: 4px 0 0 16px; overflow-wrap: anywhere; }
 .map { margin: 4px 0 0 16px; }
-.props { margin-left: 6px; }
-.prop { display: inline-block; margin: 0 4px 0 0; padding: 0 6px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); }
-.prop.kept { border-style: dashed; }
+.stated-flaws { margin-left: 6px; }
+.flaw { display: inline-block; margin: 0 4px 0 0; padding: 0 6px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); }
+.flaw.kept { border-style: dashed; }
 .how { font-size: 0.85em; font-style: italic; }
 .badge { display: inline-block; padding: 0 6px; border-radius: 10px; font-size: 0.8em; font-weight: normal; background: var(--head); color: var(--muted); border: 1px solid var(--line); }
 .gap { margin: 4px 0 0; font-size: 0.9em; }
@@ -99,7 +99,7 @@ ul.outputs { padding-left: 18px; }
 <body>
 <header>
 <h1>hypercase report</h1>
-<p class="revs"><span class="rev">fa98124d2dcf5954856a2cfa9427c3cb57b33f79</span> <code>fa98124d2dcf</code> to <span class="rev">HEAD</span> <code>96d88843aa1f</code>, over the corpus root <code>tutorial/step09</code></p>
+<p class="revs"><span class="rev">fdedde1609e2e04375cbb14d27049e118d4b4a8e</span> <code>fdedde1609e2</code> to <span class="rev">HEAD</span> <code>be243ea7bf79</code>, over the corpus root <code>tutorial/step09</code></p>
 </header>
 <main>
 <section id="changes">
@@ -122,7 +122,7 @@ ul.outputs { padding-left: 18px; }
 <li class="removed"><details><summary><code>error.txt</code> removed <span class="stat"><span class="add">+0</span> <span class="del">-1</span></span></summary>
 <pre class="diff"><span class="del">- A1: unexpected &#34;-&#34;</span></pre></details>
 <details class="inputs"><summary>input lines</summary>
-<p class="map">At <span class="rev">fa98124d2dcf5954856a2cfa9427c3cb57b33f79</span>: all inputs.</p>
+<p class="map">At <span class="rev">fdedde1609e2e04375cbb14d27049e118d4b4a8e</span>: all inputs.</p>
 </details></li>
 <li class="removed"><details><summary><code>failure</code> removed <span class="stat"><span class="add">+0</span> <span class="del">-1</span></span></summary>
 <pre class="diff"><span class="del">- can&#39;t parse the sheet: A1: unexpected &#34;-&#34;</span></pre></details></li>
@@ -140,7 +140,7 @@ ul.outputs { padding-left: 18px; }
 </thead>
 <tbody>
 <tr>
-<th scope="row"><span class="input">csv/loop</span> <span class="props"><span class="prop" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span><div class="desc">A1 and B1 refer to each other, exported as CSV.</div></th>
+<th scope="row"><span class="input">csv/loop</span> <span class="stated-flaws"><span class="flaw" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span><div class="desc">A1 and B1 refer to each other, exported as CSV.</div></th>
 <td class="case s-passed"><span class="outcome">passed; reads circular</span></td>
 <td class="case s-passed"><span class="outcome">passed</span></td>
 <td class="case s-passed"><span class="outcome">passed</span></td>
@@ -165,12 +165,12 @@ ul.outputs { padding-left: 18px; }
 </thead>
 <tbody>
 <tr>
-<th scope="row"><span class="input">sheet/loop</span> <span class="props"><span class="prop" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span><div class="desc">A1 and B1 refer to each other.</div></th>
+<th scope="row"><span class="input">sheet/loop</span> <span class="stated-flaws"><span class="flaw" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span><div class="desc">A1 and B1 refer to each other.</div></th>
 <td class="case s-passed"><span class="outcome">passed; reads circular</span></td>
 <td class="case s-passed"><span class="outcome">passed</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="input">sheet/loop/perturbation/looped</span> <span class="props"><span class="prop given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
+<th scope="row"><span class="input">sheet/loop/perturbation/looped</span> <span class="stated-flaws"><span class="flaw given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
 <td class="case s-passed"><span class="outcome">passed; reads circular</span></td>
 <td class="case s-passed"><span class="outcome">passed</span></td>
 </tr>
@@ -180,7 +180,7 @@ ul.outputs { padding-left: 18px; }
 <td class="case s-passed outcome-changed"><span class="outcome">passed</span> <span class="badge">outcome changed</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="input">sheet/negative/perturbation/looped</span> <span class="props"><span class="prop given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
+<th scope="row"><span class="input">sheet/negative/perturbation/looped</span> <span class="stated-flaws"><span class="flaw given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
 <td class="case s-passed"><span class="outcome">passed; reads circular</span></td>
 <td class="case s-passed"><span class="outcome">passed</span></td>
 </tr>
@@ -190,7 +190,7 @@ ul.outputs { padding-left: 18px; }
 <td class="case s-passed"><span class="outcome">passed</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="input">sheet/prices/perturbation/looped</span> <span class="props"><span class="prop given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
+<th scope="row"><span class="input">sheet/prices/perturbation/looped</span> <span class="stated-flaws"><span class="flaw given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
 <td class="case s-passed"><span class="outcome">passed; reads circular</span></td>
 <td class="case s-passed"><span class="outcome">passed</span></td>
 </tr>
@@ -200,12 +200,12 @@ ul.outputs { padding-left: 18px; }
 <td class="case s-passed"><span class="outcome">passed</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="input">sheet/twice/variant/cycle</span> <span class="props"><span class="prop" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span><div class="desc">B1 refers back to A1, so the sheet has a cycle.</div></th>
+<th scope="row"><span class="input">sheet/twice/variant/cycle</span> <span class="stated-flaws"><span class="flaw" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span><div class="desc">B1 refers back to A1, so the sheet has a cycle.</div></th>
 <td class="case s-passed"><span class="outcome">passed; reads circular</span></td>
 <td class="case s-passed"><span class="outcome">passed</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="input">sheet/twice/perturbation/looped</span> <span class="props"><span class="prop given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
+<th scope="row"><span class="input">sheet/twice/perturbation/looped</span> <span class="stated-flaws"><span class="flaw given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
 <td class="case s-passed"><span class="outcome">passed; reads circular</span></td>
 <td class="case s-passed"><span class="outcome">passed</span></td>
 </tr>
@@ -235,12 +235,12 @@ ul.outputs { padding-left: 18px; }
 </dl>
 <h4>Perturbations</h4>
 <dl class="perturbations">
-<dt>looped</dt><dd>The first cell, in cell order, replaced by a reference to itself, so the sheet has a cycle.<p>Gives <span class="prop">circular</span>.</p></dd>
+<dt>looped</dt><dd>The first cell, in cell order, replaced by a reference to itself, so the sheet has a cycle.<p>Gives <span class="flaw">circular</span>.</p></dd>
 </dl>
 </section>
-<section class="properties" id="describe-properties">
-<h3>Properties</h3>
-<dl class="properties">
+<section class="flaws" id="flaws">
+<h3>Flaws</h3>
+<dl class="flaws">
 <dt>circular</dt><dd>Some cell&#39;s formula refers back to itself, directly or through other cells.</dd>
 </dl>
 </section>

@@ -1,0 +1,6 @@
+$ go test  # judged
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/wrong-flaw
+            --- PASS: TestCorpus/script/wrong-flaw/echo
+PASS

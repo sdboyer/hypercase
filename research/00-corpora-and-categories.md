@@ -9,9 +9,13 @@ The structure, in one paragraph:
   can fail; the type a lift produces is the stage it reaches. Tests are
   the lifts and suites; a suite observes what a lift produces.
 - A case is one input run through one test.
+- A flaw is a named fact about an input that the code under test should
+  refuse it for. An input states its flaws, and a test reads them to judge
+  the code's error.
 - A property P classifies inputs: an input's polarity (P, anti-P or neither)
   is a fact about it. A hypothesis classifies tests: a test's polarity (P,
-  anti-P or neutral) is a claim.
+  anti-P or neutral) is a claim. Properties are named apart from flaws
+  (#19), and neither they nor hypotheses are built yet (#20).
 - A perturbation makes a variant of an input. A pair is an input and a
   variant that differ in P.
 
@@ -43,6 +47,11 @@ come in a fixed order:
 
 ML data work converges on the same order, for the same reason: a label is
 cheapest to get exactly where the data was generated.
+
+Flaws are labelled in two of the same ways: by construction, in a
+perturbation's `Gives`, and by hand, in an input's `flaws` section, which a
+perturbation's `Keeps` carries over to its variant. But they are no slice:
+a flaw says what the code should refuse, and no hypothesis reads one.
 
 **Behavioral testing.** CheckList (Ribeiro et al., 2020) tests NLP models
 with three kinds of test, and each has a hypercase counterpart:
@@ -93,7 +102,9 @@ versioned record. For each input it holds:
 - the input itself, and each test's output;
 - the code's verdict;
 - where each output line came from;
-- the input's property labels, and the tests' declared polarities.
+- the input's flaws, and which of them each test read;
+- once hypotheses exist, the input's property labels, and the tests'
+  declared polarities.
 
 Across revisions it adds each change's delta, the predictions stated for
 it, and whether they held. That is the shape of supervision for agents that

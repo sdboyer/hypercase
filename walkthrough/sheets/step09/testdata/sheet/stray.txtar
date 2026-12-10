@@ -7,7 +7,7 @@ D1 holds a word, which is neither a number nor a formula.
 =A1+B1
 -- in/sheet/D1 --
 total
--- properties --
+-- flaws --
 malformed
 -- out/calc/error.txt --
 D1: not a number or a formula: "total"

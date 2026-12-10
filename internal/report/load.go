@@ -34,7 +34,7 @@ type snapshot struct {
 	// tests holds each test the registries claim, by name, which is
 	// unique per corpus root.
 	tests map[string]*aTest
-	props map[string]string // property → description
+	flaws map[string]string // flaw → description
 	// perturbations holds each corpus's perturbations, by name.
 	perturbations map[string]map[string]registry.Perturbation // corpus → perturbation → its declaration
 	// owned holds the perturbations over each corpus that some registry owns,
@@ -167,16 +167,16 @@ func (k caseKey) compare(o caseKey) int {
 type inputAt struct {
 	path        string // the archive, from the top of the repository
 	description string
-	properties  []stated
+	flaws       []stated
 }
 
-// stated is a property an input states. how is "" for one its own section
+// stated is a flaw an input states. how is "" for one its own section
 // states, and Given or Kept for a perturbation's variant's.
 type stated struct {
 	name, how string
 }
 
-// How a perturbation's variant comes to state a property.
+// How a perturbation's variant comes to state a flaw.
 const (
 	Given = "given" // the perturbation gives it
 	Kept  = "kept"  // the perturbation keeps it, and the base states it
@@ -339,7 +339,7 @@ func load(cmd string, compares bool, rev Rev, tree fs.FS, root string, regs []fo
 		linkRegs:      map[string][]string{},
 		types:         map[string]string{},
 		tests:         map[string]*aTest{},
-		props:         map[string]string{},
+		flaws:         map[string]string{},
 		perturbations: map[string]map[string]registry.Perturbation{},
 		owned:         map[string]map[string]bool{},
 		fileLifts:     map[string]map[string]bool{},
@@ -365,9 +365,9 @@ func load(cmd string, compares bool, rev Rev, tree fs.FS, root string, regs []fo
 				s.linkRegs[l.Pattern] = append(s.linkRegs[l.Pattern], f.path)
 			}
 		}
-		for _, p := range g.Properties {
-			if _, ok := s.props[p.Name]; !ok {
-				s.props[p.Name] = p.Description
+		for _, p := range g.Flaws {
+			if _, ok := s.flaws[p.Name]; !ok {
+				s.flaws[p.Name] = p.Description
 			}
 		}
 		for _, ty := range g.Types {
@@ -592,17 +592,17 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 			declined = append(declined, k)
 		case kind == archive.Variant && rest == archive.About:
 			place(k).description = strings.TrimSpace(string(sec.Data))
-		case kind != archive.Perturbation && rest == archive.Properties:
-			names, ps := archive.ParsePropertiesIn(sec.Name, sec.Data)
+		case kind != archive.Perturbation && rest == archive.Flaws:
+			names, ps := archive.ParseFlawsIn(sec.Name, sec.Data)
 			if len(ps) > 0 {
 				return errors.New(ps[0].String())
 			}
 			c := place(k)
 			for i, n := range names {
-				if _, ok := s.props[n]; !ok {
-					s.problem(fmt.Sprintf("%s, %s, line %d", p, sec.Name, i+1), fmt.Sprintf("the input states %s, and no registry lists a property of that name.", n))
+				if _, ok := s.flaws[n]; !ok {
+					s.problem(fmt.Sprintf("%s, %s, line %d", p, sec.Name, i+1), fmt.Sprintf("the input states %s, and no registry lists a flaw of that name.", n))
 				}
-				c.properties = append(c.properties, stated{name: n})
+				c.flaws = append(c.flaws, stated{name: n})
 			}
 		case kind != archive.Perturbation && rest == archive.Gaps:
 			gaps, ps := archive.ParseGapsIn(sec.Name, sec.Data)
@@ -671,7 +671,7 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 		}
 	}
 	var baseStates []string
-	for _, st := range s.inputs[baseKey].properties {
+	for _, st := range s.inputs[baseKey].flaws {
 		baseStates = append(baseStates, st.name)
 	}
 	for _, k := range declined {
@@ -687,13 +687,13 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 			}
 			continue
 		}
-		names, _ := registry.VariantProperties(tr.Gives, tr.Keeps, baseStates)
+		names, _ := registry.VariantFlaws(tr.Gives, tr.Keeps, baseStates)
 		for _, n := range names {
 			how := Kept
 			if slices.Contains(tr.Gives, n) {
 				how = Given
 			}
-			s.inputs[k].properties = append(s.inputs[k].properties, stated{name: n, how: how})
+			s.inputs[k].flaws = append(s.inputs[k].flaws, stated{name: n, how: how})
 		}
 	}
 	return nil

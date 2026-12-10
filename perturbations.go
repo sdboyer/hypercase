@@ -22,8 +22,8 @@ import (
 type perturbation struct {
 	name        string
 	description string
-	gives       []decl.Property
-	keeps       []decl.Property
+	gives       []decl.Flaw
+	keeps       []decl.Flaw
 	goType      reflect.Type // the corpus type it is of
 	probe       func(view fs.FS) (string, bool)
 	generate    func(view fs.FS) (*jenny.FS, error)
@@ -38,10 +38,10 @@ func newPerturbation(e *erase.Perturbation) *perturbation {
 		generate:    e.Generate,
 	}
 	for _, p := range e.Gives {
-		tr.gives = append(tr.gives, decl.Property(p))
+		tr.gives = append(tr.gives, decl.Flaw(p))
 	}
 	for _, p := range e.Keeps {
-		tr.keeps = append(tr.keeps, decl.Property(p))
+		tr.keeps = append(tr.keeps, decl.Flaw(p))
 	}
 	return tr
 }
@@ -74,7 +74,7 @@ func checkPerturbations(t *corpusType) {
 		for _, p := range tr.gives {
 			for _, q := range tr.keeps {
 				if p.Name == q.Name {
-					refuse(fmt.Sprintf("the perturbation %s both gives and keeps %s. Every variant has a property the perturbation gives: list it in Gives alone.", tr.name, p.Name))
+					refuse(fmt.Sprintf("the perturbation %s both gives and keeps %s. Every variant has a flaw the perturbation gives: list it in Gives alone.", tr.name, p.Name))
 				}
 			}
 		}
@@ -94,7 +94,7 @@ func (r *registrations) ownPerturbation(tr *perturbation) {
 
 // checkPerturbationRelations checks what relates a perturbation to the rest of
 // the registrations, once initialization is over: each perturbation the
-// package owns is one a corpus type it registers lists, and each property
+// package owns is one a corpus type it registers lists, and each flaw
 // a perturbation gives or keeps is registered. It records which of the
 // types' perturbations the package owns.
 func (r *runner) checkPerturbationRelations(t *testing.T, owned []*perturbation) bool {
@@ -142,7 +142,7 @@ type plannedVariant struct {
 	kind, name string
 	about      []byte
 	gapsAt     string // the section that holds the variant's gaps lines
-	properties []string
+	flaws      []string
 	gaps       []archive.Gap
 	committed  archive.VariantInput
 
@@ -160,7 +160,7 @@ func (v *plannedVariant) inputName() string { return v.kind + "/" + v.name }
 // states says what the perturbation's variants state, for a message about
 // what one of them states.
 func (tr *perturbation) states() string {
-	return fmt.Sprintf("The variant states what %s gives, and each property it keeps that the base states.", tr.name)
+	return fmt.Sprintf("The variant states what %s gives, and each flaw it keeps that the base states.", tr.name)
 }
 
 // runs reports whether the variant's cases run.
@@ -183,18 +183,18 @@ func (r *runner) planVariants(p *plan, a *archive.Archive, base archive.Base) []
 			continue
 		}
 		vs = append(vs, &plannedVariant{
-			kind:       archive.Variant,
-			name:       v.Name,
-			about:      v.About,
-			gapsAt:     v.Prefix() + archive.Gaps,
-			properties: v.Properties,
-			gaps:       v.Gaps,
-			committed:  v,
+			kind:      archive.Variant,
+			name:      v.Name,
+			about:     v.About,
+			gapsAt:    v.Prefix() + archive.Gaps,
+			flaws:     v.Flaws,
+			gaps:      v.Gaps,
+			committed: v,
 		})
 	}
 	trs := slices.Clone(p.root.perturbations)
 	slices.SortFunc(trs, func(a, b *perturbation) int { return strings.Compare(a.name, b.name) })
-	stated, gaps := a.Properties(), a.Gaps()
+	stated, gaps := a.Flaws(), a.Gaps()
 	var view fs.FS
 	for _, tr := range trs {
 		v := &plannedVariant{
@@ -211,7 +211,7 @@ func (r *runner) planVariants(p *plan, a *archive.Archive, base archive.Base) []
 			}
 		}
 		var neither []string
-		v.properties, neither = registry.VariantProperties(propertyNames(tr.gives), propertyNames(tr.keeps), stated)
+		v.flaws, neither = registry.VariantFlaws(flawNames(tr.gives), flawNames(tr.keeps), stated)
 		if len(neither) > 0 {
 			v.declined = fmt.Sprintf("the base states %s, which %s neither gives nor keeps", andList(neither), tr.name)
 		} else {
@@ -328,7 +328,7 @@ func (v *plannedVariant) inputs(a *archive.Archive) []archive.Section {
 // runVariant runs one variant's cases, and, in the package that owns its
 // perturbation, judges the variant's inputs.
 func (r *runner) runVariant(t *testing.T, p *plan, pc plannedArchive, v *plannedVariant, w *archiveWrites) {
-	c := r.newInput(p, pc, v.kind+"/"+v.name+"/", v.about, v.gapsAt, v.properties, v.gaps)
+	c := r.newInput(p, pc, v.kind+"/"+v.name+"/", v.about, v.gapsAt, v.flaws, v.gaps)
 	c.tr = v.tr
 	owner := v.tr != nil && r.owned[v.tr]
 	// stale is whether a failing case may be one the module's update

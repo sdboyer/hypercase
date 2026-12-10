@@ -5,7 +5,7 @@ D1: not a number
 A1 -> A1: cycle
 -- in/calc/error --
 D1: not a number
--- properties --
+-- flaws --
 malformed
 circular
 -- out/evaluate/outcome --

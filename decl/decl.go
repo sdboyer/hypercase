@@ -137,19 +137,19 @@ type Perturbation[T ~struct{ fs.FS }] struct {
 	// Description says what the perturbation changes. It is required, and it
 	// is the description of each variant the perturbation makes.
 	Description string
-	// Gives lists the properties every variant has. A variant's
-	// properties are Gives, and each property of Keeps its base states.
-	Gives []Property
-	// Keeps lists the properties a variant has when its base states them.
-	// A base that states a property the perturbation neither gives nor keeps
+	// Gives lists the flaws every variant has. A variant's
+	// flaws are Gives, and each flaw of Keeps its base states.
+	Gives []Flaw
+	// Keeps lists the flaws a variant has when its base states them.
+	// A base that states a flaw the perturbation neither gives nor keeps
 	// is declined, with that as the reason.
-	Keeps []Property
+	Keeps []Flaw
 	// Probe decides from the base's input view alone whether the perturbation
 	// makes a variant of it. When it says no, it gives the reason: one
 	// line, not empty, with no space at either end, and not shaped like an
 	// archive's section marker, such as "-- x --". A perturbation with no
 	// probe makes a variant of every base it doesn't decline for its
-	// properties.
+	// flaws.
 	Probe func(base T) (why string, ok bool)
 	// Jenny makes the variant's input view from the base's: the files it
 	// generates are the variant's whole input view, by their paths in it,
@@ -157,13 +157,12 @@ type Perturbation[T ~struct{ fs.FS }] struct {
 	Jenny jenny.Jenny[T]
 }
 
-// A Property is a named fact about an input, such as circular: a sheet in
-// which some formula refers back to itself. An input states the properties
-// it has in its archive's properties section, and a test reads them with
-// T.Has.
-type Property struct {
-	// Name is the property's name, as an input's properties section states
-	// it.
+// A Flaw is a named fact about an input that the code under test should
+// refuse it for, such as circular: a sheet in which some formula refers
+// back to itself. An input states the flaws it has in its archive's flaws
+// section, and a test reads them with T.Has.
+type Flaw struct {
+	// Name is the flaw's name, as an input's flaws section states it.
 	Name string
 	// Description says what the fact is. It is required.
 	Description string

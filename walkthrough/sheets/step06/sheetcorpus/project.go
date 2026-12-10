@@ -56,17 +56,17 @@ func lineAt(in fs.FS, path string, n int) string {
 	}
 }
 
-var Circular = decl.Property{
+var Circular = decl.Flaw{
 	Name:        "circular",
 	Description: "Some cell's formula refers back to itself, directly or through other cells.",
 }
 
-var Malformed = decl.Property{
+var Malformed = decl.Flaw{
 	Name:        "malformed",
 	Description: "Some cell holds neither a number nor a formula.",
 }
 
-var Dangling = decl.Property{
+var Dangling = decl.Flaw{
 	Name:        "dangling",
 	Description: "Some formula refers to a cell the sheet doesn't have.",
 }

@@ -23,15 +23,15 @@ panic: hypercase: the perturbation looped, of the corpus type hypercase_test.Scr
 [stack]
 [exit 2]
 $ go test  # tr-gives-keeps
-panic: hypercase: the perturbation looped both gives and keeps circular. Every variant has a property the perturbation gives: list it in Gives alone.
+panic: hypercase: the perturbation looped both gives and keeps circular. Every variant has a flaw the perturbation gives: list it in Gives alone.
 [stack]
 [exit 2]
 $ go test  # tr-gives-twice
-panic: hypercase: the perturbation looped gives circular twice. List each property once.
+panic: hypercase: the perturbation looped gives circular twice. List each flaw once.
 [stack]
 [exit 2]
 $ go test  # tr-keeps-twice
-panic: hypercase: the perturbation upper keeps dangling twice. List each property once.
+panic: hypercase: the perturbation upper keeps dangling twice. List each flaw once.
 [stack]
 [exit 2]
 $ go test  # suite-variant

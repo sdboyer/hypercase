@@ -438,7 +438,7 @@ func TestLiftRefusals(t *testing.T) {
 		{"own-and-use-calls", "panic: hypercase: the lift parse is given to both hypercase.Own and hypercase.Use."},
 		{"bare-lift", "panic: hypercase: Register was given the lift parse. Pass it to hypercase.Own, in the package that owns its test, or to hypercase.Use, in a package that only reads its product."},
 		{"use-suite", "panic: hypercase: hypercase.Use was given the suite calc. It takes lifts only: a package runs only its own suites. Register the suite, or give it to hypercase.Own, in the package that runs it."},
-		{"own-other", "panic: hypercase: hypercase.Own was given a decl.Property. It takes the tests the package owns, hypercase.Suite, hypercase.Lift and hypercase.FileLift values, the perturbations it owns, decl.Perturbation values, and the corpus checks it owns, hypercase.Check values."},
+		{"own-other", "panic: hypercase: hypercase.Own was given a decl.Flaw. It takes the tests the package owns, hypercase.Suite, hypercase.Lift and hypercase.FileLift values, the perturbations it owns, decl.Perturbation values, and the corpus checks it owns, hypercase.Check values."},
 	} {
 		r := s.normal(tt.reg)
 		s.fails(r, tt.want)
@@ -451,7 +451,7 @@ func TestLiftRefusals(t *testing.T) {
 }
 
 // TestLiftRelations: a lift's test that no archive reaches is no failure;
-// a suite's is. A lift's test that asks Has of a property the package
+// a suite's is. A lift's test that asks Has of a flaw the package
 // doesn't register fails each case it runs on, and one registered in a
 // later Register call is found.
 func TestLiftRelations(t *testing.T) {
@@ -462,7 +462,7 @@ func TestLiftRelations(t *testing.T) {
 	s.cat("testdata/hypercase.json")
 	s.write("testdata/script/fine.txtar", []byte("A script parse reads.\n"), "an archive parse runs on")
 	s.passes(s.update("lift-only"))
-	s.fails(s.normal("lift-reads-unregistered"), "--- FAIL: TestCorpus/script/fine/parse", "The test called Has with the property malformed, and the package registers no property of that name.\nRegister the property, or fix the test.")
+	s.fails(s.normal("lift-reads-unregistered"), "--- FAIL: TestCorpus/script/fine/parse", "The test called Has with the flaw malformed, and the package registers no flaw of that name.\nRegister the flaw, or fix the test.")
 	s.passes(s.normal("lift-reads-later"))
 	s.done()
 }

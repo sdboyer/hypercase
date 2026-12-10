@@ -63,12 +63,12 @@ panic: hypercase: hypercase.Use was given the suite calc. It takes lifts only: a
 [stack]
 [exit 2]
 $ go test  # own-other
-panic: hypercase: hypercase.Own was given a decl.Property. It takes the tests the package owns, hypercase.Suite, hypercase.Lift and hypercase.FileLift values, the perturbations it owns, decl.Perturbation values, and the corpus checks it owns, hypercase.Check values.
+panic: hypercase: hypercase.Own was given a decl.Flaw. It takes the tests the package owns, hypercase.Suite, hypercase.Lift and hypercase.FileLift values, the perturbations it owns, decl.Perturbation values, and the corpus checks it owns, hypercase.Check values.
 [stack]
 [exit 2]
 $ go test  # lift-txt
     testdata/hypercase.json differs from what the package registers (-committed +registered):
-            "format": 12,
+            "format": 13,
             "updateVar": "FIXTURE_UPDATE_GOLDEN",
             "corpusRoot": ".",
         -   "rootPackage": true,
@@ -76,7 +76,7 @@ $ go test  # lift-txt
             "codes": false,
             "positions": true,
             "issueLinks": [],
-        -   "properties": [
+        -   "flaws": [
         -     {
         -       "name": "circular",
         -       "description": "Some cell's formula refers back to itself, directly or through other cells."
@@ -90,7 +90,7 @@ $ go test  # lift-txt
         -       "description": "Some cell holds neither a number nor a formula."
         -     }
         -   ],
-        +   "properties": [],
+        +   "flaws": [],
             "types": [
               {
                 "dir": "script",
@@ -276,8 +276,8 @@ $ go test  # lift-txt
         parse: Parses the script, as its parse/ tree says.
         out/parse/error.txt matches two of parse's output declarations, error.txt and *.txt.
         Change the patterns so that one declaration matches each file. An update writes nothing for this case.
-        The test called Has with the property malformed, and the package registers no property of that name.
-        Register the property, or fix the test. An update writes nothing for this case.
+        The test called Has with the flaw malformed, and the package registers no flaw of that name.
+        Register the flaw, or fix the test. An update writes nothing for this case.
         parse failed too:
           an error, and the input states none of malformed: D1: not a number
         Fix the code or the test. An update writes nothing for this case.
@@ -285,24 +285,24 @@ $ go test  # lift-txt
         parse: Parses the script, as its parse/ tree says.
         out/parse/stderr.txt matches two of parse's output declarations, stderr.txt and *.txt.
         Change the patterns so that one declaration matches each file. An update writes nothing for this case.
-        The test called Has with the property malformed, and the package registers no property of that name.
-        Register the property, or fix the test. An update writes nothing for this case.
+        The test called Has with the flaw malformed, and the package registers no flaw of that name.
+        Register the flaw, or fix the test. An update writes nothing for this case.
     script/loop: resolve errs on the script, which states circular. format reads the parsed script, and runs.
         parse: Parses the script, as its parse/ tree says.
-        The test called Has with the property malformed, and the package registers no property of that name.
-        Register the property, or fix the test. An update writes nothing for this case.
+        The test called Has with the flaw malformed, and the package registers no flaw of that name.
+        Register the flaw, or fix the test. An update writes nothing for this case.
     script/noisy: parse warns on stderr, and goes on.
         parse: Parses the script, as its parse/ tree says.
         out/parse/stderr.txt matches two of parse's output declarations, stderr.txt and *.txt.
         Change the patterns so that one declaration matches each file. An update writes nothing for this case.
-        The test called Has with the property malformed, and the package registers no property of that name.
-        Register the property, or fix the test. An update writes nothing for this case.
+        The test called Has with the flaw malformed, and the package registers no flaw of that name.
+        Register the flaw, or fix the test. An update writes nothing for this case.
     script/stray: parse errs on the script, which states malformed. calc reads the raw trees, and errs on it too.
         parse: Parses the script, as its parse/ tree says.
         out/parse/error.txt matches two of parse's output declarations, error.txt and *.txt.
         Change the patterns so that one declaration matches each file. An update writes nothing for this case.
-        The test called Has with the property malformed, and the package registers no property of that name.
-        Register the property, or fix the test. An update writes nothing for this case.
+        The test called Has with the flaw malformed, and the package registers no flaw of that name.
+        Register the flaw, or fix the test. An update writes nothing for this case.
         parse failed too:
           an error, and the input states none of malformed: D1: not a number or a formula: "total"
         Fix the code or the test. An update writes nothing for this case.

@@ -77,13 +77,13 @@ func (s *sandbox) registers(registration string) {
 	}
 }
 
-// TestSnapshotProperties: an input that Create wrote from a script whose
+// TestSnapshotFlaws: an input that Create wrote from a script whose
 // resolve/ tree makes resolve err, as a sheet with a cycle does, states
-// no property. resolve's test finds an error on an input that states none of
-// the properties it reads, so the case fails, and the update writes
-// nothing for it. Once a person adds a properties section stating
+// no flaw. resolve's test finds an error on an input that states none of
+// the flaws it reads, so the case fails, and the update writes
+// nothing for it. Once a person adds a flaws section stating
 // circular, the update writes the case, and it passes.
-func TestSnapshotProperties(t *testing.T) {
+func TestSnapshotFlaws(t *testing.T) {
 	t.Setenv(fixtureUpdate, "")
 	s := newSandbox(t, "")
 	s.registers("ladder")
@@ -98,7 +98,7 @@ func TestSnapshotProperties(t *testing.T) {
 		a.Comment = []byte("resolve meets a cycle.\n")
 	})
 	s.fails(s.normal("ladder"), failed, "--- FAIL: TestCorpus/script/cycle/resolve")
-	s.edit(rel, "a person states circular", insert("properties", "circular\n", "out/"))
+	s.edit(rel, "a person states circular", insert("flaws", "circular\n", "out/"))
 	s.passes(s.update("ladder"))
 	s.hasSections(rel, map[string]string{"out/resolve/error.txt": "A1 -> B1 -> A1: cycle\n"})
 	r := s.normal("ladder")

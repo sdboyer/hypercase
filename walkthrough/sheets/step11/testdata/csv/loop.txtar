@@ -1,7 +1,7 @@
 A1 and B1 refer to each other, exported as CSV.
 -- in/csv/loop.csv --
 =B1,=A1
--- properties --
+-- flaws --
 circular
 -- via/import/sheet/A1 --
 =B1

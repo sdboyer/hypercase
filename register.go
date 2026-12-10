@@ -15,7 +15,7 @@ import (
 )
 
 // Register registers what a package declares to hypercase: its project,
-// its properties, its corpus types, its suites, and its options, among
+// its flaws, its corpus types, its suites, and its options, among
 // them the tests it owns and the lifts it uses. A suite given to
 // Register is one the package owns, as one given to [Own] is. It is called
 // when the package is initialized, from an init function, before any test
@@ -25,7 +25,7 @@ import (
 // A refusal, such as two tests with one name, panics with the message
 // the framework would otherwise print, so no test in the package runs. A
 // check that needs the whole set, such as a perturbation's Gives naming a
-// property, or the paths from the corpus types to the types the tests
+// flaw, or the paths from the corpus types to the types the tests
 // consume, waits until initialization is over, and fails the run before
 // any case runs.
 func Register(items ...any) {
@@ -38,8 +38,8 @@ func Register(items ...any) {
 		switch v := item.(type) {
 		case decl.Project:
 			reg.addProject(v)
-		case decl.Property:
-			reg.addProperty(v)
+		case decl.Flaw:
+			reg.addFlaw(v)
 		case Option:
 			v.apply(&reg)
 		case testDecl:
@@ -56,7 +56,7 @@ func Register(items ...any) {
 			case *erase.Perturbation:
 				refuse(fmt.Sprintf("Register was given the perturbation %s. List it in its corpus type's Perturbations, and pass it to hypercase.Own in the package that owns it.", e.Name))
 			default:
-				refuse(fmt.Sprintf("Register was given a %T, which is nothing hypercase registers. Pass a decl.Project, a decl.Property, a decl.Type, a hypercase.Suite, a hypercase.Check or an option, such as hypercase.Own or hypercase.Root.", item))
+				refuse(fmt.Sprintf("Register was given a %T, which is nothing hypercase registers. Pass a decl.Project, a decl.Flaw, a decl.Type, a hypercase.Suite, a hypercase.Check or an option, such as hypercase.Own or hypercase.Root.", item))
 			}
 		}
 	}
@@ -179,13 +179,13 @@ func RootPackage() Option {
 var reg = registrations{root: "."}
 
 type registrations struct {
-	mu         sync.Mutex
-	started    bool
-	project    *decl.Project
-	properties []decl.Property
-	types      []*corpusType
-	lifts      []*lift  // owned and used
-	tests      []*aTest // the owned suites and lifts
+	mu      sync.Mutex
+	started bool
+	project *decl.Project
+	flaws   []decl.Flaw
+	types   []*corpusType
+	lifts   []*lift  // owned and used
+	tests   []*aTest // the owned suites and lifts
 	// ownedPerturbations are the perturbations given to Own.
 	ownedPerturbations []*perturbation
 	checks             []Check
@@ -212,16 +212,16 @@ func (r *registrations) addProject(p decl.Project) {
 	r.project = &p
 }
 
-func (r *registrations) addProperty(p decl.Property) {
+func (r *registrations) addFlaw(p decl.Flaw) {
 	if !validName(p.Name) {
-		refuse(fmt.Sprintf("the property name %q breaks the naming rule: %s. Rename the property.", p.Name, nameRule))
+		refuse(fmt.Sprintf("the flaw name %q breaks the naming rule: %s. Rename the flaw.", p.Name, nameRule))
 	}
-	for _, o := range r.properties {
+	for _, o := range r.flaws {
 		if o.Name == p.Name {
-			refuse(fmt.Sprintf("two properties are named %s. Register each property once.", p.Name))
+			refuse(fmt.Sprintf("two flaws are named %s. Register each flaw once.", p.Name))
 		}
 	}
-	r.properties = append(r.properties, p)
+	r.flaws = append(r.flaws, p)
 }
 
 func (r *registrations) addTest(c *aTest) {
@@ -328,14 +328,14 @@ func (r *registrations) checkTestName(kind, name, what string) {
 	}
 }
 
-// checkListed refuses a property one of a registration's lists of
-// properties holds twice: what names the registration, as "the
+// checkListed refuses a flaw one of a registration's lists of
+// flaws holds twice: what names the registration, as "the
 // perturbation circle", and field the list, as "Gives".
-func checkListed(what, field string, ps []decl.Property) {
+func checkListed(what, field string, ps []decl.Flaw) {
 	for i, p := range ps {
 		for _, q := range ps[:i] {
 			if p.Name == q.Name {
-				refuse(fmt.Sprintf("%s %s %s twice. List each property once.", what, strings.ToLower(field), p.Name))
+				refuse(fmt.Sprintf("%s %s %s twice. List each flaw once.", what, strings.ToLower(field), p.Name))
 			}
 		}
 	}
@@ -408,14 +408,14 @@ func refuseCorpusOfType(c *aTest, t *corpusType) {
 	refuse(fmt.Sprintf("the suite %s names the Corpus %s, and the corpus type %s declares that directory. An archive's directory gives its type: make the suite consume %s, or a stage it reaches, and remove Corpus.", c.name, t.dir, t.goType, t.goType))
 }
 
-// property returns the registered property of a name.
-func (r *registrations) property(name string) (decl.Property, bool) {
-	for _, p := range r.properties {
+// flaw returns the registered flaw of a name.
+func (r *registrations) flaw(name string) (decl.Flaw, bool) {
+	for _, p := range r.flaws {
 		if p.Name == name {
 			return p, true
 		}
 	}
-	return decl.Property{}, false
+	return decl.Flaw{}, false
 }
 
 // refuse panics with a refusal at registration.

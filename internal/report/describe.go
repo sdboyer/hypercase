@@ -46,14 +46,14 @@ type OutputDescribed struct {
 	Positions bool
 }
 
-// A PerturbationDescribed is a perturbation, with the properties it gives and
+// A PerturbationDescribed is a perturbation, with the flaws it gives and
 // keeps.
 type PerturbationDescribed struct {
 	Described
 	Gives, Keeps []string
 }
 
-// describe returns the descriptions of each corpus and each property at B,
+// describe returns the descriptions of each corpus and each flaw at B,
 // and at A of what B lacks, each by name.
 func describe(a, b *snapshot, links *linker) ([]Corpus, []Described) {
 	// pick returns the snapshot to describe a thing from: B when it has
@@ -131,13 +131,13 @@ func describe(a, b *snapshot, links *linker) ([]Corpus, []Described) {
 		corpora = append(corpora, c)
 	}
 
-	var props []Described
-	for _, name := range union(a.props, b.props) {
-		_, atB := b.props[name]
+	var flaws []Described
+	for _, name := range union(a.flaws, b.flaws) {
+		_, atB := b.flaws[name]
 		s, onlyA := pick(atB)
-		props = append(props, Described{Name: name, Description: links.text(s.props[name]), OnlyAtA: onlyA})
+		flaws = append(flaws, Described{Name: name, Description: links.text(s.flaws[name]), OnlyAtA: onlyA})
 	}
-	return corpora, props
+	return corpora, flaws
 }
 
 // corpora returns the directories of the corpora the registries declare:

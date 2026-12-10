@@ -687,7 +687,7 @@ func TestFiles(t *testing.T) {
 	sections := []view.Section{
 		{Name: "in/sheet/A1", Data: "1\n"},
 		{Name: "gaps", Data: "calc A gap (#1)\n"},
-		{Name: "properties", Data: "malformed\n"},
+		{Name: "flaws", Data: "malformed\n"},
 		{Name: "out/calc/outcome", Data: "passed\n"},
 		{Name: "out/calc/inputs", Data: "stdout.txt\n  all inputs\n"},
 		{Name: "out/calc/stdout.txt", Data: "1\n"},

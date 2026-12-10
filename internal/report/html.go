@@ -15,7 +15,7 @@ import (
 // problems the report found, the corpus checks whose findings changed, the
 // ranked changes with each changed file's line diff, what changed in its
 // reverse map and the input lines it comes from, then the matrix of each
-// corpus at B, each input with the properties
+// corpus at B, each input with the flaws
 // it states and each known gap on the case it marks, then the descriptions
 // of what the registries declare. Text that names an issue links to it.
 func (r *Report) WriteHTML(w io.Writer) error {
@@ -262,7 +262,7 @@ const pageTemplate = `<!doctype html>
 <li class="change {{class .Rank}}">
 <div class="line"><span class="input">{{.Input}}</span> <span class="test">{{.Test}}</span>
 {{- range $i, $o := .Outcomes}}{{if $i}} <span class="arrow">to</span>{{end}} <span class="outcome s-{{stateOf $o}}">{{$o}}</span>{{end}}
-{{- template "props" .Properties}}</div>
+{{- template "flaws" .Flaws}}</div>
 {{- if .Files}}
 <ul class="files">
 {{- range .Files}}
@@ -323,7 +323,7 @@ const pageTemplate = `<!doctype html>
 <tbody>
 {{- range .Rows}}
 <tr>
-<th scope="row"><span class="input">{{.Input}}</span>{{template "props" .Properties}}
+<th scope="row"><span class="input">{{.Input}}</span>{{template "flaws" .Flaws}}
 {{- if .Description}}<div class="desc">{{template "text" .Description}}</div>{{end}}</th>
 {{- range .Cases}}
 <td class="case s-{{if .Present}}{{.State}}{{else}}empty{{end}}{{if .Changed}} {{class .Change}}{{end}}{{if .Frozen}} frozen{{end}}">
@@ -364,8 +364,8 @@ const pageTemplate = `<!doctype html>
 <dl class="perturbations">
 {{- range .Perturbations}}
 <dt>{{.Name}}{{if .OnlyAtA}} <span class="badge">only at {{$.A.Name}}</span>{{end}}</dt><dd>{{template "text" .Description}}
-{{- if .Gives}}<p>Gives {{range $i, $p := .Gives}}{{if $i}}, {{end}}<span class="prop">{{$p}}</span>{{end}}.</p>{{end}}
-{{- if .Keeps}}<p>Keeps {{range $i, $p := .Keeps}}{{if $i}}, {{end}}<span class="prop">{{$p}}</span>{{end}}.</p>{{end -}}
+{{- if .Gives}}<p>Gives {{range $i, $p := .Gives}}{{if $i}}, {{end}}<span class="flaw">{{$p}}</span>{{end}}.</p>{{end}}
+{{- if .Keeps}}<p>Keeps {{range $i, $p := .Keeps}}{{if $i}}, {{end}}<span class="flaw">{{$p}}</span>{{end}}.</p>{{end -}}
 </dd>
 {{- end}}
 </dl>
@@ -380,11 +380,11 @@ const pageTemplate = `<!doctype html>
 {{- end}}
 </section>
 {{- end}}
-{{- if .Properties}}
-<section class="properties" id="describe-properties">
-<h3>Properties</h3>
-<dl class="properties">
-{{- range .Properties}}
+{{- if .Flaws}}
+<section class="flaws" id="flaws">
+<h3>Flaws</h3>
+<dl class="flaws">
+{{- range .Flaws}}
 <dt>{{.Name}}{{if .OnlyAtA}} <span class="badge">only at {{$.A.Name}}</span>{{end}}</dt><dd>{{template "text" .Description}}</dd>
 {{- end}}
 </dl>
@@ -395,7 +395,7 @@ const pageTemplate = `<!doctype html>
 </body>
 </html>
 {{define "text"}}{{range .}}{{if .URL}}<a href="{{.URL}}">{{.Text}}</a>{{else}}{{.Text}}{{end}}{{end}}{{end}}
-{{- define "props"}}{{if .}} <span class="props">{{range .}}<span class="prop{{if .How}} {{.How}}{{end}}" title="{{plain .Description}}">{{.Name}}{{if .How}} <span class="how">{{.How}}</span>{{end}}</span>{{end}}</span>{{end}}{{end}}`
+{{- define "flaws"}}{{if .}} <span class="stated-flaws">{{range .}}<span class="flaw{{if .How}} {{.How}}{{end}}" title="{{plain .Description}}">{{.Name}}{{if .How}} <span class="how">{{.How}}</span>{{end}}</span>{{end}}</span>{{end}}{{end}}`
 
 const pageStyle = `
 :root {
@@ -421,7 +421,7 @@ h1 { font-size: 1.5rem; margin: 24px 0 4px; }
 h2 { font-size: 1.2rem; margin: 32px 0 8px; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
 h3 { font-size: 1rem; margin: 20px 0 6px; }
 h4 { font-size: 0.95rem; margin: 12px 0 4px; color: var(--muted); }
-code, pre, .input, .test, .pkg, .check, .outcome, .prop { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; }
+code, pre, .input, .test, .pkg, .check, .outcome, .flaw { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; }
 a { color: var(--link); }
 .revs { color: var(--muted); margin: 0; }
 .rev { font-weight: 600; }
@@ -456,9 +456,9 @@ details.inputs { margin: 2px 0 6px; }
 details.inputs > summary, .excerpt { color: var(--muted); }
 .excerpt { margin: 4px 0 0 16px; overflow-wrap: anywhere; }
 .map { margin: 4px 0 0 16px; }
-.props { margin-left: 6px; }
-.prop { display: inline-block; margin: 0 4px 0 0; padding: 0 6px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); }
-.prop.kept { border-style: dashed; }
+.stated-flaws { margin-left: 6px; }
+.flaw { display: inline-block; margin: 0 4px 0 0; padding: 0 6px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); }
+.flaw.kept { border-style: dashed; }
 .how { font-size: 0.85em; font-style: italic; }
 .badge { display: inline-block; padding: 0 6px; border-radius: 10px; font-size: 0.8em; font-weight: normal; background: var(--head); color: var(--muted); border: 1px solid var(--line); }
 .gap { margin: 4px 0 0; font-size: 0.9em; }

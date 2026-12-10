@@ -23,7 +23,7 @@ import (
 
 // Format is the version of what a registry holds. It changes on any change
 // to that.
-const Format = 12
+const Format = 13
 
 // Name is a registry's file name, in its package's testdata/ directory.
 const Name = "hypercase.json"
@@ -50,7 +50,7 @@ type Registry struct {
 	// IssueLinks are the project's link patterns, which link text naming an
 	// issue to the issue.
 	IssueLinks []IssueLink `json:"issueLinks"`
-	Properties []Property  `json:"properties"`
+	Flaws      []Flaw      `json:"flaws"`
 	Types      []Type      `json:"types"`
 	Lifts      []Lift      `json:"lifts"`
 	Suites     []Suite     `json:"suites"`
@@ -66,8 +66,8 @@ type IssueLink struct {
 	URL     string `json:"url"`
 }
 
-// A Property is a registered property.
-type Property struct {
+// A Flaw is a registered flaw.
+type Flaw struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 }
@@ -87,8 +87,8 @@ type Type struct {
 type Perturbation struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
-	// Gives and Keeps name the properties the perturbation gives and keeps, so
-	// a tool computes its variants' properties without running anything.
+	// Gives and Keeps name the flaws the perturbation gives and keeps, so
+	// a tool computes its variants' flaws without running anything.
 	Gives []string `json:"gives"`
 	Keeps []string `json:"keeps"`
 	// Probe records that the perturbation has a probe.
@@ -98,18 +98,18 @@ type Perturbation struct {
 	Owned bool `json:"owned"`
 }
 
-// VariantProperties returns what a perturbation's variant of a base that
-// states base states: what the perturbation gives, then each property it
+// VariantFlaws returns what a perturbation's variant of a base that
+// states base states: what the perturbation gives, then each flaw it
 // keeps that the base states, in the base's order. A perturbation declines a
-// base that states a property it neither gives nor keeps: neither lists
+// base that states a flaw it neither gives nor keeps: neither lists
 // those, and the variant, which isn't made, states nothing.
-func VariantProperties(gives, keeps, base []string) (props, neither []string) {
-	props = slices.Clone(gives)
+func VariantFlaws(gives, keeps, base []string) (flaws, neither []string) {
+	flaws = slices.Clone(gives)
 	for _, p := range base {
 		switch {
 		case slices.Contains(keeps, p):
-			if !slices.Contains(props, p) {
-				props = append(props, p)
+			if !slices.Contains(flaws, p) {
+				flaws = append(flaws, p)
 			}
 		case !slices.Contains(gives, p):
 			neither = append(neither, p)
@@ -118,7 +118,7 @@ func VariantProperties(gives, keeps, base []string) (props, neither []string) {
 	if len(neither) > 0 {
 		return nil, neither
 	}
-	return props, nil
+	return flaws, nil
 }
 
 // A Lift is a registered lift, which the package owns or only uses.
@@ -260,7 +260,7 @@ func FileLifts(regs []*Registry) map[string]map[string]bool {
 func (r Registry) Marshal() []byte {
 	r.Format = Format
 	r.IssueLinks = sorted(r.IssueLinks, func(l IssueLink) string { return l.Pattern + "\x00" + l.URL })
-	r.Properties = sorted(r.Properties, func(p Property) string { return p.Name })
+	r.Flaws = sorted(r.Flaws, func(p Flaw) string { return p.Name })
 	types := sorted(r.Types, func(t Type) string { return t.Dir })
 	for i, t := range types {
 		trs := sorted(t.Perturbations, func(tr Perturbation) string { return tr.Name })
@@ -604,7 +604,7 @@ func decode(data []byte) (*Registry, error) {
 }
 
 // Oldest is the oldest format version [ParseAny] reads.
-const Oldest = 12
+const Oldest = 13
 
 // added is what each format version after Oldest added to the one before
 // it, by its key, which a registry of an older format doesn't have. No

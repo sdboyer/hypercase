@@ -64,7 +64,7 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 		}
 	}
 
-	// Tests, lifts, types, properties and root-package checks, merged
+	// Tests, lifts, types, flaws and root-package checks, merged
 	// across packages.
 	suitePkgs := map[string][]string{}              // suite → the packages that own it
 	liftPkgs := map[string][]string{}               // lift → the packages that own it
@@ -75,8 +75,8 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 	declared := map[string]bool{}                   // the corpus types' directories, and the suites' Corpus
 	typeEntries := map[string]map[string][]string{} // directory → type entry → packages
 	typeOrder := map[string][]string{}              // directory → type entries, in the order of the packages
-	propEntries := map[string]map[string][]string{} // property → description → packages
-	propOrder := map[string][]string{}              // property → descriptions, in the order of the packages
+	flawEntries := map[string]map[string][]string{} // flaw → description → packages
+	flawOrder := map[string][]string{}              // flaw → descriptions, in the order of the packages
 	liftEntries := map[string][]liftEntry{}         // lift → the entries of the registries with tests that own or use it, in the order of the packages
 	perturbations := map[string]map[string]bool{}   // directory → the perturbations its corpus types list
 	needOwner := map[string]map[string]bool{}       // directory → the perturbations its corpus types list in packages with tests
@@ -113,8 +113,8 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 		// them, and the lifts and perturbations it owns are kept apart, so a
 		// message that finds no owner names it. What still counts where
 		// registries are compared is its root-package check, its corpus
-		// types and its properties, the stricter choice: a second
-		// root-package check, or a corpus type or property another package
+		// types and its flaws, the stricter choice: a second
+		// root-package check, or a corpus type or flaw another package
 		// declares differently, still fails.
 		if g.reg.RootPackage {
 			rootPkgs = append(rootPkgs, g.pkg)
@@ -180,14 +180,14 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 				}
 			}
 		}
-		for _, p := range g.reg.Properties {
-			if propEntries[p.Name] == nil {
-				propEntries[p.Name] = map[string][]string{}
+		for _, p := range g.reg.Flaws {
+			if flawEntries[p.Name] == nil {
+				flawEntries[p.Name] = map[string][]string{}
 			}
-			if propEntries[p.Name][p.Description] == nil {
-				propOrder[p.Name] = append(propOrder[p.Name], p.Description)
+			if flawEntries[p.Name][p.Description] == nil {
+				flawOrder[p.Name] = append(flawOrder[p.Name], p.Description)
 			}
-			propEntries[p.Name][p.Description] = append(propEntries[p.Name][p.Description], g.pkg)
+			flawEntries[p.Name][p.Description] = append(flawEntries[p.Name][p.Description], g.pkg)
 		}
 	}
 	if len(rootPkgs) > 1 {
@@ -265,16 +265,16 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 			}
 		}
 	}
-	for _, name := range slices.Sorted(maps.Keys(propEntries)) {
-		entries := propEntries[name]
+	for _, name := range slices.Sorted(maps.Keys(flawEntries)) {
+		entries := flawEntries[name]
 		if len(entries) < 2 {
 			continue
 		}
 		var lines []string
-		for _, d := range propOrder[name] {
+		for _, d := range flawOrder[name] {
 			lines = append(lines, fmt.Sprintf("  %s: %q", andList(entries[d]), d))
 		}
-		t.Errorf("the property %s has two different entries:\n%s\nDeclare the property once, in a package the others import, and register that declaration. %s", name, strings.Join(lines, "\n"), stale)
+		t.Errorf("the flaw %s has two different entries:\n%s\nDeclare the flaw once, in a package the others import, and register that declaration. %s", name, strings.Join(lines, "\n"), stale)
 	}
 	for _, name := range slices.Sorted(maps.Keys(liftEntries)) {
 		var differ, blocks []string
@@ -347,7 +347,7 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 		t.Errorf("%s holds archives, and no registry declares the directory: no corpus type has it as its Dir, and no suite names it as its Corpus.\nDeclare a decl.Type with that Dir, or move or delete the archives.", rel)
 	}
 
-	props := func(name string) bool { _, ok := propEntries[name]; return ok }
+	flaws := func(name string) bool { _, ok := flawEntries[name]; return ok }
 	// What the registries say of the file lifts over each corpus, read as
 	// strip reads them, to say which gaps lines keep it from removing a
 	// section. And the lifts whose entries in them, owned or used, in a
@@ -378,7 +378,7 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 	for _, corpus := range slices.Sorted(maps.Keys(archives)) {
 		tests := claimed[corpus]
 		for _, file := range archives[corpus] {
-			r.checkArchive(t, filepath.Join(td, corpus, file), corpus, tests, products[corpus], fileLifts[corpus], disputed, perturbations[corpus], props)
+			r.checkArchive(t, filepath.Join(td, corpus, file), corpus, tests, products[corpus], fileLifts[corpus], disputed, perturbations[corpus], flaws)
 		}
 	}
 }
@@ -604,7 +604,7 @@ func typeEntry(ct registry.Type) string {
 // [registry.FileLifts]), disputed the lifts whose entries in the
 // registries differ on whether they are file lifts, and perturbations its
 // corpus type's.
-func (r *runner) checkArchive(t *testing.T, p, corpus string, tests, products, fileLifts, disputed, perturbations map[string]bool, props func(string) bool) {
+func (r *runner) checkArchive(t *testing.T, p, corpus string, tests, products, fileLifts, disputed, perturbations map[string]bool, flaws func(string) bool) {
 	t.Helper()
 	rel := r.rel(p)
 	// An archive hypercase strip refuses by its path runs no case, and
@@ -634,8 +634,8 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, tests, products, f
 	}
 	stated := func(section string, names []string) {
 		for _, name := range names {
-			if !props(name) {
-				t.Errorf("%s: %s states %s, and no registry under %s lists a property of that name.\nDeclare the property, or correct the line.", rel, section, name, r.rootName())
+			if !flaws(name) {
+				t.Errorf("%s: %s states %s, and no registry under %s lists a flaw of that name.\nDeclare the flaw, or correct the line.", rel, section, name, r.rootName())
 			}
 		}
 	}
@@ -649,10 +649,10 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, tests, products, f
 			}
 		}
 	}
-	stated(archive.Properties, a.Properties())
+	stated(archive.Flaws, a.Flaws())
 	marked(archive.Gaps, a.Gaps())
 	for _, v := range a.Variants() {
-		stated(v.Prefix()+archive.Properties, v.Properties)
+		stated(v.Prefix()+archive.Flaws, v.Flaws)
 		marked(v.Prefix()+archive.Gaps, v.Gaps)
 	}
 

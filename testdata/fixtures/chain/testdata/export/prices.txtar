@@ -8,7 +8,7 @@ b1 6
 =A1*2
 -- variant/unclosed/about --
 An unclosed quote, on which the importer errs.
--- variant/unclosed/properties --
+-- variant/unclosed/flaws --
 unterminated
 -- variant/unclosed/in/import/error --
 line 1: unclosed quote

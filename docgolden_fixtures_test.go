@@ -419,7 +419,7 @@ func TestDocUpdateMode(t *testing.T) {
 // closes at a longer fence indented less than four spaces, with a tab after
 // it.
 func TestDocGoldenSections(t *testing.T) {
-	archive := "A comment.\n-- in/sheet/A1 --\n1\n-- in/sheet/B1 --\n=A1\n-- properties --\ncircular\n-- out/evaluate/outcome --\npassed\n"
+	archive := "A comment.\n-- in/sheet/A1 --\n1\n-- in/sheet/B1 --\n=A1\n-- flaws --\ncircular\n-- out/evaluate/outcome --\npassed\n"
 	doc := "<!-- sections: walkthrough/s/testdata/sheet/x.txtar out/evaluate/outcome in/ -->\n```\nstale\n  ````\t\n"
 	root := docFixture(t, map[string]string{"doc.md": doc, "walkthrough/s/testdata/sheet/x.txtar": archive})
 	checkDoc(t, root, true)

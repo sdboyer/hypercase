@@ -68,7 +68,7 @@ var (
 //	<tree>/parallel        calls t.Parallel
 //	<tree>/nil-error       calls t.WriteError with a nil error
 //	<tree>/error-twice     written as the error twice, less its final newline
-//	<tree>/has-none        calls t.Has with no property
+//	<tree>/has-none        calls t.Has with no flaw
 //	<tree>/tempdir         written as dir.txt: the path of a t.TempDir
 //	<tree>/archive         written as archive.txt: the archive's name
 //	<tree>/edit            names a section of the archive, or "comment", then
@@ -235,7 +235,7 @@ var steeredErr error
 // base doesn't; fail-on/<test> does so only in that test's case.
 // concurrent fails with its text, reads circular and writes to stderr
 // from goroutines of the run's own, 1024 times in all; has asks Has of a
-// property named by its text, which no package registers; late fails
+// flaw named by its text, which no package registers; late fails
 // with its text from a goroutine the run doesn't wait for, once the run
 // has returned, and prints what that panics with; cleanup fails with its
 // text from a cleanup; and subtest-go calls T.Run from a goroutine of the
@@ -367,7 +367,7 @@ func runSteered(t *hypercase.T, tree string, in fs.FS) {
 			}()
 			<-done
 		case "has":
-			t.Has(decl.Property{Name: text, Description: "A property no package registers."})
+			t.Has(decl.Flaw{Name: text, Description: "A flaw no package registers."})
 		case "concurrent":
 			var wg sync.WaitGroup
 			for range 16 {
@@ -416,7 +416,7 @@ func runSteered(t *hypercase.T, tree string, in fs.FS) {
 // judgeErr is the judgment of a test whose code under test errs exactly on
 // the inputs that state one of ps: it fails the test on an error where the
 // input states none of them, and on none where it states one.
-func judgeErr(t *hypercase.T, err error, ps ...decl.Property) {
+func judgeErr(t *hypercase.T, err error, ps ...decl.Flaw) {
 	var names []string
 	for _, p := range ps {
 		names = append(names, p.Name)
@@ -502,7 +502,7 @@ func withDescription[T any](s hypercase.Suite[T], d string) hypercase.Suite[T] {
 }
 
 // withJudge makes a steered suite judge its error by ps, as judgeErr does.
-func withJudge[T any](s hypercase.Suite[T], ps ...decl.Property) hypercase.Suite[T] {
+func withJudge[T any](s hypercase.Suite[T], ps ...decl.Flaw) hypercase.Suite[T] {
 	run := s.Run
 	s.Run = func(t *hypercase.T, in T) {
 		run(t, in)
@@ -522,13 +522,13 @@ func withOutputs[T any](s hypercase.Suite[T], os ...decl.Output) hypercase.Suite
 }
 
 var (
-	circular = decl.Property{Name: "circular", Description: "Some cell's formula refers back to itself, directly or through other cells."}
-	dangling = decl.Property{Name: "dangling", Description: "Some formula refers to a cell the sheet doesn't have."}
+	circular = decl.Flaw{Name: "circular", Description: "Some cell's formula refers back to itself, directly or through other cells."}
+	dangling = decl.Flaw{Name: "dangling", Description: "Some formula refers to a cell the sheet doesn't have."}
 	// malformed is registered, and no test of the step 3 to 5 fixtures
 	// judges by it.
-	malformed = decl.Property{Name: "malformed", Description: "Some cell holds neither a number nor a formula."}
+	malformed = decl.Flaw{Name: "malformed", Description: "Some cell holds neither a number nor a formula."}
 	// loop is circular, declared again with another description.
-	loop = decl.Property{Name: "circular", Description: "A loop."}
+	loop = decl.Flaw{Name: "circular", Description: "A loop."}
 )
 
 // registrations are the fixtures' declaration sets, by name.
@@ -559,12 +559,12 @@ var registrations = map[string]func(){
 	"has-other-description": func() {
 		hypercase.Register(project, rootPkg, loop, scriptType, own(withJudge(echo, circular)))
 	},
-	"property-nodesc": func() {
-		p := decl.Property{Name: "circular"}
+	"flaw-nodesc": func() {
+		p := decl.Flaw{Name: "circular"}
 		hypercase.Register(project, rootPkg, p, scriptType, own(withJudge(echo, p)))
 	},
-	"two-properties":    func() { hypercase.Register(project, circular, circular) },
-	"bad-property-name": func() { hypercase.Register(project, decl.Property{Name: "Circular", Description: "A loop."}) },
+	"two-flaws":     func() { hypercase.Register(project, circular, circular) },
+	"bad-flaw-name": func() { hypercase.Register(project, decl.Flaw{Name: "Circular", Description: "A loop."}) },
 
 	"echo-shout": func() { hypercase.Register(project, rootPkg, scriptType, own(echo, shout)) },
 	// echo-shout, with two corpus checks, registered out of name order.
@@ -684,14 +684,14 @@ var fixturePackages = map[string][]fixturePkg{
 	"orphans":          {{".", "echo"}},
 	"panic":            {{".", "echo"}},
 	"panic-states":     {{".", "judged"}},
-	"properties-form":  {{".", "judged"}},
+	"flaws-form":       {{".", "judged"}},
 	"regen":            {{".", "echo"}},
 	"skip":             {{".", "echo"}},
 	"temp-left":        {{".", "echo"}},
 	"tempdir":          {{".", "echo"}},
 	"unexpected":       {{".", "judged"}},
-	"unknown-property": {{".", "judged"}},
-	"unread-property":  {{".", "judged"}},
+	"unknown-flaw":     {{".", "judged"}},
+	"unread-flaw":      {{".", "judged"}},
 	"weakness":         {{".", "judged"}},
 
 	"two-tests":    {{".", "echo-shout"}},

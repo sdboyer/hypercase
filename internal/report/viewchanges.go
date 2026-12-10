@@ -14,10 +14,10 @@ import (
 // corpus checks' findings changes and the base's problems, as its model
 // gives them. bm and hm are the two snapshots' models.
 func viewChanges(bs, hs *snapshot, bm, hm *view.Model, links *linker) *view.Changes {
-	// A property's description is the head's, or the base's where the
-	// head lists no property of its name, as the report's is.
-	props := maps.Clone(bs.props)
-	maps.Copy(props, hs.props)
+	// A flaw's description is the head's, or the base's where the head
+	// lists no flaw of its name, as the report's is.
+	flaws := maps.Clone(bs.flaws)
+	maps.Copy(flaws, hs.flaws)
 	prefixes := map[string]string{}
 	for _, s := range []*snapshot{bs, hs} {
 		for k := range s.inputs {
@@ -25,7 +25,7 @@ func viewChanges(bs, hs *snapshot, bm, hm *view.Model, links *linker) *view.Chan
 		}
 	}
 	var cases []view.CaseChange
-	for _, c := range changes(bs, hs, props, links) {
+	for _, c := range changes(bs, hs, flaws, links) {
 		cc := view.CaseChange{Input: c.Input, Test: c.Test, Rank: c.Rank.String(), Files: []view.FileChange{}, Inputs: c.Inputs}
 		for _, f := range c.Files {
 			cc.Files = append(cc.Files, viewFile(f, prefixes[c.Input], c.Test))

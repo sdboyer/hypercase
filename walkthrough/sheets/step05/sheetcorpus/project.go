@@ -8,20 +8,20 @@ var Project = decl.Project{
 	Positions: positions,
 }
 
-var Circular = decl.Property{
+var Circular = decl.Flaw{
 	Name:        "circular",
 	Description: "Some cell's formula refers back to itself, directly or through other cells.",
 }
 
-// doc:begin properties
-var Malformed = decl.Property{
+// doc:begin flaws
+var Malformed = decl.Flaw{
 	Name:        "malformed",
 	Description: "Some cell holds neither a number nor a formula.",
 }
 
-var Dangling = decl.Property{
+var Dangling = decl.Flaw{
 	Name:        "dangling",
 	Description: "Some formula refers to a cell the sheet doesn't have.",
 }
 
-// doc:end properties
+// doc:end flaws

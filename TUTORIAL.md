@@ -234,12 +234,13 @@ what the package registers.
 ## 4. Expected errors
 
 `sheet.Eval` must refuse a sheet whose formulas refer to each other in a
-cycle, and the test has to know which inputs those are. A **property** is a
-named fact about an input: it is declared in Go, and an archive states it
-in its `properties` section. `t.Has(circular)` reports whether the input
-states `circular`. The test fails the case when the code errs on an input
-that doesn't state `circular`, or doesn't err on one that does. It writes
-the code's error as `error.txt`, with `t.WriteError`.
+cycle, and the test has to know which inputs those are. A **flaw** is a
+named fact about an input that the code should refuse it for: it is
+declared in Go, and an archive states it in its `flaws` section.
+`t.Has(circular)` reports whether the input states `circular`. The test
+fails the case when the code errs on an input that doesn't state
+`circular`, or doesn't err on one that does. It writes the code's error as
+`error.txt`, with `t.WriteError`.
 
 The step declares `circular` and registers it, declares `error.txt`, and
 replaces `t.Fatal` with those checks:
@@ -259,7 +260,7 @@ import (
 
 var project = decl.Project{UpdateVar: "SHEETS_UPDATE_GOLDEN"}
 
-var circular = decl.Property{
+var circular = decl.Flaw{
 	Name:        "circular",
 	Description: "Some cell's formula refers back to itself, directly or through other cells.",
 }
@@ -304,7 +305,7 @@ A1 and B1 refer to each other.
 =B1
 -- in/sheet/B1 --
 =A1
--- properties --
+-- flaws --
 circular
 -- out/evaluate/error.txt --
 A1 -> B1 -> A1: cycle
@@ -317,7 +318,7 @@ reads circular
 ```
 
 The case passed: the code erred, and the input states `circular`. The
-outcome's `reads` line lists the properties the test read.
+outcome's `reads` line lists the flaws the test read.
 
 ## 5. Known gaps
 
@@ -425,7 +426,7 @@ import (
 
 var project = decl.Project{UpdateVar: "SHEETS_UPDATE_GOLDEN"}
 
-var circular = decl.Property{
+var circular = decl.Flaw{
 	Name:        "circular",
 	Description: "Some cell's formula refers back to itself, directly or through other cells.",
 }
@@ -502,12 +503,12 @@ Many useful inputs are a small change to another, but each input so far is
 a whole archive. A **variant** is an input written as a change to another
 input, its base, inside the base's archive under `variant/<name>/`: its
 `in/` sections replace or add the base's files. A variant has its own
-cases, and states its own properties.
+cases, and states its own flaws.
 
 A **perturbation** makes a variant of the base input of each archive of a
 corpus type, by one mechanical change. `looped` replaces a sheet's first
 cell with a reference to itself, and so gives each of its variants the
-property `circular`. Its `Jenny` makes the variant's files, through
+flaw `circular`. Its `Jenny` makes the variant's files, through
 [jenny](https://github.com/sdboyer/jenny), a library of file generators,
 and its `Probe` declines an input that the change can't apply to. The
 corpus type lists it, and `hypercase.Own` registers it as this package's.
@@ -529,7 +530,7 @@ import (
 var looped = decl.Perturbation[Sheet]{
 	Name:        "looped",
 	Description: "The first cell, in cell order, replaced by a reference to itself, so the sheet has a cycle.",
-	Gives:       []decl.Property{circular},
+	Gives:       []decl.Flaw{circular},
 	Probe:       func(base Sheet) (why string, ok bool) { return sheet.Loopable(base) },
 	Jenny: jenny.For[Sheet]().New("looped", func(base Sheet) (jenny.Files, error) {
 		return files(sheet.Loop(base))
@@ -575,17 +576,17 @@ func init() {
 ```
 
 `twice.txtar` gains the variant `cycle` by hand: its `about`, which
-describes it, and its `properties` and `in/` sections. The update writes
+describes it, and its `flaws` and `in/` sections. The update writes
 each archive's `looped` variant under `perturbation/looped/`, or, for an
 archive the perturbation declines, only a `declined` section there, with
 the reason. It writes each variant's cases under its prefix, such as
 `variant/cycle/out/`. In `twice.txtar`:
 
-<!-- sections: walkthrough/sheets/tutorial/step07/testdata/sheet/twice.txtar variant/cycle/about variant/cycle/properties variant/cycle/in/ perturbation/looped/in/ -->
+<!-- sections: walkthrough/sheets/tutorial/step07/testdata/sheet/twice.txtar variant/cycle/about variant/cycle/flaws variant/cycle/in/ perturbation/looped/in/ -->
 ```
 -- variant/cycle/about --
 B1 refers back to A1, so the sheet has a cycle.
--- variant/cycle/properties --
+-- variant/cycle/flaws --
 circular
 -- variant/cycle/in/sheet/B1 --
 =A1

@@ -3,7 +3,7 @@ $ go test  # has-unregistered
             "codes": false,
             "positions": true,
             "issueLinks": [],
-        -   "properties": [
+        -   "flaws": [
         -     {
         -       "name": "circular",
         -       "description": "Some cell's formula refers back to itself, directly or through other cells."
@@ -17,22 +17,22 @@ $ go test  # has-unregistered
         -       "description": "Some cell holds neither a number nor a formula."
         -     }
         -   ],
-        +   "properties": [],
+        +   "flaws": [],
             "types": [
               {
                 "dir": "script",
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
     script/loop: A1 and B1 refer to each other.
         echo: Does what the input's do/ tree says.
-        The test called Has with the property circular, and the package registers no property of that name.
-        Register the property, or fix the test. An update writes nothing for this case.
+        The test called Has with the flaw circular, and the package registers no flaw of that name.
+        Register the flaw, or fix the test. An update writes nothing for this case.
         echo failed too:
           an error, and the input states none of circular: A1 -> B1 -> A1: cycle
         Fix the code or the test. An update writes nothing for this case.
     script/reworded: A1 refers to itself, and the error is now worded differently.
         echo: Does what the input's do/ tree says.
-        The test called Has with the property circular, and the package registers no property of that name.
-        Register the property, or fix the test. An update writes nothing for this case.
+        The test called Has with the flaw circular, and the package registers no flaw of that name.
+        Register the flaw, or fix the test. An update writes nothing for this case.
         echo failed too:
           an error, and the input states none of circular: cycle: A1 -> A1
         Fix the code or the test. An update writes nothing for this case.
@@ -52,15 +52,15 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # has-unregistered
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/loop: A1 and B1 refer to each other.
         echo: Does what the input's do/ tree says.
-        The test called Has with the property circular, and the package registers no property of that name.
-        Register the property, or fix the test. An update writes nothing for this case.
+        The test called Has with the flaw circular, and the package registers no flaw of that name.
+        Register the flaw, or fix the test. An update writes nothing for this case.
         echo failed too:
           an error, and the input states none of circular: A1 -> B1 -> A1: cycle
         Fix the code or the test. An update writes nothing for this case.
     script/reworded: A1 refers to itself, and the error is now worded differently.
         echo: Does what the input's do/ tree says.
-        The test called Has with the property circular, and the package registers no property of that name.
-        Register the property, or fix the test. An update writes nothing for this case.
+        The test called Has with the flaw circular, and the package registers no flaw of that name.
+        Register the flaw, or fix the test. An update writes nothing for this case.
         echo failed too:
           an error, and the input states none of circular: cycle: A1 -> A1
         Fix the code or the test. An update writes nothing for this case.
@@ -77,8 +77,8 @@ $ go test  # has-other-description
             "codes": false,
             "positions": true,
             "issueLinks": [],
-        -   "properties": [],
-        +   "properties": [
+        -   "flaws": [],
+        +   "flaws": [
         +     {
         +       "name": "circular",
         +       "description": "A loop."
@@ -88,20 +88,20 @@ $ go test  # has-other-description
               {
                 "dir": "script",
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
-    testdata/script/loop.txtar: properties states circular, and no registry under the module-root corpus lists a property of that name.
-        Declare the property, or correct the line.
-    testdata/script/reworded.txtar: properties states circular, and no registry under the module-root corpus lists a property of that name.
-        Declare the property, or correct the line.
+    testdata/script/loop.txtar: flaws states circular, and no registry under the module-root corpus lists a flaw of that name.
+        Declare the flaw, or correct the line.
+    testdata/script/reworded.txtar: flaws states circular, and no registry under the module-root corpus lists a flaw of that name.
+        Declare the flaw, or correct the line.
     script/loop: A1 and B1 refer to each other.
         echo: Does what the input's do/ tree says.
-        The test called Has with a property named circular, which the package registers with another description.
+        The test called Has with a flaw named circular, which the package registers with another description.
         Keep one declaration of circular, with one description: register it, and give it to Has. An update writes nothing for this case.
         echo failed too:
           an error, and the input states none of circular: A1 -> B1 -> A1: cycle
         Fix the code or the test. An update writes nothing for this case.
     script/reworded: A1 refers to itself, and the error is now worded differently.
         echo: Does what the input's do/ tree says.
-        The test called Has with a property named circular, which the package registers with another description.
+        The test called Has with a flaw named circular, which the package registers with another description.
         Keep one declaration of circular, with one description: register it, and give it to Has. An update writes nothing for this case.
         echo failed too:
           an error, and the input states none of circular: cycle: A1 -> A1
@@ -123,8 +123,8 @@ $ go test  # has-registered-later
             "codes": false,
             "positions": true,
             "issueLinks": [],
-        -   "properties": [],
-        +   "properties": [
+        -   "flaws": [],
+        +   "flaws": [
         +     {
         +       "name": "circular",
         +       "description": "Some cell's formula refers back to itself, directly or through other cells."
@@ -138,10 +138,10 @@ $ go test  # has-registered-later
               {
                 "dir": "script",
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
-    testdata/script/loop.txtar: properties states circular, and no registry under the module-root corpus lists a property of that name.
-        Declare the property, or correct the line.
-    testdata/script/reworded.txtar: properties states circular, and no registry under the module-root corpus lists a property of that name.
-        Declare the property, or correct the line.
+    testdata/script/loop.txtar: flaws states circular, and no registry under the module-root corpus lists a flaw of that name.
+        Declare the flaw, or correct the line.
+    testdata/script/reworded.txtar: flaws states circular, and no registry under the module-root corpus lists a flaw of that name.
+        Declare the flaw, or correct the line.
     script/reworded: A1 refers to itself, and the error is now worded differently.
         echo: Does what the input's do/ tree says.
         out/echo/error.txt differs (-golden +got):
@@ -156,13 +156,13 @@ $ go test  # has-registered-later
             --- FAIL: TestCorpus/script/reworded/echo
 FAIL
 [exit 1]
-$ edit testdata/script/loop.txtar  # echo asks Has of an unregistered property on loop alone
+$ edit testdata/script/loop.txtar  # echo asks Has of an unregistered flaw on loop alone
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # judged
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/loop: A1 and B1 refer to each other.
         echo: Does what the input's do/ tree says.
-        The test called Has with the property typo, and the package registers no property of that name.
-        Register the property, or fix the test. An update writes nothing for this case.
+        The test called Has with the flaw typo, and the package registers no flaw of that name.
+        Register the flaw, or fix the test. An update writes nothing for this case.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/loop

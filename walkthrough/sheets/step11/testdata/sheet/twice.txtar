@@ -49,7 +49,7 @@ passed
 reads circular dangling
 -- variant/cycle/about --
 B1 refers back to A1, so the sheet has a cycle.
--- variant/cycle/properties --
+-- variant/cycle/flaws --
 circular
 -- variant/cycle/in/sheet/B1 --
 =A1
@@ -100,7 +100,7 @@ codes S201
 reads circular dangling
 -- variant/missing/about --
 B1 is gone, so A1 refers to a cell that doesn't exist.
--- variant/missing/properties --
+-- variant/missing/flaws --
 dangling
 -- variant/missing/delete --
 sheet/B1

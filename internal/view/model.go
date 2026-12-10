@@ -31,8 +31,8 @@ type Model struct {
 	Problems []Problem `json:"problems"`
 	// Packages are the packages whose registries record the corpus root,
 	// by directory.
-	Packages   []Package  `json:"packages"`
-	Properties []Property `json:"properties"` // by name
+	Packages []Package `json:"packages"`
+	Flaws    []Flaw    `json:"flaws"` // by name
 	// Types are the nodes of the type graph, by depth, then ID.
 	Types []Type `json:"types"`
 	// Tests are every suite and lift the registries list, and every
@@ -107,9 +107,9 @@ type Check struct {
 	Read        bool     `json:"read"`
 }
 
-// A Property is a registered property, and the packages that register it.
-// No package owns a property.
-type Property struct {
+// A Flaw is a registered flaw, and the packages that register it. No
+// package owns a flaw.
+type Flaw struct {
 	Name        string   `json:"name"`
 	Description Text     `json:"description"`
 	Packages    []string `json:"packages"`
@@ -311,14 +311,14 @@ type Row struct {
 	Kind        string   `json:"kind"`
 	Name        string   `json:"name,omitempty"`
 	Description Text     `json:"description"`
-	Properties  []Stated `json:"properties"`
+	Flaws       []Stated `json:"flaws"`
 	Cases       []Case   `json:"cases"` // in the corpus's order of tests
 	// Stages are the stages of its cases' paths, as AddStages makes them.
 	Stages []Stage `json:"stages"`
 }
 
-// A Stated property is one an input states: by its own properties section,
-// where How is "", or, for a perturbation's variant, given or kept.
+// A Stated flaw is one an input states: by its own flaws section, where
+// How is "", or, for a perturbation's variant, given or kept.
 type Stated struct {
 	Name string `json:"name"`
 	How  string `json:"how,omitempty"`
@@ -332,7 +332,7 @@ type Case struct {
 	// Outcome is its outcome file on one line, its lines joined by "; ";
 	// State, Codes, Reads and Detail are as the outcome's parser gives
 	// them: the test's verdict, the codes of the error the case wrote, the
-	// properties its test read, and the state's detail.
+	// flaws its test read, and the state's detail.
 	Outcome string   `json:"outcome"`
 	State   string   `json:"state"`
 	Codes   []string `json:"codes"`

@@ -36,7 +36,7 @@ $ cat testdata/script/codes.txtar
 echo errs with two codes, one of them twice.
 -- in/do/error --
 codes S2,S1,S2
--- properties --
+-- flaws --
 circular
 -- out/echo/error.txt --
 codes S2,S1,S2
@@ -57,7 +57,7 @@ The classifier reads the error of a case with a code.
 -- in/cl/err --
 -- in/do/error --
 codes S1
--- properties --
+-- flaws --
 circular
 -- out/echo/error.txt --
 codes S1
@@ -69,14 +69,14 @@ codes S1
 reads circular
 $ cat testdata/hypercase.json
 {
-  "format": 12,
+  "format": 13,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
   "codes": true,
   "positions": true,
   "issueLinks": [],
-  "properties": [
+  "flaws": [
     {
       "name": "circular",
       "description": "Some cell's formula refers back to itself, directly or through other cells."

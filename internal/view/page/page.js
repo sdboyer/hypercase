@@ -854,8 +854,8 @@
   }
   // outcomeHTML is an outcome as an entry shows it, from its file on one
   // line: the verdict as a chip, and its detail, a stopped one's lift as a
-  // name; then the codes of the error it wrote, as names. The properties
-  // its test read are in the title.
+  // name; then the codes of the error it wrote, as names. The flaws its
+  // test read are in the title.
   function outcomeHTML(o) {
     const [first, ...rest] = o.split('; ');
     const at = first.indexOf(' '), state = at < 0 ? first : first.slice(0, at), detail = at < 0 ? '' : first.slice(at + 1);
@@ -1094,11 +1094,11 @@
     if (r.kind === 'gone') return `<th class="rh ${r.aligned ? 'lvl0' : 'lvl1'} gone${only('before').cls}"${only('before').title}>${r.aligned ? (r.gi ? nm(inputLabel(input)) : `<button class="name" ${data('pop', ['input', input.archive])}>${esc(inputLabel(input))}</button>`) + ' ' : ''}<span class="vname" title="${esc(variantLabel(r.gone))}">${vlabel(r.gone)}</span></th>`;
     const v = input.variants[r.v];
     const row = rows.get(v.input);
-    const states = row ? row.properties.map(p => p.name) : [];
+    const states = row ? row.flaws.map(p => p.name) : [];
     const head = r.aligned ? `<button class="name" ${data('pop', ['input', input.archive])}>${esc(inputLabel(input))}</button> ` : '';
     const name = `<span class="vname" title="${esc(variantLabel(v))}${made(v) && row ? ': its input' : ''}">${vlabel(v, made(v) && row ? data('open', [input.archive, v.input, '']) : '')}</span>`;
     return `<th class="rh ${r.aligned ? 'lvl0' : 'lvl1'}${made(v) ? '' : ' declined'}">${head}${name}` +
-      (states.length ? ` <span class="props" title="the properties it states: ${esc(states.join(', '))}">${states.map(nm).join(', ')}</span>` : '') + '</th>';
+      (states.length ? ` <span class="flaws" title="the flaws it states: ${esc(states.join(', '))}">${states.map(nm).join(', ')}</span>` : '') + '</th>';
   }
 
   // renderLegend lists what the matrix draws, one entry a line, in
@@ -1138,10 +1138,10 @@
       dl([['archive', nm(archive)], ['corpus', `${nm(input.corpus)} ${typeHTML(X.rows[f.g].type)}`]]) +
       `<h4>${fw('variants')}</h4><table><tr><th>${fw('variant')}</th><th>${fw('kind')}</th><th>${fw('states')}</th></tr>` + input.variants.map(v => {
         const r = rows.get(v.input);
-        const props = r ? r.properties.map(p => nm(p.name) + (p.how ? ' ' + fw(p.how) : '')).join(', ') : '';
+        const flaws = r ? r.flaws.map(p => nm(p.name) + (p.how ? ' ' + fw(p.how) : '')).join(', ') : '';
         const tr = v.kind === 'perturbation' ? ((corpora.get(input.corpus) || {}).perturbations || []).find(x => x.name === v.name) : null;
         const decl = tr ? `${plain(tr.description) ? `<div>${prose(text(tr.description))}</div>` : ''}<div>${fw('gives')} ${tr.gives.map(nm).join(', ') || fw('nothing')} ${fw('keeps')} ${tr.keeps.map(nm).join(', ') || fw('nothing')}${tr.probe ? ' ' + fw('has a probe') : ''}</div>` : '';
-        return `<tr><td>${v.kind === 'base' ? fw('base') : nm(v.name)}</td><td>${fw(KIND[v.kind])}</td><td>${v.declined ? `${fw('declined')} ${declinedText(v.declined.reason)}` : v.missing || v.unrecorded ? noVariantWhy(v.missing ? 'missing' : 'unrecorded') : props}${r && r.kind !== 'base' && plain(r.description) ? `<div>${prose(text(r.description))}</div>` : ''}${decl}</td></tr>`;
+        return `<tr><td>${v.kind === 'base' ? fw('base') : nm(v.name)}</td><td>${fw(KIND[v.kind])}</td><td>${v.declined ? `${fw('declined')} ${declinedText(v.declined.reason)}` : v.missing || v.unrecorded ? noVariantWhy(v.missing ? 'missing' : 'unrecorded') : flaws}${r && r.kind !== 'base' && plain(r.description) ? `<div>${prose(text(r.description))}</div>` : ''}${decl}</td></tr>`;
       }).join('') + '</table>';
   }
   function testPop(name) {
@@ -1529,7 +1529,7 @@
       kase.gap && (kase.misplaced
         ? ['misplaced gaps line', `${prose(text(kase.gap))} <span class="what">The case ran nothing, so no gaps line belongs on it, and the run refuses this one: ${problem}.</span>`, 'd-problem']
         : ['known gap', prose(text(kase.gap))]),
-      ran && ['reads', kase.reads.length ? kase.reads.map(nm).join(', ') : '<span class="what">no property</span>'],
+      ran && ['reads', kase.reads.length ? kase.reads.map(nm).join(', ') : '<span class="what">no flaw</span>'],
       h.paths && h.paths.length > 1 && ['paths', `${h.paths.map(p => pathText(p.lifts)).join('; ')} <span class="what">the rail shows the first</span>`],
       mc && [{ html: `${fw('since')} ${side('before')}` }, changeWords(mc, true, true)],
     ]);

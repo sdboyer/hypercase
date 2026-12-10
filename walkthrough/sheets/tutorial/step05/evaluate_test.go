@@ -11,7 +11,7 @@ import (
 
 var project = decl.Project{UpdateVar: "SHEETS_UPDATE_GOLDEN"}
 
-var circular = decl.Property{
+var circular = decl.Flaw{
 	Name:        "circular",
 	Description: "Some cell's formula refers back to itself, directly or through other cells.",
 }

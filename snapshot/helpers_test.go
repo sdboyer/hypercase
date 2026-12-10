@@ -32,7 +32,7 @@ var sheetType = decl.Type[Sheet]{
 }
 
 // twice is the archive the tests work on, testdata/sheet/twice.txtar: a
-// base with its comment, properties, gaps and outputs; the hand-written
+// base with its comment, flaws, gaps and outputs; the hand-written
 // variants cycle, which replaces B1, adds C1 and deletes D1, and missing;
 // and the perturbation looped's variant.
 func twice(t *testing.T) []byte {

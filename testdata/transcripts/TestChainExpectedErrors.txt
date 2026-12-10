@@ -416,7 +416,7 @@ $ go test  # chain
         import: Imports the export as a script, as its import/ tree says.
         import failed:
           no error, and the input states one of unterminated
-        The variant states what louder gives, and each property it keeps that the base states. Here, that is unterminated.
+        The variant states what louder gives, and each flaw it keeps that the base states. Here, that is unterminated.
         Fix the code or the test, or louder's jenny, Gives or Keeps. An update writes nothing for this case.
     what ran, in order:
         parse ran on empty

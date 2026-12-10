@@ -152,15 +152,15 @@ func TestRootCheckTestTwice(t *testing.T) {
 	s.done()
 }
 
-func TestRootCheckPropertyEntries(t *testing.T) {
+func TestRootCheckFlawEntries(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared")
 	s.passes(s.update("pkg-a-circular"))
 	s.passes(s.run("b", "pkg-b-circular", true))
-	// One property declared once and registered by both is one property.
+	// One flaw declared once and registered by both is one flaw.
 	s.passes(s.normal("pkg-a-circular"))
 	s.passes(s.run("b", "pkg-b-loop", true))
-	s.fails(s.normal("pkg-a-circular"), "the property circular has two different entries:\n  .: \"Some cell's formula refers back to itself, directly or through other cells.\"\n  ./b: \"A loop.\"\nDeclare the property once, in a package the others import, and register that declaration."+staleRegistry)
+	s.fails(s.normal("pkg-a-circular"), "the flaw circular has two different entries:\n  .: \"Some cell's formula refers back to itself, directly or through other cells.\"\n  ./b: \"A loop.\"\nDeclare the flaw once, in a package the others import, and register that declaration."+staleRegistry)
 	s.done()
 }
 
@@ -170,7 +170,7 @@ func TestRootCheckPropertyEntries(t *testing.T) {
 const staleRegistry = " If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests."
 
 // TestRootCheckStaleEntries: two registries whose entries of a corpus type
-// or a property differ fail the root-package check, though the packages
+// or a flaw differ fail the root-package check, though the packages
 // register one declaration, when one registry is stale, as after a hand
 // edit. The fix says so, and the module's update, which rewrites the
 // registries, ends it.
@@ -192,7 +192,7 @@ func TestRootCheckStaleEntries(t *testing.T) {
 		want   string
 	}{
 		{"the corpus type script's description", func(g *registry.Registry) { g.Types[0].Description = "Scripts." }, "the corpus directory script has two different corpus types:\n  .: github.com/sdboyer/hypercase_test.Script: \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"\n  ./b: github.com/sdboyer/hypercase_test.Script: \"Scripts.\"\nAn archive's directory gives its type. Declare the type once, in a package the others import, and register that declaration." + staleRegistry},
-		{"the property circular's description", func(g *registry.Registry) { g.Properties[0].Description = "A loop." }, "the property circular has two different entries:\n  .: \"Some cell's formula refers back to itself, directly or through other cells.\"\n  ./b: \"A loop.\"\nDeclare the property once, in a package the others import, and register that declaration." + staleRegistry},
+		{"the flaw circular's description", func(g *registry.Registry) { g.Flaws[0].Description = "A loop." }, "the flaw circular has two different entries:\n  .: \"Some cell's formula refers back to itself, directly or through other cells.\"\n  ./b: \"A loop.\"\nDeclare the flaw once, in a package the others import, and register that declaration." + staleRegistry},
 	} {
 		g, err := registry.Parse(clean)
 		if err != nil {
@@ -209,12 +209,12 @@ func TestRootCheckStaleEntries(t *testing.T) {
 }
 
 // TestStatementsOfAnotherPackage: a package checks its cases against the
-// properties an input states and the gaps lines naming its own tests, and
+// flaws an input states and the gaps lines naming its own tests, and
 // leaves the rest to the package that registers them.
 func TestStatementsOfAnotherPackage(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared")
-	s.write("testdata/script/loop.txtar", []byte("A1 refers to itself, and only b's shout reads circular.\n-- in/do/out/values.txt --\nA1 0\n-- in/shout/error --\nA1 -> A1: cycle\n-- properties --\ncircular\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\npassed\n-- out/echo/values.txt --\nA1 0\n-- out/shout/error.txt --\nA1 -> A1: cycle\n-- out/shout/outcome --\npassed\nreads circular\n"), "an input that states a property only b registers")
+	s.write("testdata/script/loop.txtar", []byte("A1 refers to itself, and only b's shout reads circular.\n-- in/do/out/values.txt --\nA1 0\n-- in/shout/error --\nA1 -> A1: cycle\n-- flaws --\ncircular\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\npassed\n-- out/echo/values.txt --\nA1 0\n-- out/shout/error.txt --\nA1 -> A1: cycle\n-- out/shout/outcome --\npassed\nreads circular\n"), "an input that states a flaw only b registers")
 	s.write("testdata/script/gapped.txtar", []byte("shout prints A1 wrongly, which its test finds, a known gap in b's case.\n-- in/do/out/values.txt --\nA1 6\n-- in/shout/errorf --\nA1 is not SIX.\n-- in/shout/out/values.txt --\nA1 SEVEN\n-- gaps --\nshout A1 is SIX. Waits on sheets#15.\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\npassed\n-- out/echo/values.txt --\nA1 6\n-- out/shout/failure --\nA1 is not SIX.\n-- out/shout/outcome --\nfailed\nreads circular\n-- out/shout/values.txt --\nA1 SIX\n"), "a gaps line naming b's test, whose case now differs")
 	// b's update writes loop's case, and fails on its frozen one, as committed.
 	s.fails(s.run("b", "pkg-b-circular", true), "The case is frozen by its known gap")
@@ -231,7 +231,7 @@ func TestRootCheckArchives(t *testing.T) {
 	s := newSandbox(t, "shared")
 	data := string(s.read(twice))
 	s.write("testdata/script/nameless.txtar", []byte(data[strings.Index(data, "-- "):]), "an archive with no description")
-	s.write("testdata/script/loopy.txtar", []byte("An input that states a property nothing declares.\n-- in/do/out/values.txt --\nA1 6\n-- properties --\nloopy\n-- gaps --\nformat A1 prints as =6. Waits on sheets#8.\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\npassed\n-- out/echo/values.txt --\nA1 6\n-- out/shout/inputs --\n-- out/shout/outcome --\npassed\n"), "an input with a property and a gaps line nothing declares")
+	s.write("testdata/script/loopy.txtar", []byte("An input that states a flaw nothing declares.\n-- in/do/out/values.txt --\nA1 6\n-- flaws --\nloopy\n-- gaps --\nformat A1 prints as =6. Waits on sheets#8.\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\npassed\n-- out/echo/values.txt --\nA1 6\n-- out/shout/inputs --\n-- out/shout/outcome --\npassed\n"), "an input with a flaw and a gaps line nothing declares")
 	s.write("testdata/script/typo.txtar", []byte("A section outside the closed set.\n-- ni/do/out/values.txt --\nA1 6\n"), "an archive with a problem of form")
 	s.write("testdata/script/old/x.txtar", []byte("An archive in a directory below a corpus's.\n"), "an archive in no corpus's directory")
 	s.write("testdata/renamed/x.txtar", []byte("An archive of a corpus whose directory was renamed in Go.\n"), "an archive in a directory no registry declares")
@@ -242,7 +242,7 @@ func TestRootCheckArchives(t *testing.T) {
 	s.contains(b, "testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes it. The root-package check reports them.")
 	s.fails(s.normal("pkg-a"),
 		"testdata/script/nameless.txtar: the archive has no description",
-		"testdata/script/loopy.txtar: properties states loopy, and no registry under the module-root corpus lists a property of that name.",
+		"testdata/script/loopy.txtar: flaws states loopy, and no registry under the module-root corpus lists a flaw of that name.",
 		"testdata/script/loopy.txtar: gaps, line 1, names format, and no registry has a test of that name over the corpus script.",
 		"testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes it:\n  ni/do/out/values.txt: ni is not one of the framework's top-level names",
 		"testdata/script/old/ holds archives, and no registry declares the directory: no corpus type has it as its Dir, and no suite names it as its Corpus.",
@@ -311,7 +311,7 @@ func TestRootCheckOtherRoots(t *testing.T) {
 	s := newSandbox(t, "shared")
 	s.write("sib/corpus_test.go", []byte(packageTestFile), "a package over the corpus root sib")
 	for _, tt := range []struct{ why, data string }{
-		{"its registry, in format 1", `{"format": 1, "updateVar": "FIXTURE_UPDATE_GOLDEN", "corpusRoot": "sib", "rootPackage": true, "properties": [],` +
+		{"its registry, in format 1", `{"format": 1, "updateVar": "FIXTURE_UPDATE_GOLDEN", "corpusRoot": "sib", "rootPackage": true, "flaws": [],` +
 			` "suites": [{"name": "calc", "description": "Runs calc.", "corpus": "sheet", "outputs": [], "judged": []}]}` + "\n"},
 		{"its registry, from a later hypercase", fmt.Sprintf(`{"format": %d, "corpusRoot": "sib", "a field of a later hypercase": {}}`+"\n", registry.Format+1)},
 	} {

@@ -182,11 +182,11 @@ func TestProblems(t *testing.T) {
 	other := registry.Registry{UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: ".", Types: reg.Types,
 		Suites: []registry.Suite{{Name: "evaluate", Description: "Evaluates, as another package says.", Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}}}
 	files := module(map[string]string{
-		"x": "An input.\n-- in/sheet/A1 --\n1\n-- properties --\ncircular\nlooped\n" +
+		"x": "An input.\n-- in/sheet/A1 --\n1\n-- flaws --\ncircular\nlooped\n" +
 			"-- gaps --\nnope Waits on sheets#1.\nperturbation/gone calc Waits on sheets#2.\n" +
 			"-- out/calc/outcome --\npassed\n-- out/old/outcome --\npassed\n-- out/format/stdout.txt --\n1\n" +
 			"-- via/import/sheet/A1 --\n1\n-- delete --\nsheet/A1\n-- out/outcome --\npassed\n" +
-			"-- variant//out/calc/outcome --\npassed\n-- variant/v/in/sheet/A1 --\n2\n-- variant/v/properties --\nmissing\n" +
+			"-- variant//out/calc/outcome --\npassed\n-- variant/v/in/sheet/A1 --\n2\n-- variant/v/flaws --\nmissing\n" +
 			"-- perturbation/t/in/sheet/A1 --\n2\n-- perturbation/t/out/calc/outcome --\npassed\n-- perturbation/t/about --\nNo.\n",
 	})
 	files["testdata/hypercase.json"] = string(reg.Marshal())
@@ -200,14 +200,14 @@ func TestProblems(t *testing.T) {
 		`<h2>Problems <span class="count">13</span></h2>`,
 		`<h3>At <span class="rev">` + c[1] + `</span></h3>`,
 		"<li>testdata/hypercase.json and pkg/testdata/hypercase.json each claim the test evaluate, and a test&#39;s name is unique per corpus root, so the report shows neither one&#39;s description of it.</li>",
-		x + ", properties, line 2</code>: the input states looped, and no registry lists a property of that name.</li>",
+		x + ", flaws, line 2</code>: the input states looped, and no registry lists a flaw of that name.</li>",
 		x + ", gaps, line 1</code>: the line names the test nope, and no registry claims a test of that name over testdata/sheet/.</li>",
 		x + ", gaps, line 2</code>: the line names perturbation/gone, and no corpus type of testdata/sheet/ lists a perturbation of that name.</li>",
 		x + ", via/import/sheet/A1</code>: the section is a product of import, and no registry declares a file lift of that name over testdata/sheet/, so the report leaves it out, and doesn&#39;t compare its case&#39;s product.</li>",
 		x + ", delete</code>: the report can&#39;t place the section",
 		x + ", out/outcome</code>: the report can&#39;t place the section",
 		x + ", variant//out/calc/outcome</code>: the report can&#39;t place the section",
-		x + ", variant/v/properties, line 1</code>: the input states missing, and no registry lists a property of that name.</li>",
+		x + ", variant/v/flaws, line 1</code>: the input states missing, and no registry lists a flaw of that name.</li>",
 		x + ", perturbation/t/about</code>: the report can&#39;t place the section",
 		x + ", out/format/</code>: the case has files and no outcome file. A case exists where its outcome file does, so the report shows no case here.</li>",
 		x + ", perturbation/t/</code>: no corpus type of testdata/sheet/ lists the perturbation t, so the report can&#39;t say what its variant states.</li>",
@@ -236,7 +236,7 @@ func TestProblems(t *testing.T) {
 	}
 
 	// Problems at both revisions are listed at b, then at a.
-	later := module(map[string]string{"x": "An input.\n-- properties --\nlater\n-- out/calc/outcome --\npassed\n"})
+	later := module(map[string]string{"x": "An input.\n-- flaws --\nlater\n-- out/calc/outcome --\npassed\n"})
 	c = append(c, revisions(t, g, later)...)
 	both := section(t, ok(t, g, "", "report", c[1], c[2]), `<section id="problems">`, "</section>")
 	atB, atA := `<h3>At <span class="rev">`+c[2]+`</span></h3>`, `<h3>At <span class="rev">`+c[1]+`</span></h3>`
@@ -351,13 +351,13 @@ func TestPageEscapes(t *testing.T) {
 
 // TestPageDescriptions: the page describes each corpus type, test,
 // output declaration, with its statement, classifier, perturbation and
-// property, from b, or from a for what b lacks, which it marks; and each
+// flaw, from b, or from a for what b lacks, which it marks; and each
 // archive and hand-written variant only at a, from a.
 func TestPageDescriptions(t *testing.T) {
 	t.Parallel()
 	reg := func(version string) registry.Registry {
 		r := moduleRegistry()
-		r.Properties = append(r.Properties, registry.Property{Name: "dangling", Description: "A reference to nothing, " + version + "."})
+		r.Flaws = append(r.Flaws, registry.Flaw{Name: "dangling", Description: "A reference to nothing, " + version + "."})
 		r.Types = []registry.Type{{Dir: "sheet", Description: "A sheet, " + version + ".", GoType: "example.com/m.Sheet", Perturbations: []registry.Perturbation{
 			{Name: "looped", Description: "Loops, " + version + ".", Gives: []string{"circular"}, Owned: true},
 		}}}
@@ -377,7 +377,7 @@ func TestPageDescriptions(t *testing.T) {
 	ra.Suites = append(ra.Suites, registry.Suite{Name: "old", Description: "A test only a has.", Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false),
 		Outputs: []registry.Output{{Pattern: "old.txt", Description: "What old wrote.", Inputs: registry.InputsAll}}})
 	ra.Types[0].Perturbations = append(ra.Types[0].Perturbations, registry.Perturbation{Name: "doubled", Description: "A perturbation only a has.", Keeps: []string{"dangling"}, Owned: true})
-	ra.Properties = append(ra.Properties, registry.Property{Name: "retired", Description: "A property only a lists."})
+	ra.Flaws = append(ra.Flaws, registry.Flaw{Name: "retired", Description: "A flaw only a lists."})
 	rb.Types = append(rb.Types, registry.Type{Dir: "csv", Description: "A CSV, only at b.", GoType: "example.com/m.CSV"})
 	ra.Types = append(ra.Types, registry.Type{Dir: "tsv", Description: "A TSV, only at a.", GoType: "example.com/m.TSV"})
 
@@ -403,15 +403,15 @@ func TestPageDescriptions(t *testing.T) {
 			"<p class=\"classifier\">Its classifier, <code>slow</code>: Adds slow, at b.</p></dd>",
 		"<dt>evaluate</dt><dd>Evaluates.<p class=\"classifier\">Its classifier, <code>div-zero</code>"+only+": Adds div-zero, at a.</p></dd>",
 		"<dt>old"+only+"</dt><dd>A test only a has.<ul class=\"outputs\"><li><code>old.txt</code>: What old wrote. <span class=\"statement\">It depends on all inputs.</span></li></ul></dd>",
-		"<dt>doubled"+only+"</dt><dd>A perturbation only a has.<p>Keeps <span class=\"prop\">dangling</span>.</p></dd>",
-		"<dt>looped</dt><dd>Loops, at b.<p>Gives <span class=\"prop\">circular</span>.</p></dd>",
+		"<dt>doubled"+only+"</dt><dd>A perturbation only a has.<p>Keeps <span class=\"flaw\">dangling</span>.</p></dd>",
+		"<dt>looped</dt><dd>Loops, at b.<p>Gives <span class=\"flaw\">circular</span>.</p></dd>",
 		`<dt><span class="input">sheet/gone</span></dt><dd>An input only a has.</dd>`,
 		`<dt><span class="input">sheet/gone/variant/w</span></dt><dd>A variant only a has.</dd>`)
 	lacks(t, "the sheet corpus's descriptions", d, "A sheet, at a.", "Runs calc, at a.", "What calc warns, at a.", "Adds slow, at a.", "Loops, at a.", "sheet/kept")
 	holds(t, "the csv corpus's description", section(t, page, `<section class="corpus" id="describe-csv">`, "</section>"), "<h3>csv</h3>\n<p>A CSV, only at b.</p>")
 	holds(t, "the tsv corpus's description", section(t, page, `<section class="corpus" id="describe-tsv">`, "</section>"), "<h3>tsv"+only+"</h3>\n<p>A TSV, only at a.</p>")
-	holds(t, "the properties' descriptions", section(t, page, `<section class="properties" id="describe-properties">`, "</section>"),
-		"<dt>dangling</dt><dd>A reference to nothing, at b.</dd>", "<dt>retired"+only+"</dt><dd>A property only a lists.</dd>")
+	holds(t, "the flaws' descriptions", section(t, page, `<section class="flaws" id="flaws">`, "</section>"),
+		"<dt>dangling</dt><dd>A reference to nothing, at b.</dd>", "<dt>retired"+only+"</dt><dd>A flaw only a lists.</dd>")
 	head, _ := matrixRow(t, page, "sheet", "sheet/kept/variant/v")
 	holds(t, "kept/variant/v's row", head, `<div class="desc">A variant both have, at b.</div>`)
 }

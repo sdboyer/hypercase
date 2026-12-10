@@ -8,10 +8,10 @@ var Project = decl.Project{
 	Positions: positions,
 }
 
-// doc:begin properties
-var Circular = decl.Property{
+// doc:begin flaws
+var Circular = decl.Flaw{
 	Name:        "circular",
 	Description: "Some cell's formula refers back to itself, directly or through other cells.",
 }
 
-// doc:end properties
+// doc:end flaws

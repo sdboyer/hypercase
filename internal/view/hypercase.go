@@ -163,7 +163,8 @@ type Variant struct {
 // A Declined perturbation is one that made no variant of a base.
 type Declined struct {
 	// Reason is the text of the archive's perturbation/<name>/declined
-	// section, trimmed: the probe's reason, or the property gate's.
+	// section, trimmed: the probe's reason, or that the base states a flaw
+	// the perturbation neither gives nor keeps.
 	Reason string `json:"reason"`
 }
 

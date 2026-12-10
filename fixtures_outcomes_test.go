@@ -89,7 +89,7 @@ var classified = withClassifier(withJudge(withProbe(echo), circular), steeredCla
 // casesCheck lists every case, with what a check reads of it.
 var casesCheck = hypercase.Check{
 	Name:        "cases",
-	Description: "Lists every case, with its outcome, its test's entry, its input's properties and its files.",
+	Description: "Lists every case, with its outcome, its test's entry, its input's flaws and its files.",
 	Run: func(cases []hypercase.Case) ([]string, error) {
 		var out []string
 		for _, c := range cases {
@@ -103,7 +103,7 @@ var casesCheck = hypercase.Check{
 			}
 			out = append(out, fmt.Sprintf("%s %s: %s; the %s %s of %s; states [%s]; files [%s]",
 				name, c.Test, outcome, c.Entry.Kind, c.Entry.Name, c.Entry.Package,
-				strings.Join(c.Properties, " "), strings.Join(slices.Sorted(maps.Keys(c.Files)), " ")))
+				strings.Join(c.Flaws, " "), strings.Join(slices.Sorted(maps.Keys(c.Files)), " ")))
 		}
 		return out, nil
 	},
@@ -322,7 +322,7 @@ var outcomeRegistrations = map[string]func(){
 	},
 	"ladder-page": func() { ladder(project, parse, resolve, evaluate, format, calc, pageCheck) },
 	"tr-b-checks": func() {
-		hypercase.Register(append([]any{project, perturbationType, own(withName(echoJudged, "copy"), casesCheck)}, sheetsProps...)...)
+		hypercase.Register(append([]any{project, perturbationType, own(withName(echoJudged, "copy"), casesCheck)}, sheetsFlaws...)...)
 	},
 	"check-error": func() { checks(own(echo), steeredCheck("fails", nil, errors.New("no case failed"))) },
 	"check-panic": func() {

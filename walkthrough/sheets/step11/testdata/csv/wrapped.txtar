@@ -2,7 +2,7 @@ A price and a formula the export wrapped onto a second line, in a quoted field.
 -- in/csv/wrapped.csv --
 4,"=A1*
 2"
--- properties --
+-- flaws --
 malformed
 -- via/import/sheet/A1 --
 4

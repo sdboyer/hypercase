@@ -15,15 +15,15 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
         Fix the test: write the error the code under test returned, once. An update writes nothing for this case.
     script/fail-and-misuse: A test that fails, and misuses T.
         echo: Does what the input's do/ tree says.
-        The test called Has with no property.
-        Fix the test: give Has the properties it reads. An update writes nothing for this case.
+        The test called Has with no flaw.
+        Fix the test: give Has the flaws it reads. An update writes nothing for this case.
         echo failed too:
           wrong value
         Fix the code or the test. An update writes nothing for this case.
     script/fail-only-and-misuse: A test that fails, and misuses T.
         echo: Does what the input's do/ tree says.
-        The test called Has with no property.
-        Fix the test: give Has the properties it reads. An update writes nothing for this case.
+        The test called Has with no flaw.
+        Fix the test: give Has the flaws it reads. An update writes nothing for this case.
         echo failed too, with no message.
         Fix the code or the test. An update writes nothing for this case.
     script/fail: A test that fails with no message.
@@ -32,8 +32,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
         Fix the code or the test. An update writes nothing for this case.
     script/has-none: A test that misuses T: has-none.
         echo: Does what the input's do/ tree says.
-        The test called Has with no property.
-        Fix the test: give Has the properties it reads. An update writes nothing for this case.
+        The test called Has with no flaw.
+        Fix the test: give Has the flaws it reads. An update writes nothing for this case.
     script/nil-error: A test that misuses T: nil-error.
         echo: Does what the input's do/ tree says.
         The test called WriteError with a nil error.
@@ -81,15 +81,15 @@ $ go test  # echo
         Fix the test: write the error the code under test returned, once. An update writes nothing for this case.
     script/fail-and-misuse: A test that fails, and misuses T.
         echo: Does what the input's do/ tree says.
-        The test called Has with no property.
-        Fix the test: give Has the properties it reads. An update writes nothing for this case.
+        The test called Has with no flaw.
+        Fix the test: give Has the flaws it reads. An update writes nothing for this case.
         echo failed too:
           wrong value
         Fix the code or the test. An update writes nothing for this case.
     script/fail-only-and-misuse: A test that fails, and misuses T.
         echo: Does what the input's do/ tree says.
-        The test called Has with no property.
-        Fix the test: give Has the properties it reads. An update writes nothing for this case.
+        The test called Has with no flaw.
+        Fix the test: give Has the flaws it reads. An update writes nothing for this case.
         echo failed too, with no message.
         Fix the code or the test. An update writes nothing for this case.
     script/fail: A test that fails with no message.
@@ -98,8 +98,8 @@ $ go test  # echo
         Fix the code or the test. An update writes nothing for this case.
     script/has-none: A test that misuses T: has-none.
         echo: Does what the input's do/ tree says.
-        The test called Has with no property.
-        Fix the test: give Has the properties it reads. An update writes nothing for this case.
+        The test called Has with no flaw.
+        Fix the test: give Has the flaws it reads. An update writes nothing for this case.
     script/nil-error: A test that misuses T: nil-error.
         echo: Does what the input's do/ tree says.
         The test called WriteError with a nil error.

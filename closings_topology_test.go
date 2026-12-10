@@ -29,7 +29,7 @@ import (
 // doesn't own.
 //
 // The lift at position k is lk, whose test passes where it errs just on an
-// input that states the property pk. It follows its input view's lk/ tree:
+// input that states the flaw pk. It follows its input view's lk/ tree:
 // a file lift as steerImport does, making its lk/out/ tree its product,
 // and a stage as steerLift does, passing its input view on. So the base's data, data/A1 and data/B1, sits below the out/ tree
 // of each file lift in turn, and list lists the view the chain ends in.
@@ -37,7 +37,7 @@ import (
 // A topology's grid crosses each way the hand-picked grids make a lift fail,
 // for each lift on the chain, with each edit of what the archive commits
 // that they make. A lift fails by erring on the input, which states the
-// property it errs on or doesn't, by its jenny's fault, for a file lift, or
+// flaw it errs on or doesn't, by its jenny's fault, for a file lift, or
 // by its panic. The archive commits a file lift's product with a file
 // changed, a file short or a file extra, or with a lift's tree saying it
 // fails, in each way, for each lift that reads the product, a lift's outcome
@@ -219,7 +219,7 @@ func topologyRegistration(name string) (func(), bool) {
 }
 
 // register registers the package pkg, a, b or c, of the topology: the
-// properties of its chain, the corpus type it starts from and each file
+// flaws of its chain, the corpus type it starts from and each file
 // lift's product past it, the tests it owns, and the lifts it uses,
 // those on its tests' paths from its start that it doesn't own, but
 // for b the stage its shadow replaces, whose copy it owns. c owns listc.
@@ -239,7 +239,7 @@ func (tp topology) register(pkg byte) {
 		items = append(items, rootPkg)
 	}
 	for k := 1; k <= len(tp.kinds); k++ {
-		items = append(items, topologyProperty(k))
+		items = append(items, topologyFlaw(k))
 		if k >= start && tp.kinds[k-1] == 'B' {
 			items = append(items, topologyType(k))
 		}
@@ -311,8 +311,8 @@ var topologyPerturbation = decl.Perturbation[Top0]{
 	}),
 }
 
-func topologyProperty(k int) decl.Property {
-	return decl.Property{Name: fmt.Sprintf("p%d", k), Description: fmt.Sprintf("The input is one the lift l%d errs on.", k)}
+func topologyFlaw(k int) decl.Flaw {
+	return decl.Flaw{Name: fmt.Sprintf("p%d", k), Description: fmt.Sprintf("The input is one the lift l%d errs on.", k)}
 }
 
 func topologyType(k int) any {
@@ -416,7 +416,7 @@ func topologyFileOf[In topologyValue, Out ~struct{ fs.FS }](k int, product []dec
 		Product:     product,
 		Run: func(t *hypercase.T, in In) (jenny.Files, error) {
 			files, err := j.GenerateWith(t.Calls, in)
-			judgeErr(t, err, topologyProperty(k))
+			judgeErr(t, err, topologyFlaw(k))
 			return files, err
 		},
 	}
@@ -430,7 +430,7 @@ func topologyStage[In topologyValue, Out any](k int, mk func(fs.FS) Out) hyperca
 		Outputs:     liftOutputs,
 		Run: func(t *hypercase.T, in In) (Out, error) {
 			err := steerLift(t, name, in.topologyView())
-			judgeErr(t, err, topologyProperty(k))
+			judgeErr(t, err, topologyFlaw(k))
 			if err != nil {
 				var none Out
 				return none, err
@@ -561,11 +561,11 @@ func (tp topology) scenarios() []topologyScenario {
 		l := fmt.Sprintf("l%d", k)
 		tree := "in/" + topologyTree(tp.kinds, 0, k)
 		stated := func(prefix string) func(*archive.Archive) {
-			return seq(set(prefix+"properties", fmt.Sprintf("p%d\n", k)), set(prefix+tree+"error", l+" errs on the input\n"))
+			return seq(set(prefix+"flaws", fmt.Sprintf("p%d\n", k)), set(prefix+tree+"error", l+" errs on the input\n"))
 		}
 		fails = append(fails,
 			topologyEdit{l + "-errs-stated", fmt.Sprintf("%s errs on the input, which states p%d", l, k), k, stated},
-			topologyEdit{l + "-errs", l + " errs on the input, which states no property", k, setAt(tree+"error", l+" errs on the input\n")})
+			topologyEdit{l + "-errs", l + " errs on the input, which states no flaw", k, setAt(tree+"error", l+" errs on the input\n")})
 		if tp.kinds[k-1] == 'B' {
 			short := func(prefix string) func(*archive.Archive) { return drop(prefix + data(k) + "A1") }
 			fails = append(fails, topologyEdit{l + "-faults", l + "'s jenny fails", k, setAt(tree+"fail", l+"'s jenny fails\n")})
@@ -1297,7 +1297,7 @@ var cycleRegistrations = func() map[string]func() {
 	l2b := renamed(topologyStage[Top1B](2, func(v fs.FS) *Top2N { return &Top2N{v} }), "l2b")
 	register := func(items ...any) func() {
 		return func() {
-			hypercase.Register(append(items, project, topologyType(1), topologyProperty(1), topologyProperty(2), topologyProperty(3))...)
+			hypercase.Register(append(items, project, topologyType(1), topologyFlaw(1), topologyFlaw(2), topologyFlaw(3))...)
 		}
 	}
 	return map[string]func(){
@@ -1627,7 +1627,7 @@ func (br branching) register(pkg byte) {
 		items = append(items, rootPkg)
 	}
 	for k := 1; k <= 4; k++ {
-		items = append(items, topologyProperty(k))
+		items = append(items, topologyFlaw(k))
 	}
 	var ownedTests, usedTests []any
 	for _, i := range owned {
