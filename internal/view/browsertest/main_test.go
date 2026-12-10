@@ -31,12 +31,12 @@ import (
 var browser context.Context
 
 // startLimit is how long TestMain waits for Chrome to answer once it has
-// started, where chromedp's default is 30s. A machine's first start of
-// Chrome reads about 300MB of the browser from its disk. On a CI runner
-// that has just booted, whose disk reads them slowly, 50 first starts took
-// from 1s to 44s, and every start after the first about 0.2s. The limit is
-// near three times the slowest, and still fails a Chrome that never
-// answers.
+// started, where chromedp's default is 30s. On CI runners that had just
+// booted, 50 first starts of Chrome took from 0.9s to 44s, each reading
+// about 300MB of the browser from a slow disk, and later starts mostly
+// 0.2s; these are measurements in CI, in #139, which no test here repeats.
+// The limit is near three times the slowest, and still fails a Chrome that
+// never answers.
 const startLimit = 2 * time.Minute
 
 // TestMain starts one headless Chrome for every test, and fails the run
