@@ -76,7 +76,10 @@ body.step {
   overflow: hidden;
 }
 body.step.has-view { grid-template-columns: minmax(18rem, 23rem) minmax(0, 1fr) minmax(0, 1.1fr); }
-body.step.wide-view { grid-template-columns: minmax(16rem, 20rem) minmax(0, .8fr) minmax(0, 1.35fr); }
+body.step.wide-view { grid-template-columns: minmax(17rem, 21rem) minmax(0, .8fr) minmax(0, 1.35fr); }
+@media (min-width: 901px) {
+  body.step.wide-view .prose { padding-left: 20px; padding-right: 20px; }
+}
 .pane { min-height: 0; overflow: auto; }
 
 /* Pane 1: the prose, set as a page of text. */
@@ -84,10 +87,12 @@ body.step.wide-view { grid-template-columns: minmax(16rem, 20rem) minmax(0, .8fr
 .steps { display: flex; flex-direction: column; gap: 8px; }
 .steps .home { font-size: 13px; text-decoration: none; }
 .steps .home:hover { text-decoration: underline; }
-.steps ol { list-style: none; margin: 0; padding: 0; display: flex; gap: 3px; flex-wrap: wrap; }
+/* The steps share the row evenly, each at least 26px wide, and wrap into
+   even rows where the pane is too narrow for one. */
+.steps ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(26px, 1fr)); gap: 5px; }
 .steps ol a {
-  display: inline-block; min-width: 24px; text-align: center;
-  font: 13px/24px var(--mono); text-decoration: none;
+  display: block; text-align: center;
+  font: 13px/26px var(--mono); text-decoration: none;
   border: 1px solid var(--rule); border-radius: 4px;
 }
 .steps ol a:hover { border-color: var(--accent); }
