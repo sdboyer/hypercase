@@ -6,42 +6,42 @@ import (
 	"strings"
 )
 
-// A Matrix is one corpus at B: its cases by its columns.
+// A Matrix is one corpus at B: its inputs by its tests.
 type Matrix struct {
 	Corpus      string
 	Description Text   // its corpus type's, or nil
 	Tests       []Test // by name
-	Rows        []Row  // by case
+	Rows        []Row  // by input
 }
 
-// A Column is one of a corpus's columns: each the registries at B claim
-// over the corpus, and each that some cell or gaps line names.
+// A Test is one of a corpus's tests: each the registries at B claim
+// over the corpus, and each that some case or gaps line names.
 type Test struct {
 	Name        string
-	Description Text // nil for a column no registry claims
+	Description Text // nil for a test no registry claims
 }
 
-// A Row is one case of a corpus.
+// A Row is one input of a corpus.
 type Row struct {
 	Input       string
 	Description Text
 	Properties  []Property
-	Cases       []Case // one per column, in the matrix's column order
+	Cases       []Case // one per test, in the matrix's test order
 }
 
-// A Cell is one cell of the matrix.
+// A Case is one case of the matrix.
 type Case struct {
 	Test string
-	// Present says the cell exists: its outcome file does.
+	// Present says the case exists: its outcome file does.
 	Present bool
 	// Outcome is its outcome, as the outcome file holds it less its
-	// newline, and State its first word: each "" for a cell that isn't.
+	// newline, and State its first word: each "" for a case that isn't.
 	Outcome, State string
-	// Gap is the text of the gaps line that marks the cell, or nil. A cell
+	// Gap is the text of the gaps line that marks the case, or nil. A case
 	// that a line marks and that exists is frozen.
 	Gap    Text
 	Frozen bool
-	// Changed says the cell changed between A and B, and Change how.
+	// Changed says the case changed between A and B, and Change how.
 	Changed bool
 	Change  Rank
 }

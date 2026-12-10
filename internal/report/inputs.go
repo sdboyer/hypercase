@@ -55,11 +55,11 @@ type Cut struct {
 // A Map is what one revision's reverse map of a changed file states.
 type Map struct {
 	At string // the revision's name
-	// All records that the file depends on all of its cell's inputs, and
+	// All records that the file depends on all of its case's inputs, and
 	// Ranges that it comes from some ranges: a file with neither comes from
 	// no input lines.
 	All, Ranges bool
-	// Note says why the map may not be what the cell's run gives, or is "".
+	// Note says why the map may not be what the case's run gives, or is "".
 	Note string
 }
 
@@ -83,7 +83,7 @@ type Excerpt struct {
 	// DiffAt is the path of the file of the change that shows the
 	// section's diff, where an earlier file does, or "".
 	DiffAt string
-	// Note says why the lines may not be the ones the cell read, or is "".
+	// Note says why the lines may not be the ones the case read, or is "".
 	Note string
 }
 
@@ -105,11 +105,11 @@ type ExcerptLine struct {
 	Mark string
 }
 
-// inputsOf returns the input lines a changed file of a cell comes from, or
+// inputsOf returns the input lines a changed file of a case comes from, or
 // nil where the page shows none: where no revision it shows maps the file,
 // or each range it maps names lines the archive doesn't hold, which the
-// problems list. at says whether the file is at A and at B, and cells are
-// the cell at each, nil where it isn't.
+// problems list. at says whether the file is at A and at B, and cases are
+// the case at each, nil where it isn't.
 func inputsOf(snaps [2]*snapshot, cases [2]*caseAt, k caseKey, fc FileChange, at [2]bool) *Inputs {
 	shown := [2]bool{!at[1] || len(fc.Ranges) > 0, at[1]}
 	in := &Inputs{}
@@ -322,12 +322,12 @@ func excerptLines(data []byte, ranges [2][]revmap.Range, marks bool) []ExcerptLi
 	return out
 }
 
-// note says why lines of a section that a cell's ranges point at may not
-// be the ones the cell read, where the report can tell from the
+// note says why lines of a section that a case's ranges point at may not
+// be the ones the case read, where the report can tell from the
 // revision's files, or is "": past a frozen file lift, whose product
-// stays as committed while the cells past it run on what the lift makes
+// stays as committed while the cases past it run on what the lift makes
 // now; and in the own inputs of a perturbation's variant that no registry
-// owns, which no update writes. c is the cell's case.
+// owns, which no update writes. c is the case's input.
 func (s *snapshot) note(c inputKey, section string) string {
 	kind, name, rest := archive.SplitInput(section)
 	top, below, _ := strings.Cut(rest, "/")
@@ -343,20 +343,20 @@ func (s *snapshot) note(c inputKey, section string) string {
 		}
 		ck := caseKey{c: k, test: lift}
 		if _, marked := s.gaps[ck]; marked && s.cases[ck] != nil {
-			return fmt.Sprintf("The cell of %s that makes these lines is frozen, so they stay as committed while the cells past it run on what %s makes now, and they may not be the lines this cell read.", lift, lift)
+			return fmt.Sprintf("The case of %s that makes these lines is frozen, so they stay as committed while the cases past it run on what %s makes now, and they may not be the lines this case read.", lift, lift)
 		}
 	case top == archive.In && kind == archive.Perturbation && !s.owned[c.corpus][name]:
-		return fmt.Sprintf("No registry owns the perturbation %s, so no update writes its variant's own inputs, and these may not be the lines the cell read.", name)
+		return fmt.Sprintf("No registry owns the perturbation %s, so no update writes its variant's own inputs, and these may not be the lines the case read.", name)
 	}
 	return ""
 }
 
-// kept says why a cell's committed inputs file may not be the map its run
-// gives, where its column's declarations tell, or is "": a file of the
-// cell, its product's among them, is of a declaration that states no
+// kept says why a case's committed inputs file may not be the map its run
+// gives, where its test's declarations tell, or is "": a file of the
+// case, its product's among them, is of a declaration that states no
 // source of ranges, or that takes its ranges from Positions where the
 // project doesn't supply Positions. Such a declaration fails the run, and
-// the update leaves the cell's inputs file as it is. A file that more than
+// the update leaves the case's inputs file as it is. A file that more than
 // one declaration matches can't be judged, so no declaration decides it.
 func (s *snapshot) kept(k caseKey, c *caseAt) string {
 	test, ok := s.test(k.c.corpus, k.test)
@@ -386,7 +386,7 @@ func (s *snapshot) kept(k caseKey, c *caseAt) string {
 		default:
 			continue
 		}
-		return why + ", so no update writes the cell's inputs file, and its ranges may not be what the cell read."
+		return why + ", so no update writes the case's inputs file, and its ranges may not be what the case read."
 	}
 	return ""
 }

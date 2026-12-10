@@ -15,8 +15,8 @@ import (
 // problems the report found, the corpus checks whose findings changed, the
 // ranked changes with each changed file's line diff, what changed in its
 // reverse map and the input lines it comes from, then the matrix of each
-// corpus at B, each case with the properties
-// it states and each known gap on the cell it marks, then the descriptions
+// corpus at B, each input with the properties
+// it states and each known gap on the case it marks, then the descriptions
 // of what the registries declare. Text that names an issue links to it.
 func (r *Report) WriteHTML(w io.Writer) error {
 	return page.Execute(w, r)

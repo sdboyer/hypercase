@@ -2,15 +2,15 @@
 // between two git revisions, read from the repository's object store.
 //
 // It reads registries, archives and corpus checks' findings files, never
-// Go source, and works from the cells' committed outcomes alone: a cell
+// Go source, and works from the cases' committed outcomes alone: a case
 // exists at a revision when its outcome file does. It shows each corpus
 // check whose findings changed, and ranks the changes: changed outcomes
-// first, then cells that appeared, then cells that disappeared, then cells
-// whose files changed under the same outcome, then cells whose inputs file
+// first, then cases that appeared, then cases that disappeared, then cases
+// whose files changed under the same outcome, then cases whose inputs file
 // alone changed, each with a line diff of its files, what changed in their
 // reverse maps, and the input lines they come from. It shows the matrix of
-// each corpus at the second revision, each case with the properties it
-// states and each known gap on the cell it marks, linked to its issue; the
+// each corpus at the second revision, each input with the properties it
+// states and each known gap on the case it marks, linked to its issue; the
 // descriptions of what the registries and archives declare; and the
 // problems it found, where it doesn't pick.
 package report
@@ -66,8 +66,8 @@ type Report struct {
 	// Findings are the corpus checks whose findings changed, by package,
 	// then check.
 	Findings []FindingsChange
-	// Changes are the cells that changed, in rank order, and within a rank
-	// by case, then column.
+	// Changes are the cases that changed, in rank order, and within a rank
+	// by input, then test.
 	Changes []Change
 	// Matrices are the corpora at B, by name.
 	Matrices []Matrix
@@ -87,13 +87,13 @@ type Problem struct {
 	Msg   string
 }
 
-// A Rank is a class of change to a cell.
+// A Rank is a class of change to a case.
 type Rank int
 
 const (
-	OutcomeChanged Rank = iota // the cell's outcome differs
-	Appeared                   // the cell is only at B
-	Disappeared                // the cell is only at A
+	OutcomeChanged Rank = iota // the case's outcome differs
+	Appeared                   // the case is only at B
+	Disappeared                // the case is only at A
 	BytesChanged               // another of its files differs, under the same outcome
 	RangesChanged              // its inputs file alone differs, under the same outcome
 )
@@ -102,29 +102,29 @@ func (r Rank) String() string {
 	return [...]string{"outcome changed", "appeared", "disappeared", "bytes changed", "ranges changed"}[r]
 }
 
-// A Change is one cell's change.
+// A Change is one case's change.
 type Change struct {
 	Rank  Rank
 	Input string
 	Test  string
 	// Before and After are the outcome at A and at B, as the outcome file
-	// holds it less its newline, or "" where the cell isn't.
+	// holds it less its newline, or "" where the case isn't.
 	Before, After string
-	// Files are the cell's other files that were added, changed or removed,
-	// or whose reverse maps alone changed, by path, then, for a bytes
-	// lift's cell, its product's, by path. Its inputs file is none of them.
+	// Files are the case's other files that were added, changed or removed,
+	// or whose reverse maps alone changed, by path, then, for a file
+	// lift's case, its product's, by path. Its inputs file is none of them.
 	Files []FileChange
-	// Properties are what the case states, at B, or at A for a cell that
+	// Properties are what the input states, at B, or at A for a case that
 	// disappeared.
 	Properties []Property
-	// Gap is the text of the gaps line that marks the cell, at the same
+	// Gap is the text of the gaps line that marks the case, at the same
 	// revision, or nil.
 	Gap Text
 }
 
-// A FileChange is one file of a cell that changed, by its path under the
-// column's directory, or, for a file of a file lift's product, by its
-// path from the case's via/, as via/<lift>/<path>: its bytes, with a line
+// A FileChange is one file of a case that changed, by its path under the
+// test's directory, or, for a file of a file lift's product, by its
+// path from the input's via/, as via/<lift>/<path>: its bytes, with a line
 // diff from A to B, or its reverse map alone.
 type FileChange struct {
 	Path string
@@ -157,8 +157,8 @@ type RangeLine struct {
 	Text string
 }
 
-// A Property is a property a case states, with its description at B, or
-// at A for a property B lacks. How is "" for what the case's own
+// A Property is a property an input states, with its description at B, or
+// at A for a property B lacks. How is "" for what the input's own
 // properties section states, and Given or Kept for what a perturbation's
 // variant states.
 type Property struct {
@@ -288,9 +288,9 @@ func findModule(tree fs.FS, dir string) (string, bool) {
 	}
 }
 
-// changes compares every cell of the two snapshots, and ranks those that
-// changed. A cell whose product either revision leaves out has no product
-// to compare. A cell whose files are the same ranks on its inputs file,
+// changes compares every case of the two snapshots, and ranks those that
+// changed. A case whose product either revision leaves out has no product
+// to compare. A case whose files are the same ranks on its inputs file,
 // byte for byte, less the maps of a product either revision leaves out.
 // props holds each property's description.
 func changes(a, b *snapshot, props map[string]string, links *linker) []Change {
@@ -342,7 +342,7 @@ func changes(a, b *snapshot, props map[string]string, links *linker) []Change {
 	return out
 }
 
-// inputsEqual reports whether two revisions' inputs files of a cell are
+// inputsEqual reports whether two revisions' inputs files of a case are
 // the same: both absent, or both present with the same bytes, less the
 // maps of the files under product, where product isn't "".
 func inputsEqual(a, b *inputsAt, product string) bool {
@@ -352,11 +352,11 @@ func inputsEqual(a, b *inputsAt, product string) bool {
 	return bytes.Equal(a.less(product), b.less(product))
 }
 
-// fileChanges returns a cell's files, other than its outcome and its inputs
+// fileChanges returns a case's files, other than its outcome and its inputs
 // file, that differ between two revisions, or whose reverse maps alone
 // do, by path, then its product's, by path, each with its diff and its
 // input lines, when products says to compare them. snaps are the
-// revisions, either of which may lack the cell.
+// revisions, either of which may lack the case.
 func fileChanges(snaps [2]*snapshot, k caseKey, products bool) []FileChange {
 	cases := [2]*caseAt{snaps[0].cases[k], snaps[1].cases[k]}
 	var files, product [2]map[string][]byte
@@ -372,9 +372,9 @@ func fileChanges(snaps [2]*snapshot, k caseKey, products bool) []FileChange {
 }
 
 // changedFiles returns the files that differ between two revisions' sets
-// of a cell's files, or whose reverse maps alone do, by path, each with
+// of a case's files, or whose reverse maps alone do, by path, each with
 // its diff, what changed in its map and its input lines, and each path
-// after the prefix, which is also the path its map is under. Either cell
+// after the prefix, which is also the path its map is under. Either case
 // may be nil.
 func changedFiles(snaps [2]*snapshot, cases [2]*caseAt, k caseKey, set [2]map[string][]byte, prefix string) []FileChange {
 	ca, cb := cases[0], cases[1]
@@ -434,7 +434,7 @@ func rangeChanges(a, b *revmap.File) []RangeLine {
 	return out
 }
 
-// properties returns what a case states, each with its description from
+// properties returns what an input states, each with its description from
 // props.
 func (s *snapshot) properties(k inputKey, props map[string]string, links *linker) []Property {
 	c := s.inputs[k]

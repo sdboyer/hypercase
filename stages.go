@@ -15,18 +15,18 @@ import (
 	"github.com/sdboyer/jenny"
 )
 
-// A plan is how the package's columns reach the types they consume from
+// A plan is how the package's tests reach the types they consume from
 // one corpus type: along one path each, so each type reached on the way
 // has one lift that produces it. The plan of a directory a suite's Corpus
 // names has fs.FS as its root's type, and no lift.
 type plan struct {
 	root     *corpusType
 	producer map[reflect.Type]*lift
-	tests    []*aTest // the columns over the corpus type, by name
+	tests    []*aTest // the tests over the corpus type, by name
 }
 
 // planPaths finds, from each corpus type, the one path to each type a
-// column or a lift consumes. It fails the run, before any case runs, on a
+// test or a lift consumes. It fails the run, before any case runs, on a
 // type reached by more than one path, a cycle counting as more, and on a
 // type nothing reaches.
 func (r *runner) planPaths(t *testing.T) bool {
@@ -37,7 +37,7 @@ func (r *runner) planPaths(t *testing.T) bool {
 	lifts := slices.Clone(r.lifts)
 	slices.SortFunc(lifts, func(a, b *lift) int { return strings.Compare(a.name, b.name) })
 
-	// What consumes each type: the package's columns, and the lifts it uses.
+	// What consumes each type: the package's tests, and the lifts it uses.
 	consumers := map[reflect.Type][]string{}
 	var consumed []reflect.Type
 	addConsumer := func(typ reflect.Type, who string) {
@@ -83,7 +83,7 @@ func (r *runner) planPaths(t *testing.T) bool {
 				if c := cyclic[typ]; c != "" {
 					how = fmt.Sprintf("through the cycle %s, so by more than one path", c)
 				}
-				t.Errorf("from the corpus type %s, of testdata/%s/, %s, which %s, is reached %s:\n%s\nThere must be exactly one path to each type a column consumes. Remove a lift, or give the paths distinct product types.", ct.goType, ct.dir, typ, consume(typ), how, strings.Join(lines, "\n"))
+				t.Errorf("from the corpus type %s, of testdata/%s/, %s, which %s, is reached %s:\n%s\nThere must be exactly one path to each type a test consumes. Remove a lift, or give the paths distinct product types.", ct.goType, ct.dir, typ, consume(typ), how, strings.Join(lines, "\n"))
 				continue
 			}
 			for _, l := range ps[0] {
@@ -122,7 +122,7 @@ func (r *runner) planPaths(t *testing.T) bool {
 		t.Errorf("%s %s, which no registered corpus type reaches.\nRegister the lift that produces it, or the corpus type.", consume(typ), typ)
 	}
 	if !ok {
-		t.Log("No case runs until each type a column consumes is reached by one path.")
+		t.Log("No case runs until each type a test consumes is reached by one path.")
 	}
 	return ok
 }
@@ -153,9 +153,9 @@ func (r *runner) planRaw() {
 	slices.SortFunc(r.plans, func(a, b *plan) int { return strings.Compare(a.root.dir, b.root.dir) })
 }
 
-// pathFrom is a column's path from the corpus type of the directory dir,
+// pathFrom is a test's path from the corpus type of the directory dir,
 // as its registry entry records it: the lifts of path, which runs from the
-// corpus type, nearest the column first.
+// corpus type, nearest the test first.
 func pathFrom(dir string, path []*lift) registry.Path {
 	p := registry.Path{Corpus: dir, Lifts: []string{}}
 	for _, l := range slices.Backward(path) {
@@ -230,11 +230,11 @@ func pathString(ct *corpusType, path []*lift) string {
 	return s
 }
 
-// A caseState holds a case's values: its corpus type's, and each stage's,
-// memoized, so a lift runs at most once per case however many cells read
+// An inputState holds an input's values: its corpus type's, and each stage's,
+// memoized, so a lift runs at most once per input however many cases read
 // its product, but for a normal run's asUpdate. Past a file lift, a
 // normal run reads the product and the outcome that the archive commits
-// for the case, and runs nothing before them; an update reads the product
+// for the input, and runs nothing before them; an update reads the product
 // the lift makes.
 type inputState struct {
 	r *runner
@@ -243,7 +243,7 @@ type inputState struct {
 	tb     testing.TB
 	plan   *plan
 	root   any
-	origin *origin // the case's input view, and where the archive commits its files
+	origin *origin // the input's view, and where the archive commits its files
 	runs   map[*lift]*liftRun
 	reads  map[*lift]*liftRead
 	// update says how the state stages the types past a file lift: by
@@ -252,16 +252,16 @@ type inputState struct {
 	update bool
 	// made is, in a normal run of a perturbation's variant whose committed
 	// inputs give another input view than the one the perturbation makes,
-	// what it makes: the input view the update stages the case on. It is
-	// nil when the update stages the case on its origin, or on a view that
+	// what it makes: the input view the update stages the input on. It is
+	// nil when the update stages the input on its origin, or on a view that
 	// holds the same files.
 	made *origin
-	// asUpdate is, in a normal run, the case staged as the package's
-	// update stages it, made when a cell first asks what the update does
+	// asUpdate is, in a normal run, the input staged as the package's
+	// update stages it, made when a case first asks what the update does
 	// with it. Its normal is the normal run's state, whose runs it shares
 	// for each lift no file lift precedes: such a lift's input is the same
 	// in both. A lift past a file lift runs once in each. When the update
-	// stages the case on made, no lift's input need be the same in both,
+	// stages the input on made, no lift's input need be the same in both,
 	// so it has no normal, and shares no run.
 	asUpdate *inputState
 	normal   *inputState
@@ -278,12 +278,12 @@ type liftRun struct {
 	product  map[string][]byte // a file lift's product, by path in its view; nil when it made none
 	origin   *origin
 	problems notes
-	verdict  *liftVerdict // a file lift's cell's, once judged
-	bare     *liftVerdict // a file lift's cell's under a bare Project, once judged
+	verdict  *liftVerdict // a file lift's case's, once judged
+	bare     *liftVerdict // a file lift's case's under a bare Project, once judged
 }
 
-// A liftRead is what a normal run reads of a file lift on a case: the
-// committed product, which the cells past it read, or where lifting stops
+// A liftRead is what a normal run reads of a file lift on an input: the
+// committed product, which the cases past it read, or where lifting stops
 // before them.
 type liftRead struct {
 	value  any
@@ -291,13 +291,13 @@ type liftRead struct {
 	stop   *stoppage
 }
 
-// A stoppage is what keeps a cell from running: a lift on its path that
-// has no product for the case, where lifting stopped.
+// A stoppage is what keeps a case from running: a lift on its path that
+// has no product for the input, where lifting stopped.
 type stoppage struct {
 	// lift is the lift that has no product, or the file lift whose
-	// committed outcome or error stops lifting before the cell.
+	// committed outcome or error stops lifting before the case.
 	lift *lift
-	// failed names the lift that has no product, which the cell's outcome
+	// failed names the lift that has no product, which the case's outcome
 	// names.
 	failed string
 	// outcome is, for a stop a file lift's committed outcome makes, the
@@ -309,15 +309,15 @@ type stoppage struct {
 	committed string
 	missing   bool
 	erred     string
-	// broken records that, in an update, the file lift's cell isn't
+	// broken records that, in an update, the file lift's case isn't
 	// written, as a fault of its Run, a failure of its test or any other
-	// problem of the cell keeps it from being: the cell runs nothing, and
+	// problem of the case keeps it from being: the case runs nothing, and
 	// the update writes nothing for it.
 	broken bool
 }
 
 // stage returns the value of a type the plan reaches, and the input view
-// it comes from, with where the archive commits its files: the case's, or,
+// it comes from, with where the archive commits its files: the input's, or,
 // past a file lift, the last one's product. It returns where lifting
 // stops before the type instead, when it does.
 func (s *inputState) stage(typ reflect.Type) (any, *origin, *stoppage) {
@@ -335,8 +335,8 @@ func (s *inputState) stage(typ reflect.Type) (any, *origin, *stoppage) {
 	}
 	lr := s.runLift(l, in)
 	// Past a file lift, which runs here only in an update, or in a normal
-	// run's staging of the case as its update stages it, a cell is written
-	// only with the lift's cell: a normal run reads what that writes.
+	// run's staging of the input as its update stages it, a case is written
+	// only with the lift's case: a normal run reads what that writes.
 	if l.file && s.heldBack(l, lr, in, from) {
 		return nil, nil, &stoppage{lift: l, failed: l.name, broken: true}
 	}
@@ -349,13 +349,13 @@ func (s *inputState) stage(typ reflect.Type) (any, *origin, *stoppage) {
 	return lr.value, lr.origin, nil
 }
 
-// heldBack reports whether, in an update, the cells past the file lift l
-// wait for its cell: whether the update writes nothing for the cell, whose
+// heldBack reports whether, in an update, the cases past the file lift l
+// wait for its case: whether the update writes nothing for the case, whose
 // outcome and product a normal run reads. The package that owns l holds
-// them back on the cell's verdict. Another package's Project doesn't judge
-// l's cell, and the owner's may differ, so it holds them back on the
-// cell's verdict under a bare Project, which fails no cell: on what keeps
-// the update from writing the cell whatever the owner's Project, such as a
+// them back on the case's verdict. Another package's Project doesn't judge
+// l's case, and the owner's may differ, so it holds them back on the
+// case's verdict under a bare Project, which fails no case: on what keeps
+// the update from writing the case whatever the owner's Project, such as a
 // fault of its Run, a failure of its test or a product an archive can't
 // hold, when it registers
 // the owner's declaration of l. The root-package check fails on two
@@ -370,33 +370,33 @@ func (s *inputState) heldBack(l *lift, lr *liftRun, in any, from *origin) bool {
 	return !lr.bare.writable
 }
 
-// An updateFate is what the package's update does with a cell, which a
-// normal run tells by staging the case as the update stages it. The
-// update runs the cell when lifting doesn't stop before it and its probe,
-// if it has one, says the case is for it, with no fault.
+// An updateFate is what the package's update does with a case, which a
+// normal run tells by staging the input as the update stages it. The
+// update runs the case when lifting doesn't stop before it and its probe,
+// if it has one, says the input is for it, with no fault.
 type updateFate struct {
-	// stop is where lifting stops before the cell in the update, when it
+	// stop is where lifting stops before the case in the update, when it
 	// does.
 	stop *stoppage
-	// skip is the reason the cell's probe gives, on the value the update
-	// stages, for saying the case isn't for it, when it gives one an
+	// skip is the reason the case's probe gives, on the value the update
+	// stages, for saying the input isn't for it, when it gives one an
 	// outcome can hold.
 	skip string
-	// fault says how the cell's probe fails the cell on the value the
-	// update stages, when it does: it panics, or says the case isn't for
+	// fault says how the case's probe fails the case on the value the
+	// update stages, when it does: it panics, or says the input isn't for
 	// it with no reason, or with one an outcome can't hold.
 	fault string
 	// panicked records that the fault is the probe's panic, for which the
 	// update writes the outcome panicked, and the panic in error.txt, on a
-	// cell a gaps line marks. For the other faults, it writes nothing for
-	// the cell.
+	// case a gaps line marks. For the other faults, it writes nothing for
+	// the case.
 	panicked bool
 }
 
-// runs reports whether the update runs the cell.
+// runs reports whether the update runs the case.
 func (f updateFate) runs() bool { return f.stop == nil && f.skip == "" && f.fault == "" }
 
-// same reports whether two fates of a cell are one: both stop lifting
+// same reports whether two fates of a case are one: both stop lifting
 // before it at one lift that failed, skip it for one reason, fail it with
 // one fault of its probe, or run it, on whatever value.
 func (f updateFate) same(g updateFate) bool {
@@ -406,18 +406,18 @@ func (f updateFate) same(g updateFate) bool {
 	return f.skip == g.skip && f.fault == g.fault
 }
 
-// probePanics is the fault of col's probe that panics with v.
+// probePanics is the fault of test's probe that panics with v.
 func probePanics(test *aTest, v any) string {
 	return fmt.Sprintf("%s's probe panics: %v", test.name, v)
 }
 
 // updateFate tells, in a normal run, what the package's update does with
-// col's cell: whether the case, staged as the update stages it, reaches the
-// type col consumes before lifting stops, and if it does, what col's probe,
+// test's case: whether the input, staged as the update stages it, reaches the
+// type test consumes before lifting stops, and if it does, what test's probe,
 // if it has one, says of the value it reaches. The update stages a
 // perturbation's variant on what the perturbation makes, where a normal run
 // reads the committed inputs, and runs each file lift, where a normal run
-// reads what the archive commits for it. A normal run runs only the bytes
+// reads what the archive commits for it. A normal run runs only the file
 // lifts the package owns, so only a package that owns every file lift on
 // the way asks.
 func (s *inputState) updateFate(test *aTest) updateFate {
@@ -460,22 +460,22 @@ func (s *inputState) updateFate(test *aTest) updateFate {
 	return updateFate{skip: why}
 }
 
-// probeFault says how col's probe, which said the case isn't for it, with
-// the reason why, fails the cell: with no reason, or with one an outcome
+// probeFault says how test's probe, which said the input isn't for it, with
+// the reason why, fails the case: with no reason, or with one an outcome
 // can't hold. It returns "" for a reason an outcome holds.
 func probeFault(test *aTest, why string) string {
 	if strings.TrimSpace(why) == "" {
-		return fmt.Sprintf("%s's probe says the case isn't for it, and gives no reason", test.name)
+		return fmt.Sprintf("%s's probe says the input isn't for it, and gives no reason", test.name)
 	}
 	if err := archive.CheckDetail(why); err != nil {
-		return fmt.Sprintf("%s's probe says the case isn't for it, with a reason an outcome can't hold: %v", test.name, err)
+		return fmt.Sprintf("%s's probe says the input isn't for it, with a reason an outcome can't hold: %v", test.name, err)
 	}
 	return ""
 }
 
 // restages reports, in a normal run, once updateFate says the update runs
-// col's cell, whether the update runs it on another value than this run
-// does. Past a file lift, the cell's value comes from the last bytes
+// test's case, whether the update runs it on another value than this run
+// does. Past a file lift, the case's value comes from the last file
 // lift's product alone, so it differs when that lift makes another
 // product than the one the archive commits. With no file lift on the
 // path, it differs when the update stages a perturbation's variant on what
@@ -511,8 +511,8 @@ func (p *plan) fileLiftsOnPath(typ reflect.Type) (last, unowned *lift) {
 }
 
 // reran returns the last file lift on the plan's path to typ that an
-// update runs, where f is its fate for the cell: past the lift where
-// lifting stops before the cell, if it does, it runs nothing, so it is the
+// update runs, where f is its fate for the case: past the lift where
+// lifting stops before the case, if it does, it runs nothing, so it is the
 // last at or before that lift. It is nil where the update runs none.
 func (p *plan) reran(typ reflect.Type, f updateFate) *lift {
 	reached := f.stop == nil
@@ -528,9 +528,9 @@ func (p *plan) reran(typ reflect.Type, f updateFate) *lift {
 }
 
 // read reads, once, what the archive commits for a file lift on the
-// case. Its committed outcome decides: passed or failed, with no committed
+// input. Its committed outcome decides: passed or failed, with no committed
 // error.txt, gives the committed product, an empty one included; stopped at
-// another lift stops lifting before the cells past it at that lift;
+// another lift stops lifting before the cases past it at that lift;
 // anything else, a committed error.txt, and no outcome, stops it at the
 // lift itself.
 func (s *inputState) read(l *lift) *liftRead {
@@ -623,14 +623,14 @@ func (s *inputState) runLift(l *lift, in any) *liftRun {
 	return lr
 }
 
-// newT is the T of a test's run on the case: tb is the Go test it embeds,
-// the case's cell's for a suite, the input's for a lift.
+// newT is the T of a test's run on the input: tb is the Go test it embeds,
+// the input's case's for a suite, the input's for a lift.
 func (s *inputState) newT(tb testing.TB, test string, isLift bool) *T {
 	return newT(tb, s.c.archive, test, isLift, s.c.properties, s.r.property)
 }
 
 // productOf reads a file lift's product from what its Run made, for a
-// case whose sections start with prefix, and says why an archive can't
+// input whose sections start with prefix, and says why an archive can't
 // hold it, if it can't: a file whose name doesn't read back as written; a
 // file outside any tree, or in the tree params; a file that is also a
 // directory; a file no declaration matches, or two do; and a file an

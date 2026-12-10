@@ -52,7 +52,7 @@ import (
 // command filters out what it doesn't take before it calls Serialize.
 func Serialize(trees map[string]fs.FS) ([]archive.Section, error) {
 	if len(trees) == 0 {
-		return nil, errors.New("there are no trees to serialize, and a case holds at least one.\nPass the case's input trees, by name.")
+		return nil, errors.New("there are no trees to serialize, and an input holds at least one.\nPass the input's trees, by name.")
 	}
 	var ss []archive.Section
 	for _, name := range slices.Sorted(maps.Keys(trees)) {
@@ -69,7 +69,7 @@ func Serialize(trees map[string]fs.FS) ([]archive.Section, error) {
 			if errors.As(err, &te) {
 				at, err = ", at "+te.Path, te.Err
 			}
-			return nil, fmt.Errorf("the tree %s%s: %v.\nFix the file, or leave it out of the tree: the project's command chooses which files make the case.", name, at, err)
+			return nil, fmt.Errorf("the tree %s%s: %v.\nFix the file, or leave it out of the tree: the project's command chooses which files make the input.", name, at, err)
 		}
 		if len(got) == 0 {
 			return nil, fmt.Errorf("the tree %s holds no files, and an archive holds a tree only as its files.\nGive the tree its files, or leave it out.", name)
@@ -88,7 +88,7 @@ func checkTree(name string) error {
 	case name == "." || !fs.ValidPath(name) || strings.Contains(name, "/"):
 		return fmt.Errorf("the tree name %q isn't one path element: a tree is the directory under in/ that holds it, such as sheet for in/sheet/.\nName the tree with one element.", name)
 	case name == archive.ParamsTree:
-		return errors.New("the tree name params is reserved: a column's parameters are fixed in Go, or derived from the archive's name, and an archive carries none.\nName the tree otherwise.")
+		return errors.New("the tree name params is reserved: a test's parameters are fixed in Go, or derived from the archive's name, and an archive carries none.\nName the tree otherwise.")
 	}
 	if err := archive.HoldsName(archive.In + "/" + name + "/"); err != nil {
 		return fmt.Errorf("the tree name %q can't be held in an archive, in the names of its sections: %v.\nName the tree otherwise.", name, err)
@@ -96,10 +96,10 @@ func checkTree(name string) error {
 	return nil
 }
 
-// notDuringUpdate refuses to run fn, a primitive that writes a case's
+// notDuringUpdate refuses to run fn, a primitive that writes an archive's
 // inputs, while the variable the project's UpdateVar names is set: no
-// update writes a case's inputs. what is what fn does, as "creates a
-// case", and fix how a person does it otherwise.
+// update writes an archive's inputs. what is what fn does, as "creates an
+// input", and fix how a person does it otherwise.
 func notDuringUpdate(fn string, project decl.Project, what, fix string) error {
 	updateVar := project.UpdateVar
 	if updateVar == "" {
@@ -164,14 +164,14 @@ func noCorpus(fn string) error {
 // an update still writes its outputs. Nor does the new input state any
 // property: an input states its properties by hand.
 func Create[T ~struct{ fs.FS }](c root.Corpus, project decl.Project, typ decl.Type[T], name string, sections []archive.Section) (string, error) {
-	if err := notDuringUpdate("Create", project, "creates a case", "Create the case"); err != nil {
+	if err := notDuringUpdate("Create", project, "creates an input", "Create the input"); err != nil {
 		return "", err
 	}
 	if c == (root.Corpus{}) {
 		return "", noCorpus("Create")
 	}
 	if !archive.ValidName(name) {
-		return "", fmt.Errorf("the case's name, %q, breaks the naming rule: %s. A case's name is its archive's file name, less .txtar, and never a path.\nName the case by the rule.", name, archive.NameRule)
+		return "", fmt.Errorf("the input's name, %q, breaks the naming rule: %s. An input's name is its archive's file name, less .txtar, and never a path.\nName the input by the rule.", name, archive.NameRule)
 	}
 	if err := checkDir(typ); err != nil {
 		return "", err
@@ -181,31 +181,31 @@ func Create[T ~struct{ fs.FS }](c root.Corpus, project decl.Project, typ decl.Ty
 	}
 	dir := c.Dir()
 	if fi, err := os.Stat(dir); errors.Is(err, fs.ErrNotExist) {
-		return "", fmt.Errorf("the corpus root %s doesn't exist, and a registry records it, so its package's tests read cases under it.\nMake the directory, and create the case again.", dir)
+		return "", fmt.Errorf("the corpus root %s doesn't exist, and a registry records it, so its package's tests read inputs under it.\nMake the directory, and create the input again.", dir)
 	} else if err != nil {
 		return "", fmt.Errorf("finding the corpus root %s: %v.\nPass the corpus root: the module root, or the directory a package passes to hypercase.Root.", dir, err)
 	} else if !fi.IsDir() {
 		return "", fmt.Errorf("the corpus root %s isn't a directory.\nPass the corpus root: the module root, or the directory a package passes to hypercase.Root.", dir)
 	}
 	if len(sections) == 0 {
-		return "", fmt.Errorf("there are no sections for the case %s, and a new case holds its inputs.\nPass the sections Serialize makes from the case's trees.", name)
+		return "", fmt.Errorf("there are no sections for the input %s, and a new archive holds its inputs.\nPass the sections Serialize makes from the input's trees.", name)
 	}
 	for _, s := range sections {
 		if !strings.HasPrefix(s.Name, archive.In+"/") {
-			return "", fmt.Errorf("the section %s isn't under in/, and a new case holds only inputs: the update writes its outputs, and a person its other sections.\nPass the case's inputs alone.", s.Name)
+			return "", fmt.Errorf("the section %s isn't under in/, and a new archive holds only inputs: the update writes its outputs, and a person its other sections.\nPass the archive's inputs alone.", s.Name)
 		}
 	}
 	a := &archive.Archive{Sections: slices.Clone(sections)}
 	if ps := a.Check(); len(ps) > 0 {
-		return "", fmt.Errorf("the sections for the case %s have problems of form, so none of its cells would run:\n%s\nFix the sections.", name, problemList(ps))
+		return "", fmt.Errorf("the sections for the input %s have problems of form, so none of its cases would run:\n%s\nFix the sections.", name, problemList(ps))
 	}
 	data, err := a.ReadBack()
 	if err != nil {
-		return "", fmt.Errorf("the sections for the case %s can't be written: %v.\nFix the section, or leave it out.", name, err)
+		return "", fmt.Errorf("the sections for the input %s can't be written: %v.\nFix the section, or leave it out.", name, err)
 	}
 	corpusDir := filepath.Join(dir, "testdata", typ.Dir)
 	if err := os.MkdirAll(corpusDir, 0o755); err != nil {
-		return "", fmt.Errorf("creating %s: %v.\nFix what stopped it, and create the case again.", corpusDir, err)
+		return "", fmt.Errorf("creating %s: %v.\nFix what stopped it, and create the input again.", corpusDir, err)
 	}
 	if hooks.AfterMkdir != nil {
 		hooks.AfterMkdir(corpusDir)
@@ -213,9 +213,9 @@ func Create[T ~struct{ fs.FS }](c root.Corpus, project decl.Project, typ decl.Ty
 	file := filepath.Join(corpusDir, name+".txtar")
 	if err := archive.CreateFile(lockPath(dir), file, data); err != nil {
 		if errors.Is(err, fs.ErrExist) {
-			return "", fmt.Errorf("%s exists, and Create never replaces a case.\nName the new case otherwise, or remove the archive first.", file)
+			return "", fmt.Errorf("%s exists, and Create never replaces an input.\nName the new input otherwise, or remove the archive first.", file)
 		}
-		return "", fmt.Errorf("creating %s: %v.\nFix what stopped the write, and create the case again.", file, err)
+		return "", fmt.Errorf("creating %s: %v.\nFix what stopped the write, and create the input again.", file, err)
 	}
 	return file, nil
 }
@@ -249,7 +249,7 @@ func lockPath(dir string) string { return filepath.Join(dir, "testdata", archive
 func recorded(c root.Corpus, dir, updateVar string) error {
 	found, err := registry.Find(c.Module())
 	if err != nil {
-		return fmt.Errorf("finding the registries under the module root %s: %v.\nFix what stopped the walk, and create the case again.", c.Module(), err)
+		return fmt.Errorf("finding the registries under the module root %s: %v.\nFix what stopped the walk, and create the input again.", c.Module(), err)
 	}
 	// rel names a registry by its slash path from the module root. Find
 	// joins each registry's path under the module root, so Rel can't fail.
@@ -277,7 +277,7 @@ func recorded(c root.Corpus, dir, updateVar string) error {
 		reg := rel(f.Path)
 		data, err := fs.ReadFile(mod, reg)
 		if err != nil {
-			return fmt.Errorf("reading %s: %v.%s\nFix what stopped the read, and create the case again.", reg, err, fromModule)
+			return fmt.Errorf("reading %s: %v.%s\nFix what stopped the read, and create the input again.", reg, err, fromModule)
 		}
 		tested := registry.HasTestFile(f.Pkg)
 		h, err := registry.Peek(data)
@@ -323,18 +323,18 @@ func recorded(c root.Corpus, dir, updateVar string) error {
 	switch {
 	case !roots[c.Rel()] && len(stale) > 0:
 		who, restore := staleOnly(stale)
-		return fmt.Errorf("the corpus root %q is recorded only by %s, so no test reads cases under it.%s\n%s, or pass root.Find the corpus root of a package that has them.", c.Rel(), who, fromModule, restore)
+		return fmt.Errorf("the corpus root %q is recorded only by %s, so no test reads inputs under it.%s\n%s, or pass root.Find the corpus root of a package that has them.", c.Rel(), who, fromModule, restore)
 	case !roots[c.Rel()]:
 		have := "no registry of a package with tests is under it"
 		if len(roots) > 0 {
 			have = "its registries record " + quotedList(roots)
 		}
-		return fmt.Errorf("no registry under the module root %s records the corpus root %q, so no package's tests would read the case: %s.\nPass root.Find the path a package passes to hypercase.Root, or . for one that passes none. A new package's first update, %s=1 go test ./..., writes its registry: with no case yet, it fails for each suite the package registers, which applies to no case, and writes the registry still.", c.Module(), c.Rel(), have, updateVar)
+		return fmt.Errorf("no registry under the module root %s records the corpus root %q, so no package's tests would read the input: %s.\nPass root.Find the path a package passes to hypercase.Root, or . for one that passes none. A new package's first update, %s=1 go test ./..., writes its registry: with no input yet, it fails for each suite the package registers, which applies to no input, and writes the registry still.", c.Module(), c.Rel(), have, updateVar)
 	case !declared[dir] && len(staleDirs[dir]) > 0:
 		who, restore := staleOnly(staleDirs[dir])
-		return fmt.Errorf("the directory %s, of the corpus root %q, is declared only by %s, so no test would read the case: %s.%s\n%s, or pass the corpus type a package with tests registers.", dirPath(dir), c.Rel(), who, testedDeclare, fromModule, restore)
+		return fmt.Errorf("the directory %s, of the corpus root %q, is declared only by %s, so no test would read the input: %s.%s\n%s, or pass the corpus type a package with tests registers.", dirPath(dir), c.Rel(), who, testedDeclare, fromModule, restore)
 	case !declared[dir]:
-		return fmt.Errorf("no registry of the corpus root %q declares the directory %s, as a corpus type's directory or the corpus of a suite over the raw input, so no package's tests would read the case: %s.%s\nPass the corpus type a package of the corpus root registers.", c.Rel(), dirPath(dir), testedDeclare, fromModule)
+		return fmt.Errorf("no registry of the corpus root %q declares the directory %s, as a corpus type's directory or the corpus of a suite over the raw input, so no package's tests would read the input: %s.%s\nPass the corpus type a package of the corpus root registers.", c.Rel(), dirPath(dir), testedDeclare, fromModule)
 	}
 	return nil
 }
@@ -398,7 +398,7 @@ func Load[T ~struct{ fs.FS }](typ decl.Type[T], path string) (T, error) {
 		return zero, formError(path, ps)
 	}
 	if dir := filepath.Base(filepath.Dir(abs)); dir != typ.Dir {
-		return zero, fmt.Errorf("%s is in testdata/%s/, and the corpus type's directory is %s, so no run reads it as a case of that type.\nLoad it through the corpus type of its directory.", path, dir, typ.Dir)
+		return zero, fmt.Errorf("%s is in testdata/%s/, and the corpus type's directory is %s, so no run reads it as an input of that type.\nLoad it through the corpus type of its directory.", path, dir, typ.Dir)
 	}
 	return T(struct{ fs.FS }{a.View()}), nil
 }
@@ -420,23 +420,23 @@ func read(path string) (*archive.Archive, []archive.Problem, string, error) {
 	return a, a.Check(), abs, nil
 }
 
-// checkPath refuses a path the runner reads no case from, by the rule of
+// checkPath refuses a path the runner reads no input from, by the rule of
 // an archive of a corpus root, [walk.ArchivePath]: a file
 // testdata/<corpus>/<name>.txtar, where the corpus's directory isn't
 // testdata/checks/ and each name follows the naming rule. It isn't given
 // the corpus root, so it judges the path's last three elements when the
-// first of them is testdata, as a case's are, corpus testdata/'s among
+// first of them is testdata, as an input's are, corpus testdata/'s among
 // them, and otherwise the path from its nearest directory named testdata,
 // whose refusal says where the archive is. It returns the path made
 // absolute, which names the directories a relative path, such as a bare
 // file name, leaves out.
 func checkPath(path string) (string, error) {
 	if path == "" {
-		return "", errors.New("the archive's path is empty.\nPass the path of the case's archive.")
+		return "", errors.New("the archive's path is empty.\nPass the path of the input's archive.")
 	}
 	abs, err := filepath.Abs(path)
 	if err != nil {
-		return "", fmt.Errorf("finding %s: %v.\nName the case's archive.", path, err)
+		return "", fmt.Errorf("finding %s: %v.\nName the input's archive.", path, err)
 	}
 	parts := strings.Split(filepath.ToSlash(abs), "/")
 	rel := parts[len(parts)-1]
@@ -451,13 +451,13 @@ func checkPath(path string) (string, error) {
 		}
 	}
 	if e := walk.ArchivePath(rel); e != nil {
-		return "", fmt.Errorf("%s: %s, so no run reads it as a case.\n%s.", path, e.Reason, e.Fix)
+		return "", fmt.Errorf("%s: %s, so no run reads it as an input.\n%s.", path, e.Reason, e.Fix)
 	}
 	return abs, nil
 }
 
 func formError(path string, ps []archive.Problem) error {
-	return fmt.Errorf("%s has problems of form, so none of its cells run:\n%s\nFix the archive by hand.", path, problemList(ps))
+	return fmt.Errorf("%s has problems of form, so none of its cases run:\n%s\nFix the archive by hand.", path, problemList(ps))
 }
 
 func problemList(ps []archive.Problem) string {
@@ -488,7 +488,7 @@ func Extract(path, variant, dir string) error {
 	}
 	if len(ps) > 0 {
 		if variant != "" && slices.ContainsFunc(ps, func(p archive.Problem) bool { return inVariant(p.Section, variant) }) {
-			return fmt.Errorf("%s: the variant %s defines no case, and the archive has problems of form:\n%s\nFix the archive by hand.", path, variant, problemList(ps))
+			return fmt.Errorf("%s: the variant %s defines no input, and the archive has problems of form:\n%s\nFix the archive by hand.", path, variant, problemList(ps))
 		}
 		return formError(path, ps)
 	}
@@ -508,7 +508,7 @@ func Extract(path, variant, dir string) error {
 		return fmt.Errorf("creating %s: %v.\nName a directory whose parent exists.", dir, err)
 	}
 	if err := writeView(view, dir); err != nil {
-		fix := "Fix what stopped the write, and extract the case again."
+		fix := "Fix what stopped the write, and extract the input again."
 		if errors.Is(err, errReadBack) {
 			fix = "Extract to a filesystem that keeps each name and each byte as written."
 		}
@@ -521,8 +521,8 @@ func Extract(path, variant, dir string) error {
 }
 
 // errReadBack marks the failure of what Extract wrote to read back as the
-// case's input view.
-var errReadBack = errors.New("what was written doesn't read back as the case's input view")
+// input's view.
+var errReadBack = errors.New("what was written doesn't read back as the input's view")
 
 // inVariant reports whether a problem's section is a hand-written
 // variant's, or the variant as a whole.
@@ -562,12 +562,12 @@ func handWritten(path string, a *archive.Archive, variant string) (archive.Varia
 func writeView(view fs.FS, dir string) error {
 	paths, err := archive.Paths(view)
 	if err != nil {
-		return fmt.Errorf("reading the case's input view: %v", err)
+		return fmt.Errorf("reading the input's view: %v", err)
 	}
 	for _, p := range paths {
 		data, err := fs.ReadFile(view, p)
 		if err != nil {
-			return fmt.Errorf("reading %s of the case's input view: %v", p, err)
+			return fmt.Errorf("reading %s of the input's view: %v", p, err)
 		}
 		dst := filepath.Join(dir, filepath.FromSlash(p))
 		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
@@ -632,7 +632,7 @@ func writeView(view fs.FS, dir string) error {
 // update-written; and a section it lacks. A write that fails leaves the
 // archive as it was.
 func RewriteInputs(c root.Corpus, project decl.Project, path, variant string, sections []archive.Section) error {
-	if err := notDuringUpdate("RewriteInputs", project, "changes a case's inputs", "Rewrite the inputs"); err != nil {
+	if err := notDuringUpdate("RewriteInputs", project, "changes an archive's inputs", "Rewrite the inputs"); err != nil {
 		return err
 	}
 	if c == (root.Corpus{}) {
@@ -645,7 +645,7 @@ func RewriteInputs(c root.Corpus, project decl.Project, path, variant string, se
 	for _, s := range sections {
 		switch {
 		case !strings.HasPrefix(s.Name, archive.In+"/"):
-			return fmt.Errorf("the section %s isn't under in/, and RewriteInputs rewrites only a case's inputs.\nPass in/ sections alone, a variant's by their in/ names too.", s.Name)
+			return fmt.Errorf("the section %s isn't under in/, and RewriteInputs rewrites only an archive's inputs.\nPass in/ sections alone, a variant's by their in/ names too.", s.Name)
 		case seen[s.Name]:
 			return fmt.Errorf("the section %s is passed twice.\nPass each section once.", s.Name)
 		}
@@ -687,12 +687,12 @@ func RewriteInputs(c root.Corpus, project decl.Project, path, variant string, se
 			name := prefix + s.Name
 			i := slices.IndexFunc(next.Sections, func(x archive.Section) bool { return x.Name == name })
 			if i < 0 {
-				return refuse(fmt.Errorf("%s has no section %s, and RewriteInputs replaces only inputs the case has.\nName a section the case has, or add the input by hand.", path, name))
+				return refuse(fmt.Errorf("%s has no section %s, and RewriteInputs replaces only inputs the archive has.\nName a section the archive has, or add the input by hand.", path, name))
 			}
 			next.Sections[i].Data = bytes.Clone(s.Data)
 		}
 		if ps := next.Check(); len(ps) > 0 {
-			return refuse(fmt.Errorf("%s would have problems of form once rewritten, so none of its cells would run:\n%s\nChange what the sections hold.", path, problemList(ps)))
+			return refuse(fmt.Errorf("%s would have problems of form once rewritten, so none of its cases would run:\n%s\nChange what the sections hold.", path, problemList(ps)))
 		}
 		return next, nil
 	})
@@ -716,7 +716,7 @@ func checkUnder(dir, path string) error {
 	if fi, err := os.Stat(abs); err != nil {
 		return fmt.Errorf("reading %s: %v.\nName an archive that exists, and that can be read.", path, err)
 	} else if !fi.Mode().IsRegular() {
-		return fmt.Errorf("%s isn't a file, and an archive is one.\nName the case's archive.", path)
+		return fmt.Errorf("%s isn't a file, and an archive is one.\nName the input's archive.", path)
 	}
 	return nil
 }

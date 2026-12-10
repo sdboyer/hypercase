@@ -199,7 +199,7 @@ func checkIn(section, rest string) []Problem {
 	case file == "":
 		return []Problem{{Section: section, Msg: fmt.Sprintf("an input belongs in a tree, as %s<tree>/<file>", prefix)}}
 	case tree == ParamsTree:
-		return []Problem{{Section: section, Msg: "the tree name params is reserved: a column's parameters are fixed in Go, or derived from the archive's name, and an archive carries none"}}
+		return []Problem{{Section: section, Msg: "the tree name params is reserved: a test's parameters are fixed in Go, or derived from the archive's name, and an archive carries none"}}
 	}
 	return nil
 }
@@ -209,7 +209,7 @@ func checkIn(section, rest string) []Problem {
 func checkOut(section, rest string) []Problem {
 	test, file, _ := strings.Cut(rest, "/")
 	if test == "" || file == "" {
-		return []Problem{{Section: section, Msg: fmt.Sprintf("an output belongs under its column, as %s<column>/<file>", strings.TrimSuffix(section, rest))}}
+		return []Problem{{Section: section, Msg: fmt.Sprintf("an output belongs under its test, as %s<test>/<file>", strings.TrimSuffix(section, rest))}}
 	}
 	return nil
 }

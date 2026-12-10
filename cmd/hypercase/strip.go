@@ -66,7 +66,7 @@ func runStrip(dir string, args []string, stdout, stderr io.Writer) int {
 	set.Var(&rootFlag, "root", "the corpus root `dir`, relative to the current directory or by an absolute path")
 	set.Var(&test, "test", "strip only the sections of the test `name`, at every level")
 	set.Var(&perturbation, "perturbation", "strip only the sections under the variant of the perturbation `name`")
-	set.Var(&frozen, "frozen", "strip frozen cells' sections too")
+	set.Var(&frozen, "frozen", "strip frozen cases' sections too")
 	if err := set.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
@@ -206,21 +206,21 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 		if h.UpdateVar != "" {
 			vars[h.UpdateVar] = append(vars[h.UpdateVar], rel(f.Path))
 		}
-		// The columns it registers over each corpus, so that strip can
-		// tell a file lift's via/ from a section of no cell. A registry
+		// The tests it registers over each corpus, so that strip can
+		// tell a file lift's via/ from a section of no case. A registry
 		// of another format holds them in a form this strip doesn't read,
-		// and tells it of no column.
+		// and tells it of no test.
 		reg, err := registry.Parse(data)
 		var format *registry.FormatError
 		switch {
 		case errors.As(err, &format):
 			continue
 		case err != nil:
-			return fail("%s can't be read as a registry: %v. So strip can't tell which of the columns it registers are file lifts. Nothing was removed.\nFix the file or delete it, then run %s again.", rel(f.Path), err, again)
+			return fail("%s can't be read as a registry: %v. So strip can't tell which of the tests it registers are file lifts. Nothing was removed.\nFix the file or delete it, then run %s again.", rel(f.Path), err, again)
 		}
 		regs = append(regs, reg)
 	}
-	lifts := registry.FileLifts(regs) // corpus → column → whether it is a file lift
+	lifts := registry.FileLifts(regs) // corpus → test → whether it is a file lift
 	if len(vars) > 1 {
 		var each []string
 		for _, v := range slices.Sorted(maps.Keys(vars)) {
@@ -247,7 +247,7 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 	}
 	if sel.Test != "" || sel.Perturbation != "" {
 		if ok, left := matches(corpusRoot, paths, sel); !ok && len(left) == 0 {
-			return fail("%s matches no section under %s: no archive holds %s.\nName a column or perturbation whose sections an archive holds.", flags(sel), rootName, what(sel))
+			return fail("%s matches no section under %s: no archive holds %s.\nName a test or perturbation whose sections an archive holds.", flags(sel), rootName, what(sel))
 		} else if !ok {
 			var each []string
 			for _, l := range left {
@@ -282,13 +282,13 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 			add(p, fmt.Sprintf("removed %d sections", n), false)
 		}
 		for _, f := range r.Frozen {
-			// The command that strips the cell: its column's sections,
-			// under its perturbation for a perturbation's variant's cell.
+			// The command that strips the case: its test's sections,
+			// under its perturbation for a perturbation's variant's case.
 			// No flag limits strip to one archive or to a hand-written
-			// variant, so it strips the column's other frozen cells too.
+			// variant, so it strips the test's other frozen cases too.
 			name := f.Test
 			thaw := strip.Selection{Test: f.Test, Frozen: true}
-			reach := f.Test + "'s other frozen cells"
+			reach := f.Test + "'s other frozen cases"
 			if f.Input != "" {
 				name = f.Input + "/" + f.Test
 				if kind, t, _ := strings.Cut(f.Input, "/"); kind == archive.Perturbation {
@@ -296,7 +296,7 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 					reach += " under " + archive.Perturbation + "/" + t + "/"
 				}
 			}
-			add(p, fmt.Sprintf("left the cell %s, frozen by its known gap, %s line %d; %s strips it, and %s", name, f.Gaps, f.Line, rerun(dir, corpusRoot, named, thaw), reach), false)
+			add(p, fmt.Sprintf("left the case %s, frozen by its known gap, %s line %d; %s strips it, and %s", name, f.Gaps, f.Line, rerun(dir, corpusRoot, named, thaw), reach), false)
 		}
 	}
 	if sel.Test == "" && sel.Perturbation == "" {
@@ -447,7 +447,7 @@ func matches(corpusRoot string, paths []string, sel strip.Selection) (bool, []st
 func flags(sel strip.Selection) string {
 	var given []string
 	if sel.Test != "" {
-		given = append(given, "-column "+sel.Test)
+		given = append(given, "-test "+sel.Test)
 	}
 	if sel.Perturbation != "" {
 		given = append(given, "-perturbation "+sel.Perturbation)

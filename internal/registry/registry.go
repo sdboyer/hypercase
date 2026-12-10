@@ -128,7 +128,7 @@ type Lift struct {
 	// Input and Product are the Go types the lift goes from and to.
 	Input   string `json:"input"`
 	Product string `json:"product"`
-	// Owned records that the package owns the lift's column.
+	// Owned records that the package owns the lift's test.
 	Owned bool `json:"owned"`
 	// File records a file lift: its product is a corpus type's input
 	// view, which each case commits under via/<Name>/, beside the lift's
@@ -163,21 +163,21 @@ type Suite struct {
 	// Parse refuses a registry that doesn't say.
 	Probe   *bool    `json:"probe"`
 	Outputs []Output `json:"outputs"`
-	// Classifier is the suite's classifier, which refines its cells'
+	// Classifier is the suite's classifier, which refines its cases'
 	// outcomes, or nil.
 	Classifier *Classifier `json:"classifier"`
 }
 
-// A Path is the path of lifts a column's input passes through from one
+// A Path is the path of lifts a test's input passes through from one
 // corpus type, the one path the package plans from it, or from a suite's
 // Corpus.
 type Path struct {
 	// Corpus is the corpus type's directory, or the suite's Corpus, under
 	// the corpus root's testdata/.
 	Corpus string `json:"corpus"`
-	// Lifts names the path's lifts, the nearest to the column first: from
+	// Lifts names the path's lifts, the nearest to the test first: from
 	// a sheet to a *sheet.Graph, resolve, then parse. It is empty for a
-	// column that consumes the corpus type, and for a suite over its
+	// test that consumes the corpus type, and for a suite over its
 	// Corpus's raw input views.
 	Lifts []string `json:"lifts"`
 }
@@ -194,7 +194,7 @@ type Classifier struct {
 	Description string `json:"description"`
 }
 
-// An Output is one of a column's output declarations.
+// An Output is one of a test's output declarations.
 type Output struct {
 	Pattern     string `json:"pattern"`
 	Description string `json:"description"`
@@ -217,20 +217,20 @@ const (
 	InputsNone = "none"
 )
 
-// FileLifts returns what the registries say of the columns over each
-// corpus, by corpus and then column: whether the column is a file lift,
-// whose via/<column>/… is part of its cell. A column is one when any of
+// FileLifts returns what the registries say of the tests over each
+// corpus, by corpus and then test: whether the test is a file lift,
+// whose via/<test>/… is part of its case. A test is one when any of
 // their entries for a lift of its name over the corpus, owned or used,
-// records a file lift. Every other column they record over the corpus, a
+// records a file lift. Every other test they record over the corpus, a
 // suite or a lift, is none. So registries that disagree on a lift make it
-// a file lift, and a frozen cell keeps its via/. The root-package check
+// a file lift, and a frozen case keeps its via/. The root-package check
 // fails on each registry that makes them disagree: on the lift's entries
 // where the registries of packages with tests differ, and on a registry
 // in a package with none by its own failure, since it compares no such
 // registry's entries. hypercase strip and the root-package check both
 // read the registries through it, so that the check's advice on a frozen
-// cell's via/ is what strip does, and while they disagree on a lift, the
-// check's advice on a frozen cell's via/ of the lift waits on them.
+// case's via/ is what strip does, and while they disagree on a lift, the
+// check's advice on a frozen case's via/ of the lift waits on them.
 func FileLifts(regs []*Registry) map[string]map[string]bool {
 	lifts := map[string]map[string]bool{}
 	test := func(name string, file bool, corpora []string) {
@@ -329,11 +329,11 @@ func (e *FormatError) Error() string {
 
 // Parse parses a registry. One of another format version is a
 // [*FormatError]. So that every reader of today's registries reads the
-// columns and paths the update writes, Parse refuses one the update
+// tests and paths the update writes, Parse refuses one the update
 // couldn't have written: it lists each suite and lift under a name of its
-// own, a column runs over each of its corpora once, and its paths are one
+// own, a test runs over each of its corpora once, and its paths are one
 // from each, in their order, and name only lifts the registry lists, each
-// once, never the column itself, and none for a suite over the raw input
+// once, never the test itself, and none for a suite over the raw input
 // view; each output declaration records one of the statements of Inputs,
 // in a place registration admits it; it lists its corpus checks, an
 // empty list for none, each under a name of its own; and it records
@@ -386,7 +386,7 @@ func (r *Registry) check() error {
 	return nil
 }
 
-// errorFile is the output file that holds a column's error.
+// errorFile is the output file that holds a test's error.
 const errorFile = "error.txt"
 
 // checkInputs reports the first output declaration, a suite's, a lift's or
@@ -431,7 +431,7 @@ func (r *Registry) checkInputs() error {
 }
 
 // checkNames reports the first name the registry lists twice among its
-// suites and lifts, owned or used: registration refuses a second column,
+// suites and lifts, owned or used: registration refuses a second test,
 // or lift, of one name.
 func (r *Registry) checkNames() error {
 	kinds := map[string]string{} // name → "suite" or "lift"
@@ -459,13 +459,13 @@ func (r *Registry) checkNames() error {
 	return nil
 }
 
-// checkCorpora reports the first column, suite or lift, owned or used,
+// checkCorpora reports the first test, suite or lift, owned or used,
 // that the registry lists as running over one corpus twice.
 func (r *Registry) checkCorpora() error {
 	check := func(kind, name string, corpora []string) error {
 		for i, c := range corpora {
 			if slices.Contains(corpora[:i], c) {
-				return fmt.Errorf("the %s %s runs over testdata/%s/ twice, where a registry lists each corpus a column runs over once", kind, name, c)
+				return fmt.Errorf("the %s %s runs over testdata/%s/ twice, where a registry lists each corpus a test runs over once", kind, name, c)
 			}
 		}
 		return nil
@@ -514,7 +514,7 @@ func (r *Registry) checkCheckNames() error {
 	return nil
 }
 
-// checkPaths reports the first column, suite or lift, owned or used,
+// checkPaths reports the first test, suite or lift, owned or used,
 // whose paths the update couldn't have written.
 func (r *Registry) checkPaths() error {
 	lifts := map[string]bool{}
@@ -527,7 +527,7 @@ func (r *Registry) checkPaths() error {
 			from = append(from, p.Corpus)
 		}
 		if !slices.Equal(from, corpora) {
-			return fmt.Errorf("the %s %s runs over %s, and has paths from %s, where a registry gives each column one path from each corpus it runs over, in the same order", kind, name, dirList(corpora), dirList(from))
+			return fmt.Errorf("the %s %s runs over %s, and has paths from %s, where a registry gives each test one path from each corpus it runs over, in the same order", kind, name, dirList(corpora), dirList(from))
 		}
 		for _, p := range paths {
 			if raw && len(p.Lifts) > 0 {
@@ -536,11 +536,11 @@ func (r *Registry) checkPaths() error {
 			for i, l := range p.Lifts {
 				switch {
 				case l == name:
-					return fmt.Errorf("the %s %s's path from testdata/%s/ names the %s itself, where a column's path names the lifts before it", kind, name, p.Corpus, kind)
+					return fmt.Errorf("the %s %s's path from testdata/%s/ names the %s itself, where a test's path names the lifts before it", kind, name, p.Corpus, kind)
 				case !lifts[l]:
-					return fmt.Errorf("the %s %s's path from testdata/%s/ names %s, and the registry lists no lift of that name, where every lift on a column's path is one its package registers", kind, name, p.Corpus, l)
+					return fmt.Errorf("the %s %s's path from testdata/%s/ names %s, and the registry lists no lift of that name, where every lift on a test's path is one its package registers", kind, name, p.Corpus, l)
 				case slices.Contains(p.Lifts[:i], l):
-					return fmt.Errorf("the %s %s's path from testdata/%s/ names %s twice, where a column's path names each lift before it once", kind, name, p.Corpus, l)
+					return fmt.Errorf("the %s %s's path from testdata/%s/ names %s twice, where a test's path names each lift before it once", kind, name, p.Corpus, l)
 				}
 			}
 		}

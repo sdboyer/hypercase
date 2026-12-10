@@ -135,7 +135,7 @@ func (l *lift) describe() string {
 	return "the " + kind + " " + l.name + ", from " + l.in.String() + " to " + l.out.String()
 }
 
-// viaDir is the prefix of a file lift's product's sections in a case
+// viaDir is the prefix of a file lift's product's sections in an input
 // whose sections start with prefix.
 func (l *lift) viaDir(prefix string) string {
 	return prefix + archive.Via + "/" + l.name + "/"
@@ -153,7 +153,7 @@ func (l *lift) declaredProduct(p string) []string {
 	return hit
 }
 
-// column is the lift's test, in the package that owns it.
+// test is the lift's test, in the package that owns it.
 func (l *lift) test() *aTest {
 	return &aTest{
 		name:        l.name,

@@ -16,7 +16,7 @@ import (
 )
 
 // A snapshot is a corpus root as one revision commits it: its registries,
-// and the cases and cells of the archives in the corpora they declare.
+// and the inputs and cases of the archives in the corpora they declare.
 type snapshot struct {
 	rev   Rev
 	root  string // the corpus root, as a slash path from the top of the repository
@@ -25,7 +25,7 @@ type snapshot struct {
 	linkRegs map[string][]string
 	// types holds the description of each corpus type, by its directory.
 	types map[string]string
-	// columns holds each column the registries claim, by name, which is
+	// tests holds each test the registries claim, by name, which is
 	// unique per corpus root.
 	tests map[string]*aTest
 	props map[string]string // property → description
@@ -35,16 +35,16 @@ type snapshot struct {
 	// whose package writes their variants' own inputs.
 	owned map[string]map[string]bool
 	// fileLifts holds the names of the file lifts any registry declares
-	// over each corpus, whose cells commit a product under via/<lift>/.
+	// over each corpus, whose cases commit a product under via/<lift>/.
 	fileLifts map[string]map[string]bool
 	inputs    map[inputKey]*inputAt
 	cases     map[caseKey]*caseAt
-	gaps      map[caseKey]string // the text of the gaps line that marks a cell
+	gaps      map[caseKey]string // the text of the gaps line that marks a case
 	// sections holds each archive's sections, by their whole names, which
 	// a range names.
 	sections map[archiveKey]map[string][]byte
 	problems []Problem
-	// leftOut holds the cells whose product the report leaves out: those
+	// leftOut holds the cases whose product the report leaves out: those
 	// with a via/<lift>/ section whose lift no registry declares as a
 	// file lift over the corpus.
 	leftOut map[caseKey]bool
@@ -63,7 +63,7 @@ type archiveKey struct {
 	corpus, archive string
 }
 
-// A column is one that the registries claim: a suite, or a lift its
+// An aTest is a test that the registries claim: a suite, or a lift its
 // package owns.
 type aTest struct {
 	description string
@@ -72,17 +72,17 @@ type aTest struct {
 	outputs    []registry.Output
 	classifier *registry.Classifier
 	corpora    map[string]bool
-	// positions records that the registry that claims the column records
+	// positions records that the registry that claims the test records
 	// that the project supplies Positions.
 	positions bool
-	// registries are the registries that claim the column, by path. When
-	// two do, the column is in conflict, and the report shows neither one's
+	// registries are the registries that claim the test, by path. When
+	// two do, the test is in conflict, and the report shows neither one's
 	// description, outputs or classifier.
 	registries []string
 	conflict   bool
 }
 
-// column returns the column of the name that the registries claim over
+// test returns the test of the name that the registries claim over
 // the corpus, if they do.
 func (s *snapshot) test(corpus, name string) (*aTest, bool) {
 	c, ok := s.tests[name]
@@ -92,7 +92,7 @@ func (s *snapshot) test(corpus, name string) (*aTest, bool) {
 	return c, true
 }
 
-// The kinds of case: the base, which an archive's in/ holds, and its
+// The kinds of input: the base, which an archive's in/ holds, and its
 // variants, hand-written or a perturbation's.
 const (
 	base = iota
@@ -100,7 +100,7 @@ const (
 	perturbation
 )
 
-// A caseKey names a case: <corpus>/<archive>, then variant/<name> or
+// An inputKey names an input: <corpus>/<archive>, then variant/<name> or
 // perturbation/<name> for a variant.
 type inputKey struct {
 	corpus, archive string
@@ -112,7 +112,7 @@ func (k inputKey) String() string {
 	return k.corpus + "/" + k.archive + strings.TrimSuffix("/"+k.prefix(), "/")
 }
 
-// prefix is the prefix of the case's sections in its archive:
+// prefix is the prefix of the input's sections in its archive:
 // variant/<name>/ or perturbation/<name>/, and "" for the base.
 func (k inputKey) prefix() string {
 	switch k.kind {
@@ -124,9 +124,9 @@ func (k inputKey) prefix() string {
 	return ""
 }
 
-// compare orders cases by corpus, then archive, then the base before its
+// compare orders inputs by corpus, then archive, then the base before its
 // hand-written variants and those before its perturbations' variants, each by
-// name. So an archive's cases sit together.
+// name. So an archive's inputs sit together.
 func (k inputKey) compare(o inputKey) int {
 	return cmp.Or(
 		cmp.Compare(k.corpus, o.corpus),
@@ -151,7 +151,7 @@ type inputAt struct {
 	properties  []stated
 }
 
-// stated is a property a case states. how is "" for one its own section
+// stated is a property an input states. how is "" for one its own section
 // states, and Given or Kept for a perturbation's variant's.
 type stated struct {
 	name, how string
@@ -163,26 +163,26 @@ const (
 	Kept  = "kept"  // the perturbation keeps it, and the base states it
 )
 
-// A cellAt is a cell's committed files: its outcome, its inputs file, the
-// rest of its files under out/<column>/, and, for a file lift's cell, its
-// product under via/<column>/. A cell exists at a revision when its
+// A caseAt is a case's committed files: its outcome, its inputs file, the
+// rest of its files under out/<test>/, and, for a file lift's case, its
+// product under via/<test>/. A case exists at a revision when its
 // outcome file does.
 type caseAt struct {
-	// known records that the cell's outcome file is read. addArchive
-	// leaves no cell without one in the snapshot.
+	// known records that the case's outcome file is read. addArchive
+	// leaves no case without one in the snapshot.
 	known   bool
 	outcome archive.Outcome
 	line    string            // the outcome file, less its newline
-	files   map[string][]byte // by path under out/<column>/, less outcome and inputs
-	product map[string][]byte // by path under via/<column>/
-	// inputs is the cell's inputs file, or nil where it has none.
+	files   map[string][]byte // by path under out/<test>/, less outcome and inputs
+	product map[string][]byte // by path under via/<test>/
+	// inputs is the case's inputs file, or nil where it has none.
 	inputs *inputsAt
 }
 
-// An inputsAt is a cell's inputs file: its bytes, and the reverse maps it
-// holds, by the file each maps, a product's file as via/<column>/<path>.
+// An inputsAt is a case's inputs file: its bytes, and the reverse maps it
+// holds, by the file each maps, a product's file as via/<test>/<path>.
 // maps is nil where the report shows none of them: where the file doesn't
-// parse, or the cell didn't run.
+// parse, or the case didn't run.
 type inputsAt struct {
 	data []byte
 	maps map[string]revmap.File
@@ -204,16 +204,16 @@ func (in *inputsAt) less(prefix string) []byte {
 	return revmap.Format(files)
 }
 
-// ran reports whether the cell ran: whether it is passed, failed or
+// ran reports whether the case ran: whether it is passed, failed or
 // panicked, and so has an inputs file.
 func (c *caseAt) ran() bool {
 	return c.outcome.State != archive.Skipped && c.outcome.State != archive.Stopped
 }
 
-// mapOf returns the reverse map of one of the cell's files, by its path
-// under out/<column>/, or as via/<column>/<path> for its product's, or nil
-// where the cell's inputs file gives none: where the cell has none, the
-// report shows none of its maps, or it doesn't map the file. The cell may
+// mapOf returns the reverse map of one of the case's files, by its path
+// under out/<test>/, or as via/<test>/<path> for its product's, or nil
+// where the case's inputs file gives none: where the case has none, the
+// report shows none of its maps, or it doesn't map the file. The case may
 // be nil.
 func (c *caseAt) mapOf(path string) *revmap.File {
 	if c == nil || c.inputs == nil {
@@ -379,7 +379,7 @@ func load(rev Rev, tree fs.FS, root string, regs []found) (*snapshot, error) {
 	}
 	for _, name := range slices.Sorted(maps.Keys(s.tests)) {
 		if c := s.tests[name]; len(c.registries) > 1 {
-			s.problem("", fmt.Sprintf("%s each claim the column %s, and a column's name is unique per corpus root, so the report shows neither one's description of it.", andList(c.registries), name))
+			s.problem("", fmt.Sprintf("%s each claim the test %s, and a test's name is unique per corpus root, so the report shows neither one's description of it.", andList(c.registries), name))
 			c.description, c.outputs, c.classifier, c.conflict = "", nil, nil, true
 		}
 	}
@@ -417,17 +417,17 @@ func load(rev Rev, tree fs.FS, root string, regs []found) (*snapshot, error) {
 	return s, nil
 }
 
-// addArchive reads the cases and cells of the archive at p. It places each
-// section by its name: a case's inputs and its other hand-written
-// sections, and a perturbation's in/ and delete, belong to the case, its
-// out/<column>/ sections to its cells, and its via/<lift>/ sections, a
-// file lift's product, to the lift's cell. A perturbation's declined
+// addArchive reads the inputs and cases of the archive at p. It places each
+// section by its name: an input's in/ sections and its other hand-written
+// sections, and a perturbation's in/ and delete, belong to the input, its
+// out/<test>/ sections to its cases, and its via/<lift>/ sections, a
+// file lift's product, to the lift's case. A perturbation's declined
 // section says why the perturbation declines the base, and it places it
-// in no case: the report doesn't show it, and the section is a problem
+// in no input: the report doesn't show it, and the section is a problem
 // only where no corpus type lists the perturbation and the archive holds
 // no other section of its variant. A section it can't place is a problem,
-// and so is a cell with no outcome file, which doesn't exist. It reads
-// what a case states and what a cell's outcome is with the archive
+// and so is a case with no outcome file, which doesn't exist. It reads
+// what an input states and what a case's outcome is with the archive
 // package's parsers, and fails on a section of those it can't read.
 func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 	a := archive.Parse(data)
@@ -435,8 +435,8 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 	s.inputs[baseKey] = &inputAt{path: p, description: strings.TrimSpace(string(a.Comment))}
 	var perturbations []inputKey        // the archive's perturbations' variants
 	var declined []inputKey             // the variants whose declined section the archive holds
-	withSections := map[inputKey]bool{} // the cases a section is placed in
-	var cases []caseKey                 // the archive's cells, in the order found
+	withSections := map[inputKey]bool{} // the inputs a section is placed in
+	var cases []caseKey                 // the archive's cases, in the order found
 	inputOf := func(k inputKey) *inputAt {
 		if s.inputs[k] == nil {
 			s.inputs[k] = &inputAt{path: p}
@@ -451,7 +451,7 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 		return inputOf(k)
 	}
 	cantPlace := func(section string) {
-		s.problem(p+", "+section, "the report can't place the section in a case or a cell, and leaves it out.")
+		s.problem(p+", "+section, "the report can't place the section in an input or a case, and leaves it out.")
 	}
 	caseOf := func(ck caseKey) *caseAt {
 		c := s.cases[ck]
@@ -496,7 +496,7 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 				c.inputs = &inputsAt{data: sec.Data}
 				parsed, err := revmap.Parse(sec.Data)
 				if err != nil {
-					s.problem(p+", "+sec.Name, fmt.Sprintf("the inputs file can't be read: %v. So the report shows no ranges for the cell's files.", err))
+					s.problem(p+", "+sec.Name, fmt.Sprintf("the inputs file can't be read: %v. So the report shows no ranges for the case's files.", err))
 					continue
 				}
 				c.inputs.maps = map[string]revmap.File{}
@@ -516,14 +516,14 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 			c.known, c.outcome, c.line = true, o, o.Line()
 		case top == archive.Via:
 			// A file of a file lift's product, which belongs to the lift's
-			// cell.
+			// case.
 			lift, file, _ := strings.Cut(below, "/")
 			if lift == "" || file == "" || !fs.ValidPath(below) {
 				cantPlace(sec.Name)
 				continue
 			}
 			if !s.fileLifts[corpus][lift] {
-				s.problem(p+", "+sec.Name, fmt.Sprintf("the section is a product of %s, and no registry declares a file lift of that name over testdata/%s/, so the report leaves it out, and doesn't compare its cell's product.", lift, corpus))
+				s.problem(p+", "+sec.Name, fmt.Sprintf("the section is a product of %s, and no registry declares a file lift of that name over testdata/%s/, so the report leaves it out, and doesn't compare its case's product.", lift, corpus))
 				s.leftOut[caseKey{c: k, test: lift}] = true
 				continue
 			}
@@ -544,7 +544,7 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 			c := place(k)
 			for i, n := range names {
 				if _, ok := s.props[n]; !ok {
-					s.problem(fmt.Sprintf("%s, %s, line %d", p, sec.Name, i+1), fmt.Sprintf("the case states %s, and no registry lists a property of that name.", n))
+					s.problem(fmt.Sprintf("%s, %s, line %d", p, sec.Name, i+1), fmt.Sprintf("the input states %s, and no registry lists a property of that name.", n))
 				}
 				c.properties = append(c.properties, stated{name: n})
 			}
@@ -558,7 +558,7 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 				where := fmt.Sprintf("%s, %s, line %d", p, sec.Name, g.Line)
 				ck := caseKey{c: k, test: g.Test}
 				if g.Perturbation != "" {
-					// The line is the base's, and marks a cell of the
+					// The line is the base's, and marks a case of the
 					// perturbation's variant, which is shown even where the
 					// variant has no sections.
 					ck.c = inputKey{corpus: corpus, archive: name, kind: perturbation, name: g.Perturbation}
@@ -568,7 +568,7 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 					}
 				}
 				if _, ok := s.test(corpus, g.Test); !ok {
-					s.problem(where, fmt.Sprintf("the line names the column %s, and no registry claims a column of that name over testdata/%s/.", g.Test, corpus))
+					s.problem(where, fmt.Sprintf("the line names the test %s, and no registry claims a test of that name over testdata/%s/.", g.Test, corpus))
 				}
 				s.gaps[ck] = g.Text
 			}
@@ -581,8 +581,8 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 		if c.known {
 			continue
 		}
-		// The cell's files are under out/<column>/, and a file lift's
-		// product under via/<column>/.
+		// The case's files are under out/<test>/, and a file lift's
+		// product under via/<test>/.
 		var dirs []string
 		has := "files"
 		if len(c.files) > 0 || c.inputs != nil {
@@ -595,7 +595,7 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 				has = "its product"
 			}
 		}
-		s.problem(p+", "+strings.Join(dirs, " and "), "the cell has "+has+" and no outcome file. A cell exists where its outcome file does, so the report shows no cell here.")
+		s.problem(p+", "+strings.Join(dirs, " and "), "the case has "+has+" and no outcome file. A case exists where its outcome file does, so the report shows no case here.")
 		delete(s.cases, ck)
 	}
 	for _, ck := range cases {
@@ -632,25 +632,25 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 	return nil
 }
 
-// checkInputs records a problem for each way a cell's inputs file
-// disagrees with the cell: a cell that ran and has none; one beside a cell
+// checkInputs records a problem for each way a case's inputs file
+// disagrees with the case: a case that ran and has none; one beside a case
 // that didn't run, whose maps the report shows none of; and, in one the
-// report reads, each file it maps that the cell lacks, each of the cell's
+// report reads, each file it maps that the case lacks, each of the case's
 // files it doesn't map but its failure file, which no inputs file maps,
 // and each range that names a section the archive
 // doesn't hold, or lines past its last. A product's files are mapped as
-// via/<column>/<path>, except where the report leaves the product out,
+// via/<test>/<path>, except where the report leaves the product out,
 // whose files it doesn't compare. p is the archive's path.
 func (s *snapshot) checkInputs(p string, ck caseKey, c *caseAt) {
 	dir := p + ", " + ck.c.prefix() + archive.Out + "/" + ck.test + "/"
 	switch {
 	case c.inputs == nil && c.ran():
-		s.problem(dir, fmt.Sprintf("the cell is %s, and has no inputs file, which every cell that ran has. So the report shows no ranges for its files.", c.outcome.State))
+		s.problem(dir, fmt.Sprintf("the case is %s, and has no inputs file, which every case that ran has. So the report shows no ranges for its files.", c.outcome.State))
 		return
 	case c.inputs == nil:
 		return
 	case !c.ran():
-		s.problem(dir+revmap.Name, fmt.Sprintf("the cell is %s, and a cell that didn't run has no inputs file, so the report shows no ranges from it.", c.outcome.State))
+		s.problem(dir+revmap.Name, fmt.Sprintf("the case is %s, and a case that didn't run has no inputs file, so the report shows no ranges from it.", c.outcome.State))
 		c.inputs.maps = nil
 		return
 	case c.inputs.maps == nil:
@@ -669,7 +669,7 @@ func (s *snapshot) checkInputs(p string, ck caseKey, c *caseAt) {
 	sections := s.sections[archiveKey{corpus: ck.c.corpus, archive: ck.c.archive}]
 	for _, f := range slices.Sorted(maps.Keys(c.inputs.maps)) {
 		if !files[f] && !(s.leftOut[ck] && strings.HasPrefix(f, via)) {
-			s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file maps %s, and the cell has no such file.", f))
+			s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file maps %s, and the case has no such file.", f))
 		}
 		for _, r := range c.inputs.maps[f].Ranges {
 			if why := badRange(r, sections); why != "" {
@@ -679,15 +679,15 @@ func (s *snapshot) checkInputs(p string, ck caseKey, c *caseAt) {
 	}
 	for _, f := range slices.Sorted(maps.Keys(files)) {
 		if _, ok := c.inputs.maps[f]; !ok {
-			s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file doesn't map %s, a file of the cell, so the report shows no ranges for it.", f))
+			s.problem(dir+revmap.Name, fmt.Sprintf("the inputs file doesn't map %s, a file of the case, so the report shows no ranges for it.", f))
 		}
 	}
 }
 
-// unclaimedColumns records a problem for each column that has committed
-// cells over a corpus, and that no registry claims over it.
+// unclaimedTests records a problem for each test that has committed
+// cases over a corpus, and that no registry claims over it.
 func (s *snapshot) unclaimedTests() {
-	count := map[[2]string]int{} // corpus, column → cells
+	count := map[[2]string]int{} // corpus, test → cases
 	for k := range s.cases {
 		if _, ok := s.test(k.c.corpus, k.test); !ok {
 			count[[2]string{k.c.corpus, k.test}]++
@@ -697,11 +697,11 @@ func (s *snapshot) unclaimedTests() {
 		return cmp.Or(cmp.Compare(a[0], b[0]), cmp.Compare(a[1], b[1]))
 	})
 	for _, k := range keys {
-		cases := "1 cell"
+		cases := "1 case"
 		if n := count[k]; n > 1 {
-			cases = fmt.Sprintf("%d cells", n)
+			cases = fmt.Sprintf("%d cases", n)
 		}
-		s.problem(path.Join(s.root, "testdata", k[0])+"/", fmt.Sprintf("the directory holds %s of the column %s, and no registry claims a column of that name over it.", cases, k[1]))
+		s.problem(path.Join(s.root, "testdata", k[0])+"/", fmt.Sprintf("the directory holds %s of the test %s, and no registry claims a test of that name over it.", cases, k[1]))
 	}
 }
 

@@ -27,13 +27,13 @@ import (
 // A Selection says which update-written sections [Archive] removes. The
 // zero Selection is every one, frozen cases' aside.
 type Selection struct {
-	// Column limits it to the test's sections, at every level:
-	// out/<Column>/… and via/<Column>/…, and the same under each
+	// Test limits it to the test's sections, at every level:
+	// out/<Test>/… and via/<Test>/…, and the same under each
 	// variant/<name>/ and perturbation/<name>/. "" is every test.
 	Test string
 	// Perturbation limits it to the sections under
 	// perturbation/<Perturbation>/: its in/…, its delete, its declined, and
-	// its cases' sections. Given with Column, it limits it to the test's
+	// its cases' sections. Given with Test, it limits it to the test's
 	// sections under that perturbation's variant. "" is no limit by
 	// perturbation.
 	Perturbation string
@@ -55,11 +55,11 @@ type Selection struct {
 // keeps it.
 func (sel Selection) Selects(section string) bool { return selected(section, sel) }
 
-// check reports a selection whose column or perturbation is no name, by the
+// check reports a selection whose test or perturbation is no name, by the
 // naming rule.
 func (sel Selection) check() error {
 	if sel.Test != "" && !archive.ValidName(sel.Test) {
-		return fmt.Errorf("the column %q is no column's name, which is %s. Give a column's name", sel.Test, archive.NameRule)
+		return fmt.Errorf("the test %q is no test's name, which is %s. Give a test's name", sel.Test, archive.NameRule)
 	}
 	if sel.Perturbation != "" && !archive.ValidName(sel.Perturbation) {
 		return fmt.Errorf("the perturbation %q is no perturbation's name, which is %s. Give a perturbation's name", sel.Perturbation, archive.NameRule)
@@ -80,7 +80,7 @@ type Result struct {
 // A Frozen is a frozen case left in place: a case that a gaps line marks,
 // whose sections the selection would otherwise remove.
 type Frozen struct {
-	// Case is "" for the base, or variant/<name> or perturbation/<name> for
+	// Input is "" for the base, or variant/<name> or perturbation/<name> for
 	// one of its variants.
 	Input string
 	Test  string
@@ -91,7 +91,7 @@ type Frozen struct {
 	Gaps string
 	Line int
 	// Sections are the case's sections left, in archive order: its
-	// out/<Column>/…, and its via/<Column>/… unless the selection's
+	// out/<Test>/…, and its via/<Test>/… unless the selection's
 	// FileLifts says the test is no file lift.
 	Sections []string
 }
@@ -102,7 +102,7 @@ type Frozen struct {
 func Plan(a *archive.Archive, sel Selection) Result {
 	marked := cases.Marks(a)
 	var r Result
-	frozen := map[cases.Case]int{} // each frozen cell's index in r.Frozen
+	frozen := map[cases.Case]int{} // each frozen case's index in r.Frozen
 	for _, s := range a.Sections {
 		if !selected(s.Name, sel) {
 			continue

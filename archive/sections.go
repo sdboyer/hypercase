@@ -41,7 +41,7 @@ func ParsePropertiesIn(section string, data []byte) ([]string, []Problem) {
 	seen := map[string]int{}
 	ls := lines(data)
 	if len(ls) == 0 {
-		return nil, []Problem{{Section: section, Msg: "the section is empty; a case with no properties has no properties section"}}
+		return nil, []Problem{{Section: section, Msg: "the section is empty; an input with no properties has no properties section"}}
 	}
 	for i, l := range ls {
 		n := i + 1
@@ -74,7 +74,7 @@ type Gap struct {
 	Raw          string // the line as written
 }
 
-// Cell names the case the line marks, in a message: the test, after
+// Case names the case the line marks, in a message: the test, after
 // perturbation/<name> for a case of a perturbation's variant.
 func (g Gap) Case() string {
 	if g.Perturbation != "" {
@@ -104,7 +104,7 @@ func ParseGapsIn(section string, data []byte) ([]Gap, []Problem) {
 	seen := map[string]int{}
 	ls := lines(data)
 	if len(ls) == 0 {
-		return nil, []Problem{{Section: section, Msg: "the section is empty; a case with no known gaps has no gaps section"}}
+		return nil, []Problem{{Section: section, Msg: "the section is empty; an input with no known gaps has no gaps section"}}
 	}
 	for i, l := range ls {
 		n := i + 1
@@ -121,17 +121,17 @@ func ParseGapsIn(section string, data []byte) ([]Gap, []Problem) {
 		case l == "":
 			ps = append(ps, Problem{Section: section, Line: n, Msg: "the line is blank"})
 		case isPerturbation && !perturbations:
-			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line starts with %s, and a hand-written variant's gaps mark its own cells. A known gap in a perturbation's variant is a line of the base's gaps", head)})
+			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line starts with %s, and a hand-written variant's gaps mark its own cases. A known gap in a perturbation's variant is a line of the base's gaps", head)})
 		case isPerturbation && !ValidName(tr):
 			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line starts with %q, which is not perturbation/<name> for a perturbation's name", head)})
 		case !ValidName(test):
-			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line %s %q, which is not a column's name", gapLead(isPerturbation, head), test)})
+			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line %s %q, which is not a test's name", gapLead(isPerturbation, head), test)})
 		case text == "":
 			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line names %s and has no text: say what is right, and the issue it waits on", g.Case())})
 		case text[0] == ' ':
-			ps = append(ps, Problem{Section: section, Line: n, Msg: "the column's name is followed by more than one space"})
+			ps = append(ps, Problem{Section: section, Line: n, Msg: "the test's name is followed by more than one space"})
 		case seen[g.Case()] > 0:
-			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("lines %d and %d both mark the cell of %s", seen[g.Case()], n, g.Case())})
+			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("lines %d and %d both mark the case of %s", seen[g.Case()], n, g.Case())})
 		default:
 			seen[g.Case()] = n
 			gaps = append(gaps, g)

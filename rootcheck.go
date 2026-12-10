@@ -19,7 +19,7 @@ import (
 
 // rootCheck is the root-package check: it reads every registry over the
 // corpus root and every archive in the directories they declare, and
-// reports what no column owns, and the problems of an archive as a whole.
+// reports what no test owns, and the problems of an archive as a whole.
 // It reads only files on disk and runs nothing, so its result doesn't
 // depend on which packages ran, or in what order.
 func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
@@ -64,13 +64,13 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 		}
 	}
 
-	// Columns, lifts, types, properties and root-package checks, merged
+	// Tests, lifts, types, properties and root-package checks, merged
 	// across packages.
 	suitePkgs := map[string][]string{}              // suite → the packages that own it
 	liftPkgs := map[string][]string{}               // lift → the packages that own it
 	untestedLifts := map[string][]string{}          // lift → the packages with no _test.go file whose registries own it
-	claimed := map[string]map[string]bool{}         // corpus → the columns over it
-	products := map[string]map[string]bool{}        // corpus → the file lifts whose columns are over it
+	claimed := map[string]map[string]bool{}         // corpus → the tests over it
+	products := map[string]map[string]bool{}        // corpus → the file lifts whose tests are over it
 	usedPkgs := map[string][]string{}               // lift → the packages that only use it
 	declared := map[string]bool{}                   // the corpus types' directories, and the suites' Corpus
 	typeEntries := map[string]map[string][]string{} // directory → type entry → packages
@@ -105,7 +105,7 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 	}
 	for _, g := range regs {
 		// A registry in a package with no _test.go file records what no
-		// test runs, so its package owns and uses nothing: no column, lift
+		// test runs, so its package owns and uses nothing: no test, lift
 		// or perturbation. Nor does a perturbation it lists need an owner, nor
 		// is its entry of a lift compared with the others', which are
 		// compared for what each package's runs do with the lift. Its
@@ -193,9 +193,9 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 	if len(rootPkgs) > 1 {
 		t.Errorf("%s register the root-package check for %s. It runs once per corpus root.\nRegister it in one package.", andList(rootPkgs), r.rootName())
 	}
-	// Lifts and suites draw their names from one set, the column names,
-	// so the duplicate-column check runs over both. A lift that no package
-	// owns draws from it too, since owning it would make it a column.
+	// Lifts and suites draw their names from one set, the test names,
+	// so the duplicate-test check runs over both. A lift that no package
+	// owns draws from it too, since owning it would make it a test.
 	tests := map[string]bool{}
 	for name := range suitePkgs {
 		tests[name] = true
@@ -205,7 +205,7 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 	}
 	for _, name := range slices.Sorted(maps.Keys(tests)) {
 		if holders, why, fix := duplicateTest(suitePkgs[name], liftPkgs[name], usedPkgs[name]); holders != "" {
-			t.Errorf("the column %s is %s. %s\n%s", name, holders, why, fix)
+			t.Errorf("the test %s is %s. %s\n%s", name, holders, why, fix)
 		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(usedPkgs)) {
@@ -220,8 +220,8 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 			fix = restore + " own the lift in one of the packages that use it: give it to hypercase.Own in place of hypercase.Use."
 		}
 		// Owning the lift while a suite holds its name would make the
-		// column owned twice, so the fix waits on the collision's, which
-		// the duplicate-column check reports.
+		// test owned twice, so the fix waits on the collision's, which
+		// the duplicate-test check reports.
 		if len(suitePkgs[name]) > 0 {
 			fix = "Once no suite shares the lift's name, " + lowerFirst(fix)
 		}
@@ -304,9 +304,9 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 		if len(differ) == 0 {
 			continue
 		}
-		why := "a package that only uses a lift runs its own declaration of it to stage the cells past it, and the lift's cell, which the package that owns it writes, records what the owner's declaration does"
+		why := "a package that only uses a lift runs its own declaration of it to stage the cases past it, and the lift's case, which the package that owns it writes, records what the owner's declaration does"
 		if fileLift {
-			why = "a package that only uses a file lift tells by its own declaration whether an update writes the lift's cell, and so the cells past it"
+			why = "a package that only uses a file lift tells by its own declaration whether an update writes the lift's case, and so the cases past it"
 		}
 		t.Errorf("the registries that own or use the lift %s differ in %s:\n%s\nEvery package that owns or uses a lift registers one declaration of it: %s. Declare the lift once, in a package the others import, and register that declaration. %s", name, andList(differ), strings.Join(blocks, "\n"), why, stale)
 	}
@@ -351,7 +351,7 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 	// What the registries say of the file lifts over each corpus, read as
 	// strip reads them, to say which gaps lines keep it from removing a
 	// section. And the lifts whose entries in them, owned or used, in a
-	// package with tests or not, differ on whether the lift is a bytes
+	// package with tests or not, differ on whether the lift is a file
 	// lift. The check fails on the registries that make them differ, by
 	// the lift's entries, which it compares across the packages with
 	// tests, or by a registry's own failure, in a package with none. Their
@@ -383,15 +383,15 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 	}
 }
 
-// duplicateColumn words the failure of a name that two or more columns
+// duplicateTest words the failure of a name that two or more tests
 // hold: who holds it, why that fails, and the fix, which rootCheck's
 // message gives in turn. It returns "" for each when fewer hold it. suites
 // are the packages that own the name as a suite, lifts those that own it
 // as a lift, and users those that use the lift. Each suite's owner counts
-// as one column, and each lift's owner as one. When no package owns the
-// lift, its users together count as one column, the one owning the lift
+// as one test, and each lift's owner as one. When no package owns the
+// lift, its users together count as one test, the one owning the lift
 // would make; when one does, they count for nothing. The fix leaves one
-// column of the name. Only a lift's owners are offered hypercase.Use, and
+// test of the name. Only a lift's owners are offered hypercase.Use, and
 // only when more than one owns the lift, since a lift that one package
 // owns has an owner it needs.
 func duplicateTest(suites, lifts, users []string) (holders, why, fix string) {
@@ -405,34 +405,34 @@ func duplicateTest(suites, lifts, users []string) (holders, why, fix string) {
 	if n < 2 {
 		return "", "", ""
 	}
-	// A lift owner that only reads the lift's product removes its column
+	// A lift owner that only reads the lift's product removes its test
 	// with hypercase.Use, so that is how the fix says to remove one.
 	useHint := ""
 	if len(lifts) > 1 {
-		useHint = fmt.Sprintf(" Of %s, which own the lift, one that only reads its product removes its column by giving the lift to hypercase.Use in place of hypercase.Own.", andList(lifts))
+		useHint = fmt.Sprintf(" Of %s, which own the lift, one that only reads its product removes its test by giving the lift to hypercase.Use in place of hypercase.Own.", andList(lifts))
 	}
 	switch {
 	case len(lifts) == 0 && len(users) == 0:
 		holders = "owned by " + pkgsAs(suites, "suite")
-		why = "Column names are unique per corpus root, and one package owns each column."
+		why = "Test names are unique per corpus root, and one package owns each test."
 		fix = leaveOne(n, "one of the suites", "the suites")
 	case len(suites) == 0:
 		holders = "owned by " + pkgsAs(lifts, "lift")
-		why = "Column names are unique per corpus root, and one package owns each column."
+		why = "Test names are unique per corpus root, and one package owns each test."
 		fix = leaveOne(n, "one of the lifts", "the lifts") + useHint
 	case len(lifts) > 0:
 		holders = "owned by " + pkgsAs(suites, "suite") + ", and by " + pkgsAs(lifts, "lift")
-		why = "Lifts share the suites' column names, which are unique per corpus root, and one package owns each column."
-		fix = leaveOne(n, "the suite or the lift", "the columns") + useHint
+		why = "Lifts share the suites' test names, which are unique per corpus root, and one package owns each test."
+		fix = leaveOne(n, "the suite or the lift", "the tests") + useHint
 	default:
 		holders = "owned by " + pkgsAs(suites, "suite") + ", and used by " + pkgsAs(users, "lift")
-		why = "Lifts share the suites' column names, which are unique per corpus root. No package owns the lift, and owning it would add a column of the name."
+		why = "Lifts share the suites' test names, which are unique per corpus root. No package owns the lift, and owning it would add a test of the name."
 		fix = leaveOne(n, "the suite or the lift", "the suites and the lift") + " To remove the lift, drop it from hypercase.Use in every package that uses it."
 	}
 	return holders, why, fix
 }
 
-// leaveOne words the fix that leaves one of n columns of a name: of two,
+// leaveOne words the fix that leaves one of n tests of a name: of two,
 // rename or remove one, which two names; of more, every one but one, of
 // those many names.
 func leaveOne(n int, two, many string) string {
@@ -442,7 +442,7 @@ func leaveOne(n int, two, many string) string {
 	return "Rename or remove all but one of " + many + "."
 }
 
-// pkgsAs names packages, and what each holds a column's name as: "./b as
+// pkgsAs names packages, and what each holds a test's name as: "./b as
 // a suite", ". and ./b, each as a lift".
 func pkgsAs(pkgs []string, kind string) string {
 	if len(pkgs) == 1 {
@@ -475,9 +475,9 @@ func route(corpus string, lifts []string, lift string) string {
 }
 
 // usedPaths fails where a package that uses a lift reaches it from a
-// corpus otherwise than the lift's owner does, so that the lift's cells
-// the owner writes are the ones the user's cells past it are built
-// through, as a corpus check reads them on a cell's Path. A lift with no
+// corpus otherwise than the lift's owner does, so that the lift's cases
+// the owner writes are the ones the user's cases past it are built
+// through, as a corpus check reads them on a case's Path. A lift with no
 // owner, or two, has no one path to compare with, and rootCheck fails on
 // it otherwise. entries are each lift's entries in the registries of the
 // packages with tests, in the order of the packages, and owners each
@@ -514,11 +514,11 @@ func (r *runner) usedPaths(t *testing.T, entries map[string][]liftEntry, owners 
 				theirs, ok := owned[p.Corpus]
 				switch {
 				case !ok:
-					t.Errorf("the lift %s is used by %s on the path %s, and %s, which owns it, doesn't run it over testdata/%s/, so no package writes its cells of that corpus's cases, which %s's cells past it are built through.\nA package that uses a lift reaches it from each corpus by the path the lift's owner does: either %s runs %s over testdata/%s/ by that path, or %s doesn't reach %s from testdata/%s/. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run %s, which rewrites the registry of every package with tests.",
+					t.Errorf("the lift %s is used by %s on the path %s, and %s, which owns it, doesn't run it over testdata/%s/, so no package writes its cases of that corpus's inputs, which %s's cases past it are built through.\nA package that uses a lift reaches it from each corpus by the path the lift's owner does: either %s runs %s over testdata/%s/ by that path, or %s doesn't reach %s from testdata/%s/. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run %s, which rewrites the registry of every package with tests.",
 						name, u.pkg, route(p.Corpus, mine, name), owner, p.Corpus, u.pkg,
 						owner, name, p.Corpus, u.pkg, name, p.Corpus, r.updateCmd())
 				case !slices.Equal(mine, theirs):
-					t.Errorf("the lift %s is used by %s on the path %s, and %s, which owns it, runs it on the path %s, so no package writes the cells of %s that %s's cells past it are built through.\nA package that uses a lift reaches it from each corpus by the path the lift's owner does: either %s reaches %s from testdata/%s/ by %s's path, or %s by %s's. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale: run %s, which rewrites the registry of every package with tests.",
+					t.Errorf("the lift %s is used by %s on the path %s, and %s, which owns it, runs it on the path %s, so no package writes the cases of %s that %s's cases past it are built through.\nA package that uses a lift reaches it from each corpus by the path the lift's owner does: either %s reaches %s from testdata/%s/ by %s's path, or %s by %s's. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale: run %s, which rewrites the registry of every package with tests.",
 						name, u.pkg, route(p.Corpus, mine, name), owner, route(p.Corpus, theirs, name), name, u.pkg,
 						u.pkg, name, p.Corpus, owner, owner, u.pkg, r.updateCmd())
 				}
@@ -597,17 +597,17 @@ func typeEntry(ct registry.Type) string {
 	return e
 }
 
-// checkArchive reports the problems of one archive as a whole. cols are
-// the columns over its corpus, products the file lifts among them that a
+// checkArchive reports the problems of one archive as a whole. tests are
+// the tests over its corpus, products the file lifts among them that a
 // registry owns, in a package with tests or not, fileLifts what the
-// registries say of the columns over it as strip reads them (see
+// registries say of the tests over it as strip reads them (see
 // [registry.FileLifts]), disputed the lifts whose entries in the
 // registries differ on whether they are file lifts, and perturbations its
 // corpus type's.
 func (r *runner) checkArchive(t *testing.T, p, corpus string, tests, products, fileLifts, disputed, perturbations map[string]bool, props func(string) bool) {
 	t.Helper()
 	rel := r.rel(p)
-	// An archive hypercase strip refuses by its path runs no cell, and
+	// An archive hypercase strip refuses by its path runs no case, and
 	// strip strips none of its sections, so the check reports that alone.
 	if e := walk.ArchivePath(filepath.ToSlash(mustRel(r.corpusRoot, p))); e != nil {
 		t.Errorf("%s is no archive a run reads: %s.\n%s.", rel, e.Reason, e.Fix)
@@ -620,11 +620,11 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, tests, products, f
 	}
 	a := archive.Parse(data)
 	if ps := a.Check(); len(ps) > 0 {
-		t.Errorf("%s has problems of form, so none of its cells run, and no update writes it:\n%s\nFix the archive by hand.", rel, problemList(ps))
+		t.Errorf("%s has problems of form, so none of its cases run, and no update writes it:\n%s\nFix the archive by hand.", rel, problemList(ps))
 		return
 	}
 	if ps := a.Description(); len(ps) > 0 {
-		t.Errorf("%s: %s\nWrite the case's description, in prose, as the archive's comment, the text before its first section.", rel, problemLines(ps))
+		t.Errorf("%s: %s\nWrite the input's description, in prose, as the archive's comment, the text before its first section.", rel, problemLines(ps))
 	}
 	if ps := a.VariantDescriptions(); len(ps) > 0 {
 		t.Errorf("%s: %s\nWrite each variant's description, in prose, in its about section.", rel, problemLines(ps))
@@ -645,7 +645,7 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, tests, products, f
 			case g.Perturbation != "" && !perturbations[g.Perturbation]:
 				t.Errorf("%s: %s, line %d, names perturbation/%s, and no corpus type of testdata/%s/ lists a perturbation of that name.\nList the perturbation, or remove the line.", rel, section, g.Line, g.Perturbation, corpus)
 			case !tests[g.Test]:
-				t.Errorf("%s: %s, line %d, names %s, and no registry has a column of that name over the corpus %s.\nRegister the column, or remove the line.", rel, section, g.Line, g.Test, corpus)
+				t.Errorf("%s: %s, line %d, names %s, and no registry has a test of that name over the corpus %s.\nRegister the test, or remove the line.", rel, section, g.Line, g.Test, corpus)
 			}
 		}
 	}
@@ -656,7 +656,7 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, tests, products, f
 		marked(v.Prefix()+archive.Gaps, v.Gaps)
 	}
 
-	// Sections no registry claims: a column's outputs and a file lift's
+	// Sections no registry claims: a test's outputs and a file lift's
 	// product, in any case, and a perturbation's variant, whole, when no
 	// corpus type lists the perturbation. A claim's why says why no registry
 	// claims them, and its strip is the flag that limits hypercase strip
@@ -664,20 +664,20 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, tests, products, f
 	// A claim of a file lift's product names the lift.
 	type claim struct{ what, why, strip, whose, lift string }
 	unclaimed := map[claim][]string{}
-	// columnClaim builds a claim of the sections of the column col, of
+	// testClaim builds a claim of the sections of the test named test, of
 	// which fact says why no registry claims them, and register what to
 	// do if one should. A name that breaks the naming rule, by
-	// archive.ValidName, no column or lift can have, and hypercase strip
-	// refuses it as -column, so such a claim has no register and no strip.
+	// archive.ValidName, no test or lift can have, and hypercase strip
+	// refuses it as -test, so such a claim has no register and no strip.
 	testClaim := func(what, fact, register, test, whose, lift string) claim {
 		if !archive.ValidName(test) {
 			return claim{what, fact + ", and none can, since the name breaks the naming rule: " + nameRule, "", whose, lift}
 		}
-		return claim{what, fact + ".\n" + register, "-column " + test, whose, lift}
+		return claim{what, fact + ".\n" + register, "-test " + test, whose, lift}
 	}
 	// The gaps lines that keep strip from removing a claim's sections, as
-	// strip reads the archive's cells, knowing what the registries say of
-	// the columns over the corpus.
+	// strip reads the archive's cases, knowing what the registries say of
+	// the tests over the corpus.
 	kept := map[claim][]string{}
 	marks := cases.Marks(a)
 	keep := func(c claim, section string) {
@@ -697,7 +697,7 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, tests, products, f
 		}
 		if out, ok := strings.CutPrefix(rest, archive.Out+"/"); ok {
 			if test, _, _ := strings.Cut(out, "/"); !tests[test] {
-				c := testClaim(test, fmt.Sprintf("no column named %s runs over the corpus %s", test, corpus), "If a column should write them, register the column", test, test+"'s sections", "")
+				c := testClaim(test, fmt.Sprintf("no test named %s runs over the corpus %s", test, corpus), "If a test should write them, register the test", test, test+"'s sections", "")
 				unclaimed[c] = append(unclaimed[c], s.Name)
 				keep(c, s.Name)
 			}
@@ -717,35 +717,35 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, tests, products, f
 	slices.SortFunc(claims, func(a, b claim) int { return strings.Compare(a.what, b.what) })
 	for _, c := range claims {
 		if c.strip == "" {
-			t.Errorf("%s: no registry claims %s: %s.\n%s leaves them in place. Delete them by hand, or run %s at the module root: with no flags, it removes every section an update writes, from every archive under %s but a frozen cell's, and the registries and findings files of the root, and lists what it leaves. Then run %s until it changes nothing, and read what it reports.", rel, andList(unclaimed[c]), c.why, r.updateCmd(), r.stripCmd(""), r.rootName(), r.updateCmd())
+			t.Errorf("%s: no registry claims %s: %s.\n%s leaves them in place. Delete them by hand, or run %s at the module root: with no flags, it removes every section an update writes, from every archive under %s but a frozen case's, and the registries and findings files of the root, and lists what it leaves. Then run %s until it changes nothing, and read what it reports.", rel, andList(unclaimed[c]), c.why, r.updateCmd(), r.stripCmd(""), r.rootName(), r.updateCmd())
 			continue
 		}
 		// Whether a gaps line keeps strip from removing a lift's product
 		// turns on whether the lift is a file lift, so while the
 		// registries differ on that, the advice waits on them.
 		if ls := kept[c]; len(ls) > 0 && disputed[c.lift] {
-			keeps := fmt.Sprintf("%s, which marks a cell of theirs, keeps", ls[0])
+			keeps := fmt.Sprintf("%s, which marks a case of theirs, keeps", ls[0])
 			if len(ls) > 1 {
-				keeps = fmt.Sprintf("%s, which mark cells of theirs, keep", andList(ls))
+				keeps = fmt.Sprintf("%s, which mark cases of theirs, keep", andList(ls))
 			}
 			t.Errorf("%s: no registry claims %s: %s. If not, first settle whether %s is a file lift, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether %s strip from removing them.", rel, andList(unclaimed[c]), c.why, c.lift, keeps)
 			continue
 		}
 		first := ""
 		if ls := kept[c]; len(ls) == 1 {
-			first = fmt.Sprintf("remove %s, which marks a cell of theirs, so that strip removes them; then ", ls[0])
+			first = fmt.Sprintf("remove %s, which marks a case of theirs, so that strip removes them; then ", ls[0])
 		} else if len(ls) > 1 {
-			first = fmt.Sprintf("remove %s, which mark cells of theirs, so that strip removes them; then ", andList(ls))
+			first = fmt.Sprintf("remove %s, which mark cases of theirs, so that strip removes them; then ", andList(ls))
 		}
-		t.Errorf("%s: no registry claims %s: %s. If not, %srun %s at the module root. It removes %s from every archive under %s, but a frozen cell's, and lists what it leaves. Then run %s until it changes nothing, and read what it reports.", rel, andList(unclaimed[c]), c.why, first, r.stripCmd(c.strip), c.whose, r.rootName(), r.updateCmd())
+		t.Errorf("%s: no registry claims %s: %s. If not, %srun %s at the module root. It removes %s from every archive under %s, but a frozen case's, and lists what it leaves. Then run %s until it changes nothing, and read what it reports.", rel, andList(unclaimed[c]), c.why, first, r.stripCmd(c.strip), c.whose, r.rootName(), r.updateCmd())
 	}
 }
 
 // stripKeeps returns the gaps line that keeps hypercase strip, run without
 // -frozen, from removing an archive's section, as strip reads the
-// archive's cells, and whether one does: the line that marks the cell the
-// section is part of. marks are the cells the archive's gaps lines mark,
-// and fileLifts says which columns over its corpus are file lifts.
+// archive's cases, and whether one does: the line that marks the case the
+// section is part of. marks are the cases the archive's gaps lines mark,
+// and fileLifts says which tests over its corpus are file lifts.
 func stripKeeps(marks map[cases.Case]cases.Mark, section string, fileLifts map[string]bool) (string, bool) {
 	c, ok := cases.Of(section)
 	if !ok || !cases.Part(section, fileLifts) {

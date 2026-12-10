@@ -39,7 +39,7 @@ type Check struct {
 	Run func(cases []Case) ([]string, error)
 }
 
-// A Cell is a case as a corpus check sees it, one input through one test:
+// A Case is a case as a corpus check sees it, one input through one test:
 // what the archives and the registries under the corpus root commit, read
 // from disk.
 type Case struct {
@@ -48,10 +48,10 @@ type Case struct {
 	Type string
 	// Archive is the archive's name, less .txtar.
 	Archive string
-	// Case names the input within the archive: "" for the archive's base,
+	// Input names the input within the archive: "" for the archive's base,
 	// or variant/<name> or perturbation/<name> for one of its variants.
 	Input string
-	// Column is the test's name.
+	// Test is the test's name.
 	Test string
 	// Outcome is the case's committed outcome. It is the zero Outcome
 	// when the case has no outcome file.
@@ -74,10 +74,10 @@ type Case struct {
 	// property it keeps that the base states.
 	Properties []string
 	// Files are the case's committed files, the outcome among them, by
-	// their paths under out/<Column>/.
+	// their paths under out/<Test>/.
 	Files map[string][]byte
 	// Product is a file lift's committed product, by its files' paths
-	// under via/<Column>/, and empty when the input commits none. It is
+	// under via/<Test>/, and empty when the input commits none. It is
 	// nil for every other test.
 	Product map[string][]byte
 	// Gap is the text of the gaps line that marks the case, and so
@@ -109,7 +109,7 @@ func (r *registrations) addCheck(c Check) {
 	case !validName(c.Name):
 		refuse(fmt.Sprintf("the corpus check name %q breaks the naming rule: %s. Rename the check.", c.Name, nameRule))
 	case c.Run == nil:
-		refuse(fmt.Sprintf("the corpus check %s has no Run. Give it the function that reads the cells and gives its findings.", c.Name))
+		refuse(fmt.Sprintf("the corpus check %s has no Run. Give it the function that reads the cases and gives its findings.", c.Name))
 	}
 	for _, o := range r.checks {
 		if o.Name == c.Name {
@@ -125,7 +125,7 @@ func (r *runner) findingsDir() string {
 }
 
 // runChecks runs the package's corpus checks, each the subtest
-// checks/<name>, over the cells as the files on disk commit them, and
+// checks/<name>, over the cases as the files on disk commit them, and
 // fails each findings file no check of the package owns.
 func (r *runner) runChecks(t *testing.T, found []registry.Found) {
 	t.Helper()
@@ -140,13 +140,13 @@ func (r *runner) runChecks(t *testing.T, found []registry.Found) {
 				var reg *unreadableRegistry
 				switch {
 				case errors.As(err, &reg) && reg.tested:
-					t.Errorf("the corpus check %s can't read its cells: %s can't be read: %v. No check runs, and an update writes no findings.\nRun %s to write it.", c.Name, reg.path, reg.err, r.updateCmd())
+					t.Errorf("the corpus check %s can't read its cases: %s can't be read: %v. No check runs, and an update writes no findings.\nRun %s to write it.", c.Name, reg.path, reg.err, r.updateCmd())
 					return
 				case errors.As(err, &reg):
-					t.Errorf("the corpus check %s can't read its cells: %s can't be read: %v, and %s holds no _test.go file, so no update writes it. No check runs, and an update writes no findings.\nDelete %s.", c.Name, reg.path, reg.err, reg.dir, reg.path)
+					t.Errorf("the corpus check %s can't read its cases: %s can't be read: %v, and %s holds no _test.go file, so no update writes it. No check runs, and an update writes no findings.\nDelete %s.", c.Name, reg.path, reg.err, reg.dir, reg.path)
 					return
 				case err != nil:
-					t.Errorf("the corpus check %s can't read its cells: %v\nFix what the message names. No check runs, and an update writes no findings.", c.Name, err)
+					t.Errorf("the corpus check %s can't read its cases: %v\nFix what the message names. No check runs, and an update writes no findings.", c.Name, err)
 					return
 				}
 				r.runCheck(t, c, cloneCases(cases))
@@ -166,7 +166,7 @@ func (r *runner) runCheck(t *testing.T, c Check, cases []Case) {
 		t.Errorf("the corpus check %s panicked: %v\nFix the check. An update writes no findings.", c.Name, p.panicValue)
 		return
 	case err != nil:
-		t.Errorf("the corpus check %s fails: %v\nThe cells violate what the check requires. Fix the code or the corpus, or the check. An update writes no findings.", c.Name, err)
+		t.Errorf("the corpus check %s fails: %v\nThe cases violate what the check requires. Fix the code or the corpus, or the check. An update writes no findings.", c.Name, err)
 		return
 	}
 	for _, f := range findings {
@@ -237,17 +237,17 @@ func (r *runner) orphanFindings(t *testing.T) {
 	}
 }
 
-// readCells reads every cell over the corpus root: each case of each
-// archive in each corpus a registry under the corpus root has columns
-// over, and each such column. They are sorted by corpus, then archive,
-// then case, the base first, then its hand-written variants in the order
-// written, then its perturbations' by name, then column. A registry or an
-// archive that can't be read, or a cell's outcome, is an error, and so is
+// readCases reads every case over the corpus root: each input of each
+// archive in each corpus a registry under the corpus root has tests
+// over, and each such test. They are sorted by corpus, then archive,
+// then input, the base first, then its hand-written variants in the order
+// written, then its perturbations' by name, then test. A registry or an
+// archive that can't be read, or a case's outcome, is an error, and so is
 // a perturbation's variant whose properties can't be known: one no corpus
 // type lists, or one its perturbation declines by the properties the base
 // states, unless the archive records the decline, holding the variant's
 // declined section and none of its inputs. A variant whose decline the
-// archive records has no cells. A registry that registry.Parse refuses is
+// archive records has no cases. A registry that registry.Parse refuses is
 // an *unreadableRegistry.
 func (r *runner) readCases(found []registry.Found) ([]Case, error) {
 	// A corpusTest is a test over one corpus, and its path from the corpus.
@@ -335,7 +335,7 @@ func (r *runner) readCases(found []registry.Found) ([]Case, error) {
 			type checkedInput struct {
 				name, prefix string
 				properties   []string
-				gaps         map[string]string // column → the text of the line that marks its cell
+				gaps         map[string]string // test → the text of the line that marks its case
 			}
 			stated, gaps := a.Properties(), a.Gaps()
 			inputs := []checkedInput{{properties: stated, gaps: gapTexts("", gaps)}}
@@ -387,8 +387,8 @@ func (r *runner) readCases(found []registry.Found) ([]Case, error) {
 	return cases, nil
 }
 
-// gapTexts gives the text of each line of gaps that marks a cell of the
-// named perturbation's variant, or, for "", of the case's own, by column.
+// gapTexts gives the text of each line of gaps that marks a case of the
+// named perturbation's variant, or, for "", of the input's own, by test.
 func gapTexts(perturbation string, gaps []archive.Gap) map[string]string {
 	m := map[string]string{}
 	for _, g := range gaps {
@@ -399,7 +399,7 @@ func gapTexts(perturbation string, gaps []archive.Gap) map[string]string {
 	return m
 }
 
-// An unreadableRegistry is a registry readCells can't read, by its path
+// An unreadableRegistry is a registry readCases can't read, by its path
 // and its package's directory, relative to the module root, whether the
 // directory holds a _test.go file, as registry.HasTestFile reports it, and why.
 type unreadableRegistry struct {
@@ -410,7 +410,7 @@ type unreadableRegistry struct {
 
 func (e *unreadableRegistry) Error() string { return e.path + ": " + e.err.Error() }
 
-// cloneCells copies cells deeply, so no check sees what another changed.
+// cloneCases copies cases deeply, so no check sees what another changed.
 func cloneCases(cases []Case) []Case {
 	out := make([]Case, len(cases))
 	for i, c := range cases {

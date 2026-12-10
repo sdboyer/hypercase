@@ -22,12 +22,12 @@ type Corpus struct {
 	Described
 	Tests         []TestDescribed         // by name
 	Perturbations []PerturbationDescribed // its corpus type's, by name
-	// Cases are the archives and hand-written variants only at A, by case,
+	// Inputs are the archives and hand-written variants only at A, by input,
 	// which no row of the matrix at B describes.
 	Inputs []Described
 }
 
-// A ColumnDescribed is a column, with its output declarations and its
+// A TestDescribed is a test, with its output declarations and its
 // classifier.
 type TestDescribed struct {
 	Described
@@ -38,7 +38,7 @@ type TestDescribed struct {
 // An OutputDescribed is an output declaration, named by its pattern, with
 // what its Inputs states at the revision it is described from: one of
 // registry.InputsFunc, InputsPositions, InputsAll and InputsNone. Positions
-// records that the registry that claims its column there records that the
+// records that the registry that claims its test there records that the
 // project supplies Positions.
 type OutputDescribed struct {
 	Described
@@ -90,9 +90,9 @@ func describe(a, b *snapshot, links *linker) ([]Corpus, []Described) {
 			if cl := test.classifier; cl != nil {
 				cd.Classifier = &Described{Name: cl.Name, Description: links.text(cl.Description), OnlyAtA: onlyA}
 			}
-			// What the column declares at A and not at B, B lacks: an
+			// What the test declares at A and not at B, B lacks: an
 			// output declaration of another pattern, or a classifier. A
-			// column in conflict at either revision has no declarations to
+			// test in conflict at either revision has no declarations to
 			// take from.
 			if atA && atB && !testA.conflict && !testB.conflict {
 				for _, o := range testA.outputs {
@@ -141,7 +141,7 @@ func describe(a, b *snapshot, links *linker) ([]Corpus, []Described) {
 }
 
 // corpora returns the directories of the corpora the registries declare:
-// each corpus type's, and each a column runs over.
+// each corpus type's, and each a test runs over.
 func (s *snapshot) corpora() map[string]bool {
 	out := map[string]bool{}
 	for dir := range s.types {
@@ -155,7 +155,7 @@ func (s *snapshot) corpora() map[string]bool {
 	return out
 }
 
-// columnsOver returns the columns the registries claim over a corpus.
+// testsOver returns the tests the registries claim over a corpus.
 func (s *snapshot) testsOver(corpus string) map[string]bool {
 	out := map[string]bool{}
 	for name, c := range s.tests {

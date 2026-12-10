@@ -20,7 +20,7 @@ const (
 	Declined = "declined"
 )
 
-// A VariantCase is an input an archive has beside its base: a hand-written
+// A VariantInput is an input an archive has beside its base: a hand-written
 // variant, under variant/<name>/, or a perturbation's, under
 // perturbation/<name>/.
 type VariantInput struct {
@@ -31,7 +31,7 @@ type VariantInput struct {
 	Overlay map[string][]byte
 	Delete  []string
 	// emptyDelete records that [Archive.Variants] read a delete section
-	// that lists no path. A VariantCase made otherwise has none.
+	// that lists no path. A VariantInput made otherwise has none.
 	emptyDelete bool
 	// Inputs records that the archive holds the variant's in/ or delete. A
 	// perturbation's variant without them is one its perturbation doesn't make:
@@ -45,7 +45,7 @@ type VariantInput struct {
 	Gaps       []Gap
 }
 
-// Case names the variant as the subtests and the report do, after its
+// Input names the variant as the subtests and the report do, after its
 // archive's name: variant/<name> or perturbation/<name>.
 func (v VariantInput) Input() string { return v.Kind + "/" + v.Name }
 
@@ -53,7 +53,7 @@ func (v VariantInput) Input() string { return v.Kind + "/" + v.Name }
 // perturbation/<name>/.
 func (v VariantInput) Prefix() string { return v.Input() + "/" }
 
-// SplitCase splits a section's name into the input it belongs to and its
+// SplitInput splits a section's name into the input it belongs to and its
 // name within the input's sections. For the base's sections, kind and name
 // are "".
 func SplitInput(section string) (kind, name, rest string) {
@@ -264,7 +264,7 @@ func checkVariant(s Section, kind, name, rest string) []Problem {
 // checkVariants reports the problems of the variants as wholes: a
 // hand-written variant's delete line the base can't satisfy, and its view
 // equal to the base's or one no file tree holds; and hand-written sections
-// that don't sit with their case's. A perturbation's in/ and delete are
+// that don't sit with their input's. A perturbation's in/ and delete are
 // update-written: how they differ from what the base now gives, and
 // whether they make an input view at all, is for the runs to judge and the
 // update of the package that owns the perturbation to rewrite, never a
@@ -287,7 +287,7 @@ func (a *Archive) checkVariants() []Problem {
 		ps = append(ps, checkNested(v, view)...)
 	}
 
-	// Each case's hand-written sections sit together, the base's first, so
+	// Each input's hand-written sections sit together, the base's first, so
 	// an update never moves one.
 	seen := map[string]bool{}
 	last := ""
@@ -305,7 +305,7 @@ func (a *Archive) checkVariants() []Problem {
 		case seen[c] && c == "":
 			ps = append(ps, Problem{Section: s.Name, Msg: "the base's hand-written section sits after a variant's; the base's hand-written sections come first"})
 		case seen[c]:
-			ps = append(ps, Problem{Section: s.Name, Msg: fmt.Sprintf("the section sits apart from %s's other hand-written sections; each case's hand-written sections sit together", c)})
+			ps = append(ps, Problem{Section: s.Name, Msg: fmt.Sprintf("the section sits apart from %s's other hand-written sections; each input's hand-written sections sit together", c)})
 		}
 		seen[c], last = true, c
 	}

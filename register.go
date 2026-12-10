@@ -251,7 +251,7 @@ func (r *registrations) addTest(c *aTest) {
 		case !validName(cl.name):
 			refuse(fmt.Sprintf("the suite %s's classifier name %q breaks the naming rule: %s. Rename the classifier.", c.name, cl.name, nameRule))
 		case cl.classify == nil:
-			refuse(fmt.Sprintf("the suite %s's classifier %s has no Classify. Give it the function that gives a cell's detail.", c.name, cl.name))
+			refuse(fmt.Sprintf("the suite %s's classifier %s has no Classify. Give it the function that gives a case's detail.", c.name, cl.name))
 		}
 	}
 	checkPatterns("suite", c.name, c.outputs)
@@ -308,22 +308,22 @@ func (r *registrations) addLift(l *lift) {
 	}
 }
 
-// checkColumnName refuses a second column, or lift, of one name: lifts and
-// suites share the column names, and a lift the package uses is a column
-// of the corpus root. It refuses the names a case's subtests give its
+// checkTestName refuses a second test, or lift, of one name: lifts and
+// suites share the test names, and a lift the package uses is a test
+// of the corpus root. It refuses the names an input's subtests give its
 // variants, too.
 func (r *registrations) checkTestName(kind, name, what string) {
 	if name == archive.Variant || name == archive.Perturbation {
-		refuse(fmt.Sprintf("the %s name %s is reserved: a case's subtests name its variants variant/<name> and perturbation/<name>. Rename the %s.", kind, name, kind))
+		refuse(fmt.Sprintf("the %s name %s is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>. Rename the %s.", kind, name, kind))
 	}
 	for _, c := range r.tests {
 		if c.name == name {
-			refuse(fmt.Sprintf("two columns are named %s: %s, and %s. Column names are unique; rename one.", name, c.describe(), what))
+			refuse(fmt.Sprintf("two tests are named %s: %s, and %s. Test names are unique; rename one.", name, c.describe(), what))
 		}
 	}
 	for _, l := range r.lifts {
 		if l.name == name {
-			refuse(fmt.Sprintf("two columns are named %s: %s, and %s. Column names are unique; rename one.", name, l.describe(), what))
+			refuse(fmt.Sprintf("two tests are named %s: %s, and %s. Test names are unique; rename one.", name, l.describe(), what))
 		}
 	}
 }
@@ -353,7 +353,7 @@ func checkPatterns(kind, name string, outputs []decl.Output) {
 // pattern is no pattern of paths in an input view, or matches only files
 // no input view holds: one outside any tree, or in the tree params, which
 // every input view reserves. A pattern that could match a file of params,
-// such as */x, is left to the lift's cell, which fails on such a file.
+// such as */x, is left to the lift's case, which fails on such a file.
 func checkProductPatterns(l *lift) {
 	for _, o := range l.product {
 		switch tree, _, _ := strings.Cut(o.Pattern, "/"); {
