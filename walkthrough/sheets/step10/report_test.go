@@ -41,9 +41,9 @@ var step = reporttest.Step{
 
 // TestReport runs hypercase report over the change, as reporttest.Step's
 // Report describes. The scratch commits also contain the corpus root's
-// packages' registries and their corpus checks' findings. The test makes a
-// case of the copy stale, as a copy taken in the module's update can find
-// it, to show that main's update rewrites it.
+// archives, its packages' registries and their corpus checks' findings.
+// The test makes a case of the copy stale, as a copy taken in the module's
+// update can find it, to show that main's update rewrites it.
 func TestReport(t *testing.T) { step.Report(t) }
 
 // stale makes a case of the copy differ from what the code writes for it, as
@@ -107,6 +107,7 @@ func TestCommit(t *testing.T) {
 	step.Commit(t, []string{
 		"go.mod",
 		"sheet/sheet.go",
+		"internal/reporttest/reporttest.go",
 		"step10/corpus_test.go",
 		"step10/cli/testdata/hypercase.json",
 		"step10/testdata/hypercase.json",
