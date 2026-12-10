@@ -592,7 +592,7 @@ func viewCorpora(s *snapshot, regs []found, tests map[string]*view.Test, types m
 		}
 		slices.SortFunc(inputs, inputKey.compare)
 		for _, k := range inputs {
-			cp.Rows = append(cp.Rows, viewRow(s, k, cp.Tests, tests, text))
+			cp.Rows = append(cp.Rows, viewRow(s, k, cp.Tests, text))
 		}
 		out = append(out, cp)
 	}
@@ -621,7 +621,7 @@ func misplacedGaps(s *snapshot) []view.Problem {
 
 // viewRow returns an input's row of its corpus's matrix, with a case for
 // each of the tests names that exists or that a gaps line marks.
-func viewRow(s *snapshot, k inputKey, names []string, tests map[string]*view.Test, text func(string) view.Text) view.Row {
+func viewRow(s *snapshot, k inputKey, names []string, text func(string) view.Text) view.Row {
 	ca := s.inputs[k]
 	sections := s.sections[archiveKey{corpus: k.corpus, archive: k.archive}]
 	row := view.Row{
@@ -668,27 +668,9 @@ func viewRow(s *snapshot, k inputKey, names []string, tests map[string]*view.Tes
 		}
 		if marked {
 			kase.Gap = text(gap)
-			kase.Misplaced = c != nil && !s.runs(ck, c)
-			// A gaps line freezes a case the run judges failed. One on a
-			// case whose test passed marks a gap that is closed, which the
-			// run fails until the line goes, and one on a case that says
-			// skipped under a test with no probe, which the run runs, can't
-			// keep that outcome, so the run fails the case either way.
-			fails := kase.Present && !kase.Misplaced &&
-				(kase.State == archive.Passed || kase.State == archive.Skipped && tests[test].NoProbe())
-			kase.Frozen = kase.Present && !kase.Misplaced && !fails
-			kase.Fails = fails
 		}
-		// A failed or a panicked outcome is the test's own verdict, which
-		// the run fails unless a gaps line freezes the case; a skipped one
-		// under a test with no probe is one the run runs, and fails.
-		switch {
-		case !kase.Present || marked:
-		case kase.State == archive.Failed || kase.State == archive.Panicked:
-			kase.Fails = true
-		case kase.State == archive.Skipped:
-			kase.Fails = tests[test].NoProbe()
-		}
+		v := s.judge(ck)
+		kase.Fails, kase.Frozen, kase.Misplaced = v.fails, v.frozen, v.misplaced
 		row.Cases = append(row.Cases, kase)
 	}
 	return row

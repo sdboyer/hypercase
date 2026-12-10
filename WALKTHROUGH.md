@@ -3251,8 +3251,8 @@ styles are inline, and every archive's text is escaped. In order:
   adds and removes, and its line diff, folded;
 - a matrix per corpus type at `<b>`: its inputs by each test that
   runs on the type's archives. Each case shows its state and detail, its
-  rank if it changed, and the `gaps` line that marks it; a marked case that
-  exists is frozen;
+  rank if it changed, and the `gaps` line that marks it; a marked case the
+  run runs and judges failed is frozen;
 - the descriptions of each corpus type, test, output declaration,
   classifier, perturbation and flaw, from `<b>`, or from `<a>` for what
   `<b>` lacks, marked as such; and of each archive and hand-written variant

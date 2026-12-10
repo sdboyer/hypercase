@@ -246,6 +246,48 @@ func (s *snapshot) runs(ck caseKey, c *caseAt) bool {
 	return c.ran() || (c.outcome.State == archive.Skipped && s.noProbe(ck.test))
 }
 
+// A verdict is how the run judges a case as committed.
+type verdict struct {
+	// fails records that the run fails the case: its outcome says failed
+	// or panicked, the test's own verdict, and no gaps line freezes it; it
+	// says skipped under a test that skips nothing, which the run runs and
+	// which can't keep that outcome, whether or not a gaps line marks it;
+	// or a gaps line marks it and it says passed, a gap that is closed,
+	// which the run fails until the line goes.
+	fails bool
+	// frozen records that a gaps line freezes the case: the line marks a
+	// case the run runs, and judges failed.
+	frozen bool
+	// misplaced records that a gaps line marks a case that ran nothing,
+	// which the run refuses: one the probe skipped, or where lifting
+	// stopped. Such a line neither fails nor freezes the case.
+	misplaced bool
+}
+
+// judge returns how the run judges a case as the snapshot commits it, or
+// no verdict for a case that isn't.
+func (s *snapshot) judge(ck caseKey) verdict {
+	c := s.cases[ck]
+	if c == nil {
+		return verdict{}
+	}
+	state := c.outcome.State
+	if _, marked := s.gaps[ck]; marked {
+		if !s.runs(ck, c) {
+			return verdict{misplaced: true}
+		}
+		fails := state == archive.Passed || state == archive.Skipped && s.noProbe(ck.test)
+		return verdict{fails: fails, frozen: !fails}
+	}
+	switch state {
+	case archive.Failed, archive.Panicked:
+		return verdict{fails: true}
+	case archive.Skipped:
+		return verdict{fails: s.noProbe(ck.test)}
+	}
+	return verdict{}
+}
+
 // mapOf returns the reverse map of one of the case's files, by its path
 // under out/<test>/, or as via/<test>/<path> for its product's, or nil
 // where the case's inputs file gives none: where the case has none, the
