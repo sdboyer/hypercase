@@ -14,11 +14,13 @@
 //
 // Each code block of the doc that a marker names, as package docmark reads
 // it, becomes a pointer to what it shows, in the files pane. A code block
-// with no marker is commands, which the files pane shows as one more file,
-// and has at least one. Only a step has code blocks: the intro has no
-// files pane. A step's files are the files git tracks in its package's
-// directory, but for an HTML page: a Go file as a source marker naming it
-// shows it, without its region delimiters, and any other file whole.
+// with no marker is commands, one to each of its lines, which the files
+// pane shows as one more file; it has at least one line, and no blank one.
+// Only a step has code blocks, since the intro has no files pane, and each
+// starts at the margin, not in a list item. A step's files are the files
+// git tracks in its package's directory, but for an HTML page: a Go file as
+// a source marker naming it shows it, without its region delimiters, and
+// any other file whole.
 //
 // A step whose package has report_test.go gets a view of a change, between
 // the two revisions that test makes, and its report page, the test's
@@ -281,8 +283,8 @@ func parseBlocks(s *step, lines []docLine) ([]block, error) {
 			continue
 		case strings.HasPrefix(l.text, "- "):
 			var items [][]string
-			// A code block ends the list, even indented under an item, so
-			// that every code block is a ref.
+			// A code block that docmark finds ends the list, so that ref
+			// sees it, and refuses it when it is indented under an item.
 			for ; i < len(lines) && lines[i].block == nil && (strings.HasPrefix(lines[i].text, "- ") || strings.HasPrefix(lines[i].text, "  ")); i++ {
 				if strings.HasPrefix(lines[i].text, "- ") {
 					items = append(items, []string{lines[i].text[2:]})
@@ -305,19 +307,28 @@ func parseBlocks(s *step, lines []docLine) ([]block, error) {
 }
 
 // ref returns the pointer to what the code block at l shows. Only a step
-// has code blocks, since the intro has no files pane. A marker names a file
-// of the step's directory, and what it shows of the file is some of its
-// lines; or, for the matrix, the step's corpus root, which has a view. A
-// block with no marker is commands, and has at least one.
+// has code blocks, since the intro has no files pane, and each starts at
+// the margin, not in a list item. A marker names a file of the step's
+// directory, and what it shows of the file is some of its lines; or, for
+// the matrix, the step's corpus root, which has a view. A block with no
+// marker is commands, one to each of its lines, and has at least one line
+// and no blank one.
 func (s *step) ref(l docLine) (block, error) {
 	at := fmt.Sprintf("TUTORIAL.md:%d: ", l.no)
 	m := l.block.Marker
 	switch {
 	case s.dir == "":
 		return block{}, fmt.Errorf("%sthe intro has a code block, and the site shows code only in a step's files pane", at)
-	case m == nil && !slices.ContainsFunc(l.code, func(c string) bool { return strings.TrimSpace(c) != "" }):
+	case l.block.Indent != "":
+		return block{}, fmt.Errorf("%sthe code block is indented, as in a list item, and the site shows a code block only at the margin", at)
+	case m == nil && len(l.code) == 0:
 		return block{}, fmt.Errorf("%sthe code block has no command", at)
 	case m == nil:
+		for k, c := range l.code {
+			if strings.TrimSpace(c) == "" {
+				return block{}, fmt.Errorf("%sline %d of the code block is blank, and each line of a block with no marker is a command", at, k+1)
+			}
+		}
 		return block{kind: "ref", file: shellFile}, nil
 	}
 	prefix := stepsDir + "/" + s.dir + "/"
