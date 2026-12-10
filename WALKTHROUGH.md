@@ -363,10 +363,10 @@ Its `.gitignore` names the corpus root's lock, which an update takes
   removed, as an `fs.FS`. `in/sheet/A1` is `sheet/A1` in the view.
 - The top level of an archive is the framework's, a closed set: `in`, `out`,
   `via`, `flaws`, `properties`, `gaps`, `variant` and `perturbation`. Any
-  other top-level name fails the run, so a typo such as `ni/sheet/A1` can't pass
-  unread. Later steps give most of these names their meaning. `params` is
-  reserved as a tree name under `in/` (step 6), and `checks` as a directory
-  name under `testdata/` (step 8).
+  other top-level name fails the run, so a typo such as `ni/sheet/A1` can't
+  pass unread. Later steps give most of these names their meaning. `params`
+  is reserved as a tree name under `in/` (step 6), and `checks` as a
+  directory name under `testdata/` (step 8).
 
 **The suite.**
 
@@ -1287,8 +1287,8 @@ inputs by, stays empty until step 12:
 - Every package over a corpus root shares its corpora,
   `testdata/<corpus>/*.txtar` (step 3).
 - A package owns the tests it registers, and writes and judges only their
-  sections. It reads the comment, `in/`, `flaws`, `properties` and `gaps`
-  as input.
+  sections. It reads the comment, `in/`, `flaws`, `properties` (step 12)
+  and `gaps` as input.
 - A normal run only reads.
 - An update is a read-modify-write per archive under the corpus root's lock,
   `testdata/.hypercase.lock`, which git ignores: take the lock, re-read the
@@ -2280,8 +2280,8 @@ whether each has a probe, and whether the package owns it.
 **Hand-written variants.**
 
 - Hand-written: `about`, which describes the variant; `in/**`, its overlay;
-  `delete`; `flaws`; `properties` (step 12); `gaps`. Update-written: `variant/<name>/out/**` and
-  `variant/<name>/via/**`.
+  `delete`; `flaws`; `properties` (step 12); `gaps`. Update-written:
+  `variant/<name>/out/**` and `variant/<name>/via/**`.
 - The overlay is laid over the base path by path: the same path replaces, a
   new path adds, and everything else is inherited.
 - `delete` lists the base paths the variant removes, one per line, as paths
@@ -4452,13 +4452,13 @@ var cyclic = decl.Property{
 
 var circular = hypercase.Hypothesis{
 	Name:        "circular",
-	Description: "resolve refuses a sheet with a cycle and accepts one without, evaluate is stopped at resolve on a sheet with a cycle, and parse's outcome doesn't depend on whether a sheet has one.",
+	Description: "resolve refuses a sheet with a cycle and accepts one without, evaluate is stopped at resolve on a sheet with a cycle, and format's outcome doesn't depend on whether a sheet has one.",
 	Property:    cyclic,
 	Predicate:   hasCycle,
 	Predictions: []hypercase.Prediction{
 		{Test: "resolve", P: "passed; codes S201", AntiP: "passed"},
 		{Test: "evaluate", P: "stopped resolve"},
-		{Test: "parse", SameOutcome: true},
+		{Test: "format", SameOutcome: true},
 	},
 }
 ```
@@ -4655,16 +4655,26 @@ committed product. Its error or panic fails the hypothesis. So does:
 
 - a hypothesis that classifies no input P or anti-P, which predicts
   nothing;
-- a prediction of a test no registry under the corpus root has;
-- a predicted `stopped <lift>` whose lift is on none of the test's paths.
+- an input whose subtest ran and ended before the predicate, as the
+  owner's variant of a perturbation that failed on the base does;
+- in a normal run, a prediction of a test no case under the corpus root
+  is of, and a predicted `stopped <lift>` whose lift is on none of the
+  test's paths.
 
 A case meets a prediction when its committed outcome has the predicted
-state, detail and codes. A case with no outcome file meets none. Where
-`-run` or `-skip` keeps some inputs' subtests from running, a hypothesis
-whose predicate reaches them is skipped, saying why; one with no
-predicate is evaluated from the committed files. An input whose subtest
-ran and ended before the predicate, as a variant whose perturbation
-failed on the base does, fails the hypothesis.
+state, detail and codes. A case with no outcome file meets none.
+
+A hypothesis reads the cases as they are committed when it runs, as a
+corpus check does (step 8). Where it predicts another package's test, as
+`circular` predicts `step12/format`'s `format`, its findings can take a
+second update to settle. For the same reason, an update skips a
+hypothesis whose only fault is a prediction of the last bullet: another
+package's update may yet write the registry that settles it.
+
+Where an input's subtest doesn't run, as under `-run` or `-skip`, or in a
+package that doesn't own a perturbation that failed on the base, a
+hypothesis whose predicate reaches the input is skipped, saying why. One
+with no predicate is evaluated from the committed files.
 
 **Findings.** They are a golden, as a corpus check's are: a normal run
 fails while the committed file differs from what the evaluation gives, and
