@@ -345,7 +345,7 @@ func changes(a, b *snapshot, props map[string]string, links *linker) []Change {
 // inputsEqual reports whether two revisions' inputs files of a case are
 // the same: both absent, or both present with the same bytes, less the
 // maps of the files under product, where product isn't "".
-func inputsEqual(a, b *inputsAt, product string) bool {
+func inputsEqual(a, b *inputsFile, product string) bool {
 	if a == nil || b == nil {
 		return a == b
 	}

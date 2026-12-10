@@ -709,7 +709,7 @@ var messageSites = map[string][]messageSite{
 	},
 	"runner.requireRootCheck": {
 		{"Errorf", "no registry records a root-package check for %s, so nothing reports what no test there owns. Register hypercase.RootPackage() in one package over it, then run %s to record it in the package's registry.", "a corpus root no registry records the root-package check of"},
-		{"Errorf", "%s records the root-package check for %s, and %s holds no _test.go file, so no test runs the check, and nothing reports what no test there owns. Restore the package's tests, or register hypercase.RootPackage() in another package over it, then run %s to record it in that package's registry.", "a root-package check recorded in a directory with no tests"},
+		{"Errorf", "%s records the root-package check for %s, and %s holds no _test.go file, so no Go test runs the check, and nothing reports what no test there owns. Restore the package's tests, or register hypercase.RootPackage() in another package over it, then run %s to record it in that package's registry.", "a root-package check recorded in a directory with no tests"},
 	},
 	"runner.rootCheck": {
 		{"Errorf", "reading %s: %v", "a registry that can't be read, in the root-package check"},

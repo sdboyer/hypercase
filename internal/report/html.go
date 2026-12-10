@@ -372,7 +372,7 @@ const pageTemplate = `<!doctype html>
 {{- end}}
 {{- if .Inputs}}
 <h4>Inputs only at <span class="rev">{{$.A.Name}}</span></h4>
-<dl class="inputs">
+<dl class="inputs-only">
 {{- range .Inputs}}
 <dt><span class="input">{{.Name}}</span></dt><dd>{{template "text" .Description}}</dd>
 {{- end}}

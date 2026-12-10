@@ -355,7 +355,7 @@ func TestRootCheckStale(t *testing.T) {
 	s.passes(s.normal("pkg-a"))
 	s.passes(s.run("b", "pkg-b", false))
 	s.remove("corpus_test.go", "the root package's tests are deleted, and its registry left behind")
-	s.fails(s.run("b", "pkg-b", false), "testdata/hypercase.json records the root-package check for the module-root corpus, and . holds no _test.go file, so no test runs the check, and nothing reports what no test there owns.\nRestore the package's tests, or register hypercase.RootPackage() in another package over it, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... to record it in that package's registry.")
+	s.fails(s.run("b", "pkg-b", false), "testdata/hypercase.json records the root-package check for the module-root corpus, and . holds no _test.go file, so no Go test runs the check, and nothing reports what no test there owns.\nRestore the package's tests, or register hypercase.RootPackage() in another package over it, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... to record it in that package's registry.")
 	s.done()
 }
 

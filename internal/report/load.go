@@ -176,14 +176,14 @@ type caseAt struct {
 	files   map[string][]byte // by path under out/<test>/, less outcome and inputs
 	product map[string][]byte // by path under via/<test>/
 	// inputs is the case's inputs file, or nil where it has none.
-	inputs *inputsAt
+	inputs *inputsFile
 }
 
-// An inputsAt is a case's inputs file: its bytes, and the reverse maps it
+// An inputsFile is a case's inputs file: its bytes, and the reverse maps it
 // holds, by the file each maps, a product's file as via/<test>/<path>.
 // maps is nil where the report shows none of them: where the file doesn't
 // parse, or the case didn't run.
-type inputsAt struct {
+type inputsFile struct {
 	data []byte
 	maps map[string]revmap.File
 }
@@ -191,7 +191,7 @@ type inputsAt struct {
 // less returns the inputs file's bytes less its maps of the files under
 // prefix, as Format writes what is left, or its bytes where prefix is ""
 // or the report reads no maps from it.
-func (in *inputsAt) less(prefix string) []byte {
+func (in *inputsFile) less(prefix string) []byte {
 	if prefix == "" || in.maps == nil {
 		return in.data
 	}
@@ -493,7 +493,7 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 			c := caseOf(caseKey{c: k, test: test})
 			switch file {
 			case revmap.Name:
-				c.inputs = &inputsAt{data: sec.Data}
+				c.inputs = &inputsFile{data: sec.Data}
 				parsed, err := revmap.Parse(sec.Data)
 				if err != nil {
 					s.problem(p+", "+sec.Name, fmt.Sprintf("the inputs file can't be read: %v. So the report shows no ranges for the case's files.", err))

@@ -371,7 +371,7 @@ func (r *runner) requireRootCheck(t *testing.T, found []registry.Found) {
 		return
 	}
 	for _, f := range stale {
-		t.Errorf("%s records the root-package check for %s, and %s holds no _test.go file, so no test runs the check, and nothing reports what no test there owns.\nRestore the package's tests, or register hypercase.RootPackage() in another package over it, then run %s to record it in that package's registry.", r.rel(f.Path), r.rootName(), r.rel(f.Pkg), r.updateCmd())
+		t.Errorf("%s records the root-package check for %s, and %s holds no _test.go file, so no Go test runs the check, and nothing reports what no test there owns.\nRestore the package's tests, or register hypercase.RootPackage() in another package over it, then run %s to record it in that package's registry.", r.rel(f.Path), r.rootName(), r.rel(f.Pkg), r.updateCmd())
 	}
 }
 

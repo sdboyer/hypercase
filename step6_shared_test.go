@@ -46,7 +46,7 @@ func TestRootCheckLifts(t *testing.T) {
 	s := newSandbox(t, "shared-ladder")
 	s.passes(s.update("ladder-a"))
 	s.passes(s.run("b", "ladder-b-owns", true))
-	s.fails(s.normal("ladder-a"), "the test parse is owned by . and ./b, each as a lift. Test names are unique per corpus root, and one package owns each test.\nRename one of the lifts, or remove one. Of . and ./b, which own the lift, one that only reads its product removes its test by giving the lift to hypercase.Use in place of hypercase.Own.")
+	s.fails(s.normal("ladder-a"), "the test parse is owned by . and ./b, each as a lift. Test names are unique per corpus root, and one package owns each test.\nRename one of the lifts, or remove one. Of . and ./b, which own the lift, one that only reads its product stops owning it by giving the lift to hypercase.Use in place of hypercase.Own.")
 
 	s.passes(s.run("b", "ladder-b", true))
 	s.passes(s.update("ladder-a-useonly"))
@@ -57,7 +57,7 @@ func TestRootCheckLifts(t *testing.T) {
 	s.passes(s.run("b", "ladder-b-owns", true))
 	s.write("c/corpus_test.go", []byte(packageTestFile), "a package c over the corpus")
 	s.passes(s.run("c", "ladder-b-owns", true))
-	s.fails(s.normal("ladder-a"), "the test parse is owned by ., ./b and ./c, each as a lift. Test names are unique per corpus root, and one package owns each test.\nRename or remove all but one of the lifts. Of ., ./b and ./c, which own the lift, one that only reads its product removes its test by giving the lift to hypercase.Use in place of hypercase.Own.")
+	s.fails(s.normal("ladder-a"), "the test parse is owned by ., ./b and ./c, each as a lift. Test names are unique per corpus root, and one package owns each test.\nRename or remove all but one of the lifts. Of ., ./b and ./c, which own the lift, one that only reads its product stops owning it by giving the lift to hypercase.Use in place of hypercase.Own.")
 	s.done()
 }
 
@@ -260,7 +260,7 @@ func TestRootCheckLiftSuiteNameUntested(t *testing.T) {
 // user counts as one test; and two suites and two owners. One rename or
 // removal leaves two tests of the name or more, so the fix is to rename
 // or remove all but one. When two or more packages own the lift, they are
-// named, and told that one that only reads its product removes its test
+// named, and told that one that only reads its product stops owning it
 // with hypercase.Use.
 func TestRootCheckLiftSuiteNameMany(t *testing.T) {
 	t.Parallel()
@@ -271,7 +271,7 @@ func TestRootCheckLiftSuiteNameMany(t *testing.T) {
 	// ./b owns a suite named parse, and . and ./c own the lift.
 	s.passes(s.run("b", "ladder-b-suite", true))
 	s.fails(s.run("c", "ladder-b-owns", true), "out/parse/values.txt is an output the run no longer produces.")
-	s.fails(s.normal("ladder-a"), "the test parse is owned by ./b as a suite, and by . and ./c, each as a lift. Lifts share the suites' test names, which are unique per corpus root, and one package owns each test.\nRename or remove all but one of the tests. Of . and ./c, which own the lift, one that only reads its product removes its test by giving the lift to hypercase.Use in place of hypercase.Own.")
+	s.fails(s.normal("ladder-a"), "the test parse is owned by ./b as a suite, and by . and ./c, each as a lift. Lifts share the suites' test names, which are unique per corpus root, and one package owns each test.\nRename or remove all but one of the tests. Of . and ./c, which own the lift, one that only reads its product stops owning it by giving the lift to hypercase.Use in place of hypercase.Own.")
 
 	// ./b and ./c own suites named parse, and . owns the lift.
 	s.passes(s.run("c", "ladder-b-suite", true))
@@ -293,7 +293,7 @@ func TestRootCheckLiftSuiteNameMany(t *testing.T) {
 	s.write("d/corpus_test.go", []byte(packageTestFile), "a package d over the corpus")
 	s.fails(s.run("d", "ladder-b-owns", true), "out/parse/values.txt is an output the run no longer produces.")
 	s.fails(s.update("ladder-a"), "out/parse/values.txt is an output the run no longer produces.")
-	s.fails(s.normal("ladder-a"), "the test parse is owned by ./b and ./c, each as a suite, and by . and ./d, each as a lift. Lifts share the suites' test names, which are unique per corpus root, and one package owns each test.\nRename or remove all but one of the tests. Of . and ./d, which own the lift, one that only reads its product removes its test by giving the lift to hypercase.Use in place of hypercase.Own.")
+	s.fails(s.normal("ladder-a"), "the test parse is owned by ./b and ./c, each as a suite, and by . and ./d, each as a lift. Lifts share the suites' test names, which are unique per corpus root, and one package owns each test.\nRename or remove all but one of the tests. Of . and ./d, which own the lift, one that only reads its product stops owning it by giving the lift to hypercase.Use in place of hypercase.Own.")
 	s.done()
 }
 

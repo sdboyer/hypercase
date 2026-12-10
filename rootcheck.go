@@ -195,7 +195,7 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 	}
 	// Lifts and suites draw their names from one set, the test names,
 	// so the duplicate-test check runs over both. A lift that no package
-	// owns draws from it too, since owning it would make it a test.
+	// owns draws from it too, since a package that owned it would run it as a test.
 	tests := map[string]bool{}
 	for name := range suitePkgs {
 		tests[name] = true
@@ -405,11 +405,11 @@ func duplicateTest(suites, lifts, users []string) (holders, why, fix string) {
 	if n < 2 {
 		return "", "", ""
 	}
-	// A lift owner that only reads the lift's product removes its test
+	// A lift owner that only reads the lift's product stops owning it
 	// with hypercase.Use, so that is how the fix says to remove one.
 	useHint := ""
 	if len(lifts) > 1 {
-		useHint = fmt.Sprintf(" Of %s, which own the lift, one that only reads its product removes its test by giving the lift to hypercase.Use in place of hypercase.Own.", andList(lifts))
+		useHint = fmt.Sprintf(" Of %s, which own the lift, one that only reads its product stops owning it by giving the lift to hypercase.Use in place of hypercase.Own.", andList(lifts))
 	}
 	switch {
 	case len(lifts) == 0 && len(users) == 0:
