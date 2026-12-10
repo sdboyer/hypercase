@@ -443,7 +443,10 @@ func TestNatural(t *testing.T) {
 		{"sheets#3", "sheets#3", 0},
 		{"a#3", "b#1", -1},
 		{"sheets#3", "sheets#3a", -1},
-		{"#007", "#7", -1}, // the same value, so by bytes
+		{"#007", "#7", -1},                                      // the same value, so by bytes
+		{"#99999999999999999999", "#100000000000000000000", -1}, // past uint64
+		{"#100000000000000000000", "#99999999999999999999", 1},
+		{"#0100000000000000000000", "#99999999999999999999", 1},
 	} {
 		if got := natural(tc.a, tc.b); got != tc.want {
 			t.Errorf("natural(%q, %q) = %d, want %d", tc.a, tc.b, got, tc.want)

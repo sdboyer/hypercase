@@ -51,11 +51,13 @@ are stored, not the point.
 - `hypercase view -base <a>` writes one HTML page of what changed in a
   corpus root since revision `<a>`. It opens on lists of what the change
   leaves a person to do, one line to each item: the cases to approve, new
-  ones first, the cases the run fails, the gaps lines to remove or fix,
-  what an update has yet to write, and the known gaps by their issue. A
-  switch shows instead a matrix of the inputs against the tests, grouped
-  by type, that keeps only the inputs and the tests with a hypercase that
-  changed, and those only one revision has, most
+  ones first, and the changes no hypercase places; the corpus checks whose
+  findings changed; the cases the run fails, the gaps lines to remove or
+  fix, and what an update has yet to write; what the loader found; and
+  the known gaps by their issue. A switch shows instead a matrix of the
+  inputs against the tests, grouped by type, that keeps only the inputs
+  and the tests with a hypercase that changed, and those only one
+  revision has, most
   significant first, and folds the rest. Each changed hypercase shows how its variants
   changed, and each changed case its files' diffs and the input lines they
   come from. Its inputs expand into their variants and its tests into

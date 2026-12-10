@@ -1139,6 +1139,88 @@ func TestTodoCompassOutsideLists(t *testing.T) {
 	}
 }
 
+// TestTodoGoneCase: given a base, a case to approve that only the base
+// has, as a variant removed, opens with the lists' compass and keys, and
+// ↓ opens the case after it in the lists.
+func TestTodoGoneCase(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	g.Commit("the toy")
+	const archive = "step11/testdata/sheet/twice.txtar"
+	data, err := os.ReadFile(filepath.Join(g.Dir, archive))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := txtar.Parse(data)
+	a.Files = slices.DeleteFunc(a.Files, func(f txtar.File) bool { return strings.HasPrefix(f.Name, "variant/cycle/") })
+	g.Write(map[string]string{archive: string(txtar.Format(a))})
+	page, m := serve(t, g, "HEAD")
+	c := todoCase(t, m, view.TodoApprove, "sheet/twice/variant/cycle#parse")
+	if c.Next == "" {
+		t.Fatalf("%s has no case after it in the lists, and the test needs one", c.Address)
+	}
+	ctx := tab(t)
+	do(t, ctx, load(page), chromedp.Click(chromedp.CSS(todoLine(c.Address))))
+	type compass struct {
+		Go   []string `json:"go"`
+		Keys string   `json:"keys"`
+	}
+	got := eval[compass](t, ctx, `({ go: [...document.querySelectorAll('#case .compass.todo button.go')].map(b => b.dataset.go), keys: (document.querySelector('#case .keys') || {}).textContent || '' })`)
+	var want []string
+	for _, x := range []string{c.Prev, c.Next} {
+		if x != "" {
+			want = append(want, x)
+		}
+	}
+	if !slices.Equal(got.Go, want) || !strings.Contains(got.Keys, "before and after it to do") {
+		t.Errorf("%s, which only the base has, has a compass to %q and keys %q; want the lists' compass to %q and their keys", c.Address, got.Go, got.Keys, want)
+	}
+	do(t, ctx, chromedp.KeyEvent(kb.ArrowDown))
+	if got := shown(t, ctx); got.Address != c.Next {
+		t.Errorf("after ↓, the modal shows %s, want %s", got.Address, c.Next)
+	}
+}
+
+// TestTodoLinkHandles: in the to-do view, a link to a case of the lists
+// that names no handles opens it at the handles its line opens it at, not
+// at its path's last two stages; and, closed, a case of no list gives the
+// focus to the first line, not to nothing.
+func TestTodoLinkHandles(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	const archive = "step11/testdata/csv/prices.txtar"
+	data, err := os.ReadFile(filepath.Join(g.Dir, archive))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := txtar.Parse(data)
+	a.Files = append(a.Files, txtar.File{Name: "gaps", Data: []byte("import import should fail here\n")})
+	g.Write(map[string]string{archive: string(txtar.Format(a))})
+	page, m := serve(t, g, "")
+	c := todoCase(t, m, view.TodoClosed, "csv/prices#import")
+	stages := stagesOf(t, caseOf(t, rowOf(t, m, "csv/prices"), "import"))
+	at := [2]int{slices.Index(stages, c.L), slices.Index(stages, c.R)}
+	if at == [2]int{len(stages) - 2, len(stages) - 1} {
+		t.Fatalf("csv/prices × import opens at %s and %s, of %v, its last two stages; the test needs others", c.L, c.R, stages)
+	}
+	ctx := tab(t)
+	do(t, ctx, load(page+"#case="+url.QueryEscape(c.Address)))
+	if got := shown(t, ctx); !got.Open || got.Address != c.Address || got.At != at {
+		t.Errorf("a link to %s opens %+v, want its handles at %s and %s, of %v", c.Address, got, c.L, c.R, stages)
+	}
+
+	// csv/prices × calc passed, and no gaps line marks it.
+	other := caseOf(t, rowOf(t, m, "csv/prices"), "calc")
+	do(t, ctx, load(page+"#case="+url.QueryEscape(other.Address)))
+	if got := shown(t, ctx); !got.Open || got.Address != other.Address {
+		t.Fatalf("a link to %s opens %+v, want the modal open on it", other.Address, got)
+	}
+	do(t, ctx, chromedp.KeyEvent(kb.Escape))
+	if _, err := chromedp.Run(ctx, chromedp.Poll[bool](`!document.getElementById('case').open && document.activeElement && document.activeElement.matches('#todo button[data-todo]')`, chromedp.WithPollingTimeout(5*time.Second))); err != nil {
+		t.Errorf("after Escape on %s, a case of no list (%v), the focus is on %q, want a line of the lists", other.Address, err, eval[string](t, ctx, `document.activeElement ? document.activeElement.outerHTML.slice(0, 120) : ''`))
+	}
+}
+
 // TestFlawWords: the row header of each of an input's variants gives
 // the flaws the variant states in a stated-flaws wrapper, titled with
 // them; the input's popover's variants table gives each variant's flaws

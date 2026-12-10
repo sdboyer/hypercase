@@ -1149,6 +1149,12 @@
   const T = M.todo || { lists: [] };
   const todoBy = new Map(); // a to-do case's address → the case
   for (const l of T.lists) for (const g of l.groups || []) for (const c of g.cases) if (c.address) todoBy.set(c.address, c);
+  // In the to-do view, a link to a case of the lists that names no handles
+  // opens it at its line's.
+  if (S.view === 'todo' && S.sel && !Q.get('l') && !Q.get('r') && todoBy.has(addressOf(S.sel))) {
+    const c = todoBy.get(addressOf(S.sel));
+    S.l = c.l || null; S.r = c.r || null;
+  }
   // TODO names each list, in framework words, and says what to do about
   // it, which shows on demand.
   const TODO = {
@@ -1514,12 +1520,15 @@
   function goneCaseHTML(archive, inputName, test, mc) {
     const gin = goneInputs.get(archive), f = inputs.get(archive);
     const name = gin ? inputLabel(gin) : f ? inputLabel(f.input) : archive;
-    return `<div class="chead">${CLOSE}` + dims([
+    // A case of the to-do lists steps through them from here too.
+    const sel = [archive, inputName, test], listed = inLists(sel);
+    return `<div class="chead">${CLOSE}${listed ? compassHTML(sel) : ''}` + dims([
       inputLine(name, mc), ['test', nm(test)],
       ['outcome', mc.fromOutcome ? `<s class="was">${outcomeHTML(mc.fromOutcome)}</s> <span class="what">before; after, no case</span>` : `${fw(standText(mc.from))} <span class="what">before; after, no case</span>`],
       [{ html: `${fw('since')} ${side('before')}` }, changeWords(mc, true, true)],
     ]) + '</div><div class="gonebody">' +
-      (mc.files.length ? mc.files.map(diffHTML).join('') : `<p>${fw('no file changed')}</p>`) + '</div>';
+      (mc.files.length ? mc.files.map(diffHTML).join('') : `<p>${fw('no file changed')}</p>`) + '</div>' +
+      (listed ? keysHTML(sel) : '');
   }
 
   const stageIn = (row, id) => row && (row.stages || []).find(s => s.id === id);
@@ -1701,6 +1710,8 @@
     if (todo) return `<nav class="compass todo" aria-label="the cases before and after in the to-do lists">${b(0, '↑', 'before it to do')}${b(1, '↓', 'after it to do')}</nav>`;
     return `<nav class="compass" aria-label="nearest cases">${b(0, '↑', 'above')}${b(2, '←', 'before')}${b(3, '→', 'after')}${b(1, '↓', 'below')}</nav>`;
   }
+  // keysHTML says which keys a case's modal answers to.
+  const keysHTML = sel => `<p class="keys">${fw('keys')} ${inLists(sel) ? '↑↓ the cases before and after it to do' : '←↑↓→ the nearest cases'}, outside the panes · a focused handle moves with ← → · Esc closes</p>`;
   // inLists reports whether a case steps through the to-do lists: in the
   // to-do view, where it is one of their cases.
   const inLists = sel => S.view === 'todo' && !!sel && todoBy.has(addressOf(sel));
@@ -1748,7 +1759,7 @@
       (one ? '' : `<span class="hint">${pairs.toL.some(x => x.length) ? `${fw('◂', 'pair')} marks a file on the right by the files on the left it comes from; point at one to see its lines` : `no file on the right comes from the left stage’s`}</span>`) + '</div>';
     const panes = one ? `<div class="panes one"><section class="pane" data-pane="l">${paneHTML(row, L, 'l', { mode: dm })}</section></div>`
       : `<div class="panes"><section class="pane" data-pane="l">${paneHTML(row, L, 'l', { mode: dm, pairs, lr })}</section><section class="pane" data-pane="r">${paneHTML(row, R, 'r', { mode: dm, pairs, lr })}</section></div>`;
-    const keys = `<p class="keys">${fw('keys')} ${inLists(S.sel) ? '↑↓ the cases before and after it to do' : '←↑↓→ the nearest cases'}, outside the panes · a focused handle moves with ← → · Esc closes</p>`;
+    const keys = keysHTML(S.sel);
     // The title block, the rail on a band of its own, and the panes in a
     // frame whose toolbar picks their diff.
     return head + railHTML(row, path, h) + `<div class="frame">${bar}${panes}</div>` + keys;
@@ -1858,7 +1869,10 @@
       const address = addressOf(S.sel);
       S.sel = null; S.l = S.r = null;
       render();
-      const back = [...document.querySelectorAll('#todo button[data-todo]')].find(x => x.dataset.todo === address);
+      // Else, as a case a link opened, to the first line, or with none,
+      // to the view's switch.
+      const lines = [...document.querySelectorAll('#todo button[data-todo]')];
+      const back = lines.find(x => x.dataset.todo === address) || lines[0] || document.querySelector('[data-set="view"][data-v="todo"]');
       if (back) { back.focus({ preventScroll: true }); back.scrollIntoView({ block: 'nearest' }); }
       return;
     }

@@ -1,8 +1,8 @@
 package view
 
 import (
+	"cmp"
 	"slices"
-	"strconv"
 	"strings"
 )
 
@@ -117,8 +117,9 @@ type TodoCase struct {
 	Variant string `json:"variant,omitempty"`
 	// Test is its test, or "" for a missing variant, and for a change of
 	// a perturbation that made no variant at either revision, whose Tests
-	// are the tests whose hypercases it changed in, in Changes' order: the
-	// change is the variant's, the same under each, so it is one item.
+	// are the tests whose hypercases it changed in with its kind of
+	// change, in Changes' order: the change is the variant's, the same
+	// under each, so it is one item for each kind of change.
 	Test  string   `json:"test,omitempty"`
 	Tests []string `json:"tests,omitempty"`
 	// Address is the case's, as Case.Address names it, where a page opens
@@ -463,31 +464,35 @@ func sortIssues(groups []TodoGroup) {
 }
 
 // natural compares two strings run by run, a run of digits with another
-// by value, so sheets#3 comes before sheets#12.
+// by value, of any length, so sheets#3 comes before sheets#12; runs of the
+// same value, as 007 and 7, and other runs compare as bytes.
 func natural(a, b string) int {
 	for a != "" && b != "" {
 		ra, rest := run(a)
 		rb, restB := run(b)
-		na, errA := strconv.ParseUint(ra, 10, 64)
-		nb, errB := strconv.ParseUint(rb, 10, 64)
-		switch {
-		case errA == nil && errB == nil && na != nb:
-			if na < nb {
-				return -1
+		if digit(ra[0]) && digit(rb[0]) {
+			va, vb := strings.TrimLeft(ra, "0"), strings.TrimLeft(rb, "0")
+			if c := cmp.Compare(len(va), len(vb)); c != 0 {
+				return c
 			}
-			return 1
-		case ra != rb:
-			return strings.Compare(ra, rb)
+			if c := strings.Compare(va, vb); c != 0 {
+				return c
+			}
+		}
+		if c := strings.Compare(ra, rb); c != 0 {
+			return c
 		}
 		a, b = rest, restB
 	}
 	return strings.Compare(a, b)
 }
 
+// digit reports whether a byte is an ASCII digit.
+func digit(c byte) bool { return '0' <= c && c <= '9' }
+
 // run splits a string's first run of digits, or of other bytes, from the
 // rest.
 func run(s string) (string, string) {
-	digit := func(c byte) bool { return '0' <= c && c <= '9' }
 	i := 1
 	for i < len(s) && digit(s[i]) == digit(s[0]) {
 		i++
