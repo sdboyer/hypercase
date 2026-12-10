@@ -1,0 +1,27 @@
+A1 and B1 refer to each other, exported as CSV.
+-- in/csv/sheet.csv --
+=B1,=A1
+-- properties --
+circular
+-- via/import/sheet/A1 --
+=B1
+-- via/import/sheet/B1 --
+=A1
+-- out/evaluate/error.txt --
+A1 -> B1 -> A1: cycle
+-- out/evaluate/inputs --
+error.txt
+  all inputs
+-- out/evaluate/outcome --
+passed
+reads circular
+-- out/import/inputs --
+via/import/sheet/A1
+  all inputs
+via/import/sheet/B1
+  all inputs
+-- out/import/outcome --
+passed
+-- out/parse/inputs --
+-- out/parse/outcome --
+passed

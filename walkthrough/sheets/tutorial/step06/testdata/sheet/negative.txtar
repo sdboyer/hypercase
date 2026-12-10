@@ -1,0 +1,16 @@
+A1 is a negative number.
+-- in/sheet/A1 --
+-3
+-- gaps --
+parse A negative number is valid, and parses as a number. Waits on sheets#3.
+-- out/evaluate/outcome --
+stopped parse
+-- out/parse/error.txt --
+A1: unexpected "-"
+-- out/parse/failure --
+can't parse the sheet: A1: unexpected "-"
+-- out/parse/inputs --
+error.txt
+  all inputs
+-- out/parse/outcome --
+failed

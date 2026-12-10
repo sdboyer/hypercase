@@ -1,0 +1,6 @@
+outcome changed
+  sheet/negative evaluate: stopped parse -> passed; reads circular
+    values.txt added
+  sheet/negative parse: failed -> passed
+    error.txt removed
+    failure removed
