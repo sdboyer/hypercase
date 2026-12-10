@@ -404,12 +404,14 @@ func parseBlocks(s *step, lines []docLine) ([]block, error) {
 			// A code block that docmark finds ends the list, so that ref
 			// sees it, and refuses it when it is indented under an item.
 			for ; i < len(lines) && lines[i].block == nil && (strings.HasPrefix(lines[i].text, "- ") || strings.HasPrefix(lines[i].text, "  ")); i++ {
-				// An item's text starts a paragraph of its own, and a line
-				// under it goes on with it. A fence on an item's line, or
-				// indented four spaces or more, as under a nested item,
-				// is no block docmark finds.
+				// An item's text, a nested item's too, starts a paragraph
+				// of its own, and a line under it goes on with it. A fence
+				// on an item's line, or indented four spaces or more, as
+				// under a nested item, is no block docmark finds. A nested
+				// item is its outer item's text.
+				top := strings.HasPrefix(lines[i].text, "- ")
 				text, first := strings.TrimLeft(lines[i].text, " \t"), false
-				if item, ok := strings.CutPrefix(lines[i].text, "- "); ok {
+				if item, ok := strings.CutPrefix(text, "- "); ok {
 					text, first = item, true
 				}
 				if _, _, ok := docmark.OpenFence(strings.TrimLeft(text, " \t")); ok {
@@ -418,7 +420,7 @@ func parseBlocks(s *step, lines []docLine) ([]block, error) {
 				if what := unread(text, first); what != "" {
 					return nil, fmt.Errorf("TUTORIAL.md:%d: the line starts %s, which the site doesn't render", lines[i].no, what)
 				}
-				if first {
+				if top {
 					items = append(items, []string{text})
 				} else {
 					items[len(items)-1] = append(items[len(items)-1], strings.TrimSpace(lines[i].text))

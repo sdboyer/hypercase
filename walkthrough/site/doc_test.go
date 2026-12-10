@@ -75,6 +75,8 @@ func TestRef(t *testing.T) {
 			"TUTORIAL.md:10: the code block is indented, and the site shows a code block only at the margin"},
 		{"intro commands on a list item's line", "- Run:\n- ```\n  go test\n", "Text.\n",
 			"TUTORIAL.md:4: the intro has a code block, and the site shows code only in a step's files pane"},
+		{"commands on a nested list item's line", "Text.\n", "- Run:\n  - ```\n    go test\n  - Next.\n",
+			"TUTORIAL.md:10: the code block is indented, and the site shows a code block only at the margin"},
 		{"a command going on past its block", "Text.\n", "Run:\n\n```\ngo test \\\n```\n",
 			"TUTORIAL.md:12: the line ends in a backslash, and a command goes on no further than its code block"},
 		{"a command ending in an escaped backslash", "Text.\n", "Run:\n\n```\necho a\\\\\n```\n", ""},
@@ -244,7 +246,8 @@ func TestUnreadMarkdown(t *testing.T) {
 		{"numbered list in a list item", "Text.\n", "- Outer\n  1. first\n", "TUTORIAL.md:10: the line starts a numbered list, which the site doesn't render"},
 		{"block quote as a list item", "Text.\n", "- > quoted\n", "TUTORIAL.md:9: the line starts a block quote, which the site doesn't render"},
 		{"heading as a list item", "Text.\n", "- ### Sub\n", "TUTORIAL.md:9: the line starts a heading other than a step's or a part's, which the site doesn't render"},
-		{"nested list item", "Text.\n", "- Outer\n  - Inner\n", ""},
+		{"heading as a nested list item", "Text.\n", "- Outer\n  - ### Sub\n", "TUTORIAL.md:10: the line starts a heading other than a step's or a part's, which the site doesn't render"},
+		{"numbered list as a nested list item", "Text.\n", "- Outer\n  - 2. two\n", "TUTORIAL.md:10: the line starts a numbered list, which the site doesn't render"},
 		{"empty numbered item within a paragraph", "Text.\n", "Total\n1.\n", ""},
 		{"empty bullet within a paragraph", "Text.\n", "Text\n*\n", ""},
 		{"emphasis", "Text.\n", "*So* it runs.\n", ""},
@@ -333,14 +336,66 @@ func TestInlineCodeSpans(t *testing.T) {
 		// A NUL renders as the replacement character, and poses as no
 		// code span.
 		{"a\x000\x00b `c`", "a�0�b <code>c</code>"},
-		// Today, a backtick in a link's destination pairs with one past
-		// the link, where CommonMark ends the destination first (#119).
-		{"[a](x`y) b`", "[a](x<code>y) b</code>"},
 	} {
 		if got := inline(c.in, files, nil); got != c.want {
 			t.Errorf("inline(%q) = %s, want %s", c.in, got, c.want)
 		}
 	}
+}
+
+// TestKnownGaps records what the site does today where it reads the doc
+// otherwise than CommonMark, each waiting on #119: forms the site's own
+// parser doesn't tell apart, which it neither renders nor refuses, or
+// refuses for another reason. Two of its gaps have no test here: the arrow
+// keys, which only a browser runs, and the site's tests reading the doc
+// more than once, as the update may rename a new one into place between,
+// which no test can order.
+func TestKnownGaps(t *testing.T) {
+	for _, c := range []struct {
+		name, body string
+		want       string // today's error, or "" for none
+	}{
+		// A thematic break of spaced dashes is a list item, "- -".
+		{"spaced thematic break", "- - -\n", ""},
+		// A "- " under a paragraph's line is an empty item, not a heading.
+		{"empty item under a paragraph", "Text\n- \n", ""},
+		// HTML that starts a block of its own within a paragraph is text.
+		{"HTML within a paragraph", "Text\n<div>\n", ""},
+		// A nested list is its outer item's text, flattened.
+		{"nested list", "- Outer\n  - Inner\n", ""},
+		// A "-" and a tab start no item: the line is a paragraph.
+		{"item after a tab", "-\titem\n", ""},
+		// An autolink starting a paragraph is refused as an HTML block,
+		// and one later in a line is text.
+		{"autolink starting a paragraph", "<https://example.com> is the site.\n",
+			"TUTORIAL.md:9: the line starts an HTML block, which the site doesn't render"},
+		// A line under an item, four columns or more past its text, is
+		// read as a block of its own, not as the item's text.
+		{"deep continuation", "- Outer\n      ### not a heading\n",
+			"TUTORIAL.md:10: the line starts a heading other than a step's or a part's, which the site doesn't render"},
+		// A paragraph of an item, after a blank line, is read as an
+		// indented code block.
+		{"loose item", "- Outer\n\n    more outer text\n",
+			"TUTORIAL.md:11: the line starts an indented code block, which the site doesn't render"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			_, _, err := parseDoc(t, tutorialDoc("Text.\n", c.body), nil)
+			got := ""
+			if err != nil {
+				got = err.Error()
+			}
+			if got != c.want {
+				t.Errorf("got %q, want today's %q", got, c.want)
+			}
+		})
+	}
+	t.Run("backtick in a link's destination", func(t *testing.T) {
+		// It pairs with one past the link, where CommonMark ends the
+		// destination first.
+		if got, want := inline("[a](x`y) b`", nil, nil), "[a](x<code>y) b</code>"; got != want {
+			t.Errorf("got %s, want today's %s", got, want)
+		}
+	})
 }
 
 // TestIntroHint: the intro names the first step that has a view pane, and
