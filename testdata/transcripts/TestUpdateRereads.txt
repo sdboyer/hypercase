@@ -1,7 +1,7 @@
 $ edit testdata/script/twice.txtar  # echo's run adds a line to in/note/text, as a person's edit during the update would
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # pkg-a
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    testdata/script/twice.txtar changed while the update ran: its comment or hand-written sections differ from those its cells ran on, so the update wrote nothing to it.
+    testdata/script/twice.txtar changed while the update ran: its comment or hand-written sections differ from those its cases ran on, so the update wrote nothing to it.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... again.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -19,7 +19,7 @@ PASS
 $ edit testdata/script/twice.txtar  # echo's run adds a line to comment, as a person's edit during the update would
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # pkg-a
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    testdata/script/twice.txtar changed while the update ran: its comment or hand-written sections differ from those its cells ran on, so the update wrote nothing to it.
+    testdata/script/twice.txtar changed while the update ran: its comment or hand-written sections differ from those its cases ran on, so the update wrote nothing to it.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... again.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -37,7 +37,7 @@ PASS
 $ edit testdata/script/twice.txtar  # echo's run adds a line to properties, as a person's edit during the update would
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # pkg-a
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    testdata/script/twice.txtar changed while the update ran: its comment or hand-written sections differ from those its cells ran on, so the update wrote nothing to it.
+    testdata/script/twice.txtar changed while the update ran: its comment or hand-written sections differ from those its cases ran on, so the update wrote nothing to it.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... again.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -55,7 +55,7 @@ PASS
 $ edit testdata/script/twice.txtar  # echo's run adds a line to gaps, as a person's edit during the update would
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # pkg-a
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    testdata/script/twice.txtar changed while the update ran: its comment or hand-written sections differ from those its cells ran on, so the update wrote nothing to it.
+    testdata/script/twice.txtar changed while the update ran: its comment or hand-written sections differ from those its cases ran on, so the update wrote nothing to it.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... again.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script

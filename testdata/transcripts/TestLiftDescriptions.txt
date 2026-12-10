@@ -24,7 +24,7 @@ $ go test  # lift-nodesc
             "types": [
               {
                 "dir": "script",
-        -       "description": "Trees of instructions, under in/<tree>/, that the fixtures' columns follow.",
+        -       "description": "Trees of instructions, under in/<tree>/, that the fixtures' tests follow.",
         +       "description": "",
                 "goType": "github.com/sdboyer/hypercase_test.Script",
                 "perturbations": []
@@ -42,7 +42,7 @@ $ go test  # lift-nodesc
                 "outputs": [
                   {
                     "pattern": "error.txt",
-        -           "description": "Why the lift has no product for the case.",
+        -           "description": "Why the lift has no product for the input.",
         +           "description": " ",
                     "inputs": "positions"
                   },
@@ -76,7 +76,7 @@ $ go test  # lift-nodesc
         -       "outputs": [
         -         {
         -           "pattern": "error.txt",
-        -           "description": "Why the lift has no product for the case.",
+        -           "description": "Why the lift has no product for the input.",
         -           "inputs": "positions"
         -         },
         -         {
@@ -92,12 +92,12 @@ $ go test  # lift-nodesc
           ...
                   {
                     "pattern": "stdout.txt",
-                    "description": "What the case's instructions write to stdout.",
+                    "description": "What the input's instructions write to stdout.",
         -           "inputs": "func"
         -         },
         -         {
         -           "pattern": "values.txt",
-        -           "description": "The values the case's instructions give.",
+        -           "description": "The values the input's instructions give.",
         -           "inputs": "func"
         -         }
         -       ],
@@ -105,7 +105,7 @@ $ go test  # lift-nodesc
         -     },
         -     {
         -       "name": "evaluate",
-        -       "description": "Does what the case's evaluate/ tree says, from the stage it consumes.",
+        -       "description": "Does what the input's evaluate/ tree says, from the stage it consumes.",
         -       "consumes": "*github.com/sdboyer/hypercase_test.Graph",
         -       "corpora": [
         -         "script"
@@ -123,7 +123,7 @@ $ go test  # lift-nodesc
         -       "outputs": [
         -         {
         -           "pattern": "?.txt",
-        -           "description": "A file the case's instructions name with one letter.",
+        -           "description": "A file the input's instructions name with one letter.",
         -           "inputs": "func"
         -         },
         -         {
@@ -138,22 +138,22 @@ $ go test  # lift-nodesc
         -         },
         -         {
         -           "pattern": "error.txt",
-        -           "description": "The error the case's instructions give.",
+        -           "description": "The error the input's instructions give.",
         -           "inputs": "positions"
         -         },
         -         {
         -           "pattern": "stderr.txt",
-        -           "description": "What the case's instructions write to stderr.",
+        -           "description": "What the input's instructions write to stderr.",
         -           "inputs": "func"
         -         },
         -         {
         -           "pattern": "stdout.txt",
-        -           "description": "What the case's instructions write to stdout.",
+        -           "description": "What the input's instructions write to stdout.",
         -           "inputs": "func"
         -         },
         -         {
         -           "pattern": "values.txt",
-        -           "description": "The values the case's instructions give.",
+        -           "description": "The values the input's instructions give.",
         -           "inputs": "func"
         -         }
         -       ],
@@ -161,7 +161,7 @@ $ go test  # lift-nodesc
         -     },
         -     {
         -       "name": "format",
-        -       "description": "Does what the case's format/ tree says, from the stage it consumes.",
+        -       "description": "Does what the input's format/ tree says, from the stage it consumes.",
         -       "consumes": "*github.com/sdboyer/hypercase_test.Parsed",
         -       "corpora": [
         -         "script"
@@ -178,7 +178,7 @@ $ go test  # lift-nodesc
         -       "outputs": [
         -         {
         -           "pattern": "?.txt",
-        -           "description": "A file the case's instructions name with one letter.",
+        -           "description": "A file the input's instructions name with one letter.",
         -           "inputs": "func"
         -         },
         -         {
@@ -193,17 +193,17 @@ $ go test  # lift-nodesc
         -         },
         -         {
         -           "pattern": "error.txt",
-        -           "description": "The error the case's instructions give.",
+        -           "description": "The error the input's instructions give.",
         -           "inputs": "positions"
         -         },
         -         {
         -           "pattern": "stderr.txt",
-        -           "description": "What the case's instructions write to stderr.",
+        -           "description": "What the input's instructions write to stderr.",
         -           "inputs": "func"
         -         },
         -         {
         -           "pattern": "stdout.txt",
-        -           "description": "What the case's instructions write to stdout.",
+        -           "description": "What the input's instructions write to stdout.",
         -           "inputs": "func"
         -         },
         -         {
@@ -212,15 +212,15 @@ $ go test  # lift-nodesc
                     "inputs": "func"
           ... (2 more lines of diff)
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
-    script/both: The script is malformed and circular. parse errs on it, so lifting stops before resolve's cell, and resolve's test never runs on it.
-        calc: Does what the case's calc/ tree says.
+    script/both: The script is malformed and circular. parse errs on it, so lifting stops before resolve's case, and resolve's test never runs on it.
+        calc: Does what the input's calc/ tree says.
         out/calc/error.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
         out/calc/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
         out/calc/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-    script/both: The script is malformed and circular. parse errs on it, so lifting stops before resolve's cell, and resolve's test never runs on it.
+    script/both: The script is malformed and circular. parse errs on it, so lifting stops before resolve's case, and resolve's test never runs on it.
         parse: 
         out/parse/error.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
@@ -228,15 +228,15 @@ $ go test  # lift-nodesc
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
         out/parse/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-    script/fine: A script every column reads, on which no lift errs.
-        calc: Does what the case's calc/ tree says.
+    script/fine: A script every test reads, on which no lift errs.
+        calc: Does what the input's calc/ tree says.
         out/calc/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
         out/calc/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
         out/calc/values.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-    script/fine: A script every column reads, on which no lift errs.
+    script/fine: A script every test reads, on which no lift errs.
         parse: 
         out/parse/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
@@ -253,7 +253,7 @@ $ go test  # lift-nodesc
         out/parse/stderr.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     script/stray: parse errs on the script, which states malformed. calc reads the raw trees, and errs on it too.
-        calc: Does what the case's calc/ tree says.
+        calc: Does what the input's calc/ tree says.
         out/calc/error.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
         out/calc/inputs has no golden.

@@ -10,8 +10,8 @@ $ go test  # echo-shout
 PASS
 $ edit testdata/script/twice.txtar  # shout now prints SEVEN
 $ go test  # echo-shout
-    script/twice: A1 is twice B1, which both columns print.
-        shout: Does what the case's shout/ tree says.
+    script/twice: A1 is twice B1, which both tests print.
+        shout: Does what the input's shout/ tree says.
         out/shout/values.txt differs (-golden +got):
         - A1 SIX
         + A1 SEVEN

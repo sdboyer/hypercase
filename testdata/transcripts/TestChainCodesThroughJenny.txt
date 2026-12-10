@@ -1,19 +1,19 @@
 $ edit testdata/export/coded.txtar  # an export import errs on with a *codedError
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-codes
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    export/coded: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    export/coded: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the case.
-    export/coded: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the case.
-    export/coded: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the case.
+    export/coded: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    export/coded: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the input.
+    export/coded: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the input.
+    export/coded: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the input.
     export/coded/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the case.
+    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the input.
     what ran, in order:
         import ran
         import ran
@@ -141,7 +141,7 @@ $ go test  # chain-codes
     export/coded: lifting stopped at import, on resolve's path, where testdata/export/coded.txtar, out/import/error.txt, records the lift's error.
     export/coded/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
@@ -247,24 +247,24 @@ PASS
 $ edit testdata/export/joined.txtar  # an export import errs on with two errors, joined
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-codes
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    export/coded: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    export/coded: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the case.
-    export/coded: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the case.
-    export/coded: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the case.
+    export/coded: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    export/coded: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the input.
+    export/coded: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the input.
+    export/coded: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the input.
     export/coded/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/joined: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    export/joined: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the case.
-    export/joined: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the case.
-    export/joined: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the case.
+    export/joined: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    export/joined: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the input.
+    export/joined: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the input.
+    export/joined: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the input.
     export/joined/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the case.
+    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the input.
     what ran, in order:
         import ran
         import ran
@@ -381,7 +381,7 @@ $ go test  # chain-codes
     export/joined: lifting stopped at import, on parse's path, where testdata/export/joined.txtar, out/import/error.txt, records the lift's error.
     export/joined: lifting stopped at import, on resolve's path, where testdata/export/joined.txtar, out/import/error.txt, records the lift's error.
     export/joined/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.

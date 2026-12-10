@@ -1,12 +1,12 @@
 $ go test  # echo
-    testdata/script/gone.txtar: no registry claims out/other/values.txt: no column named other runs over the corpus script.
-        If a column should write them, register the column. If not, run hypercase strip -root . -column other at the module root. It removes other's sections from every archive under the module-root corpus, but a frozen cell's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
-    script/gone: The run no longer writes old.txt, and no column named other is registered.
-        echo: Does what the case's do/ tree says.
+    testdata/script/gone.txtar: no registry claims out/other/values.txt: no test named other runs over the corpus script.
+        If a test should write them, register the test. If not, run hypercase strip -root . -test other at the module root. It removes other's sections from every archive under the module-root corpus, but a frozen case's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    script/gone: The run no longer writes old.txt, and no test named other is registered.
+        echo: Does what the input's do/ tree says.
         out/echo/old.txt is an output the run no longer produces.
         If the run should still write it, fix the code. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/quiet: The run once erred and printed, and now does neither.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         out/echo/error.txt records an error, but the run has none.
         If the run should still write it, fix the code. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         out/echo/stderr.txt records output, but the run wrote nothing to stderr.
@@ -23,12 +23,12 @@ FAIL
 [exit 1]
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    script/gone: The run no longer writes old.txt, and no column named other is registered.
-        echo: Does what the case's do/ tree says.
+    script/gone: The run no longer writes old.txt, and no test named other is registered.
+        echo: Does what the input's do/ tree says.
         out/echo/old.txt is an output the run no longer produces.
         If the run should still write it, fix the code. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/quiet: The run once erred and printed, and now does neither.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         out/echo/error.txt records an error, but the run has none.
         If the run should still write it, fix the code. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         out/echo/stderr.txt records output, but the run wrote nothing to stderr.

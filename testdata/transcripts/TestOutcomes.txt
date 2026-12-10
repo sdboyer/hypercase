@@ -1,6 +1,6 @@
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # outcomes
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    script/skipped: echo's probe says the case isn't for it: the case is for no one
+    script/skipped: echo's probe says the input isn't for it: the case is for no one
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/codes
@@ -47,13 +47,13 @@ passed
 codes S1 S2
 reads circular
 $ cat testdata/script/skipped.txtar
-echo's probe says the case isn't for it.
+echo's probe says the input isn't for it.
 -- in/do/probe --
 the case is for no one
 -- out/echo/outcome --
 skipped the case is for no one
 $ cat testdata/script/error-detail.txtar
-The classifier reads the error of a cell with a code.
+The classifier reads the error of a case with a code.
 -- in/cl/err --
 -- in/do/error --
 codes S1
@@ -85,7 +85,7 @@ $ cat testdata/hypercase.json
   "types": [
     {
       "dir": "script",
-      "description": "Trees of instructions, under in/<tree>/, that the fixtures' columns follow.",
+      "description": "Trees of instructions, under in/<tree>/, that the fixtures' tests follow.",
       "goType": "github.com/sdboyer/hypercase_test.Script",
       "perturbations": []
     }
@@ -94,7 +94,7 @@ $ cat testdata/hypercase.json
   "suites": [
     {
       "name": "echo",
-      "description": "Does what the case's do/ tree says.",
+      "description": "Does what the input's do/ tree says.",
       "consumes": "github.com/sdboyer/hypercase_test.Script",
       "corpora": [
         "script"
@@ -109,7 +109,7 @@ $ cat testdata/hypercase.json
       "outputs": [
         {
           "pattern": "?.txt",
-          "description": "A file the case's instructions name with one letter.",
+          "description": "A file the input's instructions name with one letter.",
           "inputs": "func"
         },
         {
@@ -124,35 +124,35 @@ $ cat testdata/hypercase.json
         },
         {
           "pattern": "error.txt",
-          "description": "The error the case's instructions give.",
+          "description": "The error the input's instructions give.",
           "inputs": "positions"
         },
         {
           "pattern": "stderr.txt",
-          "description": "What the case's instructions write to stderr.",
+          "description": "What the input's instructions write to stderr.",
           "inputs": "func"
         },
         {
           "pattern": "stdout.txt",
-          "description": "What the case's instructions write to stdout.",
+          "description": "What the input's instructions write to stdout.",
           "inputs": "func"
         },
         {
           "pattern": "values.txt",
-          "description": "The values the case's instructions give.",
+          "description": "The values the input's instructions give.",
           "inputs": "func"
         }
       ],
       "classifier": {
         "name": "steered",
-        "description": "Gives the detail the case's cl/ tree says."
+        "description": "Gives the detail the input's cl/ tree says."
       }
     }
   ],
   "checks": []
 }
 $ go test  # outcomes
-    script/skipped: echo's probe says the case isn't for it: the case is for no one
+    script/skipped: echo's probe says the input isn't for it: the case is for no one
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/codes
@@ -175,14 +175,14 @@ PASS
 $ edit testdata/script/codes.txtar  # record another code
 $ go test  # outcomes
     script/codes: echo errs with two codes, one of them twice.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         out/echo/outcome differs (-golden +got):
           passed
         - codes S1
         + codes S1 S2
           reads circular
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
-    script/skipped: echo's probe says the case isn't for it: the case is for no one
+    script/skipped: echo's probe says the input isn't for it: the case is for no one
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/codes
@@ -206,15 +206,15 @@ FAIL
 $ edit testdata/script/skipped.txtar  # record another reason
 $ go test  # outcomes
     script/codes: echo errs with two codes, one of them twice.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         out/echo/outcome differs (-golden +got):
           passed
         - codes S1
         + codes S1 S2
           reads circular
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
-    script/skipped: echo's probe says the case isn't for it.
-        echo: Does what the case's do/ tree says.
+    script/skipped: echo's probe says the input isn't for it.
+        echo: Does what the input's do/ tree says.
         out/echo/outcome differs (-golden +got):
         - skipped no reason
         + skipped the case is for no one

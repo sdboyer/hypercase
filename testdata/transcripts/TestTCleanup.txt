@@ -10,18 +10,18 @@ $ edit testdata/script/tbexit.txtar  # a case whose test has cleanups
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/leaky: A test whose cleanup finds a leak.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         echo failed:
           leaked
-        Fix the code or the test. An update writes nothing for this cell.
+        Fix the code or the test. An update writes nothing for this case.
     A cleanup of echo's run panicked: boom
     stack of the panic: [stack]
     script/twopanics: A test whose cleanup panics after the test panicked.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         A cleanup of echo's run panicked, after an earlier panic: cleanup: boom
-        Fix the code. An update writes nothing for this cell.
+        Fix the code. An update writes nothing for this case.
         echo panicked too: boom
-        Fix the code. An update writes nothing for this cell.
+        Fix the code. An update writes nothing for this case.
     stack of the panic: [stack]
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
