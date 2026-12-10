@@ -95,17 +95,22 @@ jobs:
       # without one fails the tests, which never skip.
       - name: Test the view's page in Chrome
         working-directory: internal/view/browsertest
+        env:
+          STARTDIAG_OUT: ${{ runner.temp }}/start.txt
         run: go test ./...
 
-  startdiag:
-    name: startdiag (${{ matrix.mode }} ${{ matrix.shard }})
+      - name: Start time
+        if: always()
+        run: cat "$RUNNER_TEMP/start.txt" || echo "no start was timed"
+
+  pagediag:
+    name: pagediag (${{ matrix.limit }} ${{ matrix.shard }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        mode: [cold]
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
-                21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]
+        limit: [default, fix]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25]
     steps:
       - uses: actions/checkout@v7
 
@@ -119,39 +124,16 @@ jobs:
         working-directory: internal/view/browsertest
         run: go vet ./...
 
-      - name: Build
+      - name: Test the view's page in Chrome
         working-directory: internal/view/browsertest
-        run: go build -o "$RUNNER_TEMP/startdiag" ./startdiag
-
-      - name: Environment
-        run: |
-          env | grep -E '^(DBUS|XDG|DISPLAY|WAYLAND|HOME)' || true
-          ls -la "/run/user/$(id -u)" || true
-          for n in headless_shell headless-shell chromium chromium-browser google-chrome; do
-            p=$(command -v $n) && echo "$n: $p -> $(readlink -f "$p")"
-          done
-          command -v dbus-run-session strace perf || true
-          nproc; free -m; uptime; df -h /; lsblk -o NAME,SIZE,ROTA,TYPE,MOUNTPOINT || true
-          ls -la ~/.cache ~/.pki 2>&1 || true
-
-      - name: Measure
         env:
-          MODE: ${{ matrix.mode }}
-        run: |
-          for n in headless_shell headless-shell chromium chromium-browser google-chrome; do
-            if p=$(command -v $n); then exe=$(readlink -f "$p"); break; fi
-          done
-          dir=$(dirname "$exe")
-          echo "browser: $exe in $dir ($(du -sh "$dir" | cut -f1))"
-          case "$MODE" in
-            cold) "$RUNNER_TEMP/startdiag" -n 2 ;;
-            preread)
-              s=$(date +%s.%N)
-              find "$dir" -type f -exec cat {} + > /dev/null
-              echo "STARTDIAG preread=$(echo "$(date +%s.%N) - $s" | bc)s"
-              "$RUNNER_TEMP/startdiag" -n 2 -log ;;
-            dbus) dbus-run-session -- sh -c 'echo "DBUS_SESSION_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS"; exec "$0" -n 2 -log' "$RUNNER_TEMP/startdiag" ;;
-          esac
+          STARTDIAG_OUT: ${{ runner.temp }}/start.txt
+          STARTDIAG_DEFAULT_LIMIT: ${{ matrix.limit == 'default' && '1' || '' }}
+        run: go test -count=1 -timeout 5m ./...
+
+      - name: Start time
+        if: always()
+        run: cat "$RUNNER_TEMP/start.txt" || echo "no start was timed"
 
   report:
     name: report
