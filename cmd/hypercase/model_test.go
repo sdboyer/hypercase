@@ -410,7 +410,7 @@ func TestPageDescriptions(t *testing.T) {
 	lacks(t, "the sheet corpus's descriptions", d, "A sheet, at a.", "Runs calc, at a.", "What calc warns, at a.", "Adds slow, at a.", "Loops, at a.", "sheet/kept")
 	holds(t, "the csv corpus's description", section(t, page, `<section class="corpus" id="describe-csv">`, "</section>"), "<h3>csv</h3>\n<p>A CSV, only at b.</p>")
 	holds(t, "the tsv corpus's description", section(t, page, `<section class="corpus" id="describe-tsv">`, "</section>"), "<h3>tsv"+only+"</h3>\n<p>A TSV, only at a.</p>")
-	holds(t, "the flaws' descriptions", section(t, page, `<section class="flaws" id="describe-flaws">`, "</section>"),
+	holds(t, "the flaws' descriptions", section(t, page, `<section class="flaws" id="flaws">`, "</section>"),
 		"<dt>dangling</dt><dd>A reference to nothing, at b.</dd>", "<dt>retired"+only+"</dt><dd>A flaw only a lists.</dd>")
 	head, _ := matrixRow(t, page, "sheet", "sheet/kept/variant/v")
 	holds(t, "kept/variant/v's row", head, `<div class="desc">A variant both have, at b.</div>`)

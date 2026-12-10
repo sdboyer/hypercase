@@ -63,7 +63,7 @@ details.inputs { margin: 2px 0 6px; }
 details.inputs > summary, .excerpt { color: var(--muted); }
 .excerpt { margin: 4px 0 0 16px; overflow-wrap: anywhere; }
 .map { margin: 4px 0 0 16px; }
-.flaws { margin-left: 6px; }
+.stated-flaws { margin-left: 6px; }
 .flaw { display: inline-block; margin: 0 4px 0 0; padding: 0 6px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); }
 .flaw.kept { border-style: dashed; }
 .how { font-size: 0.85em; font-style: italic; }
@@ -140,7 +140,7 @@ ul.outputs { padding-left: 18px; }
 </thead>
 <tbody>
 <tr>
-<th scope="row"><span class="input">csv/loop</span> <span class="flaws"><span class="flaw" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span><div class="desc">A1 and B1 refer to each other, exported as CSV.</div></th>
+<th scope="row"><span class="input">csv/loop</span> <span class="stated-flaws"><span class="flaw" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span><div class="desc">A1 and B1 refer to each other, exported as CSV.</div></th>
 <td class="case s-passed"><span class="outcome">passed; reads circular</span></td>
 <td class="case s-passed"><span class="outcome">passed</span></td>
 <td class="case s-passed"><span class="outcome">passed</span></td>
@@ -165,12 +165,12 @@ ul.outputs { padding-left: 18px; }
 </thead>
 <tbody>
 <tr>
-<th scope="row"><span class="input">sheet/loop</span> <span class="flaws"><span class="flaw" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span><div class="desc">A1 and B1 refer to each other.</div></th>
+<th scope="row"><span class="input">sheet/loop</span> <span class="stated-flaws"><span class="flaw" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span><div class="desc">A1 and B1 refer to each other.</div></th>
 <td class="case s-passed"><span class="outcome">passed; reads circular</span></td>
 <td class="case s-passed"><span class="outcome">passed</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="input">sheet/loop/perturbation/looped</span> <span class="flaws"><span class="flaw given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
+<th scope="row"><span class="input">sheet/loop/perturbation/looped</span> <span class="stated-flaws"><span class="flaw given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
 <td class="case s-passed"><span class="outcome">passed; reads circular</span></td>
 <td class="case s-passed"><span class="outcome">passed</span></td>
 </tr>
@@ -180,7 +180,7 @@ ul.outputs { padding-left: 18px; }
 <td class="case s-passed outcome-changed"><span class="outcome">passed</span> <span class="badge">outcome changed</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="input">sheet/negative/perturbation/looped</span> <span class="flaws"><span class="flaw given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
+<th scope="row"><span class="input">sheet/negative/perturbation/looped</span> <span class="stated-flaws"><span class="flaw given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
 <td class="case s-passed"><span class="outcome">passed; reads circular</span></td>
 <td class="case s-passed"><span class="outcome">passed</span></td>
 </tr>
@@ -190,7 +190,7 @@ ul.outputs { padding-left: 18px; }
 <td class="case s-passed"><span class="outcome">passed</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="input">sheet/prices/perturbation/looped</span> <span class="flaws"><span class="flaw given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
+<th scope="row"><span class="input">sheet/prices/perturbation/looped</span> <span class="stated-flaws"><span class="flaw given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
 <td class="case s-passed"><span class="outcome">passed; reads circular</span></td>
 <td class="case s-passed"><span class="outcome">passed</span></td>
 </tr>
@@ -200,12 +200,12 @@ ul.outputs { padding-left: 18px; }
 <td class="case s-passed"><span class="outcome">passed</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="input">sheet/twice/variant/cycle</span> <span class="flaws"><span class="flaw" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span><div class="desc">B1 refers back to A1, so the sheet has a cycle.</div></th>
+<th scope="row"><span class="input">sheet/twice/variant/cycle</span> <span class="stated-flaws"><span class="flaw" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span><div class="desc">B1 refers back to A1, so the sheet has a cycle.</div></th>
 <td class="case s-passed"><span class="outcome">passed; reads circular</span></td>
 <td class="case s-passed"><span class="outcome">passed</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="input">sheet/twice/perturbation/looped</span> <span class="flaws"><span class="flaw given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
+<th scope="row"><span class="input">sheet/twice/perturbation/looped</span> <span class="stated-flaws"><span class="flaw given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
 <td class="case s-passed"><span class="outcome">passed; reads circular</span></td>
 <td class="case s-passed"><span class="outcome">passed</span></td>
 </tr>
@@ -238,7 +238,7 @@ ul.outputs { padding-left: 18px; }
 <dt>looped</dt><dd>The first cell, in cell order, replaced by a reference to itself, so the sheet has a cycle.<p>Gives <span class="flaw">circular</span>.</p></dd>
 </dl>
 </section>
-<section class="flaws" id="describe-flaws">
+<section class="flaws" id="flaws">
 <h3>Flaws</h3>
 <dl class="flaws">
 <dt>circular</dt><dd>Some cell&#39;s formula refers back to itself, directly or through other cells.</dd>

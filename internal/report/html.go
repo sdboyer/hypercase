@@ -381,7 +381,7 @@ const pageTemplate = `<!doctype html>
 </section>
 {{- end}}
 {{- if .Flaws}}
-<section class="flaws" id="describe-flaws">
+<section class="flaws" id="flaws">
 <h3>Flaws</h3>
 <dl class="flaws">
 {{- range .Flaws}}
@@ -395,7 +395,7 @@ const pageTemplate = `<!doctype html>
 </body>
 </html>
 {{define "text"}}{{range .}}{{if .URL}}<a href="{{.URL}}">{{.Text}}</a>{{else}}{{.Text}}{{end}}{{end}}{{end}}
-{{- define "flaws"}}{{if .}} <span class="flaws">{{range .}}<span class="flaw{{if .How}} {{.How}}{{end}}" title="{{plain .Description}}">{{.Name}}{{if .How}} <span class="how">{{.How}}</span>{{end}}</span>{{end}}</span>{{end}}{{end}}`
+{{- define "flaws"}}{{if .}} <span class="stated-flaws">{{range .}}<span class="flaw{{if .How}} {{.How}}{{end}}" title="{{plain .Description}}">{{.Name}}{{if .How}} <span class="how">{{.How}}</span>{{end}}</span>{{end}}</span>{{end}}{{end}}`
 
 const pageStyle = `
 :root {
@@ -456,7 +456,7 @@ details.inputs { margin: 2px 0 6px; }
 details.inputs > summary, .excerpt { color: var(--muted); }
 .excerpt { margin: 4px 0 0 16px; overflow-wrap: anywhere; }
 .map { margin: 4px 0 0 16px; }
-.flaws { margin-left: 6px; }
+.stated-flaws { margin-left: 6px; }
 .flaw { display: inline-block; margin: 0 4px 0 0; padding: 0 6px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); }
 .flaw.kept { border-style: dashed; }
 .how { font-size: 0.85em; font-style: italic; }

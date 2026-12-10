@@ -149,6 +149,46 @@ func TestPageFlaws(t *testing.T) {
 	lacks(t, "twice's row", head, `class="flaw"`)
 	holds(t, "loop calc's change", change(t, page, "sheet/loop", "calc"), circular)
 	lacks(t, "div calc's change", change(t, page, "sheet/div", "calc"), `class="flaw"`)
+
+	// The wrapper of an input's flaws is styled apart from the section that
+	// describes the flaws: it shares no class with the section or its list.
+	head, _ = matrixRow(t, page, "sheet", "sheet/loop")
+	wrapper := regexp.MustCompile(`<span class="([^"]+)"><span class="flaw[ "]`).FindStringSubmatch(head)
+	described := regexp.MustCompile(`<section class="([^"]+)" id="[^"]*">\n<h3>Flaws</h3>\n<dl class="([^"]+)">`).FindStringSubmatch(page)
+	if wrapper == nil || described == nil {
+		t.Fatalf("no wrapper of loop's flaws, %q, or no section describing the flaws, %q", wrapper, described)
+	}
+	for _, c := range strings.Fields(wrapper[1]) {
+		if slices.Contains(strings.Fields(described[1]+" "+described[2]), c) {
+			t.Errorf("the wrapper of an input's flaws has the class %s, which the section describing the flaws or its list has too", c)
+		}
+	}
+}
+
+// TestPageIDs: every id on the page is unique, where a corpus's name is
+// one of the words the page uses for its own sections.
+func TestPageIDs(t *testing.T) {
+	t.Parallel()
+	r := moduleRegistry()
+	r.Types = []registry.Type{{Dir: "flaws", Description: "Flaws, as a corpus.", GoType: "example.com/m.Flaws"}}
+	rev := func(value string) map[string]string {
+		m := module(map[string]string{"x": "An input.\n-- in/sheet/A1 --\n" + value + "\n-- flaws --\ncircular\n-- out/calc/outcome --\npassed\n"})
+		m["testdata/hypercase.json"] = string(r.Marshal())
+		return m
+	}
+	g := gittest.New(t)
+	c := revisions(t, g, rev("1"), rev("2"))
+	page := ok(t, g, "", "report", c[0], c[1])
+	seen := map[string]bool{}
+	for _, m := range regexp.MustCompile(` id="([^"]*)"`).FindAllStringSubmatch(page, -1) {
+		if seen[m[1]] {
+			t.Errorf("the page has two elements with the id %s", m[1])
+		}
+		seen[m[1]] = true
+	}
+	if !seen["describe-flaws"] {
+		t.Errorf("the page doesn't describe the corpus flaws, as describe-flaws")
+	}
 }
 
 // TestPagePerturbationFlaws: a perturbation's variant states what the

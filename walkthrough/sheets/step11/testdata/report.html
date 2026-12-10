@@ -63,7 +63,7 @@ details.inputs { margin: 2px 0 6px; }
 details.inputs > summary, .excerpt { color: var(--muted); }
 .excerpt { margin: 4px 0 0 16px; overflow-wrap: anywhere; }
 .map { margin: 4px 0 0 16px; }
-.flaws { margin-left: 6px; }
+.stated-flaws { margin-left: 6px; }
 .flaw { display: inline-block; margin: 0 4px 0 0; padding: 0 6px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); }
 .flaw.kept { border-style: dashed; }
 .how { font-size: 0.85em; font-style: italic; }
@@ -114,7 +114,7 @@ ul.outputs { padding-left: 18px; }
 <h3 class="rank outcome-changed">outcome changed <span class="count">3</span></h3>
 <ul class="changes">
 <li class="change outcome-changed">
-<div class="line"><span class="input">csv/past-xfd</span> <span class="test">import</span> <span class="outcome s-passed">passed; codes C103; reads out-of-range stray-quote unterminated</span> <span class="arrow">to</span> <span class="outcome s-passed">passed; codes C104; reads out-of-range stray-quote unterminated</span> <span class="flaws"><span class="flaw" title="Some field that is not empty lies past the sheet&#39;s last column, XFD, or its last row, 1048576.">out-of-range</span></span></div>
+<div class="line"><span class="input">csv/past-xfd</span> <span class="test">import</span> <span class="outcome s-passed">passed; codes C103; reads out-of-range stray-quote unterminated</span> <span class="arrow">to</span> <span class="outcome s-passed">passed; codes C104; reads out-of-range stray-quote unterminated</span> <span class="stated-flaws"><span class="flaw" title="Some field that is not empty lies past the sheet&#39;s last column, XFD, or its last row, 1048576.">out-of-range</span></span></div>
 </li>
 <li class="change outcome-changed">
 <div class="line"><span class="input">sheet/divide</span> <span class="test">calc</span> <span class="outcome s-passed">passed; reads circular dangling malformed</span> <span class="arrow">to</span> <span class="outcome s-passed">passed warned; reads circular dangling malformed</span></div>
@@ -126,59 +126,59 @@ ul.outputs { padding-left: 18px; }
 <h3 class="rank appeared">appeared <span class="count">5</span></h3>
 <ul class="changes">
 <li class="change appeared">
-<div class="line"><span class="input">sheet/empty</span> <span class="test">calc</span> <span class="outcome s-passed">passed; codes S101; reads circular dangling malformed</span> <span class="flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
+<div class="line"><span class="input">sheet/empty</span> <span class="test">calc</span> <span class="outcome s-passed">passed; codes S101; reads circular dangling malformed</span> <span class="stated-flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
 <ul class="files">
 <li class="added"><details><summary><code>error.txt</code> added <span class="stat"><span class="add">+2</span> <span class="del">-0</span></span></summary>
 <pre class="diff"><span class="add">&#43; A1: not a number or a formula: &#34;&#34;</span><span class="add">&#43;   sheet/A1</span></pre></details></li>
 </ul>
 </li>
 <li class="change appeared">
-<div class="line"><span class="input">sheet/empty</span> <span class="test">evaluate</span> <span class="outcome s-stopped">stopped parse</span> <span class="flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
+<div class="line"><span class="input">sheet/empty</span> <span class="test">evaluate</span> <span class="outcome s-stopped">stopped parse</span> <span class="stated-flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
 </li>
 <li class="change appeared">
-<div class="line"><span class="input">sheet/empty</span> <span class="test">format</span> <span class="outcome s-stopped">stopped parse</span> <span class="flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
+<div class="line"><span class="input">sheet/empty</span> <span class="test">format</span> <span class="outcome s-stopped">stopped parse</span> <span class="stated-flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
 </li>
 <li class="change appeared">
-<div class="line"><span class="input">sheet/empty</span> <span class="test">parse</span> <span class="outcome s-passed">passed; codes S101; reads malformed</span> <span class="flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
+<div class="line"><span class="input">sheet/empty</span> <span class="test">parse</span> <span class="outcome s-passed">passed; codes S101; reads malformed</span> <span class="stated-flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
 <ul class="files">
 <li class="added"><details><summary><code>error.txt</code> added <span class="stat"><span class="add">+2</span> <span class="del">-0</span></span></summary>
 <pre class="diff"><span class="add">&#43; A1: not a number or a formula: &#34;&#34;</span><span class="add">&#43;   sheet/A1</span></pre></details></li>
 </ul>
 </li>
 <li class="change appeared">
-<div class="line"><span class="input">sheet/empty</span> <span class="test">resolve</span> <span class="outcome s-stopped">stopped parse</span> <span class="flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
+<div class="line"><span class="input">sheet/empty</span> <span class="test">resolve</span> <span class="outcome s-stopped">stopped parse</span> <span class="stated-flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
 </li>
 </ul>
 <h3 class="rank disappeared">disappeared <span class="count">5</span></h3>
 <ul class="changes">
 <li class="change disappeared">
-<div class="line"><span class="input">sheet/blank</span> <span class="test">calc</span> <span class="outcome s-passed">passed; codes S101; reads circular dangling malformed</span> <span class="flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
+<div class="line"><span class="input">sheet/blank</span> <span class="test">calc</span> <span class="outcome s-passed">passed; codes S101; reads circular dangling malformed</span> <span class="stated-flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
 <ul class="files">
 <li class="removed"><details><summary><code>error.txt</code> removed <span class="stat"><span class="add">+0</span> <span class="del">-2</span></span></summary>
 <pre class="diff"><span class="del">- A1: not a number or a formula: &#34;&#34;</span><span class="del">-   sheet/A1</span></pre></details></li>
 </ul>
 </li>
 <li class="change disappeared">
-<div class="line"><span class="input">sheet/blank</span> <span class="test">evaluate</span> <span class="outcome s-stopped">stopped parse</span> <span class="flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
+<div class="line"><span class="input">sheet/blank</span> <span class="test">evaluate</span> <span class="outcome s-stopped">stopped parse</span> <span class="stated-flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
 </li>
 <li class="change disappeared">
-<div class="line"><span class="input">sheet/blank</span> <span class="test">format</span> <span class="outcome s-stopped">stopped parse</span> <span class="flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
+<div class="line"><span class="input">sheet/blank</span> <span class="test">format</span> <span class="outcome s-stopped">stopped parse</span> <span class="stated-flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
 </li>
 <li class="change disappeared">
-<div class="line"><span class="input">sheet/blank</span> <span class="test">parse</span> <span class="outcome s-passed">passed; codes S101; reads malformed</span> <span class="flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
+<div class="line"><span class="input">sheet/blank</span> <span class="test">parse</span> <span class="outcome s-passed">passed; codes S101; reads malformed</span> <span class="stated-flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
 <ul class="files">
 <li class="removed"><details><summary><code>error.txt</code> removed <span class="stat"><span class="add">+0</span> <span class="del">-2</span></span></summary>
 <pre class="diff"><span class="del">- A1: not a number or a formula: &#34;&#34;</span><span class="del">-   sheet/A1</span></pre></details></li>
 </ul>
 </li>
 <li class="change disappeared">
-<div class="line"><span class="input">sheet/blank</span> <span class="test">resolve</span> <span class="outcome s-stopped">stopped parse</span> <span class="flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
+<div class="line"><span class="input">sheet/blank</span> <span class="test">resolve</span> <span class="outcome s-stopped">stopped parse</span> <span class="stated-flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
 </li>
 </ul>
 <h3 class="rank bytes-changed">bytes changed <span class="count">7</span></h3>
 <ul class="changes">
 <li class="change bytes-changed">
-<div class="line"><span class="input">csv/wrapped</span> <span class="test">calc</span> <span class="outcome s-passed">passed; codes S101; reads circular dangling malformed</span> <span class="flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
+<div class="line"><span class="input">csv/wrapped</span> <span class="test">calc</span> <span class="outcome s-passed">passed; codes S101; reads circular dangling malformed</span> <span class="stated-flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
 <ul class="files">
 <li class="changed"><details><summary><code>error.txt</code> changed <span class="stat"><span class="add">+2</span> <span class="del">-2</span></span></summary>
 <pre class="diff"><span class="del">- B1: more than one line</span><span class="del">-   sheet/B1:2: 2</span><span class="add">&#43; A1: more than one line</span><span class="add">&#43;   sheet/A1:2: 3</span></pre></details>
@@ -194,7 +194,7 @@ ul.outputs { padding-left: 18px; }
 </ul>
 </li>
 <li class="change bytes-changed">
-<div class="line"><span class="input">csv/wrapped</span> <span class="test">import</span> <span class="outcome s-passed">passed; reads out-of-range stray-quote unterminated</span> <span class="flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
+<div class="line"><span class="input">csv/wrapped</span> <span class="test">import</span> <span class="outcome s-passed">passed; reads out-of-range stray-quote unterminated</span> <span class="stated-flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
 <ul class="files">
 <li class="changed"><details><summary><code>via/import/sheet/A1</code> changed <span class="stat"><span class="add">+2</span> <span class="del">-1</span></span></summary>
 <pre class="diff"><span class="del">- 4</span><span class="add">&#43; =1&#43;</span><span class="add">&#43; 3</span></pre></details>
@@ -219,7 +219,7 @@ ul.outputs { padding-left: 18px; }
 </ul>
 </li>
 <li class="change bytes-changed">
-<div class="line"><span class="input">csv/wrapped</span> <span class="test">parse</span> <span class="outcome s-passed">passed; codes S101; reads malformed</span> <span class="flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
+<div class="line"><span class="input">csv/wrapped</span> <span class="test">parse</span> <span class="outcome s-passed">passed; codes S101; reads malformed</span> <span class="stated-flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
 <ul class="files">
 <li class="changed"><details><summary><code>error.txt</code> changed <span class="stat"><span class="add">+2</span> <span class="del">-2</span></span></summary>
 <pre class="diff"><span class="del">- B1: more than one line</span><span class="del">-   sheet/B1:2: 2</span><span class="add">&#43; A1: more than one line</span><span class="add">&#43;   sheet/A1:2: 3</span></pre></details>
@@ -235,7 +235,7 @@ ul.outputs { padding-left: 18px; }
 </ul>
 </li>
 <li class="change bytes-changed">
-<div class="line"><span class="input">sheet/notes</span> <span class="test">calc</span> <span class="outcome s-passed">passed; codes S101; reads circular dangling malformed</span> <span class="flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
+<div class="line"><span class="input">sheet/notes</span> <span class="test">calc</span> <span class="outcome s-passed">passed; codes S101; reads circular dangling malformed</span> <span class="stated-flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
 <ul class="files">
 <li class="changed"><details><summary><code>error.txt</code> changed <span class="stat"><span class="add">+1</span> <span class="del">-1</span></span></summary>
 <pre class="diff"><span class="del">- notes: not a cell name</span><span class="add">&#43; notes: not the name of a cell</span><span class="ctx">    sheet/notes</span></pre></details>
@@ -246,7 +246,7 @@ ul.outputs { padding-left: 18px; }
 </ul>
 </li>
 <li class="change bytes-changed">
-<div class="line"><span class="input">sheet/notes</span> <span class="test">parse</span> <span class="outcome s-passed">passed; codes S101; reads malformed</span> <span class="flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
+<div class="line"><span class="input">sheet/notes</span> <span class="test">parse</span> <span class="outcome s-passed">passed; codes S101; reads malformed</span> <span class="stated-flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
 <ul class="files">
 <li class="changed"><details><summary><code>error.txt</code> changed <span class="stat"><span class="add">+1</span> <span class="del">-1</span></span></summary>
 <pre class="diff"><span class="del">- notes: not a cell name</span><span class="add">&#43; notes: not the name of a cell</span><span class="ctx">    sheet/notes</span></pre></details>
@@ -257,7 +257,7 @@ ul.outputs { padding-left: 18px; }
 </ul>
 </li>
 <li class="change bytes-changed">
-<div class="line"><span class="input">sheet/notes-directory</span> <span class="test">calc</span> <span class="outcome s-passed">passed; codes S101; reads circular dangling malformed</span> <span class="flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
+<div class="line"><span class="input">sheet/notes-directory</span> <span class="test">calc</span> <span class="outcome s-passed">passed; codes S101; reads circular dangling malformed</span> <span class="stated-flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
 <ul class="files">
 <li class="changed"><details><summary><code>error.txt</code> changed <span class="stat"><span class="add">+1</span> <span class="del">-1</span></span></summary>
 <pre class="diff"><span class="del">- notes: not a cell name</span><span class="add">&#43; notes: not the name of a cell</span><span class="ctx">    sheet/notes/milk</span></pre></details>
@@ -268,7 +268,7 @@ ul.outputs { padding-left: 18px; }
 </ul>
 </li>
 <li class="change bytes-changed">
-<div class="line"><span class="input">sheet/notes-directory</span> <span class="test">parse</span> <span class="outcome s-passed">passed; codes S101; reads malformed</span> <span class="flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
+<div class="line"><span class="input">sheet/notes-directory</span> <span class="test">parse</span> <span class="outcome s-passed">passed; codes S101; reads malformed</span> <span class="stated-flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
 <ul class="files">
 <li class="changed"><details><summary><code>error.txt</code> changed <span class="stat"><span class="add">+1</span> <span class="del">-1</span></span></summary>
 <pre class="diff"><span class="del">- notes: not a cell name</span><span class="add">&#43; notes: not the name of a cell</span><span class="ctx">    sheet/notes/milk</span></pre></details>
@@ -282,7 +282,7 @@ ul.outputs { padding-left: 18px; }
 <h3 class="rank ranges-changed">ranges changed <span class="count">3</span></h3>
 <ul class="changes">
 <li class="change ranges-changed">
-<div class="line"><span class="input">sheet/twice/variant/cycle</span> <span class="test">calc</span> <span class="outcome s-passed">passed; codes S201; reads circular dangling malformed</span> <span class="flaws"><span class="flaw" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span></div>
+<div class="line"><span class="input">sheet/twice/variant/cycle</span> <span class="test">calc</span> <span class="outcome s-passed">passed; codes S201; reads circular dangling malformed</span> <span class="stated-flaws"><span class="flaw" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span></div>
 <ul class="files">
 <li class="ranges-changed"><code>error.txt</code> ranges changed
 <pre class="ranges"><span class="del">- in/sheet/A1:1-1</span><span class="add">&#43; variant/cycle/in/sheet/A1:1-1</span></pre>
@@ -297,7 +297,7 @@ ul.outputs { padding-left: 18px; }
 </ul>
 </li>
 <li class="change ranges-changed">
-<div class="line"><span class="input">sheet/twice/variant/cycle</span> <span class="test">format</span> <span class="outcome s-passed">passed</span> <span class="flaws"><span class="flaw" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span></div>
+<div class="line"><span class="input">sheet/twice/variant/cycle</span> <span class="test">format</span> <span class="outcome s-passed">passed</span> <span class="stated-flaws"><span class="flaw" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span></div>
 <ul class="files">
 <li class="ranges-changed"><code>formulas.txt</code> ranges changed
 <pre class="ranges"><span class="del">- in/sheet/A1</span><span class="add">&#43; variant/cycle/in/sheet/A1</span></pre>
@@ -312,7 +312,7 @@ ul.outputs { padding-left: 18px; }
 </ul>
 </li>
 <li class="change ranges-changed">
-<div class="line"><span class="input">sheet/twice/variant/cycle</span> <span class="test">resolve</span> <span class="outcome s-passed">passed; codes S201; reads circular dangling</span> <span class="flaws"><span class="flaw" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span></div>
+<div class="line"><span class="input">sheet/twice/variant/cycle</span> <span class="test">resolve</span> <span class="outcome s-passed">passed; codes S201; reads circular dangling</span> <span class="stated-flaws"><span class="flaw" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span></div>
 <ul class="files">
 <li class="ranges-changed"><code>error.txt</code> ranges changed
 <pre class="ranges"><span class="del">- in/sheet/A1:1-1</span><span class="add">&#43; variant/cycle/in/sheet/A1:1-1</span></pre>
@@ -338,7 +338,7 @@ ul.outputs { padding-left: 18px; }
 </thead>
 <tbody>
 <tr>
-<th scope="row"><span class="input">csv/loop</span> <span class="flaws"><span class="flaw" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span><div class="desc">A1 and B1 refer to each other, exported as CSV.</div></th>
+<th scope="row"><span class="input">csv/loop</span> <span class="stated-flaws"><span class="flaw" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span><div class="desc">A1 and B1 refer to each other, exported as CSV.</div></th>
 <td class="case s-passed"><span class="outcome">passed; codes S201; reads circular dangling malformed</span></td>
 <td class="case s-stopped"><span class="outcome">stopped resolve</span></td>
 <td class="case s-passed"><span class="outcome">passed</span></td>
@@ -347,7 +347,7 @@ ul.outputs { padding-left: 18px; }
 <td class="case s-passed"><span class="outcome">passed; codes S201; reads circular dangling</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="input">csv/open-quote</span> <span class="flaws"><span class="flaw" title="Some quoted field is never closed.">unterminated</span></span><div class="desc">A quoted field that never closes.</div></th>
+<th scope="row"><span class="input">csv/open-quote</span> <span class="stated-flaws"><span class="flaw" title="Some quoted field is never closed.">unterminated</span></span><div class="desc">A quoted field that never closes.</div></th>
 <td class="case s-stopped"><span class="outcome">stopped import</span></td>
 <td class="case s-stopped"><span class="outcome">stopped import</span></td>
 <td class="case s-stopped"><span class="outcome">stopped import</span></td>
@@ -356,7 +356,7 @@ ul.outputs { padding-left: 18px; }
 <td class="case s-stopped"><span class="outcome">stopped import</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="input">csv/past-xfd</span> <span class="flaws"><span class="flaw" title="Some field that is not empty lies past the sheet&#39;s last column, XFD, or its last row, 1048576.">out-of-range</span></span><div class="desc">A field past the last column, XFD: 16384 commas put 1 in column 16385.</div></th>
+<th scope="row"><span class="input">csv/past-xfd</span> <span class="stated-flaws"><span class="flaw" title="Some field that is not empty lies past the sheet&#39;s last column, XFD, or its last row, 1048576.">out-of-range</span></span><div class="desc">A field past the last column, XFD: 16384 commas put 1 in column 16385.</div></th>
 <td class="case s-stopped"><span class="outcome">stopped import</span></td>
 <td class="case s-stopped"><span class="outcome">stopped import</span></td>
 <td class="case s-stopped"><span class="outcome">stopped import</span></td>
@@ -374,7 +374,7 @@ ul.outputs { padding-left: 18px; }
 <td class="case s-passed"><span class="outcome">passed; reads circular dangling</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="input">csv/stray-quote</span> <span class="flaws"><span class="flaw" title="Some unquoted field holds a quote, or some quoted field has text after its closing quote.">stray-quote</span></span><div class="desc">A quote inside an unquoted field, exported as CSV.</div></th>
+<th scope="row"><span class="input">csv/stray-quote</span> <span class="stated-flaws"><span class="flaw" title="Some unquoted field holds a quote, or some quoted field has text after its closing quote.">stray-quote</span></span><div class="desc">A quote inside an unquoted field, exported as CSV.</div></th>
 <td class="case s-stopped"><span class="outcome">stopped import</span></td>
 <td class="case s-stopped"><span class="outcome">stopped import</span></td>
 <td class="case s-stopped"><span class="outcome">stopped import</span></td>
@@ -383,7 +383,7 @@ ul.outputs { padding-left: 18px; }
 <td class="case s-stopped"><span class="outcome">stopped import</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="input">csv/wrapped</span> <span class="flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span><div class="desc">Two formulas the export wrapped onto a second line each, in quoted fields.</div></th>
+<th scope="row"><span class="input">csv/wrapped</span> <span class="stated-flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span><div class="desc">Two formulas the export wrapped onto a second line each, in quoted fields.</div></th>
 <td class="case s-passed bytes-changed"><span class="outcome">passed; codes S101; reads circular dangling malformed</span> <span class="badge">bytes changed</span></td>
 <td class="case s-stopped"><span class="outcome">stopped parse</span></td>
 <td class="case s-stopped"><span class="outcome">stopped parse</span></td>
@@ -405,7 +405,7 @@ ul.outputs { padding-left: 18px; }
 </thead>
 <tbody>
 <tr>
-<th scope="row"><span class="input">sheet/directory</span> <span class="flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span><div class="desc">A cell kept as a directory of files, which no cell is.</div></th>
+<th scope="row"><span class="input">sheet/directory</span> <span class="stated-flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span><div class="desc">A cell kept as a directory of files, which no cell is.</div></th>
 <td class="case s-passed"><span class="outcome">passed; codes S101; reads circular dangling malformed</span></td>
 <td class="case s-stopped"><span class="outcome">stopped parse</span></td>
 <td class="case s-stopped"><span class="outcome">stopped parse</span></td>
@@ -421,7 +421,7 @@ ul.outputs { padding-left: 18px; }
 <td class="case s-passed"><span class="outcome">passed; reads circular dangling</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="input">sheet/divide/perturbation/looped</span> <span class="flaws"><span class="flaw given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
+<th scope="row"><span class="input">sheet/divide/perturbation/looped</span> <span class="stated-flaws"><span class="flaw given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
 <td class="case s-passed"><span class="outcome">passed; codes S201; reads circular dangling malformed</span></td>
 <td class="case s-stopped"><span class="outcome">stopped resolve</span></td>
 <td class="case s-passed"><span class="outcome">passed</span></td>
@@ -437,7 +437,7 @@ ul.outputs { padding-left: 18px; }
 <td class="case s-passed"><span class="outcome">passed; reads circular dangling</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="input">sheet/empty</span> <span class="flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span><div class="desc">A1 is a cell file with nothing in it.</div></th>
+<th scope="row"><span class="input">sheet/empty</span> <span class="stated-flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span><div class="desc">A1 is a cell file with nothing in it.</div></th>
 <td class="case s-passed appeared"><span class="outcome">passed; codes S101; reads circular dangling malformed</span> <span class="badge">appeared</span></td>
 <td class="case s-stopped appeared"><span class="outcome">stopped parse</span> <span class="badge">appeared</span></td>
 <td class="case s-stopped appeared"><span class="outcome">stopped parse</span> <span class="badge">appeared</span></td>
@@ -445,7 +445,7 @@ ul.outputs { padding-left: 18px; }
 <td class="case s-stopped appeared"><span class="outcome">stopped parse</span> <span class="badge">appeared</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="input">sheet/last-row</span> <span class="flaws"><span class="flaw" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span><div class="desc">A1048576, on the sheet&#39;s last row, refers to itself.</div></th>
+<th scope="row"><span class="input">sheet/last-row</span> <span class="stated-flaws"><span class="flaw" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span><div class="desc">A1048576, on the sheet&#39;s last row, refers to itself.</div></th>
 <td class="case s-passed"><span class="outcome">passed; codes S201; reads circular dangling malformed</span></td>
 <td class="case s-stopped"><span class="outcome">stopped resolve</span></td>
 <td class="case s-passed"><span class="outcome">passed</span></td>
@@ -453,7 +453,7 @@ ul.outputs { padding-left: 18px; }
 <td class="case s-passed"><span class="outcome">passed; codes S201; reads circular dangling</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="input">sheet/last-row-ref</span> <span class="flaws"><span class="flaw" title="Some formula refers to a cell the sheet doesn&#39;t have.">dangling</span></span><div class="desc">A1 refers to B1048576, on the sheet&#39;s last row, which the sheet lacks.</div></th>
+<th scope="row"><span class="input">sheet/last-row-ref</span> <span class="stated-flaws"><span class="flaw" title="Some formula refers to a cell the sheet doesn&#39;t have.">dangling</span></span><div class="desc">A1 refers to B1048576, on the sheet&#39;s last row, which the sheet lacks.</div></th>
 <td class="case s-passed"><span class="outcome">passed; codes S202; reads circular dangling malformed</span></td>
 <td class="case s-stopped"><span class="outcome">stopped resolve</span></td>
 <td class="case s-passed"><span class="outcome">passed</span></td>
@@ -461,7 +461,7 @@ ul.outputs { padding-left: 18px; }
 <td class="case s-passed"><span class="outcome">passed; codes S202; reads circular dangling</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="input">sheet/loop</span> <span class="flaws"><span class="flaw" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span><div class="desc">A1 and B1 refer to each other.</div></th>
+<th scope="row"><span class="input">sheet/loop</span> <span class="stated-flaws"><span class="flaw" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span><div class="desc">A1 and B1 refer to each other.</div></th>
 <td class="case s-passed"><span class="outcome">passed; codes S201; reads circular dangling malformed</span></td>
 <td class="case s-stopped"><span class="outcome">stopped resolve</span></td>
 <td class="case s-passed"><span class="outcome">passed</span></td>
@@ -469,7 +469,7 @@ ul.outputs { padding-left: 18px; }
 <td class="case s-passed"><span class="outcome">passed; codes S201; reads circular dangling</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="input">sheet/loop/perturbation/looped</span> <span class="flaws"><span class="flaw given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
+<th scope="row"><span class="input">sheet/loop/perturbation/looped</span> <span class="stated-flaws"><span class="flaw given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
 <td class="case s-passed"><span class="outcome">passed; codes S201; reads circular dangling malformed</span></td>
 <td class="case s-stopped"><span class="outcome">stopped resolve</span></td>
 <td class="case s-passed"><span class="outcome">passed</span></td>
@@ -477,7 +477,7 @@ ul.outputs { padding-left: 18px; }
 <td class="case s-passed"><span class="outcome">passed; codes S201; reads circular dangling</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="input">sheet/loop/perturbation/renamed</span> <span class="flaws"><span class="flaw kept" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">kept</span></span></span></th>
+<th scope="row"><span class="input">sheet/loop/perturbation/renamed</span> <span class="stated-flaws"><span class="flaw kept" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">kept</span></span></span></th>
 <td class="case s-passed"><span class="outcome">passed; codes S201; reads circular dangling malformed</span></td>
 <td class="case s-stopped"><span class="outcome">stopped resolve</span></td>
 <td class="case s-passed"><span class="outcome">passed</span></td>
@@ -485,7 +485,7 @@ ul.outputs { padding-left: 18px; }
 <td class="case s-passed"><span class="outcome">passed; codes S201; reads circular dangling</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="input">sheet/missing</span> <span class="flaws"><span class="flaw" title="Some formula refers to a cell the sheet doesn&#39;t have.">dangling</span></span><div class="desc">A1 refers to B1, which the sheet lacks.</div></th>
+<th scope="row"><span class="input">sheet/missing</span> <span class="stated-flaws"><span class="flaw" title="Some formula refers to a cell the sheet doesn&#39;t have.">dangling</span></span><div class="desc">A1 refers to B1, which the sheet lacks.</div></th>
 <td class="case s-passed"><span class="outcome">passed; codes S202; reads circular dangling malformed</span></td>
 <td class="case s-stopped"><span class="outcome">stopped resolve</span></td>
 <td class="case s-passed"><span class="outcome">passed</span></td>
@@ -493,7 +493,7 @@ ul.outputs { padding-left: 18px; }
 <td class="case s-passed"><span class="outcome">passed; codes S202; reads circular dangling</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="input">sheet/missing/perturbation/renamed</span> <span class="flaws"><span class="flaw kept" title="Some formula refers to a cell the sheet doesn&#39;t have.">dangling <span class="how">kept</span></span></span></th>
+<th scope="row"><span class="input">sheet/missing/perturbation/renamed</span> <span class="stated-flaws"><span class="flaw kept" title="Some formula refers to a cell the sheet doesn&#39;t have.">dangling <span class="how">kept</span></span></span></th>
 <td class="case s-passed"><span class="outcome">passed; codes S202; reads circular dangling malformed</span></td>
 <td class="case s-stopped"><span class="outcome">stopped resolve</span></td>
 <td class="case s-passed"><span class="outcome">passed</span></td>
@@ -509,7 +509,7 @@ ul.outputs { padding-left: 18px; }
 <td class="case s-stopped"><span class="outcome">stopped parse</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="input">sheet/negative/perturbation/looped</span> <span class="flaws"><span class="flaw given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
+<th scope="row"><span class="input">sheet/negative/perturbation/looped</span> <span class="stated-flaws"><span class="flaw given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
 <td class="case s-passed"><span class="outcome">passed; codes S201; reads circular dangling malformed</span></td>
 <td class="case s-stopped"><span class="outcome">stopped resolve</span></td>
 <td class="case s-passed"><span class="outcome">passed</span></td>
@@ -525,7 +525,7 @@ ul.outputs { padding-left: 18px; }
 <td class="case s-stopped"><span class="outcome">stopped parse</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="input">sheet/notes</span> <span class="flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span><div class="desc">A note kept beside the cells, in a file that is not a cell.</div></th>
+<th scope="row"><span class="input">sheet/notes</span> <span class="stated-flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span><div class="desc">A note kept beside the cells, in a file that is not a cell.</div></th>
 <td class="case s-passed bytes-changed"><span class="outcome">passed; codes S101; reads circular dangling malformed</span> <span class="badge">bytes changed</span></td>
 <td class="case s-stopped"><span class="outcome">stopped parse</span></td>
 <td class="case s-stopped"><span class="outcome">stopped parse</span></td>
@@ -533,7 +533,7 @@ ul.outputs { padding-left: 18px; }
 <td class="case s-stopped"><span class="outcome">stopped parse</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="input">sheet/notes-directory</span> <span class="flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span><div class="desc">Notes kept beside the cells, in a directory that is not a cell.</div></th>
+<th scope="row"><span class="input">sheet/notes-directory</span> <span class="stated-flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span><div class="desc">Notes kept beside the cells, in a directory that is not a cell.</div></th>
 <td class="case s-passed bytes-changed"><span class="outcome">passed; codes S101; reads circular dangling malformed</span> <span class="badge">bytes changed</span></td>
 <td class="case s-stopped"><span class="outcome">stopped parse</span></td>
 <td class="case s-stopped"><span class="outcome">stopped parse</span></td>
@@ -549,7 +549,7 @@ ul.outputs { padding-left: 18px; }
 <td class="case s-passed"><span class="outcome">passed; reads circular dangling</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="input">sheet/prices/perturbation/looped</span> <span class="flaws"><span class="flaw given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
+<th scope="row"><span class="input">sheet/prices/perturbation/looped</span> <span class="stated-flaws"><span class="flaw given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
 <td class="case s-passed"><span class="outcome">passed; codes S201; reads circular dangling malformed</span></td>
 <td class="case s-stopped"><span class="outcome">stopped resolve</span></td>
 <td class="case s-passed"><span class="outcome">passed</span></td>
@@ -565,7 +565,7 @@ ul.outputs { padding-left: 18px; }
 <td class="case s-passed"><span class="outcome">passed; reads circular dangling</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="input">sheet/stray</span> <span class="flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span><div class="desc">D1 holds a word, which is neither a number nor a formula.</div></th>
+<th scope="row"><span class="input">sheet/stray</span> <span class="stated-flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span><div class="desc">D1 holds a word, which is neither a number nor a formula.</div></th>
 <td class="case s-passed"><span class="outcome">passed; codes S101; reads circular dangling malformed</span></td>
 <td class="case s-stopped"><span class="outcome">stopped parse</span></td>
 <td class="case s-stopped"><span class="outcome">stopped parse</span></td>
@@ -581,7 +581,7 @@ ul.outputs { padding-left: 18px; }
 <td class="case s-passed"><span class="outcome">passed; reads circular dangling</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="input">sheet/twice/variant/cycle</span> <span class="flaws"><span class="flaw" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span><div class="desc">B1 refers back to A1, so the sheet has a cycle.</div></th>
+<th scope="row"><span class="input">sheet/twice/variant/cycle</span> <span class="stated-flaws"><span class="flaw" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span><div class="desc">B1 refers back to A1, so the sheet has a cycle.</div></th>
 <td class="case s-passed ranges-changed"><span class="outcome">passed; codes S201; reads circular dangling malformed</span> <span class="badge">ranges changed</span></td>
 <td class="case s-stopped"><span class="outcome">stopped resolve</span></td>
 <td class="case s-passed ranges-changed"><span class="outcome">passed</span> <span class="badge">ranges changed</span></td>
@@ -589,7 +589,7 @@ ul.outputs { padding-left: 18px; }
 <td class="case s-passed ranges-changed"><span class="outcome">passed; codes S201; reads circular dangling</span> <span class="badge">ranges changed</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="input">sheet/twice/variant/missing</span> <span class="flaws"><span class="flaw" title="Some formula refers to a cell the sheet doesn&#39;t have.">dangling</span></span><div class="desc">B1 is gone, so A1 refers to a cell that doesn&#39;t exist.</div></th>
+<th scope="row"><span class="input">sheet/twice/variant/missing</span> <span class="stated-flaws"><span class="flaw" title="Some formula refers to a cell the sheet doesn&#39;t have.">dangling</span></span><div class="desc">B1 is gone, so A1 refers to a cell that doesn&#39;t exist.</div></th>
 <td class="case s-passed"><span class="outcome">passed; codes S202; reads circular dangling malformed</span></td>
 <td class="case s-stopped"><span class="outcome">stopped resolve</span></td>
 <td class="case s-passed"><span class="outcome">passed</span></td>
@@ -597,7 +597,7 @@ ul.outputs { padding-left: 18px; }
 <td class="case s-passed"><span class="outcome">passed; codes S202; reads circular dangling</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="input">sheet/twice/perturbation/looped</span> <span class="flaws"><span class="flaw given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
+<th scope="row"><span class="input">sheet/twice/perturbation/looped</span> <span class="stated-flaws"><span class="flaw given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
 <td class="case s-passed"><span class="outcome">passed; codes S201; reads circular dangling malformed</span></td>
 <td class="case s-stopped"><span class="outcome">stopped resolve</span></td>
 <td class="case s-passed"><span class="outcome">passed</span></td>
@@ -652,7 +652,7 @@ ul.outputs { padding-left: 18px; }
 <dt><span class="input">sheet/blank</span></dt><dd>A1 is a cell file with nothing in it.</dd>
 </dl>
 </section>
-<section class="flaws" id="describe-flaws">
+<section class="flaws" id="flaws">
 <h3>Flaws</h3>
 <dl class="flaws">
 <dt>circular</dt><dd>Some cell&#39;s formula refers back to itself, directly or through other cells.</dd>
