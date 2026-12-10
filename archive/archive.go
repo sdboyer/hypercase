@@ -79,6 +79,7 @@ const (
 	Out          = "out"
 	Via          = "via"
 	Flaws        = "flaws"
+	Properties   = "properties"
 	Gaps         = "gaps"
 	Variant      = "variant"
 	Perturbation = "perturbation"
@@ -99,6 +100,7 @@ var topLevel = map[string]bool{
 	Out:          true,
 	Via:          true,
 	Flaws:        true,
+	Properties:   true,
 	Gaps:         true,
 	Variant:      true,
 	Perturbation: true,
@@ -166,15 +168,19 @@ func (a *Archive) Check() []Problem {
 			ps = append(ps, checkOut(s.Name, rest)...)
 		case Via:
 			ps = append(ps, checkVia(s.Name, rest)...)
-		case Flaws, Gaps:
+		case Flaws, Properties, Gaps:
 			if rest != "" {
 				ps = append(ps, Problem{Section: s.Name, Msg: fmt.Sprintf("%s is one section, with nothing below it", top)})
 				continue
 			}
-			if top == Flaws {
+			switch top {
+			case Flaws:
 				_, lps := ParseFlawsIn(s.Name, s.Data)
 				ps = append(ps, lps...)
-			} else {
+			case Properties:
+				_, lps := ParsePropertiesIn(s.Name, s.Data)
+				ps = append(ps, lps...)
+			default:
 				_, lps := ParseGapsIn(s.Name, s.Data)
 				ps = append(ps, lps...)
 			}

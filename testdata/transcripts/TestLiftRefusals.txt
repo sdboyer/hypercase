@@ -63,12 +63,12 @@ panic: hypercase: hypercase.Use was given the suite calc. It takes lifts only: a
 [stack]
 [exit 2]
 $ go test  # own-other
-panic: hypercase: hypercase.Own was given a decl.Flaw. It takes the tests the package owns, hypercase.Suite, hypercase.Lift and hypercase.FileLift values, the perturbations it owns, decl.Perturbation values, and the corpus checks it owns, hypercase.Check values.
+panic: hypercase: hypercase.Own was given a decl.Flaw. It takes the tests the package owns, hypercase.Suite, hypercase.Lift and hypercase.FileLift values, the perturbations it owns, decl.Perturbation values, and the corpus checks and hypotheses it owns, hypercase.Check and hypercase.Hypothesis values.
 [stack]
 [exit 2]
 $ go test  # lift-txt
     testdata/hypercase.json differs from what the package registers (-committed +registered):
-            "format": 13,
+            "format": 14,
             "updateVar": "FIXTURE_UPDATE_GOLDEN",
             "corpusRoot": ".",
         -   "rootPackage": true,
@@ -91,9 +91,9 @@ $ go test  # lift-txt
         -     }
         -   ],
         +   "flaws": [],
+            "properties": [],
             "types": [
               {
-                "dir": "script",
           ...
                 ],
                 "outputs": [

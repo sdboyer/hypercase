@@ -168,6 +168,20 @@ type Flaw struct {
 	Description string
 }
 
+// A Property is a named fact about an input that a hypothesis classifies
+// inputs by, such as circular: a sheet in which some formula refers back
+// to itself. An input's polarity for it is P, anti-P or neither. An input
+// states its polarity by hand in its archive's properties section, and a
+// hypothesis's predicate may classify it too. No test reads a property:
+// T.Has reads flaws, which are named apart from properties.
+type Property struct {
+	// Name is the property's name, as an input's properties section
+	// states it.
+	Name string
+	// Description says what the fact is. It is required.
+	Description string
+}
+
 // An Output declares a class of files a test writes under its directory,
 // out/<test>/. Every file a case writes matches exactly one of its test's
 // declarations: each file it writes with T.WriteFile, and stdout.txt,

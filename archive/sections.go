@@ -11,7 +11,7 @@ import (
 var nameRE = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`)
 
 // ValidName reports whether s follows hypercase's naming rule, which covers
-// archives, tests and flaws.
+// archives, tests, flaws and properties.
 func ValidName(s string) bool { return nameRE.MatchString(s) }
 
 // NameRule says the naming rule in words.
@@ -58,6 +58,69 @@ func ParseFlawsIn(section string, data []byte) ([]string, []Problem) {
 		}
 	}
 	return names, ps
+}
+
+// A Statement is one line of a properties section: what an input states
+// of one property, by hand.
+type Statement struct {
+	// Property is the property's name.
+	Property string
+	// Anti records that the line states anti-P: anti <name>. A line that
+	// is the name alone states P.
+	Anti bool
+}
+
+// AntiMark starts a line of a properties section that states anti-P, after
+// which one space and the property's name follow.
+const AntiMark = "anti"
+
+// String is the statement as its line is written: circular, or anti
+// circular.
+func (s Statement) String() string {
+	if s.Anti {
+		return AntiMark + " " + s.Property
+	}
+	return s.Property
+}
+
+// ParseProperties parses a properties section: each line is a property's
+// name, which states P, or anti, one space and a property's name, which
+// states anti-P. A blank line, a property stated twice and an empty
+// section are each a problem of form.
+func ParseProperties(data []byte) ([]Statement, []Problem) {
+	return ParsePropertiesIn(Properties, data)
+}
+
+// ParsePropertiesIn parses the properties section of the given name: the
+// base's, properties, or a hand-written variant's,
+// variant/<name>/properties. Its problems name the section.
+func ParsePropertiesIn(section string, data []byte) ([]Statement, []Problem) {
+	var stmts []Statement
+	var ps []Problem
+	seen := map[string]int{}
+	ls := lines(data)
+	if len(ls) == 0 {
+		return nil, []Problem{{Section: section, Msg: "the section is empty; an input that states no property has no properties section"}}
+	}
+	for i, l := range ls {
+		n := i + 1
+		st := Statement{Property: l}
+		if name, ok := strings.CutPrefix(l, AntiMark+" "); ok {
+			st = Statement{Property: name, Anti: true}
+		}
+		switch {
+		case l == "":
+			ps = append(ps, Problem{Section: section, Line: n, Msg: "the line is blank"})
+		case !ValidName(st.Property):
+			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("%q is neither a property's name, which states P, nor %s, one space and a property's name, which states anti-P; a name is %s", l, AntiMark, NameRule)})
+		case seen[st.Property] > 0:
+			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("%s is stated on lines %d and %d, where a section states a property once", st.Property, seen[st.Property], n)})
+		default:
+			seen[st.Property] = n
+			stmts = append(stmts, st)
+		}
+	}
+	return stmts, ps
 }
 
 // A Gap is one line of a gaps section: a known gap, which marks one case as
@@ -156,6 +219,17 @@ func (a *Archive) Flaws() []string {
 	}
 	names, _ := ParseFlaws(data)
 	return names
+}
+
+// Properties returns what the base states of properties, in the order
+// written. It is meant for an archive [Archive.Check] passes.
+func (a *Archive) Properties() []Statement {
+	data, ok := a.Section(Properties)
+	if !ok {
+		return nil
+	}
+	stmts, _ := ParseProperties(data)
+	return stmts
 }
 
 // Gaps returns the known gaps of the base's gaps section, in the order

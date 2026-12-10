@@ -37,7 +37,7 @@ $ go test  # two-types
 PASS
 $ cat testdata/hypercase.json
 {
-  "format": 13,
+  "format": 14,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -50,6 +50,7 @@ $ cat testdata/hypercase.json
       "description": "Some cell holds neither a number nor a formula."
     }
   ],
+  "properties": [],
   "types": [
     {
       "dir": "grid",

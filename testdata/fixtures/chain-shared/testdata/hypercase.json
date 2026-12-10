@@ -1,5 +1,5 @@
 {
-  "format": 13,
+  "format": 14,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -24,6 +24,7 @@
       "description": "The export holds a quoted field it never closes."
     }
   ],
+  "properties": [],
   "types": [
     {
       "dir": "export",

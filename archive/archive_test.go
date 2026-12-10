@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -342,6 +343,46 @@ func TestNoTesting(t *testing.T) {
 			if dep == "testing" {
 				t.Errorf("%s imports testing", pkg)
 			}
+		}
+	}
+}
+
+// TestParseProperties: a properties section states P with a property's
+// name, and anti-P with anti, one space and the name, each property once.
+func TestParseProperties(t *testing.T) {
+	for _, tt := range []struct {
+		data string
+		want []Statement
+		errs []string
+	}{
+		{"circular\n", []Statement{{Property: "circular"}}, nil},
+		{"anti circular\nfirst-row-empty\n", []Statement{{Property: "circular", Anti: true}, {Property: "first-row-empty"}}, nil},
+		// anti alone is a property's name, and anti anti states anti-P of it.
+		{"anti\n", []Statement{{Property: "anti"}}, nil},
+		{"anti anti\n", []Statement{{Property: "anti", Anti: true}}, nil},
+		{"", nil, []string{"properties: the section is empty; an input that states no property has no properties section"}},
+		{"circular\n\n", []Statement{{Property: "circular"}}, []string{"properties, line 2: the line is blank"}},
+		{"anti  circular\n", nil, []string{`properties, line 1: "anti  circular" is neither`}},
+		{"Circular\n", nil, []string{`properties, line 1: "Circular" is neither a property's name, which states P, nor anti, one space and a property's name, which states anti-P; a name is lowercase`}},
+		{"circular\nanti circular\n", []Statement{{Property: "circular"}}, []string{"properties, line 2: circular is stated on lines 1 and 2, where a section states a property once"}},
+	} {
+		got, ps := ParseProperties([]byte(tt.data))
+		if !slices.Equal(got, tt.want) {
+			t.Errorf("ParseProperties(%q) = %v, want %v", tt.data, got, tt.want)
+		}
+		if len(ps) != len(tt.errs) {
+			t.Errorf("ParseProperties(%q) has problems %v, want %d", tt.data, ps, len(tt.errs))
+			continue
+		}
+		for i, w := range tt.errs {
+			if !strings.HasPrefix(ps[i].String(), w) {
+				t.Errorf("ParseProperties(%q) problem %d is %q, want it to start %q", tt.data, i, ps[i], w)
+			}
+		}
+	}
+	for _, st := range []Statement{{Property: "circular"}, {Property: "circular", Anti: true}} {
+		if got, _ := ParseProperties([]byte(st.String() + "\n")); !slices.Equal(got, []Statement{st}) {
+			t.Errorf("%v doesn't read back from its line %q: %v", st, st.String(), got)
 		}
 	}
 }

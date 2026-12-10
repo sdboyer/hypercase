@@ -612,7 +612,7 @@ func TestChecks(t *testing.T) {
 	// A findings file no check writes fails a normal run, and an update
 	// leaves it.
 	s.write("testdata/checks/gone.txt", []byte("x\n"), "leave the findings of a check that is gone")
-	s.fails(s.normal("tr-checks"), "testdata/checks/gone.txt is the findings of no corpus check the package registers.\n    If a check should write it, register the check. If not, delete it by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.")
+	s.fails(s.normal("tr-checks"), "testdata/checks/gone.txt is the findings of no corpus check or hypothesis the package registers.\n    If a check should write it, register the check. If not, delete it by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.")
 	s.passes(s.update("tr-checks"))
 	if !s.exists("testdata/checks/gone.txt") {
 		t.Error("the update removed testdata/checks/gone.txt")

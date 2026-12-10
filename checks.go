@@ -37,6 +37,18 @@ type Check struct {
 	// is a requirement the cases violate: it fails every run, updates
 	// included, and an update then writes no findings. So does a panic.
 	Run func(cases []Case) ([]string, error)
+	// hypothesis is the hypothesis a check of the framework's evaluates,
+	// whose findings it computes in place of Run.
+	hypothesis *hypothesis
+}
+
+// what names the check in a message: the corpus check, or the
+// hypothesis, and its name.
+func (c Check) what() string {
+	if c.hypothesis != nil {
+		return "the hypothesis " + c.Name
+	}
+	return "the corpus check " + c.Name
 }
 
 // A Case is a case as a corpus check sees it, one input through one test:
@@ -88,6 +100,9 @@ type Case struct {
 	// exempts no frozen case from a check: each check decides whether a
 	// known gap excuses a case.
 	Gap string
+	// stated is what the input states of properties, which hypotheses
+	// read, and no corpus check.
+	stated []archive.Statement
 }
 
 // An Entry is a test as its package's registry records it.
@@ -111,12 +126,27 @@ func (r *registrations) addCheck(c Check) {
 	case c.Run == nil:
 		refuse(fmt.Sprintf("the corpus check %s has no Run. Give it the function that reads the cases and gives its findings.", c.Name))
 	}
+	r.checkCheckName(c.Name, false)
+	r.checks = append(r.checks, c)
+}
+
+// checkCheckName refuses a second corpus check or hypothesis of one name
+// in the package, whose findings share testdata/checks/: isHypothesis
+// says which the new one is.
+func (r *registrations) checkCheckName(name string, isHypothesis bool) {
 	for _, o := range r.checks {
-		if o.Name == c.Name {
-			refuse(fmt.Sprintf("two corpus checks are named %s. Check names are unique per package; rename one.", c.Name))
+		if o.Name != name {
+			continue
+		}
+		switch {
+		case o.hypothesis == nil && !isHypothesis:
+			refuse(fmt.Sprintf("two corpus checks are named %s. Check names are unique per package; rename one.", name))
+		case o.hypothesis != nil && isHypothesis:
+			refuse(fmt.Sprintf("two hypotheses are named %s. Hypothesis names are unique per package; rename one.", name))
+		default:
+			refuse(fmt.Sprintf("a corpus check and a hypothesis are named %s. Their findings share testdata/checks/, so a name is unique among a package's checks and hypotheses; rename one.", name))
 		}
 	}
-	r.checks = append(r.checks, c)
 }
 
 // findingsDir is the directory of the package's findings.
@@ -140,30 +170,41 @@ func (r *runner) runChecks(t *testing.T, found []registry.Found) {
 				var reg *unreadableRegistry
 				switch {
 				case errors.As(err, &reg) && reg.tested:
-					t.Errorf("the corpus check %s can't read its cases: %s can't be read: %v. No check runs, and an update writes no findings.\nRun %s to write it.", c.Name, reg.path, reg.err, r.updateCmd())
+					t.Errorf("%s can't read its cases: %s can't be read: %v. No check runs, and an update writes no findings.\nRun %s to write it.", c.what(), reg.path, reg.err, r.updateCmd())
 					return
 				case errors.As(err, &reg):
-					t.Errorf("the corpus check %s can't read its cases: %s can't be read: %v, and %s holds no _test.go file, so no update writes it. No check runs, and an update writes no findings.\nDelete %s.", c.Name, reg.path, reg.err, reg.dir, reg.path)
+					t.Errorf("%s can't read its cases: %s can't be read: %v, and %s holds no _test.go file, so no update writes it. No check runs, and an update writes no findings.\nDelete %s.", c.what(), reg.path, reg.err, reg.dir, reg.path)
 					return
 				case err != nil:
-					t.Errorf("the corpus check %s can't read its cases: %v\nFix what the message names. No check runs, and an update writes no findings.", c.Name, err)
+					t.Errorf("%s can't read its cases: %v\nFix what the message names. No check runs, and an update writes no findings.", c.what(), err)
 					return
 				}
-				r.runCheck(t, c, cloneCases(cases))
+				if h := c.hypothesis; h != nil {
+					if missing := r.unclassifiedInputs(h, cases); len(missing) > 0 && filtered() {
+						t.Skipf("the hypothesis %s classifies inputs by its predicate, and -run kept the cases of %s from running, so the predicate didn't classify them. A run that runs every case evaluates it.", h.name, andList(missing))
+					}
+					r.runCheck(t, c, func(cases []Case) ([]string, error) { return r.evaluateHypothesis(h, cases) }, cloneCases(cases))
+					return
+				}
+				r.runCheck(t, c, c.Run, cloneCases(cases))
 			})
 		}
 	})
 }
 
-// runCheck runs one check, and compares its findings with their golden,
-// or writes them in an update.
-func (r *runner) runCheck(t *testing.T, c Check, cases []Case) {
+// runCheck runs one check, a corpus check's run or a hypothesis's
+// evaluation, and compares its findings with their golden, or writes them
+// in an update.
+func (r *runner) runCheck(t *testing.T, c Check, run func(cases []Case) ([]string, error), cases []Case) {
 	var findings []string
 	var err error
-	p := call(func(*called) { findings, err = c.Run(cases) })
+	p := call(func(*called) { findings, err = run(cases) })
 	switch {
 	case p.panicked:
-		t.Errorf("the corpus check %s panicked: %v\nFix the check. An update writes no findings.", c.Name, p.panicValue)
+		t.Errorf("%s panicked: %v\nFix the check. An update writes no findings.", c.what(), p.panicValue)
+		return
+	case err != nil && c.hypothesis != nil:
+		t.Errorf("%s fails: %v.\nAn update writes no findings.", c.what(), err)
 		return
 	case err != nil:
 		t.Errorf("the corpus check %s fails: %v\nThe cases violate what the check requires. Fix the code or the corpus, or the check. An update writes no findings.", c.Name, err)
@@ -172,10 +213,10 @@ func (r *runner) runCheck(t *testing.T, c Check, cases []Case) {
 	for _, f := range findings {
 		switch {
 		case f == "":
-			t.Errorf("the corpus check %s gave an empty finding.\nFix the check: a finding says something, on one line. An update writes no findings.", c.Name)
+			t.Errorf("%s gave an empty finding.\nFix the check: a finding says something, on one line. An update writes no findings.", c.what())
 			return
 		case strings.Contains(f, "\n"):
-			t.Errorf("the corpus check %s gave a finding that holds a newline: %q.\nFix the check: a finding is one line. An update writes no findings.", c.Name, f)
+			t.Errorf("%s gave a finding that holds a newline: %q.\nFix the check: a finding is one line. An update writes no findings.", c.what(), f)
 			return
 		}
 	}
@@ -207,9 +248,9 @@ func (r *runner) runCheck(t *testing.T, c Check, cases []Case) {
 	}
 	switch {
 	case rerr != nil:
-		t.Errorf("%s, the corpus check %s's findings, has no golden.\nRun %s to write it, and read it before committing.", r.rel(golden), c.Name, r.updateCmd())
+		t.Errorf("%s, %s's findings, has no golden.\nRun %s to write it, and read it before committing.", r.rel(golden), c.what(), r.updateCmd())
 	case !bytes.Equal(got, data):
-		t.Errorf("%s, the corpus check %s's findings, differs (-golden +got):\n%s\nIf the change is intended, run %s and read the diff before committing.", r.rel(golden), c.Name, strings.TrimSuffix(diff.Lines(got, data), "\n"), r.updateCmd())
+		t.Errorf("%s, %s's findings, differs (-golden +got):\n%s\nIf the change is intended, run %s and read the diff before committing.", r.rel(golden), c.what(), strings.TrimSuffix(diff.Lines(got, data), "\n"), r.updateCmd())
 	}
 }
 
@@ -232,7 +273,7 @@ func (r *runner) orphanFindings(t *testing.T) {
 			t.Errorf("%s is a temp file left by a write that was cut short.\nDelete it.", r.rel(p))
 		case r.update:
 		case !ok || e.IsDir() || !slices.ContainsFunc(r.checks, func(c Check) bool { return c.Name == name }):
-			t.Errorf("%s is the findings of no corpus check the package registers.\nIf a check should write it, register the check. If not, delete it by hand; %s leaves it in place.", r.rel(p), r.updateCmd())
+			t.Errorf("%s is the findings of no corpus check or hypothesis the package registers.\nIf a check should write it, register the check. If not, delete it by hand; %s leaves it in place.", r.rel(p), r.updateCmd())
 		}
 	}
 }
@@ -335,12 +376,13 @@ func (r *runner) readCases(found []registry.Found) ([]Case, error) {
 			type checkedInput struct {
 				name, prefix string
 				flaws        []string
+				properties   []archive.Statement
 				gaps         map[string]string // test → the text of the line that marks its case
 			}
 			stated, gaps := a.Flaws(), a.Gaps()
-			inputs := []checkedInput{{flaws: stated, gaps: gapTexts("", gaps)}}
+			inputs := []checkedInput{{flaws: stated, properties: a.Properties(), gaps: gapTexts("", gaps)}}
 			for _, v := range a.Variants() {
-				c := checkedInput{name: v.Input(), prefix: v.Prefix(), flaws: v.Flaws, gaps: gapTexts("", v.Gaps)}
+				c := checkedInput{name: v.Input(), prefix: v.Prefix(), flaws: v.Flaws, properties: v.Properties, gaps: gapTexts("", v.Gaps)}
 				if v.Kind == archive.Perturbation {
 					c.gaps = gapTexts(v.Name, gaps)
 					tr, ok := perturbations[corpus][v.Name]
@@ -365,7 +407,7 @@ func (r *runner) readCases(found []registry.Found) ([]Case, error) {
 			for _, c := range inputs {
 				for _, test := range tests {
 					e := test.entry
-					kase := Case{Type: corpus, Archive: name, Input: c.name, Test: e.Name, Entry: e, Path: test.path, Flaws: c.flaws, Files: map[string][]byte{}, Gap: c.gaps[e.Name]}
+					kase := Case{Type: corpus, Archive: name, Input: c.name, Test: e.Name, Entry: e, Path: test.path, Flaws: c.flaws, Files: map[string][]byte{}, Gap: c.gaps[e.Name], stated: c.properties}
 					for _, s := range a.Sections {
 						if f, ok := strings.CutPrefix(s.Name, c.prefix+archive.Out+"/"+e.Name+"/"); ok {
 							kase.Files[f] = s.Data
@@ -418,6 +460,7 @@ func cloneCases(cases []Case) []Case {
 		c.Outcome.Reads = slices.Clone(c.Outcome.Reads)
 		c.Path = slices.Clone(c.Path)
 		c.Flaws = slices.Clone(c.Flaws)
+		c.stated = slices.Clone(c.stated)
 		files := make(map[string][]byte, len(c.Files))
 		for p, data := range c.Files {
 			files[p] = bytes.Clone(data)

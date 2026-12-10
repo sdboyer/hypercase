@@ -7,7 +7,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # raw-echo
 PASS
 $ cat testdata/hypercase.json
 {
-  "format": 13,
+  "format": 14,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -15,6 +15,7 @@ $ cat testdata/hypercase.json
   "positions": true,
   "issueLinks": [],
   "flaws": [],
+  "properties": [],
   "types": [],
   "lifts": [],
   "suites": [

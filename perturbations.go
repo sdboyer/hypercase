@@ -383,6 +383,7 @@ func (r *runner) runVariant(t *testing.T, p *plan, pc plannedArchive, v *planned
 		}
 	}
 	r.runCases(t, c, p.tests, w)
+	r.classify(c)
 	if !stale || !t.Failed() {
 		return
 	}

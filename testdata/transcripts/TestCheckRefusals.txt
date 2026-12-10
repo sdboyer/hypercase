@@ -21,7 +21,8 @@ $ go test  # check-no-description
         +   "checks": [
         +     {
         +       "name": "none",
-        +       "description": "\n"
+        +       "description": "\n",
+        +       "hypothesis": null
         +     }
         +   ]
           }

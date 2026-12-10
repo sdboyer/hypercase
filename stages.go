@@ -23,6 +23,9 @@ type plan struct {
 	root     *corpusType
 	producer map[reflect.Type]*lift
 	tests    []*aTest // the tests over the corpus type, by name
+	// predicates are the hypotheses whose predicates the corpus type
+	// reaches, by name.
+	predicates []*hypothesis
 }
 
 // planPaths finds, from each corpus type, the one path to each type a
@@ -54,6 +57,13 @@ func (r *runner) planPaths(t *testing.T) bool {
 	for _, l := range lifts {
 		if !l.owned {
 			addConsumer(l.in, "the lift "+l.name)
+		}
+	}
+	var hypotheses []*hypothesis
+	for _, c := range r.checks {
+		if h := c.hypothesis; h != nil && h.predicate != nil {
+			hypotheses = append(hypotheses, h)
+			addConsumer(h.predicate.consumes, "the predicate of the hypothesis "+h.name)
 		}
 	}
 	consume := func(typ reflect.Type) string {
@@ -105,6 +115,13 @@ func (r *runner) planPaths(t *testing.T) bool {
 			if c.lift == nil {
 				r.corpora[c.name] = append(r.corpora[c.name], ct.dir)
 				r.paths[c.name] = append(r.paths[c.name], pathFrom(ct.dir, paths[c.consumes][0]))
+			}
+		}
+		for _, h := range hypotheses {
+			if typ := h.predicate.consumes; len(paths[typ]) == 1 && cyclic[typ] == "" {
+				p.predicates = append(p.predicates, h)
+				r.predicateCorpora[h.name] = append(r.predicateCorpora[h.name], ct.dir)
+				r.predicatePaths[h.name] = append(r.predicatePaths[h.name], pathFrom(ct.dir, paths[typ][0]))
 			}
 		}
 		r.plans = append(r.plans, p)

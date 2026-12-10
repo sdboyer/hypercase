@@ -15,6 +15,8 @@ const twiceWithVariants = `A1 is twice B1.
 =B1*2
 -- in/sheet/B1 --
 3
+-- properties --
+anti circular
 -- gaps --
 perturbation/renamed evaluate A2 prints as 6.0. Waits on sheets#9.
 -- out/evaluate/values.txt --
@@ -24,6 +26,9 @@ B1 3
 B1 refers back to A1, so the sheet has a cycle.
 -- variant/cycle/flaws --
 circular
+-- variant/cycle/properties --
+circular
+anti first-row-empty
 -- variant/cycle/in/sheet/B1 --
 =A1
 -- variant/cycle/out/resolve/error.txt --
@@ -73,6 +78,12 @@ func TestVariantsWellFormed(t *testing.T) {
 	vs := a.Variants()
 	if got := vs[0].Flaws; !slices.Equal(got, []string{"circular"}) {
 		t.Errorf("variant/cycle states %q", got)
+	}
+	if got := vs[0].Properties; !slices.Equal(got, []Statement{{Property: "circular"}, {Property: "first-row-empty", Anti: true}}) {
+		t.Errorf("variant/cycle states the properties %v", got)
+	}
+	if got := a.Properties(); !slices.Equal(got, []Statement{{Property: "circular", Anti: true}}) {
+		t.Errorf("the base states the properties %v: a variant's statements are its own", got)
 	}
 	if got := a.Flaws(); got != nil {
 		t.Errorf("the base states %q: a variant's flaws are its own", got)
@@ -172,6 +183,7 @@ func TestHandWritten(t *testing.T) {
 	for name, want := range map[string]bool{
 		"in/sheet/A1":                      true,
 		"flaws":                            true,
+		"properties":                       true,
 		"gaps":                             true,
 		"out/calc/values.txt":              false,
 		"via/parse/sheet.json":             false,
@@ -179,6 +191,7 @@ func TestHandWritten(t *testing.T) {
 		"variant/cycle/in/sheet/B1":        true,
 		"variant/cycle/delete":             true,
 		"variant/cycle/flaws":              true,
+		"variant/cycle/properties":         true,
 		"variant/cycle/gaps":               true,
 		"variant/cycle/out/calc/x":         false,
 		"variant/cycle/via/parse/x":        false,
@@ -206,7 +219,7 @@ func TestVariantProblems(t *testing.T) {
 		{"no name", "-- variant/about --\nx\n", []string{"variant/about: a variant's section belongs under its name, as variant/<name>/<section>"}},
 		{"bad name", "-- variant/Cycle/about --\nx\n", []string{`variant/Cycle/about: the variant's name, "Cycle", breaks the naming rule`}},
 		{"perturbation bad name", "-- perturbation/x_y/in/sheet/A1 --\n=A1\n", []string{`perturbation/x_y/in/sheet/A1: the variant's name, "x_y", breaks the naming rule`}},
-		{"unknown section", "-- variant/cycle/notes --\nx\n", []string{"variant/cycle/notes: notes is not one of a hand-written variant's sections: about, in, delete, flaws, gaps, via and out"}},
+		{"unknown section", "-- variant/cycle/notes --\nx\n", []string{"variant/cycle/notes: notes is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, via and out"}},
 		{"unknown perturbation section", "-- perturbation/looped/about --\nx\n", []string{"perturbation/looped/about: about is not one of a perturbation's sections: in, delete, declined, via and out, none of them hand-written"}},
 		// A perturbation's declined section says why it declines the base,
 		// which the runs compare with what the perturbation says, and the
@@ -220,6 +233,13 @@ func TestVariantProblems(t *testing.T) {
 		{"delete below", "-- perturbation/looped/delete/x --\nx\n", []string{"perturbation/looped/delete/x: delete is one section, with nothing below it"}},
 		{"variant declined", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/declined --\nx\n", []string{"variant/cycle/declined: declined is not one of a hand-written variant's sections"}},
 		{"perturbation flaws", "-- perturbation/looped/flaws --\ncircular\n", []string{"perturbation/looped/flaws: flaws is not one of a perturbation's sections"}},
+		// A perturbation gives its variant no properties, and states none
+		// for it: the variant is classified by a hypothesis's predicate
+		// alone.
+		{"perturbation properties", "-- perturbation/looped/properties --\ncircular\n", []string{"perturbation/looped/properties: properties is not one of a perturbation's sections"}},
+		{"properties below", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/properties/x --\ncircular\n", []string{"variant/cycle/properties/x: properties is one section, with nothing below it"}},
+		{"bad properties", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/properties --\nnot circular\n", []string{`variant/cycle/properties, line 1: "not circular" is neither a property's name, which states P, nor anti, one space and a property's name, which states anti-P`}},
+		{"empty properties", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/properties --\n", []string{"variant/cycle/properties: the section is empty; an input that states no property has no properties section"}},
 		{"about below", "-- variant/cycle/about/x --\nx\n", []string{"variant/cycle/about/x: about is one section, with nothing below it"}},
 		// A product is a variant's whole, in its own section names, and
 		// none of it is checked against the base's.

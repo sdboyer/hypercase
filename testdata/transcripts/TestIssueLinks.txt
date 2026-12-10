@@ -7,7 +7,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo-links
 PASS
 $ cat testdata/hypercase.json
 {
-  "format": 13,
+  "format": 14,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -24,6 +24,7 @@ $ cat testdata/hypercase.json
     }
   ],
   "flaws": [],
+  "properties": [],
   "types": [
     {
       "dir": "script",
@@ -113,8 +114,8 @@ $ go test  # echo
         -   ],
         +   "issueLinks": [],
             "flaws": [],
+            "properties": [],
             "types": [
-              {
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script

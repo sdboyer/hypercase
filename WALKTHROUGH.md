@@ -1147,7 +1147,8 @@ from each, whether it has a probe, and its outputs, each with what its
 `lifts` of `evaluate`'s path, and `issueLinks` until step 9. `codes`,
 whether the project supplies `Codes`, stays `false`, `evaluate`'s
 `classifier` stays `null`, and `checks`, the package's corpus checks,
-stays empty, until step 8:
+stays empty, until step 8. `properties`, the facts its hypotheses classify
+inputs by, stays empty until step 12:
 
 <!-- source: walkthrough/sheets/step05/testdata/hypercase.json -->
 ```json

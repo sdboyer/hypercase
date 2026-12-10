@@ -727,6 +727,9 @@ var fixturePackages = map[string][]fixturePkg{
 	"chain-shared": {{".", "chain-a"}, {"b", "chain-b"}},
 
 	"strip": {{".", "strip-a"}, {"b", "strip-b"}},
+
+	"hypotheses":        {{".", "hyp"}},
+	"hypotheses-shared": {{".", "hyp"}, {"b", "hyp-b-stated"}},
 }
 
 type fixturePkg struct{ dir, registration string }
