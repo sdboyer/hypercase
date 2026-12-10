@@ -1,15 +1,16 @@
 package main
 
 import (
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
 )
 
-// tutorialDoc returns a doc with intro before its one step, whose section
-// is body.
+// tutorialDoc returns a doc with intro before its one part, which has one
+// step, whose section is body.
 func tutorialDoc(intro, body string) string {
-	return "# Tutorial\n\n" + intro + "\n## 1. A step\n\n" + body
+	return "# Tutorial\n\n" + intro + "\n# Part 1: A part\n\n## 1. A step\n\n" + body
 }
 
 // parseDoc parses the doc's intro and its first step, which has the files
@@ -48,22 +49,22 @@ func TestRef(t *testing.T) {
 		{"intro source", "The test:\n\n" + marker + "```go\npackage step01\n```\n", "Text.\n",
 			"TUTORIAL.md:5: the intro has a code block, and the site shows code only in a step's files pane"},
 		{"commands in a list", "Text.\n", "- Run:\n  ```\n  go test\n  ```\n  then this.\n- Next.\n",
-			"TUTORIAL.md:8: the code block is indented, and the site shows a code block only at the margin"},
+			"TUTORIAL.md:10: the code block is indented, and the site shows a code block only at the margin"},
 		{"indented commands", "Text.\n", "Run it:\n\n  ```\n  go test\n  ```\n",
-			"TUTORIAL.md:9: the code block is indented, and the site shows a code block only at the margin"},
+			"TUTORIAL.md:11: the code block is indented, and the site shows a code block only at the margin"},
 		{"intro commands in a list", "- Run:\n  ```\n  go test\n  ```\n", "Text.\n",
 			"TUTORIAL.md:4: the intro has a code block, and the site shows code only in a step's files pane"},
 		{"empty commands", "Text.\n", "Run nothing:\n\n```\n```\n",
-			"TUTORIAL.md:9: the code block has no command"},
+			"TUTORIAL.md:11: the code block has no command"},
 		{"blank commands", "Text.\n", "Run nothing:\n\n```\n   \n\n```\n",
-			"TUTORIAL.md:10: the line is blank, and each line of a code block with no marker is a command"},
+			"TUTORIAL.md:12: the line is blank, and each line of a code block with no marker is a command"},
 		{"blank line between commands", "Text.\n", "Run them:\n\n```\ngo test\n\ngo vet\n```\n",
-			"TUTORIAL.md:11: the line is blank, and each line of a code block with no marker is a command"},
+			"TUTORIAL.md:13: the line is blank, and each line of a code block with no marker is a command"},
 		{"sh commands", "Text.\n", "Run it:\n\n```sh\ngo test\n```\n", ""},
 		{"go code with no marker", "Text.\n", "Code:\n\n```go\nfunc f() {}\n```\n",
-			`TUTORIAL.md:9: the code block has no marker, so the site shows it as commands, and its info string is "go", not sh`},
+			`TUTORIAL.md:11: the code block has no marker, so the site shows it as commands, and its info string is "go", not sh`},
 		{"commands in a nested list", "Text.\n", "- Outer\n  - Inner:\n    ```\n    go test\n    ```\n",
-			"TUTORIAL.md:9: the code block is indented, and the site shows a code block only at the margin"},
+			"TUTORIAL.md:11: the code block is indented, and the site shows a code block only at the margin"},
 		{"intro commands in a nested list", "- Outer\n  - Inner:\n    ```\n    go test\n    ```\n", "Text.\n",
 			"TUTORIAL.md:5: the intro has a code block, and the site shows code only in a step's files pane"},
 	} {
@@ -76,6 +77,79 @@ func TestRef(t *testing.T) {
 				t.Fatalf("got %v, want %q", err, c.want)
 			case c.want == "" && s.blocks[len(s.blocks)-1].file != shellFile:
 				t.Errorf("the block points to %q, want the commands", s.blocks[len(s.blocks)-1].file)
+			}
+		})
+	}
+}
+
+// TestPartHeadings: a step is in the part whose heading is the last above
+// it, and the paragraph under a part's heading is the part's text; a doc
+// whose parts the site can't show is refused, with its line of the doc.
+func TestPartHeadings(t *testing.T) {
+	doc := "# Tutorial\n\nIntro.\n\n# Part 1: Building\n\nEach step\nbuilds.\n\n## 1. One\n\nText.\n\n## 2. Two\n\n" +
+		"```\n# Part 9: In a block\n```\n\n# Part 2: Reading\n\n## 3. Three\n\nText.\n"
+	intro, steps, err := splitDoc(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var lines []string
+	for _, l := range intro {
+		lines = append(lines, l.text)
+	}
+	if got, want := strings.Join(lines, "\n"), "\nIntro.\n"; got != want {
+		t.Errorf("the intro is %q, want %q", got, want)
+	}
+	var got []string
+	for _, s := range steps {
+		got = append(got, fmt.Sprintf("%d. %s in part %d: %s %q", s.num, s.title, s.part.num, s.part.title, s.part.text))
+	}
+	want := []string{
+		`1. One in part 1: Building ["Each step" "builds."]`,
+		`2. Two in part 1: Building ["Each step" "builds."]`,
+		`3. Three in part 2: Reading []`,
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("got steps\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	if steps[0].part != steps[1].part {
+		t.Error("steps 1 and 2 are in two parts of one heading")
+	}
+	if b := steps[1].body; len(b) < 2 || b[len(b)-1].text != "" || b[len(b)-2].text != "```" {
+		t.Errorf("step 2's section doesn't end at the code block before part 2's heading: %+v", b)
+	}
+
+	heading := `a heading of the first level, but the doc's title on its first line, is a part's, "# Part <n>: <title>"`
+	paragraph := "under a part's heading, above its first step, is one paragraph at most"
+	for _, c := range []struct{ name, doc, want string }{
+		{"no part", "# T\n\n## 1. One\n",
+			`TUTORIAL.md:3: step 1 is in no part; a part's heading, "# Part <n>: <title>", comes above its first step`},
+		{"not a part", "# T\n\n# Part 1: P\n\n## 1. One\n\n# Interlude\n", "TUTORIAL.md:7: " + heading},
+		{"a part on the first line", "# Part 1: P\n\n## 1. One\n",
+			"TUTORIAL.md:1: the doc's first line is its title, and a part's heading comes below it"},
+		{"a leading zero", "# T\n\n# Part 01: P\n\n## 1. One\n", "TUTORIAL.md:3: a part's number counts from 1, with no leading zero"},
+		{"part 0", "# T\n\n# Part 0: P\n\n## 1. One\n", "TUTORIAL.md:3: a part's number counts from 1, with no leading zero"},
+		{"part 0 on the first line", "# Part 0: P\n\n# Part 1: Q\n\n## 1. One\n",
+			"TUTORIAL.md:1: the doc's first line is its title, and a part's heading comes below it"},
+		{"a number past int", "# T\n\n# Part 1: P\n\n## 1. One\n\n# Part 99999999999999999999: Q\n\n## 2. Two\n",
+			"TUTORIAL.md:7: part 99999999999999999999 follows part 1"},
+		{"a code span in a title", "# T\n\n# Part 1: Reading `hypercase report`\n\n## 1. One\n",
+			"TUTORIAL.md:3: a part's title is plain text, with no code span, bold term or link"},
+		{"a bold term in a title", "# T\n\n# Part 1: Reading **cells**\n\n## 1. One\n",
+			"TUTORIAL.md:3: a part's title is plain text, with no code span, bold term or link"},
+		{"a link in a title", "# T\n\n# Part 1: Reading [the report](README.md)\n\n## 1. One\n",
+			"TUTORIAL.md:3: a part's title is plain text, with no code span, bold term or link"},
+		{"title below the first line", "\n# T\n\n# Part 1: P\n\n## 1. One\n", "TUTORIAL.md:2: " + heading},
+		{"first part not 1", "# T\n\n# Part 2: P\n\n## 1. One\n", "TUTORIAL.md:3: part 2 follows part 0"},
+		{"part skipped", "# T\n\n# Part 1: P\n\n## 1. One\n\n# Part 3: Q\n\n## 2. Two\n", "TUTORIAL.md:7: part 3 follows part 1"},
+		{"part with no step", "# T\n\n# Part 1: P\n\n# Part 2: Q\n\n## 1. One\n", "TUTORIAL.md:3: part 1 has no step"},
+		{"last part with no step", "# T\n\n# Part 1: P\n\n## 1. One\n\n# Part 2: Q\n", "TUTORIAL.md:7: part 2 has no step"},
+		{"two paragraphs", "# T\n\n# Part 1: P\n\nOne.\n\nTwo.\n\n## 1. One\n", "TUTORIAL.md:7: " + paragraph},
+		{"a list", "# T\n\n# Part 1: P\n\n- One.\n\n## 1. One\n", "TUTORIAL.md:5: " + paragraph},
+		{"a code block", "# T\n\n# Part 1: P\n\n```\ngo test\n```\n\n## 1. One\n", "TUTORIAL.md:5: " + paragraph},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if _, _, err := splitDoc(c.doc); err == nil || err.Error() != c.want {
+				t.Errorf("got %v, want %q", err, c.want)
 			}
 		})
 	}
@@ -117,31 +191,32 @@ func TestFindFile(t *testing.T) {
 // line, and the heading after it is no step's.
 func TestUnclosedFence(t *testing.T) {
 	_, _, err := splitDoc(tutorialDoc("Text.\n", "Text.\n\n```\nnever closed\n\n## 2. Inside the block\n"))
-	if want := "TUTORIAL.md:9: the code block never closes"; err == nil || err.Error() != want {
+	if want := "TUTORIAL.md:11: the code block never closes"; err == nil || err.Error() != want {
 		t.Errorf("got %v, want %q", err, want)
 	}
 }
 
 // TestUnreadMarkdown: a block of Markdown the site doesn't render is
-// refused, with its line: a heading other than a step's, a numbered list,
-// a block quote, and an indented code block. Within a paragraph, a heading
-// and a block quote start one, and a numbered list does only at 1, as
-// CommonMark has it; an indented line is the paragraph's.
+// refused, with its line, in a step's prose, the intro, or the paragraph
+// under a part's heading: a heading other than a step's or a part's, a
+// numbered list, a block quote, and an indented code block. Within a
+// paragraph, a heading and a block quote start one, and a numbered list
+// does only at 1, as CommonMark has it; an indented line is the
+// paragraph's.
 func TestUnreadMarkdown(t *testing.T) {
 	for _, c := range []struct {
 		name, intro, body string
 		want              string // the error, or "" for none
 	}{
-		{"heading of the third level", "Text.\n", "### Sub\n", "TUTORIAL.md:7: the line starts a heading other than a step's, which the site doesn't render"},
-		{"heading of the first level", "Text.\n", "# Title\n", "TUTORIAL.md:7: the line starts a heading other than a step's, which the site doesn't render"},
-		{"intro heading", "### Sub\n", "Text.\n", "TUTORIAL.md:3: the line starts a heading other than a step's, which the site doesn't render"},
-		{"numbered list", "Text.\n", "1. one\n2. two\n", "TUTORIAL.md:7: the line starts a numbered list, which the site doesn't render"},
-		{"numbered list from 2", "Text.\n", "2) two\n", "TUTORIAL.md:7: the line starts a numbered list, which the site doesn't render"},
-		{"block quote", "Text.\n", "> quoted\n", "TUTORIAL.md:7: the line starts a block quote, which the site doesn't render"},
+		{"heading of the third level", "Text.\n", "### Sub\n", "TUTORIAL.md:9: the line starts a heading other than a step's or a part's, which the site doesn't render"},
+		{"intro heading", "### Sub\n", "Text.\n", "TUTORIAL.md:3: the line starts a heading other than a step's or a part's, which the site doesn't render"},
+		{"numbered list", "Text.\n", "1. one\n2. two\n", "TUTORIAL.md:9: the line starts a numbered list, which the site doesn't render"},
+		{"numbered list from 2", "Text.\n", "2) two\n", "TUTORIAL.md:9: the line starts a numbered list, which the site doesn't render"},
+		{"block quote", "Text.\n", "> quoted\n", "TUTORIAL.md:9: the line starts a block quote, which the site doesn't render"},
 		{"indented code block", "Text:\n\n    indented\n", "Text.\n", "TUTORIAL.md:5: the line starts an indented code block, which the site doesn't render"},
-		{"heading within a paragraph", "Text.\n", "Text\n### Sub\n", "TUTORIAL.md:8: the line starts a heading other than a step's, which the site doesn't render"},
-		{"block quote within a paragraph", "Text.\n", "Text\n> quoted\n", "TUTORIAL.md:8: the line starts a block quote, which the site doesn't render"},
-		{"numbered list within a paragraph", "Text.\n", "Text\n1. one\n", "TUTORIAL.md:8: the line starts a numbered list, which the site doesn't render"},
+		{"heading within a paragraph", "Text.\n", "Text\n### Sub\n", "TUTORIAL.md:10: the line starts a heading other than a step's or a part's, which the site doesn't render"},
+		{"block quote within a paragraph", "Text.\n", "Text\n> quoted\n", "TUTORIAL.md:10: the line starts a block quote, which the site doesn't render"},
+		{"numbered list within a paragraph", "Text.\n", "Text\n1. one\n", "TUTORIAL.md:10: the line starts a numbered list, which the site doesn't render"},
 		{"number within a paragraph", "Text.\n", "In\n2026. it ran\n", ""},
 		{"indented line within a paragraph", "Text.\n", "Text\n    more\n", ""},
 		{"hash with no space", "Text.\n", "#hashtag\n", ""},
@@ -152,6 +227,40 @@ func TestUnreadMarkdown(t *testing.T) {
 			case c.want == "" && err != nil:
 				t.Errorf("got %v, want no error", err)
 			case c.want != "" && (err == nil || err.Error() != c.want):
+				t.Errorf("got %v, want %q", err, c.want)
+			}
+		})
+	}
+	// The paragraph under a part's heading is refused such lines too.
+	for _, c := range []struct{ name, under, want string }{
+		{"heading under a part", "### Sub\n", "TUTORIAL.md:5: the line starts a heading other than a step's or a part's, which the site doesn't render"},
+		{"block quote under a part", "Text.\n> quoted\n", "TUTORIAL.md:6: the line starts a block quote, which the site doesn't render"},
+		{"numbered list under a part", "1. one\n", "TUTORIAL.md:5: the line starts a numbered list, which the site doesn't render"},
+		{"indented line under a part", "Text.\n    more\n", ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			_, _, err := splitDoc("# T\n\n# Part 1: P\n\n" + c.under + "\n## 1. One\n")
+			switch {
+			case c.want == "" && err != nil:
+				t.Errorf("got %v, want no error", err)
+			case c.want != "" && (err == nil || err.Error() != c.want):
+				t.Errorf("got %v, want %q", err, c.want)
+			}
+		})
+	}
+}
+
+// TestStepNumbers: a step's number counts from 1, with no leading zero,
+// and one out of order is quoted as written.
+func TestStepNumbers(t *testing.T) {
+	for _, c := range []struct{ name, body, want string }{
+		{"a leading zero", "Text.\n\n## 02. Two\n", "TUTORIAL.md:11: a step's number counts from 1, with no leading zero"},
+		{"step 0", "Text.\n\n## 0. Zero\n", "TUTORIAL.md:11: a step's number counts from 1, with no leading zero"},
+		{"a number past int", "Text.\n\n## 99999999999999999999. Two\n", "TUTORIAL.md:11: step 99999999999999999999 follows step 1"},
+		{"step skipped", "Text.\n\n## 3. Three\n", "TUTORIAL.md:11: step 3 follows step 1"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if _, _, err := splitDoc(tutorialDoc("Text.\n", c.body)); err == nil || err.Error() != c.want {
 				t.Errorf("got %v, want %q", err, c.want)
 			}
 		})
@@ -199,7 +308,8 @@ func TestInlineCodeSpans(t *testing.T) {
 // TestIntroHint: the intro names the first step that has a view pane, and
 // speaks of two panes where none has one.
 func TestIntroHint(t *testing.T) {
-	steps := []step{{num: 1, dir: "step01", title: "A step"}, {num: 2, dir: "step02", title: "Another", view: view{pane: true}}}
+	p := &part{num: 1, title: "A part"}
+	steps := []step{{num: 1, dir: "step01", title: "A step", part: p}, {num: 2, dir: "step02", title: "Another", part: p, view: view{pane: true}}}
 	if page := introPage(nil, steps); !strings.Contains(page, "three panes:") || !strings.Contains(page, "from step 2 on") {
 		t.Errorf("the intro's hint doesn't name step 2's view:\n%s", page)
 	}
