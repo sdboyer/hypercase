@@ -118,10 +118,10 @@ type Block struct {
 	Line int
 	// Marker is the block's marker, or nil for a block with none.
 	Marker *Marker
-	// Err is what is wrong with the marker, or nil. Where the marker is
-	// malformed, Marker is nil, and the block it may stand before is the
-	// next Block, with no marker. Where it names no block, Open and Close
-	// are -1.
+	// Err is what is wrong with the marker or the block, or nil. Where
+	// the marker is malformed, Marker is nil, and the block it may stand
+	// before is the next Block, with no marker. Where it names no block,
+	// or the block never closes, Open and Close are -1.
 	Err error
 	// Open and Close are the lines of the block's fences, counted from 0.
 	Open, Close int
@@ -132,8 +132,8 @@ type Block struct {
 
 // Scan returns the fenced code blocks of a doc, by its lines, each without
 // its newline, and its markers' problems, in doc order. A block that never
-// closes runs to the end of the doc, and ends the scan; a marker before it
-// says so.
+// closes runs to the end of the doc, and ends the scan, with a Block whose
+// Err says so, at its marker or, where it has none, its opening fence.
 func Scan(lines []string) []Block {
 	var blocks []Block
 	for i := 0; i < len(lines); i++ {
@@ -141,6 +141,7 @@ func Scan(lines []string) []Block {
 			if indent, fence, ok := OpenFence(lines[i]); ok {
 				end, closed := closeFence(lines, i+1, indent, fence)
 				if !closed {
+					blocks = append(blocks, Block{Line: i, Err: errors.New("the code block never closes"), Open: -1, Close: -1})
 					break
 				}
 				blocks = append(blocks, Block{Line: i, Open: i, Close: end, Indent: indent, Fence: fence})

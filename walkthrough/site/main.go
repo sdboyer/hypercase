@@ -8,7 +8,7 @@
 //	go run ./walkthrough/site -hc <hypercase binary>
 //
 // The binary renders the view pages. The site is written to
-// walkthrough/site/public, or to the directory -out names, which site
+// walkthrough/site/public under -repo, or to the directory -out names, which site
 // empties first, unless it has a file of another name than the site's
 // own, which site refuses to remove.
 //
@@ -55,7 +55,7 @@ import (
 var (
 	hcBin  = flag.String("hc", "", "the hypercase binary that renders the view pages")
 	repo   = flag.String("repo", ".", "the hypercase repository's root")
-	outDir = flag.String("out", filepath.Join("walkthrough", "site", "public"), "where the site is written")
+	outDir = flag.String("out", "", "where the site is written (default walkthrough/site/public under -repo)")
 )
 
 // sourceBase is where a link of the doc to a file of the repository goes.
@@ -78,9 +78,18 @@ func main() {
 	if *hcBin == "" || flag.NArg() > 0 {
 		log.Fatal("usage: go run ./walkthrough/site -hc <hypercase binary> [-repo dir] [-out dir]")
 	}
-	if err := generate(*hcBin, *repo, *outDir); err != nil {
+	if err := generate(*hcBin, *repo, outFor(*repo, *outDir)); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// outFor returns where the site of the repository at repo is written: out,
+// or walkthrough/site/public under repo where out is "".
+func outFor(repo, out string) string {
+	if out == "" {
+		return filepath.Join(repo, "walkthrough", "site", "public")
+	}
+	return out
 }
 
 // generate writes the site of the repository at root to out, rendering the
@@ -286,6 +295,11 @@ func parseBlocks(s *step, lines []docLine) ([]block, error) {
 			// A code block that docmark finds ends the list, so that ref
 			// sees it, and refuses it when it is indented under an item.
 			for ; i < len(lines) && lines[i].block == nil && (strings.HasPrefix(lines[i].text, "- ") || strings.HasPrefix(lines[i].text, "  ")); i++ {
+				// A fence indented four spaces or more, as under a
+				// nested item, is no block docmark finds.
+				if _, _, ok := docmark.OpenFence(strings.TrimLeft(lines[i].text, " ")); ok {
+					return nil, s.unplaced(lines[i].no, true)
+				}
 				if strings.HasPrefix(lines[i].text, "- ") {
 					items = append(items, []string{lines[i].text[2:]})
 				} else {
@@ -298,6 +312,9 @@ func parseBlocks(s *step, lines []docLine) ([]block, error) {
 		}
 		var para []string
 		for ; i < len(lines) && strings.TrimSpace(lines[i].text) != "" && lines[i].block == nil && !strings.HasPrefix(lines[i].text, "- "); i++ {
+			if what := unread(lines[i].text, len(para) == 0); what != "" {
+				return nil, fmt.Errorf("TUTORIAL.md:%d: the line starts %s, which the site doesn't render", lines[i].no, what)
+			}
 			para = append(para, lines[i].text)
 		}
 		i--
@@ -306,21 +323,62 @@ func parseBlocks(s *step, lines []docLine) ([]block, error) {
 	return blocks, nil
 }
 
+var (
+	headingStart = regexp.MustCompile(`^ {0,3}#{1,6}(?: |$)`)
+	quoteStart   = regexp.MustCompile(`^ {0,3}>`)
+	numberStart  = regexp.MustCompile(`^ {0,3}(\d{1,9})[.)](?: |$)`)
+)
+
+// unread returns the block of Markdown a line of prose starts that the
+// site doesn't render, or "": a heading, since only a step's is read, by
+// splitDoc; a block quote; a numbered list item, which starts a line within
+// a paragraph only at 1, as CommonMark has it; or, at a paragraph's start,
+// an indented code block.
+func unread(text string, first bool) string {
+	n := numberStart.FindStringSubmatch(text)
+	switch {
+	case headingStart.MatchString(text):
+		return "a heading other than a step's"
+	case quoteStart.MatchString(text):
+		return "a block quote"
+	case n != nil && (first || n[1] == "1"):
+		return "a numbered list"
+	case first && strings.HasPrefix(text, "    "):
+		return "an indented code block"
+	}
+	return ""
+}
+
+// unplaced returns the error for a code block at line no of the doc that
+// the site can't place, or nil: any in the intro, which has no files pane,
+// and an indented one in a step.
+func (s *step) unplaced(no int, indented bool) error {
+	switch {
+	case s.dir == "":
+		return fmt.Errorf("TUTORIAL.md:%d: the intro has a code block, and the site shows code only in a step's files pane", no)
+	case indented:
+		return fmt.Errorf("TUTORIAL.md:%d: the code block is indented, and the site shows a code block only at the margin", no)
+	}
+	return nil
+}
+
 // ref returns the pointer to what the code block at l shows. Only a step
 // has code blocks, since the intro has no files pane, and each starts at
 // the margin, not in a list item. A marker names a file of the step's
 // directory, and what it shows of the file is some of its lines; or, for
 // the matrix, the step's corpus root, which has a view. A block with no
-// marker is commands, one to each of its lines, and has at least one line
-// and no blank one.
+// marker is commands, one to each of its lines: its info string is sh or
+// none, and it has at least one line and no blank one.
 func (s *step) ref(l docLine) (block, error) {
 	at := fmt.Sprintf("TUTORIAL.md:%d: ", l.no)
 	m := l.block.Marker
+	if err := s.unplaced(l.no, l.block.Indent != ""); err != nil {
+		return block{}, err
+	}
+	info := strings.TrimSpace(strings.TrimPrefix(strings.TrimLeft(l.text, " "), l.block.Fence))
 	switch {
-	case s.dir == "":
-		return block{}, fmt.Errorf("%sthe intro has a code block, and the site shows code only in a step's files pane", at)
-	case l.block.Indent != "":
-		return block{}, fmt.Errorf("%sthe code block is indented, and the site shows a code block only at the margin", at)
+	case m == nil && info != "" && info != "sh":
+		return block{}, fmt.Errorf("%sthe code block has no marker, so the site shows it as commands, and its info string is %q, not sh", at, info)
 	case m == nil && len(l.code) == 0:
 		return block{}, fmt.Errorf("%sthe code block has no command", at)
 	case m == nil:
@@ -357,38 +415,43 @@ var (
 	codeSpan = regexp.MustCompile("`([^`]+)`")
 	bold     = regexp.MustCompile(`\*\*([^*]+)\*\*`)
 	link     = regexp.MustCompile(`\[([^\]]+)\]\(([^)]+)\)`)
+	// setAside is where inline set a code span aside, by its index.
+	setAside = regexp.MustCompile("\x00(\\d+)\x00")
 )
 
 // inline renders a line of prose. A code span that names one of the step's
-// files is a reference to it, which selects it in the files pane; focus
-// gives, by file, the attributes of a part of it the reference shows.
+// files is a reference to it, which selects it in the files pane, but in a
+// link's text, where it is code alone; focus gives, by file, the attributes
+// of a part of it the reference shows. A link or a bold term may have a
+// code span inside it.
 func inline(s string, files []*file, focus map[string]string) string {
-	var b strings.Builder
-	last := 0
-	for _, m := range codeSpan.FindAllStringSubmatchIndex(s, -1) {
-		b.WriteString(inlineText(s[last:m[0]]))
-		code := s[m[2]:m[3]]
-		if f := findFile(files, code); f != nil {
-			fmt.Fprintf(&b, `<button class="ref" data-file="%s"%s><code>%s</code></button>`, html.EscapeString(f.rel), focus[f.rel], html.EscapeString(code))
-		} else {
-			fmt.Fprintf(&b, `<code>%s</code>`, html.EscapeString(code))
-		}
-		last = m[1]
+	var codes []string
+	s = codeSpan.ReplaceAllStringFunc(s, func(m string) string {
+		codes = append(codes, m[1:len(m)-1])
+		return fmt.Sprintf("\x00%d\x00", len(codes)-1)
+	})
+	code := func(m string) string {
+		n, _ := strconv.Atoi(setAside.FindStringSubmatch(m)[1])
+		return codes[n]
 	}
-	b.WriteString(inlineText(s[last:]))
-	return b.String()
-}
-
-func inlineText(s string) string {
 	s = html.EscapeString(s)
 	s = bold.ReplaceAllString(s, `<strong class="term">$1</strong>`)
-	return link.ReplaceAllStringFunc(s, func(m string) string {
+	s = link.ReplaceAllStringFunc(s, func(m string) string {
 		sm := link.FindStringSubmatch(m)
-		href := sm[2]
+		// CommonMark reads no code span in a link's destination.
+		href := setAside.ReplaceAllStringFunc(sm[2], func(m string) string { return html.EscapeString("`" + code(m) + "`") })
 		if !strings.Contains(href, "://") {
 			href = sourceBase + href
 		}
-		return fmt.Sprintf(`<a href="%s">%s</a>`, href, sm[1])
+		text := setAside.ReplaceAllStringFunc(sm[1], func(m string) string { return "<code>" + html.EscapeString(code(m)) + "</code>" })
+		return fmt.Sprintf(`<a href="%s">%s</a>`, href, text)
+	})
+	return setAside.ReplaceAllStringFunc(s, func(m string) string {
+		c := code(m)
+		if f := findFile(files, c); f != nil {
+			return fmt.Sprintf(`<button class="ref" data-file="%s"%s><code>%s</code></button>`, html.EscapeString(f.rel), focus[f.rel], html.EscapeString(c))
+		}
+		return "<code>" + html.EscapeString(c) + "</code>"
 	})
 }
 
@@ -890,8 +953,15 @@ func introPage(intro []block, steps []step) string {
 	}
 	b.WriteString("</ol>\n")
 	fmt.Fprintf(&b, "<p class=\"start\"><a rel=\"next\" href=\"%s.html\">Start with step 1 →</a></p>\n", steps[0].dir)
-	b.WriteString(`<p class="hint">Each step's page has three panes: the step's prose, its files as they are at that step, and, from step 3 on, the page <code>hypercase view</code> writes of its corpus. The arrow keys move between steps.</p>
-</main>
+	panes := "two panes: the step's prose, and its files as they are at that step"
+	for _, s := range steps {
+		if s.view.pane {
+			panes = fmt.Sprintf("three panes: the step's prose, its files as they are at that step, and, from step %d on, the page <code>hypercase view</code> writes of its corpus", s.num)
+			break
+		}
+	}
+	fmt.Fprintf(&b, "<p class=\"hint\">Each step's page has %s. The arrow keys move between steps.</p>\n", panes)
+	b.WriteString(`</main>
 <script src="site.js"></script>
 </body>
 </html>
@@ -1170,8 +1240,16 @@ func renderFile(f *file) string {
 			lines = append(lines, fmt.Sprintf(`<span class="%s">%s</span>`, c, html.EscapeString(l.text)))
 		}
 	case "shell":
+		// A command's continuation line, after one that ends in a
+		// backslash, has no prompt of its own.
+		cont := false
 		for _, l := range f.lines {
-			lines = append(lines, `<span class="prompt">$ </span>`+html.EscapeString(l.text))
+			if cont {
+				lines = append(lines, html.EscapeString(l.text))
+			} else {
+				lines = append(lines, `<span class="prompt">$ </span>`+html.EscapeString(l.text))
+			}
+			cont = strings.HasSuffix(l.text, `\`)
 		}
 	default:
 		for _, l := range f.lines {
