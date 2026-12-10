@@ -409,6 +409,28 @@ func TestTodoMissingTakes(t *testing.T) {
 	}
 }
 
+// TestTodoUnreached: a case of a hypercase whose corpus doesn't reach its
+// test is in no list, though it failed, as the matrix counts it in none.
+func TestTodoUnreached(t *testing.T) {
+	t.Parallel()
+	m := sheetsTodo()
+	wide := &m.Corpora[1].Rows[0]
+	if wide.Input != "grid/wide" || slices.Contains(m.Corpora[1].Tests, "calc") {
+		t.Fatalf("the test needs grid/wide, of a corpus that doesn't reach calc; the fixture has %s", wide.Input)
+	}
+	wide.Cases = append(wide.Cases, Case{Test: "calc", Present: true, Outcome: "failed", State: "failed", Fails: true, Address: "grid/wide#calc", Codes: []string{}, Reads: []string{}, Files: []string{}, Product: []string{}})
+	td := todoOf(m)
+	for _, l := range td.Lists {
+		for _, g := range l.Groups {
+			for _, c := range g.Cases {
+				if c.Input == "grid/wide" && c.Test == "calc" {
+					t.Errorf("grid/wide × calc, unreached, is in %s", l.Kind)
+				}
+			}
+		}
+	}
+}
+
 // TestNatural: runs of digits compare by value, the rest as bytes.
 func TestNatural(t *testing.T) {
 	t.Parallel()

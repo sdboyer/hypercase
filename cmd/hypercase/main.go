@@ -172,10 +172,10 @@
 // its diff since the base, and each stage the files it lost; two stages
 // whose files are laid out alike can also diff file by file. The panes
 // show the diff the reader picked where their two stages offer it, and
-// else the first they offer. Opened from the matrix, the four nearest
-// cases are buttons in the modal's corner, which the arrow keys outside
-// the panes press too, and the page's address names the case and its
-// handles' stages. Selecting a
+// else the first they offer. The four nearest cases are buttons in the
+// modal's corner, which the arrow keys outside the panes press too, but
+// for a case of the lists below while the page shows them, and the page's
+// address names the case and its handles' stages. Selecting a
 // variant the probe skipped, or one where lifting stopped whose case a gaps
 // line marks or has files, opens its case too, which ran nothing: it
 // shows the variant's input, the gaps line, and the files an earlier run
@@ -259,9 +259,10 @@
 // opens its case with the rail's handles at its test's immediate input,
 // the stage just before its test's first on its first path, and at its
 // output: its test's stage that holds the first of its files that changed
-// since -base, or else its test's last. Opened from the lists, the modal's
-// corner has two buttons, the cases before and after it in the lists,
-// which the up and down arrow keys outside the panes press too.
+// since -base, or else its test's last. While the page shows the lists,
+// the modal of a case of theirs has two buttons in its corner, the cases
+// before and after it in the lists, which the up and down arrow keys
+// outside the panes press too.
 //
 // With -json, view writes the model instead, the page's whole input but
 // the files' highlighting, which the page derives from the model's

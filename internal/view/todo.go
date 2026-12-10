@@ -18,7 +18,9 @@ import (
 //   - TodoApprove, given Changes: every other case that changed;
 //   - TodoGaps: every other known gap.
 //
-// A page shows them in Lists' order, which puts TodoApprove first.
+// No list has a member of a hypercase whose corpus doesn't reach its test
+// (StandUnreached), which the matrix counts in none. A page shows them in
+// Lists' order, which puts TodoApprove first.
 type Todo struct {
 	Lists []TodoList `json:"lists"`
 }
@@ -157,7 +159,17 @@ type TodoCase struct {
 // AddTodo gives the model its Todo, from its matrix, its rows, its
 // problems and its Changes. It needs the matrix and the rows' stages.
 func (m *Model) AddTodo() {
-	t := &todoer{m: m, taken: map[[2]string]bool{}, missing: map[string]bool{}, misplaced: map[string]bool{}, lists: map[string]*TodoList{}, rows: rowsByInput(m)}
+	t := &todoer{m: m, taken: map[[2]string]bool{}, missing: map[string]bool{}, misplaced: map[string]bool{}, lists: map[string]*TodoList{}, rows: rowsByInput(m), names: map[string]string{}}
+	if m.Changes != nil {
+		for _, gi := range m.Changes.Inputs {
+			t.names[gi.Archive] = gi.Corpus + "/" + gi.Name
+		}
+	}
+	for _, g := range m.Matrix.Rows {
+		for _, in := range g.Inputs {
+			t.names[in.Archive] = in.Corpus + "/" + in.Name
+		}
+	}
 	var frozen []TodoCase
 	for _, g := range m.Matrix.Rows {
 		for _, in := range g.Inputs {
@@ -172,6 +184,7 @@ func (m *Model) AddTodo() {
 					kase, hasCase := caseAt(row, test)
 					tc := t.newCase(&in, vi, test, mb)
 					switch {
+					case mb.Standing == StandUnreached:
 					case mb.Standing == StandNoOutcome:
 						t.add(TodoNoOutcome, TodoGroupNoOutcome, nil, nil, tc)
 					case !hasRow || !hasCase || !kase.Present:
@@ -248,6 +261,8 @@ func (m *Model) AddTodo() {
 type todoer struct {
 	m    *Model
 	rows map[string]Row
+	// names are the inputs' names, by archive, the head's first.
+	names map[string]string
 	// taken are the cases some list takes, by input and test, missing the
 	// variants TodoNoOutcome takes, and misplaced the addresses of the
 	// cases TodoMisplaced takes.
@@ -302,21 +317,7 @@ func (t *todoer) newCase(in *Input, vi int, test string, mb Member) TodoCase {
 
 // changedCase returns the to-do case of a hypercase's member that changed.
 func (t *todoer) changedCase(hc HypercaseChange, mc MemberChange) TodoCase {
-	tc := TodoCase{Archive: hc.Archive, Input: mc.Input, Kind: mc.Kind, Variant: mc.Name, Test: hc.Test, Standing: mc.To}
-	for _, g := range t.m.Matrix.Rows {
-		for _, in := range g.Inputs {
-			if in.Archive == hc.Archive {
-				tc.Name = in.Corpus + "/" + in.Name
-			}
-		}
-	}
-	if tc.Name == "" {
-		for _, gi := range t.m.Changes.Inputs {
-			if gi.Archive == hc.Archive {
-				tc.Name = gi.Corpus + "/" + gi.Name
-			}
-		}
-	}
+	tc := TodoCase{Archive: hc.Archive, Name: t.names[hc.Archive], Input: mc.Input, Kind: mc.Kind, Variant: mc.Name, Test: hc.Test, Standing: mc.To}
 	// A page opens a change whether the head has its case or only the
 	// base does.
 	tc.Address = mc.Input + "#" + hc.Test

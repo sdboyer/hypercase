@@ -1063,6 +1063,82 @@ func TestTodoMatrixState(t *testing.T) {
 	}
 }
 
+// TestTodoIssueLinks: an issue the to-do view names links only where its
+// URL is a web page's, as the page's other links do, so a gaps line's
+// link to anything else shows as its text.
+func TestTodoIssueLinks(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	m, err := report.BuildView(report.ViewOptions{Dir: filepath.Join(g.Dir, "step11"), Env: gittest.Env()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var issue *view.Segment
+	for _, l := range m.Todo.Lists {
+		if l.Kind == view.TodoGaps && len(l.Groups) > 0 && l.Groups[0].Issue != nil {
+			issue = l.Groups[0].Issue
+		}
+	}
+	if issue == nil {
+		t.Fatalf("the toy's known gaps name no issue, and the test needs one")
+	}
+	issue.URL = "javascript:alert(1)"
+	ctx := tab(t)
+	do(t, ctx, load(servePage(t, m)))
+	type links struct {
+		Bad  int  `json:"bad"`
+		Text bool `json:"text"`
+	}
+	got := eval[links](t, ctx, `({ bad: [...document.querySelectorAll('#todo a')].filter(a => !/^https?:/i.test(a.getAttribute('href') || '')).length, text: [...document.querySelectorAll('#tl-gaps .tgh')].some(h => h.textContent.includes(`+jsString(issue.Text)+`)) })`)
+	if got.Bad != 0 || !got.Text {
+		t.Errorf("the to-do view has %d links to other than a web page, and names the issue %s: %v; want none, and its name", got.Bad, issue.Text, got.Text)
+	}
+}
+
+// TestTodoCompassOutsideLists: in the to-do view, a case of no list, as a
+// link opens, has the matrix's four nearest cases in its compass, which
+// the arrow keys open, rather than the lists' two.
+func TestTodoCompassOutsideLists(t *testing.T) {
+	t.Parallel()
+	page, m := serve(t, toy(t), "")
+	listed := map[string]bool{}
+	for _, l := range m.Todo.Lists {
+		for _, g := range l.Groups {
+			for _, c := range g.Cases {
+				listed[c.Address] = true
+			}
+		}
+	}
+	var kase view.Case
+	for _, cp := range m.Corpora {
+		for _, r := range cp.Rows {
+			for _, c := range r.Cases {
+				if kase.Address == "" && c.Present && c.Address != "" && !listed[c.Address] && c.Neighbours[3] != "" {
+					kase = c
+				}
+			}
+		}
+	}
+	if kase.Address == "" {
+		t.Fatalf("the toy has no case outside the to-do lists with a case after it, and the test needs one")
+	}
+	ctx := tab(t)
+	do(t, ctx, load(page+"#case="+url.QueryEscape(kase.Address)))
+	var want []string
+	for _, i := range []int{0, 2, 3, 1} {
+		if kase.Neighbours[i] != "" {
+			want = append(want, kase.Neighbours[i])
+		}
+	}
+	if got := eval[[]string](t, ctx, `[...document.querySelectorAll('#case .compass:not(.todo) button.go')].map(b => b.dataset.go)`); !slices.Equal(got, want) {
+		t.Errorf("%s's compass in the to-do view goes to %q, want its nearest cases %q", kase.Address, got, want)
+	}
+	do(t, ctx, chromedp.KeyEvent(kb.ArrowRight))
+	if got := shown(t, ctx); got.Address != kase.Neighbours[3] {
+		t.Errorf("after →, the modal shows %s, want %s", got.Address, kase.Neighbours[3])
+	}
+}
+
 // TestFlawWords: the row header of each of an input's variants gives
 // the flaws the variant states in a stated-flaws wrapper, titled with
 // them; the input's popover's variants table gives each variant's flaws

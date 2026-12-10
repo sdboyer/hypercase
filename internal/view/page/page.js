@@ -22,9 +22,11 @@
   // ---- helpers ----
   const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
   const esc = s => String(s).replace(/[&<>"']/g, c => ESC[c]);
-  const text = t => (t || []).map(seg => /^https?:\/\//i.test(seg.url || '')
+  // linked is a segment of text, a link where its URL is a web page's.
+  const linked = seg => /^https?:\/\//i.test(seg.url || '')
     ? `<a href="${esc(seg.url)}" target="_blank" rel="noopener">${esc(seg.text)}</a>`
-    : esc(seg.text)).join('');
+    : esc(seg.text);
+  const text = t => (t || []).map(linked).join('');
   const plain = t => (t || []).map(seg => seg.text).join('');
   // shortType names a type node: a raw input view by its corpus, and a Go
   // type with each package path in it cut to its last element, but where
@@ -1169,7 +1171,7 @@
   }
   // changeOf is the member change of an item of the approve list.
   const changeOf = c => memberChanges.get(hkey(c.archive, c.test || c.tests[0]) + '\u0000' + c.input);
-  const issueHTML = s => s ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.text)}</a>` : '';
+  const issueHTML = s => s ? linked(s) : '';
   const shade = (cls, h) => `<span class="sh ${cls}">${h}</span>`;
   // stateHTML is what a case's line says of it in its list and group:
   // only what the line's place doesn't say already.
@@ -1693,19 +1695,22 @@
   // up and down, where the case is one.
   function compassHTML(sel) {
     const n = nearest(sel);
-    const todo = S.view === 'todo';
+    const todo = inLists(sel);
     const label = a => { const s = byAddress.get(a); if (!s) return a; const f = inputs.get(s[0]); const v = f && f.input.variants.find(x => x.input === s[1]); return `${f ? inputLabel(f.input) : s[0]} · ${v ? variantLabel(v) : s[1]} × ${s[2]}`; };
     const b = (i, glyph, where) => n[i] ? `<button class="go g${i}" data-go="${esc(n[i])}" title="${esc(where + ': ' + label(n[i]))}">${glyph}</button>` : `<span class="go g${i} none" title="no case ${where}">${glyph}</span>`;
     if (todo) return `<nav class="compass todo" aria-label="the cases before and after in the to-do lists">${b(0, '↑', 'before it to do')}${b(1, '↓', 'after it to do')}</nav>`;
     return `<nav class="compass" aria-label="nearest cases">${b(0, '↑', 'above')}${b(2, '←', 'before')}${b(3, '→', 'after')}${b(1, '↓', 'below')}</nav>`;
   }
+  // inLists reports whether a case steps through the to-do lists: in the
+  // to-do view, where it is one of their cases.
+  const inLists = sel => S.view === 'todo' && !!sel && todoBy.has(addressOf(sel));
   // nearest returns the addresses of the four cases the compass and the
   // arrow keys open from a case, up, down, left and right, each "" for
-  // none: in the to-do view, the to-do cases before it and after it,
-  // where it is one, as the model orders them; in the matrix, its
+  // none: for a case of the to-do lists, in the to-do view, the to-do
+  // cases before it and after it, as the model orders them; else its
   // neighbours, as the model finds them.
   function nearest(sel) {
-    if (S.view === 'todo') { const c = todoBy.get(addressOf(sel)); return c ? [c.prev || '', c.next || '', '', ''] : ['', '', '', '']; }
+    if (inLists(sel)) { const c = todoBy.get(addressOf(sel)); return [c.prev || '', c.next || '', '', '']; }
     const kase = sel[2] ? caseOf(sel[1], sel[2]) : null;
     return (kase && kase.neighbours) || ['', '', '', ''];
   }
@@ -1743,7 +1748,7 @@
       (one ? '' : `<span class="hint">${pairs.toL.some(x => x.length) ? `${fw('◂', 'pair')} marks a file on the right by the files on the left it comes from; point at one to see its lines` : `no file on the right comes from the left stage’s`}</span>`) + '</div>';
     const panes = one ? `<div class="panes one"><section class="pane" data-pane="l">${paneHTML(row, L, 'l', { mode: dm })}</section></div>`
       : `<div class="panes"><section class="pane" data-pane="l">${paneHTML(row, L, 'l', { mode: dm, pairs, lr })}</section><section class="pane" data-pane="r">${paneHTML(row, R, 'r', { mode: dm, pairs, lr })}</section></div>`;
-    const keys = `<p class="keys">${fw('keys')} ${S.view === 'todo' ? '↑↓ the cases before and after it to do' : '←↑↓→ the nearest cases'}, outside the panes · a focused handle moves with ← → · Esc closes</p>`;
+    const keys = `<p class="keys">${fw('keys')} ${inLists(S.sel) ? '↑↓ the cases before and after it to do' : '←↑↓→ the nearest cases'}, outside the panes · a focused handle moves with ← → · Esc closes</p>`;
     // The title block, the rail on a band of its own, and the panes in a
     // frame whose toolbar picks their diff.
     return head + railHTML(row, path, h) + `<div class="frame">${bar}${panes}</div>` + keys;
