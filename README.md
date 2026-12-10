@@ -6,6 +6,18 @@ later. hypercase is a way of organizing tests that aims to close that gap,
 by moving the discussion up a level: from single tests to what groups of
 them say together.
 
+## The tutorial
+
+The tutorial follows one Go test from a table test to a matrix, in nine
+steps, on the API as built. Read it at <https://sdboyer.github.io/hypercase/>,
+where each step stands beside its files as they are at that step and the
+page `hypercase view` writes of them, or as one document,
+[TUTORIAL.md](TUTORIAL.md).
+
+`walkthrough/site` writes the site from `TUTORIAL.md` and the steps'
+packages, and CI publishes it from main. Its reference is its package
+documentation, `go doc ./walkthrough/site`.
+
 ## The name
 
 `hyper` is for higher dimensions, and for hyperproperties: claims that
@@ -51,14 +63,10 @@ Each one's reference is the command's package documentation,
 
 ## Status
 
-In design. The spec is a walkthrough, `WALKTHROUGH.md`, committed whole
-before the code (#2), with target snippets for the steps not built yet. Each
-step's PR adds the runnable example its snippets come from, which CI runs,
-and corrects the doc where the implementation differs.
-
-To learn hypercase by using it, start with the tutorial, `TUTORIAL.md`. It
-builds one test from a table test to a matrix, in nine steps, on the API
-as built.
+In design. The spec is a walkthrough, [WALKTHROUGH.md](WALKTHROUGH.md),
+committed whole before the code (#2), with target snippets for the steps not
+built yet. Each step's PR adds the runnable example its snippets come from,
+which CI runs, and corrects the doc where the implementation differs.
 
 ## License
 
