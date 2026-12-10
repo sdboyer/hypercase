@@ -271,8 +271,10 @@
   // component, so an address's # is %23.
   const Q = (() => { try { return new URLSearchParams(location.hash.slice(1)); } catch (e) { return new URLSearchParams(); } })();
   if (Q.get('view') === 'matrix') S.view = 'matrix';
+  // m is the matrix's state, which the to-do view neither writes nor
+  // reads.
   try {
-    const h = JSON.parse(Q.get('m') || 'null');
+    const h = S.view === 'matrix' ? JSON.parse(Q.get('m') || 'null') : null;
     if (h) {
       if (C) { S.ui = h.ui === true; S.ut = h.ut === true; if (Array.isArray(h.uv)) S.uv = new Set(h.uv.filter(a => inputOrder.has(a))); }
       if (h.mode === 'expand' || h.mode === 'align') S.mode = h.mode;
@@ -1149,6 +1151,7 @@
   // it, which shows on demand.
   const TODO = {
     approve: ['to approve', 'What changed since before. Each case opens with the left pane on what its test received and the right on its output, to judge the one against the other.'],
+    unplaced: ['changed, in no hypercase', 'Cases the report ranks as changed that no hypercase places: of an input neither revision has, or under a test their corpus doesn’t reach. No case opens; each shows the files that changed.'],
     findings: ['findings to approve', 'The corpus checks whose committed findings changed since before.'],
     failed: ['failing', 'The run fails these cases as they are committed. Fix the code, or record a known gap with a gaps line.'],
     closed: ['closed gaps', 'A gaps line marks each, and its test passed, so the gap is closed. The run fails the case until the line goes.'],
@@ -1164,7 +1167,6 @@
     S.sel = sel; S.l = c.l || null; S.r = c.r || null;
     render();
   }
-  const todoKey = c => c.address || `${c.input}#${c.test || ''}`;
   // changeOf is the member change of an item of the approve list.
   const changeOf = c => memberChanges.get(hkey(c.archive, c.test || c.tests[0]) + '\u0000' + c.input);
   const issueHTML = s => s ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.text)}</a>` : '';
@@ -1215,7 +1217,7 @@
   // disclosure is a line's button that shows or hides its prose.
   const disclosure = (key, open) => `<button class="tdisc" data-tp="${esc(key)}" aria-expanded="${open}" title="${open ? 'hide' : 'show'} what it says">${open ? '▾' : '▸'}</button>`;
   function caseLine(l, g, c) {
-    const key = todoKey(c), p = proseHTML(l, c), open = !!p && S.tp.has(key);
+    const key = c.key, p = proseHTML(l, c), open = !!p && S.tp.has(key);
     const at = S.sel && c.address && addressOf(S.sel) === c.address;
     const name = c.address ? `<button class="name" data-todo="${esc(c.address)}">${esc(c.name)}</button>` : nm(c.name);
     const variant = c.kind === 'base' ? fw('base') : `${fw(KIND_SHORT[c.kind] || c.kind)} ${nm(c.variant)}`;
@@ -1254,6 +1256,10 @@
         f.appeared.map(x => `<code class="dl-add">${esc(x)}</code>`).join(' ') + ' ' + f.disappeared.map(x => `<code class="dl-del">${esc(x)}</code>`).join(' ') + '</span></div>' +
         (open ? `<div class="tprose"><div class="tpi">${prose(text(f.description))}</div></div>` : '');
     }).join('') + '</div>';
+    else if (l.kind === 'unplaced') body = `<div class="titems tf">` + l.unplaced.map(c =>
+      `<div class="it"><span class="c-d"></span><span class="c-in">${nm(c.input)}</span><span class="c-v">${nm(c.test)}</span><span class="c-s">${fw(c.rank, KIND_DL(c.rank))} ` +
+      c.files.map(f => `<code class="${DL(f.how)}" title="${esc(f.how)}">${esc(f.path)}</code>`).join(' ') +
+      (c.inputs ? ` <span class="${DL(c.inputs)}">${fw('its inputs file')}</span>` : '') + '</span></div>').join('') + '</div>';
     else body = `<div class="titems">${(l.groups || []).map(g => groupHead(l, g) + g.cases.map(c => caseLine(l, g, c)).join('')).join('')}</div>`;
     return `<section class="tl tl-${esc(l.kind)}" id="tl-${esc(l.kind)}" aria-label="${esc(title)}">` +
       `<h2 class="th"><span class="tt">${esc(title)}</span> <span class="tn">${l.n}</span> <button class="twhy" data-tw="${esc(l.kind)}" aria-expanded="${wopen}" title="${wopen ? 'hide' : 'show'} what it means">?</button></h2>` +

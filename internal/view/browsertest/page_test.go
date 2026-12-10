@@ -15,6 +15,8 @@ import (
 	"github.com/chromedp/cdproto/input"
 	"github.com/chromedp/chromedp"
 	"github.com/chromedp/chromedp/kb"
+	"github.com/sdboyer/hypercase/internal/gittest"
+	"github.com/sdboyer/hypercase/internal/report"
 	"github.com/sdboyer/hypercase/internal/view"
 	"golang.org/x/tools/txtar"
 )
@@ -1015,6 +1017,49 @@ func TestTodoArrows(t *testing.T) {
 	do(t, ctx, chromedp.KeyEvent(kb.ArrowUp))
 	if got := shown(t, ctx); got.Address != first.Address {
 		t.Errorf("after ↑, the modal shows %s, want %s", got.Address, first.Address)
+	}
+}
+
+// TestTodoUnplaced: given a base, the report's changes of cases in no
+// hypercase are a list of the to-do view, each line its input, its test,
+// its rank and its files, so a change that only they have doesn't read as
+// nothing to do.
+func TestTodoUnplaced(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	g.Commit("the toy")
+	m, err := report.BuildView(report.ViewOptions{Dir: filepath.Join(g.Dir, "step11"), Env: gittest.Env(), Base: "HEAD"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(m.Changes.Hypercases) != 0 {
+		t.Fatalf("the toy changed in %d hypercases since HEAD, and the test needs none", len(m.Changes.Hypercases))
+	}
+	m.Changes.Unplaced = []view.CaseChange{{Input: "sheet/ghost", Test: "calc", Rank: view.KindBytes, Files: []view.FileChange{{Path: "stdout.txt", How: "changed"}}}}
+	m.AddTodo()
+	ctx := tab(t)
+	do(t, ctx, load(servePage(t, m)))
+	type list struct {
+		Lines []string `json:"lines"`
+		None  bool     `json:"none"`
+	}
+	got := eval[list](t, ctx, `({ lines: [...document.querySelectorAll('#tl-unplaced .it')].map(e => [...e.children].map(c => c.textContent.trim()).filter(x => x).join(' | ')), none: !!document.querySelector('#todo .tnone') })`)
+	if want := []string{"sheet/ghost | calc | bytes changed stdout.txt"}; got.None || !slices.Equal(got.Lines, want) {
+		t.Errorf("the to-do view says nothing to do: %v, and lists the changes in no hypercase as %q; want %q", got.None, got.Lines, want)
+	}
+}
+
+// TestTodoMatrixState: the to-do view reads none of the matrix's state
+// in the hash, as a link from before the view had none, so a popover
+// the matrix's layout draws throws nothing where there is no matrix.
+func TestTodoMatrixState(t *testing.T) {
+	t.Parallel()
+	page, m := serve(t, toy(t), "")
+	state, _ := json.Marshal(map[string]any{"pop": []string{"drill", rowOf(t, m, "csv/prices").Archive, "calc"}})
+	ctx := tab(t)
+	do(t, ctx, load(page+"#m="+url.QueryEscape(string(state))))
+	if !eval[bool](t, ctx, `document.getElementById('todo-pane').offsetParent !== null`) {
+		t.Errorf("with the matrix's state in the hash, the page doesn't show the to-do view")
 	}
 }
 

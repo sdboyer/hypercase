@@ -23,7 +23,9 @@ func outline(td *Todo) []string {
 			out = append(out, head)
 			for _, c := range g.Cases {
 				id := c.Address
-				if id == "" {
+				if id == "" && c.Test != "" {
+					id = c.Input + "#" + c.Test + " (no address)"
+				} else if id == "" {
 					id = c.Input + " (no address)"
 				}
 				if len(c.Tests) > 0 {
@@ -37,6 +39,9 @@ func outline(td *Todo) []string {
 		}
 		for _, f := range l.Findings {
 			out = append(out, "  "+f.Package+" "+f.Check)
+		}
+		for _, c := range l.Unplaced {
+			out = append(out, "  "+c.Input+"#"+c.Test+" "+c.Rank)
 		}
 	}
 	return out
@@ -105,7 +110,9 @@ func sheetsTodo() *Model {
 // whose variant is missing, each once; the problems that aren't a
 // misplaced line's; and the known gaps by issue, in natural order, those
 // that link to none last. Each list is in the matrix's order, and a list
-// with nothing in it is left out.
+// with nothing in it is left out. A case with no outcome has no address,
+// even where a gaps line marks it, as grid/wide's evaluate, since a page
+// opens no case its member doesn't.
 func TestTodoLists(t *testing.T) {
 	t.Parallel()
 	td := todoOf(sheetsTodo())
@@ -123,7 +130,7 @@ func TestTodoLists(t *testing.T) {
 		"    sheet/divide/variant/broken#resolve",
 		"nooutcome 5",
 		"  nooutcome",
-		"    grid/wide#evaluate",
+		"    grid/wide#evaluate (no address)",
 		"  missing",
 		"    sheet/divide/perturbation/spill (no address)",
 		"    sheet/loop/perturbation/renamed (no address)",
@@ -169,7 +176,7 @@ func TestTodoNothing(t *testing.T) {
 
 // TestTodoNav: each case a page opens has the cases before it and after
 // it, across every list, in the lists' order; one with no address, as a
-// missing variant, is passed over.
+// missing variant or a case with no outcome, is passed over.
 func TestTodoNav(t *testing.T) {
 	t.Parallel()
 	td := todoOf(sheetsTodo())
@@ -189,9 +196,8 @@ func TestTodoNav(t *testing.T) {
 		{"", "sheet/loop#calc", "sheet/loop#format"},
 		{"sheet/loop#calc", "sheet/loop#format", "csv/prices#calc"},
 		{"sheet/loop#format", "csv/prices#calc", "sheet/divide/variant/broken#resolve"},
-		{"csv/prices#calc", "sheet/divide/variant/broken#resolve", "grid/wide#evaluate"},
-		{"sheet/divide/variant/broken#resolve", "grid/wide#evaluate", "sheet/empty#calc"},
-		{"grid/wide#evaluate", "sheet/empty#calc", "sheet/divide#evaluate"},
+		{"csv/prices#calc", "sheet/divide/variant/broken#resolve", "sheet/empty#calc"},
+		{"sheet/divide/variant/broken#resolve", "sheet/empty#calc", "sheet/divide#evaluate"},
 		{"sheet/empty#calc", "sheet/divide#evaluate", "sheet/divide/perturbation/looped#resolve"},
 		{"sheet/divide#evaluate", "sheet/divide/perturbation/looped#resolve", ""},
 	}
@@ -304,6 +310,103 @@ func TestTodoApproveTaken(t *testing.T) {
 	}
 	todoCase(t, td, "csv/prices#calc")
 	todoCase(t, td, "sheet/divide/variant/broken#resolve")
+}
+
+// TestTodoUnplaced: given a base, the report's changes of cases in no
+// hypercase are a list of their own, after the cases to approve, so a
+// change that only they have still leaves something to do.
+func TestTodoUnplaced(t *testing.T) {
+	t.Parallel()
+	base, head := sheets(), sheets()
+	head.Changes = Compare(base, head, ranked(KindBytes, "sheet/ghost", "calc"))
+	want := []string{
+		"unplaced 1",
+		"  sheet/ghost#calc " + KindBytes,
+	}
+	if got := outline(todoOf(head)); len(got) < len(want) || !reflect.DeepEqual(got[:len(want)], want) {
+		t.Errorf("the to-do lists given a change in no hypercase\n got %q\nwant them to start %q", got, want)
+	}
+}
+
+// TestTodoProblemsKept: the problems list leaves out only the problems of
+// the gaps lines the misplaced list takes: a problem that names a case no
+// list takes, as one in no hypercase, stays.
+func TestTodoProblemsKept(t *testing.T) {
+	t.Parallel()
+	m := sheetsTodo()
+	ghost := Problem{Where: "testdata/sheet/ghost.txtar, gaps, line 1", Msg: "the line marks a case that ran nothing", Case: "sheet/ghost#calc"}
+	m.Problems = append(m.Problems, ghost)
+	for _, l := range todoOf(m).Lists {
+		if l.Kind != TodoProblems {
+			continue
+		}
+		var got []string
+		for _, p := range l.Problems {
+			got = append(got, p.Where)
+		}
+		if want := []string{"testdata/sheet/loop.txtar, out/calc/inputs", ghost.Where}; !slices.Equal(got, want) {
+			t.Errorf("the problems %q, want %q", got, want)
+		}
+		return
+	}
+	t.Errorf("the to-do lists have no problems")
+}
+
+// TestTodoKeys: every item has a key no other item has, its address
+// where it has one: two changes of one perturbation's variant in two
+// groups, which have no address, among them.
+func TestTodoKeys(t *testing.T) {
+	t.Parallel()
+	base, head := sheets(), sheets()
+	head.Archives[0].Sections[6].Data = "the base's last row is full\n"
+	head.Changes = Compare(base, head, nil)
+	// renamed's change under evaluate is of another kind.
+	for i, hc := range head.Changes.Hypercases {
+		for j, mc := range hc.Members {
+			if hc.Test == "evaluate" && mc.Input == "sheet/divide/perturbation/renamed" {
+				head.Changes.Hypercases[i].Members[j].Kinds = []string{KindStanding}
+			}
+		}
+	}
+	for _, m := range []*Model{sheetsTodo(), head} {
+		td := todoOf(m)
+		keys := map[string]bool{}
+		renamed := 0
+		for _, l := range td.Lists {
+			for _, g := range l.Groups {
+				for _, c := range g.Cases {
+					if c.Key == "" || keys[c.Key] || c.Address != "" && c.Key != c.Address {
+						t.Errorf("%s#%s in %s has the key %q, want one of its own, its address %q where it has one", c.Input, c.Test, l.Kind, c.Key, c.Address)
+					}
+					keys[c.Key] = true
+					if c.Input == "sheet/divide/perturbation/renamed" && l.Kind == TodoApprove {
+						renamed++
+					}
+				}
+			}
+		}
+		if m == head && renamed != 2 {
+			t.Errorf("renamed's change is %d items, want 2, one for each kind", renamed)
+		}
+	}
+}
+
+// TestTodoMissingTakes: a perturbation whose variant is missing takes
+// every change of its variant, which is no case to approve.
+func TestTodoMissingTakes(t *testing.T) {
+	t.Parallel()
+	base, head := sheets(), sheetsTodo()
+	head.Changes = Compare(base, head, ranked(KindDisappeared, "sheet/divide/perturbation/spill", "calc", "parse"))
+	td := todoOf(head)
+	for _, l := range td.Lists {
+		for _, g := range l.Groups {
+			for _, c := range g.Cases {
+				if c.Input == "sheet/divide/perturbation/spill" && (l.Kind != TodoNoOutcome || g.Kind != TodoGroupMissing) {
+					t.Errorf("spill's variant, missing, is in %s %s too, under %q", l.Kind, g.Kind, c.Test)
+				}
+			}
+		}
+	}
 }
 
 // TestNatural: runs of digits compare by value, the rest as bytes.

@@ -13,7 +13,8 @@ import (
 //
 //   - TodoFailed, TodoClosed, TodoMisplaced and TodoNoOutcome, which the
 //     run fails or refuses, or an update has yet to write, whatever
-//     changed;
+//     changed, TodoNoOutcome's missing variant taking every change of its
+//     variant, under each test;
 //   - TodoApprove, given Changes: every other case that changed;
 //   - TodoGaps: every other known gap.
 //
@@ -30,6 +31,9 @@ const (
 	// test received, then those with a change no output records. Its
 	// groups are the kinds of change, in TodoKinds' order.
 	TodoApprove = "approve"
+	// TodoUnplaced is, given Changes, the report's changes of cases in no
+	// hypercase (Changes.Unplaced), which a page opens no case of.
+	TodoUnplaced = "unplaced"
 	// TodoFindings is, given Changes, the corpus checks whose findings
 	// changed, which a person approves as a case's outputs.
 	TodoFindings = "findings"
@@ -68,14 +72,17 @@ const (
 )
 
 // A TodoList is one list of a Todo. A list of cases has its cases in
-// Groups; TodoProblems has Problems instead, and TodoFindings Findings.
+// Groups; TodoProblems has Problems instead, TodoFindings Findings, and
+// TodoUnplaced Unplaced.
 type TodoList struct {
 	Kind string `json:"kind"`
-	// N counts the list's items: its cases, its problems or its checks.
+	// N counts the list's items: its cases, its problems, its checks or
+	// its changes.
 	N        int              `json:"n"`
 	Groups   []TodoGroup      `json:"groups,omitempty"`
 	Problems []Problem        `json:"problems,omitempty"`
 	Findings []FindingsChange `json:"findings,omitempty"`
+	Unplaced []CaseChange     `json:"unplaced,omitempty"`
 }
 
 // A TodoGroup is cases of one list that share what the list groups them
@@ -113,9 +120,14 @@ type TodoCase struct {
 	Test  string   `json:"test,omitempty"`
 	Tests []string `json:"tests,omitempty"`
 	// Address is the case's, as Case.Address names it, where a page opens
-	// it; "" where none does: a missing variant, and a case with no outcome
-	// that no gaps line marks.
+	// it: where its member opens (Member.Opens), or, in TodoApprove, where
+	// it changed. It is "" where none does, as for a missing variant and a
+	// case with no outcome.
 	Address string `json:"address,omitempty"`
+	// Key names the item uniquely in the Todo, for a page to keep what it
+	// shows of it by: its address, or, where it has none, its list's kind,
+	// its group's kind, its input and its test.
+	Key string `json:"key"`
 	// L and R are the stages a page's handles open the case at, by ID:
 	// its test's immediate input and its output. Its immediate input is
 	// what its test received, the stage just before the test's first on
@@ -145,29 +157,27 @@ type TodoCase struct {
 // AddTodo gives the model its Todo, from its matrix, its rows, its
 // problems and its Changes. It needs the matrix and the rows' stages.
 func (m *Model) AddTodo() {
-	t := &todoer{m: m, taken: map[[2]string]bool{}, missing: map[string]bool{}, lists: map[string]*TodoList{}, decls: map[string]Test{}, rows: rowsByInput(m)}
-	for _, c := range m.Tests {
-		t.decls[c.Name] = c
-	}
+	t := &todoer{m: m, taken: map[[2]string]bool{}, missing: map[string]bool{}, misplaced: map[string]bool{}, lists: map[string]*TodoList{}, rows: rowsByInput(m)}
 	var frozen []TodoCase
 	for _, g := range m.Matrix.Rows {
 		for _, in := range g.Inputs {
 			for vi, v := range in.Variants {
 				if v.Missing {
-					t.add(TodoNoOutcome, TodoGroupMissing, nil, nil, t.newCase(&in, vi, "", StandMissing))
+					t.add(TodoNoOutcome, TodoGroupMissing, nil, nil, t.newCase(&in, vi, "", Member{Standing: StandMissing}))
 					t.missing[v.Input] = true
 				}
 				for ti, test := range m.Matrix.Tests {
 					mb := in.Hypercases[ti].Members[vi]
 					row, hasRow := t.rows[v.Input]
 					kase, hasCase := caseAt(row, test)
-					tc := t.newCase(&in, vi, test, mb.Standing)
+					tc := t.newCase(&in, vi, test, mb)
 					switch {
 					case mb.Standing == StandNoOutcome:
 						t.add(TodoNoOutcome, TodoGroupNoOutcome, nil, nil, tc)
 					case !hasRow || !hasCase || !kase.Present:
 					case kase.Misplaced:
 						tc.Where, tc.Issue = t.where(kase.Address), issueOf(kase.Gap)
+						t.misplaced[kase.Address] = true
 						t.add(TodoMisplaced, "", nil, nil, tc)
 					case kase.Fails && len(kase.Gap) > 0 && kase.State == "passed":
 						tc.Issue = issueOf(kase.Gap)
@@ -211,6 +221,9 @@ func (m *Model) AddTodo() {
 				t.add(TodoApprove, mc.Kinds[0], nil, mc.Files, tc)
 			}
 		}
+		if len(ch.Unplaced) > 0 {
+			t.list(TodoUnplaced).Unplaced = ch.Unplaced
+		}
 		if len(ch.Findings) > 0 {
 			t.list(TodoFindings).Findings = ch.Findings
 		}
@@ -223,7 +236,7 @@ func (m *Model) AddTodo() {
 		t.add(TodoGaps, "", issueOf(kase.Gap), nil, tc)
 	}
 	for _, p := range m.Problems {
-		if p.Case == "" {
+		if !t.misplaced[p.Case] {
 			l := t.list(TodoProblems)
 			l.Problems = append(l.Problems, p)
 		}
@@ -233,14 +246,15 @@ func (m *Model) AddTodo() {
 
 // A todoer builds a model's Todo.
 type todoer struct {
-	m     *Model
-	decls map[string]Test
-	rows  map[string]Row
-	// taken are the cases some list takes, by input and test, and missing
-	// the variants TodoNoOutcome takes.
-	taken   map[[2]string]bool
-	missing map[string]bool
-	lists   map[string]*TodoList
+	m    *Model
+	rows map[string]Row
+	// taken are the cases some list takes, by input and test, missing the
+	// variants TodoNoOutcome takes, and misplaced the addresses of the
+	// cases TodoMisplaced takes.
+	taken     map[[2]string]bool
+	missing   map[string]bool
+	misplaced map[string]bool
+	lists     map[string]*TodoList
 }
 
 // list returns a list of the Todo, making it where it has none.
@@ -257,6 +271,10 @@ func (t *todoer) list(kind string) *TodoList {
 // its handles, from its files that changed since the base.
 func (t *todoer) add(kind, group string, issue *Segment, files []FileChange, tc TodoCase) {
 	tc.L, tc.R = t.judge(tc, files)
+	tc.Key = tc.Address
+	if tc.Key == "" {
+		tc.Key = kind + " " + group + " " + tc.Input + "#" + tc.Test
+	}
 	l := t.list(kind)
 	i := slices.IndexFunc(l.Groups, func(g TodoGroup) bool { return g.Kind == group && issueURL(g.Issue) == issueURL(issue) })
 	if i < 0 {
@@ -269,11 +287,12 @@ func (t *todoer) add(kind, group string, issue *Segment, files []FileChange, tc 
 	}
 }
 
-// newCase returns the to-do case of an input's variant and a test.
-func (t *todoer) newCase(in *Input, vi int, test, standing string) TodoCase {
+// newCase returns the to-do case of an input's variant and a test, its
+// member in their hypercase.
+func (t *todoer) newCase(in *Input, vi int, test string, mb Member) TodoCase {
 	v := in.Variants[vi]
-	tc := TodoCase{Archive: in.Archive, Name: in.Corpus + "/" + in.Name, Input: v.Input, Kind: v.Kind, Variant: v.Name, Test: test, Standing: standing}
-	if row, ok := t.rows[v.Input]; ok && test != "" {
+	tc := TodoCase{Archive: in.Archive, Name: in.Corpus + "/" + in.Name, Input: v.Input, Kind: v.Kind, Variant: v.Name, Test: test, Standing: mb.Standing}
+	if row, ok := t.rows[v.Input]; ok && test != "" && mb.Opens {
 		if kase, ok := caseAt(row, test); ok {
 			tc.Address = kase.Address
 		}
@@ -355,7 +374,7 @@ func (t *todoer) judge(tc TodoCase, files []FileChange) (l, r string) {
 // with each list's count and each case's Prev and Next.
 func (t *todoer) done() *Todo {
 	td := &Todo{Lists: []TodoList{}}
-	for _, kind := range []string{TodoApprove, TodoFindings, TodoFailed, TodoClosed, TodoMisplaced, TodoNoOutcome, TodoProblems, TodoGaps} {
+	for _, kind := range []string{TodoApprove, TodoUnplaced, TodoFindings, TodoFailed, TodoClosed, TodoMisplaced, TodoNoOutcome, TodoProblems, TodoGaps} {
 		l, ok := t.lists[kind]
 		if !ok {
 			continue
@@ -368,7 +387,7 @@ func (t *todoer) done() *Todo {
 		if kind == TodoGaps {
 			sortIssues(l.Groups)
 		}
-		l.N = len(l.Problems) + len(l.Findings)
+		l.N = len(l.Problems) + len(l.Findings) + len(l.Unplaced)
 		for _, g := range l.Groups {
 			l.N += len(g.Cases)
 		}

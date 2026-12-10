@@ -243,14 +243,16 @@
 // disappeared, and those whose gaps line, declined section or standing
 // changed, a perturbation's change where it made no variant at either
 // revision showing once, with the tests it changed under. Then, with
-// -base, the corpus checks whose findings changed. Then, at -rev, or in
+// -base, the cases report ranks that are in no hypercase, each with its
+// files, which open no case, and the corpus checks whose findings changed.
+// Then, at -rev, or in
 // the working tree without it, the cases the run fails that no gaps line
 // marks, grouped by their outcome's state; the gaps lines that mark a case
 // whose test passed, each a gap that is closed; the gaps lines that mark a
 // case that ran nothing, which the run refuses, each with where it is; the
 // cases with no outcome under a test their corpus reaches, then the
-// perturbations whose variant is missing; what the loader found, but those
-// gaps lines; and last, the known gaps no list before takes, grouped by
+// perturbations whose variant is missing, each taking every change of its
+// variant; what the loader found, but those gaps lines; and last, the known gaps no list before takes, grouped by
 // the issue each gaps line first links, in the order of the links' text,
 // numbers by value. A case is in one list at most. Each item is one line
 // of its state, with its prose behind a disclosure, and selecting one

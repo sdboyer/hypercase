@@ -100,6 +100,12 @@ func serve(t *testing.T, g *gittest.Repo, base string) (string, *view.Model) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return servePage(t, m), m
+}
+
+// servePage serves the page of a model, and returns its URL.
+func servePage(t *testing.T, m *view.Model) string {
+	t.Helper()
 	var b bytes.Buffer
 	if err := page.Write(&b, m); err != nil {
 		t.Fatal(err)
@@ -113,7 +119,7 @@ func serve(t *testing.T, g *gittest.Repo, base string) (string, *view.Model) {
 		w.Write(b.Bytes())
 	}))
 	t.Cleanup(ts.Close)
-	return ts.URL + "/", m
+	return ts.URL + "/"
 }
 
 // tab opens a tab of the browser for the test, which closes when the test
