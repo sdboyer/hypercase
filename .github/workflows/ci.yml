@@ -50,13 +50,13 @@ jobs:
           fi
 
       - name: Test
-        # The tutorial's site is tested in its own step, below. Each
-        # assignment fails the step when its command fails: go list's, or
-        # grep's, when it finds no package but the site.
+        # The tutorial's site is tested in its own step, below. The
+        # assignment fails the step when go list fails, or when grep finds
+        # no package but the site, so no empty list tests the root alone.
         run: |
-          pkgs=$(go list ./...)
-          rest=$(echo "$pkgs" | grep -v '/walkthrough/site$')
-          go test $rest
+          set -o pipefail
+          pkgs=$(go list ./... | grep -v '/walkthrough/site$')
+          go test $pkgs
 
       - name: Test the tutorial's site
         # -count=1: the site's tests build hypercase's command and run the
