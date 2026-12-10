@@ -10,11 +10,14 @@ import (
 
 type Sheet struct{ fs.FS }
 
+// doc:begin type
 var sheetType = decl.Type[Sheet]{
 	Dir:           "sheet",
 	Description:   "A spreadsheet: one file per cell under in/sheet/, containing a number or a formula.",
 	Perturbations: []decl.Perturbation[Sheet]{looped},
 }
+
+// doc:end type
 
 var parse = hypercase.Lift[Sheet, *sheet.Parsed]{
 	Name:        "parse",

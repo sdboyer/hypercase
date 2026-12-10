@@ -15,9 +15,12 @@ var circular = decl.Property{
 	Description: "Some cell's formula refers back to itself, directly or through other cells.",
 }
 
+// doc:begin register
 func init() {
 	hypercase.Register(project, hypercase.Root("tutorial/step08"), hypercase.RootPackage(), circular, sheetType, csvType, hypercase.Own(importCSV, parse, looped), evaluate)
 }
+
+// doc:end register
 
 var evaluate = hypercase.Suite[*sheet.Parsed]{
 	Name:        "evaluate",

@@ -3,6 +3,7 @@ package hypercase_test
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -216,13 +217,6 @@ func TestDocGoldenUnmarked(t *testing.T) {
 	}
 }
 
-// A source without a last newline is shown with one.
-func TestDocGoldenNoFinalNewline(t *testing.T) {
-	doc := "<!-- source: walkthrough/a/x.txt -->\n```\nA1 6\nB1 3\n```\n"
-	root := docFixture(t, map[string]string{"doc.md": doc, "walkthrough/a/x.txt": "A1 6\nB1 3"})
-	checkDoc(t, root, false)
-}
-
 // Problems come in doc order, and an update rewrites the blocks it can while
 // reporting the ones it can't.
 func TestDocGoldenSeveral(t *testing.T) {
@@ -256,27 +250,43 @@ func TestDocGoldenBroken(t *testing.T) {
 		{"missing region", marked("walkthrough/a/x.go#loop"), docGoSource,
 			`doc.md:1: walkthrough/a/x.go has no region "loop"`},
 		{"outside walkthrough", marked("a/x.go"), docGoSource,
-			"doc.md:1: the marker names a/x.go, which is not a file under walkthrough/"},
+			"doc.md:1: the marker names a/x.go, which is not under walkthrough/"},
 		{"out of the tree", marked("walkthrough/../go.mod"), docGoSource,
-			"doc.md:1: the marker names walkthrough/../go.mod, which is not a file under walkthrough/"},
+			"doc.md:1: the marker names walkthrough/../go.mod, which is not under walkthrough/"},
+		{"a corpus root out of the tree", "<!-- matrix: walkthrough/.. evaluate -->\n```\n```\n", docGoSource,
+			"doc.md:1: the marker names walkthrough/.., which is not under walkthrough/"},
 		{"no space", "<!-- source:walkthrough/a/x.go -->\n```go\n```\n", docGoSource,
-			"doc.md:1: malformed marker; want <!-- source: walkthrough/<path> --> or <!-- source: walkthrough/<path>#<region> -->"},
+			"doc.md:1: malformed marker; want " + docForms},
 		{"capitalized", "<!-- Source: walkthrough/a/x.go -->\n```go\n```\n", docGoSource,
-			"doc.md:1: malformed marker; want <!-- source: walkthrough/<path> --> or <!-- source: walkthrough/<path>#<region> -->"},
+			"doc.md:1: malformed marker; want " + docForms},
 		{"no colon", "<!-- source walkthrough/a/x.go -->\n```go\n```\n", docGoSource,
-			"doc.md:1: malformed marker; want <!-- source: walkthrough/<path> --> or <!-- source: walkthrough/<path>#<region> -->"},
+			"doc.md:1: malformed marker; want " + docForms},
 		{"fence indented four spaces", "<!-- source: walkthrough/a/x.go -->\n    ```go\n    ```\n", docGoSource,
 			"doc.md:1: the marker is not directly followed by a code block"},
 		{"header names another file", marked("walkthrough/a/x.go"), "// walkthrough/a/y.go: a test\npackage a\n",
 			"doc.md:1: walkthrough/a/x.go:1 names walkthrough/a/y.go; the file is walkthrough/a/x.go"},
-		{"source has CRLF", marked("walkthrough/a/x.go"), "package a\r\n",
-			"doc.md:1: walkthrough/a/x.go has CRLF line endings, and the doc golden reads LF only; check it out with LF"},
-		{"doc has CRLF", "<!-- source: walkthrough/a/x.go -->\r\n```go\r\n```\r\n", docGoSource,
-			"doc.md has CRLF line endings, and the doc golden reads LF only; check it out with LF"},
+		{"indented with a tab", "\t<!-- source: walkthrough/a/x.go -->\n```go\n```\n", docGoSource,
+			"doc.md:1: malformed marker; want " + docForms},
+		{"sections without a name", "<!-- sections: walkthrough/a/x.go -->\n```\n```\n", docGoSource,
+			"doc.md:1: malformed marker; want " + docForms},
+		{"matrix without a test", "<!-- matrix: walkthrough/a -->\n```\n```\n", docGoSource,
+			"doc.md:1: malformed marker; want " + docForms},
+		{"source with two paths", "<!-- source: walkthrough/a/x.go walkthrough/a/y.go -->\n```\n```\n", docGoSource,
+			"doc.md:1: malformed marker; want " + docForms},
+		{"source has a carriage return", marked("walkthrough/a/x.go"), "package a\r\n",
+			"doc.md:1: walkthrough/a/x.go has a carriage return; a line ends with a newline alone, as CommonMark's fences are found here"},
+		{"source has a carriage return outside its region", marked("walkthrough/a/x.go#r"), "// doc:begin r\npackage a\n// doc:end r\n\r\n",
+			"doc.md:1: walkthrough/a/x.go has a carriage return; a line ends with a newline alone, as CommonMark's fences are found here"},
+		{"doc has a carriage return", "<!-- source: walkthrough/a/x.go -->\n```go\n```\r\n", docGoSource,
+			"doc.md:3: the line has a carriage return; a line ends with a newline alone, as CommonMark's fences are found here"},
+		{"carriage return on a fence after a stale block", "<!-- source: walkthrough/a/x.go -->\n```go\nold\n```\r\nprose\n", docGoSource,
+			"doc.md:4: the line has a carriage return; a line ends with a newline alone, as CommonMark's fences are found here"},
+		{"no final newline", marked("walkthrough/a/x.go"), "package a",
+			"doc.md:1: walkthrough/a/x.go doesn't end with a newline, and the block's closing fence starts a line"},
 		{"empty region", marked("walkthrough/a/x.go#"), docGoSource,
-			"doc.md:1: malformed marker; want <!-- source: walkthrough/<path> --> or <!-- source: walkthrough/<path>#<region> -->"},
+			"doc.md:1: malformed marker; want " + docForms},
 		{"no path", marked(""), docGoSource,
-			"doc.md:1: malformed marker; want <!-- source: walkthrough/<path> --> or <!-- source: walkthrough/<path>#<region> -->"},
+			"doc.md:1: malformed marker; want " + docForms},
 		{"blank line before the block", "<!-- source: walkthrough/a/x.go -->\n\n```go\n```\n", docGoSource,
 			"doc.md:1: the marker is not directly followed by a code block"},
 		{"two markers", "<!-- source: walkthrough/a/x.go -->\n" + marked("walkthrough/a/x.go"), "",
@@ -298,7 +308,13 @@ func TestDocGoldenBroken(t *testing.T) {
 		{"delimiter with two names", marked("walkthrough/a/x.go"), "\t//  doc:end a b\n",
 			"doc.md:1: walkthrough/a/x.go:1: malformed region delimiter; want // doc:begin <name> or // doc:end <name>"},
 		{"source closes the fence", marked("walkthrough/a/x.go"), "a\n   ````  \nb\n",
-			"doc.md:1: walkthrough/a/x.go:2 would close the block; give the block a longer fence"},
+			"doc.md:1: walkthrough/a/x.go: line 2 would close the block; give the block a longer fence"},
+		{"source closes the fence, then a tab", marked("walkthrough/a/x.go"), "a\n```\t\nb\n",
+			"doc.md:1: walkthrough/a/x.go: line 2 would close the block; give the block a longer fence"},
+		{"region closes the fence", marked("walkthrough/a/x.go#r"), "a\n// doc:begin r\nb\n```\n// doc:end r\n",
+			"doc.md:1: walkthrough/a/x.go#r: line 2 would close the block; give the block a longer fence"},
+		{"no such section", "<!-- sections: walkthrough/a/x.go in/ -->\n```\n```\n", docGoSource,
+			"doc.md:1: walkthrough/a/x.go has no section in/"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -381,8 +397,8 @@ func TestDocUpdateMode(t *testing.T) {
 	}{
 		{"", false, ""},
 		{"1", true, ""},
-		{"0", false, `HYPERCASE_UPDATE_GOLDEN is "0"; set it to 1 to update the walkthrough's blocks, or leave it unset`},
-		{"true", false, `HYPERCASE_UPDATE_GOLDEN is "true"; set it to 1 to update the walkthrough's blocks, or leave it unset`},
+		{"0", false, `HYPERCASE_UPDATE_GOLDEN is "0"; set it to 1 to update the docs' blocks, or leave it unset`},
+		{"true", false, `HYPERCASE_UPDATE_GOLDEN is "true"; set it to 1 to update the docs' blocks, or leave it unset`},
 	}
 	for _, tt := range tests {
 		update, err := docUpdateMode(tt.value)
@@ -394,4 +410,94 @@ func TestDocUpdateMode(t *testing.T) {
 			t.Errorf("%q: got %v, %q; want %v, %q", tt.value, update, msg, tt.update, tt.err)
 		}
 	}
+}
+
+// A sections block shows the sections the names match, in the archive's
+// order: a name ending in a slash matches every section under it. A block
+// closes at a longer fence indented less than four spaces, with a tab after
+// it.
+func TestDocGoldenSections(t *testing.T) {
+	archive := "A comment.\n-- in/sheet/A1 --\n1\n-- in/sheet/B1 --\n=A1\n-- properties --\ncircular\n-- out/evaluate/outcome --\npassed\n"
+	doc := "<!-- sections: walkthrough/s/testdata/sheet/x.txtar out/evaluate/outcome in/ -->\n```\nstale\n  ````\t\n"
+	root := docFixture(t, map[string]string{"doc.md": doc, "walkthrough/s/testdata/sheet/x.txtar": archive})
+	checkDoc(t, root, true)
+	want := "<!-- sections: walkthrough/s/testdata/sheet/x.txtar out/evaluate/outcome in/ -->\n```\n" +
+		"-- in/sheet/A1 --\n1\n-- in/sheet/B1 --\n=A1\n-- out/evaluate/outcome --\npassed\n  ````\t\n"
+	if got := readDoc(t, root); got != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+	checkDoc(t, root, false)
+}
+
+// A matrix has a row per input and an entry per test. A perturbation's
+// variant that the perturbation declines, one with a declined section and no
+// inputs, has an entry for each test, as every other row does; one whose
+// declined section sits beside its inputs is a case like any other. A case
+// a gaps line marks says so. An archive that archive.Check refuses, a
+// perturbation's variant with neither inputs nor a declined section, and a
+// test with no case are each a problem.
+func TestDocGoldenMatrix(t *testing.T) {
+	matrix := func(t *testing.T, archives map[string]string, tests ...string) (string, error) {
+		t.Helper()
+		files := map[string]string{}
+		for name, data := range archives {
+			files["walkthrough/s/testdata/sheet/"+name] = data
+		}
+		got, err := docMatrix(os.DirFS(docFixture(t, files)), "walkthrough/s", tests)
+		return string(got), err
+	}
+	t.Run("declined", func(t *testing.T) {
+		got, err := matrix(t, map[string]string{
+			"self.txtar": "-- in/sheet/A1 --\n=A1\n" +
+				"-- gaps --\nevaluate A1 evaluates to an error. Waits on sheets#1.\n" +
+				"-- out/evaluate/outcome --\nfailed\n" +
+				"-- out/parse/outcome --\npassed\n" +
+				"-- perturbation/looped/declined --\nA1 already refers to itself.\n",
+			"two.txtar": "-- in/sheet/A1 --\n2\n" +
+				"-- out/evaluate/outcome --\npassed\n" +
+				"-- out/parse/outcome --\npassed\n" +
+				"-- perturbation/looped/in/sheet/A1 --\n=A1\n" +
+				"-- perturbation/looped/declined --\nA1 already refers to itself.\n" +
+				"-- perturbation/looped/out/evaluate/outcome --\npassed\n" +
+				"-- perturbation/looped/out/parse/outcome --\npassed\n",
+		}, "parse", "evaluate")
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := "input                           parse     evaluate\n" +
+			"sheet/self                      passed    failed (known gap)\n" +
+			"sheet/self/perturbation/looped  declined  declined\n" +
+			"sheet/two                       passed    passed\n" +
+			"sheet/two/perturbation/looped   passed    passed\n"
+		if got != want {
+			t.Errorf("got\n%s\nwant\n%s", got, want)
+		}
+	})
+	t.Run("refused", func(t *testing.T) {
+		_, err := matrix(t, map[string]string{
+			"self.txtar": "-- in/sheet/A1 --\n1\n" +
+				"-- declined --\nnot a perturbation's\n" +
+				"-- delete --\nA1\n" +
+				"-- out/parse/outcome --\npassed\n",
+		}, "parse")
+		if err == nil || !regexp.MustCompile(`self\.txtar has problems of form:\n\tdeclined: .*\n\tdelete: `).MatchString(err.Error()) {
+			t.Errorf("got error %v, want the archive's problems with its declined and delete sections", err)
+		}
+	})
+	t.Run("unwritten", func(t *testing.T) {
+		_, err := matrix(t, map[string]string{
+			"self.txtar": "-- in/sheet/A1 --\n1\n" +
+				"-- out/parse/outcome --\npassed\n" +
+				"-- perturbation/looped/out/parse/outcome --\npassed\n",
+		}, "parse")
+		if err == nil || !strings.Contains(err.Error(), "perturbation/looped has neither inputs nor a declined section") {
+			t.Errorf("got error %v, want the unwritten variant named", err)
+		}
+	})
+	t.Run("a test with no case", func(t *testing.T) {
+		_, err := matrix(t, map[string]string{"self.txtar": "-- in/sheet/A1 --\n1\n-- out/parse/outcome --\npassed\n"}, "parse", "evalute")
+		if want := "walkthrough/s's corpus has no case of a test named evalute"; err == nil || err.Error() != want {
+			t.Errorf("got error %v, want %q", err, want)
+		}
+	})
 }
