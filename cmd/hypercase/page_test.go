@@ -286,7 +286,8 @@ func TestPagePerturbationFlaws(t *testing.T) {
 }
 
 // TestPageGaps: each gaps line is shown on the case it marks, linked to
-// its issue, and marks a case that exists frozen. A base's line marks the
+// its issue, and marks a case that exists frozen, unless its test passed:
+// a gap that is closed, which the run fails. A base's line marks the
 // base's case, never a variant's, and a perturbation's line, in its base's
 // gaps, marks the perturbation's variant's case.
 func TestPageGaps(t *testing.T) {
@@ -303,7 +304,8 @@ func TestPageGaps(t *testing.T) {
 	lacks(t, "negative/variant/positive's evaluate", cases[1], "frozen", "gap")
 
 	_, cases = matrixRow(t, page, "sheet", "sheet/twice/perturbation/looped")
-	holds(t, "twice/perturbation/looped's format", cases[2], "frozen", `Waits on <a href="https://example.com/sheets/issues/7">sheets#7</a>.`)
+	holds(t, "twice/perturbation/looped's format", cases[2], `class="case s-passed"`, `Waits on <a href="https://example.com/sheets/issues/7">sheets#7</a>.`)
+	lacks(t, "twice/perturbation/looped's format", cases[2], "frozen")
 	_, cases = matrixRow(t, page, "sheet", "sheet/twice")
 	lacks(t, "twice's format", cases[2], "frozen", "gap")
 	_, cases = matrixRow(t, page, "sheet", "sheet/twice/variant/cycle")
