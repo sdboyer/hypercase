@@ -62,6 +62,28 @@ jobs:
       - name: Tests change no tracked file
         run: git diff --exit-code && test -z "$(git status --porcelain)"
 
+  page:
+    name: page in Chrome
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: internal/view/browsertest/go.mod
+          cache: true
+          cache-dependency-path: internal/view/browsertest/go.sum
+
+      - name: Vet
+        working-directory: internal/view/browsertest
+        run: go vet ./...
+
+      # The runner's image has Chrome where chromedp looks for it. A runner
+      # without one fails the tests, which never skip.
+      - name: Test the view's page in Chrome
+        working-directory: internal/view/browsertest
+        run: go test ./...
+
   report:
     name: report
     if: github.event_name == 'pull_request'
