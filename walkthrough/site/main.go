@@ -320,13 +320,13 @@ func (s *step) ref(l docLine) (block, error) {
 	case s.dir == "":
 		return block{}, fmt.Errorf("%sthe intro has a code block, and the site shows code only in a step's files pane", at)
 	case l.block.Indent != "":
-		return block{}, fmt.Errorf("%sthe code block is indented, as in a list item, and the site shows a code block only at the margin", at)
+		return block{}, fmt.Errorf("%sthe code block is indented, and the site shows a code block only at the margin", at)
 	case m == nil && len(l.code) == 0:
 		return block{}, fmt.Errorf("%sthe code block has no command", at)
 	case m == nil:
 		for k, c := range l.code {
 			if strings.TrimSpace(c) == "" {
-				return block{}, fmt.Errorf("%sline %d of the code block is blank, and each line of a block with no marker is a command", at, k+1)
+				return block{}, fmt.Errorf("TUTORIAL.md:%d: the line is blank, and each line of a code block with no marker is a command", l.block.Open+2+k)
 			}
 		}
 		return block{kind: "ref", file: shellFile}, nil

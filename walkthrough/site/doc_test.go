@@ -50,15 +50,17 @@ func TestRef(t *testing.T) {
 		{"intro source", "The test:\n\n" + marker + "```go\npackage step01\n```\n", "Text.\n",
 			"TUTORIAL.md:5: the intro has a code block, and the site shows code only in a step's files pane"},
 		{"commands in a list", "Text.\n", "- Run:\n  ```\n  go test\n  ```\n  then this.\n- Next.\n",
-			"TUTORIAL.md:8: the code block is indented, as in a list item, and the site shows a code block only at the margin"},
+			"TUTORIAL.md:8: the code block is indented, and the site shows a code block only at the margin"},
+		{"indented commands", "Text.\n", "Run it:\n\n  ```\n  go test\n  ```\n",
+			"TUTORIAL.md:9: the code block is indented, and the site shows a code block only at the margin"},
 		{"intro commands in a list", "- Run:\n  ```\n  go test\n  ```\n", "Text.\n",
 			"TUTORIAL.md:4: the intro has a code block, and the site shows code only in a step's files pane"},
 		{"empty commands", "Text.\n", "Run nothing:\n\n```\n```\n",
 			"TUTORIAL.md:9: the code block has no command"},
 		{"blank commands", "Text.\n", "Run nothing:\n\n```\n   \n\n```\n",
-			"TUTORIAL.md:9: line 1 of the code block is blank, and each line of a block with no marker is a command"},
+			"TUTORIAL.md:10: the line is blank, and each line of a code block with no marker is a command"},
 		{"blank line between commands", "Text.\n", "Run them:\n\n```\ngo test\n\ngo vet\n```\n",
-			"TUTORIAL.md:9: line 2 of the code block is blank, and each line of a block with no marker is a command"},
+			"TUTORIAL.md:11: the line is blank, and each line of a code block with no marker is a command"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			_, s, err := parseDoc(t, tutorialDoc(c.intro, c.body), []*file{stepFile("evaluate_test.go")})
@@ -139,14 +141,17 @@ func TestKnownGaps(t *testing.T) {
 	})
 	t.Run("nested list fence", func(t *testing.T) {
 		// A fence indented four spaces, under a nested list item, is no
-		// code block docmark finds, so the intro's check never sees it,
-		// and the fence is item text.
-		intro, _, err := parseDoc(t, tutorialDoc("- Outer\n  - Inner:\n    ```\n    go test\n    ```\n", "Text.\n"), nil)
+		// code block docmark finds, so no check sees it, in the intro or
+		// in a step, and the fence and its commands are item text.
+		list := "- Outer\n  - Inner:\n    ```\n    go test\n    ```\n"
+		intro, s, err := parseDoc(t, tutorialDoc(list, list), nil)
 		if err != nil {
 			t.Fatalf("got %v, want today's no error", err)
 		}
-		if len(intro) != 1 || intro[0].kind != "ul" || !slices.Contains(intro[0].items[0], "```") {
-			t.Errorf("got %+v, want today's one list, whose item has the fence as text", intro)
+		for _, blocks := range [][]block{intro, s.blocks} {
+			if len(blocks) != 1 || blocks[0].kind != "ul" || !slices.Contains(blocks[0].items[0], "```") || !slices.Contains(blocks[0].items[0], "go test") {
+				t.Errorf("got %+v, want today's one list, whose item has the fence and the command as text", blocks)
+			}
 		}
 	})
 	t.Run("markdown", func(t *testing.T) {
