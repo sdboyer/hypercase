@@ -21,6 +21,15 @@
   document.addEventListener('click', e => {
     const tab = e.target.closest('.tab');
     if (tab) { select(tab.dataset.file); return; }
+    const vtab = e.target.closest('.vtab');
+    if (vtab) {
+      const pane = vtab.closest('.view');
+      pane.querySelectorAll('.vtab').forEach(t => t.setAttribute('aria-selected', String(t === vtab)));
+      pane.querySelector('iframe').src = vtab.dataset.src;
+      pane.querySelector('.open').href = vtab.dataset.src;
+      pane.querySelector('.view-how').textContent = vtab.dataset.how;
+      return;
+    }
     const ref = e.target.closest('.ref, .chip');
     if (!ref) return;
     if (ref.dataset.pane === 'view') {
@@ -33,6 +42,16 @@
     document.querySelectorAll('.ln.focus').forEach(l => l.classList.remove('focus'));
     const secs = (ref.dataset.sections || '').split(' ').filter(Boolean);
     let first = null;
+    const region = ref.dataset.region;
+    if (region) {
+      let inside = false;
+      panel.querySelectorAll('.ln').forEach(l => {
+        const t = l.querySelector('.tx').textContent.trim();
+        if (t === '// doc:end ' + region) inside = false;
+        if (inside) { l.classList.add('focus'); first = first || l; }
+        if (t === '// doc:begin ' + region) inside = true;
+      });
+    }
     if (secs.length) {
       panel.querySelectorAll('.ln').forEach(l => {
         const s = l.querySelector('[data-sec]');

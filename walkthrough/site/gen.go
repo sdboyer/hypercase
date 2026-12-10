@@ -13,15 +13,16 @@
 // hypercase than this checkout. The site is written to walkthrough/site/public.
 //
 // A step whose package has report_test.go gets a view of a change, between
-// the two revisions that test makes. gen makes them as the test does: it
-// copies the toy into a scratch repository, runs the update and commits on
-// main, applies the test's change on a branch, runs the update and commits
-// again. The change and the paths committed are read from the test's
-// source.
+// the two revisions that test makes, and its report page beside it. gen
+// makes the revisions as the test does: it copies the toy into a scratch
+// repository, runs the update and commits on main, applies the test's
+// change on a branch, runs the update and commits again. The change and
+// the paths committed are read from the test's reporttest.Step literal.
 package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -43,11 +44,11 @@ import (
 
 var (
 	hcBin  = flag.String("hc", "", "the hypercase binary that renders the view pages")
-	repo   = flag.String("repo", ".", "the hypercase repository's root, at the tutorial")
+	repo   = flag.String("repo", ".", "the hypercase repository's root")
 	outDir = flag.String("out", "walkthrough/site/public", "where the site is written")
 )
 
-const sourceBase = "https://github.com/sdboyer/hypercase/blob/tutorial/"
+const sourceBase = "https://github.com/sdboyer/hypercase/blob/main/"
 
 func main() {
 	flag.Parse()
@@ -88,7 +89,8 @@ func main() {
 		if i > 0 {
 			markChanges(s.files, steps[i-1].files, steps[i-1].dir, s.dir)
 		}
-		s.view = renderView(hc, root, sheets, s, filepath.Join(out, "view", s.dir+".html"))
+		s.tests = countTests(filepath.Join(sheets, "tutorial", s.dir, "testdata", "hypercase.json"))
+		s.view = renderView(hc, root, sheets, s, out)
 	}
 	write(filepath.Join(out, "intro.html"), introPage(intro, steps))
 	write(filepath.Join(out, "index.html"), indexPage(steps[0].dir))
@@ -110,16 +112,30 @@ func write(name, data string) {
 	}
 }
 
+// countTests returns the number of tests, lifts among them, that a
+// registry records, or 0 where there is none.
+func countTests(registry string) int {
+	data, err := os.ReadFile(registry)
+	if err != nil {
+		return 0
+	}
+	var r struct{ Lifts, Suites []json.RawMessage }
+	if err := json.Unmarshal(data, &r); err != nil {
+		log.Fatalf("%s: %v", registry, err)
+	}
+	return len(r.Lifts) + len(r.Suites)
+}
+
 // The doc.
 
 type step struct {
-	num    int
-	title  string
-	body   []string // the section's lines, after its heading
-	dir    string
-	files  []*file
-	view   view
-	blocks []block
+	num   int
+	title string
+	body  []string // the section's lines, after its heading
+	dir   string
+	files []*file
+	tests int
+	view  view
 }
 
 var stepHeading = regexp.MustCompile(`^## (\d+)\. (.+)$`)
@@ -146,26 +162,28 @@ func splitDoc(doc string) (intro []string, steps []step) {
 }
 
 // A block of a section is prose, a list, or a pointer to what a code block
-// showed: a file, some of an archive's sections, or the matrix.
+// showed: a file, a region of one, some of an archive's sections, or the
+// matrix.
 type block struct {
 	kind     string // "p", "ul", "ref"
 	lines    []string
 	items    [][]string
-	marker   string // the ref's marker kind: file, diff, sections, matrix, or "" for an unmarked block
+	marker   string // the ref's marker: source, sections, matrix, or "" for an unmarked block
 	path     string // the ref's file, relative to the step's directory
+	region   string
 	sections []string
 	code     string // an unmarked block's text
-	info     string
 }
 
 var (
-	docMarker = regexp.MustCompile(`^<!-- tutorial: (file|diff|sections|matrix) ([^ ]+(?: [^ ]+)*) -->$`)
+	docMarker = regexp.MustCompile(`^ *<!-- (source|sections|matrix): (\S+(?: \S+)*) -->$`)
 	openFence = regexp.MustCompile("^```([^`]*)$")
 )
 
 func parseBlocks(lines []string, stepDir string) []block {
 	var blocks []block
 	var marker []string
+	prefix := "walkthrough/sheets/tutorial/" + stepDir + "/"
 	for i := 0; i < len(lines); i++ {
 		l := lines[i]
 		switch {
@@ -176,7 +194,6 @@ func parseBlocks(lines []string, stepDir string) []block {
 			marker = append([]string{m[1]}, strings.Fields(m[2])...)
 			continue
 		case openFence.MatchString(l):
-			info := openFence.FindStringSubmatch(l)[1]
 			var code []string
 			for i++; i < len(lines) && !strings.HasPrefix(strings.TrimSpace(lines[i]), "```"); i++ {
 				code = append(code, lines[i])
@@ -185,13 +202,15 @@ func parseBlocks(lines []string, stepDir string) []block {
 			if marker != nil {
 				b.marker = marker[0]
 				switch b.marker {
-				case "file", "diff", "sections":
-					b.path = strings.TrimPrefix(marker[1], stepDir+"/")
+				case "source":
+					p, region, _ := strings.Cut(marker[1], "#")
+					b.path, b.region = strings.TrimPrefix(p, prefix), region
+				case "sections":
+					b.path = strings.TrimPrefix(marker[1], prefix)
 					b.sections = marker[2:]
 				}
 			} else {
 				b.code = strings.Join(code, "\n") + "\n"
-				b.info = info
 				b.path = "(shell)"
 			}
 			marker = nil
@@ -227,15 +246,16 @@ var (
 )
 
 // inline renders a line of prose. A code span that names one of the step's
-// files is a reference to it, which selects it in the files pane.
-func inline(s string, files []*file) string {
+// files is a reference to it, which selects it in the files pane; focus
+// gives, by file, the attributes of a part of it the reference shows.
+func inline(s string, files []*file, focus map[string]string) string {
 	var b strings.Builder
 	last := 0
 	for _, m := range codeSpan.FindAllStringSubmatchIndex(s, -1) {
 		b.WriteString(inlineText(s[last:m[0]]))
 		code := s[m[2]:m[3]]
 		if f := findFile(files, code); f != nil {
-			fmt.Fprintf(&b, `<button class="ref" data-file="%s"><code>%s</code></button>`, html.EscapeString(f.rel), html.EscapeString(code))
+			fmt.Fprintf(&b, `<button class="ref" data-file="%s"%s><code>%s</code></button>`, html.EscapeString(f.rel), focus[f.rel], html.EscapeString(code))
 		} else {
 			fmt.Fprintf(&b, `<code>%s</code>`, html.EscapeString(code))
 		}
@@ -281,7 +301,7 @@ type file struct {
 	group   string // "code" or "data"
 	kind    string // "go", "txtar", "text", "shell"
 	text    string
-	status  string // "", "new", "changed"
+	status  string // "", "new", "changed", "rewritten"
 	marks   []string
 	delAt   []bool
 	pseudo  bool
@@ -331,25 +351,93 @@ func fileRank(f *file) int {
 	return 2
 }
 
-// markChanges marks each file new, or changed from the previous step's
-// file at its path, and marks its lines that are added or changed, and
-// where lines were removed. The previous step's name is written as this
-// step's first, as the doc's diffs did.
+// markChanges marks each file new, changed or rewritten since the previous
+// step's file at its path, and the lines of a changed file that are added
+// or changed, and where lines were removed. The previous step's name is
+// written as this step's first. Only what is written by hand counts: an
+// archive's comment and its hand-written sections, and Go source. A file
+// the update writes whole is marked only when new. A file whose lines are
+// mostly replaced is rewritten, and its lines are not marked.
 func markChanges(files, prev []*file, prevDir, dir string) {
-	old := map[string]string{}
+	old := map[string]*file{}
 	for _, f := range prev {
-		old[f.rel] = strings.ReplaceAll(f.text, prevDir, dir)
+		old[f.rel] = f
 	}
 	for _, f := range files {
 		o, ok := old[f.rel]
 		switch {
 		case !ok:
 			f.status = "new"
-		case o != f.text:
-			f.status = "changed"
-			f.marks, f.delAt = lineMarks(splitLines(o), splitLines(f.text))
+			continue
+		case f.written:
+			continue
+		}
+		oldText := strings.ReplaceAll(o.text, prevDir, dir)
+		a, _ := handLines(oldText, f.kind)
+		b, at := handLines(f.text, f.kind)
+		if slices.Equal(a, b) {
+			continue
+		}
+		marks, del := lineMarks(a, b)
+		if rewritten(a, b, marks) {
+			f.status = "rewritten"
+			continue
+		}
+		f.status = "changed"
+		total := len(splitLines(f.text))
+		f.marks, f.delAt = make([]string, total), make([]bool, total+1)
+		for k, m := range marks {
+			f.marks[at[k]] = m
+		}
+		for k, d := range del {
+			if !d {
+				continue
+			}
+			if k < len(at) {
+				f.delAt[at[k]] = true
+			} else if len(at) > 0 {
+				f.delAt[at[len(at)-1]+1] = true
+			}
 		}
 	}
+}
+
+// rewritten reports whether less than half the substantive lines of a,
+// those of more than a brace or two, are kept in b.
+func rewritten(a, b []string, marks []string) bool {
+	substantive := func(l string) bool { return len(strings.TrimSpace(l)) > 3 }
+	was, kept := 0, 0
+	for _, l := range a {
+		if substantive(l) {
+			was++
+		}
+	}
+	for j, l := range b {
+		if marks[j] == "" && substantive(l) {
+			kept++
+		}
+	}
+	return 2*kept < was
+}
+
+// handLines returns a file's lines written by hand, and the index of each
+// among all its lines.
+func handLines(text, kind string) ([]string, []int) {
+	lines := splitLines(text)
+	var cls []string
+	if kind == "txtar" {
+		cls, _ = txtarClasses(lines)
+	}
+	var hand []string
+	var at []int
+	for i, l := range lines {
+		if cls != nil && cls[i] != "hand" {
+			continue
+		}
+		hand = append(hand, l)
+		at = append(at, i)
+	}
+	return hand, at
 }
 
 func splitLines(s string) []string { return strings.Split(strings.TrimSuffix(s, "\n"), "\n") }
@@ -405,33 +493,73 @@ func lineMarks(a, b []string) ([]string, []bool) {
 	return marks, del
 }
 
-// The view.
+var txtarHeader = regexp.MustCompile(`^-- (.+) --$`)
 
-type view struct {
-	pane bool   // the step has a view pane: it has a corpus root
-	page string // relative to the site, or ""
-	how  string
-	note string
+// txtarClasses returns, for each line of an archive, "hand" when it is
+// written by hand, or "upd" when the update writes it: out/, via/ and
+// perturbation/ sections, a variant's included. It also returns the
+// section each line is in, "" for the comment.
+func txtarClasses(lines []string) (cls, secs []string) {
+	sec, c := "", "hand"
+	for _, l := range lines {
+		if m := txtarHeader.FindStringSubmatch(l); m != nil {
+			sec, c = m[1], "hand"
+			name := sec
+			if strings.HasPrefix(name, "variant/") {
+				if _, rest, ok := strings.Cut(strings.TrimPrefix(name, "variant/"), "/"); ok {
+					name = rest
+				}
+			}
+			for _, p := range []string{"out/", "via/", "perturbation/"} {
+				if strings.HasPrefix(name, p) {
+					c = "upd"
+				}
+			}
+		}
+		cls, secs = append(cls, c), append(secs, sec)
+	}
+	return cls, secs
 }
 
-func renderView(hc, root, sheets string, s *step, dest string) view {
+// The views.
+
+type view struct {
+	pane   bool   // the step has a view pane: it has a corpus root
+	page   string // relative to the site, or ""
+	how    string
+	note   string
+	report string // the report's page, relative to the site, or ""
+}
+
+func renderView(hc, root, sheets string, s *step, out string) view {
 	dir := filepath.Join(sheets, "tutorial", s.dir)
+	dest := filepath.Join(out, "view", s.dir+".html")
 	if _, err := os.Stat(filepath.Join(dir, "testdata", "hypercase.json")); err != nil {
 		return view{}
 	}
 	if _, err := os.Stat(filepath.Join(dir, "report_test.go")); err == nil {
-		base, rev, scratchDir, err := revisions(root, sheets, s.dir)
+		v := view{pane: true}
+		if data, err := os.ReadFile(filepath.Join(dir, "testdata", "report.html")); err == nil {
+			v.report = "view/" + s.dir + "-report.html"
+			write(filepath.Join(out, filepath.FromSlash(v.report)), string(data))
+		}
+		corpusRoot, base, scratchDir, err := revisions(root, sheets, s.dir)
+		if scratchDir != "" {
+			defer os.RemoveAll(scratchDir)
+		}
 		if err != nil {
 			log.Printf("%s: making the two revisions: %v", s.dir, err)
-			return view{pane: true, note: "The two revisions of this step's report could not be made: " + err.Error()}
+			v.note = "The two revisions of this step's report could not be made: " + err.Error()
+			return v
 		}
-		defer os.RemoveAll(scratchDir)
-		page, err := run(scratchDir, nil, hc, "view", "-root", "tutorial/"+s.dir, "-base", base, "-rev", rev)
+		page, err := run(scratchDir, nil, hc, "view", "-root", corpusRoot, "-base", base, "-rev", "HEAD")
 		if err != nil {
-			return view{pane: true, note: "hypercase view refused the two revisions: " + err.Error()}
+			v.note = "hypercase view refused the two revisions: " + err.Error()
+			return v
 		}
 		write(dest, string(page))
-		return view{pane: true, page: "view/" + s.dir + ".html", how: "two revisions, made as report_test.go makes them: main, then the branch change"}
+		v.page, v.how = "view/"+s.dir+".html", "two revisions, made as report_test.go makes them: main, then the branch change"
+		return v
 	}
 	page, err := run(sheets, nil, hc, "view", "-root", "tutorial/"+s.dir)
 	if err != nil {
@@ -454,16 +582,33 @@ func run(dir string, env []string, name string, args ...string) ([]byte, error) 
 	return stdout.Bytes(), nil
 }
 
+// reportStep is what gen reads of a report test's reporttest.Step.
+type reportStep struct {
+	dir, packages string
+	read          []string
+	change        []edit
+}
+
+type edit struct{ path, to, old, new string }
+
 // revisions makes the two revisions of the step's report_test.go in a
-// scratch repository, and returns the merge base, the branch's head, and
-// the repository.
-func revisions(root, sheets, stepDir string) (base, rev, repoDir string, err error) {
+// scratch repository, and returns the corpus root, the merge base, and the
+// repository.
+func revisions(root, sheets, stepDir string) (corpusRoot, base, repoDir string, err error) {
 	src, err := os.ReadFile(filepath.Join(sheets, "tutorial", stepDir, "report_test.go"))
 	if err != nil {
 		return "", "", "", err
 	}
-	edits, read, err := readReportTest(src)
+	rs, err := readReportTest(src)
 	if err != nil {
+		return "", "", "", err
+	}
+	var reg struct{ UpdateVar string }
+	data, err := os.ReadFile(filepath.Join(sheets, filepath.FromSlash(rs.dir), "testdata", "hypercase.json"))
+	if err != nil {
+		return "", "", "", err
+	}
+	if err := json.Unmarshal(data, &reg); err != nil {
 		return "", "", "", err
 	}
 	repoDir, err = os.MkdirTemp("", "tutorial-site-")
@@ -472,82 +617,92 @@ func revisions(root, sheets, stepDir string) (base, rev, repoDir string, err err
 	}
 	build, err := os.MkdirTemp("", "tutorial-site-build-")
 	if err != nil {
-		return "", "", "", err
+		return "", "", repoDir, err
 	}
 	defer os.RemoveAll(build)
-	for _, d := range []string{"sheet", filepath.Join("tutorial", stepDir)} {
+	for _, d := range []string{"sheet", filepath.Join("internal", "reporttest"), filepath.FromSlash(rs.dir)} {
 		if err := copyTree(filepath.Join(sheets, d), filepath.Join(repoDir, d)); err != nil {
-			return "", "", "", err
+			return "", "", repoDir, err
 		}
 	}
 	mod, err := os.ReadFile(filepath.Join(sheets, "go.mod"))
 	if err != nil {
-		return "", "", "", err
+		return "", "", repoDir, err
 	}
 	if err := os.WriteFile(filepath.Join(repoDir, "go.mod"), mod, 0o644); err != nil {
-		return "", "", "", err
+		return "", "", repoDir, err
 	}
 	const replace = "replace github.com/sdboyer/hypercase => ../..\n"
 	mod = bytes.Replace(mod, []byte(replace), []byte("replace github.com/sdboyer/hypercase => "+strconv.Quote(root)+"\n"), 1)
 	modfile := filepath.Join(build, "go.mod")
 	if err := os.WriteFile(modfile, mod, 0o644); err != nil {
-		return "", "", "", err
+		return "", "", repoDir, err
 	}
 	sum, err := os.ReadFile(filepath.Join(sheets, "go.sum"))
 	if err != nil {
-		return "", "", "", err
+		return "", "", repoDir, err
 	}
 	if err := os.WriteFile(filepath.Join(build, "go.sum"), sum, 0o644); err != nil {
-		return "", "", "", err
+		return "", "", repoDir, err
 	}
 	git := func(args ...string) (string, error) {
 		out, err := run(repoDir, gitEnv(), "git", args...)
 		return string(out), err
 	}
 	update := func() error {
-		for _, v := range []string{"SHEETS_UPDATE_GOLDEN=1", ""} {
-			env := append(goEnv(), "GOFLAGS= ", "GOWORK=off")
+		for _, v := range []string{reg.UpdateVar + "=1", ""} {
+			env := append(goEnv(reg.UpdateVar), "GOFLAGS= ", "GOWORK=off")
 			if v != "" {
 				env = append(env, v)
 			}
-			if _, err := run(repoDir, env, "go", "test", "-modfile="+modfile, "-trimpath", "-count=1", "-run=^TestCorpus$", "./tutorial/"+stepDir); err != nil {
+			if _, err := run(repoDir, env, "go", "test", "-modfile="+modfile, "-trimpath", "-count=1", "-run=^TestCorpus$", rs.packages); err != nil {
 				return err
 			}
 		}
 		return nil
 	}
 	commit := func(msg string) error {
-		if _, err := git(append([]string{"add", "-A", "--"}, read...)...); err != nil {
+		if _, err := git(append([]string{"add", "-A", "--", "go.mod"}, rs.read...)...); err != nil {
 			return err
 		}
 		_, err := git("commit", "-q", "-m", msg)
 		return err
 	}
-	steps := []func() error{
+	change := func() error {
+		for _, e := range rs.change {
+			p := filepath.Join(repoDir, filepath.FromSlash(e.path))
+			if e.to != "" {
+				to := filepath.Join(repoDir, filepath.FromSlash(e.to))
+				if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
+					return err
+				}
+				if err := os.Rename(p, to); err != nil {
+					return err
+				}
+				continue
+			}
+			data, err := os.ReadFile(p)
+			if err != nil {
+				return err
+			}
+			if n := bytes.Count(data, []byte(e.old)); n != 1 {
+				return fmt.Errorf("%s contains the change's text %d times", e.path, n)
+			}
+			if err := os.WriteFile(p, bytes.Replace(data, []byte(e.old), []byte(e.new), 1), 0o644); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	for _, f := range []func() error{
 		func() error { _, err := git("init", "-q", "-b", "main", "--object-format=sha1"); return err },
 		update,
 		func() error { return commit("main") },
 		func() error { _, err := git("switch", "-q", "-c", "change"); return err },
-		func() error {
-			for _, e := range edits {
-				p := filepath.Join(repoDir, filepath.FromSlash(e.path))
-				data, err := os.ReadFile(p)
-				if err != nil {
-					return err
-				}
-				if n := bytes.Count(data, []byte(e.old)); n != 1 {
-					return fmt.Errorf("%s contains the change's text %d times", e.path, n)
-				}
-				if err := os.WriteFile(p, bytes.Replace(data, []byte(e.old), []byte(e.new), 1), 0o644); err != nil {
-					return err
-				}
-			}
-			return nil
-		},
+		change,
 		update,
 		func() error { return commit("change") },
-	}
-	for _, f := range steps {
+	} {
 		if err := f(); err != nil {
 			return "", "", repoDir, err
 		}
@@ -556,15 +711,15 @@ func revisions(root, sheets, stepDir string) (base, rev, repoDir string, err err
 	if err != nil {
 		return "", "", repoDir, err
 	}
-	return strings.TrimSpace(base), "HEAD", repoDir, nil
+	return rs.dir, strings.TrimSpace(base), repoDir, nil
 }
 
-func goEnv() []string {
+func goEnv(updateVar string) []string {
 	var env []string
 	for _, kv := range os.Environ() {
 		k, _, _ := strings.Cut(kv, "=")
 		switch k {
-		case "SHEETS_UPDATE_GOLDEN", "GOFLAGS", "GOWORK":
+		case updateVar, "GOFLAGS", "GOWORK":
 			continue
 		}
 		env = append(env, kv)
@@ -572,7 +727,7 @@ func goEnv() []string {
 	return env
 }
 
-// gitEnv is report_test.go's: the commits are the same as the test's.
+// gitEnv is the report test's: the commits are the same as the test's.
 func gitEnv() []string {
 	return []string{
 		"PATH=" + os.Getenv("PATH"),
@@ -607,70 +762,73 @@ func copyTree(from, to string) error {
 	})
 }
 
-type edit struct{ path, old, new string }
-
-// readReportTest reads the package-level variables change, the edits of
-// the branch, and read, the pathspecs each commit adds, from the source of
-// report_test.go.
-func readReportTest(src []byte) (edits []edit, read []string, err error) {
+// readReportTest reads the package-level reporttest.Step literal of a
+// report test's source: its corpus root, packages, pathspecs and change.
+// A Step with a Prepare is refused, since gen can't run it.
+func readReportTest(src []byte) (reportStep, error) {
+	var rs reportStep
 	f, err := parser.ParseFile(token.NewFileSet(), "report_test.go", src, 0)
 	if err != nil {
-		return nil, nil, err
+		return rs, err
 	}
-	values := map[string]ast.Expr{}
-	for _, d := range f.Decls {
-		g, ok := d.(*ast.GenDecl)
-		if !ok || g.Tok != token.VAR {
-			continue
+	var lit *ast.CompositeLit
+	ast.Inspect(f, func(n ast.Node) bool {
+		if cl, ok := n.(*ast.CompositeLit); ok && lit == nil {
+			if sel, ok := cl.Type.(*ast.SelectorExpr); ok && sel.Sel.Name == "Step" {
+				lit = cl
+				return false
+			}
 		}
-		for _, sp := range g.Specs {
-			vs := sp.(*ast.ValueSpec)
-			for i, n := range vs.Names {
-				if i < len(vs.Values) {
-					values[n.Name] = vs.Values[i]
+		return true
+	})
+	if lit == nil {
+		return rs, errors.New("report_test.go has no reporttest.Step literal")
+	}
+	for _, el := range lit.Elts {
+		kv := el.(*ast.KeyValueExpr)
+		switch kv.Key.(*ast.Ident).Name {
+		case "Dir":
+			rs.dir, err = stringValue(kv.Value)
+		case "Packages":
+			rs.packages, err = stringValue(kv.Value)
+		case "Read":
+			for _, e := range kv.Value.(*ast.CompositeLit).Elts {
+				var s string
+				if s, err = stringValue(e); err != nil {
+					break
 				}
+				rs.read = append(rs.read, s)
 			}
-		}
-	}
-	cl, ok := values["change"].(*ast.CompositeLit)
-	if !ok {
-		return nil, nil, errors.New("report_test.go has no change literal")
-	}
-	for _, el := range cl.Elts {
-		ecl, ok := el.(*ast.CompositeLit)
-		if !ok {
-			return nil, nil, errors.New("an edit of change is not a literal")
-		}
-		var e edit
-		for _, kv := range ecl.Elts {
-			kv := kv.(*ast.KeyValueExpr)
-			s, err := stringValue(kv.Value)
-			if err != nil {
-				return nil, nil, err
+		case "Change":
+			for _, e := range kv.Value.(*ast.CompositeLit).Elts {
+				var ed edit
+				for _, f := range e.(*ast.CompositeLit).Elts {
+					fkv := f.(*ast.KeyValueExpr)
+					var s string
+					if s, err = stringValue(fkv.Value); err != nil {
+						break
+					}
+					switch fkv.Key.(*ast.Ident).Name {
+					case "Path":
+						ed.path = s
+					case "To":
+						ed.to = s
+					case "Old":
+						ed.old = s
+					case "New":
+						ed.new = s
+					}
+				}
+				rs.change = append(rs.change, ed)
 			}
-			switch kv.Key.(*ast.Ident).Name {
-			case "path":
-				e.path = s
-			case "old":
-				e.old = s
-			case "new":
-				e.new = s
-			}
+		case "Prepare":
+			return rs, errors.New("the report test's Step has a Prepare, which gen can't run")
 		}
-		edits = append(edits, e)
-	}
-	rl, ok := values["read"].(*ast.CompositeLit)
-	if !ok {
-		return nil, nil, errors.New("report_test.go has no read literal")
-	}
-	for _, el := range rl.Elts {
-		s, err := stringValue(el)
 		if err != nil {
-			return nil, nil, err
+			return rs, err
 		}
-		read = append(read, s)
 	}
-	return edits, read, nil
+	return rs, nil
 }
 
 func stringValue(e ast.Expr) (string, error) {
@@ -687,7 +845,7 @@ func stringValue(e ast.Expr) (string, error) {
 	case *ast.ParenExpr:
 		return stringValue(e.X)
 	}
-	return "", fmt.Errorf("an expression of report_test.go's change is not a string literal")
+	return "", errors.New("an expression of the report test's Step is not a string literal")
 }
 
 // The pages.
@@ -728,12 +886,10 @@ func introPage(intro []string, steps []step) string {
 <p class="kicker">hypercase</p>
 <h1>Tutorial</h1>
 `)
-	for _, bl := range parseBlocks(intro, "") {
-		writeBlock(&b, bl, nil)
-	}
+	writeBlocks(&b, parseBlocks(intro, ""), nil)
 	b.WriteString("<ol class=\"toc\">\n")
 	for _, s := range steps {
-		fmt.Fprintf(&b, "<li><a href=\"%s.html\"><span class=\"num\">%d</span><span class=\"t\">%s</span></a></li>\n", s.dir, s.num, inline(s.title, nil))
+		fmt.Fprintf(&b, "<li><a href=\"%s.html\"><span class=\"num\">%d</span><span class=\"t\">%s</span></a></li>\n", s.dir, s.num, inline(s.title, nil, nil))
 	}
 	b.WriteString("</ol>\n")
 	if len(steps) > 0 {
@@ -748,36 +904,95 @@ func introPage(intro []string, steps []step) string {
 	return b.String()
 }
 
+// writeBlocks writes a section's blocks. A paragraph that ends in a colon
+// and names the file the next block showed already points to it, so that
+// block's pointer is left out, and the paragraph's reference shows the
+// part of the file the block did.
+func writeBlocks(b *strings.Builder, blocks []block, files []*file) {
+	for k := 0; k < len(blocks); k++ {
+		bl := blocks[k]
+		if bl.kind == "p" && k+1 < len(blocks) && blocks[k+1].kind == "ref" && strings.HasSuffix(strings.TrimSpace(bl.lines[len(bl.lines)-1]), ":") {
+			next := blocks[k+1]
+			if f := findFile(files, next.path); f != nil && !f.pseudo && namesFile(bl, files, f) {
+				fmt.Fprintf(b, "<p>%s</p>\n", inline(strings.Join(bl.lines, " "), files, map[string]string{f.rel: focusAttrs(next)}))
+				k++
+				continue
+			}
+		}
+		writeBlock(b, bl, files)
+	}
+}
+
+func namesFile(bl block, files []*file, f *file) bool {
+	for _, m := range codeSpan.FindAllStringSubmatch(strings.Join(bl.lines, " "), -1) {
+		if findFile(files, m[1]) == f {
+			return true
+		}
+	}
+	return false
+}
+
+// focusAttrs returns the attributes of a reference that shows the part of
+// a file a block showed: some of an archive's sections, or a region.
+func focusAttrs(bl block) string {
+	switch {
+	case len(bl.sections) > 0:
+		return fmt.Sprintf(` data-sections="%s"`, html.EscapeString(strings.Join(bl.sections, " ")))
+	case bl.region != "":
+		return fmt.Sprintf(` data-region="%s"`, html.EscapeString(bl.region))
+	}
+	return ""
+}
+
 func writeBlock(b *strings.Builder, bl block, files []*file) {
 	switch bl.kind {
 	case "p":
-		fmt.Fprintf(b, "<p>%s</p>\n", inline(strings.Join(bl.lines, " "), files))
+		fmt.Fprintf(b, "<p>%s</p>\n", inline(strings.Join(bl.lines, " "), files, nil))
 	case "ul":
 		b.WriteString("<ul>\n")
 		for _, it := range bl.items {
-			fmt.Fprintf(b, "<li>%s</li>\n", inline(strings.Join(it, " "), files))
+			fmt.Fprintf(b, "<li>%s</li>\n", inline(strings.Join(it, " "), files, nil))
 		}
 		b.WriteString("</ul>\n")
 	case "ref":
-		switch {
-		case bl.marker == "matrix":
+		if bl.marker == "matrix" {
 			b.WriteString(`<p class="goto"><button class="chip" data-pane="view"><span class="arrow">→</span> the matrix, in hypercase view</button></p>` + "\n")
-		case findFile(files, bl.path) != nil || bl.path == "(shell)":
-			label := bl.path
-			if f := findFile(files, bl.path); f != nil {
-				label = tabLabel(f)
+			return
+		}
+		f := findFile(files, bl.path)
+		if f == nil {
+			return
+		}
+		label := tabLabel(f)
+		switch {
+		case f.pseudo:
+			label = "the commands"
+		case len(bl.sections) > 0:
+			label += ", " + plural(len(bl.sections), "section")
+		case bl.region != "":
+			if from, to := regionLines(f.text, bl.region); from > 0 {
+				label += fmt.Sprintf(", lines %d–%d", from, to)
 			}
-			if bl.path == "(shell)" {
-				label = "the commands"
-			}
-			sec := ""
-			if len(bl.sections) > 0 {
-				sec = fmt.Sprintf(` data-sections="%s"`, html.EscapeString(strings.Join(bl.sections, " ")))
-				label += ", " + plural(len(bl.sections), "section")
-			}
-			fmt.Fprintf(b, `<p class="goto"><button class="chip" data-file="%s"%s><span class="arrow">→</span> %s</button></p>`+"\n", html.EscapeString(bl.path), sec, html.EscapeString(label))
+		}
+		fmt.Fprintf(b, `<p class="goto"><button class="chip" data-file="%s"%s><span class="arrow">→</span> %s</button></p>`+"\n", html.EscapeString(f.rel), focusAttrs(bl), html.EscapeString(label))
+	}
+}
+
+// regionLines returns the first and last line, counted from 1, between a
+// region's delimiters, or 0, 0.
+func regionLines(text, region string) (from, to int) {
+	for i, l := range splitLines(text) {
+		switch strings.TrimSpace(l) {
+		case "// doc:begin " + region:
+			from = i + 2
+		case "// doc:end " + region:
+			to = i
 		}
 	}
+	if from == 0 || to < from {
+		return 0, 0
+	}
+	return from, to
 }
 
 func plural(n int, s string) string {
@@ -817,10 +1032,7 @@ func stepPage(steps []step, i int) string {
 		}
 	}
 	for _, f := range files {
-		if f.pseudo {
-			continue
-		}
-		if open[f.group] == "" && f.status != "" {
+		if open[f.group] == "" && f.status != "" && !f.pseudo {
 			open[f.group] = f.rel
 		}
 	}
@@ -835,6 +1047,9 @@ func stepPage(steps []step, i int) string {
 	cls := "step"
 	if s.view.pane {
 		cls += " has-view"
+		if s.tests >= 3 {
+			cls += " wide-view"
+		}
 	}
 	fmt.Fprintf(&b, "<body class=\"%s\">\n", cls)
 
@@ -848,25 +1063,26 @@ func stepPage(steps []step, i int) string {
 		fmt.Fprintf(&b, "<li><a href=\"%s.html\"%s title=\"%d. %s\">%d</a></li>\n", o.dir, cur, o.num, html.EscapeString(o.title), o.num)
 	}
 	b.WriteString("</ol>\n</nav>\n")
-	fmt.Fprintf(&b, "<header class=\"step-head\"><p class=\"kicker\">Step %d of %d</p><h1>%s</h1></header>\n<div class=\"text\">\n", s.num, len(steps), inline(s.title, nil))
-	for _, bl := range blocks {
-		writeBlock(&b, bl, files)
-	}
+	fmt.Fprintf(&b, "<header class=\"step-head\"><p class=\"kicker\">Step %d of %d</p><h1>%s</h1></header>\n<div class=\"text\">\n", s.num, len(steps), inline(s.title, nil, nil))
+	writeBlocks(&b, blocks, files)
 	b.WriteString("</div>\n")
 	b.WriteString("<nav class=\"pager\">\n")
 	if i > 0 {
-		fmt.Fprintf(&b, "<a class=\"prev\" rel=\"prev\" href=\"%s.html\"><span class=\"dir\">← previous</span><span class=\"t\">%d. %s</span></a>\n", steps[i-1].dir, steps[i-1].num, inline(steps[i-1].title, nil))
+		fmt.Fprintf(&b, "<a class=\"prev\" rel=\"prev\" href=\"%s.html\"><span class=\"dir\">← previous</span><span class=\"t\">%d. %s</span></a>\n", steps[i-1].dir, steps[i-1].num, inline(steps[i-1].title, nil, nil))
 	} else {
 		b.WriteString("<a class=\"prev\" rel=\"prev\" href=\"intro.html\"><span class=\"dir\">← previous</span><span class=\"t\">Introduction</span></a>\n")
 	}
 	if i+1 < len(steps) {
-		fmt.Fprintf(&b, "<a class=\"next\" rel=\"next\" href=\"%s.html\"><span class=\"dir\">next →</span><span class=\"t\">%d. %s</span></a>\n", steps[i+1].dir, steps[i+1].num, inline(steps[i+1].title, nil))
+		fmt.Fprintf(&b, "<a class=\"next\" rel=\"next\" href=\"%s.html\"><span class=\"dir\">next →</span><span class=\"t\">%d. %s</span></a>\n", steps[i+1].dir, steps[i+1].num, inline(steps[i+1].title, nil, nil))
 	}
 	b.WriteString("</nav>\n")
 	if i > 0 {
 		fmt.Fprintf(&b, `<aside class="legend" aria-label="Legend">
 <p class="legend-title">In the files</p>
 <ul>
+<li><span class="dot dot-new"></span>a file new in this step</li>
+<li><span class="dot dot-chg"></span>a file changed since step %[1]d</li>
+<li><span class="dot dot-rew"></span>a file rewritten since step %[1]d</li>
 <li><span class="sw sw-add"></span>a line added since step %[1]d</li>
 <li><span class="sw sw-chg"></span>a line changed since step %[1]d</li>
 <li><span class="sw sw-del"></span>lines removed here</li>
@@ -902,6 +1118,8 @@ func stepPage(steps []step, i int) string {
 				dot = `<span class="dot dot-new" title="new in this step"></span>`
 			case "changed":
 				dot = `<span class="dot dot-chg" title="changed in this step"></span>`
+			case "rewritten":
+				dot = `<span class="dot dot-rew" title="rewritten in this step"></span>`
 			}
 			pc := ""
 			if f.pseudo {
@@ -916,10 +1134,13 @@ func stepPage(steps []step, i int) string {
 				hidden = ""
 			}
 			fmt.Fprintf(&b, "<div class=\"panel kind-%s\" data-file=\"%s\"%s>\n", f.kind, html.EscapeString(f.rel), hidden)
-			if !f.pseudo {
-				fmt.Fprintf(&b, "<p class=\"path\">walkthrough/sheets/tutorial/%s/%s</p>\n", s.dir, html.EscapeString(f.rel))
-			} else {
+			switch {
+			case f.pseudo:
 				b.WriteString("<p class=\"path\">run in a shell, not a file</p>\n")
+			case f.status == "rewritten":
+				fmt.Fprintf(&b, "<p class=\"path\">walkthrough/sheets/tutorial/%s/%s</p>\n<p class=\"rewritten\"><span class=\"dot dot-rew\"></span>rewritten in this step</p>\n", s.dir, html.EscapeString(f.rel))
+			default:
+				fmt.Fprintf(&b, "<p class=\"path\">walkthrough/sheets/tutorial/%s/%s</p>\n", s.dir, html.EscapeString(f.rel))
 			}
 			b.WriteString(renderFile(f))
 			b.WriteString("</div>\n")
@@ -928,12 +1149,32 @@ func stepPage(steps []step, i int) string {
 	}
 	b.WriteString("</section>\n")
 
-	// Pane 3: the view.
+	// Pane 3: the view, and the report's page where the step has one.
 	if s.view.pane {
-		b.WriteString("<section class=\"pane view\" id=\"view\">\n<header class=\"view-head\">\n<p class=\"view-title\"><code>hypercase view</code></p>\n")
-		if s.view.page != "" {
-			fmt.Fprintf(&b, "<p class=\"view-how\">%s</p>\n<a class=\"open\" href=\"%s\" target=\"_blank\">open in its own tab ↗</a>\n</header>\n", html.EscapeString(s.view.how), s.view.page)
-			fmt.Fprintf(&b, "<iframe src=\"%s\" title=\"hypercase view of step %d\"></iframe>\n", s.view.page, s.num)
+		b.WriteString("<section class=\"pane view\" id=\"view\">\n<header class=\"view-head\">\n")
+		if s.view.report != "" {
+			b.WriteString("<div class=\"vtabs\" role=\"tablist\">\n")
+			if s.view.page != "" {
+				fmt.Fprintf(&b, "<button class=\"vtab\" role=\"tab\" aria-selected=\"true\" data-src=\"%s\" data-how=\"%s\"><code>hypercase view</code></button>\n", s.view.page, html.EscapeString(s.view.how))
+			}
+			sel := "false"
+			if s.view.page == "" {
+				sel = "true"
+			}
+			fmt.Fprintf(&b, "<button class=\"vtab\" role=\"tab\" aria-selected=\"%s\" data-src=\"%s\" data-how=\"%s\"><code>hypercase report</code></button>\n</div>\n", sel, s.view.report, "the page testdata/report.html, which report_test.go writes from the same two revisions")
+		} else {
+			b.WriteString("<p class=\"view-title\"><code>hypercase view</code></p>\n")
+		}
+		first, how := s.view.page, s.view.how
+		if first == "" {
+			first, how = s.view.report, "the page testdata/report.html, which report_test.go writes from the same two revisions"
+		}
+		if first != "" {
+			fmt.Fprintf(&b, "<p class=\"view-how\">%s</p>\n<a class=\"open\" href=\"%s\" target=\"_blank\">open in its own tab ↗</a>\n</header>\n", html.EscapeString(how), first)
+			if s.view.note != "" {
+				fmt.Fprintf(&b, "<p class=\"view-note\">%s</p>\n", html.EscapeString(s.view.note))
+			}
+			fmt.Fprintf(&b, "<iframe src=\"%s\" title=\"step %d's page\"></iframe>\n", first, s.num)
 		} else {
 			fmt.Fprintf(&b, "</header>\n<p class=\"view-note\">%s</p>\n", html.EscapeString(s.view.note))
 		}
@@ -974,65 +1215,40 @@ func renderFile(f *file) string {
 		if i < len(f.delAt) && f.delAt[i] {
 			cls = append(cls, "m-del")
 		}
-		fmt.Fprintf(&b, "<span class=\"%s\"><span class=\"no\">%d</span>%s</span>", strings.Join(cls, " "), i+1, l)
+		fmt.Fprintf(&b, "<span class=\"%s\"><span class=\"no\">%d</span><span class=\"tx\">%s</span></span>", strings.Join(cls, " "), i+1, l)
 	}
 	if len(f.delAt) > len(lines) && f.delAt[len(lines)] {
-		b.WriteString("<span class=\"ln m-del\"><span class=\"no\"></span></span>")
+		b.WriteString("<span class=\"ln m-del\"><span class=\"no\"></span><span class=\"tx\"></span></span>")
 	}
 	b.WriteString("</code></pre>\n")
 	return b.String()
 }
 
-var txtarHeader = regexp.MustCompile(`^-- (.+) --$`)
-
-// renderTxtar renders an archive's lines, the sections the update writes
-// apart from those written by hand: out/, via/ and perturbation/
-// sections, a variant's included.
+// renderTxtar renders an archive's lines, the text the update writes
+// apart from the text written by hand.
 func renderTxtar(text string) []string {
+	lines := splitLines(text)
+	cls, secs := txtarClasses(lines)
 	var out []string
-	sec, cls := "", "hand"
-	for _, l := range splitLines(text) {
-		if m := txtarHeader.FindStringSubmatch(l); m != nil {
-			sec = m[1]
-			cls = "hand"
-			name := sec
-			if strings.HasPrefix(name, "variant/") {
-				if _, rest, ok := strings.Cut(strings.TrimPrefix(name, "variant/"), "/"); ok {
-					name = rest
-				}
-			}
-			for _, p := range []string{"out/", "via/", "perturbation/"} {
-				if strings.HasPrefix(name, p) {
-					cls = "upd"
-				}
-			}
-			out = append(out, fmt.Sprintf(`<span class="sec-head %s" data-sec="%s">%s</span>`, cls, html.EscapeString(sec), html.EscapeString(l)))
-			continue
-		}
-		data := ""
-		if sec != "" {
-			data = fmt.Sprintf(` data-sec="%s"`, html.EscapeString(sec))
-		}
-		if sec == "" {
+	for i, l := range lines {
+		switch {
+		case txtarHeader.MatchString(l):
+			out = append(out, fmt.Sprintf(`<span class="sec-head %s" data-sec="%s">%s</span>`, cls[i], html.EscapeString(secs[i]), html.EscapeString(l)))
+		case secs[i] == "":
 			out = append(out, fmt.Sprintf(`<span class="comment-text hand">%s</span>`, html.EscapeString(l)))
-			continue
+		default:
+			out = append(out, fmt.Sprintf(`<span class="%s" data-sec="%s">%s</span>`, cls[i], html.EscapeString(secs[i]), html.EscapeString(l)))
 		}
-		out = append(out, fmt.Sprintf(`<span class="%s"%s>%s</span>`, cls, data, html.EscapeString(l)))
 	}
 	return out
 }
 
-var goKeywords = map[string]bool{}
+var goKeywords, goPredeclared = map[string]bool{}, map[string]bool{}
 
 func init() {
 	for _, k := range strings.Fields("break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var") {
 		goKeywords[k] = true
 	}
-}
-
-var goPredeclared = map[string]bool{}
-
-func init() {
 	for _, k := range strings.Fields("any bool byte error int int64 rune string uint8 true false nil iota len make append max min new panic") {
 		goPredeclared[k] = true
 	}
@@ -1045,8 +1261,7 @@ func highlightGo(src string) []string {
 	var lines []string
 	var cur strings.Builder
 	emit := func(cls, text string) {
-		parts := strings.Split(text, "\n")
-		for i, p := range parts {
+		for i, p := range strings.Split(text, "\n") {
 			if i > 0 {
 				lines = append(lines, cur.String())
 				cur.Reset()
