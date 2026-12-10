@@ -867,9 +867,9 @@ func runT(t *T, fn func(c *called)) *called {
 	case goexit && t.isLift:
 		c.goexit = true
 	case goexit && c.panicked && tbEnded:
-		t.failRecords()
 		t.TB.Errorf("A cleanup of %s's run panicked: %v", t.test, c.panicValue)
 		t.TB.Logf("stack of the panic:\n%s", c.stack)
+		t.failRecords()
 		runtime.Goexit()
 	case goexit && !c.panicked:
 		t.failRecords()

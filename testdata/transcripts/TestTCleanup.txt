@@ -34,10 +34,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
     stack of the panic: [stack]
     A cleanup of echo's run panicked: boom
     stack of the panic: [stack]
-    echo failed:
-        stale handle
     A cleanup of echo's run panicked: boom
     stack of the panic: [stack]
+    echo failed:
+        stale handle
     echo failed:
         skipped too late
     script/twopanics: A test whose cleanup panics after the test panicked.
