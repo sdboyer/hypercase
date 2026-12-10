@@ -7,7 +7,7 @@ import (
 	"github.com/sdboyer/hypercase/archive"
 )
 
-// TestOf: a column's out/ or via/ section gives its cell, in the base, a
+// TestOf: a test's out/ or via/ section gives its case, in the base, a
 // hand-written variant and a perturbation's variant, and no other section
 // gives one.
 func TestOf(t *testing.T) {
@@ -31,8 +31,8 @@ func TestOf(t *testing.T) {
 	}
 }
 
-// TestPart: an out/ section is part of its cell. A via/ section is, unless
-// what is known says its column is no bytes lift; a column nothing says
+// TestPart: an out/ section is part of its case. A via/ section is, unless
+// what is known says its test is no file lift; a test nothing says
 // may be one.
 func TestPart(t *testing.T) {
 	known := map[string]bool{"import": true, "resolve": false}
@@ -54,9 +54,9 @@ func TestPart(t *testing.T) {
 	}
 }
 
-// TestMarks: the base's gaps mark the base's cells, and by a line that
+// TestMarks: the base's gaps mark the base's cases, and by a line that
 // names a perturbation, its variant's; a hand-written variant's gaps mark its
-// own. Each mark names its case, its section and its line.
+// own. Each mark names its input, its section and its line.
 func TestMarks(t *testing.T) {
 	a := archive.Parse([]byte(`A1 is twice B1.
 -- in/sheet/A1 --

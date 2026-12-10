@@ -43,14 +43,14 @@ func TestJoinedClaims(t *testing.T) {
 	}
 }
 
-// textStaging is a staging that renders a closing's claims as a cell's
-// note in a package with the update variable v: of the column col, in a
+// textStaging is a staging that renders a closing's claims as a case's
+// note in a package with the update variable v: of the test echo, in a
 // variant of the perturbation tr, which the package doesn't own.
 func textStaging(v string) *staging {
 	return &staging{
 		r:    &runner{updateVar: v},
-		c:    &anInput{name: "corpus/case/perturbation/tr", prefix: "perturbation/tr/", tr: &perturbation{name: "tr"}},
-		test: &aTest{name: "col"},
+		c:    &anInput{name: "corpus/twice/perturbation/tr", prefix: "perturbation/tr/", tr: &perturbation{name: "tr"}},
+		test: &aTest{name: "echo"},
 	}
 }
 
@@ -123,7 +123,7 @@ func TestBrokenClaims(t *testing.T) {
 	t.Parallel()
 	st := textStaging("FIXTURE_UPDATE_GOLDEN")
 	got := st.does(claims{Does: fateBroken + " l2", Reruns: "l2", Unwritten: "l2"})
-	want := "FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for col: it reruns l2, whose outcome and product a normal run reads from the archive, and it writes nothing for the cell of the lift l2, on col's path."
+	want := "FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for echo: it reruns l2, whose outcome and product a normal run reads from the archive, and it writes nothing for the case of the lift l2, on echo's path."
 	if got != want {
 		t.Errorf("a broken fate's sentence is\n%q\nwant\n%q", got, want)
 	}

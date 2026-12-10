@@ -43,7 +43,7 @@ func sameFiles(t *testing.T, what string, got, want map[string]string) {
 // TestLoad: Load returns a value whose fs.FS holds exactly the serialized
 // files and bytes, the trees as its top-level directories.
 func TestLoad(t *testing.T) {
-	path, err := Create(newCorpus(t), project, sheetType, "twice", serialize(t, cases))
+	path, err := Create(newCorpus(t), project, sheetType, "twice", serialize(t, inputTrees))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +51,7 @@ func TestLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sameFiles(t, "the loaded case", files(t, s), map[string]string{"sheet/A1": "=B1*2\n", "sheet/B1": "3\n"})
+	sameFiles(t, "the loaded input", files(t, s), map[string]string{"sheet/A1": "=B1*2\n", "sheet/B1": "3\n"})
 }
 
 // TestLoadAnyDirectory: Load isn't given the corpus root, so it takes an
@@ -88,7 +88,7 @@ func TestRelativePath(t *testing.T) {
 }
 
 // TestTestdataCorpus: a corpus whose directory is named testdata, which
-// the naming rule admits, holds cases at testdata/testdata/<name>.txtar,
+// the naming rule admits, holds inputs at testdata/testdata/<name>.txtar,
 // and Load, Extract and RewriteInputs each take one, by its absolute path
 // and by relative ones.
 func TestTestdataCorpus(t *testing.T) {
@@ -133,11 +133,11 @@ func TestLoadRefuses(t *testing.T) {
 		path string
 		want []string
 	}{
-		{at("testdata/sheet/params.txtar", "A case with parameters.\n-- in/sheet/A1 --\n1\n-- in/params/x --\n2\n"), []string{"has problems of form", "in/params/x: the tree name params is reserved"}},
+		{at("testdata/sheet/params.txtar", "An input with parameters.\n-- in/sheet/A1 --\n1\n-- in/params/x --\n2\n"), []string{"has problems of form", "in/params/x: the tree name params is reserved"}},
 		{at("testdata/sheet/typo.txtar", "A typo.\n-- ni/sheet/A1 --\n1\n"), []string{"has problems of form", "ni/sheet/A1: ni is not one of the framework's top-level names"}},
 		{at("testdata/csv/prices.txtar", "A CSV.\n-- in/csv/prices.csv --\n4,6\n"), []string{"is in testdata/csv/, and the corpus type's directory is sheet"}},
 		{at("testdata/sheet/Twice.txtar", "A1.\n-- in/sheet/A1 --\n1\n"), []string{`the archive's name, "Twice", breaks the naming rule`}},
-		{at("testdata/sheet/twice.txt", "A1.\n-- in/sheet/A1 --\n1\n"), []string{"an archive's file name ends in .txtar, and twice.txt doesn't, so no run reads it as a case."}},
+		{at("testdata/sheet/twice.txt", "A1.\n-- in/sheet/A1 --\n1\n"), []string{"an archive's file name ends in .txtar, and twice.txt doesn't, so no run reads it as an input."}},
 		{at("sheet/twice.txtar", "A1.\n-- in/sheet/A1 --\n1\n"), []string{"it is not under the corpus root's testdata/"}},
 		{at("testdata/twice.txtar", "A1.\n-- in/sheet/A1 --\n1\n"), []string{"this one is directly in testdata/"}},
 		{at("testdata/sheet/old/twice.txtar", "A1.\n-- in/sheet/A1 --\n1\n"), []string{"this one is below testdata/sheet/"}},
@@ -151,7 +151,7 @@ func TestLoadRefuses(t *testing.T) {
 	_, err := Load(decl.Type[Sheet]{Dir: "checks"}, at("testdata/checks/x.txtar", "X.\n-- in/sheet/A1 --\n1\n"))
 	fails(t, err, "the corpus type's directory, checks, is reserved")
 	_, err = Load(sheetType, "")
-	fails(t, err, "the archive's path is empty.\nPass the path of the case's archive.")
+	fails(t, err, "the archive's path is empty.\nPass the path of the input's archive.")
 }
 
 // TestExtractBase: Extract of the base writes exactly the files and bytes
@@ -224,12 +224,12 @@ func TestExtractRefuses(t *testing.T) {
 	dir = filepath.Join(t.TempDir(), "x")
 	fails(t, Extract(bad, "", dir), bad+" has problems of form")
 	absent(t, dir)
-	fails(t, Extract("", "", dir), "the archive's path is empty.\nPass the path of the case's archive.")
+	fails(t, Extract("", "", dir), "the archive's path is empty.\nPass the path of the input's archive.")
 	absent(t, dir)
 	for _, rel := range []string{"testdata/checks/twice.txtar", "testdata/Grid/twice.txtar"} {
 		p := filepath.Join(root, filepath.FromSlash(rel))
 		writeFile(t, p, twice(t))
-		fails(t, Extract(p, "", dir), p+": ", "so no run reads it as a case.")
+		fails(t, Extract(p, "", dir), p+": ", "so no run reads it as an input.")
 		absent(t, dir)
 	}
 }
@@ -237,7 +237,7 @@ func TestExtractRefuses(t *testing.T) {
 // TestExtractNoVariants: Extract of a variant of an archive with no
 // hand-written variant says so.
 func TestExtractNoVariants(t *testing.T) {
-	path, err := Create(newCorpus(t), project, sheetType, "twice", serialize(t, cases))
+	path, err := Create(newCorpus(t), project, sheetType, "twice", serialize(t, inputTrees))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -253,7 +253,7 @@ func TestExtractUndefinedVariant(t *testing.T) {
 	path := filepath.Join(root, "testdata", "sheet", "twice.txtar")
 	writeFile(t, path, []byte("A1 is twice B1.\n-- in/sheet/A1 --\n=B1*2\n-- in/sheet/B1 --\n3\n-- variant/gone/about --\nQ1 is gone.\n-- variant/gone/delete --\nsheet/Q1\n"))
 	dir := filepath.Join(t.TempDir(), "x")
-	fails(t, Extract(path, "gone", dir), path+": the variant gone defines no case", "variant/gone/delete, line 1: the base has no sheet/Q1 to remove")
+	fails(t, Extract(path, "gone", dir), path+": the variant gone defines no input", "variant/gone/delete, line 1: the base has no sheet/Q1 to remove")
 	absent(t, dir)
 }
 
@@ -294,7 +294,7 @@ func TestExtractRemoveFails(t *testing.T) {
 	}
 	err := Extract(path, "", dir)
 	hooks.ExtractFile = nil
-	fails(t, err, "writing "+filepath.Join(dir, "sheet", "A1")+": the disk is full, and removing "+dir+": unlinkat "+dir+": permission denied.\nRemove the directory. Fix what stopped the write, and extract the case again.")
+	fails(t, err, "writing "+filepath.Join(dir, "sheet", "A1")+": the disk is full, and removing "+dir+": unlinkat "+dir+": permission denied.\nRemove the directory. Fix what stopped the write, and extract the input again.")
 	if _, err := os.Stat(dir); err != nil {
 		t.Errorf("Extract removed %s, though its parent is read-only: %v", dir, err)
 	}
@@ -320,7 +320,7 @@ func TestExtractReadsBack(t *testing.T) {
 		}
 		err := Extract(path, "", dir)
 		hooks.ExtractFile = nil
-		fails(t, err, "doesn't read back as the case's input view", c.want, dir+" is removed.\nExtract to a filesystem that keeps each name and each byte as written.")
+		fails(t, err, "doesn't read back as the input's view", c.want, dir+" is removed.\nExtract to a filesystem that keeps each name and each byte as written.")
 		absent(t, dir)
 	}
 }

@@ -13,7 +13,7 @@ import (
 
 // TestInputBounds: the page's input lines stay within their caps, over a
 // generated corpus whose changed outputs each map long sections that
-// changed. Each archive's one cell has one or two outputs, each mapping
+// changed. Each archive's one case has one or two outputs, each mapping
 // the first l lines of each of k sections, where l is about
 // report.MaxRangeLines or three times it, and k such ranges hold fewer
 // lines than report.MaxFileLines, as many, or more.
@@ -25,7 +25,7 @@ import (
 // out. A section's diff is shown once per change, under its first file,
 // and the other files say where. Two runs give the same bytes.
 //
-// Beside the generated cells, three by hand. A section's diff that
+// Beside the generated cases, three by hand. A section's diff that
 // another file of the change shows is none of the diffs a file's note
 // counts, whichever file comes first. And where a file's cap falls just
 // after the line that says what a range leaves out, the file's note counts
@@ -49,7 +49,7 @@ func TestInputBounds(t *testing.T) {
 	for i := range 2 {
 		revs[i] = map[string]string{"go.mod": "module example.com/m\n\ngo 1.27\n", "testdata/hypercase.json": string(moduleRegistry().Marshal())}
 		for _, c := range cases {
-			s := "A case.\n"
+			s := "An input.\n"
 			var ranges []revmap.Range
 			for sec := 1; sec <= c.k; sec++ {
 				s += fmt.Sprintf("-- in/sheet/S%d --\n", sec)
@@ -72,7 +72,7 @@ func TestInputBounds(t *testing.T) {
 		}
 		// Sections A to E of m lines each, of which E changed, and a file
 		// mapping all their lines beside one mapping E's first.
-		five := "A case.\n"
+		five := "An input.\n"
 		var all []revmap.Range
 		for _, sec := range []string{"A", "B", "C", "D", "E"} {
 			five += "-- in/sheet/" + sec + " --\n"
@@ -93,7 +93,7 @@ func TestInputBounds(t *testing.T) {
 			revmap.File{Path: "one.txt", Ranges: all}, revmap.File{Path: "two.txt", Ranges: e})
 		// One section, whose ranges' first f lines end where the last of
 		// them leaves out lines past its first m.
-		s := "A case.\n-- in/sheet/S --\n"
+		s := "An input.\n-- in/sheet/S --\n"
 		for line := 1; line <= 5*m+10; line++ {
 			s += fmt.Sprintf("S line %d\n", line)
 		}

@@ -9,10 +9,10 @@ import (
 	"github.com/sdboyer/hypercase/internal/registry"
 )
 
-// TestChangeClosedGap records a known gap, #51: a changed cell that a gaps
+// TestChangeClosedGap records a known gap, #51: a changed case that a gaps
 // line marks at A and none marks at B shows no gap, since a change's gap is
 // read at B. A change that closes the gap is such a change, since it
-// removes the line as it fixes the cell. What is right is to show A's line,
+// removes the line as it fixes the case. What is right is to show A's line,
 // marked as closed, with its link. The test compares the whole change, so
 // a fix that shows the line in a field of its own fails it too.
 func TestChangeClosedGap(t *testing.T) {
@@ -37,7 +37,7 @@ func TestChangeClosedGap(t *testing.T) {
 	b := at("b", "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n-- out/parse/inputs --\n-- out/parse/outcome --\npassed\n")
 	marked := caseKey{c: inputKey{corpus: "sheet", archive: "negative"}, test: "parse"}
 	if _, ok := a.gaps[marked]; len(a.gaps) != 1 || !ok {
-		t.Fatalf("at a, the gaps lines mark %v, not negative's parse cell alone", a.gaps)
+		t.Fatalf("at a, the gaps lines mark %v, not negative's parse case alone", a.gaps)
 	}
 	links, bad := newLinker(b.links)
 	if bad != nil {
@@ -56,6 +56,6 @@ func TestChangeClosedGap(t *testing.T) {
 		}},
 	}}
 	if !reflect.DeepEqual(got, want) {
-		t.Errorf("the changes are\n\t%+v\nwhere today they are\n\t%+v\nthe change of outcome of negative's parse cell, with no gap (#51). If #51 is fixed, make this test show A's line, marked as closed.", got, want)
+		t.Errorf("the changes are\n\t%+v\nwhere today they are\n\t%+v\nthe change of outcome of negative's parse case, with no gap (#51). If #51 is fixed, make this test show A's line, marked as closed.", got, want)
 	}
 }

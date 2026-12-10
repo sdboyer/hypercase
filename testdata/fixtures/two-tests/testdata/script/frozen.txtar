@@ -1,4 +1,4 @@
-shout prints A1 wrongly, which its test finds, a known gap in its cell alone.
+shout prints A1 wrongly, which its test finds, a known gap in its case alone.
 -- in/do/out/values.txt --
 A1 6
 -- in/shout/errorf --

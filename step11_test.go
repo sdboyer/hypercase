@@ -51,12 +51,12 @@ func TestInputsRefusals(t *testing.T) {
 // nothing in Inputs, naming it and what it may state, beside the check of
 // descriptions: a suite's, a lift's, owned or used, and a product file's,
 // owned or used; and, at once, on the declarations that state
-// FromPositions in a project with no Positions. The cells still run: the
-// update still writes their outputs. A cell with a file of such a
+// FromPositions in a project with no Positions. The cases still run: the
+// update still writes their outputs. A case with a file of such a
 // declaration, a product file among them, gets no inputs file, and every
-// other cell gets its own. The update leaves an inputs file such a cell
+// other case gets its own. The update leaves an inputs file such a case
 // has as it is, as it leaves any output it doesn't write, while it
-// rewrites the cell's other files.
+// rewrites the case's other files.
 func TestInputsRequired(t *testing.T) {
 	t.Parallel()
 	t.Run("suite", func(t *testing.T) {
@@ -95,7 +95,7 @@ func TestInputsRequired(t *testing.T) {
 			"the lift parse declares the output stderr.txt with no Inputs.\nState where its files come from: a decl.InputsFunc, which maps each file to the lines of the input view it comes from, or decl.AllInputs.",
 		}
 		const x, noisy = "testdata/script/x.txtar", "testdata/script/noisy.txtar"
-		s.write(noisy, []byte("parse writes to stderr.\n-- in/parse/stderr --\nparse: a warning\n-- in/evaluate/out/values.txt --\nevaluate 2\n-- in/outline/out/values.txt --\noutline 2\n"), "a case whose parse cell has a file of a declaration that states nothing")
+		s.write(noisy, []byte("parse writes to stderr.\n-- in/parse/stderr --\nparse: a warning\n-- in/evaluate/out/values.txt --\nevaluate 2\n-- in/outline/out/values.txt --\noutline 2\n"), "an input whose parse case has a file of a declaration that states nothing")
 		s.fails(s.update("inputs-none-lift-a"), want...)
 		s.hasSections(noisy, map[string]string{"out/parse/stderr.txt": "parse: a warning\n", "out/evaluate/values.txt": "evaluate 2\n", "out/evaluate/inputs": "values.txt\n"}, "out/parse/inputs")
 		s.hasSections(x, map[string]string{"out/parse/inputs": "", "out/evaluate/values.txt": "evaluate 1\n", "out/evaluate/inputs": "values.txt\n"})
@@ -149,19 +149,19 @@ func TestInputsFaults(t *testing.T) {
 		s.edit(twice, "echo's outputs, for the update to write", drop("out/echo/"))
 		faults := []struct{ name, archive, want string }{
 			{"range", "A range past its file's last line, after one that holds.\n-- in/do/out/values.txt --\nA1 6\n-- in/do/ranges/values.txt --\n1 1 do/out/values.txt\n1 2 do/out/values.txt\n",
-				"The Inputs of echo's output values.txt gave out/echo/values.txt the range decl.Range{Path: \"do/out/values.txt\", Start: 1, End: 2}, and its End, 2, is past the last line of do/out/values.txt, which has 1 line.\n    Fix values.txt's Inputs. An update writes nothing for this cell."},
+				"The Inputs of echo's output values.txt gave out/echo/values.txt the range decl.Range{Path: \"do/out/values.txt\", Start: 1, End: 2}, and its End, 2, is past the last line of do/out/values.txt, which has 1 line.\n    Fix values.txt's Inputs. An update writes nothing for this case."},
 			{"failing", "An Inputs that fails.\n-- in/do/out/values.txt --\nA1 6\n-- in/do/ranges/values.txt --\nerror the map is lost\n",
-				"The Inputs of echo's output values.txt failed on out/echo/values.txt: the map is lost\n    Fix values.txt's Inputs. An update writes nothing for this cell."},
+				"The Inputs of echo's output values.txt failed on out/echo/values.txt: the map is lost\n    Fix values.txt's Inputs. An update writes nothing for this case."},
 			{"panicking", "An Inputs that panics.\n-- in/do/out/a.txt --\na\n-- in/do/ranges/a.txt --\npanic the map panicked\n",
-				"The Inputs of echo's output ?.txt panicked on out/echo/a.txt: the map panicked\n    Fix ?.txt's Inputs. An update writes nothing for this cell."},
+				"The Inputs of echo's output ?.txt panicked on out/echo/a.txt: the map panicked\n    Fix ?.txt's Inputs. An update writes nothing for this case."},
 			{"finder", "A Positions that panics.\n-- in/do/error --\nA1 -> A1: cycle\nat panic the finder panicked\n-- properties --\ncircular\n",
-				"The project's Positions panicked on echo's error: the finder panicked\n    Fix Positions. An update writes nothing for this cell."},
+				"The project's Positions panicked on echo's error: the finder panicked\n    Fix Positions. An update writes nothing for this case."},
 			{"pointing", "A Positions that gives a range past its file's last line.\n-- in/do/error --\nA1 -> A1: cycle\nat 1 3 do/error\n-- properties --\ncircular\n",
-				"The project's Positions, on echo's error, gave out/echo/error.txt the range decl.Range{Path: \"do/error\", Start: 1, End: 3}, and its End, 3, is past the last line of do/error, which has 2 lines.\n    Fix Positions. An update writes nothing for this cell."},
+				"The project's Positions, on echo's error, gave out/echo/error.txt the range decl.Range{Path: \"do/error\", Start: 1, End: 3}, and its End, 3, is past the last line of do/error, which has 2 lines.\n    Fix Positions. An update writes nothing for this case."},
 		}
 		var want []string
 		for _, f := range faults {
-			s.write("testdata/script/"+f.name+".txtar", []byte(f.archive), "a case whose echo cell has a fault in its inputs")
+			s.write("testdata/script/"+f.name+".txtar", []byte(f.archive), "an input whose echo case has a fault in its inputs")
 			want = append(want, f.want)
 		}
 		s.fails(s.update("judged"), want...)
@@ -177,12 +177,12 @@ func TestInputsFaults(t *testing.T) {
 		s := newSandbox(t, "ladder")
 		const finder = "testdata/script/finder.txtar"
 		data := []byte("A Positions that panics on parse's error.\n-- in/calc/error --\nD1: not a number\n-- in/parse/error --\nD1: not a number\nat panic the finder panicked\n-- properties --\nmalformed\n")
-		s.write(finder, data, "a case whose parse cell's Positions panics")
-		want := "The project's Positions panicked on parse's error: the finder panicked\n    Fix Positions. An update writes nothing for this cell."
+		s.write(finder, data, "an input whose parse case's Positions panics")
+		want := "The project's Positions panicked on parse's error: the finder panicked\n    Fix Positions. An update writes nothing for this case."
 		s.fails(s.update("ladder"), want)
 		s.hasSections(finder, map[string]string{"out/calc/outcome": "passed\nreads malformed\n", "out/resolve/outcome": "stopped parse\n"})
 		if strings.Contains(string(s.read(finder)), "-- out/parse/") {
-			t.Errorf("the update wrote parse's cell, whose Positions panicked")
+			t.Errorf("the update wrote parse's case, whose Positions panicked")
 		}
 		s.fails(s.normal("ladder"), want)
 		s.done()
@@ -194,7 +194,7 @@ func TestInputsFaults(t *testing.T) {
 		const prices = "testdata/export/prices.txtar"
 		s.edit(prices, "import's map of quote/A1 gives a range past its last line", insert("in/import/ranges/quote/A1", "1 5 import/out/quote/A1\n", "in/import/out/quote/"))
 		before := s.read(prices)
-		want := "The Inputs of import's product file quote/* gave via/import/quote/A1 the range decl.Range{Path: \"import/out/quote/A1\", Start: 1, End: 5}, and its End, 5, is past the last line of import/out/quote/A1, which has 1 line.\n    Fix quote/*'s Inputs. An update writes nothing for this cell."
+		want := "The Inputs of import's product file quote/* gave via/import/quote/A1 the range decl.Range{Path: \"import/out/quote/A1\", Start: 1, End: 5}, and its End, 5, is past the last line of import/out/quote/A1, which has 1 line.\n    Fix quote/*'s Inputs. An update writes nothing for this case."
 		s.fails(s.update("chain"), want)
 		s.same(prices, before)
 		s.fails(s.normal("chain"), want)
@@ -202,55 +202,55 @@ func TestInputsFaults(t *testing.T) {
 	})
 }
 
-// TestFrozenInputs: a frozen cell that ran and lacks its inputs file, as
-// a cell frozen before inputs files were written does, fails each normal
-// run, which says to run the update; when the cell's other files match
+// TestFrozenInputs: a frozen case that ran and lacks its inputs file, as
+// a case frozen before inputs files were written does, fails each normal
+// run, which says to run the update; when the case's other files match
 // the run, the update adds it, as the run made it, and changes nothing
-// else. A cell that lacks the outcome too gains both in one update. A
-// frozen cell whose inputs file differs from the run's, as one does when
-// an edit moves the lines it maps, fails as a frozen cell whose files
+// else. A case that lacks the outcome too gains both in one update. A
+// frozen case whose inputs file differs from the run's, as one does when
+// an edit moves the lines it maps, fails as a frozen case whose files
 // differ does, and gains nothing, until a person deletes its files.
 func TestFrozenInputs(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "gaps")
 	const loop = "testdata/script/missed-loop.txtar"
-	const head = "script/missed-loop: A1 and B1 refer to each other, and the code wrongly evaluates the sheet with no error.\n    echo: Does what the case's do/ tree says.\n    The cell is frozen by its known gap, gaps line 1: \"echo A cycle is an error. Waits on sheets#4.\"\n    "
+	const head = "script/missed-loop: A1 and B1 refer to each other, and the code wrongly evaluates the sheet with no error.\n    echo: Does what the input's do/ tree says.\n    The case is frozen by its known gap, gaps line 1: \"echo A cycle is an error. Waits on sheets#4.\"\n    "
 	before := s.read(loop)
 
-	s.edit(loop, "drop the frozen cell's inputs, as before inputs files were written", drop("out/echo/inputs"))
-	s.fails(s.normal("judged"), head+"Its committed files match the run, and it has no out/echo/inputs, which every cell that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the inputs file and changes nothing else.")
+	s.edit(loop, "drop the frozen case's inputs, as before inputs files were written", drop("out/echo/inputs"))
+	s.fails(s.normal("judged"), head+"Its committed files match the run, and it has no out/echo/inputs, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the inputs file and changes nothing else.")
 	s.passes(s.update("judged"))
 	s.same(loop, before)
 
-	s.edit(loop, "drop the frozen cell's outcome and inputs, as before outcomes were written", func(a *archive.Archive) {
+	s.edit(loop, "drop the frozen case's outcome and inputs, as before outcomes were written", func(a *archive.Archive) {
 		drop("out/echo/inputs")(a)
 		drop("out/echo/outcome")(a)
 	})
-	s.fails(s.normal("judged"), head+"Its committed files match the run, and it has no out/echo/outcome or out/echo/inputs, which every cell that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add them. The update adds the outcome and the inputs file and changes nothing else.")
+	s.fails(s.normal("judged"), head+"Its committed files match the run, and it has no out/echo/outcome or out/echo/inputs, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add them. The update adds the outcome and the inputs file and changes nothing else.")
 	s.passes(s.update("judged"))
 	s.same(loop, before)
 
 	s.edit(loop, "the code now maps values.txt to its first line alone", insert("in/do/ranges/values.txt", "1 1 do/out/values.txt\n", "properties"))
 	edited := s.read(loop)
-	want := head + "Its committed files record today's behavior, and the run now produces different ones:\n    out/echo/inputs differs (-committed +got):\n      values.txt\n    -   in/do/out/values.txt\n    +   in/do/out/values.txt:1-1\n    If the gap is closed, remove the line. If the wrong behavior changed shape, delete the cell's files."
+	want := head + "Its committed files record today's behavior, and the run now produces different ones:\n    out/echo/inputs differs (-committed +got):\n      values.txt\n    -   in/do/out/values.txt\n    +   in/do/out/values.txt:1-1\n    If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files."
 	s.fails(s.normal("judged"), want)
 	s.fails(s.update("judged"), want)
 	s.same(loop, edited)
-	s.edit(loop, "delete the frozen cell's files", drop("out/echo/"))
+	s.edit(loop, "delete the frozen case's files", drop("out/echo/"))
 	s.passes(s.update("judged"))
 	s.hasSections(loop, map[string]string{"out/echo/inputs": "values.txt\n  in/do/out/values.txt:1-1\n", "out/echo/outcome": "failed\nreads circular dangling\n"})
 	s.done()
 }
 
 // TestInputsTwoPackages: each package's update writes the inputs files
-// of its own columns' cells in an archive both run over, and leaves the
-// other's; each normal run fails on its own cells' missing inputs alone.
+// of its own tests' cases in an archive both run over, and leaves the
+// other's; each normal run fails on its own cases' missing inputs alone.
 func TestInputsTwoPackages(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared")
 	const twice = "testdata/script/twice.txtar"
 	before := s.read(twice)
-	s.edit(twice, "drop both cells' inputs", func(a *archive.Archive) {
+	s.edit(twice, "drop both cases' inputs", func(a *archive.Archive) {
 		drop("out/echo/inputs")(a)
 		drop("out/shout/inputs")(a)
 	})
@@ -270,7 +270,7 @@ func TestInputsTwoPackages(t *testing.T) {
 }
 
 // TestInputsShared: one output declaration, of a lift and of a suite,
-// maps each one's files against the view its own cell ran on: the base's
+// maps each one's files against the view its own case ran on: the base's
 // in/, and a variant's own in/ where it replaces the file.
 func TestInputsShared(t *testing.T) {
 	t.Parallel()
@@ -279,7 +279,7 @@ func TestInputsShared(t *testing.T) {
 		s.remove("testdata/script/"+a+".txtar", "")
 	}
 	const shared = "testdata/script/shared.txtar"
-	s.write(shared, []byte("parse and chatty each write parse/stderr to stderr.\n-- in/parse/stderr --\nparse: a warning\n-- variant/quiet/about --\nAnother warning.\n-- variant/quiet/in/parse/stderr --\nparse: another warning\n"), "a case whose parse/ tree writes to stderr, and a variant with another warning")
+	s.write(shared, []byte("parse and chatty each write parse/stderr to stderr.\n-- in/parse/stderr --\nparse: a warning\n-- variant/quiet/about --\nAnother warning.\n-- variant/quiet/in/parse/stderr --\nparse: another warning\n"), "an input whose parse/ tree writes to stderr, and a variant with another warning")
 	s.passes(s.update("inputs-shared"))
 	s.hasSections(shared, map[string]string{
 		"out/parse/inputs":                "stderr.txt\n  in/parse/stderr\n",
@@ -292,11 +292,11 @@ func TestInputsShared(t *testing.T) {
 }
 
 // TestInputsPositionsOfAnotherPackage: a package that uses a file lift
-// holds the cells past it back on what keeps the update from writing the
-// lift's cell under any Project, and its own Positions is no part of that.
+// holds the cases past it back on what keeps the update from writing the
+// lift's case under any Project, and its own Positions is no part of that.
 // Here Positions panics on import's error in both packages: the owner's
-// update writes nothing for import's cell, whose committed outcome stays
-// accepted, and b's writes its cells past import as stopped at it, as it
+// update writes nothing for import's case, whose committed outcome stays
+// accepted, and b's writes its cases past import as stopped at it, as it
 // does when the owner's renderer panics.
 func TestInputsPositionsOfAnotherPackage(t *testing.T) {
 	t.Parallel()
@@ -309,8 +309,8 @@ func TestInputsPositionsOfAnotherPackage(t *testing.T) {
 		insert("properties", "unterminated\n", "in/")(a)
 		insert("in/import/error", "line 1: unclosed quote\nat panic the finder panicked\n", "in/import/out/")(a)
 	})
-	s.fails(s.update("chain-a"), "The project's Positions panicked on import's error: the finder panicked\n    Fix Positions. An update writes nothing for this cell.")
-	s.fails(s.run("b", "chain-b", true), "out/list/files.txt is recorded, and lifting stopped at import, on list's path, where the lift has no product for the case.")
+	s.fails(s.update("chain-a"), "The project's Positions panicked on import's error: the finder panicked\n    Fix Positions. An update writes nothing for this case.")
+	s.fails(s.run("b", "chain-b", true), "out/list/files.txt is recorded, and lifting stopped at import, on list's path, where the lift has no product for the input.")
 	s.hasSections(prices, map[string]string{
 		"out/import/outcome":   "passed\n",
 		"out/evaluate/outcome": "stopped import\n",
@@ -319,11 +319,11 @@ func TestInputsPositionsOfAnotherPackage(t *testing.T) {
 	s.done()
 }
 
-// TestInputsPositionsReadTheView: Positions receives the cell's input
+// TestInputsPositionsReadTheView: Positions receives the case's input
 // view, and can read it to turn where an error points into a path in the
 // view. Here the error names its file by an absolute path, under the root
 // that the view's file loader/root names, and a variant that moves the root
-// overlays a root of its own, which its cell's Positions reads.
+// overlays a root of its own, which its case's Positions reads.
 func TestInputsPositionsReadTheView(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "basic")
@@ -338,17 +338,17 @@ func TestInputsPositionsReadTheView(t *testing.T) {
 	s.done()
 }
 
-// TestInputsPositionsView: Positions receives the cell's input view, the
-// one RenderError receives, at every cell of the chain, variant and
+// TestInputsPositionsView: Positions receives the case's input view, the
+// one RenderError receives, at every case of the chain, variant and
 // perturbation fixtures. It runs each under recordingViews, in an update and
-// then a normal run, and requires the calls of Positions and the cells
+// then a normal run, and requires the calls of Positions and the cases
 // whose error.txt takes its ranges from Positions to match one to one:
-// each cell has a call whose error, rendered on the view the call
-// received, is the cell's error.txt, and whose view is the cell's input
+// each case has a call whose error, rendered on the view the call
+// received, is the case's error.txt, and whose view is the case's input
 // view, as its Observed records them. It doesn't check RenderError's view:
 // TestChainRenderError finds RenderError alone receiving another view past
-// a file lift, and at a variant's or a perturbation's cells no test does
-// (#77). Among the cells it checks are a base's, a hand-written variant's,
+// a file lift, and at a variant's or a perturbation's cases no test does
+// (#77). Among the cases it checks are a base's, a hand-written variant's,
 // a perturbation's variant's, one past a file lift, and a file lift's own.
 func TestInputsPositionsView(t *testing.T) {
 	t.Parallel()
@@ -378,10 +378,10 @@ func TestInputsPositionsView(t *testing.T) {
 					}
 					uncalled, unclaimed := unmatched(readViewRecords(t, hooks), cases)
 					for _, o := range uncalled {
-						t.Errorf("in the %s run, %s: no call of Positions received the cell's error.txt and input view", run, caseName(o))
+						t.Errorf("in the %s run, %s: no call of Positions received the case's error.txt and input view", run, caseName(o))
 					}
 					for _, rec := range unclaimed {
-						t.Errorf("the %s run called Positions on the error %q, on the view %.12s, which no cell checked has with that error.txt", run, rec.Error, rec.Positions)
+						t.Errorf("the %s run called Positions on the error %q, on the view %.12s, which no case checked has with that error.txt", run, rec.Error, rec.Positions)
 					}
 					mu.Lock()
 					for _, o := range cases {
@@ -396,16 +396,16 @@ func TestInputsPositionsView(t *testing.T) {
 	})
 	for _, k := range []string{"a base's", "a hand-written variant's", "a perturbation's variant's", "one past a file lift", "a file lift's own"} {
 		if !checked[k] {
-			t.Errorf("no cell checked is %s", k)
+			t.Errorf("no case checked is %s", k)
 		}
 	}
 }
 
-// unmatched matches the calls of Positions the records give to the cells,
+// unmatched matches the calls of Positions the records give to the cases,
 // each to one with its rendered error.txt and its input view's digest. It
-// gives the cells left with no call of their own, in order of package,
-// case, prefix and column, the order the cells take the calls in; and the
-// records of the calls no cell takes, in order of what they rendered, then
+// gives the cases left with no call of their own, in order of package,
+// input, prefix and test, the order the cases take the calls in; and the
+// records of the calls no case takes, in order of what they rendered, then
 // of their view.
 func unmatched(records []viewRecord, cases []hypercase.Observed) (uncalled []hypercase.Observed, unclaimed []viewRecord) {
 	type call struct{ rendered, view string }
@@ -438,14 +438,14 @@ func unmatched(records []viewRecord, cases []hypercase.Observed) (uncalled []hyp
 	return uncalled, unclaimed
 }
 
-// cellName names a cell by its Observed, in a message.
+// caseName names a case by its Observed, in a message.
 func caseName(o hypercase.Observed) string {
 	return fmt.Sprintf("%s %s%s, in the package %s", o.Input, o.Prefix, o.Test, o.Pkg)
 }
 
-// TestUnmatched: of two cells with one error.txt on one view, and one
-// call of Positions on them, the second, in order of case, takes no call;
-// and a call on another view is taken by no cell.
+// TestUnmatched: of two cases with one error.txt on one view, and one
+// call of Positions on them, the second, in order of input, takes no call;
+// and a call on another view is taken by no case.
 func TestUnmatched(t *testing.T) {
 	t.Parallel()
 	view, other := map[string]string{"do/error": "boom\n"}, map[string]string{"do/error": "boom\n", "do/x": "x\n"}
@@ -458,10 +458,10 @@ func TestUnmatched(t *testing.T) {
 	}
 	uncalled, unclaimed := unmatched(records, []hypercase.Observed{kase("script/b"), kase("script/a")})
 	if len(uncalled) != 1 || uncalled[0].Input != "script/b" {
-		t.Errorf("the cells with no call are %v, want script/b's alone", uncalled)
+		t.Errorf("the cases with no call are %v, want script/b's alone", uncalled)
 	}
 	if want := records[1:2]; !slices.Equal(unclaimed, want) {
-		t.Errorf("the calls no cell takes are %v, want %v", unclaimed, want)
+		t.Errorf("the calls no case takes are %v, want %v", unclaimed, want)
 	}
 }
 
@@ -501,8 +501,8 @@ func TestRecordingViews(t *testing.T) {
 	recordingViews(decl.Project{}, filepath.Join(dir, "none.jsonl"))
 }
 
-// positioned reports whether a cell's Observed records a call of
-// Positions: the cell has an error.txt, which no panic gave it, and an
+// positioned reports whether a case's Observed records a call of
+// Positions: the case has an error.txt, which no panic gave it, and an
 // inputs file, which doesn't map error.txt to all inputs.
 func positioned(t *testing.T, o hypercase.Observed) bool {
 	t.Helper()
@@ -518,8 +518,8 @@ func positioned(t *testing.T, o hypercase.Observed) bool {
 	return i >= 0 && !files[i].All
 }
 
-// viewKinds names the kinds of input view a cell's Observed records, as
-// TestInputsPositionsView requires some cell of each.
+// viewKinds names the kinds of input view a case's Observed records, as
+// TestInputsPositionsView requires some case of each.
 func viewKinds(o hypercase.Observed) []string {
 	var kinds []string
 	switch {
@@ -560,15 +560,15 @@ func readViewRecords(t *testing.T, path string) []viewRecord {
 	return out
 }
 
-// TestInputsClash: a column's output under inputs/ is one no archive can
-// hold beside the cell's inputs file, as one under outcome/ is beside its
+// TestInputsClash: a test's output under inputs/ is one no archive can
+// hold beside the case's inputs file, as one under outcome/ is beside its
 // outcome (TestOutcomeClash).
 func TestInputsClash(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "file-dir")
 	const clash = "testdata/script/clash.txtar"
 	s.write(clash, []byte("echo writes a file under inputs/.\n-- in/do/out/inputs/x --\nx\n"), "a case whose output is inputs/x")
-	s.fails(s.update("nested"), "script/clash: echo writes a file under inputs/.\n    echo: Does what the case's do/ tree says.\n    out/echo/inputs can't be held in an archive: the section is also the directory of out/echo/inputs/x.\n    Fix the code. An update writes nothing for this cell.")
+	s.fails(s.update("nested"), "script/clash: echo writes a file under inputs/.\n    echo: Does what the input's do/ tree says.\n    out/echo/inputs can't be held in an archive: the section is also the directory of out/echo/inputs/x.\n    Fix the code. An update writes nothing for this case.")
 	s.hasSections(clash, nil, "out/")
 	s.done()
 }

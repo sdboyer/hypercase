@@ -33,7 +33,7 @@ var own = hypercase.Own
 // The fixtures' corpus types.
 type (
 	// Script holds the archives of testdata/script/, trees of instructions
-	// that the fixtures' columns follow.
+	// that the fixtures' tests follow.
 	Script struct{ fs.FS }
 	// Other and Later are corpus types of other directories.
 	Other struct{ fs.FS }
@@ -41,12 +41,12 @@ type (
 )
 
 var (
-	scriptType = decl.Type[Script]{Dir: "script", Description: "Trees of instructions, under in/<tree>/, that the fixtures' columns follow."}
+	scriptType = decl.Type[Script]{Dir: "script", Description: "Trees of instructions, under in/<tree>/, that the fixtures' tests follow."}
 	otherType  = decl.Type[Other]{Dir: "other", Description: "Trees of instructions, in another directory."}
 	laterType  = decl.Type[Later]{Dir: "later", Description: "Trees of instructions, in a directory with no archive yet."}
 )
 
-// steered returns a suite its cases steer, over a corpus type. Each file
+// steered returns a suite its inputs steer, over a corpus type. Each file
 // under the input view's <tree>/ is an instruction:
 //
 //	<tree>/out/<path>      returned as the output <path>
@@ -55,7 +55,7 @@ var (
 //	<tree>/extranl/<path>  returned as <path>, with one more newline
 //	<tree>/marker/<path>   returned as <path>, with a line shaped like a section marker
 //	<tree>/twice/<path>    returned as <path>, twice
-//	<tree>/up/<path>       returned as ../<path>, outside the cell's directory
+//	<tree>/up/<path>       returned as ../<path>, outside the case's directory
 //	<tree>/stdout          written to stdout
 //	<tree>/stderr          written to stderr
 //	<tree>/error           written as the error, less its final newline
@@ -87,24 +87,24 @@ var (
 func steered[T ~struct{ fs.FS }](name, tree string) hypercase.Suite[T] {
 	return hypercase.Suite[T]{
 		Name:        name,
-		Description: "Does what the case's " + tree + "/ tree says.",
+		Description: "Does what the input's " + tree + "/ tree says.",
 		Outputs:     steeredOutputs(tree),
 		Run:         func(t *hypercase.T, in T) { runSteered(t, tree, struct{ fs.FS }(in).FS) },
 	}
 }
 
 // steeredOutputs are the output declarations of a suite that follows the
-// case's <tree>/ tree.
+// input's <tree>/ tree.
 func steeredOutputs(tree string) []decl.Output {
 	in := steeredInputs(tree)
 	return []decl.Output{
-		{Pattern: "values.txt", Description: "The values the case's instructions give.", Inputs: in},
-		{Pattern: "?.txt", Description: "A file the case's instructions name with one letter.", Inputs: in},
+		{Pattern: "values.txt", Description: "The values the input's instructions give.", Inputs: in},
+		{Pattern: "?.txt", Description: "A file the input's instructions name with one letter.", Inputs: in},
 		{Pattern: "dir.txt", Description: "The path of a temp dir the run made.", Inputs: in},
 		{Pattern: "archive.txt", Description: "The archive's name, as the run received it.", Inputs: in},
-		{Pattern: "error.txt", Description: "The error the case's instructions give.", Inputs: decl.FromPositions},
-		{Pattern: "stdout.txt", Description: "What the case's instructions write to stdout.", Inputs: in},
-		{Pattern: "stderr.txt", Description: "What the case's instructions write to stderr.", Inputs: in},
+		{Pattern: "error.txt", Description: "The error the input's instructions give.", Inputs: decl.FromPositions},
+		{Pattern: "stdout.txt", Description: "What the input's instructions write to stdout.", Inputs: in},
+		{Pattern: "stderr.txt", Description: "What the input's instructions write to stderr.", Inputs: in},
 	}
 }
 
@@ -228,7 +228,7 @@ var (
 // withJudge reads. A test binary runs one case at a time.
 var steeredErr error
 
-// runSteered runs the instructions of a case's tree, by the file under it
+// runSteered runs the instructions of an input's tree, by the file under it
 // each is in: out/<path> writes <path>, error writes the error, errorf
 // fails the case with its text, and fail-on fails it where a file that
 // out/ writes contains its text, as a perturbation's variant may where the
@@ -694,10 +694,10 @@ var fixturePackages = map[string][]fixturePkg{
 	"unread-property":  {{".", "judged"}},
 	"weakness":         {{".", "judged"}},
 
-	"two-columns":  {{".", "echo-shout"}},
+	"two-tests":    {{".", "echo-shout"}},
 	"two-corpora":  {{".", "two-corpora"}},
 	"probes":       {{".", "probe"}},
-	"no-case":      {{".", "probe"}},
+	"no-input":     {{".", "probe"}},
 	"empty-corpus": {{".", "echo"}},
 	"outputs":      {{".", "narrow"}},
 	"file-dir":     {{".", "nested"}},

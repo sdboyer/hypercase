@@ -1,4 +1,4 @@
-A1 is twice B1, which both columns print.
+A1 is twice B1, which both tests print.
 -- in/do/out/values.txt --
 A1 6
 -- in/shout/out/values.txt --

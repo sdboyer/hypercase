@@ -32,8 +32,8 @@ import (
 //	<lift>/write/<path>   written with WriteFile, as <path>
 
 type (
-	// Parsed and Graph are the stages: the case's view, and the trail of
-	// the lifts that made them and of the columns that changed them.
+	// Parsed and Graph are the stages: the input's view, and the trail of
+	// the lifts that made them and of the tests that changed them.
 	Parsed struct {
 		view  fs.FS
 		trail []string
@@ -59,7 +59,7 @@ func logRun(format string, args ...any) { runLog = append(runLog, fmt.Sprintf(fo
 // error.txt comes from where the error points, and stderr.txt, which
 // <lift>/stderr and <lift>/archive steer, from the whole input view.
 var liftOutputs = []decl.Output{
-	{Pattern: "error.txt", Description: "Why the lift has no product for the case.", Inputs: decl.FromPositions},
+	{Pattern: "error.txt", Description: "Why the lift has no product for the input.", Inputs: decl.FromPositions},
 	{Pattern: "stderr.txt", Description: "What the lift writes to stderr.", Inputs: decl.AllInputs},
 }
 
@@ -200,12 +200,12 @@ var (
 	}
 )
 
-// staged returns a suite over a stage that the case's <tree>/ steers, as
+// staged returns a suite over a stage that the input's <tree>/ steers, as
 // steered's does, and that logs its probe and its run.
 func staged[T any](name, tree string, view func(T) fs.FS) hypercase.Suite[T] {
 	return hypercase.Suite[T]{
 		Name:        name,
-		Description: "Does what the case's " + tree + "/ tree says, from the stage it consumes.",
+		Description: "Does what the input's " + tree + "/ tree says, from the stage it consumes.",
 		Outputs:     steeredOutputs(tree),
 		Probe: func(in T) (string, bool) {
 			logRun("%s's probe ran", name)
@@ -231,7 +231,7 @@ type picked struct{ view fs.FS }
 func (p picked) View() fs.FS { return p.view }
 
 var (
-	// pick returns no product and no error when the case's pick/none says
+	// pick returns no product and no error when the input's pick/none says
 	// so.
 	pick = hypercase.Lift[Script, Picked]{
 		Name:        "pick",
@@ -295,7 +295,7 @@ func logged[T any](s hypercase.Suite[T]) hypercase.Suite[T] {
 }
 
 // projectRender renders errors: "rendered: " and the error's text, then
-// the case's quote/text, quoted. The view's render/ tree steers it:
+// the input's quote/text, quoted. The view's render/ tree steers it:
 // render/panic is panicked with, and render/nonl leaves off the newline.
 var projectRender = decl.Project{
 	UpdateVar: fixtureUpdate,

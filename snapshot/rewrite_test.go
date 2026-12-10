@@ -101,7 +101,7 @@ func TestRewriteRefuses(t *testing.T) {
 	// path.
 	fails(t, RewriteInputs(corp, project, "cycle", path, section("in/sheet/B1", "1\n")), "cycle: it is not under the corpus root's testdata/")
 	same(t, path, before)
-	fails(t, RewriteInputs(corp, project, "", path, section("in/sheet/B1", "1\n")), "the archive's path is empty.\nPass the path of the case's archive.")
+	fails(t, RewriteInputs(corp, project, "", path, section("in/sheet/B1", "1\n")), "the archive's path is empty.\nPass the path of the input's archive.")
 	same(t, path, before)
 	fails(t, RewriteInputs(root.Corpus{}, project, path, "", section("in/sheet/B1", "4\n")), "RewriteInputs was given no corpus root.\nFind it with root.Find")
 	same(t, path, before)
@@ -114,13 +114,13 @@ func TestRewriteRefuses(t *testing.T) {
 	if err := os.Mkdir(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	fails(t, RewriteInputs(corp, project, dir, "", section("in/sheet/B1", "4\n")), dir+" isn't a file, and an archive is one.\nName the case's archive.")
+	fails(t, RewriteInputs(corp, project, dir, "", section("in/sheet/B1", "4\n")), dir+" isn't a file, and an archive is one.\nName the input's archive.")
 	// An archive in testdata/checks/, or in a directory whose name breaks
-	// the naming rule, is no case, and is refused as Load refuses it.
+	// the naming rule, is no input, and is refused as Load refuses it.
 	for _, rel := range []string{"testdata/checks/twice.txtar", "testdata/Grid/twice.txtar"} {
 		p := filepath.Join(corp.Dir(), filepath.FromSlash(rel))
 		writeFile(t, p, before)
-		fails(t, RewriteInputs(corp, project, p, "", section("in/sheet/B1", "4\n")), p+": ", "so no run reads it as a case.")
+		fails(t, RewriteInputs(corp, project, p, "", section("in/sheet/B1", "4\n")), p+": ", "so no run reads it as an input.")
 		same(t, p, before)
 	}
 
@@ -213,7 +213,7 @@ func TestRewriteRereads(t *testing.T) {
 }
 
 // missingZ9 is an update of twice under the corpus root's lock: it
-// rewrites the resolve cell's error.
+// rewrites the resolve case's error.
 func missingZ9(dir, path string) error {
 	return archive.Modify(filepath.Join(dir, "testdata", archive.LockFile), path, func(a *archive.Archive, _ []byte) (*archive.Archive, error) {
 		for i, s := range a.Sections {
@@ -310,7 +310,7 @@ func TestRewriteDuringUpdate(t *testing.T) {
 }
 
 // TestRewriteNoRegistry: RewriteInputs reads no registry, so it rewrites
-// a case in a module that has none, as before a project's first update.
+// an input in a module that has none, as before a project's first update.
 func TestRewriteNoRegistry(t *testing.T) {
 	mod := newBareModule(t)
 	path := filepath.Join(mod, "corp", "testdata", "sheet", "twice.txtar")

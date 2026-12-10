@@ -25,18 +25,18 @@ import (
 // testdata/top0/, each a file lift (B) or a stage (N), then the suite list
 // over the type the chain ends in, and the package that owns each of them:
 // the module's root package, a, or ./b, with a owning one at least, and
-// every stage. A package uses the lifts on its columns' paths that it
+// every stage. A package uses the lifts on its tests' paths that it
 // doesn't own.
 //
-// The lift at position k is lk, whose test passes where it errs just on a
-// case that states the property pk. It follows its input view's lk/ tree:
+// The lift at position k is lk, whose test passes where it errs just on an
+// input that states the property pk. It follows its input view's lk/ tree:
 // a file lift as steerImport does, making its lk/out/ tree its product,
 // and a stage as steerLift does, passing its input view on. So the base's data, data/A1 and data/B1, sits below the out/ tree
 // of each file lift in turn, and list lists the view the chain ends in.
 //
 // A topology's grid crosses each way the hand-picked grids make a lift fail,
 // for each lift on the chain, with each edit of what the archive commits
-// that they make. A lift fails by erring on the case, which states the
+// that they make. A lift fails by erring on the input, which states the
 // property it errs on or doesn't, by its jenny's fault, for a file lift, or
 // by its panic. The archive commits a file lift's product with a file
 // changed, a file short or a file extra, or with a lift's tree saying it
@@ -46,12 +46,12 @@ import (
 // perturbationGrid gives one chain the perturbation t, whose variant is one to
 // an archive, so its scenarios each run on an archive of its own.
 
-// maxChain is the longest chain a topology has. On a cell's path, a
+// maxChain is the longest chain a topology has. On a case's path, a
 // closing tells apart the lift that fails, F, the last file lift at or
 // before it, R, which the update reruns, the file lift whose committed
 // product the scenario edits, E, the last file lift, L, and the last one
-// the cell's package doesn't own, U. Chains of up to four lifts stand
-// them, and the cell, in every order but the eight that ordersPastMaxChain
+// the case's package doesn't own, U. Chains of up to four lifts stand
+// them, and the case, in every order but the eight that ordersPastMaxChain
 // lists, which take five lifts, and TestTopologyOrders checks that the
 // grids give each of the others. Five lifts would give every order, in
 // nearly five times the scenarios, more than CI's time affords.
@@ -117,11 +117,11 @@ func (tp topology) start(pkg byte) int {
 // topologies are every chain of one to maxChain lifts, crossed with every
 // assignment of its file lifts and list to a and b in which a owns one
 // at least, with a owning every stage. A stage's owner moves only the
-// stage's own cell: a package runs the stages on its columns' paths in
+// stage's own case: a package runs the stages on its tests' paths in
 // both runs, owned or used, where it reads a file lift's committed
 // product in a normal run unless it owns the lift. And where b owns a
 // stage, swapping a and b gives a topology here in which a does, whose
-// cells stand to the file lifts' owners as the stage's did.
+// cases stand to the file lifts' owners as the stage's did.
 func topologies() []topology {
 	chains := []string{""}
 	var all []string
@@ -219,9 +219,9 @@ func topologyRegistration(name string) (func(), bool) {
 }
 
 // register registers the package pkg, a, b or c, of the topology: the
-// properties of its chain, the corpus type it starts from and each bytes
-// lift's product past it, the columns it owns, and the lifts it uses,
-// those on its columns' paths from its start that it doesn't own, but
+// properties of its chain, the corpus type it starts from and each file
+// lift's product past it, the tests it owns, and the lifts it uses,
+// those on its tests' paths from its start that it doesn't own, but
 // for b the stage its shadow replaces, whose copy it owns. c owns listc.
 func (tp topology) register(pkg byte) {
 	start := tp.start(pkg)
@@ -312,7 +312,7 @@ var topologyPerturbation = decl.Perturbation[Top0]{
 }
 
 func topologyProperty(k int) decl.Property {
-	return decl.Property{Name: fmt.Sprintf("p%d", k), Description: fmt.Sprintf("The case is one the lift l%d errs on.", k)}
+	return decl.Property{Name: fmt.Sprintf("p%d", k), Description: fmt.Sprintf("The input is one the lift l%d errs on.", k)}
 }
 
 func topologyType(k int) any {
@@ -328,7 +328,7 @@ func topologyType(k int) any {
 	return decl.Type[Top4B]{Dir: "top4", Description: desc}
 }
 
-// column is the topology's column at index i: the lift at position i+1, or
+// test is the topology's test at index i: the lift at position i+1, or
 // list, past the chain.
 func (tp topology) test(i int) any {
 	if i == len(tp.kinds) {
@@ -358,26 +358,26 @@ func (tp topology) test(i int) any {
 func topologyLift[In topologyValue](kinds string, k int) any {
 	switch b := kinds[k-1] == 'B'; {
 	case k == 1 && b:
-		return topologyBytes[In, Top1B](kinds, k)
+		return topologyFile[In, Top1B](kinds, k)
 	case k == 1:
 		return topologyStage[In](k, func(v fs.FS) *Top1N { return &Top1N{v} })
 	case k == 2 && b:
-		return topologyBytes[In, Top2B](kinds, k)
+		return topologyFile[In, Top2B](kinds, k)
 	case k == 2:
 		return topologyStage[In](k, func(v fs.FS) *Top2N { return &Top2N{v} })
 	case k == 3 && b:
-		return topologyBytes[In, Top3B](kinds, k)
+		return topologyFile[In, Top3B](kinds, k)
 	case k == 3:
 		return topologyStage[In](k, func(v fs.FS) *Top3N { return &Top3N{v} })
 	case b:
-		return topologyBytes[In, Top4B](kinds, k)
+		return topologyFile[In, Top4B](kinds, k)
 	}
 	return topologyStage[In](k, func(v fs.FS) *Top4N { return &Top4N{v} })
 }
 
 // topologyTree is where the tree of the lift at position j sits, or the
 // data, for j past the chain, in the input view the lift at position from
-// makes, or in the case's, for from 0: below the out/ tree of each bytes
+// makes, or in the input's, for from 0: below the out/ tree of each file
 // lift between them.
 func topologyTree(kinds string, from, j int) string {
 	var b strings.Builder
@@ -392,19 +392,19 @@ func topologyTree(kinds string, from, j int) string {
 	return b.String() + fmt.Sprintf("l%d/", j)
 }
 
-func topologyBytes[In topologyValue, Out ~struct{ fs.FS }](kinds string, k int) hypercase.FileLift[In, Out] {
+func topologyFile[In topologyValue, Out ~struct{ fs.FS }](kinds string, k int) hypercase.FileLift[In, Out] {
 	in := importedFrom(fmt.Sprintf("l%d", k))
 	var product []decl.Output
 	for j := k + 1; j <= len(kinds); j++ {
 		product = append(product, decl.Output{Pattern: topologyTree(kinds, k, j) + "*", Description: fmt.Sprintf("What l%d does, as its tree says.", j), Inputs: in})
 	}
 	product = append(product, decl.Output{Pattern: topologyTree(kinds, k, len(kinds)+1) + "*", Description: "The data list lists.", Inputs: in})
-	return topologyBytesOf[In, Out](k, product)
+	return topologyFileOf[In, Out](k, product)
 }
 
-// topologyBytesOf is the file lift at position k, whose product holds
+// topologyFileOf is the file lift at position k, whose product holds
 // the files product declares.
-func topologyBytesOf[In topologyValue, Out ~struct{ fs.FS }](k int, product []decl.Output) hypercase.FileLift[In, Out] {
+func topologyFileOf[In topologyValue, Out ~struct{ fs.FS }](k int, product []decl.Output) hypercase.FileLift[In, Out] {
 	name := fmt.Sprintf("l%d", k)
 	j := jenny.For[In]().New(name, func(in In) (jenny.Files, error) {
 		return steerImport(name, in.topologyView())
@@ -412,7 +412,7 @@ func topologyBytesOf[In topologyValue, Out ~struct{ fs.FS }](k int, product []de
 	return hypercase.FileLift[In, Out]{
 		Name:        name,
 		Description: fmt.Sprintf("Makes its input view's %s/out/ tree its product, as its %s/ tree says.", name, name),
-		Outputs:     []decl.Output{{Pattern: "error.txt", Description: "Why the lift errs on the case.", Inputs: decl.FromPositions}},
+		Outputs:     []decl.Output{{Pattern: "error.txt", Description: "Why the lift errs on the input.", Inputs: decl.FromPositions}},
 		Product:     product,
 		Run: func(t *hypercase.T, in In) (jenny.Files, error) {
 			files, err := j.GenerateWith(t.Calls, in)
@@ -496,13 +496,13 @@ func topologyGrids() []closingGrid {
 	return append(gs, perturbationGrid())
 }
 
-// perturbationGrid is the grid of the topology NB, a stage, l1, then a bytes
+// perturbationGrid is the grid of the topology NB, a stage, l1, then a file
 // lift, l2, then list, which a owns, with the perturbation t. Its scenarios
 // run on archives of their own, each of which the first update writes,
 // with t's variant. One that adds l1's error to the base's t/add/ tree
 // makes l1 err on what t makes, which the update stages the variant on,
 // and not the inputs the archive holds for it: in the update, lifting
-// stops at l1, before the variant's cells past it and every file lift on
+// stops at l1, before the variant's cases past it and every file lift on
 // their paths. Each is crossed with an edit of what the archive commits
 // for the variant.
 func perturbationGrid() closingGrid {
@@ -514,7 +514,7 @@ func perturbationGrid() closingGrid {
 	const v = "perturbation/t/"
 	fails := []gridEdit{
 		{"no lift fails", func(*archive.Archive) {}},
-		{"t makes l1 err", insert("in/t/add/l1/error", "l1 errs on the case\n", "out/")},
+		{"t makes l1 err", insert("in/t/add/l1/error", "l1 errs on the input\n", "out/")},
 	}
 	commits := []gridEdit{
 		{"the archive commits what the first update wrote", func(*archive.Archive) {}},
@@ -561,11 +561,11 @@ func (tp topology) scenarios() []topologyScenario {
 		l := fmt.Sprintf("l%d", k)
 		tree := "in/" + topologyTree(tp.kinds, 0, k)
 		stated := func(prefix string) func(*archive.Archive) {
-			return seq(set(prefix+"properties", fmt.Sprintf("p%d\n", k)), set(prefix+tree+"error", l+" errs on the case\n"))
+			return seq(set(prefix+"properties", fmt.Sprintf("p%d\n", k)), set(prefix+tree+"error", l+" errs on the input\n"))
 		}
 		fails = append(fails,
-			topologyEdit{l + "-errs-stated", fmt.Sprintf("%s errs on the case, which states p%d", l, k), k, stated},
-			topologyEdit{l + "-errs", l + " errs on the case, which states no property", k, setAt(tree+"error", l+" errs on the case\n")})
+			topologyEdit{l + "-errs-stated", fmt.Sprintf("%s errs on the input, which states p%d", l, k), k, stated},
+			topologyEdit{l + "-errs", l + " errs on the input, which states no property", k, setAt(tree+"error", l+" errs on the input\n")})
 		if tp.kinds[k-1] == 'B' {
 			short := func(prefix string) func(*archive.Archive) { return drop(prefix + data(k) + "A1") }
 			fails = append(fails, topologyEdit{l + "-faults", l + "'s jenny fails", k, setAt(tree+"fail", l+"'s jenny fails\n")})
@@ -578,7 +578,7 @@ func (tp topology) scenarios() []topologyScenario {
 			for j := k + 1; j <= n; j++ {
 				lj, at := fmt.Sprintf("l%d", j), fmt.Sprintf("via/l%d/%s", k, topologyTree(tp.kinds, k, j))
 				was := "the archive commits " + l + "'s product with " + lj + "'s tree saying "
-				commits = append(commits, topologyEdit{l + "-product-makes-" + lj + "-err", was + "it errs on the case", k, setAt(at+"error", lj+" errs on the case\n")})
+				commits = append(commits, topologyEdit{l + "-product-makes-" + lj + "-err", was + "it errs on the input", k, setAt(at+"error", lj+" errs on the input\n")})
 				if tp.kinds[j-1] == 'B' {
 					commits = append(commits, topologyEdit{l + "-product-makes-" + lj + "-fault", was + "its jenny fails", k, setAt(at+"fail", lj+"'s jenny fails\n")})
 				}
@@ -614,7 +614,7 @@ func (tp topology) grid() closingGrid {
 	if two {
 		g.pkgs = append(g.pkgs, childRun{pkg: "b", registration: tp.registration('b')})
 	}
-	// Each column's cell, in the package that owns it, past the last bytes
+	// Each test's case, in the package that owns it, past the last file
 	// lift on its path that the package doesn't own.
 	testName := func(i int) string {
 		if i == n {
@@ -652,36 +652,36 @@ func (tp topology) grid() closingGrid {
 }
 
 // pathOrder words the order in which the lifts a closing tells apart
-// stand on the path of a cell, and the cell, c, on a chain of kinds: the
-// cell is the column at position c, list's past the chain. The lift at
+// stand on the path of a case, and the case, c, on a chain of kinds: the
+// case is the test at position c, list's past the chain. The lift at
 // position f fails, F, for f other than 0, and R is the last file lift at
-// or before it, where it is on the cell's path; E is the file lift at
+// or before it, where it is on the case's path; E is the file lift at
 // position e, whose committed product the scenario edits, for e other than
-// 0; L is the last file lift on the cell's path, and U the last there
-// that unowned says the cell's package doesn't own. A lift past the cell
-// is none of its: neither the cell's run nor what the archive commits for
+// 0; L is the last file lift on the case's path, and U the last there
+// that unowned says the case's package doesn't own. A lift past the case
+// is none of its: neither the case's run nor what the archive commits for
 // it reads what that lift makes. Labels at one position are joined by =,
 // in their order, and positions by <, along the chain.
 func pathOrder(kinds string, c, f, e int, unowned func(j int) bool) string {
 	at := map[int][]string{c: {"c"}}
-	lastBytes := func(j int) int {
+	lastFile := func(j int) int {
 		for ; j >= 1 && kinds[j-1] != 'B'; j-- {
 		}
 		return j
 	}
 	if f > 0 && f <= c {
 		at[f] = append(at[f], "F")
-		if r := lastBytes(f); f < c && r > 0 {
+		if r := lastFile(f); f < c && r > 0 {
 			at[r] = append(at[r], "R")
 		}
 	}
 	if e > 0 && e <= c {
 		at[e] = append(at[e], "E")
 	}
-	if l := lastBytes(c - 1); l > 0 {
+	if l := lastFile(c - 1); l > 0 {
 		at[l] = append(at[l], "L")
 	}
-	for j := lastBytes(c - 1); j > 0; j = lastBytes(j - 1) {
+	for j := lastFile(c - 1); j > 0; j = lastFile(j - 1) {
 		if unowned(j) {
 			at[j] = append(at[j], "U")
 			break
@@ -696,7 +696,7 @@ func pathOrder(kinds string, c, f, e int, unowned func(j int) bool) string {
 }
 
 // An orderChain is the shortest chain that gives an order, as
-// chainOrders finds it: its kinds, the cell's position, the failing lift's,
+// chainOrders finds it: its kinds, the case's position, the failing lift's,
 // the edited product's, and the last unowned file lift's, 0 for none.
 type orderChain struct {
 	kinds         string
@@ -704,26 +704,26 @@ type orderChain struct {
 }
 
 // chainOrders gives each order pathOrder words on some chain of up to
-// longest lifts, of each kind, for each cell, failing lift or none, edited
-// product or none, and last file lift on the cell's path that its package
+// longest lifts, of each kind, for each case, failing lift or none, edited
+// product or none, and last file lift on the case's path that its package
 // doesn't own or none, with the shortest such chain.
 func chainOrders(longest int) map[string]orderChain {
 	out := map[string]orderChain{}
 	for n := 1; n <= longest; n++ {
 		for mask := range 1 << n {
 			var b strings.Builder
-			var bytes []int
+			var fileAt []int
 			for j := range n {
 				b.WriteByte("NB"[mask>>j&1])
 				if mask>>j&1 == 1 {
-					bytes = append(bytes, j+1)
+					fileAt = append(fileAt, j+1)
 				}
 			}
 			kinds := b.String()
 			for c := 1; c <= n+1; c++ {
 				for f := range n + 1 {
-					for _, e := range append([]int{0}, bytes...) {
-						for _, u := range append([]int{0}, bytes...) {
+					for _, e := range append([]int{0}, fileAt...) {
+						for _, u := range append([]int{0}, fileAt...) {
 							if u >= c {
 								continue
 							}
@@ -755,8 +755,8 @@ var ordersPastMaxChain = []string{
 
 // TestTopologyOrders: the topology grids give each order, as pathOrder
 // words it, in which a chain of up to maxChain lifts stands the lifts a
-// closing tells apart on a cell's path, and the cell: some scenario of
-// some topology gives a cell whose path stands them so. ordersPastMaxChain
+// closing tells apart on a case's path, and the case: some scenario of
+// some topology gives a case whose path stands them so. ordersPastMaxChain
 // lists the orders only a longer chain gives. An order labels five lifts,
 // and a lift no label names can be dropped from a chain with the order
 // kept, so chains of six lifts give every order any chain gives: the sixth
@@ -765,13 +765,13 @@ func TestTopologyOrders(t *testing.T) {
 	t.Parallel()
 	const longest = 6
 	possible := chainOrders(longest)
-	realized := map[string]string{} // each order, and the first scenario and cell that gives it
+	realized := map[string]string{} // each order, and the first scenario and case that gives it
 	for _, tp := range topologies() {
 		for _, sc := range tp.scenarios() {
 			for i := range tp.owners {
 				o := pathOrder(tp.kinds, i+1, sc.fail.at, sc.commit.at, func(j int) bool { return tp.owners[j-1] != tp.owners[i] })
 				if _, ok := realized[o]; !ok {
-					realized[o] = fmt.Sprintf("%s, %s, the cell of the column at %d", tp.name(), sc.name, i+1)
+					realized[o] = fmt.Sprintf("%s, %s, the case of the test at %d", tp.name(), sc.name, i+1)
 				}
 			}
 		}
@@ -789,7 +789,7 @@ func TestTopologyOrders(t *testing.T) {
 				t.Errorf("%s gives the order %s, which only a chain of %d lifts gives", realized[o], o, n)
 			}
 		case !ok:
-			t.Errorf("no scenario of the topology grids gives a cell whose path stands the lifts in the order %s, which a chain of %d lifts gives: %+v", o, n, ch)
+			t.Errorf("no scenario of the topology grids gives a case whose path stands the lifts in the order %s, which a chain of %d lifts gives: %+v", o, n, ch)
 		}
 	}
 	for _, o := range slices.Sorted(maps.Keys(realized)) {
@@ -809,9 +809,9 @@ const maxUsedChain = 3
 // usedPathTopologies are the topologies, of chains of one to maxUsedChain
 // lifts, in which packages reach the lifts they use in every way the
 // root-package check tells apart, and topologies doesn't give: a and b
-// each own a column, a package starts from Top0 or from the product of
-// any file lift before the first column it owns, owns or uses each lift
-// past its start up to its last column, and finds the owner of each lift
+// each own a test, a package starts from Top0 or from the product of
+// any file lift before the first test it owns, owns or uses each lift
+// past its start up to its last test, and finds the owner of each lift
 // it uses starting at or before it; and b may register, in place of a
 // stage a owns that b would use, a copy of it it owns, its shadow. So a
 // package uses a lift from a corpus its owner doesn't run it over where
@@ -878,7 +878,7 @@ func usedPathTopologies() []topology {
 }
 
 // usesOwned reports whether each package starts at or before the first
-// column it owns, listc for c, and each lift a package uses has an owner
+// test it owns, listc for c, and each lift a package uses has an owner
 // that starts at or before it.
 func (tp topology) usesOwned() bool {
 	for _, p := range tp.pkgs() {
@@ -898,7 +898,7 @@ func (tp topology) usesOwned() bool {
 	return true
 }
 
-// last is the position of the last column the package pkg owns: for c,
+// last is the position of the last test the package pkg owns: for c,
 // listc's, past the chain.
 func (tp topology) last(pkg byte) int {
 	if pkg == 'c' {
@@ -1006,7 +1006,7 @@ func (tp topology) usedSignature(pkg byte) string {
 }
 
 // corpora are the positions of the corpus types from which the package
-// pkg reaches the column at position j: its start's, and each bytes
+// pkg reaches the test at position j: its start's, and each file
 // lift's past it, before j.
 func (tp topology) corpora(pkg byte, j int) []int {
 	start := tp.start(pkg)
@@ -1019,8 +1019,8 @@ func (tp topology) corpora(pkg byte, j int) []int {
 	return out
 }
 
-// lifts names the lifts the package pkg reaches the column at position j
-// through from the corpus type at position c, nearest the column first.
+// lifts names the lifts the package pkg reaches the test at position j
+// through from the corpus type at position c, nearest the test first.
 func (tp topology) lifts(pkg byte, j, c int) []string {
 	out := []string{}
 	for m := j - 1; m > c; m-- {
@@ -1147,21 +1147,21 @@ type pathTopology interface {
 
 // TestTopologyPaths: over every topology, perturbationGrid's,
 // usedPathTopologies', thirdPackageTopologies' and the branchings', the
-// registry of each package records each column's paths as the topology
+// registry of each package records each test's paths as the topology
 // gives them: one from the corpus type the package starts from, and one
-// from the product of each file lift past it before the column, each
-// naming the lifts between, nearest the column first, with b's shadow for
+// from the product of each file lift past it before the test, each
+// naming the lifts between, nearest the test first, with b's shadow for
 // the stage it replaces. And after the first update, the root-package
 // check fails exactly where refusals, worked out from the topology alone,
 // says: the failures name the users, owners, corpora, lifts and paths it
 // gives, each once. Every other run of a topology it accepts passes. In
-// one it refuses, a package's run may fail in its cells too, each a cell
-// of a case of a corpus refusals gives the package, past a lift refusals
-// gives it from that corpus, whose cell of the case no package writes:
+// one it refuses, a package's run may fail in its cases too, each a case
+// of an input of a corpus refusals gives the package, past a lift refusals
+// gives it from that corpus, whose case of the input no package writes:
 // the run reads the lift's committed outcome. A run fails in nothing
 // else, but the root package's, where the root-package check fails on
 // used lifts, and a package's run other than the root package's that
-// fails, fails in such a cell.
+// fails, fails in such a case.
 func TestTopologyPaths(t *testing.T) {
 	t.Parallel()
 	var tps []pathTopology
@@ -1232,14 +1232,14 @@ func TestTopologyPaths(t *testing.T) {
 					if !slices.ContainsFunc(want, func(w usedRefusal) bool {
 						return w.user == user && w.corpus == corpus && slices.Contains(o.Path, w.lift)
 					}) {
-						t.Errorf("%s's cell %s of %s failed, past the file lifts %v, of which refusals gives it none from testdata/%s/:\n%s", user, o.Test, o.Input, o.Path, corpus, s.shown(r))
+						t.Errorf("%s's case %s of %s failed, past the file lifts %v, of which refusals gives it none from testdata/%s/:\n%s", user, o.Test, o.Input, o.Path, corpus, s.shown(r))
 					}
 				}
 				if i > 0 && len(failed) == 0 {
-					t.Errorf("the run of %s failed in none of its cells:\n%s", user, s.shown(r))
+					t.Errorf("the run of %s failed in none of its cases:\n%s", user, s.shown(r))
 				}
 				if test, msg, ok := failureOutside(string(r.out), failed, i == 0); ok {
-					t.Errorf("the run of %s fails in %s, which is none of its failed cells, and not on a used lift: %s\n%s", user, test, msg, s.shown(r))
+					t.Errorf("the run of %s fails in %s, which is none of its failed cases, and not on a used lift: %s\n%s", user, test, msg, s.shown(r))
 				}
 			}
 			tp.checkPaths(t, s)
@@ -1253,7 +1253,7 @@ func TestTopologyPaths(t *testing.T) {
 // testdata/top0/ through l1, where . doesn't run l2. The root-package
 // check fails once, and applying the second way the failure states ends
 // it: ./c no longer reaches l2 from testdata/top0/, starting from Top1B,
-// and its cells of top0's base, which no package writes then, are
+// and its cases of top0's base, which no package writes then, are
 // deleted. Every run passes then. TestChainRootCheckUsedPath applies the
 // first way, and TestRootCheckUsedPath both ways a failure over a path
 // other than the owner's states.
@@ -1266,14 +1266,14 @@ func TestTopologyUsedPathLeft(t *testing.T) {
 	}
 	s, _ := tp.sandbox(t)
 	r := s.normal(tp.registration('a'))
-	s.fails(r, "the lift l2 is used by ./c on the path testdata/top0/ → l1 → l2, and ., which owns it, doesn't run it over testdata/top0/, so no package writes its cells of that corpus's cases, which ./c's cells past it are built through.\nA package that uses a lift reaches it from each corpus by the path the lift's owner does: either . runs l2 over testdata/top0/ by that path, or ./c doesn't reach l2 from testdata/top0/. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.")
+	s.fails(r, "the lift l2 is used by ./c on the path testdata/top0/ → l1 → l2, and ., which owns it, doesn't run it over testdata/top0/, so no package writes its cases of that corpus's inputs, which ./c's cases past it are built through.\nA package that uses a lift reaches it from each corpus by the path the lift's owner does: either . runs l2 over testdata/top0/ by that path, or ./c doesn't reach l2 from testdata/top0/. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.")
 	if n := strings.Count(r.out, " is used by "); n != 1 {
 		t.Errorf("the root-package check fails %d times on used lifts, and should fail once", n)
 	}
 
 	left := tp
 	left.third = 2
-	s.edit("testdata/top0/base.txtar", "delete ./c's cells of top0's base, which no package writes now", drop("out/listc/"))
+	s.edit("testdata/top0/base.txtar", "delete ./c's cases of top0's base, which no package writes now", drop("out/listc/"))
 	s.passes(s.run("c", left.registration('c'), true))
 	s.passes(s.normal(left.registration('a')))
 	s.passes(s.run("b", left.registration('b'), false))
@@ -1293,7 +1293,7 @@ func TestTopologyUsedPathLeft(t *testing.T) {
 var cycleRegistrations = func() map[string]func() {
 	l2 := topologyStage[Top0](2, func(v fs.FS) *Top2N { return &Top2N{v} })
 	l3 := topologyStage[*Top2N](3, func(v fs.FS) *Top3N { return &Top3N{v} })
-	l1 := topologyBytesOf[*Top3N, Top1B](1, []decl.Output{{Pattern: "data/*", Description: "The data list lists.", Inputs: importedFrom("l1")}})
+	l1 := topologyFileOf[*Top3N, Top1B](1, []decl.Output{{Pattern: "data/*", Description: "The data list lists.", Inputs: importedFrom("l1")}})
 	l2b := renamed(topologyStage[Top1B](2, func(v fs.FS) *Top2N { return &Top2N{v} }), "l2b")
 	register := func(items ...any) func() {
 		return func() {
@@ -1314,22 +1314,22 @@ var cycleRegistrations = func() map[string]func() {
 // may need other registrations to change. Taking the first way alone, .
 // using l2b to run l3 over testdata/top1/ as ./b does, closes the cycle
 // l3, l1, l2b, which the update refuses. Giving up l1 too, and deleting
-// its cells, which no package writes then, makes every run pass.
+// its cases, which no package writes then, makes every run pass.
 func TestUsedPathWayClosesCycle(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "")
 	s.write("b/corpus_test.go", []byte(packageTestFile), "./b is a package with tests")
-	s.write("testdata/top0/base.txtar", []byte("A case for l2, l3 and l1.\n-- in/l1/out/data/A1 --\n1\n"), "a base at Top0")
-	s.write("testdata/top1/base.txtar", []byte("A case for l2b.\n-- in/data/A1 --\n1\n"), "a base at Top1B")
+	s.write("testdata/top0/base.txtar", []byte("An input for l2, l3 and l1.\n-- in/l1/out/data/A1 --\n1\n"), "a base at Top0")
+	s.write("testdata/top1/base.txtar", []byte("An input for l2b.\n-- in/data/A1 --\n1\n"), "a base at Top1B")
 	s.passes(s.run("b", "cycle-b", true))
 	s.passes(s.update("cycle-a"))
 	r := s.normal("cycle-a")
-	s.fails(r, "the lift l3 is used by ./b on the path testdata/top1/ → l2b → l3, and ., which owns it, doesn't run it over testdata/top1/, so no package writes its cells of that corpus's cases, which ./b's cells past it are built through.\nA package that uses a lift reaches it from each corpus by the path the lift's owner does: either . runs l3 over testdata/top1/ by that path, or ./b doesn't reach l3 from testdata/top1/. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.")
+	s.fails(r, "the lift l3 is used by ./b on the path testdata/top1/ → l2b → l3, and ., which owns it, doesn't run it over testdata/top1/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.\nA package that uses a lift reaches it from each corpus by the path the lift's owner does: either . runs l3 over testdata/top1/ by that path, or ./b doesn't reach l3 from testdata/top1/. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.")
 	if n := strings.Count(r.out, " is used by "); n != 1 {
 		t.Errorf("the root-package check fails %d times on used lifts, and should fail once", n)
 	}
 	s.fails(s.update("cycle-a-l2b"), "which the lift l1 consumes, is reached through the cycle l3, l1, l2b, so by more than one path")
-	s.edit("testdata/top0/base.txtar", "delete l1's cells, which no package writes now", seq(drop("out/l1/"), drop("via/l1/")))
+	s.edit("testdata/top0/base.txtar", "delete l1's cases, which no package writes now", seq(drop("out/l1/"), drop("via/l1/")))
 	s.passes(s.update("cycle-a-l2b-no-l1"))
 	s.passes(s.normal("cycle-a-l2b-no-l1"))
 	s.passes(s.run("b", "cycle-b", false))
@@ -1341,7 +1341,7 @@ func TestUsedPathWayClosesCycle(t *testing.T) {
 var messageHead = regexp.MustCompile(`^\s*\w+\.go:\d+: (.*)$`)
 
 // failureOutside returns the first message of a run's output, out, that a
-// test gives other than the failed cells, which cells names, and the test
+// test gives other than the failed cases, which cases names, and the test
 // that gives it. It passes over the harness's log of what ran, and, where
 // root is set, the root-package check's failures on used lifts.
 func failureOutside(out string, cases map[string]bool, root bool) (test, msg string, ok bool) {
@@ -1402,7 +1402,7 @@ func updateAll(t *testing.T, s *sandbox, g closingGrid) {
 	}
 }
 
-// pkgs are the topology's packages: a, b where it owns a column, and c
+// pkgs are the topology's packages: a, b where it owns a test, and c
 // where third is set.
 func (tp topology) pkgs() []byte {
 	pkgs := []byte("a")
@@ -1427,7 +1427,7 @@ func (tp topology) startCorpora() []int {
 	return out
 }
 
-// registryColumns are the columns, suites and lifts, owned or used, that
+// registryTests are the tests, suites and lifts, owned or used, that
 // the registry of the package in the directory dir in s records, by name,
 // with their paths.
 func registryTests(t *testing.T, s *sandbox, dir string) map[string][]registry.Path {
@@ -1447,14 +1447,14 @@ func registryTests(t *testing.T, s *sandbox, dir string) map[string][]registry.P
 }
 
 // checkPaths checks that the registry of each package of the topology, in
-// s, records each column's paths as the chain gives them.
+// s, records each test's paths as the chain gives them.
 func (tp topology) checkPaths(t *testing.T, s *sandbox) {
 	t.Helper()
 	n := len(tp.kinds)
 	for _, p := range tp.pkgs() {
 		got := registryTests(t, s, pkgDir(p))
 		if len(got) == 0 {
-			t.Errorf("%s's registry records no column", pkgDir(p))
+			t.Errorf("%s's registry records no test", pkgDir(p))
 		}
 		for j := 1; j <= n+1; j++ {
 			test := fmt.Sprintf("l%d", j)
@@ -1481,26 +1481,26 @@ func (tp topology) checkPaths(t *testing.T, s *sandbox) {
 // gives chains alone: the file lifts l1 and l2 take Top0 and make Top1B
 // and Top2B, the stages l3 and l4 take those, and the suites list3 and
 // list4 list what l3 and l4 make. owners gives the owner, a or b, of the
-// columns of branchCols, in their order, and late, for a and then b, that
+// tests of branchTests, in their order, and late, for a and then b, that
 // the package starts from Top1B and Top2B, and not from Top0. A package
-// registers the columns it owns, the lifts before them on their branch,
+// registers the tests it owns, the lifts before them on their branch,
 // from its start, that it doesn't own, with hypercase.Use, and the corpus
-// type of each branch it registers a column of.
+// type of each branch it registers a test of.
 type branching struct {
 	owners string
 	late   [2]bool
 }
 
-// branchCols are a branching's columns: l1 and l2, then l3 and l4, then
-// list3 and list4. The column at index i is on branch i%2+1, at depth
+// branchTests are a branching's tests: l1 and l2, then l3 and l4, then
+// list3 and list4. The test at index i is on branch i%2+1, at depth
 // i/2.
 var branchTests = []string{"l1", "l2", "l3", "l4", "list3", "list4"}
 
-// branchings are every branching in which a and b each own a column, and
+// branchings are every branching in which a and b each own a test, and
 // a package that starts late owns neither file lift: one starts from
 // Top0. A package uses a lift from a corpus its owner doesn't run it over
 // where it starts early and the owner late, and two such uses on two
-// branches are two failures; every package reaches a column from a corpus
+// branches are two failures; every package reaches a test from a corpus
 // by one path, so none uses a lift by another.
 func branchings() []branching {
 	var out []branching
@@ -1537,7 +1537,7 @@ func (br branching) name() string {
 // topologyRegistration reads.
 func (br branching) registration(pkg byte) string { return br.name() + "-" + string(pkg) }
 
-// columns are the indices in branchCols of the columns the package pkg
+// tests are the indices in branchTests of the tests the package pkg
 // owns, and of the lifts it uses.
 func (br branching) tests(pkg byte) (owned, used []int) {
 	for i := range branchTests {
@@ -1556,36 +1556,36 @@ func (br branching) tests(pkg byte) (owned, used []int) {
 	return owned, used
 }
 
-// paths are the paths by which the package pkg reaches the column at
-// index i in branchCols, as a registry records them: from Top0, where the
-// package starts there, through the lifts before the column on its
+// paths are the paths by which the package pkg reaches the test at
+// index i in branchTests, as a registry records them: from Top0, where the
+// package starts there, through the lifts before the test on its
 // branch, and from the product of the branch's file lift, past it,
 // through the stage, for a suite.
 func (br branching) paths(pkg byte, i int) []registry.Path {
 	branch, depth := i%2+1, i/2
-	stage, bytes := fmt.Sprintf("l%d", branch+2), fmt.Sprintf("l%d", branch)
+	value, file := fmt.Sprintf("l%d", branch+2), fmt.Sprintf("l%d", branch)
 	var out []registry.Path
 	if !br.late[pkg-'a'] {
 		lifts := []string{}
 		switch depth {
 		case 1:
-			lifts = []string{bytes}
+			lifts = []string{file}
 		case 2:
-			lifts = []string{stage, bytes}
+			lifts = []string{value, file}
 		}
 		out = append(out, registry.Path{Corpus: "top0", Lifts: lifts})
 	}
 	if depth > 0 {
 		lifts := []string{}
 		if depth == 2 {
-			lifts = []string{stage}
+			lifts = []string{value}
 		}
 		out = append(out, registry.Path{Corpus: fmt.Sprintf("top%d", branch), Lifts: lifts})
 	}
 	return out
 }
 
-// column is the branching's column at index i in branchCols.
+// test is the branching's test at index i in branchTests.
 func (br branching) test(i int) any {
 	// product is the product of the file lift at position j, which holds
 	// the tree of the stage at position k.
@@ -1598,9 +1598,9 @@ func (br branching) test(i int) any {
 	}
 	switch i {
 	case 0:
-		return topologyBytesOf[Top0, Top1B](1, product(1, 3))
+		return topologyFileOf[Top0, Top1B](1, product(1, 3))
 	case 1:
-		return topologyBytesOf[Top0, Top2B](2, product(2, 4))
+		return topologyFileOf[Top0, Top2B](2, product(2, 4))
 	case 2:
 		return topologyStage[Top1B](3, func(v fs.FS) *Top3N { return &Top3N{v} })
 	case 3:
@@ -1694,7 +1694,7 @@ func (br branching) refusals() []usedRefusal {
 }
 
 // checkPaths checks that the registry of each package of the branching,
-// in s, records the columns it owns and the lifts it uses, and each one's
+// in s, records the tests it owns and the lifts it uses, and each one's
 // paths as paths gives them.
 func (br branching) checkPaths(t *testing.T, s *sandbox) {
 	t.Helper()
@@ -1706,7 +1706,7 @@ func (br branching) checkPaths(t *testing.T, s *sandbox) {
 			want[branchTests[i]] = br.paths(p, i)
 		}
 		if !reflect.DeepEqual(got, want) {
-			t.Errorf("%s's registry records the columns and paths\n%+v\nand the branching gives\n%+v", pkgDir(p), got, want)
+			t.Errorf("%s's registry records the tests and paths\n%+v\nand the branching gives\n%+v", pkgDir(p), got, want)
 		}
 	}
 }

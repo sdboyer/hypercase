@@ -36,7 +36,7 @@ func TestUnexpectedError(t *testing.T) {
 	s.fails(r, want, "negative: A1 is a negative number", "out/echo/values.txt differs")
 	s.lacks(r, "gaps")
 	r = s.update("judged")
-	s.fails(r, want+" An update writes nothing for this cell.")
+	s.fails(r, want+" An update writes nothing for this case.")
 	s.lacks(r, "gaps")
 	s.same("testdata/script/negative.txtar", negative)
 	s.fails(s.normal("judged"), want)
@@ -65,7 +65,7 @@ func TestPropertyUnread(t *testing.T) {
 
 // TestWrongPropertyPasses records a known weakness of a test that judges
 // an error by the properties its input states: it tests that the code
-// errs, not why. A case with a cycle that states dangling passes a test
+// errs, not why. An input with a cycle that states dangling passes a test
 // that fails on an error where neither is stated. #19 records this.
 func TestWrongPropertyPasses(t *testing.T) {
 	t.Parallel()
@@ -103,7 +103,7 @@ func TestPropertiesForm(t *testing.T) {
 		"gaps/x: gaps is one section, with nothing below it",
 	}
 	s.fails(s.normal("judged"), want...)
-	s.contains(s.update("judged"), "testdata/script/lines.txtar has problems of form, so none of its cells run, and no update writes it. The root-package check reports them.")
+	s.contains(s.update("judged"), "testdata/script/lines.txtar has problems of form, so none of its cases run, and no update writes it. The root-package check reports them.")
 	s.same("testdata/script/lines.txtar", lines)
 	s.same("testdata/script/sections.txtar", sections)
 	s.done()
@@ -115,16 +115,16 @@ func TestGapsForm(t *testing.T) {
 	lines := s.read("testdata/script/lines.txtar")
 	want := []string{
 		"gaps, line 1: the line names echo and has no text: say what is right, and the issue it waits on",
-		"gaps, line 2: the column's name is followed by more than one space",
+		"gaps, line 2: the test's name is followed by more than one space",
 		"gaps, line 3: the line is blank",
-		"gaps, line 5: lines 4 and 5 both mark the cell of echo",
+		"gaps, line 5: lines 4 and 5 both mark the case of echo",
 		`gaps, line 6: the line starts with "perturbation/Looped", which is not perturbation/<name> for a perturbation's name`,
 		"gaps, line 7: the line names perturbation/looped echo and has no text",
 		"testdata/script/empty.txtar has problems of form",
 		"gaps: the section is empty",
 	}
 	s.fails(s.normal("judged"), want...)
-	s.contains(s.update("judged"), "testdata/script/lines.txtar has problems of form, so none of its cells run, and no update writes it. The root-package check reports them.")
+	s.contains(s.update("judged"), "testdata/script/lines.txtar has problems of form, so none of its cases run, and no update writes it. The root-package check reports them.")
 	s.same("testdata/script/lines.txtar", lines)
 	s.done()
 }
@@ -138,20 +138,20 @@ func TestKnownGaps(t *testing.T) {
 	// input states circular, and one whose test finds its output wrong.
 	s.contains(r, "--- PASS: TestCorpus/script/negative/echo", "--- PASS: TestCorpus/script/missed-loop/echo", "--- PASS: TestCorpus/script/div-zero/echo")
 	s.fails(r,
-		"testdata/script/other-column.txtar: gaps, line 1, names format, and no registry has a column of that name over the corpus script.\nRegister the column, or remove the line.",
+		"testdata/script/other-test.txtar: gaps, line 1, names format, and no registry has a test of that name over the corpus script.\nRegister the test, or remove the line.",
 		"testdata/script/out-of-place.txtar has update-written sections out of their place.",
-		"out/echo/values.txt has no golden.") // unwritten: a marked cell with no files is written like any other
+		"out/echo/values.txt has no golden.") // unwritten: a marked case with no files is written like any other
 	negative, divZero := s.read("testdata/script/negative.txtar"), s.read("testdata/script/div-zero.txtar")
 	outOfPlace := s.read("testdata/script/out-of-place.txtar")
 
 	s.passes(s.update("judged"))
 	s.same("testdata/script/negative.txtar", negative)
 	s.same("testdata/script/div-zero.txtar", divZero)
-	// The update moves a frozen cell's sections into place, and never
+	// The update moves a frozen case's sections into place, and never
 	// changes their bytes.
 	s.cat("testdata/script/out-of-place.txtar")
 	if got := s.read("testdata/script/out-of-place.txtar"); bytes.Equal(got, outOfPlace) || !bytes.HasSuffix(got, []byte("-- out/echo/a.txt --\na\n-- out/echo/b.txt --\nb\n-- out/echo/failure --\nb.txt says b, and should say a.\n-- out/echo/inputs --\na.txt\n  in/do/out/a.txt\nb.txt\n  in/do/out/b.txt\n-- out/echo/outcome --\nfailed\nreads circular dangling\n")) {
-		t.Errorf("the update didn't put the frozen cell's sections in place, as they were")
+		t.Errorf("the update didn't put the frozen case's sections in place, as they were")
 	}
 	// A marked case with no committed files is written by an update, its
 	// test's failure with it.
@@ -184,11 +184,11 @@ func TestFrozenCaseChanges(t *testing.T) {
 		"--- FAIL: TestCorpus/script/negative/echo",
 		"--- FAIL: TestCorpus/script/div-zero/echo",
 		"--- FAIL: TestCorpus/script/missed-loop/echo",
-		`The cell is frozen by its known gap, gaps line 1: "echo A negative number is valid, and evaluates to itself. Waits on sheets#3."`,
+		`The case is frozen by its known gap, gaps line 1: "echo A negative number is valid, and evaluates to itself. Waits on sheets#3."`,
 		"out/echo/error.txt differs (-committed +got):",
 		"out/echo/values.txt differs (-committed +got):",
 		"out/echo/c.txt is new",
-		"If the gap is closed, remove the line. If the wrong behavior changed shape, delete the cell's files.",
+		"If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.",
 	}
 	s.fails(s.normal("judged", "-test.run=TestCorpus/script/(negative|div-zero|missed-loop)/"), want...)
 	s.fails(s.update("judged", "-test.run=TestCorpus/script/(negative|div-zero|missed-loop)/"), want...)
@@ -200,7 +200,7 @@ func TestFrozenCaseChanges(t *testing.T) {
 	s.write("testdata/script/negative.txtar", negative, "restore negative")
 	s.write("testdata/script/negative.txtar", []byte(strings.Replace(string(negative), "-- in/do/error --\nA1: unexpected \"-\"\n", "", 1)), "the code stops erring")
 	stopped := s.read("testdata/script/negative.txtar")
-	s.fails(s.update("judged", "-test.run=TestCorpus/script/negative/"), "gaps, line 1, marks the cell, and its test passes.\nIf the gap is closed, remove the line.")
+	s.fails(s.update("judged", "-test.run=TestCorpus/script/negative/"), "gaps, line 1, marks the case, and its test passes.\nIf the gap is closed, remove the line.")
 	s.same("testdata/script/negative.txtar", stopped)
 
 	// The gap closed: with the line removed, a normal run says the update
@@ -217,9 +217,9 @@ func TestFrozenCaseChanges(t *testing.T) {
 	s.note("the orphaned error.txt is a person's to remove")
 
 	// The wrong behavior changed shape: with the files deleted and the line
-	// kept, the next update writes them, and the cell is frozen again.
+	// kept, the next update writes them, and the case is frozen again.
 	divZero := strings.Replace(string(edited["div-zero"]), "-- out/echo/failure --\nA1 is 0, and should be #DIV/0!.\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\nfailed\nreads circular dangling\n-- out/echo/values.txt --\nA1 0\n", "", 1)
-	s.write("testdata/script/div-zero.txtar", []byte(divZero), "delete the frozen cell's files")
+	s.write("testdata/script/div-zero.txtar", []byte(divZero), "delete the frozen case's files")
 	s.passes(s.update("judged", "-test.run=TestCorpus/script/div-zero/"))
 	s.cat("testdata/script/div-zero.txtar")
 	// The root-package check fails on the fixture's other archives, whatever -run selects.
@@ -232,7 +232,7 @@ func TestPanicIsNeverExpected(t *testing.T) {
 	s := newSandbox(t, "panic-states")
 	// A panic fails its case though the input states a property the test
 	// reads, and the update writes nothing for it.
-	want := "echo panicked: stack overflow\nFix the code. An update writes nothing for this cell."
+	want := "echo panicked: stack overflow\nFix the code. An update writes nothing for this case."
 	loop := s.read("testdata/script/loop.txtar")
 	s.fails(s.normal("judged"), want)
 	s.fails(s.update("judged"), want)
@@ -240,7 +240,7 @@ func TestPanicIsNeverExpected(t *testing.T) {
 	// With a gaps line, the update writes the case, and it passes while its
 	// error.txt matches.
 	marked := string(loop) + "-- gaps --\necho A cycle is an error, not a crash. Waits on sheets#9.\n"
-	s.write("testdata/script/loop.txtar", []byte(marked), "mark the cell as a known gap")
+	s.write("testdata/script/loop.txtar", []byte(marked), "mark the case as a known gap")
 	s.passes(s.update("judged"))
 	s.cat("testdata/script/loop.txtar")
 	if !bytes.Contains(s.read("testdata/script/loop.txtar"), []byte("-- out/echo/error.txt --\nstack overflow\n")) {
@@ -259,7 +259,7 @@ func TestHasRelations(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "expected")
 	loop := s.read("testdata/script/loop.txtar")
-	unregistered := "The test called Has with the property circular, and the package registers no property of that name.\nRegister the property, or fix the test. An update writes nothing for this cell."
+	unregistered := "The test called Has with the property circular, and the package registers no property of that name.\nRegister the property, or fix the test. An update writes nothing for this case."
 	s.fails(s.normal("has-unregistered"), "--- FAIL: TestCorpus/script/loop/echo", unregistered)
 	s.fails(s.update("has-unregistered"), unregistered)
 	s.same("testdata/script/loop.txtar", loop)

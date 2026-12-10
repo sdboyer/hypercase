@@ -7,7 +7,7 @@ import (
 	"github.com/sdboyer/hypercase/internal/diff"
 )
 
-// TestHTMLChangeGap: a changed cell that a gaps line marks shows the line
+// TestHTMLChangeGap: a changed case that a gaps line marks shows the line
 // under the change, marked as a known gap, with its issue linked.
 func TestHTMLChangeGap(t *testing.T) {
 	r := &Report{Changes: []Change{{

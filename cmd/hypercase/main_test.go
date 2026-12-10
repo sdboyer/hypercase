@@ -50,12 +50,12 @@ func module(archives map[string]string) map[string]string {
 	return files
 }
 
-// mapped returns an archive with an inputs file for each cell that ran and
-// has none, as the update writes one for a cell whose output declarations
-// give no ranges: each of the cell's files, its product's named
+// mapped returns an archive with an inputs file for each case that ran and
+// has none, as the update writes one for a case whose output declarations
+// give no ranges: each of the case's files, its product's named
 // via/<lift>/<path>, by its path line alone. So a fixture written without
 // inputs files is what an update would commit, and the report finds no
-// cell that ran without one. Each inputs file is added after the archive's
+// case that ran without one. Each inputs file is added after the archive's
 // last section, and an archive that doesn't end with a newline is returned
 // as it is.
 func mapped(data string) string {
@@ -66,7 +66,7 @@ func mapped(data string) string {
 		ran, has bool
 		files    []revmap.File
 	}
-	cases := map[string]*kase{} // by the cell's directory, <prefix>out/<column>/
+	cases := map[string]*kase{} // by the case's directory, <prefix>out/<test>/
 	var order []string
 	caseOf := func(dir string) *kase {
 		if cases[dir] == nil {
@@ -80,7 +80,7 @@ func mapped(data string) string {
 		prefix := ""
 		switch {
 		case kind != "" && name == "":
-			continue // a section no case holds
+			continue // a section no input has
 		case kind != "":
 			prefix = kind + "/" + name + "/"
 		}

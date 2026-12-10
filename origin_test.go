@@ -31,7 +31,7 @@ const (
 	deleted   = "deleted"   // a path of the base the variant removes
 )
 
-// The kinds of case: a base; a hand-written variant; a perturbation's
+// The kinds of input: a base; a hand-written variant; a perturbation's
 // variant staged on what the perturbation makes, as an update stages it and
 // as a normal run does when the archive holds none of its inputs; and one
 // staged on the inputs the archive commits, as a normal run does.
@@ -42,8 +42,8 @@ const (
 	kindCommitted = "committed"
 )
 
-// ownSection is where a case of each kind commits a file of each status,
-// with no file lift on the path: the base's in/, or the case's own in/.
+// ownSection is where an input of each kind commits a file of each status,
+// with no file lift on the path: the base's in/, or the input's own in/.
 // A deleted file has none.
 var ownSection = map[string]map[string]string{
 	kindBase:      {inherited: "in/"},
@@ -52,10 +52,10 @@ var ownSection = map[string]map[string]string{
 	kindCommitted: {inherited: "in/", replaced: "perturbation/t/in/", same: "perturbation/t/in/", added: "perturbation/t/in/"},
 }
 
-// TestOrigins: the origin of the value a cell reads names, for each file
+// TestOrigins: the origin of the value a case reads names, for each file
 // of the view the value comes from, the section the archive commits it
 // in: where a normal run reads it, and where an update writes it. It is
-// generated over every kind of case, every status of a path against the
+// generated over every kind of input, every status of a path against the
 // base, zero, one and two file lifts on the path, and both runs, and
 // checked against ownSection: past a file lift, every file is the last
 // one's product's, under <prefix>via/<lift>/.
@@ -171,7 +171,7 @@ func TestOrigins(t *testing.T) {
 	}
 }
 
-// stageOrigin stages a case of the kind as a run does, with the bytes
+// stageOrigin stages an input of the kind as a run does, with the file
 // lifts on the plan's path to typ, and returns the origin of the value it
 // reaches. The archive holds the base and the variant's sections, and, for
 // a normal run, what an update writes for each file lift: its accepted
@@ -237,7 +237,7 @@ func stageOrigin(t *testing.T, name string, p *plan, products map[*lift]*corpusT
 	return got
 }
 
-// TestRangeGrid: a range of a cell's input view holds when its Path names
+// TestRangeGrid: a range of a case's input view holds when its Path names
 // a file of the view and it is the whole file, Start and End both 0, or
 // lines of it, from 1, End at or after Start and at or before the last.
 // Otherwise its fault is the first of: no path, an invalid path, a

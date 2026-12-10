@@ -195,8 +195,8 @@ func importProduct(name string) []decl.Output {
 		{Pattern: "evaluate/*", Description: "What evaluate does, as a script's evaluate/ tree says.", Inputs: in},
 		{Pattern: "evaluate/out/*", Description: "An output evaluate returns.", Inputs: in},
 		{Pattern: "quote/*", Description: "What a renderer of errors quotes.", Inputs: in},
-		{Pattern: "names/*", Description: "Files named as a cell's own files are.", Inputs: in},
-		{Pattern: "inputs/*", Description: "A tree named as a cell's inputs file is.", Inputs: in},
+		{Pattern: "names/*", Description: "Files named as a case's own files are.", Inputs: in},
+		{Pattern: "inputs/*", Description: "A tree named as a case's inputs file is.", Inputs: in},
 		{Pattern: "list/*", Description: "What list does, as a script's list/ tree says.", Inputs: in},
 	}
 }

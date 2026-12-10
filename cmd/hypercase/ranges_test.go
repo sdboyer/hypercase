@@ -10,7 +10,7 @@ import (
 )
 
 // rangesModule returns a module as module does, with the archives as they
-// are given: a cell holds the inputs file it is given, or none.
+// are given: a case holds the inputs file it is given, or none.
 func rangesModule(archives map[string]string) map[string]string {
 	files := map[string]string{"go.mod": "module example.com/m\n\ngo 1.27\n", "testdata/hypercase.json": string(moduleRegistry().Marshal())}
 	for name, data := range archives {
@@ -19,23 +19,23 @@ func rangesModule(archives map[string]string) map[string]string {
 	return files
 }
 
-// TestRangesRank: a cell whose files are the same and whose inputs file
+// TestRangesRank: a case whose files are the same and whose inputs file
 // differs, byte for byte, ranks ranges changed, after bytes changed. Under
 // a file both revisions map, the lines of its map that only one holds are
 // listed, A's marked - and B's +, whether its bytes changed or not, and in
-// a cell of any rank; an added or removed file lists none. The inputs file
+// a case of any rank; an added or removed file lists none. The inputs file
 // is never listed as a file.
 //
 // What the report can't read is a problem at its revision: an inputs file
-// that doesn't parse, whose cell ranks on its bytes and lists no ranges; a
-// cell that ran with none; one beside a cell that didn't run, whose maps
-// it shows none of; a file it maps that the cell lacks; and a file of the
-// cell it doesn't map, but its failure file, which no inputs file maps. A
+// that doesn't parse, whose case ranks on its bytes and lists no ranges; a
+// case that ran with none; one beside a case that didn't run, whose maps
+// it shows none of; a file it maps that the case lacks; and a file of the
+// case it doesn't map, but its failure file, which no inputs file maps. A
 // product the report leaves out is a problem, and its maps are neither
-// files the cell lacks nor compared: a change to them alone ranks no cell.
+// files the case lacks nor compared: a change to them alone ranks no case.
 func TestRangesRank(t *testing.T) {
 	t.Parallel()
-	const head = "A case.\n-- in/sheet/A1 --\n1\n"
+	const head = "An input.\n-- in/sheet/A1 --\n1\n"
 	inputs := func(data string) string { return "-- out/calc/inputs --\n" + data }
 	passed := func(stdout string) string {
 		return "-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n" + stdout + "\n"
@@ -44,11 +44,11 @@ func TestRangesRank(t *testing.T) {
 	const failed = "-- out/calc/failure --\nthe sum is wrong\n-- out/calc/outcome --\nfailed\n-- out/calc/stdout.txt --\n1\n"
 	const x = "testdata/sheet/x.txtar, out/calc/"
 	noInputs := func(state string) string {
-		return x + ": the cell is " + state + ", and has no inputs file, which every cell that ran has. So the report shows no ranges for its files."
+		return x + ": the case is " + state + ", and has no inputs file, which every case that ran has. So the report shows no ranges for its files."
 	}
 	// A product of calc, which no registry declares a file lift.
 	const product = "-- via/calc/sheet/A1 --\n4\n"
-	const leftOut = "testdata/sheet/x.txtar, via/calc/sheet/A1: the section is a product of calc, and no registry declares a file lift of that name over testdata/sheet/, so the report leaves it out, and doesn't compare its cell's product."
+	const leftOut = "testdata/sheet/x.txtar, via/calc/sheet/A1: the section is a product of calc, and no registry declares a file lift of that name over testdata/sheet/, so the report leaves it out, and doesn't compare its case's product."
 	productMap := func(stdout, via string) string {
 		return inputs("stdout.txt\n  " + stdout + "\nvia/calc/sheet/A1\n  " + via + "\n")
 	}
@@ -128,21 +128,21 @@ func TestRangesRank(t *testing.T) {
 			a:    head + inputs("stdout.txt\n  in/sheet/A1\n") + passed("1"),
 			b:    head + inputs("stdout.txt\n  in/sheet/B1\n  in/sheet/A1\n") + passed("1"),
 			want: "ranges changed\n  sheet/x calc: passed\n",
-			text: [2]string{"", x + "inputs: the inputs file can't be read: it isn't as Format writes it: its files, or a file's ranges, are out of order, or two of a file's ranges are one. So the report shows no ranges for the cell's files."},
+			text: [2]string{"", x + "inputs: the inputs file can't be read: it isn't as Format writes it: its files, or a file's ranges, are out of order, or two of a file's ranges are one. So the report shows no ranges for the case's files."},
 		},
 		{
-			name: "a file the map names and the cell lacks",
+			name: "a file the map names and the case lacks",
 			a:    head + inputs("stdout.txt\n  in/sheet/A1\n") + passed("1"),
 			b:    head + inputs("stdout.txt\n  in/sheet/A1\nvalues.txt\n") + passed("1"),
 			want: "ranges changed\n  sheet/x calc: passed\n",
-			text: [2]string{"", x + "inputs: the inputs file maps values.txt, and the cell has no such file."},
+			text: [2]string{"", x + "inputs: the inputs file maps values.txt, and the case has no such file."},
 		},
 		{
-			name: "a file of the cell the map doesn't name",
+			name: "a file of the case the map doesn't name",
 			a:    head + inputs("stdout.txt\n  in/sheet/A1\n") + passed("1"),
 			b:    head + inputs("") + passed("2"),
 			want: "bytes changed\n  sheet/x calc: passed\n    stdout.txt changed\n",
-			text: [2]string{"", x + "inputs: the inputs file doesn't map stdout.txt, a file of the cell, so the report shows no ranges for it."},
+			text: [2]string{"", x + "inputs: the inputs file doesn't map stdout.txt, a file of the case, so the report shows no ranges for it."},
 		},
 		{
 			name: "a failure file, which the map doesn't name",
@@ -151,23 +151,23 @@ func TestRangesRank(t *testing.T) {
 			want: "ranges changed\n  sheet/x calc: failed\n    stdout.txt ranges changed\n      - in/sheet/A1\n      + in/sheet/A1:1-1\n",
 		},
 		{
-			name: "an inputs file beside a cell that didn't run",
+			name: "an inputs file beside a case that didn't run",
 			a:    head + inputs("stdout.txt\n  in/sheet/A1\n") + "-- out/calc/outcome --\nskipped no formulas\n-- out/calc/stdout.txt --\n1\n",
 			b:    head + inputs("stdout.txt\n  in/sheet/A1:1-1\n") + "-- out/calc/outcome --\nskipped no formulas\n-- out/calc/stdout.txt --\n1\n",
 			want: "ranges changed\n  sheet/x calc: skipped no formulas\n",
 			text: [2]string{
-				x + "inputs: the cell is skipped, and a cell that didn't run has no inputs file, so the report shows no ranges from it.",
-				x + "inputs: the cell is skipped, and a cell that didn't run has no inputs file, so the report shows no ranges from it.",
+				x + "inputs: the case is skipped, and a case that didn't run has no inputs file, so the report shows no ranges from it.",
+				x + "inputs: the case is skipped, and a case that didn't run has no inputs file, so the report shows no ranges from it.",
 			},
 		},
 		{
-			name: "an inputs file with no outcome file is no cell's",
+			name: "an inputs file with no outcome file is no case's",
 			a:    head + inputs(""),
 			b:    head + inputs("stdout.txt\n"),
 			want: "",
 			text: [2]string{
-				x + ": the cell has files and no outcome file. A cell exists where its outcome file does, so the report shows no cell here.",
-				x + ": the cell has files and no outcome file. A cell exists where its outcome file does, so the report shows no cell here.",
+				x + ": the case has files and no outcome file. A case exists where its outcome file does, so the report shows no case here.",
+				x + ": the case has files and no outcome file. A case exists where its outcome file does, so the report shows no case here.",
 			},
 		},
 	} {
@@ -186,11 +186,11 @@ func TestRangesRank(t *testing.T) {
 }
 
 // TestRangesPage: the page ranks a change to ranges alone under its own
-// heading, marks the cell so in the matrix, and lists under each file what
+// heading, marks the case so in the matrix, and lists under each file what
 // changed in its map, after the file's diff where its bytes changed too.
 func TestRangesPage(t *testing.T) {
 	t.Parallel()
-	const head = "A case.\n-- in/sheet/A1 --\n1\n"
+	const head = "An input.\n-- in/sheet/A1 --\n1\n"
 	kase := func(lines, stdout string) string {
 		return head + "-- out/calc/inputs --\nstdout.txt\n" + lines + "-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n" + stdout + "\n"
 	}
@@ -208,12 +208,12 @@ func TestRangesPage(t *testing.T) {
 		`<pre class="diff"><span class="del">- 1</span><span class="add">&#43; 2</span></pre></details>`+"\n"+
 			`<pre class="ranges"><span class="del">- in/sheet/A1</span><span class="add">&#43; all inputs</span></pre>`+"\n"+`<details class="inputs">`)
 	_, cases := matrixRow(t, page, "sheet", "sheet/r")
-	holds(t, "r's calc", cases[0], `class="cell s-passed ranges-changed"`, `<span class="badge">ranges changed</span>`)
+	holds(t, "r's calc", cases[0], `class="case s-passed ranges-changed"`, `<span class="badge">ranges changed</span>`)
 	lacks(t, "the page", page, "<code>inputs</code>")
 }
 
-// TestRangesGenerated: over every pair of generated states of a cell, each
-// an outcome, its one file's bytes and that file's reverse map, the cell
+// TestRangesGenerated: over every pair of generated states of a case, each
+// an outcome, its one file's bytes and that file's reverse map, the case
 // ranks outcome changed where its outcome differs, bytes changed where
 // only its file does, ranges changed where only its inputs file does, and
 // is no change otherwise; and its file lists the lines of its map that
@@ -234,7 +234,7 @@ func TestRangesGenerated(t *testing.T) {
 		}
 	}
 	archive := func(s state) string {
-		a := "A case.\n-- in/sheet/A1 --\n1\n-- in/sheet/B1 --\n2\n-- out/calc/inputs --\nstdout.txt\n"
+		a := "An input.\n-- in/sheet/A1 --\n1\n-- in/sheet/B1 --\n2\n-- out/calc/inputs --\nstdout.txt\n"
 		for _, r := range s.ranges {
 			a += "  " + r + "\n"
 		}

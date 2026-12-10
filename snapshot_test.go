@@ -15,14 +15,14 @@ import (
 	"github.com/sdboyer/hypercase/snapshot"
 )
 
-// The snapshot primitives, with the runner: what Create writes is a case
+// The snapshot primitives, with the runner: what Create writes is an input
 // the runner reads as any other.
 //
 // Create and RewriteInputs refuse while the fixtures' update variable is
 // set, and these tests call them in this process, so each clears the
 // variable with t.Setenv, and none runs in parallel. Create writes only
 // under a corpus root a registry records, so each test's first update
-// writes the package's registry before it creates a case.
+// writes the package's registry before it creates an input.
 
 // moduleCorpus returns the sandbox's module-root corpus.
 func (s *sandbox) moduleCorpus() root.Corpus {
@@ -34,14 +34,14 @@ func (s *sandbox) moduleCorpus() root.Corpus {
 	return c
 }
 
-// create writes a case into the sandbox's module-root corpus with
+// create writes an input into the sandbox's module-root corpus with
 // snapshot.Create, as a project's command would, and notes it.
 func (s *sandbox) create(name string, trees map[string]fs.FS) string {
 	s.t.Helper()
 	return s.createAt(s.moduleCorpus(), name, trees)
 }
 
-// createAt writes a case under a corpus root of the sandbox with
+// createAt writes an input under a corpus root of the sandbox with
 // snapshot.Create, and notes it.
 func (s *sandbox) createAt(corpus root.Corpus, name string, trees map[string]fs.FS) string {
 	s.t.Helper()
@@ -66,20 +66,20 @@ func (s *sandbox) serialize(trees map[string]fs.FS) []archive.Section {
 }
 
 // registers runs the first update of a registration, which writes the
-// package's registry, and notes it. With no case yet, the update fails on
-// each suite, which applies to no case, and writes the registry still.
+// package's registry, and notes it. With no input yet, the update fails on
+// each suite, which applies to no input, and writes the registry still.
 func (s *sandbox) registers(registration string) {
 	s.t.Helper()
-	s.note("the first update writes the package's registry, which records the corpus root Create writes under, and fails, since no suite has a case yet")
-	s.fails(s.update(registration), "applies to no case: its corpus, ")
+	s.note("the first update writes the package's registry, which records the corpus root Create writes under, and fails, since no suite has an input yet")
+	s.fails(s.update(registration), "applies to no input: its corpus, ")
 	if !s.exists("testdata/hypercase.json") {
 		s.t.Fatal("the first update wrote no registry")
 	}
 }
 
-// TestSnapshotProperties: a case that Create wrote from a script whose
+// TestSnapshotProperties: an input that Create wrote from a script whose
 // resolve/ tree makes resolve err, as a sheet with a cycle does, states
-// no property. resolve's test finds an error on a case that states none of
+// no property. resolve's test finds an error on an input that states none of
 // the properties it reads, so the case fails, and the update writes
 // nothing for it. Once a person adds a properties section stating
 // circular, the update writes the case, and it passes.
@@ -88,13 +88,13 @@ func TestSnapshotProperties(t *testing.T) {
 	s := newSandbox(t, "")
 	s.registers("ladder")
 	rel := s.create("cycle", map[string]fs.FS{"resolve": fstest.MapFS{"error": {Data: []byte("A1 -> B1 -> A1: cycle\n")}}})
-	failed := "resolve failed:\n  an error, and the input states none of circular, dangling: A1 -> B1 -> A1: cycle\nFix the code or the test. An update writes nothing for this cell."
+	failed := "resolve failed:\n  an error, and the input states none of circular, dangling: A1 -> B1 -> A1: cycle\nFix the code or the test. An update writes nothing for this case."
 	s.fails(s.update("ladder"), failed)
 	s.cat(rel)
 	if _, ok := archive.Parse(s.read(rel)).Section("out/resolve/outcome"); ok {
 		t.Errorf("the update wrote resolve's outcome, for a case whose test fails:\n%s", s.read(rel))
 	}
-	s.edit(rel, "a person describes the case", func(a *archive.Archive) {
+	s.edit(rel, "a person describes the input", func(a *archive.Archive) {
 		a.Comment = []byte("resolve meets a cycle.\n")
 	})
 	s.fails(s.normal("ladder"), failed, "--- FAIL: TestCorpus/script/cycle/resolve")
@@ -107,7 +107,7 @@ func TestSnapshotProperties(t *testing.T) {
 	s.done()
 }
 
-// TestSnapshotDescription: a case that Create wrote has an empty comment.
+// TestSnapshotDescription: an input that Create wrote has an empty comment.
 // An update writes its outputs, and the root-package check fails on it,
 // naming the missing description.
 func TestSnapshotDescription(t *testing.T) {
@@ -118,11 +118,11 @@ func TestSnapshotDescription(t *testing.T) {
 	s.passes(s.update("ladder"))
 	s.cat(rel)
 	s.hasSections(rel, map[string]string{"out/calc/values.txt": "6\n"})
-	s.fails(s.normal("ladder"), rel+": the archive has no description: its comment, the text before the first section, is empty\nWrite the case's description, in prose, as the archive's comment, the text before its first section.")
+	s.fails(s.normal("ladder"), rel+": the archive has no description: its comment, the text before the first section, is empty\nWrite the input's description, in prose, as the archive's comment, the text before its first section.")
 	s.done()
 }
 
-// TestSnapshotRewriteAfterUpdate: a command loads a case that Create
+// TestSnapshotRewriteAfterUpdate: a command loads an input that Create
 // wrote, an update in another process writes the case's outputs, then the
 // command's RewriteInputs runs: the update's sections survive beside the
 // replaced input, and the next normal run compares the output against it.
@@ -131,7 +131,7 @@ func TestSnapshotRewriteAfterUpdate(t *testing.T) {
 	s := newSandbox(t, "")
 	s.registers("ladder")
 	rel := s.create("six", map[string]fs.FS{"calc": fstest.MapFS{"out/values.txt": {Data: []byte("6\n")}}})
-	s.edit(rel, "a person describes the case", func(a *archive.Archive) {
+	s.edit(rel, "a person describes the input", func(a *archive.Archive) {
 		a.Comment = []byte("calc gives 6.\n")
 	})
 	if _, err := snapshot.Load(scriptType, s.path(rel)); err != nil {
@@ -192,7 +192,7 @@ func TestSnapshotCorpusRoot(t *testing.T) {
 			}
 			s.note("root.Find, from cmd/snapshot, found the corpus root %s", filepath.ToSlash(mustRel(t, s.dir, corpus.Dir())))
 			rel := s.createAt(corpus, "six", c.trees)
-			s.edit(rel, "a person describes the case", func(a *archive.Archive) {
+			s.edit(rel, "a person describes the input", func(a *archive.Archive) {
 				a.Comment = []byte("The script gives 6.\n")
 			})
 			u := s.update(c.registration)
@@ -249,8 +249,8 @@ func TestSnapshotFailedCreate(t *testing.T) {
 }
 
 // TestSnapshotUntestedRegistry: a package, b, that registers a corpus type
-// and a lift over it, and no suite, passes its first update with no case
-// yet, and the update writes its registry, so Create then writes a case
+// and a lift over it, and no suite, passes its first update with no input
+// yet, and the update writes its registry, so Create then writes an input
 // into the type's directory, testdata/grid/. Once b holds no _test.go
 // file, Create refuses that directory, naming b's registry, and writes
 // nothing. The root-package check still counts the directory as declared:
@@ -273,7 +273,7 @@ func TestSnapshotUntestedRegistry(t *testing.T) {
 	rel, _ := filepath.Rel(s.dir, path)
 	rel = filepath.ToSlash(rel)
 	s.note("snapshot.Create wrote %s", rel)
-	s.edit(rel, "a person describes the case", func(a *archive.Archive) {
+	s.edit(rel, "a person describes the input", func(a *archive.Archive) {
 		a.Comment = []byte("A grid of one cell.\n")
 	})
 	s.remove("b/corpus_test.go", "remove b's tests, and leave its registry")

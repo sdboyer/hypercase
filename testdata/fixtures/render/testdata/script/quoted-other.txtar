@@ -1,4 +1,4 @@
-parse errs on the script, and RenderError quotes this case's quote/text, which differs.
+parse errs on the script, and RenderError quotes this input's quote/text, which differs.
 -- in/parse/error --
 A1: not a number
 -- in/quote/text --

@@ -147,7 +147,7 @@ func TestRecognition(t *testing.T) {
 		t.Errorf("Archive removed %q, not %q", r.Removed, trickyUpdateWritten)
 	}
 	if len(r.Frozen) > 0 {
-		t.Errorf("Archive left frozen cells, and no gaps line marks one: %+v", r.Frozen)
+		t.Errorf("Archive left frozen cases, and no gaps line marks one: %+v", r.Frozen)
 	}
 	if err := stripped(before, read(t, p), trickyUpdateWritten); err != nil {
 		t.Error(err)
@@ -169,7 +169,7 @@ func TestRecognition(t *testing.T) {
 
 // TestDeclined: a perturbation's declined section is update-written, so
 // strip removes it with no selection and with its perturbation's, and leaves
-// it for a column's.
+// it for a test's.
 func TestDeclined(t *testing.T) {
 	t.Parallel()
 	const data = `A1 refers to B1048576, on the sheet's last row.
@@ -287,7 +287,7 @@ func TestRemove(t *testing.T) {
 
 // TestRefusals: Archive and Remove refuse an archive with problems of
 // form, and a path that is no archive of the corpus root, naming why, and
-// write nothing. A selection that names no column or perturbation by the
+// write nothing. A selection that names no test or perturbation by the
 // naming rule is refused too.
 func TestRefusals(t *testing.T) {
 	t.Parallel()
@@ -308,7 +308,7 @@ func TestRefusals(t *testing.T) {
 		{"sheet/notes.txtar", "the archive has problems of form, so no update writes it: variant/cycle/notes: notes is not one of a hand-written variant's sections: about, in, delete, properties, gaps, via and out. Fix the archive by hand"},
 		{"sheet/twice.txtar", "the archive has problems of form, so no update writes it: out/evaluate/outcome: the section appears twice."},
 		{"x.txtar", "an archive belongs in a corpus's directory, testdata/<corpus>/, and this one is directly in testdata/. Move it into one, or delete it"},
-		{"sheet/old/y.txtar", "an archive belongs directly in a corpus's directory, testdata/<corpus>/, and this one is below testdata/sheet/, so it is no case."},
+		{"sheet/old/y.txtar", "an archive belongs directly in a corpus's directory, testdata/<corpus>/, and this one is below testdata/sheet/, so it is no input."},
 		{"checks/z.txtar", "testdata/checks/ holds corpus checks' findings, so no corpus has the directory."},
 		{"Sheet/a.txtar", `the directory's name, "Sheet", breaks the naming rule`},
 		{"sheet/Bad.txtar", `the archive's name, "Bad", breaks the naming rule`},
@@ -334,7 +334,7 @@ func TestRefusals(t *testing.T) {
 		sel  Selection
 		want string
 	}{
-		{Selection{Test: "out/evaluate"}, `the column "out/evaluate" is no column's name, which is lowercase ASCII letters`},
+		{Selection{Test: "out/evaluate"}, `the test "out/evaluate" is no test's name, which is lowercase ASCII letters`},
 		{Selection{Perturbation: "Looped"}, `the perturbation "Looped" is no perturbation's name, which is lowercase ASCII letters`},
 	} {
 		if _, err := Archive(root, p, tt.sel); err == nil || !strings.Contains(err.Error(), tt.want) {
@@ -343,10 +343,10 @@ func TestRefusals(t *testing.T) {
 	}
 }
 
-// TestFrozenVia: a via/<column>/… section is part of a frozen cell when
-// FileLifts says the column is a file lift, or doesn't know the column,
-// and of no cell when FileLifts says it is no file lift: then the
-// section is removed, and the cell's out/<column>/… is left.
+// TestFrozenVia: a via/<test>/… section is part of a frozen case when
+// FileLifts says the test is a file lift, or doesn't know the test,
+// and of no case when FileLifts says it is no file lift: then the
+// section is removed, and the case's out/<test>/… is left.
 func TestFrozenVia(t *testing.T) {
 	t.Parallel()
 	a := archive.Parse([]byte(`A CSV that import makes a sheet of, with a via/ for resolve too.
@@ -372,7 +372,7 @@ accepted
 		name    string
 		lifts   map[string]bool
 		removed []string
-		resolve []string // resolve's frozen cell's sections
+		resolve []string // resolve's frozen case's sections
 	}{
 		{"known", map[string]bool{"import": true, "resolve": false}, []string{"via/resolve/sheet/A1"}, []string{"out/resolve/outcome"}},
 		{"unknown", nil, nil, []string{"via/resolve/sheet/A1", "out/resolve/outcome"}},
@@ -389,27 +389,27 @@ accepted
 					frozen[f.Test] = f.Sections
 				}
 				if !slices.Equal(frozen["resolve"], tt.resolve) {
-					t.Errorf("Plan(%+v) leaves resolve's frozen cell %q, not %q", sel, frozen["resolve"], tt.resolve)
+					t.Errorf("Plan(%+v) leaves resolve's frozen case %q, not %q", sel, frozen["resolve"], tt.resolve)
 				}
 				if want := importCase; sel.Test != "" {
 					if _, ok := frozen["import"]; ok {
-						t.Errorf("Plan(%+v) leaves import's cell, which the selection doesn't select", sel)
+						t.Errorf("Plan(%+v) leaves import's case, which the selection doesn't select", sel)
 					}
 				} else if !slices.Equal(frozen["import"], want) {
-					t.Errorf("Plan(%+v) leaves import's frozen cell %q, not %q", sel, frozen["import"], want)
+					t.Errorf("Plan(%+v) leaves import's frozen case %q, not %q", sel, frozen["import"], want)
 				}
 			}
 		})
 	}
 }
 
-// TestFrozenInputs: a cell's inputs file is one of its update-written
-// sections: a frozen cell keeps it with its other sections, and lists it
-// among them, and a selection that strips frozen cells removes it, as one
-// of a cell that isn't frozen is removed.
+// TestFrozenInputs: a case's inputs file is one of its update-written
+// sections: a frozen case keeps it with its other sections, and lists it
+// among them, and a selection that strips frozen cases removes it, as one
+// of a case that isn't frozen is removed.
 func TestFrozenInputs(t *testing.T) {
 	t.Parallel()
-	a := archive.Parse([]byte(`A sheet whose evaluate cell a gaps line freezes.
+	a := archive.Parse([]byte(`A sheet whose evaluate case a gaps line freezes.
 -- in/sheet/A1 --
 3
 -- gaps --

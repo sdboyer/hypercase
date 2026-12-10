@@ -16,7 +16,7 @@ import (
 
 // Step 8's declarations: outcomes, Codes, classifiers and corpus checks.
 
-// steeredCodes is a project's Codes that its cases steer: an error that
+// steeredCodes is a project's Codes that its inputs steer: an error that
 // reads "codes <a>,<b>" has the codes a and b, as written; one that reads
 // codes-panic panics; any other has none.
 func steeredCodes(err error) []string {
@@ -32,18 +32,18 @@ func steeredCodes(err error) []string {
 
 var projectCodes = decl.Project{UpdateVar: fixtureUpdate, Codes: steeredCodes, Positions: steeredPositions}
 
-// steeredClassifier is a classifier its cases steer, through the input
+// steeredClassifier is a classifier its inputs steer, through the input
 // view's cl/ tree:
 //
 //	cl/detail  its bytes, less a final newline, are the detail
-//	cl/file    names a cell's file, whose bytes, trimmed, are the detail
+//	cl/file    names a case's file, whose bytes, trimmed, are the detail
 //	cl/err     the detail says whether the run returned an error
 //	cl/failed  the detail says whether the test failed
 //	cl/error   the classifier fails with what it holds
 //	cl/panic   the classifier panics with what it holds
 var steeredClassifier = hypercase.Classifier[Script]{
 	Name:        "steered",
-	Description: "Gives the detail the case's cl/ tree says.",
+	Description: "Gives the detail the input's cl/ tree says.",
 	Classify: func(in Script, got hypercase.Result) (string, error) {
 		read := func(p string) (string, bool) {
 			data, err := fs.ReadFile(in, "cl/"+p)
@@ -86,10 +86,10 @@ func withClassifier(s hypercase.Suite[Script], c hypercase.Classifier[Script]) h
 // its error by circular.
 var classified = withClassifier(withJudge(withProbe(echo), circular), steeredClassifier)
 
-// cellsCheck lists every cell, with what a check reads of it.
+// casesCheck lists every case, with what a check reads of it.
 var casesCheck = hypercase.Check{
-	Name:        "cells",
-	Description: "Lists every cell, with its outcome, its column's entry, its case's properties and its files.",
+	Name:        "cases",
+	Description: "Lists every case, with its outcome, its test's entry, its input's properties and its files.",
 	Run: func(cases []hypercase.Case) ([]string, error) {
 		var out []string
 		for _, c := range cases {
@@ -121,11 +121,11 @@ func steeredCheck(name string, findings []string, err error) hypercase.Check {
 var (
 	// unsortedCheck gives its findings out of order, and one twice.
 	unsortedCheck = steeredCheck("unsorted", []string{"b", "a", "b"}, nil)
-	// mutatingCheck changes the cells it reads, which no other check sees.
+	// mutatingCheck changes the cases it reads, which no other check sees.
 	// Its name sorts first, so it runs before the others.
 	mutatingCheck = hypercase.Check{
 		Name:        "alters",
-		Description: "Changes the cells it reads, and finds nothing.",
+		Description: "Changes the cases it reads, and finds nothing.",
 		Run: func(cases []hypercase.Case) ([]string, error) {
 			for i := range cases {
 				cases[i].Test = "changed"
@@ -139,12 +139,12 @@ var (
 )
 
 // locatedCheck requires every error.txt to start with the cell it is
-// about, as "A1: ". A cell a gaps line marks is excused.
-// Each such cell is a finding, with its gap, whatever its outcome, so the
-// findings record every cell's Gap.
+// about, as "A1: ". A case a gaps line marks is excused.
+// Each such case is a finding, with its gap, whatever its outcome, so the
+// findings record every case's Gap.
 var locatedCheck = hypercase.Check{
 	Name:        "located",
-	Description: "Every cell's error starts with the cell it is about, but a known gap's.",
+	Description: "Every case's error starts with the cell it is about, but a known gap's.",
 	Run: func(cases []hypercase.Case) ([]string, error) {
 		var findings, unlocated []string
 		for _, c := range cases {
@@ -156,7 +156,7 @@ var locatedCheck = hypercase.Check{
 			switch {
 			case c.Gap != "":
 				findings = append(findings, name+" is a known gap: "+c.Gap)
-			case c.Files["error.txt"] != nil && !caseLead.Match(c.Files["error.txt"]):
+			case c.Files["error.txt"] != nil && !refLead.Match(c.Files["error.txt"]):
 				unlocated = append(unlocated, name)
 			}
 		}
@@ -167,23 +167,23 @@ var locatedCheck = hypercase.Check{
 	},
 }
 
-var caseLead = regexp.MustCompile(`^[A-Z]+[0-9]+: `)
+var refLead = regexp.MustCompile(`^[A-Z]+[0-9]+: `)
 
 // locatedEcho is echoJudged, and also fails a case whose error starts with
-// no cell, which is what located requires of the cells it checks.
+// no cell, which is what located requires of the cases it checks.
 var locatedEcho = func() hypercase.Suite[Script] {
 	s := echoJudged
 	run := s.Run
 	s.Run = func(t *hypercase.T, in Script) {
 		run(t, in)
-		if steeredErr != nil && !caseLead.MatchString(steeredErr.Error()) {
+		if steeredErr != nil && !refLead.MatchString(steeredErr.Error()) {
 			t.Errorf("the error starts with no cell: %v", steeredErr)
 		}
 	}
 	return s
 }()
 
-// cellCase names a cell's case: its corpus, its archive, and the variant,
+// inputOf names a case's input: its corpus, its archive, and the variant,
 // if any.
 func inputOf(c hypercase.Case) string {
 	name := c.Type + "/" + c.Archive
@@ -193,17 +193,17 @@ func inputOf(c hypercase.Case) string {
 	return name
 }
 
-// pathsCheck lists the path of each column from each corpus, as each of
-// its cells gives it, so a cell whose path differs from its column's
-// others' adds a finding. So does each lift on a cell's path that has no
-// cell of the case, and a nearest lift whose cell of the case is built
-// through other lifts than the rest of the cell's path, so it isn't the
-// cell the cell is built through.
+// pathsCheck lists the path of each test from each corpus, as each of
+// its cases gives it, so a case whose path differs from its test's
+// others' adds a finding. So does each lift on a case's path that has no
+// case of the input, and a nearest lift whose case of the input is built
+// through other lifts than the rest of the case's path, so it isn't the
+// case the case is built through.
 var pathsCheck = hypercase.Check{
 	Name:        "paths",
-	Description: "Lists the lifts each column's cells are built through, from each corpus, each lift on a cell's path with no cell of the case, and each nearest lift whose cell is built otherwise.",
+	Description: "Lists the lifts each test's cases are built through, from each corpus, each lift on a case's path with no case of the input, and each nearest lift whose case is built otherwise.",
 	Run: func(cases []hypercase.Case) ([]string, error) {
-		paths := map[string][]string{} // "<case> <column>" → its cell's path
+		paths := map[string][]string{} // "<input> <test>" → its case's path
 		for _, c := range cases {
 			paths[inputOf(c)+" "+c.Test] = c.Path
 		}
@@ -219,9 +219,9 @@ var pathsCheck = hypercase.Check{
 			for i, l := range c.Path {
 				switch p, ok := paths[inputOf(c)+" "+l]; {
 				case !ok:
-					findings = append(findings, fmt.Sprintf("%s %s: %s has no cell of %s", c.Type, c.Test, l, inputOf(c)))
+					findings = append(findings, fmt.Sprintf("%s %s: %s has no case of %s", c.Type, c.Test, l, inputOf(c)))
 				case i == 0 && !slices.Equal(p, c.Path[1:]):
-					findings = append(findings, fmt.Sprintf("%s %s: %s's cell of %s is built through %s, and the cell through %s past it", c.Type, c.Test, l, inputOf(c), show(p), show(c.Path[1:])))
+					findings = append(findings, fmt.Sprintf("%s %s: %s's case of %s is built through %s, and the case through %s past it", c.Type, c.Test, l, inputOf(c), show(p), show(c.Path[1:])))
 				}
 			}
 		}
@@ -229,11 +229,11 @@ var pathsCheck = hypercase.Check{
 	},
 }
 
-// pathMutatingCheck changes the paths of the cells it reads, which no
+// pathMutatingCheck changes the paths of the cases it reads, which no
 // other check sees. Its name sorts before pathsCheck's, so it runs first.
 var pathMutatingCheck = hypercase.Check{
 	Name:        "alters-paths",
-	Description: "Changes the paths of the cells it reads, and finds nothing.",
+	Description: "Changes the paths of the cases it reads, and finds nothing.",
 	Run: func(cases []hypercase.Case) ([]string, error) {
 		for i := range cases {
 			for j := range cases[i].Path {
@@ -253,7 +253,7 @@ var pageCheck = hypercase.Check{
 	Name:        "page",
 	Description: "Lists what a page of evaluate's cases that ran shows, leaving out each known gap and each case built through one.",
 	Run: func(cases []hypercase.Case) ([]string, error) {
-		gapped := map[string]bool{} // a cell, by its case and its column
+		gapped := map[string]bool{} // a case, by its input and its test
 		for _, c := range cases {
 			if c.Gap != "" {
 				gapped[inputOf(c)+" "+c.Test] = true
@@ -331,7 +331,7 @@ var outcomeRegistrations = map[string]func(){
 	"check-newline":  func() { checks(own(echo), steeredCheck("lines", []string{"one\ntwo"}, nil)) },
 	"check-empty":    func() { checks(own(echo), steeredCheck("empty", []string{"a", ""}, nil)) },
 	"check-none":     func() { checks(own(echo), steeredCheck("none", nil, nil)) },
-	"check-bad-name": func() { checks(own(echo), steeredCheck("Cells", nil, nil)) },
+	"check-bad-name": func() { checks(own(echo), steeredCheck("Cases", nil, nil)) },
 	"check-no-run":   func() { checks(own(echo), hypercase.Check{Name: "idle", Description: "Runs nothing."}) },
 	"check-twice":    func() { checks(own(echo), steeredCheck("none", nil, nil), steeredCheck("none", nil, nil)) },
 	"check-no-description": func() {

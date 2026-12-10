@@ -1,4 +1,4 @@
-pick returns no product, and a gaps line marks its cell.
+pick returns no product, and a gaps line marks its case.
 -- in/pick/none --
 -- in/walk/out/values.txt --
 A1 6

@@ -11,12 +11,12 @@ import (
 	"github.com/sdboyer/hypercase/archive"
 )
 
-// The self-tests run a child with reverseEnv set to 1 to run each case's
-// cells in reverse column-name order.
+// The self-tests run a child with reverseEnv set to 1 to run each input's
+// cases in reverse test-name order.
 const reverseEnv = "HYPERCASE_SELFTEST_REVERSE"
 
 // The self-tests run a child with observeEnv set to a file's path to have
-// it append, one JSON object to a line, each cell's result and fate, and
+// it append, one JSON object to a line, each case's result and fate, and
 // each note's closing: the records TestClosings reads.
 const observeEnv = "HYPERCASE_SELFTEST_OBSERVE"
 
@@ -31,17 +31,17 @@ func init() {
 // records them.
 type Claims = claims
 
-// An Observed is one record of a child's run: a cell's result and fate,
+// An Observed is one record of a child's run: a case's result and fate,
 // a note's closing, or a run of a lift's function.
 type Observed struct {
 	Record string `json:"record"` // "case", "note" or "lift"
 	Update bool   `json:"update"`
 	Pkg    string `json:"pkg"` // the package's directory, from the module root
 	Input  string `json:"input"`
-	Prefix string `json:"prefix"` // what the case's sections' names start with
-	Test   string `json:"test"`   // "" for a note of a variant about no one cell
+	Prefix string `json:"prefix"` // what the input's sections' names start with
+	Test   string `json:"test"`   // "" for a note of a variant about no one case
 
-	// A cell's.
+	// A case's.
 	Fate     string            `json:"fate,omitempty"` // as FateString words it
 	Ran      bool              `json:"ran,omitempty"`
 	Writable bool              `json:"writable,omitempty"`
@@ -49,14 +49,14 @@ type Observed struct {
 	Via      bool              `json:"via,omitempty"`
 	Product  map[string]string `json:"product,omitempty"`
 	Frozen   bool              `json:"frozen,omitempty"`
-	// OnValue records that the cell ran on a value, View the files of the
-	// input view the value comes from, Root those of the case's input view,
-	// and Path the file lifts on the cell's path, the last first.
+	// OnValue records that the case ran on a value, View the files of the
+	// input view the value comes from, Root those of the input's view,
+	// and Path the file lifts on the case's path, the last first.
 	OnValue bool              `json:"onValue,omitempty"`
 	View    map[string]string `json:"view,omitempty"`
 	Root    map[string]string `json:"root,omitempty"`
 	Path    []string          `json:"path,omitempty"`
-	// Failed records that the cell's test failed.
+	// Failed records that the case's test failed.
 	Failed bool `json:"failed,omitempty"`
 
 	// A note's.
@@ -68,14 +68,14 @@ type Observed struct {
 	// Form is "default" where the closing is the note's default, "staged"
 	// where it says what the update does, and "cantTell".
 	Form string `json:"form,omitempty"`
-	// This is the cell's fate in this run, Claims what the closing claims,
+	// This is the case's fate in this run, Claims what the closing claims,
 	// and Declined records a note of a variant its perturbation declines.
 	This     string  `json:"this,omitempty"`
 	Claims   *Claims `json:"claims,omitempty"`
 	Declined bool    `json:"declined,omitempty"`
 
-	// A lift's run: the lift whose function ran on the case, and whether
-	// it ran in a normal run's staging of the case as its update stages
+	// A lift's run: the lift whose function ran on the input, and whether
+	// it ran in a normal run's staging of the input as its update stages
 	// it, not in the run itself.
 	Lift     string `json:"lift,omitempty"`
 	AsUpdate bool   `json:"asUpdate,omitempty"`

@@ -16,7 +16,7 @@ func TestRootCheckRemovedSuite(t *testing.T) {
 	s := newSandbox(t, "shared")
 	before := s.read(twice)
 	s.passes(s.run("b", "pkg-b-gone", true))
-	want := "testdata/script/twice.txtar: no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no column named shout runs over the corpus script.\nIf a column should write them, register the column. If not, run hypercase strip -root . -column shout at the module root. It removes shout's sections from every archive under the module-root corpus, but a frozen cell's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports."
+	want := "testdata/script/twice.txtar: no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, run hypercase strip -root . -test shout at the module root. It removes shout's sections from every archive under the module-root corpus, but a frozen case's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports."
 	s.fails(s.normal("pkg-a"), want)
 	s.passes(s.update("pkg-a"))
 	s.same(twice, before)
@@ -24,7 +24,7 @@ func TestRootCheckRemovedSuite(t *testing.T) {
 	s.fails(r, want)
 	// The command the message names, then the update, leave the check
 	// passing.
-	s.passes(s.strip(s.printedStrip(r, "-column", "shout")...))
+	s.passes(s.strip(s.printedStrip(r, "-test", "shout")...))
 	for _, r := range s.settle(childRun{"", "pkg-a", true}, childRun{"b", "pkg-b-gone", true}) {
 		s.passes(r)
 	}
@@ -43,9 +43,9 @@ func TestRootCheckRemovedSuiteRoot(t *testing.T) {
 	s.write(corp, s.read(twice), "a corpus under the root corp, whose package registers echo alone")
 	s.passes(s.update("corp-a"))
 	r := s.normal("corp-a")
-	s.fails(r, corp+": no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no column named shout runs over the corpus script.\nIf a column should write them, register the column. If not, run hypercase strip -root corp -column shout at the module root.")
+	s.fails(r, corp+": no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, run hypercase strip -root corp -test shout at the module root.")
 	before := s.read(twice)
-	s.passes(s.strip(s.printedStrip(r, "-column", "shout")...))
+	s.passes(s.strip(s.printedStrip(r, "-test", "shout")...))
 	for _, r := range s.settle(childRun{"", "corp-a", true}) {
 		s.passes(r)
 	}
@@ -64,12 +64,12 @@ func TestRootCheckRemovedSuiteSpaced(t *testing.T) {
 	corp := "my corp/testdata/script/twice.txtar"
 	s.write(corp, s.read(twice), "a corpus under the root \"my corp\", whose package registers echo alone")
 	s.passes(s.update("spaced-a"))
-	s.fails(s.normal("spaced-a"), corp+": no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no column named shout runs over the corpus script.\nIf a column should write them, register the column. If not, run hypercase strip -root 'my corp' -column shout at the module root.")
+	s.fails(s.normal("spaced-a"), corp+": no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, run hypercase strip -root 'my corp' -test shout at the module root.")
 	s.done()
 }
 
-// TestRootCheckRemovedSuiteMarked: a removed suite's sections, in a cell
-// a gaps line marks. Strip leaves a marked cell's sections, so the message
+// TestRootCheckRemovedSuiteMarked: a removed suite's sections, in a case
+// a gaps line marks. Strip leaves a marked case's sections, so the message
 // says to remove the line before the strip. Strip run with the line still
 // there leaves the sections, and the check still fails on them; once the
 // line is gone, strip and the update leave the check passing.
@@ -77,17 +77,17 @@ func TestRootCheckRemovedSuiteMarked(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared")
 	s.passes(s.run("b", "pkg-b-gone", true))
-	s.edit(twice, "a gaps line marks shout's cell", insert("gaps", "shout Prints A1 as SIX. Waits on sheets#15.\n", "out/"))
-	const line = "testdata/script/twice.txtar: gaps, line 1, names shout, and no registry has a column of that name over the corpus script.\nRegister the column, or remove the line."
-	const want = "testdata/script/twice.txtar: no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no column named shout runs over the corpus script.\nIf a column should write them, register the column. If not, remove gaps line 1, which marks a cell of theirs, so that strip removes them; then run hypercase strip -root . -column shout at the module root. It removes shout's sections from every archive under the module-root corpus, but a frozen cell's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports."
+	s.edit(twice, "a gaps line marks shout's case", insert("gaps", "shout Prints A1 as SIX. Waits on sheets#15.\n", "out/"))
+	const line = "testdata/script/twice.txtar: gaps, line 1, names shout, and no registry has a test of that name over the corpus script.\nRegister the test, or remove the line."
+	const want = "testdata/script/twice.txtar: no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, remove gaps line 1, which marks a case of theirs, so that strip removes them; then run hypercase strip -root . -test shout at the module root. It removes shout's sections from every archive under the module-root corpus, but a frozen case's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports."
 	r := s.normal("pkg-a")
 	s.fails(r, line, want)
-	cmd := s.printedStrip(r, "-column", "shout")
+	cmd := s.printedStrip(r, "-test", "shout")
 
 	// Strip, with the line still there, leaves the sections.
 	r = s.strip(cmd...)
 	s.passes(r)
-	s.contains(r, "testdata/script/twice.txtar: left the cell shout, frozen by its known gap, gaps line 1; hypercase strip -column shout -frozen strips it, and shout's other frozen cells\n")
+	s.contains(r, "testdata/script/twice.txtar: left the case shout, frozen by its known gap, gaps line 1; hypercase strip -test shout -frozen strips it, and shout's other frozen cases\n")
 	s.fails(s.normal("pkg-a"), line, want)
 
 	s.edit(twice, "remove the line, as the message says", drop("gaps"))
@@ -100,28 +100,28 @@ func TestRootCheckRemovedSuiteMarked(t *testing.T) {
 	s.done()
 }
 
-// TestRootCheckViaMarked: a via/ of no column, in a cell a gaps line
-// marks. No registry says the column is no file lift, so strip reads the
-// via/ as part of the marked cell and leaves it, and the message says to
+// TestRootCheckViaMarked: a via/ of no test, in a case a gaps line
+// marks. No registry says the test is no file lift, so strip reads the
+// via/ as part of the marked case and leaves it, and the message says to
 // remove the line before the strip, as for a removed suite's sections.
 // Once the line is gone, strip and the update leave the check passing.
 func TestRootCheckViaMarked(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared")
-	s.edit(twice, "a product no file lift makes, in a cell a gaps line marks", func(a *archive.Archive) {
+	s.edit(twice, "a product no file lift makes, in a case a gaps line marks", func(a *archive.Archive) {
 		insert("gaps", "nobody Writes A1's product. Waits on sheets#16.\n", "out/")(a)
 		insert("via/nobody/script/A1", "3\n", "out/")(a)
 	})
-	const line = "testdata/script/twice.txtar: gaps, line 1, names nobody, and no registry has a column of that name over the corpus script.\nRegister the column, or remove the line."
-	const want = "testdata/script/twice.txtar: no registry claims via/nobody/script/A1: no file lift named nobody runs over the corpus script.\nIf a file lift should write them, register it. If not, remove gaps line 1, which marks a cell of theirs, so that strip removes them; then run hypercase strip -root . -column nobody at the module root."
+	const line = "testdata/script/twice.txtar: gaps, line 1, names nobody, and no registry has a test of that name over the corpus script.\nRegister the test, or remove the line."
+	const want = "testdata/script/twice.txtar: no registry claims via/nobody/script/A1: no file lift named nobody runs over the corpus script.\nIf a file lift should write them, register it. If not, remove gaps line 1, which marks a case of theirs, so that strip removes them; then run hypercase strip -root . -test nobody at the module root."
 	r := s.normal("pkg-a")
 	s.fails(r, line, want)
-	cmd := s.printedStrip(r, "-column", "nobody")
+	cmd := s.printedStrip(r, "-test", "nobody")
 
 	// Strip, with the line still there, leaves the section.
 	r = s.strip(cmd...)
 	s.passes(r)
-	s.contains(r, "testdata/script/twice.txtar: left the cell nobody, frozen by its known gap, gaps line 1; ")
+	s.contains(r, "testdata/script/twice.txtar: left the case nobody, frozen by its known gap, gaps line 1; ")
 	s.fails(s.normal("pkg-a"), line, want)
 
 	s.edit(twice, "remove the line, as the message says", drop("gaps"))
@@ -134,20 +134,20 @@ func TestRootCheckViaMarked(t *testing.T) {
 	s.done()
 }
 
-// TestRootCheckColumnTwice: a suite two packages own is one rename or
+// TestRootCheckTestTwice: a suite two packages own is one rename or
 // removal from a unique name, and one three own is two.
 func TestRootCheckTestTwice(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared")
 	s.run("b", "pkg-b-echo", true)
 	r := s.normal("pkg-a")
-	s.fails(r, "the column echo is owned by . and ./b, each as a suite. Column names are unique per corpus root, and one package owns each column.\nRename one of the suites, or remove one.")
+	s.fails(r, "the test echo is owned by . and ./b, each as a suite. Test names are unique per corpus root, and one package owns each test.\nRename one of the suites, or remove one.")
 	s.lacks(r, "hypercase.Use")
 
 	s.write("c/corpus_test.go", []byte(packageTestFile), "a package c over the corpus")
 	s.run("c", "pkg-b-echo", true)
 	r = s.normal("pkg-a")
-	s.fails(r, "the column echo is owned by ., ./b and ./c, each as a suite. Column names are unique per corpus root, and one package owns each column.\nRename or remove all but one of the suites.")
+	s.fails(r, "the test echo is owned by ., ./b and ./c, each as a suite. Test names are unique per corpus root, and one package owns each test.\nRename or remove all but one of the suites.")
 	s.lacks(r, "hypercase.Use")
 	s.done()
 }
@@ -191,7 +191,7 @@ func TestRootCheckStaleEntries(t *testing.T) {
 		change func(g *registry.Registry)
 		want   string
 	}{
-		{"the corpus type script's description", func(g *registry.Registry) { g.Types[0].Description = "Scripts." }, "the corpus directory script has two different corpus types:\n  .: github.com/sdboyer/hypercase_test.Script: \"Trees of instructions, under in/<tree>/, that the fixtures' columns follow.\"\n  ./b: github.com/sdboyer/hypercase_test.Script: \"Scripts.\"\nAn archive's directory gives its type. Declare the type once, in a package the others import, and register that declaration." + staleRegistry},
+		{"the corpus type script's description", func(g *registry.Registry) { g.Types[0].Description = "Scripts." }, "the corpus directory script has two different corpus types:\n  .: github.com/sdboyer/hypercase_test.Script: \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"\n  ./b: github.com/sdboyer/hypercase_test.Script: \"Scripts.\"\nAn archive's directory gives its type. Declare the type once, in a package the others import, and register that declaration." + staleRegistry},
 		{"the property circular's description", func(g *registry.Registry) { g.Properties[0].Description = "A loop." }, "the property circular has two different entries:\n  .: \"Some cell's formula refers back to itself, directly or through other cells.\"\n  ./b: \"A loop.\"\nDeclare the property once, in a package the others import, and register that declaration." + staleRegistry},
 	} {
 		g, err := registry.Parse(clean)
@@ -208,30 +208,30 @@ func TestRootCheckStaleEntries(t *testing.T) {
 	s.done()
 }
 
-// TestStatementsOfAnotherPackage: a package checks its cells against the
-// properties a case states and the gaps lines naming its own columns, and
+// TestStatementsOfAnotherPackage: a package checks its cases against the
+// properties an input states and the gaps lines naming its own tests, and
 // leaves the rest to the package that registers them.
 func TestStatementsOfAnotherPackage(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared")
-	s.write("testdata/script/loop.txtar", []byte("A1 refers to itself, and only b's shout reads circular.\n-- in/do/out/values.txt --\nA1 0\n-- in/shout/error --\nA1 -> A1: cycle\n-- properties --\ncircular\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\npassed\n-- out/echo/values.txt --\nA1 0\n-- out/shout/error.txt --\nA1 -> A1: cycle\n-- out/shout/outcome --\npassed\nreads circular\n"), "a case that states a property only b registers")
-	s.write("testdata/script/gapped.txtar", []byte("shout prints A1 wrongly, which its test finds, a known gap in b's cell.\n-- in/do/out/values.txt --\nA1 6\n-- in/shout/errorf --\nA1 is not SIX.\n-- in/shout/out/values.txt --\nA1 SEVEN\n-- gaps --\nshout A1 is SIX. Waits on sheets#15.\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\npassed\n-- out/echo/values.txt --\nA1 6\n-- out/shout/failure --\nA1 is not SIX.\n-- out/shout/outcome --\nfailed\nreads circular\n-- out/shout/values.txt --\nA1 SIX\n"), "a gaps line naming b's column, whose cell now differs")
-	// b's update writes loop's cell, and fails on its frozen one, as committed.
-	s.fails(s.run("b", "pkg-b-circular", true), "The cell is frozen by its known gap")
+	s.write("testdata/script/loop.txtar", []byte("A1 refers to itself, and only b's shout reads circular.\n-- in/do/out/values.txt --\nA1 0\n-- in/shout/error --\nA1 -> A1: cycle\n-- properties --\ncircular\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\npassed\n-- out/echo/values.txt --\nA1 0\n-- out/shout/error.txt --\nA1 -> A1: cycle\n-- out/shout/outcome --\npassed\nreads circular\n"), "an input that states a property only b registers")
+	s.write("testdata/script/gapped.txtar", []byte("shout prints A1 wrongly, which its test finds, a known gap in b's case.\n-- in/do/out/values.txt --\nA1 6\n-- in/shout/errorf --\nA1 is not SIX.\n-- in/shout/out/values.txt --\nA1 SEVEN\n-- gaps --\nshout A1 is SIX. Waits on sheets#15.\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\npassed\n-- out/echo/values.txt --\nA1 6\n-- out/shout/failure --\nA1 is not SIX.\n-- out/shout/outcome --\nfailed\nreads circular\n-- out/shout/values.txt --\nA1 SIX\n"), "a gaps line naming b's test, whose case now differs")
+	// b's update writes loop's case, and fails on its frozen one, as committed.
+	s.fails(s.run("b", "pkg-b-circular", true), "The case is frozen by its known gap")
 	s.cat("testdata/script/gapped.txtar")
 	s.passes(s.normal("pkg-a"))
-	s.fails(s.run("b", "pkg-b-circular", false), "--- PASS: TestCorpus/script/loop/shout", "--- FAIL: TestCorpus/script/gapped/shout", "The cell is frozen by its known gap")
+	s.fails(s.run("b", "pkg-b-circular", false), "--- PASS: TestCorpus/script/loop/shout", "--- FAIL: TestCorpus/script/gapped/shout", "The case is frozen by its known gap")
 	s.done()
 }
 
 // TestRootCheckArchives: the problems of an archive as a whole fail the
-// root-package check alone, and no package's cells.
+// root-package check alone, and no package's cases.
 func TestRootCheckArchives(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared")
 	data := string(s.read(twice))
 	s.write("testdata/script/nameless.txtar", []byte(data[strings.Index(data, "-- "):]), "an archive with no description")
-	s.write("testdata/script/loopy.txtar", []byte("A case that states a property nothing declares.\n-- in/do/out/values.txt --\nA1 6\n-- properties --\nloopy\n-- gaps --\nformat A1 prints as =6. Waits on sheets#8.\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\npassed\n-- out/echo/values.txt --\nA1 6\n-- out/shout/inputs --\n-- out/shout/outcome --\npassed\n"), "a case with a property and a gaps line nothing declares")
+	s.write("testdata/script/loopy.txtar", []byte("An input that states a property nothing declares.\n-- in/do/out/values.txt --\nA1 6\n-- properties --\nloopy\n-- gaps --\nformat A1 prints as =6. Waits on sheets#8.\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\npassed\n-- out/echo/values.txt --\nA1 6\n-- out/shout/inputs --\n-- out/shout/outcome --\npassed\n"), "an input with a property and a gaps line nothing declares")
 	s.write("testdata/script/typo.txtar", []byte("A section outside the closed set.\n-- ni/do/out/values.txt --\nA1 6\n"), "an archive with a problem of form")
 	s.write("testdata/script/old/x.txtar", []byte("An archive in a directory below a corpus's.\n"), "an archive in no corpus's directory")
 	s.write("testdata/renamed/x.txtar", []byte("An archive of a corpus whose directory was renamed in Go.\n"), "an archive in a directory no registry declares")
@@ -239,12 +239,12 @@ func TestRootCheckArchives(t *testing.T) {
 	typo := s.read("testdata/script/typo.txtar")
 	b := s.run("b", "pkg-b", false)
 	s.passes(b)
-	s.contains(b, "testdata/script/typo.txtar has problems of form, so none of its cells run, and no update writes it. The root-package check reports them.")
+	s.contains(b, "testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes it. The root-package check reports them.")
 	s.fails(s.normal("pkg-a"),
 		"testdata/script/nameless.txtar: the archive has no description",
 		"testdata/script/loopy.txtar: properties states loopy, and no registry under the module-root corpus lists a property of that name.",
-		"testdata/script/loopy.txtar: gaps, line 1, names format, and no registry has a column of that name over the corpus script.",
-		"testdata/script/typo.txtar has problems of form, so none of its cells run, and no update writes it:\n  ni/do/out/values.txt: ni is not one of the framework's top-level names",
+		"testdata/script/loopy.txtar: gaps, line 1, names format, and no registry has a test of that name over the corpus script.",
+		"testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes it:\n  ni/do/out/values.txt: ni is not one of the framework's top-level names",
 		"testdata/script/old/ holds archives, and no registry declares the directory: no corpus type has it as its Dir, and no suite names it as its Corpus.",
 		"testdata/renamed/ holds archives, and no registry declares the directory: no corpus type has it as its Dir, and no suite names it as its Corpus.\nDeclare a decl.Type with that Dir, or move or delete the archives.",
 		"testdata/ holds archives directly, and an archive belongs in a corpus's directory, testdata/<corpus>/.\nMove the archives into one, or delete them.",
@@ -328,7 +328,7 @@ func TestRootCheckOtherRoots(t *testing.T) {
 func TestRootCheckRequired(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared")
-	want := "no registry records a root-package check for the module-root corpus, so nothing reports what no column there owns.\nRegister hypercase.RootPackage() in one package over it, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... to record it in the package's registry."
+	want := "no registry records a root-package check for the module-root corpus, so nothing reports what no test there owns.\nRegister hypercase.RootPackage() in one package over it, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... to record it in the package's registry."
 	s.passes(s.update("pkg-a-noroot"))
 	s.fails(s.normal("pkg-a-noroot"), want)
 	s.fails(s.run("b", "pkg-b", false), want)
@@ -339,7 +339,7 @@ func TestRootCheckRequired(t *testing.T) {
 	s.passes(s.update("pkg-a"))
 	s.passes(s.run("b", "pkg-b-other", true))
 	s.fails(s.run("b", "pkg-b-other", false), "no registry records a root-package check for the corpus root other")
-	// a's root has its check. What it reports is b's sections, which no column over it claims now.
+	// a's root has its check. What it reports is b's sections, which no test over it claims now.
 	r := s.normal("pkg-a")
 	s.fails(r, "no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt")
 	s.lacks(r, "no registry records a root-package check")
@@ -355,7 +355,7 @@ func TestRootCheckStale(t *testing.T) {
 	s.passes(s.normal("pkg-a"))
 	s.passes(s.run("b", "pkg-b", false))
 	s.remove("corpus_test.go", "the root package's tests are deleted, and its registry left behind")
-	s.fails(s.run("b", "pkg-b", false), "testdata/hypercase.json records the root-package check for the module-root corpus, and . holds no _test.go file, so no test runs the check, and nothing reports what no column there owns.\nRestore the package's tests, or register hypercase.RootPackage() in another package over it, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... to record it in that package's registry.")
+	s.fails(s.run("b", "pkg-b", false), "testdata/hypercase.json records the root-package check for the module-root corpus, and . holds no _test.go file, so no test runs the check, and nothing reports what no test there owns.\nRestore the package's tests, or register hypercase.RootPackage() in another package over it, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... to record it in that package's registry.")
 	s.done()
 }
 
