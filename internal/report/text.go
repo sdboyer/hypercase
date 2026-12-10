@@ -15,10 +15,10 @@ import (
 // check whose findings changed, its package's directory, then its name,
 // and under that, each finding only at A, marked -, then each only at B,
 // marked +, each as a diff shows a line. Each rank that has changes has a
-// heading, in rank order. Under it is one line per cell: its case, its
-// column, and its outcome, or the change in it, so the outcome file is
-// never listed as a file, and nor is the inputs file. Under each cell is
-// one line per other file of the cell that was added, changed or removed,
+// heading, in rank order. Under it is one line per case: its input, its
+// test, and its outcome, or the change in it, so the outcome file is
+// never listed as a file, and nor is the inputs file. Under each case is
+// one line per other file of the case that was added, changed or removed,
 // or whose reverse map alone changed, and under a file that both
 // revisions map, what changed in its map: each line of A's that B's
 // lacks, marked -, then each of B's that A's lacks, marked +.
@@ -53,7 +53,7 @@ func (r *Report) WriteText(w io.Writer) error {
 		if i == 0 || r.Changes[i-1].Rank != ch.Rank {
 			bw.WriteString(ch.Rank.String() + "\n")
 		}
-		bw.WriteString("  " + ch.Case + " " + ch.Column + ": " + strings.Join(ch.Outcomes(), " -> ") + "\n")
+		bw.WriteString("  " + ch.Input + " " + ch.Test + ": " + strings.Join(ch.Outcomes(), " -> ") + "\n")
 		for _, f := range ch.Files {
 			bw.WriteString("    " + f.Path + " " + f.How + "\n")
 			for _, l := range f.Ranges {
@@ -65,7 +65,7 @@ func (r *Report) WriteText(w io.Writer) error {
 }
 
 // Outcomes are the outcomes the change shows: at A and at B when the
-// outcome changed; at A when the cell disappeared; and at B otherwise.
+// outcome changed; at A when the case disappeared; and at B otherwise.
 func (ch Change) Outcomes() []string {
 	switch ch.Rank {
 	case OutcomeChanged:

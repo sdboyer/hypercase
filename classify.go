@@ -30,7 +30,7 @@ type Result struct {
 	// Err is the error the test wrote with T.WriteError, or nil where it
 	// wrote none.
 	Err error
-	// Failed records that the test failed on the case.
+	// Failed records that the test failed on the input.
 	Failed bool
 }
 

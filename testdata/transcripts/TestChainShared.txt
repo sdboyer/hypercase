@@ -236,10 +236,10 @@ $ go test ./b  # chain-b
 FAIL
 [exit 1]
 $ edit testdata/export/prices.txtar  # restore it
-$ edit testdata/export/prices.txtar  # import's cell has no committed outcome
+$ edit testdata/export/prices.txtar  # import's case has no committed outcome
 $ go test ./b  # chain-b
     export/prices: One export of prices: import makes a script whose quote/ tree list shows.
-        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
         out/evaluate/outcome differs (-golden +got):
         - passed
         + stopped import

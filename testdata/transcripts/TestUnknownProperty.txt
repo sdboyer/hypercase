@@ -1,8 +1,8 @@
 $ go test  # judged
     testdata/script/loopy.txtar: properties states loopy, and no registry under the module-root corpus lists a property of that name.
         Declare the property, or correct the line.
-    script/loopy: The case states a property nothing declares.
-        echo: Does what the case's do/ tree says.
+    script/loopy: The input states a property nothing declares.
+        echo: Does what the input's do/ tree says.
         out/echo/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
         out/echo/outcome has no golden.
@@ -23,7 +23,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # judged
             --- PASS: TestCorpus/script/loopy/echo
 PASS
 $ cat testdata/script/loopy.txtar
-The case states a property nothing declares.
+The input states a property nothing declares.
 -- in/do/out/values.txt --
 A1 6
 -- properties --

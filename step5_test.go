@@ -8,47 +8,47 @@ import (
 
 // Step 5: suites and the matrix.
 
-func TestTwoColumns(t *testing.T) {
+func TestTwoTests(t *testing.T) {
 	t.Parallel()
-	s := newSandbox(t, "two-columns")
+	s := newSandbox(t, "two-tests")
 	s.passes(s.normal("echo-shout"))
-	// A change to what one column writes fails only its cell.
+	// A change to what one test writes fails only its case.
 	twice := string(s.read("testdata/script/twice.txtar"))
 	s.write("testdata/script/twice.txtar", []byte(strings.Replace(twice, "-- in/shout/out/values.txt --\nA1 SIX\n", "-- in/shout/out/values.txt --\nA1 SEVEN\n", 1)), "shout now prints SEVEN")
 	s.fails(s.normal("echo-shout"), "--- PASS: TestCorpus/script/twice/echo", "--- FAIL: TestCorpus/script/twice/shout", "out/shout/values.txt differs")
 	s.done()
 }
 
-func TestGapFreezesOneCell(t *testing.T) {
+func TestGapFreezesOneCase(t *testing.T) {
 	t.Parallel()
-	s := newSandbox(t, "two-columns")
+	s := newSandbox(t, "two-tests")
 	frozen := string(s.read("testdata/script/frozen.txtar"))
 	frozen = strings.Replace(frozen, "-- in/do/out/values.txt --\nA1 6\n", "-- in/do/out/values.txt --\nA1 7\n", 1)
 	frozen = strings.Replace(frozen, "-- in/shout/out/values.txt --\nA1 SIX!\n", "-- in/shout/out/values.txt --\nA1 SEVEN!\n", 1)
-	s.write("testdata/script/frozen.txtar", []byte(frozen), "both columns now print something else")
+	s.write("testdata/script/frozen.txtar", []byte(frozen), "both tests now print something else")
 	want := []string{
 		"--- FAIL: TestCorpus/script/frozen/echo",
 		"out/echo/values.txt differs (-golden +got):",
 		"--- FAIL: TestCorpus/script/frozen/shout",
-		`The cell is frozen by its known gap, gaps line 1: "shout A1 is SIX, not SIX!. Waits on sheets#11."`,
+		`The case is frozen by its known gap, gaps line 1: "shout A1 is SIX, not SIX!. Waits on sheets#11."`,
 	}
 	s.fails(s.normal("echo-shout"), want...)
-	// The update writes echo's cell, and leaves shout's as committed.
-	s.fails(s.update("echo-shout"), `The cell is frozen by its known gap, gaps line 1: "shout A1 is SIX, not SIX!. Waits on sheets#11."`)
+	// The update writes echo's case, and leaves shout's as committed.
+	s.fails(s.update("echo-shout"), `The case is frozen by its known gap, gaps line 1: "shout A1 is SIX, not SIX!. Waits on sheets#11."`)
 	s.cat("testdata/script/frozen.txtar")
 	got := s.read("testdata/script/frozen.txtar")
 	if !bytes.Contains(got, []byte("-- out/echo/values.txt --\nA1 7\n")) || !bytes.Contains(got, []byte("-- out/shout/values.txt --\nA1 SIX!\n")) {
-		t.Error("the update should write echo's cell and leave shout's frozen one as committed")
+		t.Error("the update should write echo's case and leave shout's frozen one as committed")
 	}
 	r := s.normal("echo-shout")
 	s.fails(r, "--- PASS: TestCorpus/script/frozen/echo", "--- FAIL: TestCorpus/script/frozen/shout")
 	s.done()
 }
 
-func TestCaseNames(t *testing.T) {
+func TestInputNames(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "two-corpora")
-	// Two archives with one name in two corpora are two cases.
+	// Two archives with one name in two corpora are two inputs.
 	r := s.normal("two-corpora")
 	s.passes(r)
 	s.contains(r, "--- PASS: TestCorpus/script/twice/echo", "--- PASS: TestCorpus/other/twice/shout")
@@ -65,12 +65,12 @@ func TestProbes(t *testing.T) {
 		// A skipped case isn't run, so its test can't fail: no states
 		// circular, which echo's test reads, and echo didn't run to err.
 		"--- SKIP: TestCorpus/script/no/echo",
-		"echo's probe says the case isn't for it: already serves 4",
+		"echo's probe says the input isn't for it: already serves 4",
 		"--- FAIL: TestCorpus/script/noreason/echo",
-		"echo's probe said the case isn't for it, and gave no reason.\nFix the probe: when it says no, it says why.",
-		"out/echo/values.txt is recorded, and echo's probe says the case isn't for it: no formulas\nIf the suite should run on the case, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.",
-		"gaps, line 1, marks the cell, and echo's probe says the case isn't for it: no formulas\nRemove the line, or fix the probe.",
-		"echo's probe panicked: probe overflow\nFix the probe. An update writes nothing for this cell.",
+		"echo's probe said the input isn't for it, and gave no reason.\nFix the probe: when it says no, it says why.",
+		"out/echo/values.txt is recorded, and echo's probe says the input isn't for it: no formulas\nIf the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.",
+		"gaps, line 1, marks the case, and echo's probe says the input isn't for it: no formulas\nRemove the line, or fix the probe.",
+		"echo's probe panicked: probe overflow\nFix the probe. An update writes nothing for this case.",
 	}
 	panics := s.read("testdata/script/panics.txtar")
 	s.fails(s.normal("probe"), want...)
@@ -80,7 +80,7 @@ func TestProbes(t *testing.T) {
 	s.same("testdata/script/panics.txtar", panics)
 	// Marked as a known gap, a panic in a probe is recorded like one in a
 	// run, as error.txt.
-	s.write("testdata/script/panics.txtar", append(panics, "-- gaps --\necho The probe reads every cell. Waits on sheets#13.\n"...), "mark the cell as a known gap")
+	s.write("testdata/script/panics.txtar", append(panics, "-- gaps --\necho The probe reads every cell. Waits on sheets#13.\n"...), "mark the case as a known gap")
 	s.contains(s.update("probe"), "--- PASS: TestCorpus/script/panics/echo")
 	s.cat("testdata/script/panics.txtar")
 	if !bytes.Contains(s.read("testdata/script/panics.txtar"), []byte("-- out/echo/error.txt --\nprobe overflow\n")) {
@@ -107,7 +107,7 @@ func TestProbeRegistry(t *testing.T) {
 	s.done()
 }
 
-// TestProbeSkipsTheCheck: without the probe, the test runs on the case the
+// TestProbeSkipsTheCheck: without the probe, the test runs on the input the
 // probe skipped, and fails it for not erring.
 func TestProbeSkipsTheCheck(t *testing.T) {
 	t.Parallel()
@@ -116,19 +116,19 @@ func TestProbeSkipsTheCheck(t *testing.T) {
 	s.done()
 }
 
-func TestAppliesToNoCase(t *testing.T) {
+func TestAppliesToNoInput(t *testing.T) {
 	t.Parallel()
-	s := newSandbox(t, "no-case")
-	want := "the suite echo applies to no case: its probe says no to every case of script.\nA suite that applies to no case checks nothing. Add a case it applies to, or fix the probe."
+	s := newSandbox(t, "no-input")
+	want := "the suite echo applies to no input: its probe says no to every input of script.\nA suite that applies to no input checks nothing. Add an input it applies to, or fix the probe."
 	s.fails(s.normal("probe"), "--- SKIP: TestCorpus/script/a/echo", "--- SKIP: TestCorpus/script/b/echo", want)
 	s.fails(s.update("probe"), want)
-	// With -run leaving a cell out, the verdict isn't given.
+	// With -run leaving a case out, the verdict isn't given.
 	r := s.normal("probe", "-test.run=TestCorpus/script/a/")
 	s.passes(r)
-	s.lacks(r, "applies to no case")
+	s.lacks(r, "applies to no input")
 
 	empty := newSandbox(t, "empty-corpus")
-	empty.fails(empty.normal("echo"), "the suite echo applies to no case: its corpus, testdata/script/, holds no archive whose cells run.\nA suite that applies to no case checks nothing. Add a case it applies to.")
+	empty.fails(empty.normal("echo"), "the suite echo applies to no input: its corpus, testdata/script/, holds no archive whose cases run.\nA suite that applies to no input checks nothing. Add an input it applies to.")
 	s.transcript.WriteString(empty.transcript.String())
 	s.done()
 }
@@ -142,11 +142,11 @@ func TestDeclaredOutputs(t *testing.T) {
 	}
 	want := []string{
 		"--- PASS: TestCorpus/script/declared/echo",
-		"out/echo/notes.txt is not declared.\nDeclare it in echo's Outputs, with a description, or fix the code. An update writes nothing for this cell.",
+		"out/echo/notes.txt is not declared.\nDeclare it in echo's Outputs, with a description, or fix the code. An update writes nothing for this case.",
 		"out/echo/stdout.txt, which holds what the run wrote to stdout, is not declared.",
 		"out/echo/stderr.txt, which holds what the run wrote to stderr, is not declared.",
 		"out/echo/error.txt, which holds the error the test wrote, is not declared.",
-		"out/echo/a.txt matches two of echo's output declarations, ?.txt and a.txt.\nChange the patterns so that one declaration matches each file. An update writes nothing for this cell.",
+		"out/echo/a.txt matches two of echo's output declarations, ?.txt and a.txt.\nChange the patterns so that one declaration matches each file. An update writes nothing for this case.",
 	}
 	r := s.normal("narrow")
 	s.fails(r, want...)
@@ -204,7 +204,7 @@ func TestRegistry(t *testing.T) {
 
 	s.remove("testdata/hypercase.json", "the registry is lost")
 	s.fails(s.normal("echo-shout"), "testdata/hypercase.json is missing. It records what the package registers, for tools and for the root-package check.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.")
-	// The registry holds what was registered, whichever cells -run selects.
+	// The registry holds what was registered, whichever cases -run selects.
 	s.passes(s.update("echo-shout", "-test.run=TestCorpus/script/twice/shout"))
 	s.same("testdata/hypercase.json", full)
 
@@ -217,7 +217,7 @@ func TestRegistry(t *testing.T) {
 	// A corpus check changes what the package registers too: the registry
 	// lists each by name, with its description, sorted by name.
 	s.fails(s.normal("echo-shout-checks"), "testdata/hypercase.json differs from what the package registers (-committed +registered):",
-		"+       \"name\": \"cells\",\n        +       \"description\": \"Lists every cell,", "+       \"name\": \"none\",\n        +       \"description\": \"Gives the findings it was declared with.\"")
+		"+       \"name\": \"cases\",\n        +       \"description\": \"Lists every case,", "+       \"name\": \"none\",\n        +       \"description\": \"Gives the findings it was declared with.\"")
 	s.passes(s.update("echo-shout-checks"))
 	s.passes(s.normal("echo-shout-checks"))
 	s.cat("testdata/hypercase.json")

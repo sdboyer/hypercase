@@ -1,0 +1,47 @@
+package step05
+
+import (
+	"io/fs"
+	"testing"
+
+	"github.com/sdboyer/hypercase"
+	"github.com/sdboyer/hypercase/decl"
+	"github.com/sdboyer/hypercase/walkthrough/sheets/sheet"
+)
+
+var project = decl.Project{UpdateVar: "SHEETS_UPDATE_GOLDEN"}
+
+var circular = decl.Property{
+	Name:        "circular",
+	Description: "Some cell's formula refers back to itself, directly or through other cells.",
+}
+
+func init() {
+	hypercase.Register(project, hypercase.Root("tutorial/step05"), hypercase.RootPackage(), circular, evaluate)
+}
+
+var evaluate = hypercase.Suite[fs.FS]{
+	Name:        "evaluate",
+	Description: "Evaluates every cell of the sheet.",
+	Corpus:      "sheet",
+	Outputs: []decl.Output{
+		{Pattern: "values.txt", Description: "Each cell's value, one per line, in cell order.", Inputs: decl.AllInputs},
+		{Pattern: "error.txt", Description: "Why the sheet can't be evaluated.", Inputs: decl.AllInputs},
+	},
+	Run: func(t *hypercase.T, in fs.FS) {
+		values, err := sheet.Eval(in)
+		if err != nil {
+			if !t.Has(circular) {
+				t.Errorf("can't evaluate the sheet: %v", err)
+			}
+			t.WriteError(err)
+			return
+		}
+		if t.Has(circular) {
+			t.Error("evaluated a circular sheet")
+		}
+		t.WriteFile("values.txt", values.Format())
+	},
+}
+
+func TestCorpus(t *testing.T) { hypercase.Test(t) }

@@ -52,14 +52,14 @@ PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # chain-twice-b
     grid/sheet: A grid that export makes an export of, whose import makes a script of one quoted cell.
         import: Imports the export as a script, as its import/ tree says.
-        out/import/inputs is recorded, and lifting stopped at export, on import's path, where the lift has no product for the case.
-        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/import/inputs is recorded, and lifting stopped at export, on import's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     grid/sheet: A grid that export makes an export of, whose import makes a script of one quoted cell.
         list: Lists the files of the script's input view, with their bytes.
-        out/list/files.txt is recorded, and lifting stopped at export, on list's path, where the lift has no product for the case.
-        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/list/inputs is recorded, and lifting stopped at export, on list's path, where the lift has no product for the case.
-        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/list/files.txt is recorded, and lifting stopped at export, on list's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/list/inputs is recorded, and lifting stopped at export, on list's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     what ran, in order:
         export ran
 --- FAIL: TestCorpus

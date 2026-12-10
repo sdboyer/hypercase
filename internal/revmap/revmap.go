@@ -1,14 +1,14 @@
-// Package revmap reads and writes a cell's inputs file, out/<column>/inputs:
-// its reverse maps, which give, for each of the cell's output files, the
+// Package revmap reads and writes a case's inputs file, out/<test>/inputs:
+// its reverse maps, which give, for each of the case's output files, the
 // archive sections and lines it comes from, or that it depends on all of
-// the cell's inputs. The framework writes it with Format, and tests and
+// the case's inputs. The framework writes it with Format, and tests and
 // the report read it back with Parse. It doesn't import testing.
 //
 // The file holds, for each output file, in path order, bytewise, a line
 // holding the file's path, then one line per range, indented two spaces:
 // the range's section alone for the whole section, as in/sheet/A1, or the
 // section and its lines, as in/sheet/A1:1-3. A file that depends on all
-// of the cell's inputs has the one line "  all inputs" in their place, and
+// of the case's inputs has the one line "  all inputs" in their place, and
 // a file with no ranges is its path line alone. A path or a section that
 // isn't plain is written as a Go string literal, "like this", so that no
 // name an archive holds reads back otherwise: a name is plain when it is
@@ -27,17 +27,17 @@ import (
 	"strings"
 )
 
-// Name is the inputs file's name in its cell's column's directory, as in
-// out/<column>/inputs.
+// Name is the inputs file's name in its case's test's directory, as in
+// out/<test>/inputs.
 const Name = "inputs"
 
 // A File is the reverse map of one output file.
 type File struct {
-	// Path names the output file: its path under its column's directory,
-	// or, for a file lift's product file, its section below the case's
+	// Path names the output file: its path under its test's directory,
+	// or, for a file lift's product file, its section below the input's
 	// prefix, via/<lift>/<path>.
 	Path string
-	// All records that the file depends on all of the cell's inputs, as
+	// All records that the file depends on all of the case's inputs, as
 	// its declaration's AllInputs states. Such a file has no Ranges.
 	All bool
 	// Ranges are the lines it comes from.

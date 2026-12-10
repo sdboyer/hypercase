@@ -54,7 +54,7 @@ func stated(in decl.Inputs) statement {
 	return statesOther
 }
 
-// checkInputs refuses what a column's output declarations state in Inputs
+// checkInputs refuses what a test's output declarations state in Inputs
 // that no declaration may: a value that is none of an InputsFunc,
 // AllInputs and FromPositions; FromPositions on a pattern that isn't
 // error.txt; and an InputsFunc on a pattern that matches error.txt, whose
@@ -98,10 +98,10 @@ func checkProductInputs(l *lift) {
 }
 
 // checkStatements fails the run on each output declaration that states
-// nothing in Inputs, a suite's, a lift's, owned or used, and a bytes
+// nothing in Inputs, a suite's, a lift's, owned or used, and a file
 // lift's product file's, each with the statements it may make; and, when
 // the project has no Positions, on the declarations that state
-// FromPositions, at once. Cells still run, and an update still writes
+// FromPositions, at once. Cases still run, and an update still writes
 // their outputs, as after a missing description: so one run names every
 // declaration to edit.
 func (r *runner) checkStatements(t *testing.T) {
@@ -135,7 +135,7 @@ func (r *runner) checkStatements(t *testing.T) {
 			}
 		}
 	}
-	for _, c := range r.columns {
+	for _, c := range r.tests {
 		check(c.kind(), c.name, c.outputs)
 	}
 	if r.positions == nil && len(positioned) > 0 {
@@ -152,8 +152,8 @@ func (r *runner) checkStatements(t *testing.T) {
 // committed where a normal run reads it from, or, for a view an update
 // stages, where the update writes it: a base's files under in/; a
 // variant's own files, those its in/ sections hold, under the variant's
-// in/, and the files it keeps of the base's under in/; and, past a bytes
-// lift, every file of the product the cells read under the lift's via/.
+// in/, and the files it keeps of the base's under in/; and, past a file
+// lift, every file of the product the cases read under the lift's via/.
 type origin struct {
 	view fs.FS
 	// dir is the prefix of the sections of the view's files but its own:
@@ -207,7 +207,7 @@ func madeOrigin(v *plannedVariant, prefix string) *origin {
 	return &origin{view: archive.NewFS(v.made), dir: archive.In + "/", over: prefix + archive.In + "/", own: own}
 }
 
-// viaOrigin is the origin of a file lift's product, in a case whose
+// viaOrigin is the origin of a file lift's product, in an input whose
 // sections start with prefix: every file is under its via/.
 func viaOrigin(l *lift, prefix string, product map[string][]byte) *origin {
 	return &origin{view: archive.NewFS(product), dir: l.viaDir(prefix)}
@@ -237,9 +237,9 @@ func (f rangeFault) says(r decl.Range, lines int) string {
 	case rangeInvalid:
 		return fmt.Sprintf("its Path, %q, is no valid slash path of a view: one that is unrooted, with no empty, . or .. element", r.Path)
 	case rangeDir:
-		return fmt.Sprintf("%s is a directory of the input view the cell ran on, not a file", r.Path)
+		return fmt.Sprintf("%s is a directory of the input view the case ran on, not a file", r.Path)
 	case rangeAbsent:
-		return fmt.Sprintf("the input view the cell ran on has no file %s", r.Path)
+		return fmt.Sprintf("the input view the case ran on has no file %s", r.Path)
 	case rangeNegative:
 		return fmt.Sprintf("its Start, %d, or its End, %d, is negative", r.Start, r.End)
 	case rangeHalf:
@@ -263,7 +263,7 @@ func lineWords(n int) string {
 	return fmt.Sprintf("%d lines", n)
 }
 
-// check checks a range against the view, the view the cell ran on, never
+// check checks a range against the view, the view the case ran on, never
 // the archive's bytes, and returns it as the inputs file records it, in
 // the section that holds its file. When the view holds no such lines, it
 // returns the fault, with the number of lines of the range's file, where
@@ -314,31 +314,31 @@ func lineCount(data []byte) int {
 	return n
 }
 
-// A mapped is one file a cell's inputs file maps: rel, its path under
-// out/<column>/, or a file lift's product file's under via/<lift>/;
+// A mapped is one file a case's inputs file maps: rel, its path under
+// out/<test>/, or a file lift's product file's under via/<lift>/;
 // section, the section that commits it; and the declaration it matches,
-// in a column's Outputs, or in the lift's Product.
+// in a test's Outputs, or in the lift's Product.
 type mapped struct {
 	rel, section string
 	product      bool
 	decl         decl.Output
 }
 
-// mapInputs computes a cell's inputs file: for each of the cell's files
+// mapInputs computes a case's inputs file: for each of the case's files
 // but its outcome and its failure, and each file of a file lift's product, the ranges of
-// the cell's input view, from, it comes from, as its declaration's Inputs
-// states. from is the input view a lift's cell runs its lift on. lr is
-// the run of a file lift's cell, and nil for any other column.
+// the case's input view, from, it comes from, as its declaration's Inputs
+// states. from is the input view a lift's case runs its lift on. lr is
+// the run of a file lift's case, and nil for any other test.
 //
 // It returns the file's bytes, with ok, or leaves it unjudged: where a
-// file of the cell is unjudged, a product file among them, so the map
+// file of the case is unjudged, a product file among them, so the map
 // would leave it out; where a file's declaration states nothing, or
 // FromPositions in a project with no Positions, which fails the run, and
-// leaves the cell's other files to the update; and where an Inputs or
+// leaves the case's other files to the update; and where an Inputs or
 // Positions fails, which it reports in a note, and in fault, which keeps
-// an update from writing the cell. A panic's error.txt, under
+// an update from writing the case. A panic's error.txt, under
 // FromPositions, maps to no range: there is no error to find positions of.
-func (r *runner) mapInputs(ns *notes, c *aCase, col *column, from *origin, files map[string][]byte, unjudged map[string]bool, out *called, lr *liftRun) (data []byte, ok, fault bool) {
+func (r *runner) mapInputs(ns *notes, c *anInput, test *aTest, from *origin, files map[string][]byte, unjudged map[string]bool, out *called, lr *liftRun) (data []byte, ok, fault bool) {
 	if len(unjudged) > 0 || lr != nil && len(lr.problems) > 0 {
 		return nil, false, false
 	}
@@ -347,10 +347,10 @@ func (r *runner) mapInputs(ns *notes, c *aCase, col *column, from *origin, files
 		if p == outcomeFile || p == failureFile {
 			continue
 		}
-		each = append(each, mapped{rel: p, section: c.out(col.name, p), decl: declaration(col.outputs, p)})
+		each = append(each, mapped{rel: p, section: c.out(test.name, p), decl: declaration(test.outputs, p)})
 	}
 	if lr != nil {
-		l := col.lift
+		l := test.lift
 		for _, p := range slices.Sorted(maps.Keys(lr.product)) {
 			each = append(each, mapped{rel: p, section: l.viaDir(c.prefix) + p, product: true, decl: declaration(l.product, p)})
 		}
@@ -369,14 +369,14 @@ func (r *runner) mapInputs(ns *notes, c *aCase, col *column, from *origin, files
 	for _, f := range each {
 		m := revmap.File{Path: f.rel}
 		if f.product {
-			m.Path = col.lift.viaDir("") + f.rel
+			m.Path = test.lift.viaDir("") + f.rel
 		}
 		var ranges []decl.Range
 		// says names the declaration whose Inputs gave the ranges, and fix
 		// is the closing of a note about them.
-		says := fmt.Sprintf("The Inputs of %s's output %s", col.name, f.decl.Pattern)
+		says := fmt.Sprintf("The Inputs of %s's output %s", test.name, f.decl.Pattern)
 		if f.product {
-			says = fmt.Sprintf("The Inputs of %s's product file %s", col.name, f.decl.Pattern)
+			says = fmt.Sprintf("The Inputs of %s's product file %s", test.name, f.decl.Pattern)
 		}
 		fix := closing{fmt.Sprintf("Fix %s's Inputs.", f.decl.Pattern), claims{Nothing: true}}
 		switch stated(f.decl.Inputs) {
@@ -386,10 +386,10 @@ func (r *runner) mapInputs(ns *notes, c *aCase, col *column, from *origin, files
 			if out.panicked {
 				break
 			}
-			says, fix = fmt.Sprintf("The project's Positions, on %s's error,", col.name), closing{"Fix Positions.", claims{Nothing: true}}
+			says, fix = fmt.Sprintf("The project's Positions, on %s's error,", test.name), closing{"Fix Positions.", claims{Nothing: true}}
 			p := call(func(*called) { ranges = r.positions(from.view, out.err) })
 			if p.panicked {
-				ns.add(aboutFault, fmt.Sprintf("The project's Positions panicked on %s's error: %v", col.name, p.panicValue), fix)
+				ns.add(aboutFault, fmt.Sprintf("The project's Positions panicked on %s's error: %v", test.name, p.panicValue), fix)
 				fault = true
 				continue
 			}

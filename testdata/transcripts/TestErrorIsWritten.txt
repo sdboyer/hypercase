@@ -1,6 +1,6 @@
 $ go test  # echo
     script/negative: A1 is a negative number, on which the code errs.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         out/echo/error.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
         out/echo/values.txt differs (-golden +got):

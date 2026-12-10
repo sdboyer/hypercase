@@ -11,8 +11,8 @@ import (
 // packages over it, as the walkthrough's sheets toy has, and the change of
 // the walkthrough's report: the archive ratio added, and a cycle worded
 // cycle: A1 -> B1 -> A1. It adds what the walkthrough's sample leaves out:
-// a cell whose outcome changes alone, one whose outcome and files change
-// together, an archive removed, and a hand-written variant whose cells
+// a case whose outcome changes alone, one whose outcome and files change
+// together, an archive removed, and a hand-written variant whose cases
 // panicked and were skipped, so the matrix shows every state; and the
 // toy's corpus check codes, whose findings gain the code the changed
 // division reaches. It holds no Go source: the report reads registries,
@@ -38,7 +38,7 @@ func sheetsRegistries(link, codes string) map[string]string {
 	owner.Perturbations = []registry.Perturbation{looped}
 	const parsed, graph = "*example.com/sheets/sheet.Parsed", "*example.com/sheets/sheet.Graph"
 	corpora := []string{"sheet"}
-	// path is a column's path from the sheet, through lifts.
+	// path is a test's path from the sheet, through lifts.
 	path := func(lifts ...string) []registry.Path { return []registry.Path{{Corpus: "sheet", Lifts: lifts}} }
 	errorTxt := []registry.Output{{Pattern: "error.txt", Description: "The error, and each line it points at.", Inputs: registry.InputsPositions}}
 	parse := registry.Lift{Name: "parse", Description: "Parses every cell.", Input: sheet.GoType, Product: parsed, Owned: true, Corpora: corpora, Paths: path(), Outputs: errorTxt}
@@ -265,7 +265,7 @@ passed
 codes S201
 `
 
-// negative's evaluate is a known gap, frozen; its calc gap marks a cell
+// negative's evaluate is a known gap, frozen; its calc gap marks a case
 // with no files.
 const negative = `A1 is a negative number, which sheets#3 is about.
 -- in/sheet/A1 --
@@ -279,7 +279,7 @@ A1: unexpected "-"
 failed
 codes S101
 -- variant/positive/about --
-A1 is 3, which every column reads.
+A1 is 3, which every test reads.
 -- variant/positive/in/sheet/A1 --
 3
 -- variant/positive/out/calc/error.txt --

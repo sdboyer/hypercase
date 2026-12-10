@@ -1,7 +1,7 @@
-$ edit testdata/script/twice.txtar  # drop both cells' inputs
+$ edit testdata/script/twice.txtar  # drop both cases' inputs
 $ go test  # pkg-a
     script/twice: A1 is twice B1. The root package, ., prints it with echo, and ./b with shout.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         out/echo/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
 --- FAIL: TestCorpus
@@ -12,7 +12,7 @@ FAIL
 [exit 1]
 $ go test ./b  # pkg-b
     script/twice: A1 is twice B1. The root package, ., prints it with echo, and ./b with shout.
-        shout: Does what the case's shout/ tree says.
+        shout: Does what the input's shout/ tree says.
         out/shout/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
 --- FAIL: TestCorpus

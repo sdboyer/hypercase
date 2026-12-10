@@ -14,8 +14,8 @@ import (
 	"unicode"
 )
 
-// TestOneClosing: report is the one way a cell's notes fail its test, so
-// close gives every closing of a message about a cell. The type checker
+// TestOneClosing: report is the one way a case's notes fail its test, so
+// close gives every closing of a message about a case. The type checker
 // reads every function of the package, its func literals and its
 // package-level variables' initializers among them, and finds every use of
 // a testing value: a value of *testing.T, testing.TB, a type that embeds
@@ -31,7 +31,7 @@ import (
 // another function, assigned, converted, returned or made part of a
 // composite literal, and any other use. Each is report's one t.Errorf, or
 // a site messageSites lists for its function by what it is and its
-// message, saying what it reports, which is no cell's note: each listed
+// message, saying what it reports, which is no case's note: each listed
 // site is one use. A message method's call gives its message's words in
 // the constant it formats, which names it. And no note's body gives
 // advice, which is its closing's: no body holds a run of the words of a
@@ -84,7 +84,7 @@ func TestOneClosing(t *testing.T) {
 		}
 		for _, k := range slices.SortedFunc(maps.Keys(found), func(a, b key) int { return strings.Compare(a.what+" "+a.msg, b.what+" "+b.msg) }) {
 			for _, st := range found[k][min(len(listed[k]), len(found[k])):] {
-				t.Errorf("%s: %s uses %s, with the message %q, a site messageSites doesn't list.\nA message about a cell is a list of notes, which report fails its test with, so close gives its closings. If it is about no cell, list it in messageSites, under %s, by what it is and its message, saying what it reports.", st.at, name, st.what, st.msg, name)
+				t.Errorf("%s: %s uses %s, with the message %q, a site messageSites doesn't list.\nA message about a case is a list of notes, which report fails its test with, so close gives its closings. If it is about no case, list it in messageSites, under %s, by what it is and its message, saying what it reports.", st.at, name, st.what, st.msg, name)
 			}
 		}
 		for _, k := range slices.SortedFunc(maps.Keys(listed), func(a, b key) int { return strings.Compare(a.what+" "+a.msg, b.what+" "+b.msg) }) {
@@ -501,7 +501,7 @@ func indexed(t *testing.T, msg, fix string) { t.Errorf("%[1]s\n%[2]s", msg, fix)
 
 func starred(t *testing.T, n int, msg string) { t.Errorf("%*d: %s", n, n, msg) }
 
-func worded(t *testing.T, msg string) { t.Errorf("the cell %[1]s fails", msg) }
+func worded(t *testing.T, msg string) { t.Errorf("the case %[1]s fails", msg) }
 `})
 	s, err := typeCheck(dir)
 	if err != nil {
@@ -551,7 +551,7 @@ var (
 )
 
 // A messageSite is a site a function lists: what it is, as a site names
-// it, its message, and what it reports, which is no cell's note.
+// it, its message, and what it reports, which is no case's note.
 type messageSite struct{ what, msg, reports string }
 
 // messageSites are the sites of each function but report, each by what it
@@ -563,19 +563,19 @@ var messageSites = map[string][]messageSite{
 	"Lift.lift": {
 		{"pass", "run", "the value lift's Run, given the lift's T, which records what Run reports through it: runLift follows that with the lift's run, whose case's note gives it"},
 	},
-	"aCase.setView": {
-		{"compose", "caseState{ r: r, c: c, tb: tb, plan: p, root: p.root.new(from.view), origin: from, runs: map[*lift]*liftRun{}, reads: map[*lift]*liftRead{}, update: r.update, }", "the case's Go test, which the case's state keeps to make each lift's T: no message"},
+	"anInput.setView": {
+		{"compose", "inputState{ r: r, c: c, tb: tb, plan: p, root: p.root.new(from.view), origin: from, runs: map[*lift]*liftRun{}, reads: map[*lift]*liftRead{}, update: r.update, }", "the input's Go test, which the input's state keeps to make each lift's T: no message"},
 	},
-	"caseState.newT": {
-		{"return", "return newT(tb, s.c.archive, test, isLift, s.c.properties, s.r.property)", "a test's or a lift's T on the case, which records what it reports: no message"},
+	"inputState.newT": {
+		{"return", "return newT(tb, s.c.archive, test, isLift, s.c.properties, s.r.property)", "a test's or a lift's T on the input, which records what it reports: no message"},
 	},
-	"caseState.runLift": {
-		{"assign", "t := s.newT(s.tb, l.name, true)", "the lift's T on the case, which records what its Run reports: no message"},
+	"inputState.runLift": {
+		{"assign", "t := s.newT(s.tb, l.name, true)", "the lift's T on the input, which records what its Run reports: no message"},
 		{"pass", "l.run", "the value lift's Run, given its T: the lift's run records what it reports, and its case's note gives it"},
 		{"pass", "l.files", "the file lift's Run, given its T: the lift's run records what it reports, and its case's note gives it"},
 	},
-	"caseState.updateFate": {
-		{"assign", "s.asUpdate.tb = s.tb", "the case's Go test, which the state an update would run keeps to make each lift's T: no message"},
+	"inputState.updateFate": {
+		{"assign", "s.asUpdate.tb = s.tb", "the input's Go test, which the state an update would run keeps to make each lift's T: no message"},
 	},
 	"newT": {
 		{"compose", "T{TB: tb, archive: archive, test: test, isLift: isLift, stated: stated, property: property, reads: map[string]bool{}}", "the Go test a T embeds, whose failure methods T overrides to record: no message"},
@@ -607,11 +607,11 @@ var messageSites = map[string][]messageSite{
 		{"assign", "t := out.t", "the T of the test's run, whose files the case's outputs are: no message"},
 		{"use", "t != nil", "whether a test's run, which has a T, made the call: no message"},
 	},
-	"runner.runCase": {
+	"runner.runArchive": {
 		{"pass", "base.setView", "the archive's Go test, which the base's state keeps to make each lift's T: no message"},
 	},
-	"Suite.column": {
-		{"pass", "run", "the suite's Run, which may fail the cell's test through it: runCell follows that with failedTest's note"},
+	"Suite.test": {
+		{"pass", "run", "the suite's Run, which may fail the case's test through it: runCase follows that with failedTest's note"},
 	},
 	"Test": {
 		{"Errorf", "finding the module's registries: %v", "the module's registries that can't be found, before any case runs"},
@@ -628,30 +628,30 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "finding the module root: %v", "the module root, which can't be found"},
 		{"Errorf", "the package registers the root-package check for the module-root corpus, and is not the module's root package, %s. Register hypercase.RootPackage() in the module's root package, or pass this package's corpus root with hypercase.Root.", "a root-package check for the module-root corpus registered outside the root package"},
 	},
-	"runner.appliesToNoCase": {
-		{"Errorf", "the suite %s applies to no case: %s no archive whose cells run. A suite that applies to no case checks nothing. Add a case it applies to.", "a suite with no archive whose cells run"},
-		{"Errorf", "the suite %s applies to no case: its probe says no to every case of %s. A suite that applies to no case checks nothing. Add a case it applies to, or fix the probe.", "a suite whose probe says no to every case"},
+	"runner.appliesToNoInput": {
+		{"Errorf", "the suite %s applies to no input: %s no archive whose cases run. A suite that applies to no input checks nothing. Add an input it applies to.", "a suite with no archive whose cases run"},
+		{"Errorf", "the suite %s applies to no input: its probe says no to every input of %s. A suite that applies to no input checks nothing. Add an input it applies to, or fix the probe.", "a suite whose probe says no to every input"},
 	},
 	"runner.checkArchive": {
 		{"Errorf", "%s is no archive a run reads: %s. %s.", "an archive hypercase strip refuses by its path, such as by its name, in the root-package check"},
 		{"Errorf", "reading %s: %v", "an archive that can't be read, in the root-package check"},
-		{"Errorf", "%s has problems of form, so none of its cells run, and no update writes it: %s Fix the archive by hand.", "an archive's problems of form, in the root-package check"},
-		{"Errorf", "%s: %s Write the case's description, in prose, as the archive's comment, the text before its first section.", "an archive with no description, in the root-package check"},
+		{"Errorf", "%s has problems of form, so none of its cases run, and no update writes it: %s Fix the archive by hand.", "an archive's problems of form, in the root-package check"},
+		{"Errorf", "%s: %s Write the input's description, in prose, as the archive's comment, the text before its first section.", "an archive with no description, in the root-package check"},
 		{"Errorf", "%s: %s Write each variant's description, in prose, in its about section.", "a variant with no description, in the root-package check"},
 		{"Errorf", "%s has update-written sections out of their place. Run %s to put them in place.", "an archive's update-written sections out of place, in the root-package check"},
 		{"Errorf", "%s: %s states %s, and no registry under %s lists a property of that name. Declare the property, or correct the line.", "a properties line naming no registered property, in the root-package check"},
 		{"Errorf", "%s: %s, line %d, names perturbation/%s, and no corpus type of testdata/%s/ lists a perturbation of that name. List the perturbation, or remove the line.", "a gaps line naming no perturbation, in the root-package check"},
-		{"Errorf", "%s: %s, line %d, names %s, and no registry has a column of that name over the corpus %s. Register the column, or remove the line.", "a gaps line naming no column, in the root-package check"},
-		{"Errorf", "%s: no registry claims %s: %s. %s leaves them in place. Delete them by hand, or run %s at the module root: with no flags, it removes every section an update writes, from every archive under %s but a frozen cell's, and the registries and findings files of the root, and lists what it leaves. Then run %s until it changes nothing, and read what it reports.", "sections no registry claims, of a column whose name hypercase strip refuses, in the root-package check"},
+		{"Errorf", "%s: %s, line %d, names %s, and no registry has a test of that name over the corpus %s. Register the test, or remove the line.", "a gaps line naming no test, in the root-package check"},
+		{"Errorf", "%s: no registry claims %s: %s. %s leaves them in place. Delete them by hand, or run %s at the module root: with no flags, it removes every section an update writes, from every archive under %s but a frozen case's, and the registries and findings files of the root, and lists what it leaves. Then run %s until it changes nothing, and read what it reports.", "sections no registry claims, of a test whose name hypercase strip refuses, in the root-package check"},
 		{"Errorf", "%s: no registry claims %s: %s. If not, first settle whether %s is a file lift, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether %s strip from removing them.", "sections no registry claims, of a lift the registries differ on, in the root-package check"},
-		{"Errorf", "%s: no registry claims %s: %s. If not, %srun %s at the module root. It removes %s from every archive under %s, but a frozen cell's, and lists what it leaves. Then run %s until it changes nothing, and read what it reports.", "sections no registry claims, in the root-package check"},
+		{"Errorf", "%s: no registry claims %s: %s. If not, %srun %s at the module root. It removes %s from every archive under %s, but a frozen case's, and lists what it leaves. Then run %s until it changes nothing, and read what it reports.", "sections no registry claims, in the root-package check"},
 	},
-	"runner.checkColumnDescriptions": {
-		{"Errorf", "the %s %s has no description. Add one: it says what the %s does, in prose.", "a column with no description"},
-		{"Errorf", "the %s %s declares the output %s with no description. Add one: it says what the files hold, in prose.", "a column's output declared with no description"},
+	"runner.checkTestDescriptions": {
+		{"Errorf", "the %s %s has no description. Add one: it says what the %s does, in prose.", "a test with no description"},
+		{"Errorf", "the %s %s declares the output %s with no description. Add one: it says what the files hold, in prose.", "a test's output declared with no description"},
 	},
 	"runner.checkDescriptions": {
-		{"Errorf", "the property %s has no description. Add one: it says what the fact about a case is, in prose.", "a property with no description"},
+		{"Errorf", "the property %s has no description. Add one: it says what the fact about an input is, in prose.", "a property with no description"},
 		{"Errorf", "the corpus type %s, of testdata/%s/, has no description. Add one: it says what the type's inputs are, in prose.", "a corpus type with no description"},
 		{"Errorf", "the perturbation %s, of the corpus type %s, has no description. Add one: it says what the perturbation changes, in prose, and it describes each variant the perturbation makes.", "a perturbation with no description"},
 		{"Errorf", "the lift %s declares the product file %s with no description. Add one: it says what the files hold, in prose.", "a lift's product file declared with no description"},
@@ -693,23 +693,23 @@ var messageSites = map[string][]messageSite{
 	},
 	"runner.planCorpus": {
 		{"Errorf", "reading %s: %v", "a corpus directory that can't be read"},
-		{"Logf", "%s: the archive's name breaks the naming rule, so none of its cells run. The root-package check reports it.", "an archive whose name keeps its cells from running, which the root-package check reports"},
+		{"Logf", "%s: the archive's name breaks the naming rule, so none of its cases run. The root-package check reports it.", "an archive whose name keeps its cases from running, which the root-package check reports"},
 		{"Errorf", "reading %s: %v", "an archive that can't be read"},
-		{"Logf", "%s has problems of form, so none of its cells run, and no update writes it. The root-package check reports them.", "an archive whose problems of form keep its cells from running, which the root-package check reports"},
+		{"Logf", "%s has problems of form, so none of its cases run, and no update writes it. The root-package check reports them.", "an archive whose problems of form keep its cases from running, which the root-package check reports"},
 	},
 	"runner.planPaths": {
-		{"Errorf", "from the corpus type %s, of testdata/%s/, %s, which %s, is reached %s: %s There must be exactly one path to each type a column consumes. Remove a lift, or give the paths distinct product types.", "a type reached by more than one path, before any case runs"},
-		{"Errorf", "%s fs.FS, which no corpus type is. A lift consumes a corpus type, for the raw trees, or a stage another lift reaches; only a suite runs over the raw input view, by naming a Corpus. Declare a decl.Type for the archives' directory, and consume it.", "a column that consumes fs.FS, before any case runs"},
+		{"Errorf", "from the corpus type %s, of testdata/%s/, %s, which %s, is reached %s: %s There must be exactly one path to each type a test consumes. Remove a lift, or give the paths distinct product types.", "a type reached by more than one path, before any case runs"},
+		{"Errorf", "%s fs.FS, which no corpus type is. A lift consumes a corpus type, for the raw trees, or a stage another lift reaches; only a suite runs over the raw input view, by naming a Corpus. Declare a decl.Type for the archives' directory, and consume it.", "a test that consumes fs.FS, before any case runs"},
 		{"Errorf", "%s %s, which no registered corpus type reaches. Register the lift that produces it, or the corpus type.", "a type no corpus type reaches, before any case runs"},
-		{"Log", "No case runs until each type a column consumes is reached by one path.", "that no case runs until each type has one path"},
+		{"Log", "No case runs until each type a test consumes is reached by one path.", "that no case runs until each type has one path"},
 	},
 	"runner.refuseLinks": {
 		{"Errorf", "reading %s: %v, so the update wrote nothing. Fix what failed, then run %s again.", "testdata/, which an update can't read for symbolic links, so it writes nothing"},
 		{"Errorf", "%s, so the update wrote nothing. Remove %s, or replace it with a copy of what it names, if it names anything, then run %s again.", "the symbolic links under testdata/, or testdata/ itself as one, as walk.LinkReason words them, which an update writes nothing through"},
 	},
 	"runner.requireRootCheck": {
-		{"Errorf", "no registry records a root-package check for %s, so nothing reports what no column there owns. Register hypercase.RootPackage() in one package over it, then run %s to record it in the package's registry.", "a corpus root no registry records the root-package check of"},
-		{"Errorf", "%s records the root-package check for %s, and %s holds no _test.go file, so no test runs the check, and nothing reports what no column there owns. Restore the package's tests, or register hypercase.RootPackage() in another package over it, then run %s to record it in that package's registry.", "a root-package check recorded in a directory with no tests"},
+		{"Errorf", "no registry records a root-package check for %s, so nothing reports what no test there owns. Register hypercase.RootPackage() in one package over it, then run %s to record it in the package's registry.", "a corpus root no registry records the root-package check of"},
+		{"Errorf", "%s records the root-package check for %s, and %s holds no _test.go file, so no Go test runs the check, and nothing reports what no test there owns. Restore the package's tests, or register hypercase.RootPackage() in another package over it, then run %s to record it in that package's registry.", "a root-package check recorded in a directory with no tests"},
 	},
 	"runner.rootCheck": {
 		{"Errorf", "reading %s: %v", "a registry that can't be read, in the root-package check"},
@@ -717,7 +717,7 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "%s can't be read: %v, and %s holds no _test.go file, so no update writes it. Delete it.", "a registry that can't be parsed, in a package with no tests, in the root-package check"},
 		{"Errorf", "%s is a registry, and %s holds no _test.go file, so no test compares it, and it still claims sections. Delete it, or restore the package's tests.", "a registry with no tests beside it, in the root-package check"},
 		{"Errorf", "%s register the root-package check for %s. It runs once per corpus root. Register it in one package.", "a root-package check registered twice"},
-		{"Errorf", "the column %s is %s. %s %s", "a column two registrations hold, in the root-package check"},
+		{"Errorf", "the test %s is %s. %s %s", "a test two registrations hold, in the root-package check"},
 		{"Errorf", "the lift %s is used by %s, and no package owns it, so its error is recorded nowhere.%s %s", "a lift packages use and no package owns, in the root-package check"},
 		{"Errorf", "the corpus directory %s has two different corpus types: %s An archive's directory gives its type. %s", "a corpus directory with two corpus types, in the root-package check"},
 		{"Errorf", "the perturbation %s, of testdata/%s/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.%s %s", "a perturbation no package owns, in the root-package check"},
@@ -730,15 +730,15 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "%s holds archives directly, and an archive belongs in a corpus's directory, testdata/<corpus>/. Move the archives into one, or delete them.", "archives directly under testdata/, in the root-package check"},
 		{"Errorf", "%s holds archives, and no registry declares the directory: no corpus type has it as its Dir, and no suite names it as its Corpus. Declare a decl.Type with that Dir, or move or delete the archives.", "a directory of archives no registry declares, in the root-package check"},
 	},
-	"runner.runCell": {
-		{"pass", "col.run", "the column's run, which may fail the cell's test through it: failedTest follows that with a note"},
-		{"assign", "tt := c.state.newT(t, col.name, false)", "the test's T on the case, which records what it reports: no message"},
+	"runner.runCase": {
+		{"pass", "test.run", "the test's run, which may fail the case's test through it: failedTest follows that with a note"},
+		{"assign", "tt := c.state.newT(t, test.name, false)", "the test's T on the case, which records what it reports: no message"},
 		{"pass", "c.state.newT", "the case's Go test, which the test's T embeds: no message"},
 		{"Logf", "stack of the panic: %s", "the stack of a panic, after report gives the panic's note: a log, it fails nothing"},
 	},
 	"runner.runCheck": {
 		{"Errorf", "the corpus check %s panicked: %v Fix the check. An update writes no findings.", "a corpus check that panicked"},
-		{"Errorf", "the corpus check %s fails: %v The cells violate what the check requires. Fix the code or the corpus, or the check. An update writes no findings.", "a corpus check that failed"},
+		{"Errorf", "the corpus check %s fails: %v The cases violate what the check requires. Fix the code or the corpus, or the check. An update writes no findings.", "a corpus check that failed"},
 		{"Errorf", "the corpus check %s gave an empty finding. Fix the check: a finding says something, on one line. An update writes no findings.", "a corpus check's empty finding"},
 		{"Errorf", "the corpus check %s gave a finding that holds a newline: %q. Fix the check: a finding is one line. An update writes no findings.", "a corpus check's finding with a newline"},
 		{"Errorf", "reading %s: %v", "a corpus check's findings file, which can't be read"},
@@ -748,9 +748,9 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "%s, the corpus check %s's findings, differs (-golden +got): %s If the change is intended, run %s and read the diff before committing.", "a corpus check's findings that differ from their golden"},
 	},
 	"runner.runChecks": {
-		{"Errorf", "the corpus check %s can't read its cells: %s can't be read: %v. No check runs, and an update writes no findings. Run %s to write it.", "a corpus check that can't read a registry in a package with tests"},
-		{"Errorf", "the corpus check %s can't read its cells: %s can't be read: %v, and %s holds no _test.go file, so no update writes it. No check runs, and an update writes no findings. Delete %s.", "a corpus check that can't read a registry in a package with no tests"},
-		{"Errorf", "the corpus check %s can't read its cells: %v Fix what the message names. No check runs, and an update writes no findings.", "a corpus check that can't read its cells"},
+		{"Errorf", "the corpus check %s can't read its cases: %s can't be read: %v. No check runs, and an update writes no findings. Run %s to write it.", "a corpus check that can't read a registry in a package with tests"},
+		{"Errorf", "the corpus check %s can't read its cases: %s can't be read: %v, and %s holds no _test.go file, so no update writes it. No check runs, and an update writes no findings. Delete %s.", "a corpus check that can't read a registry in a package with no tests"},
+		{"Errorf", "the corpus check %s can't read its cases: %v Fix what the message names. No check runs, and an update writes no findings.", "a corpus check that can't read its cases"},
 	},
 	"runner.runVariant": {
 		{"pass", "c.setView", "the variant's Go test, which the variant's state keeps to make each lift's T: no message"},
@@ -759,25 +759,25 @@ var messageSites = map[string][]messageSite{
 		{"Skipf", "%s: the perturbation %s failed on the base, and the package that owns it reports why.", "a variant whose perturbation failed on the base, which the perturbation's owner reports: it fails nothing"},
 	},
 	"runner.skipped": {
-		{"Skipf", "%s: %s's probe says the case isn't for it: %s", "a cell whose probe says the case isn't for it, with no note, which it skips: it fails nothing"},
+		{"Skipf", "%s: %s's probe says the input isn't for it: %s", "a case whose probe says the input isn't for it, with no note, which it skips: it fails nothing"},
 	},
 	"runner.stopped": {
-		{"Skipf", "%s: lifting stopped at %s, on %s's path, where %s holds no %s, the lift's outcome, which the cells past it read in a normal run.", "a cell before which lifting stopped at a lift with no committed outcome, which it skips: it fails nothing"},
-		{"Skipf", "%s: the lift %s, on %s's path, has the committed outcome %q, in %s, %s, which records that lifting stopped at %s.", "a cell past a file lift whose committed outcome records that lifting stopped at another lift, which it skips: it fails nothing"},
-		{"Skipf", "%s: lifting stopped at %s, on %s's path, where %s, %s, records the lift's outcome as %q.", "a cell before which lifting stopped at a file lift by its committed outcome, which it skips: it fails nothing"},
-		{"Skipf", "%s: lifting stopped at %s, on %s's path, where the lift has no product for the case: it returned no product and no error.", "a cell before which lifting stopped at a lift with no product and no error, which it skips: it fails nothing"},
-		{"Skipf", "%s: lifting stopped at %s, on %s's path, where the lift returned an error, so it has no product for the case, and %s, %s, records the error.", "a cell before which lifting stopped at a lift whose committed error matches, which it skips: it fails nothing"},
-		{"Skipf", "%s: lifting stopped at %s, on %s's path, where the lift returned an error, so it has no product for the case.", "a cell before which lifting stopped at a lift that returned an error no section records yet, as in an update, which it skips: it fails nothing"},
-		{"Skipf", "%s: lifting stopped at %s, on %s's path, where %s, %s, records the lift's error.", "a cell before which lifting stopped at a file lift by its committed error, which it skips: it fails nothing"},
-		{"Skipf", "%s: lifting stopped at %s, on %s's path, where the lift has no product for the case: its run ended before it returned.", "a cell before which lifting stopped at a lift whose run ended through FailNow, which the lift's own case reports, and which it skips: it fails nothing"},
-		{"Skipf", "%s: lifting stopped at %s, on %s's path, where the lift panicked on the case.", "a cell before which lifting stopped at a lift that panicked, which the lift's own case reports, and which it skips: it fails nothing"},
+		{"Skipf", "%s: lifting stopped at %s, on %s's path, where %s holds no %s, the lift's outcome, which the cases past it read in a normal run.", "a case before which lifting stopped at a lift with no committed outcome, which it skips: it fails nothing"},
+		{"Skipf", "%s: the lift %s, on %s's path, has the committed outcome %q, in %s, %s, which records that lifting stopped at %s.", "a case past a file lift whose committed outcome records that lifting stopped at another lift, which it skips: it fails nothing"},
+		{"Skipf", "%s: lifting stopped at %s, on %s's path, where %s, %s, records the lift's outcome as %q.", "a case before which lifting stopped at a file lift by its committed outcome, which it skips: it fails nothing"},
+		{"Skipf", "%s: lifting stopped at %s, on %s's path, where the lift has no product for the input: it returned no product and no error.", "a case before which lifting stopped at a lift with no product and no error, which it skips: it fails nothing"},
+		{"Skipf", "%s: lifting stopped at %s, on %s's path, where the lift returned an error, so it has no product for the input, and %s, %s, records the error.", "a case before which lifting stopped at a lift whose committed error matches, which it skips: it fails nothing"},
+		{"Skipf", "%s: lifting stopped at %s, on %s's path, where the lift returned an error, so it has no product for the input.", "a case before which lifting stopped at a lift that returned an error no section records yet, as in an update, which it skips: it fails nothing"},
+		{"Skipf", "%s: lifting stopped at %s, on %s's path, where %s, %s, records the lift's error.", "a case before which lifting stopped at a file lift by its committed error, which it skips: it fails nothing"},
+		{"Skipf", "%s: lifting stopped at %s, on %s's path, where the lift has no product for the input: its run ended before it returned.", "a case before which lifting stopped at a lift whose run ended through FailNow, which the lift's own case reports, and which it skips: it fails nothing"},
+		{"Skipf", "%s: lifting stopped at %s, on %s's path, where the lift panicked on the input.", "a case before which lifting stopped at a lift that panicked, which the lift's own case reports, and which it skips: it fails nothing"},
 	},
 	"runner.usedPaths": {
-		{"Errorf", "the lift %s is used by %s on the path %s, and %s, which owns it, doesn't run it over testdata/%s/, so no package writes its cells of that corpus's cases, which %s's cells past it are built through. A package that uses a lift reaches it from each corpus by the path the lift's owner does: either %s runs %s over testdata/%s/ by that path, or %s doesn't reach %s from testdata/%s/. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run %s, which rewrites the registry of every package with tests.", "a lift used from a corpus its owner doesn't run it over, in the root-package check"},
-		{"Errorf", "the lift %s is used by %s on the path %s, and %s, which owns it, runs it on the path %s, so no package writes the cells of %s that %s's cells past it are built through. A package that uses a lift reaches it from each corpus by the path the lift's owner does: either %s reaches %s from testdata/%s/ by %s's path, or %s by %s's. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale: run %s, which rewrites the registry of every package with tests.", "a lift used by a path other than its owner's, in the root-package check"},
+		{"Errorf", "the lift %s is used by %s on the path %s, and %s, which owns it, doesn't run it over testdata/%s/, so no package writes its cases of that corpus's inputs, which %s's cases past it are built through. A package that uses a lift reaches it from each corpus by the path the lift's owner does: either %s runs %s over testdata/%s/ by that path, or %s doesn't reach %s from testdata/%s/. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run %s, which rewrites the registry of every package with tests.", "a lift used from a corpus its owner doesn't run it over, in the root-package check"},
+		{"Errorf", "the lift %s is used by %s on the path %s, and %s, which owns it, runs it on the path %s, so no package writes the cases of %s that %s's cases past it are built through. A package that uses a lift reaches it from each corpus by the path the lift's owner does: either %s reaches %s from testdata/%s/ by %s's path, or %s by %s's. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale: run %s, which rewrites the registry of every package with tests.", "a lift used by a path other than its owner's, in the root-package check"},
 	},
 	"runner.write": {
-		{"Errorf", "%s changed while the update ran: its comment or hand-written sections differ from those its cells ran on, so the update wrote nothing to it. Run %s again.", "an archive that changed while the update ran, which it doesn't write"},
+		{"Errorf", "%s changed while the update ran: its comment or hand-written sections differ from those its cases ran on, so the update wrote nothing to it. Run %s again.", "an archive that changed while the update ran, which it doesn't write"},
 		{"Errorf", "writing %s: %v", "an archive the update can't write"},
 	},
 }

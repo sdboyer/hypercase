@@ -21,7 +21,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # perturbations
             --- PASS: TestCorpus/script/twice/perturbation/upper
                 --- PASS: TestCorpus/script/twice/perturbation/upper/echo
 PASS
-$ edit testdata/script/twice.txtar  # freeze upper's echo cell as before outcomes were written, with the values the changed jenny's variant gives
+$ edit testdata/script/twice.txtar  # freeze upper's echo case as before outcomes were written, with the values the changed jenny's variant gives
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-jenny
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/errs/perturbation/looped: looped declines the base: the base's do/ tree already errs
@@ -68,20 +68,20 @@ $ go test  # tr-jenny
                 --- PASS: TestCorpus/script/twice/perturbation/upper/echo
 PASS
 $ edit testdata/script/twice.txtar  # restore the settled archive
-$ edit testdata/script/twice.txtar  # freeze upper's echo cell as before outcomes were written, with the values the old inputs give
+$ edit testdata/script/twice.txtar  # freeze upper's echo case as before outcomes were written, with the values the old inputs give
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-jenny
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/errs/perturbation/looped: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped: looped declines the base: the base states malformed, which looped neither gives nor keeps
     script/garbled/perturbation/upper: upper declines the base: the base states malformed, which upper neither gives nor keeps
     script/twice/perturbation/upper: Uppercases every file under do/out/.
-        echo: Does what the case's do/ tree says.
-        The cell is frozen by its known gap, gaps line 1: "perturbation/upper echo The values are printed once. Waits on sheets#9."
+        echo: Does what the input's do/ tree says.
+        The case is frozen by its known gap, gaps line 1: "perturbation/upper echo The values are printed once. Waits on sheets#9."
         Its committed files record today's behavior, and the run now produces different ones:
         perturbation/upper/out/echo/values.txt differs (-committed +got):
           A1 SIX
         + A1 SIX
-        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the cell's files.
+        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- PASS: TestCorpus/script/errs

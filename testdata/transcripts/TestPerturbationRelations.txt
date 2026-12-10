@@ -76,7 +76,7 @@ $ go test  # tr-no-description
                   }
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
     script/errs: echo errs on a cycle, and prints part of its values.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         out/echo/error.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
         out/echo/inputs has no golden.
@@ -88,8 +88,8 @@ $ go test  # tr-no-description
     script/errs/perturbation/looped: 
         perturbation/looped/declined has no golden, and looped declines the base: the base's do/ tree already errs
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-    script/garbled: A case that states malformed, which no perturbation gives or keeps.
-        echo: Does what the case's do/ tree says.
+    script/garbled: An input that states malformed, which no perturbation gives or keeps.
+        echo: Does what the input's do/ tree says.
         out/echo/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
         out/echo/outcome has no golden.
@@ -100,7 +100,7 @@ $ go test  # tr-no-description
         perturbation/looped/declined has no golden, and looped declines the base: the base states malformed, which looped neither gives nor keeps
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     script/twice: echo prints a1 six.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         out/echo/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
         out/echo/outcome has no golden.
@@ -111,7 +111,7 @@ $ go test  # tr-no-description
         looped's variant of the base isn't written: the archive holds none of its inputs.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write them, and read them before committing.
     script/twice/perturbation/looped: 
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         perturbation/looped/out/echo/error.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
         perturbation/looped/out/echo/inputs has no golden.

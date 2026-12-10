@@ -9,11 +9,11 @@ $ go test -run=TestCorpus/script/no$/  # probe-none
                   {
                     "pattern": "?.txt",
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
-    script/no: The probe says no, and the cell is skipped, though the case states a property echo's test reads.
-        echo: Does what the case's do/ tree says.
+    script/no: The probe says no, and the case is skipped, though the input states a property echo's test reads.
+        echo: Does what the input's do/ tree says.
         echo failed:
           no error, and the input states one of circular
-        Fix the code or the test. An update writes nothing for this cell.
+        Fix the code or the test. An update writes nothing for this case.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/no

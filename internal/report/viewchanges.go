@@ -20,15 +20,15 @@ func viewChanges(bs, hs *snapshot, bm, hm *view.Model, links *linker) *view.Chan
 	maps.Copy(props, hs.props)
 	prefixes := map[string]string{}
 	for _, s := range []*snapshot{bs, hs} {
-		for k := range s.cases {
+		for k := range s.inputs {
 			prefixes[k.String()] = k.prefix()
 		}
 	}
 	var cells []view.CellChange
 	for _, c := range changes(bs, hs, props, links) {
-		cc := view.CellChange{Case: c.Case, Column: c.Column, Rank: c.Rank.String(), Files: []view.FileChange{}, Inputs: c.Inputs}
+		cc := view.CellChange{Case: c.Input, Column: c.Test, Rank: c.Rank.String(), Files: []view.FileChange{}, Inputs: c.Inputs}
 		for _, f := range c.Files {
-			cc.Files = append(cc.Files, viewFile(f, prefixes[c.Case], c.Column))
+			cc.Files = append(cc.Files, viewFile(f, prefixes[c.Input], c.Test))
 		}
 		cells = append(cells, cc)
 	}

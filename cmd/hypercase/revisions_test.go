@@ -74,7 +74,7 @@ func TestRoot(t *testing.T) {
 func TestNestedModule(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
-	arch := map[string]string{"x": "A case.\n-- out/calc/outcome --\npassed\n"}
+	arch := map[string]string{"x": "An input.\n-- out/calc/outcome --\npassed\n"}
 	nest := func(files map[string]string) map[string]string {
 		out := map[string]string{"go.mod": "module example.com/top\n\ngo 1.27\n"}
 		for p, data := range files {
@@ -108,7 +108,7 @@ func TestNestedModule(t *testing.T) {
 // root, or that the update couldn't have written, is refused by name.
 func TestFormats(t *testing.T) {
 	t.Parallel()
-	arch := map[string]string{"x": "A case about sheets#4.\n-- out/calc/outcome --\npassed\n"}
+	arch := map[string]string{"x": "An input about sheets#4.\n-- out/calc/outcome --\npassed\n"}
 	v1 := `{"format": 1, "updateVar": "M_UPDATE_GOLDEN", "corpusRoot": ".", "rootPackage": true, "properties": [],` +
 		` "suites": [{"name": "calc", "description": "Runs calc.", "corpus": "sheet", "outputs": [], "rejects": []}]}` + "\n"
 	withRegistry := func(files map[string]string, data string) map[string]string {
@@ -137,7 +137,7 @@ func TestFormats(t *testing.T) {
 	}
 
 	// An archive the report can't read, which it never reaches.
-	broken := map[string]string{"x": "A case.\n-- out/calc/outcome --\nfine\n"}
+	broken := map[string]string{"x": "An input.\n-- out/calc/outcome --\nfine\n"}
 	for _, other := range []struct {
 		format int
 		data   string
@@ -187,7 +187,7 @@ func TestFormats(t *testing.T) {
 
 // TestDeclinedSection: a perturbation's declined section says the
 // perturbation makes no variant of the base, so the report places it in no
-// case, shows no row for the variant, and finds no problem, unless no
+// input, shows no row for the variant, and finds no problem, unless no
 // corpus type lists the perturbation.
 func TestDeclinedSection(t *testing.T) {
 	t.Parallel()
@@ -200,8 +200,8 @@ func TestDeclinedSection(t *testing.T) {
 		files["testdata/hypercase.json"] = string(reg.Marshal())
 		return files
 	}
-	arch := map[string]string{"x": "A case.\n-- out/calc/outcome --\npassed\n-- perturbation/looped/declined --\nthe base's first cell already refers to itself\n"}
-	gone := map[string]string{"x": "A case.\n-- out/calc/outcome --\npassed\n-- perturbation/gone/declined --\nthe base is too small\n"}
+	arch := map[string]string{"x": "An input.\n-- out/calc/outcome --\npassed\n-- perturbation/looped/declined --\nthe base's first cell already refers to itself\n"}
+	gone := map[string]string{"x": "An input.\n-- out/calc/outcome --\npassed\n-- perturbation/gone/declined --\nthe base is too small\n"}
 	g := gittest.New(t)
 	c := revisions(t, g, at(arch), at(gone))
 	if got := ok(t, g, "", "report", "-text", c[0], c[0]); got != "" {

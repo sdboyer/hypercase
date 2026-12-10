@@ -36,7 +36,7 @@ func TestViewRanks(t *testing.T) {
 				for _, f := range ch.Files {
 					files = append(files, f.Path+" "+f.How)
 				}
-				want[fmt.Sprint(ch.Case, " ", ch.Column, " ", ch.Rank, " ", files)] = true
+				want[fmt.Sprint(ch.Input, " ", ch.Test, " ", ch.Rank, " ", files)] = true
 			}
 			m := model(t, g, "", "-base", c[0], "-rev", c[1])
 			got := map[string]bool{}

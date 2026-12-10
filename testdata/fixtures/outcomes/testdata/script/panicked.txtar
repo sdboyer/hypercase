@@ -1,4 +1,4 @@
-echo panics, and a known gap marks the cell.
+echo panics, and a known gap marks the case.
 -- in/do/panic --
 boom
 -- gaps --

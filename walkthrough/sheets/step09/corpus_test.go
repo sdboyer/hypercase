@@ -50,9 +50,9 @@ var evaluate = hypercase.Suite[*sheet.Graph]{
 var codes = hypercase.Check{
 	Name:        "codes",
 	Description: "Every code the formula evaluator defines is the code of some case's error.",
-	Run: func(cells []hypercase.Cell) ([]string, error) {
+	Run: func(cases []hypercase.Case) ([]string, error) {
 		seen := map[string]bool{}
-		for _, c := range cells {
+		for _, c := range cases {
 			for _, code := range c.Outcome.Codes { // empty unless the case's test wrote an error
 				seen[code] = true
 			}

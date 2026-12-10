@@ -86,15 +86,15 @@ PASS
 $ edit testdata/script/twice.txtar  # move cycle's properties to the base
 $ go test  # variants
     script/twice: A1 is twice B1, which echo prints in words.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         echo failed:
           no error, and the input states one of circular, dangling
-        Fix the code or the test. An update writes nothing for this cell.
+        Fix the code or the test. An update writes nothing for this case.
     script/twice/variant/cycle: The do/ tree errs, as on a cycle.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         echo failed:
           an error, and the input states none of circular, dangling: A1 -> B1 -> A1: cycle
-        Fix the code or the test. An update writes nothing for this cell.
+        Fix the code or the test. An update writes nothing for this case.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/twice

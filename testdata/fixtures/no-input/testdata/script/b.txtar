@@ -1,0 +1,5 @@
+The probe says no to this input too.
+-- in/do/probe --
+only numbers
+-- out/echo/outcome --
+skipped only numbers

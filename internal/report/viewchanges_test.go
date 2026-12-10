@@ -147,7 +147,7 @@ func TestViewCompares(t *testing.T) {
 		want     []string
 	}{
 		{false, []string{"So the view shows none of its findings here.", "so the view leaves it out."}},
-		{true, []string{"So the view shows no change in its findings here.", "so the view leaves it out, and doesn't compare its cell's product."}},
+		{true, []string{"So the view shows no change in its findings here.", "so the view leaves it out, and doesn't compare its case's product."}},
 	} {
 		s, err := load(viewCommand, tc.compares, Rev{Name: "a"}, tree, ".", []found{{path: "testdata/hypercase.json", reg: reg}})
 		if err != nil {

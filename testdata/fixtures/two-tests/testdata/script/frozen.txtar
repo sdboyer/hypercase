@@ -1,0 +1,25 @@
+shout prints A1 wrongly, which its test finds, a known gap in its case alone.
+-- in/do/out/values.txt --
+A1 6
+-- in/shout/errorf --
+A1 is SIX!, and should be SIX.
+-- in/shout/out/values.txt --
+A1 SIX!
+-- gaps --
+shout A1 is SIX, not SIX!. Waits on sheets#11.
+-- out/echo/inputs --
+values.txt
+  in/do/out/values.txt
+-- out/echo/outcome --
+passed
+-- out/echo/values.txt --
+A1 6
+-- out/shout/failure --
+A1 is SIX!, and should be SIX.
+-- out/shout/inputs --
+values.txt
+  in/shout/out/values.txt
+-- out/shout/outcome --
+failed
+-- out/shout/values.txt --
+A1 SIX!

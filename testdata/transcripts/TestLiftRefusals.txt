@@ -35,15 +35,15 @@ panic: hypercase: two corpus types declare the directory script: hypercase_test.
 [stack]
 [exit 2]
 $ go test  # lift-suite-name
-panic: hypercase: two columns are named parse: the lift parse, from hypercase_test.Script to *hypercase_test.Parsed, and the suite parse, over hypercase_test.Script. Column names are unique; rename one.
+panic: hypercase: two tests are named parse: the lift parse, from hypercase_test.Script to *hypercase_test.Parsed, and the suite parse, over hypercase_test.Script. Test names are unique; rename one.
 [stack]
 [exit 2]
 $ go test  # lift-suite-name-calls
-panic: hypercase: two columns are named parse: the suite parse, over hypercase_test.Script, and the lift parse, from hypercase_test.Script to *hypercase_test.Parsed. Column names are unique; rename one.
+panic: hypercase: two tests are named parse: the suite parse, over hypercase_test.Script, and the lift parse, from hypercase_test.Script to *hypercase_test.Parsed. Test names are unique; rename one.
 [stack]
 [exit 2]
 $ go test  # two-lifts-name
-panic: hypercase: two columns are named parse: the lift parse, from hypercase_test.Script to *hypercase_test.Parsed, and the lift parse, from hypercase_test.Grid to *hypercase_test.Parsed. Column names are unique; rename one.
+panic: hypercase: two tests are named parse: the lift parse, from hypercase_test.Script to *hypercase_test.Parsed, and the lift parse, from hypercase_test.Grid to *hypercase_test.Parsed. Test names are unique; rename one.
 [stack]
 [exit 2]
 $ go test  # own-and-use
@@ -99,7 +99,7 @@ $ go test  # lift-txt
                 "outputs": [
                   {
         -           "pattern": "error.txt",
-        -           "description": "Why the lift has no product for the case.",
+        -           "description": "Why the lift has no product for the input.",
         -           "inputs": "positions"
         +           "pattern": "*.txt",
         +           "description": "Its renderings.",
@@ -134,7 +134,7 @@ $ go test  # lift-txt
         -       "outputs": [
         -         {
                     "pattern": "error.txt",
-                    "description": "Why the lift has no product for the case.",
+                    "description": "Why the lift has no product for the input.",
                     "inputs": "positions"
           ...
                 "productFiles": []
@@ -143,7 +143,7 @@ $ go test  # lift-txt
         -   "suites": [
         -     {
         -       "name": "calc",
-        -       "description": "Does what the case's calc/ tree says.",
+        -       "description": "Does what the input's calc/ tree says.",
         -       "consumes": "github.com/sdboyer/hypercase_test.Script",
         -       "corpora": [
         -         "script"
@@ -158,7 +158,7 @@ $ go test  # lift-txt
         -       "outputs": [
         -         {
         -           "pattern": "?.txt",
-        -           "description": "A file the case's instructions name with one letter.",
+        -           "description": "A file the input's instructions name with one letter.",
         -           "inputs": "func"
         -         },
         -         {
@@ -173,22 +173,22 @@ $ go test  # lift-txt
         -         },
         -         {
         -           "pattern": "error.txt",
-        -           "description": "The error the case's instructions give.",
+        -           "description": "The error the input's instructions give.",
         -           "inputs": "positions"
         -         },
         -         {
         -           "pattern": "stderr.txt",
-        -           "description": "What the case's instructions write to stderr.",
+        -           "description": "What the input's instructions write to stderr.",
         -           "inputs": "func"
         -         },
         -         {
         -           "pattern": "stdout.txt",
-        -           "description": "What the case's instructions write to stdout.",
+        -           "description": "What the input's instructions write to stdout.",
         -           "inputs": "func"
         -         },
         -         {
         -           "pattern": "values.txt",
-        -           "description": "The values the case's instructions give.",
+        -           "description": "The values the input's instructions give.",
         -           "inputs": "func"
         -         }
         -       ],
@@ -196,7 +196,7 @@ $ go test  # lift-txt
         -     },
         -     {
         -       "name": "evaluate",
-        -       "description": "Does what the case's evaluate/ tree says, from the stage it consumes.",
+        -       "description": "Does what the input's evaluate/ tree says, from the stage it consumes.",
         -       "consumes": "*github.com/sdboyer/hypercase_test.Graph",
         -       "corpora": [
         -         "script"
@@ -214,7 +214,7 @@ $ go test  # lift-txt
         -       "outputs": [
         -         {
         -           "pattern": "?.txt",
-        -           "description": "A file the case's instructions name with one letter.",
+        -           "description": "A file the input's instructions name with one letter.",
         -           "inputs": "func"
         -         },
         -         {
@@ -229,22 +229,22 @@ $ go test  # lift-txt
         -         },
         -         {
         -           "pattern": "error.txt",
-        -           "description": "The error the case's instructions give.",
+        -           "description": "The error the input's instructions give.",
         -           "inputs": "positions"
         -         },
         -         {
         -           "pattern": "stderr.txt",
-        -           "description": "What the case's instructions write to stderr.",
+        -           "description": "What the input's instructions write to stderr.",
         -           "inputs": "func"
         -         },
         -         {
         -           "pattern": "stdout.txt",
-        -           "description": "What the case's instructions write to stdout.",
+        -           "description": "What the input's instructions write to stdout.",
         -           "inputs": "func"
         -         },
         -         {
         -           "pattern": "values.txt",
-        -           "description": "The values the case's instructions give.",
+        -           "description": "The values the input's instructions give.",
         -           "inputs": "func"
         -         }
         -       ],
@@ -252,7 +252,7 @@ $ go test  # lift-txt
         -     },
         -     {
         -       "name": "format",
-        -       "description": "Does what the case's format/ tree says, from the stage it consumes.",
+        -       "description": "Does what the input's format/ tree says, from the stage it consumes.",
         -       "consumes": "*github.com/sdboyer/hypercase_test.Parsed",
         -       "corpora": [
         -         "script"
@@ -269,43 +269,43 @@ $ go test  # lift-txt
         -       "outputs": [
         -         {
         -           "pattern": "?.txt",
-        -           "description": "A file the case's instructions name with one letter.",
+        -           "description": "A file the input's instructions name with one letter.",
           ... (44 more lines of diff)
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
-    script/both: The script is malformed and circular. parse errs on it, so lifting stops before resolve's cell, and resolve's test never runs on it.
+    script/both: The script is malformed and circular. parse errs on it, so lifting stops before resolve's case, and resolve's test never runs on it.
         parse: Parses the script, as its parse/ tree says.
         out/parse/error.txt matches two of parse's output declarations, error.txt and *.txt.
-        Change the patterns so that one declaration matches each file. An update writes nothing for this cell.
+        Change the patterns so that one declaration matches each file. An update writes nothing for this case.
         The test called Has with the property malformed, and the package registers no property of that name.
-        Register the property, or fix the test. An update writes nothing for this cell.
+        Register the property, or fix the test. An update writes nothing for this case.
         parse failed too:
           an error, and the input states none of malformed: D1: not a number
-        Fix the code or the test. An update writes nothing for this cell.
-    script/fine: A script every column reads, on which no lift errs.
+        Fix the code or the test. An update writes nothing for this case.
+    script/fine: A script every test reads, on which no lift errs.
         parse: Parses the script, as its parse/ tree says.
         out/parse/stderr.txt matches two of parse's output declarations, stderr.txt and *.txt.
-        Change the patterns so that one declaration matches each file. An update writes nothing for this cell.
+        Change the patterns so that one declaration matches each file. An update writes nothing for this case.
         The test called Has with the property malformed, and the package registers no property of that name.
-        Register the property, or fix the test. An update writes nothing for this cell.
+        Register the property, or fix the test. An update writes nothing for this case.
     script/loop: resolve errs on the script, which states circular. format reads the parsed script, and runs.
         parse: Parses the script, as its parse/ tree says.
         The test called Has with the property malformed, and the package registers no property of that name.
-        Register the property, or fix the test. An update writes nothing for this cell.
+        Register the property, or fix the test. An update writes nothing for this case.
     script/noisy: parse warns on stderr, and goes on.
         parse: Parses the script, as its parse/ tree says.
         out/parse/stderr.txt matches two of parse's output declarations, stderr.txt and *.txt.
-        Change the patterns so that one declaration matches each file. An update writes nothing for this cell.
+        Change the patterns so that one declaration matches each file. An update writes nothing for this case.
         The test called Has with the property malformed, and the package registers no property of that name.
-        Register the property, or fix the test. An update writes nothing for this cell.
+        Register the property, or fix the test. An update writes nothing for this case.
     script/stray: parse errs on the script, which states malformed. calc reads the raw trees, and errs on it too.
         parse: Parses the script, as its parse/ tree says.
         out/parse/error.txt matches two of parse's output declarations, error.txt and *.txt.
-        Change the patterns so that one declaration matches each file. An update writes nothing for this cell.
+        Change the patterns so that one declaration matches each file. An update writes nothing for this case.
         The test called Has with the property malformed, and the package registers no property of that name.
-        Register the property, or fix the test. An update writes nothing for this cell.
+        Register the property, or fix the test. An update writes nothing for this case.
         parse failed too:
           an error, and the input states none of malformed: D1: not a number or a formula: "total"
-        Fix the code or the test. An update writes nothing for this cell.
+        Fix the code or the test. An update writes nothing for this case.
     what ran, in order:
         parse ran on both
         parse ran on fine

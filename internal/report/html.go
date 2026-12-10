@@ -15,8 +15,8 @@ import (
 // problems the report found, the corpus checks whose findings changed, the
 // ranked changes with each changed file's line diff, what changed in its
 // reverse map and the input lines it comes from, then the matrix of each
-// corpus at B, each case with the properties
-// it states and each known gap on the cell it marks, then the descriptions
+// corpus at B, each input with the properties
+// it states and each known gap on the case it marks, then the descriptions
 // of what the registries declare. Text that names an issue links to it.
 func (r *Report) WriteHTML(w io.Writer) error {
 	return page.Execute(w, r)
@@ -253,14 +253,14 @@ const pageTemplate = `<!doctype html>
 </ul>
 {{- end}}
 {{- if not .Changes}}
-<p class="none">No cell changed.</p>
+<p class="none">No case changed.</p>
 {{- end}}
 {{- range groups .Changes}}
 <h3 class="rank {{class .Rank}}">{{.Rank}} <span class="count">{{len .Changes}}</span></h3>
 <ul class="changes">
 {{- range .Changes}}
 <li class="change {{class .Rank}}">
-<div class="line"><span class="case">{{.Case}}</span> <span class="col">{{.Column}}</span>
+<div class="line"><span class="input">{{.Input}}</span> <span class="test">{{.Test}}</span>
 {{- range $i, $o := .Outcomes}}{{if $i}} <span class="arrow">to</span>{{end}} <span class="outcome s-{{stateOf $o}}">{{$o}}</span>{{end}}
 {{- template "props" .Properties}}</div>
 {{- if .Files}}
@@ -318,15 +318,15 @@ const pageTemplate = `<!doctype html>
 <div class="scroll">
 <table>
 <thead>
-<tr><th scope="col">case</th>{{range .Columns}}<th scope="col" title="{{plain .Description}}">{{.Name}}</th>{{end}}</tr>
+<tr><th scope="col">input</th>{{range .Tests}}<th scope="col" title="{{plain .Description}}">{{.Name}}</th>{{end}}</tr>
 </thead>
 <tbody>
 {{- range .Rows}}
 <tr>
-<th scope="row"><span class="case">{{.Case}}</span>{{template "props" .Properties}}
+<th scope="row"><span class="input">{{.Input}}</span>{{template "props" .Properties}}
 {{- if .Description}}<div class="desc">{{template "text" .Description}}</div>{{end}}</th>
-{{- range .Cells}}
-<td class="cell s-{{if .Present}}{{.State}}{{else}}empty{{end}}{{if .Changed}} {{class .Change}}{{end}}{{if .Frozen}} frozen{{end}}">
+{{- range .Cases}}
+<td class="case s-{{if .Present}}{{.State}}{{else}}empty{{end}}{{if .Changed}} {{class .Change}}{{end}}{{if .Frozen}} frozen{{end}}">
 {{- if .Present}}<span class="outcome">{{.Outcome}}</span>{{end}}
 {{- if .Frozen}} <span class="badge">frozen</span>{{end}}
 {{- if .Changed}} <span class="badge">{{.Change}}</span>{{end}}
@@ -348,10 +348,10 @@ const pageTemplate = `<!doctype html>
 {{- if .Description}}
 <p>{{template "text" .Description}}</p>
 {{- end}}
-{{- if .Columns}}
-<h4>Columns</h4>
-<dl class="columns">
-{{- range .Columns}}{{$only := .OnlyAtA}}
+{{- if .Tests}}
+<h4>Tests</h4>
+<dl class="tests">
+{{- range .Tests}}{{$only := .OnlyAtA}}
 <dt>{{.Name}}{{if .OnlyAtA}} <span class="badge">only at {{$.A.Name}}</span>{{end}}</dt><dd>{{template "text" .Description}}
 {{- if .Outputs}}<ul class="outputs">{{range .Outputs}}<li><code>{{.Name}}</code>{{if and .OnlyAtA (not $only)}} <span class="badge">only at {{$.A.Name}}</span>{{end}}: {{template "text" .Description}} <span class="statement">{{statement .}}</span></li>{{end}}</ul>{{end}}
 {{- with .Classifier}}<p class="classifier">Its classifier, <code>{{.Name}}</code>{{if and .OnlyAtA (not $only)}} <span class="badge">only at {{$.A.Name}}</span>{{end}}: {{template "text" .Description}}</p>{{end -}}
@@ -370,11 +370,11 @@ const pageTemplate = `<!doctype html>
 {{- end}}
 </dl>
 {{- end}}
-{{- if .Cases}}
-<h4>Cases only at <span class="rev">{{$.A.Name}}</span></h4>
-<dl class="cases">
-{{- range .Cases}}
-<dt><span class="case">{{.Name}}</span></dt><dd>{{template "text" .Description}}</dd>
+{{- if .Inputs}}
+<h4>Inputs only at <span class="rev">{{$.A.Name}}</span></h4>
+<dl class="inputs-only">
+{{- range .Inputs}}
+<dt><span class="input">{{.Name}}</span></dt><dd>{{template "text" .Description}}</dd>
 {{- end}}
 </dl>
 {{- end}}
@@ -421,7 +421,7 @@ h1 { font-size: 1.5rem; margin: 24px 0 4px; }
 h2 { font-size: 1.2rem; margin: 32px 0 8px; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
 h3 { font-size: 1rem; margin: 20px 0 6px; }
 h4 { font-size: 0.95rem; margin: 12px 0 4px; color: var(--muted); }
-code, pre, .case, .col, .pkg, .check, .outcome, .prop { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; }
+code, pre, .input, .test, .pkg, .check, .outcome, .prop { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; }
 a { color: var(--link); }
 .revs { color: var(--muted); margin: 0; }
 .rev { font-weight: 600; }
@@ -435,7 +435,7 @@ ul.problems li { margin: 2px 0; overflow-wrap: anywhere; }
 ul.changes { list-style: none; padding: 0; margin: 0; }
 li.change { padding: 6px 0; border-bottom: 1px solid var(--line); }
 .line { overflow-wrap: anywhere; }
-.col, .check { font-weight: 600; }
+.test, .check { font-weight: 600; }
 .outcome { padding: 1px 6px; border-radius: 4px; background: var(--head); }
 .s-passed .outcome, .outcome.s-passed { background: var(--passed); }
 .s-failed .outcome, .outcome.s-failed { background: var(--failed); }
@@ -468,13 +468,13 @@ th, td { border: 1px solid var(--line); padding: 6px 8px; vertical-align: top; t
 thead th { background: var(--head); white-space: nowrap; }
 tbody th { font-weight: normal; min-width: 220px; }
 .desc { color: var(--muted); font-size: 0.9em; margin-top: 2px; }
-td.cell { min-width: 120px; }
+td.case { min-width: 120px; }
 td.s-passed { background: var(--passed); }
 td.s-failed { background: var(--failed); }
 td.s-panicked { background: var(--panicked); }
 td.s-stopped { background: var(--stopped); }
 td.s-skipped { background: var(--skipped); }
-td.cell .outcome { background: transparent; padding: 0; }
+td.case .outcome { background: transparent; padding: 0; }
 td.outcome-changed { box-shadow: inset 0 0 0 2px var(--changed); }
 td.appeared { box-shadow: inset 0 0 0 2px var(--appeared); }
 td.bytes-changed { box-shadow: inset 0 0 0 2px var(--bytes); }

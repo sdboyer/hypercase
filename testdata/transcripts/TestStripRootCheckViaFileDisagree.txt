@@ -38,7 +38,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cells
+        --- PASS: TestCorpus/checks/cases
 PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     what ran, in order:
@@ -93,9 +93,9 @@ $ go test  # strip-a
           file:
             .: false
             ./b: true
-        Every package that owns or uses a lift registers one declaration of it: a package that only uses a file lift tells by its own declaration whether an update writes the lift's cell, and so the cells past it. Declare the lift once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
+        Every package that owns or uses a lift registers one declaration of it: a package that only uses a file lift tells by its own declaration whether an update writes the lift's case, and so the cases past it. Declare the lift once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
     testdata/export/prices.txtar: no registry claims via/parse/quote/A1: no file lift named parse runs over the corpus export.
-        If a file lift should write them, register it. If not, first settle whether parse is a file lift, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether gaps line 1, which marks a cell of theirs, keeps strip from removing them.
+        If a file lift should write them, register it. If not, first settle whether parse is a file lift, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether gaps line 1, which marks a case of theirs, keeps strip from removing them.
     what ran, in order:
         import ran
         parse ran on prices
@@ -132,13 +132,13 @@ $ go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cells
+        --- PASS: TestCorpus/checks/cases
 FAIL
 [exit 1]
-$ hypercase strip -column parse
+$ hypercase strip -test parse
 testdata/export/prices.txtar: removed 2 sections
-testdata/export/prices.txtar: left the cell parse, frozen by its known gap, gaps line 1; hypercase strip -column parse -frozen strips it, and parse's other frozen cells
-testdata/export/prices.txtar: left the cell perturbation/louder/parse, frozen by its known gap, gaps line 2; hypercase strip -column parse -perturbation louder -frozen strips it, and parse's other frozen cells under perturbation/louder/
+testdata/export/prices.txtar: left the case parse, frozen by its known gap, gaps line 1; hypercase strip -test parse -frozen strips it, and parse's other frozen cases
+testdata/export/prices.txtar: left the case perturbation/louder/parse, frozen by its known gap, gaps line 2; hypercase strip -test parse -perturbation louder -frozen strips it, and parse's other frozen cases under perturbation/louder/
 testdata/script/plain.txtar: removed 4 sections
 Next, run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the module root, and again until it changes nothing.
 # run the update, as the lift's failure says
@@ -181,7 +181,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cells
+        --- PASS: TestCorpus/checks/cases
 PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     what ran, in order:
@@ -231,7 +231,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
 PASS
 $ go test  # strip-a
     testdata/export/prices.txtar: no registry claims via/parse/quote/A1: no file lift named parse runs over the corpus export.
-        If a file lift should write them, register it. If not, run hypercase strip -root . -column parse at the module root. It removes parse's sections from every archive under the module-root corpus, but a frozen cell's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+        If a file lift should write them, register it. If not, run hypercase strip -root . -test parse at the module root. It removes parse's sections from every archive under the module-root corpus, but a frozen case's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
     what ran, in order:
         import ran
         parse ran on prices
@@ -268,13 +268,13 @@ $ go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cells
+        --- PASS: TestCorpus/checks/cases
 FAIL
 [exit 1]
-$ hypercase strip -root . -column parse
+$ hypercase strip -root . -test parse
 testdata/export/prices.txtar: removed 3 sections
-testdata/export/prices.txtar: left the cell parse, frozen by its known gap, gaps line 1; hypercase strip -column parse -frozen strips it, and parse's other frozen cells
-testdata/export/prices.txtar: left the cell perturbation/louder/parse, frozen by its known gap, gaps line 2; hypercase strip -column parse -perturbation louder -frozen strips it, and parse's other frozen cells under perturbation/louder/
+testdata/export/prices.txtar: left the case parse, frozen by its known gap, gaps line 1; hypercase strip -test parse -frozen strips it, and parse's other frozen cases
+testdata/export/prices.txtar: left the case perturbation/louder/parse, frozen by its known gap, gaps line 2; hypercase strip -test parse -perturbation louder -frozen strips it, and parse's other frozen cases under perturbation/louder/
 testdata/script/plain.txtar: removed 4 sections
 Next, run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the module root, and again until it changes nothing.
 # the update, run until a pass changes nothing; that pass:
@@ -316,7 +316,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cells
+        --- PASS: TestCorpus/checks/cases
 PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     what ran, in order:
@@ -401,7 +401,7 @@ $ go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cells
+        --- PASS: TestCorpus/checks/cases
 PASS
 $ go test ./b  # strip-b
     what ran, in order:

@@ -19,8 +19,8 @@ var Modify func(step string)
 var AfterTemp func(tmp string) error
 
 // AfterMkdir, when set, runs in snapshot.Create once it has made or found
-// the case's directory, and before it takes the corpus root's lock to
-// write the case there.
+// the input's directory, and before it takes the corpus root's lock to
+// write the input there.
 var AfterMkdir func(dir string)
 
 // ExtractFile, when set, runs in snapshot.Extract once each file is

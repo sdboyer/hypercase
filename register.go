@@ -42,8 +42,8 @@ func Register(items ...any) {
 			reg.addProperty(v)
 		case Option:
 			v.apply(&reg)
-		case columnDecl:
-			reg.addColumn(v.column())
+		case testDecl:
+			reg.addTest(v.test())
 		case Check:
 			reg.addCheck(v)
 		case liftDecl:
@@ -89,11 +89,11 @@ type Option struct {
 // update wrote,
 // until the module's update rewrites them. A corpus type the package
 // registers lists each, and one package owns each perturbation.
-func Own(columns ...any) Option {
+func Own(tests ...any) Option {
 	return Option{apply: func(r *registrations) {
-		for _, item := range columns {
-			if c, ok := item.(columnDecl); ok {
-				r.addColumn(c.column())
+		for _, item := range tests {
+			if c, ok := item.(testDecl); ok {
+				r.addTest(c.test())
 				continue
 			}
 			if c, ok := item.(Check); ok {
@@ -135,8 +135,8 @@ func Use(lifts ...any) Option {
 					refuse(fmt.Sprintf("hypercase.Use was given the perturbation %s. It takes lifts only: every package that runs a corpus type runs its perturbations, from the type's declaration. Pass the perturbation to hypercase.Own in the package that owns it.", e.Name))
 				}
 			}
-			if c, ok := item.(columnDecl); ok {
-				refuse(fmt.Sprintf("hypercase.Use was given the suite %s. It takes lifts only: a package runs only its own suites. Register the suite, or give it to hypercase.Own, in the package that runs it.", c.column().name))
+			if c, ok := item.(testDecl); ok {
+				refuse(fmt.Sprintf("hypercase.Use was given the suite %s. It takes lifts only: a package runs only its own suites. Register the suite, or give it to hypercase.Own, in the package that runs it.", c.test().name))
 			}
 			refuse(fmt.Sprintf("hypercase.Use was given a %T. It takes lifts, hypercase.Lift and hypercase.FileLift values.", item))
 		}
@@ -184,8 +184,8 @@ type registrations struct {
 	project    *decl.Project
 	properties []decl.Property
 	types      []*corpusType
-	lifts      []*lift   // owned and used
-	columns    []*column // the owned suites and lifts
+	lifts      []*lift  // owned and used
+	tests      []*aTest // the owned suites and lifts
 	// ownedPerturbations are the perturbations given to Own.
 	ownedPerturbations []*perturbation
 	checks             []Check
@@ -224,7 +224,7 @@ func (r *registrations) addProperty(p decl.Property) {
 	r.properties = append(r.properties, p)
 }
 
-func (r *registrations) addColumn(c *column) {
+func (r *registrations) addTest(c *aTest) {
 	if !validName(c.name) {
 		refuse(fmt.Sprintf("the suite name %q breaks the naming rule: %s. Rename the suite.", c.name, nameRule))
 	}
@@ -251,13 +251,13 @@ func (r *registrations) addColumn(c *column) {
 		case !validName(cl.name):
 			refuse(fmt.Sprintf("the suite %s's classifier name %q breaks the naming rule: %s. Rename the classifier.", c.name, cl.name, nameRule))
 		case cl.classify == nil:
-			refuse(fmt.Sprintf("the suite %s's classifier %s has no Classify. Give it the function that gives a cell's detail.", c.name, cl.name))
+			refuse(fmt.Sprintf("the suite %s's classifier %s has no Classify. Give it the function that gives a case's detail.", c.name, cl.name))
 		}
 	}
 	checkPatterns("suite", c.name, c.outputs)
 	checkInputs("suite", c.name, c.outputs)
-	r.checkColumnName("suite", c.name, c.describe())
-	r.columns = append(r.columns, c)
+	r.checkTestName("suite", c.name, c.describe())
+	r.tests = append(r.tests, c)
 }
 
 func (r *registrations) addLift(l *lift) {
@@ -301,29 +301,29 @@ func (r *registrations) addLift(l *lift) {
 			refuse(fmt.Sprintf("the lift %s is given to both hypercase.Own and hypercase.Use. A package owns a lift, or only uses it: pass it to one.", l.name))
 		}
 	}
-	r.checkColumnName("lift", l.name, l.describe())
+	r.checkTestName("lift", l.name, l.describe())
 	r.lifts = append(r.lifts, l)
 	if l.owned {
-		r.columns = append(r.columns, l.column())
+		r.tests = append(r.tests, l.test())
 	}
 }
 
-// checkColumnName refuses a second column, or lift, of one name: lifts and
-// suites share the column names, and a lift the package uses is a column
-// of the corpus root. It refuses the names a case's subtests give its
+// checkTestName refuses a second test, or lift, of one name: lifts and
+// suites share the test names, and a lift the package uses is a test
+// of the corpus root. It refuses the names an input's subtests give its
 // variants, too.
-func (r *registrations) checkColumnName(kind, name, what string) {
+func (r *registrations) checkTestName(kind, name, what string) {
 	if name == archive.Variant || name == archive.Perturbation {
-		refuse(fmt.Sprintf("the %s name %s is reserved: a case's subtests name its variants variant/<name> and perturbation/<name>. Rename the %s.", kind, name, kind))
+		refuse(fmt.Sprintf("the %s name %s is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>. Rename the %s.", kind, name, kind))
 	}
-	for _, c := range r.columns {
+	for _, c := range r.tests {
 		if c.name == name {
-			refuse(fmt.Sprintf("two columns are named %s: %s, and %s. Column names are unique; rename one.", name, c.describe(), what))
+			refuse(fmt.Sprintf("two tests are named %s: %s, and %s. Test names are unique; rename one.", name, c.describe(), what))
 		}
 	}
 	for _, l := range r.lifts {
 		if l.name == name {
-			refuse(fmt.Sprintf("two columns are named %s: %s, and %s. Column names are unique; rename one.", name, l.describe(), what))
+			refuse(fmt.Sprintf("two tests are named %s: %s, and %s. Test names are unique; rename one.", name, l.describe(), what))
 		}
 	}
 }
@@ -353,7 +353,7 @@ func checkPatterns(kind, name string, outputs []decl.Output) {
 // pattern is no pattern of paths in an input view, or matches only files
 // no input view holds: one outside any tree, or in the tree params, which
 // every input view reserves. A pattern that could match a file of params,
-// such as */x, is left to the lift's cell, which fails on such a file.
+// such as */x, is left to the lift's case, which fails on such a file.
 func checkProductPatterns(l *lift) {
 	for _, o := range l.product {
 		switch tree, _, _ := strings.Cut(o.Pattern, "/"); {
@@ -393,7 +393,7 @@ func (r *registrations) addType(e *erase.Type) {
 			refuse(fmt.Sprintf("the corpus type %s is declared twice, with the directories %s and %s. A corpus type has one directory; register one declaration.", t.goType, o.dir, t.dir))
 		}
 	}
-	for _, c := range r.columns {
+	for _, c := range r.tests {
 		if c.corpus == t.dir {
 			refuseCorpusOfType(c, t)
 		}
@@ -404,7 +404,7 @@ func (r *registrations) addType(e *erase.Type) {
 
 // refuseCorpusOfType refuses a suite's Corpus that a corpus type declares:
 // the suite would run over the type's archives on their raw input views.
-func refuseCorpusOfType(c *column, t *corpusType) {
+func refuseCorpusOfType(c *aTest, t *corpusType) {
 	refuse(fmt.Sprintf("the suite %s names the Corpus %s, and the corpus type %s declares that directory. An archive's directory gives its type: make the suite consume %s, or a stage it reaches, and remove Corpus.", c.name, t.dir, t.goType, t.goType))
 }
 

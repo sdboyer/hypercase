@@ -15,7 +15,7 @@
   "types": [
     {
       "dir": "script",
-      "description": "Trees of instructions, under in/<tree>/, that the fixtures' columns follow.",
+      "description": "Trees of instructions, under in/<tree>/, that the fixtures' tests follow.",
       "goType": "github.com/sdboyer/hypercase_test.Script",
       "perturbations": []
     }
@@ -40,7 +40,7 @@
       "outputs": [
         {
           "pattern": "error.txt",
-          "description": "Why the lift has no product for the case.",
+          "description": "Why the lift has no product for the input.",
           "inputs": "positions"
         },
         {

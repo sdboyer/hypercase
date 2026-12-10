@@ -1,4 +1,4 @@
-A script every column reads, on which no lift errs.
+A script every test reads, on which no lift errs.
 -- in/calc/out/values.txt --
 calc 1
 -- in/evaluate/archive --

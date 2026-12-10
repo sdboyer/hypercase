@@ -15,7 +15,7 @@ import (
 func rawSteered(name, tree string) hypercase.Suite[fs.FS] {
 	return hypercase.Suite[fs.FS]{
 		Name:        name,
-		Description: "Does what the case's " + tree + "/ tree says.",
+		Description: "Does what the input's " + tree + "/ tree says.",
 		Corpus:      "script",
 		Outputs:     steeredOutputs(tree),
 		Run:         func(t *hypercase.T, in fs.FS) { runSteered(t, tree, in) },
@@ -34,7 +34,7 @@ func rawProbe(s hypercase.Suite[fs.FS]) hypercase.Suite[fs.FS] {
 }
 
 // rawForms names, for each registration of the fixtures of steps 3 to 5,
-// the registration that declares the same columns in the form of those
+// the registration that declares the same tests in the form of those
 // steps.
 var rawForms = map[string]string{
 	"echo":        "raw-echo",

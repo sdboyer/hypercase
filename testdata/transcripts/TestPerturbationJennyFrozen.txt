@@ -1,7 +1,7 @@
-$ rm testdata/script/errs.txtar  # leave twice, whose frozen cells this follows
-$ rm testdata/script/garbled.txtar  # leave twice, whose frozen cells this follows
+$ rm testdata/script/errs.txtar  # leave twice, whose frozen cases this follows
+$ rm testdata/script/garbled.txtar  # leave twice, whose frozen cases this follows
 $ edit b/corpus_test.go  # a package b over the corpus
-$ edit testdata/script/twice.txtar  # mark upper's cells of echo and copy, whose tests fail on what upper makes
+$ edit testdata/script/twice.txtar  # mark upper's cases of echo and copy, whose tests fail on what upper makes
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # perturbations
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
 --- PASS: TestCorpus
@@ -45,13 +45,13 @@ $ go test ./b  # tr-b
 PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # tr-b-jenny
     script/twice/perturbation/upper: Uppercases every file under do/out/.
-        copy: Does what the case's do/ tree says.
-        The cell is frozen by its known gap, gaps line 2: "perturbation/upper copy Waits on sheets#10."
+        copy: Does what the input's do/ tree says.
+        The case is frozen by its known gap, gaps line 2: "perturbation/upper copy Waits on sheets#10."
         Its committed files record today's behavior, and the run now produces different ones:
         perturbation/upper/out/copy/values.txt differs (-committed +got):
           A1 SIX
         + A1 SIX
-        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the cell's files.
+        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/twice
@@ -92,13 +92,13 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-jenny
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/twice/perturbation/upper: Uppercases every file under do/out/.
-        echo: Does what the case's do/ tree says.
-        The cell is frozen by its known gap, gaps line 1: "perturbation/upper echo Waits on sheets#9."
+        echo: Does what the input's do/ tree says.
+        The case is frozen by its known gap, gaps line 1: "perturbation/upper echo Waits on sheets#9."
         Its committed files record today's behavior, and the run now produces different ones:
         perturbation/upper/out/echo/values.txt differs (-committed +got):
           A1 SIX
         + A1 SIX
-        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the cell's files.
+        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/twice
@@ -112,13 +112,13 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-jenny
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/twice/perturbation/upper: Uppercases every file under do/out/.
-        echo: Does what the case's do/ tree says.
-        The cell is frozen by its known gap, gaps line 1: "perturbation/upper echo Waits on sheets#9."
+        echo: Does what the input's do/ tree says.
+        The case is frozen by its known gap, gaps line 1: "perturbation/upper echo Waits on sheets#9."
         Its committed files record today's behavior, and the run now produces different ones:
         perturbation/upper/out/echo/values.txt differs (-committed +got):
           A1 SIX
         + A1 SIX
-        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the cell's files.
+        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/twice
@@ -131,13 +131,13 @@ FAIL
 [exit 1]
 $ go test  # tr-jenny
     script/twice/perturbation/upper: Uppercases every file under do/out/.
-        echo: Does what the case's do/ tree says.
-        The cell is frozen by its known gap, gaps line 1: "perturbation/upper echo Waits on sheets#9."
+        echo: Does what the input's do/ tree says.
+        The case is frozen by its known gap, gaps line 1: "perturbation/upper echo Waits on sheets#9."
         Its committed files record today's behavior, and the run now produces different ones:
         perturbation/upper/out/echo/values.txt differs (-committed +got):
           A1 SIX
         + A1 SIX
-        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the cell's files.
+        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/twice
@@ -150,13 +150,13 @@ FAIL
 [exit 1]
 $ go test ./b  # tr-b-jenny
     script/twice/perturbation/upper: Uppercases every file under do/out/.
-        copy: Does what the case's do/ tree says.
-        The cell is frozen by its known gap, gaps line 2: "perturbation/upper copy Waits on sheets#10."
+        copy: Does what the input's do/ tree says.
+        The case is frozen by its known gap, gaps line 2: "perturbation/upper copy Waits on sheets#10."
         Its committed files record today's behavior, and the run now produces different ones:
         perturbation/upper/out/copy/values.txt differs (-committed +got):
           A1 SIX
         + A1 SIX
-        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the cell's files.
+        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/twice
@@ -167,10 +167,10 @@ $ go test ./b  # tr-b-jenny
                 --- FAIL: TestCorpus/script/twice/perturbation/upper/copy
 FAIL
 [exit 1]
-$ edit testdata/script/twice.txtar  # delete upper's frozen cell of echo
+$ edit testdata/script/twice.txtar  # delete upper's frozen case of echo
 $ go test  # tr-jenny
     script/twice/perturbation/upper: Uppercases every file under do/out/.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         perturbation/upper/out/echo/failure has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
         perturbation/upper/out/echo/inputs has no golden.
@@ -191,13 +191,13 @@ FAIL
 [exit 1]
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # tr-b-jenny
     script/twice/perturbation/upper: Uppercases every file under do/out/.
-        copy: Does what the case's do/ tree says.
-        The cell is frozen by its known gap, gaps line 2: "perturbation/upper copy Waits on sheets#10."
+        copy: Does what the input's do/ tree says.
+        The case is frozen by its known gap, gaps line 2: "perturbation/upper copy Waits on sheets#10."
         Its committed files record today's behavior, and the run now produces different ones:
         perturbation/upper/out/copy/values.txt differs (-committed +got):
           A1 SIX
         + A1 SIX
-        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the cell's files.
+        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/twice
@@ -208,11 +208,11 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # tr-b-jenny
                 --- FAIL: TestCorpus/script/twice/perturbation/upper/copy
 FAIL
 [exit 1]
-$ edit testdata/script/twice.txtar  # restore echo's frozen cell
-$ edit testdata/script/twice.txtar  # delete upper's frozen cell of echo, and close copy's gap
+$ edit testdata/script/twice.txtar  # restore echo's frozen case
+$ edit testdata/script/twice.txtar  # delete upper's frozen case of echo, and close copy's gap
 $ go test  # tr-jenny
     script/twice/perturbation/upper: Uppercases every file under do/out/.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         perturbation/upper/out/echo/failure has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
         perturbation/upper/out/echo/inputs has no golden.
@@ -233,7 +233,7 @@ FAIL
 [exit 1]
 $ go test ./b  # tr-b-jenny
     script/twice/perturbation/upper: Uppercases every file under do/out/.
-        copy: Does what the case's do/ tree says.
+        copy: Does what the input's do/ tree says.
         perturbation/upper/out/copy/outcome differs (-golden +got):
         - failed
         + passed
@@ -268,7 +268,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-jenny
 PASS
 $ go test ./b  # tr-b-jenny
     script/twice/perturbation/upper: Uppercases every file under do/out/.
-        copy: Does what the case's do/ tree says.
+        copy: Does what the input's do/ tree says.
         perturbation/upper/out/copy/outcome differs (-golden +got):
         - failed
         + passed
@@ -333,7 +333,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # tr-b-jenny
 PASS
 $ go test  # tr-jenny
     script/twice/perturbation/upper: Uppercases every file under do/out/.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         perturbation/upper/out/echo/failure has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
         perturbation/upper/out/echo/inputs has no golden.

@@ -1,0 +1,80 @@
+{
+  "format": 12,
+  "updateVar": "FIXTURE_UPDATE_GOLDEN",
+  "corpusRoot": ".",
+  "rootPackage": true,
+  "codes": false,
+  "positions": true,
+  "issueLinks": [],
+  "properties": [
+    {
+      "name": "circular",
+      "description": "Some cell's formula refers back to itself, directly or through other cells."
+    }
+  ],
+  "types": [
+    {
+      "dir": "script",
+      "description": "Trees of instructions, under in/<tree>/, that the fixtures' tests follow.",
+      "goType": "github.com/sdboyer/hypercase_test.Script",
+      "perturbations": []
+    }
+  ],
+  "lifts": [],
+  "suites": [
+    {
+      "name": "echo",
+      "description": "Does what the input's do/ tree says.",
+      "consumes": "github.com/sdboyer/hypercase_test.Script",
+      "corpora": [
+        "script"
+      ],
+      "paths": [
+        {
+          "corpus": "script",
+          "lifts": []
+        }
+      ],
+      "probe": true,
+      "outputs": [
+        {
+          "pattern": "?.txt",
+          "description": "A file the input's instructions name with one letter.",
+          "inputs": "func"
+        },
+        {
+          "pattern": "archive.txt",
+          "description": "The archive's name, as the run received it.",
+          "inputs": "func"
+        },
+        {
+          "pattern": "dir.txt",
+          "description": "The path of a temp dir the run made.",
+          "inputs": "func"
+        },
+        {
+          "pattern": "error.txt",
+          "description": "The error the input's instructions give.",
+          "inputs": "positions"
+        },
+        {
+          "pattern": "stderr.txt",
+          "description": "What the input's instructions write to stderr.",
+          "inputs": "func"
+        },
+        {
+          "pattern": "stdout.txt",
+          "description": "What the input's instructions write to stdout.",
+          "inputs": "func"
+        },
+        {
+          "pattern": "values.txt",
+          "description": "The values the input's instructions give.",
+          "inputs": "func"
+        }
+      ],
+      "classifier": null
+    }
+  ],
+  "checks": []
+}

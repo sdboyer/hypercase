@@ -20,7 +20,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # ladder-b-grid
 PASS
 $ go test  # ladder-a
     the corpus directory script has two different corpus types:
-          .: github.com/sdboyer/hypercase_test.Script: "Trees of instructions, under in/<tree>/, that the fixtures' columns follow."
+          .: github.com/sdboyer/hypercase_test.Script: "Trees of instructions, under in/<tree>/, that the fixtures' tests follow."
           ./b: github.com/sdboyer/hypercase_test.Grid: "A grid, in the script directory."
         An archive's directory gives its type. Declare the type once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
     what ran, in order:
@@ -41,7 +41,7 @@ $ go test  # ladder-a
     b/testdata/hypercase.json is a registry, and b holds no _test.go file, so no test compares it, and it still claims sections.
         Delete it, or restore the package's tests.
     the corpus directory script has two different corpus types:
-          .: github.com/sdboyer/hypercase_test.Script: "Trees of instructions, under in/<tree>/, that the fixtures' columns follow."
+          .: github.com/sdboyer/hypercase_test.Script: "Trees of instructions, under in/<tree>/, that the fixtures' tests follow."
           ./b: github.com/sdboyer/hypercase_test.Grid: "A grid, in the script directory."
         An archive's directory gives its type. Declare the type once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
     what ran, in order:
@@ -60,15 +60,15 @@ FAIL
 $ edit b/corpus_test.go  # restore b's tests
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # ladder-b-grid-other
     The root-package check for the corpus root other runs in normal runs, so it runs after the update: go test ./...
-    the suite outline applies to no case: its corpus, other/testdata/script/, holds no archive whose cells run.
-        A suite that applies to no case checks nothing. Add a case it applies to.
+    the suite outline applies to no input: its corpus, other/testdata/script/, holds no archive whose cases run.
+        A suite that applies to no input checks nothing. Add an input it applies to.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
 FAIL
 [exit 1]
 $ go test  # ladder-a
-    testdata/script/x.txtar: no registry claims out/outline/inputs, out/outline/outcome and out/outline/values.txt: no column named outline runs over the corpus script.
-        If a column should write them, register the column. If not, run hypercase strip -root . -column outline at the module root. It removes outline's sections from every archive under the module-root corpus, but a frozen cell's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    testdata/script/x.txtar: no registry claims out/outline/inputs, out/outline/outcome and out/outline/values.txt: no test named outline runs over the corpus script.
+        If a test should write them, register the test. If not, run hypercase strip -root . -test outline at the module root. It removes outline's sections from every archive under the module-root corpus, but a frozen case's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
     what ran, in order:
         parse ran on x
         resolve ran on x
