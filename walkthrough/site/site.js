@@ -1,5 +1,5 @@
 // The tutorial site: tabs of files, references from the prose to a file,
-// some of an archive's sections, or the view, and the arrow keys between
+// or to some of its lines, or to the view, and the arrow keys between
 // steps.
 (() => {
   const esc = s => (window.CSS && CSS.escape) ? CSS.escape(s) : s.replace(/"/g, '\\"');
@@ -40,29 +40,17 @@
     const panel = select(ref.dataset.file);
     if (!panel) return;
     document.querySelectorAll('.ln.focus').forEach(l => l.classList.remove('focus'));
-    const secs = (ref.dataset.sections || '').split(' ').filter(Boolean);
+    // data-focus lists the lines the reference shows, as ranges of line
+    // numbers, each "from-to".
+    const lines = panel.querySelectorAll('.ln');
     let first = null;
-    const region = ref.dataset.region;
-    if (region) {
-      let inside = false;
-      panel.querySelectorAll('.ln').forEach(l => {
-        const t = l.querySelector('.tx').textContent.trim();
-        if (t === '// doc:end ' + region) inside = false;
-        if (inside) { l.classList.add('focus'); first = first || l; }
-        if (t === '// doc:begin ' + region) inside = true;
-      });
-    }
-    if (secs.length) {
-      panel.querySelectorAll('.ln').forEach(l => {
-        const s = l.querySelector('[data-sec]');
-        if (!s) return;
-        const name = s.dataset.sec;
-        if (secs.some(x => x.endsWith('/') ? name.startsWith(x) : name === x)) {
-          l.classList.add('focus');
-          first = first || l;
-        }
-      });
-    }
+    (ref.dataset.focus || '').split(' ').filter(Boolean).forEach(r => {
+      const [from, to] = r.split('-').map(Number);
+      for (let n = from; n <= to; n++) {
+        lines[n - 1].classList.add('focus');
+        first = first || lines[n - 1];
+      }
+    });
     const box = panel.closest('.panels');
     if (first) {
       box.scrollTop = Math.max(0, first.offsetTop - panel.offsetTop - 40);
