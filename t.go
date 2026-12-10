@@ -125,7 +125,7 @@ func (t *T) lock(what string) {
 		t.mu.Unlock()
 		msg := fmt.Sprintf("hypercase: %s came on the T of %s on %s after its run returned. Wait for the goroutines the run starts before it returns.", what, t.test, t.archive)
 		if t.isLift {
-			msg += " A lift's cleanups run once every case of its input has run, after the lift's verdict, so they call nothing of T's that writes."
+			msg += " A lift's cleanups run when its input's Go test ends, after the lift's verdict, so they call nothing of T's that writes."
 		}
 		panic(msg)
 	}
