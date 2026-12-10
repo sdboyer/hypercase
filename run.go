@@ -830,15 +830,18 @@ func call(fn func(c *called)) (c *called) {
 // it ended, runT cancels the T's Context and runs its cleanups, a
 // suite's, last registered first, each on a goroutine of its own: a lift
 // registers its cleanups with its input's Go test. The first panic, the
-// run's or a cleanup's, is the case's; a later one, a fault. A
+// run's or a cleanup's, is the case's; a later one, a fault. A misuse of
+// T panics too, as T's own fault, which is no panic of the case's. A
 // runtime.Goexit that T didn't make, as the embedded testing.TB's FailNow
 // makes, ends a lift's run, as FailNow does, since a lift's T embeds its
 // input's Go test. A suite's, in its run or a cleanup, however the run
 // ended, goes on through runT to the goroutine that called it, once the
-// cleanups have run, and ends the Go test. A cleanup's panic takes the
-// place of a bare one, and is the case's; one through the testing.TB,
-// which has failed or skipped the Go test already, goes on, once the Go
-// test reports the panic.
+// cleanups have run, and ends the Go test, which runT first fails with
+// the failures and the faults T recorded, and to which it logs T's
+// stderr, since no case reports them. A cleanup's panic takes the place
+// of a bare one, and is the case's; one through the testing.TB, which
+// has failed or skipped the Go test already, goes on, once the Go test
+// reports the panic.
 func runT(t *T, fn func(c *called)) *called {
 	c := &called{t: t}
 	e := goRun(func() { fn(c) })
@@ -864,7 +867,7 @@ func runT(t *T, fn func(c *called)) *called {
 		ce := goRun(f)
 		t.mu.Lock()
 		goexit = goexit || ce.exited && t.ends == ends
-		if ce.panicked && (e.panicked || e.misused) {
+		if ce.panicked && e.panicked {
 			t.fault(fmt.Sprintf("A cleanup of %s's run panicked, after an earlier panic: %v", t.test, ce.value), "Fix the code.")
 		}
 		t.mu.Unlock()
@@ -893,8 +896,10 @@ func runT(t *T, fn func(c *called)) *called {
 	case goexit && c.panicked && tbEnded:
 		t.TB.Errorf("A cleanup of %s's run panicked: %v", t.test, c.panicValue)
 		t.TB.Logf("stack of the panic:\n%s", c.stack)
+		t.failRecords()
 		runtime.Goexit()
 	case goexit && !c.panicked:
+		t.failRecords()
 		runtime.Goexit()
 	}
 	if c.err == nil {
@@ -1576,8 +1581,13 @@ func (r *runner) outcome(ns *notes, test *aTest, in any, out *called, files map[
 			if out.goexit {
 				msg = fmt.Sprintf("%s ended its run through a runtime.Goexit that T didn't make, as t.TB.FailNow and t.TB.SkipNow make, so it returned no product and no error.", test.name)
 			}
-			if out.t != nil && len(out.t.failures) > 0 {
+			switch {
+			case out.t != nil && len(out.t.failures) > 0:
 				msg += fmt.Sprintf(" It failed:\n  %s", indent(strings.TrimSuffix(string(out.t.failure()), "\n"), "  "))
+			case out.goexit && out.t != nil && out.t.failed:
+				// FailNow fails with no message itself, which its
+				// words say; a Goexit doesn't.
+				msg += " It failed, with no message."
 			}
 			quoted = true
 			ns.add(aboutFault, msg, closing{"Fix the lift: it returns its product, or an error that says why the input has none.", claims{Nothing: true}})
