@@ -79,15 +79,32 @@ func tutorial(t *testing.T) ([]string, []docmark.Block) {
 }
 
 // A tutorialStep is a step of TUTORIAL.md: its heading's text, and its
-// lines, by number from 0, from its heading to the next's.
+// lines, by number from 0, from its heading to the next heading of a step
+// or a part.
 type tutorialStep struct {
 	heading    string
 	start, end int
 }
 
+// A tutorialPart is a part of TUTORIAL.md: its heading's text, the
+// paragraph under it, its lines joined by spaces, and its steps, by number
+// from 1.
+type tutorialPart struct {
+	heading, text string
+	steps         []int
+}
+
 // tutorialSteps returns each step of TUTORIAL.md: each heading of the
 // second level outside a code block.
 func tutorialSteps(t *testing.T) []tutorialStep {
+	steps, _ := tutorialOutline(t)
+	return steps
+}
+
+// tutorialOutline returns each step of TUTORIAL.md, and each part: each
+// heading of the first level outside a code block, but the title on the
+// first line.
+func tutorialOutline(t *testing.T) ([]tutorialStep, []tutorialPart) {
 	t.Helper()
 	lines, blocks := tutorial(t)
 	inBlock := make([]bool, len(lines))
@@ -97,18 +114,36 @@ func tutorialSteps(t *testing.T) []tutorialStep {
 		}
 	}
 	var steps []tutorialStep
+	var parts []tutorialPart
+	open := false // the last step runs to the next heading
 	for i, l := range lines {
-		if h, ok := strings.CutPrefix(l, "## "); ok && !inBlock[i] {
-			if len(steps) > 0 {
-				steps[len(steps)-1].end = i
+		if inBlock[i] {
+			continue
+		}
+		step, isStep := strings.CutPrefix(l, "## ")
+		part, isPart := strings.CutPrefix(l, "# ")
+		isPart = isPart && i > 0
+		if (isStep || isPart) && open {
+			steps[len(steps)-1].end, open = i, false
+		}
+		switch {
+		case isStep:
+			steps = append(steps, tutorialStep{heading: step, start: i, end: len(lines)})
+			open = true
+			if len(parts) > 0 {
+				parts[len(parts)-1].steps = append(parts[len(parts)-1].steps, len(steps))
 			}
-			steps = append(steps, tutorialStep{heading: h, start: i, end: len(lines)})
+		case isPart:
+			parts = append(parts, tutorialPart{heading: part})
+		case len(parts) > 0 && len(parts[len(parts)-1].steps) == 0 && strings.TrimSpace(l) != "":
+			p := &parts[len(parts)-1]
+			p.text = strings.TrimPrefix(p.text+" "+l, " ")
 		}
 	}
 	if len(steps) == 0 {
 		t.Fatal("TUTORIAL.md has no heading of the second level")
 	}
-	return steps
+	return steps, parts
 }
 
 // stepDir returns the slash path of the k'th step's package, counted from
@@ -147,6 +182,74 @@ func TestStepPages(t *testing.T) {
 	}
 	if len(pages) != len(steps) {
 		t.Errorf("the site has %d step pages; TUTORIAL.md has %d steps", len(pages), len(steps))
+	}
+}
+
+// TestParts: each step's page names the part of TUTORIAL.md the step is in,
+// and its row of steps has a list of each part's steps, named for it, in
+// the doc's order; the intro lists the steps by part, under each part's
+// heading and the paragraph under it.
+func TestParts(t *testing.T) {
+	_, out := site(t)
+	steps, parts := tutorialOutline(t)
+	if len(parts) < 2 {
+		t.Fatalf("TUTORIAL.md has %d parts, so no rule between two is checked", len(parts))
+	}
+	numbers := func(list *node) []int {
+		var ns []int
+		for _, a := range list.find(func(n *node) bool { return n.name == "a" }) {
+			n, err := strconv.Atoi(strings.TrimSuffix(strings.TrimPrefix(a.attr["href"], "step"), ".html"))
+			if err != nil {
+				t.Errorf("a list of steps links %s", a.attr["href"])
+			}
+			ns = append(ns, n)
+		}
+		return ns
+	}
+	for _, p := range parts {
+		for _, k := range p.steps {
+			name := fmt.Sprintf("step%02d.html", k)
+			page := parseHTML(t, readFile(t, filepath.Join(out, name)))
+			kicker := page.find(func(n *node) bool { return n.hasClass("kicker") && n.ancestor("header") != nil })
+			if want := fmt.Sprintf("%s · Step %d of %d", p.heading, k, len(steps)); len(kicker) != 1 || kicker[0].text() != want {
+				t.Errorf("%s's header doesn't say %q", name, want)
+			}
+			nav := page.find(func(n *node) bool { return n.hasClass("steps") })
+			if len(nav) != 1 {
+				t.Errorf("%s has %d rows of steps", name, len(nav))
+				continue
+			}
+			lists := nav[0].find(func(n *node) bool { return n.name == "ol" })
+			if len(lists) != len(parts) {
+				t.Errorf("%s's row of steps has %d lists; TUTORIAL.md has %d parts", name, len(lists), len(parts))
+				continue
+			}
+			for j, l := range lists {
+				if l.attr["aria-label"] != parts[j].heading || !slices.Equal(numbers(l), parts[j].steps) {
+					t.Errorf("%s's row of steps has the list %q of steps %v, want %q of %v", name, l.attr["aria-label"], numbers(l), parts[j].heading, parts[j].steps)
+				}
+			}
+		}
+	}
+	intro := parseHTML(t, readFile(t, filepath.Join(out, "intro.html")))
+	sections := intro.find(func(n *node) bool { return n.hasClass("part") })
+	if len(sections) != len(parts) {
+		t.Fatalf("the intro lists %d parts; TUTORIAL.md has %d", len(sections), len(parts))
+	}
+	for j, sec := range sections {
+		p, text := parts[j], ""
+		if ps := sec.find(func(n *node) bool { return n.name == "p" }); len(ps) == 1 {
+			text = ps[0].text()
+		}
+		if got := sec.first("h2").text(); got != p.heading {
+			t.Errorf("the intro's part %d is headed %q, want %q", j+1, got, p.heading)
+		}
+		if text != p.text {
+			t.Errorf("the intro's part %d says %q, want %q", j+1, text, p.text)
+		}
+		if got := numbers(sec.first("ol")); !slices.Equal(got, p.steps) {
+			t.Errorf("the intro's part %d lists steps %v, want %v", j+1, got, p.steps)
+		}
 	}
 }
 
