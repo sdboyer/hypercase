@@ -287,7 +287,8 @@ func TestPagePerturbationFlaws(t *testing.T) {
 
 // TestPageGaps: each gaps line is shown on the case it marks, linked to
 // its issue, and marks a case that exists frozen, unless its test passed:
-// a gap that is closed, which the run fails. A base's line marks the
+// a gap that is closed, which the run fails, and which the page shows as
+// passed, with no mark of its own, as #123 records. A base's line marks the
 // base's case, never a variant's, and a perturbation's line, in its base's
 // gaps, marks the perturbation's variant's case.
 func TestPageGaps(t *testing.T) {

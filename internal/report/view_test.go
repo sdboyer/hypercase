@@ -387,23 +387,30 @@ func TestViewClosedGap(t *testing.T) {
 // the base's issue link patterns, not the head's, so a gaps line that
 // changed links as each revision's patterns say; and a base's pattern
 // that isn't a regular expression is a problem among the base's, which
-// the head, without it, doesn't have.
+// the head, without it, doesn't have. The description of a corpus check
+// only the base has is linked by the head's patterns, which #123 records.
 func TestViewBaseLinks(t *testing.T) {
-	rev := func(links []registry.IssueLink, gap string) map[string]string {
+	rev := func(links []registry.IssueLink, gap string, checks ...registry.Check) map[string]string {
 		reg := registry.Registry{
-			UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: ".", RootPackage: true, IssueLinks: links,
+			UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: ".", RootPackage: true, IssueLinks: links, Checks: checks,
 			Suites: []registry.Suite{{Name: "calc", Description: "Runs calc.", Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}},
 		}
-		return map[string]string{
+		files := map[string]string{
 			"go.mod":                  "module example.com/m\n\ngo 1.27\n",
 			"testdata/hypercase.json": string(reg.Marshal()),
 			"testdata/sheet/x.txtar": "A sheet.\n-- in/sheet/A1 --\n1\n-- gaps --\ncalc " + gap + "\n" +
 				"-- out/calc/failure --\nwrong\n-- out/calc/inputs --\n-- out/calc/outcome --\nfailed\n",
 		}
+		for _, c := range checks {
+			files["testdata/checks/"+c.Name+".txt"] = "x\n"
+		}
+		return files
 	}
 	g := gittest.New(t)
-	g.Write(rev([]registry.IssueLink{{Pattern: `base#(\d+)`, URL: "https://example.com/base/$1"}, {Pattern: "(", URL: "https://example.com/bad"}}, "calc should pass, base#4"))
+	g.Write(rev([]registry.IssueLink{{Pattern: `base#(\d+)`, URL: "https://example.com/base/$1"}, {Pattern: "(", URL: "https://example.com/bad"}}, "calc should pass, base#4",
+		registry.Check{Name: "codes", Description: "Lists the codes, as base#3 asks."}))
 	g.Commit("the base")
+	g.Remove("testdata/checks")
 	g.Write(rev([]registry.IssueLink{{Pattern: `head#(\d+)`, URL: "https://example.com/head/$1"}}, "calc should pass, head#5"))
 	m, err := BuildView(ViewOptions{Dir: g.Dir, Env: gittest.Env(), Base: "HEAD"})
 	if err != nil {
@@ -433,5 +440,32 @@ func TestViewBaseLinks(t *testing.T) {
 	}
 	if !bad(m.Changes.Problems) || bad(m.Problems) {
 		t.Errorf("the base's problems are %+v, and the head's %+v; want the base's bad pattern among the base's alone", m.Changes.Problems, m.Problems)
+	}
+	// Today's: the base's check is described in plain text, where the
+	// base's pattern would link base#3 (#123).
+	if f := m.Changes.Findings; len(f) != 1 || !slices.Equal(f[0].Description, view.Text{{Text: "Lists the codes, as base#3 asks."}}) {
+		t.Errorf("the findings changes are %+v, want today's one, of codes, its description in plain text", f)
+	}
+}
+
+// TestUnreadableAdvice: a registry of a newer format than this hypercase
+// reads, in the working tree, is read by the hypercase its module
+// requires, which go run gives in the module's directory with no
+// workspace's; at a commit, by the commit's.
+func TestUnreadableAdvice(t *testing.T) {
+	newer := &registry.FormatError{Format: registry.Format + 1}
+	for _, tt := range []struct {
+		mod  string
+		rev  Rev
+		want string
+	}{
+		{"step11", Rev{Name: WorkingTree}, "Run the view with the hypercase its module requires, which reads it: in step11, run the same command as GOWORK=off go run github.com/sdboyer/hypercase/cmd/hypercase."},
+		{".", Rev{Name: WorkingTree}, "Run the view with the hypercase its module requires, which reads it: at the top of the working tree, run the same command as GOWORK=off go run github.com/sdboyer/hypercase/cmd/hypercase."},
+		{"step11", Rev{Name: "HEAD", Commit: "c0ffee"}, "Run the view from HEAD's hypercase, which reads it: in a checkout of HEAD, run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase."},
+	} {
+		err := unreadable(viewCommand, "step11/testdata/hypercase.json", tt.mod, tt.rev, newer)
+		if _, advice, _ := strings.Cut(err.Error(), "\n"); advice != tt.want {
+			t.Errorf("%s at %s: the advice is %q, want %q", tt.mod, tt.rev.Name, advice, tt.want)
+		}
 	}
 }
