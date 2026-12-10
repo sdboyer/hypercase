@@ -5,7 +5,7 @@
 // is the whole of what the page reads, but the highlighting of its
 // sections, which package page derives from it.
 //
-// Every field is derived from registries and cells: one revision's, and,
+// Every field is derived from registries and cases: one revision's, and,
 // for Changes, a base revision's as well. Nothing in a Model is written by
 // hand, and nothing in it depends on map iteration order, so one revision
 // gives one Model, and one Model gives the same bytes.
@@ -35,14 +35,14 @@ type Model struct {
 	Properties []Property `json:"properties"` // by name
 	// Types are the nodes of the type graph, by depth, then ID.
 	Types []Type `json:"types"`
-	// Columns are every suite and lift the registries list, and every
-	// column a cell or a gaps line names that none lists, by name.
-	Columns []Column `json:"columns"`
+	// Tests are every suite and lift the registries list, and every
+	// test a case or a gaps line names that none lists, by name.
+	Tests []Test `json:"tests"`
 	// Corpora are the corpora the registries declare, by directory, each
 	// with its matrix.
 	Corpora []Corpus `json:"corpora"`
 	// Archives are the archives of the corpora, by path, each with its
-	// sections, which cells' files, cases' inputs and ranges name.
+	// sections, which cases' files, inputs and ranges name.
 	Archives []Archive `json:"archives"`
 	// Matrix is the corpora's hypercases, derived from the rest of the
 	// model by NewMatrix.
@@ -116,7 +116,7 @@ type Property struct {
 }
 
 // A Type is a node of the type graph: a corpus type, a stage some lift
-// reaches or some column consumes, or the raw input view of a suite's
+// reaches or some test consumes, or the raw input view of a suite's
 // corpus.
 type Type struct {
 	// ID names the node: its Go type, or, for a raw input view,
@@ -130,7 +130,7 @@ type Type struct {
 	// Description is a corpus type's.
 	Description Text `json:"description"`
 	// Depth is the most lifts any chain of lifts takes to reach the node
-	// from a node no lift reaches, which orders columns by where they sit.
+	// from a node no lift reaches, which orders tests by where they sit.
 	// A chain that comes back to a node it passed through stops there, so
 	// on a cycle of lifts, which a run refuses but a registry can record,
 	// depths are those of a walk from each node in turn, by ID, and a lift
@@ -141,29 +141,29 @@ type Type struct {
 	Packages []string `json:"packages"`
 }
 
-// Kinds of column.
+// Kinds of test.
 const (
 	Lift  = "lift"
 	Suite = "suite"
 )
 
-// A Column is a suite or a lift, as the registries declare it, with what
-// its cells reach.
-type Column struct {
+// A Test is a suite or a lift, as the registries declare it, with what
+// its cases reach.
+type Test struct {
 	Name string `json:"name"`
-	// Kind is Lift or Suite, or "" for a column no registry lists, which a
-	// cell or a gaps line names.
+	// Kind is Lift or Suite, or "" for a test no registry lists, which a
+	// case or a gaps line names.
 	Kind        string `json:"kind"`
 	Description Text   `json:"description"`
-	// Owner is the directory of the package that owns the column, or ""
-	// where none does: a lift that packages only use, or a column no
+	// Owner is the directory of the package that owns the test, or ""
+	// where none does: a lift that packages only use, or a test no
 	// registry lists. Users are the packages that only use a lift. A lift
 	// they only use runs over every user's Corpora, with every user's
 	// Paths, and the rest of its declaration is the first user's registry's,
 	// by path.
 	Owner string   `json:"owner"`
 	Users []string `json:"users"`
-	// Conflict records that more than one package claims the column,
+	// Conflict records that more than one package claims the test,
 	// whose Registries are then theirs; the model then shows none of its
 	// declarations, as the report doesn't.
 	Conflict   bool     `json:"conflict"`
@@ -179,37 +179,38 @@ type Column struct {
 	// File records a file lift, whose product is committed under
 	// via/<lift>/.
 	File bool `json:"file"`
-	// Corpora are the corpus directories the column runs over, or, for a
-	// column no registry lists, which runs over none, those its cells and
+	// Corpora are the corpus directories the test runs over, or, for a
+	// test no registry lists, which runs over none, those its cases and
 	// gaps lines name.
 	Corpora []string `json:"corpora"`
-	// Paths are the lifts the column's input passes through from each of
-	// its corpora, nearest the column first, or nil for a column no
+	// Paths are the lifts the test's input passes through from each of
+	// its corpora, nearest the test first, or nil for a test no
 	// registry alone declares.
 	Paths []Path `json:"paths"`
 	// Probe records whether a suite has a probe, or is nil where no
-	// registry says: for a lift, which has none, and for a column no
+	// registry says: for a lift, which has none, and for a test no
 	// registry declares alone.
 	Probe *bool `json:"probe"`
-	// Outputs are the column's output declarations, and ProductFiles a
+	// Outputs are the test's output declarations, and ProductFiles a
 	// file lift's product's, each by its path under via/<lift>/.
 	Outputs      []Output    `json:"outputs"`
 	ProductFiles []Output    `json:"productFiles"`
 	Classifier   *Classifier `json:"classifier"`
-	// EndStates are every outcome the column's cells could reach, and
-	// every one they do reach, each with how many cells reach it.
+	// EndStates are every outcome the test's cases could reach, and
+	// every one they do reach, each with how many cases reach it.
 	EndStates []EndState `json:"endStates"`
 }
 
-// NoProbe reports whether a registry declares the column alone and says
-// it has no probe: a lift, or a suite whose registry records none. No case of such a column is skipped, so the run runs it
-// on a case whose outcome says skipped, and fails that outcome.
-func (c Column) NoProbe() bool {
+// NoProbe reports whether a registry declares the test alone and says
+// it has no probe: a lift, or a suite whose registry records none. No
+// case of such a test is skipped, so the run runs it on a case whose
+// outcome says skipped, and fails that outcome.
+func (c Test) NoProbe() bool {
 	return !c.Conflict && (c.Kind == Lift || c.Kind == Suite && c.Probe != nil && !*c.Probe)
 }
 
-// A Path is the lifts a column's input passes through from one corpus,
-// nearest the column first.
+// A Path is the lifts a test's input passes through from one corpus,
+// nearest the test first.
 type Path struct {
 	Corpus string   `json:"corpus"`
 	Lifts  []string `json:"lifts"`
@@ -259,8 +260,8 @@ type EndState struct {
 	Lift  string   `json:"lift,omitempty"`
 	// Basis is Possible, Reached or Unpredicted.
 	Basis string `json:"basis"`
-	// Cells is how many of the column's cells reach the state.
-	Cells int `json:"cells"`
+	// Cases is how many of the test's cases reach the state.
+	Cases int `json:"cases"`
 }
 
 // A Corpus is one corpus directory, with its matrix.
@@ -270,11 +271,11 @@ type Corpus struct {
 	Type          string         `json:"type"`
 	Description   Text           `json:"description"`
 	Perturbations []Perturbation `json:"perturbations"` // its corpus type's, by name
-	// Columns are its matrix's columns: its lifts, then its suites, each
-	// by the depth of the type it consumes, then by name; then the columns
+	// Tests are its matrix's tests: its lifts, then its suites, each
+	// by the depth of the type it consumes, then by name; then the tests
 	// no registry lists, by name.
-	Columns []string `json:"columns"`
-	// Rows are its cases: by archive, then the base, then its hand-written
+	Tests []string `json:"tests"`
+	// Rows are its inputs: by archive, then the base, then its hand-written
 	// variants by name, then its perturbations' variants by perturbation name.
 	Rows []Row `json:"rows"`
 }
@@ -290,17 +291,17 @@ type Perturbation struct {
 	Owner string `json:"owner"`
 }
 
-// Kinds of case.
+// Kinds of input.
 const (
 	Base                = "base"
 	HandVariant         = "variant"
 	PerturbationVariant = "perturbation"
 )
 
-// A Row is one case.
+// A Row is one input.
 type Row struct {
-	// Case is its name, as subtests and the report give it.
-	Case string `json:"case"`
+	// Input is its name, as subtests and the report give it.
+	Input string `json:"input"`
 	// Archive is its archive's path, and Prefix the prefix of its sections
 	// there: "" for the base, variant/<name>/ or perturbation/<name>/.
 	Archive string `json:"archive"`
@@ -311,22 +312,22 @@ type Row struct {
 	Name        string   `json:"name,omitempty"`
 	Description Text     `json:"description"`
 	Properties  []Stated `json:"properties"`
-	Cells       []Cell   `json:"cells"` // in the corpus's column order
-	// Stages are the stages of its cells' paths, as AddStages makes them.
+	Cases       []Case   `json:"cases"` // in the corpus's order of tests
+	// Stages are the stages of its cases' paths, as AddStages makes them.
 	Stages []Stage `json:"stages"`
 }
 
-// A Stated property is one a case states: by its own properties section,
+// A Stated property is one an input states: by its own properties section,
 // where How is "", or, for a perturbation's variant, given or kept.
 type Stated struct {
 	Name string `json:"name"`
 	How  string `json:"how,omitempty"`
 }
 
-// A Cell is one that exists, or that a gaps line marks.
-type Cell struct {
-	Column string `json:"column"`
-	// Present says the cell exists: its outcome file does.
+// A Case is one that exists, or that a gaps line marks.
+type Case struct {
+	Test string `json:"test"`
+	// Present says the case exists: its outcome file does.
 	Present bool `json:"present"`
 	// Outcome is its outcome file on one line, its lines joined by "; ";
 	// State, Codes, Reads and Detail are as the outcome's parser gives
@@ -337,7 +338,7 @@ type Cell struct {
 	Codes   []string `json:"codes"`
 	Reads   []string `json:"reads"`
 	Detail  string   `json:"detail"`
-	// Gap is the text of the gaps line that marks the cell, and Frozen
+	// Gap is the text of the gaps line that marks the case, and Frozen
 	// records that it marks one that exists and ran. Misplaced records
 	// that it marks one that ran nothing: one the probe skipped, or where
 	// lifting stopped. A gaps line marks a case whose test fails, so the
@@ -349,11 +350,11 @@ type Cell struct {
 	// Fails records that the run fails the case as it is committed: its
 	// outcome says failed or panicked, the test's own verdict, and no gaps
 	// line freezes it; or it says skipped under a test with no probe
-	// (Column.NoProbe), which the run runs.
+	// (Test.NoProbe), which the run runs.
 	Fails bool `json:"fails"`
-	// Files are its files under out/<column>/, less outcome and, for a
-	// cell that ran, inputs, which a cell that didn't run has none of, and
-	// Product a file lift's product's under via/<column>/, each by path.
+	// Files are its files under out/<test>/, less outcome and, for a
+	// case that ran, inputs, which a case that didn't run has none of, and
+	// Product a file lift's product's under via/<test>/, each by path.
 	// A frozen case's failure file, its test's failure text, is among
 	// Files.
 	Files   []string `json:"files"`
@@ -361,13 +362,13 @@ type Cell struct {
 	// Inputs is its inputs file, where it has one that parses: the
 	// reverse map of each of its files, by path.
 	Inputs []Map `json:"inputs"`
-	// Address names the case as a page's link does: its row's case, then
-	// #, then its column, as sheet/twice/variant/cycle#resolve.
+	// Address names the case as a page's link does: its row's input, then
+	// #, then its test, as sheet/twice/variant/cycle#resolve.
 	Address string `json:"address"`
 	// Paths are its paths, each the IDs of its row's stages its input
-	// passes on the way to its column's outputs: the input, the variant,
-	// each lift's, the column's. A column has one path from a corpus, but
-	// for a column that records none, which has one with no lifts.
+	// passes on the way to its test's outputs: the input, the variant,
+	// each lift's, the test's. A test has one path from a corpus, but
+	// for a test that records none, which has one with no lifts.
 	Paths [][]string `json:"paths"`
 	// Neighbours are the addresses of the nearest cases a page opens above
 	// it, below it, before it and after it in the matrix, as Navigate
@@ -378,15 +379,15 @@ type Cell struct {
 
 // A Map is one file's reverse map: the input lines it comes from.
 type Map struct {
-	// Path is the file's path under out/<column>/, or a product's file as
-	// via/<column>/<path>.
+	// Path is the file's path under out/<test>/, or a product's file as
+	// via/<test>/<path>.
 	Path string `json:"path"`
-	// All records that it depends on all of its cell's inputs.
+	// All records that it depends on all of its case's inputs.
 	All    bool    `json:"all"`
 	Ranges []Range `json:"ranges"`
 }
 
-// A Range is lines of one section of the cell's archive: Start and End,
+// A Range is lines of one section of the case's archive: Start and End,
 // from 1, End included, or both 0 for the whole section. Bad says why the
 // view shows no lines of it, where it names a section the archive doesn't
 // hold, or lines its section doesn't, as a problem says too.
@@ -409,7 +410,7 @@ type Archive struct {
 // A Section is one section of an archive. Data is its bytes, or, where
 // they aren't UTF-8, which a JSON string can't hold, their base64, and
 // Base64 records that it is. Dropped records that the loader leaves the
-// section out of every case and cell, as a problem says.
+// section out of every input and case, as a problem says.
 type Section struct {
 	Name    string `json:"name"`
 	Data    string `json:"data"`

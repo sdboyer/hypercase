@@ -54,19 +54,19 @@ type Changes struct {
 	// inputs and the tests at both revisions with no change, which a page
 	// folds: Unreached those the change doesn't reach, as Unreached says,
 	// and Unchanged the rest. One only one revision has is never either.
-	Rows      []RowOrder    `json:"rows"`
-	Columns   []ColumnOrder `json:"columns"`
-	Unchanged Unchanged     `json:"unchanged"`
-	Unreached Unreached     `json:"unreached"`
+	Rows       []RowOrder       `json:"rows"`
+	TestGroups []TestGroupOrder `json:"testGroups"`
+	Unchanged  Unchanged        `json:"unchanged"`
+	Unreached  Unreached        `json:"unreached"`
 	// Findings are the corpus checks whose findings changed, as the report
 	// gives them, by package, then check.
 	Findings []FindingsChange `json:"findings"`
 	// Problems are what the loader found at the base that it can't show as
 	// it is, as the model's Problems are the head's.
 	Problems []Problem `json:"problems"`
-	// Unplaced are the report's changes of cells in no hypercase, in the
+	// Unplaced are the report's changes of cases in no hypercase, in the
 	// report's order, so a page can show them apart.
-	Unplaced []CellChange `json:"unplaced"`
+	Unplaced []CaseChange `json:"unplaced"`
 }
 
 // The kinds of a member's change, in order of significance. The first
@@ -135,7 +135,7 @@ type MarkCount struct {
 // perturbation only the base has that made no variant there.
 type GoneVariant struct {
 	Archive string `json:"archive"`
-	Case    string `json:"case"`
+	Input   string `json:"input"`
 	Kind    string `json:"kind"`
 	Name    string `json:"name,omitempty"`
 }
@@ -197,9 +197,9 @@ type InputOrder struct {
 	Unreached int      `json:"unreached"`
 }
 
-// A ColumnOrder is a group of tests, those that consume one type, as a
+// A TestGroupOrder is a group of tests, those that consume one type, as a
 // page lays it out.
-type ColumnOrder struct {
+type TestGroupOrder struct {
 	// Type is the group's type, and Group its index among the head's
 	// matrix's groups of tests, or -1 for a group of tests only the base
 	// has, of a type no test of the head consumes.
@@ -252,11 +252,11 @@ type Unreached struct {
 
 // A MemberChange is one variant of a hypercase that changed.
 type MemberChange struct {
-	// Case is the variant, by Variant.Case, and Kind and Name its kind and
+	// Input is the variant, by Variant.Input, and Kind and Name its kind and
 	// name, from whichever revision has it, the head first.
-	Case string `json:"case"`
-	Kind string `json:"kind"`
-	Name string `json:"name,omitempty"`
+	Input string `json:"input"`
+	Kind  string `json:"kind"`
+	Name  string `json:"name,omitempty"`
 	// Kinds are the kinds of its change, in Kinds' order, and Mark how its
 	// case stands at the head, as changeMark says.
 	Kinds []string `json:"kinds"`
@@ -274,7 +274,7 @@ type MemberChange struct {
 	FromGap Text `json:"fromGap"`
 	ToGap   Text `json:"toGap"`
 	// FromMisplaced and ToMisplaced record that the gaps line at the base,
-	// and at the head, marks a case that ran nothing (Cell.Misplaced).
+	// and at the head, marks a case that ran nothing (Case.Misplaced).
 	FromMisplaced bool `json:"fromMisplaced,omitempty"`
 	ToMisplaced   bool `json:"toMisplaced,omitempty"`
 	// FromDeclined and ToDeclined are, where it is a perturbation that
@@ -284,29 +284,29 @@ type MemberChange struct {
 	FromDeclined string `json:"fromDeclined"`
 	ToDeclined   string `json:"toDeclined"`
 	Declined     bool   `json:"declined"`
-	// Files are the report's changed files of its cell, where the report
-	// ranks the cell, each with its diff and the input lines it comes
-	// from, and Inputs how its cell's inputs file changed, as a
-	// CellChange's Inputs says.
+	// Files are the report's changed files of its case, where the report
+	// ranks the case, each with its diff and the input lines it comes
+	// from, and Inputs how its case's inputs file changed, as a
+	// CaseChange's Inputs says.
 	Files  []FileChange `json:"files"`
 	Inputs string       `json:"inputs,omitempty"`
 }
 
-// A CellChange is the report's change of one cell: its case and its
+// A CaseChange is the report's change of one case: its input and its
 // test, its rank, as Kinds names the report's ranks, and its files that
 // changed. Inputs is how its inputs file changed, which is none of its
 // files, as a file's How says: added, changed or removed, or "" where it
 // didn't.
-type CellChange struct {
-	Case   string       `json:"case"`
-	Column string       `json:"column"`
+type CaseChange struct {
+	Input  string       `json:"input"`
+	Test   string       `json:"test"`
 	Rank   string       `json:"rank"`
 	Files  []FileChange `json:"files"`
 	Inputs string       `json:"inputs,omitempty"`
 }
 
-// A FileChange is one file of a cell that changed, as the report gives
-// it: by its path under its test's directory, or, for a file of a bytes
+// A FileChange is one file of a case that changed, as the report gives
+// it: by its path under its test's directory, or, for a file of a file
 // lift's product, as via/<lift>/<path>; with Section, the archive section
 // that contains it at the head, or at the base for a file only it has. How
 // is added, changed or removed, or FileRangesOnly where the file's bytes
@@ -368,9 +368,9 @@ type Inputs struct {
 }
 
 // An InputsMap is what one revision's reverse map of a changed file
-// states: All, that the file depends on all of its cell's inputs, and
+// states: All, that the file depends on all of its case's inputs, and
 // Ranges, that it comes from some ranges, a file with neither coming from
-// no input lines; and Note, why the map may not be what the cell's run
+// no input lines; and Note, why the map may not be what the case's run
 // gives, or "".
 type InputsMap struct {
 	At     string `json:"at"`
@@ -387,7 +387,7 @@ type InputsMap struct {
 // other bytes, on the section's last excerpt, and only on the first file
 // of a change that shows the section; DiffAt is the path of that file, on
 // the others' excerpts. Note says why the lines may not be the ones the
-// cell read, or is "".
+// case read, or is "".
 type Excerpt struct {
 	Section   string   `json:"section"`
 	At        []string `json:"at"`
@@ -421,22 +421,22 @@ type side struct {
 	secs  map[string]map[string]Section
 }
 
-// Compare returns what changed in head since base. cells are the report's
-// changes of the cells between the two, which say how each cell's outcome
+// Compare returns what changed in head since base. cases are the report's
+// changes of the cases between the two, which say how each case's outcome
 // and files changed. A hypercase whose corpus doesn't reach its test is
 // no hypercase there.
-func Compare(base, head *Model, cells []CellChange) *Changes {
+func Compare(base, head *Model, cases []CaseChange) *Changes {
 	ch := &Changes{
 		Base: base.Rev, Hypercases: []HypercaseChange{}, Marks: []MarkCount{}, Kinds: []KindCount{}, Gone: []GoneVariant{},
 		Inputs: []GoneInput{}, Tests: []GoneTest{}, NewInputs: []string{}, NewTests: []string{},
-		Rows: []RowOrder{}, Columns: []ColumnOrder{}, Findings: []FindingsChange{}, Problems: []Problem{},
-		Unplaced: []CellChange{},
+		Rows: []RowOrder{}, TestGroups: []TestGroupOrder{}, Findings: []FindingsChange{}, Problems: []Problem{},
+		Unplaced: []CaseChange{},
 	}
 	bm, hm := NewMatrix(base), NewMatrix(head)
-	bs, hs := side{rows: rowsByCase(base), secs: sectionsOf(base)}, side{rows: rowsByCase(head), secs: sectionsOf(head)}
-	byCell := map[[2]string]CellChange{}
-	for _, c := range cells {
-		byCell[[2]string{c.Case, c.Column}] = c
+	bs, hs := side{rows: rowsByInput(base), secs: sectionsOf(base)}, side{rows: rowsByInput(head), secs: sectionsOf(head)}
+	byCase := map[[2]string]CaseChange{}
+	for _, c := range cases {
+		byCase[[2]string{c.Input, c.Test}] = c
 	}
 	type key struct{ corpus, archive, test string }
 	type entry struct {
@@ -482,15 +482,15 @@ func Compare(base, head *Model, cells []CellChange) *Changes {
 				continue
 			}
 			for _, v := range s.input.Variants {
-				if !seen[v.Case] {
-					seen[v.Case] = true
-					variants = append(variants, v.Case)
+				if !seen[v.Input] {
+					seen[v.Input] = true
+					variants = append(variants, v.Input)
 				}
 			}
 		}
 		hc := HypercaseChange{Corpus: k.corpus, Archive: k.archive, Test: k.test, Members: []MemberChange{}, Kinds: []KindCount{}}
 		for _, c := range variants {
-			if mc, ok := memberChange(c, k.test, b, h, byCell); ok {
+			if mc, ok := memberChange(c, k.test, b, h, byCase); ok {
 				hc.Members = append(hc.Members, mc)
 				placed[[2]string{c, k.test}] = true
 			}
@@ -525,15 +525,15 @@ func Compare(base, head *Model, cells []CellChange) *Changes {
 				continue
 			}
 			for _, v := range bin.Variants {
-				if variantOf(&in, v.Case) < 0 {
-					ch.Gone = append(ch.Gone, GoneVariant{Archive: in.Archive, Case: v.Case, Kind: v.Kind, Name: v.Name})
+				if variantOf(&in, v.Input) < 0 {
+					ch.Gone = append(ch.Gone, GoneVariant{Archive: in.Archive, Input: v.Input, Kind: v.Kind, Name: v.Name})
 				}
 			}
 		}
 	}
 	slices.Sort(ch.NewInputs)
-	for _, c := range cells {
-		if !placed[[2]string{c.Case, c.Column}] {
+	for _, c := range cases {
+		if !placed[[2]string{c.Input, c.Test}] {
 			ch.Unplaced = append(ch.Unplaced, c)
 		}
 	}
@@ -544,7 +544,7 @@ func Compare(base, head *Model, cells []CellChange) *Changes {
 			}
 			gi := GoneInput{Corpus: in.Corpus, Archive: in.Archive, Name: in.Name, Type: g.Type, Variants: []GoneVariant{}}
 			for _, v := range in.Variants {
-				gi.Variants = append(gi.Variants, GoneVariant{Archive: in.Archive, Case: v.Case, Kind: v.Kind, Name: v.Name})
+				gi.Variants = append(gi.Variants, GoneVariant{Archive: in.Archive, Input: v.Input, Kind: v.Kind, Name: v.Name})
 			}
 			ch.Inputs = append(ch.Inputs, gi)
 		}
@@ -557,7 +557,7 @@ func Compare(base, head *Model, cells []CellChange) *Changes {
 	for _, t := range bm.Tests {
 		btests[t] = true
 	}
-	for _, g := range bm.Columns {
+	for _, g := range bm.TestGroups {
 		for _, t := range g.Tests {
 			if !htests[t.Name] {
 				ch.Tests = append(ch.Tests, GoneTest{Name: t.Name, Type: g.Type})
@@ -607,7 +607,7 @@ func (ch *Changes) count() {
 		marks[hc.Mark]++
 		for _, m := range hc.Members {
 			for _, k := range m.Kinds {
-				if v := [3]string{k, hc.Archive, m.Case}; !seen[v] {
+				if v := [3]string{k, hc.Archive, m.Input}; !seen[v] {
 					seen[v] = true
 					kinds[k]++
 				}
@@ -720,10 +720,10 @@ func (ch *Changes) layout(hm *Matrix, ra reachedAt) {
 		}
 		for _, m := range hc.Members {
 			r := significance(m.Mark, m.Kinds[0])
-			if old, ok := changed[hc.Archive][m.Case]; ok {
+			if old, ok := changed[hc.Archive][m.Input]; ok {
 				r = least(old, r)
 			}
-			changed[hc.Archive][m.Case] = r
+			changed[hc.Archive][m.Input] = r
 		}
 	}
 	rankOf := func(ranks map[string]rank, k string) rank {
@@ -770,9 +770,9 @@ func (ch *Changes) layout(hm *Matrix, ra reachedAt) {
 		io.Mark, io.Kind = rankOf(inputRank, archive).words()
 		for _, vs := range [][]GoneVariant{variants, only} {
 			for _, v := range vs {
-				if _, ok := changed[archive][v.Case]; ok {
-					io.Variants = append(io.Variants, v.Case)
-				} else if reachedBy(archive, v.Case) {
+				if _, ok := changed[archive][v.Input]; ok {
+					io.Variants = append(io.Variants, v.Input)
+				} else if reachedBy(archive, v.Input) {
 					io.Unchanged++
 				} else {
 					io.Unreached++
@@ -799,7 +799,7 @@ func (ch *Changes) layout(hm *Matrix, ra reachedAt) {
 		for _, in := range g.Inputs {
 			var vs []GoneVariant
 			for _, v := range in.Variants {
-				vs = append(vs, GoneVariant{Archive: in.Archive, Case: v.Case, Kind: v.Kind, Name: v.Name})
+				vs = append(vs, GoneVariant{Archive: in.Archive, Input: v.Input, Kind: v.Kind, Name: v.Name})
 			}
 			io := inputOrder(in.Archive, false, vs, goneOf[in.Archive])
 			io.New = newInput[in.Archive]
@@ -839,32 +839,32 @@ func (ch *Changes) layout(hm *Matrix, ra reachedAt) {
 	slices.SortStableFunc(ch.Rows, func(a, b RowOrder) int { return significance(a.Mark, a.Kind).compare(significance(b.Mark, b.Kind)) })
 
 	cgroup := map[string]int{} // a type → its group of tests' place
-	for gi, g := range hm.Columns {
-		cgroup[g.Type] = len(ch.Columns)
-		co := ColumnOrder{Type: g.Type, Group: gi, Tests: []TestOrder{}}
+	for gi, g := range hm.TestGroups {
+		cgroup[g.Type] = len(ch.TestGroups)
+		tg := TestGroupOrder{Type: g.Type, Group: gi, Tests: []TestOrder{}}
 		for _, t := range g.Tests {
 			to := TestOrder{Name: t.Name, New: newTest[t.Name]}
 			to.Mark, to.Kind = rankOf(testRank, t.Name).words()
-			co.Tests = append(co.Tests, to)
+			tg.Tests = append(tg.Tests, to)
 		}
-		ch.Columns = append(ch.Columns, co)
+		ch.TestGroups = append(ch.TestGroups, tg)
 	}
 	for _, gt := range ch.Tests {
 		at, ok := cgroup[gt.Type]
 		if !ok {
-			at = len(ch.Columns)
+			at = len(ch.TestGroups)
 			cgroup[gt.Type] = at
-			ch.Columns = append(ch.Columns, ColumnOrder{Type: gt.Type, Group: -1, Tests: []TestOrder{}})
+			ch.TestGroups = append(ch.TestGroups, TestGroupOrder{Type: gt.Type, Group: -1, Tests: []TestOrder{}})
 		}
 		to := TestOrder{Name: gt.Name, Gone: true}
 		to.Mark, to.Kind = rankOf(testRank, gt.Name).words()
-		ch.Columns[at].Tests = append(ch.Columns[at].Tests, to)
+		ch.TestGroups[at].Tests = append(ch.TestGroups[at].Tests, to)
 	}
-	for i := range ch.Columns {
-		co := &ch.Columns[i]
-		slices.SortStableFunc(co.Tests, testRanked)
+	for i := range ch.TestGroups {
+		tg := &ch.TestGroups[i]
+		slices.SortStableFunc(tg.Tests, testRanked)
 		best := noRank
-		for _, t := range co.Tests {
+		for _, t := range tg.Tests {
 			if t.Mark == "" {
 				switch {
 				case t.Gone || t.New:
@@ -875,12 +875,14 @@ func (ch *Changes) layout(hm *Matrix, ra reachedAt) {
 				}
 				continue
 			}
-			co.Changed++
+			tg.Changed++
 			best = least(best, significance(t.Mark, t.Kind))
 		}
-		co.Mark, co.Kind = best.words()
+		tg.Mark, tg.Kind = best.words()
 	}
-	slices.SortStableFunc(ch.Columns, func(a, b ColumnOrder) int { return significance(a.Mark, a.Kind).compare(significance(b.Mark, b.Kind)) })
+	slices.SortStableFunc(ch.TestGroups, func(a, b TestGroupOrder) int {
+		return significance(a.Mark, a.Kind).compare(significance(b.Mark, b.Kind))
+	})
 }
 
 // noVariant reports whether a standing is a perturbation's that made no
@@ -891,12 +893,12 @@ func noVariant(s string) bool {
 
 // variantOf returns the index of a variant among an input's, or -1.
 func variantOf(in *Input, c string) int {
-	return slices.IndexFunc(in.Variants, func(v Variant) bool { return v.Case == c })
+	return slices.IndexFunc(in.Variants, func(v Variant) bool { return v.Input == c })
 }
 
-// standingOf is a variant's standing in one side's hypercase, and its cell
+// standingOf is a variant's standing in one side's hypercase, and its case
 // there, where it has one.
-func standingOf(s side, variant, test string) (string, *Cell) {
+func standingOf(s side, variant, test string) (string, *Case) {
 	if s.h == nil {
 		return StandNone, nil
 	}
@@ -909,19 +911,19 @@ func standingOf(s side, variant, test string) (string, *Cell) {
 	if !ok || noVariant(standing) {
 		return standing, nil
 	}
-	if cell, ok := cellAt(row, test); ok {
-		return standing, &cell
+	if kase, ok := caseAt(row, test); ok {
+		return standing, &kase
 	}
 	return standing, nil
 }
 
 // memberChange returns what changed of one variant of a hypercase, and
-// whether anything did. cells are the report's changes, by case and
+// whether anything did. cases are the report's changes, by input and
 // test.
-func memberChange(variant, test string, b, h side, cells map[[2]string]CellChange) (MemberChange, bool) {
-	from, bcell := standingOf(b, variant, test)
-	to, hcell := standingOf(h, variant, test)
-	mc := MemberChange{Case: variant, From: from, To: to, Kinds: []string{}, FromGap: Text{}, ToGap: Text{}, Files: []FileChange{}}
+func memberChange(variant, test string, b, h side, cases map[[2]string]CaseChange) (MemberChange, bool) {
+	from, bcase := standingOf(b, variant, test)
+	to, hcase := standingOf(h, variant, test)
+	mc := MemberChange{Input: variant, From: from, To: to, Kinds: []string{}, FromGap: Text{}, ToGap: Text{}, Files: []FileChange{}}
 	for _, s := range []side{h, b} {
 		if s.input == nil {
 			continue
@@ -931,19 +933,19 @@ func memberChange(variant, test string, b, h side, cells map[[2]string]CellChang
 			break
 		}
 	}
-	// A gaps line can mark a cell that doesn't exist, so a cell's gap is
+	// A gaps line can mark a case that doesn't exist, so a case's gap is
 	// compared whether it is present or not.
-	if bcell != nil && bcell.Gap != nil {
-		mc.FromGap, mc.FromMisplaced = bcell.Gap, bcell.Misplaced
+	if bcase != nil && bcase.Gap != nil {
+		mc.FromGap, mc.FromMisplaced = bcase.Gap, bcase.Misplaced
 	}
-	if hcell != nil && hcell.Gap != nil {
-		mc.ToGap, mc.ToMisplaced = hcell.Gap, hcell.Misplaced
+	if hcase != nil && hcase.Gap != nil {
+		mc.ToGap, mc.ToMisplaced = hcase.Gap, hcase.Misplaced
 	}
-	if bcell != nil && bcell.Present {
-		mc.FromOutcome = bcell.Outcome
+	if bcase != nil && bcase.Present {
+		mc.FromOutcome = bcase.Outcome
 	}
-	if hcell != nil && hcell.Present {
-		mc.ToOutcome = hcell.Outcome
+	if hcase != nil && hcase.Present {
+		mc.ToOutcome = hcase.Outcome
 	}
 	mc.Gap = plainText(mc.FromGap) != plainText(mc.ToGap)
 	if from == StandDeclined {
@@ -959,7 +961,7 @@ func memberChange(variant, test string, b, h side, cells map[[2]string]CellChang
 		bs, hs := b.secs[b.input.Archive][name], h.secs[h.input.Archive][name]
 		mc.Declined = bs.Data != hs.Data || bs.Base64 != hs.Base64
 	}
-	cc, ranked := cells[[2]string{variant, test}]
+	cc, ranked := cases[[2]string{variant, test}]
 	if ranked {
 		mc.Kinds = append(mc.Kinds, cc.Rank)
 		mc.Files = append(mc.Files, cc.Files...)
@@ -978,7 +980,7 @@ func memberChange(variant, test string, b, h side, cells map[[2]string]CellChang
 	// it doesn't reach, is no case at either, so it changed no standing
 	// either. One that the other revision's hypercase has no variant of, a
 	// perturbation added or removed there, changed its standing. A
-	// standing that a cell records changes with the cell, which the report
+	// standing that a case records changes with the case, which the report
 	// ranks.
 	same := from == to || noVariant(from) && noVariant(to) && (from == StandUnrecorded || to == StandUnrecorded) ||
 		b.h == nil && from == StandNone && noVariant(to) || h.h == nil && noVariant(from) && to == StandNone
@@ -989,38 +991,38 @@ func memberChange(variant, test string, b, h side, cells map[[2]string]CellChang
 	if len(mc.Kinds) == 0 {
 		return mc, false
 	}
-	mc.Mark = changeMark(to, bcell, hcell, mc.Kinds)
+	mc.Mark = changeMark(to, bcase, hcase, mc.Kinds)
 	return mc, true
 }
 
 // changeMark is the mark of a member's change. It is MarkFailed where the
 // member is a case at the head that the run fails as committed
-// (Cell.Fails): its test failed or panicked on it, and no gaps line
+// (Case.Fails): its test failed or panicked on it, and no gaps line
 // freezes it. Otherwise it is MarkFrozen where a gaps line marks the
 // member's case, whether the case exists or not, at one revision and not
 // the other, or marks it at either and the change is more than the
 // line's words: a known gap opened, closed or moved. A gaps line on a
 // case that ran nothing is no known gap but a misplaced line
-// (Cell.Misplaced), which neither fails nor freezes the case, so it
-// counts as none. Otherwise it is MarkPassed. to is the member's standing at the head, bcell and hcell its
-// case at the base and at the head, or nil, and kinds its change's kinds.
-func changeMark(to string, bcell, hcell *Cell, kinds []string) string {
-	if to == StandCase && hcell != nil && hcell.Present && hcell.Fails {
+// (Case.Misplaced), which neither fails nor freezes the case, so it
+// counts as none. Otherwise it is MarkPassed. to is the member's standing
+// at the head, bcase and hcase its case at the base and at the head, or nil, and kinds its change's kinds.
+func changeMark(to string, bcase, hcase *Case, kinds []string) string {
+	if to == StandCase && hcase != nil && hcase.Present && hcase.Fails {
 		return MarkFailed
 	}
-	bg := bcell != nil && bcell.Gap != nil && !bcell.Misplaced
-	hg := hcell != nil && hcell.Gap != nil && !hcell.Misplaced
+	bg := bcase != nil && bcase.Gap != nil && !bcase.Misplaced
+	hg := hcase != nil && hcase.Gap != nil && !hcase.Misplaced
 	if bg != hg || (bg || hg) && slices.ContainsFunc(kinds, func(k string) bool { return k != KindGap }) {
 		return MarkFrozen
 	}
 	return MarkPassed
 }
 
-func rowsByCase(m *Model) map[string]Row {
+func rowsByInput(m *Model) map[string]Row {
 	rows := map[string]Row{}
 	for _, c := range m.Corpora {
 		for _, r := range c.Rows {
-			rows[r.Case] = r
+			rows[r.Input] = r
 		}
 	}
 	return rows
@@ -1041,7 +1043,7 @@ func sectionsOf(m *Model) map[string]map[string]Section {
 }
 
 // allSections is each archive's sections by name, as sectionsOf gives
-// them, with those the loader dropped among them, as a cell lists an
+// them, with those the loader dropped among them, as a case lists an
 // inputs file it drops.
 func allSections(m *Model) map[string]map[string]Section {
 	secs := map[string]map[string]Section{}

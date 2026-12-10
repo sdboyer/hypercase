@@ -14,10 +14,10 @@ import (
 	"github.com/sdboyer/hypercase/internal/view"
 )
 
-// TestViewRanks: with -base, each cell the report ranks, in each of
-// TestRanks's cases, is a member of its hypercase whose first kind is the
-// cell's rank and whose files are the cell's, and no member takes a rank
-// the report gives no cell.
+// TestViewRanks: with -base, each case the report ranks, in each of
+// TestRanks's table entries, is a member of its hypercase whose first kind is the
+// case's rank and whose files are the case's, and no member takes a rank
+// the report gives no case.
 func TestViewRanks(t *testing.T) {
 	t.Parallel()
 	ranks := view.Kinds[:slices.Index(view.Kinds, view.KindRanges)+1]
@@ -49,7 +49,7 @@ func TestViewRanks(t *testing.T) {
 					for _, f := range mc.Files {
 						files = append(files, f.Path+" "+f.How)
 					}
-					got[fmt.Sprint(mc.Case, " ", h.Test, " ", mc.Kinds[0], " ", files)] = true
+					got[fmt.Sprint(mc.Input, " ", h.Test, " ", mc.Kinds[0], " ", files)] = true
 				}
 			}
 			if !maps.Equal(got, want) {
@@ -63,7 +63,7 @@ func TestViewRanks(t *testing.T) {
 }
 
 // TestViewBaseUnregistered: a base from before the project used
-// hypercase, with no registry, is a base with no inputs, whose cells each
+// hypercase, with no registry, is a base with no inputs, whose cases each
 // appear; a head with no registry is refused, saying
 // so of the base too where the base has one.
 func TestViewBaseUnregistered(t *testing.T) {
@@ -89,7 +89,7 @@ func memberAt(m *view.Model, archive, test, variant string) *view.MemberChange {
 			continue
 		}
 		for i := range h.Members {
-			if h.Members[i].Case == variant {
+			if h.Members[i].Input == variant {
 				return &h.Members[i]
 			}
 		}
@@ -97,10 +97,10 @@ func memberAt(m *view.Model, archive, test, variant string) *view.MemberChange {
 	return nil
 }
 
-// TestViewInputsChange: with -base, a change records how its cell's
-// inputs file changed, which is none of its files: changed beside a cell
+// TestViewInputsChange: with -base, a change records how its case's
+// inputs file changed, which is none of its files: changed beside a case
 // that didn't run, whose change it alone can be, or with a file, or
-// where it maps a file the cell lacks; added and removed with its cell;
+// where it maps a file the case lacks; added and removed with its case;
 // and not at all where it is the same.
 func TestViewInputsChange(t *testing.T) {
 	t.Parallel()
@@ -119,19 +119,19 @@ func TestViewInputsChange(t *testing.T) {
 		want string
 	}{
 		{
-			name: "alone, beside a cell that didn't run",
+			name: "alone, beside a case that didn't run",
 			a:    head + inputs("stdout.txt\n  in/sheet/A1\n") + skipped("1"),
 			b:    head + inputs("stdout.txt\n  in/sheet/A1:1-1\n") + skipped("1"),
 			want: "[ranges changed] [] changed",
 		},
 		{
-			name: "with a file, beside a cell that didn't run",
+			name: "with a file, beside a case that didn't run",
 			a:    head + inputs("stdout.txt\n  in/sheet/A1\n") + skipped("1"),
 			b:    head + inputs("stdout.txt\n  in/sheet/A1:1-1\n") + skipped("2"),
 			want: "[bytes changed] [stdout.txt changed] changed",
 		},
 		{
-			name: "mapping a file the cell lacks",
+			name: "mapping a file the case lacks",
 			a:    head + inputs("stdout.txt\n  in/sheet/A1\n") + passed("1"),
 			b:    head + inputs("stdout.txt\n  in/sheet/A1\nvalues.txt\n") + passed("1"),
 			want: "[ranges changed] [] changed",
@@ -143,13 +143,13 @@ func TestViewInputsChange(t *testing.T) {
 			want: "[bytes changed] [stdout.txt changed] ",
 		},
 		{
-			name: "added with its cell",
+			name: "added with its case",
 			a:    head,
 			b:    head + inputs("stdout.txt\n") + passed("1"),
 			want: "[appeared] [stdout.txt added] added",
 		},
 		{
-			name: "removed with its cell",
+			name: "removed with its case",
 			a:    head + inputs("stdout.txt\n") + passed("1"),
 			b:    head,
 			want: "[disappeared] [stdout.txt removed] removed",

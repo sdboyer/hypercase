@@ -185,9 +185,9 @@ func TestRangesRank(t *testing.T) {
 	}
 }
 
-// TestRangesNoProbeSkipped: a cell whose outcome says skipped, in a column
+// TestRangesNoProbeSkipped: a case whose outcome says skipped, in a test
 // that skips no case (evaluate, whose suite records no probe), is one the
-// run runs, so the report reads its inputs file as a cell's that ran, and
+// run runs, so the report reads its inputs file as a case's that ran, and
 // shows its ranges, and records a problem where it has none, saying why
 // the run runs it.
 func TestRangesNoProbeSkipped(t *testing.T) {

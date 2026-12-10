@@ -48,12 +48,12 @@ const viewCommand = "view"
 
 // BuildView reads one revision of a corpus root, through the loader the
 // report reads each of its revisions with, and returns its model: its
-// registries' packages, properties, types and columns; each corpus's
+// registries' packages, properties, types and tests; each corpus's
 // matrix; the archives' sections; and the problems the loader found.
 // Given a base, it reads the base too, and the model's changes are what
-// changed since it, of the cells as the report ranks them, of the corpus
+// changed since it, of the cases as the report ranks them, of the corpus
 // checks' findings as the report gives them, and of what the report
-// ranks no cell on. It refuses a registry of a format it doesn't read
+// ranks no case on. It refuses a registry of a format it doesn't read
 // before it reads anything else.
 func BuildView(opts ViewOptions) (*view.Model, error) {
 	repo, err := gitfs.Open(opts.Dir, opts.Env)
@@ -160,30 +160,30 @@ func newModel(s *snapshot, regs []found, links *linker) *view.Model {
 	}
 	m.Packages = viewPackages(s, regs, text)
 	m.Properties = viewProperties(s, regs, text)
-	cols, codes := viewColumns(s, regs, text)
-	types := viewTypes(s, regs, cols, text)
+	tests, codes := viewTests(s, regs, text)
+	types := viewTypes(s, regs, tests, text)
 	m.Types = list(slices.SortedFunc(maps.Values(types), func(a, b view.Type) int {
 		return cmp.Or(cmp.Compare(a.Depth, b.Depth), cmp.Compare(a.ID, b.ID))
 	}))
-	m.Corpora = viewCorpora(s, regs, cols, types, text)
+	m.Corpora = viewCorpora(s, regs, tests, types, text)
 	m.Problems = append(m.Problems, misplacedGaps(s)...)
 	m.Archives = viewArchives(s)
-	// Each column's end states, from its cells in every corpus.
-	cells := map[string][]view.Cell{}
+	// Each test's end states, from its cases in every corpus.
+	cases := map[string][]view.Case{}
 	for _, c := range m.Corpora {
 		for _, r := range c.Rows {
-			for _, cell := range r.Cells {
-				if cell.Present {
-					cells[cell.Column] = append(cells[cell.Column], cell)
+			for _, kase := range r.Cases {
+				if kase.Present {
+					cases[kase.Test] = append(cases[kase.Test], kase)
 				}
 			}
 		}
 	}
-	m.Columns = []view.Column{}
-	for _, name := range slices.Sorted(maps.Keys(cols)) {
-		c := cols[name]
-		c.EndStates = list(endStates(c, cells[name], codes[name]))
-		m.Columns = append(m.Columns, *c)
+	m.Tests = []view.Test{}
+	for _, name := range slices.Sorted(maps.Keys(tests)) {
+		c := tests[name]
+		c.EndStates = list(endStates(c, cases[name], codes[name]))
+		m.Tests = append(m.Tests, *c)
 	}
 	m.Matrix = view.NewMatrix(m)
 	m.AddStages()
@@ -279,9 +279,9 @@ func viewProperties(s *snapshot, regs []found, text func(string) view.Text) []vi
 	return out
 }
 
-// A colDecl is one registry's entry for a test: a suite, or a lift its
+// A testDecl is one registry's entry for a test: a suite, or a lift its
 // package owns or uses.
-type colDecl struct {
+type testDecl struct {
 	f     found
 	suite *registry.Suite
 	lift  *registry.Lift
@@ -290,28 +290,28 @@ type colDecl struct {
 // rawID is the ID of the type node of a corpus's raw input view.
 func rawID(corpus string) string { return "raw:" + corpus }
 
-// viewColumns returns every column the registries list, a lift that
-// packages only use among them, and every column a cell or a gaps line
+// viewTests returns every test the registries list, a lift that
+// packages only use among them, and every test a case or a gaps line
 // names that none lists, by name, with whether the project of the
-// registry that declares each supplies Codes. A column that more than one
+// registry that declares each supplies Codes. A test that more than one
 // registry claims is in conflict, and shows none of its declarations.
-func viewColumns(s *snapshot, regs []found, text func(string) view.Text) (map[string]*view.Column, map[string]bool) {
-	decls := map[string][]colDecl{}
+func viewTests(s *snapshot, regs []found, text func(string) view.Text) (map[string]*view.Test, map[string]bool) {
+	decls := map[string][]testDecl{}
 	for _, f := range regs {
 		for i := range f.reg.Suites {
-			decls[f.reg.Suites[i].Name] = append(decls[f.reg.Suites[i].Name], colDecl{f: f, suite: &f.reg.Suites[i]})
+			decls[f.reg.Suites[i].Name] = append(decls[f.reg.Suites[i].Name], testDecl{f: f, suite: &f.reg.Suites[i]})
 		}
 		for i := range f.reg.Lifts {
-			decls[f.reg.Lifts[i].Name] = append(decls[f.reg.Lifts[i].Name], colDecl{f: f, lift: &f.reg.Lifts[i]})
+			decls[f.reg.Lifts[i].Name] = append(decls[f.reg.Lifts[i].Name], testDecl{f: f, lift: &f.reg.Lifts[i]})
 		}
 	}
-	// The corpora whose cells or gaps lines name a column.
+	// The corpora whose cases or gaps lines name a test.
 	named := map[string]map[string]bool{}
-	name := func(column, corpus string) {
-		if named[column] == nil {
-			named[column] = map[string]bool{}
+	name := func(test, corpus string) {
+		if named[test] == nil {
+			named[test] = map[string]bool{}
 		}
-		named[column][corpus] = true
+		named[test][corpus] = true
 	}
 	for k := range s.cases {
 		name(k.test, k.c.corpus)
@@ -335,20 +335,20 @@ func viewColumns(s *snapshot, regs []found, text func(string) view.Text) (map[st
 		return out
 	}
 
-	cols := map[string]*view.Column{}
+	tests := map[string]*view.Test{}
 	codes := map[string]bool{}
 	for _, n := range slices.Sorted(maps.Keys(decls)) {
-		cols[n] = nil
+		tests[n] = nil
 	}
 	for n := range named {
-		cols[n] = nil
+		tests[n] = nil
 	}
-	for n := range cols {
-		c := &view.Column{
+	for n := range tests {
+		c := &view.Test{
 			Name: n, Users: []string{}, Registries: []string{}, Corpora: []string{},
 			Outputs: []view.Output{}, ProductFiles: []view.Output{},
 		}
-		cols[n] = c
+		tests[n] = c
 		ds := decls[n]
 		sc, claimed := s.tests[n]
 		var owners []string
@@ -361,10 +361,10 @@ func viewColumns(s *snapshot, regs []found, text func(string) view.Text) (map[st
 			}
 		}
 		slices.Sort(c.Users)
-		var d *colDecl
+		var d *testDecl
 		switch {
 		case claimed && sc.conflict:
-			// The report shows none of a column's declarations that two
+			// The report shows none of a test's declarations that two
 			// registries claim, and nor does the model: only the kind of
 			// the first claim, a suite or a lift its registry owns, and
 			// the corpora they claim it over.
@@ -372,7 +372,7 @@ func viewColumns(s *snapshot, regs []found, text func(string) view.Text) (map[st
 			c.Registries = append(c.Registries, sc.registries...)
 			slices.Sort(c.Registries)
 			c.Corpora = slices.Sorted(maps.Keys(sc.corpora))
-			if i := slices.IndexFunc(ds, func(x colDecl) bool {
+			if i := slices.IndexFunc(ds, func(x testDecl) bool {
 				return x.f.path == sc.registries[0] && (x.suite != nil || x.lift.Owned)
 			}); i >= 0 {
 				c.Kind = view.Lift
@@ -428,7 +428,7 @@ func viewColumns(s *snapshot, regs []found, text func(string) view.Text) (map[st
 		if !claimed {
 			// No registry owns the lift, and each that uses it lists the
 			// corpora whose types reach its input in its package, each
-			// with its path, so the column runs over all of them.
+			// with its path, so the test runs over all of them.
 			corpora := map[string]bool{}
 			c.Paths = []view.Path{}
 			for _, x := range ds {
@@ -441,7 +441,7 @@ func viewColumns(s *snapshot, regs []found, text func(string) view.Text) (map[st
 					}
 				}
 			}
-			// Each may list none, and the page reads the column's corpora
+			// Each may list none, and the page reads the test's corpora
 			// as a list.
 			c.Corpora = append([]string{}, slices.Sorted(maps.Keys(corpora))...)
 			slices.SortFunc(c.Paths, func(a, b view.Path) int {
@@ -451,13 +451,13 @@ func viewColumns(s *snapshot, regs []found, text func(string) view.Text) (map[st
 		c.Outputs = outputs(l.Outputs)
 		c.ProductFiles = outputs(l.ProductFiles)
 	}
-	return cols, codes
+	return tests, codes
 }
 
 // viewTypes returns the type graph's nodes, by ID: each corpus type, each
 // raw input view a suite consumes, and each stage a lift goes between or a
 // suite consumes, each with its depth through the lifts.
-func viewTypes(s *snapshot, regs []found, cols map[string]*view.Column, text func(string) view.Text) map[string]view.Type {
+func viewTypes(s *snapshot, regs []found, tests map[string]*view.Test, text func(string) view.Text) map[string]view.Type {
 	types := map[string]*view.Type{}
 	add := func(id, goType, corpus string, raw bool) *view.Type {
 		if t, ok := types[id]; ok {
@@ -477,8 +477,8 @@ func viewTypes(s *snapshot, regs []found, cols map[string]*view.Column, text fun
 		}
 	}
 	into := map[string][]string{} // a type → the types lifts reach it from
-	for _, name := range slices.Sorted(maps.Keys(cols)) {
-		c := cols[name]
+	for _, name := range slices.Sorted(maps.Keys(tests)) {
+		c := tests[name]
 		switch {
 		case c.Consumes != "" && strings.HasPrefix(c.Consumes, "raw:"):
 			add(c.Consumes, registry.RawInput, c.Corpora[0], true)
@@ -525,7 +525,7 @@ func viewTypes(s *snapshot, regs []found, cols map[string]*view.Column, text fun
 
 // viewCorpora returns each corpus the registries declare, by directory,
 // with its perturbations and its matrix.
-func viewCorpora(s *snapshot, regs []found, cols map[string]*view.Column, types map[string]view.Type, text func(string) view.Text) []view.Corpus {
+func viewCorpora(s *snapshot, regs []found, tests map[string]*view.Test, types map[string]view.Type, text func(string) view.Text) []view.Corpus {
 	owners := map[[2]string]string{} // corpus, perturbation → the package that owns it
 	for _, f := range regs {
 		for _, ty := range f.reg.Types {
@@ -546,10 +546,10 @@ func viewCorpora(s *snapshot, regs []found, cols map[string]*view.Column, types 
 			typeOf[t.Corpus] = id
 		}
 	}
-	// at is where a column sits in a matrix: lifts, then suites, then the
-	// columns no registry lists; then the depth of the type it consumes.
+	// at is where a test sits in a matrix: lifts, then suites, then the
+	// tests no registry lists; then the depth of the type it consumes.
 	at := func(name string) (int, int) {
-		c := cols[name]
+		c := tests[name]
 		switch c.Kind {
 		case view.Lift:
 			return 0, types[c.From].Depth
@@ -580,20 +580,20 @@ func viewCorpora(s *snapshot, regs []found, cols map[string]*view.Column, types 
 				names[k.test] = true
 			}
 		}
-		cp.Columns = list(slices.SortedFunc(maps.Keys(names), func(a, b string) int {
+		cp.Tests = list(slices.SortedFunc(maps.Keys(names), func(a, b string) int {
 			ka, da := at(a)
 			kb, db := at(b)
 			return cmp.Or(cmp.Compare(ka, kb), cmp.Compare(da, db), cmp.Compare(a, b))
 		}))
-		var cases []inputKey
+		var inputs []inputKey
 		for k := range s.inputs {
 			if k.corpus == dir {
-				cases = append(cases, k)
+				inputs = append(inputs, k)
 			}
 		}
-		slices.SortFunc(cases, inputKey.compare)
-		for _, k := range cases {
-			cp.Rows = append(cp.Rows, viewRow(s, k, cp.Columns, cols, text))
+		slices.SortFunc(inputs, inputKey.compare)
+		for _, k := range inputs {
+			cp.Rows = append(cp.Rows, viewRow(s, k, cp.Tests, tests, text))
 		}
 		out = append(out, cp)
 	}
@@ -601,7 +601,7 @@ func viewCorpora(s *snapshot, regs []found, cols map[string]*view.Column, types 
 }
 
 // misplacedGaps returns a problem for each gaps line that marks a case
-// that ran nothing, which the run refuses (Cell.Misplaced), by where the
+// that ran nothing, which the run refuses (Case.Misplaced), by where the
 // line is: one the probe skipped, or where lifting stopped.
 func misplacedGaps(s *snapshot) []view.Problem {
 	var out []view.Problem
@@ -620,69 +620,69 @@ func misplacedGaps(s *snapshot) []view.Problem {
 	return out
 }
 
-// viewRow returns a case's row of its corpus's matrix, with a cell for
-// each of columns that exists or that a gaps line marks.
-func viewRow(s *snapshot, k inputKey, columns []string, cols map[string]*view.Column, text func(string) view.Text) view.Row {
+// viewRow returns an input's row of its corpus's matrix, with a case for
+// each of the tests names that exists or that a gaps line marks.
+func viewRow(s *snapshot, k inputKey, names []string, tests map[string]*view.Test, text func(string) view.Text) view.Row {
 	ca := s.inputs[k]
 	sections := s.sections[archiveKey{corpus: k.corpus, archive: k.archive}]
 	row := view.Row{
-		Case: k.String(), Archive: ca.path, Prefix: k.prefix(),
+		Input: k.String(), Archive: ca.path, Prefix: k.prefix(),
 		Kind: [...]string{view.Base, view.HandVariant, view.PerturbationVariant}[k.kind], Name: k.name,
-		Description: text(ca.description), Properties: []view.Stated{}, Cells: []view.Cell{},
+		Description: text(ca.description), Properties: []view.Stated{}, Cases: []view.Case{},
 	}
 	for _, st := range ca.properties {
 		row.Properties = append(row.Properties, view.Stated{Name: st.name, How: st.how})
 	}
-	for _, col := range columns {
-		ck := caseKey{c: k, test: col}
+	for _, test := range names {
+		ck := caseKey{c: k, test: test}
 		c := s.cases[ck]
 		gap, marked := s.gaps[ck]
 		if c == nil && !marked {
 			continue
 		}
-		cell := view.Cell{Column: col, Codes: []string{}, Reads: []string{}, Files: []string{}, Product: []string{}}
+		kase := view.Case{Test: test, Codes: []string{}, Reads: []string{}, Files: []string{}, Product: []string{}}
 		if c != nil {
-			cell.Present, cell.Outcome = true, c.line
-			cell.State, cell.Detail = c.outcome.State, c.outcome.Detail
-			cell.Codes = append(cell.Codes, c.outcome.Codes...)
-			cell.Reads = append(cell.Reads, c.outcome.Reads...)
-			cell.Files = list(slices.Sorted(maps.Keys(c.files)))
-			// A cell the run doesn't run has no inputs file, so one
+			kase.Present, kase.Outcome = true, c.line
+			kase.State, kase.Detail = c.outcome.State, c.outcome.Detail
+			kase.Codes = append(kase.Codes, c.outcome.Codes...)
+			kase.Reads = append(kase.Reads, c.outcome.Reads...)
+			kase.Files = list(slices.Sorted(maps.Keys(c.files)))
+			// A case the run doesn't run has no inputs file, so one
 			// committed beside it is a file the run fails, as each of its
 			// others is.
 			if c.inputs != nil && !s.runs(ck, c) {
-				cell.Files = append(cell.Files, revmap.Name)
-				slices.Sort(cell.Files)
+				kase.Files = append(kase.Files, revmap.Name)
+				slices.Sort(kase.Files)
 			}
-			cell.Product = list(slices.Sorted(maps.Keys(c.product)))
+			kase.Product = list(slices.Sorted(maps.Keys(c.product)))
 			if c.inputs != nil && c.inputs.maps != nil {
-				cell.Inputs = []view.Map{}
+				kase.Inputs = []view.Map{}
 				for _, p := range slices.Sorted(maps.Keys(c.inputs.maps)) {
 					f := c.inputs.maps[p]
 					mp := view.Map{Path: f.Path, All: f.All, Ranges: []view.Range{}}
 					for _, r := range f.Ranges {
 						mp.Ranges = append(mp.Ranges, view.Range{Section: r.Section, Start: r.Start, End: r.End, Bad: badRange(r, sections)})
 					}
-					cell.Inputs = append(cell.Inputs, mp)
+					kase.Inputs = append(kase.Inputs, mp)
 				}
 			}
 		}
 		if marked {
-			cell.Gap = text(gap)
-			cell.Misplaced = c != nil && !s.runs(ck, c)
-			cell.Frozen = cell.Present && !cell.Misplaced
+			kase.Gap = text(gap)
+			kase.Misplaced = c != nil && !s.runs(ck, c)
+			kase.Frozen = kase.Present && !kase.Misplaced
 		}
 		// A failed or a panicked outcome is the test's own verdict, which
 		// the run fails unless a gaps line freezes the case; a skipped one
 		// under a test with no probe is one the run runs, and fails.
 		switch {
-		case !cell.Present || marked:
-		case cell.State == archive.Failed || cell.State == archive.Panicked:
-			cell.Fails = true
-		case cell.State == archive.Skipped:
-			cell.Fails = cols[col].NoProbe()
+		case !kase.Present || marked:
+		case kase.State == archive.Failed || kase.State == archive.Panicked:
+			kase.Fails = true
+		case kase.State == archive.Skipped:
+			kase.Fails = tests[test].NoProbe()
 		}
-		row.Cells = append(row.Cells, cell)
+		row.Cases = append(row.Cases, kase)
 	}
 	return row
 }
@@ -708,11 +708,11 @@ func viewArchives(s *snapshot) []view.Archive {
 	return out
 }
 
-// errorFile is the output file that holds a column's error.
+// errorFile is the output file that holds a test's error.
 const errorFile = "error.txt"
 
 // endStates returns every outcome a test's cases could reach, and every
-// one they do reach, each with how many of cells, the test's cases that
+// one they do reach, each with how many of cases, the test's cases that
 // exist, reach it; each case reaches exactly one. codes records that the
 // project of the registry that declares the test supplies Codes.
 //
@@ -723,14 +723,14 @@ const errorFile = "error.txt"
 // records a probe. A state a case reaches that the registry says none can
 // is unpredicted. A test that no registry declares, or that two claim,
 // predicts nothing, and each state a case of it reaches is reached.
-func endStates(c *view.Column, cells []view.Cell, codes bool) []view.EndState {
-	taken := make([]bool, len(cells))
+func endStates(c *view.Test, cases []view.Case, codes bool) []view.EndState {
+	taken := make([]bool, len(cases))
 	var out []view.EndState
-	add := func(es view.EndState, match func(view.Cell) bool) {
-		for i, cell := range cells {
-			if !taken[i] && match(cell) {
+	add := func(es view.EndState, match func(view.Case) bool) {
+		for i, kase := range cases {
+			if !taken[i] && match(kase) {
 				taken[i] = true
-				es.Cells++
+				es.Cases++
 			}
 		}
 		out = append(out, es)
@@ -742,17 +742,17 @@ func endStates(c *view.Column, cells []view.Cell, codes bool) []view.EndState {
 	})
 	// with is the cases of a state whose error has a set of codes, joined
 	// by spaces, or none, "".
-	with := func(state, set string) func(view.Cell) bool {
-		return func(cell view.Cell) bool {
-			return cell.State == state && strings.Join(cell.Codes, " ") == set
+	with := func(state, set string) func(view.Case) bool {
+		return func(kase view.Case) bool {
+			return kase.State == state && strings.Join(kase.Codes, " ") == set
 		}
 	}
 	if declared {
 		for _, state := range []string{archive.Passed, archive.Failed} {
 			// The sets of codes the state's cases reach, sorted.
 			var sets []string
-			for _, cell := range cells {
-				if set := strings.Join(cell.Codes, " "); cell.State == state && set != "" && !slices.Contains(sets, set) {
+			for _, kase := range cases {
+				if set := strings.Join(kase.Codes, " "); kase.State == state && set != "" && !slices.Contains(sets, set) {
 					sets = append(sets, set)
 				}
 			}
@@ -778,14 +778,14 @@ func endStates(c *view.Column, cells []view.Cell, codes bool) []view.EndState {
 			}
 		}
 		for _, l := range lifts {
-			add(view.EndState{State: archive.Stopped, Lift: l, Basis: view.Possible}, func(cell view.Cell) bool {
-				return cell.State == archive.Stopped && cell.Detail == l
+			add(view.EndState{State: archive.Stopped, Lift: l, Basis: view.Possible}, func(kase view.Case) bool {
+				return kase.State == archive.Stopped && kase.Detail == l
 			})
 		}
 		if c.Kind == view.Suite && c.Probe != nil && *c.Probe {
-			add(view.EndState{State: archive.Skipped, Basis: view.Possible}, func(cell view.Cell) bool { return cell.State == archive.Skipped })
+			add(view.EndState{State: archive.Skipped, Basis: view.Possible}, func(kase view.Case) bool { return kase.State == archive.Skipped })
 		}
-		add(view.EndState{State: archive.Panicked, Basis: view.Possible}, func(cell view.Cell) bool { return cell.State == archive.Panicked })
+		add(view.EndState{State: archive.Panicked, Basis: view.Possible}, func(kase view.Case) bool { return kase.State == archive.Panicked })
 	}
 	// What cases reach that the declaration doesn't predict, or every
 	// state, for a test with no declaration.
@@ -793,13 +793,13 @@ func endStates(c *view.Column, cells []view.Cell, codes bool) []view.EndState {
 		state, set, lift string
 	}
 	var rest []left
-	for i, cell := range cells {
+	for i, kase := range cases {
 		if taken[i] {
 			continue
 		}
-		l := left{state: cell.State, set: strings.Join(cell.Codes, " ")}
-		if cell.State == archive.Stopped {
-			l.lift = cell.Detail
+		l := left{state: kase.State, set: strings.Join(kase.Codes, " ")}
+		if kase.State == archive.Stopped {
+			l.lift = kase.Detail
 		}
 		if !slices.Contains(rest, l) {
 			rest = append(rest, l)
@@ -816,8 +816,8 @@ func endStates(c *view.Column, cells []view.Cell, codes bool) []view.EndState {
 		if declared {
 			es.Basis = view.Unpredicted
 		}
-		add(es, func(cell view.Cell) bool {
-			return cell.State == l.state && strings.Join(cell.Codes, " ") == l.set && (l.state != archive.Stopped || cell.Detail == l.lift)
+		add(es, func(kase view.Case) bool {
+			return kase.State == l.state && strings.Join(kase.Codes, " ") == l.set && (l.state != archive.Stopped || kase.Detail == l.lift)
 		})
 	}
 	// Each state's place, as archive.States orders them.

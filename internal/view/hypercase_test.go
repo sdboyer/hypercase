@@ -33,19 +33,19 @@ const (
 // nor a declined section is there. loop has only its base, and looped
 // declined it. empty's base is malformed, so lifting stops at parse, and looped
 // and renamed declined it for one reason.
-// The grid corpus's wide has a gaps line on an evaluate cell that doesn't
+// The grid corpus's wide has a gaps line on an evaluate case that doesn't
 // exist. One package, sheets, owns the perturbations.
 func sheets() *Model {
-	cell := func(col, state, detail string) Cell {
+	kase := func(test, state, detail string) Case {
 		outcome := state
 		if detail != "" {
 			outcome += " " + detail
 		}
-		return Cell{Column: col, Present: true, Outcome: outcome, State: state, Detail: detail, Files: []string{}, Product: []string{}}
+		return Case{Test: test, Present: true, Outcome: outcome, State: state, Detail: detail, Files: []string{}, Product: []string{}}
 	}
-	fails := func(c Cell) Cell { c.Fails = true; return c }
-	frozen := func(c Cell, gap string) Cell { c.Frozen, c.Gap = true, Text{{Text: gap}}; return c }
-	withFiles := func(c Cell, files ...string) Cell { c.Files = files; return c }
+	fails := func(c Case) Case { c.Fails = true; return c }
+	frozen := func(c Case, gap string) Case { c.Frozen, c.Gap = true, Text{{Text: gap}}; return c }
+	withFiles := func(c Case, files ...string) Case { c.Files = files; return c }
 	path := func(corpus string, lifts ...string) Path {
 		return Path{Corpus: corpus, Lifts: append([]string{}, lifts...)}
 	}
@@ -56,7 +56,7 @@ func sheets() *Model {
 			{ID: "CSV", Corpus: "csv"}, {ID: "Grid", Corpus: "grid"}, {ID: "Sheet", Corpus: "sheet"},
 			{ID: "Graph"}, {ID: "Parsed"}, {ID: "raw:grid", Corpus: "grid", Raw: true},
 		},
-		Columns: []Column{
+		Tests: []Test{
 			{Name: "calc", Kind: Suite, Consumes: "Sheet", Corpora: []string{"csv", "sheet"}, Paths: []Path{path("csv", "import"), path("sheet")}},
 			{Name: "count", Kind: Suite, Consumes: "raw:grid", Corpora: []string{"grid"}, Paths: []Path{path("grid")}},
 			{Name: "evaluate", Kind: Suite, Consumes: "Graph", Corpora: []string{"grid", "sheet"}, Paths: []Path{path("grid", "gridparse"), path("sheet", "resolve", "parse")}},
@@ -69,20 +69,20 @@ func sheets() *Model {
 		Corpora: []Corpus{
 			{
 				Name: "csv", Type: "CSV", Perturbations: []Perturbation{},
-				Columns: []string{"import", "parse", "calc"},
+				Tests: []string{"import", "parse", "calc"},
 				Rows: []Row{
-					{Case: "csv/prices", Archive: pricesA, Kind: Base, Properties: []Stated{}, Cells: []Cell{
-						cell("import", "passed", ""), cell("parse", "passed", ""), cell("calc", "passed", ""),
+					{Input: "csv/prices", Archive: pricesA, Kind: Base, Properties: []Stated{}, Cases: []Case{
+						kase("import", "passed", ""), kase("parse", "passed", ""), kase("calc", "passed", ""),
 					}},
 				},
 			},
 			{
 				Name: "grid", Type: "Grid", Perturbations: []Perturbation{},
-				Columns: []string{"gridparse", "count", "evaluate"},
+				Tests: []string{"gridparse", "count", "evaluate"},
 				Rows: []Row{
-					{Case: "grid/wide", Archive: wideA, Kind: Base, Properties: []Stated{}, Cells: []Cell{
-						cell("gridparse", "passed", ""), cell("count", "passed", ""),
-						{Column: "evaluate", Gap: Text{{Text: "evaluate should run on wide (#4)"}}, Codes: []string{}, Files: []string{}, Product: []string{}},
+					{Input: "grid/wide", Archive: wideA, Kind: Base, Properties: []Stated{}, Cases: []Case{
+						kase("gridparse", "passed", ""), kase("count", "passed", ""),
+						{Test: "evaluate", Gap: Text{{Text: "evaluate should run on wide (#4)"}}, Codes: []string{}, Files: []string{}, Product: []string{}},
 					}},
 				},
 			},
@@ -93,27 +93,27 @@ func sheets() *Model {
 					{Name: "renamed", Gives: []string{}, Keeps: []string{"circular"}, Probe: true, Owner: "sheets"},
 					{Name: "spill", Gives: []string{}, Keeps: []string{"dangling"}, Owner: "sheets"},
 				},
-				Columns: []string{"parse", "resolve", "calc", "format", "evaluate"},
+				Tests: []string{"parse", "resolve", "calc", "format", "evaluate"},
 				Rows: []Row{
-					{Case: "sheet/divide", Archive: divideA, Kind: Base, Properties: []Stated{}, Cells: []Cell{
-						cell("parse", "passed", ""), cell("resolve", "passed", ""), cell("calc", "passed", ""),
-						cell("format", "skipped", "no formulas"), cell("evaluate", "passed", ""),
+					{Input: "sheet/divide", Archive: divideA, Kind: Base, Properties: []Stated{}, Cases: []Case{
+						kase("parse", "passed", ""), kase("resolve", "passed", ""), kase("calc", "passed", ""),
+						kase("format", "skipped", "no formulas"), kase("evaluate", "passed", ""),
 					}},
-					{Case: "sheet/divide/variant/broken", Archive: divideA, Prefix: "variant/broken/", Kind: HandVariant, Name: "broken", Properties: []Stated{{Name: "malformed"}}, Cells: []Cell{
-						cell("parse", "passed", ""), cell("resolve", "stopped", "parse"), cell("calc", "passed", ""),
-						cell("format", "stopped", "parse"), cell("evaluate", "stopped", "parse"),
+					{Input: "sheet/divide/variant/broken", Archive: divideA, Prefix: "variant/broken/", Kind: HandVariant, Name: "broken", Properties: []Stated{{Name: "malformed"}}, Cases: []Case{
+						kase("parse", "passed", ""), kase("resolve", "stopped", "parse"), kase("calc", "passed", ""),
+						kase("format", "stopped", "parse"), kase("evaluate", "stopped", "parse"),
 					}},
-					{Case: "sheet/divide/perturbation/looped", Archive: divideA, Prefix: "perturbation/looped/", Kind: PerturbationVariant, Name: "looped", Properties: []Stated{{Name: "circular", How: "given"}}, Cells: []Cell{
-						cell("parse", "passed", ""), frozen(cell("resolve", "passed", ""), "resolve misses the cycle (#9)"), cell("calc", "passed", ""),
-						withFiles(cell("format", "passed", ""), "formulas.txt"), cell("evaluate", "passed", ""),
+					{Input: "sheet/divide/perturbation/looped", Archive: divideA, Prefix: "perturbation/looped/", Kind: PerturbationVariant, Name: "looped", Properties: []Stated{{Name: "circular", How: "given"}}, Cases: []Case{
+						kase("parse", "passed", ""), frozen(kase("resolve", "passed", ""), "resolve misses the cycle (#9)"), kase("calc", "passed", ""),
+						withFiles(kase("format", "passed", ""), "formulas.txt"), kase("evaluate", "passed", ""),
 					}},
-					{Case: "sheet/loop", Archive: loopA, Kind: Base, Properties: []Stated{{Name: "circular"}, {Name: "dangling"}}, Cells: []Cell{
-						cell("parse", "passed", ""), cell("resolve", "passed", ""), fails(cell("calc", "failed", "")),
-						fails(cell("format", "panicked", "")), cell("evaluate", "stopped", "resolve"),
+					{Input: "sheet/loop", Archive: loopA, Kind: Base, Properties: []Stated{{Name: "circular"}, {Name: "dangling"}}, Cases: []Case{
+						kase("parse", "passed", ""), kase("resolve", "passed", ""), fails(kase("calc", "failed", "")),
+						fails(kase("format", "panicked", "")), kase("evaluate", "stopped", "resolve"),
 					}},
-					{Case: "sheet/empty", Archive: emptyA, Kind: Base, Properties: []Stated{{Name: "malformed"}}, Cells: []Cell{
-						cell("parse", "passed", ""), cell("resolve", "stopped", "parse"), cell("calc", "passed", ""),
-						cell("format", "stopped", "parse"), cell("evaluate", "stopped", "parse"),
+					{Input: "sheet/empty", Archive: emptyA, Kind: Base, Properties: []Stated{{Name: "malformed"}}, Cases: []Case{
+						kase("parse", "passed", ""), kase("resolve", "stopped", "parse"), kase("calc", "passed", ""),
+						kase("format", "stopped", "parse"), kase("evaluate", "stopped", "parse"),
 					}},
 				},
 			},
@@ -165,11 +165,11 @@ func hypercase(t *testing.T, m *Matrix, archive, test string) Hypercase {
 	return in.Hypercases[i]
 }
 
-// TestNewMatrixOrder: rows grouped by corpus type and columns by the type
+// TestNewMatrixOrder: rows grouped by corpus type and tests by the type
 // each test consumes, both in lift order, a staircase: depth first from
 // each type no lift reaches, by ID, so the chain CSV, Sheet, Parsed stays
 // together, the grid corpus's raw input view comes just before its type,
-// and Graph, which both chains reach, comes after both; in a column group,
+// and Graph, which both chains reach, comes after both; in a test group,
 // suites, then lifts; each test with one variant, itself.
 func TestNewMatrixOrder(t *testing.T) {
 	m := NewMatrix(sheets())
@@ -177,7 +177,7 @@ func TestNewMatrixOrder(t *testing.T) {
 		t.Errorf("lift order %v, want %v", m.Order, want)
 	}
 	var groups [][]string
-	for _, cg := range m.Columns {
+	for _, cg := range m.TestGroups {
 		g := []string{cg.Type}
 		for _, tt := range cg.Tests {
 			g = append(g, tt.Name)
@@ -189,7 +189,7 @@ func TestNewMatrixOrder(t *testing.T) {
 	}
 	want := [][]string{{"CSV", "import"}, {"Sheet", "calc", "parse"}, {"Parsed", "format", "resolve"}, {"raw:grid", "count"}, {"Grid", "gridparse"}, {"Graph", "evaluate"}}
 	if !reflect.DeepEqual(groups, want) {
-		t.Errorf("column groups %v, want %v", groups, want)
+		t.Errorf("test groups %v, want %v", groups, want)
 	}
 	if want := []string{"import", "calc", "parse", "format", "resolve", "count", "gridparse", "evaluate"}; !reflect.DeepEqual(m.Tests, want) {
 		t.Errorf("tests %v, want %v", m.Tests, want)
@@ -212,7 +212,7 @@ func TestNewMatrixOrder(t *testing.T) {
 func TestNewMatrixOrderCycle(t *testing.T) {
 	m := &Model{
 		Types: []Type{{ID: "A"}, {ID: "B"}, {ID: "R"}, {ID: "S"}},
-		Columns: []Column{
+		Tests: []Test{
 			{Name: "ab", Kind: Lift, From: "A", To: "B"},
 			{Name: "ba", Kind: Lift, From: "B", To: "A"},
 			{Name: "rs", Kind: Lift, From: "R", To: "S"},
@@ -223,7 +223,7 @@ func TestNewMatrixOrderCycle(t *testing.T) {
 	}
 }
 
-// TestNewMatrixReach: each row group's reach of each column group, the
+// TestNewMatrixReach: each row group's reach of each test group, the
 // path axis of its hypercases: whether its type reaches the group's, and
 // the distinct paths the group's tests record from its corpora, none
 // where no test runs over them.
@@ -250,9 +250,9 @@ func TestNewMatrixReach(t *testing.T) {
 // differ give the pair two paths.
 func TestNewMatrixTwoPaths(t *testing.T) {
 	model := sheets()
-	model.Corpora = append(model.Corpora, Corpus{Name: "sheet2", Type: "Sheet", Perturbations: []Perturbation{}, Columns: []string{"format"}, Rows: []Row{}})
-	for i := range model.Columns {
-		if c := &model.Columns[i]; c.Name == "format" {
+	model.Corpora = append(model.Corpora, Corpus{Name: "sheet2", Type: "Sheet", Perturbations: []Perturbation{}, Tests: []string{"format"}, Rows: []Row{}})
+	for i := range model.Tests {
+		if c := &model.Tests[i]; c.Name == "format" {
 			c.Paths = append(c.Paths, Path{Corpus: "sheet2", Lifts: []string{"reparse"}})
 		}
 	}
@@ -275,7 +275,7 @@ func TestNewMatrixTwoPaths(t *testing.T) {
 // matrix's, as "".
 func expandsOf(m *Matrix) map[string][]string {
 	out := map[string][]string{"": m.Expands}
-	for _, cg := range m.Columns {
+	for _, cg := range m.TestGroups {
 		for _, tt := range cg.Tests {
 			out[tt.Name] = tt.Expands
 		}
@@ -293,7 +293,7 @@ func expandsOf(m *Matrix) map[string][]string {
 
 // TestNewMatrixExpands: a hypercase expands only its axes with more than
 // one member: the variants of an input that has more than its base, the
-// paths where its row group's type has more than one to the test's column
+// paths where its row group's type has more than one to the test's test
 // group, and the variants of a test that has more than itself. An input
 // expands what one of its hypercases does, a test its variants where one
 // of its hypercases does, and the matrix each axis one hypercase does; so
@@ -301,18 +301,18 @@ func expandsOf(m *Matrix) map[string][]string {
 func TestNewMatrixExpands(t *testing.T) {
 	v, vp, none := []string{AxisVariants}, []string{AxisVariants, AxisPaths}, []string{}
 	two := sheets()
-	two.Corpora = append(two.Corpora, Corpus{Name: "sheet2", Type: "Sheet", Perturbations: []Perturbation{}, Columns: []string{"format"}, Rows: []Row{}})
-	for i := range two.Columns {
-		if c := &two.Columns[i]; c.Name == "format" {
+	two.Corpora = append(two.Corpora, Corpus{Name: "sheet2", Type: "Sheet", Perturbations: []Perturbation{}, Tests: []string{"format"}, Rows: []Row{}})
+	for i := range two.Tests {
+		if c := &two.Tests[i]; c.Name == "format" {
 			c.Paths = append(c.Paths, Path{Corpus: "sheet2", Lifts: []string{"reparse"}})
 		}
 	}
 	bases := sheets()
 	bases.Corpora = bases.Corpora[:2] // csv and grid, whose inputs have only their bases
 	mutant := NewMatrix(sheets())
-	for gi := range mutant.Columns {
-		for ti := range mutant.Columns[gi].Tests {
-			if tt := &mutant.Columns[gi].Tests[ti]; tt.Name == "calc" {
+	for gi := range mutant.TestGroups {
+		for ti := range mutant.TestGroups[gi].Tests {
+			if tt := &mutant.TestGroups[gi].Tests[ti]; tt.Name == "calc" {
 				tt.Variants = append(tt.Variants, "calc-mutant")
 			}
 		}
@@ -353,22 +353,22 @@ func TestNewMatrixExpands(t *testing.T) {
 }
 
 // TestNewMatrixNoPaths: where no test records paths, as a test no registry
-// alone declares doesn't, no reach of a column group whose tests run over
+// alone declares doesn't, no reach of a test group whose tests run over
 // the row group's corpora has paths, nor any hypercase; a reach of a group
 // none of whose tests runs over them has none.
 func TestNewMatrixNoPaths(t *testing.T) {
 	model := sheets()
-	for i := range model.Columns {
-		model.Columns[i].Paths = nil
+	for i := range model.Tests {
+		model.Tests[i].Paths = nil
 	}
 	m := NewMatrix(model)
-	over := map[[2]string]bool{} // a corpus type, a column group's type → a test of the group runs over a corpus of the type
-	for _, c := range model.Columns {
+	over := map[[2]string]bool{} // a corpus type, a test group's type → a test of the group runs over a corpus of the type
+	for _, c := range model.Tests {
 		for _, corpus := range c.Corpora {
 			for _, cp := range model.Corpora {
 				if cp.Name == corpus {
-					for _, cg := range m.Columns {
-						if slices.ContainsFunc(cg.Tests, func(t Test) bool { return t.Name == c.Name }) {
+					for _, cg := range m.TestGroups {
+						if slices.ContainsFunc(cg.Tests, func(t MatrixTest) bool { return t.Name == c.Name }) {
 							over[[2]string{cp.Type, cg.Type}] = true
 						}
 					}
@@ -378,12 +378,12 @@ func TestNewMatrixNoPaths(t *testing.T) {
 	}
 	for _, g := range m.Rows {
 		for ci, r := range g.Reach {
-			if over[[2]string{g.Type, m.Columns[ci].Type}] {
+			if over[[2]string{g.Type, m.TestGroups[ci].Type}] {
 				if r.Paths != nil {
-					t.Errorf("%s reaches %s with paths %v without recorded paths, want nil", g.Type, m.Columns[ci].Type, r.Paths)
+					t.Errorf("%s reaches %s with paths %v without recorded paths, want nil", g.Type, m.TestGroups[ci].Type, r.Paths)
 				}
 			} else if r.Paths == nil || len(r.Paths) != 0 {
-				t.Errorf("%s reaches %s with paths %#v, where no test runs over its corpora, want none", g.Type, m.Columns[ci].Type, r.Paths)
+				t.Errorf("%s reaches %s with paths %#v, where no test runs over its corpora, want none", g.Type, m.TestGroups[ci].Type, r.Paths)
 			}
 		}
 	}
@@ -402,11 +402,11 @@ func TestNewMatrixVariants(t *testing.T) {
 	divide := input(t, m, divideA)
 	base := []InputFile{{Path: "sheet/A1", Section: "in/sheet/A1"}, {Path: "sheet/B1", Section: "in/sheet/B1"}}
 	want := []Variant{
-		{Case: "sheet/divide", Kind: Base, Input: base, Deleted: []string{}},
-		{Case: "sheet/divide/variant/broken", Kind: HandVariant, Name: "broken", Input: append(slices.Clone(base), InputFile{Path: "sheet/C1", Section: "variant/broken/in/sheet/C1"}), Deleted: []string{}},
-		{Case: "sheet/divide/perturbation/looped", Kind: PerturbationVariant, Name: "looped", Input: []InputFile{{Path: "sheet/A1", Section: "perturbation/looped/in/sheet/A1"}}, Deleted: []string{"sheet/B1"}},
-		{Case: "sheet/divide/perturbation/renamed", Kind: PerturbationVariant, Name: "renamed", Declined: &Declined{Reason: "A1048576 is on the last row, so it can't move down"}, Input: []InputFile{}, Deleted: []string{}},
-		{Case: "sheet/divide/perturbation/spill", Kind: PerturbationVariant, Name: "spill", Missing: true, Input: []InputFile{}, Deleted: []string{}},
+		{Input: "sheet/divide", Kind: Base, Files: base, Deleted: []string{}},
+		{Input: "sheet/divide/variant/broken", Kind: HandVariant, Name: "broken", Files: append(slices.Clone(base), InputFile{Path: "sheet/C1", Section: "variant/broken/in/sheet/C1"}), Deleted: []string{}},
+		{Input: "sheet/divide/perturbation/looped", Kind: PerturbationVariant, Name: "looped", Files: []InputFile{{Path: "sheet/A1", Section: "perturbation/looped/in/sheet/A1"}}, Deleted: []string{"sheet/B1"}},
+		{Input: "sheet/divide/perturbation/renamed", Kind: PerturbationVariant, Name: "renamed", Declined: &Declined{Reason: "A1048576 is on the last row, so it can't move down"}, Files: []InputFile{}, Deleted: []string{}},
+		{Input: "sheet/divide/perturbation/spill", Kind: PerturbationVariant, Name: "spill", Missing: true, Files: []InputFile{}, Deleted: []string{}},
 	}
 	if !reflect.DeepEqual(divide.Variants, want) {
 		t.Errorf("divide's variants\n got %+v\nwant %+v", divide.Variants, want)
@@ -420,7 +420,7 @@ func TestNewMatrixVariants(t *testing.T) {
 		case v.Missing:
 			reason = "missing"
 		}
-		loop = append(loop, v.Case+" "+reason)
+		loop = append(loop, v.Input+" "+reason)
 	}
 	wantLoop := []string{"sheet/loop ", "sheet/loop/perturbation/looped declined: the base states dangling, which looped neither gives nor keeps",
 		"sheet/loop/perturbation/renamed missing", "sheet/loop/perturbation/spill missing"}
@@ -501,12 +501,12 @@ func TestNewMatrixHypercases(t *testing.T) {
 	}
 }
 
-// ranked returns the report's changes of a case's cells under tests, each
+// ranked returns the report's changes of an input's cases under tests, each
 // of one rank and with no files.
-func ranked(rank, c string, tests ...string) []CellChange {
-	var out []CellChange
+func ranked(rank, c string, tests ...string) []CaseChange {
+	var out []CaseChange
 	for _, test := range tests {
-		out = append(out, CellChange{Case: c, Column: test, Rank: rank, Files: []FileChange{}})
+		out = append(out, CaseChange{Input: c, Test: test, Rank: rank, Files: []FileChange{}})
 	}
 	return out
 }
@@ -514,7 +514,7 @@ func ranked(rank, c string, tests ...string) []CellChange {
 // TestCompare: a variant that appears, a perturbation that no longer
 // declines the base, a case where lifting now stops, whose known gap goes,
 // an outcome, an expectation and an inputs file that change are each a
-// member change of their hypercase, of the kinds the report ranks its cell
+// member change of their hypercase, of the kinds the report ranks its case
 // on, and those it doesn't, and a hypercase with none isn't listed; a
 // hand-written variant only the base has is gone, and an input and a test
 // only the base has are named, with their types.
@@ -522,30 +522,30 @@ func TestCompare(t *testing.T) {
 	base, head := sheets(), sheets()
 	sheet := &head.Corpora[2]
 	// A new hand-written variant of divide, in place of broken.
-	sheet.Rows[1] = Row{Case: "sheet/divide/variant/wide", Archive: divideA, Prefix: "variant/wide/", Kind: HandVariant, Name: "wide", Properties: []Stated{}, Cells: []Cell{
-		{Column: "parse", Present: true, Outcome: "passed", State: "passed"},
-		{Column: "resolve", Present: true, Outcome: "passed", State: "passed"},
-		{Column: "calc", Present: true, Outcome: "passed", State: "passed"},
-		{Column: "format", Present: true, Outcome: "passed", State: "passed"},
-		{Column: "evaluate", Present: true, Outcome: "passed", State: "passed"},
+	sheet.Rows[1] = Row{Input: "sheet/divide/variant/wide", Archive: divideA, Prefix: "variant/wide/", Kind: HandVariant, Name: "wide", Properties: []Stated{}, Cases: []Case{
+		{Test: "parse", Present: true, Outcome: "passed", State: "passed"},
+		{Test: "resolve", Present: true, Outcome: "passed", State: "passed"},
+		{Test: "calc", Present: true, Outcome: "passed", State: "passed"},
+		{Test: "format", Present: true, Outcome: "passed", State: "passed"},
+		{Test: "evaluate", Present: true, Outcome: "passed", State: "passed"},
 	}}
 	looped := &sheet.Rows[2]
-	looped.Cells[0] = Cell{Column: "parse", Present: true, Outcome: "passed; codes P1", State: "passed", Codes: []string{"P1"}} // parse now errs on it
-	looped.Cells[1] = Cell{Column: "resolve", Present: true, Outcome: "stopped parse", State: "stopped", Detail: "parse"}
+	looped.Cases[0] = Case{Test: "parse", Present: true, Outcome: "passed; codes P1", State: "passed", Codes: []string{"P1"}} // parse now errs on it
+	looped.Cases[1] = Case{Test: "resolve", Present: true, Outcome: "stopped parse", State: "stopped", Detail: "parse"}
 	// empty goes, and so does the grid corpus, with its tests.
 	sheet.Rows = sheet.Rows[:4]
 	head.Corpora = []Corpus{head.Corpora[0], *sheet}
-	head.Columns = slices.DeleteFunc(head.Columns, func(c Column) bool { return c.Name == "count" || c.Name == "gridparse" })
+	head.Tests = slices.DeleteFunc(head.Tests, func(c Test) bool { return c.Name == "count" || c.Name == "gridparse" })
 	// At the base, divide's looped variant doesn't exist: looped declined it.
 	bsheet := &base.Corpora[2]
 	bsheet.Rows = slices.Delete(bsheet.Rows, 2, 3)
 	base.Archives[0].Sections = append(base.Archives[0].Sections, Section{Name: "perturbation/looped/declined", Data: "A1 already refers to itself\n"})
 	// At the base, resolve ran on divide's base, with a known gap; at the
 	// head, lifting stops at parse.
-	base.Corpora[2].Rows[0].Cells[1].Gap = Text{{Text: "resolve is slow on divide (#3)"}}
-	sheet.Rows[0].Cells[1] = Cell{Column: "resolve", Present: true, Outcome: "stopped parse", State: "stopped", Detail: "parse"}
+	base.Corpora[2].Rows[0].Cases[1].Gap = Text{{Text: "resolve is slow on divide (#3)"}}
+	sheet.Rows[0].Cases[1] = Case{Test: "resolve", Present: true, Outcome: "stopped parse", State: "stopped", Detail: "parse"}
 	all := []string{"parse", "resolve", "calc", "format", "evaluate"}
-	cells := slices.Concat(
+	changes := slices.Concat(
 		ranked(KindOutcome, "sheet/divide", "resolve"),
 		ranked(KindAppeared, "sheet/divide/variant/wide", all...),
 		ranked(KindAppeared, "sheet/divide/perturbation/looped", all...),
@@ -555,21 +555,21 @@ func TestCompare(t *testing.T) {
 		ranked(KindRanges, "sheet/loop", "parse"),
 	)
 
-	ch := Compare(base, head, cells)
+	ch := Compare(base, head, changes)
 	if want := []GoneInput{
-		{Corpus: "grid", Archive: wideA, Name: "wide", Type: "Grid", Variants: []GoneVariant{{Archive: wideA, Case: "grid/wide", Kind: Base}}},
-		{Corpus: "sheet", Archive: emptyA, Name: "empty", Type: "Sheet", Variants: []GoneVariant{{Archive: emptyA, Case: "sheet/empty", Kind: Base}, {Archive: emptyA, Case: "sheet/empty/perturbation/looped", Kind: PerturbationVariant, Name: "looped"}, {Archive: emptyA, Case: "sheet/empty/perturbation/renamed", Kind: PerturbationVariant, Name: "renamed"}, {Archive: emptyA, Case: "sheet/empty/perturbation/spill", Kind: PerturbationVariant, Name: "spill"}}},
+		{Corpus: "grid", Archive: wideA, Name: "wide", Type: "Grid", Variants: []GoneVariant{{Archive: wideA, Input: "grid/wide", Kind: Base}}},
+		{Corpus: "sheet", Archive: emptyA, Name: "empty", Type: "Sheet", Variants: []GoneVariant{{Archive: emptyA, Input: "sheet/empty", Kind: Base}, {Archive: emptyA, Input: "sheet/empty/perturbation/looped", Kind: PerturbationVariant, Name: "looped"}, {Archive: emptyA, Input: "sheet/empty/perturbation/renamed", Kind: PerturbationVariant, Name: "renamed"}, {Archive: emptyA, Input: "sheet/empty/perturbation/spill", Kind: PerturbationVariant, Name: "spill"}}},
 	}; !reflect.DeepEqual(ch.Inputs, want) {
 		t.Errorf("inputs only the base has\n got %+v\nwant %+v", ch.Inputs, want)
 	}
 	if want := []GoneTest{{Name: "count", Type: "raw:grid"}, {Name: "gridparse", Type: "Grid"}}; !reflect.DeepEqual(ch.Tests, want) {
 		t.Errorf("tests only the base has %+v, want %+v", ch.Tests, want)
 	}
-	if want := []GoneVariant{{Archive: divideA, Case: "sheet/divide/variant/broken", Kind: HandVariant, Name: "broken"}}; !reflect.DeepEqual(ch.Gone, want) {
+	if want := []GoneVariant{{Archive: divideA, Input: "sheet/divide/variant/broken", Kind: HandVariant, Name: "broken"}}; !reflect.DeepEqual(ch.Gone, want) {
 		t.Errorf("gone %+v, want %+v", ch.Gone, want)
 	}
 	if len(ch.Unplaced) != 0 {
-		t.Errorf("unplaced %+v, want every cell's change in a member", ch.Unplaced)
+		t.Errorf("unplaced %+v, want every case's change in a member", ch.Unplaced)
 	}
 	got := map[[2]string][]MemberChange{}
 	for _, h := range ch.Hypercases {
@@ -577,7 +577,7 @@ func TestCompare(t *testing.T) {
 	}
 	member := func(archive, test, variant string) *MemberChange {
 		for _, m := range got[[2]string{archive, test}] {
-			if m.Case == variant {
+			if m.Input == variant {
 				return &m
 			}
 		}
@@ -613,16 +613,16 @@ func TestCompare(t *testing.T) {
 		t.Errorf("divide × import is listed, though sheet reaches import at neither revision")
 	}
 
-	// A cell whose outcome and files moved takes the report's rank and
+	// A case whose outcome and files moved takes the report's rank and
 	// files; one whose outcome text alone moved, which the report doesn't
 	// rank, is no change.
 	moved := sheets()
-	moved.Corpora[2].Rows[2].Cells[0] = Cell{Column: "parse", Present: true, Outcome: "passed; codes P1", State: "passed", Codes: []string{"P1"}}
-	moved.Corpora[2].Rows[0].Cells[0].Outcome = "passed again"
+	moved.Corpora[2].Rows[2].Cases[0] = Case{Test: "parse", Present: true, Outcome: "passed; codes P1", State: "passed", Codes: []string{"P1"}}
+	moved.Corpora[2].Rows[0].Cases[0].Outcome = "passed again"
 	files := []FileChange{{Path: "formulas.txt", Section: "perturbation/looped/out/format/formulas.txt", How: "changed", Diff: []Line{{Kind: LineDel, Text: "- A1 =A1"}, {Kind: LineAdd, Text: "+ A1 =A1 "}}, Added: 1, Removed: 1, Ranges: []Line{}}}
-	ch = Compare(sheets(), moved, []CellChange{
-		{Case: "sheet/divide/perturbation/looped", Column: "format", Rank: KindBytes, Files: files},
-		{Case: "sheet/divide/perturbation/looped", Column: "parse", Rank: KindOutcome, Files: []FileChange{}},
+	ch = Compare(sheets(), moved, []CaseChange{
+		{Input: "sheet/divide/perturbation/looped", Test: "format", Rank: KindBytes, Files: files},
+		{Input: "sheet/divide/perturbation/looped", Test: "parse", Rank: KindOutcome, Files: []FileChange{}},
 	})
 	got = map[[2]string][]MemberChange{}
 	for _, h := range ch.Hypercases {
@@ -643,13 +643,13 @@ func TestCompare(t *testing.T) {
 }
 
 // TestNewMatrixUntypedTest: a test whose type the model doesn't know, as
-// for a column no registry lists that the sheet corpus's cells name, is
+// for a test no registry lists that the sheet corpus's cases name, is
 // unreached by a corpus that doesn't run it because it doesn't run there,
 // not by type: no type is known to reach.
 func TestNewMatrixUntypedTest(t *testing.T) {
 	model := sheets()
-	model.Columns = append(model.Columns, Column{Name: "orphan", Corpora: []string{"sheet"}})
-	model.Corpora[2].Columns = append(model.Corpora[2].Columns, "orphan")
+	model.Tests = append(model.Tests, Test{Name: "orphan", Corpora: []string{"sheet"}})
+	model.Corpora[2].Tests = append(model.Corpora[2].Tests, "orphan")
 	m := NewMatrix(model)
 	want := Hypercase{Test: "orphan", Unreached: NotRun, Paths: []Path{}, Expands: []string{}, Members: []Member{{Standing: StandUnreached, Key: mergeKey(StandUnreached, NotRun, "csv")}},
 		Key: mergeKey(StandUnreached, NotRun, "csv")}
@@ -671,8 +671,8 @@ func TestNewMatrixVariantView(t *testing.T) {
 		}
 	}
 	looped := input(t, NewMatrix(model), divideA).Variants[2]
-	if want := []InputFile{{Path: "sheet/B1", Section: "in/sheet/B1"}}; !reflect.DeepEqual(looped.Input, want) {
-		t.Errorf("looped's input view %+v, want %+v", looped.Input, want)
+	if want := []InputFile{{Path: "sheet/B1", Section: "in/sheet/B1"}}; !reflect.DeepEqual(looped.Files, want) {
+		t.Errorf("looped's input view %+v, want %+v", looped.Files, want)
 	}
 	if want := []string{"sheet/A1"}; !reflect.DeepEqual(looped.Deleted, want) {
 		t.Errorf("looped deletes %q, want %q", looped.Deleted, want)
@@ -703,7 +703,7 @@ func TestCompareDeclinedReason(t *testing.T) {
 			got = h.Members
 		}
 	}
-	if len(got) != 1 || got[0].Case != "sheet/loop/perturbation/looped" || got[0].From != StandDeclined || got[0].To != StandDeclined ||
+	if len(got) != 1 || got[0].Input != "sheet/loop/perturbation/looped" || got[0].From != StandDeclined || got[0].To != StandDeclined ||
 		got[0].FromDeclined != "the base states dangling, which looped neither gives nor keeps" || got[0].ToDeclined != "A1 already refers to itself" {
 		t.Errorf("loop × calc's changes %+v, want looped's declined reason changed", got)
 	}
@@ -716,13 +716,13 @@ func TestCompareDeclinedReason(t *testing.T) {
 func TestNewMatrixRawInputSuite(t *testing.T) {
 	model := sheets()
 	model.Types = append(model.Types, Type{ID: registry.RawInput})
-	model.Columns = append(model.Columns, Column{Name: "lint", Kind: Suite, Consumes: registry.RawInput, Corpora: []string{"csv", "sheet"}, Paths: []Path{{Corpus: "csv", Lifts: []string{}}, {Corpus: "sheet", Lifts: []string{}}}})
-	model.Corpora[0].Columns = append(model.Corpora[0].Columns, "lint")
-	model.Corpora[2].Columns = append(model.Corpora[2].Columns, "lint")
+	model.Tests = append(model.Tests, Test{Name: "lint", Kind: Suite, Consumes: registry.RawInput, Corpora: []string{"csv", "sheet"}, Paths: []Path{{Corpus: "csv", Lifts: []string{}}, {Corpus: "sheet", Lifts: []string{}}}})
+	model.Corpora[0].Tests = append(model.Corpora[0].Tests, "lint")
+	model.Corpora[2].Tests = append(model.Corpora[2].Tests, "lint")
 	m := NewMatrix(model)
-	ci := slices.IndexFunc(m.Columns, func(cg ColumnGroup) bool { return cg.Type == registry.RawInput })
+	ci := slices.IndexFunc(m.TestGroups, func(cg TestGroup) bool { return cg.Type == registry.RawInput })
 	if ci < 0 {
-		t.Fatalf("no column group of %s in %+v", registry.RawInput, m.Columns)
+		t.Fatalf("no test group of %s in %+v", registry.RawInput, m.TestGroups)
 	}
 	for _, g := range m.Rows {
 		if !g.Reach[ci].ByType {
@@ -756,14 +756,14 @@ func TestCompareGoneDeclined(t *testing.T) {
 			gone = append(gone, g)
 		}
 	}
-	if want := []GoneVariant{{Archive: divideA, Case: "sheet/divide/perturbation/renamed", Kind: PerturbationVariant, Name: "renamed"}}; !reflect.DeepEqual(gone, want) {
+	if want := []GoneVariant{{Archive: divideA, Input: "sheet/divide/perturbation/renamed", Kind: PerturbationVariant, Name: "renamed"}}; !reflect.DeepEqual(gone, want) {
 		t.Errorf("divide's gone variants %+v, want %+v", gone, want)
 	}
 }
 
 // TestCompareDeclineAddedRemoved: a perturbation added where it declines
 // an input, or removed where it declined one, changed its standing in each
-// hypercase of the input, which no cell records; one removed is among its
+// hypercase of the input, which no case records; one removed is among its
 // input's variants with a change.
 func TestCompareDeclineAddedRemoved(t *testing.T) {
 	without := sheets()
@@ -805,18 +805,18 @@ func TestCompareDeclineAddedRemoved(t *testing.T) {
 func TestCompareGoneUnchanged(t *testing.T) {
 	head := sheets()
 	sheet := &head.Corpora[2]
-	sheet.Columns = []string{} // sheet reaches no test at the head
+	sheet.Tests = []string{} // sheet reaches no test at the head
 	sheet.Perturbations = slices.DeleteFunc(sheet.Perturbations, func(tr Perturbation) bool { return tr.Name == "renamed" })
 	head.Archives[0].Sections = slices.DeleteFunc(head.Archives[0].Sections, func(s Section) bool { return s.Name == "perturbation/renamed/declined" })
 	ch := Compare(sheets(), head, nil)
-	renamed := GoneVariant{Archive: divideA, Case: "sheet/divide/perturbation/renamed", Kind: PerturbationVariant, Name: "renamed"}
+	renamed := GoneVariant{Archive: divideA, Input: "sheet/divide/perturbation/renamed", Kind: PerturbationVariant, Name: "renamed"}
 	if !slices.Contains(ch.Gone, renamed) {
 		t.Fatalf("gone %+v, want divide's renamed", ch.Gone)
 	}
 	for _, g := range ch.Rows {
 		for _, in := range g.Inputs {
 			// spill, missing at both, and renamed, gone, changed nowhere.
-			if in.Archive == divideA && (slices.Contains(in.Variants, renamed.Case) || in.Unchanged != 2) {
+			if in.Archive == divideA && (slices.Contains(in.Variants, renamed.Input) || in.Unchanged != 2) {
 				t.Errorf("divide's variants with a change %v and %d with none, want renamed and spill among the second", in.Variants, in.Unchanged)
 			}
 		}
@@ -833,7 +833,7 @@ func TestCompareGoneNoVariant(t *testing.T) {
 		head := sheets()
 		head.Corpora[2].Perturbations = slices.DeleteFunc(head.Corpora[2].Perturbations, func(tr Perturbation) bool { return tr.Name == "spill" })
 		ch := Compare(base, head, nil)
-		if !slices.Contains(ch.Gone, GoneVariant{Archive: divideA, Case: "sheet/divide/perturbation/spill", Kind: PerturbationVariant, Name: "spill"}) {
+		if !slices.Contains(ch.Gone, GoneVariant{Archive: divideA, Input: "sheet/divide/perturbation/spill", Kind: PerturbationVariant, Name: "spill"}) {
 			t.Errorf("spill owned by %q at the base: gone %+v, want divide's spill, which made no variant there", owner, ch.Gone)
 		}
 	}
@@ -870,7 +870,7 @@ func TestNewMatrixDeclinedNotUTF8(t *testing.T) {
 func TestNewMatrixOrderRaw(t *testing.T) {
 	m := &Model{
 		Types: []Type{{ID: "x.CSV", Corpus: "csv"}, {ID: "x.Sheet", Corpus: "sheet"}, {ID: "raw:sheet", Corpus: "sheet", Raw: true}},
-		Columns: []Column{
+		Tests: []Test{
 			{Name: "import", Kind: Lift, From: "x.CSV", To: "x.Sheet"},
 			{Name: "lint", Kind: Suite, Consumes: "raw:sheet"},
 		},
@@ -883,7 +883,7 @@ func TestNewMatrixOrderRaw(t *testing.T) {
 	// among the roots, before raw: and after it.
 	m = &Model{
 		Types:   []Type{{ID: "example.com/a.A", Corpus: "a"}, {ID: "m.M", Corpus: "m"}, {ID: "zz.Z", Corpus: "z"}, {ID: "raw:a", Corpus: "a", Raw: true}},
-		Columns: []Column{{Name: "lint", Kind: Suite, Consumes: "raw:a"}},
+		Tests:   []Test{{Name: "lint", Kind: Suite, Consumes: "raw:a"}},
 		Corpora: []Corpus{{Name: "a", Type: "example.com/a.A"}, {Name: "m", Type: "m.M"}, {Name: "z", Type: "zz.Z"}},
 	}
 	if got, want := NewMatrix(m).Order, []string{"raw:a", "example.com/a.A", "m.M", "zz.Z"}; !reflect.DeepEqual(got, want) {
@@ -898,23 +898,23 @@ func TestNewMatrixEmpty(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := `{"order":[],"columns":[],"tests":[],"rows":[],"expands":[]}`; string(data) != want {
+	if want := `{"order":[],"testGroups":[],"tests":[],"rows":[],"expands":[]}`; string(data) != want {
 		t.Errorf("an empty model's matrix %s, want %s", data, want)
 	}
 }
 
-// TestNewMatrixConflict: a column that two registries claim, with the
+// TestNewMatrixConflict: a test that two registries claim, with the
 // kind of either, may be a lift, of which the model has no types, so what
 // the corpora it runs over reach past it isn't known: a test such a corpus
 // doesn't run is not run there, not unreached by type, and its type's row
-// group may reach every column group of a known type. Its cases are
+// group may reach every test group of a known type. Its cases are
 // marked by their verdicts, as any test's are.
 func TestNewMatrixConflict(t *testing.T) {
 	for _, kind := range []string{Lift, Suite} {
 		model := sheets()
-		for i, c := range model.Columns {
+		for i, c := range model.Tests {
 			if c.Name == "parse" {
-				model.Columns[i] = Column{Name: "parse", Kind: kind, Conflict: true, Corpora: []string{"csv", "sheet"}}
+				model.Tests[i] = Test{Name: "parse", Kind: kind, Conflict: true, Corpora: []string{"csv", "sheet"}}
 			}
 		}
 		m := NewMatrix(model)
@@ -926,9 +926,9 @@ func TestNewMatrixConflict(t *testing.T) {
 		}
 	}
 	model := sheets()
-	for i, c := range model.Columns {
+	for i, c := range model.Tests {
 		if c.Name == "parse" {
-			model.Columns[i] = Column{Name: "parse", Kind: Lift, Conflict: true, Corpora: []string{"csv", "sheet"}}
+			model.Tests[i] = Test{Name: "parse", Kind: Lift, Conflict: true, Corpora: []string{"csv", "sheet"}}
 		}
 	}
 	m := NewMatrix(model)
@@ -937,8 +937,8 @@ func TestNewMatrixConflict(t *testing.T) {
 			continue
 		}
 		for i, r := range g.Reach {
-			if m.Columns[i].Type != "" && !r.ByType {
-				t.Errorf("%s doesn't reach %s by type, though what it reaches past parse isn't known", g.Type, m.Columns[i].Type)
+			if m.TestGroups[i].Type != "" && !r.ByType {
+				t.Errorf("%s doesn't reach %s by type, though what it reaches past parse isn't known", g.Type, m.TestGroups[i].Type)
 			}
 		}
 	}
@@ -965,7 +965,7 @@ func TestCompareDeclinedBytes(t *testing.T) {
 			got = h.Members
 		}
 	}
-	if len(got) != 1 || got[0].Case != "sheet/divide/perturbation/renamed" || !got[0].Declined || got[0].FromDeclined != got[0].ToDeclined {
+	if len(got) != 1 || got[0].Input != "sheet/divide/perturbation/renamed" || !got[0].Declined || got[0].FromDeclined != got[0].ToDeclined {
 		t.Errorf("divide × calc's changes %+v, want renamed's declined section changed, its text alike", got)
 	}
 }
@@ -975,14 +975,14 @@ func TestCompareDeclinedBytes(t *testing.T) {
 // declined, with the head's reason.
 func TestCompareNowDeclined(t *testing.T) {
 	base := sheets()
-	base.Corpora[2].Rows = append(base.Corpora[2].Rows, Row{Case: "sheet/loop/perturbation/looped", Archive: loopA, Prefix: "perturbation/looped/", Kind: PerturbationVariant, Name: "looped", Properties: []Stated{}, Cells: []Cell{
-		{Column: "calc", Present: true, Outcome: "passed", State: "passed"},
+	base.Corpora[2].Rows = append(base.Corpora[2].Rows, Row{Input: "sheet/loop/perturbation/looped", Archive: loopA, Prefix: "perturbation/looped/", Kind: PerturbationVariant, Name: "looped", Properties: []Stated{}, Cases: []Case{
+		{Test: "calc", Present: true, Outcome: "passed", State: "passed"},
 	}})
 	base.Archives[1].Sections = base.Archives[1].Sections[:1]
 	var got *MemberChange
 	for _, h := range Compare(base, sheets(), nil).Hypercases {
 		for _, m := range h.Members {
-			if h.Archive == loopA && h.Test == "calc" && m.Case == "sheet/loop/perturbation/looped" {
+			if h.Archive == loopA && h.Test == "calc" && m.Input == "sheet/loop/perturbation/looped" {
 				got = &m
 			}
 		}
@@ -993,16 +993,16 @@ func TestCompareNowDeclined(t *testing.T) {
 }
 
 // TestCompareGaps: a gaps line whose text changed is a member change, on a
-// cell that exists and on one it marks that doesn't, with its links; one
+// case that exists and on one it marks that doesn't, with its links; one
 // whose links alone changed is none.
 func TestCompareGaps(t *testing.T) {
 	head := sheets()
-	head.Corpora[2].Rows[2].Cells[1].Gap = Text{{Text: "resolve misses the cycle ("}, {Text: "#10", URL: "https://example.com/sheets/issues/10"}, {Text: ")"}}
-	head.Corpora[1].Rows[0].Cells[2].Gap = Text{{Text: "evaluate should run on wide (#5)"}}
+	head.Corpora[2].Rows[2].Cases[1].Gap = Text{{Text: "resolve misses the cycle ("}, {Text: "#10", URL: "https://example.com/sheets/issues/10"}, {Text: ")"}}
+	head.Corpora[1].Rows[0].Cases[2].Gap = Text{{Text: "evaluate should run on wide (#5)"}}
 	got := map[string]MemberChange{}
 	for _, h := range Compare(sheets(), head, nil).Hypercases {
 		for _, m := range h.Members {
-			got[m.Case+" "+h.Test] = m
+			got[m.Input+" "+h.Test] = m
 		}
 	}
 	for k, want := range map[string][2]string{
@@ -1017,7 +1017,7 @@ func TestCompareGaps(t *testing.T) {
 		t.Errorf("looped under resolve: its gap now %+v, want it with its link", m.ToGap)
 	}
 	head = sheets()
-	head.Corpora[2].Rows[2].Cells[1].Gap = Text{{Text: "resolve misses the cycle ("}, {Text: "#9", URL: "https://example.com/sheets/issues/9"}, {Text: ")"}}
+	head.Corpora[2].Rows[2].Cases[1].Gap = Text{{Text: "resolve misses the cycle ("}, {Text: "#9", URL: "https://example.com/sheets/issues/9"}, {Text: ")"}}
 	if ch := Compare(sheets(), head, nil); len(ch.Hypercases) != 0 {
 		t.Errorf("a gaps line whose links alone changed: %+v, want no change", ch.Hypercases)
 	}
@@ -1063,37 +1063,37 @@ func TestCompareMissingDeclined(t *testing.T) {
 	}
 }
 
-// TestColumnNoProbe: a column a registry declares alone with no probe is
+// TestNoProbe: a test a registry declares alone with no probe is
 // a lift, or a suite of a registry that records it has none; one with a
 // probe, one of a registry that doesn't say, and one two registries claim
 // aren't.
-func TestColumnNoProbe(t *testing.T) {
+func TestNoProbe(t *testing.T) {
 	yes, no := true, false
 	for _, tt := range []struct {
-		col  Column
+		test Test
 		want bool
 	}{
-		{Column{Kind: Lift}, true},
-		{Column{Kind: Suite, Probe: &no}, true},
-		{Column{Kind: Suite, Probe: &yes}, false},
-		{Column{Kind: Suite}, false},
-		{Column{Kind: Lift, Conflict: true}, false},
-		{Column{}, false},
+		{Test{Kind: Lift}, true},
+		{Test{Kind: Suite, Probe: &no}, true},
+		{Test{Kind: Suite, Probe: &yes}, false},
+		{Test{Kind: Suite}, false},
+		{Test{Kind: Lift, Conflict: true}, false},
+		{Test{}, false},
 	} {
-		if got := tt.col.NoProbe(); got != tt.want {
-			t.Errorf("%+v: NoProbe %v, want %v", tt.col, got, tt.want)
+		if got := tt.test.NoProbe(); got != tt.want {
+			t.Errorf("%+v: NoProbe %v, want %v", tt.test, got, tt.want)
 		}
 	}
 }
 
-// TestNewMatrixNoProbeSkipped: a cell whose outcome says skipped in a
-// column with no probe is a case the run fails, not n/a; in one whose
+// TestNewMatrixNoProbeSkipped: a case whose outcome says skipped in a
+// test with no probe is a case the run fails, not n/a; in one whose
 // registry doesn't say, it is n/a.
 func TestNewMatrixNoProbeSkipped(t *testing.T) {
 	model := sheets()
-	for i, c := range model.Corpora[2].Rows[0].Cells {
-		if c.Column == "parse" {
-			model.Corpora[2].Rows[0].Cells[i].State, model.Corpora[2].Rows[0].Cells[i].Detail, model.Corpora[2].Rows[0].Cells[i].Fails = "skipped", "no formulas", true
+	for i, c := range model.Corpora[2].Rows[0].Cases {
+		if c.Test == "parse" {
+			model.Corpora[2].Rows[0].Cases[i].State, model.Corpora[2].Rows[0].Cases[i].Detail, model.Corpora[2].Rows[0].Cases[i].Fails = "skipped", "no formulas", true
 		}
 	}
 	h := hypercase(t, NewMatrix(model), divideA, "parse")
@@ -1101,9 +1101,9 @@ func TestNewMatrixNoProbeSkipped(t *testing.T) {
 		t.Errorf("divide × parse, its base skipped under a lift: %+v, want a case the run fails", h)
 	}
 	model = sheets()
-	for i, c := range model.Corpora[2].Rows[0].Cells {
-		if c.Column == "calc" {
-			model.Corpora[2].Rows[0].Cells[i].State, model.Corpora[2].Rows[0].Cells[i].Detail = "skipped", "no formulas"
+	for i, c := range model.Corpora[2].Rows[0].Cases {
+		if c.Test == "calc" {
+			model.Corpora[2].Rows[0].Cases[i].State, model.Corpora[2].Rows[0].Cases[i].Detail = "skipped", "no formulas"
 		}
 	}
 	if h := hypercase(t, NewMatrix(model), divideA, "calc"); h.Members[0].Standing != StandNA || h.NA != 1 {
@@ -1111,21 +1111,21 @@ func TestNewMatrixNoProbeSkipped(t *testing.T) {
 	}
 }
 
-// TestNewMatrixMixedPaths: where one test of a column group records no
+// TestNewMatrixMixedPaths: where one test of a test group records no
 // paths, as one two registries claim doesn't, and runs over a row
 // group's corpus, the group's paths from it aren't known, whatever the
 // group's other tests record; where no test of the group runs over the
 // corpora, the group has no path from them.
 func TestNewMatrixMixedPaths(t *testing.T) {
 	model := sheets()
-	for i, c := range model.Columns {
+	for i, c := range model.Tests {
 		if c.Name == "resolve" {
-			model.Columns[i].Corpora, model.Columns[i].Paths = []string{"csv", "sheet"}, nil
+			model.Tests[i].Corpora, model.Tests[i].Paths = []string{"csv", "sheet"}, nil
 		}
 	}
-	model.Corpora[0].Columns = append(model.Corpora[0].Columns, "resolve")
+	model.Corpora[0].Tests = append(model.Corpora[0].Tests, "resolve")
 	mx := NewMatrix(model)
-	parsed := slices.IndexFunc(mx.Columns, func(g ColumnGroup) bool { return g.Type == "Parsed" })
+	parsed := slices.IndexFunc(mx.TestGroups, func(g TestGroup) bool { return g.Type == "Parsed" })
 	for _, g := range mx.Rows {
 		got := g.Reach[parsed].Paths
 		switch g.Type {
@@ -1144,13 +1144,13 @@ func TestNewMatrixMixedPaths(t *testing.T) {
 // TestNewMatrixStrayGap: a gaps line in one input's archive under a test
 // that doesn't run over its corpus, or that no registry lists, reaches
 // that input alone; the corpus's other inputs stay unreached. The loader
-// gives a column no registry lists the corpora its cells and gaps lines
+// gives a test no registry lists the corpora its cases and gaps lines
 // name.
 func TestNewMatrixStrayGap(t *testing.T) {
 	model := sheets()
 	sheet := &model.Corpora[2]
-	sheet.Columns = append(sheet.Columns, "import")
-	sheet.Rows[0].Cells = append(sheet.Rows[0].Cells, Cell{Column: "import", Gap: Text{{Text: "import should read a sheet too (#7)"}}, Codes: []string{}, Files: []string{}, Product: []string{}})
+	sheet.Tests = append(sheet.Tests, "import")
+	sheet.Rows[0].Cases = append(sheet.Rows[0].Cases, Case{Test: "import", Gap: Text{{Text: "import should read a sheet too (#7)"}}, Codes: []string{}, Files: []string{}, Product: []string{}})
 	mx := NewMatrix(model)
 	if h := hypercase(t, mx, divideA, "import"); h.Unreached != "" || h.Members[0].Standing != StandNoOutcome || h.Members[0].Reason != "import should read a sheet too (#7)" {
 		t.Errorf("divide × import: %+v, want reached, its base with no outcome and the known gap", h)
@@ -1162,17 +1162,17 @@ func TestNewMatrixStrayGap(t *testing.T) {
 	}
 
 	model = sheets()
-	model.Columns = append(model.Columns, Column{Name: "evalute", Corpora: []string{"sheet"}})
+	model.Tests = append(model.Tests, Test{Name: "evalute", Corpora: []string{"sheet"}})
 	sheet = &model.Corpora[2]
-	sheet.Columns = append(sheet.Columns, "evalute")
-	sheet.Rows[0].Cells = append(sheet.Rows[0].Cells, Cell{Column: "evalute", Gap: Text{{Text: "a mistyped test"}}, Codes: []string{}, Files: []string{}, Product: []string{}})
+	sheet.Tests = append(sheet.Tests, "evalute")
+	sheet.Rows[0].Cases = append(sheet.Rows[0].Cases, Case{Test: "evalute", Gap: Text{{Text: "a mistyped test"}}, Codes: []string{}, Files: []string{}, Product: []string{}})
 	mx = NewMatrix(model)
 	// It runs over no corpus, so it has no path from one, known or not.
 	if h := hypercase(t, mx, divideA, "evalute"); h.Unreached != "" || h.Members[0].Standing != StandNoOutcome || h.Paths == nil || len(h.Paths) != 0 {
 		t.Errorf("divide × evalute: %+v, want reached, its base with no outcome, and no path", h)
 	}
-	gi := slices.IndexFunc(mx.Columns, func(g ColumnGroup) bool {
-		return slices.ContainsFunc(g.Tests, func(t Test) bool { return t.Name == "evalute" })
+	gi := slices.IndexFunc(mx.TestGroups, func(g TestGroup) bool {
+		return slices.ContainsFunc(g.Tests, func(t MatrixTest) bool { return t.Name == "evalute" })
 	})
 	ri := slices.IndexFunc(mx.Rows, func(g RowGroup) bool { return g.Type == "Sheet" })
 	if r := mx.Rows[ri].Reach[gi]; r.Paths == nil || len(r.Paths) != 0 {
@@ -1185,41 +1185,41 @@ func TestNewMatrixStrayGap(t *testing.T) {
 	}
 }
 
-// TestNewMatrixOpens: a page opens a case's cell, one the probe skipped,
+// TestNewMatrixOpens: a page opens an input's case, one the probe skipped,
 // and a stopped one that a gaps line marks or that holds files, each
-// apart; other stopped cells show as one.
+// apart; other stopped cases show as one.
 func TestNewMatrixOpens(t *testing.T) {
 	model := sheets()
 	sheet := &model.Corpora[2]
-	for i, c := range sheet.Rows[0].Cells {
-		if c.Column == "format" {
-			sheet.Rows[0].Cells[i].Gap, sheet.Rows[0].Cells[i].Frozen = Text{{Text: "the probe should not skip divide (#9)"}}, true
+	for i, c := range sheet.Rows[0].Cases {
+		if c.Test == "format" {
+			sheet.Rows[0].Cases[i].Gap, sheet.Rows[0].Cases[i].Frozen = Text{{Text: "the probe should not skip divide (#9)"}}, true
 		}
 	}
-	for i, c := range sheet.Rows[1].Cells {
-		if c.Column == "evaluate" {
-			sheet.Rows[1].Cells[i].Gap = Text{{Text: "evaluate should see the broken cell (#9)"}}
+	for i, c := range sheet.Rows[1].Cases {
+		if c.Test == "evaluate" {
+			sheet.Rows[1].Cases[i].Gap = Text{{Text: "evaluate should see the broken cell (#9)"}}
 		}
-		if c.Column == "resolve" {
-			sheet.Rows[1].Cells[i].Files = []string{"stray.txt"}
+		if c.Test == "resolve" {
+			sheet.Rows[1].Cases[i].Files = []string{"stray.txt"}
 		}
-		if c.Column == "format" {
-			sheet.Rows[1].Cells[i].Product = []string{"graph.txt"}
-		}
-	}
-	for i, c := range sheet.Rows[2].Cells {
-		if c.Column == "format" {
-			sheet.Rows[2].Cells[i].State, sheet.Rows[2].Cells[i].Detail = "skipped", "no formulas"
+		if c.Test == "format" {
+			sheet.Rows[1].Cases[i].Product = []string{"graph.txt"}
 		}
 	}
-	for i, c := range sheet.Rows[3].Cells {
-		if c.Column == "format" {
-			sheet.Rows[3].Cells[i].State, sheet.Rows[3].Cells[i].Detail = "skipped", "no formulas"
+	for i, c := range sheet.Rows[2].Cases {
+		if c.Test == "format" {
+			sheet.Rows[2].Cases[i].State, sheet.Rows[2].Cases[i].Detail = "skipped", "no formulas"
 		}
 	}
-	for i, c := range sheet.Rows[4].Cells {
-		if c.Column == "evaluate" {
-			sheet.Rows[4].Cells[i].Gap = Text{{Text: "evaluate should see the empty sheet (#9)"}}
+	for i, c := range sheet.Rows[3].Cases {
+		if c.Test == "format" {
+			sheet.Rows[3].Cases[i].State, sheet.Rows[3].Cases[i].Detail = "skipped", "no formulas"
+		}
+	}
+	for i, c := range sheet.Rows[4].Cases {
+		if c.Test == "evaluate" {
+			sheet.Rows[4].Cases[i].Gap = Text{{Text: "evaluate should see the empty sheet (#9)"}}
 		}
 	}
 	mx := NewMatrix(model)
@@ -1270,15 +1270,15 @@ func TestNewMatrixUnrecordedKey(t *testing.T) {
 // group and for its hypercases there.
 func TestNewMatrixPartialPaths(t *testing.T) {
 	model := sheets()
-	for i, c := range model.Columns {
+	for i, c := range model.Tests {
 		if c.Name == "resolve" {
-			model.Columns[i].Corpora = []string{"csv", "sheet"}
-			model.Columns[i].Paths = []Path{{Corpus: "csv", Lifts: []string{"parse", "import"}}}
+			model.Tests[i].Corpora = []string{"csv", "sheet"}
+			model.Tests[i].Paths = []Path{{Corpus: "csv", Lifts: []string{"parse", "import"}}}
 		}
 	}
-	model.Corpora[0].Columns = append(model.Corpora[0].Columns, "resolve")
+	model.Corpora[0].Tests = append(model.Corpora[0].Tests, "resolve")
 	mx := NewMatrix(model)
-	parsed := slices.IndexFunc(mx.Columns, func(g ColumnGroup) bool { return g.Type == "Parsed" })
+	parsed := slices.IndexFunc(mx.TestGroups, func(g TestGroup) bool { return g.Type == "Parsed" })
 	for _, g := range mx.Rows {
 		if g.Type == "Sheet" && g.Reach[parsed].Paths != nil {
 			t.Errorf("Sheet's paths to Parsed %v, want nil: resolve runs over sheet and records no path from it", g.Reach[parsed].Paths)
@@ -1292,19 +1292,19 @@ func TestNewMatrixPartialPaths(t *testing.T) {
 	}
 }
 
-// TestNewMatrixConflictTypeless: a column two registries claim over one
+// TestNewMatrixConflictTypeless: a test two registries claim over one
 // corpus with no type leaves what another such corpus reaches known.
 func TestNewMatrixConflictTypeless(t *testing.T) {
 	m := &Model{
 		Types: []Type{{ID: "Sheet", Corpus: "sheet"}},
-		Columns: []Column{
+		Tests: []Test{
 			{Name: "calc", Kind: Suite, Consumes: "Sheet", Corpora: []string{"sheet"}},
 			{Name: "dup", Kind: Suite, Conflict: true, Corpora: []string{"z1"}},
 		},
 		Corpora: []Corpus{
-			{Name: "sheet", Type: "Sheet", Columns: []string{"calc"}, Rows: []Row{{Case: "sheet/a", Archive: "testdata/sheet/a.txtar", Kind: Base}}},
-			{Name: "z1", Columns: []string{"dup"}, Rows: []Row{{Case: "z1/b", Archive: "testdata/z1/b.txtar", Kind: Base}}},
-			{Name: "z2", Rows: []Row{{Case: "z2/c", Archive: "testdata/z2/c.txtar", Kind: Base}}},
+			{Name: "sheet", Type: "Sheet", Tests: []string{"calc"}, Rows: []Row{{Input: "sheet/a", Archive: "testdata/sheet/a.txtar", Kind: Base}}},
+			{Name: "z1", Tests: []string{"dup"}, Rows: []Row{{Input: "z1/b", Archive: "testdata/z1/b.txtar", Kind: Base}}},
+			{Name: "z2", Rows: []Row{{Input: "z2/c", Archive: "testdata/z2/c.txtar", Kind: Base}}},
 		},
 	}
 	mx := NewMatrix(m)
@@ -1319,22 +1319,22 @@ func TestNewMatrixConflictTypeless(t *testing.T) {
 // their order in its matrix, each with the type it consumes there.
 func TestCompareGoneTests(t *testing.T) {
 	head := sheets()
-	head.Columns = slices.DeleteFunc(head.Columns, func(c Column) bool { return c.Name == "gridparse" || c.Name == "evaluate" })
+	head.Tests = slices.DeleteFunc(head.Tests, func(c Test) bool { return c.Name == "gridparse" || c.Name == "evaluate" })
 	for i := range head.Corpora {
-		head.Corpora[i].Columns = slices.DeleteFunc(head.Corpora[i].Columns, func(c string) bool { return c == "gridparse" || c == "evaluate" })
+		head.Corpora[i].Tests = slices.DeleteFunc(head.Corpora[i].Tests, func(c string) bool { return c == "gridparse" || c == "evaluate" })
 	}
 	if got, want := Compare(sheets(), head, nil).Tests, []GoneTest{{Name: "evaluate", Type: "Graph"}, {Name: "gridparse", Type: "Grid"}}; !reflect.DeepEqual(got, want) {
 		t.Errorf("tests only the base has %v, want %v", got, want)
 	}
 }
 
-// TestNewMatrixUndeclaredMark: a case under a column no registry lists is
+// TestNewMatrixUndeclaredMark: a case under a test no registry lists is
 // marked by its verdict, as any case is.
 func TestNewMatrixUndeclaredMark(t *testing.T) {
 	model := sheets()
-	model.Columns = append(model.Columns, Column{Name: "ghost", Corpora: []string{"csv"}})
-	model.Corpora[0].Columns = append(model.Corpora[0].Columns, "ghost")
-	model.Corpora[0].Rows[0].Cells = append(model.Corpora[0].Rows[0].Cells, Cell{Column: "ghost", Present: true, Outcome: "failed", State: "failed", Fails: true, Files: []string{}, Product: []string{}})
+	model.Tests = append(model.Tests, Test{Name: "ghost", Corpora: []string{"csv"}})
+	model.Corpora[0].Tests = append(model.Corpora[0].Tests, "ghost")
+	model.Corpora[0].Rows[0].Cases = append(model.Corpora[0].Rows[0].Cases, Case{Test: "ghost", Present: true, Outcome: "failed", State: "failed", Fails: true, Files: []string{}, Product: []string{}})
 	if h := hypercase(t, NewMatrix(model), pricesA, "ghost"); h.Cases != 1 || h.Mark != MarkFailed {
 		t.Errorf("prices × ghost: %d cases, marked %q, want 1, %q", h.Cases, h.Mark, MarkFailed)
 	}

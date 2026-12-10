@@ -9,18 +9,18 @@ import (
 	"github.com/sdboyer/hypercase/internal/registry"
 )
 
-// A Matrix is the revision's hypercases, laid out as a page shows them. Its
-// rows are inputs, archives' bases, grouped by their corpus's type; its
-// columns are tests, every suite and lift, grouped by the type each
-// consumes. Both kinds of group are in lift order, so each chain of lifts
+// A Matrix is the revision's hypercases, laid out as a page shows them. Down
+// its side are inputs, archives' bases, grouped by their corpus's type, in
+// row groups; across its top are tests, every suite and lift, grouped by
+// the type each consumes, in test groups. Both kinds of group are in lift order, so each chain of lifts
 // stays together.
 //
 // Where an input meets a test is a hypercase: the cases the test ran on the
 // input's variants. A hypercase holds only its own cases. Each of its axes
 // is in the matrix with every member: the input's variants, the base
-// included, with the perturbations that declined the base, as rows; the
-// test's variants as columns; and the paths from the input's type to the
-// test's, for each pair of a row group and a column group. A member that
+// included, with the perturbations that declined the base, down the side;
+// the test's variants across the top; and the paths from the input's type
+// to the test's, for each pair of a row group and a test group. A member that
 // is no case of the hypercase stands in it with a reason: stopped, where
 // lifting stopped at a lift on the path, skipped by the test's probe, declined, missing, with no variant
 // and no recorded decline, or with no outcome.
@@ -34,10 +34,10 @@ type Matrix struct {
 	// ID first. A lift that two registries claim has no types in the model,
 	// so the graph has no edge of it.
 	Order []string `json:"order"`
-	// Columns are the column groups: one for each type some test consumes,
+	// TestGroups are the test groups: one for each type some test consumes,
 	// in lift order, then one whose Type is "" for the tests whose type the
-	// model doesn't know: a column no registry lists, or one two claim.
-	Columns []ColumnGroup `json:"columns"`
+	// model doesn't know: a test no registry lists, or one two claim.
+	TestGroups []TestGroup `json:"testGroups"`
 	// Tests are the groups' tests, in their order: every test some corpus
 	// reaches, each once.
 	Tests []string `json:"tests"`
@@ -55,22 +55,22 @@ const (
 	// AxisVariants is the input's variants.
 	AxisVariants = "variants"
 	// AxisPaths is the paths from the input's type to the test's: its row
-	// group's Reach of the test's column group.
+	// group's Reach of the test's test group.
 	AxisPaths = "paths"
 	// AxisTestVariants is the test's variants.
 	AxisTestVariants = "testVariants"
 )
 
-// A ColumnGroup is the tests that consume one type: its suites, by name,
+// A TestGroup is the tests that consume one type: its suites, by name,
 // then the lifts from it, by where the type each makes is in lift order,
 // then by name.
-type ColumnGroup struct {
-	Type  string `json:"type"`
-	Tests []Test `json:"tests"`
+type TestGroup struct {
+	Type  string       `json:"type"`
+	Tests []MatrixTest `json:"tests"`
 }
 
-// A Test is one test of the matrix, with its variant axis.
-type Test struct {
+// A MatrixTest is one test of the matrix, with its variant axis.
+type MatrixTest struct {
 	Name string `json:"name"`
 	// Variants are the test's variants, by name. No registry or archive
 	// records a mutant, so each test has one: its base, the test itself,
@@ -87,27 +87,27 @@ type RowGroup struct {
 	Type string `json:"type"`
 	// Corpora are the corpora of the type, by name.
 	Corpora []string `json:"corpora"`
-	// Reach is what the type reaches of each column group, in the
-	// matrix's order of column groups.
+	// Reach is what the type reaches of each test group, in the
+	// matrix's order of test groups.
 	Reach []Reach `json:"reach"`
 	// Inputs are the corpora's inputs, by corpus, then by archive.
 	Inputs []Input `json:"inputs"`
 }
 
-// A Reach is what a row group's type reaches of one column group's: the
+// A Reach is what a row group's type reaches of one test group's: the
 // path axis of every hypercase of the pair.
 type Reach struct {
-	// ByType records that the row group's type is the column group's, or a
-	// chain of lifts goes from the one to the other, or the column group's
+	// ByType records that the row group's type is the test group's, or a
+	// chain of lifts goes from the one to the other, or the test group's
 	// is the raw input view of one of the row group's corpora; or that a
-	// column two registries claim, which may be a lift, runs over one of the
+	// test two registries claim, which may be a lift, runs over one of the
 	// corpora, so what lies past it isn't known.
 	ByType bool `json:"byType"`
-	// Paths are the distinct paths of lifts that the column group's tests
+	// Paths are the distinct paths of lifts that the test group's tests
 	// record from the row group's corpora, each nearest the tests first,
 	// sorted: none where no test of the group runs over any of the corpora,
 	// and nil where one that does records no path from one it runs over, as
-	// a column two registries claim doesn't, whose paths the model leaves
+	// a test two registries claim doesn't, whose paths the model leaves
 	// out. A path from a test's own type has no lifts.
 	Paths [][]string `json:"paths"`
 }
@@ -135,9 +135,9 @@ type Input struct {
 
 // A Variant is one member of an input's variant axis.
 type Variant struct {
-	// Case is its case's name, as Row.Case gives it, or, for a perturbation
+	// Input is its name, as Row.Input gives it, or, for a perturbation
 	// that made no variant, the name its variant would have.
-	Case string `json:"case"`
+	Input string `json:"input"`
 	// Kind is Base, HandVariant or PerturbationVariant, and Name a variant's
 	// name.
 	Kind string `json:"kind"`
@@ -152,11 +152,11 @@ type Variant struct {
 	Declined   *Declined `json:"declined,omitempty"`
 	Missing    bool      `json:"missing,omitempty"`
 	Unrecorded bool      `json:"unrecorded,omitempty"`
-	// Input is the variant's input view, by path, as a run makes it: the
+	// Files is the variant's input view, by path, as a run makes it: the
 	// base's in/ sections with its own laid over them, less each path its
 	// delete section lists. Deleted are the base's paths the view lacks.
 	// Both are empty for a perturbation that made no variant.
-	Input   []InputFile `json:"input"`
+	Files   []InputFile `json:"files"`
 	Deleted []string    `json:"deleted"`
 }
 
@@ -181,11 +181,11 @@ const (
 	// corpus's.
 	ByType = "type"
 	// NotRun is a test whose type the corpus's reaches, or may reach past
-	// a column two registries claim, or whose type the model doesn't know,
-	// as for a column no registry lists or two claim, and that doesn't run
+	// a test two registries claim, or whose type the model doesn't know,
+	// as for a test no registry lists or two claim, and that doesn't run
 	// over the corpus. Under a test that doesn't run over the corpus, an
-	// input whose own archive has a cell, or a gaps line, of the test is
-	// reached, with no outcome where the cell doesn't exist, and the
+	// input whose own archive has a case, or a gaps line, of the test is
+	// reached, with no outcome where the case doesn't exist, and the
 	// corpus's other inputs aren't.
 	NotRun = "corpus"
 )
@@ -193,7 +193,7 @@ const (
 // The marks of a hypercase, from its own cases alone.
 const (
 	// MarkFailed is a hypercase with a case the run fails as committed
-	// (Cell.Fails): its test failed or panicked on it, or its outcome says
+	// (Case.Fails): its test failed or panicked on it, or its outcome says
 	// skipped under a test with no probe, and no gaps line freezes it.
 	MarkFailed = "failed"
 	// MarkFrozen is one with no such case and some frozen case: a known
@@ -215,9 +215,9 @@ const (
 	// product for it, so no input of its reaches the test.
 	StandStopped = "stopped"
 	// StandNoOutcome is one with no outcome under a test the corpus
-	// reaches: an update has yet to write its cell, as for a variant or a
-	// test added since or an archive strip stripped; or the column is one
-	// no registry lists, or a gaps line marks a cell that doesn't exist.
+	// reaches: an update has yet to write its case, as for a variant or a
+	// test added since or an archive strip stripped; or the test is one
+	// no registry lists, or a gaps line marks a case that doesn't exist.
 	StandNoOutcome = "nooutcome"
 	// StandDeclined is a perturbation that declined the base, and so made
 	// no variant.
@@ -246,7 +246,7 @@ type Hypercase struct {
 	// Paths are the lifts the test's input passes through from the input's
 	// corpus, as the test's Paths give them, nearest the test first: none
 	// where the test doesn't run over the corpus, and nil where it does and
-	// records no path from it, as a column no registry alone declares
+	// records no path from it, as a test no registry alone declares
 	// doesn't, whose paths the model leaves out.
 	Paths []Path `json:"paths"`
 	// Members are each variant's standing in the hypercase, in the order of
@@ -287,10 +287,10 @@ type Member struct {
 	// Reason is the lift lifting stopped at, the reason the test's probe
 	// skipped it, the reason the perturbation declined the base, as its
 	// Declined gives it, or, for a variant with no outcome, the text of the
-	// gaps line that marks the cell, if one does.
+	// gaps line that marks the case, if one does.
 	Reason string `json:"reason,omitempty"`
-	// Key is the member's merge key: cells of a page that are next to each
-	// other and have the same key show as one. A member a page opens has
+	// Key is the member's merge key: members a page shows next to each
+	// other that have the same key show as one. A member a page opens has
 	// none, so each shows apart. Any other member's key is its standing and its
 	// reason, with what the reason is about: the corpus's type for a test
 	// it doesn't reach by type, the corpus for one that doesn't run over
@@ -298,20 +298,20 @@ type Member struct {
 	// missing or unrecorded, has no reason, so two such members next to
 	// each other share a key, whoever owns each.
 	Key string `json:"key,omitempty"`
-	// Opens records that a page opens the member's cell, to show its
+	// Opens records that a page opens the member's case, to show its
 	// files: a case's, one the test's probe skipped, and a stopped one whose
-	// cell a gaps line marks or holds files, which nothing else shows.
+	// case a gaps line marks or holds files, which nothing else shows.
 	Opens bool `json:"opens,omitempty"`
 }
 
-// NewMatrix returns the matrix of a model's types, columns, corpora and
+// NewMatrix returns the matrix of a model's types, tests, corpora and
 // archives.
 func NewMatrix(m *Model) *Matrix {
 	g := newGraph(m)
-	mx := &Matrix{Order: g.order, Columns: []ColumnGroup{}, Tests: []string{}, Rows: []RowGroup{}}
+	mx := &Matrix{Order: g.order, TestGroups: []TestGroup{}, Tests: []string{}, Rows: []RowGroup{}}
 	reached := map[string]bool{}
 	for _, c := range m.Corpora {
-		for _, t := range c.Columns {
+		for _, t := range c.Tests {
 			reached[t] = true
 		}
 	}
@@ -319,8 +319,8 @@ func NewMatrix(m *Model) *Matrix {
 	for i, id := range g.order {
 		at[id] = i
 	}
-	byType := map[string][]Column{}
-	for _, c := range m.Columns {
+	byType := map[string][]Test{}
+	for _, c := range m.Tests {
 		if reached[c.Name] {
 			byType[g.consumes[c.Name]] = append(byType[g.consumes[c.Name]], c)
 		}
@@ -330,23 +330,23 @@ func NewMatrix(m *Model) *Matrix {
 		if len(cs) == 0 {
 			continue
 		}
-		slices.SortStableFunc(cs, func(a, b Column) int {
+		slices.SortStableFunc(cs, func(a, b Test) int {
 			if ka, kb := testRank(a, at), testRank(b, at); ka != kb {
 				return ka - kb
 			}
 			return strings.Compare(a.Name, b.Name)
 		})
-		cg := ColumnGroup{Type: id, Tests: []Test{}}
+		cg := TestGroup{Type: id, Tests: []MatrixTest{}}
 		for _, c := range cs {
-			cg.Tests = append(cg.Tests, Test{Name: c.Name, Variants: []string{c.Name}})
+			cg.Tests = append(cg.Tests, MatrixTest{Name: c.Name, Variants: []string{c.Name}})
 			mx.Tests = append(mx.Tests, c.Name)
 		}
-		mx.Columns = append(mx.Columns, cg)
+		mx.TestGroups = append(mx.TestGroups, cg)
 	}
 
-	cols := map[string]Column{}
-	for _, c := range m.Columns {
-		cols[c.Name] = c
+	decls := map[string]Test{}
+	for _, c := range m.Tests {
+		decls[c.Name] = c
 	}
 	sections := sectionsOf(m)
 	corporaOf := map[string][]Corpus{}
@@ -362,11 +362,11 @@ func NewMatrix(m *Model) *Matrix {
 		for _, c := range cs {
 			rg.Corpora = append(rg.Corpora, c.Name)
 		}
-		for _, cg := range mx.Columns {
-			rg.Reach = append(rg.Reach, reach(g, cs, cg, cols))
+		for _, cg := range mx.TestGroups {
+			rg.Reach = append(rg.Reach, reach(g, cs, cg, decls))
 		}
 		for _, c := range cs {
-			rg.Inputs = append(rg.Inputs, newInputs(g, c, mx.Tests, cols, sections)...)
+			rg.Inputs = append(rg.Inputs, newInputs(g, c, mx.Tests, decls, sections)...)
 		}
 		mx.Rows = append(mx.Rows, rg)
 	}
@@ -380,9 +380,9 @@ var axes = []string{AxisVariants, AxisPaths, AxisTestVariants}
 // expand records the axes each hypercase expands, those with more than one
 // member, and from them those each input, each test and the matrix expand.
 func (mx *Matrix) expand() {
-	type at struct{ g, t int } // a test's column group, and its place in it
+	type at struct{ g, t int } // a test's test group, and its place in it
 	var tests []at
-	for gi, cg := range mx.Columns {
+	for gi, cg := range mx.TestGroups {
 		for ti := range cg.Tests {
 			tests = append(tests, at{gi, ti})
 		}
@@ -402,7 +402,7 @@ func (mx *Matrix) expand() {
 				extent := map[string]int{
 					AxisVariants:     len(in.Variants),
 					AxisPaths:        len(rg.Reach[a.g].Paths),
-					AxisTestVariants: len(mx.Columns[a.g].Tests[a.t].Variants),
+					AxisTestVariants: len(mx.TestGroups[a.g].Tests[a.t].Variants),
 				}
 				h.Expands = []string{}
 				for _, ax := range axes {
@@ -416,7 +416,7 @@ func (mx *Matrix) expand() {
 		}
 	}
 	for i, a := range tests {
-		mx.Columns[a.g].Tests[a.t].Expands = inOrder(ofTest[i], AxisTestVariants)
+		mx.TestGroups[a.g].Tests[a.t].Expands = inOrder(ofTest[i], AxisTestVariants)
 	}
 	mx.Expands = inOrder(all, axes...)
 }
@@ -432,9 +432,9 @@ func inOrder(set map[string]bool, some ...string) []string {
 	return out
 }
 
-// testRank orders a column group's tests: suites, then lifts, by where the
-// type each makes is in lift order, then the columns no registry lists.
-func testRank(c Column, at map[string]int) int {
+// testRank orders a test group's tests: suites, then lifts, by where the
+// type each makes is in lift order, then the tests no registry lists.
+func testRank(c Test, at map[string]int) int {
 	switch c.Kind {
 	case Suite:
 		return 0
@@ -448,13 +448,13 @@ func testRank(c Column, at map[string]int) int {
 // type each test consumes, and which types each reaches through lifts.
 type graph struct {
 	order []string
-	// consumes is each column's type: a suite's, the type a lift goes from,
-	// or "" for a column no registry lists, or that two claim.
+	// consumes is each test's type: a suite's, the type a lift goes from,
+	// or "" for a test no registry lists, or that two claim.
 	consumes map[string]string
 	// reaches holds, for each type, the types it reaches through lifts, its
 	// own among them.
 	reaches map[string]map[string]bool
-	// unknown holds the corpora a column that two registries claim runs
+	// unknown holds the corpora a test that two registries claim runs
 	// over: it may be a lift, of which the model has no edge, so what they
 	// reach past it isn't known.
 	unknown map[string]bool
@@ -468,7 +468,7 @@ func newGraph(m *Model) graph {
 	}
 	ids := slices.Sorted(maps.Keys(known))
 	lifts := map[string][]string{} // a type → the types lifts from it make
-	for _, c := range m.Columns {
+	for _, c := range m.Tests {
 		switch c.Kind {
 		case Suite:
 			g.consumes[c.Name] = c.Consumes
@@ -483,9 +483,9 @@ func newGraph(m *Model) graph {
 	for _, c := range m.Corpora {
 		typeOf[c.Name] = c.Type
 	}
-	// The model gives a column two registries claim the kind of the first,
+	// The model gives a test two registries claim the kind of the first,
 	// so any of them may be a lift.
-	for _, c := range m.Columns {
+	for _, c := range m.Tests {
 		if c.Conflict {
 			for _, corpus := range c.Corpora {
 				g.unknown[corpus] = true
@@ -575,9 +575,9 @@ func newGraph(m *Model) graph {
 // byType reports whether a corpus reaches a test's type through lifts:
 // its type is the test's, or reaches it, or the test consumes the
 // corpus's raw input view, or the raw input view of several corpora,
-// which every corpus has. Where a column two registries claim runs over
+// which every corpus has. Where a test two registries claim runs over
 // the corpus, it reports true for every test whose type the model knows:
-// the column may be a lift, and what the corpus reaches past it isn't
+// that test may be a lift, and what the corpus reaches past it isn't
 // known.
 func (g graph) byType(c Corpus, test string) bool {
 	t := g.consumes[test]
@@ -587,8 +587,8 @@ func (g graph) byType(c Corpus, test string) bool {
 // rawID is the ID of the type node of a corpus's raw input view.
 func rawID(corpus string) string { return "raw:" + corpus }
 
-// reach returns what the corpora of one type reach of a column group.
-func reach(g graph, corpora []Corpus, cg ColumnGroup, cols map[string]Column) Reach {
+// reach returns what the corpora of one type reach of a test group.
+func reach(g graph, corpora []Corpus, cg TestGroup, decls map[string]Test) Reach {
 	r := Reach{}
 	for _, c := range corpora {
 		for _, t := range cg.Tests {
@@ -600,21 +600,21 @@ func reach(g graph, corpora []Corpus, cg ColumnGroup, cols map[string]Column) Re
 	}
 	r.Paths = [][]string{}
 	for _, t := range cg.Tests {
-		// A column no registry lists runs over no corpus.
-		col := cols[t.Name]
-		if col.Kind == "" || !slices.ContainsFunc(col.Corpora, of) {
+		// A test no registry lists runs over no corpus.
+		decl := decls[t.Name]
+		if decl.Kind == "" || !slices.ContainsFunc(decl.Corpora, of) {
 			continue
 		}
 		// A test over the corpora that records no path from one of them,
 		// as one two registries claim doesn't, leaves the group's paths
 		// from them unknown.
 		for _, c := range corpora {
-			if slices.Contains(col.Corpora, c.Name) && !slices.ContainsFunc(col.Paths, func(p Path) bool { return p.Corpus == c.Name }) {
+			if slices.Contains(decl.Corpora, c.Name) && !slices.ContainsFunc(decl.Paths, func(p Path) bool { return p.Corpus == c.Name }) {
 				r.Paths = nil
 				return r
 			}
 		}
-		for _, p := range col.Paths {
+		for _, p := range decl.Paths {
 			if !of(p.Corpus) {
 				continue
 			}
@@ -630,7 +630,7 @@ func reach(g graph, corpora []Corpus, cg ColumnGroup, cols map[string]Column) Re
 
 // newInputs returns a corpus's inputs, one for each archive, in the order
 // of its rows.
-func newInputs(g graph, corpus Corpus, tests []string, cols map[string]Column, sections map[string]map[string]Section) []Input {
+func newInputs(g graph, corpus Corpus, tests []string, decls map[string]Test, sections map[string]map[string]Section) []Input {
 	byArchive := map[string][]Row{}
 	var order []string
 	for _, r := range corpus.Rows {
@@ -641,12 +641,12 @@ func newInputs(g graph, corpus Corpus, tests []string, cols map[string]Column, s
 	}
 	var out []Input
 	for _, a := range order {
-		out = append(out, newInput(g, corpus, byArchive[a], tests, cols, sections[a]))
+		out = append(out, newInput(g, corpus, byArchive[a], tests, decls, sections[a]))
 	}
 	return out
 }
 
-func newInput(g graph, corpus Corpus, rows []Row, tests []string, cols map[string]Column, secs map[string]Section) Input {
+func newInput(g graph, corpus Corpus, rows []Row, tests []string, decls map[string]Test, secs map[string]Section) Input {
 	in := Input{Corpus: corpus.Name, Archive: rows[0].Archive, Name: archiveName(rows[0].Archive), Variants: []Variant{}, Hypercases: []Hypercase{}}
 	var base *Row
 	made := map[string]*Row{}
@@ -687,7 +687,7 @@ func newInput(g graph, corpus Corpus, rows []Row, tests []string, cols map[strin
 		if base == nil {
 			continue
 		}
-		v := Variant{Case: base.Case + "/" + PerturbationVariant + "/" + name, Kind: PerturbationVariant, Name: name, Input: []InputFile{}, Deleted: []string{}}
+		v := Variant{Input: base.Input + "/" + PerturbationVariant + "/" + name, Kind: PerturbationVariant, Name: name, Files: []InputFile{}, Deleted: []string{}}
 		// Only the owner's update writes a declined section.
 		d, ok := secs[PerturbationVariant+"/"+name+"/declined"]
 		switch {
@@ -702,14 +702,14 @@ func newInput(g graph, corpus Corpus, rows []Row, tests []string, cols map[strin
 		vrows = append(vrows, nil)
 	}
 	for _, t := range tests {
-		in.Hypercases = append(in.Hypercases, newHypercase(g, corpus, in, vrows, t, cols[t]))
+		in.Hypercases = append(in.Hypercases, newHypercase(g, corpus, in, vrows, t, decls[t]))
 	}
 	return in
 }
 
-// newVariant returns the variant of a case's row, with its input view.
+// newVariant returns the variant of an input's row, with its input view.
 func newVariant(r *Row, secs map[string]Section) Variant {
-	v := Variant{Case: r.Case, Kind: r.Kind, Name: r.Name, Input: []InputFile{}, Deleted: []string{}}
+	v := Variant{Input: r.Input, Kind: r.Kind, Name: r.Name, Files: []InputFile{}, Deleted: []string{}}
 	files := map[string]string{}
 	for name := range secs {
 		if p, ok := strings.CutPrefix(name, "in/"); ok {
@@ -732,7 +732,7 @@ func newVariant(r *Row, secs map[string]Section) Variant {
 		}
 	}
 	for _, p := range slices.Sorted(maps.Keys(files)) {
-		v.Input = append(v.Input, InputFile{Path: p, Section: files[p]})
+		v.Files = append(v.Files, InputFile{Path: p, Section: files[p]})
 	}
 	for _, p := range slices.Sorted(maps.Keys(base)) {
 		if _, ok := files[p]; !ok {
@@ -764,15 +764,15 @@ func archiveName(p string) string {
 // mergeKey joins a standing, its reason and what the reason is about.
 func mergeKey(parts ...string) string { return strings.Join(parts, "\x00") }
 
-func newHypercase(g graph, corpus Corpus, in Input, vrows []*Row, test string, col Column) Hypercase {
+func newHypercase(g graph, corpus Corpus, in Input, vrows []*Row, test string, decl Test) Hypercase {
 	h := Hypercase{Test: test, Members: []Member{}}
-	// A test runs over the corpora its column lists. A column no registry
-	// lists runs over none: its corpora are those its cells and gaps lines
-	// name.
-	over := slices.Contains(col.Corpora, corpus.Name) && col.Kind != ""
-	if col.Paths != nil || !over {
+	// A test runs over the corpora its declaration lists. A test no
+	// registry lists runs over none: its corpora are those its cases and
+	// gaps lines name.
+	over := slices.Contains(decl.Corpora, corpus.Name) && decl.Kind != ""
+	if decl.Paths != nil || !over {
 		h.Paths = []Path{}
-		for _, p := range col.Paths {
+		for _, p := range decl.Paths {
 			if p.Corpus == corpus.Name {
 				h.Paths = append(h.Paths, p)
 			}
@@ -782,14 +782,14 @@ func newHypercase(g graph, corpus Corpus, in Input, vrows []*Row, test string, c
 		}
 	}
 	// Under a test that doesn't run over the corpus, only an input whose
-	// own archive has a cell or a gaps line of it reaches it.
-	reached := slices.Contains(corpus.Columns, test)
+	// own archive has a case or a gaps line of it reaches it.
+	reached := slices.Contains(corpus.Tests, test)
 	if reached && !over {
 		reached = slices.ContainsFunc(vrows, func(r *Row) bool {
 			if r == nil {
 				return false
 			}
-			_, ok := cellAt(*r, test)
+			_, ok := caseAt(*r, test)
 			return ok
 		})
 	}
@@ -821,26 +821,26 @@ func newHypercase(g graph, corpus Corpus, in Input, vrows []*Row, test string, c
 		}
 		exist++
 		var mb Member
-		cell, ok := cellAt(*r, test)
+		kase, ok := caseAt(*r, test)
 		switch {
-		case !ok || !cell.Present:
-			gap := plainText(cell.Gap)
+		case !ok || !kase.Present:
+			gap := plainText(kase.Gap)
 			mb = Member{Standing: StandNoOutcome, Reason: gap, Key: mergeKey(StandNoOutcome, gap, in.Archive)}
-		case cell.State == "stopped":
-			mb = Member{Standing: StandStopped, Reason: cell.Detail, Key: mergeKey(StandStopped, cell.Detail, in.Archive)}
-			if len(cell.Gap) > 0 || len(cell.Files) > 0 || len(cell.Product) > 0 {
+		case kase.State == "stopped":
+			mb = Member{Standing: StandStopped, Reason: kase.Detail, Key: mergeKey(StandStopped, kase.Detail, in.Archive)}
+			if len(kase.Gap) > 0 || len(kase.Files) > 0 || len(kase.Product) > 0 {
 				mb.Key, mb.Opens = "", true
 			}
-		case cell.State == "skipped" && !col.NoProbe():
-			mb = Member{Standing: StandNA, Reason: cell.Detail, Opens: true}
+		case kase.State == "skipped" && !decl.NoProbe():
+			mb = Member{Standing: StandNA, Reason: kase.Detail, Opens: true}
 			h.NA++
 		default:
 			mb = Member{Standing: StandCase, Opens: true}
 			h.Cases++
 			switch {
-			case cell.Frozen:
+			case kase.Frozen:
 				h.Frozen++
-			case cell.Fails:
+			case kase.Fails:
 				h.Failed++
 			}
 		}
@@ -870,11 +870,11 @@ func newHypercase(g graph, corpus Corpus, in Input, vrows []*Row, test string, c
 	return h
 }
 
-func cellAt(r Row, column string) (Cell, bool) {
-	for _, c := range r.Cells {
-		if c.Column == column {
+func caseAt(r Row, test string) (Case, bool) {
+	for _, c := range r.Cases {
+		if c.Test == test {
 			return c, true
 		}
 	}
-	return Cell{}, false
+	return Case{}, false
 }

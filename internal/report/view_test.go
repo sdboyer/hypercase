@@ -13,13 +13,13 @@ import (
 	"github.com/sdboyer/hypercase/internal/view"
 )
 
-// endStateColumns are columns of each kind a model holds: declared, as a
+// endStateTests are tests of each kind a model holds: declared, as a
 // suite or a lift, with or without error.txt among its outputs, with paths
 // that hold lifts, paths that hold none, or none recorded, and, for a
 // suite, with a probe or without one; claimed by two registries; and named
-// only by cells.
-func endStateColumns() []view.Column {
-	var cols []view.Column
+// only by cases.
+func endStateTests() []view.Test {
+	var tests []view.Test
 	for _, kind := range []struct {
 		kind     string
 		conflict bool
@@ -31,19 +31,19 @@ func endStateColumns() []view.Column {
 					probes = []*bool{new(true), new(false)}
 				}
 				for _, probe := range probes {
-					cols = append(cols, view.Column{Name: "c", Kind: kind.kind, Conflict: kind.conflict, Outputs: outputs, Paths: paths, Probe: probe})
+					tests = append(tests, view.Test{Name: "c", Kind: kind.kind, Conflict: kind.conflict, Outputs: outputs, Paths: paths, Probe: probe})
 				}
 			}
 		}
 	}
-	return cols
+	return tests
 }
 
-// endStateCells are one case of each outcome a test's cases take: each
+// endStateCases are one case of each outcome a test's cases take: each
 // state, passed and failed with no code, one and two, stopped at a lift on
 // a path and by one on none, and passed with no code and with one twice
 // over.
-var endStateCells = []view.Cell{
+var endStateCases = []view.Case{
 	{State: archive.Passed},
 	{State: archive.Passed},
 	{State: archive.Passed, Codes: []string{"S1"}},
@@ -56,8 +56,8 @@ var endStateCells = []view.Cell{
 	{State: archive.Panicked, Codes: []string{}},
 }
 
-// TestEndStatesGenerated: over each test of endStateColumns, whether its
-// project supplies codes or not, and each subset of endStateCells, every
+// TestEndStatesGenerated: over each test of endStateTests, whether its
+// project supplies codes or not, and each subset of endStateCases, every
 // case reaches exactly one end state, which counts exactly the cases that
 // reach it, and no two end states are one; the states come in the order
 // archive.States gives; every state the test's declaration predicts is
@@ -70,12 +70,12 @@ func TestEndStatesGenerated(t *testing.T) {
 	key := func(es view.EndState) string {
 		return fmt.Sprintf("%s %q %s", es.State, es.Codes, es.Lift)
 	}
-	reaches := func(es view.EndState, cell view.Cell) bool {
-		return es.State == cell.State &&
-			strings.Join(es.Codes, " ") == strings.Join(cell.Codes, " ") &&
-			(cell.State != archive.Stopped || es.Lift == cell.Detail)
+	reaches := func(es view.EndState, kase view.Case) bool {
+		return es.State == kase.State &&
+			strings.Join(es.Codes, " ") == strings.Join(kase.Codes, " ") &&
+			(kase.State != archive.Stopped || es.Lift == kase.Detail)
 	}
-	for _, c := range endStateColumns() {
+	for _, c := range endStateTests() {
 		declared := c.Kind != "" && !c.Conflict
 		declaresError := slices.ContainsFunc(c.Outputs, func(o view.Output) bool { return o.Pattern == "error.txt" || o.Pattern == "*.txt" })
 		var onPaths []string
@@ -83,7 +83,7 @@ func TestEndStatesGenerated(t *testing.T) {
 			onPaths = append(onPaths, p.Lifts...)
 		}
 		// predicted is the basis the declaration gives each state it
-		// predicts, by key, whether a cell reaches it or not.
+		// predicts, by key, whether a case reaches it or not.
 		predicted := func(codes bool) map[string]string {
 			m := map[string]string{}
 			if !declared {
@@ -100,8 +100,8 @@ func TestEndStatesGenerated(t *testing.T) {
 			}
 			return m
 		}
-		// basis is the basis of a state some cell reaches that the
-		// declaration doesn't list whatever the cells.
+		// basis is the basis of a state some case reaches that the
+		// declaration doesn't list whatever the cases.
 		basis := func(es view.EndState, codes bool) string {
 			switch {
 			case !declared:
@@ -112,18 +112,18 @@ func TestEndStatesGenerated(t *testing.T) {
 			return view.Unpredicted
 		}
 		for _, codes := range []bool{false, true} {
-			for subset := range 1 << len(endStateCells) {
-				var cells []view.Cell
-				for i, cell := range endStateCells {
+			for subset := range 1 << len(endStateCases) {
+				var cases []view.Case
+				for i, kase := range endStateCases {
 					if subset&(1<<i) != 0 {
-						cells = append(cells, cell)
+						cases = append(cases, kase)
 					}
 				}
-				name := fmt.Sprintf("column %+v, codes %v, cells %v", c, codes, cells)
-				got := endStates(&c, cells, codes)
-				for _, cell := range cells {
-					if n := len(slices.DeleteFunc(slices.Clone(got), func(es view.EndState) bool { return !reaches(es, cell) })); n != 1 {
-						t.Fatalf("%s: the cell %+v reaches %d end states of %+v", name, cell, n, got)
+				name := fmt.Sprintf("test %+v, codes %v, cases %v", c, codes, cases)
+				got := endStates(&c, cases, codes)
+				for _, kase := range cases {
+					if n := len(slices.DeleteFunc(slices.Clone(got), func(es view.EndState) bool { return !reaches(es, kase) })); n != 1 {
+						t.Fatalf("%s: the case %+v reaches %d end states of %+v", name, kase, n, got)
 					}
 				}
 				want := predicted(codes)
@@ -135,13 +135,13 @@ func TestEndStatesGenerated(t *testing.T) {
 					}
 					seen[k] = true
 					n := 0
-					for _, cell := range cells {
-						if reaches(es, cell) {
+					for _, kase := range cases {
+						if reaches(es, kase) {
 							n++
 						}
 					}
-					if es.Cells != n {
-						t.Fatalf("%s: %s counts %d cells, and %d reach it", name, k, es.Cells, n)
+					if es.Cases != n {
+						t.Fatalf("%s: %s counts %d cases, and %d reach it", name, k, es.Cases, n)
 					}
 					if i > 0 && slices.Index(order, es.State) < slices.Index(order, got[i-1].State) {
 						t.Fatalf("%s: %s comes after %s", name, es.State, got[i-1].State)
@@ -150,7 +150,7 @@ func TestEndStatesGenerated(t *testing.T) {
 					if !ok {
 						b = basis(es, codes)
 						if n == 0 {
-							t.Fatalf("%s: %s, which the column doesn't predict, is listed with no cell", name, k)
+							t.Fatalf("%s: %s, which the test doesn't predict, is listed with no case", name, k)
 						}
 					}
 					if es.Basis != b {
@@ -159,7 +159,7 @@ func TestEndStatesGenerated(t *testing.T) {
 				}
 				for k := range want {
 					if !seen[k] {
-						t.Fatalf("%s: %s, which the column predicts, isn't listed: %+v", name, k, got)
+						t.Fatalf("%s: %s, which the test predicts, isn't listed: %+v", name, k, got)
 					}
 				}
 			}
@@ -167,7 +167,7 @@ func TestEndStatesGenerated(t *testing.T) {
 	}
 }
 
-// TestConflictKind: a column two registries claim takes its kind from
+// TestConflictKind: a test two registries claim takes its kind from
 // the first claim, a suite or a lift its registry owns, not from a lift
 // that registry only uses.
 func TestConflictKind(t *testing.T) {
@@ -197,9 +197,9 @@ func TestConflictKind(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cols, _ := viewColumns(s, regs, func(string) view.Text { return nil })
+	tests, _ := viewTests(s, regs, func(string) view.Text { return nil })
 	for name, want := range map[string]string{"mixed": view.Suite, "lifted": view.Lift} {
-		if c := cols[name]; !c.Conflict || c.Kind != want {
+		if c := tests[name]; !c.Conflict || c.Kind != want {
 			t.Errorf("%s: conflict %v, kind %s; want in conflict, a %s", name, c.Conflict, c.Kind, want)
 		}
 	}
@@ -207,7 +207,7 @@ func TestConflictKind(t *testing.T) {
 
 // TestViewMisplacedGaps: a gaps line that marks a case that ran nothing,
 // one the probe skipped or one where lifting stopped, is misplaced, not a
-// known gap: its cell is misplaced and not frozen, and the model has a
+// known gap: its case is misplaced and not frozen, and the model has a
 // problem of it, at the line, saying why the case ran nothing. One that
 // marks a case its test failed on freezes it.
 func TestViewMisplacedGaps(t *testing.T) {
@@ -233,9 +233,9 @@ func TestViewMisplacedGaps(t *testing.T) {
 	}
 	m := newModel(s, regs, s.linker())
 	want := map[string][2]bool{"calc": {true, false}, "format": {true, false}, "evaluate": {false, true}} // misplaced, frozen
-	for _, c := range m.Corpora[0].Rows[0].Cells {
-		if w := want[c.Column]; c.Misplaced != w[0] || c.Frozen != w[1] {
-			t.Errorf("%s: misplaced %v, frozen %v; want %v, %v", c.Column, c.Misplaced, c.Frozen, w[0], w[1])
+	for _, c := range m.Corpora[0].Rows[0].Cases {
+		if w := want[c.Test]; c.Misplaced != w[0] || c.Frozen != w[1] {
+			t.Errorf("%s: misplaced %v, frozen %v; want %v, %v", c.Test, c.Misplaced, c.Frozen, w[0], w[1])
 		}
 	}
 	for _, p := range []view.Problem{
@@ -253,7 +253,7 @@ func TestViewMisplacedGaps(t *testing.T) {
 	}
 }
 
-// TestSnapshotNoProbe: a column skips nothing where one registry alone
+// TestSnapshotNoProbe: a test skips nothing where one registry alone
 // claims it with no probe, as a lift or as a suite whose registry records
 // none, or where it is a lift no registry owns; not where two registries
 // claim it, the first claim has a probe, or no registry declares it.
@@ -273,17 +273,17 @@ func TestSnapshotNoProbe(t *testing.T) {
 	}
 	skipped := &caseAt{known: true, outcome: archive.Outcome{State: archive.Skipped}}
 	if !s.runs(caseKey{test: "lift"}, skipped) || s.runs(caseKey{test: "probed"}, skipped) {
-		t.Error("a skipped cell runs in a column that skips nothing alone")
+		t.Error("a skipped case runs in a test that skips nothing alone")
 	}
 }
 
-// TestNoProbeAgrees: the loader's rule of which columns skip nothing,
-// which decides the files and inputs maps of a skipped cell, and the
-// model's, Column.NoProbe, which decides whether the run fails it as a case,
-// agree on every column, over registries that declare it as an owned
+// TestNoProbeAgrees: the loader's rule of which tests skip nothing,
+// which decides the files and inputs maps of a skipped case, and the
+// model's, Test.NoProbe, which decides whether the run fails it as a case,
+// agree on every test, over registries that declare it as an owned
 // lift, a lift packages only use, a suite with a probe and one with none,
 // alone or claimed by two, a suite that another registry uses as a lift,
-// and over a column only a cell names.
+// and over a test only a case names.
 func TestNoProbeAgrees(t *testing.T) {
 	sheet := []string{"sheet"}
 	paths := []registry.Path{{Corpus: "sheet"}}
@@ -311,16 +311,16 @@ func TestNoProbeAgrees(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cols, _ := viewColumns(s, regs, func(string) view.Text { return nil })
+	tests, _ := viewTests(s, regs, func(string) view.Text { return nil })
 	want := map[string]bool{
 		"owned": true, "used": true, "ownedused": true, "usedtwice": true, "unprobed": true,
 		"probed": false, "both": false, "twice": false, "claimed": false,
 		"suiteused": false, "suiteusedopen": true, "stray": false,
 	}
-	if len(cols) != len(want) {
-		t.Fatalf("the columns are %v, want %v", slices.Sorted(maps.Keys(cols)), slices.Sorted(maps.Keys(want)))
+	if len(tests) != len(want) {
+		t.Fatalf("the tests are %v, want %v", slices.Sorted(maps.Keys(tests)), slices.Sorted(maps.Keys(want)))
 	}
-	for name, c := range cols {
+	for name, c := range tests {
 		if c.NoProbe() != s.noProbe(name) || c.NoProbe() != want[name] {
 			t.Errorf("%s: the model's NoProbe is %v and the loader's %v, want %v", name, c.NoProbe(), s.noProbe(name), want[name])
 		}

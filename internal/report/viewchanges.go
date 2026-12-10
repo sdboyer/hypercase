@@ -9,7 +9,7 @@ import (
 )
 
 // viewChanges returns what changed from bs, the base's snapshot, to hs,
-// the head's, as the view's model has it: the cells' changes as the
+// the head's, as the view's model has it: the cases' changes as the
 // report ranks them, each placed in its hypercase by view.Compare, the
 // corpus checks' findings changes and the base's problems, as its model
 // gives them. bm and hm are the two snapshots' models.
@@ -24,15 +24,15 @@ func viewChanges(bs, hs *snapshot, bm, hm *view.Model, links *linker) *view.Chan
 			prefixes[k.String()] = k.prefix()
 		}
 	}
-	var cells []view.CellChange
+	var cases []view.CaseChange
 	for _, c := range changes(bs, hs, props, links) {
-		cc := view.CellChange{Case: c.Input, Column: c.Test, Rank: c.Rank.String(), Files: []view.FileChange{}, Inputs: c.Inputs}
+		cc := view.CaseChange{Input: c.Input, Test: c.Test, Rank: c.Rank.String(), Files: []view.FileChange{}, Inputs: c.Inputs}
 		for _, f := range c.Files {
 			cc.Files = append(cc.Files, viewFile(f, prefixes[c.Input], c.Test))
 		}
-		cells = append(cells, cc)
+		cases = append(cases, cc)
 	}
-	ch := view.Compare(bm, hm, cells)
+	ch := view.Compare(bm, hm, cases)
 	hm.AddSince(bm)
 	for _, f := range findingsChanges(bs, hs, links) {
 		ch.Findings = append(ch.Findings, view.FindingsChange{
@@ -44,8 +44,8 @@ func viewChanges(bs, hs *snapshot, bm, hm *view.Model, links *linker) *view.Chan
 	return ch
 }
 
-// viewFile returns a changed file of a cell as the model has it, with the
-// archive section that contains it: under the case's prefix, its test's
+// viewFile returns a changed file of a case as the model has it, with the
+// archive section that contains it: under the input's prefix, its test's
 // out/ directory's, or, for its product's, its via/ directory's.
 func viewFile(f FileChange, prefix, test string) view.FileChange {
 	section := prefix + archive.Out + "/" + test + "/" + f.Path

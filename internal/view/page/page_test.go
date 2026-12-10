@@ -585,9 +585,9 @@ func TestLabel(t *testing.T) {
 }
 
 // TestFiles: the files a page holds are each variant's input files and
-// each cell's outputs, under out/ and via/, but its outcome and inputs
+// each case's outputs, under out/ and via/, but its outcome and inputs
 // files; no other section, and none that isn't UTF-8 or that the loader
-// dropped. An inputs file a cell lists among its files, beside a cell the
+// dropped. An inputs file a case lists among its files, beside a case the
 // run doesn't run, is one, though the loader drops it.
 func TestFiles(t *testing.T) {
 	sections := []view.Section{
@@ -614,11 +614,11 @@ func TestFiles(t *testing.T) {
 		{Name: "out/calc/data.bin", Data: "AAEC", Base64: true},
 		{Name: "out/calc/dropped.txt", Data: "x\n", Dropped: true},
 	}
-	// The skipped calc cell of perturbation/renamed lists its inputs file;
-	// no cell lists import's, nor the base's calc's, which ran.
+	// The skipped calc case of perturbation/renamed lists its inputs file;
+	// no case lists import's, nor the base's calc's, which ran.
 	rows := []view.Row{
-		{Archive: "testdata/sheet/a.txtar", Cells: []view.Cell{{Column: "calc", Files: []string{"stdout.txt"}}}},
-		{Archive: "testdata/sheet/a.txtar", Prefix: "perturbation/renamed/", Cells: []view.Cell{{Column: "calc", Files: []string{"inputs"}}, {Column: "import"}}},
+		{Archive: "testdata/sheet/a.txtar", Cases: []view.Case{{Test: "calc", Files: []string{"stdout.txt"}}}},
+		{Archive: "testdata/sheet/a.txtar", Prefix: "perturbation/renamed/", Cases: []view.Case{{Test: "calc", Files: []string{"inputs"}}, {Test: "import"}}},
 	}
 	files := Files(&view.Model{Corpora: []view.Corpus{{Rows: rows}}, Archives: []view.Archive{{Path: "testdata/sheet/a.txtar", Sections: sections}}})
 	var got []string
@@ -643,11 +643,11 @@ func TestFiles(t *testing.T) {
 // outcome's and the frozen mark's too, 4.5:1 on the page and the panel;
 // the text and the muted text 4.5:1 on each delta's shade, and a diff
 // line's own color on its shade; a mark's glyph and a selected or flashed
-// cell's outline 3:1, the selection's 60° of hue at least from the act
+// matrix entry's outline 3:1, the selection's 60° of hue at least from the act
 // color; and each handle's color 4.5:1 on the panel. The rules draw them
 // with those colors, chips in capitals, an open or picked control with a
 // heavier line and no fill; no rule draws in the act color what a click
-// doesn't act on; and a dimmed cell fades its body alone, so no opacity
+// doesn't act on; and a dimmed matrix entry fades its body alone, so no opacity
 // fades its outline.
 func TestStyleContrast(t *testing.T) {
 	tokens := func(block string) map[string]string {
@@ -704,7 +704,7 @@ func TestStyleContrast(t *testing.T) {
 		}
 	}
 	if m := regexp.MustCompile(`td\.dim[^>{}]*\{[^}]*opacity[^}]*\}`).FindString(style); m != "" {
-		t.Errorf("%s: an opacity on a dimmed cell fades its outline too", m)
+		t.Errorf("%s: an opacity on a dimmed matrix entry fades its outline too", m)
 	}
 	for name, tk := range themes {
 		d := math.Abs(hue(t, tk["hl"]) - hue(t, tk["act"]))

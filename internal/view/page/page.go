@@ -130,22 +130,22 @@ func isHash(name, commit string) bool {
 
 // Files returns, for each archive, by path, each of its sections that is
 // a file a case shows, by section name, as HTML: each file of a variant's
-// input, under in/, and each file of a cell, under out/<column>/ and
+// input, under in/, and each file of a case, under out/<test>/ and
 // via/<lift>/, but its outcome and inputs files, which hold no output. A
 // section that isn't UTF-8, or that the loader dropped, is left out. An
-// inputs file a cell lists among its files, one beside a cell the run
+// inputs file a case lists among its files, one beside a case the run
 // doesn't run, is a file the run fails, which a case shows though the
 // loader drops its maps.
 func Files(m *view.Model) map[string]map[string]File {
 	listed := map[string]map[string]bool{}
 	for _, c := range m.Corpora {
 		for _, r := range c.Rows {
-			for _, cell := range r.Cells {
-				if slices.Contains(cell.Files, inputs) {
+			for _, kase := range r.Cases {
+				if slices.Contains(kase.Files, inputs) {
 					if listed[r.Archive] == nil {
 						listed[r.Archive] = map[string]bool{}
 					}
-					listed[r.Archive][r.Prefix+"out/"+cell.Column+"/"+inputs] = true
+					listed[r.Archive][r.Prefix+"out/"+kase.Test+"/"+inputs] = true
 				}
 			}
 		}
@@ -164,7 +164,7 @@ func Files(m *view.Model) map[string]map[string]File {
 	return out
 }
 
-// inputs is the name of a cell's inputs file.
+// inputs is the name of a case's inputs file.
 const inputs = "inputs"
 
 // isFile reports whether a section is a file a case shows.
