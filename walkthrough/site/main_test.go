@@ -300,7 +300,14 @@ func TestFilePanes(t *testing.T) {
 			}
 		}
 		if commands != nil {
-			want[shellFile] = "$ " + strings.Join(commands, "\n$ ") + "\n"
+			var b strings.Builder
+			for j, c := range commands {
+				if j == 0 || !continues(commands[j-1]) {
+					b.WriteString("$ ")
+				}
+				b.WriteString(c + "\n")
+			}
+			want[shellFile] = b.String()
 		}
 
 		for rel, text := range want {

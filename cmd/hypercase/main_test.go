@@ -215,3 +215,79 @@ func TestText(t *testing.T) {
 	g, a, b := sheets(t)
 	golden(t, "sheets.txt", ok(t, g, "step09", "report", "-text", a, b))
 }
+
+// TestMarkdown: the Markdown report of the sheets fixture, with a link to
+// a view, is the same on every run, and the golden records it.
+func TestMarkdown(t *testing.T) {
+	t.Parallel()
+	g, a, b := sheets(t)
+	args := []string{"report", "-format", "markdown", "-view-url", "https://example.com/view/sheets.html", a, b}
+	md := ok(t, g, "step09", args...)
+	if again := ok(t, g, "step09", args...); again != md {
+		t.Error("two runs over the same revisions wrote different reports")
+	}
+	golden(t, "sheets.md", md)
+}
+
+// TestMarkdownCut: the Markdown report of the sheets fixture, capped below
+// its length, keeps its state and its link, and stops its details before
+// the first entry that doesn't fit, with a line that says so and points
+// to the view. It is no longer than the cap.
+func TestMarkdownCut(t *testing.T) {
+	t.Parallel()
+	g, a, b := sheets(t)
+	const limit = 2000
+	md := ok(t, g, "step09", "report", "-format", "markdown", "-view-url", "https://example.com/view/sheets.html", "-max-bytes", fmt.Sprint(limit), a, b)
+	if len(md) > limit {
+		t.Errorf("the report is %d bytes, over the cap of %d", len(md), limit)
+	}
+	// The golden records a known gap, #130: a rank's heading gives the
+	// rank's whole count, here appeared: 5, over the two of its cases
+	// shown before the details stop.
+	golden(t, "sheets-cut.md", md)
+}
+
+// TestMarkdownNoChange: the Markdown report of two revisions whose corpus
+// is the same says that no case changed, and has no details but the cases
+// the run fails, with no link where no view is given.
+func TestMarkdownNoChange(t *testing.T) {
+	t.Parallel()
+	same := module(map[string]string{
+		"x": "An input.\n-- out/evaluate/outcome --\npassed\n",
+		"y": "Another input.\n-- out/evaluate/error.txt --\nboom\n-- out/evaluate/outcome --\nfailed\n",
+	})
+	g := gittest.New(t)
+	c := revisions(t, g, same, same)
+	golden(t, "nochange.md", ok(t, g, "", "report", "-format", "markdown", c[0], c[1]))
+}
+
+// TestMarkdownSameName: where both revisions go by one name, the state
+// counts the problems the report found at each apart, though both have
+// the name. Both are one commit here, so the counts match; that a problem
+// found only at <b> counts as <b>'s is TestMarkdownMisplacedGap's. The
+// two labels read alike, a known gap of the same-name case, #130.
+func TestMarkdownSameName(t *testing.T) {
+	t.Parallel()
+	g := gittest.New(t)
+	same := module(map[string]string{
+		"x": "An input.\n-- in/sheet/A1 --\n1\n-- gaps --\ncalc Waits on sheets#1.\n-- out/calc/outcome --\nskipped no formulas\n",
+	})
+	c := revisions(t, g, same, same)
+	md := ok(t, g, "", "report", "-format", "markdown", c[1], c[1])
+	holds(t, "the report", md, "0 cases fail · 0 cases changed · 1 problem · 1 problem at `"+c[1][:12]+"`\n")
+}
+
+// TestMarkdownMisplacedGap: a gaps line on a case that ran nothing, here
+// one the probe skipped, which the run refuses, is a problem of the
+// report, which the state counts and the details list, as the view lists
+// it.
+func TestMarkdownMisplacedGap(t *testing.T) {
+	t.Parallel()
+	g := gittest.New(t)
+	c := revisions(t, g, module(nil), module(map[string]string{
+		"x": "An input.\n-- in/sheet/A1 --\n1\n-- gaps --\ncalc Waits on sheets#1.\n-- out/calc/outcome --\nskipped no formulas\n",
+	}))
+	md := ok(t, g, "", "report", "-format", "markdown", c[0], c[1])
+	holds(t, "the report", md, "0 cases fail · 1 case changed · 1 problem\n",
+		"- `testdata/sheet/x.txtar, gaps, line 1`: "+`the line marks sheet\/x under calc\, and calc\'s probe skipped it\: no formulas\, so the case ran nothing\. A gaps line marks a case whose test fails\, so the run refuses this one\.`+"\n")
+}

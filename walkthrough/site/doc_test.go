@@ -1,10 +1,8 @@
 package main
 
 import (
-	"flag"
 	"fmt"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -62,6 +60,26 @@ func TestRef(t *testing.T) {
 			"TUTORIAL.md:12: the line is blank, and each line of a code block with no marker is a command"},
 		{"blank line between commands", "Text.\n", "Run them:\n\n```\ngo test\n\ngo vet\n```\n",
 			"TUTORIAL.md:13: the line is blank, and each line of a code block with no marker is a command"},
+		{"sh commands", "Text.\n", "Run it:\n\n```sh\ngo test\n```\n", ""},
+		{"go code with no marker", "Text.\n", "Code:\n\n```go\nfunc f() {}\n```\n",
+			`TUTORIAL.md:11: the code block has no marker, so the site shows it as commands, and its info string is "go", not sh`},
+		{"commands in a nested list", "Text.\n", "- Outer\n  - Inner:\n    ```\n    go test\n    ```\n",
+			"TUTORIAL.md:11: the code block is indented, and the site shows a code block only at the margin"},
+		{"intro commands in a nested list", "- Outer\n  - Inner:\n    ```\n    go test\n    ```\n", "Text.\n",
+			"TUTORIAL.md:5: the intro has a code block, and the site shows code only in a step's files pane"},
+		{"commands under a nested item after a blank line", "Text.\n", "- Outer\n  - Inner:\n\n    ```\n    go test\n    ```\n",
+			"TUTORIAL.md:12: the code block is indented, and the site shows a code block only at the margin"},
+		{"intro commands under a nested item after a blank line", "- Outer\n  - Inner:\n\n    ```\n    go test\n    ```\n", "Text.\n",
+			"TUTORIAL.md:6: the intro has a code block, and the site shows code only in a step's files pane"},
+		{"commands on a list item's line", "Text.\n", "- Run:\n- ```\n  go test\n- Next.\n",
+			"TUTORIAL.md:10: the code block is indented, and the site shows a code block only at the margin"},
+		{"intro commands on a list item's line", "- Run:\n- ```\n  go test\n", "Text.\n",
+			"TUTORIAL.md:4: the intro has a code block, and the site shows code only in a step's files pane"},
+		{"commands on a nested list item's line", "Text.\n", "- Run:\n  - ```\n    go test\n  - Next.\n",
+			"TUTORIAL.md:10: the code block is indented, and the site shows a code block only at the margin"},
+		{"a command going on past its block", "Text.\n", "Run:\n\n```\ngo test \\\n```\n",
+			"TUTORIAL.md:12: the line ends in a backslash, and a command goes on no further than its code block"},
+		{"a command ending in an escaped backslash", "Text.\n", "Run:\n\n```\necho a\\\\\n```\n", ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			_, s, err := parseDoc(t, tutorialDoc(c.intro, c.body), []*file{stepFile("evaluate_test.go")})
@@ -182,112 +200,223 @@ func TestFindFile(t *testing.T) {
 	}
 }
 
-// TestKnownGaps records what the site does today where it is wrong, each
-// waiting on #119. Two of its gaps have no test here: the arrow keys, which
-// only a browser runs, and the update rewriting TUTORIAL.md while the
-// site's tests read it, which no test can order.
+// TestUnclosedFence: a code block that never closes is refused, with its
+// line, and the heading after it is no step's.
+func TestUnclosedFence(t *testing.T) {
+	_, _, err := splitDoc(tutorialDoc("Text.\n", "Text.\n\n```\nnever closed\n\n## 2. Inside the block\n"))
+	if want := "TUTORIAL.md:11: the code block never closes"; err == nil || err.Error() != want {
+		t.Errorf("got %v, want %q", err, want)
+	}
+}
+
+// TestUnreadMarkdown: a block of Markdown the site doesn't render is
+// refused, with its line, in a step's prose, a list item, the intro, or
+// the paragraph under a part's heading: a heading other than a step's or a
+// part's, a thematic break, a block quote, a list whose bullet is * or +,
+// a numbered list, an HTML block, and an indented code block. Within a
+// paragraph, each starts one as CommonMark has it: a line of = or - under
+// one makes it a heading, a list item starts one only where it has text,
+// and a numbered one only at 1, and an indented line is the paragraph's.
+func TestUnreadMarkdown(t *testing.T) {
+	for _, c := range []struct {
+		name, intro, body string
+		want              string // the error, or "" for none
+	}{
+		{"heading of the third level", "Text.\n", "### Sub\n", "TUTORIAL.md:9: the line starts a heading other than a step's or a part's, which the site doesn't render"},
+		{"intro heading", "### Sub\n", "Text.\n", "TUTORIAL.md:3: the line starts a heading other than a step's or a part's, which the site doesn't render"},
+		{"numbered list", "Text.\n", "1. one\n2. two\n", "TUTORIAL.md:9: the line starts a numbered list, which the site doesn't render"},
+		{"numbered list from 2", "Text.\n", "2) two\n", "TUTORIAL.md:9: the line starts a numbered list, which the site doesn't render"},
+		{"block quote", "Text.\n", "> quoted\n", "TUTORIAL.md:9: the line starts a block quote, which the site doesn't render"},
+		{"indented code block", "Text:\n\n    indented\n", "Text.\n", "TUTORIAL.md:5: the line starts an indented code block, which the site doesn't render"},
+		{"heading within a paragraph", "Text.\n", "Text\n### Sub\n", "TUTORIAL.md:10: the line starts a heading other than a step's or a part's, which the site doesn't render"},
+		{"block quote within a paragraph", "Text.\n", "Text\n> quoted\n", "TUTORIAL.md:10: the line starts a block quote, which the site doesn't render"},
+		{"numbered list within a paragraph", "Text.\n", "Text\n1. one\n", "TUTORIAL.md:10: the line starts a numbered list, which the site doesn't render"},
+		{"setext heading", "Text.\n", "Setup\n---\n", "TUTORIAL.md:10: the line starts a heading other than a step's or a part's, which the site doesn't render"},
+		{"setext heading of =", "Text.\n", "Setup\n===\n", "TUTORIAL.md:10: the line starts a heading other than a step's or a part's, which the site doesn't render"},
+		{"thematic break", "Text.\n", "* * *\n", "TUTORIAL.md:9: the line starts a thematic break, which the site doesn't render"},
+		{"thematic break of dashes", "Text.\n", "---\n", "TUTORIAL.md:9: the line starts a thematic break, which the site doesn't render"},
+		{"thematic break within a paragraph", "Text.\n", "Text\n___\n", "TUTORIAL.md:10: the line starts a thematic break, which the site doesn't render"},
+		{"star bullets", "Text.\n", "* item\n", "TUTORIAL.md:9: the line starts a list whose bullet is * or +, which the site doesn't render"},
+		{"plus bullet within a paragraph", "Text.\n", "Text\n+ item\n", "TUTORIAL.md:10: the line starts a list whose bullet is * or +, which the site doesn't render"},
+		{"HTML block", "Text.\n", "<details>\n", "TUTORIAL.md:9: the line starts an HTML block, which the site doesn't render"},
+		{"heading after a tab", "Text.\n", "#\tSub\n", "TUTORIAL.md:9: the line starts a heading other than a step's or a part's, which the site doesn't render"},
+		{"numbered list after a tab", "Text.\n", "1.\tone\n", "TUTORIAL.md:9: the line starts a numbered list, which the site doesn't render"},
+		{"code block indented by a tab", "Text:\n\n\tcode\n", "Text.\n", "TUTORIAL.md:5: the line starts an indented code block, which the site doesn't render"},
+		{"numbered list from 01 within a paragraph", "Text.\n", "Text\n01. one\n", "TUTORIAL.md:10: the line starts a numbered list, which the site doesn't render"},
+		{"numbered list in a list item", "Text.\n", "- Outer\n  1. first\n", "TUTORIAL.md:10: the line starts a numbered list, which the site doesn't render"},
+		{"block quote as a list item", "Text.\n", "- > quoted\n", "TUTORIAL.md:9: the line starts a block quote, which the site doesn't render"},
+		{"heading as a list item", "Text.\n", "- ### Sub\n", "TUTORIAL.md:9: the line starts a heading other than a step's or a part's, which the site doesn't render"},
+		{"heading as a nested list item", "Text.\n", "- Outer\n  - ### Sub\n", "TUTORIAL.md:10: the line starts a heading other than a step's or a part's, which the site doesn't render"},
+		{"numbered list as a nested list item", "Text.\n", "- Outer\n  - 2. two\n", "TUTORIAL.md:10: the line starts a numbered list, which the site doesn't render"},
+		{"empty numbered item within a paragraph", "Text.\n", "Total\n1.\n", ""},
+		{"empty bullet within a paragraph", "Text.\n", "Text\n*\n", ""},
+		{"emphasis", "Text.\n", "*So* it runs.\n", ""},
+		{"number within a paragraph", "Text.\n", "In\n2026. it ran\n", ""},
+		{"indented line within a paragraph", "Text.\n", "Text\n    more\n", ""},
+		{"hash with no space", "Text.\n", "#hashtag\n", ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			_, _, err := parseDoc(t, tutorialDoc(c.intro, c.body), nil)
+			switch {
+			case c.want == "" && err != nil:
+				t.Errorf("got %v, want no error", err)
+			case c.want != "" && (err == nil || err.Error() != c.want):
+				t.Errorf("got %v, want %q", err, c.want)
+			}
+		})
+	}
+	// The paragraph under a part's heading is refused such lines too.
+	for _, c := range []struct{ name, under, want string }{
+		{"heading under a part", "### Sub\n", "TUTORIAL.md:5: the line starts a heading other than a step's or a part's, which the site doesn't render"},
+		{"block quote under a part", "Text.\n> quoted\n", "TUTORIAL.md:6: the line starts a block quote, which the site doesn't render"},
+		{"numbered list under a part", "1. one\n", "TUTORIAL.md:5: the line starts a numbered list, which the site doesn't render"},
+		{"indented line under a part", "Text.\n    more\n", ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			_, _, err := splitDoc("# T\n\n# Part 1: P\n\n" + c.under + "\n## 1. One\n")
+			switch {
+			case c.want == "" && err != nil:
+				t.Errorf("got %v, want no error", err)
+			case c.want != "" && (err == nil || err.Error() != c.want):
+				t.Errorf("got %v, want %q", err, c.want)
+			}
+		})
+	}
+}
+
+// TestStepNumbers: a step's number counts from 1, with no leading zero,
+// and one out of order is quoted as written.
+func TestStepNumbers(t *testing.T) {
+	for _, c := range []struct{ name, body, want string }{
+		{"a leading zero", "Text.\n\n## 02. Two\n", "TUTORIAL.md:11: a step's number counts from 1, with no leading zero"},
+		{"step 0", "Text.\n\n## 0. Zero\n", "TUTORIAL.md:11: a step's number counts from 1, with no leading zero"},
+		{"a number past int", "Text.\n\n## 99999999999999999999. Two\n", "TUTORIAL.md:11: step 99999999999999999999 follows step 1"},
+		{"step skipped", "Text.\n\n## 3. Three\n", "TUTORIAL.md:11: step 3 follows step 1"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if _, _, err := splitDoc(tutorialDoc("Text.\n", c.body)); err == nil || err.Error() != c.want {
+				t.Errorf("got %v, want %q", err, c.want)
+			}
+		})
+	}
+}
+
+// TestCommandContinuation: a command's continuation line, after one that
+// ends in a backslash no backslash escapes, has no prompt of its own.
+func TestCommandContinuation(t *testing.T) {
+	_, s, err := parseDoc(t, tutorialDoc("Text.\n", "Run it:\n\n```\ngo test \\\n  ./...\necho a\\\\\ngo vet\n```\n"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := stepPage([]step{*s}, 0)
+	// A backslash a backslash escapes continues nothing.
+	for _, l := range []string{`go test \`, `echo a\\`, "go vet"} {
+		if !strings.Contains(page, `<span class="prompt">$ </span>`+l) {
+			t.Errorf("%q has no prompt", l)
+		}
+	}
+	if strings.Contains(page, `<span class="prompt">$ </span>  ./...`) {
+		t.Error("the continuation line has a prompt")
+	}
+}
+
+// TestInlineCodeSpans: a link or a bold term may have a code span inside
+// it. In a bold term, a span that names a file is a reference to it; in a
+// link's text, it is code alone, since a link holds no button.
+func TestInlineCodeSpans(t *testing.T) {
+	files := []*file{stepFile("evaluate_test.go")}
+	ref := `<button class="ref" data-file="evaluate_test.go"><code>evaluate_test.go</code></button>`
+	for _, c := range []struct{ in, want string }{
+		{"[`sheet.Eval`](https://pkg.go.dev/x)", `<a href="https://pkg.go.dev/x"><code>sheet.Eval</code></a>`},
+		{"[the `Eval` func](https://pkg.go.dev/x)", `<a href="https://pkg.go.dev/x">the <code>Eval</code> func</a>`},
+		{"[`evaluate_test.go`](walkthrough/x.go)", `<a href="` + sourceBase + `walkthrough/x.go"><code>evaluate_test.go</code></a>`},
+		{"**`sheet.Eval`**", `<strong class="term"><code>sheet.Eval</code></strong>`},
+		{"**`evaluate_test.go`**", `<strong class="term">` + ref + `</strong>`},
+		{"See `evaluate_test.go` and `a<b`.", "See " + ref + " and <code>a&lt;b</code>."},
+		// A NUL renders as the replacement character, and poses as no
+		// code span.
+		{"a\x000\x00b `c`", "a�0�b <code>c</code>"},
+	} {
+		if got := inline(c.in, files, nil); got != c.want {
+			t.Errorf("inline(%q) = %s, want %s", c.in, got, c.want)
+		}
+	}
+}
+
+// TestKnownGaps records what the site does today where it reads the doc
+// otherwise than CommonMark, each waiting on #119: forms the site's own
+// parser doesn't tell apart, which it neither renders nor refuses, or
+// refuses for another reason. Two of its gaps have no test here: the arrow
+// keys, which only a browser runs, and the site's tests reading the doc
+// more than once, as the update may rename a new one into place between,
+// which no test can order.
 func TestKnownGaps(t *testing.T) {
-	t.Run("unclosed fence", func(t *testing.T) {
-		// A fence that never closes runs to the doc's end, where the site
-		// should refuse it; today the heading after it is a step's.
-		_, steps, err := splitDoc(tutorialDoc("Text.\n", "Text.\n\n```\nnever closed\n\n## 2. Inside the block\n"))
-		if err != nil || len(steps) != 2 {
-			t.Errorf("got %d steps and %v, want today's 2 steps and no error", len(steps), err)
-		}
-	})
-	t.Run("commands", func(t *testing.T) {
-		// A block with no marker is commands whatever its info string, and
-		// a command's continuation line gets a prompt of its own.
-		doc := tutorialDoc("Text.\n", "Code:\n\n```go\nfunc f() {}\n```\n\nRun it:\n\n```\ngo test \\\n  ./...\n```\n")
-		_, s, err := parseDoc(t, doc, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got := s.blocks[1].file; got != shellFile {
-			t.Errorf("a go block with no marker points to %q, want today's commands", got)
-		}
-		page := stepPage([]step{*s}, 0)
-		for _, l := range []string{"func f() {}", "  ./..."} {
-			if !strings.Contains(page, `<span class="prompt">$ </span>`+l) {
-				t.Errorf("%q has no prompt, which it has today", l)
+	for _, c := range []struct {
+		name, body string
+		want       string // today's error, or "" for none
+	}{
+		// A thematic break of spaced dashes is a list item, "- -".
+		{"spaced thematic break", "- - -\n", ""},
+		// A "- " under a paragraph's line is an empty item, not a heading.
+		{"empty item under a paragraph", "Text\n- \n", ""},
+		// HTML that starts a block of its own within a paragraph is text.
+		{"HTML within a paragraph", "Text\n<div>\n", ""},
+		// A nested list is its outer item's text, flattened.
+		{"nested list", "- Outer\n  - Inner\n", ""},
+		// A "-" and a tab start no item: the line is a paragraph.
+		{"item after a tab", "-\titem\n", ""},
+		// An autolink starting a paragraph is refused as an HTML block,
+		// and one later in a line is text.
+		{"autolink starting a paragraph", "<https://example.com> is the site.\n",
+			"TUTORIAL.md:9: the line starts an HTML block, which the site doesn't render"},
+		// A line under an item, four columns or more past its text, is
+		// read as a block of its own, not as the item's text.
+		{"deep continuation", "- Outer\n      ### not a heading\n",
+			"TUTORIAL.md:10: the line starts a heading other than a step's or a part's, which the site doesn't render"},
+		// A paragraph of an item, after a blank line, is read as an
+		// indented code block.
+		{"loose item", "- Outer\n\n    more outer text\n",
+			"TUTORIAL.md:11: the line starts an indented code block, which the site doesn't render"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			_, _, err := parseDoc(t, tutorialDoc("Text.\n", c.body), nil)
+			got := ""
+			if err != nil {
+				got = err.Error()
 			}
-		}
-	})
-	t.Run("nested list fence", func(t *testing.T) {
-		// A fence indented four spaces, under a nested list item, is no
-		// code block docmark finds, so no check sees it, in the intro or
-		// in a step, and the fence and its commands are item text.
-		list := "- Outer\n  - Inner:\n    ```\n    go test\n    ```\n"
-		intro, s, err := parseDoc(t, tutorialDoc(list, list), nil)
-		if err != nil {
-			t.Fatalf("got %v, want today's no error", err)
-		}
-		for _, blocks := range [][]block{intro, s.blocks} {
-			if len(blocks) != 1 || blocks[0].kind != "ul" || !slices.Contains(blocks[0].items[0], "```") || !slices.Contains(blocks[0].items[0], "go test") {
-				t.Errorf("got %+v, want today's one list, whose item has the fence and the command as text", blocks)
+			if got != c.want {
+				t.Errorf("got %q, want today's %q", got, c.want)
 			}
+		})
+	}
+	t.Run("backtick in a link's destination", func(t *testing.T) {
+		// It pairs with one past the link, where CommonMark ends the
+		// destination first.
+		if got, want := inline("[a](x`y) b`", nil, nil), "[a](x<code>y) b</code>"; got != want {
+			t.Errorf("got %s, want today's %s", got, want)
 		}
 	})
-	t.Run("markdown", func(t *testing.T) {
-		// A heading of the third level, an ordered list, a quote and an
-		// indented code block are paragraphs, of their literal text.
-		doc := tutorialDoc("Text.\n", "### Sub\n\n1. one\n2. two\n\n> quoted\n\nText:\n\n    indented\n")
-		_, s, err := parseDoc(t, doc, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var got []string
-		for _, b := range s.blocks {
-			got = append(got, b.kind+" "+b.lines[0])
-		}
-		want := []string{"p ### Sub", "p 1. one", "p > quoted", "p Text:", "p     indented"}
-		if strings.Join(got, "\n") != strings.Join(want, "\n") {
-			t.Errorf("got blocks %q, want today's %q", got, want)
-		}
-		// So is any such line under a part's heading, which is the part's
-		// paragraph.
-		_, steps, err := splitDoc("# T\n\n# Part 1: P\n\n### Sub\nText.\n> quoted\n1. one\n\n## 1. One\n")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got, want := steps[0].part.text, []string{"### Sub", "Text.", "> quoted", "1. one"}; !slices.Equal(got, want) {
-			t.Errorf("the part's paragraph is %q, want today's %q", got, want)
-		}
-	})
-	t.Run("step number", func(t *testing.T) {
-		// A step's number may have a leading zero, and a number past int
-		// is reported as int's largest; a part's number may not, and is
-		// quoted as written.
-		_, steps, err := splitDoc(tutorialDoc("Text.\n", "Text.\n\n## 02. Two\n"))
-		if err != nil || len(steps) != 2 {
-			t.Errorf("got %d steps and %v, want today's 2 steps and no error", len(steps), err)
-		}
-		_, _, err = splitDoc(tutorialDoc("Text.\n", "Text.\n\n## 99999999999999999999. Two\n"))
-		if want := "TUTORIAL.md:11: step 9223372036854775807 follows step 1"; err == nil || err.Error() != want {
-			t.Errorf("got %v, want today's %q", err, want)
-		}
-	})
-	t.Run("code span in a link", func(t *testing.T) {
-		// A link or a bold term around a code span is split at it, and
-		// renders as its literal text.
-		for _, s := range []string{"[`sheet.Eval`](https://pkg.go.dev/x)", "**`sheet.Eval`**"} {
-			if got := inline(s, nil, nil); strings.Contains(got, "<a ") || strings.Contains(got, "<strong") {
-				t.Errorf("inline(%q) = %s, want today's literal text", s, got)
-			}
-		}
-	})
-	t.Run("intro hint", func(t *testing.T) {
-		// The intro says the view pane starts at step 3, whichever step has
-		// the first view.
-		page := introPage(nil, []step{{num: 1, dir: "step01", title: "A step", part: &part{num: 1, title: "A part"}, view: view{pane: true}}})
-		if !strings.Contains(page, "from step 3 on") {
-			t.Error(`the intro's hint doesn't say "from step 3 on", which it says today`)
-		}
-	})
-	t.Run("default out", func(t *testing.T) {
-		// The default -out is from the working directory, not from -repo.
-		if got, want := flag.Lookup("out").DefValue, filepath.Join("walkthrough", "site", "public"); got != want {
-			t.Errorf("the default -out is %q, want today's %q", got, want)
-		}
-	})
+}
+
+// TestIntroHint: the intro names the first step that has a view pane, and
+// speaks of two panes where none has one.
+func TestIntroHint(t *testing.T) {
+	p := &part{num: 1, title: "A part"}
+	steps := []step{{num: 1, dir: "step01", title: "A step", part: p}, {num: 2, dir: "step02", title: "Another", part: p, view: view{pane: true}}}
+	if page := introPage(nil, steps); !strings.Contains(page, "three panes:") || !strings.Contains(page, "from step 2 on") {
+		t.Errorf("the intro's hint doesn't name step 2's view:\n%s", page)
+	}
+	if page := introPage(nil, steps[:1]); !strings.Contains(page, "two panes:") || strings.Contains(page, "hypercase view") {
+		t.Errorf("the intro's hint speaks of a view no step has:\n%s", page)
+	}
+}
+
+// TestDefaultOut: the site is written under -repo unless -out names where.
+func TestDefaultOut(t *testing.T) {
+	if got, want := outFor("/repo", ""), filepath.Join("/repo", "walkthrough", "site", "public"); got != want {
+		t.Errorf("outFor with no -out = %q, want %q", got, want)
+	}
+	if got := outFor("/repo", "elsewhere"); got != "elsewhere" {
+		t.Errorf("outFor with -out elsewhere = %q, want it", got)
+	}
 }

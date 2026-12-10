@@ -339,10 +339,11 @@ func TestHypothesisRelations(t *testing.T) {
 // every run, updates included, and an update then writes no findings for
 // it: a predicate that errs, panics or gives no polarity, naming each input
 // and the lifts it followed; a hypothesis that classifies no input P or
-// anti-P; a prediction of a test no registry under the corpus root has;
-// and one whose outcome is stopped at a lift on none of the test's paths.
-// So does a statement the predicate's neither disagrees with, and an input
-// whose subtest ran and ended before the predicate. A predicate over a
+// anti-P; and a prediction whose outcome is stopped at a lift on none of
+// the test's paths. So does a statement the predicate's neither disagrees
+// with, and an input whose subtest ran and ended before the predicate. A
+// prediction of a test no registry under the corpus root has fails a
+// normal run, and an update skips the hypothesis. A predicate over a
 // type nothing reaches fails the run before any case runs. A
 // predicate over the corpus type follows no lift, and its polarities say
 // so.
@@ -357,14 +358,13 @@ func TestHypothesisFailures(t *testing.T) {
 	r := s.normal("hyp-looped-fails")
 	s.fails(r,
 		"looped failed on the base: looped: can't loop",
-		"the hypothesis circular fails: the predicate didn't classify cells/interest/perturbation/looped: its subtest ran, and ended before the predicate could. Fix what the subtest reports.\nAn update writes no findings.")
+		"the hypothesis circular fails: the predicate didn't classify cells/interest/perturbation/looped, cells/loop/perturbation/looped, cells/missing/perturbation/looped, cells/negative/perturbation/looped and cells/twice/perturbation/looped: their subtests ran, and ended before the predicate could. Fix what the subtests report.\nAn update writes no findings.")
 	s.lacks(r, "--- SKIP: TestCorpus/checks/circular")
 	for _, tt := range []struct{ reg, want string }{
 		{"hyp-predicate-errs", "the hypothesis circular fails: its predicate can't classify every input:\n  on cells/interest, the predicate through parse failed: can't follow the cycle\n"},
 		{"hyp-predicate-panics", "the hypothesis circular fails: its predicate can't classify every input:\n  on cells/interest, the predicate through parse panicked: predicate boom\n"},
 		{"hyp-predicate-no-polarity", "the hypothesis circular fails: its predicate can't classify every input:\n  on cells/interest, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n"},
 		{"hyp-classifies-none", "the hypothesis first-row-empty fails: it classifies no input as P or anti-P for first-row-empty, so it predicts nothing. State the property in some input's properties section, or give the hypothesis a predicate.\nAn update writes no findings."},
-		{"hyp-unknown-test", "the hypothesis circular fails: it predicts the outcomes of calc, and no registry under the corpus root has a test of that name.\nAn update writes no findings."},
 		{"hyp-stopped-off-path", `the hypothesis circular fails: it predicts "stopped format" of resolve, and format is on none of resolve's paths.` + "\nAn update writes no findings."},
 	} {
 		for _, update := range []bool{false, true} {
@@ -372,6 +372,14 @@ func TestHypothesisFailures(t *testing.T) {
 		}
 		s.same(circularFindings, findings)
 	}
+	// A predicted test no registry has fails a normal run. An update skips
+	// the hypothesis, since another package may write the registry later
+	// in the update.
+	s.fails(s.normal("hyp-unknown-test"), "the hypothesis circular fails: it predicts the outcomes of calc, and no registry under the corpus root has a test of that name.\nAn update writes no findings.")
+	r = s.update("hyp-unknown-test")
+	s.passes(r)
+	s.contains(r, "--- SKIP: TestCorpus/checks/circular", "the hypothesis circular predicts the outcomes of calc, which no registry under the corpus root has, so the update writes no findings for it. Another package's update may write that registry: the next update evaluates the hypothesis, and a normal run fails while no registry has the test.")
+	s.same(circularFindings, findings)
 	s.edit("testdata/cells/missing.txtar", "state circular of a sheet whose formulas make no cycle", insert(archive.Properties, "circular\n", "out/"))
 	s.fails(s.normal("hyp"), "the hypothesis circular fails: its sources disagree:\n  cells/missing states circular, and the predicate through parse says neither\n")
 	s.edit("testdata/cells/missing.txtar", "take the statement back", drop(archive.Properties))
@@ -406,7 +414,7 @@ func TestHypothesisRunFilter(t *testing.T) {
 	s.passes(r)
 	s.contains(r,
 		"--- SKIP: TestCorpus/checks/circular",
-		"the hypothesis circular classifies inputs by its predicate, and -run or -skip kept the cases of cells/interest, cells/interest/perturbation/looped, cells/loop, cells/loop/perturbation/looped, cells/missing, cells/missing/perturbation/looped, cells/negative and cells/negative/perturbation/looped from running, so the predicate didn't classify them. A run that runs every case evaluates it.",
+		"the hypothesis circular classifies inputs by its predicate, and the cases of cells/interest, cells/interest/perturbation/looped, cells/loop, cells/loop/perturbation/looped, cells/missing, cells/missing/perturbation/looped, cells/negative and cells/negative/perturbation/looped didn't run, so the predicate didn't classify them. A run that runs every case evaluates it.",
 		"--- PASS: TestCorpus/checks/circular-stated")
 	s.passes(s.update("hyp", "-test.run=TestCorpus/(cells|checks)/(twice|circular)"))
 	s.same(circularFindings, findings)
@@ -414,7 +422,7 @@ func TestHypothesisRunFilter(t *testing.T) {
 	s.passes(r)
 	s.contains(r,
 		"--- SKIP: TestCorpus/checks/circular",
-		"the hypothesis circular classifies inputs by its predicate, and -run or -skip kept the cases of cells/negative and cells/negative/perturbation/looped from running, so the predicate didn't classify them. A run that runs every case evaluates it.",
+		"the hypothesis circular classifies inputs by its predicate, and the cases of cells/negative and cells/negative/perturbation/looped didn't run, so the predicate didn't classify them. A run that runs every case evaluates it.",
 		"--- PASS: TestCorpus/checks/circular-stated")
 	s.passes(s.update("hyp", "-test.skip=TestCorpus/cells/negative"))
 	s.same(circularFindings, findings)
@@ -436,6 +444,8 @@ func TestHypothesisRootCheck(t *testing.T) {
 // loops, with no predicate, beside the root package's circular, which has
 // one. The root-package check refuses a second predicate for the
 // property, in ./b, and the property registered with another description.
+// Where looped, which the root package owns, fails on a base, ./b skips
+// the variant, and its hypothesis loops, whose predicate didn't classify it.
 func TestHypothesisShared(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "hypotheses-shared")
@@ -443,6 +453,14 @@ func TestHypothesisShared(t *testing.T) {
 	s.passes(s.run("b", "hyp-b-stated", true))
 	s.passes(s.normal("hyp"))
 	s.passes(s.run("b", "hyp-b-predicate", true))
+	// Where a perturbation ./b doesn't own fails on a base, ./b skips the
+	// variants, and skips its hypothesis, whose predicate didn't classify
+	// them, rather than fail for what the owner reports.
+	r := s.run("b", "hyp-b-looped-fails", false)
+	s.passes(r)
+	s.contains(r,
+		"--- SKIP: TestCorpus/checks/loops",
+		"the hypothesis loops classifies inputs by its predicate, and the cases of cells/twice/perturbation/looped didn't run, so the predicate didn't classify them. A run that runs every case evaluates it.")
 	s.fails(s.normal("hyp"), "the hypothesis circular in . and the hypothesis loops in ./b each classify inputs by a predicate for the property circular. A corpus root has one predicate per property, so an input's polarity is one fact.\nGive the predicate to one hypothesis, and let the others classify by statements.")
 	s.passes(s.run("b", "hyp-b-other-description", true))
 	s.fails(s.normal("hyp"), "the property circular has two different entries:\n  .: \"Some cell refers back to itself, directly or through other cells.\"\n  ./b: \"A loop.\"")

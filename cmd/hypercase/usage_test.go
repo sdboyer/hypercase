@@ -16,7 +16,7 @@ func TestUsage(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
 	c := revisions(t, g, module(nil), module(nil))
-	const usage = "usage: hypercase report [-root dir] [-text] <a> <b>"
+	const usage = "usage: hypercase report [-root dir] [-text | -format markdown [-view-url url] [-max-bytes n]] <a> <b>"
 	const both = usage + "\n       hypercase strip [-root dir] [-test name] [-perturbation name] [-frozen]\n       hypercase view [-root dir] [-base rev] [-rev rev] [-json]\n"
 	fails(t, g, "", 2, nil, both)
 	fails(t, g, "", 2, []string{"nope"}, `hypercase: no command "nope"`, both)
@@ -38,6 +38,46 @@ func TestUsage(t *testing.T) {
 	}
 	outside := &gittest.Repo{Dir: t.TempDir()}
 	fails(t, outside, "", 1, []string{"report", "a", "b"}, "hypercase report: git rev-parse: fatal: not a git repository")
+}
+
+// TestMarkdownUsage: -format takes html or markdown, -text and -format
+// aren't given together, -view-url and -max-bytes are given only with
+// -format markdown, -max-bytes is above 0 and -view-url is an absolute
+// http or https URL; each is a usage error otherwise, checked before the
+// revisions are read. A cap too small for the state and the line saying
+// where the details stop fails the report, writing nothing.
+func TestMarkdownUsage(t *testing.T) {
+	t.Parallel()
+	g := gittest.New(t)
+	c := revisions(t, g, module(nil), module(map[string]string{"x": "An input.\n-- out/evaluate/outcome --\npassed\n"}))
+	const usage = "usage: hypercase report [-root dir] [-text | -format markdown [-view-url url] [-max-bytes n]] <a> <b>"
+	for _, tt := range []struct {
+		flags []string
+		want  string
+	}{
+		{[]string{"-format", "md"}, `hypercase report: -format is html or markdown, not "md".`},
+		{[]string{"-format", "text"}, `hypercase report: -format is html or markdown, not "text".`},
+		{[]string{"-text", "-format", "markdown"}, "hypercase report: -text and -format each choose the format; give one."},
+		{[]string{"-text", "-format", "html"}, "hypercase report: -text and -format each choose the format; give one."},
+		{[]string{"-view-url", "https://example.com/v"}, "hypercase report: -view-url and -max-bytes shape the Markdown report, and are given only with -format markdown."},
+		{[]string{"-format", "html", "-max-bytes", "100"}, "hypercase report: -view-url and -max-bytes shape the Markdown report, and are given only with -format markdown."},
+		{[]string{"-text", "-max-bytes", "100"}, "hypercase report: -view-url and -max-bytes shape the Markdown report, and are given only with -format markdown."},
+		{[]string{"-format", "markdown", "-max-bytes", "0"}, "hypercase report: -max-bytes is a number of bytes above 0, not 0."},
+		{[]string{"-format", "markdown", "-max-bytes", "-5"}, "hypercase report: -max-bytes is a number of bytes above 0, not -5."},
+		{[]string{"-format", "markdown", "-view-url", "view.html"}, `hypercase report: -view-url "view.html" is not an absolute http or https URL.`},
+		{[]string{"-format", "markdown", "-view-url", "javascript:alert(1)"}, `hypercase report: -view-url "javascript:alert(1)" is not an absolute http or https URL.`},
+		{[]string{"-format", "markdown", "-view-url", "https://example.com/a b"}, `hypercase report: -view-url "https://example.com/a b" is not an absolute http or https URL.`},
+		{[]string{"-format", "markdown", "-view-url", ""}, `hypercase report: -view-url "" is not an absolute http or https URL.`},
+	} {
+		// The revisions name no commit, so a run that passed the flags
+		// would fail with exit 1, not 2.
+		fails(t, g, "", 2, append(append([]string{"report"}, tt.flags...), "nope", "nope"), tt.want+"\n"+usage+"\n")
+	}
+	fails(t, g, "", 1, []string{"report", "-format", "markdown", "-max-bytes", "100", c[0], c[1]},
+		"hypercase report: writing the report: the state and the line that says where the details stop take ")
+	if r := hypercase(t, g, "", "report", "-format", "markdown", "-max-bytes", "1000", c[0], c[1]); r.code != 0 || len(r.stdout) > 1000 {
+		t.Errorf("report -format markdown -max-bytes 1000: exit %d, %d bytes:\n%s%s", r.code, len(r.stdout), r.stdout, r.stderr)
+	}
 }
 
 // TestMissingBlob: an archive whose blob the object store has lost fails

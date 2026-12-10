@@ -312,6 +312,16 @@ func hypotheses(b hypBreaks, hs ...any) {
 	hypercase.Register(append([]any{hypProject, rootPkg, hypCircular, cellsType, own(hypParse(b), hypResolve(b), hypEvaluate, hypFormat(b), hypLooped)}, hs...)...)
 }
 
+// loopedFails returns the corpus type with looped's jenny failing on every
+// base, and that looped.
+func loopedFails() (decl.Type[Cells], decl.Perturbation[Cells]) {
+	failing := hypLooped
+	failing.Jenny = jenny.For[Cells]().New("looped", func(Cells) (jenny.Files, error) { return nil, errors.New("can't loop") })
+	ty := cellsType
+	ty.Perturbations = []decl.Perturbation[Cells]{failing}
+	return ty, failing
+}
+
 // withPredictions is circular with the given predictions.
 func withPredictions(ps ...hypercase.Prediction) hypercase.Hypothesis {
 	h := hypCircularHypothesis(hypBreaks{})
@@ -370,10 +380,7 @@ var hypothesisRegistrations = map[string]func(){
 	// A perturbation whose jenny fails on every base, so each of its
 	// variants' subtests ends before the predicate runs.
 	"hyp-looped-fails": func() {
-		failing := hypLooped
-		failing.Jenny = jenny.For[Cells]().New("looped", func(Cells) (jenny.Files, error) { return nil, errors.New("can't loop") })
-		ty := cellsType
-		ty.Perturbations = []decl.Perturbation[Cells]{failing}
+		ty, failing := loopedFails()
 		hypercase.Register(hypProject, rootPkg, hypCircular, ty, own(hypParse(hypBreaks{}), hypResolve(hypBreaks{}), hypEvaluate, hypFormat(hypBreaks{}), failing), hypCircularHypothesis(hypBreaks{}), hypStated)
 	},
 	// What evaluation refuses.
@@ -449,6 +456,14 @@ var hypothesisRegistrations = map[string]func(){
 		h := hypCircularHypothesis(hypBreaks{})
 		h.Name = "loops"
 		hypercase.Register(hypProject, hypCircular, cellsType, hypercase.Use(hypParse(hypBreaks{})), own(withName(hypFormat(hypBreaks{}), "show")), h)
+	},
+	// hyp-b-predicate, where looped, which the root package owns, fails on
+	// every base, so this package skips its variants.
+	"hyp-b-looped-fails": func() {
+		h := hypCircularHypothesis(hypBreaks{})
+		h.Name = "loops"
+		ty, _ := loopedFails()
+		hypercase.Register(hypProject, hypCircular, ty, hypercase.Use(hypParse(hypBreaks{})), own(withName(hypFormat(hypBreaks{}), "show")), h)
 	},
 	// The same, with no predicate, and circular described otherwise.
 	"hyp-b-other-description": func() {

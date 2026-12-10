@@ -729,7 +729,8 @@ and a diff of the archives lists them by path. `hypercase report` reads
 the corpus at two git revisions, and lists what changed in ranks: cases
 whose outcome changed first, then cases that appeared or disappeared, then
 cases whose files changed alone. It writes an HTML page, or with `-text`,
-plain text.
+plain text, or with `-format markdown`, a comment for a pull or merge
+request.
 
 The change fixes the known gap of step 5. `sheet` parses `-3` as a number,
 and `negative.txtar` loses its gaps line. It loses `parse`'s `error.txt`
@@ -753,6 +754,9 @@ outcome changed
     error.txt removed
     failure removed
 ```
+
+The page shows the same changes, and under `parse`'s, the gaps line the
+change removed, as the known gap it closed.
 
 Its `report_test.go` makes the two revisions in a scratch repository and
 runs the report, so the text above and the page, `testdata/report.html`,
