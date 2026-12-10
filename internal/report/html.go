@@ -14,10 +14,11 @@ import (
 // nothing: its style sheet is inline, and it has no scripts. It holds the
 // problems the report found, the corpus checks whose findings changed, the
 // ranked changes with each changed file's line diff, what changed in its
-// reverse map and the input lines it comes from, then the matrix of each
-// corpus at B, each input with the flaws
-// it states and each known gap on the case it marks, then the descriptions
-// of what the registries declare. Text that names an issue links to it.
+// reverse map and the input lines it comes from, and each change's gaps
+// line, or the line of the known gap it closed, then the matrix of each
+// corpus at B, each input with the flaws it states, each known gap on the
+// case it marks and each frozen case marked, then the descriptions of what
+// the registries declare. Text that names an issue links to it.
 func (r *Report) WriteHTML(w io.Writer) error {
 	return page.Execute(w, r)
 }
@@ -303,6 +304,9 @@ const pageTemplate = `<!doctype html>
 {{- end}}
 {{- if .Gap}}
 <p class="gap"><span class="badge">known gap</span> {{template "text" .Gap}}</p>
+{{- end}}
+{{- if .Closed}}
+<p class="gap"><span class="badge">known gap closed</span> {{template "text" .Closed}}</p>
 {{- end}}
 </li>
 {{- end}}

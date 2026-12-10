@@ -745,6 +745,9 @@ outcome changed
     failure removed
 ```
 
+The page shows the same changes, and under `parse`'s, the gaps line the
+change removed, as the known gap it closed.
+
 Its `report_test.go` makes the two revisions in a scratch repository and
 runs the report, so the text above and the page, `testdata/report.html`,
 come from real revisions.

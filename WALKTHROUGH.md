@@ -3207,7 +3207,9 @@ the same outcome.
   variant, its perturbation's `Gives`, and each of its `Keeps` that the base
   states, marked given or kept. Each `gaps` line shows on the case it marks,
   linked to its issue through the patterns the project supplies, one per
-  issue tracker its `gaps` lines name.
+  issue tracker its `gaps` lines name. A changed case that a line marks at
+  `<a>`, and none at `<b>`, where its outcome says passed, shows `<a>`'s
+  line as the known gap the change closed.
 - What the report can't show as it is, it lists as a problem at its
   revision, and doesn't pick: a test two registries claim, whose
   descriptions it shows neither of; a committed test no registry claims; a
