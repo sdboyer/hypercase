@@ -50,7 +50,17 @@ jobs:
           fi
 
       - name: Test
-        run: go test ./...
+        # The tutorial's site is tested in its own step, below.
+        run: |
+          pkgs=$(go list ./...)
+          go test $(echo "$pkgs" | grep -v '/walkthrough/site$')
+
+      - name: Test the tutorial's site
+        # -count=1: the site's tests build hypercase's command and run the
+        # steps' tests and hypercase view, and go test's cache doesn't see
+        # what those read, so a cached pass could stand for a site that has
+        # changed.
+        run: go test -count=1 ./walkthrough/site
 
       - name: Test the sheets toy
         working-directory: walkthrough/sheets
