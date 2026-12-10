@@ -246,40 +246,52 @@ func (s *snapshot) runs(ck caseKey, c *caseAt) bool {
 	return c.ran() || (c.outcome.State == archive.Skipped && s.noProbe(ck.test))
 }
 
-// A marking is how the run stands, as committed, on a case a gaps line
-// marks. The view's model and the report's matrix both read it, so they
-// agree.
-type marking struct {
-	// misplaced: the case ran nothing, so the run refuses the line.
-	misplaced bool
-	// closed: its test passed, so the gap is closed, and the run fails
-	// the case until the line goes.
-	closed bool
-	// fails: the run fails the case: it is closed, or it says skipped
-	// under a test with no probe, which the run runs, and the line can't
-	// keep that outcome.
+// A verdict is how the run judges a case as committed. The view's model,
+// the report's matrix and its changes all read it, so they agree.
+type verdict struct {
+	// fails records that the run fails the case: its outcome says failed
+	// or panicked, the test's own verdict, and no gaps line freezes it; it
+	// says skipped under a test that skips nothing, which the run runs and
+	// which can't keep that outcome, whether or not a gaps line marks it;
+	// or it is closed.
 	fails bool
-	// frozen: the line freezes the case, its test's failure a known gap.
+	// closed records that a gaps line marks the case and its test passed,
+	// so the gap is closed, and the run fails the case until the line goes.
+	closed bool
+	// frozen records that a gaps line freezes the case: the line marks a
+	// case the run runs, and judges failed, its test's failure a known gap.
 	frozen bool
+	// misplaced records that a gaps line marks a case that ran nothing,
+	// which the run refuses: one the probe skipped, or where lifting
+	// stopped. Such a line neither fails nor freezes the case.
+	misplaced bool
 }
 
-// marking returns how the run stands on a case a gaps line marks. A case
-// that doesn't exist is none of a marking's.
-func (s *snapshot) marking(ck caseKey) marking {
+// judge returns how the run judges a case as the snapshot commits it, or
+// no verdict for a case that isn't.
+func (s *snapshot) judge(ck caseKey) verdict {
 	c := s.cases[ck]
-	switch {
-	case c == nil:
-		return marking{}
-	case !s.runs(ck, c):
-		return marking{misplaced: true}
+	if c == nil {
+		return verdict{}
 	}
-	// A case the run runs that says skipped is under a test with no
-	// probe.
-	var m marking
-	m.closed = c.outcome.State == archive.Passed
-	m.fails = m.closed || c.outcome.State == archive.Skipped
-	m.frozen = !m.fails
-	return m
+	state := c.outcome.State
+	if _, marked := s.gaps[ck]; marked {
+		if !s.runs(ck, c) {
+			return verdict{misplaced: true}
+		}
+		// A case the run runs that says skipped is under a test with no
+		// probe.
+		closed := state == archive.Passed
+		fails := closed || state == archive.Skipped
+		return verdict{fails: fails, closed: closed, frozen: !fails}
+	}
+	switch state {
+	case archive.Failed, archive.Panicked:
+		return verdict{fails: true}
+	case archive.Skipped:
+		return verdict{fails: s.noProbe(ck.test)}
+	}
+	return verdict{}
 }
 
 // mapOf returns the reverse map of one of the case's files, by its path

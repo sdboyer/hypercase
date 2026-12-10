@@ -12,7 +12,8 @@ import (
 )
 
 // TestPageStates: each of an outcome's five states shows in the matrix,
-// with its detail, panicked among them.
+// with its detail, panicked among them, and the run fails each case that
+// failed or panicked, and the one skipped under a test with no probe.
 func TestPageStates(t *testing.T) {
 	t.Parallel()
 	reg := moduleRegistry()
@@ -29,7 +30,11 @@ func TestPageStates(t *testing.T) {
 	for i, want := range []string{"passed div-zero", "stopped resolve", "skipped no formulas", "panicked", "failed; codes S201 S202"} {
 		state, _, _ := strings.Cut(want, " ")
 		state = strings.TrimSuffix(state, ";")
-		holds(t, "x's "+state+" case", cases[i], `class="case s-`+state+` appeared"><span class="outcome">`+want+`</span>`)
+		class, badge := "", ""
+		if i >= 2 {
+			class, badge = " fails", ` <span class="badge fails">fails</span>`
+		}
+		holds(t, "x's "+state+" case", cases[i], `class="case s-`+state+` appeared`+class+`"><span class="outcome">`+want+`</span>`+badge+` <span class="badge">appeared</span>`)
 	}
 }
 
