@@ -1,0 +1,31 @@
+Two prices and their total, exported as CSV.
+-- in/csv/sheet.csv --
+4,6,=A1+B1
+-- via/import/sheet/A1 --
+4
+-- via/import/sheet/B1 --
+6
+-- via/import/sheet/C1 --
+=A1+B1
+-- out/evaluate/inputs --
+values.txt
+  all inputs
+-- out/evaluate/outcome --
+passed
+reads circular
+-- out/evaluate/values.txt --
+A1 4
+B1 6
+C1 10
+-- out/import/inputs --
+via/import/sheet/A1
+  all inputs
+via/import/sheet/B1
+  all inputs
+via/import/sheet/C1
+  all inputs
+-- out/import/outcome --
+passed
+-- out/parse/inputs --
+-- out/parse/outcome --
+passed

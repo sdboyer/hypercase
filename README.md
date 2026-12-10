@@ -35,6 +35,10 @@ before the code (#2), with target snippets for the steps not built yet. Each
 step's PR adds the runnable example its snippets come from, which CI runs,
 and corrects the doc where the implementation differs.
 
+To learn hypercase by using it, start with the tutorial, `TUTORIAL.md`. It
+builds one test from a table test to a matrix, in nine steps, on the API
+as built.
+
 ## License
 
 Apache-2.0. See [LICENSE](LICENSE).

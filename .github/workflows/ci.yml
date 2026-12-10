@@ -54,7 +54,10 @@ jobs:
 
       - name: Test the sheets toy
         working-directory: walkthrough/sheets
-        run: go test ./...
+        # -count=1: the report tests build hypercase's command with a go
+        # command of their own, and go test's cache doesn't see what that
+        # reads, so a cached pass could stand for a report that has changed.
+        run: go test -count=1 ./...
 
       - name: Tests change no tracked file
         run: git diff --exit-code && test -z "$(git status --porcelain)"
