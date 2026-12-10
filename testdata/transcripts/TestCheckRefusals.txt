@@ -1,9 +1,9 @@
 $ go test  # check-bad-name
-panic: hypercase: the corpus check name "Cells" breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Rename the check.
+panic: hypercase: the corpus check name "Cases" breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Rename the check.
 [stack]
 [exit 2]
 $ go test  # check-no-run
-panic: hypercase: the corpus check idle has no Run. Give it the function that reads the cells and gives its findings.
+panic: hypercase: the corpus check idle has no Run. Give it the function that reads the cases and gives its findings.
 [stack]
 [exit 2]
 $ go test  # check-twice

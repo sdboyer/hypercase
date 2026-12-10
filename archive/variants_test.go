@@ -63,12 +63,12 @@ func TestVariantsWellFormed(t *testing.T) {
 	if !Placed([]byte(twiceWithVariants)) {
 		t.Errorf("it isn't placed; in place it is:\n%s", a.Place().Format())
 	}
-	var cases []string
+	var inputs []string
 	for _, v := range a.Variants() {
-		cases = append(cases, v.Case())
+		inputs = append(inputs, v.Input())
 	}
-	if want := []string{"variant/cycle", "variant/missing", "perturbation/looped", "perturbation/renamed"}; !slices.Equal(cases, want) {
-		t.Errorf("the variants are %q, want %q", cases, want)
+	if want := []string{"variant/cycle", "variant/missing", "perturbation/looped", "perturbation/renamed"}; !slices.Equal(inputs, want) {
+		t.Errorf("the variants are %q, want %q", inputs, want)
 	}
 	vs := a.Variants()
 	if got := vs[0].Properties; !slices.Equal(got, []string{"circular"}) {
@@ -78,11 +78,11 @@ func TestVariantsWellFormed(t *testing.T) {
 		t.Errorf("the base states %q: a variant's properties are its own", got)
 	}
 	gaps := a.Gaps()
-	if len(gaps) != 1 || gaps[0].Perturbation != "renamed" || gaps[0].Column != "evaluate" || gaps[0].Text != "A2 prints as 6.0. Waits on sheets#9." {
+	if len(gaps) != 1 || gaps[0].Perturbation != "renamed" || gaps[0].Test != "evaluate" || gaps[0].Text != "A2 prints as 6.0. Waits on sheets#9." {
 		t.Errorf("the base's gaps are %+v", gaps)
 	}
-	if got := gaps[0].Cell(); got != "perturbation/renamed evaluate" {
-		t.Errorf("the gap's cell is %q", got)
+	if got := gaps[0].Case(); got != "perturbation/renamed evaluate" {
+		t.Errorf("the gap's case is %q", got)
 	}
 
 	views := map[string]map[string]string{
@@ -93,14 +93,14 @@ func TestVariantsWellFormed(t *testing.T) {
 	}
 	base := a.Base()
 	for _, v := range vs {
-		want := views[v.Case()]
+		want := views[v.Input()]
 		view := base.VariantView(v)
 		var paths []string
 		for p := range want {
 			paths = append(paths, p)
 		}
 		if err := fstest.TestFS(view, paths...); err != nil {
-			t.Errorf("%s's view: %v", v.Case(), err)
+			t.Errorf("%s's view: %v", v.Input(), err)
 		}
 		got := map[string]string{}
 		fs.WalkDir(view, ".", func(p string, d fs.DirEntry, err error) error {
@@ -111,7 +111,7 @@ func TestVariantsWellFormed(t *testing.T) {
 			return nil
 		})
 		if !mapsEqual(got, want) {
-			t.Errorf("%s's view is %q, want %q", v.Case(), got, want)
+			t.Errorf("%s's view is %q, want %q", v.Input(), got, want)
 		}
 		// The sections that record the view are those the archive holds.
 		files := map[string][]byte{}
@@ -122,7 +122,7 @@ func TestVariantsWellFormed(t *testing.T) {
 		for _, s := range base.VariantSections(v.Kind, v.Name, files) {
 			names = append(names, s.Name)
 			if d, ok := a.Section(s.Name); !ok || string(d) != string(s.Data) {
-				t.Errorf("%s: VariantSections gives %s as %q, and the archive holds %q", v.Case(), s.Name, s.Data, d)
+				t.Errorf("%s: VariantSections gives %s as %q, and the archive holds %q", v.Input(), s.Name, s.Data, d)
 			}
 		}
 		for _, s := range a.Sections {
@@ -131,7 +131,7 @@ func TestVariantsWellFormed(t *testing.T) {
 			}
 		}
 		if !slices.Equal(names, held) {
-			t.Errorf("%s: VariantSections names %q, and the archive's inputs are %q", v.Case(), names, held)
+			t.Errorf("%s: VariantSections names %q, and the archive's inputs are %q", v.Input(), names, held)
 		}
 	}
 	if got := base.VariantSections(Perturbation, "same", map[string][]byte{"sheet/A1": []byte("=B1*2\n"), "sheet/B1": []byte("3\n")}); len(got) != 0 {
@@ -151,7 +151,7 @@ func mapsEqual(a, b map[string]string) bool {
 	return true
 }
 
-func TestSplitCase(t *testing.T) {
+func TestSplitInput(t *testing.T) {
 	for _, tt := range []struct{ section, kind, name, rest string }{
 		{"in/sheet/A1", "", "", "in/sheet/A1"},
 		{"gaps", "", "", "gaps"},
@@ -161,9 +161,9 @@ func TestSplitCase(t *testing.T) {
 		{"perturbation/looped", Perturbation, "looped", ""},
 		{"variant", Variant, "", ""},
 	} {
-		kind, name, rest := SplitCase(tt.section)
+		kind, name, rest := SplitInput(tt.section)
 		if kind != tt.kind || name != tt.name || rest != tt.rest {
-			t.Errorf("SplitCase(%q) = %q, %q, %q, want %q, %q, %q", tt.section, kind, name, rest, tt.kind, tt.name, tt.rest)
+			t.Errorf("SplitInput(%q) = %q, %q, %q, want %q, %q, %q", tt.section, kind, name, rest, tt.kind, tt.name, tt.rest)
 		}
 	}
 }
@@ -198,7 +198,7 @@ func TestHandWritten(t *testing.T) {
 // TestVariantProblems: each problem of a variant's form, named by its
 // section.
 func TestVariantProblems(t *testing.T) {
-	const base = "A case.\n-- in/sheet/A1 --\n=B1*2\n-- in/sheet/B1 --\n3\n"
+	const base = "An input.\n-- in/sheet/A1 --\n=B1*2\n-- in/sheet/B1 --\n3\n"
 	for _, tt := range []struct {
 		name, sections string
 		want           []string
@@ -233,10 +233,10 @@ func TestVariantProblems(t *testing.T) {
 		{"via params", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/via/parse/params/x --\nx\n", []string{"variant/cycle/via/parse/params/x: the tree name params is reserved in every input view, a product's included"}},
 		{"input with no tree", "-- variant/cycle/in/B1 --\n=A1\n", []string{"variant/cycle/in/B1: an input belongs in a tree, as variant/cycle/in/<tree>/<file>"}},
 		{"params", "-- variant/cycle/in/params/x --\n1\n", []string{"variant/cycle/in/params/x: the tree name params is reserved"}},
-		{"output with no column", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/out/x --\n1\n", []string{"variant/cycle/out/x: an output belongs under its column, as variant/cycle/out/<column>/<file>"}},
+		{"output with no test", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/out/x --\n1\n", []string{"variant/cycle/out/x: an output belongs under its test, as variant/cycle/out/<test>/<file>"}},
 		{"bad properties", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/properties --\nCircular\n", []string{`variant/cycle/properties, line 1: "Circular" is not one property's name`}},
 		{"empty properties", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/properties --\n", []string{"variant/cycle/properties: the section is empty"}},
-		{"perturbation line in a variant's gaps", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/gaps --\nperturbation/looped calc x. Waits on sheets#1.\n", []string{"variant/cycle/gaps, line 1: the line starts with perturbation/looped, and a hand-written variant's gaps mark its own cells"}},
+		{"perturbation line in a variant's gaps", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/gaps --\nperturbation/looped calc x. Waits on sheets#1.\n", []string{"variant/cycle/gaps, line 1: the line starts with perturbation/looped, and a hand-written variant's gaps mark its own cases"}},
 		{"delete a missing path", "-- variant/missing/delete --\nsheet/C1\n", []string{"variant/missing/delete, line 1: the base has no sheet/C1 to remove"}},
 		{"delete a bad path", "-- variant/missing/delete --\n/sheet/B1\n", []string{`variant/missing/delete, line 1: "/sheet/B1" is not a path in the input view`}},
 		{"delete twice", "-- variant/missing/delete --\nsheet/B1\nsheet/B1\n", []string{"variant/missing/delete, line 2: sheet/B1 is listed twice, on lines 1 and 2"}},
@@ -259,7 +259,7 @@ func TestVariantProblems(t *testing.T) {
 		// A perturbation's variant whose inputs an update removed leaves its
 		// outputs, which are orphans, not a problem of form.
 		{"perturbation leftovers", "-- perturbation/looped/out/calc/error.txt --\nx\n", nil},
-		// Update-written sections between a case's hand-written ones don't
+		// Update-written sections between an input's hand-written ones don't
 		// split it.
 		{"variant around outputs", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/out/calc/x --\n1\n-- variant/cycle/properties --\ncircular\n", nil},
 	} {
@@ -286,33 +286,33 @@ func TestBaseGapsWithPerturbations(t *testing.T) {
 	if len(ps) > 0 {
 		t.Fatal(ps)
 	}
-	var cells []string
+	var cases []string
 	for _, g := range gaps {
-		cells = append(cells, g.Cell()+": "+g.Text)
+		cases = append(cases, g.Case()+": "+g.Text)
 	}
-	if want := []string{"calc: x. Waits on sheets#1.", "perturbation/looped calc: y. Waits on sheets#2.", "perturbation/renamed calc: z."}; !slices.Equal(cells, want) {
-		t.Errorf("the cells are %q, want %q", cells, want)
+	if want := []string{"calc: x. Waits on sheets#1.", "perturbation/looped calc: y. Waits on sheets#2.", "perturbation/renamed calc: z."}; !slices.Equal(cases, want) {
+		t.Errorf("the cases are %q, want %q", cases, want)
 	}
 	for _, tt := range []struct{ data, want string }{
-		{"perturbation/looped calc x.\nperturbation/looped calc y.\n", "gaps, line 2: lines 1 and 2 both mark the cell of perturbation/looped calc"},
+		{"perturbation/looped calc x.\nperturbation/looped calc y.\n", "gaps, line 2: lines 1 and 2 both mark the case of perturbation/looped calc"},
 		{"perturbation/Looped calc x.\n", `gaps, line 1: the line starts with "perturbation/Looped", which is not perturbation/<name> for a perturbation's name`},
-		{"perturbation/looped Calc x.\n", `gaps, line 1: the line names perturbation/looped, then "Calc", which is not a column's name`},
+		{"perturbation/looped Calc x.\n", `gaps, line 1: the line names perturbation/looped, then "Calc", which is not a test's name`},
 		{"perturbation/looped calc\n", "gaps, line 1: the line names perturbation/looped calc and has no text"},
-		{"perturbation/looped\n", `gaps, line 1: the line names perturbation/looped, then "", which is not a column's name`},
+		{"perturbation/looped\n", `gaps, line 1: the line names perturbation/looped, then "", which is not a test's name`},
 	} {
 		_, ps := ParseGaps([]byte(tt.data))
 		if len(ps) != 1 || ps[0].String() != tt.want && !strings.HasPrefix(ps[0].String(), tt.want) {
 			t.Errorf("ParseGaps(%q) = %v, want %q", tt.data, ps, tt.want)
 		}
 	}
-	// The base's cells and a perturbation's are distinct.
+	// The base's cases and a perturbation's are distinct.
 	if _, ps := ParseGaps([]byte("calc x.\nperturbation/looped calc x.\n")); len(ps) > 0 {
-		t.Errorf("a base line and a perturbation line for one column: %v", ps)
+		t.Errorf("a base line and a perturbation line for one test: %v", ps)
 	}
 }
 
 func TestVariantDescriptions(t *testing.T) {
-	a := Parse([]byte("A case.\n-- in/sheet/A1 --\n1\n" +
+	a := Parse([]byte("An input.\n-- in/sheet/A1 --\n1\n" +
 		"-- variant/a/in/sheet/A1 --\n2\n" +
 		"-- variant/b/about --\n\n-- variant/b/in/sheet/A1 --\n3\n" +
 		"-- variant/c/about --\nnote: a key and a value.\n-- variant/c/in/sheet/A1 --\n4\n" +
@@ -335,7 +335,7 @@ func TestVariantDescriptions(t *testing.T) {
 }
 
 // TestPlaceVariants: Place puts every update-written section of every
-// case in its place, and leaves the hand-written sections in the order
+// input in its place, and leaves the hand-written sections in the order
 // written.
 func TestPlaceVariants(t *testing.T) {
 	a := Parse([]byte(twiceWithVariants))
@@ -358,8 +358,8 @@ func TestPlaceVariants(t *testing.T) {
 	}
 	// A hand-written variant with only outputs left goes after those with
 	// hand-written sections, by name.
-	b := Parse([]byte("A case.\n-- in/x/a --\n1\n-- variant/z/in/x/a --\n2\n-- variant/b/out/c/f --\n1\n-- variant/a/out/c/f --\n1\n-- out/c/f --\n0\n"))
-	want := "A case.\n-- in/x/a --\n1\n-- out/c/f --\n0\n-- variant/z/in/x/a --\n2\n-- variant/a/out/c/f --\n1\n-- variant/b/out/c/f --\n1\n"
+	b := Parse([]byte("An input.\n-- in/x/a --\n1\n-- variant/z/in/x/a --\n2\n-- variant/b/out/c/f --\n1\n-- variant/a/out/c/f --\n1\n-- out/c/f --\n0\n"))
+	want := "An input.\n-- in/x/a --\n1\n-- out/c/f --\n0\n-- variant/z/in/x/a --\n2\n-- variant/a/out/c/f --\n1\n-- variant/b/out/c/f --\n1\n"
 	if got := string(b.Place().Format()); got != want {
 		t.Errorf("in place:\n%s\nwant:\n%s", got, want)
 	}
@@ -377,7 +377,7 @@ func TestCheckDeclined(t *testing.T) {
 			continue
 		}
 		name := "perturbation/looped/" + Declined
-		data := (&Archive{Comment: []byte("A case.\n"), Sections: []Section{{Name: name, Data: []byte(reason + "\n")}}}).Format()
+		data := (&Archive{Comment: []byte("An input.\n"), Sections: []Section{{Name: name, Data: []byte(reason + "\n")}}}).Format()
 		if got, ok := Parse(data).Section(name); !ok || string(got) != reason+"\n" {
 			t.Errorf("CheckDeclined accepts %q, which reads back as %q", reason, got)
 		}

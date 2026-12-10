@@ -28,7 +28,7 @@ h1 { font-size: 1.5rem; margin: 24px 0 4px; }
 h2 { font-size: 1.2rem; margin: 32px 0 8px; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
 h3 { font-size: 1rem; margin: 20px 0 6px; }
 h4 { font-size: 0.95rem; margin: 12px 0 4px; color: var(--muted); }
-code, pre, .case, .col, .pkg, .check, .outcome, .prop { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; }
+code, pre, .input, .test, .pkg, .check, .outcome, .prop { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; }
 a { color: var(--link); }
 .revs { color: var(--muted); margin: 0; }
 .rev { font-weight: 600; }
@@ -42,7 +42,7 @@ ul.problems li { margin: 2px 0; overflow-wrap: anywhere; }
 ul.changes { list-style: none; padding: 0; margin: 0; }
 li.change { padding: 6px 0; border-bottom: 1px solid var(--line); }
 .line { overflow-wrap: anywhere; }
-.col, .check { font-weight: 600; }
+.test, .check { font-weight: 600; }
 .outcome { padding: 1px 6px; border-radius: 4px; background: var(--head); }
 .s-passed .outcome, .outcome.s-passed { background: var(--passed); }
 .s-failed .outcome, .outcome.s-failed { background: var(--failed); }
@@ -75,13 +75,13 @@ th, td { border: 1px solid var(--line); padding: 6px 8px; vertical-align: top; t
 thead th { background: var(--head); white-space: nowrap; }
 tbody th { font-weight: normal; min-width: 220px; }
 .desc { color: var(--muted); font-size: 0.9em; margin-top: 2px; }
-td.cell { min-width: 120px; }
+td.case { min-width: 120px; }
 td.s-passed { background: var(--passed); }
 td.s-failed { background: var(--failed); }
 td.s-panicked { background: var(--panicked); }
 td.s-stopped { background: var(--stopped); }
 td.s-skipped { background: var(--skipped); }
-td.cell .outcome { background: transparent; padding: 0; }
+td.case .outcome { background: transparent; padding: 0; }
 td.outcome-changed { box-shadow: inset 0 0 0 2px var(--changed); }
 td.appeared { box-shadow: inset 0 0 0 2px var(--appeared); }
 td.bytes-changed { box-shadow: inset 0 0 0 2px var(--bytes); }
@@ -107,7 +107,7 @@ ul.outputs { padding-left: 18px; }
 <h3 class="rank outcome-changed">outcome changed <span class="count">2</span></h3>
 <ul class="changes">
 <li class="change outcome-changed">
-<div class="line"><span class="case">sheet/negative</span> <span class="col">evaluate</span> <span class="outcome s-stopped">stopped parse</span> <span class="arrow">to</span> <span class="outcome s-passed">passed; reads circular</span></div>
+<div class="line"><span class="input">sheet/negative</span> <span class="test">evaluate</span> <span class="outcome s-stopped">stopped parse</span> <span class="arrow">to</span> <span class="outcome s-passed">passed; reads circular</span></div>
 <ul class="files">
 <li class="added"><details><summary><code>values.txt</code> added <span class="stat"><span class="add">+1</span> <span class="del">-0</span></span></summary>
 <pre class="diff"><span class="add">&#43; A1 -3</span></pre></details>
@@ -117,7 +117,7 @@ ul.outputs { padding-left: 18px; }
 </ul>
 </li>
 <li class="change outcome-changed">
-<div class="line"><span class="case">sheet/negative</span> <span class="col">parse</span> <span class="outcome s-failed">failed</span> <span class="arrow">to</span> <span class="outcome s-passed">passed</span></div>
+<div class="line"><span class="input">sheet/negative</span> <span class="test">parse</span> <span class="outcome s-failed">failed</span> <span class="arrow">to</span> <span class="outcome s-passed">passed</span></div>
 <ul class="files">
 <li class="removed"><details><summary><code>error.txt</code> removed <span class="stat"><span class="add">+0</span> <span class="del">-1</span></span></summary>
 <pre class="diff"><span class="del">- A1: unexpected &#34;-&#34;</span></pre></details>
@@ -136,20 +136,20 @@ ul.outputs { padding-left: 18px; }
 <div class="scroll">
 <table>
 <thead>
-<tr><th scope="col">case</th><th scope="col" title="Evaluates every cell of the sheet.">evaluate</th><th scope="col" title="Turns each CSV field into a cell: record 1&#39;s field 2 is B1.">import</th><th scope="col" title="Parses every cell.">parse</th></tr>
+<tr><th scope="col">input</th><th scope="col" title="Evaluates every cell of the sheet.">evaluate</th><th scope="col" title="Turns each CSV field into a cell: record 1&#39;s field 2 is B1.">import</th><th scope="col" title="Parses every cell.">parse</th></tr>
 </thead>
 <tbody>
 <tr>
-<th scope="row"><span class="case">csv/loop</span> <span class="props"><span class="prop" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span><div class="desc">A1 and B1 refer to each other, exported as CSV.</div></th>
-<td class="cell s-passed"><span class="outcome">passed; reads circular</span></td>
-<td class="cell s-passed"><span class="outcome">passed</span></td>
-<td class="cell s-passed"><span class="outcome">passed</span></td>
+<th scope="row"><span class="input">csv/loop</span> <span class="props"><span class="prop" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span><div class="desc">A1 and B1 refer to each other, exported as CSV.</div></th>
+<td class="case s-passed"><span class="outcome">passed; reads circular</span></td>
+<td class="case s-passed"><span class="outcome">passed</span></td>
+<td class="case s-passed"><span class="outcome">passed</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="case">csv/prices</span><div class="desc">Two prices and their total, exported as CSV.</div></th>
-<td class="cell s-passed"><span class="outcome">passed; reads circular</span></td>
-<td class="cell s-passed"><span class="outcome">passed</span></td>
-<td class="cell s-passed"><span class="outcome">passed</span></td>
+<th scope="row"><span class="input">csv/prices</span><div class="desc">Two prices and their total, exported as CSV.</div></th>
+<td class="case s-passed"><span class="outcome">passed; reads circular</span></td>
+<td class="case s-passed"><span class="outcome">passed</span></td>
+<td class="case s-passed"><span class="outcome">passed</span></td>
 </tr>
 </tbody>
 </table>
@@ -161,53 +161,53 @@ ul.outputs { padding-left: 18px; }
 <div class="scroll">
 <table>
 <thead>
-<tr><th scope="col">case</th><th scope="col" title="Evaluates every cell of the sheet.">evaluate</th><th scope="col" title="Parses every cell.">parse</th></tr>
+<tr><th scope="col">input</th><th scope="col" title="Evaluates every cell of the sheet.">evaluate</th><th scope="col" title="Parses every cell.">parse</th></tr>
 </thead>
 <tbody>
 <tr>
-<th scope="row"><span class="case">sheet/loop</span> <span class="props"><span class="prop" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span><div class="desc">A1 and B1 refer to each other.</div></th>
-<td class="cell s-passed"><span class="outcome">passed; reads circular</span></td>
-<td class="cell s-passed"><span class="outcome">passed</span></td>
+<th scope="row"><span class="input">sheet/loop</span> <span class="props"><span class="prop" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span><div class="desc">A1 and B1 refer to each other.</div></th>
+<td class="case s-passed"><span class="outcome">passed; reads circular</span></td>
+<td class="case s-passed"><span class="outcome">passed</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="case">sheet/loop/perturbation/looped</span> <span class="props"><span class="prop given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
-<td class="cell s-passed"><span class="outcome">passed; reads circular</span></td>
-<td class="cell s-passed"><span class="outcome">passed</span></td>
+<th scope="row"><span class="input">sheet/loop/perturbation/looped</span> <span class="props"><span class="prop given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
+<td class="case s-passed"><span class="outcome">passed; reads circular</span></td>
+<td class="case s-passed"><span class="outcome">passed</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="case">sheet/negative</span><div class="desc">A1 is a negative number.</div></th>
-<td class="cell s-passed outcome-changed"><span class="outcome">passed; reads circular</span> <span class="badge">outcome changed</span></td>
-<td class="cell s-passed outcome-changed"><span class="outcome">passed</span> <span class="badge">outcome changed</span></td>
+<th scope="row"><span class="input">sheet/negative</span><div class="desc">A1 is a negative number.</div></th>
+<td class="case s-passed outcome-changed"><span class="outcome">passed; reads circular</span> <span class="badge">outcome changed</span></td>
+<td class="case s-passed outcome-changed"><span class="outcome">passed</span> <span class="badge">outcome changed</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="case">sheet/negative/perturbation/looped</span> <span class="props"><span class="prop given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
-<td class="cell s-passed"><span class="outcome">passed; reads circular</span></td>
-<td class="cell s-passed"><span class="outcome">passed</span></td>
+<th scope="row"><span class="input">sheet/negative/perturbation/looped</span> <span class="props"><span class="prop given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
+<td class="case s-passed"><span class="outcome">passed; reads circular</span></td>
+<td class="case s-passed"><span class="outcome">passed</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="case">sheet/prices</span><div class="desc">Two prices and their total.</div></th>
-<td class="cell s-passed"><span class="outcome">passed; reads circular</span></td>
-<td class="cell s-passed"><span class="outcome">passed</span></td>
+<th scope="row"><span class="input">sheet/prices</span><div class="desc">Two prices and their total.</div></th>
+<td class="case s-passed"><span class="outcome">passed; reads circular</span></td>
+<td class="case s-passed"><span class="outcome">passed</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="case">sheet/prices/perturbation/looped</span> <span class="props"><span class="prop given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
-<td class="cell s-passed"><span class="outcome">passed; reads circular</span></td>
-<td class="cell s-passed"><span class="outcome">passed</span></td>
+<th scope="row"><span class="input">sheet/prices/perturbation/looped</span> <span class="props"><span class="prop given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
+<td class="case s-passed"><span class="outcome">passed; reads circular</span></td>
+<td class="case s-passed"><span class="outcome">passed</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="case">sheet/twice</span><div class="desc">A1 is twice B1.</div></th>
-<td class="cell s-passed"><span class="outcome">passed; reads circular</span></td>
-<td class="cell s-passed"><span class="outcome">passed</span></td>
+<th scope="row"><span class="input">sheet/twice</span><div class="desc">A1 is twice B1.</div></th>
+<td class="case s-passed"><span class="outcome">passed; reads circular</span></td>
+<td class="case s-passed"><span class="outcome">passed</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="case">sheet/twice/variant/cycle</span> <span class="props"><span class="prop" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span><div class="desc">B1 refers back to A1, so the sheet has a cycle.</div></th>
-<td class="cell s-passed"><span class="outcome">passed; reads circular</span></td>
-<td class="cell s-passed"><span class="outcome">passed</span></td>
+<th scope="row"><span class="input">sheet/twice/variant/cycle</span> <span class="props"><span class="prop" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span><div class="desc">B1 refers back to A1, so the sheet has a cycle.</div></th>
+<td class="case s-passed"><span class="outcome">passed; reads circular</span></td>
+<td class="case s-passed"><span class="outcome">passed</span></td>
 </tr>
 <tr>
-<th scope="row"><span class="case">sheet/twice/perturbation/looped</span> <span class="props"><span class="prop given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
-<td class="cell s-passed"><span class="outcome">passed; reads circular</span></td>
-<td class="cell s-passed"><span class="outcome">passed</span></td>
+<th scope="row"><span class="input">sheet/twice/perturbation/looped</span> <span class="props"><span class="prop given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
+<td class="case s-passed"><span class="outcome">passed; reads circular</span></td>
+<td class="case s-passed"><span class="outcome">passed</span></td>
 </tr>
 </tbody>
 </table>
@@ -218,8 +218,8 @@ ul.outputs { padding-left: 18px; }
 <section class="corpus" id="describe-csv">
 <h3>csv</h3>
 <p>A sheet exported as CSV: one file, in/csv/sheet.csv, with one record per row of the sheet.</p>
-<h4>Columns</h4>
-<dl class="columns">
+<h4>Tests</h4>
+<dl class="tests">
 <dt>evaluate</dt><dd>Evaluates every cell of the sheet.<ul class="outputs"><li><code>error.txt</code>: Why the sheet can&#39;t be evaluated. <span class="statement">It depends on all inputs.</span></li><li><code>values.txt</code>: Each cell&#39;s value, one per line, in cell order. <span class="statement">It depends on all inputs.</span></li></ul></dd>
 <dt>import</dt><dd>Turns each CSV field into a cell: record 1&#39;s field 2 is B1.<ul class="outputs"><li><code>error.txt</code>: Why the CSV can&#39;t be imported. <span class="statement">It depends on all inputs.</span></li><li><code>via/import/sheet/*</code>: One file per cell, as in a sheet&#39;s in/sheet/. <span class="statement">It depends on all inputs.</span></li></ul></dd>
 <dt>parse</dt><dd>Parses every cell.<ul class="outputs"><li><code>error.txt</code>: Why some cell can&#39;t be parsed. <span class="statement">It depends on all inputs.</span></li></ul></dd>
@@ -228,8 +228,8 @@ ul.outputs { padding-left: 18px; }
 <section class="corpus" id="describe-sheet">
 <h3>sheet</h3>
 <p>A spreadsheet: one file per cell under in/sheet/, containing a number or a formula.</p>
-<h4>Columns</h4>
-<dl class="columns">
+<h4>Tests</h4>
+<dl class="tests">
 <dt>evaluate</dt><dd>Evaluates every cell of the sheet.<ul class="outputs"><li><code>error.txt</code>: Why the sheet can&#39;t be evaluated. <span class="statement">It depends on all inputs.</span></li><li><code>values.txt</code>: Each cell&#39;s value, one per line, in cell order. <span class="statement">It depends on all inputs.</span></li></ul></dd>
 <dt>parse</dt><dd>Parses every cell.<ul class="outputs"><li><code>error.txt</code>: Why some cell can&#39;t be parsed. <span class="statement">It depends on all inputs.</span></li></ul></dd>
 </dl>

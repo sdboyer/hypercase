@@ -1,12 +1,12 @@
-# the first update writes the package's registry, which records the corpus root Create writes under, and fails, since no suite has a case yet
+# the first update writes the package's registry, which records the corpus root Create writes under, and fails, since no suite has an input yet
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    the suite calc applies to no case: its corpus, testdata/script/, holds no archive whose cells run.
-        A suite that applies to no case checks nothing. Add a case it applies to.
-    the suite evaluate applies to no case: its corpus, testdata/script/, holds no archive whose cells run.
-        A suite that applies to no case checks nothing. Add a case it applies to.
-    the suite format applies to no case: its corpus, testdata/script/, holds no archive whose cells run.
-        A suite that applies to no case checks nothing. Add a case it applies to.
+    the suite calc applies to no input: its corpus, testdata/script/, holds no archive whose cases run.
+        A suite that applies to no input checks nothing. Add an input it applies to.
+    the suite evaluate applies to no input: its corpus, testdata/script/, holds no archive whose cases run.
+        A suite that applies to no input checks nothing. Add an input it applies to.
+    the suite format applies to no input: its corpus, testdata/script/, holds no archive whose cases run.
+        A suite that applies to no input checks nothing. Add an input it applies to.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
 FAIL
@@ -17,12 +17,12 @@ $ cat testdata/script/cycle.txtar
 A1 -> B1 -> A1: cycle
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    script/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    script/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     script/cycle: 
         resolve: Resolves the parsed script, as its resolve/ tree says.
         resolve failed:
           an error, and the input states none of circular, dangling: A1 -> B1 -> A1: cycle
-        Fix the code or the test. An update writes nothing for this cell.
+        Fix the code or the test. An update writes nothing for this case.
     what ran, in order:
         calc ran on cycle
         parse ran on cycle
@@ -58,14 +58,14 @@ parse
 -- out/parse/outcome --
 passed
 reads malformed
-$ edit testdata/script/cycle.txtar  # a person describes the case
+$ edit testdata/script/cycle.txtar  # a person describes the input
 $ go test  # ladder
-    script/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    script/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     script/cycle: resolve meets a cycle.
         resolve: Resolves the parsed script, as its resolve/ tree says.
         resolve failed:
           an error, and the input states none of circular, dangling: A1 -> B1 -> A1: cycle
-        Fix the code or the test. An update writes nothing for this cell.
+        Fix the code or the test. An update writes nothing for this case.
     what ran, in order:
         calc ran on cycle
         parse ran on cycle
@@ -85,7 +85,7 @@ FAIL
 $ edit testdata/script/cycle.txtar  # a person states circular
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    script/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    script/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     what ran, in order:
         calc ran on cycle
         parse ran on cycle
@@ -102,7 +102,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
             --- PASS: TestCorpus/script/cycle/resolve
 PASS
 $ go test  # ladder
-    script/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/script/cycle.txtar, out/resolve/error.txt, records the error.
+    script/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/script/cycle.txtar, out/resolve/error.txt, records the error.
     what ran, in order:
         calc ran on cycle
         parse ran on cycle

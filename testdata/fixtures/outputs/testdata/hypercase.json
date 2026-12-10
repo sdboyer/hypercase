@@ -10,7 +10,7 @@
   "types": [
     {
       "dir": "script",
-      "description": "Trees of instructions, under in/<tree>/, that the fixtures' columns follow.",
+      "description": "Trees of instructions, under in/<tree>/, that the fixtures' tests follow.",
       "goType": "github.com/sdboyer/hypercase_test.Script",
       "perturbations": []
     }
@@ -19,7 +19,7 @@
   "suites": [
     {
       "name": "echo",
-      "description": "Does what the case's do/ tree says.",
+      "description": "Does what the input's do/ tree says.",
       "consumes": "github.com/sdboyer/hypercase_test.Script",
       "corpora": [
         "script"

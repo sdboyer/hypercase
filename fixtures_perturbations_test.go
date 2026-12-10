@@ -173,7 +173,7 @@ var perturbationRegistrations = map[string]func(){
 	"variants-b":    func() { hypercase.Register(append([]any{project, scriptType, own(shout)}, sheetsProps...)...) },
 	"perturbations": func() { perturbations(perturbationType, own(echoJudged, looped, upper)) },
 	"tr-ladder":     func() { perturbations(perturbationType, own(parse, resolve, looped, upper)) },
-	// Lifting stops before evaluate's cell of looped's variant: resolve errs
+	// Lifting stops before evaluate's case of looped's variant: resolve errs
 	// on it.
 	"tr-ladder-eval": func() { perturbations(perturbationType, own(parse, resolve, evaluate, looped, upper)) },
 	"tr-unowned":     func() { perturbations(perturbationType, own(echoJudged)) },
@@ -217,19 +217,19 @@ var perturbationRegistrations = map[string]func(){
 	},
 
 	// Refusals at registration.
-	"tr-bare":           func() { perturbations(perturbationType, looped) },
-	"tr-use":            func() { perturbations(perturbationType, hypercase.Use(looped)) },
-	"tr-own-twice":      func() { perturbations(perturbationType, own(looped, looped)) },
-	"tr-bad-name":       func() { perturbations(typeWith(withPerturbationName(looped, "Looped"))) },
-	"tr-two-names":      func() { perturbations(typeWith(looped, withPerturbationName(upper, "looped"))) },
-	"tr-no-jenny":       func() { tr := looped; tr.Jenny = jenny.Jenny[Script]{}; perturbations(typeWith(tr)) },
-	"tr-gives-keeps":    func() { tr := looped; tr.Keeps = []decl.Property{circular}; perturbations(typeWith(tr)) },
-	"tr-gives-twice":    func() { tr := looped; tr.Gives = []decl.Property{circular, circular}; perturbations(typeWith(tr)) },
-	"tr-keeps-twice":    func() { tr := upper; tr.Keeps = []decl.Property{dangling, dangling}; perturbations(typeWith(tr)) },
-	"col-variant":       func() { perturbations(scriptType, own(withName(echo, "variant"))) },
-	"col-perturbation":  func() { perturbations(scriptType, own(withName(echo, "perturbation"))) },
-	"lift-variant":      func() { l := parse; l.Name = "variant"; perturbations(scriptType, own(l)) },
-	"lift-perturbation": func() { l := parse; l.Name = "perturbation"; perturbations(scriptType, own(l)) },
+	"tr-bare":            func() { perturbations(perturbationType, looped) },
+	"tr-use":             func() { perturbations(perturbationType, hypercase.Use(looped)) },
+	"tr-own-twice":       func() { perturbations(perturbationType, own(looped, looped)) },
+	"tr-bad-name":        func() { perturbations(typeWith(withPerturbationName(looped, "Looped"))) },
+	"tr-two-names":       func() { perturbations(typeWith(looped, withPerturbationName(upper, "looped"))) },
+	"tr-no-jenny":        func() { tr := looped; tr.Jenny = jenny.Jenny[Script]{}; perturbations(typeWith(tr)) },
+	"tr-gives-keeps":     func() { tr := looped; tr.Keeps = []decl.Property{circular}; perturbations(typeWith(tr)) },
+	"tr-gives-twice":     func() { tr := looped; tr.Gives = []decl.Property{circular, circular}; perturbations(typeWith(tr)) },
+	"tr-keeps-twice":     func() { tr := upper; tr.Keeps = []decl.Property{dangling, dangling}; perturbations(typeWith(tr)) },
+	"suite-variant":      func() { perturbations(scriptType, own(withName(echo, "variant"))) },
+	"suite-perturbation": func() { perturbations(scriptType, own(withName(echo, "perturbation"))) },
+	"lift-variant":       func() { l := parse; l.Name = "variant"; perturbations(scriptType, own(l)) },
+	"lift-perturbation":  func() { l := parse; l.Name = "perturbation"; perturbations(scriptType, own(l)) },
 
 	// Refusals once initialization is over.
 	"tr-own-unlisted": func() { perturbations(typeWith(looped), own(echoJudged, looped, upper)) },

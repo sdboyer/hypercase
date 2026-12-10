@@ -30,7 +30,7 @@ import (
 // runtime.Goexit, as testing.T's does, so no recover in the code under
 // test stops it.
 //
-// T's Skip, Skipf and SkipNow fail the case: a probe decides which cases
+// T's Skip, Skipf and SkipNow fail the case: a probe decides which inputs
 // are for a suite, and a lift has no probe. Each ends the test's run.
 //
 // T.Run and T.Parallel panic, and fail the case whether or not a gaps line
@@ -90,7 +90,7 @@ type wrote struct {
 	data []byte
 }
 
-// newT is the T of one run of a test on a case: tb is the Go test it
+// newT is the T of one run of a test on an input: tb is the Go test it
 // embeds, stated the properties the input states, and property finds a
 // property the package registers, by name.
 func newT(tb testing.TB, archive, test string, isLift bool, stated []string, property func(string) (decl.Property, bool)) *T {
@@ -246,7 +246,7 @@ func (t *T) Calls(c jenny.Call) {
 	defer t.mu.Unlock()
 	t.calls = append(t.calls, c)
 	if c.Kind == jenny.Check {
-		t.fault(fmt.Sprintf("jenny's own check %s failed on the case:\n  %s", c.Name, strings.ReplaceAll(fmt.Sprint(c.Err), "\n", "\n  ")), "Fix the jenny pipeline.")
+		t.fault(fmt.Sprintf("jenny's own check %s failed on the input:\n  %s", c.Name, strings.ReplaceAll(fmt.Sprint(c.Err), "\n", "\n  ")), "Fix the jenny pipeline.")
 	}
 }
 
@@ -332,7 +332,7 @@ func (t *T) Context() context.Context {
 	return t.ctx
 }
 
-// Failed reports whether the test failed on the case.
+// Failed reports whether the test failed on the input.
 func (t *T) Failed() bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -356,7 +356,7 @@ func (t *T) Run(name string, f func(t *T)) bool {
 
 // Parallel panics, and fails the case: a case doesn't run in parallel.
 func (t *T) Parallel() {
-	t.misuse("Parallel", "The test called T.Parallel, and a case doesn't run in parallel: hypercase runs each case's tests itself.")
+	t.misuse("Parallel", "The test called T.Parallel, and a case doesn't run in parallel: hypercase runs each input's tests itself.")
 }
 
 // misuse records the fault of a call T has no meaning for, and panics.
@@ -375,7 +375,7 @@ func (t *T) fail(msg string) {
 }
 
 func (t *T) skip(msg string) {
-	why := "A test can't skip a case: a probe decides which cases are for a suite."
+	why := "A test can't skip a case: a probe decides which inputs are for a suite."
 	if t.isLift {
 		why = "A lift can't skip a case: a lift runs on every input of the type it consumes."
 	}

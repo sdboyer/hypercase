@@ -76,18 +76,18 @@ func TestSharedCorpus(t *testing.T) {
 
 // TestUpdateRereads: an update re-reads each archive under the lock, and
 // writes nothing to one whose hand-written sections changed since its
-// cells ran on them.
+// cases ran on them.
 func TestUpdateRereads(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared")
 	bare := string(stripped(s))
-	// A gaps line names a column, so the edit keeps the section well formed.
+	// A gaps line names a test, so the edit keeps the section well formed.
 	for _, edit := range []string{"in/note/text", "comment", "properties", "gaps\nformat A1 prints as =6. Waits on sheets#8."} {
 		section, _, _ := strings.Cut(edit, "\n")
 		archive := bare + "-- in/do/edit --\n" + edit + "\n"
 		archive = strings.Replace(archive, "-- in/do/out/", "-- in/note/text --\nA note.\n-- properties --\ncircular\n-- gaps --\nshout A1 is SIX. Waits on sheets#14.\n-- in/do/out/", 1)
 		s.write(twice, []byte(archive), "echo's run adds a line to "+section+", as a person's edit during the update would")
-		s.fails(s.update("pkg-a"), "testdata/script/twice.txtar changed while the update ran: its comment or hand-written sections differ from those its cells ran on, so the update wrote nothing to it.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... again.")
+		s.fails(s.update("pkg-a"), "testdata/script/twice.txtar changed while the update ran: its comment or hand-written sections differ from those its cases ran on, so the update wrote nothing to it.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... again.")
 		if bytes.Contains(s.read(twice), []byte("-- out/echo/")) {
 			t.Errorf("the update wrote to an archive whose %s changed", section)
 		}

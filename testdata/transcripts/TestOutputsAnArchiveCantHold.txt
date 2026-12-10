@@ -1,12 +1,12 @@
 $ go test  # echo
     script/marker: The output holds a line shaped like a section marker.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         out/echo/values.txt can't be held in an archive: its line 2 is shaped like a section marker, which starts another section when the archive is read.
-        Fix the code so the output can be held. An update writes nothing for this cell.
+        Fix the code so the output can be held. An update writes nothing for this case.
     script/no-newline: The output has no final newline.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         out/echo/values.txt can't be held in an archive: it has no final newline, which an archive adds.
-        Fix the code so the output can be held. An update writes nothing for this cell.
+        Fix the code so the output can be held. An update writes nothing for this case.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/marker
@@ -18,13 +18,13 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/marker: The output holds a line shaped like a section marker.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         out/echo/values.txt can't be held in an archive: its line 2 is shaped like a section marker, which starts another section when the archive is read.
-        Fix the code so the output can be held. An update writes nothing for this cell.
+        Fix the code so the output can be held. An update writes nothing for this case.
     script/no-newline: The output has no final newline.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         out/echo/values.txt can't be held in an archive: it has no final newline, which an archive adds.
-        Fix the code so the output can be held. An update writes nothing for this cell.
+        Fix the code so the output can be held. An update writes nothing for this case.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/marker

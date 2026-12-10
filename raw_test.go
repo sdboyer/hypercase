@@ -56,7 +56,7 @@ func TestRawForm(t *testing.T) {
 			t.Parallel()
 			typed, raw := newSandbox(t, p.fixture), newSandbox(t, p.fixture)
 			update := []string{fixtureUpdate + "=1"}
-			// The raw form's registries: an update that runs no cell writes
+			// The raw form's registries: an update that runs no case writes
 			// them, and nothing else.
 			for _, pkg := range p.raw {
 				raw.exec(pkg.dir, pkg.registration, update, "-test.run=^TestCorpus$/^$")
@@ -130,7 +130,7 @@ func TestRawRefusals(t *testing.T) {
 		{"raw-checks", "panic: hypercase: the suite echo names the corpus checks, a name reserved for the findings of corpus checks. Name another directory."},
 		{"raw-of-type", "panic: hypercase: the suite echo names the Corpus script, and the corpus type hypercase_test.Script declares that directory. An archive's directory gives its type: make the suite consume hypercase_test.Script, or a stage it reaches, and remove Corpus."},
 		{"raw-of-type-calls", "panic: hypercase: the suite echo names the Corpus script, and the corpus type hypercase_test.Script declares that directory."},
-		{"raw-two-names", "panic: hypercase: two columns are named echo: the suite echo, over the raw input views of testdata/script/, and the suite echo, over the raw input views of testdata/script/. Column names are unique; rename one."},
+		{"raw-two-names", "panic: hypercase: two tests are named echo: the suite echo, over the raw input views of testdata/script/, and the suite echo, over the raw input views of testdata/script/. Test names are unique; rename one."},
 	} {
 		r := s.normal(tt.reg)
 		s.fails(r, tt.want)

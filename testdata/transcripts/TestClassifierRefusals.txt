@@ -3,12 +3,12 @@ panic: hypercase: the suite echo's classifier name "Steered" breaks the naming r
 [stack]
 [exit 2]
 $ go test  # cl-no-classify
-panic: hypercase: the suite echo's classifier steered has no Classify. Give it the function that gives a cell's detail.
+panic: hypercase: the suite echo's classifier steered has no Classify. Give it the function that gives a case's detail.
 [stack]
 [exit 2]
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # outcomes
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    script/skipped: echo's probe says the case isn't for it: the case is for no one
+    script/skipped: echo's probe says the input isn't for it: the case is for no one
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/codes
@@ -35,13 +35,13 @@ $ go test  # cl-no-description
                 ],
                 "classifier": {
                   "name": "steered",
-        -         "description": "Gives the detail the case's cl/ tree says."
+        -         "description": "Gives the detail the input's cl/ tree says."
         +         "description": " "
                 }
               }
             ],
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
-    script/skipped: echo's probe says the case isn't for it: the case is for no one
+    script/skipped: echo's probe says the input isn't for it: the case is for no one
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/codes

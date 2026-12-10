@@ -17,7 +17,7 @@ $ cat testdata/hypercase.json
   "types": [
     {
       "dir": "script",
-      "description": "Trees of instructions, under in/<tree>/, that the fixtures' columns follow.",
+      "description": "Trees of instructions, under in/<tree>/, that the fixtures' tests follow.",
       "goType": "github.com/sdboyer/hypercase_test.Script",
       "perturbations": []
     }
@@ -26,7 +26,7 @@ $ cat testdata/hypercase.json
   "suites": [
     {
       "name": "echo",
-      "description": "Does what the case's do/ tree says.",
+      "description": "Does what the input's do/ tree says.",
       "consumes": "github.com/sdboyer/hypercase_test.Script",
       "corpora": [
         "script"
@@ -41,7 +41,7 @@ $ cat testdata/hypercase.json
       "outputs": [
         {
           "pattern": "?.txt",
-          "description": "A file the case's instructions name with one letter.",
+          "description": "A file the input's instructions name with one letter.",
           "inputs": "func"
         },
         {
@@ -56,22 +56,22 @@ $ cat testdata/hypercase.json
         },
         {
           "pattern": "error.txt",
-          "description": "The error the case's instructions give.",
+          "description": "The error the input's instructions give.",
           "inputs": "positions"
         },
         {
           "pattern": "stderr.txt",
-          "description": "What the case's instructions write to stderr.",
+          "description": "What the input's instructions write to stderr.",
           "inputs": "func"
         },
         {
           "pattern": "stdout.txt",
-          "description": "What the case's instructions write to stdout.",
+          "description": "What the input's instructions write to stdout.",
           "inputs": "func"
         },
         {
           "pattern": "values.txt",
-          "description": "The values the case's instructions give.",
+          "description": "The values the input's instructions give.",
           "inputs": "func"
         }
       ],
@@ -88,7 +88,7 @@ $ go test  # echo-shout
         +     },
         +     {
         +       "name": "shout",
-        +       "description": "Does what the case's shout/ tree says.",
+        +       "description": "Does what the input's shout/ tree says.",
         +       "consumes": "github.com/sdboyer/hypercase_test.Script",
         +       "corpora": [
         +         "script"
@@ -103,7 +103,7 @@ $ go test  # echo-shout
         +       "outputs": [
         +         {
         +           "pattern": "?.txt",
-        +           "description": "A file the case's instructions name with one letter.",
+        +           "description": "A file the input's instructions name with one letter.",
         +           "inputs": "func"
         +         },
         +         {
@@ -118,22 +118,22 @@ $ go test  # echo-shout
         +         },
         +         {
         +           "pattern": "error.txt",
-        +           "description": "The error the case's instructions give.",
+        +           "description": "The error the input's instructions give.",
         +           "inputs": "positions"
         +         },
         +         {
         +           "pattern": "stderr.txt",
-        +           "description": "What the case's instructions write to stderr.",
+        +           "description": "What the input's instructions write to stderr.",
         +           "inputs": "func"
         +         },
         +         {
         +           "pattern": "stdout.txt",
-        +           "description": "What the case's instructions write to stdout.",
+        +           "description": "What the input's instructions write to stdout.",
         +           "inputs": "func"
         +         },
         +         {
         +           "pattern": "values.txt",
-        +           "description": "The values the case's instructions give.",
+        +           "description": "The values the input's instructions give.",
         +           "inputs": "func"
         +         }
         +       ],
@@ -143,7 +143,7 @@ $ go test  # echo-shout
             "checks": []
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
     script/twice: A1 is twice B1.
-        shout: Does what the case's shout/ tree says.
+        shout: Does what the input's shout/ tree says.
         out/shout/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
         out/shout/outcome has no golden.
@@ -174,7 +174,7 @@ $ rm testdata/hypercase.json  # the registry is lost
 $ go test  # echo-shout
     testdata/hypercase.json is missing. It records what the package registers, for tools and for the root-package check.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
-    no registry records a root-package check for the module-root corpus, so nothing reports what no column there owns.
+    no registry records a root-package check for the module-root corpus, so nothing reports what no test there owns.
         Register hypercase.RootPackage() in one package over it, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... to record it in the package's registry.
     testdata/script/ holds archives, and no registry declares the directory: no corpus type has it as its Dir, and no suite names it as its Corpus.
         Declare a decl.Type with that Dir, or move or delete the archives.
@@ -223,8 +223,8 @@ $ go test  # echo-shout-checks
         -   "checks": []
         +   "checks": [
         +     {
-        +       "name": "cells",
-        +       "description": "Lists every cell, with its outcome, its column's entry, its case's properties and its files."
+        +       "name": "cases",
+        +       "description": "Lists every case, with its outcome, its test's entry, its input's properties and its files."
         +     },
         +     {
         +       "name": "none",
@@ -233,7 +233,7 @@ $ go test  # echo-shout-checks
         +   ]
           }
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
-    testdata/checks/cells.txt, the corpus check cells's findings, has no golden.
+    testdata/checks/cases.txt, the corpus check cases's findings, has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     testdata/checks/none.txt, the corpus check none's findings, has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
@@ -243,7 +243,7 @@ $ go test  # echo-shout-checks
             --- PASS: TestCorpus/script/twice/echo
             --- PASS: TestCorpus/script/twice/shout
     --- FAIL: TestCorpus/checks
-        --- FAIL: TestCorpus/checks/cells
+        --- FAIL: TestCorpus/checks/cases
         --- FAIL: TestCorpus/checks/none
 FAIL
 [exit 1]
@@ -255,7 +255,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo-shout-checks
             --- PASS: TestCorpus/script/twice/echo
             --- PASS: TestCorpus/script/twice/shout
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cells
+        --- PASS: TestCorpus/checks/cases
         --- PASS: TestCorpus/checks/none
 PASS
 $ go test  # echo-shout-checks
@@ -265,7 +265,7 @@ $ go test  # echo-shout-checks
             --- PASS: TestCorpus/script/twice/echo
             --- PASS: TestCorpus/script/twice/shout
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cells
+        --- PASS: TestCorpus/checks/cases
         --- PASS: TestCorpus/checks/none
 PASS
 $ cat testdata/hypercase.json
@@ -281,7 +281,7 @@ $ cat testdata/hypercase.json
   "types": [
     {
       "dir": "script",
-      "description": "Trees of instructions, under in/<tree>/, that the fixtures' columns follow.",
+      "description": "Trees of instructions, under in/<tree>/, that the fixtures' tests follow.",
       "goType": "github.com/sdboyer/hypercase_test.Script",
       "perturbations": []
     }
@@ -290,7 +290,7 @@ $ cat testdata/hypercase.json
   "suites": [
     {
       "name": "echo",
-      "description": "Does what the case's do/ tree says.",
+      "description": "Does what the input's do/ tree says.",
       "consumes": "github.com/sdboyer/hypercase_test.Script",
       "corpora": [
         "script"
@@ -305,7 +305,7 @@ $ cat testdata/hypercase.json
       "outputs": [
         {
           "pattern": "?.txt",
-          "description": "A file the case's instructions name with one letter.",
+          "description": "A file the input's instructions name with one letter.",
           "inputs": "func"
         },
         {
@@ -320,22 +320,22 @@ $ cat testdata/hypercase.json
         },
         {
           "pattern": "error.txt",
-          "description": "The error the case's instructions give.",
+          "description": "The error the input's instructions give.",
           "inputs": "positions"
         },
         {
           "pattern": "stderr.txt",
-          "description": "What the case's instructions write to stderr.",
+          "description": "What the input's instructions write to stderr.",
           "inputs": "func"
         },
         {
           "pattern": "stdout.txt",
-          "description": "What the case's instructions write to stdout.",
+          "description": "What the input's instructions write to stdout.",
           "inputs": "func"
         },
         {
           "pattern": "values.txt",
-          "description": "The values the case's instructions give.",
+          "description": "The values the input's instructions give.",
           "inputs": "func"
         }
       ],
@@ -343,7 +343,7 @@ $ cat testdata/hypercase.json
     },
     {
       "name": "shout",
-      "description": "Does what the case's shout/ tree says.",
+      "description": "Does what the input's shout/ tree says.",
       "consumes": "github.com/sdboyer/hypercase_test.Script",
       "corpora": [
         "script"
@@ -358,7 +358,7 @@ $ cat testdata/hypercase.json
       "outputs": [
         {
           "pattern": "?.txt",
-          "description": "A file the case's instructions name with one letter.",
+          "description": "A file the input's instructions name with one letter.",
           "inputs": "func"
         },
         {
@@ -373,22 +373,22 @@ $ cat testdata/hypercase.json
         },
         {
           "pattern": "error.txt",
-          "description": "The error the case's instructions give.",
+          "description": "The error the input's instructions give.",
           "inputs": "positions"
         },
         {
           "pattern": "stderr.txt",
-          "description": "What the case's instructions write to stderr.",
+          "description": "What the input's instructions write to stderr.",
           "inputs": "func"
         },
         {
           "pattern": "stdout.txt",
-          "description": "What the case's instructions write to stdout.",
+          "description": "What the input's instructions write to stdout.",
           "inputs": "func"
         },
         {
           "pattern": "values.txt",
-          "description": "The values the case's instructions give.",
+          "description": "The values the input's instructions give.",
           "inputs": "func"
         }
       ],
@@ -397,8 +397,8 @@ $ cat testdata/hypercase.json
   ],
   "checks": [
     {
-      "name": "cells",
-      "description": "Lists every cell, with its outcome, its column's entry, its case's properties and its files."
+      "name": "cases",
+      "description": "Lists every case, with its outcome, its test's entry, its input's properties and its files."
     },
     {
       "name": "none",

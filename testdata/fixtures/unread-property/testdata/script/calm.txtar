@@ -1,4 +1,4 @@
-D1 holds a word, and the case states malformed, which echo's test doesn't read. echo handles it.
+D1 holds a word, and the input states malformed, which echo's test doesn't read. echo handles it.
 -- in/do/out/values.txt --
 D1 total
 -- properties --

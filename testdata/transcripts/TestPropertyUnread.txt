@@ -1,9 +1,9 @@
 $ go test  # judged
-    script/errs: D1 holds a word, and the case states malformed, which echo's test doesn't read. echo errs on it.
-        echo: Does what the case's do/ tree says.
+    script/errs: D1 holds a word, and the input states malformed, which echo's test doesn't read. echo errs on it.
+        echo: Does what the input's do/ tree says.
         echo failed:
           an error, and the input states none of circular, dangling: D1: not a number
-        Fix the code or the test. An update writes nothing for this cell.
+        Fix the code or the test. An update writes nothing for this case.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- PASS: TestCorpus/script/calm

@@ -134,7 +134,7 @@ func TestViewBase(t *testing.T) {
 	g.Write(map[string]string{"step11/testdata/sheet/fresh.txtar": "Not committed.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n-- via/nolift/sheet/A1 --\n1\n"})
 	// The view compares the revisions only with -base, and its problems
 	// say so only then.
-	const compares = ", and doesn't compare its cell's product."
+	const compares = ", and doesn't compare its case's product."
 	said := func(m *view.Model) bool {
 		return slices.ContainsFunc(m.Problems, func(p view.Problem) bool { return strings.HasSuffix(p.Msg, compares) })
 	}
@@ -418,7 +418,7 @@ func TestViewOdd(t *testing.T) {
 		t.Errorf("the bad ranges are %q, want %q", bad, want)
 	}
 	holds(t, "the problems", strings.Join(problems, "\n"),
-		"testdata/sheet/html.txtar, nowhere/x: the view can't place the section in a case or a cell, and leaves it out.",
+		"testdata/sheet/html.txtar, nowhere/x: the view can't place the section in an input or a case, and leaves it out.",
 		"testdata/sheet/past-end.txtar, out/calc/inputs: the inputs file maps stdout.txt to in/sheet/A1:1-90, and in/sheet/A1 has 1 line, so the view shows no lines of the range.")
 }
 
@@ -799,7 +799,7 @@ func TestViewUsedLift(t *testing.T) {
 	for _, p := range m.Problems {
 		problems = append(problems, p.Where+": "+p.Msg)
 	}
-	holds(t, "the problems", strings.Join(problems, "\n"), "testdata/sheet/: the directory holds 1 cell of the column resolve, and no registry claims a column of that name over it.")
+	holds(t, "the problems", strings.Join(problems, "\n"), "testdata/sheet/: the directory holds 1 case of the test resolve, and no registry claims a test of that name over it.")
 	j := slices.IndexFunc(c.EndStates, func(es view.EndState) bool { return es.State == "stopped" && es.Lift == "convert" })
 	if j < 0 || c.EndStates[j].Basis != view.Possible || c.EndStates[j].Cells != 1 {
 		t.Errorf("resolve's end states are %+v, want stopped convert possible, with one cell", c.EndStates)
@@ -945,7 +945,7 @@ func TestViewNoProbeSkippedNoInputs(t *testing.T) {
 	}
 	g.Write(map[string]string{loop: string(a.Format())})
 	m := model(t, g, "step11")
-	const want = "the cell is skipped, in a column that skips no case, so a run runs it, and it has no inputs file, which every cell a run runs has. So the view shows no ranges for its files."
+	const want = "the case is skipped, under a test that skips no input, so a run runs it, and it has no inputs file, which every case a run runs has. So the view shows no ranges for its files."
 	for _, p := range m.Problems {
 		if p.Where == loop+", out/import/" && p.Msg == want {
 			return

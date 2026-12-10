@@ -279,7 +279,7 @@ func viewProperties(s *snapshot, regs []found, text func(string) view.Text) []vi
 	return out
 }
 
-// A colDecl is one registry's entry for a column: a suite, or a lift its
+// A colDecl is one registry's entry for a test: a suite, or a lift its
 // package owns or uses.
 type colDecl struct {
 	f     found
@@ -313,11 +313,11 @@ func viewColumns(s *snapshot, regs []found, text func(string) view.Text) (map[st
 		}
 		named[column][corpus] = true
 	}
-	for k := range s.cells {
-		name(k.column, k.c.corpus)
+	for k := range s.cases {
+		name(k.test, k.c.corpus)
 	}
 	for k := range s.gaps {
-		name(k.column, k.c.corpus)
+		name(k.test, k.c.corpus)
 	}
 
 	outputs := func(os []registry.Output) []view.Output {
@@ -350,7 +350,7 @@ func viewColumns(s *snapshot, regs []found, text func(string) view.Text) (map[st
 		}
 		cols[n] = c
 		ds := decls[n]
-		sc, claimed := s.columns[n]
+		sc, claimed := s.tests[n]
 		var owners []string
 		for _, d := range ds {
 			if d.lift != nil && d.lift.Owned {
@@ -569,15 +569,15 @@ func viewCorpora(s *snapshot, regs []found, cols map[string]*view.Column, types 
 				Probe: tr.Probe, Owner: owners[[2]string{dir, name}],
 			})
 		}
-		names := s.columnsOver(dir)
-		for k := range s.cells {
+		names := s.testsOver(dir)
+		for k := range s.cases {
 			if k.c.corpus == dir {
-				names[k.column] = true
+				names[k.test] = true
 			}
 		}
 		for k := range s.gaps {
 			if k.c.corpus == dir {
-				names[k.column] = true
+				names[k.test] = true
 			}
 		}
 		cp.Columns = list(slices.SortedFunc(maps.Keys(names), func(a, b string) int {
@@ -585,13 +585,13 @@ func viewCorpora(s *snapshot, regs []found, cols map[string]*view.Column, types 
 			kb, db := at(b)
 			return cmp.Or(cmp.Compare(ka, kb), cmp.Compare(da, db), cmp.Compare(a, b))
 		}))
-		var cases []caseKey
-		for k := range s.cases {
+		var cases []inputKey
+		for k := range s.inputs {
 			if k.corpus == dir {
 				cases = append(cases, k)
 			}
 		}
-		slices.SortFunc(cases, caseKey.compare)
+		slices.SortFunc(cases, inputKey.compare)
 		for _, k := range cases {
 			cp.Rows = append(cp.Rows, viewRow(s, k, cp.Columns, cols, text))
 		}
@@ -606,15 +606,15 @@ func viewCorpora(s *snapshot, regs []found, cols map[string]*view.Column, types 
 func misplacedGaps(s *snapshot) []view.Problem {
 	var out []view.Problem
 	for ck, where := range s.gapAt {
-		c := s.cells[ck]
+		c := s.cases[ck]
 		if c == nil || s.runs(ck, c) {
 			continue
 		}
 		why := fmt.Sprintf("lifting stopped at %s", c.outcome.Detail)
 		if c.outcome.State == archive.Skipped {
-			why = fmt.Sprintf("%s's probe skipped it: %s", ck.column, c.outcome.Detail)
+			why = fmt.Sprintf("%s's probe skipped it: %s", ck.test, c.outcome.Detail)
 		}
-		out = append(out, view.Problem{Where: where, Msg: fmt.Sprintf("the line marks %s under %s, and %s, so the case ran nothing. A gaps line marks a case whose test fails, so the run refuses this one.", ck.c, ck.column, why)})
+		out = append(out, view.Problem{Where: where, Msg: fmt.Sprintf("the line marks %s under %s, and %s, so the case ran nothing. A gaps line marks a case whose test fails, so the run refuses this one.", ck.c, ck.test, why)})
 	}
 	slices.SortFunc(out, func(a, b view.Problem) int { return cmp.Compare(a.Where, b.Where) })
 	return out
@@ -622,8 +622,8 @@ func misplacedGaps(s *snapshot) []view.Problem {
 
 // viewRow returns a case's row of its corpus's matrix, with a cell for
 // each of columns that exists or that a gaps line marks.
-func viewRow(s *snapshot, k caseKey, columns []string, cols map[string]*view.Column, text func(string) view.Text) view.Row {
-	ca := s.cases[k]
+func viewRow(s *snapshot, k inputKey, columns []string, cols map[string]*view.Column, text func(string) view.Text) view.Row {
+	ca := s.inputs[k]
 	sections := s.sections[archiveKey{corpus: k.corpus, archive: k.archive}]
 	row := view.Row{
 		Case: k.String(), Archive: ca.path, Prefix: k.prefix(),
@@ -634,8 +634,8 @@ func viewRow(s *snapshot, k caseKey, columns []string, cols map[string]*view.Col
 		row.Properties = append(row.Properties, view.Stated{Name: st.name, How: st.how})
 	}
 	for _, col := range columns {
-		ck := cellKey{c: k, column: col}
-		c := s.cells[ck]
+		ck := caseKey{c: k, test: col}
+		c := s.cases[ck]
 		gap, marked := s.gaps[ck]
 		if c == nil && !marked {
 			continue
@@ -694,7 +694,7 @@ func viewArchives(s *snapshot) []view.Archive {
 	for _, k := range slices.SortedFunc(maps.Keys(s.archives), func(a, b archiveKey) int {
 		return cmp.Or(cmp.Compare(a.corpus, b.corpus), cmp.Compare(a.archive, b.archive))
 	}) {
-		a := view.Archive{Path: s.cases[caseKey{corpus: k.corpus, archive: k.archive}].path, Corpus: k.corpus, Name: k.archive, Sections: []view.Section{}}
+		a := view.Archive{Path: s.inputs[inputKey{corpus: k.corpus, archive: k.archive}].path, Corpus: k.corpus, Name: k.archive, Sections: []view.Section{}}
 		for _, sec := range s.archives[k].Sections {
 			vs := view.Section{Name: sec.Name, Data: string(sec.Data), Dropped: s.dropped[k][sec.Name]}
 			if !utf8.Valid(sec.Data) {

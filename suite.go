@@ -52,8 +52,8 @@ type Suite[In any] struct {
 	Classifier Classifier[In]
 }
 
-// column is a test with its type erased: a suite's, or a lift's.
-type column struct {
+// aTest is a test with its type erased: a suite's, or a lift's.
+type aTest struct {
 	name        string
 	description string
 	corpus      string // a Suite[fs.FS]'s Corpus
@@ -62,19 +62,19 @@ type column struct {
 	probe       func(in any) (string, bool)
 	run         func(t *T, in any)
 	classifier  *classifier // a suite's, or nil
-	lift        *lift       // the column's lift, for a lift's column
+	lift        *lift       // the test's lift, for a lift's test
 }
 
-// kind names what the column is, in a message.
-func (c *column) kind() string {
+// kind names what the test is, in a message.
+func (c *aTest) kind() string {
 	if c.lift != nil {
 		return "lift"
 	}
 	return "suite"
 }
 
-// describe names the column and what it consumes, in a message.
-func (c *column) describe() string {
+// describe names the test and what it consumes, in a message.
+func (c *aTest) describe() string {
 	if c.lift != nil {
 		return c.lift.describe()
 	}
@@ -84,9 +84,9 @@ func (c *column) describe() string {
 	return "the suite " + c.name + ", over " + c.consumes.String()
 }
 
-// declared returns the patterns of the column's output declarations that
+// declared returns the patterns of the test's output declarations that
 // match a file's path.
-func (c *column) declared(p string) []string {
+func (c *aTest) declared(p string) []string {
 	var hit []string
 	for _, o := range c.outputs {
 		if ok, _ := path.Match(o.Pattern, p); ok {
@@ -96,13 +96,13 @@ func (c *column) declared(p string) []string {
 	return hit
 }
 
-// columnDecl is what Own accepts as a suite.
-type columnDecl interface {
-	column() *column
+// testDecl is what Own accepts as a suite.
+type testDecl interface {
+	test() *aTest
 }
 
-func (s Suite[In]) column() *column {
-	c := &column{
+func (s Suite[In]) test() *aTest {
+	c := &aTest{
 		name:        s.Name,
 		description: s.Description,
 		corpus:      s.Corpus,

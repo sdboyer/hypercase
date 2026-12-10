@@ -24,8 +24,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # ladder-b-owns
             --- PASS: TestCorpus/script/x/parse
 PASS
 $ go test  # ladder-a
-    the column parse is owned by . and ./b, each as a lift. Column names are unique per corpus root, and one package owns each column.
-        Rename one of the lifts, or remove one. Of . and ./b, which own the lift, one that only reads its product removes its column by giving the lift to hypercase.Use in place of hypercase.Own.
+    the test parse is owned by . and ./b, each as a lift. Test names are unique per corpus root, and one package owns each test.
+        Rename one of the lifts, or remove one. Of . and ./b, which own the lift, one that only reads its product stops owning it by giving the lift to hypercase.Use in place of hypercase.Own.
     what ran, in order:
         parse ran on x
         resolve ran on x
@@ -65,8 +65,8 @@ PASS
 $ go test  # ladder-a-useonly
     the lift parse is used by . and ./b, and no package owns it, so its error is recorded nowhere.
         Own the lift in one of them: give it to hypercase.Own in place of hypercase.Use.
-    testdata/script/x.txtar: no registry claims out/parse/inputs and out/parse/outcome: no column named parse runs over the corpus script.
-        If a column should write them, register the column. If not, run hypercase strip -root . -column parse at the module root. It removes parse's sections from every archive under the module-root corpus, but a frozen cell's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    testdata/script/x.txtar: no registry claims out/parse/inputs and out/parse/outcome: no test named parse runs over the corpus script.
+        If a test should write them, register the test. If not, run hypercase strip -root . -test parse at the module root. It removes parse's sections from every archive under the module-root corpus, but a frozen case's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
     what ran, in order:
         parse ran on x
         resolve ran on x
@@ -117,10 +117,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./c  # ladder-b-owns
             --- PASS: TestCorpus/script/x/parse
 PASS
 $ go test  # ladder-a
-    the column outline is owned by ./b and ./c, each as a suite. Column names are unique per corpus root, and one package owns each column.
+    the test outline is owned by ./b and ./c, each as a suite. Test names are unique per corpus root, and one package owns each test.
         Rename one of the suites, or remove one.
-    the column parse is owned by ., ./b and ./c, each as a lift. Column names are unique per corpus root, and one package owns each column.
-        Rename or remove all but one of the lifts. Of ., ./b and ./c, which own the lift, one that only reads its product removes its column by giving the lift to hypercase.Use in place of hypercase.Own.
+    the test parse is owned by ., ./b and ./c, each as a lift. Test names are unique per corpus root, and one package owns each test.
+        Rename or remove all but one of the lifts. Of ., ./b and ./c, which own the lift, one that only reads its product stops owning it by giving the lift to hypercase.Use in place of hypercase.Own.
     what ran, in order:
         parse ran on x
         resolve ran on x

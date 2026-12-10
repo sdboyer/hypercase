@@ -3,7 +3,7 @@
 // Usage:
 //
 //	hypercase report [-root dir] [-text] <a> <b>
-//	hypercase strip [-root dir] [-column name] [-perturbation name] [-frozen]
+//	hypercase strip [-root dir] [-test name] [-perturbation name] [-frozen]
 //	hypercase view [-root dir] [-base rev] [-rev rev] [-json]
 //
 // report compares two git revisions of a corpus root, read from the
@@ -48,7 +48,7 @@
 // and every registry while it leaves a *.txtar file as it was, for a
 // problem of form, a failed write or a place that is no archive's, so that
 // strip run again reads the registries as this run did.
-// -column limits it to a test's sections, at every level, and
+// -test limits it to a test's sections, at every level, and
 // -perturbation to those under a perturbation's variant,
 // perturbation/<name>/; given together, they limit it to the test's
 // sections under that variant. Either leaves the registries and findings
@@ -56,7 +56,7 @@
 // the case; -frozen strips them too. It prints a line for each archive it
 // changed, each frozen case it left and each file it left with a problem,
 // then the update to run. A frozen case's line gives the command that
-// strips it: -column with its test, -perturbation for a case of a
+// strips it: -test with its test, -perturbation for a case of a
 // perturbation's variant, and -frozen. No flag limits strip to one archive
 // or to a hand-written variant, so that command strips the test's other
 // frozen cases too. A line that says to run strip again gives the command,
@@ -71,11 +71,11 @@
 // registries that record the corpus root record different update variables;
 // when reading the corpus root's testdata/ fails, or testdata/, or anything
 // strip reaches under it, is a symbolic link; and when no archive that
-// strip strips has a section -column or -perturbation selects, counting a
+// strip strips has a section -test or -perturbation selects, counting a
 // frozen case's sections, which it leaves. It exits 1 too when it left an
 // archive or a file in place for a problem, a failed write or removal
 // included. It exits 2 for a usage error: a flag given twice, an unknown
-// flag, an argument, an empty -root, or an empty or ill-formed -column or
+// flag, an argument, an empty -root, or an empty or ill-formed -test or
 // -perturbation.
 //
 // strip's -root names the corpus root, relative to the current directory,
@@ -250,7 +250,7 @@ func main() {
 
 const (
 	reportUsage = `hypercase report [-root dir] [-text] <a> <b>`
-	stripUsage  = `hypercase strip [-root dir] [-column name] [-perturbation name] [-frozen]`
+	stripUsage  = `hypercase strip [-root dir] [-test name] [-perturbation name] [-frozen]`
 	viewUsage   = `hypercase view [-root dir] [-base rev] [-rev rev] [-json]`
 	usage       = "usage: " + reportUsage + "\n       " + stripUsage + "\n       " + viewUsage
 )

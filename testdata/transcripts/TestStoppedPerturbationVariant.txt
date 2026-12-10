@@ -1,8 +1,8 @@
-$ rm testdata/script/errs.txtar  # leave twice, whose cases the lifts run on as they should
-$ rm testdata/script/garbled.txtar  # leave twice, whose cases the lifts run on as they should
+$ rm testdata/script/errs.txtar  # leave twice, whose inputs the lifts run on as they should
+$ rm testdata/script/garbled.txtar  # leave twice, whose inputs the lifts run on as they should
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-ladder-eval
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    script/twice/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    script/twice/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     what ran, in order:
         parse ran on twice
         resolve ran on twice
@@ -29,14 +29,14 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-ladder-eval
                 --- PASS: TestCorpus/script/twice/perturbation/upper/parse
                 --- PASS: TestCorpus/script/twice/perturbation/upper/resolve
 PASS
-$ edit testdata/script/twice.txtar  # mark looped's stopped cell, and record a file for it
+$ edit testdata/script/twice.txtar  # mark looped's stopped case, and record a file for it
 $ go test  # tr-ladder-eval
     script/twice/perturbation/looped: Adds do/error and resolve/error, so echo and resolve err as on a cycle.
-        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
-        gaps, line 1, marks the cell, and lifting stopped at resolve, on evaluate's path, where the lift has no product for the case, so the cell runs nothing.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
+        gaps, line 1, marks the case, and lifting stopped at resolve, on evaluate's path, where the lift has no product for the input, so the case runs nothing.
         Remove the line, or fix the lift or looped's jenny, which makes the variant.
-        perturbation/looped/out/evaluate/a.txt is recorded, and lifting stopped at resolve, on evaluate's path, where the lift has no product for the case.
-        If the cell should run, fix the lift or looped's jenny, which makes the variant. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/looped/out/evaluate/a.txt is recorded, and lifting stopped at resolve, on evaluate's path, where the lift has no product for the input.
+        If the case should run, fix the lift or looped's jenny, which makes the variant. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     what ran, in order:
         parse ran on twice
         resolve ran on twice

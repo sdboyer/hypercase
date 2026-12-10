@@ -2,7 +2,7 @@ $ edit testdata/script/verdict-failed.txtar  # a frozen case, whose classifier r
 $ edit testdata/script/verdict-passed.txtar  # a case whose classifier reads the verdict
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # outcomes
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    script/skipped: echo's probe says the case isn't for it: the case is for no one
+    script/skipped: echo's probe says the input isn't for it: the case is for no one
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/codes
@@ -27,7 +27,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # outcomes
             --- PASS: TestCorpus/script/verdict-passed/echo
 PASS
 $ go test  # outcomes
-    script/skipped: echo's probe says the case isn't for it: the case is for no one
+    script/skipped: echo's probe says the input isn't for it: the case is for no one
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/codes

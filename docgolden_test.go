@@ -268,17 +268,17 @@ func docMatrix(src fs.FS, dir string, tests []string) ([]byte, error) {
 			return nil, fmt.Errorf("%s has problems of form:\n\t%s", p, strings.Join(msgs, "\n\t"))
 		}
 		name := path.Base(path.Dir(p)) + "/" + strings.TrimSuffix(path.Base(p), ".txtar")
-		inputs := []archive.VariantCase{{}} // the base, whose prefix is ""
+		inputs := []archive.VariantInput{{}} // the base, whose prefix is ""
 		inputs = append(inputs, a.Variants()...)
 		for _, v := range inputs {
 			prefix, label := "", name
 			if v.Kind != "" {
-				prefix, label = v.Prefix(), name+"/"+v.Case()
+				prefix, label = v.Prefix(), name+"/"+v.Input()
 			}
 			row := []string{label}
 			_, declined := a.Section(prefix + archive.Declined)
 			if v.Kind == archive.Perturbation && !v.Inputs && !declined {
-				return nil, fmt.Errorf("%s: %s has neither inputs nor a declined section, so the update has yet to write it", p, v.Case())
+				return nil, fmt.Errorf("%s: %s has neither inputs nor a declined section, so the update has yet to write it", p, v.Input())
 			}
 			if v.Kind == archive.Perturbation && !v.Inputs {
 				for range tests {
@@ -338,7 +338,7 @@ func docMatrix(src fs.FS, dir string, tests []string) ([]byte, error) {
 // docMarked reports whether a gaps line marks the test's case of the input
 // v of the archive: a line of a hand-written variant's own gaps, or of the
 // base's, which also marks its perturbations' variants.
-func docMarked(a *archive.Archive, v archive.VariantCase, test string) bool {
+func docMarked(a *archive.Archive, v archive.VariantInput, test string) bool {
 	gaps, perturbation := a.Gaps(), ""
 	switch v.Kind {
 	case archive.Variant:
@@ -347,7 +347,7 @@ func docMarked(a *archive.Archive, v archive.VariantCase, test string) bool {
 		perturbation = v.Name
 	}
 	for _, g := range gaps {
-		if g.Perturbation == perturbation && g.Column == test {
+		if g.Perturbation == perturbation && g.Test == test {
 			return true
 		}
 	}

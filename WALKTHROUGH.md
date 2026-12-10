@@ -245,7 +245,7 @@ passes, or `.`. `snapshot.Create` writes an archive only into a corpus
 directory that a registry of the corpus root declares, in a package with
 tests, so a package's first update, which writes its registry, comes
 before its first archive. With no archive yet, that update fails for each
-suite the package registers, saying the suite applies to no case, and
+suite the package registers, saying the suite applies to no input, and
 writes the registry still.
 
 <!-- source: walkthrough/sheets/step03/sheetcorpus/project.go -->
@@ -388,7 +388,7 @@ Its `.gitignore` names the corpus root's lock, which an update takes
   `out/<suite>/`, and its stdout and stderr through `t.Stdout()` and
   `t.Stderr()`. `t.Archive()` names the archive.
 - The framework expands inputs and tests itself. `T`'s `Skip`, `Skipf` and
-  `SkipNow` fail the case, since a probe decides which cases are for a suite
+  `SkipNow` fail the case, since a probe decides which inputs are for a suite
   (step 5), and `T.Run` and `T.Parallel` panic and fail it. Code that goes
   around `T` to the `testing.TB` it embeds gets undefined behavior.
 - `t.FailNow`, and so `t.Fatal`, ends the run as `testing.T`'s does: no
@@ -492,7 +492,7 @@ Its `.gitignore` names the corpus root's lock, which an update takes
   run again finds it, and every registry while it leaves any `*.txtar`
   file as it was, for a problem of form, a failed write or a place that is
   no archive's, so that strip run again reads them as this run did.
-  `-column <name>` limits it to a test's sections, at every level, and
+  `-test <name>` limits it to a test's sections, at every level, and
   `-perturbation <name>` to those under a perturbation's variant (step 7).
   Either leaves the registries and findings files.
 - `-root <dir>` names the corpus root, relative to the current directory
@@ -514,7 +514,7 @@ Its `.gitignore` names the corpus root's lock, which an update takes
   as other than itself is quoted.
 - It leaves frozen cases (step 4) in place and lists them, and `-frozen`
   strips those too. A frozen case's line gives the command that strips
-  it: `-column` with its test, and `-perturbation` for a case of a
+  it: `-test` with its test, and `-perturbation` for a case of a
   perturbation's variant. No flag limits strip to one archive or to a
   hand-written variant, so the command strips the test's other frozen
   cases too. It leaves as it was, and lists with the reason, an
@@ -833,7 +833,7 @@ under step 3's rule.
       evaluate: Evaluates every cell of the sheet.
       evaluate failed:
         evaluated a circular sheet
-      Fix the code or the test. An update writes nothing for this cell.
+      Fix the code or the test. An update writes nothing for this case.
       out/evaluate/error.txt records an error, but the run has none.
       If the run should still write it, fix the code. If not, delete the section by hand; SHEETS_UPDATE_GOLDEN=1 go test ./... leaves it in place.
   ```
@@ -1229,12 +1229,12 @@ stays empty, until step 8:
 
 **Probes.**
 
-- A probe decides, from the input, whether the case is for the suite. It
+- A probe decides, from the input, whether the input is for the suite. It
   receives the input view and nothing else. When it says no, it gives the
   reason. A probe that says no without one fails the case. A suite with no
   probe is for every input.
 - A case whose probe says no is **skipped**: it runs nothing.
-- A suite that applies to no case fails the run, a suite whose corpus has no
+- A suite that applies to no input fails the run, a suite whose corpus has no
   archives included.
 - There is no way to skip a case by name. Probes decide applicability, and
   a test that calls `t.Skip` fails its case (step 3).
@@ -1321,7 +1321,7 @@ stays empty, until step 8:
     declare differently, or which a stale registry records, as one edited
     by hand: the update, which rewrites the registries, ends the second;
   - a section no registry claims, such as `out/<suite>/…` after that suite
-    was removed, whose failure names `hypercase strip -root <dir> -column
+    was removed, whose failure names `hypercase strip -root <dir> -test
     <suite>`, to run at the module root, then the update. `-root` names
     the corpus root, `.` for the module-root corpus: without it, strip
     takes the root the module root's registry records, which a stale one
@@ -1330,7 +1330,7 @@ stays empty, until step 8:
     case a `gaps` line marks, it says to remove first a line that marks
     one of theirs. Where the test's name breaks the naming rule, as in
     `out/Old/…`, no test can have it, and strip refuses it as
-    `-column`, so the failure says to delete the sections by hand, or to
+    `-test`, so the failure says to delete the sections by hand, or to
     run `hypercase strip -root <dir>` with no flags, which removes every
     section an update writes, then the update;
   - an archive whose name breaks the naming rule, as `Bad.txtar`: none of
@@ -1763,7 +1763,7 @@ stopped parse
   product: one that returns neither a product nor an error fails its case.
 - Lifts share the suites' name space.
 - A lift that no archive reaches yet is not a failure. A suite that no
-  archive reaches still applies to no case, and fails (step 5).
+  archive reaches still applies to no input, and fails (step 5).
 
 **Stages.**
 
@@ -2915,7 +2915,7 @@ lists `codes`.
 
 A **corpus check** (proposed) is an assertion about a group of cases, read
 from their committed files. Proposed names: `hypercase.Check`, with its
-`Name`, `Description` and `Run` fields, and `hypercase.Cell`, a case as a
+`Name`, `Description` and `Run` fields, and `hypercase.Case`, a case as a
 check sees it.
 
 Corpus checks are shown here, beside the outcomes they read (proposed).
@@ -2931,9 +2931,9 @@ whose design isn't settled.
 var codes = hypercase.Check{
 	Name:        "codes",
 	Description: "Every code the formula evaluator defines is the code of some case's error.",
-	Run: func(cells []hypercase.Cell) ([]string, error) {
+	Run: func(cases []hypercase.Case) ([]string, error) {
 		seen := map[string]bool{}
-		for _, c := range cells {
+		for _, c := range cases {
 			for _, code := range c.Outcome.Codes { // empty unless the case's test wrote an error
 				seen[code] = true
 			}
@@ -2971,8 +2971,8 @@ S202
   (proposed).
 - A case, as a check sees it, exposes its committed outcome, its committed
   sections, its test's registry entry, its input's stated properties and
-  its known gap. `hypercase.Cell` has (proposed) `Type`, `Archive`,
-  `Case`, which names the input within the archive, and `Column`, the
+  its known gap. `hypercase.Case` has (proposed) `Type`, `Archive`,
+  `Input`, which names the input within the archive, and `Test`, the
   test's name; `Outcome`, with its `State`, `Detail`, `Codes` and `Reads`;
   `Entry`; `Path`, the lifts the test's input passes through from the
   input's corpus type, nearest the test first, as its `paths` in the
@@ -3248,7 +3248,7 @@ styles are inline, and every archive's text is escaped. In order:
 - the problems, at `<b>`, then at `<a>`;
 - the changes, ranked, each file of a changed case with how many lines it
   adds and removes, and its line diff, folded;
-- a matrix per corpus type at `<b>`, a row per input, a column per test that
+- a matrix per corpus type at `<b>`: its inputs by each test that
   runs on the type's archives. Each case shows its state and detail, its
   rank if it changed, and the `gaps` line that marks it; a marked case that
   exists is frozen;
@@ -3376,7 +3376,7 @@ quotes what `import` said:
 ```
 import ended its run through FailNow, as t.Fatal does, so it returned no product and no error. It failed:
   can't read the export: import: the input holds ["csv/a.csv" "csv/b.csv"], and a CSV export is one file, csv/<name>.csv, with a name holding a character that is neither white space nor a format character
-Fix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this cell.
+Fix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this case.
 ```
 
 `walkthrough/sheets/step10/sheetcorpus/types.go` declares the corpus type,
@@ -3851,7 +3851,7 @@ lift.
   that lift's product.
 - The root-package check claims `via/<lift>/…` in a corpus for each file
   lift a package owns over it; any other `via/` section is unclaimed, and
-  its failure names `hypercase strip -root <dir> -column <lift>`, then the
+  its failure names `hypercase strip -root <dir> -test <lift>`, then the
   update, as it does for a removed suite (step 5). Where the lift's name
   breaks the naming rule, as in `via/Old/…`, the failure says to delete
   the sections by hand, or to strip with no flags, as for a test of

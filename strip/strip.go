@@ -20,20 +20,20 @@ import (
 	"strings"
 
 	"github.com/sdboyer/hypercase/archive"
-	"github.com/sdboyer/hypercase/internal/cells"
+	"github.com/sdboyer/hypercase/internal/cases"
 	"github.com/sdboyer/hypercase/internal/walk"
 )
 
 // A Selection says which update-written sections [Archive] removes. The
 // zero Selection is every one, frozen cases' aside.
 type Selection struct {
-	// Column limits it to the test's sections, at every level:
-	// out/<Column>/… and via/<Column>/…, and the same under each
+	// Test limits it to the test's sections, at every level:
+	// out/<Test>/… and via/<Test>/…, and the same under each
 	// variant/<name>/ and perturbation/<name>/. "" is every test.
-	Column string
+	Test string
 	// Perturbation limits it to the sections under
 	// perturbation/<Perturbation>/: its in/…, its delete, its declined, and
-	// its cases' sections. Given with Column, it limits it to the test's
+	// its cases' sections. Given with Test, it limits it to the test's
 	// sections under that perturbation's variant. "" is no limit by
 	// perturbation.
 	Perturbation string
@@ -55,11 +55,11 @@ type Selection struct {
 // keeps it.
 func (sel Selection) Selects(section string) bool { return selected(section, sel) }
 
-// check reports a selection whose column or perturbation is no name, by the
+// check reports a selection whose test or perturbation is no name, by the
 // naming rule.
 func (sel Selection) check() error {
-	if sel.Column != "" && !archive.ValidName(sel.Column) {
-		return fmt.Errorf("the column %q is no column's name, which is %s. Give a column's name", sel.Column, archive.NameRule)
+	if sel.Test != "" && !archive.ValidName(sel.Test) {
+		return fmt.Errorf("the test %q is no test's name, which is %s. Give a test's name", sel.Test, archive.NameRule)
 	}
 	if sel.Perturbation != "" && !archive.ValidName(sel.Perturbation) {
 		return fmt.Errorf("the perturbation %q is no perturbation's name, which is %s. Give a perturbation's name", sel.Perturbation, archive.NameRule)
@@ -80,10 +80,10 @@ type Result struct {
 // A Frozen is a frozen case left in place: a case that a gaps line marks,
 // whose sections the selection would otherwise remove.
 type Frozen struct {
-	// Case is "" for the base, or variant/<name> or perturbation/<name> for
+	// Input is "" for the base, or variant/<name> or perturbation/<name> for
 	// one of its variants.
-	Case   string
-	Column string
+	Input string
+	Test  string
 	// Gaps is the section of the line that marks the case: gaps, for the
 	// base's cases and a perturbation's variant's, or
 	// variant/<name>/gaps, for a hand-written variant's. Line is the
@@ -91,7 +91,7 @@ type Frozen struct {
 	Gaps string
 	Line int
 	// Sections are the case's sections left, in archive order: its
-	// out/<Column>/…, and its via/<Column>/… unless the selection's
+	// out/<Test>/…, and its via/<Test>/… unless the selection's
 	// FileLifts says the test is no file lift.
 	Sections []string
 }
@@ -100,20 +100,20 @@ type Frozen struct {
 // leaves, and writes nothing. It is meant for an archive
 // [archive.Archive.Check] passes, the one kind Archive strips.
 func Plan(a *archive.Archive, sel Selection) Result {
-	marked := cells.Marks(a)
+	marked := cases.Marks(a)
 	var r Result
-	frozen := map[cells.Cell]int{} // each frozen cell's index in r.Frozen
+	frozen := map[cases.Case]int{} // each frozen case's index in r.Frozen
 	for _, s := range a.Sections {
 		if !selected(s.Name, sel) {
 			continue
 		}
-		if c, ok := cells.Of(s.Name); ok && !sel.Frozen && cells.Part(s.Name, sel.FileLifts) {
+		if c, ok := cases.Of(s.Name); ok && !sel.Frozen && cases.Part(s.Name, sel.FileLifts) {
 			if m, ok := marked[c]; ok {
 				i, seen := frozen[c]
 				if !seen {
 					i = len(r.Frozen)
 					frozen[c] = i
-					r.Frozen = append(r.Frozen, Frozen{Case: m.Case, Column: c.Column, Gaps: m.Gaps, Line: m.Line})
+					r.Frozen = append(r.Frozen, Frozen{Input: m.Input, Test: c.Test, Gaps: m.Gaps, Line: m.Line})
 				}
 				r.Frozen[i].Sections = append(r.Frozen[i].Sections, s.Name)
 				continue
@@ -130,12 +130,12 @@ func selected(name string, sel Selection) bool {
 	if archive.HandWritten(name) {
 		return false
 	}
-	kind, cs, _ := archive.SplitCase(name)
+	kind, cs, _ := archive.SplitInput(name)
 	if sel.Perturbation != "" && (kind != archive.Perturbation || cs != sel.Perturbation) {
 		return false
 	}
-	if sel.Column != "" {
-		if c, ok := cells.Of(name); !ok || c.Column != sel.Column {
+	if sel.Test != "" {
+		if c, ok := cases.Of(name); !ok || c.Test != sel.Test {
 			return false
 		}
 	}

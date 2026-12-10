@@ -1,12 +1,12 @@
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    script/both: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    script/both: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case.
-    script/both: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case.
-    script/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    script/stray: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    script/stray: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case.
-    script/stray: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case.
+    script/both: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    script/both: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input.
+    script/both: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input.
+    script/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    script/stray: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    script/stray: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input.
+    script/stray: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input.
     what ran, in order:
         calc ran on both
         parse ran on both
@@ -67,38 +67,38 @@ PASS
 $ edit testdata/script/fine.txtar  # parse ends its run through t.Fatal
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    script/both: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    script/both: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case.
-    script/both: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case.
-    script/fine: A script every column reads, on which no lift errs.
-        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
-        out/evaluate/archive.txt is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the case.
-        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/evaluate/inputs is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the case.
-        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/evaluate/values.txt is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the case.
-        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    script/fine: A script every column reads, on which no lift errs.
-        format: Does what the case's format/ tree says, from the stage it consumes.
-        out/format/inputs is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the case.
-        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/format/trail.txt is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the case.
-        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/format/values.txt is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the case.
-        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    script/fine: A script every column reads, on which no lift errs.
+    script/both: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    script/both: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input.
+    script/both: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input.
+    script/fine: A script every test reads, on which no lift errs.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
+        out/evaluate/archive.txt is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/evaluate/inputs is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/evaluate/values.txt is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/fine: A script every test reads, on which no lift errs.
+        format: Does what the input's format/ tree says, from the stage it consumes.
+        out/format/inputs is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/format/trail.txt is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/format/values.txt is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/fine: A script every test reads, on which no lift errs.
         parse: Parses the script, as its parse/ tree says.
         parse ended its run through FailNow, as t.Fatal does, so it returned no product and no error. It failed:
           can't read the script
-        Fix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this cell.
-    script/fine: A script every column reads, on which no lift errs.
+        Fix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this case.
+    script/fine: A script every test reads, on which no lift errs.
         resolve: Resolves the parsed script, as its resolve/ tree says.
-        out/resolve/inputs is recorded, and lifting stopped at parse, on resolve's path, where the lift has no product for the case.
-        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    script/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    script/stray: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    script/stray: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case.
-    script/stray: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case.
+        out/resolve/inputs is recorded, and lifting stopped at parse, on resolve's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    script/stray: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    script/stray: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input.
+    script/stray: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input.
     what ran, in order:
         calc ran on both
         parse ran on both
@@ -153,38 +153,38 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
 FAIL
 [exit 1]
 $ go test  # ladder
-    script/both: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/script/both.txtar, out/parse/error.txt, records the error.
-    script/both: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case, and testdata/script/both.txtar, out/parse/error.txt, records the error.
-    script/both: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case, and testdata/script/both.txtar, out/parse/error.txt, records the error.
-    script/fine: A script every column reads, on which no lift errs.
-        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
-        out/evaluate/archive.txt is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the case.
-        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/evaluate/inputs is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the case.
-        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/evaluate/values.txt is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the case.
-        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    script/fine: A script every column reads, on which no lift errs.
-        format: Does what the case's format/ tree says, from the stage it consumes.
-        out/format/inputs is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the case.
-        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/format/trail.txt is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the case.
-        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/format/values.txt is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the case.
-        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    script/fine: A script every column reads, on which no lift errs.
+    script/both: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
+    script/both: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
+    script/both: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
+    script/fine: A script every test reads, on which no lift errs.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
+        out/evaluate/archive.txt is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/evaluate/inputs is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/evaluate/values.txt is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/fine: A script every test reads, on which no lift errs.
+        format: Does what the input's format/ tree says, from the stage it consumes.
+        out/format/inputs is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/format/trail.txt is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/format/values.txt is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/fine: A script every test reads, on which no lift errs.
         parse: Parses the script, as its parse/ tree says.
         parse ended its run through FailNow, as t.Fatal does, so it returned no product and no error. It failed:
           can't read the script
-        Fix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this cell.
-    script/fine: A script every column reads, on which no lift errs.
+        Fix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this case.
+    script/fine: A script every test reads, on which no lift errs.
         resolve: Resolves the parsed script, as its resolve/ tree says.
-        out/resolve/inputs is recorded, and lifting stopped at parse, on resolve's path, where the lift has no product for the case.
-        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    script/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.
-    script/stray: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
-    script/stray: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
-    script/stray: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
+        out/resolve/inputs is recorded, and lifting stopped at parse, on resolve's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.
+    script/stray: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
+    script/stray: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
+    script/stray: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
     what ran, in order:
         calc ran on both
         parse ran on both
@@ -240,38 +240,38 @@ FAIL
 [exit 1]
 $ edit testdata/script/fine.txtar  # parse calls t.Fatal under a recover
 $ go test  # ladder
-    script/both: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/script/both.txtar, out/parse/error.txt, records the error.
-    script/both: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case, and testdata/script/both.txtar, out/parse/error.txt, records the error.
-    script/both: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case, and testdata/script/both.txtar, out/parse/error.txt, records the error.
-    script/fine: A script every column reads, on which no lift errs.
-        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
-        out/evaluate/archive.txt is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the case.
-        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/evaluate/inputs is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the case.
-        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/evaluate/values.txt is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the case.
-        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    script/fine: A script every column reads, on which no lift errs.
-        format: Does what the case's format/ tree says, from the stage it consumes.
-        out/format/inputs is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the case.
-        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/format/trail.txt is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the case.
-        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/format/values.txt is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the case.
-        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    script/fine: A script every column reads, on which no lift errs.
+    script/both: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
+    script/both: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
+    script/both: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
+    script/fine: A script every test reads, on which no lift errs.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
+        out/evaluate/archive.txt is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/evaluate/inputs is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/evaluate/values.txt is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/fine: A script every test reads, on which no lift errs.
+        format: Does what the input's format/ tree says, from the stage it consumes.
+        out/format/inputs is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/format/trail.txt is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/format/values.txt is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/fine: A script every test reads, on which no lift errs.
         parse: Parses the script, as its parse/ tree says.
         parse ended its run through FailNow, as t.Fatal does, so it returned no product and no error. It failed:
           can't read the script
-        Fix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this cell.
-    script/fine: A script every column reads, on which no lift errs.
+        Fix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this case.
+    script/fine: A script every test reads, on which no lift errs.
         resolve: Resolves the parsed script, as its resolve/ tree says.
-        out/resolve/inputs is recorded, and lifting stopped at parse, on resolve's path, where the lift has no product for the case.
-        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    script/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.
-    script/stray: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
-    script/stray: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
-    script/stray: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
+        out/resolve/inputs is recorded, and lifting stopped at parse, on resolve's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.
+    script/stray: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
+    script/stray: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
+    script/stray: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
     what ran, in order:
         calc ran on both
         parse ran on both
@@ -327,37 +327,37 @@ FAIL
 [exit 1]
 $ edit testdata/script/fine.txtar  # parse calls runtime.Goexit
 $ go test  # ladder
-    script/both: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/script/both.txtar, out/parse/error.txt, records the error.
-    script/both: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case, and testdata/script/both.txtar, out/parse/error.txt, records the error.
-    script/both: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case, and testdata/script/both.txtar, out/parse/error.txt, records the error.
-    script/fine: A script every column reads, on which no lift errs.
-        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
-        out/evaluate/archive.txt is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the case.
-        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/evaluate/inputs is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the case.
-        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/evaluate/values.txt is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the case.
-        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    script/fine: A script every column reads, on which no lift errs.
-        format: Does what the case's format/ tree says, from the stage it consumes.
-        out/format/inputs is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the case.
-        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/format/trail.txt is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the case.
-        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/format/values.txt is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the case.
-        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    script/fine: A script every column reads, on which no lift errs.
+    script/both: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
+    script/both: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
+    script/both: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
+    script/fine: A script every test reads, on which no lift errs.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
+        out/evaluate/archive.txt is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/evaluate/inputs is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/evaluate/values.txt is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/fine: A script every test reads, on which no lift errs.
+        format: Does what the input's format/ tree says, from the stage it consumes.
+        out/format/inputs is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/format/trail.txt is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/format/values.txt is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/fine: A script every test reads, on which no lift errs.
         parse: Parses the script, as its parse/ tree says.
         parse ended its run through a runtime.Goexit that T didn't make, as t.TB.FailNow and t.TB.SkipNow make, so it returned no product and no error.
-        Fix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this cell.
-    script/fine: A script every column reads, on which no lift errs.
+        Fix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this case.
+    script/fine: A script every test reads, on which no lift errs.
         resolve: Resolves the parsed script, as its resolve/ tree says.
-        out/resolve/inputs is recorded, and lifting stopped at parse, on resolve's path, where the lift has no product for the case.
-        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    script/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.
-    script/stray: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
-    script/stray: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
-    script/stray: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
+        out/resolve/inputs is recorded, and lifting stopped at parse, on resolve's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.
+    script/stray: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
+    script/stray: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
+    script/stray: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
     what ran, in order:
         calc ran on both
         parse ran on both
@@ -413,37 +413,37 @@ FAIL
 [exit 1]
 $ edit testdata/script/fine.txtar  # parse calls t.FailNow
 $ go test  # ladder
-    script/both: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/script/both.txtar, out/parse/error.txt, records the error.
-    script/both: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case, and testdata/script/both.txtar, out/parse/error.txt, records the error.
-    script/both: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case, and testdata/script/both.txtar, out/parse/error.txt, records the error.
-    script/fine: A script every column reads, on which no lift errs.
-        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
-        out/evaluate/archive.txt is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the case.
-        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/evaluate/inputs is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the case.
-        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/evaluate/values.txt is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the case.
-        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    script/fine: A script every column reads, on which no lift errs.
-        format: Does what the case's format/ tree says, from the stage it consumes.
-        out/format/inputs is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the case.
-        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/format/trail.txt is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the case.
-        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/format/values.txt is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the case.
-        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    script/fine: A script every column reads, on which no lift errs.
+    script/both: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
+    script/both: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
+    script/both: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
+    script/fine: A script every test reads, on which no lift errs.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
+        out/evaluate/archive.txt is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/evaluate/inputs is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/evaluate/values.txt is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/fine: A script every test reads, on which no lift errs.
+        format: Does what the input's format/ tree says, from the stage it consumes.
+        out/format/inputs is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/format/trail.txt is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/format/values.txt is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/fine: A script every test reads, on which no lift errs.
         parse: Parses the script, as its parse/ tree says.
         parse ended its run through FailNow, as t.Fatal does, so it returned no product and no error.
-        Fix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this cell.
-    script/fine: A script every column reads, on which no lift errs.
+        Fix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this case.
+    script/fine: A script every test reads, on which no lift errs.
         resolve: Resolves the parsed script, as its resolve/ tree says.
-        out/resolve/inputs is recorded, and lifting stopped at parse, on resolve's path, where the lift has no product for the case.
-        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    script/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.
-    script/stray: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
-    script/stray: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
-    script/stray: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
+        out/resolve/inputs is recorded, and lifting stopped at parse, on resolve's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.
+    script/stray: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
+    script/stray: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
+    script/stray: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
     what ran, in order:
         calc ran on both
         parse ran on both

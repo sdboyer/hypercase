@@ -170,7 +170,7 @@ func TestWriteFileKeepsMode(t *testing.T) {
 		if err := os.Chmod(name, mode); err != nil {
 			t.Fatal(err)
 		}
-		if err := WriteFile(name, []byte("A case.\n")); err != nil {
+		if err := WriteFile(name, []byte("An input.\n")); err != nil {
 			t.Fatal(err)
 		}
 		if fi, err := os.Stat(name); err != nil {
@@ -180,7 +180,7 @@ func TestWriteFileKeepsMode(t *testing.T) {
 		}
 	}
 	name := filepath.Join(dir, "new.txtar")
-	if err := WriteFile(name, []byte("A case.\n")); err != nil {
+	if err := WriteFile(name, []byte("An input.\n")); err != nil {
 		t.Fatal(err)
 	}
 	if fi, err := os.Stat(name); err != nil {
@@ -260,7 +260,7 @@ b
 	}
 }
 
-// TestPlaceVia: a case's via/ sections sit between its inputs and its
+// TestPlaceVia: an input's via/ sections sit between its inputs and its
 // outputs, sorted by name: in the base and in a hand-written variant after
 // the hand-written sections, and in a perturbation's variant after its in/,
 // delete and declined.

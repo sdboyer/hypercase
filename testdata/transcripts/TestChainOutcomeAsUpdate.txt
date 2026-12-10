@@ -1,13 +1,13 @@
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the case.
+    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the input.
     what ran, in order:
         import ran
         parse ran on empty
@@ -96,20 +96,20 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
             --- PASS: TestCorpus/script/plain/parse
             --- PASS: TestCorpus/script/plain/resolve
 PASS
-$ edit testdata/export/names.txtar  # import's committed outcome is stale, import now makes a script with a cycle, which the export states, and evaluate's inputs, which its stopped cell won't have, is deleted
+$ edit testdata/export/names.txtar  # import's committed outcome is stale, import now makes a script with a cycle, which the export states, and evaluate's inputs, which its stopped case won't have, is deleted
 $ go test  # chain
     testdata/export/names.txtar has update-written sections out of their place.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to put them in place.
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
-    export/names: import makes files named as a cell's own files are, which list reads.
-        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
+    export/names: import makes files named as a case's own files are, which list reads.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
         out/evaluate/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... doesn't run evaluate: it reruns import, whose outcome and product a normal run reads from the archive, and lifting stopped at resolve, on evaluate's path, where the lift has no product for the case. It writes the outcome "stopped resolve", not this one.
-    export/names: import makes files named as a cell's own files are, which list reads.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... doesn't run evaluate: it reruns import, whose outcome and product a normal run reads from the archive, and lifting stopped at resolve, on evaluate's path, where the lift has no product for the input. It writes the outcome "stopped resolve", not this one.
+    export/names: import makes files named as a case's own files are, which list reads.
         import: Imports the export as a script, as its import/ tree says.
         out/import/inputs differs (-golden +got):
             in/import/out/names/error.txt
@@ -125,32 +125,32 @@ $ go test  # chain
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
         via/import/resolve/error has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-    export/names: import makes files named as a cell's own files are, which list reads.
+    export/names: import makes files named as a case's own files are, which list reads.
         list: Lists the files of the script's input view, with their bytes.
         out/list/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the cell, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the case, if anything, is its run's.
         out/list/files.txt is recorded, and lifting stopped at import, on list's path, where the lift has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose outcome and product a normal run reads from the archive. Delete nothing by hand before it has run.
         out/list/inputs is recorded, and lifting stopped at import, on list's path, where the lift has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose outcome and product a normal run reads from the archive. Delete nothing by hand before it has run.
-    export/names: import makes files named as a cell's own files are, which list reads.
+    export/names: import makes files named as a case's own files are, which list reads.
         parse: Parses the script, as its parse/ tree says.
         out/parse/outcome differs (-golden +got):
         - passed
         - reads malformed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the cell, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the case, if anything, is its run's.
         out/parse/inputs is recorded, and lifting stopped at import, on parse's path, where the lift has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose outcome and product a normal run reads from the archive. Delete nothing by hand before it has run.
-    export/names: import makes files named as a cell's own files are, which list reads.
+    export/names: import makes files named as a case's own files are, which list reads.
         resolve: Resolves the parsed script, as its resolve/ tree says.
         out/resolve/outcome differs (-golden +got):
         - passed
         - reads circular dangling
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the cell, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the case, if anything, is its run's.
         out/resolve/inputs is recorded, and lifting stopped at import, on resolve's path, where the lift has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose outcome and product a normal run reads from the archive. Delete nothing by hand before it has run.
     export/names/perturbation/louder: Uppercases every file under import/out/evaluate/out/.
@@ -252,14 +252,14 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
-    export/names: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    export/names: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     export/names/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
-    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the case.
+    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the input.
     what ran, in order:
         import ran
         parse ran on empty
@@ -350,55 +350,55 @@ $ edit testdata/export/names.txtar  # restore it
 $ edit testdata/export/names.txtar  # import's committed outcome is stale, and import's test now fails on names
 $ go test  # chain
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
-    export/names: import makes files named as a cell's own files are, which list reads.
-        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
+    export/names: import makes files named as a case's own files are, which list reads.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
         out/evaluate/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for evaluate: it reruns import, whose outcome and product a normal run reads from the archive, and it writes nothing for the cell of the lift import, on evaluate's path. Fix what import's cell reports.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for evaluate: it reruns import, whose outcome and product a normal run reads from the archive, and it writes nothing for the case of the lift import, on evaluate's path. Fix what import's case reports.
         out/evaluate/inputs is recorded, and lifting stopped at import, on evaluate's path, where the lift has the committed outcome "panicked", in out/import/outcome.
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for evaluate: it reruns import, whose outcome and product a normal run reads from the archive, and it writes nothing for the cell of the lift import, on evaluate's path. Fix what import's cell reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 go test ./... has run.
-    export/names: import makes files named as a cell's own files are, which list reads.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for evaluate: it reruns import, whose outcome and product a normal run reads from the archive, and it writes nothing for the case of the lift import, on evaluate's path. Fix what import's case reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 go test ./... has run.
+    export/names: import makes files named as a case's own files are, which list reads.
         import: Imports the export as a script, as its import/ tree says.
         import failed:
           an error, and the input states none of unterminated: import: the generator's error
-        Fix the code or the test. An update writes nothing for this cell.
-        via/import/inputs/x is recorded, and import has no product for the case in this run.
-        If it should make one, fix import or the case. If not, fix the problems above first. An update writes nothing for this cell.
-        via/import/names/error.txt is recorded, and import has no product for the case in this run.
-        If it should make one, fix import or the case. If not, fix the problems above first. An update writes nothing for this cell.
-        via/import/names/outcome is recorded, and import has no product for the case in this run.
-        If it should make one, fix import or the case. If not, fix the problems above first. An update writes nothing for this cell.
-    export/names: import makes files named as a cell's own files are, which list reads.
+        Fix the code or the test. An update writes nothing for this case.
+        via/import/inputs/x is recorded, and import has no product for the input in this run.
+        If it should make one, fix import or the input. If not, fix the problems above first. An update writes nothing for this case.
+        via/import/names/error.txt is recorded, and import has no product for the input in this run.
+        If it should make one, fix import or the input. If not, fix the problems above first. An update writes nothing for this case.
+        via/import/names/outcome is recorded, and import has no product for the input in this run.
+        If it should make one, fix import or the input. If not, fix the problems above first. An update writes nothing for this case.
+    export/names: import makes files named as a case's own files are, which list reads.
         list: Lists the files of the script's input view, with their bytes.
         out/list/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for list: it reruns import, whose outcome and product a normal run reads from the archive, and it writes nothing for the cell of the lift import, on list's path. Fix what import's cell reports.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for list: it reruns import, whose outcome and product a normal run reads from the archive, and it writes nothing for the case of the lift import, on list's path. Fix what import's case reports.
         out/list/files.txt is recorded, and lifting stopped at import, on list's path, where the lift has the committed outcome "panicked", in out/import/outcome.
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for list: it reruns import, whose outcome and product a normal run reads from the archive, and it writes nothing for the cell of the lift import, on list's path. Fix what import's cell reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 go test ./... has run.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for list: it reruns import, whose outcome and product a normal run reads from the archive, and it writes nothing for the case of the lift import, on list's path. Fix what import's case reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 go test ./... has run.
         out/list/inputs is recorded, and lifting stopped at import, on list's path, where the lift has the committed outcome "panicked", in out/import/outcome.
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for list: it reruns import, whose outcome and product a normal run reads from the archive, and it writes nothing for the cell of the lift import, on list's path. Fix what import's cell reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 go test ./... has run.
-    export/names: import makes files named as a cell's own files are, which list reads.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for list: it reruns import, whose outcome and product a normal run reads from the archive, and it writes nothing for the case of the lift import, on list's path. Fix what import's case reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 go test ./... has run.
+    export/names: import makes files named as a case's own files are, which list reads.
         parse: Parses the script, as its parse/ tree says.
         out/parse/outcome differs (-golden +got):
         - passed
         - reads malformed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for parse: it reruns import, whose outcome and product a normal run reads from the archive, and it writes nothing for the cell of the lift import, on parse's path. Fix what import's cell reports.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for parse: it reruns import, whose outcome and product a normal run reads from the archive, and it writes nothing for the case of the lift import, on parse's path. Fix what import's case reports.
         out/parse/inputs is recorded, and lifting stopped at import, on parse's path, where the lift has the committed outcome "panicked", in out/import/outcome.
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for parse: it reruns import, whose outcome and product a normal run reads from the archive, and it writes nothing for the cell of the lift import, on parse's path. Fix what import's cell reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 go test ./... has run.
-    export/names: import makes files named as a cell's own files are, which list reads.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for parse: it reruns import, whose outcome and product a normal run reads from the archive, and it writes nothing for the case of the lift import, on parse's path. Fix what import's case reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 go test ./... has run.
+    export/names: import makes files named as a case's own files are, which list reads.
         resolve: Resolves the parsed script, as its resolve/ tree says.
         out/resolve/outcome differs (-golden +got):
         - passed
         - reads circular dangling
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for resolve: it reruns import, whose outcome and product a normal run reads from the archive, and it writes nothing for the cell of the lift import, on resolve's path. Fix what import's cell reports.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for resolve: it reruns import, whose outcome and product a normal run reads from the archive, and it writes nothing for the case of the lift import, on resolve's path. Fix what import's case reports.
         out/resolve/inputs is recorded, and lifting stopped at import, on resolve's path, where the lift has the committed outcome "panicked", in out/import/outcome.
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for resolve: it reruns import, whose outcome and product a normal run reads from the archive, and it writes nothing for the cell of the lift import, on resolve's path. Fix what import's cell reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 go test ./... has run.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for resolve: it reruns import, whose outcome and product a normal run reads from the archive, and it writes nothing for the case of the lift import, on resolve's path. Fix what import's case reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 go test ./... has run.
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
     export/prices/variant/unclosed: lifting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
@@ -492,34 +492,34 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
-    export/names: import makes files named as a cell's own files are, which list reads.
-        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
-        The cell of the lift import, on evaluate's path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this cell runs nothing.
-        Fix what import's cell reports. An update writes nothing for the cell of the lift import, on evaluate's path, nor for this cell.
-    export/names: import makes files named as a cell's own files are, which list reads.
+    export/names: import makes files named as a case's own files are, which list reads.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
+        The case of the lift import, on evaluate's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        Fix what import's case reports. An update writes nothing for the case of the lift import, on evaluate's path, nor for this case.
+    export/names: import makes files named as a case's own files are, which list reads.
         import: Imports the export as a script, as its import/ tree says.
         import failed:
           an error, and the input states none of unterminated: import: the generator's error
-        Fix the code or the test. An update writes nothing for this cell.
-    export/names: import makes files named as a cell's own files are, which list reads.
+        Fix the code or the test. An update writes nothing for this case.
+    export/names: import makes files named as a case's own files are, which list reads.
         list: Lists the files of the script's input view, with their bytes.
-        The cell of the lift import, on list's path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this cell runs nothing.
-        Fix what import's cell reports. An update writes nothing for the cell of the lift import, on list's path, nor for this cell.
-    export/names: import makes files named as a cell's own files are, which list reads.
+        The case of the lift import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        Fix what import's case reports. An update writes nothing for the case of the lift import, on list's path, nor for this case.
+    export/names: import makes files named as a case's own files are, which list reads.
         parse: Parses the script, as its parse/ tree says.
-        The cell of the lift import, on parse's path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this cell runs nothing.
-        Fix what import's cell reports. An update writes nothing for the cell of the lift import, on parse's path, nor for this cell.
-    export/names: import makes files named as a cell's own files are, which list reads.
+        The case of the lift import, on parse's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        Fix what import's case reports. An update writes nothing for the case of the lift import, on parse's path, nor for this case.
+    export/names: import makes files named as a case's own files are, which list reads.
         resolve: Resolves the parsed script, as its resolve/ tree says.
-        The cell of the lift import, on resolve's path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this cell runs nothing.
-        Fix what import's cell reports. An update writes nothing for the cell of the lift import, on resolve's path, nor for this cell.
+        The case of the lift import, on resolve's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        Fix what import's case reports. An update writes nothing for the case of the lift import, on resolve's path, nor for this case.
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the case.
+    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the input.
     what ran, in order:
         import ran
         parse ran on empty
@@ -609,15 +609,15 @@ $ edit testdata/export/names.txtar  # restore it
 $ edit testdata/export/prices.txtar  # import's committed outcome is stale, and import now makes a script on which evaluate's test fails
 $ go test  # chain
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
-        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
         out/evaluate/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the cell, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the case, if anything, is its run's.
         out/evaluate/inputs is recorded, and lifting stopped at import, on evaluate's path, where the lift has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: it reruns import, whose outcome and product a normal run reads from the archive. Delete nothing by hand before it has run.
         out/evaluate/values.txt is recorded, and lifting stopped at import, on evaluate's path, where the lift has the committed outcome "panicked", in out/import/outcome.
@@ -643,7 +643,7 @@ $ go test  # chain
         out/list/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the cell, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the case, if anything, is its run's.
         out/list/files.txt is recorded, and lifting stopped at import, on list's path, where the lift has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose outcome and product a normal run reads from the archive. Delete nothing by hand before it has run.
         out/list/inputs is recorded, and lifting stopped at import, on list's path, where the lift has the committed outcome "panicked", in out/import/outcome.
@@ -654,7 +654,7 @@ $ go test  # chain
         - passed
         - reads malformed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the cell, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the case, if anything, is its run's.
         out/parse/inputs is recorded, and lifting stopped at import, on parse's path, where the lift has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose outcome and product a normal run reads from the archive. Delete nothing by hand before it has run.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
@@ -663,7 +663,7 @@ $ go test  # chain
         - passed
         - reads circular dangling
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the cell, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the case, if anything, is its run's.
         out/resolve/inputs is recorded, and lifting stopped at import, on resolve's path, where the lift has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose outcome and product a normal run reads from the archive. Delete nothing by hand before it has run.
     export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
@@ -783,32 +783,32 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
-        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
         evaluate failed:
           evaluate gives up
-        Fix the code or the test. An update writes nothing for this cell.
+        Fix the code or the test. An update writes nothing for this case.
         out/evaluate/values.txt is an output the run no longer produces.
         If the run should still write it, fix the code. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the case.
+    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the input.
     export/prices/variant/doubled: The prices doubled. The rest of the export is the base's.
-        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
         evaluate failed:
           evaluate gives up
-        Fix the code or the test. An update writes nothing for this cell.
+        Fix the code or the test. An update writes nothing for this case.
         variant/doubled/out/evaluate/values.txt is an output the run no longer produces.
         If the run should still write it, fix the code. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     export/prices/perturbation/louder: Uppercases every file under import/out/evaluate/out/.
-        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
         evaluate failed:
           evaluate gives up
-        Fix the code or the test. An update writes nothing for this cell.
+        Fix the code or the test. An update writes nothing for this case.
         perturbation/louder/out/evaluate/values.txt is an output the run no longer produces.
         If the run should still write it, fix the code. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     what ran, in order:

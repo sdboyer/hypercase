@@ -139,6 +139,6 @@ const importFault = `--- FAIL: TestImportFault
                     import: Turns each CSV field into a cell: row 1, field 2 is B1.
                     import ended its run through FailNow, as t.Fatal does, so it returned no product and no error. It failed:
                       can't read the export: import: the input holds ["csv/a.csv" "csv/b.csv"], and a CSV export is one file, csv/<name>.csv, with a name holding a character that is neither white space nor a format character
-                    Fix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this cell.
+                    Fix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this case.
 FAIL
 `

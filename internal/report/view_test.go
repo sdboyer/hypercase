@@ -259,7 +259,7 @@ func TestViewMisplacedGaps(t *testing.T) {
 // claim it, the first claim has a probe, or no registry declares it.
 func TestSnapshotNoProbe(t *testing.T) {
 	s := &snapshot{
-		columns: map[string]*column{
+		tests: map[string]*aTest{
 			"lift":     {noProbe: true, registries: []string{"a"}},
 			"probed":   {registries: []string{"a"}},
 			"conflict": {noProbe: true, conflict: true, registries: []string{"a", "b"}},
@@ -271,8 +271,8 @@ func TestSnapshotNoProbe(t *testing.T) {
 			t.Errorf("noProbe(%q) = %v, want %v", name, got, want)
 		}
 	}
-	skipped := &cellAt{known: true, outcome: archive.Outcome{State: archive.Skipped}}
-	if !s.runs(cellKey{column: "lift"}, skipped) || s.runs(cellKey{column: "probed"}, skipped) {
+	skipped := &caseAt{known: true, outcome: archive.Outcome{State: archive.Skipped}}
+	if !s.runs(caseKey{test: "lift"}, skipped) || s.runs(caseKey{test: "probed"}, skipped) {
 		t.Error("a skipped cell runs in a column that skips nothing alone")
 	}
 }

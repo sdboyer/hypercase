@@ -17,7 +17,7 @@ func TestUsage(t *testing.T) {
 	g := gittest.New(t)
 	c := revisions(t, g, module(nil), module(nil))
 	const usage = "usage: hypercase report [-root dir] [-text] <a> <b>"
-	const both = usage + "\n       hypercase strip [-root dir] [-column name] [-perturbation name] [-frozen]\n       hypercase view [-root dir] [-base rev] [-rev rev] [-json]\n"
+	const both = usage + "\n       hypercase strip [-root dir] [-test name] [-perturbation name] [-frozen]\n       hypercase view [-root dir] [-base rev] [-rev rev] [-json]\n"
 	fails(t, g, "", 2, nil, both)
 	fails(t, g, "", 2, []string{"nope"}, `hypercase: no command "nope"`, both)
 	fails(t, g, "", 2, []string{"report", c[0]}, "hypercase report takes two revisions, and was given 1.", usage)
@@ -46,7 +46,7 @@ func TestUsage(t *testing.T) {
 func TestMissingBlob(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
-	c := revisions(t, g, module(nil), module(map[string]string{"x": "A case.\n-- out/calc/outcome --\npassed\n"}))
+	c := revisions(t, g, module(nil), module(map[string]string{"x": "An input.\n-- out/calc/outcome --\npassed\n"}))
 	hash := strings.TrimSpace(g.Git("rev-parse", c[1]+":testdata/sheet/x.txtar"))
 	if err := os.Remove(filepath.Join(g.Dir, ".git", "objects", hash[:2], hash[2:])); err != nil {
 		t.Fatal(err)
@@ -60,7 +60,7 @@ func TestMissingBlob(t *testing.T) {
 // section it can't place is a problem instead (TestProblems).
 func TestArchiveForm(t *testing.T) {
 	t.Parallel()
-	const head = "A case.\n-- in/sheet/A1 --\n1\n"
+	const head = "An input.\n-- in/sheet/A1 --\n1\n"
 	for _, tt := range []struct{ name, archive, want string }{
 		{"empty", head + "-- out/calc/outcome --\n-- out/calc/stdout.txt --\n1\n", "out/calc/outcome: an outcome is lines, each ending with a newline, with no carriage return"},
 		{"two states", head + "-- out/calc/outcome --\npassed\npassed\n", `out/calc/outcome: the outcome line "passed" is not one an outcome file holds: the state's line is followed by a line of codes, then a line of reads, each at most once`},
@@ -75,9 +75,9 @@ func TestArchiveForm(t *testing.T) {
 		{"a section twice", head + "-- out/calc/outcome --\npassed\n-- out/calc/outcome --\npassed\n", "out/calc/outcome: the section appears twice"},
 		{"a blank properties line", head + "-- properties --\ncircular\n\n", "properties, line 2: the line is blank"},
 		{"a gaps line with no text", head + "-- gaps --\ncalc Waits on sheets#1.\nevaluate\n", "gaps, line 2: the line names evaluate and has no text"},
-		{"two gaps lines for one cell", head + "-- gaps --\ncalc Waits on sheets#1.\ncalc Waits on sheets#2.\n", "gaps, line 2: lines 1 and 2 both mark the cell of calc"},
-		{"a perturbation's gaps line with no column", head + "-- gaps --\nperturbation/t Waits.\n", `gaps, line 1: the line names perturbation/t, then "Waits.", which is not a column's name`},
-		{"a perturbation's line in a variant's gaps", head + "-- variant/v/gaps --\nperturbation/t calc Waits.\n", "variant/v/gaps, line 1: the line starts with perturbation/t, and a hand-written variant's gaps mark its own cells"},
+		{"two gaps lines for one case", head + "-- gaps --\ncalc Waits on sheets#1.\ncalc Waits on sheets#2.\n", "gaps, line 2: lines 1 and 2 both mark the case of calc"},
+		{"a perturbation's gaps line with no test", head + "-- gaps --\nperturbation/t Waits.\n", `gaps, line 1: the line names perturbation/t, then "Waits.", which is not a test's name`},
+		{"a perturbation's line in a variant's gaps", head + "-- variant/v/gaps --\nperturbation/t calc Waits.\n", "variant/v/gaps, line 1: the line starts with perturbation/t, and a hand-written variant's gaps mark its own cases"},
 		{"a blank line in a variant's properties", head + "-- variant/v/properties --\ncircular\n\n", "variant/v/properties, line 2: the line is blank"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

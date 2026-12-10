@@ -1,13 +1,13 @@
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the case.
+    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the input.
     what ran, in order:
         import ran
         parse ran on empty
@@ -99,12 +99,12 @@ PASS
 $ edit testdata/export/names.txtar  # import makes an undeclared file
 $ go test  # chain
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
-    export/names: import makes files named as a cell's own files are, which list reads.
+    export/names: import makes files named as a case's own files are, which list reads.
         import: Imports the export as a script, as its import/ tree says.
         via/import/stray/x is not declared.
-        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this cell.
+        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
     export/prices/variant/unclosed: lifting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
@@ -202,33 +202,33 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
-    export/names: import makes files named as a cell's own files are, which list reads.
-        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
-        The cell of the lift import, on evaluate's path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this cell runs nothing.
-        Fix what import's cell reports. An update writes nothing for the cell of the lift import, on evaluate's path, nor for this cell.
-    export/names: import makes files named as a cell's own files are, which list reads.
+    export/names: import makes files named as a case's own files are, which list reads.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
+        The case of the lift import, on evaluate's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        Fix what import's case reports. An update writes nothing for the case of the lift import, on evaluate's path, nor for this case.
+    export/names: import makes files named as a case's own files are, which list reads.
         import: Imports the export as a script, as its import/ tree says.
         via/import/stray/x is not declared.
-        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this cell.
-    export/names: import makes files named as a cell's own files are, which list reads.
+        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
+    export/names: import makes files named as a case's own files are, which list reads.
         list: Lists the files of the script's input view, with their bytes.
-        The cell of the lift import, on list's path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this cell runs nothing.
-        Fix what import's cell reports. An update writes nothing for the cell of the lift import, on list's path, nor for this cell.
-    export/names: import makes files named as a cell's own files are, which list reads.
+        The case of the lift import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        Fix what import's case reports. An update writes nothing for the case of the lift import, on list's path, nor for this case.
+    export/names: import makes files named as a case's own files are, which list reads.
         parse: Parses the script, as its parse/ tree says.
-        The cell of the lift import, on parse's path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this cell runs nothing.
-        Fix what import's cell reports. An update writes nothing for the cell of the lift import, on parse's path, nor for this cell.
-    export/names: import makes files named as a cell's own files are, which list reads.
+        The case of the lift import, on parse's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        Fix what import's case reports. An update writes nothing for the case of the lift import, on parse's path, nor for this case.
+    export/names: import makes files named as a case's own files are, which list reads.
         resolve: Resolves the parsed script, as its resolve/ tree says.
-        The cell of the lift import, on resolve's path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this cell runs nothing.
-        Fix what import's cell reports. An update writes nothing for the cell of the lift import, on resolve's path, nor for this cell.
+        The case of the lift import, on resolve's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        Fix what import's case reports. An update writes nothing for the case of the lift import, on resolve's path, nor for this case.
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the case.
+    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the input.
     what ran, in order:
         import ran
         parse ran on empty
@@ -318,14 +318,14 @@ $ edit testdata/export/names.txtar  # restore it
 $ edit testdata/export/names.txtar  # import makes a file in the tree params
 $ go test  # chain
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
-    export/names: import makes files named as a cell's own files are, which list reads.
+    export/names: import makes files named as a case's own files are, which list reads.
         import: Imports the export as a script, as its import/ tree says.
         via/import/params/x: the tree name params is reserved in every input view, a product's included.
-        Fix import's jenny: what it makes is its product's input view, with the trees as its top-level directories. An update writes nothing for this cell.
+        Fix import's jenny: what it makes is its product's input view, with the trees as its top-level directories. An update writes nothing for this case.
         via/import/params/x is not declared.
-        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this cell.
+        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
     export/prices/variant/unclosed: lifting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
@@ -423,35 +423,35 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
-    export/names: import makes files named as a cell's own files are, which list reads.
-        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
-        The cell of the lift import, on evaluate's path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this cell runs nothing.
-        Fix what import's cell reports. An update writes nothing for the cell of the lift import, on evaluate's path, nor for this cell.
-    export/names: import makes files named as a cell's own files are, which list reads.
+    export/names: import makes files named as a case's own files are, which list reads.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
+        The case of the lift import, on evaluate's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        Fix what import's case reports. An update writes nothing for the case of the lift import, on evaluate's path, nor for this case.
+    export/names: import makes files named as a case's own files are, which list reads.
         import: Imports the export as a script, as its import/ tree says.
         via/import/params/x: the tree name params is reserved in every input view, a product's included.
-        Fix import's jenny: what it makes is its product's input view, with the trees as its top-level directories. An update writes nothing for this cell.
+        Fix import's jenny: what it makes is its product's input view, with the trees as its top-level directories. An update writes nothing for this case.
         via/import/params/x is not declared.
-        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this cell.
-    export/names: import makes files named as a cell's own files are, which list reads.
+        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
+    export/names: import makes files named as a case's own files are, which list reads.
         list: Lists the files of the script's input view, with their bytes.
-        The cell of the lift import, on list's path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this cell runs nothing.
-        Fix what import's cell reports. An update writes nothing for the cell of the lift import, on list's path, nor for this cell.
-    export/names: import makes files named as a cell's own files are, which list reads.
+        The case of the lift import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        Fix what import's case reports. An update writes nothing for the case of the lift import, on list's path, nor for this case.
+    export/names: import makes files named as a case's own files are, which list reads.
         parse: Parses the script, as its parse/ tree says.
-        The cell of the lift import, on parse's path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this cell runs nothing.
-        Fix what import's cell reports. An update writes nothing for the cell of the lift import, on parse's path, nor for this cell.
-    export/names: import makes files named as a cell's own files are, which list reads.
+        The case of the lift import, on parse's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        Fix what import's case reports. An update writes nothing for the case of the lift import, on parse's path, nor for this case.
+    export/names: import makes files named as a case's own files are, which list reads.
         resolve: Resolves the parsed script, as its resolve/ tree says.
-        The cell of the lift import, on resolve's path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this cell runs nothing.
-        Fix what import's cell reports. An update writes nothing for the cell of the lift import, on resolve's path, nor for this cell.
+        The case of the lift import, on resolve's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        Fix what import's case reports. An update writes nothing for the case of the lift import, on resolve's path, nor for this case.
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the case.
+    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the input.
     what ran, in order:
         import ran
         parse ran on empty
@@ -541,14 +541,14 @@ $ edit testdata/export/names.txtar  # restore it
 $ edit testdata/export/names.txtar  # import makes a file outside any tree
 $ go test  # chain
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
-    export/names: import makes files named as a cell's own files are, which list reads.
+    export/names: import makes files named as a case's own files are, which list reads.
         import: Imports the export as a script, as its import/ tree says.
         via/import/x: a product's file belongs in a tree, as via/import/<tree>/<file>.
-        Fix import's jenny: what it makes is its product's input view, with the trees as its top-level directories. An update writes nothing for this cell.
+        Fix import's jenny: what it makes is its product's input view, with the trees as its top-level directories. An update writes nothing for this case.
         via/import/x is not declared.
-        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this cell.
+        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
     export/prices/variant/unclosed: lifting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
@@ -646,35 +646,35 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
-    export/names: import makes files named as a cell's own files are, which list reads.
-        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
-        The cell of the lift import, on evaluate's path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this cell runs nothing.
-        Fix what import's cell reports. An update writes nothing for the cell of the lift import, on evaluate's path, nor for this cell.
-    export/names: import makes files named as a cell's own files are, which list reads.
+    export/names: import makes files named as a case's own files are, which list reads.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
+        The case of the lift import, on evaluate's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        Fix what import's case reports. An update writes nothing for the case of the lift import, on evaluate's path, nor for this case.
+    export/names: import makes files named as a case's own files are, which list reads.
         import: Imports the export as a script, as its import/ tree says.
         via/import/x: a product's file belongs in a tree, as via/import/<tree>/<file>.
-        Fix import's jenny: what it makes is its product's input view, with the trees as its top-level directories. An update writes nothing for this cell.
+        Fix import's jenny: what it makes is its product's input view, with the trees as its top-level directories. An update writes nothing for this case.
         via/import/x is not declared.
-        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this cell.
-    export/names: import makes files named as a cell's own files are, which list reads.
+        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
+    export/names: import makes files named as a case's own files are, which list reads.
         list: Lists the files of the script's input view, with their bytes.
-        The cell of the lift import, on list's path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this cell runs nothing.
-        Fix what import's cell reports. An update writes nothing for the cell of the lift import, on list's path, nor for this cell.
-    export/names: import makes files named as a cell's own files are, which list reads.
+        The case of the lift import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        Fix what import's case reports. An update writes nothing for the case of the lift import, on list's path, nor for this case.
+    export/names: import makes files named as a case's own files are, which list reads.
         parse: Parses the script, as its parse/ tree says.
-        The cell of the lift import, on parse's path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this cell runs nothing.
-        Fix what import's cell reports. An update writes nothing for the cell of the lift import, on parse's path, nor for this cell.
-    export/names: import makes files named as a cell's own files are, which list reads.
+        The case of the lift import, on parse's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        Fix what import's case reports. An update writes nothing for the case of the lift import, on parse's path, nor for this case.
+    export/names: import makes files named as a case's own files are, which list reads.
         resolve: Resolves the parsed script, as its resolve/ tree says.
-        The cell of the lift import, on resolve's path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this cell runs nothing.
-        Fix what import's cell reports. An update writes nothing for the cell of the lift import, on resolve's path, nor for this cell.
+        The case of the lift import, on resolve's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        Fix what import's case reports. An update writes nothing for the case of the lift import, on resolve's path, nor for this case.
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the case.
+    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the input.
     what ran, in order:
         import ran
         parse ran on empty
@@ -764,14 +764,14 @@ $ edit testdata/export/names.txtar  # restore it
 $ edit testdata/export/names.txtar  # import makes a file below a file
 $ go test  # chain
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
-    export/names: import makes files named as a cell's own files are, which list reads.
+    export/names: import makes files named as a case's own files are, which list reads.
         import: Imports the export as a script, as its import/ tree says.
         via/import/quote/x: the section is also the directory of via/import/quote/x/below.
-        Fix import's jenny: what it makes is its product's input view, with the trees as its top-level directories. An update writes nothing for this cell.
+        Fix import's jenny: what it makes is its product's input view, with the trees as its top-level directories. An update writes nothing for this case.
         via/import/quote/x/below is not declared.
-        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this cell.
+        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
     export/prices/variant/unclosed: lifting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
@@ -869,35 +869,35 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
-    export/names: import makes files named as a cell's own files are, which list reads.
-        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
-        The cell of the lift import, on evaluate's path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this cell runs nothing.
-        Fix what import's cell reports. An update writes nothing for the cell of the lift import, on evaluate's path, nor for this cell.
-    export/names: import makes files named as a cell's own files are, which list reads.
+    export/names: import makes files named as a case's own files are, which list reads.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
+        The case of the lift import, on evaluate's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        Fix what import's case reports. An update writes nothing for the case of the lift import, on evaluate's path, nor for this case.
+    export/names: import makes files named as a case's own files are, which list reads.
         import: Imports the export as a script, as its import/ tree says.
         via/import/quote/x: the section is also the directory of via/import/quote/x/below.
-        Fix import's jenny: what it makes is its product's input view, with the trees as its top-level directories. An update writes nothing for this cell.
+        Fix import's jenny: what it makes is its product's input view, with the trees as its top-level directories. An update writes nothing for this case.
         via/import/quote/x/below is not declared.
-        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this cell.
-    export/names: import makes files named as a cell's own files are, which list reads.
+        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
+    export/names: import makes files named as a case's own files are, which list reads.
         list: Lists the files of the script's input view, with their bytes.
-        The cell of the lift import, on list's path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this cell runs nothing.
-        Fix what import's cell reports. An update writes nothing for the cell of the lift import, on list's path, nor for this cell.
-    export/names: import makes files named as a cell's own files are, which list reads.
+        The case of the lift import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        Fix what import's case reports. An update writes nothing for the case of the lift import, on list's path, nor for this case.
+    export/names: import makes files named as a case's own files are, which list reads.
         parse: Parses the script, as its parse/ tree says.
-        The cell of the lift import, on parse's path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this cell runs nothing.
-        Fix what import's cell reports. An update writes nothing for the cell of the lift import, on parse's path, nor for this cell.
-    export/names: import makes files named as a cell's own files are, which list reads.
+        The case of the lift import, on parse's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        Fix what import's case reports. An update writes nothing for the case of the lift import, on parse's path, nor for this case.
+    export/names: import makes files named as a case's own files are, which list reads.
         resolve: Resolves the parsed script, as its resolve/ tree says.
-        The cell of the lift import, on resolve's path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this cell runs nothing.
-        Fix what import's cell reports. An update writes nothing for the cell of the lift import, on resolve's path, nor for this cell.
+        The case of the lift import, on resolve's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        Fix what import's case reports. An update writes nothing for the case of the lift import, on resolve's path, nor for this case.
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the case.
+    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the input.
     what ran, in order:
         import ran
         parse ran on empty
@@ -987,12 +987,12 @@ $ edit testdata/export/names.txtar  # restore it
 $ edit testdata/export/names.txtar  # import makes a file with no final newline
 $ go test  # chain
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
-    export/names: import makes files named as a cell's own files are, which list reads.
+    export/names: import makes files named as a case's own files are, which list reads.
         import: Imports the export as a script, as its import/ tree says.
         via/import/quote/x can't be held in an archive: it has no final newline, which an archive adds.
-        Fix import's jenny so the file can be held. An update writes nothing for this cell.
+        Fix import's jenny so the file can be held. An update writes nothing for this case.
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
     export/prices/variant/unclosed: lifting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
@@ -1090,33 +1090,33 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
-    export/names: import makes files named as a cell's own files are, which list reads.
-        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
-        The cell of the lift import, on evaluate's path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this cell runs nothing.
-        Fix what import's cell reports. An update writes nothing for the cell of the lift import, on evaluate's path, nor for this cell.
-    export/names: import makes files named as a cell's own files are, which list reads.
+    export/names: import makes files named as a case's own files are, which list reads.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
+        The case of the lift import, on evaluate's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        Fix what import's case reports. An update writes nothing for the case of the lift import, on evaluate's path, nor for this case.
+    export/names: import makes files named as a case's own files are, which list reads.
         import: Imports the export as a script, as its import/ tree says.
         via/import/quote/x can't be held in an archive: it has no final newline, which an archive adds.
-        Fix import's jenny so the file can be held. An update writes nothing for this cell.
-    export/names: import makes files named as a cell's own files are, which list reads.
+        Fix import's jenny so the file can be held. An update writes nothing for this case.
+    export/names: import makes files named as a case's own files are, which list reads.
         list: Lists the files of the script's input view, with their bytes.
-        The cell of the lift import, on list's path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this cell runs nothing.
-        Fix what import's cell reports. An update writes nothing for the cell of the lift import, on list's path, nor for this cell.
-    export/names: import makes files named as a cell's own files are, which list reads.
+        The case of the lift import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        Fix what import's case reports. An update writes nothing for the case of the lift import, on list's path, nor for this case.
+    export/names: import makes files named as a case's own files are, which list reads.
         parse: Parses the script, as its parse/ tree says.
-        The cell of the lift import, on parse's path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this cell runs nothing.
-        Fix what import's cell reports. An update writes nothing for the cell of the lift import, on parse's path, nor for this cell.
-    export/names: import makes files named as a cell's own files are, which list reads.
+        The case of the lift import, on parse's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        Fix what import's case reports. An update writes nothing for the case of the lift import, on parse's path, nor for this case.
+    export/names: import makes files named as a case's own files are, which list reads.
         resolve: Resolves the parsed script, as its resolve/ tree says.
-        The cell of the lift import, on resolve's path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this cell runs nothing.
-        Fix what import's cell reports. An update writes nothing for the cell of the lift import, on resolve's path, nor for this cell.
+        The case of the lift import, on resolve's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        Fix what import's case reports. An update writes nothing for the case of the lift import, on resolve's path, nor for this case.
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the case.
+    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the input.
     what ran, in order:
         import ran
         parse ran on empty
@@ -1206,12 +1206,12 @@ $ edit testdata/export/names.txtar  # restore it
 $ edit testdata/export/names.txtar  # import makes a line shaped like a section marker
 $ go test  # chain
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
-    export/names: import makes files named as a cell's own files are, which list reads.
+    export/names: import makes files named as a case's own files are, which list reads.
         import: Imports the export as a script, as its import/ tree says.
         via/import/quote/x can't be held in an archive: its line 2 is shaped like a section marker, which starts another section when the archive is read.
-        Fix import's jenny so the file can be held. An update writes nothing for this cell.
+        Fix import's jenny so the file can be held. An update writes nothing for this case.
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
     export/prices/variant/unclosed: lifting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
@@ -1309,33 +1309,33 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
-    export/names: import makes files named as a cell's own files are, which list reads.
-        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
-        The cell of the lift import, on evaluate's path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this cell runs nothing.
-        Fix what import's cell reports. An update writes nothing for the cell of the lift import, on evaluate's path, nor for this cell.
-    export/names: import makes files named as a cell's own files are, which list reads.
+    export/names: import makes files named as a case's own files are, which list reads.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
+        The case of the lift import, on evaluate's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        Fix what import's case reports. An update writes nothing for the case of the lift import, on evaluate's path, nor for this case.
+    export/names: import makes files named as a case's own files are, which list reads.
         import: Imports the export as a script, as its import/ tree says.
         via/import/quote/x can't be held in an archive: its line 2 is shaped like a section marker, which starts another section when the archive is read.
-        Fix import's jenny so the file can be held. An update writes nothing for this cell.
-    export/names: import makes files named as a cell's own files are, which list reads.
+        Fix import's jenny so the file can be held. An update writes nothing for this case.
+    export/names: import makes files named as a case's own files are, which list reads.
         list: Lists the files of the script's input view, with their bytes.
-        The cell of the lift import, on list's path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this cell runs nothing.
-        Fix what import's cell reports. An update writes nothing for the cell of the lift import, on list's path, nor for this cell.
-    export/names: import makes files named as a cell's own files are, which list reads.
+        The case of the lift import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        Fix what import's case reports. An update writes nothing for the case of the lift import, on list's path, nor for this case.
+    export/names: import makes files named as a case's own files are, which list reads.
         parse: Parses the script, as its parse/ tree says.
-        The cell of the lift import, on parse's path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this cell runs nothing.
-        Fix what import's cell reports. An update writes nothing for the cell of the lift import, on parse's path, nor for this cell.
-    export/names: import makes files named as a cell's own files are, which list reads.
+        The case of the lift import, on parse's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        Fix what import's case reports. An update writes nothing for the case of the lift import, on parse's path, nor for this case.
+    export/names: import makes files named as a case's own files are, which list reads.
         resolve: Resolves the parsed script, as its resolve/ tree says.
-        The cell of the lift import, on resolve's path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this cell runs nothing.
-        Fix what import's cell reports. An update writes nothing for the cell of the lift import, on resolve's path, nor for this cell.
+        The case of the lift import, on resolve's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        Fix what import's case reports. An update writes nothing for the case of the lift import, on resolve's path, nor for this case.
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the case.
+    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the input.
     what ran, in order:
         import ran
         parse ran on empty
@@ -1425,12 +1425,12 @@ $ edit testdata/export/names.txtar  # restore it
 $ edit testdata/export/names.txtar  # import makes a name with a space after it
 $ go test  # chain
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
-    export/names: import makes files named as a cell's own files are, which list reads.
+    export/names: import makes files named as a case's own files are, which list reads.
         import: Imports the export as a script, as its import/ tree says.
         "via/import/quote/x " can't be held in an archive: its name reads back as "via/import/quote/x", since an archive trims the spaces around a section's name.
-        Fix import's jenny so the file's name can be held. An update writes nothing for this cell.
+        Fix import's jenny so the file's name can be held. An update writes nothing for this case.
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
     export/prices/variant/unclosed: lifting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
@@ -1528,33 +1528,33 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
-    export/names: import makes files named as a cell's own files are, which list reads.
-        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
-        The cell of the lift import, on evaluate's path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this cell runs nothing.
-        Fix what import's cell reports. An update writes nothing for the cell of the lift import, on evaluate's path, nor for this cell.
-    export/names: import makes files named as a cell's own files are, which list reads.
+    export/names: import makes files named as a case's own files are, which list reads.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
+        The case of the lift import, on evaluate's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        Fix what import's case reports. An update writes nothing for the case of the lift import, on evaluate's path, nor for this case.
+    export/names: import makes files named as a case's own files are, which list reads.
         import: Imports the export as a script, as its import/ tree says.
         "via/import/quote/x " can't be held in an archive: its name reads back as "via/import/quote/x", since an archive trims the spaces around a section's name.
-        Fix import's jenny so the file's name can be held. An update writes nothing for this cell.
-    export/names: import makes files named as a cell's own files are, which list reads.
+        Fix import's jenny so the file's name can be held. An update writes nothing for this case.
+    export/names: import makes files named as a case's own files are, which list reads.
         list: Lists the files of the script's input view, with their bytes.
-        The cell of the lift import, on list's path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this cell runs nothing.
-        Fix what import's cell reports. An update writes nothing for the cell of the lift import, on list's path, nor for this cell.
-    export/names: import makes files named as a cell's own files are, which list reads.
+        The case of the lift import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        Fix what import's case reports. An update writes nothing for the case of the lift import, on list's path, nor for this case.
+    export/names: import makes files named as a case's own files are, which list reads.
         parse: Parses the script, as its parse/ tree says.
-        The cell of the lift import, on parse's path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this cell runs nothing.
-        Fix what import's cell reports. An update writes nothing for the cell of the lift import, on parse's path, nor for this cell.
-    export/names: import makes files named as a cell's own files are, which list reads.
+        The case of the lift import, on parse's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        Fix what import's case reports. An update writes nothing for the case of the lift import, on parse's path, nor for this case.
+    export/names: import makes files named as a case's own files are, which list reads.
         resolve: Resolves the parsed script, as its resolve/ tree says.
-        The cell of the lift import, on resolve's path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this cell runs nothing.
-        Fix what import's cell reports. An update writes nothing for the cell of the lift import, on resolve's path, nor for this cell.
+        The case of the lift import, on resolve's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        Fix what import's case reports. An update writes nothing for the case of the lift import, on resolve's path, nor for this case.
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the case.
+    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the input.
     what ran, in order:
         import ran
         parse ran on empty
@@ -1644,12 +1644,12 @@ $ edit testdata/export/names.txtar  # restore it
 $ edit testdata/export/names.txtar  # import makes a name with a newline
 $ go test  # chain
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
-    export/names: import makes files named as a cell's own files are, which list reads.
+    export/names: import makes files named as a case's own files are, which list reads.
         import: Imports the export as a script, as its import/ tree says.
         "via/import/quote/x\nx" can't be held in an archive: its name holds a newline, which ends a section's marker line.
-        Fix import's jenny so the file's name can be held. An update writes nothing for this cell.
+        Fix import's jenny so the file's name can be held. An update writes nothing for this case.
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
     export/prices/variant/unclosed: lifting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
@@ -1747,33 +1747,33 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
-    export/names: import makes files named as a cell's own files are, which list reads.
-        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
-        The cell of the lift import, on evaluate's path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this cell runs nothing.
-        Fix what import's cell reports. An update writes nothing for the cell of the lift import, on evaluate's path, nor for this cell.
-    export/names: import makes files named as a cell's own files are, which list reads.
+    export/names: import makes files named as a case's own files are, which list reads.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
+        The case of the lift import, on evaluate's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        Fix what import's case reports. An update writes nothing for the case of the lift import, on evaluate's path, nor for this case.
+    export/names: import makes files named as a case's own files are, which list reads.
         import: Imports the export as a script, as its import/ tree says.
         "via/import/quote/x\nx" can't be held in an archive: its name holds a newline, which ends a section's marker line.
-        Fix import's jenny so the file's name can be held. An update writes nothing for this cell.
-    export/names: import makes files named as a cell's own files are, which list reads.
+        Fix import's jenny so the file's name can be held. An update writes nothing for this case.
+    export/names: import makes files named as a case's own files are, which list reads.
         list: Lists the files of the script's input view, with their bytes.
-        The cell of the lift import, on list's path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this cell runs nothing.
-        Fix what import's cell reports. An update writes nothing for the cell of the lift import, on list's path, nor for this cell.
-    export/names: import makes files named as a cell's own files are, which list reads.
+        The case of the lift import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        Fix what import's case reports. An update writes nothing for the case of the lift import, on list's path, nor for this case.
+    export/names: import makes files named as a case's own files are, which list reads.
         parse: Parses the script, as its parse/ tree says.
-        The cell of the lift import, on parse's path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this cell runs nothing.
-        Fix what import's cell reports. An update writes nothing for the cell of the lift import, on parse's path, nor for this cell.
-    export/names: import makes files named as a cell's own files are, which list reads.
+        The case of the lift import, on parse's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        Fix what import's case reports. An update writes nothing for the case of the lift import, on parse's path, nor for this case.
+    export/names: import makes files named as a case's own files are, which list reads.
         resolve: Resolves the parsed script, as its resolve/ tree says.
-        The cell of the lift import, on resolve's path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this cell runs nothing.
-        Fix what import's cell reports. An update writes nothing for the cell of the lift import, on resolve's path, nor for this cell.
+        The case of the lift import, on resolve's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
+        Fix what import's case reports. An update writes nothing for the case of the lift import, on resolve's path, nor for this case.
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the case.
+    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the input.
     what ran, in order:
         import ran
         parse ran on empty

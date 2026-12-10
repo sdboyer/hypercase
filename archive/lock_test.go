@@ -199,7 +199,7 @@ func TestCreateFile(t *testing.T) {
 	dir := t.TempDir()
 	lock := filepath.Join(dir, LockFile)
 	name := filepath.Join(dir, "new.txtar")
-	if err := CreateFile(lock, name, []byte("A case.\n")); err != nil {
+	if err := CreateFile(lock, name, []byte("An input.\n")); err != nil {
 		t.Fatal(err)
 	}
 	if fi, err := os.Stat(name); err != nil {
@@ -213,17 +213,17 @@ func TestCreateFile(t *testing.T) {
 		return nil
 	}
 	defer func() { hooks.AfterTemp = nil }()
-	if err := CreateFile(lock, name, []byte("Another case.\n")); !errors.Is(err, fs.ErrExist) {
+	if err := CreateFile(lock, name, []byte("Another input.\n")); !errors.Is(err, fs.ErrExist) {
 		t.Errorf("CreateFile over an existing file returned %v, not fs.ErrExist", err)
 	}
-	if data, _ := os.ReadFile(name); string(data) != "A case.\n" {
+	if data, _ := os.ReadFile(name); string(data) != "An input.\n" {
 		t.Errorf("a refused CreateFile changed the file:\n%s", data)
 	}
 	dangling := filepath.Join(dir, "dangling.txtar")
 	if err := os.Symlink("missing", dangling); err != nil {
 		t.Skipf("making a symbolic link failed: %v", err)
 	}
-	if err := CreateFile(lock, dangling, []byte("A case.\n")); !errors.Is(err, fs.ErrExist) {
+	if err := CreateFile(lock, dangling, []byte("An input.\n")); !errors.Is(err, fs.ErrExist) {
 		t.Errorf("CreateFile over a symbolic link whose target is missing returned %v, not fs.ErrExist", err)
 	}
 	if target, err := os.Readlink(dangling); err != nil || target != "missing" {
@@ -325,7 +325,7 @@ func TestCreateFileHoldsTheLock(t *testing.T) {
 		}
 		return nil
 	}
-	err := CreateFile(lock, name, []byte("A case.\n"))
+	err := CreateFile(lock, name, []byte("An input.\n"))
 	hooks.Modify, hooks.AfterTemp = nil, nil
 	if err != nil {
 		t.Fatal(err)
@@ -359,7 +359,7 @@ func TestCreateFileCutShort(t *testing.T) {
 	hooks.AfterTemp = func(string) error { panic("the process dies") }
 	func() {
 		defer func() { recover() }()
-		CreateFile(lock, name, []byte("A case.\n"))
+		CreateFile(lock, name, []byte("An input.\n"))
 	}()
 	hooks.AfterTemp = nil
 	absentFile(t, name)
@@ -376,10 +376,10 @@ func TestCreateFileCutShort(t *testing.T) {
 	if len(left) != 1 || !IsTemp(left[0]) {
 		t.Errorf("a cut-short CreateFile left %q, not one temp file", left)
 	}
-	if err := CreateFile(lock, name, []byte("A case.\n")); err != nil {
+	if err := CreateFile(lock, name, []byte("An input.\n")); err != nil {
 		t.Fatalf("the next CreateFile failed: %v", err)
 	}
-	if data, _ := os.ReadFile(name); string(data) != "A case.\n" {
+	if data, _ := os.ReadFile(name); string(data) != "An input.\n" {
 		t.Errorf("the next CreateFile wrote:\n%s", data)
 	}
 }
@@ -392,13 +392,13 @@ func TestCreateFileOutsideWriter(t *testing.T) {
 	dir := t.TempDir()
 	lock := filepath.Join(dir, LockFile)
 	name := filepath.Join(dir, "new.txtar")
-	hooks.AfterTemp = func(string) error { return os.WriteFile(name, []byte("A person's case.\n"), 0o644) }
-	err := CreateFile(lock, name, []byte("A case.\n"))
+	hooks.AfterTemp = func(string) error { return os.WriteFile(name, []byte("A person's input.\n"), 0o644) }
+	err := CreateFile(lock, name, []byte("An input.\n"))
 	hooks.AfterTemp = nil
 	if err != nil {
 		t.Fatal(err)
 	}
-	if data, _ := os.ReadFile(name); string(data) != "A case.\n" {
+	if data, _ := os.ReadFile(name); string(data) != "An input.\n" {
 		t.Errorf("the file holds %q, not what CreateFile wrote", data)
 	}
 	noTemps(t, dir)

@@ -3,7 +3,7 @@ $ rm testdata/script/fine.txtar  #
 $ rm testdata/script/loop.txtar  # 
 $ rm testdata/script/noisy.txtar  # 
 $ rm testdata/script/stray.txtar  # 
-$ edit testdata/script/shared.txtar  # a case whose parse/ tree writes to stderr, and a variant with another warning
+$ edit testdata/script/shared.txtar  # an input whose parse/ tree writes to stderr, and a variant with another warning
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # inputs-shared
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     what ran, in order:

@@ -8,11 +8,11 @@ import (
 	"github.com/sdboyer/hypercase/internal/registry"
 )
 
-// TestRanks: changed outcomes come first, then cells that appeared, then
-// those that disappeared, then cells whose other files changed under the
-// same outcome, then cells whose inputs file alone changed. A cell exists
-// where its outcome file does, a cell is listed once, at its first rank,
-// and only the cells' files and inputs files are changes.
+// TestRanks: changed outcomes come first, then cases that appeared, then
+// those that disappeared, then cases whose other files changed under the
+// same outcome, then cases whose inputs file alone changed. A case exists
+// where its outcome file does, a case is listed once, at its first rank,
+// and only the cases' files and inputs files are changes.
 func TestRanks(t *testing.T) {
 	t.Parallel()
 	for _, tt := range rankCases() {
@@ -40,8 +40,8 @@ type rankCase struct {
 
 // rankCases are the cases of TestRanks.
 func rankCases() []rankCase {
-	const head = "A case.\n-- in/sheet/A1 --\n1\n"
-	const noCell = "testdata/sheet/x.txtar, out/calc/: the cell has files and no outcome file. A cell exists where its outcome file does, so the report shows no cell here."
+	const head = "An input.\n-- in/sheet/A1 --\n1\n"
+	const noCase = "testdata/sheet/x.txtar, out/calc/: the case has files and no outcome file. A case exists where its outcome file does, so the report shows no case here."
 	return []rankCase{
 		{
 			name: "unchanged",
@@ -76,43 +76,43 @@ func rankCases() []rankCase {
 			want: "bytes changed\n  sheet/x calc: passed\n    stderr.txt removed\n    tables/a.csv changed\n    values.txt added\n",
 		},
 		{
-			// A cell exists where its outcome file does, so one that gains
+			// A case exists where its outcome file does, so one that gains
 			// its outcome appears, with every file it has.
 			name: "an outcome file added",
 			a:    map[string]string{"x": head + "-- out/calc/stdout.txt --\n1\n"},
 			b:    map[string]string{"x": head + "-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n1\n"},
 			want: "appeared\n  sheet/x calc: passed\n    stdout.txt added\n",
-			text: [2]string{noCell, ""},
+			text: [2]string{noCase, ""},
 		},
 		{
 			name: "an outcome file removed",
 			a:    map[string]string{"x": head + "-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n1\n"},
 			b:    map[string]string{"x": head + "-- out/calc/stdout.txt --\n2\n"},
 			want: "disappeared\n  sheet/x calc: passed\n    stdout.txt removed\n",
-			text: [2]string{"", noCell},
+			text: [2]string{"", noCase},
 		},
 		{
-			name: "files with no outcome file are no cell's",
+			name: "files with no outcome file are no case's",
 			a:    map[string]string{"x": head + "-- out/calc/stdout.txt --\n1\n"},
 			b:    map[string]string{"x": head + "-- out/calc/stdout.txt --\n2\n"},
 			want: "",
-			text: [2]string{noCell, noCell},
+			text: [2]string{noCase, noCase},
 		},
 		{
-			name: "a perturbation's inputs are no cell's files",
+			name: "a perturbation's inputs are no case's files",
 			a:    map[string]string{"x": head + "-- perturbation/doubled/in/sheet/A1 --\n2\n-- perturbation/doubled/out/calc/outcome --\npassed\n"},
 			b:    map[string]string{"x": head + "-- perturbation/doubled/delete --\nsheet/B1\n-- perturbation/doubled/in/sheet/A1 --\n3\n-- perturbation/doubled/out/calc/outcome --\npassed\n"},
 			want: "",
 			text: [2]string{unlisted("sheet", "doubled"), unlisted("sheet", "doubled")},
 		},
 		{
-			name: "a column's cell appears in a case",
+			name: "a test's case appears in an input",
 			a:    map[string]string{"x": head + "-- out/calc/outcome --\npassed\n"},
 			b:    map[string]string{"x": head + "-- out/calc/outcome --\npassed\n-- out/evaluate/outcome --\npassed\n-- out/evaluate/values.txt --\nA1 1\n"},
 			want: "appeared\n  sheet/x evaluate: passed\n    values.txt added\n",
 		},
 		{
-			name: "a variant's cell disappears",
+			name: "a variant's case disappears",
 			a: map[string]string{"x": head + "-- out/calc/outcome --\npassed\n" +
 				"-- variant/two/about --\nA1 is 2.\n-- variant/two/in/sheet/A1 --\n2\n" +
 				"-- variant/two/out/calc/outcome --\npassed\n-- variant/two/out/calc/stdout.txt --\n2\n"},
@@ -120,14 +120,14 @@ func rankCases() []rankCase {
 			want: "disappeared\n  sheet/x/variant/two calc: passed\n    stdout.txt removed\n",
 		},
 		{
-			name: "a perturbation's cell changes",
+			name: "a perturbation's case changes",
 			a:    map[string]string{"x": head + "-- perturbation/doubled/in/sheet/A1 --\n2\n-- perturbation/doubled/out/calc/outcome --\npassed\n"},
 			b:    map[string]string{"x": head + "-- perturbation/doubled/in/sheet/A1 --\n2\n-- perturbation/doubled/out/calc/outcome --\nskipped no formulas\n"},
 			want: "outcome changed\n  sheet/x/perturbation/doubled calc: passed -> skipped no formulas\n",
 			text: [2]string{unlisted("sheet", "doubled"), unlisted("sheet", "doubled")},
 		},
 		{
-			name: "by rank, then case, then column",
+			name: "by rank, then input, then test",
 			a: map[string]string{
 				"a": head + "-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n1\n",
 				"b": head + "-- out/calc/inputs --\nstdout.txt\n  in/sheet/A1\n-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n1\n",
@@ -146,7 +146,7 @@ func rankCases() []rankCase {
 				"ranges changed\n  sheet/b calc: passed\n    stdout.txt ranges changed\n      - in/sheet/A1\n      + in/sheet/A1:1-1\n",
 		},
 		{
-			name: "an archive's cases sit together",
+			name: "an archive's inputs sit together",
 			a:    map[string]string{},
 			b: map[string]string{
 				"x":     head + "-- out/calc/outcome --\npassed\n-- perturbation/t/in/sheet/A1 --\n2\n-- perturbation/t/out/calc/outcome --\npassed\n-- variant/v/in/sheet/A1 --\n3\n-- variant/v/out/calc/outcome --\npassed\n",
@@ -156,7 +156,7 @@ func rankCases() []rankCase {
 			text: [2]string{"", unlisted("sheet", "t")},
 		},
 		{
-			name: "a case's description, inputs, properties and gaps are no cell's files",
+			name: "an input's description, inputs, properties and gaps are no case's files",
 			a:    map[string]string{"x": head + "-- out/calc/outcome --\npassed\n"},
 			b: map[string]string{"x": "Another description.\n-- in/sheet/A1 --\n2\n-- properties --\ncircular\n" +
 				"-- gaps --\ncalc Waits on sheets#1.\n-- out/calc/outcome --\npassed\n"},
@@ -199,9 +199,9 @@ func productRegistry() registry.Registry {
 }
 
 // TestProducts: a file lift's product, under via/<lift>/, is files of the
-// lift's cell, each shown as via/<lift>/<path>, after the cell's own
-// files. A change to the product alone ranks the lift's cell bytes
-// changed, and each cell past the lift ranks on its own files.
+// lift's case, each shown as via/<lift>/<path>, after the case's own
+// files. A change to the product alone ranks the lift's case bytes
+// changed, and each case past the lift ranks on its own files.
 // problemsText is the problems section -text writes, where text[i] is
 // the problem at c[i], if any. The report lists b's problems before a's.
 func problemsText(c []string, text [2]string) string {
@@ -226,8 +226,8 @@ func unlisted(typ, perturbation string) string {
 func TestProducts(t *testing.T) {
 	t.Parallel()
 	const head = "A CSV.\n-- in/csv/x.csv --\n4\n"
-	const noCellProduct = "testdata/csv/x.txtar, via/import/: the cell has its product and no outcome file. A cell exists where its outcome file does, so the report shows no cell here."
-	const noCellFilesProduct = "testdata/csv/x.txtar, out/import/ and via/import/: the cell has files and its product, and no outcome file. A cell exists where its outcome file does, so the report shows no cell here."
+	const noCaseProduct = "testdata/csv/x.txtar, via/import/: the case has its product and no outcome file. A case exists where its outcome file does, so the report shows no case here."
+	const noCaseFilesProduct = "testdata/csv/x.txtar, out/import/ and via/import/: the case has files and its product, and no outcome file. A case exists where its outcome file does, so the report shows no case here."
 	passed := func(product string) string {
 		return head + "-- via/import/sheet/A1 --\n" + product + "\n-- out/import/outcome --\npassed\n"
 	}
@@ -247,7 +247,7 @@ func TestProducts(t *testing.T) {
 			want: "bytes changed\n  csv/x import: passed\n    via/import/sheet/A1 changed\n",
 		},
 		{
-			name: "the product and a cell past the lift, each its own cell's",
+			name: "the product and a case past the lift, each its own case's",
 			a:    passed("4") + "-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n4\n",
 			b:    passed("5") + "-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n5\n",
 			want: "bytes changed\n  csv/x calc: passed\n    stdout.txt changed\n  csv/x import: passed\n    via/import/sheet/A1 changed\n",
@@ -267,7 +267,7 @@ func TestProducts(t *testing.T) {
 				"  csv/x import: passed -> passed; codes C101\n    error.txt added\n    via/import/sheet/A1 removed\n",
 		},
 		{
-			name: "the cell's own files, then its product's",
+			name: "the case's own files, then its product's",
 			a:    passed("4"),
 			b:    passed("5") + "-- out/import/zz.txt --\nz\n",
 			want: "bytes changed\n  csv/x import: passed\n    zz.txt added\n    via/import/sheet/A1 changed\n",
@@ -282,7 +282,7 @@ func TestProducts(t *testing.T) {
 			text: [2]string{unlisted("csv", "t"), unlisted("csv", "t")},
 		},
 		{
-			name: "a lift's cell appears with its product",
+			name: "a lift's case appears with its product",
 			a:    head,
 			b:    passed("4"),
 			want: "appeared\n  csv/x import: passed\n    via/import/sheet/A1 added\n",
@@ -299,25 +299,25 @@ func TestProducts(t *testing.T) {
 			a:    passed("4") + "-- out/import/inputs --\nvia/import/sheet/A1\n",
 			b:    passed("4") + "-- out/import/inputs --\n",
 			want: "ranges changed\n  csv/x import: passed\n",
-			text: [2]string{"", "testdata/csv/x.txtar, out/import/inputs: the inputs file doesn't map via/import/sheet/A1, a file of the cell, so the report shows no ranges for it."},
+			text: [2]string{"", "testdata/csv/x.txtar, out/import/inputs: the inputs file doesn't map via/import/sheet/A1, a file of the case, so the report shows no ranges for it."},
 		},
 		{
-			// A cell exists where its outcome file does, its product's
+			// A case exists where its outcome file does, its product's
 			// files included.
-			name:    "a product with no outcome file is no cell's",
+			name:    "a product with no outcome file is no case's",
 			a:       head + "-- via/import/sheet/A1 --\n4\n",
 			b:       head + "-- via/import/sheet/A1 --\n5\n",
 			want:    "",
-			problem: "<code>testdata/csv/x.txtar, via/import/</code>: the cell has its product and no outcome file.",
-			text:    [2]string{noCellProduct, noCellProduct},
+			problem: "<code>testdata/csv/x.txtar, via/import/</code>: the case has its product and no outcome file.",
+			text:    [2]string{noCaseProduct, noCaseProduct},
 		},
 		{
 			name:    "nor are files and a product",
 			a:       head + "-- out/import/error.txt --\nno\n-- via/import/sheet/A1 --\n4\n",
 			b:       head + "-- out/import/error.txt --\nno\n-- via/import/sheet/A1 --\n5\n",
 			want:    "",
-			problem: "<code>testdata/csv/x.txtar, out/import/ and via/import/</code>: the cell has files and its product, and no outcome file.",
-			text:    [2]string{noCellFilesProduct, noCellFilesProduct},
+			problem: "<code>testdata/csv/x.txtar, out/import/ and via/import/</code>: the case has files and its product, and no outcome file.",
+			text:    [2]string{noCaseFilesProduct, noCaseFilesProduct},
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -338,8 +338,8 @@ func TestProducts(t *testing.T) {
 
 // TestProductsLeftOut: a revision whose registries declare no file lift
 // of a via/<lift>/ section's name leaves the section out, and the report
-// compares no product of its cell with the other revision's, either way
-// round, so a product only one revision places is no change of its cell.
+// compares no product of its case with the other revision's, either way
+// round, so a product only one revision places is no change of its case.
 // The report says so, as a problem at that revision, on the page and in
 // the plain text.
 func TestProductsLeftOut(t *testing.T) {
@@ -360,13 +360,13 @@ func TestProductsLeftOut(t *testing.T) {
 			mods[tt.at]["testdata/hypercase.json"] = string(plain.Marshal())
 			g := gittest.New(t)
 			c := revisions(t, g, mods[0], mods[1])
-			want := "problems\n  at " + c[tt.at] + "\n    testdata/csv/x.txtar, via/import/sheet/A1: the section is a product of import, and no registry declares a file lift of that name over testdata/csv/, so the report leaves it out, and doesn't compare its cell's product.\n"
+			want := "problems\n  at " + c[tt.at] + "\n    testdata/csv/x.txtar, via/import/sheet/A1: the section is a product of import, and no registry declares a file lift of that name over testdata/csv/, so the report leaves it out, and doesn't compare its case's product.\n"
 			if got := ok(t, g, "", "report", "-text", c[0], c[1]); got != want {
 				t.Errorf("got:\n%s\nwant the problem, and no change:\n%s", got, want)
 			}
 			ps := section(t, ok(t, g, "", "report", c[0], c[1]), `<section id="problems">`, "</section>")
 			holds(t, "the problems", ps, `<h3>At <span class="rev">`+c[tt.at]+`</span></h3>`,
-				"<code>testdata/csv/x.txtar, via/import/sheet/A1</code>: the section is a product of import, and no registry declares a file lift of that name over testdata/csv/, so the report leaves it out, and doesn&#39;t compare its cell&#39;s product.</li>")
+				"<code>testdata/csv/x.txtar, via/import/sheet/A1</code>: the section is a product of import, and no registry declares a file lift of that name over testdata/csv/, so the report leaves it out, and doesn&#39;t compare its case&#39;s product.</li>")
 			lacks(t, "the problems", ps, `<h3>At <span class="rev">`+c[1-tt.at]+`</span></h3>`)
 		})
 	}

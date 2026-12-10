@@ -1,8 +1,8 @@
 $ go test  # calc-only
-    testdata/script/params.txtar has problems of form, so none of its cells run, and no update writes it:
-          in/params/x: the tree name params is reserved: a column's parameters are fixed in Go, or derived from the archive's name, and an archive carries none
+    testdata/script/params.txtar has problems of form, so none of its cases run, and no update writes it:
+          in/params/x: the tree name params is reserved: a test's parameters are fixed in Go, or derived from the archive's name, and an archive carries none
         Fix the archive by hand.
-    testdata/script/params.txtar has problems of form, so none of its cells run, and no update writes it. The root-package check reports them.
+    testdata/script/params.txtar has problems of form, so none of its cases run, and no update writes it. The root-package check reports them.
     what ran, in order:
         calc ran on fine
 --- FAIL: TestCorpus

@@ -1,22 +1,22 @@
 $ go test  # probe
-    script/marked: The probe says no to a cell a gaps line marks.
-        echo: Does what the case's do/ tree says.
-        gaps, line 1, marks the cell, and echo's probe says the case isn't for it: no formulas
+    script/marked: The probe says no to a case a gaps line marks.
+        echo: Does what the input's do/ tree says.
+        gaps, line 1, marks the case, and echo's probe says the input isn't for it: no formulas
         Remove the line, or fix the probe.
-    script/no: echo's probe says the case isn't for it: already serves 4
+    script/no: echo's probe says the input isn't for it: already serves 4
     script/noreason: The probe says no, and gives no reason.
-        echo: Does what the case's do/ tree says.
-        echo's probe said the case isn't for it, and gave no reason.
+        echo: Does what the input's do/ tree says.
+        echo's probe said the input isn't for it, and gave no reason.
         Fix the probe: when it says no, it says why.
     script/panics: The probe panics.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         echo's probe panicked: probe overflow
-        Fix the probe. An update writes nothing for this cell.
+        Fix the probe. An update writes nothing for this case.
     stack of the panic: [stack]
-    script/stale: The probe now says no, and the cell has files from when it said yes.
-        echo: Does what the case's do/ tree says.
-        out/echo/values.txt is recorded, and echo's probe says the case isn't for it: no formulas
-        If the suite should run on the case, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/stale: The probe now says no, and the case has files from when it said yes.
+        echo: Does what the input's do/ tree says.
+        out/echo/values.txt is recorded, and echo's probe says the input isn't for it: no formulas
+        If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/marked
@@ -35,24 +35,24 @@ FAIL
 [exit 1]
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # probe
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    script/marked: The probe says no to a cell a gaps line marks.
-        echo: Does what the case's do/ tree says.
-        gaps, line 1, marks the cell, and echo's probe says the case isn't for it: no formulas
+    script/marked: The probe says no to a case a gaps line marks.
+        echo: Does what the input's do/ tree says.
+        gaps, line 1, marks the case, and echo's probe says the input isn't for it: no formulas
         Remove the line, or fix the probe.
-    script/no: echo's probe says the case isn't for it: already serves 4
+    script/no: echo's probe says the input isn't for it: already serves 4
     script/noreason: The probe says no, and gives no reason.
-        echo: Does what the case's do/ tree says.
-        echo's probe said the case isn't for it, and gave no reason.
+        echo: Does what the input's do/ tree says.
+        echo's probe said the input isn't for it, and gave no reason.
         Fix the probe: when it says no, it says why.
     script/panics: The probe panics.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         echo's probe panicked: probe overflow
-        Fix the probe. An update writes nothing for this cell.
+        Fix the probe. An update writes nothing for this case.
     stack of the panic: [stack]
-    script/stale: The probe now says no, and the cell has files from when it said yes.
-        echo: Does what the case's do/ tree says.
-        out/echo/values.txt is recorded, and echo's probe says the case isn't for it: no formulas
-        If the suite should run on the case, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/stale: The probe now says no, and the case has files from when it said yes.
+        echo: Does what the input's do/ tree says.
+        out/echo/values.txt is recorded, and echo's probe says the input isn't for it: no formulas
+        If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/marked
@@ -69,22 +69,22 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # probe
             --- PASS: TestCorpus/script/yes/echo
 FAIL
 [exit 1]
-$ edit testdata/script/panics.txtar  # mark the cell as a known gap
+$ edit testdata/script/panics.txtar  # mark the case as a known gap
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # probe
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    script/marked: The probe says no to a cell a gaps line marks.
-        echo: Does what the case's do/ tree says.
-        gaps, line 1, marks the cell, and echo's probe says the case isn't for it: no formulas
+    script/marked: The probe says no to a case a gaps line marks.
+        echo: Does what the input's do/ tree says.
+        gaps, line 1, marks the case, and echo's probe says the input isn't for it: no formulas
         Remove the line, or fix the probe.
-    script/no: echo's probe says the case isn't for it: already serves 4
+    script/no: echo's probe says the input isn't for it: already serves 4
     script/noreason: The probe says no, and gives no reason.
-        echo: Does what the case's do/ tree says.
-        echo's probe said the case isn't for it, and gave no reason.
+        echo: Does what the input's do/ tree says.
+        echo's probe said the input isn't for it, and gave no reason.
         Fix the probe: when it says no, it says why.
-    script/stale: The probe now says no, and the cell has files from when it said yes.
-        echo: Does what the case's do/ tree says.
-        out/echo/values.txt is recorded, and echo's probe says the case isn't for it: no formulas
-        If the suite should run on the case, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/stale: The probe now says no, and the case has files from when it said yes.
+        echo: Does what the input's do/ tree says.
+        out/echo/values.txt is recorded, and echo's probe says the input isn't for it: no formulas
+        If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/marked
@@ -116,19 +116,19 @@ error.txt
 -- out/echo/outcome --
 panicked
 $ go test  # probe
-    script/marked: The probe says no to a cell a gaps line marks.
-        echo: Does what the case's do/ tree says.
-        gaps, line 1, marks the cell, and echo's probe says the case isn't for it: no formulas
+    script/marked: The probe says no to a case a gaps line marks.
+        echo: Does what the input's do/ tree says.
+        gaps, line 1, marks the case, and echo's probe says the input isn't for it: no formulas
         Remove the line, or fix the probe.
-    script/no: echo's probe says the case isn't for it: already serves 4
+    script/no: echo's probe says the input isn't for it: already serves 4
     script/noreason: The probe says no, and gives no reason.
-        echo: Does what the case's do/ tree says.
-        echo's probe said the case isn't for it, and gave no reason.
+        echo: Does what the input's do/ tree says.
+        echo's probe said the input isn't for it, and gave no reason.
         Fix the probe: when it says no, it says why.
-    script/stale: The probe now says no, and the cell has files from when it said yes.
-        echo: Does what the case's do/ tree says.
-        out/echo/values.txt is recorded, and echo's probe says the case isn't for it: no formulas
-        If the suite should run on the case, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/stale: The probe now says no, and the case has files from when it said yes.
+        echo: Does what the input's do/ tree says.
+        out/echo/values.txt is recorded, and echo's probe says the input isn't for it: no formulas
+        If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/marked
