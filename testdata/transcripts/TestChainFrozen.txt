@@ -2,13 +2,13 @@ $ edit testdata/export/names.txtar  # a gaps line marks import's case, whose tes
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the case.
+    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the input.
     what ran, in order:
         import ran
         parse ran on empty
@@ -99,7 +99,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
 PASS
 $ go test  # chain
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
@@ -197,13 +197,13 @@ PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the case.
+    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the input.
     what ran, in order:
         import ran
         parse ran on empty
@@ -295,17 +295,17 @@ PASS
 $ edit testdata/export/names.txtar  # import makes other bytes
 $ go test  # chain
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
-    export/names: import makes files named as a cell's own files are, which list reads.
+    export/names: import makes files named as a case's own files are, which list reads.
         import: Imports the export as a script, as its import/ tree says.
-        The cell is frozen by its known gap, gaps line 1: "import The importer names a file error.txt. Waits on sheets#9."
+        The case is frozen by its known gap, gaps line 1: "import The importer names a file error.txt. Waits on sheets#9."
         Its committed files record today's behavior, and the run now produces different ones:
         via/import/inputs/x differs (-committed +got):
         - a tree named inputs
         + another tree named inputs
-        The cells past import fail in normal runs until the frozen cell is resolved: an update writes them from what import makes now, and leaves the cell's committed outcome and product in place, which a normal run reads.
-        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the cell's files and its product, under out/import/ and via/import/.
+        The cases past import fail in normal runs until the frozen case is resolved: an update writes them from what import makes now, and leaves the case's committed outcome and product in place, which a normal run reads.
+        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files and its product, under out/import/ and via/import/.
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
     export/prices/variant/unclosed: lifting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
@@ -403,22 +403,22 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
-    export/names: import makes files named as a cell's own files are, which list reads.
+    export/names: import makes files named as a case's own files are, which list reads.
         import: Imports the export as a script, as its import/ tree says.
-        The cell is frozen by its known gap, gaps line 1: "import The importer names a file error.txt. Waits on sheets#9."
+        The case is frozen by its known gap, gaps line 1: "import The importer names a file error.txt. Waits on sheets#9."
         Its committed files record today's behavior, and the run now produces different ones:
         via/import/inputs/x differs (-committed +got):
         - a tree named inputs
         + another tree named inputs
-        The cells past import fail in normal runs until the frozen cell is resolved: an update writes them from what import makes now, and leaves the cell's committed outcome and product in place, which a normal run reads.
-        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the cell's files and its product, under out/import/ and via/import/.
+        The cases past import fail in normal runs until the frozen case is resolved: an update writes them from what import makes now, and leaves the case's committed outcome and product in place, which a normal run reads.
+        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files and its product, under out/import/ and via/import/.
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the case.
+    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the input.
     what ran, in order:
         import ran
         parse ran on empty
@@ -510,18 +510,18 @@ FAIL
 [exit 1]
 $ go test  # chain
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
-    export/names: import makes files named as a cell's own files are, which list reads.
+    export/names: import makes files named as a case's own files are, which list reads.
         import: Imports the export as a script, as its import/ tree says.
-        The cell is frozen by its known gap, gaps line 1: "import The importer names a file error.txt. Waits on sheets#9."
+        The case is frozen by its known gap, gaps line 1: "import The importer names a file error.txt. Waits on sheets#9."
         Its committed files record today's behavior, and the run now produces different ones:
         via/import/inputs/x differs (-committed +got):
         - a tree named inputs
         + another tree named inputs
-        The cells past import fail in normal runs until the frozen cell is resolved: an update writes them from what import makes now, and leaves the cell's committed outcome and product in place, which a normal run reads.
-        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the cell's files and its product, under out/import/ and via/import/.
-    export/names: import makes files named as a cell's own files are, which list reads.
+        The cases past import fail in normal runs until the frozen case is resolved: an update writes them from what import makes now, and leaves the case's committed outcome and product in place, which a normal run reads.
+        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files and its product, under out/import/ and via/import/.
+    export/names: import makes files named as a case's own files are, which list reads.
         list: Lists the files of the script's input view, with their bytes.
         out/list/files.txt differs (-golden +got):
           3 files
@@ -628,13 +628,13 @@ $ edit testdata/export/names.txtar  # the gap is closed
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the case.
+    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the input.
     what ran, in order:
         import ran
         parse ran on empty
@@ -725,7 +725,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
 PASS
 $ go test  # chain
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.

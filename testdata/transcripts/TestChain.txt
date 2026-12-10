@@ -1,13 +1,13 @@
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the case.
+    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the input.
     what ran, in order:
         import ran
         parse ran on empty
@@ -270,7 +270,7 @@ reads malformed
 passed
 reads circular dangling
 $ cat testdata/export/names.txtar
-import makes files named as a cell's own files are, which list reads.
+import makes files named as a case's own files are, which list reads.
 -- in/import/out/inputs/x --
 a tree named inputs
 -- in/import/out/names/error.txt --
@@ -392,7 +392,7 @@ $ cat testdata/hypercase.json
     },
     {
       "dir": "script",
-      "description": "Trees of instructions, under in/<tree>/, that the fixtures' columns follow.",
+      "description": "Trees of instructions, under in/<tree>/, that the fixtures' tests follow.",
       "goType": "github.com/sdboyer/hypercase_test.Script",
       "perturbations": []
     }
@@ -434,7 +434,7 @@ $ cat testdata/hypercase.json
         },
         {
           "pattern": "inputs/*",
-          "description": "A tree named as a cell's inputs file is.",
+          "description": "A tree named as a case's inputs file is.",
           "inputs": "func"
         },
         {
@@ -444,7 +444,7 @@ $ cat testdata/hypercase.json
         },
         {
           "pattern": "names/*",
-          "description": "Files named as a cell's own files are.",
+          "description": "Files named as a case's own files are.",
           "inputs": "func"
         },
         {
@@ -490,7 +490,7 @@ $ cat testdata/hypercase.json
       "outputs": [
         {
           "pattern": "error.txt",
-          "description": "Why the lift has no product for the case.",
+          "description": "Why the lift has no product for the input.",
           "inputs": "positions"
         },
         {
@@ -530,7 +530,7 @@ $ cat testdata/hypercase.json
       "outputs": [
         {
           "pattern": "error.txt",
-          "description": "Why the lift has no product for the case.",
+          "description": "Why the lift has no product for the input.",
           "inputs": "positions"
         },
         {
@@ -545,7 +545,7 @@ $ cat testdata/hypercase.json
   "suites": [
     {
       "name": "evaluate",
-      "description": "Does what the case's evaluate/ tree says, from the stage it consumes.",
+      "description": "Does what the input's evaluate/ tree says, from the stage it consumes.",
       "consumes": "*github.com/sdboyer/hypercase_test.Graph",
       "corpora": [
         "export",
@@ -572,7 +572,7 @@ $ cat testdata/hypercase.json
       "outputs": [
         {
           "pattern": "?.txt",
-          "description": "A file the case's instructions name with one letter.",
+          "description": "A file the input's instructions name with one letter.",
           "inputs": "func"
         },
         {
@@ -587,22 +587,22 @@ $ cat testdata/hypercase.json
         },
         {
           "pattern": "error.txt",
-          "description": "The error the case's instructions give.",
+          "description": "The error the input's instructions give.",
           "inputs": "positions"
         },
         {
           "pattern": "stderr.txt",
-          "description": "What the case's instructions write to stderr.",
+          "description": "What the input's instructions write to stderr.",
           "inputs": "func"
         },
         {
           "pattern": "stdout.txt",
-          "description": "What the case's instructions write to stdout.",
+          "description": "What the input's instructions write to stdout.",
           "inputs": "func"
         },
         {
           "pattern": "values.txt",
-          "description": "The values the case's instructions give.",
+          "description": "The values the input's instructions give.",
           "inputs": "func"
         }
       ],
@@ -643,7 +643,7 @@ $ cat testdata/hypercase.json
 }
 $ go test  # chain
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.

@@ -37,7 +37,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cells
+        --- PASS: TestCorpus/checks/cases
 PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     what ran, in order:
@@ -89,7 +89,7 @@ PASS
 # the update, run until a pass changes nothing; that pass:
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a-plain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    the corpus check cells can't read its cells: testdata/export/prices.txtar holds perturbation/louder, and no corpus type of testdata/export/ lists a perturbation named louder
+    the corpus check cases can't read its cases: testdata/export/prices.txtar holds perturbation/louder, and no corpus type of testdata/export/ lists a perturbation named louder
         Fix what the message names. No check runs, and an update writes no findings.
     what ran, in order:
         import ran
@@ -120,11 +120,11 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a-plain
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- FAIL: TestCorpus/checks
-        --- FAIL: TestCorpus/checks/cells
+        --- FAIL: TestCorpus/checks/cases
 FAIL
 [exit 1]
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b-plain
-    the corpus check products can't read its cells: testdata/export/prices.txtar holds perturbation/louder, and no corpus type of testdata/export/ lists a perturbation named louder
+    the corpus check products can't read its cases: testdata/export/prices.txtar holds perturbation/louder, and no corpus type of testdata/export/ lists a perturbation named louder
         Fix what the message names. No check runs, and an update writes no findings.
     what ran, in order:
         import ran
@@ -166,8 +166,8 @@ FAIL
 [exit 1]
 $ go test  # strip-a-plain
     testdata/export/prices.txtar: no registry claims perturbation/louder/in/import/out/evaluate/out/values.txt, perturbation/louder/via/import/evaluate/out/values.txt, perturbation/louder/via/import/quote/A1, perturbation/louder/via/import/quote/B1, perturbation/louder/out/evaluate/inputs, perturbation/louder/out/evaluate/outcome, perturbation/louder/out/evaluate/values.txt, perturbation/louder/out/import/inputs, perturbation/louder/out/import/outcome, perturbation/louder/out/list/files.txt, perturbation/louder/out/list/inputs, perturbation/louder/out/list/outcome, perturbation/louder/out/parse/inputs, perturbation/louder/out/parse/outcome, perturbation/louder/out/resolve/inputs and perturbation/louder/out/resolve/outcome: no corpus type of testdata/export/ lists a perturbation named louder.
-        If a perturbation should make the variant, list it in its corpus type's Perturbations. If not, run hypercase strip -root . -perturbation louder at the module root. It removes the sections under perturbation/louder/ from every archive under the module-root corpus, but a frozen cell's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
-    the corpus check cells can't read its cells: testdata/export/prices.txtar holds perturbation/louder, and no corpus type of testdata/export/ lists a perturbation named louder
+        If a perturbation should make the variant, list it in its corpus type's Perturbations. If not, run hypercase strip -root . -perturbation louder at the module root. It removes the sections under perturbation/louder/ from every archive under the module-root corpus, but a frozen case's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    the corpus check cases can't read its cases: testdata/export/prices.txtar holds perturbation/louder, and no corpus type of testdata/export/ lists a perturbation named louder
         Fix what the message names. No check runs, and an update writes no findings.
     what ran, in order:
         import ran
@@ -198,7 +198,7 @@ $ go test  # strip-a-plain
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- FAIL: TestCorpus/checks
-        --- FAIL: TestCorpus/checks/cells
+        --- FAIL: TestCorpus/checks/cases
 FAIL
 [exit 1]
 $ hypercase strip -root . -perturbation louder
@@ -236,7 +236,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a-plain
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cells
+        --- PASS: TestCorpus/checks/cases
 PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b-plain
     what ran, in order:
@@ -306,7 +306,7 @@ $ go test  # strip-a-plain
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cells
+        --- PASS: TestCorpus/checks/cases
 PASS
 $ go test ./b  # strip-b-plain
     what ran, in order:

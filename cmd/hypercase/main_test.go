@@ -50,48 +50,48 @@ func module(archives map[string]string) map[string]string {
 	return files
 }
 
-// mapped returns an archive with an inputs file for each cell that ran and
-// has none, as the update writes one for a cell whose output declarations
-// give no ranges: each of the cell's files, its product's named
+// mapped returns an archive with an inputs file for each case that ran and
+// has none, as the update writes one for a case whose output declarations
+// give no ranges: each of the case's files, its product's named
 // via/<lift>/<path>, by its path line alone. So a fixture written without
 // inputs files is what an update would commit, and the report finds no
-// cell that ran without one. Each inputs file is added after the archive's
+// case that ran without one. Each inputs file is added after the archive's
 // last section, and an archive that doesn't end with a newline is returned
 // as it is.
 func mapped(data string) string {
 	if !strings.HasSuffix(data, "\n") {
 		return data
 	}
-	type cell struct {
+	type kase struct {
 		ran, has bool
 		files    []revmap.File
 	}
-	cells := map[string]*cell{} // by the cell's directory, <prefix>out/<column>/
+	cases := map[string]*kase{} // by the case's directory, <prefix>out/<test>/
 	var order []string
-	cellOf := func(dir string) *cell {
-		if cells[dir] == nil {
-			cells[dir] = &cell{}
+	caseOf := func(dir string) *kase {
+		if cases[dir] == nil {
+			cases[dir] = &kase{}
 			order = append(order, dir)
 		}
-		return cells[dir]
+		return cases[dir]
 	}
 	for _, s := range archive.Parse([]byte(data)).Sections {
-		kind, name, rest := archive.SplitCase(s.Name)
+		kind, name, rest := archive.SplitInput(s.Name)
 		prefix := ""
 		switch {
 		case kind != "" && name == "":
-			continue // a section no case holds
+			continue // a section no input has
 		case kind != "":
 			prefix = kind + "/" + name + "/"
 		}
 		top, below, _ := strings.Cut(rest, "/")
-		col, file, _ := strings.Cut(below, "/")
-		if col == "" || file == "" {
+		test, file, _ := strings.Cut(below, "/")
+		if test == "" || file == "" {
 			continue
 		}
 		switch top {
 		case archive.Out:
-			c := cellOf(prefix + archive.Out + "/" + col + "/")
+			c := caseOf(prefix + archive.Out + "/" + test + "/")
 			switch file {
 			case archive.OutcomeFile:
 				o, err := archive.ParseOutcome(s.Data)
@@ -102,12 +102,12 @@ func mapped(data string) string {
 				c.files = append(c.files, revmap.File{Path: file})
 			}
 		case archive.Via:
-			c := cellOf(prefix + archive.Out + "/" + col + "/")
+			c := caseOf(prefix + archive.Out + "/" + test + "/")
 			c.files = append(c.files, revmap.File{Path: rest})
 		}
 	}
 	for _, dir := range order {
-		if c := cells[dir]; c.ran && !c.has {
+		if c := cases[dir]; c.ran && !c.has {
 			data += "-- " + dir + revmap.Name + " --\n" + string(revmap.Format(c.files))
 		}
 	}

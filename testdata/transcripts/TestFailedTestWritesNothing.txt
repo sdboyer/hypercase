@@ -1,9 +1,9 @@
 $ go test  # echo
     script/fatal: The run can't set up its fixture, and fails its test.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         echo failed:
           the fixture's database won't start
-        Fix the code or the test. An update writes nothing for this cell.
+        Fix the code or the test. An update writes nothing for this case.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/fatal
@@ -13,10 +13,10 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/fatal: The run can't set up its fixture, and fails its test.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         echo failed:
           the fixture's database won't start
-        Fix the code or the test. An update writes nothing for this cell.
+        Fix the code or the test. An update writes nothing for this case.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/fatal

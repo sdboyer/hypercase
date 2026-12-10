@@ -1,8 +1,8 @@
 $ go test  # judged
     script/loop: A1 and B1 refer to each other, and the code panics instead of erring on the sheet.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         echo panicked: stack overflow
-        Fix the code. An update writes nothing for this cell.
+        Fix the code. An update writes nothing for this case.
     stack of the panic: [stack]
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -13,9 +13,9 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # judged
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/loop: A1 and B1 refer to each other, and the code panics instead of erring on the sheet.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         echo panicked: stack overflow
-        Fix the code. An update writes nothing for this cell.
+        Fix the code. An update writes nothing for this case.
     stack of the panic: [stack]
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -23,7 +23,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # judged
             --- FAIL: TestCorpus/script/loop/echo
 FAIL
 [exit 1]
-$ edit testdata/script/loop.txtar  # mark the cell as a known gap
+$ edit testdata/script/loop.txtar  # mark the case as a known gap
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # judged
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
 --- PASS: TestCorpus

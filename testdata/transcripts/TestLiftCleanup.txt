@@ -1,15 +1,15 @@
 $ edit testdata/script/fine.txtar  # parse registers a cleanup
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    script/both: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    script/both: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case.
-    script/both: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case.
+    script/both: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    script/both: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input.
+    script/both: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input.
     A cleanup of the lift parse on fine panicked: hypercase: a failure came on the T of parse on fine after its run returned. Wait for the goroutines the run starts before it returns. A lift's cleanups run once every case of its input has run, after the lift's verdict, so they call nothing of T's that writes.
     stack of the panic: [stack]
-    script/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    script/stray: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    script/stray: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case.
-    script/stray: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case.
+    script/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    script/stray: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    script/stray: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input.
+    script/stray: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input.
     what ran, in order:
         calc ran on both
         parse ran on both

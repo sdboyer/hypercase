@@ -13,7 +13,7 @@ PASS
 $ edit testdata/script/twice.txtar  # edit b's section by hand, and change what echo prints
 $ go test ./b  # pkg-b
     script/twice: A1 is twice B1. The root package, ., prints it with echo, and ./b with shout.
-        shout: Does what the case's shout/ tree says.
+        shout: Does what the input's shout/ tree says.
         out/shout/values.txt differs (-golden +got):
         - A1 SIX?
         + A1 SIX

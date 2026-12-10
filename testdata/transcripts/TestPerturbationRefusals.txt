@@ -34,19 +34,19 @@ $ go test  # tr-keeps-twice
 panic: hypercase: the perturbation upper keeps dangling twice. List each property once.
 [stack]
 [exit 2]
-$ go test  # col-variant
-panic: hypercase: the suite name variant is reserved: a case's subtests name its variants variant/<name> and perturbation/<name>. Rename the suite.
+$ go test  # suite-variant
+panic: hypercase: the suite name variant is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>. Rename the suite.
 [stack]
 [exit 2]
-$ go test  # col-perturbation
-panic: hypercase: the suite name perturbation is reserved: a case's subtests name its variants variant/<name> and perturbation/<name>. Rename the suite.
+$ go test  # suite-perturbation
+panic: hypercase: the suite name perturbation is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>. Rename the suite.
 [stack]
 [exit 2]
 $ go test  # lift-variant
-panic: hypercase: the lift name variant is reserved: a case's subtests name its variants variant/<name> and perturbation/<name>. Rename the lift.
+panic: hypercase: the lift name variant is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>. Rename the lift.
 [stack]
 [exit 2]
 $ go test  # lift-perturbation
-panic: hypercase: the lift name perturbation is reserved: a case's subtests name its variants variant/<name> and perturbation/<name>. Rename the lift.
+panic: hypercase: the lift name perturbation is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>. Rename the lift.
 [stack]
 [exit 2]

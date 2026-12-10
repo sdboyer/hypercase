@@ -49,7 +49,7 @@ var (
 var projectNoPositions = decl.Project{UpdateVar: fixtureUpdate}
 
 // A viewRecord is what recordingViews records of one call of Positions:
-// the error's text, what the project renders it as, which is a cell's
+// the error's text, what the project renders it as, which is a case's
 // error.txt, and a digest of the view Positions received.
 type viewRecord struct {
 	Error     string `json:"error"`
@@ -121,7 +121,7 @@ func viewDigest(files map[string]string) string {
 
 // sharedStderr is one declaration of stderr.txt, which the lift
 // parseShared and the suite chatty each declare: the file comes from
-// parse/stderr, whole, in the view each one's cell runs on.
+// parse/stderr, whole, in the view each one's case runs on.
 var sharedStderr = decl.Output{
 	Pattern:     "stderr.txt",
 	Description: "What parse/stderr says to write to stderr.",
@@ -137,7 +137,7 @@ var (
 		l.Outputs = []decl.Output{liftOutputs[0], sharedStderr}
 		return l
 	}()
-	// chatty follows the case's parse/ tree, as parse does, and declares
+	// chatty follows the input's parse/ tree, as parse does, and declares
 	// sharedStderr alone.
 	chatty = withOutputs(steered[Script]("chatty", "parse"), sharedStderr)
 )

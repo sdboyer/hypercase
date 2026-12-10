@@ -21,7 +21,7 @@ rules below.
    covers properties, corpus types, lifts, suites, every output declaration
    (`stdout.txt`, `stderr.txt` and `error.txt` included), perturbations,
    classifiers, corpus checks, and hypotheses once they exist. It also
-   covers each archive's comment, which describes its base case, each
+   covers each archive's comment, which describes its base input, each
    hand-written variant's `variant/<name>/about`, and the text of each
    `gaps` line, which says what is right and names the issue it waits on. A
    missing description fails the run, but does not stop an update from
@@ -32,11 +32,11 @@ rules below.
    people. Examples use the walkthrough's toy domain, the sheets.
 5. **Adversarial review before a PR leaves draft:** `/code-review` at high
    effort or above.
-6. **Every review finding becomes a corpus case, fixed or not** (or a test,
-   where no corpus exists yet). A fixed finding gets a case that fails
-   without the fix. An unfixed one gets a case whose cell a `gaps` line
+6. **Every review finding becomes a corpus input, fixed or not** (or a test,
+   where no corpus exists yet). A fixed finding gets an input that fails
+   without the fix. An unfixed one gets an input whose case a `gaps` line
    marks as a known gap (#5): the line says what is right and names the
-   issue it waits on, and it freezes the cell, so the cell's committed
+   issue it waits on, and it freezes the case, so the case's committed
    outputs record today's behavior until a person removes the line. Where
    there is no corpus yet, the test records today's behavior and names the
    issue.

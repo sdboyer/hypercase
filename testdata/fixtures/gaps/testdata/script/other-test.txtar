@@ -1,4 +1,4 @@
-A known gap naming a column that doesn't run on the case.
+A known gap naming a test that doesn't run on the input.
 -- in/do/out/values.txt --
 A1 6
 -- gaps --

@@ -29,8 +29,8 @@ const olderData = `{"format": 1, "updateVar": "X", "corpusRoot": "step05", "root
 // TestParse: a registry of this hypercase's format reads back as what was
 // marshaled; one of another format, older or newer, is a FormatError that
 // names it; and what is no registry is refused as none. Marshal sorts a
-// column's paths by corpus, and keeps each path's lifts in their order,
-// the nearest to the column first, writing none as [], sorts the corpus
+// test's paths by corpus, and keeps each path's lifts in their order,
+// the nearest to the test first, writing none as [], sorts the corpus
 // checks by name, and records whether each suite has a probe. A registry
 // the update couldn't have written is refused: one whose paths it
 // couldn't have planned, that records an Inputs registration refuses,
@@ -118,7 +118,7 @@ func TestParse(t *testing.T) {
 }
 
 // parseNow is a registry of today's format that the update could have
-// written, with a column of each kind, and paths and output declarations
+// written, with a test of each kind, and paths and output declarations
 // of each kind Parse checks.
 func parseNow() Registry {
 	return Registry{
@@ -147,7 +147,7 @@ func parseNow() Registry {
 				Outputs: []Output{{Pattern: "error.txt", Description: "Why it fails.", Inputs: InputsAll}}},
 			{Name: "resolve", Corpora: []string{"sheet"}, Paths: []Path{{Corpus: "sheet", Lifts: []string{"parse"}}}},
 			// A product file's pattern may match error.txt: no product file
-			// is a cell's error.txt.
+			// is a case's error.txt.
 			{Name: "import", Corpora: []string{"csv"}, Paths: []Path{{Corpus: "csv"}}, File: true,
 				ProductFiles: []Output{{Pattern: "*", Description: "A file.", Inputs: InputsFunc}}},
 		},
@@ -162,19 +162,19 @@ var byHand = []struct {
 	edit func(r *Registry)
 	want string
 }{
-	{func(r *Registry) { r.Suites[1].Paths = r.Suites[1].Paths[1:] }, "the suite evaluate runs over testdata/csv/ and testdata/sheet/, and has paths from testdata/sheet/, where a registry gives each column one path from each corpus it runs over, in the same order"},
+	{func(r *Registry) { r.Suites[1].Paths = r.Suites[1].Paths[1:] }, "the suite evaluate runs over testdata/csv/ and testdata/sheet/, and has paths from testdata/sheet/, where a registry gives each test one path from each corpus it runs over, in the same order"},
 	{func(r *Registry) { slices.Reverse(r.Suites[1].Paths) }, "the suite evaluate runs over testdata/csv/ and testdata/sheet/, and has paths from testdata/sheet/ and testdata/csv/,"},
 	{func(r *Registry) { r.Suites[1].Paths = append(r.Suites[1].Paths, r.Suites[1].Paths[1]) }, "has paths from testdata/csv/, testdata/sheet/ and testdata/sheet/,"},
 	{func(r *Registry) { r.Suites[0].Paths = nil }, "the suite calc runs over testdata/sheet/, and has paths from none,"},
 	{func(r *Registry) { r.Lifts[2].Paths = nil }, "the lift resolve runs over testdata/sheet/, and has paths from none,"},
-	{func(r *Registry) { r.Suites[1].Paths[0].Lifts[2] = "nosuch" }, "the suite evaluate's path from testdata/csv/ names nosuch, and the registry lists no lift of that name, where every lift on a column's path is one its package registers"},
-	{func(r *Registry) { r.Lifts[2].Paths[0].Lifts = []string{"resolve"} }, "the lift resolve's path from testdata/sheet/ names the lift itself, where a column's path names the lifts before it"},
+	{func(r *Registry) { r.Suites[1].Paths[0].Lifts[2] = "nosuch" }, "the suite evaluate's path from testdata/csv/ names nosuch, and the registry lists no lift of that name, where every lift on a test's path is one its package registers"},
+	{func(r *Registry) { r.Lifts[2].Paths[0].Lifts = []string{"resolve"} }, "the lift resolve's path from testdata/sheet/ names the lift itself, where a test's path names the lifts before it"},
 	{func(r *Registry) {
 		r.Lifts[2].Corpora = []string{"sheet", "sheet"}
 		r.Lifts[2].Paths = append(r.Lifts[2].Paths, r.Lifts[2].Paths[0])
-	}, "the lift resolve runs over testdata/sheet/ twice, where a registry lists each corpus a column runs over once"},
+	}, "the lift resolve runs over testdata/sheet/ twice, where a registry lists each corpus a test runs over once"},
 	{func(r *Registry) { r.Suites[0].Paths[0].Lifts = []string{"parse"} }, "the suite calc consumes the raw input view, and its path from testdata/sheet/ names parse, where a suite over the raw input view passes through no lift"},
-	{func(r *Registry) { r.Suites[1].Paths[1].Lifts = []string{"resolve", "parse", "parse"} }, "the suite evaluate's path from testdata/sheet/ names parse twice, where a column's path names each lift before it once"},
+	{func(r *Registry) { r.Suites[1].Paths[1].Lifts = []string{"resolve", "parse", "parse"} }, "the suite evaluate's path from testdata/sheet/ names parse twice, where a test's path names each lift before it once"},
 	{func(r *Registry) { r.Lifts = append(r.Lifts, r.Lifts[2]) }, "the registry lists the lift resolve twice, where each suite and lift a package registers, owned or used, has a name of its own"},
 	{func(r *Registry) { r.Suites = append(r.Suites, r.Suites[0]) }, "the registry lists the suite calc twice, where each suite and lift a package registers, owned or used, has a name of its own"},
 	{func(r *Registry) { r.Suites[0].Name = "parse" }, "the registry lists a suite and a lift named parse, where each suite and lift a package registers, owned or used, has a name of its own"},

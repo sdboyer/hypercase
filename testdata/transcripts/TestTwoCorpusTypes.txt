@@ -59,7 +59,7 @@ $ cat testdata/hypercase.json
     },
     {
       "dir": "script",
-      "description": "Trees of instructions, under in/<tree>/, that the fixtures' columns follow.",
+      "description": "Trees of instructions, under in/<tree>/, that the fixtures' tests follow.",
       "goType": "github.com/sdboyer/hypercase_test.Script",
       "perturbations": []
     }
@@ -84,7 +84,7 @@ $ cat testdata/hypercase.json
       "outputs": [
         {
           "pattern": "error.txt",
-          "description": "Why the lift has no product for the case.",
+          "description": "Why the lift has no product for the input.",
           "inputs": "positions"
         },
         {
@@ -114,7 +114,7 @@ $ cat testdata/hypercase.json
       "outputs": [
         {
           "pattern": "error.txt",
-          "description": "Why the lift has no product for the case.",
+          "description": "Why the lift has no product for the input.",
           "inputs": "positions"
         },
         {
@@ -129,7 +129,7 @@ $ cat testdata/hypercase.json
   "suites": [
     {
       "name": "format",
-      "description": "Does what the case's format/ tree says, from the stage it consumes.",
+      "description": "Does what the input's format/ tree says, from the stage it consumes.",
       "consumes": "*github.com/sdboyer/hypercase_test.Parsed",
       "corpora": [
         "grid",
@@ -153,7 +153,7 @@ $ cat testdata/hypercase.json
       "outputs": [
         {
           "pattern": "?.txt",
-          "description": "A file the case's instructions name with one letter.",
+          "description": "A file the input's instructions name with one letter.",
           "inputs": "func"
         },
         {
@@ -168,17 +168,17 @@ $ cat testdata/hypercase.json
         },
         {
           "pattern": "error.txt",
-          "description": "The error the case's instructions give.",
+          "description": "The error the input's instructions give.",
           "inputs": "positions"
         },
         {
           "pattern": "stderr.txt",
-          "description": "What the case's instructions write to stderr.",
+          "description": "What the input's instructions write to stderr.",
           "inputs": "func"
         },
         {
           "pattern": "stdout.txt",
-          "description": "What the case's instructions write to stdout.",
+          "description": "What the input's instructions write to stdout.",
           "inputs": "func"
         },
         {
@@ -188,7 +188,7 @@ $ cat testdata/hypercase.json
         },
         {
           "pattern": "values.txt",
-          "description": "The values the case's instructions give.",
+          "description": "The values the input's instructions give.",
           "inputs": "func"
         }
       ],

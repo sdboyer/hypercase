@@ -37,7 +37,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cells
+        --- PASS: TestCorpus/checks/cases
 PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     what ran, in order:
@@ -87,8 +87,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
 PASS
 $ edit testdata/hypercase.json  # the module root's registry, recording another corpus root, step09
 $ edit step09/testdata/export/prices.txtar  # a copy of prices under step09
-$ edit testdata/export/prices.txtar  # a removed column's outcome
-$ edit step09/testdata/export/prices.txtar  # a removed column's outcome
+$ edit testdata/export/prices.txtar  # a removed test's outcome
+$ edit step09/testdata/export/prices.txtar  # a removed test's outcome
 $ go test  # strip-a
     testdata/hypercase.json differs from what the package registers (-committed +registered):
           {
@@ -100,7 +100,7 @@ $ go test  # strip-a
             "codes": false,
             "positions": true,
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
-    no registry records a root-package check for the module-root corpus, so nothing reports what no column there owns.
+    no registry records a root-package check for the module-root corpus, so nothing reports what no test there owns.
         Register hypercase.RootPackage() in one package over it, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... to record it in the package's registry.
     the lift import is used by ./b, and no package owns it, so its error is recorded nowhere.
         Own the lift in one of them: give it to hypercase.Own in place of hypercase.Use.
@@ -108,21 +108,21 @@ $ go test  # strip-a
         Own the lift in one of them: give it to hypercase.Own in place of hypercase.Use.
     the lift resolve is used by ./b, and no package owns it, so its error is recorded nowhere.
         Own the lift in one of them: give it to hypercase.Own in place of hypercase.Use.
-    testdata/export/prices.txtar: no registry claims out/import/inputs, out/import/outcome, variant/doubled/out/import/inputs, variant/doubled/out/import/outcome, perturbation/louder/out/import/inputs and perturbation/louder/out/import/outcome: no column named import runs over the corpus export.
-        If a column should write them, register the column. If not, run hypercase strip -root . -column import at the module root. It removes import's sections from every archive under the module-root corpus, but a frozen cell's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
-    testdata/export/prices.txtar: no registry claims out/nobody/outcome: no column named nobody runs over the corpus export.
-        If a column should write them, register the column. If not, run hypercase strip -root . -column nobody at the module root. It removes nobody's sections from every archive under the module-root corpus, but a frozen cell's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
-    testdata/export/prices.txtar: no registry claims out/parse/inputs, out/parse/outcome, variant/doubled/out/parse/inputs, variant/doubled/out/parse/outcome, perturbation/louder/out/parse/inputs and perturbation/louder/out/parse/outcome: no column named parse runs over the corpus export.
-        If a column should write them, register the column. If not, run hypercase strip -root . -column parse at the module root. It removes parse's sections from every archive under the module-root corpus, but a frozen cell's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
-    testdata/export/prices.txtar: no registry claims out/resolve/inputs, out/resolve/outcome, variant/doubled/out/resolve/inputs, variant/doubled/out/resolve/outcome, perturbation/louder/out/resolve/inputs and perturbation/louder/out/resolve/outcome: no column named resolve runs over the corpus export.
-        If a column should write them, register the column. If not, run hypercase strip -root . -column resolve at the module root. It removes resolve's sections from every archive under the module-root corpus, but a frozen cell's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    testdata/export/prices.txtar: no registry claims out/import/inputs, out/import/outcome, variant/doubled/out/import/inputs, variant/doubled/out/import/outcome, perturbation/louder/out/import/inputs and perturbation/louder/out/import/outcome: no test named import runs over the corpus export.
+        If a test should write them, register the test. If not, run hypercase strip -root . -test import at the module root. It removes import's sections from every archive under the module-root corpus, but a frozen case's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    testdata/export/prices.txtar: no registry claims out/nobody/outcome: no test named nobody runs over the corpus export.
+        If a test should write them, register the test. If not, run hypercase strip -root . -test nobody at the module root. It removes nobody's sections from every archive under the module-root corpus, but a frozen case's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    testdata/export/prices.txtar: no registry claims out/parse/inputs, out/parse/outcome, variant/doubled/out/parse/inputs, variant/doubled/out/parse/outcome, perturbation/louder/out/parse/inputs and perturbation/louder/out/parse/outcome: no test named parse runs over the corpus export.
+        If a test should write them, register the test. If not, run hypercase strip -root . -test parse at the module root. It removes parse's sections from every archive under the module-root corpus, but a frozen case's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    testdata/export/prices.txtar: no registry claims out/resolve/inputs, out/resolve/outcome, variant/doubled/out/resolve/inputs, variant/doubled/out/resolve/outcome, perturbation/louder/out/resolve/inputs and perturbation/louder/out/resolve/outcome: no test named resolve runs over the corpus export.
+        If a test should write them, register the test. If not, run hypercase strip -root . -test resolve at the module root. It removes resolve's sections from every archive under the module-root corpus, but a frozen case's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
     testdata/export/prices.txtar: no registry claims via/import/evaluate/out/values.txt, via/import/quote/A1, via/import/quote/B1, variant/doubled/via/import/evaluate/out/values.txt, variant/doubled/via/import/quote/A1, variant/doubled/via/import/quote/B1, perturbation/louder/via/import/evaluate/out/values.txt, perturbation/louder/via/import/quote/A1 and perturbation/louder/via/import/quote/B1: no file lift named import runs over the corpus export.
-        If a file lift should write them, register it. If not, run hypercase strip -root . -column import at the module root. It removes import's sections from every archive under the module-root corpus, but a frozen cell's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
-    testdata/script/plain.txtar: no registry claims out/parse/inputs, out/parse/outcome, variant/more/out/parse/inputs and variant/more/out/parse/outcome: no column named parse runs over the corpus script.
-        If a column should write them, register the column. If not, run hypercase strip -root . -column parse at the module root. It removes parse's sections from every archive under the module-root corpus, but a frozen cell's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
-    testdata/script/plain.txtar: no registry claims out/resolve/inputs, out/resolve/outcome, variant/more/out/resolve/inputs and variant/more/out/resolve/outcome: no column named resolve runs over the corpus script.
-        If a column should write them, register the column. If not, run hypercase strip -root . -column resolve at the module root. It removes resolve's sections from every archive under the module-root corpus, but a frozen cell's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
-    testdata/checks/cells.txt, the corpus check cells's findings, differs (-golden +got):
+        If a file lift should write them, register it. If not, run hypercase strip -root . -test import at the module root. It removes import's sections from every archive under the module-root corpus, but a frozen case's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    testdata/script/plain.txtar: no registry claims out/parse/inputs, out/parse/outcome, variant/more/out/parse/inputs and variant/more/out/parse/outcome: no test named parse runs over the corpus script.
+        If a test should write them, register the test. If not, run hypercase strip -root . -test parse at the module root. It removes parse's sections from every archive under the module-root corpus, but a frozen case's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    testdata/script/plain.txtar: no registry claims out/resolve/inputs, out/resolve/outcome, variant/more/out/resolve/inputs and variant/more/out/resolve/outcome: no test named resolve runs over the corpus script.
+        If a test should write them, register the test. If not, run hypercase strip -root . -test resolve at the module root. It removes resolve's sections from every archive under the module-root corpus, but a frozen case's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    testdata/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):
           export/prices evaluate: passed; the suite evaluate of ./b; states []; files [inputs outcome values.txt]
         - export/prices import: passed; reads unterminated; the lift import of .; states []; files [inputs outcome]
           export/prices list: passed; the suite list of ./b; states []; files [files.txt inputs outcome]
@@ -183,9 +183,9 @@ $ go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- FAIL: TestCorpus/checks
-        --- FAIL: TestCorpus/checks/cells
+        --- FAIL: TestCorpus/checks/cases
 FAIL
 [exit 1]
-$ hypercase strip -root . -column nobody
+$ hypercase strip -root . -test nobody
 testdata/export/prices.txtar: removed 1 section
 Next, run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the module root, and again until it changes nothing.

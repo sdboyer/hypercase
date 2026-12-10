@@ -47,8 +47,8 @@ func TestChangedOutput(t *testing.T) {
 	r := s.normal("echo")
 	s.fails(r, "out/echo/values.txt differs (-golden +got):", "- B1 3\n", "+ B1 3.0\n",
 		"If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.")
-	// The message names the case and the column, with both descriptions.
-	s.contains(r, "script/twice: A1 is twice B1, and the code now prints B1 as a decimal.\n", "echo: Does what the case's do/ tree says.\n")
+	// The message names the input and the test, with both descriptions.
+	s.contains(r, "script/twice: A1 is twice B1, and the code now prints B1 as a decimal.\n", "echo: Does what the input's do/ tree says.\n")
 	// The message reads the same in another process.
 	if again := s.normal("echo"); again.out != r.out {
 		t.Errorf("a second process printed another message:\n%s\nthen:\n%s", r.out, again.out)
@@ -86,7 +86,7 @@ func TestPanicFailsItsCase(t *testing.T) {
 	r := s.normal("echo")
 	s.fails(r, "--- FAIL: TestCorpus/script/boom/echo", "echo panicked: index out of range", "--- PASS: TestCorpus/script/calm/echo")
 	boom := s.read("testdata/script/boom.txtar")
-	s.fails(s.update("echo"), "echo panicked: index out of range\nFix the code. An update writes nothing for this cell.")
+	s.fails(s.update("echo"), "echo panicked: index out of range\nFix the code. An update writes nothing for this case.")
 	s.same("testdata/script/boom.txtar", boom)
 	// Marked as a known gap, the case is written: its error.txt is the
 	// panic's value, with no stack, the same from any process.
@@ -116,26 +116,26 @@ func TestFrameworkNamesFail(t *testing.T) {
 	for _, name := range []string{"error.txt", "inputs", "outcome", "stderr.txt", "stdout.txt"} {
 		s.contains(r, "The test wrote a file at "+name+", a name the framework owns under out/echo/.")
 	}
-	// No update writes the cell, so no file of it is one to write.
+	// No update writes the case, so no file of it is one to write.
 	s.lacks(r, "has no golden")
 	s.fails(s.update("echo"))
 	s.same("testdata/script/names.txtar", before)
 	s.done()
 }
 
-// TestUnwritableCell: a cell whose outputs an update won't write, for any
+// TestUnwritableCase: a case whose outputs an update won't write, for any
 // of the reasons the run gives, fails on that reason first. A file of it
 // with no golden isn't asked for, and one that differs from its golden
 // says to fix the problems above first, and that an update writes nothing
-// for the cell. An orphan is reported as in any other cell.
-func TestUnwritableCell(t *testing.T) {
+// for the case. An orphan is reported as in any other case.
+func TestUnwritableCase(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "basic")
-	s.remove("testdata/script/twice.txtar", "leave only the unwritable cells")
+	s.remove("testdata/script/twice.txtar", "leave only the unwritable cases")
 	causes := []struct{ name, comment, input, want string }{
 		{"framework", "The run returns an output at a name the framework owns.", "-- in/do/out/outcome --\nx\n", "The test wrote a file at outcome, a name the framework owns under out/echo/."},
 		{"doubled", "The run returns two outputs at one path.", "-- in/do/twice/b.txt --\nx\n", "The test wrote two files at b.txt."},
-		{"up", "The run returns an output outside its cell's directory.", "-- in/do/up/b.txt --\nx\n", `The test wrote a file at "../b.txt", which is not a valid slash path under out/echo/.`},
+		{"up", "The run returns an output outside its case's directory.", "-- in/do/up/b.txt --\nx\n", `The test wrote a file at "../b.txt", which is not a valid slash path under out/echo/.`},
 		{"render", "RenderError panics on the run's error.", "-- in/do/error --\nboom\n-- in/render/panic --\nrender boom\n", "The project's RenderError panicked on echo's error: render boom"},
 		{"render-nonl", "RenderError gives the run's error with no final newline.", "-- in/do/error --\nboom\n-- in/render/nonl --\n", `The project's RenderError returned "rendered: boom" for echo's error, which doesn't end with a newline.`},
 		{"conflict", "The run returns c.txt, and c.txt/d below it.", "-- in/do/extranl/c.txt/d --\nx\n-- in/do/out/c.txt --\nx\n", "out/echo/c.txt can't be held in an archive: the section is also the directory of out/echo/c.txt/d."},
@@ -145,15 +145,15 @@ func TestUnwritableCell(t *testing.T) {
 	}
 	var want []string
 	for _, c := range causes {
-		s.write("testdata/script/"+c.name+".txtar", []byte(c.comment+"\n"+c.input+"-- in/do/out/values.txt --\nA1 6\n"), "a cell the run can't write, which also gives values.txt")
-		want = append(want, "script/"+c.name+": "+c.comment+"\n    echo: Does what the case's do/ tree says.")
+		s.write("testdata/script/"+c.name+".txtar", []byte(c.comment+"\n"+c.input+"-- in/do/out/values.txt --\nA1 6\n"), "a case the run can't write, which also gives values.txt")
+		want = append(want, "script/"+c.name+": "+c.comment+"\n    echo: Does what the input's do/ tree says.")
 		want = append(want, c.want)
 	}
 	committed := map[string][]byte{}
 	for _, c := range causes {
 		committed[c.name] = s.read("testdata/script/" + c.name + ".txtar")
 	}
-	// The update writes the registry, and nothing for these cells.
+	// The update writes the registry, and nothing for these cases.
 	s.fails(s.update("unwritable"), want...)
 	for _, c := range causes {
 		s.same("testdata/script/"+c.name+".txtar", committed[c.name])
@@ -165,11 +165,11 @@ func TestUnwritableCell(t *testing.T) {
 		s.edit("testdata/script/"+c.name+".txtar", "commit a values.txt the run no longer gives", set("out/echo/values.txt", "A1 7\n"))
 		committed[c.name] = s.read("testdata/script/" + c.name + ".txtar")
 	}
-	differs := "out/echo/values.txt differs (-golden +got):\n- A1 7\n+ A1 6\nFix the problems above first. An update writes nothing for this cell."
+	differs := "out/echo/values.txt differs (-golden +got):\n- A1 7\n+ A1 6\nFix the problems above first. An update writes nothing for this case."
 	r = s.normal("unwritable")
 	s.fails(r, want...)
 	if n := strings.Count(flat(r.out), flat(differs)); n != len(causes) {
-		t.Errorf("%d cells say their values.txt differs, and the update writes nothing for them, want %d:\n%s", n, len(causes), r.out)
+		t.Errorf("%d cases say their values.txt differs, and the update writes nothing for them, want %d:\n%s", n, len(causes), r.out)
 	}
 	s.lacks(r, "has no golden", "If the change is intended")
 	s.fails(s.update("unwritable"), want...)
@@ -177,7 +177,7 @@ func TestUnwritableCell(t *testing.T) {
 		s.same("testdata/script/"+c.name+".txtar", committed[c.name])
 	}
 	// An orphan is still reported, in every run: no update removes a file,
-	// so a person deletes it, whatever keeps the update from the cell.
+	// so a person deletes it, whatever keeps the update from the case.
 	for _, c := range causes {
 		s.edit("testdata/script/"+c.name+".txtar", "commit a file the run doesn't give", insert("out/echo/g.txt", "x\n", "out/echo/values.txt"))
 		committed[c.name] = s.read("testdata/script/" + c.name + ".txtar")
@@ -187,7 +187,7 @@ func TestUnwritableCell(t *testing.T) {
 		r := s.run(".", "unwritable", update)
 		s.fails(r, want...)
 		if n := strings.Count(flat(r.out), orphan); n != len(causes) {
-			t.Errorf("%d cells say g.txt is an output the run no longer produces, want %d:\n%s", n, len(causes), r.out)
+			t.Errorf("%d cases say g.txt is an output the run no longer produces, want %d:\n%s", n, len(causes), r.out)
 		}
 	}
 	for _, c := range causes {
@@ -201,7 +201,7 @@ func TestFailedTestWritesNothing(t *testing.T) {
 	s := newSandbox(t, "fatal")
 	before := s.read("testdata/script/fatal.txtar")
 	s.fails(s.normal("echo"), "the fixture's database won't start")
-	s.fails(s.update("echo"), "echo failed:\n  the fixture's database won't start\nFix the code or the test. An update writes nothing for this cell.")
+	s.fails(s.update("echo"), "echo failed:\n  the fixture's database won't start\nFix the code or the test. An update writes nothing for this case.")
 	s.same("testdata/script/fatal.txtar", before)
 	s.done()
 }
@@ -228,9 +228,9 @@ func TestOrphans(t *testing.T) {
 		"out/echo/stderr.txt records output, but the run wrote nothing to stderr.",
 		"If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.",
 	}
-	// A section under a column nothing registers is the root-package
+	// A section under a test nothing registers is the root-package
 	// check's to report, in a normal run.
-	unclaimed := "testdata/script/gone.txtar: no registry claims out/other/values.txt: no column named other runs over the corpus script.\nIf a column should write them, register the column. If not, run hypercase strip -root . -column other at the module root."
+	unclaimed := "testdata/script/gone.txtar: no registry claims out/other/values.txt: no test named other runs over the corpus script.\nIf a test should write them, register the test. If not, run hypercase strip -root . -test other at the module root."
 	s.fails(s.normal("echo"), append(want, unclaimed)...)
 	s.fails(s.update("echo"), want...)
 	s.same("testdata/script/gone.txtar", gone)
@@ -290,7 +290,7 @@ func TestDescriptions(t *testing.T) {
 		`testdata/script/key-value.txtar: line 2 of the comment is a key: value line, and the comment is prose: "cells: 1"`,
 	}
 	s.fails(s.normal("echo"), want...)
-	// An update writes the cells, and the root-package check, which reports
+	// An update writes the cases, and the root-package check, which reports
 	// the descriptions, runs in the normal run after it.
 	s.passes(s.update("echo"))
 	for _, name := range []string{"empty", "blank", "key-value"} {
@@ -319,7 +319,7 @@ func TestProblemsOfForm(t *testing.T) {
 		before[n] = s.read("testdata/script/" + n + ".txtar")
 	}
 	want := []string{
-		"testdata/script/typo.txtar has problems of form, so none of its cells run, and no update writes it:\n",
+		"testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes it:\n",
 		"ni/do/out/values.txt: ni is not one of the framework's top-level names",
 		"via/A1: a product belongs under its lift, as via/<lift>/<tree>/<file>",
 		"via/import/A1: a product's file belongs in a tree, as via/import/<tree>/<file>",
@@ -328,17 +328,17 @@ func TestProblemsOfForm(t *testing.T) {
 		"in/../x: the name is not a valid slash path",
 		"in//x: the name is not a valid slash path",
 		"in/A1: an input belongs in a tree",
-		"out/values.txt: an output belongs under its column",
+		"out/values.txt: an output belongs under its test",
 		"in/do/out/values.txt: the section is also the directory of in/do/out/values.txt/x",
 	}
 	r := s.normal("echo")
 	s.fails(r, want...)
 	s.lacks(r, "=== RUN   TestCorpus/script/typo/echo", "TestCorpus/script/typo/echo")
-	// The package runs no cell of an archive with a problem of form, and
+	// The package runs no case of an archive with a problem of form, and
 	// leaves the report to the root-package check.
 	u := s.update("echo")
 	s.passes(u)
-	s.contains(u, "testdata/script/typo.txtar has problems of form, so none of its cells run, and no update writes it. The root-package check reports them.")
+	s.contains(u, "testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes it. The root-package check reports them.")
 	for _, n := range names {
 		s.same("testdata/script/"+n+".txtar", before[n])
 	}
@@ -362,7 +362,7 @@ func TestOutputsAnArchiveCantHold(t *testing.T) {
 	s.done()
 }
 
-// TestOutputsFileAndDirectory: a cell's files, the framework's included,
+// TestOutputsFileAndDirectory: a case's files, the framework's included,
 // can't hold a file that is also the directory of another, which no archive
 // can hold.
 func TestOutputsFileAndDirectory(t *testing.T) {
@@ -370,8 +370,8 @@ func TestOutputsFileAndDirectory(t *testing.T) {
 	s := newSandbox(t, "file-dir")
 	before := map[string][]byte{"stream": s.read("testdata/script/stream.txtar"), "outputs": s.read("testdata/script/outputs.txtar")}
 	want := []string{
-		"out/echo/stdout.txt can't be held in an archive: the section is also the directory of out/echo/stdout.txt/a.\nFix the code. An update writes nothing for this cell.",
-		"out/echo/a.txt can't be held in an archive: the section is also the directory of out/echo/a.txt/b.\nFix the code. An update writes nothing for this cell.",
+		"out/echo/stdout.txt can't be held in an archive: the section is also the directory of out/echo/stdout.txt/a.\nFix the code. An update writes nothing for this case.",
+		"out/echo/a.txt can't be held in an archive: the section is also the directory of out/echo/a.txt/b.\nFix the code. An update writes nothing for this case.",
 	}
 	r := s.normal("nested")
 	s.fails(r, want...)
@@ -386,7 +386,7 @@ func TestOutputsFileAndDirectory(t *testing.T) {
 func TestRunCantSkip(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "skip")
-	s.fails(s.normal("echo"), "--- FAIL: TestCorpus/script/skip/echo", "The test skipped its case: not today.\nA test can't skip a case: a probe decides which cases are for a suite.")
+	s.fails(s.normal("echo"), "--- FAIL: TestCorpus/script/skip/echo", "The test skipped its case: not today.\nA test can't skip a case: a probe decides which inputs are for a suite.")
 	s.done()
 }
 
@@ -401,15 +401,15 @@ func TestTMisuse(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "basic")
 	misuses := []struct{ name, instruction, want string }{
-		{"subtest", "-- in/do/subtest --\nsub\n", "The test called T.Run(\"sub\"), and a case runs no subtests: hypercase expands inputs and tests itself.\nFix the test. An update writes nothing for this cell."},
-		{"subtest-marked", "-- gaps --\necho Runs a subtest, which no gap excuses.\n-- in/do/subtest --\nsub\n", "The test called T.Run(\"sub\"), and a case runs no subtests: hypercase expands inputs and tests itself.\nFix the test. An update writes nothing for this cell."},
-		{"parallel", "-- in/do/parallel --\nyes\n", "The test called T.Parallel, and a case doesn't run in parallel: hypercase runs each case's tests itself.\nFix the test. An update writes nothing for this cell."},
-		{"nil-error", "-- in/do/nil-error --\nyes\n", "The test called WriteError with a nil error.\nFix the test: write the error the code under test returned, when it returned one. An update writes nothing for this cell."},
-		{"error-twice", "-- in/do/error-twice --\nA1: unexpected \"-\"\n", "The test called WriteError twice, and a case has one error.txt.\nFix the test: write the error the code under test returned, once. An update writes nothing for this cell."},
-		{"has-none", "-- in/do/has-none --\nyes\n", "The test called Has with no property.\nFix the test: give Has the properties it reads. An update writes nothing for this cell."},
-		{"fail", "-- in/do/fail --\nyes\n", "echo failed, with no message.\nFix the code or the test. An update writes nothing for this cell."},
-		{"fail-and-misuse", "-- in/do/errorf --\nwrong value\n-- in/do/has-none --\nyes\n", "The test called Has with no property.\nFix the test: give Has the properties it reads. An update writes nothing for this cell.\necho failed too:\n  wrong value\nFix the code or the test. An update writes nothing for this cell."},
-		{"fail-only-and-misuse", "-- in/do/fail --\nyes\n-- in/do/has-none --\nyes\n", "The test called Has with no property.\nFix the test: give Has the properties it reads. An update writes nothing for this cell.\necho failed too, with no message.\nFix the code or the test. An update writes nothing for this cell."},
+		{"subtest", "-- in/do/subtest --\nsub\n", "The test called T.Run(\"sub\"), and a case runs no subtests: hypercase expands inputs and tests itself.\nFix the test. An update writes nothing for this case."},
+		{"subtest-marked", "-- gaps --\necho Runs a subtest, which no gap excuses.\n-- in/do/subtest --\nsub\n", "The test called T.Run(\"sub\"), and a case runs no subtests: hypercase expands inputs and tests itself.\nFix the test. An update writes nothing for this case."},
+		{"parallel", "-- in/do/parallel --\nyes\n", "The test called T.Parallel, and a case doesn't run in parallel: hypercase runs each input's tests itself.\nFix the test. An update writes nothing for this case."},
+		{"nil-error", "-- in/do/nil-error --\nyes\n", "The test called WriteError with a nil error.\nFix the test: write the error the code under test returned, when it returned one. An update writes nothing for this case."},
+		{"error-twice", "-- in/do/error-twice --\nA1: unexpected \"-\"\n", "The test called WriteError twice, and a case has one error.txt.\nFix the test: write the error the code under test returned, once. An update writes nothing for this case."},
+		{"has-none", "-- in/do/has-none --\nyes\n", "The test called Has with no property.\nFix the test: give Has the properties it reads. An update writes nothing for this case."},
+		{"fail", "-- in/do/fail --\nyes\n", "echo failed, with no message.\nFix the code or the test. An update writes nothing for this case."},
+		{"fail-and-misuse", "-- in/do/errorf --\nwrong value\n-- in/do/has-none --\nyes\n", "The test called Has with no property.\nFix the test: give Has the properties it reads. An update writes nothing for this case.\necho failed too:\n  wrong value\nFix the code or the test. An update writes nothing for this case."},
+		{"fail-only-and-misuse", "-- in/do/fail --\nyes\n-- in/do/has-none --\nyes\n", "The test called Has with no property.\nFix the test: give Has the properties it reads. An update writes nothing for this case.\necho failed too, with no message.\nFix the code or the test. An update writes nothing for this case."},
 	}
 	var want []string
 	for _, m := range misuses {
@@ -424,7 +424,7 @@ func TestTMisuse(t *testing.T) {
 	s.done()
 }
 
-// misuseAbout is the description of TestTMisuse's case of an instruction.
+// misuseAbout is the description of TestTMisuse's input of an instruction.
 func misuseAbout(name string) string {
 	switch name {
 	case "fail":
@@ -482,8 +482,8 @@ func TestTCleanup(t *testing.T) {
 	}
 	r := s.update("echo")
 	s.fails(r,
-		"--- FAIL: TestCorpus/script/leaky/echo", "echo failed:\n  leaked\nFix the code or the test. An update writes nothing for this cell.",
-		"--- FAIL: TestCorpus/script/twopanics/echo", "A cleanup of echo's run panicked, after an earlier panic: cleanup: boom\nFix the code. An update writes nothing for this cell.", "echo panicked too: boom\nFix the code.",
+		"--- FAIL: TestCorpus/script/leaky/echo", "echo failed:\n  leaked\nFix the code or the test. An update writes nothing for this case.",
+		"--- FAIL: TestCorpus/script/twopanics/echo", "A cleanup of echo's run panicked, after an earlier panic: cleanup: boom\nFix the code. An update writes nothing for this case.", "echo panicked too: boom\nFix the code.",
 		"--- PASS: TestCorpus/script/exitpanic/echo",
 		"--- FAIL: TestCorpus/script/tbexit/echo", "A cleanup of echo's run panicked: boom",
 	)
@@ -549,7 +549,7 @@ func TestArchiveNameRule(t *testing.T) {
 	s.done()
 }
 
-func TestRunSelectsOneCell(t *testing.T) {
+func TestRunSelectsOneCase(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "panic")
 	r := s.normal("echo", "-test.run=TestCorpus/script/calm/echo")
@@ -571,7 +571,7 @@ func TestRegistrationRefusals(t *testing.T) {
 	s := newSandbox(t, "basic")
 	for _, tt := range []struct{ reg, want string }{
 		{"bad-name", `panic: hypercase: the suite name "Echo" breaks the naming rule`},
-		{"two-names", "panic: hypercase: two columns are named echo: the suite echo, over hypercase_test.Script, and the suite echo, over hypercase_test.Script. Column names are unique; rename one."},
+		{"two-names", "panic: hypercase: two tests are named echo: the suite echo, over hypercase_test.Script, and the suite echo, over hypercase_test.Script. Test names are unique; rename one."},
 		{"no-run", "panic: hypercase: the suite echo has no Run."},
 		{"two-projects", "panic: hypercase: Register was given a decl.Project a second time."},
 		{"unknown", "panic: hypercase: Register was given a int, which is nothing hypercase registers."},

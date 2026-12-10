@@ -23,7 +23,7 @@
   "types": [
     {
       "dir": "script",
-      "description": "Trees of instructions, under in/<tree>/, that the fixtures' columns follow.",
+      "description": "Trees of instructions, under in/<tree>/, that the fixtures' tests follow.",
       "goType": "github.com/sdboyer/hypercase_test.Script",
       "perturbations": []
     }
@@ -48,7 +48,7 @@
       "outputs": [
         {
           "pattern": "error.txt",
-          "description": "Why the lift has no product for the case.",
+          "description": "Why the lift has no product for the input.",
           "inputs": "positions"
         },
         {
@@ -80,7 +80,7 @@
       "outputs": [
         {
           "pattern": "error.txt",
-          "description": "Why the lift has no product for the case.",
+          "description": "Why the lift has no product for the input.",
           "inputs": "positions"
         },
         {
@@ -95,7 +95,7 @@
   "suites": [
     {
       "name": "calc",
-      "description": "Does what the case's calc/ tree says.",
+      "description": "Does what the input's calc/ tree says.",
       "consumes": "github.com/sdboyer/hypercase_test.Script",
       "corpora": [
         "script"
@@ -110,7 +110,7 @@
       "outputs": [
         {
           "pattern": "?.txt",
-          "description": "A file the case's instructions name with one letter.",
+          "description": "A file the input's instructions name with one letter.",
           "inputs": "func"
         },
         {
@@ -125,22 +125,22 @@
         },
         {
           "pattern": "error.txt",
-          "description": "The error the case's instructions give.",
+          "description": "The error the input's instructions give.",
           "inputs": "positions"
         },
         {
           "pattern": "stderr.txt",
-          "description": "What the case's instructions write to stderr.",
+          "description": "What the input's instructions write to stderr.",
           "inputs": "func"
         },
         {
           "pattern": "stdout.txt",
-          "description": "What the case's instructions write to stdout.",
+          "description": "What the input's instructions write to stdout.",
           "inputs": "func"
         },
         {
           "pattern": "values.txt",
-          "description": "The values the case's instructions give.",
+          "description": "The values the input's instructions give.",
           "inputs": "func"
         }
       ],
@@ -148,7 +148,7 @@
     },
     {
       "name": "evaluate",
-      "description": "Does what the case's evaluate/ tree says, from the stage it consumes.",
+      "description": "Does what the input's evaluate/ tree says, from the stage it consumes.",
       "consumes": "*github.com/sdboyer/hypercase_test.Graph",
       "corpora": [
         "script"
@@ -166,7 +166,7 @@
       "outputs": [
         {
           "pattern": "?.txt",
-          "description": "A file the case's instructions name with one letter.",
+          "description": "A file the input's instructions name with one letter.",
           "inputs": "func"
         },
         {
@@ -181,22 +181,22 @@
         },
         {
           "pattern": "error.txt",
-          "description": "The error the case's instructions give.",
+          "description": "The error the input's instructions give.",
           "inputs": "positions"
         },
         {
           "pattern": "stderr.txt",
-          "description": "What the case's instructions write to stderr.",
+          "description": "What the input's instructions write to stderr.",
           "inputs": "func"
         },
         {
           "pattern": "stdout.txt",
-          "description": "What the case's instructions write to stdout.",
+          "description": "What the input's instructions write to stdout.",
           "inputs": "func"
         },
         {
           "pattern": "values.txt",
-          "description": "The values the case's instructions give.",
+          "description": "The values the input's instructions give.",
           "inputs": "func"
         }
       ],
@@ -204,7 +204,7 @@
     },
     {
       "name": "format",
-      "description": "Does what the case's format/ tree says, from the stage it consumes.",
+      "description": "Does what the input's format/ tree says, from the stage it consumes.",
       "consumes": "*github.com/sdboyer/hypercase_test.Parsed",
       "corpora": [
         "script"
@@ -221,7 +221,7 @@
       "outputs": [
         {
           "pattern": "?.txt",
-          "description": "A file the case's instructions name with one letter.",
+          "description": "A file the input's instructions name with one letter.",
           "inputs": "func"
         },
         {
@@ -236,17 +236,17 @@
         },
         {
           "pattern": "error.txt",
-          "description": "The error the case's instructions give.",
+          "description": "The error the input's instructions give.",
           "inputs": "positions"
         },
         {
           "pattern": "stderr.txt",
-          "description": "What the case's instructions write to stderr.",
+          "description": "What the input's instructions write to stderr.",
           "inputs": "func"
         },
         {
           "pattern": "stdout.txt",
-          "description": "What the case's instructions write to stdout.",
+          "description": "What the input's instructions write to stdout.",
           "inputs": "func"
         },
         {
@@ -256,7 +256,7 @@
         },
         {
           "pattern": "values.txt",
-          "description": "The values the case's instructions give.",
+          "description": "The values the input's instructions give.",
           "inputs": "func"
         }
       ],

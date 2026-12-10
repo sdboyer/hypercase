@@ -195,8 +195,8 @@ func importProduct(name string) []decl.Output {
 		{Pattern: "evaluate/*", Description: "What evaluate does, as a script's evaluate/ tree says.", Inputs: in},
 		{Pattern: "evaluate/out/*", Description: "An output evaluate returns.", Inputs: in},
 		{Pattern: "quote/*", Description: "What a renderer of errors quotes.", Inputs: in},
-		{Pattern: "names/*", Description: "Files named as a cell's own files are.", Inputs: in},
-		{Pattern: "inputs/*", Description: "A tree named as a cell's inputs file is.", Inputs: in},
+		{Pattern: "names/*", Description: "Files named as a case's own files are.", Inputs: in},
+		{Pattern: "inputs/*", Description: "A tree named as a case's inputs file is.", Inputs: in},
 		{Pattern: "list/*", Description: "What list does, as a script's list/ tree says.", Inputs: in},
 	}
 }
@@ -390,18 +390,18 @@ var (
 	exportCheck = hypercase.Check{
 		Name:        "products",
 		Description: "Lists each file of import's committed product.",
-		Run: func(cells []hypercase.Cell) ([]string, error) {
+		Run: func(cases []hypercase.Case) ([]string, error) {
 			var findings []string
-			for _, c := range cells {
+			for _, c := range cases {
 				if c.Product == nil {
 					continue
 				}
 				name := c.Type + "/" + c.Archive
-				if c.Case != "" {
-					name += "/" + c.Case
+				if c.Input != "" {
+					name += "/" + c.Input
 				}
 				for _, p := range slices.Sorted(maps.Keys(c.Product)) {
-					findings = append(findings, fmt.Sprintf("%s %s %s %q", name, c.Column, p, c.Product[p]))
+					findings = append(findings, fmt.Sprintf("%s %s %s %q", name, c.Test, p, c.Product[p]))
 				}
 			}
 			return findings, nil

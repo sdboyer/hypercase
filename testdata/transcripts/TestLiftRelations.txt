@@ -4,8 +4,8 @@ $ go test  # lift-only
 PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # calc-only
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    the suite calc applies to no case: its corpus, testdata/script/, holds no archive whose cells run.
-        A suite that applies to no case checks nothing. Add a case it applies to.
+    the suite calc applies to no input: its corpus, testdata/script/, holds no archive whose cases run.
+        A suite that applies to no input checks nothing. Add an input it applies to.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
 FAIL
@@ -28,7 +28,7 @@ $ cat testdata/hypercase.json
   "types": [
     {
       "dir": "script",
-      "description": "Trees of instructions, under in/<tree>/, that the fixtures' columns follow.",
+      "description": "Trees of instructions, under in/<tree>/, that the fixtures' tests follow.",
       "goType": "github.com/sdboyer/hypercase_test.Script",
       "perturbations": []
     }
@@ -37,7 +37,7 @@ $ cat testdata/hypercase.json
   "suites": [
     {
       "name": "calc",
-      "description": "Does what the case's calc/ tree says.",
+      "description": "Does what the input's calc/ tree says.",
       "consumes": "github.com/sdboyer/hypercase_test.Script",
       "corpora": [
         "script"
@@ -52,7 +52,7 @@ $ cat testdata/hypercase.json
       "outputs": [
         {
           "pattern": "?.txt",
-          "description": "A file the case's instructions name with one letter.",
+          "description": "A file the input's instructions name with one letter.",
           "inputs": "func"
         },
         {
@@ -67,22 +67,22 @@ $ cat testdata/hypercase.json
         },
         {
           "pattern": "error.txt",
-          "description": "The error the case's instructions give.",
+          "description": "The error the input's instructions give.",
           "inputs": "positions"
         },
         {
           "pattern": "stderr.txt",
-          "description": "What the case's instructions write to stderr.",
+          "description": "What the input's instructions write to stderr.",
           "inputs": "func"
         },
         {
           "pattern": "stdout.txt",
-          "description": "What the case's instructions write to stdout.",
+          "description": "What the input's instructions write to stdout.",
           "inputs": "func"
         },
         {
           "pattern": "values.txt",
-          "description": "The values the case's instructions give.",
+          "description": "The values the input's instructions give.",
           "inputs": "func"
         }
       ],
@@ -120,7 +120,7 @@ $ go test  # lift-reads-unregistered
     script/fine: A script parse reads.
         parse: Parses the script, as its parse/ tree says.
         The test called Has with the property malformed, and the package registers no property of that name.
-        Register the property, or fix the test. An update writes nothing for this cell.
+        Register the property, or fix the test. An update writes nothing for this case.
     what ran, in order:
         parse ran on fine
 --- FAIL: TestCorpus

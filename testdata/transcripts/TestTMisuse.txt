@@ -10,46 +10,46 @@ $ edit testdata/script/fail-only-and-misuse.txtar  # a case whose test misuses T
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/error-twice: A test that misuses T: error-twice.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         The test called WriteError twice, and a case has one error.txt.
-        Fix the test: write the error the code under test returned, once. An update writes nothing for this cell.
+        Fix the test: write the error the code under test returned, once. An update writes nothing for this case.
     script/fail-and-misuse: A test that fails, and misuses T.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         The test called Has with no property.
-        Fix the test: give Has the properties it reads. An update writes nothing for this cell.
+        Fix the test: give Has the properties it reads. An update writes nothing for this case.
         echo failed too:
           wrong value
-        Fix the code or the test. An update writes nothing for this cell.
+        Fix the code or the test. An update writes nothing for this case.
     script/fail-only-and-misuse: A test that fails, and misuses T.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         The test called Has with no property.
-        Fix the test: give Has the properties it reads. An update writes nothing for this cell.
+        Fix the test: give Has the properties it reads. An update writes nothing for this case.
         echo failed too, with no message.
-        Fix the code or the test. An update writes nothing for this cell.
+        Fix the code or the test. An update writes nothing for this case.
     script/fail: A test that fails with no message.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         echo failed, with no message.
-        Fix the code or the test. An update writes nothing for this cell.
+        Fix the code or the test. An update writes nothing for this case.
     script/has-none: A test that misuses T: has-none.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         The test called Has with no property.
-        Fix the test: give Has the properties it reads. An update writes nothing for this cell.
+        Fix the test: give Has the properties it reads. An update writes nothing for this case.
     script/nil-error: A test that misuses T: nil-error.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         The test called WriteError with a nil error.
-        Fix the test: write the error the code under test returned, when it returned one. An update writes nothing for this cell.
+        Fix the test: write the error the code under test returned, when it returned one. An update writes nothing for this case.
     script/parallel: A test that misuses T: parallel.
-        echo: Does what the case's do/ tree says.
-        The test called T.Parallel, and a case doesn't run in parallel: hypercase runs each case's tests itself.
-        Fix the test. An update writes nothing for this cell.
+        echo: Does what the input's do/ tree says.
+        The test called T.Parallel, and a case doesn't run in parallel: hypercase runs each input's tests itself.
+        Fix the test. An update writes nothing for this case.
     script/subtest-marked: A test that misuses T: subtest-marked.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         The test called T.Run("sub"), and a case runs no subtests: hypercase expands inputs and tests itself.
-        Fix the test. An update writes nothing for this cell.
+        Fix the test. An update writes nothing for this case.
     script/subtest: A test that misuses T: subtest.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         The test called T.Run("sub"), and a case runs no subtests: hypercase expands inputs and tests itself.
-        Fix the test. An update writes nothing for this cell.
+        Fix the test. An update writes nothing for this case.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/error-twice
@@ -76,46 +76,46 @@ FAIL
 [exit 1]
 $ go test  # echo
     script/error-twice: A test that misuses T: error-twice.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         The test called WriteError twice, and a case has one error.txt.
-        Fix the test: write the error the code under test returned, once. An update writes nothing for this cell.
+        Fix the test: write the error the code under test returned, once. An update writes nothing for this case.
     script/fail-and-misuse: A test that fails, and misuses T.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         The test called Has with no property.
-        Fix the test: give Has the properties it reads. An update writes nothing for this cell.
+        Fix the test: give Has the properties it reads. An update writes nothing for this case.
         echo failed too:
           wrong value
-        Fix the code or the test. An update writes nothing for this cell.
+        Fix the code or the test. An update writes nothing for this case.
     script/fail-only-and-misuse: A test that fails, and misuses T.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         The test called Has with no property.
-        Fix the test: give Has the properties it reads. An update writes nothing for this cell.
+        Fix the test: give Has the properties it reads. An update writes nothing for this case.
         echo failed too, with no message.
-        Fix the code or the test. An update writes nothing for this cell.
+        Fix the code or the test. An update writes nothing for this case.
     script/fail: A test that fails with no message.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         echo failed, with no message.
-        Fix the code or the test. An update writes nothing for this cell.
+        Fix the code or the test. An update writes nothing for this case.
     script/has-none: A test that misuses T: has-none.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         The test called Has with no property.
-        Fix the test: give Has the properties it reads. An update writes nothing for this cell.
+        Fix the test: give Has the properties it reads. An update writes nothing for this case.
     script/nil-error: A test that misuses T: nil-error.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         The test called WriteError with a nil error.
-        Fix the test: write the error the code under test returned, when it returned one. An update writes nothing for this cell.
+        Fix the test: write the error the code under test returned, when it returned one. An update writes nothing for this case.
     script/parallel: A test that misuses T: parallel.
-        echo: Does what the case's do/ tree says.
-        The test called T.Parallel, and a case doesn't run in parallel: hypercase runs each case's tests itself.
-        Fix the test. An update writes nothing for this cell.
+        echo: Does what the input's do/ tree says.
+        The test called T.Parallel, and a case doesn't run in parallel: hypercase runs each input's tests itself.
+        Fix the test. An update writes nothing for this case.
     script/subtest-marked: A test that misuses T: subtest-marked.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         The test called T.Run("sub"), and a case runs no subtests: hypercase expands inputs and tests itself.
-        Fix the test. An update writes nothing for this cell.
+        Fix the test. An update writes nothing for this case.
     script/subtest: A test that misuses T: subtest.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         The test called T.Run("sub"), and a case runs no subtests: hypercase expands inputs and tests itself.
-        Fix the test. An update writes nothing for this cell.
+        Fix the test. An update writes nothing for this case.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/error-twice

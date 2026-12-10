@@ -7,13 +7,13 @@ import (
 	"github.com/sdboyer/hypercase/internal/diff"
 )
 
-// TestHTMLChangeGap: a changed cell that a gaps line marks shows the line
+// TestHTMLChangeGap: a changed case that a gaps line marks shows the line
 // under the change, marked as a known gap, with its issue linked.
 func TestHTMLChangeGap(t *testing.T) {
 	r := &Report{Changes: []Change{{
 		Rank:   OutcomeChanged,
-		Case:   "sheet/negative",
-		Column: "parse",
+		Input:  "sheet/negative",
+		Test:   "parse",
 		Before: "failed; codes S101",
 		After:  "passed",
 		Gap: Text{
@@ -39,8 +39,8 @@ func TestHTMLChangeGap(t *testing.T) {
 func TestHTMLOutcomeState(t *testing.T) {
 	r := &Report{Changes: []Change{{
 		Rank:   OutcomeChanged,
-		Case:   "sheet/div",
-		Column: "calc",
+		Input:  "sheet/div",
+		Test:   "calc",
 		Before: "passed div-zero",
 		After:  "failed; codes S202",
 	}}}

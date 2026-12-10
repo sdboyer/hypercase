@@ -1,4 +1,4 @@
-unpack errs on the export, so lifting stops there, before repack and every column past it.
+unpack errs on the export, so lifting stops there, before repack and every test past it.
 -- properties --
 unterminated
 -- in/repack/out/evaluate/out/values.txt --
