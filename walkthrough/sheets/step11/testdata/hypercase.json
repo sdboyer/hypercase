@@ -133,6 +133,11 @@
           "pattern": "error.txt",
           "description": "The cell that is neither a number nor a formula.",
           "inputs": "positions"
+        },
+        {
+          "pattern": "parsed.txt",
+          "description": "Every cell as parsed, one per line, in cell order: a number, or a formula in canonical form.",
+          "inputs": "func"
         }
       ],
       "productFiles": []
@@ -168,6 +173,11 @@
           "pattern": "error.txt",
           "description": "The cycle, or the reference to a missing cell.",
           "inputs": "positions"
+        },
+        {
+          "pattern": "order.txt",
+          "description": "The cells in the order evaluate computes them, one per line.",
+          "inputs": "func"
         }
       ],
       "productFiles": []

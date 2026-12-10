@@ -502,3 +502,80 @@ func TestEditsSplitNoFurther(t *testing.T) {
 		t.Errorf("the stretch did %d work, %d of it its own, and left %d of maxWork, want all of maxWork spent and some of its own work, with at least %d of it left", w.spent, own, w.shared, lines)
 	}
 }
+
+// TestChanged: the runs a diff removes and adds number each side's lines
+// from 1, each placed before the other side's line it comes before; the
+// lines each side keeps are the same, in order, and each run sits where
+// as many kept lines come before it on both sides.
+func TestChanged(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		a, b string
+		want []Run
+	}{
+		{"x\n", "x\n", nil},
+		{"", "x\ny\n", []Run{{Kind: '+', A: 1, B: 1, N: 2}}},
+		{"x\ny\n", "", []Run{{Kind: '-', A: 1, B: 1, N: 2}}},
+		{"a\nb\nc\n", "a\nB\nc\n", []Run{{Kind: '-', A: 2, B: 2, N: 1}, {Kind: '+', A: 3, B: 2, N: 1}}},
+		{"a\nc\n", "a\nb\nc\nd\n", []Run{{Kind: '+', A: 2, B: 2, N: 1}, {Kind: '+', A: 3, B: 4, N: 1}}},
+		{"a\nb\nc\nd\n", "b\nd\n", []Run{{Kind: '-', A: 1, B: 1, N: 1}, {Kind: '-', A: 3, B: 2, N: 1}}},
+		{"a\nb", "a\nb\n", []Run{{Kind: '-', A: 2, B: 2, N: 1}, {Kind: '+', A: 3, B: 2, N: 1}}},
+	} {
+		got := Changed([]byte(tt.a), []byte(tt.b))
+		if !slices.Equal(got, tt.want) {
+			t.Errorf("Changed(%q, %q) = %+v, want %+v", tt.a, tt.b, got, tt.want)
+		}
+		checkRuns(t, tt.a, tt.b, got)
+	}
+	// A long diff, with a stretch the diff can't align, is still one.
+	var a, b strings.Builder
+	for i := range 3000 {
+		fmt.Fprintf(&a, "line %d\n", i)
+		fmt.Fprintf(&b, "line %d\n", (i*7919)%3001)
+	}
+	checkRuns(t, a.String(), b.String(), Changed([]byte(a.String()), []byte(b.String())))
+}
+
+// checkRuns fails the test unless the runs from a to b keep the same
+// lines of each, in order, and each sits after as many of them on both
+// sides.
+func checkRuns(t *testing.T, a, b string, runs []Run) {
+	t.Helper()
+	gone := func(lines []string, kind byte, at func(Run) int) []string {
+		drop := map[int]bool{}
+		for _, r := range runs {
+			if r.Kind == kind {
+				for k := range r.N {
+					drop[at(r)+k] = true
+				}
+			}
+		}
+		var kept []string
+		for i, l := range lines {
+			if !drop[i+1] {
+				kept = append(kept, l)
+			}
+		}
+		return kept
+	}
+	ka := gone(split([]byte(a)), '-', func(r Run) int { return r.A })
+	kb := gone(split([]byte(b)), '+', func(r Run) int { return r.B })
+	if !slices.Equal(ka, kb) {
+		t.Fatalf("Changed(%.40q, %.40q): the lines a keeps differ from those b keeps", a, b)
+	}
+	// keptBefore counts a side's kept lines before its line n.
+	keptBefore := func(kind byte, n int, at func(Run) int) int {
+		k := n - 1
+		for _, r := range runs {
+			if r.Kind == kind && at(r) < n {
+				k -= min(r.N, n-at(r))
+			}
+		}
+		return k
+	}
+	for _, r := range runs {
+		if keptBefore('-', r.A, func(r Run) int { return r.A }) != keptBefore('+', r.B, func(r Run) int { return r.B }) {
+			t.Errorf("Changed(%.40q, %.40q): the run %+v sits after unlike lines", a, b, r)
+		}
+	}
+}

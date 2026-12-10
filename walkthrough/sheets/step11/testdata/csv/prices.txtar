@@ -44,10 +44,26 @@ via/import/sheet/C1
 passed
 reads out-of-range stray-quote unterminated
 -- out/parse/inputs --
+parsed.txt
+  via/import/sheet/A1
+  via/import/sheet/B1
+  via/import/sheet/C1
 -- out/parse/outcome --
 passed
 reads malformed
+-- out/parse/parsed.txt --
+A1 4
+B1 6
+C1 =A1 + B1
 -- out/resolve/inputs --
+order.txt
+  via/import/sheet/A1
+  via/import/sheet/B1
+  via/import/sheet/C1
+-- out/resolve/order.txt --
+A1
+B1
+C1
 -- out/resolve/outcome --
 passed
 reads circular dangling

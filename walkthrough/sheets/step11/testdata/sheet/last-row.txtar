@@ -23,9 +23,13 @@ formulas.txt
 -- out/format/outcome --
 passed
 -- out/parse/inputs --
+parsed.txt
+  in/sheet/A1048576
 -- out/parse/outcome --
 passed
 reads malformed
+-- out/parse/parsed.txt --
+A1048576 =A1048576
 -- out/resolve/error.txt --
 A1048576 -> A1048576: cycle
   sheet/A1048576:1: =A1048576
