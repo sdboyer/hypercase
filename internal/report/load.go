@@ -306,7 +306,8 @@ func readRegistries(cmd string, rev Rev, tree fs.FS, mod, root string) ([]found,
 // unreadable is the error of a registry that can't be read. One of a
 // format older than registry.Oldest gives its format and the oldest this
 // hypercase reads, and one of a newer format than registry.Format says
-// which hypercase's cmd, the command, reads it.
+// which hypercase's cmd, the command, reads it: a commit's, or, in the
+// working tree, the one its module requires.
 func unreadable(cmd, p string, rev Rev, err error) error {
 	var fe *registry.FormatError
 	switch {
@@ -314,13 +315,12 @@ func unreadable(cmd, p string, rev Rev, err error) error {
 		return fmt.Errorf("%s at %s has registry format %d, and the oldest format this hypercase reads is %d.",
 			p, rev.Name, fe.Format, registry.Oldest)
 	case errors.As(err, &fe):
-		where := "in a checkout of " + rev.Name
+		advice := fmt.Sprintf("Run the %s from %s's hypercase, which reads it: in a checkout of %s, run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase.", cmd, rev.Name, rev.Name)
 		if rev.Commit == "" {
-			where = "in " + rev.Name
+			advice = fmt.Sprintf("Run the %s with the hypercase the working tree's module requires, which reads it: run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase.", cmd)
 		}
-		return fmt.Errorf("%s at %s has registry format %d, and the newest format this hypercase reads is %d.\n"+
-			"Run the %s from %s's hypercase, which reads it: %s, run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase.",
-			p, rev.Name, fe.Format, registry.Format, cmd, rev.Name, where)
+		return fmt.Errorf("%s at %s has registry format %d, and the newest format this hypercase reads is %d.\n%s",
+			p, rev.Name, fe.Format, registry.Format, advice)
 	}
 	return fmt.Errorf("%s at %s can't be read: %w", p, rev.Name, err)
 }
