@@ -232,6 +232,37 @@ func TestStageSame(t *testing.T) {
 	}
 }
 
+// TestStageLayouts: a stage of a test's files is never laid out as an
+// input view, even where its only file is named input, so it records no
+// diff from one; and a stage with no files records no diff, though an
+// earlier stage on its path has none either.
+func TestStageLayouts(t *testing.T) {
+	t.Parallel()
+	m := layouts()
+	parse := &m.Corpora[0].Rows[0].Cases[0]
+	parse.Files, parse.Inputs = []string{"input"}, []Map{{Path: "input", All: true}}
+	m.Archives[0].Sections = append(m.Archives[0].Sections, Section{Name: "out/parse/input", Data: "A1\n"})
+	m.AddStages()
+	s := stageOf(t, m.Corpora[0].Rows[0], "out/parse")
+	if s.Layout == stageOf(t, m.Corpora[0].Rows[0], "in").Layout || len(s.Same) != 0 {
+		t.Errorf("parse's stage, whose only file is input, has the layout %q and the diffs %+v, want no input view's layout and none", s.Layout, s.Same)
+	}
+
+	// parse's stage and layout's own, after it on layout's path, have no
+	// files.
+	m = layouts()
+	parse = &m.Corpora[0].Rows[0].Cases[0]
+	parse.Files, parse.Inputs = []string{}, nil
+	m.AddStages()
+	r := m.Corpora[0].Rows[0]
+	if n := len(stageOf(t, r, "out/parse").Files) + len(stageOf(t, r, "out/layout").Files); n != 0 {
+		t.Fatalf("parse's stage and layout's have %d files, and the test needs none", n)
+	}
+	if same := stageOf(t, r, "out/layout").Same; len(same) != 0 {
+		t.Errorf("layout's stage, with no files, has the diffs %+v, want none", same)
+	}
+}
+
 // TestStagesWithoutCases: a row with no cases has its input view's stages
 // still, the input's and its variant's, as a page shows its input view.
 // A value lift's stage whose case's only file is an inputs file the run
