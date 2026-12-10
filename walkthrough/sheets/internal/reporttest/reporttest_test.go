@@ -222,3 +222,31 @@ func TestCopyTree(t *testing.T) {
 		}
 	}
 }
+
+// TestScratchRepo: Report's scratch repository is a new temp dir, or the
+// directory -reporttest.keep names, which it makes, refusing a path that is
+// relative or names one that exists, so a second Report can't share it.
+func TestScratchRepo(t *testing.T) {
+	temp := t.TempDir()
+	if got, err := scratchRepo("", func() string { return temp }); err != nil || got != temp {
+		t.Errorf("with no keep: got %q, %v; want %q", got, err, temp)
+	}
+	none := func() string {
+		t.Error("made a temp dir, though keep was set")
+		return ""
+	}
+	keep := filepath.Join(t.TempDir(), "repo")
+	got, err := scratchRepo(keep, none)
+	if err != nil || got != keep {
+		t.Fatalf("keeping in %s: got %q, %v; want the directory itself", keep, got, err)
+	}
+	if fi, err := os.Stat(keep); err != nil || !fi.IsDir() {
+		t.Errorf("keeping in %s didn't make the directory: %v", keep, err)
+	}
+	if _, err := scratchRepo(keep, none); err == nil || !strings.HasPrefix(err.Error(), "-reporttest.keep: ") {
+		t.Errorf("keeping in %s a second time: got %v, want an error that it exists", keep, err)
+	}
+	if _, err := scratchRepo("repo", none); err == nil || err.Error() != "-reporttest.keep is repo, which is not an absolute path" {
+		t.Errorf("keeping in a relative path: got %v, want it refused", err)
+	}
+}
