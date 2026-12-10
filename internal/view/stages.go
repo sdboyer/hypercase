@@ -62,12 +62,14 @@ type Stage struct {
 	Opaque bool `json:"opaque,omitempty"`
 	// Layout is what a stage's files are laid out as: "input" for an
 	// input view, the archive's or a variant's, which share the corpus's
-	// layout; and otherwise the stage's paths, a line each. Stages with
-	// one Layout can be diffed file by file.
+	// layout; and otherwise "files:", then the stage's paths, a line
+	// each, so no other stage's is an input view's. Stages with one
+	// Layout can be diffed file by file.
 	Layout string `json:"layout"`
 	// Same are, for each stage before this one on some path of the row
 	// with the same Layout, by the order of the paths, how this stage's
-	// files differ from that one's.
+	// files differ from that one's, but where neither has files, which
+	// leaves nothing to diff.
 	Same []StageDiff `json:"same"`
 }
 
@@ -334,11 +336,10 @@ func (b *stager) add(id string, newStage func() Stage) string {
 			s.Files = []StageFile{}
 		}
 		if s.Layout == "" {
-			paths := make([]string, len(s.Files))
-			for i, f := range s.Files {
-				paths[i] = f.Path
+			s.Layout = "files:"
+			for _, f := range s.Files {
+				s.Layout += "\n" + f.Path
 			}
-			s.Layout = strings.Join(paths, "\n")
 		}
 		b.at[id] = len(b.stages)
 		b.stages = append(b.stages, s)
@@ -643,12 +644,13 @@ func joinRuns(runs [][2]int) [][2]int {
 }
 
 // same records, on the stage at k of a path, how its files differ from
-// each earlier stage's on the path of its layout.
+// each earlier stage's on the path of its layout, but where neither has
+// files.
 func (b *stager) same(p []string, k int) {
 	s := b.stage(p[k])
 	for e := range k {
 		E := b.stage(p[e])
-		if E.Layout != s.Layout || slices.ContainsFunc(s.Same, func(d StageDiff) bool { return d.Stage == E.ID }) {
+		if E.Layout != s.Layout || len(E.Files)+len(s.Files) == 0 || slices.ContainsFunc(s.Same, func(d StageDiff) bool { return d.Stage == E.ID }) {
 			continue
 		}
 		d := StageDiff{Stage: E.ID, Files: []FileDiff{}}

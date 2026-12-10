@@ -274,9 +274,12 @@ type MemberChange struct {
 	FromGap Text `json:"fromGap"`
 	ToGap   Text `json:"toGap"`
 	// FromMisplaced and ToMisplaced record that the gaps line at the base,
-	// and at the head, marks a case that ran nothing (Case.Misplaced).
+	// and at the head, marks a case that ran nothing (Case.Misplaced);
+	// FromClosed and ToClosed, a case whose test passed (Case.Closed).
 	FromMisplaced bool `json:"fromMisplaced,omitempty"`
 	ToMisplaced   bool `json:"toMisplaced,omitempty"`
+	FromClosed    bool `json:"fromClosed,omitempty"`
+	ToClosed      bool `json:"toClosed,omitempty"`
 	// FromDeclined and ToDeclined are, where it is a perturbation that
 	// declined the base, the reason its archive gives there. Declined records that it
 	// declined the base at both and its declined section's bytes differ,
@@ -936,10 +939,10 @@ func memberChange(variant, test string, b, h side, cases map[[2]string]CaseChang
 	// A gaps line can mark a case that doesn't exist, so a case's gap is
 	// compared whether it is present or not.
 	if bcase != nil && bcase.Gap != nil {
-		mc.FromGap, mc.FromMisplaced = bcase.Gap, bcase.Misplaced
+		mc.FromGap, mc.FromMisplaced, mc.FromClosed = bcase.Gap, bcase.Misplaced, bcase.Closed
 	}
 	if hcase != nil && hcase.Gap != nil {
-		mc.ToGap, mc.ToMisplaced = hcase.Gap, hcase.Misplaced
+		mc.ToGap, mc.ToMisplaced, mc.ToClosed = hcase.Gap, hcase.Misplaced, hcase.Closed
 	}
 	if bcase != nil && bcase.Present {
 		mc.FromOutcome = bcase.Outcome
@@ -998,14 +1001,16 @@ func memberChange(variant, test string, b, h side, cases map[[2]string]CaseChang
 // changeMark is the mark of a member's change. It is MarkFailed where the
 // member is a case at the head that the run fails as committed
 // (Case.Fails): its test failed or panicked on it, and no gaps line
-// freezes it, or a gaps line marks it and its test passed. Otherwise it
-// is MarkFrozen where a gaps line marks the member's case, whether the
-// case exists or not, at one revision and not the other, or marks it at
-// either and the change is more than the line's words: a known gap opened, closed or moved. A gaps line on a
-// case that ran nothing is no known gap but a misplaced line
-// (Case.Misplaced), which neither fails nor freezes the case, so it
-// counts as none. Otherwise it is MarkPassed. to is the member's standing
-// at the head, bcase and hcase its case at the base and at the head, or nil, and kinds its change's kinds.
+// freezes it, or a gaps line marks it and its test passed, a gap that is
+// closed while its line stays. Otherwise it is MarkFrozen where a gaps
+// line marks the member's case, whether the case exists or not, at one
+// revision and not the other, or marks it at either and the change is
+// more than the line's words: a known gap opened or moved, or a gaps
+// line removed. A gaps line on a case that ran nothing is no known gap
+// but a misplaced line (Case.Misplaced), which neither fails nor freezes
+// the case, so it counts as none. Otherwise it is MarkPassed. to is the
+// member's standing at the head, bcase and hcase its case at the base
+// and at the head, or nil, and kinds its change's kinds.
 func changeMark(to string, bcase, hcase *Case, kinds []string) string {
 	if to == StandCase && hcase != nil && hcase.Present && hcase.Fails {
 		return MarkFailed

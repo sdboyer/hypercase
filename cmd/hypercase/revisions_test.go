@@ -152,7 +152,7 @@ func TestFormats(t *testing.T) {
 		// A newer format is read by the revision's own hypercase. An older
 		// one than the report reads is given with the oldest it reads.
 		want := fmt.Sprintf("hypercase report: testdata/hypercase.json at %s has registry format %d, and the newest format this hypercase reads is %d.\n", c[1], other.format, registry.Format) +
-			"Run the report from " + c[1] + "'s hypercase, which reads it: in a checkout of " + c[1] + ", run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase.\n"
+			"Run the report from " + c[1] + "'s hypercase, which reads it: in a checkout of " + c[1] + ", run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase, with GOWORK=off.\n"
 		if other.format < registry.Oldest {
 			want = fmt.Sprintf("hypercase report: testdata/hypercase.json at %s has registry format %d, and the oldest format this hypercase reads is %d.\n", c[1], other.format, registry.Oldest)
 		}

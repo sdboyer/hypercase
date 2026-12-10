@@ -246,17 +246,20 @@ func (s *snapshot) runs(ck caseKey, c *caseAt) bool {
 	return c.ran() || (c.outcome.State == archive.Skipped && s.noProbe(ck.test))
 }
 
-// A verdict is how the run judges a case as committed.
+// A verdict is how the run judges a case as committed. The view's model,
+// the report's matrix and its changes all read it, so they agree.
 type verdict struct {
 	// fails records that the run fails the case: its outcome says failed
 	// or panicked, the test's own verdict, and no gaps line freezes it; it
 	// says skipped under a test that skips nothing, which the run runs and
 	// which can't keep that outcome, whether or not a gaps line marks it;
-	// or a gaps line marks it and it says passed, a gap that is closed,
-	// which the run fails until the line goes.
+	// or it is closed.
 	fails bool
+	// closed records that a gaps line marks the case and its test passed,
+	// so the gap is closed, and the run fails the case until the line goes.
+	closed bool
 	// frozen records that a gaps line freezes the case: the line marks a
-	// case the run runs, and judges failed.
+	// case the run runs, and judges failed, its test's failure a known gap.
 	frozen bool
 	// misplaced records that a gaps line marks a case that ran nothing,
 	// which the run refuses: one the probe skipped, or where lifting
@@ -276,8 +279,11 @@ func (s *snapshot) judge(ck caseKey) verdict {
 		if !s.runs(ck, c) {
 			return verdict{misplaced: true}
 		}
-		fails := state == archive.Passed || state == archive.Skipped && s.noProbe(ck.test)
-		return verdict{fails: fails, frozen: !fails}
+		// A case the run runs that says skipped is under a test with no
+		// probe.
+		closed := state == archive.Passed
+		fails := closed || state == archive.Skipped
+		return verdict{fails: fails, closed: closed, frozen: !fails}
 	}
 	switch state {
 	case archive.Failed, archive.Panicked:
@@ -348,7 +354,10 @@ func readRegistries(cmd string, rev Rev, tree fs.FS, mod, root string) ([]found,
 // unreadable is the error of a registry that can't be read. One of a
 // format older than registry.Oldest gives its format and the oldest this
 // hypercase reads, and one of a newer format than registry.Format says
-// which hypercase's cmd, the command, reads it.
+// which hypercase's cmd, the command, reads it: a commit's, or, in the
+// working tree, the one its module requires. go run gives either, run as
+// the command was, where it was, with no workspace's go.work to pick
+// another.
 func unreadable(cmd, p string, rev Rev, err error) error {
 	var fe *registry.FormatError
 	switch {
@@ -356,13 +365,12 @@ func unreadable(cmd, p string, rev Rev, err error) error {
 		return fmt.Errorf("%s at %s has registry format %d, and the oldest format this hypercase reads is %d.",
 			p, rev.Name, fe.Format, registry.Oldest)
 	case errors.As(err, &fe):
-		where := "in a checkout of " + rev.Name
+		advice := fmt.Sprintf("Run the %s from %s's hypercase, which reads it: in a checkout of %s, run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase, with GOWORK=off.", cmd, rev.Name, rev.Name)
 		if rev.Commit == "" {
-			where = "in " + rev.Name
+			advice = fmt.Sprintf("Run the %s with the hypercase its module requires, which reads it: run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase, with GOWORK=off.", cmd)
 		}
-		return fmt.Errorf("%s at %s has registry format %d, and the newest format this hypercase reads is %d.\n"+
-			"Run the %s from %s's hypercase, which reads it: %s, run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase.",
-			p, rev.Name, fe.Format, registry.Format, cmd, rev.Name, where)
+		return fmt.Errorf("%s at %s has registry format %d, and the newest format this hypercase reads is %d.\n%s",
+			p, rev.Name, fe.Format, registry.Format, advice)
 	}
 	return fmt.Errorf("%s at %s can't be read: %w", p, rev.Name, err)
 }

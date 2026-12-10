@@ -39,12 +39,13 @@ type Case struct {
 	Outcome, State string
 	// Gap is the text of the gaps line that marks the case, or nil.
 	Gap Text
-	// Fails and Frozen are how the run judges the case as committed: it
-	// fails the case where its outcome says failed or panicked and no gaps
-	// line freezes it, where it says skipped under a test that skips
-	// nothing, or where a gaps line marks it and it says passed, a gap that
-	// is closed; a gaps line freezes a case the run runs, and judges
-	// failed. A gaps line on a case that ran nothing does neither.
+	// Fails and Frozen are how the run judges the case as committed
+	// (verdict): it fails the case where its outcome says failed or
+	// panicked and no gaps line freezes it, where it says skipped under a
+	// test that skips nothing, or where a gaps line marks it and it says
+	// passed, a gap that is closed; a gaps line freezes a case the run
+	// runs, and judges failed. A gaps line on a case that ran nothing does
+	// neither.
 	Fails, Frozen bool
 	// Changed says the case changed between A and B, and Change how.
 	Changed bool
