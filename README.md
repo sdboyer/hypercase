@@ -44,7 +44,10 @@ are stored, not the point.
   changed, and each changed case its files' diffs and the input lines they
   come from. Its inputs expand into their variants and its tests into
   theirs, where there is more than one, and every variant that is no case
-  says why. Without `-base`, it shows one revision as it is.
+  says why. A case opens to the stages of its path, from its input through
+  each lift's product to its test's outputs, two side by side, each file on
+  the right marked by the files and lines on the left it comes from.
+  Without `-base`, it shows one revision as it is.
 
 Each one's reference is the command's package documentation,
 `go doc ./cmd/hypercase`.
