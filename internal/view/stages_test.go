@@ -237,7 +237,9 @@ func TestStageSame(t *testing.T) {
 // input view, even where its only file is named input, so it records no
 // diff from one; and a stage with no files records no diff from an
 // earlier stage on its path that has none either, though it does from one
-// that has some: a variant that deletes every file of the input's.
+// that has some, and the other way round: a variant that deletes every
+// file of the input's, one that adds files to an input of none, and one
+// of no files over an input of none.
 func TestStageLayouts(t *testing.T) {
 	t.Parallel()
 	m := layouts()
@@ -278,6 +280,32 @@ func TestStageLayouts(t *testing.T) {
 	}
 	if want := []string{"in sheet/A1 removed", "in sheet/B1 removed", "in sheet/C1 removed"}; len(wide.Files) != 0 || !slices.Equal(removed, want) {
 		t.Errorf("wide, with %d files, differs from the input as %q, want no files and %q", len(wide.Files), removed, want)
+	}
+
+	// The input has no files; wide adds its own, or has none either.
+	for _, tt := range []struct {
+		name string
+		keep func(Section) bool
+		want []string
+	}{
+		{"adds", func(s Section) bool { return !strings.HasPrefix(s.Name, "in/") }, []string{"in sheet/B1 added", "in sheet/D1 added"}},
+		{"has none", func(s Section) bool { return !strings.Contains(s.Name, "in/") }, nil},
+	} {
+		m = layouts()
+		m.Archives[0].Sections = slices.DeleteFunc(m.Archives[0].Sections, func(s Section) bool { return !tt.keep(s) })
+		m.AddStages()
+		var got []string
+		for _, d := range stageOf(t, m.Corpora[0].Rows[1], "variant/wide").Same {
+			if len(d.Files) == 0 {
+				got = append(got, d.Stage+" with no file")
+			}
+			for _, f := range d.Files {
+				got = append(got, d.Stage+" "+f.Path+" "+f.How)
+			}
+		}
+		if !slices.Equal(got, tt.want) {
+			t.Errorf("wide, which %s, differs from the input of no files as %q, want %q", tt.name, got, tt.want)
+		}
 	}
 }
 
