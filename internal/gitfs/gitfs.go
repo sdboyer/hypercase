@@ -17,6 +17,7 @@ import (
 	"maps"
 	"os/exec"
 	"path"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -63,6 +64,17 @@ func Open(dir string, env []string) (*Repo, error) {
 // path relative to the top of the working tree: "." for the top.
 func (r *Repo) Prefix() string { return r.prefix }
 
+// Top returns the top of the working tree, as git rev-parse gives it, so a
+// caller that reads the working tree itself reads it from the top, as Tree
+// gives a revision.
+func (r *Repo) Top() (string, error) {
+	out, err := r.git("rev-parse", "--show-toplevel")
+	if err != nil {
+		return "", err
+	}
+	return filepath.FromSlash(strings.TrimSuffix(string(out), "\n")), nil
+}
+
 // Resolve returns the commit a revision names, such as main or HEAD~2. A
 // revision git can't resolve names no commit: git rev-parse exits 1,
 // writing nothing on stderr. One that git fails on otherwise is an error
@@ -76,6 +88,17 @@ func (r *Repo) Resolve(rev string) (string, error) {
 		return "", fmt.Errorf("%s names no commit in this repository", rev)
 	}
 	return strings.TrimSpace(string(out)), nil
+}
+
+// Subject returns a commit's subject: the first paragraph of its message,
+// its lines joined by spaces, as git log's %s gives it, or "" for a
+// commit with no message.
+func (r *Repo) Subject(commit string) (string, error) {
+	out, err := r.git("log", "-1", "--no-show-signature", "--format=%s", "--end-of-options", commit)
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSuffix(string(out), "\n"), nil
 }
 
 // Tree returns a commit's tree as a read-only file system, whose root is

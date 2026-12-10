@@ -185,6 +185,53 @@ func TestRangesRank(t *testing.T) {
 	}
 }
 
+// TestRangesNoProbeSkipped: a case whose outcome says skipped, in a test
+// that skips no case (evaluate, whose suite records no probe), is one the
+// run runs, so the report reads its inputs file as a case's that ran, and
+// shows its ranges, and records a problem where it has none, saying why
+// the run runs it.
+func TestRangesNoProbeSkipped(t *testing.T) {
+	t.Parallel()
+	const head = "A case.\n-- in/sheet/A1 --\n1\n"
+	skipped := func(inputs, stdout string) string {
+		if inputs != "" {
+			inputs = "-- out/evaluate/inputs --\nstdout.txt\n  " + inputs + "\n"
+		}
+		return head + inputs + "-- out/evaluate/outcome --\nskipped no formulas\n-- out/evaluate/stdout.txt --\n" + stdout + "\n"
+	}
+	const none = "testdata/sheet/x.txtar, out/evaluate/: the case is skipped, under a test that skips no input, so a run runs it, and it has no inputs file, which every case a run runs has. So the report shows no ranges for its files."
+	for _, tt := range []struct {
+		name string
+		a, b string
+		want string
+		text [2]string
+	}{
+		{
+			name: "its inputs file, read",
+			a:    skipped("in/sheet/A1", "1"),
+			b:    skipped("in/sheet/A1:1-1", "1"),
+			want: "ranges changed\n  sheet/x evaluate: skipped no formulas\n    stdout.txt ranges changed\n      - in/sheet/A1\n      + in/sheet/A1:1-1\n",
+		},
+		{
+			name: "no inputs file",
+			a:    skipped("", "1"),
+			b:    skipped("", "2"),
+			want: "bytes changed\n  sheet/x evaluate: skipped no formulas\n    stdout.txt changed\n",
+			text: [2]string{none, none},
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			g := gittest.New(t)
+			c := revisions(t, g, rangesModule(map[string]string{"x": tt.a}), rangesModule(map[string]string{"x": tt.b}))
+			want := problemsText(c, tt.text) + tt.want
+			if got := ok(t, g, "", "report", "-text", c[0], c[1]); got != want {
+				t.Errorf("got:\n%s\nwant:\n%s", got, want)
+			}
+		})
+	}
+}
+
 // TestRangesPage: the page ranks a change to ranges alone under its own
 // heading, marks the case so in the matrix, and lists under each file what
 // changed in its map, after the file's diff where its bytes changed too.

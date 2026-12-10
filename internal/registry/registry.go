@@ -386,6 +386,23 @@ func (r *Registry) check() error {
 	return nil
 }
 
+// OneMatch returns the index of the one pattern among patterns that
+// matches the slash path p, in the syntax of path.Match, or -1 where none
+// does or more than one does: a file that more than one declaration
+// matches can't be judged, so no declaration decides it.
+func OneMatch(patterns []string, p string) int {
+	at := -1
+	for i, pat := range patterns {
+		if ok, _ := path.Match(pat, p); ok {
+			if at >= 0 {
+				return -1
+			}
+			at = i
+		}
+	}
+	return at
+}
+
 // errorFile is the output file that holds a test's error.
 const errorFile = "error.txt"
 

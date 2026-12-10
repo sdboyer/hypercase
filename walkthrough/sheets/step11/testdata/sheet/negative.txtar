@@ -58,9 +58,13 @@ formulas.txt
 -- perturbation/looped/out/format/outcome --
 passed
 -- perturbation/looped/out/parse/inputs --
+parsed.txt
+  perturbation/looped/in/sheet/A1
 -- perturbation/looped/out/parse/outcome --
 passed
 reads malformed
+-- perturbation/looped/out/parse/parsed.txt --
+A1 =A1
 -- perturbation/looped/out/resolve/error.txt --
 A1 -> A1: cycle
   sheet/A1:1: =A1

@@ -23,9 +23,13 @@ formulas.txt
 -- out/format/outcome --
 passed
 -- out/parse/inputs --
+parsed.txt
+  in/sheet/A1
 -- out/parse/outcome --
 passed
 reads malformed
+-- out/parse/parsed.txt --
+A1 =B1 + 1
 -- out/resolve/error.txt --
 A1: B1 doesn't exist
   sheet/A1:1: =B1+1
@@ -62,9 +66,13 @@ formulas.txt
 -- perturbation/renamed/out/format/outcome --
 passed
 -- perturbation/renamed/out/parse/inputs --
+parsed.txt
+  perturbation/renamed/in/sheet/A2
 -- perturbation/renamed/out/parse/outcome --
 passed
 reads malformed
+-- perturbation/renamed/out/parse/parsed.txt --
+A2 =B2 + 1
 -- perturbation/renamed/out/resolve/error.txt --
 A2: B2 doesn't exist
   sheet/A2:1: =B2+1

@@ -1,0 +1,806 @@
+package view
+
+import (
+	"cmp"
+	"maps"
+	"slices"
+	"strings"
+
+	"github.com/sdboyer/hypercase/internal/diff"
+	"github.com/sdboyer/hypercase/internal/registry"
+)
+
+// The kinds of a stage.
+const (
+	// StageInput is an archive's input: its base's input view, its in/
+	// sections.
+	StageInput = "input"
+	// StageVariant is a variant's input view: the base's with the
+	// variant's own in/ sections laid over it, less what it deletes.
+	StageVariant = "variant"
+	// StageProduct is a file lift's product, under via/<lift>/.
+	StageProduct = "product"
+	// StageLift is a lift's own files, under out/<lift>/: what its case
+	// wrote, a value lift's rendering of its product among them, and its
+	// error.
+	StageLift = "lift"
+	// StageTest is a suite's outputs, under out/<suite>/.
+	StageTest = "test"
+)
+
+// A Stage is one place a case's input passes through on its way to its
+// test's outputs: the archive's input, the variant's, each lift's on the
+// test's path, and the test's outputs. A row's stages are those of its
+// cases' paths, each once, in the order the first path that passes each
+// reaches it: a lift's stage is the same on every path through it.
+type Stage struct {
+	// ID names the stage among its row's: in for the input, the variant's
+	// prefix less its slash (variant/<name> or perturbation/<name>), via/<lift>
+	// for a file lift's product, and out/<test> for a test's own files.
+	ID   string `json:"id"`
+	Kind string `json:"kind"`
+	// Name is the variant's name, or the test's, or "" for the input.
+	Name string `json:"name,omitempty"`
+	// Test is the lift or the suite whose case the stage shows, or ""
+	// for the input and the variant.
+	Test string `json:"test,omitempty"`
+	// Files are the stage's files, by path.
+	Files []StageFile `json:"files"`
+	// Gone are, under the changes view, the files the stage had at the
+	// base and lacks at the head, each removed, by path: a page shows what
+	// the stage lost beside what it has. AddSince fills them.
+	Gone []FileDiff `json:"gone,omitempty"`
+	// Error is the section of the test's error.txt, where its case
+	// wrote one, or "".
+	Error string `json:"error,omitempty"`
+	// Opaque records a value lift's stage whose case wrote no file of its
+	// own: none but its error.txt, its stderr.txt or its failure. A value
+	// lift's product is a Go value no archive commits, so its stage shows
+	// what its case wrote with WriteFile, or, where it wrote nothing, the
+	// lift alone. A file lift's product is its own stage's, so the stage
+	// of its own files is never opaque.
+	Opaque bool `json:"opaque,omitempty"`
+	// Layout is what a stage's files are laid out as: "input" for an
+	// input view, the archive's or a variant's, which share the corpus's
+	// layout; and otherwise the stage's paths, a line each. Stages with
+	// one Layout can be diffed file by file.
+	Layout string `json:"layout"`
+	// Same are, for each stage before this one on some path of the row
+	// with the same Layout, by the order of the paths, how this stage's
+	// files differ from that one's.
+	Same []StageDiff `json:"same"`
+}
+
+// A StageFile is one file of a stage: its path in the stage, and the
+// archive section that commits it.
+type StageFile struct {
+	Path    string `json:"path"`
+	Section string `json:"section"`
+	// Description is the description of the output declaration of the
+	// file's test that its path matches, a lift's product declaration for
+	// a file of its product, or nil where the file is an input view's, or
+	// where no declaration, or more than one, matches it, as
+	// registry.OneMatch decides.
+	Description Text `json:"description,omitempty"`
+	// From is, for each stage before this one on a path of the row, by its
+	// ID, the files of it that this file comes from, as its inputs map
+	// says, composed through the stages between: a file that comes from
+	// lines of a file lift's product comes from the lines of the input
+	// that the product's file comes from. An inputs map is a file's, not a
+	// line's, so through a stage, a file comes from the whole of the lines
+	// its source there comes from. A stage none of whose files this one
+	// comes from is absent.
+	From map[string][]Source `json:"from"`
+	// Since is, under the changes view, how the file differs from the
+	// file of its path in the same stage at the base, or nil where the two
+	// have the same bytes. AddSince fills it.
+	Since *FileDiff `json:"since,omitempty"`
+}
+
+// A Source is a file of an earlier stage that a file comes from.
+type Source struct {
+	// File is the file's index among its stage's Files.
+	File int `json:"file"`
+	// Lines are its lines the file comes from, as runs [first, last] from
+	// 1, in order, or none where it comes from the whole file.
+	Lines [][2]int `json:"lines,omitempty"`
+	// At is, for a file of a value lift's stage, which no later file's
+	// inputs map names, the stage at which the two meet: the lift's input
+	// view, some of whose lines both come from. The file is then a source
+	// as a whole. It is "" for a source an inputs map names.
+	At string `json:"at,omitempty"`
+}
+
+// A StageDiff is how a stage's files differ from an earlier stage's of
+// the same layout: each path either has whose bytes differ, by path.
+type StageDiff struct {
+	Stage string     `json:"stage"`
+	Files []FileDiff `json:"files"`
+}
+
+// A FileDiff is one path's diff between two stages: How is added, for a
+// path only the later stage has, removed, for one only the earlier has,
+// or changed. Diff is the later file's lines' diff from the earlier's,
+// where both are text, and empty where either isn't, as no line diff
+// shows such a file.
+type FileDiff struct {
+	Path string   `json:"path"`
+	How  string   `json:"how"`
+	Diff LineDiff `json:"diff"`
+}
+
+// A LineDiff is how a file's lines differ from an earlier file's, as a
+// page marks it on the later one: the runs of its lines the earlier
+// lacks, and the runs of the earlier's it lacks, each with its text and
+// where it sits in the later file.
+type LineDiff struct {
+	// Added are the later file's lines the earlier lacks, as runs
+	// [first, last] from 1.
+	Added [][2]int `json:"added"`
+	// Removed are the earlier file's lines the later lacks, by run.
+	Removed []Removed `json:"removed"`
+}
+
+// A Removed run is lines of an earlier file that a later one lacks.
+type Removed struct {
+	// At is the later file's line the run comes just before, from 1, or
+	// one past its last line for a run at its end; From is the run's first
+	// line in the earlier file.
+	At   int `json:"at"`
+	From int `json:"from"`
+	// Lines are the run's lines, as a diff shows them: without their
+	// newlines, quoted where they hold a control character.
+	Lines []string `json:"lines"`
+}
+
+// NewLineDiff returns how b's lines differ from a's.
+func NewLineDiff(a, b []byte) LineDiff {
+	d := LineDiff{Added: [][2]int{}, Removed: []Removed{}}
+	lines := diff.SplitLines(a)
+	for _, r := range diff.Changed(a, b) {
+		if r.Kind == '+' {
+			d.Added = append(d.Added, [2]int{r.B, r.B + r.N - 1})
+			continue
+		}
+		rm := Removed{At: r.B, From: r.A, Lines: make([]string, r.N)}
+		for k := range r.N {
+			rm.Lines[k] = diff.Display(lines[r.A-1+k])
+		}
+		d.Removed = append(d.Removed, rm)
+	}
+	return d
+}
+
+// Files a lift's case can hold though it wrote none itself: inputs is
+// among a case's files where the run doesn't run it, as one committed
+// beside it is a file the run fails.
+var framework = map[string]bool{"error.txt": true, "stderr.txt": true, "failure": true, "inputs": true}
+
+// AddStages gives each row its stages, and each of its cases its paths
+// and its address, from the rows, the tests and the archives' sections.
+func (m *Model) AddStages() {
+	decls := map[string]Test{}
+	for _, c := range m.Tests {
+		decls[c.Name] = c
+	}
+	secs, all := sectionsOf(m), allSections(m)
+	for ci := range m.Corpora {
+		c := &m.Corpora[ci]
+		for ri := range c.Rows {
+			r := &c.Rows[ri]
+			b := &stager{row: r, corpus: c.Name, decls: decls, secs: secs[r.Archive], all: all[r.Archive], at: map[string]int{}}
+			// A row's input view is its stages' first, whether or not a
+			// case's path passes it, as a row with no cases has none.
+			b.input()
+			if r.Prefix != "" {
+				b.variant()
+			}
+			for k := range r.Cases {
+				kase := &r.Cases[k]
+				kase.Address = r.Input + "#" + kase.Test
+				kase.Paths = [][]string{}
+				for _, lifts := range pathsOf(decls[kase.Test], c.Name) {
+					p := b.path(lifts, kase.Test)
+					kase.Paths = append(kase.Paths, p)
+					b.compose(p)
+				}
+			}
+			r.Stages = b.stages
+			if r.Stages == nil {
+				r.Stages = []Stage{}
+			}
+		}
+	}
+}
+
+// AddSince gives each stage of each row, under the changes view, how
+// each of its files differs from the file of its path in the same stage
+// of the input's row at base, the base's model, and the files that stage
+// has and this one lacks: a stage's files are compared as the stage shows
+// them, an input view's as its variant lays them out. Where the base has
+// no such row, or the row no such stage, every file of the stage is one
+// the base lacks.
+func (m *Model) AddSince(base *Model) {
+	rows := rowsByInput(base)
+	bsecs, hsecs := allSections(base), allSections(m)
+	for ci := range m.Corpora {
+		for ri := range m.Corpora[ci].Rows {
+			r := &m.Corpora[ci].Rows[ri]
+			br, inBase := rows[r.Input]
+			for si := range r.Stages {
+				s := &r.Stages[si]
+				was := map[string]Section{}
+				var before []StageFile
+				if i := slices.IndexFunc(br.Stages, func(x Stage) bool { return x.ID == s.ID }); inBase && i >= 0 {
+					before = br.Stages[i].Files
+					for _, f := range before {
+						was[f.Path] = bsecs[br.Archive][f.Section]
+					}
+				}
+				now := map[string]bool{}
+				for fi := range s.Files {
+					f := &s.Files[fi]
+					now[f.Path] = true
+					a, inA := was[f.Path]
+					c := hsecs[r.Archive][f.Section]
+					if fd, ok := diffFile(f.Path, a, inA, c, true); ok {
+						f.Since = &fd
+					}
+				}
+				for _, f := range before {
+					if !now[f.Path] {
+						fd, _ := diffFile(f.Path, was[f.Path], true, Section{}, false)
+						s.Gone = append(s.Gone, fd)
+					}
+				}
+			}
+		}
+	}
+}
+
+// diffFile returns how a path's file differs between two stages, from a,
+// the earlier's section, to c, the later's, where inA and inC say each
+// stage has the path; and false where both have it with the same bytes.
+func diffFile(path string, a Section, inA bool, c Section, inC bool) (FileDiff, bool) {
+	fd := FileDiff{Path: path, How: "changed", Diff: LineDiff{Added: [][2]int{}, Removed: []Removed{}}}
+	switch {
+	case !inA:
+		fd.How = "added"
+	case !inC:
+		fd.How = "removed"
+	case a.Base64 == c.Base64 && a.Data == c.Data:
+		return fd, false
+	}
+	if inA && a.Base64 || inC && c.Base64 {
+		return fd, true
+	}
+	fd.Diff = NewLineDiff([]byte(a.Data), []byte(c.Data))
+	return fd, true
+}
+
+// pathsOf returns the lifts of a test's paths from a corpus, nearest
+// the test first: one with no lifts where the test records none from
+// it, as a test no registry alone declares doesn't.
+func pathsOf(decl Test, corpus string) [][]string {
+	var out [][]string
+	for _, p := range decl.Paths {
+		if p.Corpus == corpus {
+			out = append(out, p.Lifts)
+		}
+	}
+	if len(out) == 0 {
+		out = [][]string{nil}
+	}
+	return out
+}
+
+// A stager builds one row's stages.
+type stager struct {
+	row    *Row
+	corpus string
+	decls  map[string]Test
+	secs   map[string]Section
+	all    map[string]Section // secs, with the sections the loader dropped
+	stages []Stage
+	at     map[string]int // a stage's index in stages, by ID
+}
+
+// path returns the stages of a path of lifts to a test, by ID, making
+// each the row doesn't have yet.
+func (b *stager) path(lifts []string, test string) []string {
+	ids := []string{b.input()}
+	if b.row.Prefix != "" {
+		ids = append(ids, b.variant())
+	}
+	for i := len(lifts) - 1; i >= 0; i-- {
+		if b.decls[lifts[i]].File {
+			ids = append(ids, b.product(lifts[i]))
+		} else {
+			ids = append(ids, b.own(lifts[i]))
+		}
+	}
+	if b.decls[test].Kind == Lift && b.decls[test].File {
+		ids = append(ids, b.product(test))
+	}
+	return append(ids, b.own(test))
+}
+
+// add returns a stage's ID, adding it first where the row lacks it.
+func (b *stager) add(id string, newStage func() Stage) string {
+	if _, ok := b.at[id]; !ok {
+		s := newStage()
+		s.ID, s.Same = id, []StageDiff{}
+		if s.Files == nil {
+			s.Files = []StageFile{}
+		}
+		if s.Layout == "" {
+			paths := make([]string, len(s.Files))
+			for i, f := range s.Files {
+				paths[i] = f.Path
+			}
+			s.Layout = strings.Join(paths, "\n")
+		}
+		b.at[id] = len(b.stages)
+		b.stages = append(b.stages, s)
+	}
+	return id
+}
+
+func (b *stager) stage(id string) *Stage { return &b.stages[b.at[id]] }
+
+func (b *stager) input() string {
+	return b.add("in", func() Stage {
+		return Stage{Kind: StageInput, Layout: "input", Files: viewFiles(newVariant(&Row{}, b.secs).Files)}
+	})
+}
+
+func (b *stager) variant() string {
+	return b.add(strings.TrimSuffix(b.row.Prefix, "/"), func() Stage {
+		return Stage{Kind: StageVariant, Name: b.row.Name, Layout: "input", Files: viewFiles(newVariant(b.row, b.secs).Files)}
+	})
+}
+
+// product is a file lift's product's stage.
+func (b *stager) product(lift string) string {
+	return b.add("via/"+lift, func() Stage {
+		s := Stage{Kind: StageProduct, Name: lift, Test: lift}
+		kase, _ := caseAt(*b.row, lift)
+		for _, p := range kase.Product {
+			s.Files = append(s.Files, StageFile{Path: p, Section: b.row.Prefix + "via/" + lift + "/" + p, Description: describe(b.decls[lift].ProductFiles, p)})
+		}
+		if slices.Contains(kase.Files, "error.txt") {
+			s.Error = b.row.Prefix + "out/" + lift + "/error.txt"
+		}
+		return s
+	})
+}
+
+// own is a test's own files' stage: a lift's or a suite's.
+func (b *stager) own(test string) string {
+	return b.add("out/"+test, func() Stage {
+		s := Stage{Kind: StageTest, Name: test, Test: test}
+		if b.decls[test].Kind == Lift {
+			s.Kind, s.Opaque = StageLift, !b.decls[test].File
+		}
+		kase, _ := caseAt(*b.row, test)
+		for _, p := range kase.Files {
+			s.Files = append(s.Files, StageFile{Path: p, Section: b.row.Prefix + "out/" + test + "/" + p, Description: describe(b.decls[test].Outputs, p)})
+			if !framework[p] {
+				s.Opaque = false
+			}
+		}
+		if slices.Contains(kase.Files, "error.txt") {
+			s.Error = b.row.Prefix + "out/" + test + "/error.txt"
+		}
+		return s
+	})
+}
+
+// describe is the description of the one declaration among outs whose
+// pattern matches a file's path, or nil where none does or more than one
+// does.
+func describe(outs []Output, p string) Text {
+	patterns := make([]string, len(outs))
+	for i, o := range outs {
+		patterns[i] = o.Pattern
+	}
+	if i := registry.OneMatch(patterns, p); i >= 0 {
+		return outs[i].Description
+	}
+	return nil
+}
+
+// viewFiles are an input view's files as a stage's.
+func viewFiles(in []InputFile) []StageFile {
+	out := make([]StageFile, len(in))
+	for i, f := range in {
+		out[i] = StageFile{Path: f.Path, Section: f.Section}
+	}
+	return out
+}
+
+// onDisk reports whether a stage's files are an input view a test
+// reads: an input, a variant's or a file lift's product.
+func onDisk(s *Stage) bool {
+	return s.Kind == StageInput || s.Kind == StageVariant || s.Kind == StageProduct
+}
+
+// inputOf returns the index on a path of the input view that the test
+// of the stage at k reads, or -1 for the input, which reads none: the
+// nearest stage on disk before the test's first, which for a file
+// lift's own files is its product's.
+func (b *stager) inputOf(p []string, k int) int {
+	s := b.stage(p[k])
+	first := k
+	if s.Kind == StageLift && k > 0 && b.stage(p[k-1]).Kind == StageProduct && b.stage(p[k-1]).Test == s.Test {
+		first = k - 1
+	}
+	for i := first - 1; i >= 0; i-- {
+		if onDisk(b.stage(p[i])) {
+			return i
+		}
+	}
+	return -1
+}
+
+// compose fills the From of each file of each stage on a path, to each
+// stage before it there.
+func (b *stager) compose(p []string) {
+	for k := range p {
+		s := b.stage(p[k])
+		in := b.inputOf(p, k)
+		for fi := range s.Files {
+			f := &s.Files[fi]
+			if f.From == nil {
+				f.From = map[string][]Source{}
+			}
+			ranges, all := b.mapOf(s, f)
+			for e := range k {
+				src := b.sources(p, e, k, in, ranges, all)
+				if len(src) == 0 && b.stage(p[e]).Kind == StageLift {
+					src = b.meet(p, e, f)
+				}
+				if len(src) > 0 {
+					f.From[p[e]] = merge(append(f.From[p[e]], src...))
+				}
+			}
+		}
+		b.same(p, k)
+	}
+}
+
+// mapOf returns the ranges a stage's file comes from, as its case's
+// inputs map gives them, and whether it comes from all of its case's
+// input view. A variant's file comes from the archive's input's file of
+// its path, as a whole.
+func (b *stager) mapOf(s *Stage, f *StageFile) ([]Range, bool) {
+	switch s.Kind {
+	case StageInput:
+		return nil, false
+	case StageVariant:
+		in := b.stage("in")
+		for _, g := range in.Files {
+			if g.Path == f.Path {
+				return []Range{{Section: g.Section}}, false
+			}
+		}
+		return nil, false
+	}
+	kase, _ := caseAt(*b.row, s.Test)
+	key := f.Path
+	if s.Kind == StageProduct {
+		key = "via/" + s.Test + "/" + f.Path
+	}
+	for _, m := range kase.Inputs {
+		if m.Path == key {
+			return m.Ranges, m.All
+		}
+	}
+	return nil, false
+}
+
+// sources returns the files of the stage at e on a path that a file of
+// the stage at k comes from, by ranges or, with all, from all of the
+// input view at in.
+func (b *stager) sources(p []string, e, k, in int, ranges []Range, all bool) []Source {
+	E := b.stage(p[e])
+	var out []Source
+	for _, r := range ranges {
+		if r.Bad != "" {
+			continue
+		}
+		if i := fileIndex(E, r.Section); i >= 0 {
+			out = append(out, Source{File: i, Lines: lines(r)})
+			continue
+		}
+		for x := k - 1; x > e; x-- {
+			X := b.stage(p[x])
+			if i := fileIndex(X, r.Section); i >= 0 {
+				out = append(out, X.Files[i].From[p[e]]...)
+				break
+			}
+		}
+	}
+	if all && in >= 0 {
+		switch {
+		case in == e:
+			for i := range E.Files {
+				out = append(out, Source{File: i})
+			}
+		case in > e:
+			for _, g := range b.stage(p[in]).Files {
+				out = append(out, g.From[p[e]]...)
+			}
+		}
+	}
+	return out
+}
+
+// meet returns the files of the lift's stage at e on a path that a later
+// file meets: whose sources at the lift's input view overlap the later
+// file's there. No inputs map names a value lift's files, so this is how a
+// later file pairs with them.
+func (b *stager) meet(p []string, e int, f *StageFile) []Source {
+	in := b.inputOf(p, e)
+	if in < 0 {
+		return nil
+	}
+	at := p[in]
+	var out []Source
+	for i, v := range b.stage(p[e]).Files {
+		if overlap(v.From[at], f.From[at]) {
+			out = append(out, Source{File: i, At: at})
+		}
+	}
+	return out
+}
+
+// overlap reports whether two files' sources at one stage share a line.
+func overlap(a, b []Source) bool {
+	for _, x := range a {
+		for _, y := range b {
+			if x.File != y.File {
+				continue
+			}
+			if len(x.Lines) == 0 || len(y.Lines) == 0 {
+				return true
+			}
+			for _, u := range x.Lines {
+				for _, v := range y.Lines {
+					if u[0] <= v[1] && v[0] <= u[1] {
+						return true
+					}
+				}
+			}
+		}
+	}
+	return false
+}
+
+// fileIndex returns the index of a stage's file that a section commits, or
+// -1.
+func fileIndex(s *Stage, section string) int {
+	for i, f := range s.Files {
+		if f.Section == section {
+			return i
+		}
+	}
+	return -1
+}
+
+// lines are a range's lines, or none for a whole section.
+func lines(r Range) [][2]int {
+	if r.Start == 0 && r.End == 0 {
+		return nil
+	}
+	return [][2]int{{r.Start, r.End}}
+}
+
+// merge returns sources with one for each file and meeting stage, by file,
+// each with its runs of lines in order and joined where they touch, or
+// none where some source is the whole file.
+func merge(src []Source) []Source {
+	slices.SortStableFunc(src, func(a, b Source) int { return cmp.Or(cmp.Compare(a.File, b.File), cmp.Compare(a.At, b.At)) })
+	var out []Source
+	for _, s := range src {
+		n := len(out)
+		if n == 0 || out[n-1].File != s.File || out[n-1].At != s.At {
+			out = append(out, Source{File: s.File, Lines: slices.Clone(s.Lines), At: s.At})
+			continue
+		}
+		last := &out[n-1]
+		if len(last.Lines) == 0 {
+			continue // already the whole file
+		}
+		if len(s.Lines) == 0 {
+			last.Lines = nil
+			continue
+		}
+		last.Lines = append(last.Lines, s.Lines...)
+	}
+	for i := range out {
+		out[i].Lines = joinRuns(out[i].Lines)
+	}
+	return out
+}
+
+// joinRuns sorts runs of lines and joins those that overlap or touch.
+func joinRuns(runs [][2]int) [][2]int {
+	if len(runs) == 0 {
+		return nil
+	}
+	slices.SortFunc(runs, func(a, b [2]int) int { return cmp.Or(cmp.Compare(a[0], b[0]), cmp.Compare(a[1], b[1])) })
+	out := [][2]int{runs[0]}
+	for _, r := range runs[1:] {
+		last := &out[len(out)-1]
+		if r[0] <= last[1]+1 {
+			last[1] = max(last[1], r[1])
+			continue
+		}
+		out = append(out, r)
+	}
+	return out
+}
+
+// same records, on the stage at k of a path, how its files differ from
+// each earlier stage's on the path of its layout.
+func (b *stager) same(p []string, k int) {
+	s := b.stage(p[k])
+	for e := range k {
+		E := b.stage(p[e])
+		if E.Layout != s.Layout || slices.ContainsFunc(s.Same, func(d StageDiff) bool { return d.Stage == E.ID }) {
+			continue
+		}
+		d := StageDiff{Stage: E.ID, Files: []FileDiff{}}
+		was := map[string]string{}
+		for _, f := range E.Files {
+			was[f.Path] = f.Section
+		}
+		now := map[string]string{}
+		for _, f := range s.Files {
+			now[f.Path] = f.Section
+		}
+		paths := map[string]bool{}
+		for p := range was {
+			paths[p] = true
+		}
+		for p := range now {
+			paths[p] = true
+		}
+		for _, path := range slices.Sorted(maps.Keys(paths)) {
+			a, inA := was[path]
+			c, inC := now[path]
+			if fd, ok := diffFile(path, b.all[a], inA, b.all[c], inC); ok {
+				d.Files = append(d.Files, fd)
+			}
+		}
+		s.Same = append(s.Same, d)
+	}
+}
+
+// Navigate gives each case a page opens its neighbours: the nearest cases
+// a page opens above it, below it, before it and after it, in the matrix
+// with every axis open, a row for each variant of each input and a place
+// across for each test, as a page lays them out. Given Changes, that is the
+// inputs, the variants and the tests that changed first, as Changes
+// orders them, then the rest; otherwise the matrix's order. A page opens a
+// member's case where Member.Opens says it does, or, given Changes, where
+// its change is recorded and the head has its case. A variant or a test
+// only the base has is in no row and no place across.
+func (m *Model) Navigate() {
+	if m.Matrix == nil {
+		return
+	}
+	type row struct {
+		in *Input
+		v  int
+	}
+	inputs := map[string]*Input{}
+	for gi := range m.Matrix.Rows {
+		for ii := range m.Matrix.Rows[gi].Inputs {
+			in := &m.Matrix.Rows[gi].Inputs[ii]
+			inputs[in.Archive] = in
+		}
+	}
+	testAt := map[string]int{}
+	for i, t := range m.Matrix.Tests {
+		testAt[t] = i
+	}
+	var rows []row
+	var tests []string
+	changed := map[[3]string]bool{}
+	if ch := m.Changes; ch != nil {
+		for _, h := range ch.Hypercases {
+			for _, mc := range h.Members {
+				changed[[3]string{h.Archive, h.Test, mc.Input}] = true
+			}
+		}
+		for _, ro := range ch.Rows {
+			for _, io := range ro.Inputs {
+				in := inputs[io.Archive]
+				if in == nil {
+					continue
+				}
+				first := map[int]bool{}
+				for _, c := range io.Variants {
+					if v := variantOf(in, c); v >= 0 {
+						rows = append(rows, row{in, v})
+						first[v] = true
+					}
+				}
+				for v := range in.Variants {
+					if !first[v] {
+						rows = append(rows, row{in, v})
+					}
+				}
+			}
+		}
+		for _, tg := range ch.TestGroups {
+			for _, to := range tg.Tests {
+				if _, ok := testAt[to.Name]; ok && !to.Gone {
+					tests = append(tests, to.Name)
+				}
+			}
+		}
+	} else {
+		for gi := range m.Matrix.Rows {
+			for ii := range m.Matrix.Rows[gi].Inputs {
+				in := &m.Matrix.Rows[gi].Inputs[ii]
+				for v := range in.Variants {
+					rows = append(rows, row{in, v})
+				}
+			}
+		}
+		tests = m.Matrix.Tests
+	}
+	cases := map[[2]string]*Case{}
+	for ci := range m.Corpora {
+		for ri := range m.Corpora[ci].Rows {
+			r := &m.Corpora[ci].Rows[ri]
+			for k := range r.Cases {
+				cases[[2]string{r.Input, r.Cases[k].Test}] = &r.Cases[k]
+			}
+		}
+	}
+	// at is the case a page opens at a row and a test, or nil.
+	at := func(i, j int) *Case {
+		r, t := rows[i], tests[j]
+		c := r.in.Variants[r.v].Input
+		kase := cases[[2]string{c, t}]
+		if kase == nil {
+			return nil
+		}
+		if r.in.Hypercases[testAt[t]].Members[r.v].Opens || changed[[3]string{r.in.Archive, t, c}] {
+			return kase
+		}
+		return nil
+	}
+	address := func(i, j int) string {
+		if c := at(i, j); c != nil {
+			return c.Address
+		}
+		return ""
+	}
+	for i := range rows {
+		for j := range tests {
+			kase := at(i, j)
+			if kase == nil {
+				continue
+			}
+			n := []string{"", "", "", ""}
+			for a := i - 1; a >= 0 && n[0] == ""; a-- {
+				n[0] = address(a, j)
+			}
+			for a := i + 1; a < len(rows) && n[1] == ""; a++ {
+				n[1] = address(a, j)
+			}
+			for b := j - 1; b >= 0 && n[2] == ""; b-- {
+				n[2] = address(i, b)
+			}
+			for b := j + 1; b < len(tests) && n[3] == ""; b++ {
+				n[3] = address(i, b)
+			}
+			kase.Neighbours = n
+		}
+	}
+}

@@ -3,6 +3,8 @@ module github.com/sdboyer/hypercase
 go 1.27.0
 
 require (
+	github.com/alecthomas/chroma/v2 v2.27.0
+	github.com/dlclark/regexp2/v2 v2.2.1
 	github.com/rogpeppe/go-internal v1.16.0
 	github.com/sdboyer/jenny v0.0.0-20261208170803-6ed1519f145d
 	golang.org/x/mod v0.42.0

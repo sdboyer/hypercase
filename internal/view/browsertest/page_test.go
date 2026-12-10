@@ -1,0 +1,870 @@
+package browsertest
+
+import (
+	"context"
+	"encoding/json"
+	"net/url"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/chromedp/cdproto/input"
+	"github.com/chromedp/chromedp"
+	"github.com/chromedp/chromedp/kb"
+	"github.com/sdboyer/hypercase/internal/view"
+	"golang.org/x/tools/txtar"
+)
+
+// modal is what the case modal shows, as the page has it.
+type modal struct {
+	// Open records that the modal is open, and Address, L, R and Dm are
+	// what the page's hash keeps of it: its case's address, its handles'
+	// stages and its diff, each "" where the hash has none.
+	Open    bool   `json:"open"`
+	Address string `json:"address"`
+	L       string `json:"l"`
+	R       string `json:"r"`
+	Dm      string `json:"dm"`
+	// At are the handles' slots on the rail, from 0, each -1 where the
+	// rail has no such handle.
+	At [2]int `json:"at"`
+	// Panes are its panes, left first, each its files' paths.
+	Panes [][]string `json:"panes"`
+	// Modes are the diffs its toolbar offers, and Mode the one it shows.
+	Modes []string `json:"modes"`
+	Mode  string   `json:"mode"`
+	// Selected is the title of the matrix's entry the modal's case is
+	// outlined in.
+	Selected string `json:"selected"`
+}
+
+const modalJS = `(() => {
+  const d = document.getElementById('case'), q = new URLSearchParams(location.hash.slice(1));
+  const at = s => { const e = d.querySelector('[data-handle="' + s + '"]'); return e ? Number(e.getAttribute('aria-valuenow')) - 1 : -1; };
+  const on = d.querySelector('[data-set="dm"].on'), sel = document.querySelector('#matrix td.sel');
+  return {
+    open: d.open, address: q.get('case') || '', l: q.get('l') || '', r: q.get('r') || '', dm: q.get('dm') || '',
+    at: [at('l'), at('r')],
+    panes: [...d.querySelectorAll('.pane')].map(p => [...p.querySelectorAll(':scope > details.sf > summary > code')].map(c => c.textContent)),
+    modes: [...d.querySelectorAll('[data-set="dm"]')].map(b => b.dataset.v),
+    mode: on ? on.dataset.v : '',
+    selected: sel ? sel.title : '',
+  };
+})()`
+
+// shown reads the modal.
+func shown(t *testing.T, ctx context.Context) modal {
+	t.Helper()
+	m, err := chromedp.Run(ctx, chromedp.Evaluate[modal](modalJS))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
+// load opens a URL in the tab as a new document, as a link from
+// elsewhere does: a navigation that changes only a URL's hash keeps the
+// document, and the page reads its hash only as it loads.
+func load(u string) chromedp.Action[chromedp.Void] {
+	return chromedp.Steps(chromedp.Navigate("about:blank"), chromedp.Navigate(u))
+}
+
+// do runs actions, and fails the test on an error.
+func do(t *testing.T, ctx context.Context, actions ...chromedp.Action[chromedp.Void]) {
+	t.Helper()
+	if err := chromedp.Do(ctx, actions...); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// eval evaluates a script on the page, and fails the test on an error.
+func eval[T any](t *testing.T, ctx context.Context, js string) T {
+	t.Helper()
+	v, err := chromedp.Run(ctx, chromedp.Evaluate[T](js))
+	if err != nil {
+		t.Fatalf("%s: %v", js, err)
+	}
+	return v
+}
+
+// jsString is s as a JavaScript string's literal.
+func jsString(s string) string {
+	b, _ := json.Marshal(s)
+	return string(b)
+}
+
+// center scrolls the element a selector picks into view, and returns the
+// middle of its box, in the viewport.
+func center(t *testing.T, ctx context.Context, sel string) (float64, float64) {
+	t.Helper()
+	xy := eval[[2]float64](t, ctx, `(() => { const e = document.querySelector(`+jsString(sel)+`); e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`)
+	return xy[0], xy[1]
+}
+
+// pointAt moves the mouse to the middle of the element a selector picks.
+func pointAt(t *testing.T, ctx context.Context, sel string) {
+	t.Helper()
+	x, y := center(t, ctx, sel)
+	do(t, ctx, chromedp.MouseEvent(input.DispatchMouseEventTypeMouseMoved, x, y))
+}
+
+// entry is a selector for the matrix's entry of an input's archive's row
+// for a test.
+func entry(archive, test string) string {
+	pop, _ := json.Marshal([]string{"input", archive})
+	return `#matrix tr:has(th.rh button[data-pop='` + string(pop) + `']) td[title*=" × ` + test + ` "]`
+}
+
+// opener is a selector for a button that opens a case, by its
+// [archive, input, test], test "" for an input view.
+func opener(archive, input, test string) string {
+	k, _ := json.Marshal([]string{archive, input, test})
+	return `[data-open='` + string(k) + `']`
+}
+
+// link is the page's URL with a hash that opens a case by its address,
+// with its handles' stages where given.
+func link(page, address, l, r string) string {
+	q := []string{"case=" + url.QueryEscape(address)}
+	if l != "" {
+		q = append(q, "l="+url.QueryEscape(l))
+	}
+	if r != "" {
+		q = append(q, "r="+url.QueryEscape(r))
+	}
+	return page + "#" + strings.Join(q, "&")
+}
+
+// rowOf is the model's row of an input.
+func rowOf(t *testing.T, m *view.Model, input string) view.Row {
+	t.Helper()
+	for _, c := range m.Corpora {
+		for _, r := range c.Rows {
+			if r.Input == input {
+				return r
+			}
+		}
+	}
+	t.Fatalf("the model has no input %s", input)
+	return view.Row{}
+}
+
+// caseOf is the model's case of an input's row for a test.
+func caseOf(t *testing.T, r view.Row, test string) view.Case {
+	t.Helper()
+	for _, c := range r.Cases {
+		if c.Test == test {
+			return c
+		}
+	}
+	t.Fatalf("%s has no case of %s", r.Input, test)
+	return view.Case{}
+}
+
+// stagesOf are the IDs of a case's first path's stages, as its rail
+// shows them.
+func stagesOf(t *testing.T, c view.Case) []string {
+	t.Helper()
+	if len(c.Paths) == 0 {
+		t.Fatalf("%s has no path", c.Address)
+	}
+	return c.Paths[0]
+}
+
+// filesOf are the paths of a row's stage's files.
+func filesOf(t *testing.T, r view.Row, stage string) []string {
+	t.Helper()
+	var ps []string
+	for _, f := range stageOf(t, r, stage).Files {
+		ps = append(ps, f.Path)
+	}
+	return ps
+}
+
+// TestOpenFromMatrix: a click on an input's entry for a test, which has
+// one case, opens that case in the modal, outlines the entry, and puts
+// the case's address in the hash; Escape closes it, and the hash then
+// names no case.
+func TestOpenFromMatrix(t *testing.T) {
+	t.Parallel()
+	page, m := serve(t, toy(t), "")
+	r := rowOf(t, m, "csv/prices")
+	c := caseOf(t, r, "evaluate")
+	ctx := tab(t)
+	do(t, ctx, load(page), chromedp.Click(chromedp.CSS(entry(r.Archive, "evaluate"))))
+	got := shown(t, ctx)
+	if !got.Open || got.Address != c.Address {
+		t.Fatalf("after a click on the entry, the modal shows %+v, want it open on %s", got, c.Address)
+	}
+	if !strings.Contains(got.Selected, " × evaluate ") {
+		t.Errorf("the matrix outlines the entry %q, want the one clicked", got.Selected)
+	}
+	stages := stagesOf(t, c)
+	if n := len(stages); got.At != [2]int{n - 2, n - 1} {
+		t.Errorf("the handles are at %v, want the path's last two stages, %d and %d", got.At, n-2, n-1)
+	}
+	want := [][]string{filesOf(t, r, stages[len(stages)-2]), filesOf(t, r, stages[len(stages)-1])}
+	if !slices.EqualFunc(got.Panes, want, slices.Equal) {
+		t.Errorf("the panes show %q, want the last two stages' files, %q", got.Panes, want)
+	}
+	// A dialog's close event comes as a task of its own, after the key's.
+	do(t, ctx, chromedp.KeyEvent(kb.Escape))
+	if _, err := chromedp.Run(ctx, chromedp.Poll[bool](`!document.getElementById('case').open && !new URLSearchParams(location.hash.slice(1)).has('case')`, chromedp.WithPollingTimeout(5*time.Second))); err != nil {
+		t.Errorf("after Escape, the modal shows %+v, want it closed and the hash naming no case", shown(t, ctx))
+	}
+}
+
+// TestOpenFromLink: a link whose hash names a case by its address opens
+// it as the page loads, its handles at the stages the hash names; one
+// whose matrix state asks for a click on a hypercase's entry opens the
+// case the click opens.
+func TestOpenFromLink(t *testing.T) {
+	t.Parallel()
+	page, m := serve(t, toy(t), "")
+	r := rowOf(t, m, "csv/prices")
+	c := caseOf(t, r, "evaluate")
+	stages := stagesOf(t, c)
+	ctx := tab(t)
+
+	do(t, ctx, load(link(page, c.Address, "", "")))
+	if got := shown(t, ctx); !got.Open || got.Address != c.Address || got.At != [2]int{len(stages) - 2, len(stages) - 1} {
+		t.Errorf("a link to %s opens %+v, want that case, its handles at the path's last two stages", c.Address, got)
+	}
+
+	do(t, ctx, load(link(page, c.Address, stages[0], stages[2])))
+	got := shown(t, ctx)
+	if !got.Open || got.Address != c.Address || got.At != [2]int{0, 2} {
+		t.Errorf("a link to %s with l=%s and r=%s opens %+v, want its handles at 0 and 2", c.Address, stages[0], stages[2], got)
+	}
+	want := [][]string{filesOf(t, r, stages[0]), filesOf(t, r, stages[2])}
+	if !slices.EqualFunc(got.Panes, want, slices.Equal) {
+		t.Errorf("the panes show %q, want %q", got.Panes, want)
+	}
+
+	act, _ := json.Marshal(map[string]any{"act": map[string]any{"hypercase": []string{r.Archive, "evaluate"}}})
+	do(t, ctx, load(page+"#m="+url.QueryEscape(string(act))))
+	if got := shown(t, ctx); !got.Open || got.Address != c.Address {
+		t.Errorf("a link asking for a click on %s's hypercase of evaluate opens %+v, want %s", r.Archive, got, c.Address)
+	}
+}
+
+// TestHandles: each handle moves by a click on a slot of its track, by a
+// click on a stage's node, by a drag along its track, and, focused, by
+// the arrow keys, Home and End; the left handle stays before the right,
+// and the hash keeps where each is.
+func TestHandles(t *testing.T) {
+	t.Parallel()
+	page, m := serve(t, toy(t), "")
+	row := rowOf(t, m, "csv/prices")
+	c := caseOf(t, row, "evaluate")
+	stages := stagesOf(t, c)
+	n := len(stages)
+	if n < 5 {
+		t.Fatalf("%s's path has %d stages, and the test needs five", c.Address, n)
+	}
+	ctx := tab(t)
+	do(t, ctx, load(link(page, c.Address, "", "")))
+	at := func(what string, l, r int) {
+		t.Helper()
+		got := shown(t, ctx)
+		if got.At != [2]int{l, r} || got.L != stages[l] || got.R != stages[r] {
+			t.Errorf("after %s, the handles are at %v, the hash's l=%q and r=%q; want %d and %d, %s and %s", what, got.At, got.L, got.R, l, r, stages[l], stages[r])
+		}
+		if len(got.Panes) != 2 || !slices.Equal(got.Panes[0], filesOf(t, row, stages[l])) || !slices.Equal(got.Panes[1], filesOf(t, row, stages[r])) {
+			t.Errorf("after %s, the panes show %q, want the files of %s and %s", what, got.Panes, stages[l], stages[r])
+		}
+	}
+	slot := func(side string, i int) string {
+		return `#case [data-slot="` + side + `"][data-i="` + strconv.Itoa(i) + `"]`
+	}
+
+	do(t, ctx, chromedp.Click(chromedp.CSS(slot("l", 1))))
+	at("a click on the left track's second slot", 1, n-1)
+	do(t, ctx, chromedp.Click(chromedp.CSS(slot("r", 1))))
+	at("a click on the right track's slot of the left handle", 1, 2)
+	do(t, ctx, chromedp.Click(chromedp.CSS(`#case [data-node="0"]`)))
+	at("a click on the first stage's node, before the left handle", 0, 2)
+	do(t, ctx, chromedp.Click(chromedp.CSS(`#case [data-node="4"]`)))
+	at("a click on the last stage's node, after the right handle", 0, 4)
+
+	do(t, ctx, chromedp.Focus(chromedp.CSS(`#case [data-handle="r"]`)), chromedp.KeyEvent(kb.ArrowLeft))
+	at("ArrowLeft on the right handle", 0, 3)
+	do(t, ctx, chromedp.KeyEvent(kb.ArrowLeft), chromedp.KeyEvent(kb.ArrowLeft), chromedp.KeyEvent(kb.ArrowLeft))
+	at("ArrowLeft past the left handle", 0, 1)
+	do(t, ctx, chromedp.KeyEvent(kb.End))
+	at("End on the right handle", 0, 4)
+	do(t, ctx, chromedp.Focus(chromedp.CSS(`#case [data-handle="l"]`)), chromedp.KeyEvent(kb.End))
+	at("End on the left handle", 3, 4)
+	do(t, ctx, chromedp.KeyEvent(kb.Home))
+	at("Home on the left handle", 0, 4)
+	do(t, ctx, chromedp.KeyEvent(kb.ArrowRight))
+	at("ArrowRight on the left handle", 1, 4)
+
+	// A drag: the button goes down on the right handle, the pointer moves
+	// to the track's third slot, and the button comes up there.
+	down := func(p *input.DispatchMouseEventParams) { p.Buttons = 1 }
+	x0, y0 := center(t, ctx, `#case [data-handle="r"]`)
+	x1, y1 := center(t, ctx, slot("r", 3))
+	x2, y2 := center(t, ctx, slot("r", 2))
+	do(t, ctx,
+		chromedp.MouseEvent(input.DispatchMouseEventTypeMousePressed, x0, y0, chromedp.ButtonLeft, down, chromedp.ClickCount(1)),
+		chromedp.MouseEvent(input.DispatchMouseEventTypeMouseMoved, x1, y1, chromedp.ButtonLeft, down),
+		chromedp.MouseEvent(input.DispatchMouseEventTypeMouseMoved, x2, y2, chromedp.ButtonLeft, down),
+		chromedp.MouseEvent(input.DispatchMouseEventTypeMouseReleased, x2, y2, chromedp.ButtonLeft, chromedp.ClickCount(1)),
+	)
+	at("a drag of the right handle to the third slot", 1, 2)
+}
+
+// TestNeighbours: outside the panes, each arrow key opens the case the
+// model names the nearest that way, and does nothing where it names
+// none; in a pane, an arrow key opens nothing; and the compass's buttons
+// open the same cases, with no button where there is none.
+func TestNeighbours(t *testing.T) {
+	t.Parallel()
+	page, m := serve(t, toy(t), "")
+	byAddress := map[string]view.Case{}
+	for _, co := range m.Corpora {
+		for _, r := range co.Rows {
+			for _, c := range r.Cases {
+				byAddress[c.Address] = c
+			}
+		}
+	}
+	start := caseOf(t, rowOf(t, m, "csv/prices"), "evaluate")
+	ctx := tab(t)
+	keys := []string{kb.ArrowUp, kb.ArrowDown, kb.ArrowLeft, kb.ArrowRight}
+	names := []string{"ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"}
+	for dir := range 4 {
+		do(t, ctx, load(link(page, start.Address, "", "")),
+			chromedp.Focus(chromedp.CSS(`#case [data-close]`)), chromedp.KeyEvent(keys[dir]))
+		want := start.Neighbours[dir]
+		if want == "" {
+			want = start.Address
+		}
+		if got := shown(t, ctx); !got.Open || got.Address != want {
+			t.Errorf("%s on %s opens %q, want %q", names[dir], start.Address, got.Address, want)
+		}
+	}
+
+	// From a case with a neighbour each way the test goes, the keys chain.
+	at := start
+	for _, dir := range []int{2, 0, 1, 3} {
+		next := at.Neighbours[dir]
+		if next == "" {
+			continue
+		}
+		do(t, ctx, chromedp.KeyEvent(keys[dir]))
+		if got := shown(t, ctx); got.Address != next {
+			t.Errorf("%s on %s opens %q, want %q", names[dir], at.Address, got.Address, next)
+		}
+		nc, ok := byAddress[next]
+		if !ok {
+			t.Fatalf("the model has no case %s, which %s names its neighbour", next, at.Address)
+		}
+		at = nc
+	}
+
+	do(t, ctx, load(link(page, start.Address, "", "")),
+		chromedp.Focus(chromedp.CSS(`#case [data-pane="r"] summary`)), chromedp.KeyEvent(kb.ArrowDown))
+	if got := shown(t, ctx); got.Address != start.Address {
+		t.Errorf("ArrowDown in a pane opens %q, want it to open nothing", got.Address)
+	}
+
+	for dir := range 4 {
+		do(t, ctx, load(link(page, start.Address, "", "")))
+		sel := `#case .compass .go.g` + strconv.Itoa(dir)
+		tag := eval[string](t, ctx, `document.querySelector(`+jsString(sel)+`).tagName`)
+		want := start.Neighbours[dir]
+		if want == "" {
+			if tag != "SPAN" {
+				t.Errorf("the compass's %s is a %s, where %s has no case that way, want no button", names[dir], tag, start.Address)
+			}
+			continue
+		}
+		do(t, ctx, chromedp.Click(chromedp.CSS(sel)))
+		if got := shown(t, ctx); got.Address != want {
+			t.Errorf("the compass's %s on %s opens %q, want %q", names[dir], start.Address, got.Address, want)
+		}
+	}
+}
+
+// hot reads what the panes mark as pointed at: on the left, each file's
+// marked lines, or -1 where the whole file is marked; on the right, the
+// marked files; and whether the panes say they're pointing.
+type hot struct {
+	Left     map[string][]int `json:"left"`
+	Right    []int            `json:"right"`
+	Pointing bool             `json:"pointing"`
+}
+
+const hotJS = `(() => {
+  const left = {};
+  for (const f of document.querySelectorAll('#case [data-pane="l"] [data-lf]')) {
+    const lines = [...f.querySelectorAll('.line.hot')].map(l => Number(l.dataset.n));
+    if (f.classList.contains('hot')) lines.unshift(-1);
+    if (lines.length) left[f.dataset.lf] = lines;
+  }
+  const right = [...document.querySelectorAll('#case [data-pane="r"] [data-rf].hot')].map(f => Number(f.dataset.rf));
+  const p = document.querySelector('#case .panes');
+  return { left, right, pointing: !!p && p.classList.contains('pointing') };
+})()`
+
+// TestPointing: pointing at a file on the right marks the lines, or the
+// whole files, on the left that the model says it comes from; a click on
+// a line on the left marks the files on the right that come from it, and
+// keeps them marked while the pointer moves, until a second click.
+func TestPointing(t *testing.T) {
+	t.Parallel()
+	page, m := serve(t, toy(t), "")
+	r := rowOf(t, m, "csv/prices")
+	c := caseOf(t, r, "calc")
+	stages := stagesOf(t, c)
+	// want is what pointing at a right file marks on the left, as the
+	// model's sources give it.
+	want := func(l string) map[string][]int {
+		w := map[string][]int{}
+		srcs := stageOf(t, r, stages[len(stages)-1]).Files[0].From[l]
+		for _, s := range srcs {
+			k := strconv.Itoa(s.File)
+			if len(s.Lines) == 0 {
+				w[k] = []int{-1}
+				continue
+			}
+			for _, run := range s.Lines {
+				for n := run[0]; n <= run[1]; n++ {
+					w[k] = append(w[k], n)
+				}
+			}
+		}
+		return w
+	}
+	ctx := tab(t)
+	right := `#case [data-pane="r"] [data-rf="0"] > summary`
+
+	// The input on the left, which the right's file comes from by lines,
+	// its first among them.
+	if w := want(stages[0]); len(w["0"]) == 0 || w["0"][0] != 1 {
+		t.Fatalf("%s's last stage's file comes from %v of %s, and the test needs it to come from the first file's line 1", c.Address, w, stages[0])
+	}
+	do(t, ctx, load(link(page, c.Address, stages[0], "")))
+	pointAt(t, ctx, right)
+	got := eval[hot](t, ctx, hotJS)
+	if w := want(stages[0]); !equalMarks(got.Left, w) || !slices.Equal(got.Right, []int{0}) || !got.Pointing {
+		t.Errorf("pointing at the right's first file, with %s on the left, marks %+v, want %v on the left and the file itself", stages[0], got, w)
+	}
+	pointAt(t, ctx, `#case .rail`)
+	if got := eval[hot](t, ctx, hotJS); len(got.Left) != 0 || len(got.Right) != 0 || got.Pointing {
+		t.Errorf("pointing at the rail, after the right's file, leaves %+v marked, want nothing", got)
+	}
+
+	// A click on a line on the left marks the right's files that come from
+	// it, which stay marked while the pointer moves elsewhere.
+	line := `#case [data-pane="l"] [data-lf="0"] .line[data-n="1"]`
+	do(t, ctx, chromedp.Click(chromedp.CSS(line)))
+	got = eval[hot](t, ctx, hotJS)
+	if !slices.Equal(got.Right, []int{0}) || !equalMarks(got.Left, map[string][]int{"0": {1}}) {
+		t.Errorf("a click on the left's line 1 marks %+v, want that line and the right's file that comes from it", got)
+	}
+	pointAt(t, ctx, `#case .rail`)
+	if again := eval[hot](t, ctx, hotJS); !slices.Equal(again.Right, got.Right) || !equalMarks(again.Left, got.Left) {
+		t.Errorf("after the click, pointing elsewhere changes the marks to %+v, want them kept", again)
+	}
+	do(t, ctx, chromedp.Click(chromedp.CSS(line)))
+	if got := eval[hot](t, ctx, hotJS); len(got.Left) != 0 || len(got.Right) != 0 {
+		t.Errorf("a second click on the line leaves %+v marked, want nothing", got)
+	}
+
+	// With the lift's product on the left, the right's file comes from its
+	// files whole.
+	do(t, ctx, load(link(page, c.Address, "", "")))
+	pointAt(t, ctx, right)
+	got = eval[hot](t, ctx, hotJS)
+	if w := want(stages[len(stages)-2]); !equalMarks(got.Left, w) {
+		t.Errorf("pointing at the right's first file, with %s on the left, marks %v on the left, want %v", stages[len(stages)-2], got.Left, w)
+	}
+}
+
+// equalMarks reports whether two files' marks are the same.
+func equalMarks(a, b map[string][]int) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for k, x := range a {
+		if !slices.Equal(x, b[k]) {
+			return false
+		}
+	}
+	return true
+}
+
+// TestPointingScrolls: pointing at a file on the right scrolls the left
+// pane, and only the left pane, to the first of its sources there, so
+// what is under the pointer stays: in a window wide enough for the panes
+// to stand side by side, the source comes into sight; in one so narrow
+// they stack, and scroll as one, nothing scrolls, and the marks stay.
+func TestPointingScrolls(t *testing.T) {
+	t.Parallel()
+	page, m := serve(t, toy(t), "")
+	r := rowOf(t, m, "csv/prices")
+	c := caseOf(t, r, "format")
+	stages := stagesOf(t, c)
+	srcs := stageOf(t, r, stages[len(stages)-1]).Files[0].From[stages[1]]
+	if len(srcs) != 1 || srcs[0].File == 0 || len(srcs[0].Lines) != 0 {
+		t.Fatalf("%s's last stage's file comes from %+v of %s, and the test needs one whole file there, not the first", c.Address, srcs, stages[1])
+	}
+	lf := strconv.Itoa(srcs[0].File)
+	right := `#case [data-pane="r"] [data-rf="0"] > summary`
+	inSight := `(() => { const p = document.querySelector('#case [data-pane="l"]'), a = p.querySelector('[data-lf="` + lf + `"]').getBoundingClientRect(), b = p.getBoundingClientRect(); return a.top < b.bottom && a.bottom > b.top; })()`
+	scrolled := `(() => { let n = 0; for (const e of document.querySelectorAll('#case, #case *')) n += e.scrollTop; return n; })()`
+	for _, size := range []struct {
+		w, h    int64
+		stacked bool
+	}{{1400, 420, false}, {800, 420, true}} {
+		ctx := tabSized(t, size.w, size.h)
+		do(t, ctx, load(link(page, c.Address, stages[1], "")))
+		if !size.stacked && eval[bool](t, ctx, inSight) {
+			t.Fatalf("in a %dx%d window, the left's file %s is in sight before any pointing, and the test needs it out of sight", size.w, size.h, lf)
+		}
+		x, y := center(t, ctx, right)
+		before := eval[float64](t, ctx, scrolled)
+		do(t, ctx, chromedp.MouseEvent(input.DispatchMouseEventTypeMouseMoved, x, y))
+		got := eval[hot](t, ctx, hotJS)
+		if !equalMarks(got.Left, map[string][]int{lf: {-1}}) || !slices.Equal(got.Right, []int{0}) {
+			t.Errorf("in a %dx%d window, pointing at the right's file marks %+v, want the left's file %s whole and the right's file", size.w, size.h, got, lf)
+		}
+		switch {
+		case !size.stacked && !eval[bool](t, ctx, inSight):
+			t.Errorf("in a %dx%d window, pointing at the right's file leaves its source on the left out of sight", size.w, size.h)
+		case size.stacked && eval[float64](t, ctx, scrolled) != before:
+			t.Errorf("in a %dx%d window, where the panes stack, pointing at the right's file scrolls the modal", size.w, size.h)
+		}
+	}
+}
+
+// marked is one file of a pane as the page shows it: its path, the class
+// that shades its name with its diff, its lines the diff added, by
+// number, and the lines it lacks that the diff shows, by text.
+type marked struct {
+	Path    string   `json:"path"`
+	Class   string   `json:"class"`
+	Added   []int    `json:"added"`
+	Removed []string `json:"removed"`
+	// Description is the line under its name that describes it.
+	Description string `json:"description"`
+}
+
+// paneJS reads a pane's files, by its side.
+func paneJS(side string) string {
+	return `[...document.querySelectorAll('#case [data-pane="` + side + `"] > details.sf:not(.gone)')].map(d => {
+  const code = d.querySelector(':scope > summary > code'), desc = d.querySelector(':scope > summary > .sdesc');
+  return {
+    path: code.textContent, class: code.className,
+    added: [...d.querySelectorAll('.line.d-add')].map(l => Number(l.dataset.n)),
+    removed: [...d.querySelectorAll('.line.rm .cl')].map(l => l.textContent.replace(/\n$/, '')),
+    description: desc ? desc.textContent : '',
+  };
+})`
+}
+
+// wantMarks is what a pane shows of a stage's files under a diff: for
+// each file, the class of its diff's kind and the diff's lines, where
+// diffOf gives it one.
+func wantMarks(files []view.StageFile, diffOf func(view.StageFile) *view.FileDiff) []marked {
+	var w []marked
+	for _, f := range files {
+		m := marked{Path: f.Path, Added: []int{}, Removed: []string{}, Description: text(f.Description)}
+		if d := diffOf(f); d != nil {
+			m.Class = map[string]string{"added": "dl-add", "removed": "dl-del"}[d.How]
+			if m.Class == "" {
+				m.Class = "dl-chg"
+			}
+			for _, run := range d.Diff.Added {
+				for n := run[0]; n <= run[1]; n++ {
+					m.Added = append(m.Added, n)
+				}
+			}
+			for _, r := range d.Diff.Removed {
+				m.Removed = append(m.Removed, r.Lines...)
+			}
+		}
+		w = append(w, m)
+	}
+	return w
+}
+
+// text is a model's text, as a page shows it.
+func text(x view.Text) string {
+	var b strings.Builder
+	for _, s := range x {
+		b.WriteString(s.Text)
+	}
+	return b.String()
+}
+
+// stageOf is a row's stage by its ID.
+func stageOf(t *testing.T, r view.Row, id string) view.Stage {
+	t.Helper()
+	for _, s := range r.Stages {
+		if s.ID == id {
+			return s
+		}
+	}
+	t.Fatalf("%s has no stage %s", r.Input, id)
+	return view.Stage{}
+}
+
+// equalPanes reports whether a pane shows what is wanted of it.
+func equalPanes(got, want []marked) bool {
+	return slices.EqualFunc(got, want, func(a, b marked) bool {
+		return a.Path == b.Path && a.Class == b.Class && slices.Equal(a.Added, b.Added) && slices.Equal(a.Removed, b.Removed) && a.Description == b.Description
+	})
+}
+
+// TestDiffSinceBefore: given a base, the modal's panes show, at first,
+// each file's diff since the base: its name shaded by how it changed, its
+// added lines marked, and the lines it lost shown where they were; the
+// other diff the toolbar offers, none, shows no marks.
+func TestDiffSinceBefore(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	g.Commit("the toy")
+	const archive = "step11/testdata/csv/prices.txtar"
+	data, err := os.ReadFile(filepath.Join(g.Dir, archive))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const was = "-- out/calc/stdout.txt --\n4,6,10\n"
+	if !strings.Contains(string(data), was) {
+		t.Fatalf("%s has no %q, which the test changes", archive, was)
+	}
+	g.Write(map[string]string{archive: strings.Replace(string(data), was, "-- out/calc/stdout.txt --\n4,6,11\nsum\n", 1)})
+	page, m := serve(t, g, "HEAD")
+	r := rowOf(t, m, "csv/prices")
+	c := caseOf(t, r, "calc")
+	stages := stagesOf(t, c)
+	right := stageOf(t, r, stages[len(stages)-1])
+	if right.Files[0].Since == nil {
+		t.Fatalf("the model gives %s's %s no diff since the base", c.Address, right.Files[0].Path)
+	}
+	ctx := tab(t)
+	do(t, ctx, load(link(page, c.Address, "", "")))
+	if got := shown(t, ctx); !slices.Equal(got.Modes, []string{"since", "none"}) || got.Mode != "since" {
+		t.Errorf("the toolbar offers %q, showing %q, want since and none, showing since", got.Modes, got.Mode)
+	}
+	since := func(f view.StageFile) *view.FileDiff { return f.Since }
+	if got, want := eval[[]marked](t, ctx, paneJS("r")), wantMarks(right.Files, since); !equalPanes(got, want) {
+		t.Errorf("under since, the right pane shows %+v, want %+v", got, want)
+	}
+	left := stageOf(t, r, stages[len(stages)-2])
+	if got, want := eval[[]marked](t, ctx, paneJS("l")), wantMarks(left.Files, since); !equalPanes(got, want) {
+		t.Errorf("under since, the left pane shows %+v, want %+v", got, want)
+	}
+	do(t, ctx, chromedp.Click(chromedp.CSS(`#case [data-set="dm"][data-v="none"]`)))
+	none := func(view.StageFile) *view.FileDiff { return nil }
+	if got, want := eval[[]marked](t, ctx, paneJS("r")), wantMarks(right.Files, none); !equalPanes(got, want) {
+		t.Errorf("under none, the right pane shows %+v, want %+v", got, want)
+	}
+	if got := shown(t, ctx); got.Mode != "none" || got.Dm != "none" {
+		t.Errorf("after a click on none, the toolbar shows %q and the hash keeps %q, want none", got.Mode, got.Dm)
+	}
+}
+
+// TestInputViews: a base's input view, opened from its variant's row,
+// shows its input in one pane, with no diff to pick; a variant's, opened
+// the same way, shows the base's input on the left and the variant's on
+// the right, and, its layout the same, offers the diff left → right and
+// shows it first, marking each file of the right that differs from the
+// left's path; a diff the reader picks stays from case to case; and a
+// case whose right stage has another layout from its left's offers no
+// left → right.
+func TestInputViews(t *testing.T) {
+	t.Parallel()
+	page, m := serve(t, toy(t), "")
+	base := rowOf(t, m, "sheet/twice")
+	variant := rowOf(t, m, "sheet/twice/variant/cycle")
+	ctx := tab(t)
+	vo, _ := json.Marshal(base.Archive)
+	do(t, ctx, load(page),
+		chromedp.Click(chromedp.CSS(`#matrix [data-act="vo"][data-k='`+string(vo)+`']`)),
+		chromedp.Click(chromedp.CSS(`#matrix `+opener(base.Archive, base.Input, ""))))
+	got := shown(t, ctx)
+	if !got.Open || got.Address != base.Input || len(got.Panes) != 1 || !slices.Equal(got.Panes[0], filesOf(t, base, "in")) {
+		t.Errorf("the base's input view shows %+v, want its input's files in one pane", got)
+	}
+	if one := eval[bool](t, ctx, `!!document.querySelector('#case .panes.one')`); !one {
+		t.Errorf("the base's input view's panes aren't one")
+	}
+	if !slices.Equal(got.Modes, []string{"none"}) {
+		t.Errorf("the base's input view offers the diffs %q, want none alone", got.Modes)
+	}
+
+	do(t, ctx, chromedp.Click(chromedp.CSS(`[data-close]`)),
+		chromedp.Click(chromedp.CSS(`#matrix `+opener(variant.Archive, variant.Input, ""))))
+	got = shown(t, ctx)
+	prefix := strings.TrimSuffix(variant.Prefix, "/")
+	if !got.Open || got.Address != variant.Input || len(got.Panes) != 2 {
+		t.Fatalf("the variant's input view shows %+v, want two panes", got)
+	}
+	if !slices.Equal(got.Modes, []string{"lr", "none"}) || got.Mode != "lr" {
+		t.Errorf("the variant's input view offers %q, showing %q, want left → right and none, showing left → right", got.Modes, got.Mode)
+	}
+	right := stageOf(t, variant, prefix)
+	var same *view.StageDiff
+	for i := range right.Same {
+		if right.Same[i].Stage == "in" {
+			same = &right.Same[i]
+		}
+	}
+	if same == nil {
+		t.Fatalf("the model gives %s no diff from the input", prefix)
+	}
+	lr := func(f view.StageFile) *view.FileDiff {
+		for i := range same.Files {
+			if same.Files[i].Path == f.Path {
+				return &same.Files[i]
+			}
+		}
+		return nil
+	}
+	if got, want := eval[[]marked](t, ctx, paneJS("r")), wantMarks(right.Files, lr); !equalPanes(got, want) {
+		t.Errorf("under left → right, the right pane shows %+v, want %+v", got, want)
+	}
+
+	// The diff a reader picks stays for the next case that offers it, and
+	// one a case falls back to, as the base's input view does to none,
+	// doesn't.
+	do(t, ctx, chromedp.Click(chromedp.CSS(`#case [data-set="dm"][data-v="none"]`)),
+		chromedp.Click(chromedp.CSS(`[data-close]`)),
+		chromedp.Click(chromedp.CSS(`#matrix `+opener(base.Archive, base.Input, ""))),
+		chromedp.Click(chromedp.CSS(`[data-close]`)),
+		chromedp.Click(chromedp.CSS(`#matrix `+opener(variant.Archive, variant.Input, ""))))
+	if got := shown(t, ctx); got.Mode != "none" {
+		t.Errorf("after the reader picks none, the variant's input view, opened again, shows %q, want none", got.Mode)
+	}
+
+	prices := rowOf(t, m, "csv/prices")
+	c := caseOf(t, prices, "calc")
+	stages := stagesOf(t, c)
+	if len(stageOf(t, prices, stages[len(stages)-1]).Same) != 0 {
+		t.Fatalf("%s's last stage has the layout of a stage before it, and the test needs one that hasn't", c.Address)
+	}
+	do(t, ctx, load(link(page, c.Address, "", "")))
+	if got := shown(t, ctx); slices.Contains(got.Modes, "lr") {
+		t.Errorf("%s, whose right stage's layout is another than its left's, offers the diffs %q, want no left → right", c.Address, got.Modes)
+	}
+}
+
+// TestDescriptions: under each file's name in a pane, a line gives the
+// description the model gives it, from its output declaration; an input's
+// file, which no declaration describes, has none.
+func TestDescriptions(t *testing.T) {
+	t.Parallel()
+	page, m := serve(t, toy(t), "")
+	r := rowOf(t, m, "csv/prices")
+	c := caseOf(t, r, "evaluate")
+	stages := stagesOf(t, c)
+	ctx := tab(t)
+	described := 0
+	for _, pair := range [][2]string{{stages[len(stages)-2], stages[len(stages)-1]}, {stages[0], stages[1]}} {
+		do(t, ctx, load(link(page, c.Address, pair[0], pair[1])))
+		for i, side := range []string{"l", "r"} {
+			s := stageOf(t, r, pair[i])
+			got := eval[[]marked](t, ctx, paneJS(side))
+			if len(got) != len(s.Files) {
+				t.Fatalf("the pane of %s shows %d files, want %d", s.ID, len(got), len(s.Files))
+			}
+			for j, f := range s.Files {
+				if want := text(f.Description); got[j].Description != want {
+					t.Errorf("%s's %s has the description %q, want %q", s.ID, f.Path, got[j].Description, want)
+				}
+				if len(f.Description) > 0 {
+					described++
+				}
+			}
+		}
+	}
+	if described == 0 {
+		t.Errorf("no file the test shows has a description, and the test needs some")
+	}
+	if len(stageOf(t, r, stages[0]).Files[0].Description) != 0 {
+		t.Errorf("the model describes the input's file, which the test needs undescribed")
+	}
+}
+
+// TestGoneCase: given a base, a case only the base has, of a variant the
+// head no longer has, opens in the modal with its outcome before, no case
+// after, and its files' diffs from the base. It has no rail and no panes,
+// which #120 asks for.
+func TestGoneCase(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	g.Commit("the toy")
+	const archive = "step11/testdata/sheet/twice.txtar"
+	data, err := os.ReadFile(filepath.Join(g.Dir, archive))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := txtar.Parse(data)
+	n := len(a.Files)
+	a.Files = slices.DeleteFunc(a.Files, func(f txtar.File) bool { return strings.HasPrefix(f.Name, "variant/cycle/") })
+	if len(a.Files) == n {
+		t.Fatalf("%s has no variant cycle, which the test removes", archive)
+	}
+	g.Write(map[string]string{archive: string(txtar.Format(a))})
+	page, _ := serve(t, g, "HEAD")
+	ctx := tab(t)
+	const address = "sheet/twice/variant/cycle#parse"
+	do(t, ctx, load(link(page, address, "", "")))
+	if got := shown(t, ctx); !got.Open || got.Address != address || len(got.Panes) != 0 || got.At != [2]int{-1, -1} {
+		t.Errorf("the case only the base has opens %+v, want the modal open on %s, with no rail and no panes", got, address)
+	}
+	type gone struct {
+		Outcome string `json:"outcome"`
+		Diffs   int    `json:"diffs"`
+	}
+	got := eval[gone](t, ctx, `(() => {
+  const d = [...document.querySelectorAll('#case .dim')].find(x => x.querySelector('.lab').textContent === 'outcome');
+  return { outcome: d ? d.querySelector('.val').textContent : '', diffs: document.querySelectorAll('#case .gonebody details.fdiff').length };
+})()`)
+	if !strings.HasSuffix(got.Outcome, "before; after, no case") || got.Diffs == 0 {
+		t.Errorf("the case only the base has shows the outcome %q and %d files' diffs, want its outcome before, no case after, and its files' diffs", got.Outcome, got.Diffs)
+	}
+}
+
+// TestClosedGap: a case a gaps line marks whose test passed is a gap
+// that is closed, which the run fails: its matrix entry is marked failed,
+// and its modal says why.
+func TestClosedGap(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	const archive = "step11/testdata/csv/prices.txtar"
+	data, err := os.ReadFile(filepath.Join(g.Dir, archive))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := txtar.Parse(data)
+	if slices.ContainsFunc(a.Files, func(f txtar.File) bool { return f.Name == "gaps" }) {
+		t.Fatalf("%s has a gaps section, and the test adds one", archive)
+	}
+	a.Files = append(a.Files, txtar.File{Name: "gaps", Data: []byte("calc calc should fail here\n")})
+	g.Write(map[string]string{archive: string(txtar.Format(a))})
+	page, m := serve(t, g, "")
+	r := rowOf(t, m, "csv/prices")
+	if c := caseOf(t, r, "calc"); c.State != "passed" {
+		t.Fatalf("%s's outcome says %s, and the test needs passed", c.Address, c.State)
+	}
+	ctx := tab(t)
+	do(t, ctx, load(page))
+	if cls := eval[string](t, ctx, `document.querySelector(`+jsString(entry(r.Archive, "calc"))+`).className`); !strings.Contains(" "+cls+" ", " m-failed ") {
+		t.Errorf("the entry of csv/prices × calc has the classes %q, want it marked failed", cls)
+	}
+	do(t, ctx, chromedp.Click(chromedp.CSS(entry(r.Archive, "calc"))))
+	outcome := eval[string](t, ctx, `(() => { const d = [...document.querySelectorAll('#case .dim')].find(x => x.querySelector('.lab').textContent === 'outcome'); return d ? d.querySelector('.val').textContent : ''; })()`)
+	if !strings.HasSuffix(outcome, "the run fails it until the line goes") {
+		t.Errorf("the case's outcome reads %q, want it to say the run fails it until the gaps line goes", outcome)
+	}
+}

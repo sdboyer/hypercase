@@ -318,6 +318,9 @@ func TestFormatCells(t *testing.T) {
 	if got, want := strings.Join(p.Formulas(), " "), "C1 B2"; got != want {
 		t.Errorf("Formulas: got %q, want %q", got, want)
 	}
+	if got, want := string(sheet.FormatAll(p)), "A1 3\nC1 =A1 / 2\nA2 4\nB2 =A1\n"; got != want {
+		t.Errorf("FormatAll: got %q, want %q", got, want)
+	}
 	p, err = sheet.Parse(sheetFS(map[string]string{"A1": "3"}))
 	if err != nil {
 		t.Fatal(err)
@@ -327,6 +330,14 @@ func TestFormatCells(t *testing.T) {
 	}
 	if got := p.Formulas(); len(got) != 0 {
 		t.Errorf("Formulas of a sheet with no formulas: got %q", got)
+	}
+	// A number prints in canonical form, as a formula's numbers do.
+	p, err = sheet.Parse(sheetFS(map[string]string{"A1": "007.50", "B1": "2.000"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := string(sheet.FormatAll(p)), "A1 7.5\nB1 2\n"; got != want {
+		t.Errorf("FormatAll of numbers: got %q, want %q", got, want)
 	}
 }
 

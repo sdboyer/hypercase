@@ -24,7 +24,7 @@ func TestChangeClosedGap(t *testing.T) {
 	at := func(name, negative string) *snapshot {
 		t.Helper()
 		tree := fstest.MapFS{"testdata/sheet/negative.txtar": {Data: []byte(negative)}}
-		s, err := load(Rev{Name: name}, tree, ".", []found{{path: "testdata/hypercase.json", reg: reg}})
+		s, err := load(command, true, Rev{Name: name}, tree, ".", []found{{path: "testdata/hypercase.json", reg: reg}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -54,6 +54,7 @@ func TestChangeClosedGap(t *testing.T) {
 			Path: "error.txt", How: "removed", Diff: []diff.Line{{Kind: '-', Text: `A1: unexpected "-"`}}, Removed: 1,
 			Inputs: &Inputs{Maps: [2]*Map{{At: "a"}}},
 		}},
+		Inputs: "changed",
 	}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("the changes are\n\t%+v\nwhere today they are\n\t%+v\nthe change of outcome of negative's parse case, with no gap (#51). If #51 is fixed, make this test show A's line, marked as closed.", got, want)

@@ -223,6 +223,60 @@ func diff(a, b []byte, collapse bool) (lines []Line, work int) {
 	return lines, w.spent
 }
 
+// A Run is a stretch of lines one side of a diff has and the other
+// doesn't: Kind '-' for lines only in a, '+' for lines only in b. A and B
+// are where the run is in each, as lines from 1: a run of a's lines is
+// a's lines A through A+N-1, and comes just before b's line B; a run of
+// b's lines is b's lines B through B+N-1, and comes just before a's line
+// A. A run at a side's end is before the line one past its last.
+type Run struct {
+	Kind byte
+	A, B int
+	N    int
+}
+
+// Changed returns the runs of lines a diff from a to b removes and adds,
+// in the order of the diff: the same edits as Diff's, with no context and
+// nothing left out, so a stretch Diff can't align is its lines of a
+// removed, then its lines of b added. A page that shows a file marks them
+// on it by their numbers. Changed returns none when a and b are equal.
+func Changed(a, b []byte) []Run {
+	if bytes.Equal(a, b) {
+		return nil
+	}
+	x, y, _ := number(split(a), split(b))
+	var ops []op
+	edits(x, y, &budget{shared: maxWork}, &ops)
+	var runs []Run
+	i, j := 1, 1 // the next line of a and of b
+	for _, o := range ops {
+		switch o.kind {
+		case ' ':
+			i, j = i+1, j+1
+			continue
+		case '-':
+			if n := len(runs); n > 0 && runs[n-1].Kind == '-' && runs[n-1].A+runs[n-1].N == i {
+				runs[n-1].N++
+			} else {
+				runs = append(runs, Run{Kind: '-', A: i, B: j, N: 1})
+			}
+			i++
+		case '+':
+			if n := len(runs); n > 0 && runs[n-1].Kind == '+' && runs[n-1].B+runs[n-1].N == j {
+				runs[n-1].N++
+			} else {
+				runs = append(runs, Run{Kind: '+', A: i, B: j, N: 1})
+			}
+			j++
+		}
+	}
+	return runs
+}
+
+// SplitLines returns a file's lines as a diff numbers them: each with its
+// newline, but a last line with none, which ends the file.
+func SplitLines(b []byte) []string { return split(b) }
+
 func split(b []byte) []string {
 	if len(b) == 0 {
 		return nil

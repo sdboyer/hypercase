@@ -4001,9 +4001,11 @@ func positions(_ fs.FS, err error) []decl.Range {
 }
 ```
 
-`evaluate`'s `values.txt` states `Cells`, and `format`'s `formulas.txt`
-states `Formulas`. Every `error.txt` states `decl.FromPositions`, and
-`calc`'s `stdout.txt` and `stderr.txt` state `decl.AllInputs`.
+`evaluate`'s `values.txt` states `Cells`, as do the renderings the two
+value lifts write of their products, `parse`'s `parsed.txt` and
+`resolve`'s `order.txt`. `format`'s `formulas.txt` states `Formulas`.
+Every `error.txt` states `decl.FromPositions`, and `calc`'s `stdout.txt`
+and `stderr.txt` state `decl.AllInputs`.
 
 A file lift's product declarations are output declarations too. `import`'s
 `Product`, `sheet/*`, states `Field`, which receives each product file's
@@ -4243,6 +4245,10 @@ ranges changed
       + variant/cycle/in/sheet/A1:1-1
   sheet/twice/variant/cycle format: passed
     formulas.txt ranges changed
+      - in/sheet/A1
+      + variant/cycle/in/sheet/A1
+  sheet/twice/variant/cycle parse: passed; reads malformed
+    parsed.txt ranges changed
       - in/sheet/A1
       + variant/cycle/in/sheet/A1
   sheet/twice/variant/cycle resolve: passed; codes S201; reads circular dangling

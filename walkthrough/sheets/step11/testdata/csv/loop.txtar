@@ -39,9 +39,15 @@ via/import/sheet/B1
 passed
 reads out-of-range stray-quote unterminated
 -- out/parse/inputs --
+parsed.txt
+  via/import/sheet/A1
+  via/import/sheet/B1
 -- out/parse/outcome --
 passed
 reads malformed
+-- out/parse/parsed.txt --
+A1 =B1
+B1 =A1
 -- out/resolve/error.txt --
 A1 -> B1 -> A1: cycle
   sheet/A1:1: =B1
