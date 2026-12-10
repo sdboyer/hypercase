@@ -1,0 +1,96 @@
+$ rm b/testdata/hypercase.json  # ./b's update hasn't written its registry yet
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-shown
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    cells/twice/variant/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/twice/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    the hypothesis shown can't be evaluated yet: it predicts the outcomes of show, and no case under the corpus root is of a test of that name.
+        The module's update runs packages at once, so another package's update may yet write the registry that settles it, and this update writes no findings for the hypothesis. The next update evaluates it, and a normal run fails on it.
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/cells
+        --- PASS: TestCorpus/cells/twice
+            --- PASS: TestCorpus/cells/twice/evaluate
+            --- PASS: TestCorpus/cells/twice/format
+            --- PASS: TestCorpus/cells/twice/parse
+            --- PASS: TestCorpus/cells/twice/resolve
+            --- PASS: TestCorpus/cells/twice/variant/cycle
+                --- SKIP: TestCorpus/cells/twice/variant/cycle/evaluate
+                --- PASS: TestCorpus/cells/twice/variant/cycle/format
+                --- PASS: TestCorpus/cells/twice/variant/cycle/parse
+                --- PASS: TestCorpus/cells/twice/variant/cycle/resolve
+            --- PASS: TestCorpus/cells/twice/perturbation/looped
+                --- SKIP: TestCorpus/cells/twice/perturbation/looped/evaluate
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/format
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/parse
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/resolve
+    --- PASS: TestCorpus/checks
+        --- PASS: TestCorpus/checks/circular
+        --- PASS: TestCorpus/checks/circular-stated
+        --- SKIP: TestCorpus/checks/shown
+PASS
+$ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # hyp-b-stated
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/cells
+        --- PASS: TestCorpus/cells/twice
+            --- PASS: TestCorpus/cells/twice/show
+            --- PASS: TestCorpus/cells/twice/variant/cycle
+                --- PASS: TestCorpus/cells/twice/variant/cycle/show
+            --- PASS: TestCorpus/cells/twice/perturbation/looped
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/show
+    --- PASS: TestCorpus/checks
+        --- PASS: TestCorpus/checks/loops
+PASS
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-shown
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    cells/twice/variant/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/twice/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/cells
+        --- PASS: TestCorpus/cells/twice
+            --- PASS: TestCorpus/cells/twice/evaluate
+            --- PASS: TestCorpus/cells/twice/format
+            --- PASS: TestCorpus/cells/twice/parse
+            --- PASS: TestCorpus/cells/twice/resolve
+            --- PASS: TestCorpus/cells/twice/variant/cycle
+                --- SKIP: TestCorpus/cells/twice/variant/cycle/evaluate
+                --- PASS: TestCorpus/cells/twice/variant/cycle/format
+                --- PASS: TestCorpus/cells/twice/variant/cycle/parse
+                --- PASS: TestCorpus/cells/twice/variant/cycle/resolve
+            --- PASS: TestCorpus/cells/twice/perturbation/looped
+                --- SKIP: TestCorpus/cells/twice/perturbation/looped/evaluate
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/format
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/parse
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/resolve
+    --- PASS: TestCorpus/checks
+        --- PASS: TestCorpus/checks/circular
+        --- PASS: TestCorpus/checks/circular-stated
+        --- PASS: TestCorpus/checks/shown
+PASS
+$ cat testdata/checks/shown.txt
+polarity cells/twice/perturbation/looped: unclassified
+polarity cells/twice/variant/cycle: P, stated
+polarity cells/twice: anti-P, stated
+$ go test  # hyp-shown
+    cells/twice/variant/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/twice.txtar, variant/cycle/out/resolve/error.txt, records the error.
+    cells/twice/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/twice.txtar, perturbation/looped/out/resolve/error.txt, records the error.
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/cells
+        --- PASS: TestCorpus/cells/twice
+            --- PASS: TestCorpus/cells/twice/evaluate
+            --- PASS: TestCorpus/cells/twice/format
+            --- PASS: TestCorpus/cells/twice/parse
+            --- PASS: TestCorpus/cells/twice/resolve
+            --- PASS: TestCorpus/cells/twice/variant/cycle
+                --- SKIP: TestCorpus/cells/twice/variant/cycle/evaluate
+                --- PASS: TestCorpus/cells/twice/variant/cycle/format
+                --- PASS: TestCorpus/cells/twice/variant/cycle/parse
+                --- PASS: TestCorpus/cells/twice/variant/cycle/resolve
+            --- PASS: TestCorpus/cells/twice/perturbation/looped
+                --- SKIP: TestCorpus/cells/twice/perturbation/looped/evaluate
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/format
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/parse
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/resolve
+    --- PASS: TestCorpus/checks
+        --- PASS: TestCorpus/checks/circular
+        --- PASS: TestCorpus/checks/circular-stated
+        --- PASS: TestCorpus/checks/shown
+PASS

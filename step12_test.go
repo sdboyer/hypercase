@@ -335,18 +335,17 @@ func TestHypothesisRelations(t *testing.T) {
 	s.done()
 }
 
-// TestHypothesisFailures: a hypothesis that can't be evaluated fails
-// every run, updates included, and an update then writes no findings for
-// it: a predicate that errs, panics or gives no polarity, naming each input
-// and the lifts it followed; a hypothesis that classifies no input P or
-// anti-P; and a prediction whose outcome is stopped at a lift on none of
-// the test's paths. So does a statement the predicate's neither disagrees
-// with, and an input whose subtest ran and ended before the predicate. A
-// prediction of a test no registry under the corpus root has fails a
-// normal run, and an update skips the hypothesis. A predicate over a
-// type nothing reaches fails the run before any case runs. A
-// predicate over the corpus type follows no lift, and its polarities say
-// so.
+// TestHypothesisFailures: a hypothesis that can't be evaluated fails every
+// run, updates included, and an update then writes no findings for it: a
+// predicate that errs, panics or gives no polarity, naming each input and
+// the lifts it followed; a hypothesis that classifies no input P or
+// anti-P; a prediction of a test no case under the corpus root is of, or
+// of a stopped lift on none of the test's paths, in a normal run. So does
+// a statement the predicate's neither disagrees with, and an input whose
+// subtest ran and ended before the predicate. An update skips a hypothesis
+// whose only fault is such a prediction. A predicate over
+// a type nothing reaches fails the run before any case runs. A predicate
+// over the corpus type follows no lift, and its polarities say so.
 func TestHypothesisFailures(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "hypotheses")
@@ -365,21 +364,27 @@ func TestHypothesisFailures(t *testing.T) {
 		{"hyp-predicate-panics", "the hypothesis circular fails: its predicate can't classify every input:\n  on cells/interest, the predicate through parse panicked: predicate boom\n"},
 		{"hyp-predicate-no-polarity", "the hypothesis circular fails: its predicate can't classify every input:\n  on cells/interest, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n"},
 		{"hyp-classifies-none", "the hypothesis first-row-empty fails: it classifies no input as P or anti-P for first-row-empty, so it predicts nothing. State the property in some input's properties section, or give the hypothesis a predicate.\nAn update writes no findings."},
-		{"hyp-stopped-off-path", `the hypothesis circular fails: it predicts "stopped format" of resolve, and format is on none of resolve's paths.` + "\nAn update writes no findings."},
 	} {
 		for _, update := range []bool{false, true} {
 			s.fails(s.run("", tt.reg, update), tt.want)
 		}
 		s.same(circularFindings, findings)
 	}
-	// A predicted test no registry has fails a normal run. An update skips
-	// the hypothesis, since another package may write the registry later
-	// in the update.
-	s.fails(s.normal("hyp-unknown-test"), "the hypothesis circular fails: it predicts the outcomes of calc, and no registry under the corpus root has a test of that name.\nAn update writes no findings.")
-	r = s.update("hyp-unknown-test")
-	s.passes(r)
-	s.contains(r, "--- SKIP: TestCorpus/checks/circular", "the hypothesis circular predicts the outcomes of calc, which no registry under the corpus root has, so the update writes no findings for it. Another package's update may write that registry: the next update evaluates the hypothesis, and a normal run fails while no registry has the test.")
-	s.same(circularFindings, findings)
+	// A predicted test no case is of, or a predicted stopped lift on none
+	// of the test's paths, fails a normal run. An update skips the
+	// hypothesis, since another package may rewrite a registry later in
+	// the update, but not when the hypothesis fails otherwise too.
+	for _, tt := range []struct{ reg, refused string }{
+		{"hyp-unknown-test", "it predicts the outcomes of calc, and no case under the corpus root is of a test of that name"},
+		{"hyp-stopped-off-path", `it predicts "stopped format" of resolve, and format is on none of resolve's paths`},
+	} {
+		s.fails(s.normal(tt.reg), "the hypothesis circular fails: "+tt.refused+".\nAn update writes no findings.")
+		r = s.update(tt.reg)
+		s.passes(r)
+		s.contains(r, "--- SKIP: TestCorpus/checks/circular", "the hypothesis circular can't be evaluated yet: "+tt.refused+".\nThe module's update runs packages at once, so another package's update may yet write the registry that settles it, and this update writes no findings for the hypothesis. The next update evaluates it, and a normal run fails on it.")
+		s.same(circularFindings, findings)
+	}
+	s.fails(s.update("hyp-unknown-test-panics"), "the hypothesis circular fails: its predicate can't classify every input:\n  on cells/interest, the predicate through parse panicked: predicate boom\n")
 	s.edit("testdata/cells/missing.txtar", "state circular of a sheet whose formulas make no cycle", insert(archive.Properties, "circular\n", "out/"))
 	s.fails(s.normal("hyp"), "the hypothesis circular fails: its sources disagree:\n  cells/missing states circular, and the predicate through parse says neither\n")
 	s.edit("testdata/cells/missing.txtar", "take the statement back", drop(archive.Properties))
@@ -440,6 +445,26 @@ func TestHypothesisRootCheck(t *testing.T) {
 	s.done()
 }
 
+// TestHypothesisUnsettled: the root package's hypothesis shown predicts
+// ./b's test show. Before ./b's update writes its registry, the root
+// package's update skips shown, and once it has, the update evaluates it.
+func TestHypothesisUnsettled(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "hypotheses-shared")
+	s.remove("b/testdata/hypercase.json", "./b's update hasn't written its registry yet")
+	r := s.update("hyp-shown")
+	s.passes(r)
+	s.contains(r, "--- SKIP: TestCorpus/checks/shown", "the hypothesis shown can't be evaluated yet: it predicts the outcomes of show, and no case under the corpus root is of a test of that name.")
+	if s.exists("testdata/checks/shown.txt") {
+		t.Error("the update wrote shown's findings, though it skipped shown")
+	}
+	s.passes(s.run("b", "hyp-b-stated", true))
+	s.passes(s.update("hyp-shown"))
+	s.cat("testdata/checks/shown.txt")
+	s.passes(s.normal("hyp-shown"))
+	s.done()
+}
+
 // TestHypothesisShared: ./b registers circular and a hypothesis over it,
 // loops, with no predicate, beside the root package's circular, which has
 // one. The root-package check refuses a second predicate for the
@@ -461,6 +486,11 @@ func TestHypothesisShared(t *testing.T) {
 	s.contains(r,
 		"--- SKIP: TestCorpus/checks/loops",
 		"the hypothesis loops classifies inputs by its predicate, and the cases of cells/twice/perturbation/looped didn't run, so the predicate didn't classify them. A run that runs every case evaluates it.")
+	loops := s.read("b/testdata/checks/loops.txt")
+	r = s.run("b", "hyp-b-looped-fails", true)
+	s.passes(r)
+	s.contains(r, "--- SKIP: TestCorpus/checks/loops")
+	s.same("b/testdata/checks/loops.txt", loops)
 	s.fails(s.normal("hyp"), "the hypothesis circular in . and the hypothesis loops in ./b each classify inputs by a predicate for the property circular. A corpus root has one predicate per property, so an input's polarity is one fact.\nGive the predicate to one hypothesis, and let the others classify by statements.")
 	s.passes(s.run("b", "hyp-b-other-description", true))
 	s.fails(s.normal("hyp"), "the property circular has two different entries:\n  .: \"Some cell refers back to itself, directly or through other cells.\"\n  ./b: \"A loop.\"")

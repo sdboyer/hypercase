@@ -383,6 +383,23 @@ var hypothesisRegistrations = map[string]func(){
 		ty, failing := loopedFails()
 		hypercase.Register(hypProject, rootPkg, hypCircular, ty, own(hypParse(hypBreaks{}), hypResolve(hypBreaks{}), hypEvaluate, hypFormat(hypBreaks{}), failing), hypCircularHypothesis(hypBreaks{}), hypStated)
 	},
+	// circular and circular-stated, and shown, which predicts the outcome
+	// of ./b's show over pairs.
+	"hyp-shown": func() {
+		hypotheses(hypBreaks{}, hypCircularHypothesis(hypBreaks{}), hypStated, hypercase.Hypothesis{
+			Name:        "shown",
+			Description: "show's outcome doesn't depend on whether a sheet has a cycle.",
+			Property:    hypCircular,
+			Predictions: []hypercase.Prediction{{Test: "show", SameOutcome: true}},
+		})
+	},
+	// A predicate that panics, in a hypothesis that predicts a test no
+	// registry has.
+	"hyp-unknown-test-panics": func() {
+		h := withPredictions(hypercase.Prediction{Test: "calc", P: "passed"})
+		h.Predicate = hypercase.Predicate[*hypParsed]{Description: "Panics.", Classify: func(*hypParsed) (hypercase.Polarity, error) { panic("predicate boom") }}
+		hypotheses(hypBreaks{}, h)
+	},
 	// What evaluation refuses.
 	"hyp-unknown-test": func() { hypotheses(hypBreaks{}, withPredictions(hypercase.Prediction{Test: "calc", P: "passed"})) },
 	"hyp-stopped-off-path": func() {

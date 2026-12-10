@@ -404,19 +404,24 @@ func (r *runner) evaluateHypothesis(h *hypothesis, cases []Case) ([]string, erro
 		return nil, fmt.Errorf("it classifies no input as P or anti-P for %s, so it predicts nothing. State the property in some input's properties section, or give the hypothesis a predicate", h.property.Name)
 	}
 
+	var unknown, offPath []string
 	for _, p := range h.predictions {
 		cs, ok := tests[p.test]
 		if !ok {
-			return nil, fmt.Errorf("it predicts the outcomes of %s, and no registry under the corpus root has a test of that name", p.test)
+			unknown = append(unknown, p.test)
+			continue
 		}
 		for _, o := range []*archive.Outcome{p.p, p.antiP} {
 			if o == nil || o.State != archive.Stopped {
 				continue
 			}
 			if !slices.ContainsFunc(cs, func(c Case) bool { return slices.Contains(c.Path, o.Detail) }) {
-				return nil, fmt.Errorf("it predicts %q of %s, and %s is on none of %s's paths", predicted(*o), p.test, o.Detail, p.test)
+				offPath = append(offPath, fmt.Sprintf("%q of %s, and %s is on none of %s's paths", predicted(*o), p.test, o.Detail, p.test))
 			}
 		}
+	}
+	if len(unknown) > 0 || len(offPath) > 0 {
+		return nil, &unsettledError{unknown: unknown, offPath: offPath}
 	}
 
 	var findings []string
@@ -523,16 +528,27 @@ func gapNote(in *hypothesisInput, c Case) string {
 	return ""
 }
 
-// unknownTests names the tests a hypothesis predicts that no case under the
-// corpus root is of, since no registry under it has them.
-func unknownTests(h *hypothesis, cases []Case) []string {
-	var unknown []string
-	for _, p := range h.predictions {
-		if !slices.ContainsFunc(cases, func(c Case) bool { return c.Test == p.test }) {
-			unknown = append(unknown, p.test)
-		}
+// An unsettledError is what a hypothesis's predictions refuse from the
+// registries under the corpus root: unknown, the predicted tests no case
+// is of, and offPath, each predicted stopped lift on none of its test's
+// paths, as a clause. Another package's update can change either.
+type unsettledError struct {
+	unknown, offPath []string
+}
+
+func (e *unsettledError) Error() string {
+	var clauses []string
+	switch len(e.unknown) {
+	case 0:
+	case 1:
+		clauses = append(clauses, fmt.Sprintf("it predicts the outcomes of %s, and no case under the corpus root is of a test of that name", e.unknown[0]))
+	default:
+		clauses = append(clauses, fmt.Sprintf("it predicts the outcomes of %s, and no case under the corpus root is of a test of those names", andList(e.unknown)))
 	}
-	return unknown
+	for _, p := range e.offPath {
+		clauses = append(clauses, "it predicts "+p)
+	}
+	return strings.Join(clauses, "; ")
 }
 
 // unrunInputs names the inputs over the corpora a hypothesis's predicate
