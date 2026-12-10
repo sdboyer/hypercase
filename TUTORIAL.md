@@ -1,9 +1,10 @@
 # Tutorial
 
-This tutorial follows one Go test, `evaluate`, through nine steps. It
-starts as a table test, and each step adds one thing to it. Each step's
-code change is that thing alone. The exact behavior of each mechanism is
-in [WALKTHROUGH.md](WALKTHROUGH.md).
+This tutorial follows one Go test, `evaluate`, through nine steps, in two
+parts. It starts as a table test, and each step of part 1 adds one thing
+to it. Each step's code change is that thing alone. Part 2 reads the
+matrix those steps build. The exact behavior of each mechanism is in
+[WALKTHROUGH.md](WALKTHROUGH.md).
 
 The code under test is `sheet`, a toy spreadsheet package in
 `walkthrough/sheets/sheet`. A sheet is a directory with one file per
@@ -15,6 +16,10 @@ Each step's code is a package under `walkthrough/sheets/tutorial/`, from
 `step01` to `step09`. Each step says what it changes, and shows the files
 it changes as they are after it. From `walkthrough/sheets`,
 `go test ./tutorial/step03` runs a step's tests.
+
+# Part 1: Building the matrix
+
+Each step changes what is tested or recorded.
 
 ## 1. A table test
 
@@ -712,6 +717,10 @@ sheet/twice                         -       passed              passed
 sheet/twice/variant/cycle           -       passed              passed
 sheet/twice/perturbation/looped     -       passed              passed
 ```
+
+# Part 2: Reading the matrix
+
+Each step reads the matrix, or a change to it.
 
 ## 9. Reading a change
 

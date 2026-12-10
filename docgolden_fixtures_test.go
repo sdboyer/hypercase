@@ -297,6 +297,8 @@ func TestDocGoldenBroken(t *testing.T) {
 			"doc.md:2: the marker is not directly followed by a code block"},
 		{"block never closes", "<!-- source: walkthrough/a/x.go -->\n```go\npackage a\n", docGoSource,
 			"doc.md:1: its code block never closes"},
+		{"unmarked block never closes", "Text.\n\n```\ngo test\n", docGoSource,
+			"doc.md:3: the code block never closes"},
 		{"region never ends", marked("walkthrough/a/x.go#loop"), "package a\n// doc:begin loop\n",
 			`doc.md:1: walkthrough/a/x.go:2: region "loop" never ends`},
 		{"region begins twice", marked("walkthrough/a/x.go"), "// doc:begin loop\n// doc:end loop\n// doc:begin loop\n",

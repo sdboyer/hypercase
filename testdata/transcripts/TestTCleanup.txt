@@ -7,6 +7,12 @@ $ edit testdata/script/stopper.txtar  # a case whose test has cleanups
 $ edit testdata/script/twopanics.txtar  # a case whose test has cleanups
 $ edit testdata/script/exitpanic.txtar  # a case whose test has cleanups
 $ edit testdata/script/tbexit.txtar  # a case whose test has cleanups
+$ edit testdata/script/misusepanic.txtar  # a case whose test has cleanups
+$ edit testdata/script/misusexit.txtar  # a case whose test has cleanups
+$ edit testdata/script/tbleak.txtar  # a case whose test has cleanups
+$ edit testdata/script/tbskip.txtar  # a case whose test has cleanups
+$ edit testdata/script/tbskipped.txtar  # a case whose test has cleanups
+$ edit testdata/script/tbpanic.txtar  # a case whose test has cleanups
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/leaky: A test whose cleanup finds a leak.
@@ -14,8 +20,30 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
         echo failed:
           leaked
         Fix the code or the test. An update writes nothing for this case.
+    script/misusepanic: A test whose cleanup panics after the test called T.Parallel.
+        echo: Does what the input's do/ tree says.
+        The test called T.Parallel, and a case doesn't run in parallel: hypercase runs each input's tests itself.
+        Fix the test. An update writes nothing for this case.
+        echo panicked too: bang
+        Fix the code. An update writes nothing for this case.
+    stack of the panic: [stack]
+    script/misusexit: A test whose cleanup panics after the test called T.Parallel, before another cleanup calls runtime.Goexit.
+        echo: Does what the input's do/ tree says.
+        The test called T.Parallel, and a case doesn't run in parallel: hypercase runs each input's tests itself.
+        Fix the test. An update writes nothing for this case.
+        echo panicked too: crash
+        Fix the code. An update writes nothing for this case.
+    stack of the panic: [stack]
     A cleanup of echo's run panicked: boom
     stack of the panic: [stack]
+    A cleanup of echo's run panicked: boom
+    stack of the panic: [stack]
+    echo failed:
+        stale handle
+    A cleanup of echo's run panicked: run broke
+    stack of the panic: [stack]
+    echo failed:
+        skipped too late
     script/twopanics: A test whose cleanup panics after the test panicked.
         echo: Does what the input's do/ tree says.
         A cleanup of echo's run panicked, after an earlier panic: cleanup: boom
@@ -31,6 +59,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
             --- PASS: TestCorpus/script/fatal/echo
         --- FAIL: TestCorpus/script/leaky
             --- FAIL: TestCorpus/script/leaky/echo
+        --- FAIL: TestCorpus/script/misusepanic
+            --- FAIL: TestCorpus/script/misusepanic/echo
+        --- FAIL: TestCorpus/script/misusexit
+            --- FAIL: TestCorpus/script/misusexit/echo
         --- PASS: TestCorpus/script/ordered
             --- PASS: TestCorpus/script/ordered/echo
         --- PASS: TestCorpus/script/panicky
@@ -39,6 +71,14 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
             --- PASS: TestCorpus/script/stopper/echo
         --- FAIL: TestCorpus/script/tbexit
             --- FAIL: TestCorpus/script/tbexit/echo
+        --- FAIL: TestCorpus/script/tbleak
+            --- FAIL: TestCorpus/script/tbleak/echo
+        --- FAIL: TestCorpus/script/tbpanic
+            --- FAIL: TestCorpus/script/tbpanic/echo
+        --- FAIL: TestCorpus/script/tbskip
+            --- FAIL: TestCorpus/script/tbskip/echo
+        --- PASS: TestCorpus/script/tbskipped
+            --- SKIP: TestCorpus/script/tbskipped/echo
         --- PASS: TestCorpus/script/timed
             --- PASS: TestCorpus/script/timed/echo
         --- PASS: TestCorpus/script/twice
@@ -56,8 +96,47 @@ $ go test -run=TestCorpus/script/exits/  # echo
 panic: test executed panic(nil) or runtime.Goexit
 [stack]
 [exit 2]
+$ edit testdata/script/exitfailed.txtar  # a case whose test fails, and whose cleanup calls runtime.Goexit
+$ go test -run=TestCorpus/script/exitfailed/  # echo
+    echo failed:
+        wrong value
+    echo misused T: The test called WriteError with a nil error.
+        Fix the test: write the error the code under test returned, when it returned one.
+    echo wrote to stderr:
+        a diagnostic
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/exitfailed
+            --- FAIL: TestCorpus/script/exitfailed/echo
+panic: test executed panic(nil) or runtime.Goexit
+[stack]
+[exit 2]
+$ edit testdata/script/tbfailed.txtar  # a case whose test fails through the testing.TB, and whose cleanups call runtime.Goexit and panic
+$ go test -run=TestCorpus/script/tbfailed/  # echo
+    failed around T
+    A cleanup of echo's run panicked: boom
+    stack of the panic: [stack]
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/tbfailed
+            --- FAIL: TestCorpus/script/tbfailed/echo
+panic: test executed panic(nil) or runtime.Goexit
+[stack]
+[exit 2]
+$ edit testdata/script/exitfail.txtar  # a case whose test fails with no message, and whose cleanup calls runtime.Goexit
+$ go test -run=TestCorpus/script/exitfail/  # echo
+    echo failed, with no message.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/exitfail
+            --- FAIL: TestCorpus/script/exitfail/echo
+panic: test executed panic(nil) or runtime.Goexit
+[stack]
+[exit 2]
 $ edit testdata/script/exitfatal.txtar  # a case whose test's cleanup calls runtime.Goexit after the run ended
 $ go test -run=TestCorpus/script/exitfatal/  # echo
+    echo failed:
+        ended
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/exitfatal
@@ -67,6 +146,8 @@ panic: test executed panic(nil) or runtime.Goexit
 [exit 2]
 $ edit testdata/script/exitskip.txtar  # a case whose test's cleanup calls runtime.Goexit after the run ended
 $ go test -run=TestCorpus/script/exitskip/  # echo
+    echo misused T: The test skipped its case: ended.
+        A test can't skip a case: a probe decides which inputs are for a suite.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/exitskip
