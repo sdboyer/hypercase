@@ -81,7 +81,7 @@ func TestDocs(t *testing.T) {
 		for _, p := range problems {
 			t.Error(p)
 		}
-		if blocks == 0 {
+		if blocks == 0 && len(problems) == 0 {
 			t.Errorf("%s has no marked blocks, so nothing in it is checked", name)
 		}
 	}
@@ -309,7 +309,7 @@ func docIndent(what string, body []byte, indent, fence string) ([]byte, error) {
 		// Indentation is all spaces, so a line closes the indented block
 		// exactly when it would close the block unindented.
 		if docCloses(l.trimmed(), "", fence) {
-			return nil, fmt.Errorf("%s: line %d would close the block; give the block a longer fence", what, j+1)
+			return nil, fmt.Errorf("%s: line %d of the block would close it; give the block a longer fence", what, j+1)
 		}
 		if len(l.text) > 1 {
 			out = append(out, indent...)

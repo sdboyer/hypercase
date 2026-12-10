@@ -744,6 +744,6 @@ outcome changed
     failure removed
 ```
 
-`step09/report_test.go` makes the two revisions in a scratch repository and
-runs the report, so the text above and the page,
-`step09/testdata/report.html`, come from real revisions.
+Its `report_test.go` makes the two revisions in a scratch repository and
+runs the report, so the text above and the page, `testdata/report.html`,
+come from real revisions.
