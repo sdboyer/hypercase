@@ -201,8 +201,8 @@
 // has, of an input the other doesn't have or under a test the other doesn't
 // have or doesn't reach the input from, as no change. Its mark is failed
 // where the run fails its case at -rev, or in the working tree without
-// it, frozen where a known gap opened, closed or moved, and passed
-// otherwise. Each kind is a glyph and each mark a
+// it, frozen where a known gap opened or moved, or a gaps line was
+// removed, and passed otherwise. Each kind is a glyph and each mark a
 // dot, and a hypercase shows its most significant variant's mark and how
 // many of its variants have each kind. The matrix keeps only the inputs and
 // the tests with a hypercase that changed, and those only one revision has,

@@ -246,6 +246,42 @@ func (s *snapshot) runs(ck caseKey, c *caseAt) bool {
 	return c.ran() || (c.outcome.State == archive.Skipped && s.noProbe(ck.test))
 }
 
+// A marking is how the run stands, as committed, on a case a gaps line
+// marks. The view's model and the report's matrix both read it, so they
+// agree.
+type marking struct {
+	// misplaced: the case ran nothing, so the run refuses the line.
+	misplaced bool
+	// closed: its test passed, so the gap is closed, and the run fails
+	// the case until the line goes.
+	closed bool
+	// fails: the run fails the case: it is closed, or it says skipped
+	// under a test with no probe, which the run runs, and the line can't
+	// keep that outcome.
+	fails bool
+	// frozen: the line freezes the case, its test's failure a known gap.
+	frozen bool
+}
+
+// marking returns how the run stands on a case a gaps line marks. A case
+// that doesn't exist is none of a marking's.
+func (s *snapshot) marking(ck caseKey) marking {
+	c := s.cases[ck]
+	switch {
+	case c == nil:
+		return marking{}
+	case !s.runs(ck, c):
+		return marking{misplaced: true}
+	}
+	// A case the run runs that says skipped is under a test with no
+	// probe.
+	var m marking
+	m.closed = c.outcome.State == archive.Passed
+	m.fails = m.closed || c.outcome.State == archive.Skipped
+	m.frozen = !m.fails
+	return m
+}
+
 // mapOf returns the reverse map of one of the case's files, by its path
 // under out/<test>/, or as via/<test>/<path> for its product's, or nil
 // where the case's inputs file gives none: where the case has none, the
@@ -306,7 +342,10 @@ func readRegistries(cmd string, rev Rev, tree fs.FS, mod, root string) ([]found,
 // unreadable is the error of a registry that can't be read. One of a
 // format older than registry.Oldest gives its format and the oldest this
 // hypercase reads, and one of a newer format than registry.Format says
-// which hypercase's cmd, the command, reads it.
+// which hypercase's cmd, the command, reads it: a commit's, or, in the
+// working tree, the one its module requires. go run gives either, run as
+// the command was, where it was, with no workspace's go.work to pick
+// another.
 func unreadable(cmd, p string, rev Rev, err error) error {
 	var fe *registry.FormatError
 	switch {
@@ -314,13 +353,12 @@ func unreadable(cmd, p string, rev Rev, err error) error {
 		return fmt.Errorf("%s at %s has registry format %d, and the oldest format this hypercase reads is %d.",
 			p, rev.Name, fe.Format, registry.Oldest)
 	case errors.As(err, &fe):
-		where := "in a checkout of " + rev.Name
+		advice := fmt.Sprintf("Run the %s from %s's hypercase, which reads it: in a checkout of %s, run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase, with GOWORK=off.", cmd, rev.Name, rev.Name)
 		if rev.Commit == "" {
-			where = "in " + rev.Name
+			advice = fmt.Sprintf("Run the %s with the hypercase its module requires, which reads it: run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase, with GOWORK=off.", cmd)
 		}
-		return fmt.Errorf("%s at %s has registry format %d, and the newest format this hypercase reads is %d.\n"+
-			"Run the %s from %s's hypercase, which reads it: %s, run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase.",
-			p, rev.Name, fe.Format, registry.Format, cmd, rev.Name, where)
+		return fmt.Errorf("%s at %s has registry format %d, and the newest format this hypercase reads is %d.\n%s",
+			p, rev.Name, fe.Format, registry.Format, advice)
 	}
 	return fmt.Errorf("%s at %s can't be read: %w", p, rev.Name, err)
 }
