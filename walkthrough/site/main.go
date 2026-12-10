@@ -2,6 +2,11 @@
 // TUTORIAL.md, each in three panes. The first has the step's prose, the
 // second the step's files as they are at that step, and the third the page
 // hypercase view writes of the step's corpus root, where the step has one.
+// The steps are in parts, each a heading of the first level, "# Part <n>:
+// <title>", with a plain-text title, above its steps, and one paragraph
+// under it at most. A step's page names its part, and a rule divides its
+// row of steps between the parts; the intro lists the steps by part, under
+// each part's heading and paragraph.
 //
 // From the repository's root:
 //
@@ -183,6 +188,7 @@ type gen struct {
 type step struct {
 	num    int
 	title  string
+	part   *part
 	body   []docLine // the section's lines, after its heading
 	dir    string
 	files  []*file
@@ -199,12 +205,32 @@ type docLine struct {
 	code  []string // the block's lines, between its fences
 }
 
-var stepHeading = regexp.MustCompile(`^## (\d+)\. (.+)$`)
+// A part is a run of steps: its heading's number and title, plain text,
+// and the lines of the paragraph under its heading, or none.
+type part struct {
+	num   int
+	title string
+	text  []string
+}
 
-// splitDoc splits the doc into the lines before the first step's heading,
-// but for its title, and each step. Every heading of the second level
-// outside a code block is a step's, and the steps are numbered from 1, in
-// order.
+// name returns the part's heading, as HTML.
+func (p *part) name() string {
+	return html.EscapeString(fmt.Sprintf("Part %d: %s", p.num, p.title))
+}
+
+var (
+	stepHeading = regexp.MustCompile(`^## (\d+)\. (.+)$`)
+	partHeading = regexp.MustCompile(`^# Part (\d+): (.+)$`)
+)
+
+// splitDoc splits the doc into the lines before the first part's heading,
+// but for its title, and each step. A heading of the first level outside a
+// code block is the doc's title on its first line, and a part's anywhere
+// else; every heading of the second level outside a code block is a
+// step's. The parts and the steps are each numbered from 1, in order, and
+// a part's title is plain text. A step is in the part whose heading is the
+// last above it, and every step is in a part, and every part has a step.
+// Between a part's heading and its first step's is one paragraph at most.
 func splitDoc(doc string) (intro []docLine, steps []step, err error) {
 	lines := strings.Split(strings.TrimSuffix(doc, "\n"), "\n")
 	starts := map[int]*docmark.Block{}
@@ -218,12 +244,45 @@ func splitDoc(doc string) (intro []docLine, steps []step, err error) {
 			inBlock[j] = true
 		}
 	}
+	var cur *part   // the part whose heading is the last so far
+	var curAt int   // its heading's line
+	var under []int // the lines under its heading, while it has no step
+	empty := func() bool { return cur != nil && (len(steps) == 0 || steps[len(steps)-1].part != cur) }
 	for i, l := range lines {
 		dl := docLine{no: i + 1, text: l, block: starts[i]}
 		if b := dl.block; b != nil {
 			dl.code = lines[b.Open+1 : b.Close]
 		}
-		if !inBlock[i] && strings.HasPrefix(l, "## ") {
+		switch {
+		case i == 0 && partHeading.MatchString(l):
+			return nil, nil, errors.New("TUTORIAL.md:1: the doc's first line is its title, and a part's heading comes below it")
+		case i == 0 && strings.HasPrefix(l, "# "):
+			continue
+		case !inBlock[i] && strings.HasPrefix(l, "# "):
+			m := partHeading.FindStringSubmatch(l)
+			if m == nil {
+				return nil, nil, fmt.Errorf("TUTORIAL.md:%d: a heading of the first level, but the doc's title on its first line, is a part's, %q", i+1, "# Part <n>: <title>")
+			}
+			if m[1][0] == '0' {
+				return nil, nil, fmt.Errorf("TUTORIAL.md:%d: a part's number counts from 1, with no leading zero", i+1)
+			}
+			if empty() {
+				return nil, nil, fmt.Errorf("TUTORIAL.md:%d: part %d has no step", curAt, cur.num)
+			}
+			n, err := strconv.Atoi(m[1])
+			prev := 0
+			if cur != nil {
+				prev = cur.num
+			}
+			if err != nil || n != prev+1 {
+				return nil, nil, fmt.Errorf("TUTORIAL.md:%d: part %s follows part %d", i+1, m[1], prev)
+			}
+			if inline(m[2], nil, nil) != html.EscapeString(m[2]) {
+				return nil, nil, fmt.Errorf("TUTORIAL.md:%d: a part's title is plain text, with no code span, bold term or link", i+1)
+			}
+			cur, curAt, under = &part{num: n, title: m[2]}, i+1, nil
+			continue
+		case !inBlock[i] && strings.HasPrefix(l, "## "):
 			m := stepHeading.FindStringSubmatch(l)
 			if m == nil {
 				return nil, nil, fmt.Errorf("TUTORIAL.md:%d: a heading of the second level is a step's, %q", i+1, "## <n>. <title>")
@@ -232,20 +291,53 @@ func splitDoc(doc string) (intro []docLine, steps []step, err error) {
 			if n != len(steps)+1 {
 				return nil, nil, fmt.Errorf("TUTORIAL.md:%d: step %d follows step %d", i+1, n, len(steps))
 			}
-			steps = append(steps, step{num: n, title: m[2]})
+			if cur == nil {
+				return nil, nil, fmt.Errorf("TUTORIAL.md:%d: step %d is in no part; a part's heading, %q, comes above its first step", i+1, n, "# Part <n>: <title>")
+			}
+			if empty() {
+				if cur.text, err = partText(lines, inBlock, under); err != nil {
+					return nil, nil, err
+				}
+			}
+			steps = append(steps, step{num: n, title: m[2], part: cur})
 			continue
 		}
 		switch {
+		case empty():
+			under = append(under, i)
 		case len(steps) > 0:
 			steps[len(steps)-1].body = append(steps[len(steps)-1].body, dl)
-		case !strings.HasPrefix(l, "# ") || inBlock[i]:
+		default:
 			intro = append(intro, dl)
 		}
 	}
 	if len(steps) == 0 {
 		return nil, nil, errors.New("TUTORIAL.md has no step")
 	}
+	if empty() {
+		return nil, nil, fmt.Errorf("TUTORIAL.md:%d: part %d has no step", curAt, cur.num)
+	}
 	return intro, steps, nil
+}
+
+// partText returns the lines of the paragraph under a part's heading, at
+// the indexes under of the doc's lines, or none where they are blank. They
+// are one paragraph at most: no code block, list or second paragraph.
+func partText(lines []string, inBlock []bool, under []int) ([]string, error) {
+	var text []string
+	ended := false // a blank line follows the paragraph
+	for _, i := range under {
+		l := lines[i]
+		switch {
+		case strings.TrimSpace(l) == "":
+			ended = len(text) > 0
+			continue
+		case ended || inBlock[i] || strings.HasPrefix(l, "- "):
+			return nil, fmt.Errorf("TUTORIAL.md:%d: under a part's heading, above its first step, is one paragraph at most", i+1)
+		}
+		text = append(text, l)
+	}
+	return text, nil
 }
 
 // A block of a section is prose, a list, or a pointer to what a code block
@@ -884,11 +976,20 @@ func introPage(intro []block, steps []step) string {
 <h1>Tutorial</h1>
 `)
 	writeBlocks(&b, intro, nil)
-	b.WriteString("<ol class=\"toc\">\n")
-	for _, s := range steps {
+	for k, s := range steps {
+		if k == 0 || s.part != steps[k-1].part {
+			if k > 0 {
+				b.WriteString("</ol>\n</section>\n")
+			}
+			fmt.Fprintf(&b, "<section class=\"part\">\n<h2>%s</h2>\n", s.part.name())
+			if s.part.text != nil {
+				fmt.Fprintf(&b, "<p>%s</p>\n", inline(strings.Join(s.part.text, " "), nil, nil))
+			}
+			b.WriteString("<ol class=\"toc\">\n")
+		}
 		fmt.Fprintf(&b, "<li><a href=\"%s.html\"><span class=\"num\">%d</span><span class=\"t\">%s</span></a></li>\n", s.dir, s.num, inline(s.title, nil, nil))
 	}
-	b.WriteString("</ol>\n")
+	b.WriteString("</ol>\n</section>\n")
 	fmt.Fprintf(&b, "<p class=\"start\"><a rel=\"next\" href=\"%s.html\">Start with step 1 →</a></p>\n", steps[0].dir)
 	b.WriteString(`<p class="hint">Each step's page has three panes: the step's prose, its files as they are at that step, and, from step 3 on, the page <code>hypercase view</code> writes of its corpus. The arrow keys move between steps.</p>
 </main>
@@ -1035,17 +1136,30 @@ func stepPage(steps []step, i int) string {
 	}
 	fmt.Fprintf(&b, "<body class=\"%s\">\n", cls)
 
-	// Pane 1: prose.
-	b.WriteString("<section class=\"pane prose\">\n<nav class=\"steps\" aria-label=\"Steps\">\n<a class=\"home\" href=\"intro.html\">Tutorial</a>\n<ol>\n")
+	// Pane 1: prose. The row of steps has a list of each part's steps, each
+	// as wide as its steps need.
+	b.WriteString("<section class=\"pane prose\">\n<nav class=\"steps\" aria-label=\"Steps\">\n<a class=\"home\" href=\"intro.html\">Tutorial</a>\n<div class=\"parts\">\n")
 	for j, o := range steps {
+		if j == 0 || o.part != steps[j-1].part {
+			if j > 0 {
+				b.WriteString("</ol>\n")
+			}
+			n := 0
+			for _, p := range steps {
+				if p.part == o.part {
+					n++
+				}
+			}
+			fmt.Fprintf(&b, "<ol aria-label=\"%s\" style=\"--steps: %d\">\n", o.part.name(), n)
+		}
 		cur := ""
 		if j == i {
 			cur = ` aria-current="page"`
 		}
 		fmt.Fprintf(&b, "<li><a href=\"%s.html\"%s title=\"%d. %s\">%d</a></li>\n", o.dir, cur, o.num, html.EscapeString(o.title), o.num)
 	}
-	b.WriteString("</ol>\n</nav>\n")
-	fmt.Fprintf(&b, "<header class=\"step-head\"><p class=\"kicker\">Step %d of %d</p><h1>%s</h1></header>\n<div class=\"text\">\n", s.num, len(steps), inline(s.title, nil, nil))
+	b.WriteString("</ol>\n</div>\n</nav>\n")
+	fmt.Fprintf(&b, "<header class=\"step-head\"><p class=\"kicker\">%s · Step %d of %d</p><h1>%s</h1></header>\n<div class=\"text\">\n", s.part.name(), s.num, len(steps), inline(s.title, nil, nil))
 	writeBlocks(&b, s.blocks, files)
 	b.WriteString("</div>\n")
 	b.WriteString("<nav class=\"pager\">\n")

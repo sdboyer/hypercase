@@ -587,6 +587,12 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "A cleanup of %s's run panicked: %v", "a cleanup's panic, past which a Goexit through the testing.TB ends the case's Go test with no note"},
 		{"Logf", "stack of the panic: %s", "the stack of that panic"},
 	},
+	"T.failRecords": {
+		{"Errorf", "%s failed: %s", "the failures T recorded, where a Goexit T didn't make ends the case's Go test with no note"},
+		{"Errorf", "%s failed, with no message.", "a failure with no message T recorded, on that path"},
+		{"Errorf", "%s misused T: %s %s", "a misuse of T, on that path"},
+		{"Logf", "%s wrote to stderr: %s", "what the test wrote to stderr, on that path, where no case writes stderr.txt"},
+	},
 	"T.Cleanup": {
 		{"Errorf", "A cleanup of the lift %s on %s panicked: %v", "a lift's cleanup's panic, on the input's Go test, past every case of the input"},
 		{"Logf", "stack of the panic: %s", "the stack of that panic"},
@@ -601,6 +607,7 @@ var messageSites = map[string][]messageSite{
 		{"use", "out.t == nil", "whether a case with no outcome had a test's run, which has a T, whose failure a note then reports: no message"},
 		{"use", "out.t != nil", "whether a test's run, which has a T, made the call: no message"},
 		{"use", "out.t != nil", "whether the lift's run, which has a T, failed with a text, which its fault quotes: no message"},
+		{"use", "out.t != nil", "whether the lift's run, which has a T, failed with no text, which its fault says: no message"},
 		{"use", "out.t != nil", "whether a test's run, which has a T, made the call: no message"},
 	},
 	"runner.outputs": {

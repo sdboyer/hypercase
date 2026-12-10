@@ -125,7 +125,7 @@ func (t *T) lock(what string) {
 		t.mu.Unlock()
 		msg := fmt.Sprintf("hypercase: %s came on the T of %s on %s after its run returned. Wait for the goroutines the run starts before it returns.", what, t.test, t.archive)
 		if t.isLift {
-			msg += " A lift's cleanups run once every case of its input has run, after the lift's verdict, so they call nothing of T's that writes."
+			msg += " A lift's cleanups run when its input's Go test ends, after the lift's verdict, so they call nothing of T's that writes."
 		}
 		panic(msg)
 	}
@@ -299,8 +299,8 @@ func (t *T) Fatalf(format string, args ...any) {
 // runs before the case's files and verdict are made, so it may fail the
 // case. Its FailNow ends only that cleanup, and the rest run.
 //
-// A lift's cleanups run when its input's Go test ends, once every case of
-// the input has run, since the cases past the lift read its product. They
+// A lift's cleanups run when its input's Go test ends, after every case
+// of the input, since the cases past the lift read its product. They
 // come after the lift's verdict, so they call nothing of T's that writes:
 // such a call panics. A panic in one, that one or any other, fails the
 // input's Go test, which reports it, and the rest run.
@@ -365,6 +365,27 @@ func (t *T) misuse(method, body string) {
 	t.fault(body, "Fix the test.")
 	t.mu.Unlock()
 	panic(misuse("hypercase: " + body))
+}
+
+// failRecords fails the case's Go test with the failures and the faults
+// T recorded, and logs its stderr to it, which no case reports where a
+// runtime.Goexit T didn't make ends the Go test. A Go test the embedded
+// testing.TB skipped fails too, as testing.T's does once it fails.
+func (t *T) failRecords() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	switch {
+	case len(t.failures) > 0:
+		t.TB.Errorf("%s failed:\n%s", t.test, strings.TrimSuffix(string(t.failure()), "\n"))
+	case t.failed:
+		t.TB.Errorf("%s failed, with no message.", t.test)
+	}
+	for _, f := range t.faults {
+		t.TB.Errorf("%s misused T: %s\n%s", t.test, f.body, f.advice)
+	}
+	if t.stderr.Len() > 0 {
+		t.TB.Logf("%s wrote to stderr:\n%s", t.test, strings.TrimSuffix(t.stderr.String(), "\n"))
+	}
 }
 
 func (t *T) fail(msg string) {

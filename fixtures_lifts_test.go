@@ -88,14 +88,18 @@ var writtenFrom = decl.InputsFunc(func(in fs.FS, p string) ([]decl.Range, error)
 // fatal is given to t.Fatal, and recover-fatal too, under a recover, as
 // code that recovers around a callback has; failnow calls t.FailNow;
 // goexit calls runtime.Goexit, as the testing.TB T embeds does on
-// FailNow; panic panics, errorf fails the case with its text, and error is
-// the error the lift returns. cleanup logs whether t.Context is canceled,
+// FailNow; panic panics; errorf fails the case with its text, and then
+// fail with no message, before every other instruction; and error is the
+// error the lift returns. cleanup logs whether t.Context is canceled,
 // and registers a cleanup that logs it again, then fails the case, which
 // panics, since the lift's run has returned.
 func steerLift(t *hypercase.T, name string, in fs.FS) error {
 	logRun("%s ran on %s", name, t.Archive())
 	if data, err := fs.ReadFile(in, name+"/errorf"); err == nil {
 		t.Errorf("%s", strings.TrimSuffix(string(data), "\n"))
+	}
+	if _, err := fs.ReadFile(in, name+"/fail"); err == nil {
+		t.Fail()
 	}
 	if data, err := fs.ReadFile(in, name+"/stderr"); err == nil {
 		t.Stderr().Write(data)
