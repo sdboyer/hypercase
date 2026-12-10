@@ -166,7 +166,9 @@ func newModel(s *snapshot, regs []found, links *linker) *view.Model {
 		return cmp.Or(cmp.Compare(a.Depth, b.Depth), cmp.Compare(a.ID, b.ID))
 	}))
 	m.Corpora = viewCorpora(s, regs, tests, types, text)
-	m.Problems = append(m.Problems, misplacedGaps(s)...)
+	for _, p := range misplacedGaps(s) {
+		m.Problems = append(m.Problems, view.Problem{Where: p.Where, Msg: p.Msg})
+	}
 	m.Archives = viewArchives(s)
 	// Each test's end states, from its cases in every corpus.
 	cases := map[string][]view.Case{}
@@ -600,22 +602,23 @@ func viewCorpora(s *snapshot, regs []found, tests map[string]*view.Test, types m
 }
 
 // misplacedGaps returns a problem for each gaps line that marks a case
-// that ran nothing, which the run refuses (Case.Misplaced), by where the
-// line is: one the probe skipped, or where lifting stopped.
-func misplacedGaps(s *snapshot) []view.Problem {
-	var out []view.Problem
+// that ran nothing, which the run refuses (verdict.misplaced), by where the
+// line is: one the probe skipped, or where lifting stopped. The report and
+// the view each list them with the snapshot's problems.
+func misplacedGaps(s *snapshot) []Problem {
+	var out []Problem
 	for ck, where := range s.gapAt {
-		c := s.cases[ck]
-		if c == nil || s.runs(ck, c) {
+		if !s.judge(ck).misplaced {
 			continue
 		}
+		c := s.cases[ck]
 		why := fmt.Sprintf("lifting stopped at %s", c.outcome.Detail)
 		if c.outcome.State == archive.Skipped {
 			why = fmt.Sprintf("%s's probe skipped it: %s", ck.test, c.outcome.Detail)
 		}
-		out = append(out, view.Problem{Where: where, Msg: fmt.Sprintf("the line marks %s under %s, and %s, so the case ran nothing. A gaps line marks a case whose test fails, so the run refuses this one.", ck.c, ck.test, why)})
+		out = append(out, Problem{At: s.rev.Name, Where: where, Msg: fmt.Sprintf("the line marks %s under %s, and %s, so the case ran nothing. A gaps line marks a case whose test fails, so the run refuses this one.", ck.c, ck.test, why)})
 	}
-	slices.SortFunc(out, func(a, b view.Problem) int { return cmp.Compare(a.Where, b.Where) })
+	slices.SortFunc(out, func(a, b Problem) int { return cmp.Compare(a.Where, b.Where) })
 	return out
 }
 

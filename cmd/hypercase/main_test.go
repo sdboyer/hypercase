@@ -257,3 +257,18 @@ func TestMarkdownNoChange(t *testing.T) {
 	c := revisions(t, g, same, same)
 	golden(t, "nochange.md", ok(t, g, "", "report", "-format", "markdown", c[0], c[1]))
 }
+
+// TestMarkdownMisplacedGap: a gaps line on a case that ran nothing, here
+// one the probe skipped, which the run refuses, is a problem of the
+// report, which the state counts and the details list, as the view lists
+// it.
+func TestMarkdownMisplacedGap(t *testing.T) {
+	t.Parallel()
+	g := gittest.New(t)
+	c := revisions(t, g, module(nil), module(map[string]string{
+		"x": "An input.\n-- in/sheet/A1 --\n1\n-- gaps --\ncalc Waits on sheets#1.\n-- out/calc/outcome --\nskipped no formulas\n",
+	}))
+	md := ok(t, g, "", "report", "-format", "markdown", c[0], c[1])
+	holds(t, "the report", md, "0 cases fail · 1 case changed · 1 problem\n",
+		"- `testdata/sheet/x.txtar, gaps, line 1`: "+`the line marks sheet\/x under calc\, and calc\'s probe skipped it\: no formulas\, so the case ran nothing\. A gaps line marks a case whose test fails\, so the run refuses this one\.`+"\n")
+}

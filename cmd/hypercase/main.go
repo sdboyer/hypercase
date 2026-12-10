@@ -10,18 +10,20 @@
 // repository's object store, never the working tree. A case exists at a
 // revision when its outcome file does. The report writes one HTML page on
 // stdout, which runs no script and loads nothing: the problems it found
-// and doesn't pick between; the corpus checks whose findings changed; the
+// and doesn't pick between, a gaps line on a case that ran nothing, which
+// the run refuses, among them; the corpus checks whose findings changed; the
 // cases that changed, ranked, with changed outcomes first, then cases that
 // appeared, then cases that disappeared, then files that changed under the
 // same outcome, then inputs files that alone changed, each file with its
 // line diff, what changed in its reverse map and the input lines it comes
 // from, and each case with the gaps line that marks it, or, where the
-// change closed a known gap, the line that marked it at <a>: no line marks
-// the case at <b>, and its outcome there says passed; the matrix of each
-// corpus at <b>, each case marked frozen where a gaps line freezes it; and
-// the descriptions of what the registries and archives declare, from <b>,
-// or from <a> for what <b> lacks. With -text it writes the problems, the
-// changed findings and the ranked changes as plain text instead.
+// change closed a known gap, the line that froze the case at <a>: no line
+// marks it at <b>, and its outcome there says passed; the matrix of each
+// corpus at <b>, each case marked where the run fails it or a gaps line
+// freezes it; and the descriptions of what the registries and archives
+// declare, from <b>, or from <a> for what <b> lacks. With -text it writes
+// the problems, the changed findings and the ranked changes as plain text
+// instead.
 //
 // With -format markdown, report writes the report as Markdown instead, for
 // a comment on a pull or merge request, which the caller posts. It opens

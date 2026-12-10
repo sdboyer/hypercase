@@ -234,3 +234,19 @@ func TestWriteMarkdownEscapes(t *testing.T) {
 		t.Errorf("the report has %d details tags and %d end tags, where the archive's text adds two end tags, each escaped or in code:\n%s", n, strings.Count(got, "</details>"), got)
 	}
 }
+
+// TestMDCodeBlank records a known gap, #130: a code span of an empty
+// string is two backticks, which Markdown reads as no code span, and one
+// of spaces alone keeps its padding. No caller passes either today. What
+// is right is a span that reads as the string; a fix makes this test
+// require it.
+func TestMDCodeBlank(t *testing.T) {
+	for _, tt := range []struct{ in, want string }{
+		{"", "``"},
+		{"   ", "`     `"},
+	} {
+		if got := mdCode(tt.in); got != tt.want {
+			t.Errorf("mdCode(%q) is %q, where today it is %q (#130). If #130 is fixed, make this test require a span that reads as the string.", tt.in, got, tt.want)
+		}
+	}
+}

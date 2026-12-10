@@ -51,8 +51,9 @@ func TestChangeClosedGap(t *testing.T) {
 // TestChangeNoClosedGap: a change closes no gap where a line still marks
 // the case at B, even where its test passed there; where its outcome at B
 // says other than passed, as when the line went and the case still fails,
-// or the case is gone; or where A's line marks a case that ran nothing,
-// which marks no known gap.
+// or the case is gone; or where A's line froze nothing: on a case that ran
+// nothing, on one whose test passed, a gap already closed, which the run
+// failed, or on no case.
 func TestChangeNoClosedGap(t *testing.T) {
 	const head = "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n"
 	const failedA = head + "-- gaps --\nparse Waits on sheets#3.\n-- out/parse/error.txt --\nA1: unexpected \"-\"\n-- out/parse/inputs --\nerror.txt\n-- out/parse/outcome --\nfailed\ncodes S101\n"
@@ -63,6 +64,8 @@ func TestChangeNoClosedGap(t *testing.T) {
 		{"the line gone, the case panicking", failedA, head + "-- out/parse/inputs --\n-- out/parse/outcome --\npanicked\n"},
 		{"the case gone", failedA, "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n"},
 		{"a line on a case where lifting stopped", head + "-- gaps --\nparse Waits on sheets#3.\n-- out/parse/outcome --\nstopped import\n", head + "-- out/parse/inputs --\n-- out/parse/outcome --\npassed\n"},
+		{"a line on a case whose test passed", head + "-- gaps --\nparse Waits on sheets#3.\n-- out/parse/inputs --\n-- out/parse/outcome --\npassed\n", head + "-- out/parse/inputs --\n-- out/parse/outcome --\npassed\ncodes S1\n"},
+		{"a line on no case", head + "-- gaps --\nparse Waits on sheets#3.\n", head + "-- out/parse/inputs --\n-- out/parse/outcome --\npassed\n"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			a, b := closingAt(t, "a", tt.a), closingAt(t, "b", tt.b)

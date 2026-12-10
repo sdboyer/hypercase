@@ -396,8 +396,8 @@ func mdCode(s string) string {
 }
 
 // mdEscape returns s as Markdown text that reads as s, on one line: each
-// ASCII punctuation character is escaped, so none starts markup, a link,
-// an entity, math or an emoji.
+// ASCII punctuation character is escaped, so none starts Markdown's
+// markup, an HTML tag or entity, or math.
 func mdEscape(s string) string {
 	var b strings.Builder
 	for _, r := range oneLine(s) {

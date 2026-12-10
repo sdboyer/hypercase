@@ -3216,9 +3216,9 @@ the same outcome.
   stated flaw no registry lists; a `gaps` line naming a test, or a
   perturbation, no registry has; a section it can't place in an input or a
   case; a case with files and no `outcome`, whose files it leaves out; a
-  perturbation's variant whose perturbation no corpus type lists; and a
-  link pattern at `<b>` that is not a regular expression, which links
-  nothing. A `flaws`, `gaps` or `outcome` section it can't parse, and
+  perturbation's variant whose perturbation no corpus type lists; a link
+  pattern at `<b>` that is not a regular expression, which links nothing;
+  and a `gaps` line on a case that ran nothing, which the run refuses. A `flaws`, `gaps` or `outcome` section it can't parse, and
   a section an archive has twice, each fail the report.
 - hypercase's own CI runs the report over the toy on each pull request, from
   its merge base to its head, once per corpus root, and keeps the pages.
@@ -3254,7 +3254,8 @@ styles are inline, and every archive's text is escaped. In order:
 - a matrix per corpus type at `<b>`: its inputs by each test that
   runs on the type's archives. Each case shows its state and detail, its
   rank if it changed, and the `gaps` line that marks it; a marked case the
-  run runs and judges failed is frozen;
+  run runs and judges failed is frozen, and a case the run fails, as a
+  marked one whose test passed, is marked so;
 - the descriptions of each corpus type, test, output declaration,
   classifier, perturbation and flaw, from `<b>`, or from `<a>` for what
   `<b>` lacks, marked as such; and of each archive and hand-written variant

@@ -135,10 +135,11 @@ type Change struct {
 	// Gap is the text of the gaps line that marks the case, at the same
 	// revision, or nil.
 	Gap Text
-	// Closed is the text of the gaps line that marked the case at A, where
+	// Closed is the text of the gaps line that froze the case at A, where
 	// the change closed the gap: no line marks the case at B, and its
 	// outcome there says passed. It is nil otherwise, as it is for a line
-	// at A on a case that ran nothing, which marks no known gap.
+	// at A that froze nothing: on no case, on a case that ran nothing, or
+	// on one the run failed, as one whose test passed.
 	Closed Text
 }
 
@@ -240,7 +241,9 @@ func Build(opts Options) (*Report, error) {
 	a, b := snaps[0], snaps[1]
 	links := b.linker()
 	r := &Report{A: a.rev, B: b.rev, Root: root}
-	r.Problems = append(slices.Clone(b.problems), a.problems...)
+	for _, s := range []*snapshot{b, a} {
+		r.Problems = append(append(r.Problems, s.problems...), misplacedGaps(s)...)
+	}
 	// A flaw's description is B's, or A's where B lists no flaw of
 	// its name.
 	flaws := maps.Clone(a.flaws)
@@ -384,7 +387,7 @@ func changes(a, b *snapshot, flaws map[string]string, links *linker) []Change {
 		if text, ok := at.gaps[k]; ok {
 			ch.Gap = links.text(text)
 		}
-		if text, ok := a.gaps[k]; ok && !a.judge(k).misplaced && cb != nil && cb.outcome.State == archive.Passed {
+		if text, ok := a.gaps[k]; ok && a.judge(k).frozen && cb != nil && cb.outcome.State == archive.Passed {
 			if _, still := b.gaps[k]; !still {
 				ch.Closed = links.text(text)
 			}

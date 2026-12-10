@@ -17,8 +17,9 @@ import (
 // reverse map and the input lines it comes from, and each change's gaps
 // line, or the line of the known gap it closed, then the matrix of each
 // corpus at B, each input with the flaws it states, each known gap on the
-// case it marks and each frozen case marked, then the descriptions of what
-// the registries declare. Text that names an issue links to it.
+// case it marks, and each case marked where the run fails it or a gaps
+// line freezes it, then the descriptions of what the registries declare.
+// Text that names an issue links to it.
 func (r *Report) WriteHTML(w io.Writer) error {
 	return page.Execute(w, r)
 }
@@ -330,9 +331,10 @@ const pageTemplate = `<!doctype html>
 <th scope="row"><span class="input">{{.Input}}</span>{{template "flaws" .Flaws}}
 {{- if .Description}}<div class="desc">{{template "text" .Description}}</div>{{end}}</th>
 {{- range .Cases}}
-<td class="case s-{{if .Present}}{{.State}}{{else}}empty{{end}}{{if .Changed}} {{class .Change}}{{end}}{{if .Frozen}} frozen{{end}}">
+<td class="case s-{{if .Present}}{{.State}}{{else}}empty{{end}}{{if .Changed}} {{class .Change}}{{end}}{{if .Frozen}} frozen{{end}}{{if .Fails}} fails{{end}}">
 {{- if .Present}}<span class="outcome">{{.Outcome}}</span>{{end}}
 {{- if .Frozen}} <span class="badge">frozen</span>{{end}}
+{{- if .Fails}} <span class="badge fails">fails</span>{{end}}
 {{- if .Changed}} <span class="badge">{{.Change}}</span>{{end}}
 {{- if .Gap}}<div class="gap">{{template "text" .Gap}}</div>{{end -}}
 </td>
@@ -483,6 +485,7 @@ td.outcome-changed { box-shadow: inset 0 0 0 2px var(--changed); }
 td.appeared { box-shadow: inset 0 0 0 2px var(--appeared); }
 td.bytes-changed { box-shadow: inset 0 0 0 2px var(--bytes); }
 td.ranges-changed { box-shadow: inset 0 0 0 2px var(--ranges); }
+td.fails .badge.fails { color: var(--changed); border-color: var(--changed); }
 td.frozen { background-image: repeating-linear-gradient(135deg, transparent 0 8px, rgba(127,127,127,0.12) 8px 16px); }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 4px 0 0; }
 dt { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 600; }
