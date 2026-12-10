@@ -37,8 +37,9 @@ type Case struct {
 	// Outcome is its outcome, as the outcome file holds it less its
 	// newline, and State its first word: each "" for a case that isn't.
 	Outcome, State string
-	// Gap is the text of the gaps line that marks the case, or nil. A case
-	// that a line marks and that exists is frozen.
+	// Gap is the text of the gaps line that marks the case, or nil, and
+	// Frozen records that the line freezes the case: it exists and ran,
+	// and the run doesn't fail it as committed (marking.frozen).
 	Gap    Text
 	Frozen bool
 	// Changed says the case changed between A and B, and Change how.
@@ -97,7 +98,7 @@ func matrices(b *snapshot, changes []Change, flaws map[string]string, links *lin
 				}
 				if text, ok := b.gaps[ck]; ok {
 					kase.Gap = links.text(text)
-					kase.Frozen = kase.Present
+					kase.Frozen = b.marking(ck).frozen
 				}
 				if r, ok := changed[[2]string{row.Input, test.Name}]; ok {
 					kase.Changed, kase.Change = true, r

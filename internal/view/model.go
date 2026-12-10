@@ -348,6 +348,9 @@ type Case struct {
 	Gap       Text `json:"gap"`
 	Frozen    bool `json:"frozen"`
 	Misplaced bool `json:"misplaced,omitempty"`
+	// Closed records that a gaps line marks a case whose test passed: a
+	// gap that is closed, which the run fails until the line goes.
+	Closed bool `json:"closed,omitempty"`
 	// Fails records that the run fails the case as it is committed: its
 	// outcome says failed or panicked, the test's own verdict, and no gaps
 	// line freezes it; it says skipped under a test with no probe

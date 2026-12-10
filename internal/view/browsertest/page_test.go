@@ -868,3 +868,116 @@ func TestClosedGap(t *testing.T) {
 		t.Errorf("the case's outcome reads %q, want it to say the run fails it until the gaps line goes", outcome)
 	}
 }
+
+// TestFlawWords: the row header of each of an input's variants gives
+// the flaws the variant states in a stated-flaws wrapper, titled with
+// them; the input's popover's variants table gives each variant's flaws
+// under states; and a case's reads entry names the flaws its test reads,
+// or says it reads no flaw. An input's own row header gives none, though
+// the report gives an input's flaws beside it: so an input of one
+// variant, which has no variant rows, shows its flaws only in its
+// popover, which #124 records.
+func TestFlawWords(t *testing.T) {
+	t.Parallel()
+	page, m := serve(t, toy(t), "")
+	ctx := tab(t)
+	do(t, ctx, load(page))
+
+	// sheet/loop's variants, opened, each give the flaws the model says
+	// it states. Every other input's rows are closed, or it has one
+	// variant, so its row headers are its input's, which give none.
+	loop := rowOf(t, m, "sheet/loop")
+	var want [][2]string
+	for _, c := range m.Corpora {
+		for _, r := range c.Rows {
+			if r.Archive != loop.Archive || len(r.Flaws) == 0 {
+				continue
+			}
+			var names []string
+			for _, f := range r.Flaws {
+				names = append(names, f.Name)
+			}
+			want = append(want, [2]string{"the flaws it states: " + strings.Join(names, ", "), strings.Join(names, ", ")})
+		}
+	}
+	if len(want) < 2 {
+		t.Fatalf("sheet/loop has %d variants that state flaws, and the test needs two or more", len(want))
+	}
+	k, _ := json.Marshal(loop.Archive)
+	do(t, ctx, chromedp.Click(chromedp.CSS(`#matrix button[data-act="vo"][data-k='`+string(k)+`']`)))
+	got := eval[[][2]string](t, ctx, `[...document.querySelectorAll('#matrix th.rh .stated-flaws')].map(s => [s.title, s.textContent])`)
+	less := func(a, b [2]string) int { return strings.Compare(a[0]+"\x00"+a[1], b[0]+"\x00"+b[1]) }
+	slices.SortFunc(got, less)
+	slices.SortFunc(want, less)
+	if !slices.Equal(got, want) {
+		t.Errorf("the row headers give the flaws their variants state as %q, want %q", got, want)
+	}
+
+	// csv/loop, of one variant, states circular, which only its popover
+	// gives.
+	pop, _ := json.Marshal([]string{"input", rowOf(t, m, "csv/loop").Archive})
+	name := `#matrix th.rh button.name[data-pop='` + string(pop) + `']`
+	if n := eval[int](t, ctx, `document.querySelector(`+jsString(name)+`).closest('th').querySelectorAll('.stated-flaws').length`); n != 0 {
+		t.Errorf("csv/loop's row header gives its flaws, %d wrappers, where today it gives none (#124)", n)
+	}
+	do(t, ctx, chromedp.Click(chromedp.CSS(name)))
+	table := eval[[][]string](t, ctx, `[...document.querySelectorAll('#pop table tr')].map(tr => [...tr.children].map(c => c.textContent))`)
+	if want := [][]string{{"variant", "kind", "states"}, {"base", "base", "circular"}}; !slices.EqualFunc(table, want, slices.Equal) {
+		t.Errorf("csv/loop's popover's variants table is %q, want %q", table, want)
+	}
+
+	prices := rowOf(t, m, "csv/prices")
+	reads := `(() => { const d = [...document.querySelectorAll('#case .dim')].find(x => x.querySelector('.lab').textContent === 'reads'); return d ? d.querySelector('.val').textContent : ''; })()`
+	for _, tt := range []struct{ test, want string }{
+		{"evaluate", "no flaw"},
+		{"calc", "circular, dangling, malformed"},
+	} {
+		c := caseOf(t, prices, tt.test)
+		do(t, ctx, load(link(page, c.Address, "", "")))
+		if got := eval[string](t, ctx, reads); got != tt.want {
+			t.Errorf("%s's reads entry is %q, want %q", c.Address, got, tt.want)
+		}
+	}
+}
+
+// TestClosedGapSince: given a base, a gaps line added on a case whose
+// test passed is a closed gap: the case's modal labels the line so, and
+// says the change added one; and the legend gives frozen as a known gap
+// opened or moved, or a gaps line removed, since a gap that closes while
+// its line stays is marked failed.
+func TestClosedGapSince(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	g.Commit("the toy")
+	const archive = "step11/testdata/csv/prices.txtar"
+	data, err := os.ReadFile(filepath.Join(g.Dir, archive))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := txtar.Parse(data)
+	a.Files = append(a.Files, txtar.File{Name: "gaps", Data: []byte("calc calc should fail here\n")})
+	g.Write(map[string]string{archive: string(txtar.Format(a))})
+	page, m := serve(t, g, "HEAD")
+	c := caseOf(t, rowOf(t, m, "csv/prices"), "calc")
+	if c.State != "passed" {
+		t.Fatalf("%s's outcome says %s, and the test needs passed", c.Address, c.State)
+	}
+	ctx := tab(t)
+	do(t, ctx, load(link(page, c.Address, "", "")))
+	dim := func(label string) string {
+		return eval[string](t, ctx, `(() => { const d = [...document.querySelectorAll('#case .dim')].find(x => x.querySelector('.lab').textContent.startsWith(`+jsString(label)+`)); return d ? d.querySelector('.val').textContent : ''; })()`)
+	}
+	if got := dim("closed gap"); got != "calc should fail here" {
+		t.Errorf("the case's closed gap line reads %q, want its gaps line's text", got)
+	}
+	if got := dim("known gap"); got != "" {
+		t.Errorf("the case has a known gap line, %q, though its gap is closed", got)
+	}
+	if got := dim("since"); !strings.HasPrefix(got, "closed gap added") {
+		t.Errorf("the case's change reads %q, want it to say a closed gap was added", got)
+	}
+	legend := eval[string](t, ctx, `[...document.querySelectorAll('#legend li')].map(l => l.textContent).find(x => x.includes('frozen')) || ''`)
+	if !strings.HasSuffix(legend, "frozen a known gap opened or moved, or a gaps line removed") {
+		t.Errorf("the legend's frozen reads %q, want a known gap opened or moved, or a gaps line removed", legend)
+	}
+}

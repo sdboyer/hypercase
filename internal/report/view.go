@@ -131,8 +131,11 @@ func BuildView(opts ViewOptions) (*view.Model, error) {
 	m := newModel(hs, regs[head], links)
 	m.Rev.Subject = subjects[head]
 	if opts.Base != "" {
+		// The base's model links its text with the base's own patterns,
+		// and has a problem for each of them that isn't a regular
+		// expression, as the head's has for its.
 		bs := snaps[0]
-		m.Changes = viewChanges(bs, hs, newModel(bs, regs[0], links), m, links)
+		m.Changes = viewChanges(bs, hs, newModel(bs, regs[0], bs.linker()), m, links)
 		m.Changes.Base.Subject = subjects[0]
 	}
 	m.Navigate()
@@ -667,17 +670,9 @@ func viewRow(s *snapshot, k inputKey, names []string, tests map[string]*view.Tes
 			}
 		}
 		if marked {
+			mk := s.marking(ck)
 			kase.Gap = text(gap)
-			kase.Misplaced = c != nil && !s.runs(ck, c)
-			// A gaps line freezes a case the run judges failed. One on a
-			// case whose test passed marks a gap that is closed, which the
-			// run fails until the line goes, and one on a case that says
-			// skipped under a test with no probe, which the run runs, can't
-			// keep that outcome, so the run fails the case either way.
-			fails := kase.Present && !kase.Misplaced &&
-				(kase.State == archive.Passed || kase.State == archive.Skipped && tests[test].NoProbe())
-			kase.Frozen = kase.Present && !kase.Misplaced && !fails
-			kase.Fails = fails
+			kase.Misplaced, kase.Closed, kase.Fails, kase.Frozen = mk.misplaced, mk.closed, mk.fails, mk.frozen
 		}
 		// A failed or a panicked outcome is the test's own verdict, which
 		// the run fails unless a gaps line freezes the case; a skipped one

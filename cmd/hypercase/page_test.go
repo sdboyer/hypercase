@@ -166,11 +166,16 @@ func TestPageFlaws(t *testing.T) {
 }
 
 // TestPageIDs: every id on the page is unique, where a corpus's name is
-// one of the words the page uses for its own sections.
+// one of the words the page uses for its own sections: the corpus flaws
+// beside the corpus sheet, whose input states a flaw, so the page has
+// both the corpus's section and the flaws section.
 func TestPageIDs(t *testing.T) {
 	t.Parallel()
 	r := moduleRegistry()
-	r.Types = []registry.Type{{Dir: "flaws", Description: "Flaws, as a corpus.", GoType: "example.com/m.Flaws"}}
+	r.Types = []registry.Type{
+		{Dir: "sheet", Description: "A sheet.", GoType: "example.com/m.Sheet"},
+		{Dir: "flaws", Description: "Flaws, as a corpus.", GoType: "example.com/m.Flaws"},
+	}
 	rev := func(value string) map[string]string {
 		m := module(map[string]string{"x": "An input.\n-- in/sheet/A1 --\n" + value + "\n-- flaws --\ncircular\n-- out/calc/outcome --\npassed\n"})
 		m["testdata/hypercase.json"] = string(r.Marshal())
@@ -188,6 +193,9 @@ func TestPageIDs(t *testing.T) {
 	}
 	if !seen["describe-flaws"] {
 		t.Errorf("the page doesn't describe the corpus flaws, as describe-flaws")
+	}
+	if !seen["flaws"] {
+		t.Errorf("the page has no flaws section, as flaws")
 	}
 }
 
@@ -278,7 +286,9 @@ func TestPagePerturbationFlaws(t *testing.T) {
 }
 
 // TestPageGaps: each gaps line is shown on the case it marks, linked to
-// its issue, and marks a case that exists frozen. A base's line marks the
+// its issue, and marks a case that exists frozen, unless its test passed:
+// a gap that is closed, which the run fails, and which the page shows as
+// passed, with no mark of its own, as #123 records. A base's line marks the
 // base's case, never a variant's, and a perturbation's line, in its base's
 // gaps, marks the perturbation's variant's case.
 func TestPageGaps(t *testing.T) {
@@ -295,7 +305,8 @@ func TestPageGaps(t *testing.T) {
 	lacks(t, "negative/variant/positive's evaluate", cases[1], "frozen", "gap")
 
 	_, cases = matrixRow(t, page, "sheet", "sheet/twice/perturbation/looped")
-	holds(t, "twice/perturbation/looped's format", cases[2], "frozen", `Waits on <a href="https://example.com/sheets/issues/7">sheets#7</a>.`)
+	holds(t, "twice/perturbation/looped's format", cases[2], `class="case s-passed"`, `Waits on <a href="https://example.com/sheets/issues/7">sheets#7</a>.`)
+	lacks(t, "twice/perturbation/looped's format", cases[2], "frozen")
 	_, cases = matrixRow(t, page, "sheet", "sheet/twice")
 	lacks(t, "twice's format", cases[2], "frozen", "gap")
 	_, cases = matrixRow(t, page, "sheet", "sheet/twice/variant/cycle")

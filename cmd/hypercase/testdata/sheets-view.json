@@ -1178,7 +1178,7 @@
                   }
                 }
               ],
-              "layout": "sheet/A1\nsheet/B1",
+              "layout": "files:\nsheet/A1\nsheet/B1",
               "same": []
             },
             {
@@ -1187,7 +1187,7 @@
               "name": "import",
               "test": "import",
               "files": [],
-              "layout": "",
+              "layout": "files:",
               "same": []
             },
             {
@@ -1227,7 +1227,7 @@
                   }
                 }
               ],
-              "layout": "parsed.txt",
+              "layout": "files:\nparsed.txt",
               "same": []
             },
             {
@@ -1287,7 +1287,7 @@
               ],
               "error": "out/resolve/error.txt",
               "opaque": true,
-              "layout": "error.txt",
+              "layout": "files:\nerror.txt",
               "same": []
             },
             {
@@ -1340,7 +1340,7 @@
                 }
               ],
               "error": "out/calc/error.txt",
-              "layout": "error.txt",
+              "layout": "files:\nerror.txt",
               "same": []
             },
             {
@@ -1386,7 +1386,7 @@
                   }
                 }
               ],
-              "layout": "formulas.txt",
+              "layout": "files:\nformulas.txt",
               "same": []
             },
             {
@@ -1395,7 +1395,7 @@
               "name": "evaluate",
               "test": "evaluate",
               "files": [],
-              "layout": "",
+              "layout": "files:",
               "same": []
             }
           ]
@@ -1611,7 +1611,7 @@
               "test": "import",
               "files": [],
               "error": "out/import/error.txt",
-              "layout": "",
+              "layout": "files:",
               "same": []
             },
             {
@@ -1644,7 +1644,7 @@
                 }
               ],
               "error": "out/import/error.txt",
-              "layout": "error.txt",
+              "layout": "files:\nerror.txt",
               "same": []
             },
             {
@@ -1654,13 +1654,8 @@
               "test": "parse",
               "files": [],
               "opaque": true,
-              "layout": "",
-              "same": [
-                {
-                  "stage": "via/import",
-                  "files": []
-                }
-              ]
+              "layout": "files:",
+              "same": []
             },
             {
               "id": "out/resolve",
@@ -1669,17 +1664,8 @@
               "test": "resolve",
               "files": [],
               "opaque": true,
-              "layout": "",
-              "same": [
-                {
-                  "stage": "via/import",
-                  "files": []
-                },
-                {
-                  "stage": "out/parse",
-                  "files": []
-                }
-              ]
+              "layout": "files:",
+              "same": []
             },
             {
               "id": "out/calc",
@@ -1687,13 +1673,8 @@
               "name": "calc",
               "test": "calc",
               "files": [],
-              "layout": "",
-              "same": [
-                {
-                  "stage": "via/import",
-                  "files": []
-                }
-              ]
+              "layout": "files:",
+              "same": []
             },
             {
               "id": "out/format",
@@ -1701,17 +1682,8 @@
               "name": "format",
               "test": "format",
               "files": [],
-              "layout": "",
-              "same": [
-                {
-                  "stage": "via/import",
-                  "files": []
-                },
-                {
-                  "stage": "out/parse",
-                  "files": []
-                }
-              ]
+              "layout": "files:",
+              "same": []
             },
             {
               "id": "out/evaluate",
@@ -1719,21 +1691,8 @@
               "name": "evaluate",
               "test": "evaluate",
               "files": [],
-              "layout": "",
-              "same": [
-                {
-                  "stage": "via/import",
-                  "files": []
-                },
-                {
-                  "stage": "out/parse",
-                  "files": []
-                },
-                {
-                  "stage": "out/resolve",
-                  "files": []
-                }
-              ]
+              "layout": "files:",
+              "same": []
             }
           ]
         },
@@ -1948,7 +1907,7 @@
               "test": "import",
               "files": [],
               "error": "out/import/error.txt",
-              "layout": "",
+              "layout": "files:",
               "same": []
             },
             {
@@ -1981,7 +1940,7 @@
                 }
               ],
               "error": "out/import/error.txt",
-              "layout": "error.txt",
+              "layout": "files:\nerror.txt",
               "same": []
             },
             {
@@ -1991,13 +1950,8 @@
               "test": "parse",
               "files": [],
               "opaque": true,
-              "layout": "",
-              "same": [
-                {
-                  "stage": "via/import",
-                  "files": []
-                }
-              ]
+              "layout": "files:",
+              "same": []
             },
             {
               "id": "out/resolve",
@@ -2006,17 +1960,8 @@
               "test": "resolve",
               "files": [],
               "opaque": true,
-              "layout": "",
-              "same": [
-                {
-                  "stage": "via/import",
-                  "files": []
-                },
-                {
-                  "stage": "out/parse",
-                  "files": []
-                }
-              ]
+              "layout": "files:",
+              "same": []
             },
             {
               "id": "out/calc",
@@ -2024,13 +1969,8 @@
               "name": "calc",
               "test": "calc",
               "files": [],
-              "layout": "",
-              "same": [
-                {
-                  "stage": "via/import",
-                  "files": []
-                }
-              ]
+              "layout": "files:",
+              "same": []
             },
             {
               "id": "out/format",
@@ -2038,17 +1978,8 @@
               "name": "format",
               "test": "format",
               "files": [],
-              "layout": "",
-              "same": [
-                {
-                  "stage": "via/import",
-                  "files": []
-                },
-                {
-                  "stage": "out/parse",
-                  "files": []
-                }
-              ]
+              "layout": "files:",
+              "same": []
             },
             {
               "id": "out/evaluate",
@@ -2056,21 +1987,8 @@
               "name": "evaluate",
               "test": "evaluate",
               "files": [],
-              "layout": "",
-              "same": [
-                {
-                  "stage": "via/import",
-                  "files": []
-                },
-                {
-                  "stage": "out/parse",
-                  "files": []
-                },
-                {
-                  "stage": "out/resolve",
-                  "files": []
-                }
-              ]
+              "layout": "files:",
+              "same": []
             }
           ]
         },
@@ -2497,7 +2415,7 @@
                   }
                 }
               ],
-              "layout": "sheet/A1\nsheet/B1\nsheet/C1",
+              "layout": "files:\nsheet/A1\nsheet/B1\nsheet/C1",
               "same": []
             },
             {
@@ -2506,7 +2424,7 @@
               "name": "import",
               "test": "import",
               "files": [],
-              "layout": "",
+              "layout": "files:",
               "same": []
             },
             {
@@ -2549,7 +2467,7 @@
                   }
                 }
               ],
-              "layout": "parsed.txt",
+              "layout": "files:\nparsed.txt",
               "same": []
             },
             {
@@ -2598,7 +2516,7 @@
                   }
                 }
               ],
-              "layout": "order.txt",
+              "layout": "files:\norder.txt",
               "same": []
             },
             {
@@ -2641,7 +2559,7 @@
                   }
                 }
               ],
-              "layout": "stdout.txt",
+              "layout": "files:\nstdout.txt",
               "same": []
             },
             {
@@ -2684,7 +2602,7 @@
                   }
                 }
               ],
-              "layout": "formulas.txt",
+              "layout": "files:\nformulas.txt",
               "same": []
             },
             {
@@ -2739,7 +2657,7 @@
                   }
                 }
               ],
-              "layout": "values.txt",
+              "layout": "files:\nvalues.txt",
               "same": []
             }
           ]
@@ -2955,7 +2873,7 @@
               "test": "import",
               "files": [],
               "error": "out/import/error.txt",
-              "layout": "",
+              "layout": "files:",
               "same": []
             },
             {
@@ -2988,7 +2906,7 @@
                 }
               ],
               "error": "out/import/error.txt",
-              "layout": "error.txt",
+              "layout": "files:\nerror.txt",
               "same": []
             },
             {
@@ -2998,13 +2916,8 @@
               "test": "parse",
               "files": [],
               "opaque": true,
-              "layout": "",
-              "same": [
-                {
-                  "stage": "via/import",
-                  "files": []
-                }
-              ]
+              "layout": "files:",
+              "same": []
             },
             {
               "id": "out/resolve",
@@ -3013,17 +2926,8 @@
               "test": "resolve",
               "files": [],
               "opaque": true,
-              "layout": "",
-              "same": [
-                {
-                  "stage": "via/import",
-                  "files": []
-                },
-                {
-                  "stage": "out/parse",
-                  "files": []
-                }
-              ]
+              "layout": "files:",
+              "same": []
             },
             {
               "id": "out/calc",
@@ -3031,13 +2935,8 @@
               "name": "calc",
               "test": "calc",
               "files": [],
-              "layout": "",
-              "same": [
-                {
-                  "stage": "via/import",
-                  "files": []
-                }
-              ]
+              "layout": "files:",
+              "same": []
             },
             {
               "id": "out/format",
@@ -3045,17 +2944,8 @@
               "name": "format",
               "test": "format",
               "files": [],
-              "layout": "",
-              "same": [
-                {
-                  "stage": "via/import",
-                  "files": []
-                },
-                {
-                  "stage": "out/parse",
-                  "files": []
-                }
-              ]
+              "layout": "files:",
+              "same": []
             },
             {
               "id": "out/evaluate",
@@ -3063,21 +2953,8 @@
               "name": "evaluate",
               "test": "evaluate",
               "files": [],
-              "layout": "",
-              "same": [
-                {
-                  "stage": "via/import",
-                  "files": []
-                },
-                {
-                  "stage": "out/parse",
-                  "files": []
-                },
-                {
-                  "stage": "out/resolve",
-                  "files": []
-                }
-              ]
+              "layout": "files:",
+              "same": []
             }
           ]
         },
@@ -3394,7 +3271,7 @@
                   }
                 }
               ],
-              "layout": "sheet/A1\nsheet/B1",
+              "layout": "files:\nsheet/A1\nsheet/B1",
               "same": []
             },
             {
@@ -3403,7 +3280,7 @@
               "name": "import",
               "test": "import",
               "files": [],
-              "layout": "",
+              "layout": "files:",
               "same": []
             },
             {
@@ -3448,7 +3325,7 @@
               ],
               "error": "out/parse/error.txt",
               "opaque": true,
-              "layout": "error.txt",
+              "layout": "files:\nerror.txt",
               "same": []
             },
             {
@@ -3458,7 +3335,7 @@
               "test": "resolve",
               "files": [],
               "opaque": true,
-              "layout": "",
+              "layout": "files:",
               "same": []
             },
             {
@@ -3502,7 +3379,7 @@
                 }
               ],
               "error": "out/calc/error.txt",
-              "layout": "error.txt",
+              "layout": "files:\nerror.txt",
               "same": []
             },
             {
@@ -3511,7 +3388,7 @@
               "name": "format",
               "test": "format",
               "files": [],
-              "layout": "",
+              "layout": "files:",
               "same": []
             },
             {
@@ -3520,13 +3397,8 @@
               "name": "evaluate",
               "test": "evaluate",
               "files": [],
-              "layout": "",
-              "same": [
-                {
-                  "stage": "out/resolve",
-                  "files": []
-                }
-              ]
+              "layout": "files:",
+              "same": []
             }
           ]
         }
@@ -3807,7 +3679,7 @@
               ],
               "error": "out/parse/error.txt",
               "opaque": true,
-              "layout": "error.txt",
+              "layout": "files:\nerror.txt",
               "same": []
             },
             {
@@ -3817,7 +3689,7 @@
               "test": "resolve",
               "files": [],
               "opaque": true,
-              "layout": "",
+              "layout": "files:",
               "same": []
             },
             {
@@ -3844,7 +3716,7 @@
                 }
               ],
               "error": "out/calc/error.txt",
-              "layout": "error.txt",
+              "layout": "files:\nerror.txt",
               "same": []
             },
             {
@@ -3853,7 +3725,7 @@
               "name": "format",
               "test": "format",
               "files": [],
-              "layout": "",
+              "layout": "files:",
               "same": []
             },
             {
@@ -3862,13 +3734,8 @@
               "name": "evaluate",
               "test": "evaluate",
               "files": [],
-              "layout": "",
-              "same": [
-                {
-                  "stage": "out/resolve",
-                  "files": []
-                }
-              ]
+              "layout": "files:",
+              "same": []
             }
           ]
         },
@@ -4118,7 +3985,7 @@
               ],
               "error": "out/parse/error.txt",
               "opaque": true,
-              "layout": "error.txt",
+              "layout": "files:\nerror.txt",
               "same": []
             },
             {
@@ -4128,7 +3995,7 @@
               "test": "resolve",
               "files": [],
               "opaque": true,
-              "layout": "",
+              "layout": "files:",
               "same": []
             },
             {
@@ -4158,7 +4025,7 @@
                 }
               ],
               "error": "out/calc/error.txt",
-              "layout": "error.txt",
+              "layout": "files:\nerror.txt",
               "same": []
             },
             {
@@ -4167,7 +4034,7 @@
               "name": "format",
               "test": "format",
               "files": [],
-              "layout": "",
+              "layout": "files:",
               "same": []
             },
             {
@@ -4176,13 +4043,8 @@
               "name": "evaluate",
               "test": "evaluate",
               "files": [],
-              "layout": "",
-              "same": [
-                {
-                  "stage": "out/resolve",
-                  "files": []
-                }
-              ]
+              "layout": "files:",
+              "same": []
             }
           ]
         },
@@ -4505,7 +4367,7 @@
                   }
                 }
               ],
-              "layout": "parsed.txt",
+              "layout": "files:\nparsed.txt",
               "same": []
             },
             {
@@ -4543,7 +4405,7 @@
                   }
                 }
               ],
-              "layout": "order.txt",
+              "layout": "files:\norder.txt",
               "same": []
             },
             {
@@ -4597,7 +4459,7 @@
                   }
                 }
               ],
-              "layout": "stderr.txt\nstdout.txt",
+              "layout": "files:\nstderr.txt\nstdout.txt",
               "same": []
             },
             {
@@ -4629,7 +4491,7 @@
                   }
                 }
               ],
-              "layout": "formulas.txt",
+              "layout": "files:\nformulas.txt",
               "same": []
             },
             {
@@ -4673,7 +4535,7 @@
                   }
                 }
               ],
-              "layout": "values.txt",
+              "layout": "files:\nvalues.txt",
               "same": []
             }
           ]
@@ -5049,7 +4911,7 @@
                   }
                 }
               ],
-              "layout": "parsed.txt",
+              "layout": "files:\nparsed.txt",
               "same": []
             },
             {
@@ -5094,7 +4956,7 @@
               ],
               "error": "perturbation/looped/out/resolve/error.txt",
               "opaque": true,
-              "layout": "error.txt",
+              "layout": "files:\nerror.txt",
               "same": []
             },
             {
@@ -5132,7 +4994,7 @@
                 }
               ],
               "error": "perturbation/looped/out/calc/error.txt",
-              "layout": "error.txt",
+              "layout": "files:\nerror.txt",
               "same": []
             },
             {
@@ -5169,7 +5031,7 @@
                   }
                 }
               ],
-              "layout": "formulas.txt",
+              "layout": "files:\nformulas.txt",
               "same": []
             },
             {
@@ -5178,7 +5040,7 @@
               "name": "evaluate",
               "test": "evaluate",
               "files": [],
-              "layout": "",
+              "layout": "files:",
               "same": []
             }
           ]
@@ -5621,7 +5483,7 @@
                   }
                 }
               ],
-              "layout": "parsed.txt",
+              "layout": "files:\nparsed.txt",
               "same": []
             },
             {
@@ -5659,7 +5521,7 @@
                   }
                 }
               ],
-              "layout": "order.txt",
+              "layout": "files:\norder.txt",
               "same": []
             },
             {
@@ -5713,7 +5575,7 @@
                   }
                 }
               ],
-              "layout": "stderr.txt\nstdout.txt",
+              "layout": "files:\nstderr.txt\nstdout.txt",
               "same": []
             },
             {
@@ -5745,7 +5607,7 @@
                   }
                 }
               ],
-              "layout": "formulas.txt",
+              "layout": "files:\nformulas.txt",
               "same": []
             },
             {
@@ -5789,7 +5651,7 @@
                   }
                 }
               ],
-              "layout": "values.txt",
+              "layout": "files:\nvalues.txt",
               "same": []
             }
           ]
@@ -6056,7 +5918,7 @@
                   }
                 }
               ],
-              "layout": "parsed.txt",
+              "layout": "files:\nparsed.txt",
               "same": []
             },
             {
@@ -6096,7 +5958,7 @@
               ],
               "error": "out/resolve/error.txt",
               "opaque": true,
-              "layout": "error.txt",
+              "layout": "files:\nerror.txt",
               "same": []
             },
             {
@@ -6129,7 +5991,7 @@
                 }
               ],
               "error": "out/calc/error.txt",
-              "layout": "error.txt",
+              "layout": "files:\nerror.txt",
               "same": []
             },
             {
@@ -6161,7 +6023,7 @@
                   }
                 }
               ],
-              "layout": "formulas.txt",
+              "layout": "files:\nformulas.txt",
               "same": []
             },
             {
@@ -6170,7 +6032,7 @@
               "name": "evaluate",
               "test": "evaluate",
               "files": [],
-              "layout": "",
+              "layout": "files:",
               "same": []
             }
           ]
@@ -6437,7 +6299,7 @@
                   }
                 }
               ],
-              "layout": "parsed.txt",
+              "layout": "files:\nparsed.txt",
               "same": []
             },
             {
@@ -6477,7 +6339,7 @@
               ],
               "error": "out/resolve/error.txt",
               "opaque": true,
-              "layout": "error.txt",
+              "layout": "files:\nerror.txt",
               "same": []
             },
             {
@@ -6510,7 +6372,7 @@
                 }
               ],
               "error": "out/calc/error.txt",
-              "layout": "error.txt",
+              "layout": "files:\nerror.txt",
               "same": []
             },
             {
@@ -6542,7 +6404,7 @@
                   }
                 }
               ],
-              "layout": "formulas.txt",
+              "layout": "files:\nformulas.txt",
               "same": []
             },
             {
@@ -6551,7 +6413,7 @@
               "name": "evaluate",
               "test": "evaluate",
               "files": [],
-              "layout": "",
+              "layout": "files:",
               "same": []
             }
           ]
@@ -6846,7 +6708,7 @@
                   }
                 }
               ],
-              "layout": "parsed.txt",
+              "layout": "files:\nparsed.txt",
               "same": []
             },
             {
@@ -6895,7 +6757,7 @@
               ],
               "error": "out/resolve/error.txt",
               "opaque": true,
-              "layout": "error.txt",
+              "layout": "files:\nerror.txt",
               "same": []
             },
             {
@@ -6937,7 +6799,7 @@
                 }
               ],
               "error": "out/calc/error.txt",
-              "layout": "error.txt",
+              "layout": "files:\nerror.txt",
               "same": []
             },
             {
@@ -6972,7 +6834,7 @@
                   }
                 }
               ],
-              "layout": "formulas.txt",
+              "layout": "files:\nformulas.txt",
               "same": []
             },
             {
@@ -6981,7 +6843,7 @@
               "name": "evaluate",
               "test": "evaluate",
               "files": [],
-              "layout": "",
+              "layout": "files:",
               "same": []
             }
           ]
@@ -7335,7 +7197,7 @@
                   }
                 }
               ],
-              "layout": "parsed.txt",
+              "layout": "files:\nparsed.txt",
               "same": []
             },
             {
@@ -7380,7 +7242,7 @@
               ],
               "error": "perturbation/looped/out/resolve/error.txt",
               "opaque": true,
-              "layout": "error.txt",
+              "layout": "files:\nerror.txt",
               "same": []
             },
             {
@@ -7418,7 +7280,7 @@
                 }
               ],
               "error": "perturbation/looped/out/calc/error.txt",
-              "layout": "error.txt",
+              "layout": "files:\nerror.txt",
               "same": []
             },
             {
@@ -7461,7 +7323,7 @@
                   }
                 }
               ],
-              "layout": "formulas.txt",
+              "layout": "files:\nformulas.txt",
               "same": []
             },
             {
@@ -7470,7 +7332,7 @@
               "name": "evaluate",
               "test": "evaluate",
               "files": [],
-              "layout": "",
+              "layout": "files:",
               "same": []
             }
           ]
@@ -7851,7 +7713,7 @@
                   }
                 }
               ],
-              "layout": "parsed.txt",
+              "layout": "files:\nparsed.txt",
               "same": []
             },
             {
@@ -7900,7 +7762,7 @@
               ],
               "error": "perturbation/renamed/out/resolve/error.txt",
               "opaque": true,
-              "layout": "error.txt",
+              "layout": "files:\nerror.txt",
               "same": []
             },
             {
@@ -7942,7 +7804,7 @@
                 }
               ],
               "error": "perturbation/renamed/out/calc/error.txt",
-              "layout": "error.txt",
+              "layout": "files:\nerror.txt",
               "same": []
             },
             {
@@ -7977,7 +7839,7 @@
                   }
                 }
               ],
-              "layout": "formulas.txt",
+              "layout": "files:\nformulas.txt",
               "same": []
             },
             {
@@ -7986,7 +7848,7 @@
               "name": "evaluate",
               "test": "evaluate",
               "files": [],
-              "layout": "",
+              "layout": "files:",
               "same": []
             }
           ]
@@ -8253,7 +8115,7 @@
                   }
                 }
               ],
-              "layout": "parsed.txt",
+              "layout": "files:\nparsed.txt",
               "same": []
             },
             {
@@ -8293,7 +8155,7 @@
               ],
               "error": "out/resolve/error.txt",
               "opaque": true,
-              "layout": "error.txt",
+              "layout": "files:\nerror.txt",
               "same": []
             },
             {
@@ -8326,7 +8188,7 @@
                 }
               ],
               "error": "out/calc/error.txt",
-              "layout": "error.txt",
+              "layout": "files:\nerror.txt",
               "same": []
             },
             {
@@ -8358,7 +8220,7 @@
                   }
                 }
               ],
-              "layout": "formulas.txt",
+              "layout": "files:\nformulas.txt",
               "same": []
             },
             {
@@ -8367,7 +8229,7 @@
               "name": "evaluate",
               "test": "evaluate",
               "files": [],
-              "layout": "",
+              "layout": "files:",
               "same": []
             }
           ]
@@ -8686,7 +8548,7 @@
                   }
                 }
               ],
-              "layout": "parsed.txt",
+              "layout": "files:\nparsed.txt",
               "same": []
             },
             {
@@ -8726,7 +8588,7 @@
               ],
               "error": "perturbation/renamed/out/resolve/error.txt",
               "opaque": true,
-              "layout": "error.txt",
+              "layout": "files:\nerror.txt",
               "same": []
             },
             {
@@ -8759,7 +8621,7 @@
                 }
               ],
               "error": "perturbation/renamed/out/calc/error.txt",
-              "layout": "error.txt",
+              "layout": "files:\nerror.txt",
               "same": []
             },
             {
@@ -8791,7 +8653,7 @@
                   }
                 }
               ],
-              "layout": "formulas.txt",
+              "layout": "files:\nformulas.txt",
               "same": []
             },
             {
@@ -8800,7 +8662,7 @@
               "name": "evaluate",
               "test": "evaluate",
               "files": [],
-              "layout": "",
+              "layout": "files:",
               "same": []
             }
           ]
@@ -9059,7 +8921,7 @@
               ],
               "error": "out/parse/error.txt",
               "opaque": true,
-              "layout": "error.txt\nfailure",
+              "layout": "files:\nerror.txt\nfailure",
               "same": []
             },
             {
@@ -9069,7 +8931,7 @@
               "test": "resolve",
               "files": [],
               "opaque": true,
-              "layout": "",
+              "layout": "files:",
               "same": []
             },
             {
@@ -9107,7 +8969,7 @@
                 }
               ],
               "error": "out/calc/error.txt",
-              "layout": "error.txt\nfailure",
+              "layout": "files:\nerror.txt\nfailure",
               "same": []
             },
             {
@@ -9116,7 +8978,7 @@
               "name": "format",
               "test": "format",
               "files": [],
-              "layout": "",
+              "layout": "files:",
               "same": []
             },
             {
@@ -9125,13 +8987,8 @@
               "name": "evaluate",
               "test": "evaluate",
               "files": [],
-              "layout": "",
-              "same": [
-                {
-                  "stage": "out/resolve",
-                  "files": []
-                }
-              ]
+              "layout": "files:",
+              "same": []
             }
           ]
         },
@@ -9452,7 +9309,7 @@
                   }
                 }
               ],
-              "layout": "parsed.txt",
+              "layout": "files:\nparsed.txt",
               "same": []
             },
             {
@@ -9497,7 +9354,7 @@
               ],
               "error": "perturbation/looped/out/resolve/error.txt",
               "opaque": true,
-              "layout": "error.txt",
+              "layout": "files:\nerror.txt",
               "same": []
             },
             {
@@ -9535,7 +9392,7 @@
                 }
               ],
               "error": "perturbation/looped/out/calc/error.txt",
-              "layout": "error.txt",
+              "layout": "files:\nerror.txt",
               "same": []
             },
             {
@@ -9572,7 +9429,7 @@
                   }
                 }
               ],
-              "layout": "formulas.txt",
+              "layout": "files:\nformulas.txt",
               "same": []
             },
             {
@@ -9581,7 +9438,7 @@
               "name": "evaluate",
               "test": "evaluate",
               "files": [],
-              "layout": "",
+              "layout": "files:",
               "same": []
             }
           ]
@@ -9891,7 +9748,7 @@
               ],
               "error": "perturbation/renamed/out/parse/error.txt",
               "opaque": true,
-              "layout": "error.txt\nfailure",
+              "layout": "files:\nerror.txt\nfailure",
               "same": []
             },
             {
@@ -9901,7 +9758,7 @@
               "test": "resolve",
               "files": [],
               "opaque": true,
-              "layout": "",
+              "layout": "files:",
               "same": []
             },
             {
@@ -9939,7 +9796,7 @@
                 }
               ],
               "error": "perturbation/renamed/out/calc/error.txt",
-              "layout": "error.txt\nfailure",
+              "layout": "files:\nerror.txt\nfailure",
               "same": []
             },
             {
@@ -9948,7 +9805,7 @@
               "name": "format",
               "test": "format",
               "files": [],
-              "layout": "",
+              "layout": "files:",
               "same": []
             },
             {
@@ -9957,13 +9814,8 @@
               "name": "evaluate",
               "test": "evaluate",
               "files": [],
-              "layout": "",
-              "same": [
-                {
-                  "stage": "out/resolve",
-                  "files": []
-                }
-              ]
+              "layout": "files:",
+              "same": []
             }
           ]
         },
@@ -10195,7 +10047,7 @@
               ],
               "error": "out/parse/error.txt",
               "opaque": true,
-              "layout": "error.txt",
+              "layout": "files:\nerror.txt",
               "same": []
             },
             {
@@ -10205,7 +10057,7 @@
               "test": "resolve",
               "files": [],
               "opaque": true,
-              "layout": "",
+              "layout": "files:",
               "same": []
             },
             {
@@ -10232,7 +10084,7 @@
                 }
               ],
               "error": "out/calc/error.txt",
-              "layout": "error.txt",
+              "layout": "files:\nerror.txt",
               "same": []
             },
             {
@@ -10241,7 +10093,7 @@
               "name": "format",
               "test": "format",
               "files": [],
-              "layout": "",
+              "layout": "files:",
               "same": []
             },
             {
@@ -10250,13 +10102,8 @@
               "name": "evaluate",
               "test": "evaluate",
               "files": [],
-              "layout": "",
-              "same": [
-                {
-                  "stage": "out/resolve",
-                  "files": []
-                }
-              ]
+              "layout": "files:",
+              "same": []
             }
           ]
         },
@@ -10488,7 +10335,7 @@
               ],
               "error": "out/parse/error.txt",
               "opaque": true,
-              "layout": "error.txt",
+              "layout": "files:\nerror.txt",
               "same": []
             },
             {
@@ -10498,7 +10345,7 @@
               "test": "resolve",
               "files": [],
               "opaque": true,
-              "layout": "",
+              "layout": "files:",
               "same": []
             },
             {
@@ -10525,7 +10372,7 @@
                 }
               ],
               "error": "out/calc/error.txt",
-              "layout": "error.txt",
+              "layout": "files:\nerror.txt",
               "same": []
             },
             {
@@ -10534,7 +10381,7 @@
               "name": "format",
               "test": "format",
               "files": [],
-              "layout": "",
+              "layout": "files:",
               "same": []
             },
             {
@@ -10543,13 +10390,8 @@
               "name": "evaluate",
               "test": "evaluate",
               "files": [],
-              "layout": "",
-              "same": [
-                {
-                  "stage": "out/resolve",
-                  "files": []
-                }
-              ]
+              "layout": "files:",
+              "same": []
             }
           ]
         },
@@ -10866,7 +10708,7 @@
                   }
                 }
               ],
-              "layout": "parsed.txt",
+              "layout": "files:\nparsed.txt",
               "same": []
             },
             {
@@ -10904,7 +10746,7 @@
                   }
                 }
               ],
-              "layout": "order.txt",
+              "layout": "files:\norder.txt",
               "same": []
             },
             {
@@ -10936,7 +10778,7 @@
                   }
                 }
               ],
-              "layout": "stdout.txt",
+              "layout": "files:\nstdout.txt",
               "same": []
             },
             {
@@ -10968,7 +10810,7 @@
                   }
                 }
               ],
-              "layout": "formulas.txt",
+              "layout": "files:\nformulas.txt",
               "same": []
             },
             {
@@ -11012,7 +10854,7 @@
                   }
                 }
               ],
-              "layout": "values.txt",
+              "layout": "files:\nvalues.txt",
               "same": []
             }
           ]
@@ -11393,7 +11235,7 @@
                   }
                 }
               ],
-              "layout": "parsed.txt",
+              "layout": "files:\nparsed.txt",
               "same": []
             },
             {
@@ -11438,7 +11280,7 @@
               ],
               "error": "perturbation/looped/out/resolve/error.txt",
               "opaque": true,
-              "layout": "error.txt",
+              "layout": "files:\nerror.txt",
               "same": []
             },
             {
@@ -11476,7 +11318,7 @@
                 }
               ],
               "error": "perturbation/looped/out/calc/error.txt",
-              "layout": "error.txt",
+              "layout": "files:\nerror.txt",
               "same": []
             },
             {
@@ -11519,7 +11361,7 @@
                   }
                 }
               ],
-              "layout": "formulas.txt",
+              "layout": "files:\nformulas.txt",
               "same": []
             },
             {
@@ -11528,7 +11370,7 @@
               "name": "evaluate",
               "test": "evaluate",
               "files": [],
-              "layout": "",
+              "layout": "files:",
               "same": []
             }
           ]
@@ -11965,7 +11807,7 @@
                   }
                 }
               ],
-              "layout": "parsed.txt",
+              "layout": "files:\nparsed.txt",
               "same": []
             },
             {
@@ -12003,7 +11845,7 @@
                   }
                 }
               ],
-              "layout": "order.txt",
+              "layout": "files:\norder.txt",
               "same": []
             },
             {
@@ -12035,7 +11877,7 @@
                   }
                 }
               ],
-              "layout": "stdout.txt",
+              "layout": "files:\nstdout.txt",
               "same": []
             },
             {
@@ -12067,7 +11909,7 @@
                   }
                 }
               ],
-              "layout": "formulas.txt",
+              "layout": "files:\nformulas.txt",
               "same": []
             },
             {
@@ -12111,7 +11953,7 @@
                   }
                 }
               ],
-              "layout": "values.txt",
+              "layout": "files:\nvalues.txt",
               "same": []
             }
           ]
@@ -12360,7 +12202,7 @@
               ],
               "error": "out/parse/error.txt",
               "opaque": true,
-              "layout": "error.txt",
+              "layout": "files:\nerror.txt",
               "same": []
             },
             {
@@ -12370,7 +12212,7 @@
               "test": "resolve",
               "files": [],
               "opaque": true,
-              "layout": "",
+              "layout": "files:",
               "same": []
             },
             {
@@ -12403,7 +12245,7 @@
                 }
               ],
               "error": "out/calc/error.txt",
-              "layout": "error.txt",
+              "layout": "files:\nerror.txt",
               "same": []
             },
             {
@@ -12412,7 +12254,7 @@
               "name": "format",
               "test": "format",
               "files": [],
-              "layout": "",
+              "layout": "files:",
               "same": []
             },
             {
@@ -12421,13 +12263,8 @@
               "name": "evaluate",
               "test": "evaluate",
               "files": [],
-              "layout": "",
-              "same": [
-                {
-                  "stage": "out/resolve",
-                  "files": []
-                }
-              ]
+              "layout": "files:",
+              "same": []
             }
           ]
         },
@@ -12721,7 +12558,7 @@
                   }
                 }
               ],
-              "layout": "parsed.txt",
+              "layout": "files:\nparsed.txt",
               "same": []
             },
             {
@@ -12756,7 +12593,7 @@
                   }
                 }
               ],
-              "layout": "order.txt",
+              "layout": "files:\norder.txt",
               "same": []
             },
             {
@@ -12785,7 +12622,7 @@
                   }
                 }
               ],
-              "layout": "stdout.txt",
+              "layout": "files:\nstdout.txt",
               "same": []
             },
             {
@@ -12817,7 +12654,7 @@
                   }
                 }
               ],
-              "layout": "formulas.txt",
+              "layout": "files:\nformulas.txt",
               "same": []
             },
             {
@@ -12858,7 +12695,7 @@
                   }
                 }
               ],
-              "layout": "values.txt",
+              "layout": "files:\nvalues.txt",
               "same": []
             }
           ]
@@ -13225,7 +13062,7 @@
                   }
                 }
               ],
-              "layout": "parsed.txt",
+              "layout": "files:\nparsed.txt",
               "same": []
             },
             {
@@ -13288,7 +13125,7 @@
               ],
               "error": "variant/cycle/out/resolve/error.txt",
               "opaque": true,
-              "layout": "error.txt",
+              "layout": "files:\nerror.txt",
               "same": []
             },
             {
@@ -13344,7 +13181,7 @@
                 }
               ],
               "error": "variant/cycle/out/calc/error.txt",
-              "layout": "error.txt",
+              "layout": "files:\nerror.txt",
               "same": []
             },
             {
@@ -13387,7 +13224,7 @@
                   }
                 }
               ],
-              "layout": "formulas.txt",
+              "layout": "files:\nformulas.txt",
               "same": []
             },
             {
@@ -13396,7 +13233,7 @@
               "name": "evaluate",
               "test": "evaluate",
               "files": [],
-              "layout": "",
+              "layout": "files:",
               "same": []
             }
           ]
@@ -13721,7 +13558,7 @@
                   }
                 }
               ],
-              "layout": "parsed.txt",
+              "layout": "files:\nparsed.txt",
               "same": []
             },
             {
@@ -13772,7 +13609,7 @@
               ],
               "error": "variant/missing/out/resolve/error.txt",
               "opaque": true,
-              "layout": "error.txt",
+              "layout": "files:\nerror.txt",
               "same": []
             },
             {
@@ -13816,7 +13653,7 @@
                 }
               ],
               "error": "variant/missing/out/calc/error.txt",
-              "layout": "error.txt",
+              "layout": "files:\nerror.txt",
               "same": []
             },
             {
@@ -13853,7 +13690,7 @@
                   }
                 }
               ],
-              "layout": "formulas.txt",
+              "layout": "files:\nformulas.txt",
               "same": []
             },
             {
@@ -13862,7 +13699,7 @@
               "name": "evaluate",
               "test": "evaluate",
               "files": [],
-              "layout": "",
+              "layout": "files:",
               "same": []
             }
           ]
@@ -14211,7 +14048,7 @@
                   }
                 }
               ],
-              "layout": "parsed.txt",
+              "layout": "files:\nparsed.txt",
               "same": []
             },
             {
@@ -14256,7 +14093,7 @@
               ],
               "error": "perturbation/looped/out/resolve/error.txt",
               "opaque": true,
-              "layout": "error.txt",
+              "layout": "files:\nerror.txt",
               "same": []
             },
             {
@@ -14294,7 +14131,7 @@
                 }
               ],
               "error": "perturbation/looped/out/calc/error.txt",
-              "layout": "error.txt",
+              "layout": "files:\nerror.txt",
               "same": []
             },
             {
@@ -14331,7 +14168,7 @@
                   }
                 }
               ],
-              "layout": "formulas.txt",
+              "layout": "files:\nformulas.txt",
               "same": []
             },
             {
@@ -14340,7 +14177,7 @@
               "name": "evaluate",
               "test": "evaluate",
               "files": [],
-              "layout": "",
+              "layout": "files:",
               "same": []
             }
           ]
@@ -14720,7 +14557,7 @@
                   }
                 }
               ],
-              "layout": "parsed.txt",
+              "layout": "files:\nparsed.txt",
               "same": []
             },
             {
@@ -14755,7 +14592,7 @@
                   }
                 }
               ],
-              "layout": "order.txt",
+              "layout": "files:\norder.txt",
               "same": []
             },
             {
@@ -14784,7 +14621,7 @@
                   }
                 }
               ],
-              "layout": "stdout.txt",
+              "layout": "files:\nstdout.txt",
               "same": []
             },
             {
@@ -14816,7 +14653,7 @@
                   }
                 }
               ],
-              "layout": "formulas.txt",
+              "layout": "files:\nformulas.txt",
               "same": []
             },
             {
@@ -14857,7 +14694,7 @@
                   }
                 }
               ],
-              "layout": "values.txt",
+              "layout": "files:\nvalues.txt",
               "same": []
             }
           ]
