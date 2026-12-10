@@ -242,6 +242,8 @@ pre.diff .d-skip, pre.diff .d-unaligned { color: var(--muted); }
 #case .compass button.go { background: none; border: 1px solid var(--act-line); color: var(--act); cursor: pointer; padding: 0; }
 #case .compass button.go:hover, #case .compass button.go:focus-visible { border-color: var(--act); box-shadow: inset 0 0 0 1px var(--act); }
 #case .compass .go.none { color: var(--line); }
+#case .compass.todo { grid-template-columns: 24px; grid-template-rows: repeat(2, 20px); right: 50px; }
+#case .compass.todo .g0, #case .compass.todo .g1 { grid-area: auto; }
 #case .compass .g0 { grid-area: 1 / 2; } #case .compass .g2 { grid-area: 2 / 1; } #case .compass .g3 { grid-area: 2 / 3; } #case .compass .g1 { grid-area: 3 / 2; }
 /* The rail, a band across the modal: each stage a node, in order, the handles on tracks of their own below them. */
 #case .rail { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 0 18px; padding: 10px 16px 8px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
@@ -311,3 +313,59 @@ code.dl-add, code.dl-del, code.dl-chg { padding: 0 3px; border-radius: 3px; }
 #case .dim .lab { justify-self: end; }
 #case .dim.d-input .val code { font-size: 15px; font-weight: 600; }
 #case .dim.d-problem .lab .fw { color: var(--bad); border-color: currentColor; }
+
+/* The to-do view: an index of the lists beside them; each list a section under a title; its groups under chips; a case a line, its columns aligned across the list. */
+#app[data-view="todo"] #matrix-pane, #app[data-view="matrix"] #todo-pane { display: none; }
+#todo-pane { overflow: auto; }
+#todo { display: grid; grid-template-columns: 13.5em minmax(0, 1fr); gap: 0 32px; align-items: start; max-width: 1280px; }
+.tindex { position: sticky; top: 0; display: flex; flex-direction: column; gap: 1px; padding: 6px 0; }
+.tindex button.tj { white-space: nowrap; display: flex; justify-content: space-between; gap: 10px; background: none; border: 0; border-radius: 3px; padding: 3px 6px; color: var(--act); cursor: pointer; text-align: left; }
+.tindex button.tj:hover, .tindex button.tj:focus-visible { box-shadow: inset 0 0 0 1px var(--act-line); }
+.tn { font-variant-numeric: tabular-nums; color: var(--muted); font-weight: normal; }
+.tindex button.tj .tn { color: var(--muted); }
+.tlegend { margin: 20px 0 0 6px; }
+.tlegend ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.tlegend li { margin: 4px 0; }
+.sh { padding: 0 3px; border-radius: 3px; }
+.tnone { margin: 24px 0; }
+.tl { margin: 0 0 30px; scroll-margin-top: 8px; }
+.tl .th { font-size: 17px; font-weight: 600; margin: 2px 0 8px; display: flex; align-items: baseline; gap: 8px; }
+.tl-failed .tt, .tl-closed .tt, .tl-misplaced .tt { color: var(--bad); }
+.tl-gaps .tt { color: var(--frozen); }
+button.twhy { font: 600 10px/14px system-ui, sans-serif; color: var(--act); background: none; border: 1px solid var(--act-line); border-radius: 50%; width: 16px; height: 16px; padding: 0; cursor: pointer; align-self: center; }
+button.twhy:hover { border-color: var(--act); }
+.tl .tw { margin: -4px 0 10px; max-width: 46em; }
+/* A list's lines are one grid, so its columns line up across its groups: the disclosure, the input, the variant, the test, and what the line says of the case. */
+.titems { display: grid; grid-template-columns: 1.3em max-content max-content max-content minmax(0, 1fr); column-gap: 16px; }
+.titems.tp { grid-template-columns: 1.3em max-content minmax(0, 1fr); }
+.titems.tf { grid-template-columns: 1.3em max-content max-content minmax(0, 1fr); }
+.titems .tgh { grid-column: 1 / -1; margin: 12px 0 2px; font-size: 13px; font-weight: normal; display: flex; align-items: baseline; gap: 8px; }
+.titems .tgh:first-child { margin-top: 0; }
+.titems .it { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: baseline; border-bottom: 1px solid var(--line); border-radius: 2px; }
+.titems .it > span { padding: 4px 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.titems .it > .c-d { padding-left: 2px; }
+.titems .it.act { cursor: pointer; }
+.titems .it.act:hover { box-shadow: inset 0 0 0 1px var(--act); }
+.titems .it.sel { outline: 2px solid var(--hl); outline-offset: -2px; }
+.titems .c-s .arrow { color: var(--muted); }
+.titems .c-s code { margin-right: 4px; }
+.titems .msg { color: var(--muted); }
+button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); cursor: pointer; font-size: 13px; line-height: 1; }
+/* An open line's prose is under it, its rule under both. */
+.titems .it.open { border-bottom-color: transparent; }
+.titems .tprose { grid-column: 1 / -1; padding: 0 0 10px calc(1.3em + 16px); border-bottom: 1px solid var(--line); }
+.titems .tprose .tpi { max-width: 60em; }
+.titems .tprose .where { margin-top: 4px; }
+@media (max-width: 900px) {
+  #todo { display: block; }
+  .tindex { position: static; margin-bottom: 14px; }
+  .tlegend { display: none; }
+  .titems, .titems.tp, .titems.tf { display: block; }
+  .titems .it { display: flex; flex-wrap: wrap; column-gap: 10px; padding: 3px 0; }
+  .titems .it > span { padding: 1px 0; white-space: normal; }
+  .titems .it > .c-d { order: 0; }
+  .titems .it > .c-s { flex-basis: 100%; padding-left: 1.6em; }
+  .titems .it > .c-s:empty { display: none; }
+  .titems .tprose { padding-left: 1.6em; }
+  .titems .it.open { border-bottom: 0; }
+}
