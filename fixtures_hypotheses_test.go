@@ -23,7 +23,7 @@ import (
 // cell. Each break is a registration whose code differs, as a change to the
 // code under test would.
 
-// Cells holds the archives of testdata/cells/.
+// Cells is the corpus type of testdata/cells/.
 type Cells struct{ fs.FS }
 
 // A hypParsed is a parsed sheet: each cell's text, and the cells each

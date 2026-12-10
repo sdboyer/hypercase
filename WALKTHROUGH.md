@@ -1153,7 +1153,7 @@ inputs by, stays empty until step 12:
 <!-- source: walkthrough/sheets/step05/testdata/hypercase.json -->
 ```json
 {
-  "format": 13,
+  "format": 14,
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "corpusRoot": "step05",
   "rootPackage": true,
@@ -1174,6 +1174,7 @@ inputs by, stays empty until step 12:
       "description": "Some cell holds neither a number nor a formula."
     }
   ],
+  "properties": [],
   "types": [],
   "lifts": [],
   "suites": [
