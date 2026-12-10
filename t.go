@@ -367,6 +367,24 @@ func (t *T) misuse(method, body string) {
 	panic(misuse("hypercase: " + body))
 }
 
+// logRecords logs, through the case's Go test, the failures and the
+// faults T recorded, which no case reports where a runtime.Goexit T
+// didn't make ends the Go test.
+func (t *T) logRecords() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	switch {
+	case len(t.failures) > 0:
+		t.TB.Logf("%s failed:\n%s", t.test, strings.TrimSuffix(string(t.failure()), "\n"))
+	case t.failed:
+		t.TB.Logf("%s failed, with no message.", t.test)
+	}
+	for _, f := range t.faults {
+		t.TB.Log(f.body)
+		t.TB.Log(f.advice)
+	}
+}
+
 func (t *T) fail(msg string) {
 	t.lock("a failure")
 	defer t.mu.Unlock()

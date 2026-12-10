@@ -336,7 +336,8 @@ func TestLiftWriteFile(t *testing.T) {
 // lift for the cases past it. t.Fatal ends the run as testing.T's does, so
 // a recover in the code under test doesn't stop it. A runtime.Goexit that
 // T didn't make, as the testing.TB T embeds makes on FailNow, ends the
-// lift's run alone, as t.Fatal does.
+// lift's run alone, as t.Fatal does, and a failure with no message before
+// it is said.
 func TestLiftFatal(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "ladder")
@@ -363,10 +364,15 @@ func TestLiftFatal(t *testing.T) {
 	r := s.normal("ladder")
 	s.fails(r, "--- FAIL: TestCorpus/script/fine/parse", "parse ended its run through a runtime.Goexit that T didn't make, as t.TB.FailNow and t.TB.SkipNow make, so it returned no product and no error.\nFix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this case.")
 	s.contains(r, "--- PASS: TestCorpus/script/noisy/parse")
+	// A lift that fails with no message, then ends through one, says it
+	// failed.
+	s.edit(fine, "parse fails with no message, then calls runtime.Goexit", insert("in/parse/fail", "yes\n", "out/"))
+	s.fails(s.normal("ladder"), "--- FAIL: TestCorpus/script/fine/parse", "parse ended its run through a runtime.Goexit that T didn't make, as t.TB.FailNow and t.TB.SkipNow make, so it returned no product and no error. It failed, with no message.\nFix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this case.")
 	// FailNow with no message is one fault: the failure it records is the
 	// fault's.
 	s.edit(fine, "parse calls t.FailNow", func(a *archive.Archive) {
 		drop("in/parse/goexit")(a)
+		drop("in/parse/fail")(a)
 		insert("in/parse/failnow", "yes\n", "out/")(a)
 	})
 	r = s.normal("ladder")

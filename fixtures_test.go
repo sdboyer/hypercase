@@ -242,16 +242,17 @@ var steeredErr error
 // run's. The other cleanup- instructions register cleanups that write to
 // stderr: cleanup-order three, which number themselves; cleanup-fatal and
 // cleanup-panic one, before the run calls Fatal, or panics, with its text;
-// cleanup-failnow two, the second to run calling Fatal with its text first;
+// cleanup-failnow two, the first to run calling Fatal with its text first;
 // and cleanup-context one, which writes whether the run's Context is
 // canceled, as the run does. cleanup-panics registers a cleanup that
 // panics, then panics, each with its text; cleanup-goexit one that calls
 // runtime.Goexit; cleanup-goexit-fatal and cleanup-goexit-skip one that
 // calls runtime.Goexit, before the run calls Fatal, or Skip, with its
 // text; cleanup-goexit-panic two, the first to run calling runtime.Goexit
-// and the second panicking with its text; and cleanup-tb-failnow-panic
-// one that panics with its text, before the run calls the FailNow of the
-// testing.TB T embeds.
+// and the second panicking with its text; cleanup-panic-parallel one
+// that panics with its text, before the run calls T.Parallel; and
+// cleanup-tb-failnow-panic one that panics with its text, before the run
+// calls the FailNow of the testing.TB T embeds.
 func runSteered(t *hypercase.T, tree string, in fs.FS) {
 	steeredErr = nil
 	var failOn string
@@ -356,6 +357,9 @@ func runSteered(t *hypercase.T, tree string, in fs.FS) {
 		case "cleanup-goexit-skip":
 			t.Cleanup(runtime.Goexit)
 			t.Skip(text)
+		case "cleanup-panic-parallel":
+			t.Cleanup(func() { panic(text) })
+			t.Parallel()
 		case "cleanup-tb-failnow-panic":
 			t.Cleanup(func() { panic(text) })
 			t.TB.FailNow()

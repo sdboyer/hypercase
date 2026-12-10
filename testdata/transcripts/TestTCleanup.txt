@@ -7,6 +7,7 @@ $ edit testdata/script/stopper.txtar  # a case whose test has cleanups
 $ edit testdata/script/twopanics.txtar  # a case whose test has cleanups
 $ edit testdata/script/exitpanic.txtar  # a case whose test has cleanups
 $ edit testdata/script/tbexit.txtar  # a case whose test has cleanups
+$ edit testdata/script/misusepanic.txtar  # a case whose test has cleanups
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/leaky: A test whose cleanup finds a leak.
@@ -14,6 +15,12 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
         echo failed:
           leaked
         Fix the code or the test. An update writes nothing for this case.
+    script/misusepanic: A test whose cleanup panics after the test called T.Parallel.
+        echo: Does what the input's do/ tree says.
+        The test called T.Parallel, and a case doesn't run in parallel: hypercase runs each input's tests itself.
+        Fix the test. An update writes nothing for this case.
+        A cleanup of echo's run panicked, after an earlier panic: bang
+        Fix the code. An update writes nothing for this case.
     A cleanup of echo's run panicked: boom
     stack of the panic: [stack]
     script/twopanics: A test whose cleanup panics after the test panicked.
@@ -31,6 +38,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
             --- PASS: TestCorpus/script/fatal/echo
         --- FAIL: TestCorpus/script/leaky
             --- FAIL: TestCorpus/script/leaky/echo
+        --- FAIL: TestCorpus/script/misusepanic
+            --- FAIL: TestCorpus/script/misusepanic/echo
         --- PASS: TestCorpus/script/ordered
             --- PASS: TestCorpus/script/ordered/echo
         --- PASS: TestCorpus/script/panicky
@@ -56,8 +65,23 @@ $ go test -run=TestCorpus/script/exits/  # echo
 panic: test executed panic(nil) or runtime.Goexit
 [stack]
 [exit 2]
+$ edit testdata/script/exitfailed.txtar  # a case whose test fails, and whose cleanup calls runtime.Goexit
+$ go test -run=TestCorpus/script/exitfailed/  # echo
+    echo failed:
+        wrong value
+    The test called WriteError with a nil error.
+    Fix the test: write the error the code under test returned, when it returned one.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/exitfailed
+            --- FAIL: TestCorpus/script/exitfailed/echo
+panic: test executed panic(nil) or runtime.Goexit
+[stack]
+[exit 2]
 $ edit testdata/script/exitfatal.txtar  # a case whose test's cleanup calls runtime.Goexit after the run ended
 $ go test -run=TestCorpus/script/exitfatal/  # echo
+    echo failed:
+        ended
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/exitfatal
@@ -67,6 +91,8 @@ panic: test executed panic(nil) or runtime.Goexit
 [exit 2]
 $ edit testdata/script/exitskip.txtar  # a case whose test's cleanup calls runtime.Goexit after the run ended
 $ go test -run=TestCorpus/script/exitskip/  # echo
+    The test skipped its case: ended.
+    A test can't skip a case: a probe decides which inputs are for a suite.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/exitskip
