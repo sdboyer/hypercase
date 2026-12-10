@@ -346,6 +346,10 @@ func (r *runner) runVariant(t *testing.T, p *plan, pc plannedArchive, v *planned
 		report(t, c.header(), ns, r.variantStaging(c))
 		return
 	case v.problem != "":
+		// The package that owns the perturbation reports why, and this
+		// one runs none of the variant's cases, as if -run had left them
+		// out.
+		delete(r.ran, c.name)
 		t.Skipf("%s: the perturbation %s failed on the base, and the package that owns it reports why.", c.name, v.name)
 	case v.declined != "":
 		r.declined(t, c, p, pc, v, owner, w)

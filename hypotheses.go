@@ -330,6 +330,7 @@ type hypothesisInput struct {
 func (r *runner) evaluateHypothesis(h *hypothesis, cases []Case) ([]string, error) {
 	var inputs []*hypothesisInput
 	byName := map[string]*hypothesisInput{}
+	var ended []string // the inputs whose subtests ran and ended before the predicate
 	tests := map[string][]Case{}
 	for _, c := range cases {
 		name := c.Type + "/" + c.Archive
@@ -354,11 +355,11 @@ func (r *runner) evaluateHypothesis(h *hypothesis, cases []Case) ([]string, erro
 				for _, p := range r.predicatePaths[h.name] {
 					if p.Corpus == c.Type {
 						in.path = p.Lifts
-						got, ok := r.classified[h.name][name]
-						if !ok {
-							return nil, fmt.Errorf("the predicate didn't classify %s: its subtest ran, and ended before the predicate could. Fix what the subtest reports", name)
+						if got, ok := r.classified[h.name][name]; ok {
+							in.pred = &got
+						} else {
+							ended = append(ended, name)
 						}
-						in.pred = &got
 					}
 				}
 			}
@@ -367,6 +368,13 @@ func (r *runner) evaluateHypothesis(h *hypothesis, cases []Case) ([]string, erro
 		}
 		in.cases[c.Test] = c
 		tests[c.Test] = append(tests[c.Test], c)
+	}
+	switch len(ended) {
+	case 0:
+	case 1:
+		return nil, fmt.Errorf("the predicate didn't classify %s: its subtest ran, and ended before the predicate could. Fix what the subtest reports", ended[0])
+	default:
+		return nil, fmt.Errorf("the predicate didn't classify %s: their subtests ran, and ended before the predicate could. Fix what the subtests report", andList(ended))
 	}
 
 	var disagree, failed []string
@@ -513,6 +521,18 @@ func gapNote(in *hypothesisInput, c Case) string {
 		}
 	}
 	return ""
+}
+
+// unknownTests names the tests a hypothesis predicts that no case under the
+// corpus root is of, since no registry under it has them.
+func unknownTests(h *hypothesis, cases []Case) []string {
+	var unknown []string
+	for _, p := range h.predictions {
+		if !slices.ContainsFunc(cases, func(c Case) bool { return c.Test == p.test }) {
+			unknown = append(unknown, p.test)
+		}
+	}
+	return unknown
 }
 
 // unrunInputs names the inputs over the corpora a hypothesis's predicate

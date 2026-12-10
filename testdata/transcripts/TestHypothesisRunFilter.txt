@@ -78,7 +78,7 @@ PASS
 $ go test -run=TestCorpus/(cells|checks)/(twice|circular)  # hyp
     cells/twice/variant/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/twice.txtar, variant/cycle/out/resolve/error.txt, records the error.
     cells/twice/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/twice.txtar, perturbation/looped/out/resolve/error.txt, records the error.
-    the hypothesis circular classifies inputs by its predicate, and -run or -skip kept the cases of cells/interest, cells/interest/perturbation/looped, cells/loop, cells/loop/perturbation/looped, cells/missing, cells/missing/perturbation/looped, cells/negative and cells/negative/perturbation/looped from running, so the predicate didn't classify them. A run that runs every case evaluates it.
+    the hypothesis circular classifies inputs by its predicate, and the cases of cells/interest, cells/interest/perturbation/looped, cells/loop, cells/loop/perturbation/looped, cells/missing, cells/missing/perturbation/looped, cells/negative and cells/negative/perturbation/looped didn't run, so the predicate didn't classify them. A run that runs every case evaluates it.
 --- PASS: TestCorpus
     --- PASS: TestCorpus/cells
         --- PASS: TestCorpus/cells/twice
@@ -104,7 +104,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/(cells|checks)/(twice|circular
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     cells/twice/variant/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     cells/twice/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    the hypothesis circular classifies inputs by its predicate, and -run or -skip kept the cases of cells/interest, cells/interest/perturbation/looped, cells/loop, cells/loop/perturbation/looped, cells/missing, cells/missing/perturbation/looped, cells/negative and cells/negative/perturbation/looped from running, so the predicate didn't classify them. A run that runs every case evaluates it.
+    the hypothesis circular classifies inputs by its predicate, and the cases of cells/interest, cells/interest/perturbation/looped, cells/loop, cells/loop/perturbation/looped, cells/missing, cells/missing/perturbation/looped, cells/negative and cells/negative/perturbation/looped didn't run, so the predicate didn't classify them. A run that runs every case evaluates it.
 --- PASS: TestCorpus
     --- PASS: TestCorpus/cells
         --- PASS: TestCorpus/cells/twice
@@ -135,7 +135,7 @@ $ go test -skip=TestCorpus/cells/negative  # hyp
     cells/missing/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/missing.txtar, perturbation/looped/out/resolve/error.txt, records the error.
     cells/twice/variant/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/twice.txtar, variant/cycle/out/resolve/error.txt, records the error.
     cells/twice/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/twice.txtar, perturbation/looped/out/resolve/error.txt, records the error.
-    the hypothesis circular classifies inputs by its predicate, and -run or -skip kept the cases of cells/negative and cells/negative/perturbation/looped from running, so the predicate didn't classify them. A run that runs every case evaluates it.
+    the hypothesis circular classifies inputs by its predicate, and the cases of cells/negative and cells/negative/perturbation/looped didn't run, so the predicate didn't classify them. A run that runs every case evaluates it.
 --- PASS: TestCorpus
     --- PASS: TestCorpus/cells
         --- PASS: TestCorpus/cells/interest
@@ -197,7 +197,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test -skip=TestCorpus/cells/negative  # hyp
     cells/missing/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     cells/twice/variant/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     cells/twice/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    the hypothesis circular classifies inputs by its predicate, and -run or -skip kept the cases of cells/negative and cells/negative/perturbation/looped from running, so the predicate didn't classify them. A run that runs every case evaluates it.
+    the hypothesis circular classifies inputs by its predicate, and the cases of cells/negative and cells/negative/perturbation/looped didn't run, so the predicate didn't classify them. A run that runs every case evaluates it.
 --- PASS: TestCorpus
     --- PASS: TestCorpus/cells
         --- PASS: TestCorpus/cells/interest

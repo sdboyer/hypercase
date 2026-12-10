@@ -181,7 +181,13 @@ func (r *runner) runChecks(t *testing.T, found []registry.Found) {
 				}
 				if h := c.hypothesis; h != nil {
 					if missing := r.unrunInputs(h, cases); len(missing) > 0 {
-						t.Skipf("the hypothesis %s classifies inputs by its predicate, and -run or -skip kept the cases of %s from running, so the predicate didn't classify them. A run that runs every case evaluates it.", h.name, andList(missing))
+						t.Skipf("the hypothesis %s classifies inputs by its predicate, and the cases of %s didn't run, so the predicate didn't classify them. A run that runs every case evaluates it.", h.name, andList(missing))
+					}
+					// The module's update runs packages at once, so another
+					// package may write the registry of a predicted test after
+					// this one reads the registries.
+					if unknown := unknownTests(h, cases); len(unknown) > 0 && r.update {
+						t.Skipf("the hypothesis %s predicts the outcomes of %s, which no registry under the corpus root has, so the update writes no findings for it. Another package's update may write that registry: the next update evaluates the hypothesis, and a normal run fails while no registry has the test.", h.name, andList(unknown))
 					}
 					r.runCheck(t, c, func(cases []Case) ([]string, error) { return r.evaluateHypothesis(h, cases) }, cloneCases(cases))
 					return
