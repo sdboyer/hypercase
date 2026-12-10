@@ -639,15 +639,16 @@ func TestFiles(t *testing.T) {
 
 // TestStyleContrast: in each theme, the page's marks meet WCAG's
 // contrast: the act color, which draws whatever a click acts on, 4.5:1 on
-// each background a cell or the panel has, and its text 4.5:1 on it; a
-// chip's text 4.5:1 on its own background, each state's and standing's
-// too; the frozen dot 3:1 on the matrix; a selected or flashed cell's
-// outline 3:1, the selection's 60° of hue at least from the act color; and
-// each of a case's two panes' colors, the left's the selection's, 3:1 on
-// the panel, with the text a chip draws on the act color 4.5:1 on each.
-// The rules draw them with those colors, chips in capitals; no rule draws
-// in the act color what a click doesn't act on; and a dimmed cell fades
-// its body alone, so no opacity fades its outline.
+// the page, the panel and each delta's shade; a chip's text, each
+// outcome's and the frozen mark's too, 4.5:1 on the page and the panel;
+// the text and the muted text 4.5:1 on each delta's shade, and a diff
+// line's own color on its shade; a mark's glyph and a selected or flashed
+// cell's outline 3:1, the selection's 60° of hue at least from the act
+// color; and each handle's color 4.5:1 on the panel. The rules draw them
+// with those colors, chips in capitals, an open or picked control with a
+// heavier line and no fill; no rule draws in the act color what a click
+// doesn't act on; and a dimmed cell fades its body alone, so no opacity
+// fades its outline.
 func TestStyleContrast(t *testing.T) {
 	tokens := func(block string) map[string]string {
 		out := map[string]string{}
@@ -667,14 +668,16 @@ func TestStyleContrast(t *testing.T) {
 			fg, bg string
 			min    float64
 		}{
-			{"act", "bg", 4.5}, {"act", "panel", 4.5}, {"act", "sub", 4.5}, {"act", "st-stopped", 4.5}, {"act", "st-declined", 4.5}, {"on-act", "act", 4.5},
-			{"fw-fg", "fw-bg", 4.5}, {"frozen-fg", "frozen-bg", 4.5}, {"panicked-fg", "panicked", 4.5},
-			{"passed-fg", "passed", 4.5}, {"failed-fg", "failed", 4.5}, {"stopped-fg", "stopped", 4.5},
-			{"skipped-fg", "skipped", 4.5},
-			{"hl", "panel", 3}, {"side-r", "panel", 3}, {"on-act", "hl", 4.5}, {"on-act", "side-r", 4.5},
-			{"frozen", "bg", 3}, {"frozen", "sub", 3},
-			{"hl", "bg", 3}, {"hl", "sub", 3}, {"hl", "st-stopped", 3}, {"hl", "st-declined", 3},
-			{"flash", "bg", 3}, {"flash", "sub", 3}, {"flash", "st-stopped", 3},
+			{"act", "bg", 4.5}, {"act", "panel", 4.5}, {"act", "d-add", 4.5}, {"act", "d-del", 4.5}, {"act", "d-chg", 4.5},
+			{"fw-fg", "bg", 4.5}, {"fw-fg", "panel", 4.5}, {"frozen", "bg", 4.5}, {"frozen", "panel", 4.5},
+			{"bad", "bg", 4.5}, {"bad", "panel", 4.5},
+			{"s-passed", "bg", 4.5}, {"s-failed", "bg", 4.5}, {"s-stopped", "bg", 4.5}, {"s-skipped", "bg", 4.5}, {"s-panicked", "bg", 4.5},
+			{"s-passed", "panel", 4.5}, {"s-failed", "panel", 4.5}, {"s-stopped", "panel", 4.5}, {"s-skipped", "panel", 4.5}, {"s-panicked", "panel", 4.5},
+			{"fg", "d-add", 4.5}, {"fg", "d-del", 4.5}, {"fg", "d-chg", 4.5},
+			{"muted", "d-add", 4.5}, {"muted", "d-del", 4.5}, {"muted", "d-chg", 4.5},
+			{"d-add-fg", "d-add", 4.5}, {"d-del-fg", "d-del", 4.5}, {"d-chg-fg", "d-chg", 4.5},
+			{"ok", "bg", 3}, {"hl", "panel", 4.5}, {"side-r", "panel", 4.5},
+			{"hl", "bg", 3}, {"flash", "bg", 3},
 		} {
 			if r := contrast(t, tk[c.fg], tk[c.bg]); r < c.min {
 				t.Errorf("%s theme: --%s (%s) on --%s (%s) is %.2f:1, want %.1f:1", name, c.fg, tk[c.fg], c.bg, tk[c.bg], r, c.min)
@@ -682,11 +685,11 @@ func TestStyleContrast(t *testing.T) {
 		}
 	}
 	for _, rule := range []struct{ sel, want, not string }{
-		{"button.ax.open {", "color: var(--on-act)", ""},
-		{".toggle button.on {", "color: var(--on-act)", ""},
+		{"button.ax.open {", "box-shadow: inset 0 0 0 1px var(--act)", "background"},
+		{".toggle button.on {", "box-shadow: inset 0 -2px 0 var(--act)", "background"},
 		{"table.hx td.flash {", "var(--flash)", ""},
 		{".fw {", "text-transform: uppercase", ""},
-		{".fw.frozen {", "color: var(--frozen-fg)", ""},
+		{".fw.frozen {", "color: var(--frozen)", "background"},
 		{"table.hx td.act::after {", "var(--act)", ""},
 		{"table.hx td.dim > .cb {", "opacity: .4", ""},
 	} {
@@ -723,6 +726,49 @@ func TestStyleContrast(t *testing.T) {
 				t.Errorf("%s draws in the act color, and a click doesn't act on it", sel)
 			}
 		}
+	}
+}
+
+// TestBackgroundsAreDeltas: a background shades a delta, and nothing else
+// on the page has one but the page itself, its two surfaces, the popover
+// and the modal, the modal's backdrop, and what sticks over the scrolled
+// matrix or pane, each in the color of what it lies on; and a delta's
+// shade is on a delta's class alone: the shaded names, and a diff's
+// added and removed lines.
+func TestBackgroundsAreDeltas(t *testing.T) {
+	surfaces := map[string]bool{"body": true, "table.hx thead th": true, "table.hx th.rh": true, "#pop": true, "#case": true, "#case::backdrop": true, "#case .phead": true}
+	shade := regexp.MustCompile(`var\(--d-(add|del|chg)\)`)
+	deltaClass := regexp.MustCompile(`\.(dl-(add|del|chg)|d-add|d-del|rm)\b`)
+	n := 0
+	for _, m := range regexp.MustCompile(`([^{}]+)\{([^{}]*)\}`).FindAllStringSubmatch(style, -1) {
+		sels := m[1]
+		if i := strings.LastIndex(sels, "*/"); i >= 0 {
+			sels = sels[i+2:]
+		}
+		for _, d := range regexp.MustCompile(`background(?:-color|-image)?\s*:\s*([^;]+)`).FindAllStringSubmatch(m[2], -1) {
+			v := strings.TrimSpace(d[1])
+			if v == "none" || v == "transparent" {
+				continue
+			}
+			for _, sel := range strings.Split(sels, ",") {
+				sel = strings.TrimSpace(sel)
+				switch {
+				case shade.MatchString(v):
+					n++
+					if !deltaClass.MatchString(sel) {
+						t.Errorf("%s shades with a delta's background, and is no delta", sel)
+					}
+				case !surfaces[sel]:
+					t.Errorf("%s has a background, %s, and is no delta", sel, v)
+				}
+			}
+		}
+	}
+	if n == 0 {
+		t.Error("no rule shades a delta")
+	}
+	if strings.Contains(script, "background") {
+		t.Error("the script sets a background")
 	}
 }
 
@@ -783,8 +829,9 @@ func contrast(t *testing.T, a, b string) float64 {
 // TestChromaCSS: the dark style's rules apply under the page's dark theme
 // alone, after a rule that takes every token back to the text's color and
 // background, so no light rule colors a token the dark style leaves
-// alone, as the light style's background of an error token; neither style
-// gives a file a background.
+// alone, as the light style's color of an error token; neither style
+// gives a file or a token a background, which shades a delta alone, but
+// a diff's inserted and deleted lines.
 func TestChromaCSS(t *testing.T) {
 	css := chromaCSS()
 	light, dark, ok := strings.Cut(css, "@media (prefers-color-scheme: dark) {\n")
@@ -796,8 +843,8 @@ func TestChromaCSS(t *testing.T) {
 	if lines[0] != scope+".chroma span { color: inherit; background: none; font-weight: inherit; font-style: inherit; }" {
 		t.Errorf("the dark theme starts %q, not by taking tokens back to the text's color and background", lines[0])
 	}
-	if i := strings.Index(light, ".chroma .err {"); i < 0 || !strings.Contains(strings.SplitN(light[i:], "\n", 2)[0], "background-color") {
-		t.Errorf("the light style no longer gives an error token a background, which the dark theme's first rule takes away:\n%s", light)
+	if i := strings.Index(light, ".chroma .err {"); i < 0 || !strings.Contains(strings.SplitN(light[i:], "\n", 2)[0], "color") {
+		t.Errorf("the light style no longer gives an error token a color, which the dark theme's first rule takes away:\n%s", light)
 	}
 	for _, l := range lines {
 		if l != "" && !strings.HasPrefix(l, scope) {
@@ -809,9 +856,12 @@ func TestChromaCSS(t *testing.T) {
 	}
 	for _, l := range strings.Split(css, "\n") {
 		sel, _, _ := strings.Cut(l, " {")
-		if (strings.HasSuffix(sel, ".chroma") || strings.HasSuffix(sel, ".bg")) && strings.Contains(l, "background") {
-			t.Errorf("a style gives files a background: %q", l)
+		if strings.Contains(l, "background-color") && !strings.HasSuffix(sel, " .gi") && !strings.HasSuffix(sel, " .gd") {
+			t.Errorf("a style gives a file or a token a background, which shades a delta alone: %q", l)
 		}
+	}
+	if !strings.Contains(light, ".chroma .gi {") || !strings.Contains(strings.SplitN(light[strings.Index(light, ".chroma .gi {"):], "\n", 2)[0], "background-color") {
+		t.Errorf("the light style no longer shades a diff's inserted lines:\n%s", light)
 	}
 	if !strings.Contains(light, ".chroma .k {") || !strings.Contains(dark, scope+".chroma .k {") {
 		t.Errorf("a style's keyword rule is missing:\n%s", css)

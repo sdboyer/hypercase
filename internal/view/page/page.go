@@ -456,7 +456,8 @@ var background = regexp.MustCompile(`background-color:[^;]*;?`)
 
 // chromaCSS returns the style sheet of highlighted files: the light
 // style's rules, and the dark style's under the page's dark theme. Each
-// leaves the background of a file to the page.
+// leaves the background of a file, and of each token, to the page, but
+// for a diff's inserted and deleted lines.
 func chromaCSS() string {
 	var b strings.Builder
 	rules := func(name, prefix string) {
@@ -469,8 +470,11 @@ func chromaCSS() string {
 			for i, s := range sels {
 				sels[i] = prefix + strings.TrimSpace(s)
 			}
+			// A background shades a delta, and nothing else on the page, so
+			// only the tokens of a diff's inserted and deleted lines keep
+			// theirs.
 			decls := m[2]
-			if s := strings.TrimSpace(m[1]); s == ".bg" || s == ".chroma" {
+			if s := strings.TrimSpace(m[1]); !strings.HasSuffix(s, " .gi") && !strings.HasSuffix(s, " .gd") {
 				decls = background.ReplaceAllString(decls, "")
 			}
 			b.WriteString(strings.Join(sels, ", ") + " {" + decls + "}\n")

@@ -173,9 +173,9 @@
   const revLabel = r => r.commit ? `${isHash(r) ? '' : nm(r.name) + ' '}${r.subject ? prose(esc(r.subject)) + ' ' : ''}<span class="hash">${esc(r.commit.slice(0, 12))}</span>` : fw('working tree');
   const REV = { before: C ? C.base : null, after: M.rev };
   const side = s => fw(s, 'rev', revTitle(REV[s]));
-  // onlyAt marks an input, a test or a variant only one revision has.
-  const onlyAt = s => fw('only ' + s, s === 'after' ? 'add' : 'del', `only ${revTitle(REV[s])} has it`);
-  const onlyHead = () => onlyAt('after');
+  // only shades an input, a test or a variant only one revision has, as a
+  // diff shades a line, removed or added: its class and its title.
+  const only = s => ({ cls: s === 'after' ? ' dl-add' : ' dl-del', title: ` title="only ${esc(revTitle(REV[s]))} has it"` });
   // Given a base, the inputs whose row group has more than one corpus:
   // the head's corpora of the group, and those of its inputs only the base
   // has.
@@ -191,15 +191,18 @@
     const gi = goneInputs.get(archive), io = inputOrder.get(archive);
     return gi && io ? io.variants.map(c => gi.variants.find(v => v.case === c)).filter(Boolean) : [];
   }
-  // The kinds of a change, each drawn as a glyph: a chip of hypercase's
-  // own, readable without its word, which its title and the legend give.
+  // The kinds of a change, each drawn as a glyph readable without its
+  // word, which its title and the legend give, shaded as a diff shades: a
+  // variant that appeared as added, one that disappeared as removed, and
+  // any other change as changed in both directions.
   const KINDS = {
     'outcome changed': '≠', appeared: '+', disappeared: '−', 'bytes changed': 'Δ', 'ranges changed': '↕',
     'gaps line changed': '⚑', 'declined changed': '⊘', 'standing changed': '~',
   };
   const KIND_CLASS = k => 'k-' + k.split(' ')[0];
   // A count of one shows only where all says so, as the header's totals.
-  const glyph = (k, n, all) => `<span class="fw kg ${KIND_CLASS(k)}" title="${esc(n ? `${n} ${n === 1 ? 'variant' : 'variants'}: ${k}` : k)}">${KINDS[k] || '?'}${n > 1 || all && n ? n : ''}</span>`;
+  const KIND_DL = k => k === 'appeared' ? 'dl-add' : k === 'disappeared' ? 'dl-del' : 'dl-chg';
+  const glyph = (k, n, all) => `<span class="kg ${KIND_DL(k)} ${KIND_CLASS(k)}" title="${esc(n ? `${n} ${n === 1 ? 'variant' : 'variants'}: ${k}` : k)}">${KINDS[k] || '?'}${n > 1 || all && n ? n : ''}</span>`;
   const glyphs = (ks, counted, all) => ks.map(k => counted ? glyph(k.kind, k.n, all) : glyph(k)).join('');
   // The marks of a change: how its case stands at the head.
   const MARKS = { failed: 'failed: the run fails the case', frozen: 'a known gap opened, closed or moved', passed: 'passed' };
@@ -868,27 +871,29 @@
     return `${markDot(m.mark)}${glyphs(m.kinds)} ${what}`;
   }
   // changeText says what changed of a member, as plain text; changeHTML
-  // as HTML, with a gaps line's links. A gaps line on a cell that ran
-  // nothing, which the run fails, isn't a known gap.
+  // as HTML, with a gaps line's links. A gaps line on a case that ran
+  // nothing isn't a known gap: it is misplaced, a problem with the archive.
   const changeText = m => changeWords(m, false);
   const changeHTML = m => changeWords(m, true);
-  function changeWords(m, html) {
+  // bare leaves out the change's mark and its files, as a case's view
+  // shows its mark in words and its files in its panes.
+  function changeWords(m, html, bare) {
     const w = (t, cls, title) => html ? fw(t, cls, title) : t; // a framework word
     const n = t => html ? nm(t) : t; // a name, or an outcome as its file spells it
     const gap = g => html ? prose(text(g)) : plain(g);
     const sep = html ? ' ' : ': ';
     const names = xs => xs.length ? xs.map(n).join(', ') : w('nothing');
     const reason = x => x ? (html ? prose(esc(x)) : x) : w(html ? 'no reason' : 'no reason given');
-    const ranNothing = s => s === 'na' || s === 'stopped';
-    const kind = s => ranNothing(s) ? 'gaps line' : 'known gap';
-    const fails = s => ranNothing(s) ? (html ? ' ' + fw('run fails it', 'bad', 'the run fails it, as the case ran nothing') : ', which the run fails, as the case ran nothing') : '';
+    const kind = misplaced => misplaced ? 'misplaced gaps line' : 'known gap';
+    const problem = misplaced => !misplaced ? '' : html ? `, <button class="link" ${data('pop', ['problems'])}>a problem with the archive</button>` : ', a problem with the archive';
     const out = [];
     if (m.from !== m.to) out.push(`${w(standText(m.from))} → ${w(standText(m.to))}`);
     if (m.fromOutcome !== m.toOutcome && m.fromOutcome && m.toOutcome) out.push(`${n(m.fromOutcome)} → ${n(m.toOutcome)}`);
-    if (m.gap) out.push(!plain(m.fromGap) ? `${w(kind(m.to) + ' added')}${fails(m.to)}${sep}${gap(m.toGap)}` : !plain(m.toGap) ? `${w(kind(m.from) + ' removed')}${sep}${gap(m.fromGap)}` : `${w(kind(m.to) + ' now')}${fails(m.to)}${sep}${gap(m.toGap)}`);
+    if (m.gap) out.push(!plain(m.fromGap) ? `${w(kind(m.toMisplaced) + ' added')}${problem(m.toMisplaced)}${sep}${gap(m.toGap)}` : !plain(m.toGap) ? `${w(kind(m.fromMisplaced) + ' removed')}${sep}${gap(m.fromGap)}` : `${w(kind(m.toMisplaced) + ' now')}${problem(m.toMisplaced)}${sep}${gap(m.toGap)}`);
     if (m.declined) out.push(m.fromDeclined === m.toDeclined ? w('the bytes of its declined section') : `${w(html ? 'declined' : 'declined, for')} ${reason(m.fromDeclined)} → ${reason(m.toDeclined)}`);
-    if (m.files.length) out.push(`${w('files')} ${m.files.map(f => `${n(f.path)} ${w(f.how)}`).join(', ')}`);
-    if (m.inputs) out.push(`${w('its inputs file')} ${w(m.inputs)}`);
+    if (m.files.length && !bare) out.push(`${w('files')} ${m.files.map(f => html ? `<code class="${DL(f.how)}" title="${esc(f.how)}">${esc(f.path)}</code>` : `${f.path} ${f.how}`).join(', ')}`);
+    if (m.inputs) out.push(html ? `<span class="${DL(m.inputs)}" title="${esc(m.inputs)}">${w('its inputs file')}</span>` : `its inputs file ${m.inputs}`);
+    if (bare) return out.length ? out.join('; ') : w('its files', '', 'the panes show how');
     return `${html ? markDot(m.mark) + w(MARKS[m.mark], m.mark === 'failed' ? 'bad' : m.mark === 'frozen' ? 'frozen' : '') : MARKS[m.mark] + ': ' + m.kinds.join(', ')}${out.length ? (html ? ' ' : ' · ') + out.join('; ') : ''}`;
   }
   // fromHTML says what a member was at the base: its standing and its
@@ -940,7 +945,7 @@
     cgroups.forEach((g, ci) => {
       if (g.fold) { html += `<th class="cgroup fold" rowspan="${hrows}">${foldHandle('ut', C.unchanged.tests, C.unreached.tests, 'test')}</th>`; return; }
       const n = dcols.filter(c => c.cg === ci).length;
-      html += `<th class="cgroup" colspan="${n}" title="${esc(g.type)}"><span class="tname">${typeHTML(g.type)}</span>${g.g < 0 ? ' ' + onlyAt('before') : ''}</th>`;
+      html += `<th class="cgroup${g.g < 0 ? only('before').cls : ''}" colspan="${n}" title="${esc(g.type)}${g.g < 0 ? ': only before has it' : ''}"><span class="tname">${typeHTML(g.type)}</span></th>`;
     });
     html += '</tr><tr>';
     // The tests the matrix shows, each once, in its order.
@@ -949,7 +954,7 @@
       const to = C && testOrder.get(col.test);
       const dot = to && to.mark ? markDot(to.mark) : '';
       if (col.gone) {
-        html += `<th class="test gone" rowspan="${anyTV ? 2 : 1}">${dot}${nm(col.test)} ${onlyAt('before')}</th>`;
+        html += `<th class="test gone${only('before').cls}"${only('before').title} rowspan="${anyTV ? 2 : 1}">${dot}${nm(col.test)}</th>`;
         continue;
       }
       const t = tests.find(x => x.t.name === col.test).t;
@@ -959,10 +964,10 @@
       // A test's variants have a handle where they have more than one
       // member.
       const toggle = expandable('t', t.name) ? `<div><button class="ax${open ? ' open' : ''}" data-act="to" ${data('k', t.name)} title="the test’s variants">${open ? '▾' : '▸'} ${plural(t.variants.length, 'variant')}</button></div>` : '';
-      const added = to && to.new ? ' ' + onlyHead() : '';
+      const added = to && to.new ? only('after') : { cls: '', title: '' };
       html += shown
-        ? `<th class="test" colspan="${1 + t.variants.length}">${dot}<button class="name" ${data('pop', ['test', t.name])}>${esc(t.name)}</button>${tag}${added}${toggle}</th>`
-        : `<th class="test" rowspan="${anyTV ? 2 : 1}">${dot}<button class="name" ${data('pop', ['test', t.name])}>${esc(t.name)}</button>${tag}${added}${toggle}</th>`;
+        ? `<th class="test${added.cls}"${added.title} colspan="${1 + t.variants.length}">${dot}<button class="name" ${data('pop', ['test', t.name])}>${esc(t.name)}</button>${tag}${toggle}</th>`
+        : `<th class="test${added.cls}"${added.title} rowspan="${anyTV ? 2 : 1}">${dot}<button class="name" ${data('pop', ['test', t.name])}>${esc(t.name)}</button>${tag}${toggle}</th>`;
     }
     html += '</tr>';
     if (anyTV) {
@@ -1019,8 +1024,8 @@
     const has = io => goneInputs.has(io.archive) ? aligned(goneInputs.get(io.archive).variants) : aligned(inputs.get(io.archive).input.variants) || aligned(gone.get(io.archive) || []);
     const ins = C ? r.ins : g.inputs;
     const n = S.mode === 'align' && S.align ? `${ins.filter(has).length} ${fw('of')} ${count(ins.length, 'input')}` : count(ins.length, 'input');
-    const corpora = g ? `<span class="corpora" title="${esc(g.corpora.join(', '))}">${g.corpora.map(nm).join(', ')}</span>` : onlyAt('before');
-    let html = `<tr class="r-group"><th class="rh grp" title="${esc(r.type)}"><span class="tname">${typeHTML(r.type)}</span> ${corpora} · ${n}</th>`;
+    const corpora = g ? ` <span class="corpora" title="${esc(g.corpora.join(', '))}">${g.corpora.map(nm).join(', ')}</span>` : '';
+    let html = `<tr class="r-group"><th class="rh grp${g ? '' : only('before').cls}" title="${esc(r.type)}${g ? '' : ': only before has it'}"><span class="tname">${typeHTML(r.type)}</span>${corpora} · ${n}</th>`;
     cgroups.forEach((cg, ci) => {
       const cols = dcols.filter(c => c.cg === ci), w = cols.length;
       if (cg.fold || !g || cg.g < 0) { html += `<td class="reach none${cg.fold ? ' fold' : ''}" colspan="${w}"></td>`; return; }
@@ -1065,7 +1070,7 @@
     if (r.kind === 'goneinput') {
       const n = r.gi.variants.length;
       const handle = expandable('v', input.archive) ? `<span class="axes"><button class="ax${r.vOpen ? ' open' : ''}" data-act="vo" ${data('k', input.archive)} title="its variants before: those that changed, then a fold of the rest">${r.vOpen ? '▾' : '▸'} ${plural(n, 'variant')}</button></span>` : '';
-      return `<th class="rh lvl0 gone">${dot}${nm(inputLabel(input))} ${onlyAt('before')}${handle}</th>`;
+      return `<th class="rh lvl0 gone${only('before').cls}"${only('before').title}>${dot}${nm(inputLabel(input))}${handle}</th>`;
     }
     if (r.kind === 'input') {
       const nv = input.variants.length, nd = input.variants.filter(v => v.declined).length, nmiss = input.variants.filter(v => v.missing).length, nu = input.variants.filter(v => v.unrecorded).length;
@@ -1076,11 +1081,12 @@
       const ng = C ? (gone.get(input.archive) || []).length : 0;
       const handles = (expandable('v', input.archive) ? `<button class="ax${vo ? ' open' : ''}" data-act="vo" ${data('k', input.archive)} title="the input’s variants: the base, its hand-written variants and its perturbations${ng ? ', and those only before' : ''}">${vo ? '▾' : '▸'} ${plural(nv, 'variant')}${nd || nmiss || nu ? ` · ${noVariantN(nd, nmiss, nu)}` : ''}${ng ? ` · ${ng} only before` : ''}</button>` : '') +
         (expandable('p', input.archive) ? `<button class="ax${po ? ' open' : ''}" data-act="po" ${data('k', input.archive)} title="the paths from the input’s type to each type a group of tests consumes, at most ${np}; a group it has one path to shows none">${po ? '▾' : '▸'} ${plural(np, 'path')}</button>` : '');
-      return `<th class="rh lvl0">${dot}<button class="name" ${data('pop', ['input', input.archive])} title="${esc(inputLabel(input))}">${esc(inputLabel(input))}</button>` +
-        (io && io.new ? ' ' + onlyHead() : '') + (handles ? `<span class="axes">${handles}</span>` : '') + '</th>';
+      const added = io && io.new ? only('after') : { cls: '', title: '' };
+      return `<th class="rh lvl0${added.cls}"${added.title}>${dot}<button class="name" ${data('pop', ['input', input.archive])} title="${esc(inputLabel(input))}">${esc(inputLabel(input))}</button>` +
+        (handles ? `<span class="axes">${handles}</span>` : '') + '</th>';
     }
     if (r.kind === 'path') return `<th class="rh ${r.v === null ? 'lvl1' : 'lvl2'}">${fw(`path ${r.p + 1} of ${r.np}`)}</th>`;
-    if (r.kind === 'gone') return `<th class="rh ${r.aligned ? 'lvl0' : 'lvl1'} gone">${r.aligned ? (r.gi ? nm(inputLabel(input)) : `<button class="name" ${data('pop', ['input', input.archive])}>${esc(inputLabel(input))}</button>`) + ' ' : ''}<span class="vname" title="${esc(variantLabel(r.gone))}">${vlabel(r.gone)}</span> ${onlyAt('before')}</th>`;
+    if (r.kind === 'gone') return `<th class="rh ${r.aligned ? 'lvl0' : 'lvl1'} gone${only('before').cls}"${only('before').title}>${r.aligned ? (r.gi ? nm(inputLabel(input)) : `<button class="name" ${data('pop', ['input', input.archive])}>${esc(inputLabel(input))}</button>`) + ' ' : ''}<span class="vname" title="${esc(variantLabel(r.gone))}">${vlabel(r.gone)}</span></th>`;
     const v = input.variants[r.v];
     const row = rows.get(v.case);
     const states = row ? row.properties.map(p => p.name) : [];
@@ -1090,16 +1096,30 @@
       (states.length ? ` <span class="props" title="the properties it states: ${esc(states.join(', '))}">${states.map(nm).join(', ')}</span>` : '') + '</th>';
   }
 
+  // renderLegend lists what the matrix draws, one entry a line, in
+  // groups: how a hypercase or a change stands, what changed, and what a
+  // cell shows.
   function renderLegend() {
-    // What a cell shows of its cases, as an unchanged one also does, muted,
-    // given a base.
-    const states = `<span><b>n</b> ${fw('cases')}</span><span>${fw('n/a')} ${fw('not counted', '', 'skipped by the test’s probe, not counted')}</span><span><i class="sw u"></i>${fw('unreached')}</span>` +
-      `<span><i class="sw sub"></i>${fw('total', '', 'an input or a test with a total has its members below it or beside it')}</span>`;
-    document.getElementById('legend').innerHTML = C
-      ? ['failed', 'frozen', 'passed'].map(m => `<span>${markDot(m)}${fw(MARKS[m])}</span>`).join('') +
-        Object.keys(KINDS).map(k => `<span>${glyph(k)} ${fw(k)}</span>`).join('') +
-        `<span><span class="fw kg">Δ3</span> ${fw('in 3 variants')}</span><span><span class="cb">n</span> ${fw('unchanged')}</span>` + states
-      : `<span><i class="dot m-passed"></i>${fw('passed')}</span><span><i class="dot m-frozen"></i>${fw('frozen', '', 'a known gap: a gaps line marks a case whose test fails')}</span><span><i class="dot m-failed"></i>${fw('failed', '', 'the run fails the case')}</span>` + states;
+    const item = (key, term, what) => `<li><span class="key">${key}</span>${term ? fw(term) : ''}${what ? ` <span class="what">${esc(what)}</span>` : ''}</li>`;
+    const group = (title, items) => `<div class="lg"><h4>${esc(title)}</h4><ul>${items.join('')}</ul></div>`;
+    const marks = C
+      ? group('how a change stands after', ['failed', 'frozen', 'passed'].map(m => item(markDot(m), m, { failed: 'the run fails the case', frozen: 'a known gap opened, closed or moved', passed: 'no case fails' }[m])))
+      : group('how a hypercase stands', [item(markDot('failed'), 'failed', 'the run fails a case'), item(markDot('frozen'), 'frozen', 'a known gap: a gaps line marks a case whose test fails'), item(markDot('passed'), 'passed', 'every case passed')]);
+    const deltas = C ? [group('what changed', [
+      item('<span class="kg dl-add">name</span>', '', 'only after, or added'),
+      item('<span class="kg dl-del">name</span>', '', 'only before, or removed'),
+      item('<span class="kg dl-chg">name</span>', '', 'changed'),
+      ...Object.keys(KINDS).map(k => item(glyph(k), '', k)),
+      item('<span class="kg dl-chg">Δ3</span>', '', 'in 3 variants'),
+    ])] : [];
+    const cells = group('what a cell shows', [
+      item('<b>n</b>', 'cases', 'its cases, counted'),
+      item('', 'n/a', 'skipped by the test’s probe, not counted'),
+      item('<span class="u-key">why</span>', 'unreached', 'no test reaches the input, and why'),
+      item('<b class="sub-key">n</b>', 'total', 'an input or a test whose members are below it or beside it'),
+      ...(C ? [item('<span class="cb">n</span>', 'unchanged', 'faded')] : []),
+    ]);
+    document.getElementById('legend').innerHTML = marks + deltas.join('') + cells;
   }
 
   // ---- popovers: what the headers declare, a cell's cases, problems ----
@@ -1190,7 +1210,7 @@
       });
       if (C) for (const gv of gone.get(archive) || []) {
         const ch = mc(gv.case);
-        if (ch) items.push({ ch, c: gv.case, html: `<li>${markDot(ch.mark)}${glyphs(ch.kinds)} ${vlabel(gv, data('open', [archive, gv.case, test]))} ${onlyAt('before')} ${fromHTML(ch)}<div class="since">${changeHTML(ch)}</div></li>` });
+        if (ch) items.push({ ch, c: gv.case, html: `<li>${markDot(ch.mark)}${glyphs(ch.kinds)} <span class="${only('before').cls.trim()}"${only('before').title}>${vlabel(gv, data('open', [archive, gv.case, test]))}</span> ${fromHTML(ch)}<div class="since">${changeHTML(ch)}</div></li>` });
       }
       if (C) {
         const order = inputOrder.get(archive).variants, at = x => x.ch ? order.indexOf(x.c) : order.length;
@@ -1317,16 +1337,16 @@
   // map, and the input lines it comes from, as the report shows them.
   const lineHTML = l => `<span class="d-${esc(l.kind)}">${esc(l.text)}</span>`;
   const statHTML = x => x.unaligned ? fw('partly unaligned') : `<span class="add">+${x.added}</span> <span class="del">−${x.removed}</span>`;
-  const HOW = { added: 'add', removed: 'del' };
+  // DL is the class that shades what a diff added, removed, or changed in
+  // both directions, as a summary.
+  const DL = how => how === 'added' ? 'dl-add' : how === 'removed' ? 'dl-del' : 'dl-chg';
   function diffHTML(fc) {
     const ranged = fc.how === 'ranges changed';
-    let html = `<details open class="fdiff"><summary><code>${esc(fc.path)}</code> ${fw(fc.how, HOW[fc.how] || 'chg')}${ranged ? '' : ' ' + statHTML(fc)}</summary>`;
+    let html = `<details open class="fdiff"><summary><code class="${DL(fc.how)}" title="${esc(fc.how)}">${esc(fc.path)}</code>${ranged ? ' ' + fw('ranges changed') : ' ' + statHTML(fc)}</summary>`;
     if (!ranged) html += `<pre class="diff">${fc.diff.map(lineHTML).join('')}</pre>`;
     if (fc.ranges.length) html += `<div class="from">${fw('its reverse map')}</div><pre class="diff">${fc.ranges.map(lineHTML).join('')}</pre>`;
     return html + '</details>';
   }
-  // changeDL is what a case's change says: since when, and what changed.
-  const changeDL = mc => [{ html: `${fw('since')} ${side('before')}` }, changeHTML(mc)];
   const CLOSE = '<button class="link close" data-close="1" title="close (Esc)">×</button>';
   // goneCaseHTML is the view of a change whose case the head doesn't have,
   // or whose cell it doesn't: what changed, and the files' diffs, with no
@@ -1334,8 +1354,11 @@
   function goneCaseHTML(archive, caseName, test, mc) {
     const gin = goneInputs.get(archive), f = inputs.get(archive);
     const name = gin ? inputLabel(gin) : f ? inputLabel(f.input) : archive;
-    return `<div class="chead">${CLOSE}<h3>${nm(name)} · ${vlabel(mc)} × ${nm(test)}</h3>` +
-      `<p>${memberChange(mc)}</p>` + dl([changeDL(mc)]) + '</div><div class="gonebody">' +
+    return `<div class="chead">${CLOSE}` + dims([
+      inputLine(name, mc), ['test', nm(test)],
+      ['outcome', mc.fromOutcome ? `<s class="was">${outcomeHTML(mc.fromOutcome)}</s> <span class="what">before; after, no case</span>` : `${fw(standText(mc.from))} <span class="what">before; after, no case</span>`],
+      [{ html: `${fw('since')} ${side('before')}` }, changeWords(mc, true, true)],
+    ]) + '</div><div class="gonebody">' +
       (mc.files.length ? mc.files.map(diffHTML).join('') : `<p>${fw('no file changed')}</p>`) + '</div>';
   }
 
@@ -1398,7 +1421,7 @@
   function diffModes(L, R) {
     const modes = [];
     if (C) modes.push(['since', 'since before', 'each file’s diff since the before revision']);
-    if (L !== R && R.same.some(d => d.stage === L.id)) modes.push(['lr', 'L → R', 'the left stage’s files to the right’s, path by path']);
+    if (L !== R && R.same.some(d => d.stage === L.id)) modes.push(['lr', 'left → right', 'the left stage’s files to the right’s, path by path']);
     modes.push(['none', 'none', 'no diff']);
     return modes;
   }
@@ -1406,20 +1429,22 @@
   // on the left, with the lines the right's files come from.
   function paneHTML(row, s, sideName, opts) {
     const { mode, pairs, lr } = opts;
-    const head = `<div class="phead">${fw(sideName === 'l' ? 'L' : 'R', 'pside')} ${stageWord(row, s)}${s.name ? ' ' + nm(s.kind === 'variant' ? row.name : s.name) : ''}${stageState(row, s)} <span class="nfiles">${plural(s.files.length, 'file')}</span></div>`;
+    const head = `<div class="phead">${stageWord(row, s)}${s.name ? ' ' + nm(s.kind === 'variant' ? row.name : s.name) : ''}${stageState(row, s)} <span class="nfiles">${plural(s.files.length, 'file')}</span></div>`;
     if (s.opaque && !s.files.length) return head + `<p class="hint">${fw('wrote no files', '', 'its product is a Go value no archive commits, and its case wrote no file of its own')}</p>`;
     const removedHere = sideName === 'r' && lr ? lr.files.filter(fd => fd.how === 'removed') : [];
     const files = s.files.map((f, i) => {
       const marks = newMarks();
       let chips = '';
-      const sc = f.since;
-      if (sc) {
-        if (mode === 'since') markDiff(marks, sc.diff);
-        chips += ' ' + fw(sc.how, HOW[sc.how] || 'chg', `${sc.how} since before`);
+      // The diff the reader picked shades the file's name as a diff shades
+      // a line: added, removed, or changed.
+      let delta = '';
+      if (mode === 'since' && f.since) {
+        markDiff(marks, f.since.diff);
+        delta = ` class="${DL(f.since.how)}" title="${esc(f.since.how)} since before"`;
       }
       if (mode === 'lr' && lr && sideName === 'r') {
         const fd = lr.files.find(x => x.path === f.path);
-        if (fd) { markDiff(marks, fd.diff); chips += ' ' + fw(fd.how === 'changed' ? 'differs' : fd.how, HOW[fd.how] || 'chg', `${fd.how} from the left stage`); }
+        if (fd) { markDiff(marks, fd.diff); delta = ` class="${DL(fd.how)}" title="${fd.how === 'changed' ? 'differs from' : fd.how === 'added' ? 'only on the right, not in' : 'only in'} the left stage"`; }
       }
       let attrs = '';
       if (sideName === 'l' && pairs) {
@@ -1433,14 +1458,14 @@
         if (src.length) chips += ` <span class="from" title="${esc(sourceWords(pairs.L, src))}">${fw('◂', 'pair')} ${src.length === 1 ? nm(pathTail(pairs.L.files[src[0].file].path)) : `${src.length} ${fw('files')}`}</span>`;
         attrs = ` data-rf="${i}"`;
       }
-      return `<details open class="sf"${attrs}><summary tabindex="0"><code>${esc(f.path)}</code>${chips}${plainMark(row.archive, f.section)}</summary>${codeHTML(row.archive, f.section, marks)}</details>`;
+      return `<details open class="sf"${attrs}><summary tabindex="0"><code${delta}>${esc(f.path)}</code>${chips}${plainMark(row.archive, f.section)}</summary>${codeHTML(row.archive, f.section, marks)}</details>`;
     }).join('');
-    const gone = removedHere.map(fd => `<details open class="sf gone"><summary><code>${esc(fd.path)}</code> ${fw('only left', 'del', 'only the left stage has this path')}</summary></details>`).join('');
+    const gone = removedHere.map(fd => `<details open class="sf gone"><summary><code class="dl-del" title="only the left stage has this path">${esc(fd.path)}</code></summary></details>`).join('');
     // A file the stage had before and lacks now shows, under since, as its
     // removed lines.
     const lost = mode === 'since' && s.gone ? s.gone.map(g => {
       const rm = g.diff.removed.flatMap(r => r.lines);
-      return `<details open class="sf gone"><summary><code>${esc(g.path)}</code> ${fw('removed', 'del', 'removed since before')}</summary>${rm.length ? `<pre class="diff">${rm.map(x => `<span class="d-del">${esc(x)}</span>`).join('')}</pre>` : ''}</details>`;
+      return `<details open class="sf gone"><summary><code class="dl-del" title="removed since before">${esc(g.path)}</code></summary>${rm.length ? `<pre class="diff">${rm.map(x => `<span class="d-del">${esc(x)}</span>`).join('')}</pre>` : ''}</details>`;
     }).join('') : '';
     return head + (files + gone + lost || `<p class="hint">${fw('no files')}</p>`);
   }
@@ -1459,28 +1484,46 @@
     }
     return { L, R, toL, lMarks };
   }
-  // caseHead is what the view says of its case first: its name and
-  // verdict, and on demand, what it read, what the run makes of it, its
-  // gaps line and its change.
+  // dims are the lines of a case's title block, one dimension a line: a
+  // framework word, and what the case has of it, in words.
+  const dims = lines => '<div class="dims">' + lines.filter(Boolean).map(([k, v, cls]) => `<div class="dim${cls ? ' ' + cls : ''}"><span class="lab">${typeof k === 'string' ? fw(k) : k.html}</span><span class="val">${v}</span></div>`).join('') + '</div>';
+  // inputLine names a case's input, and its variant unless it is the base.
+  const inputLine = (name, v) => ['input', `<b class="title">${nm(name)}</b>${v.kind === 'base' ? '' : ` ${fw(KIND[v.kind])} ${nm(v.name)}`}`, 'd-input'];
+  // outcomeWords says a case's outcome in words: the test's verdict, the
+  // codes of the error it wrote, and its detail, and what the run makes
+  // of it.
+  function outcomeWords(cell, ran, test) {
+    if (!cell.present) return fw('no outcome', '', 'the archive commits no outcome for it');
+    const st = fw(cell.state, 's-' + cell.state);
+    let words = cell.state === 'stopped' ? `${st} lifting stopped at ${nm(cell.detail)}, so it ran nothing`
+      : cell.state === 'skipped' && !ran ? `${st} by ${nm(test)}’s probe${cell.detail ? `: ${prose(esc(cell.detail))}` : ''}, so it ran nothing`
+      : `${st}${cell.detail ? ' ' + prose(esc(cell.detail)) : ''}`;
+    if (cell.codes.length) words += ` · ${fw('codes')} ${cell.codes.map(nm).join(' ')}`;
+    if (cell.state === 'skipped' && ran) words += ` · the ${cols.get(test).kind === 'lift' ? 'lift' : 'suite'} has no probe, so the run runs it and fails the outcome`;
+    else if (cell.fails) words += ' · the run fails it';
+    else if (cell.frozen) words += ` · ${fw('frozen', 'frozen')} by its known gap`;
+    return words;
+  }
+  // caseHead is the case's title block: its input and variant, its test,
+  // its outcome, its gaps line, what it read, and how it changed since
+  // before, each on a line of its own.
   function caseHead(archive, row, cell, test, v, f) {
     const mc = C ? memberChanges.get(hkey(archive, test) + '\u0000' + row.case) : null;
-    const title = `<h3>${nm(inputLabel(f.input))} · ${vlabel(v)}${test ? ` × ${nm(test)}` : ` ${fw('input view')}`}</h3>`;
-    if (!test) return title;
+    if (!test) return dims([inputLine(inputLabel(f.input), v), ['view', fw('input view', '', 'the files the variant gives its tests')]]);
     const h = f.input.hypercases[testAt.get(test)];
     const ran = h.members[f.input.variants.indexOf(v)].standing === 'case';
-    const b = caseBody(cell, false, ran);
-    const flags = [];
-    if (cell.state === 'skipped' && ran) flags.push(fw('no probe', '', `Its outcome says a probe skipped it, but ${cols.get(test).kind === 'lift' ? 'a lift has none' : 'the suite has none'}, so the run runs the test and fails the outcome.`));
-    if (cell.fails) flags.push(fw('the run fails it', 'bad', 'no gaps line freezes it'));
-    const state = `<p class="state m-${b.mark}">${b.html}${flags.length ? ' ' + flags.join(' ') : ''}${mc ? ` <span class="since">${markDot(mc.mark)}${glyphs(mc.kinds)} ${fw('since')} ${side('before')}</span>` : ''}</p>`;
-    const more = dl([
-      ran && ['reads', cell.reads.length ? cell.reads.map(nm).join(', ') : fw('nothing', '', 'its test read none of the properties')],
-      cell.gap && ran && ['known gap', `${b.mark === 'frozen' ? fw('frozen', 'frozen') + ' ' : ''}${prose(text(cell.gap))}`],
-      cell.gap && !ran && ['gaps line', `${prose(text(cell.gap))} ${fw('run fails it', 'bad', 'The case ran nothing, so the run fails this line.')}`],
-      h.paths && h.paths.length > 1 && ['paths', `${h.paths.map(p => pathText(p.lifts)).join('; ')} ${fw('the first shows')}`],
-      mc && changeDL(mc),
+    const problem = `<button class="link" ${data('pop', ['problems'])}>a problem with the archive</button>`;
+    return dims([
+      inputLine(inputLabel(f.input), v),
+      ['test', nm(test)],
+      ['outcome', outcomeWords(cell, ran, test)],
+      cell.gap && (cell.misplaced
+        ? ['misplaced gaps line', `${prose(text(cell.gap))} <span class="what">The case ran nothing, so no gaps line belongs on it, and the run refuses this one: ${problem}.</span>`, 'd-problem']
+        : ['known gap', prose(text(cell.gap))]),
+      ran && ['reads', cell.reads.length ? cell.reads.map(nm).join(', ') : '<span class="what">no property</span>'],
+      h.paths && h.paths.length > 1 && ['paths', `${h.paths.map(p => pathText(p.lifts)).join('; ')} <span class="what">the rail shows the first</span>`],
+      mc && [{ html: `${fw('since')} ${side('before')}` }, changeWords(mc, true, true)],
     ]);
-    return title + state + (more !== '<dl></dl>' ? `<details class="more"${cell.gap ? ' open' : ''}><summary>${fw('more')}</summary>${more}</details>` : '');
   }
   // compassHTML is the four nearest cases the view opens, each a button,
   // which the arrow keys press too.
@@ -1515,7 +1558,9 @@
     const panes = one ? `<div class="panes one"><section class="pane" data-pane="l">${paneHTML(row, L, 'l', { mode: S.dm })}</section></div>`
       : `<div class="panes"><section class="pane" data-pane="l">${paneHTML(row, L, 'l', { mode: S.dm, pairs, lr })}</section><section class="pane" data-pane="r">${paneHTML(row, R, 'r', { mode: S.dm, pairs, lr })}</section></div>`;
     const keys = `<p class="keys">${fw('keys')} ←↑↓→ the nearest cases, outside the panes · a focused handle moves with ← → · Esc closes</p>`;
-    return head + railHTML(row, path, h) + bar + panes + keys;
+    // The title block, the rail on a band of its own, and the panes in a
+    // frame whose toolbar picks their diff.
+    return head + railHTML(row, path, h) + `<div class="frame">${bar}${panes}</div>` + keys;
   }
   // The modal shows S.sel's case; renderCase rebuilds it only when what it
   // shows changes, so a matrix action keeps the files the reader opened,
