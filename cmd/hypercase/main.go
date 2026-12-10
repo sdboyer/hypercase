@@ -121,8 +121,9 @@
 // the test's probe skipped are counted apart, as n/a. An input's variants
 // and its paths expand into rows below it, and a test's variants beside
 // it, each axis of more than one member showing how many it has, and the
-// input's and the test's totals stay; an axis of one member, as each test's variants and an
-// input's paths to a test its type has one path to, doesn't expand. A
+// input's and the test's totals stay; an axis of one member, as each
+// test's variants and an input's paths to a test its type has one path
+// to, doesn't expand. A
 // variant that is no case of a hypercase says why: lifting stopped at a
 // lift on the test's path, which points to the lift's entry in its row;
 // skipped by the probe; no outcome, with the known gap that marks the case,
