@@ -299,8 +299,8 @@ func (t *T) Fatalf(format string, args ...any) {
 // runs before the case's files and verdict are made, so it may fail the
 // case. Its FailNow ends only that cleanup, and the rest run.
 //
-// A lift's cleanups run when its input's Go test ends, once every case of
-// the input has run, since the cases past the lift read its product. They
+// A lift's cleanups run when its input's Go test ends, after every case
+// of the input, since the cases past the lift read its product. They
 // come after the lift's verdict, so they call nothing of T's that writes:
 // such a call panics. A panic in one, that one or any other, fails the
 // input's Go test, which reports it, and the rest run.
@@ -367,21 +367,25 @@ func (t *T) misuse(method, body string) {
 	panic(misuse("hypercase: " + body))
 }
 
-// logRecords logs, through the case's Go test, the failures and the
-// faults T recorded, which no case reports where a runtime.Goexit T
-// didn't make ends the Go test.
-func (t *T) logRecords() {
+// failRecords fails the case's Go test with the failures and the faults
+// T recorded, and logs its stderr to it, which no case reports where a
+// runtime.Goexit T didn't make ends the Go test. A Go test the embedded
+// testing.TB skipped fails too, as testing.T's does once it fails.
+func (t *T) failRecords() {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	switch {
 	case len(t.failures) > 0:
-		t.TB.Logf("%s failed:\n%s", t.test, strings.TrimSuffix(string(t.failure()), "\n"))
+		t.TB.Errorf("%s failed:\n%s", t.test, strings.TrimSuffix(string(t.failure()), "\n"))
 	case t.failed:
-		t.TB.Logf("%s failed, with no message.", t.test)
+		t.TB.Errorf("%s failed, with no message.", t.test)
 	}
 	for _, f := range t.faults {
-		t.TB.Log(f.body)
+		t.TB.Error(f.body)
 		t.TB.Log(f.advice)
+	}
+	if t.stderr.Len() > 0 {
+		t.TB.Logf("%s wrote to stderr:\n%s", t.test, strings.TrimSuffix(t.stderr.String(), "\n"))
 	}
 }
 

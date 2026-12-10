@@ -803,17 +803,18 @@ func call(fn func(c *called)) (c *called) {
 // it ended, runT cancels the T's Context and runs its cleanups, a
 // suite's, last registered first, each on a goroutine of its own: a lift
 // registers its cleanups with its input's Go test. The first panic, the
-// run's or a cleanup's, is the case's; a later one, a fault, as is a
-// cleanup's after a misuse of T, whose panic is the first. A
+// run's or a cleanup's, is the case's; a later one, a fault. A misuse of
+// T panics too, as T's own fault, which is no panic of the case's. A
 // runtime.Goexit that T didn't make, as the embedded testing.TB's FailNow
 // makes, ends a lift's run, as FailNow does, since a lift's T embeds its
 // input's Go test. A suite's, in its run or a cleanup, however the run
 // ended, goes on through runT to the goroutine that called it, once the
-// cleanups have run, and ends the Go test, through which runT first logs
-// the failures and the faults T recorded, since no case reports them. A
-// cleanup's panic takes the place of a bare one, and is the case's; one
-// through the testing.TB, which has failed or skipped the Go test
-// already, goes on, once the Go test reports the panic.
+// cleanups have run, and ends the Go test, which runT first fails with
+// the failures and the faults T recorded, and to which it logs T's
+// stderr, since no case reports them. A cleanup's panic takes the place
+// of a bare one, and is the case's; one through the testing.TB, which
+// has failed or skipped the Go test already, goes on, once the Go test
+// reports the panic.
 func runT(t *T, fn func(c *called)) *called {
 	c := &called{t: t}
 	e := goRun(func() { fn(c) })
@@ -839,12 +840,12 @@ func runT(t *T, fn func(c *called)) *called {
 		ce := goRun(f)
 		t.mu.Lock()
 		goexit = goexit || ce.exited && t.ends == ends
-		if ce.panicked && (e.panicked || e.misused) {
+		if ce.panicked && e.panicked {
 			t.fault(fmt.Sprintf("A cleanup of %s's run panicked, after an earlier panic: %v", t.test, ce.value), "Fix the code.")
 		}
 		t.mu.Unlock()
 		e.misused = e.misused || ce.misused
-		if ce.panicked && !e.panicked && !e.misused {
+		if ce.panicked && !e.panicked {
 			e.panicked, e.value, e.stack = true, ce.value, ce.stack
 		}
 	}
@@ -866,12 +867,12 @@ func runT(t *T, fn func(c *called)) *called {
 	case goexit && t.isLift:
 		c.goexit = true
 	case goexit && c.panicked && tbEnded:
-		t.logRecords()
+		t.failRecords()
 		t.TB.Errorf("A cleanup of %s's run panicked: %v", t.test, c.panicValue)
 		t.TB.Logf("stack of the panic:\n%s", c.stack)
 		runtime.Goexit()
 	case goexit && !c.panicked:
-		t.logRecords()
+		t.failRecords()
 		runtime.Goexit()
 	}
 	if c.err == nil {

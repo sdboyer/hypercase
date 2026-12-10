@@ -458,13 +458,15 @@ func TestTConcurrent(t *testing.T) {
 // failure in one fails the case, as with testing.T. A cleanup's FailNow
 // ends only that cleanup, and the test's Context is canceled just before
 // the cleanups run. The first panic, the run's or a cleanup's, is the
-// case's, and a later one a fault that names both, as is a cleanup's
-// after a misuse of T, which isn't the case's panic too. A runtime.Goexit
-// that T didn't make, in a cleanup, ends the case's Go test once the
-// cleanups have run, however the run ended, and the Go test logs the
-// failures and the faults T recorded. A cleanup's panic takes the place of a
-// bare one; one through the testing.TB T embeds goes on, once the Go test
-// reports the panic, since the TB has failed the Go test already.
+// case's, and a later one a fault that names both. A misuse of T is a
+// fault, and no panic of the case's, so a cleanup's panic after one is
+// the case's. A runtime.Goexit that T didn't make, in a cleanup or
+// through the testing.TB T embeds, ends the case's Go test once the
+// cleanups have run, however the run ended, failing it with the failures
+// and the faults T recorded, though the TB skipped it, and logging T's
+// stderr. A cleanup's panic takes the place of a bare one; one through
+// the testing.TB goes on, once the Go test reports the panic, since the
+// TB has failed the Go test already.
 func TestTCleanup(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "basic")
@@ -479,6 +481,9 @@ func TestTCleanup(t *testing.T) {
 		{"exitpanic", "A test whose cleanup panics after another called runtime.Goexit.\n-- gaps --\necho Panics, as it should.", "-- in/do/cleanup-goexit-panic --\nboom\n"},
 		{"tbexit", "A test whose cleanup panics after the test called the FailNow of the testing.TB T embeds.\n-- gaps --\necho Panics, as it should.", "-- in/do/cleanup-tb-failnow-panic --\nboom\n"},
 		{"misusepanic", "A test whose cleanup panics after the test called T.Parallel.", "-- in/do/cleanup-panic-parallel --\nbang\n"},
+		{"misusexit", "A test whose cleanup panics after the test called T.Parallel, before another cleanup calls runtime.Goexit.", "-- in/do/cleanup-goexit --\nyes\n-- in/do/cleanup-panic-parallel --\ncrash\n"},
+		{"tbleak", "A test whose cleanups find a leak and panic, after the test called the FailNow of the testing.TB T embeds.", "-- in/do/cleanup --\nstale handle\n-- in/do/cleanup-tb-failnow-panic --\nboom\n"},
+		{"tbskip", "A test that fails, then calls the SkipNow of the testing.TB T embeds.", "-- in/do/errorf --\nskipped too late\n-- in/do/tb-skipnow --\nyes\n"},
 	}
 	for _, c := range cases {
 		s.write("testdata/script/"+c.name+".txtar", []byte(c.desc+"\n"+c.body), "a case whose test has cleanups")
@@ -489,9 +494,12 @@ func TestTCleanup(t *testing.T) {
 		"--- FAIL: TestCorpus/script/twopanics/echo", "A cleanup of echo's run panicked, after an earlier panic: cleanup: boom\nFix the code. An update writes nothing for this case.", "echo panicked too: boom\nFix the code.",
 		"--- PASS: TestCorpus/script/exitpanic/echo",
 		"--- FAIL: TestCorpus/script/tbexit/echo", "A cleanup of echo's run panicked: boom",
-		"--- FAIL: TestCorpus/script/misusepanic/echo", "The test called T.Parallel", "A cleanup of echo's run panicked, after an earlier panic: bang\nFix the code.",
+		"--- FAIL: TestCorpus/script/misusepanic/echo", "The test called T.Parallel", "echo panicked too: bang\nFix the code.",
+		"--- FAIL: TestCorpus/script/misusexit/echo", "echo panicked too: crash\nFix the code.",
+		"--- FAIL: TestCorpus/script/tbleak/echo", "echo failed:\nstale handle",
+		"--- FAIL: TestCorpus/script/tbskip/echo", "echo failed:\nskipped too late",
 	)
-	s.lacks(r, "echo panicked too: bang")
+	s.lacks(r, "after an earlier panic: bang", "after an earlier panic: crash")
 	if bytes.Contains(s.read("testdata/script/tbexit.txtar"), []byte("-- out/echo/outcome --")) {
 		t.Error("the update wrote an outcome for tbexit, whose Go test failed through the testing.TB's FailNow")
 	}
@@ -505,10 +513,13 @@ func TestTCleanup(t *testing.T) {
 	// ending the test binary.
 	s.write("testdata/script/exits.txtar", []byte("A test whose cleanup calls runtime.Goexit.\n-- in/do/cleanup-goexit --\nyes\n"), "a case whose test's cleanup calls runtime.Goexit")
 	s.fails(s.normal("echo", "-test.run=TestCorpus/script/exits/"), "--- FAIL: TestCorpus/script/exits/echo", "panic: test executed panic(nil) or runtime.Goexit")
-	// The Go test logs what T recorded first: the run's failure, and a
-	// misuse of T.
-	s.write("testdata/script/exitfailed.txtar", []byte("A test that fails and misuses T, whose cleanup calls runtime.Goexit.\n-- in/do/cleanup-goexit --\nyes\n-- in/do/errorf --\nwrong value\n-- in/do/nil-error --\nyes\n"), "a case whose test fails, and whose cleanup calls runtime.Goexit")
-	s.fails(s.normal("echo", "-test.run=TestCorpus/script/exitfailed/"), "--- FAIL: TestCorpus/script/exitfailed/echo", "echo failed:", "wrong value", "The test called WriteError with a nil error.", "panic: test executed panic(nil) or runtime.Goexit")
+	// The Go test fails first with what T recorded, the run's failure and
+	// a misuse of T, and logs its stderr.
+	s.write("testdata/script/exitfailed.txtar", []byte("A test that fails, misuses T and writes to stderr, whose cleanup calls runtime.Goexit.\n-- in/do/cleanup-goexit --\nyes\n-- in/do/errorf --\nwrong value\n-- in/do/nil-error --\nyes\n-- in/do/stderr --\na diagnostic\n"), "a case whose test fails, and whose cleanup calls runtime.Goexit")
+	s.fails(s.normal("echo", "-test.run=TestCorpus/script/exitfailed/"), "--- FAIL: TestCorpus/script/exitfailed/echo", "echo failed:\nwrong value", "The test called WriteError with a nil error.", "echo wrote to stderr:\na diagnostic", "panic: test executed panic(nil) or runtime.Goexit")
+	// A failure with no message is said.
+	s.write("testdata/script/exitfail.txtar", []byte("A test that fails with no message, whose cleanup calls runtime.Goexit.\n-- in/do/cleanup-goexit --\nyes\n-- in/do/fail --\nyes\n"), "a case whose test fails with no message, and whose cleanup calls runtime.Goexit")
+	s.fails(s.normal("echo", "-test.run=TestCorpus/script/exitfail/"), "--- FAIL: TestCorpus/script/exitfail/echo", "echo failed, with no message.", "panic: test executed panic(nil) or runtime.Goexit")
 	// So does one after the run ended through T's Fatal, or its Skip.
 	for _, c := range []struct{ name, instruction string }{{"exitfatal", "cleanup-goexit-fatal"}, {"exitskip", "cleanup-goexit-skip"}} {
 		s.write("testdata/script/"+c.name+".txtar", []byte("A test whose cleanup calls runtime.Goexit after its run ends through "+c.instruction+".\n-- in/do/"+c.instruction+" --\nended\n"), "a case whose test's cleanup calls runtime.Goexit after the run ended")
