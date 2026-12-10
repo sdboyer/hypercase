@@ -155,9 +155,10 @@
 // product is a Go value. Two panes show the files of two stages the reader
 // picks on the rail, the left one's before the right one's, each file
 // highlighted, or plain text, marked so, where its lexer fails on it or
-// takes longer than a second; a file on the right is marked by the files
-// and lines on the left it comes from, as the inputs files map them,
-// composed through the stages between. With -base, each file shows its
+// gives tokens without end; where a lexer is stuck on a file for ten
+// seconds, the command fails and writes no page. A file on the right is
+// marked by the files and lines on the left it comes from, as the inputs
+// files map them, composed through the stages between. With -base, each file shows its
 // diff since the base, and each stage the files it lost; two stages whose
 // files are laid out alike also diff file by file. The arrow keys move to
 // the nearest cases, and the page's address names the case. Selecting a
@@ -245,6 +246,9 @@ import (
 )
 
 func main() {
+	// The view's highlighting matches with no time limit, so its page
+	// doesn't depend on how fast the machine is.
+	page.NoMatchTimeouts()
 	os.Exit(run(".", nil, os.Args[1:], os.Stdout, os.Stderr))
 }
 
