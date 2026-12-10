@@ -769,7 +769,7 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "%s can't read its cases: %s can't be read: %v. No check runs, and an update writes no findings. Run %s to write it.", "a corpus check or hypothesis that can't read a registry in a package with tests"},
 		{"Errorf", "%s can't read its cases: %s can't be read: %v, and %s holds no _test.go file, so no update writes it. No check runs, and an update writes no findings. Delete %s.", "a corpus check or hypothesis that can't read a registry in a package with no tests"},
 		{"Errorf", "%s can't read its cases: %v Fix what the message names. No check runs, and an update writes no findings.", "a corpus check or hypothesis that can't read its cases"},
-		{"Skipf", "the hypothesis %s classifies inputs by its predicate, and -run kept the cases of %s from running, so the predicate didn't classify them. A run that runs every case evaluates it.", "a hypothesis whose predicate's inputs -run kept from running, which it skips: it fails nothing"},
+		{"Skipf", "the hypothesis %s classifies inputs by its predicate, and -run or -skip kept the cases of %s from running, so the predicate didn't classify them. A run that runs every case evaluates it.", "a hypothesis whose predicate's inputs -run or -skip kept from running, which it skips: it fails nothing"},
 	},
 	"runner.runVariant": {
 		{"pass", "c.setView", "the variant's Go test, which the variant's state keeps to make each lift's T: no message"},

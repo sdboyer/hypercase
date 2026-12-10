@@ -35,6 +35,8 @@ type snapshot struct {
 	// unique per corpus root.
 	tests map[string]*aTest
 	flaws map[string]string // flaw → description
+	// properties holds the names of the properties the registries list.
+	properties map[string]bool
 	// perturbations holds each corpus's perturbations, by name.
 	perturbations map[string]map[string]registry.Perturbation // corpus → perturbation → its declaration
 	// owned holds the perturbations over each corpus that some registry owns,
@@ -378,6 +380,7 @@ func load(cmd string, compares bool, rev Rev, tree fs.FS, root string, regs []fo
 		types:         map[string]string{},
 		tests:         map[string]*aTest{},
 		flaws:         map[string]string{},
+		properties:    map[string]bool{},
 		perturbations: map[string]map[string]registry.Perturbation{},
 		owned:         map[string]map[string]bool{},
 		fileLifts:     map[string]map[string]bool{},
@@ -407,6 +410,9 @@ func load(cmd string, compares bool, rev Rev, tree fs.FS, root string, regs []fo
 			if _, ok := s.flaws[p.Name]; !ok {
 				s.flaws[p.Name] = p.Description
 			}
+		}
+		for _, p := range g.Properties {
+			s.properties[p.Name] = true
 		}
 		for _, ty := range g.Types {
 			declared[ty.Dir] = true
@@ -641,6 +647,17 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 					s.problem(fmt.Sprintf("%s, %s, line %d", p, sec.Name, i+1), fmt.Sprintf("the input states %s, and no registry lists a flaw of that name.", n))
 				}
 				c.flaws = append(c.flaws, stated{name: n})
+			}
+		case kind != archive.Perturbation && rest == archive.Properties:
+			stmts, ps := archive.ParsePropertiesIn(sec.Name, sec.Data)
+			if len(ps) > 0 {
+				return errors.New(ps[0].String())
+			}
+			place(k)
+			for i, st := range stmts {
+				if !s.properties[st.Property] {
+					s.problem(fmt.Sprintf("%s, %s, line %d", p, sec.Name, i+1), fmt.Sprintf("the input states %s, and no registry lists a property of that name.", st))
+				}
 			}
 		case kind != archive.Perturbation && rest == archive.Gaps:
 			gaps, ps := archive.ParseGapsIn(sec.Name, sec.Data)

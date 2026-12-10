@@ -367,6 +367,15 @@ var hypothesisRegistrations = map[string]func(){
 		h.Predicate = hypercase.Predicate[*hypError]{Description: "Unreached.", Classify: func(*hypError) (hypercase.Polarity, error) { return hypercase.P, nil }}
 		hypotheses(hypBreaks{}, h)
 	},
+	// A perturbation whose jenny fails on every base, so each of its
+	// variants' subtests ends before the predicate runs.
+	"hyp-looped-fails": func() {
+		failing := hypLooped
+		failing.Jenny = jenny.For[Cells]().New("looped", func(Cells) (jenny.Files, error) { return nil, errors.New("can't loop") })
+		ty := cellsType
+		ty.Perturbations = []decl.Perturbation[Cells]{failing}
+		hypercase.Register(hypProject, rootPkg, hypCircular, ty, own(hypParse(hypBreaks{}), hypResolve(hypBreaks{}), hypEvaluate, hypFormat(hypBreaks{}), failing), hypCircularHypothesis(hypBreaks{}), hypStated)
+	},
 	// What evaluation refuses.
 	"hyp-unknown-test": func() { hypotheses(hypBreaks{}, withPredictions(hypercase.Prediction{Test: "calc", P: "passed"})) },
 	"hyp-stopped-off-path": func() {

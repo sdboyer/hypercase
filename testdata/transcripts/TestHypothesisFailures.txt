@@ -75,6 +75,73 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp
         --- PASS: TestCorpus/checks/circular
         --- PASS: TestCorpus/checks/circular-stated
 PASS
+$ go test  # hyp-looped-fails
+    cells/interest: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/interest.txtar, out/resolve/error.txt, records the error.
+    cells/interest/perturbation/looped: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
+        looped failed on the base: looped: can't loop
+        Fix its jenny, or make its probe decline such a base.
+    cells/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/loop.txtar, out/resolve/error.txt, records the error.
+    cells/loop/perturbation/looped: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
+        looped failed on the base: looped: can't loop
+        Fix its jenny, or make its probe decline such a base.
+    cells/missing: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/missing.txtar, out/resolve/error.txt, records the error.
+    cells/missing/perturbation/looped: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
+        looped failed on the base: looped: can't loop
+        Fix its jenny, or make its probe decline such a base.
+    cells/negative: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/negative.txtar, out/parse/error.txt, records the error.
+    cells/negative: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input, and testdata/cells/negative.txtar, out/parse/error.txt, records the error.
+    cells/negative: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input, and testdata/cells/negative.txtar, out/parse/error.txt, records the error.
+    cells/negative/perturbation/looped: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
+        looped failed on the base: looped: can't loop
+        Fix its jenny, or make its probe decline such a base.
+    cells/twice/variant/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/twice.txtar, variant/cycle/out/resolve/error.txt, records the error.
+    cells/twice/perturbation/looped: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
+        looped failed on the base: looped: can't loop
+        Fix its jenny, or make its probe decline such a base.
+    the hypothesis circular fails: the predicate didn't classify cells/interest/perturbation/looped: its subtest ran, and ended before the predicate could. Fix what the subtest reports.
+        An update writes no findings.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/cells
+        --- FAIL: TestCorpus/cells/interest
+            --- SKIP: TestCorpus/cells/interest/evaluate
+            --- PASS: TestCorpus/cells/interest/format
+            --- PASS: TestCorpus/cells/interest/parse
+            --- PASS: TestCorpus/cells/interest/resolve
+            --- FAIL: TestCorpus/cells/interest/perturbation/looped
+        --- FAIL: TestCorpus/cells/loop
+            --- SKIP: TestCorpus/cells/loop/evaluate
+            --- PASS: TestCorpus/cells/loop/format
+            --- PASS: TestCorpus/cells/loop/parse
+            --- PASS: TestCorpus/cells/loop/resolve
+            --- FAIL: TestCorpus/cells/loop/perturbation/looped
+        --- FAIL: TestCorpus/cells/missing
+            --- SKIP: TestCorpus/cells/missing/evaluate
+            --- PASS: TestCorpus/cells/missing/format
+            --- PASS: TestCorpus/cells/missing/parse
+            --- PASS: TestCorpus/cells/missing/resolve
+            --- FAIL: TestCorpus/cells/missing/perturbation/looped
+        --- FAIL: TestCorpus/cells/negative
+            --- SKIP: TestCorpus/cells/negative/evaluate
+            --- SKIP: TestCorpus/cells/negative/format
+            --- PASS: TestCorpus/cells/negative/parse
+            --- SKIP: TestCorpus/cells/negative/resolve
+            --- FAIL: TestCorpus/cells/negative/perturbation/looped
+        --- FAIL: TestCorpus/cells/twice
+            --- PASS: TestCorpus/cells/twice/evaluate
+            --- PASS: TestCorpus/cells/twice/format
+            --- PASS: TestCorpus/cells/twice/parse
+            --- PASS: TestCorpus/cells/twice/resolve
+            --- PASS: TestCorpus/cells/twice/variant/cycle
+                --- SKIP: TestCorpus/cells/twice/variant/cycle/evaluate
+                --- PASS: TestCorpus/cells/twice/variant/cycle/format
+                --- PASS: TestCorpus/cells/twice/variant/cycle/parse
+                --- PASS: TestCorpus/cells/twice/variant/cycle/resolve
+            --- FAIL: TestCorpus/cells/twice/perturbation/looped
+    --- FAIL: TestCorpus/checks
+        --- FAIL: TestCorpus/checks/circular
+        --- PASS: TestCorpus/checks/circular-stated
+FAIL
+[exit 1]
 $ go test  # hyp-predicate-errs
     cells/interest: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/interest.txtar, out/resolve/error.txt, records the error.
     cells/interest/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/interest.txtar, perturbation/looped/out/resolve/error.txt, records the error.

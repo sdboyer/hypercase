@@ -1,7 +1,6 @@
 package hypercase
 
 import (
-	"flag"
 	"fmt"
 	"reflect"
 	"slices"
@@ -357,7 +356,7 @@ func (r *runner) evaluateHypothesis(h *hypothesis, cases []Case) ([]string, erro
 						in.path = p.Lifts
 						got, ok := r.classified[h.name][name]
 						if !ok {
-							return nil, fmt.Errorf("the predicate didn't classify %s, whose cases didn't run in this package. Fix what kept them from running", name)
+							return nil, fmt.Errorf("the predicate didn't classify %s: its subtest ran, and ended before the predicate could. Fix what the subtest reports", name)
 						}
 						in.pred = &got
 					}
@@ -516,16 +515,9 @@ func gapNote(in *hypothesisInput, c Case) string {
 	return ""
 }
 
-// filtered reports whether -run picks the tests that run, so some cases
-// may not have run.
-func filtered() bool {
-	f := flag.Lookup("test.run")
-	return f != nil && f.Value.String() != ""
-}
-
-// unclassifiedInputs names the inputs over the corpora a hypothesis's
-// predicate reaches that it didn't classify in this run.
-func (r *runner) unclassifiedInputs(h *hypothesis, cases []Case) []string {
+// unrunInputs names the inputs over the corpora a hypothesis's predicate
+// reaches whose subtests didn't run, so the predicate didn't classify them.
+func (r *runner) unrunInputs(h *hypothesis, cases []Case) []string {
 	if h.predicate == nil {
 		return nil
 	}
@@ -543,7 +535,7 @@ func (r *runner) unclassifiedInputs(h *hypothesis, cases []Case) []string {
 		if !slices.ContainsFunc(r.predicatePaths[h.name], func(p registry.Path) bool { return p.Corpus == c.Type }) {
 			continue
 		}
-		if _, ok := r.classified[h.name][name]; !ok {
+		if !r.ran[name] {
 			missing = append(missing, name)
 		}
 	}
