@@ -22,9 +22,8 @@ import (
 
 // olderData is a registry of an older format, which only Peek reads.
 const olderData = `{"format": 1, "updateVar": "X", "corpusRoot": "step05", "rootPackage": true,
-	"flaws": [{"name": "circular", "description": "A loop."}],
 	"suites": [{"name": "calc", "description": "Runs calc.", "corpus": "sheet",
-		"outputs": [{"pattern": "stdout.txt", "description": "What it prints."}], "rejects": ["circular"]}]}`
+		"outputs": [{"pattern": "stdout.txt", "description": "What it prints."}], "rejects": []}]}`
 
 // TestParse: a registry of this hypercase's format reads back as what was
 // marshaled; one of another format, older or newer, is a FormatError that

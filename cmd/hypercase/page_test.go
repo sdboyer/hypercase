@@ -166,11 +166,16 @@ func TestPageFlaws(t *testing.T) {
 }
 
 // TestPageIDs: every id on the page is unique, where a corpus's name is
-// one of the words the page uses for its own sections.
+// one of the words the page uses for its own sections: the corpus flaws
+// beside the corpus sheet, whose input states a flaw, so the page has
+// both the corpus's section and the flaws section.
 func TestPageIDs(t *testing.T) {
 	t.Parallel()
 	r := moduleRegistry()
-	r.Types = []registry.Type{{Dir: "flaws", Description: "Flaws, as a corpus.", GoType: "example.com/m.Flaws"}}
+	r.Types = []registry.Type{
+		{Dir: "sheet", Description: "A sheet.", GoType: "example.com/m.Sheet"},
+		{Dir: "flaws", Description: "Flaws, as a corpus.", GoType: "example.com/m.Flaws"},
+	}
 	rev := func(value string) map[string]string {
 		m := module(map[string]string{"x": "An input.\n-- in/sheet/A1 --\n" + value + "\n-- flaws --\ncircular\n-- out/calc/outcome --\npassed\n"})
 		m["testdata/hypercase.json"] = string(r.Marshal())
@@ -188,6 +193,9 @@ func TestPageIDs(t *testing.T) {
 	}
 	if !seen["describe-flaws"] {
 		t.Errorf("the page doesn't describe the corpus flaws, as describe-flaws")
+	}
+	if !seen["flaws"] {
+		t.Errorf("the page has no flaws section, as flaws")
 	}
 }
 
