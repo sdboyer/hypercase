@@ -1,0 +1,12 @@
+polarity csv/loop: unclassified
+polarity csv/prices: unclassified
+polarity sheet/loop/perturbation/looped: unclassified
+polarity sheet/loop: P, stated
+polarity sheet/negative/perturbation/looped: unclassified
+polarity sheet/negative: anti-P, stated
+polarity sheet/prices/perturbation/looped: unclassified
+polarity sheet/prices: unclassified
+polarity sheet/twice/perturbation/looped: unclassified
+polarity sheet/twice/variant/cycle: P, stated
+polarity sheet/twice: anti-P, stated
+violation sheet/negative parse: predicted "passed" for anti-P, stated; committed "failed" (known gap: sheet/negative parse)

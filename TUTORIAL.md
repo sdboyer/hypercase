@@ -1,6 +1,6 @@
 # Tutorial
 
-This tutorial follows one Go test, `evaluate`, through nine steps, in two
+This tutorial follows one Go test, `evaluate`, through ten steps, in two
 parts. It starts as a table test, and each step of part 1 adds one thing
 to it. Each step's code change is that thing alone. Part 2 reads the
 matrix those steps build. The exact behavior of each mechanism is in
@@ -13,7 +13,7 @@ formula such as `=B1*2`. `sheet.Eval` parses every cell, resolves the
 references between cells, and evaluates them.
 
 Each step's code is a package under `walkthrough/sheets/tutorial/`, from
-`step01` to `step09`. Each step says what it changes, and shows the files
+`step01` to `step10`. Each step says what it changes, and shows the files
 it changes as they are after it. From `walkthrough/sheets`,
 `go test ./tutorial/step03` runs a step's tests.
 
@@ -757,3 +757,103 @@ outcome changed
 Its `report_test.go` makes the two revisions in a scratch repository and
 runs the report, so the text above and the page, `testdata/report.html`,
 come from real revisions.
+
+## 10. A hypothesis
+
+A test checks each case on its own. Some claims are about many cases at
+once: parse accepts a sheet with a cycle as it accepts one without, since
+finding a cycle is `evaluate`'s work. A **hypothesis** states such a
+claim. It names a **property**, a fact about an input, and predicts the
+outcome of a test's cases for the inputs that have the property, which
+are P, and for those that have its opposite, which are anti-P.
+
+A property is not a flaw. A flaw is what a test reads with `t.Has`, to
+know what to expect of a case; a property is what a hypothesis classifies
+inputs by, and no test reads it. `cyclic_test.go` is new:
+
+<!-- source: walkthrough/sheets/tutorial/step10/cyclic_test.go -->
+```go
+package step10
+
+import (
+	"github.com/sdboyer/hypercase"
+	"github.com/sdboyer/hypercase/decl"
+)
+
+var cyclic = decl.Property{
+	Name:        "cyclic",
+	Description: "Some cell's formula refers back to itself, directly or through other cells.",
+}
+
+var parseIgnoresCycles = hypercase.Hypothesis{
+	Name:        "parse-ignores-cycles",
+	Description: "parse accepts a sheet with a cycle as it accepts one without: finding a cycle is evaluate's work.",
+	Property:    cyclic,
+	Predictions: []hypercase.Prediction{
+		{Test: "parse", P: "passed", AntiP: "passed"},
+	},
+}
+```
+
+An outcome is written as the outcome file's lines joined by `; `, with no
+`reads` line. `init` registers `cyclic` and owns the hypothesis:
+
+<!-- source: walkthrough/sheets/tutorial/step10/evaluate_test.go#register -->
+```go
+func init() {
+	hypercase.Register(project, hypercase.Root("tutorial/step10"), hypercase.RootPackage(), circular, cyclic, sheetType, csvType, hypercase.Own(importCSV, parse, looped, parseIgnoresCycles), evaluate)
+}
+```
+
+An archive states the property by hand in a `properties` section: `cyclic`
+for P, `anti cyclic` for anti-P. `loop.txtar` states `cyclic`,
+`negative.txtar` states `anti cyclic`, and `twice.txtar` states `anti
+cyclic`, which its variant `cycle` replaces with its own:
+
+<!-- sections: walkthrough/sheets/tutorial/step10/testdata/sheet/twice.txtar properties variant/cycle/properties -->
+```
+-- properties --
+anti cyclic
+-- variant/cycle/properties --
+cyclic
+```
+
+The update evaluates the hypothesis once the cases have run, and writes
+its findings to `testdata/checks/parse-ignores-cycles.txt`: one line for
+each input, with its polarity and where it came from, and one for each case
+that breaks a prediction. An input that states nothing is unclassified,
+and nothing is predicted of it. `negative`'s parse still fails, the known
+gap of step 5, which breaks the prediction:
+
+<!-- source: walkthrough/sheets/tutorial/step10/testdata/checks/parse-ignores-cycles.txt -->
+```
+polarity csv/loop: unclassified
+polarity csv/prices: unclassified
+polarity sheet/loop/perturbation/looped: unclassified
+polarity sheet/loop: P, stated
+polarity sheet/negative/perturbation/looped: unclassified
+polarity sheet/negative: anti-P, stated
+polarity sheet/prices/perturbation/looped: unclassified
+polarity sheet/prices: unclassified
+polarity sheet/twice/perturbation/looped: unclassified
+polarity sheet/twice/variant/cycle: P, stated
+polarity sheet/twice: anti-P, stated
+violation sheet/negative parse: predicted "passed" for anti-P, stated; committed "failed" (known gap: sheet/negative parse)
+```
+
+The findings are a golden. A change that breaks the claim shows as lines
+added to the file, and step 9's report lists them. Over step 9's change,
+which closes the known gap, the violation goes:
+
+<!-- source: walkthrough/sheets/tutorial/step10/testdata/report.txt -->
+```
+findings changed
+  tutorial/step10 parse-ignores-cycles
+    - violation sheet/negative parse: predicted "passed" for anti-P, stated; committed "failed" (known gap: sheet/negative parse)
+outcome changed
+  sheet/negative evaluate: stopped parse -> passed; reads circular
+    values.txt added
+  sheet/negative parse: failed -> passed
+    error.txt removed
+    failure removed
+```
