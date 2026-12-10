@@ -1747,9 +1747,9 @@ stopped parse
   the input has no product, and the lift's case fails whether or not a
   `gaps` line marks it. A panic leaves no product either.
 - A lift has no probe. Its `t.Skip` fails its case, as a suite's does.
-- A lift's `t.Cleanup` functions run once every case of its input has run,
-  since the cases past the lift read its product, and its `t.Context()` is
-  canceled just before them. They come after the lift's verdict, so a call
+- A lift's `t.Cleanup` functions run when its input's Go test ends, after
+  every case of the input, since the cases past the lift read its product,
+  and its `t.Context()` is canceled just before them. They come after the lift's verdict, so a call
   to `T` from one that writes, a failure among them, panics. A panic in
   one fails the input's Go test, which reports it, and the other inputs
   run on.
