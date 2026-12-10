@@ -255,7 +255,8 @@
   // input's variants with none, where a base is given.
   // sel is the case the modal shows, as [archive, input, test], test ""
   // for a variant's input view; l and r the stages its handles are at, by
-  // ID, null for the path's last two; dm the diff its panes show.
+  // ID, null for the path's last two; dm the diff the reader picked for
+  // its panes, '' for none yet.
   const S = { mode: 'expand', click: 'expand', vo: new Set(), po: new Set(), to: new Set(), ho: new Map(), align: '', sel: null, l: null, r: null, dm: '', pop: null, ui: false, ut: false, uv: new Set() };
   let act = null; // a click the hash asks the page to make once, as it loads
   // The hash is a query: case, the modal's case by its address, l and r its
@@ -1462,7 +1463,10 @@
         if (src.length) chips += ` <span class="from" title="${esc(sourceWords(pairs.L, src))}">${fw('◂', 'pair')} ${src.length === 1 ? nm(pathTail(pairs.L.files[src[0].file].path)) : `${src.length} ${fw('files')}`}</span>`;
         attrs = ` data-rf="${i}"`;
       }
-      return `<details open class="sf"${attrs}><summary tabindex="0"><code${delta}>${esc(f.path)}</code>${chips}${plainMark(row.archive, f.section)}</summary>${codeHTML(row.archive, f.section, marks)}</details>`;
+      // An output's declaration describes it, in the project's words, on a
+      // line of its own under its name.
+      const desc = f.description && f.description.length ? `<span class="sdesc">${prose(text(f.description))}</span>` : '';
+      return `<details open class="sf"${attrs}><summary tabindex="0"><code${delta}>${esc(f.path)}</code>${chips}${plainMark(row.archive, f.section)}${desc}</summary>${codeHTML(row.archive, f.section, marks)}</details>`;
     }).join('');
     const gone = removedHere.map(fd => `<details open class="sf gone"><summary><code class="dl-del" title="only the left stage has this path">${esc(fd.path)}</code></summary></details>`).join('');
     // A file the stage had before and lacks now shows, under since, as its
@@ -1504,6 +1508,7 @@
       : `${st}${kase.detail ? ' ' + prose(esc(kase.detail)) : ''}`;
     if (kase.codes.length) words += ` · ${fw('codes')} ${kase.codes.map(nm).join(' ')}`;
     if (kase.state === 'skipped' && ran) words += ` · the ${decls.get(test).kind === 'lift' ? 'lift' : 'suite'} has no probe, so the run runs it and fails the outcome`;
+    else if (kase.fails && kase.gap && kase.gap.length) words += ' · its test passed, so the gap its gaps line marks is closed, and the run fails it until the line goes';
     else if (kase.fails) words += ' · the run fails it';
     else if (kase.frozen) words += ` · ${fw('frozen', 'frozen')} by its known gap`;
     return words;
@@ -1553,14 +1558,16 @@
     const h = handles(path);
     const L = path[h.l], R = path[h.r];
     const modes = diffModes(L, R);
-    if (!modes.some(m => m[0] === S.dm)) S.dm = modes[0][0];
-    const lr = S.dm === 'lr' ? R.same.find(d => d.stage === L.id) : null;
+    // The panes show the diff the reader picked where the pair offers it,
+    // and else the first it offers, which leaves the pick for the next.
+    const dm = modes.some(m => m[0] === S.dm) ? S.dm : modes[0][0];
+    const lr = dm === 'lr' ? R.same.find(d => d.stage === L.id) : null;
     const one = L === R;
     const pairs = one ? null : pairsOf(L, R);
-    const bar = `<div class="cbar"><span class="ctl">${fw('diff')} ${seg('dm', S.dm, modes)}</span>` +
+    const bar = `<div class="cbar"><span class="ctl">${fw('diff')} ${seg('dm', dm, modes)}</span>` +
       (one ? '' : `<span class="hint">${pairs.toL.some(x => x.length) ? `${fw('◂', 'pair')} marks a file on the right by the files on the left it comes from; point at one to see its lines` : `no file on the right comes from the left stage’s`}</span>`) + '</div>';
-    const panes = one ? `<div class="panes one"><section class="pane" data-pane="l">${paneHTML(row, L, 'l', { mode: S.dm })}</section></div>`
-      : `<div class="panes"><section class="pane" data-pane="l">${paneHTML(row, L, 'l', { mode: S.dm, pairs, lr })}</section><section class="pane" data-pane="r">${paneHTML(row, R, 'r', { mode: S.dm, pairs, lr })}</section></div>`;
+    const panes = one ? `<div class="panes one"><section class="pane" data-pane="l">${paneHTML(row, L, 'l', { mode: dm })}</section></div>`
+      : `<div class="panes"><section class="pane" data-pane="l">${paneHTML(row, L, 'l', { mode: dm, pairs, lr })}</section><section class="pane" data-pane="r">${paneHTML(row, R, 'r', { mode: dm, pairs, lr })}</section></div>`;
     const keys = `<p class="keys">${fw('keys')} ←↑↓→ the nearest cases, outside the panes · a focused handle moves with ← → · Esc closes</p>`;
     // The title block, the rail on a band of its own, and the panes in a
     // frame whose toolbar picks their diff.
@@ -1616,7 +1623,14 @@
         if (s.lines && s.lines.length) for (const [a, b] of s.lines) for (let n = a; n <= b; n++) { const el = lbox.querySelector(`.line[data-n="${n}"]`); if (el) { el.classList.add('hot'); first = first || el; } }
         else { lbox.classList.add('hot'); first = first || lbox; }
       }
-      if (first) first.scrollIntoView({ block: 'nearest' });
+      // The left pane alone scrolls to the first, as little as shows it:
+      // where the panes stack and scroll as one, it doesn't scroll, so
+      // the file under the pointer stays there.
+      if (first) {
+        const b = lpane.getBoundingClientRect(), f = first.getBoundingClientRect();
+        if (f.top < b.top) lpane.scrollTop += f.top - b.top;
+        else if (f.bottom > b.bottom) lpane.scrollTop += Math.min(f.bottom - b.bottom, f.top - b.top);
+      }
       return;
     }
     if (lf !== null) {
@@ -1916,9 +1930,11 @@
   });
   document.getElementById('pop').addEventListener('toggle', e => { if (e.newState === 'closed') { S.pop = null; remember(); } });
   // The modal closes on Escape, as a dialog does, and on a click outside
-  // its box.
+  // its box. A dialog's close event comes after the close, as a task of
+  // its own, so one the page's own close sent can come after a click
+  // that opened the next case, which it leaves open.
   const dlg = document.getElementById('case');
-  dlg.addEventListener('close', () => { if (S.sel) closeCase(); });
+  dlg.addEventListener('close', () => { if (S.sel && !dlg.open) closeCase(); });
   dlg.addEventListener('click', e => {
     if (e.target !== dlg) return;
     const r = dlg.getBoundingClientRect();

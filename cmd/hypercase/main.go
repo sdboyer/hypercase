@@ -96,77 +96,89 @@
 //
 // view writes one HTML page on stdout of what changed in a corpus root
 // from one revision to another: from -base, the commit a revision names, to
-// the working tree, as the files on disk hold it, committed or not, or,
-// with -rev, to the commit -rev names, each commit read from the
-// repository's object store. It reads what report reads at each revision,
-// through the same loader, and takes what changed from what report
-// compares: the cells report ranks, with their files' diffs and the input
-// lines they come from, and the corpus checks' findings that changed.
-// Without -base, the page shows the one revision as it is. The page holds
-// its model as JSON, the files of its cases highlighted, and its script
-// and style sheet inline, and loads nothing. It draws hypercase's own
+// the working tree, as it is on disk, committed or not, or, with -rev, to
+// the commit -rev names, each commit read from the repository's object
+// store. It reads what report reads at each revision, through the same
+// loader, and takes what changed from what report compares: the cases
+// report ranks, with their files' diffs and the input lines they come
+// from, and the corpus checks' findings that changed. Without -base, the
+// page shows the one revision as it is. The page carries its model as
+// JSON, the files of its cases highlighted, and its script and style sheet
+// inline, and loads nothing. It draws hypercase's own
 // words as chips, the project's names in monospace and its prose in a
 // serif, and whatever a click acts on in one color, which
 // nothing else takes. Its matrix has a row for each input, an archive's
-// base, grouped by its corpus's type, and a column for each test, every
-// lift and suite, grouped by the type it consumes, both in lift order, so
+// base, grouped by its corpus's type, and runs across the tests, every
+// lift and suite, grouped by the type each consumes, both in lift order, so
 // each chain of lifts stays together. Where an input meets a test its
 // corpus reaches is a hypercase: the cases the test ran on the input's
 // variants, its base, its hand-written variants and its perturbations'
-// variants. Each shows how many cases it holds, marked failed where the
+// variants. Each shows how many cases it has, marked failed where the
 // run fails one that no gaps line freezes, as its test failed or panicked
 // on it, or its outcome says a probe skipped it under a test with none, as
-// a lift, else frozen where a gaps line freezes one, else passed; variants
-// the test's probe skipped are
-// counted apart, as n/a. An input's variants and its paths expand into rows
-// below it, and a test's variants into columns beside it, each axis of more
-// than one member showing how many it has, and the input's and the test's
-// totals stay; an axis of one member, as each test's variants and an
-// input's paths to a test its type has one path to, doesn't expand. A
+// a lift, or where a gaps line marks one whose test passed, a gap that is
+// closed, else frozen where a gaps line freezes one, else passed; variants
+// the test's probe skipped are counted apart, as n/a. An input's variants
+// and its paths expand into rows below it, and a test's variants beside
+// it, each axis of more than one member showing how many it has, and the
+// input's and the test's totals stay; an axis of one member, as each
+// test's variants and an input's paths to a test its type has one path
+// to, doesn't expand. A
 // variant that is no case of a hypercase says why: lifting stopped at a
-// lift on the test's path, which points to the lift's cell in its row;
-// skipped by the probe; no outcome, with the known gap that marks the cell,
+// lift on the test's path, which points to the lift's entry in its row;
+// skipped by the probe; no outcome, with the known gap that marks the case,
 // if one does; or a perturbation's that made no variant: one that declined
 // the base, with the reason the archive records, or, with neither a
 // variant nor a declined section, missing where a package owns the
 // perturbation, and with no variant where none does, as no archive then
 // records a decline. Under a test that
-// doesn't run over an input's corpus, a cell or a gaps line in the input's
-// archive reaches it alone. Cells next to each other that hold no case for
+// doesn't run over an input's corpus, a case or a gaps line in the input's
+// archive reaches it alone. Entries next to each other that have no case for
 // the same reason show as one, but for those the page opens, below, which
 // show apart: among an input's variants and paths, and, under tests its
 // corpus doesn't reach, across a corpus's inputs, and, where no chain of
 // lifts goes to the tests, across a type's corpora. A switch picks what a
 // click on a hypercase does: expand its axes of more than one member, or
 // list each of its variants, as a case or with why it is none. A click
-// expands its hypercase alone: each other hypercase the rows or columns it
-// opens cross shows as one cell over them. Under the first, a hypercase
-// with no such axis opens its one variant's cell, where the page opens it,
-// and under the second, one that the page opens one cell of, a case or a
-// variant the probe skipped, and whose other variants are each one where
-// lifting stopped or a perturbation's that made no variant, opens that
-// cell, unless the hypercase changed since -base, where either lists its
+// expands its hypercase alone: each other hypercase the rows or tests it
+// opens cross shows as one entry over them. Under the first, a hypercase
+// with no such axis opens its one variant's case, where the page opens it,
+// and under the second, one of whose variants the page opens one alone,
+// whether its test ran on it or the probe skipped it, and whose other
+// variants are each one where lifting stopped or a perturbation's that
+// made no variant, opens that case, unless the hypercase changed since
+// -base, where either lists its
 // variants with their changes. Another switch shows one variant,
 // such as a perturbation's, in every input that has it.
 // Selecting a case opens it in a modal, which shows its known gap and its
 // stages, on a rail: its input, its variant's, each lift's product on its
 // test's path, the first where it has more than one, and its test's
-// outputs. A value lift's stage holds the files its case wrote, as its
-// product is a Go value. Two panes show the files of two stages the reader
-// picks on the rail, the left one's before the right one's, each file
-// highlighted, or plain text, marked so, where its lexer fails on it or
-// takes longer than a second; a file on the right is marked by the files
-// and lines on the left it comes from, as the inputs files map them,
-// composed through the stages between. With -base, each file shows its
-// diff since the base, and each stage the files it lost; two stages whose
-// files are laid out alike also diff file by file. The arrow keys move to
-// the nearest cases, and the page's address names the case. Selecting a
-// variant the probe skipped, or one where lifting stopped whose cell a gaps
-// line marks or holds files, opens its cell too, which ran nothing: it
+// outputs. A value lift's stage shows the files its case wrote, as its
+// product is a Go value. Two panes show the files of the two stages the
+// rail's handles are at, the left one's before the right one's; a handle
+// moves by a click on its track or on a stage, by a drag, or, focused, by
+// the arrow keys, Home and End. Each file is highlighted, or plain text,
+// marked so, where its lexer fails on it or gives tokens without end;
+// where a lexer is stuck on a file for ten seconds, the command fails and
+// writes no page. Under a file's name is the description of the output
+// declaration of its test, or of its lift's product, that its path
+// matches, where one alone does. A file on the right is marked by the
+// files and lines on the left it comes from, as the inputs files map
+// them, composed through the stages between: pointing at the file marks
+// them, and a click on a line on the left marks the files on the right
+// that come from it, until a second click. With -base, each file can show
+// its diff since the base, and each stage the files it lost; two stages
+// whose files are laid out alike can also diff file by file. The panes
+// show the diff the reader picked where their two stages offer it, and
+// else the first they offer. The four nearest cases are buttons in the
+// modal's corner, which the arrow keys outside the panes press too, and
+// the page's address names the case and its handles' stages. Selecting a
+// variant the probe skipped, or one where lifting stopped whose case a gaps
+// line marks or has files, opens its case too, which ran nothing: it
 // shows the variant's input, the gaps line, and the files an earlier run
 // left beside it, an inputs file among them, each of which the run fails,
 // but for the product of a file lift where lifting stopped, which it keeps
-// where a gaps line marks the cell. Selecting a variant's name shows its
+// where a gaps line marks the case. Selecting a variant's name shows its
 // input; an input's name, its archive, its corpus and its variants, with
 // each perturbation's description and what it gives and keeps; a test's
 // name, what its registry declares of it: its description, its owner, a
@@ -178,11 +190,11 @@
 //
 // With -base, the page starts from what changed. A hypercase changed where
 // one of its variants did, and each variant's change has kinds and a mark.
-// Its kinds are first the rank report gives its cell: its outcome changed,
+// Its kinds are first the rank report gives its case: its outcome changed,
 // it appeared, it disappeared, its files' bytes changed, or its inputs file
-// alone changed; then what report ranks no cell on: its gaps line was
+// alone changed; then what report ranks no case on: its gaps line was
 // added, removed or reworded, a perturbation's declined section changed, or its standing
-// changed where no cell records it, as a perturbation's that is added or
+// changed where no case records it, as a perturbation's that is added or
 // removed where it makes no variant, a perturbation that made no variant at
 // either revision counting as unchanged where either couldn't record
 // whether it declined the base, and one in a hypercase only one revision
@@ -216,7 +228,7 @@
 // comes from, or that only its inputs file changed, and its other files
 // closed. The page's header counts the hypercases that changed by mark and
 // the variants that changed by kind, each once, says what folds, and opens
-// the corpus checks whose findings changed, the cells report ranks that are
+// the corpus checks whose findings changed, the cases report ranks that are
 // in no hypercase, and what the loader found at -base.
 //
 // With -json, view writes the model instead, the page's whole input but
@@ -230,7 +242,7 @@
 // repository, -rev or -base names no commit, no registry records the corpus
 // root at -rev, or in the working tree without -rev, a registry is of a
 // format this hypercase doesn't read, or a file it reads can't be read or
-// parsed, as an archive whose outcome file holds no outcome can't.
+// parsed, as an archive whose outcome file has no outcome can't.
 package main
 
 import (
@@ -245,6 +257,9 @@ import (
 )
 
 func main() {
+	// The view's highlighting matches with no time limit, so its page
+	// doesn't depend on how fast the machine is.
+	page.NoMatchTimeouts()
 	os.Exit(run(".", nil, os.Args[1:], os.Stdout, os.Stderr))
 }
 

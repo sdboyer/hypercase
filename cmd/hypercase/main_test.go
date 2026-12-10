@@ -13,7 +13,15 @@ import (
 	"github.com/sdboyer/hypercase/internal/gittest"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/revmap"
+	"github.com/sdboyer/hypercase/internal/view/page"
 )
+
+// TestMain turns off the match timeouts of the view's highlighting, as
+// main does, since the tests run the command through run, not main.
+func TestMain(m *testing.M) {
+	page.NoMatchTimeouts()
+	os.Exit(m.Run())
+}
 
 // revisions commits each set of files in turn, as the whole working tree,
 // and returns the commits.

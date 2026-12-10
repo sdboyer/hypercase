@@ -194,7 +194,8 @@ const (
 const (
 	// MarkFailed is a hypercase with a case the run fails as committed
 	// (Case.Fails): its test failed or panicked on it, or its outcome says
-	// skipped under a test with no probe, and no gaps line freezes it.
+	// skipped under a test with no probe, and no gaps line freezes it; or
+	// a gaps line marks it and its test passed, a gap that is closed.
 	MarkFailed = "failed"
 	// MarkFrozen is one with no such case and some frozen case: a known
 	// gap, a case whose test fails and that a gaps line marks.

@@ -272,6 +272,7 @@ pre.diff .d-skip, pre.diff .d-unaligned { color: var(--muted); }
 #case details.sf { margin: 6px 0 10px; border-radius: 4px; }
 #case details.sf > summary { cursor: pointer; margin: 2px 0 4px; }
 #case details.sf.gone > summary { color: var(--muted); }
+#case details.sf > summary .sdesc { display: block; margin: 1px 0 0 1.1em; }
 .fw.pair { background: none; border: 1px solid var(--hl); color: var(--hl); line-height: 13px; }
 #case .chroma, #case .gonebody pre { background: none; border: 1px solid var(--line); border-radius: 4px; padding: 6px 0; overflow: auto; margin: 2px 0; white-space: pre; }
 #case .chroma .line { display: block; padding: 0 8px; }

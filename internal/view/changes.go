@@ -998,10 +998,10 @@ func memberChange(variant, test string, b, h side, cases map[[2]string]CaseChang
 // changeMark is the mark of a member's change. It is MarkFailed where the
 // member is a case at the head that the run fails as committed
 // (Case.Fails): its test failed or panicked on it, and no gaps line
-// freezes it. Otherwise it is MarkFrozen where a gaps line marks the
-// member's case, whether the case exists or not, at one revision and not
-// the other, or marks it at either and the change is more than the
-// line's words: a known gap opened, closed or moved. A gaps line on a
+// freezes it, or a gaps line marks it and its test passed. Otherwise it
+// is MarkFrozen where a gaps line marks the member's case, whether the
+// case exists or not, at one revision and not the other, or marks it at
+// either and the change is more than the line's words: a known gap opened, closed or moved. A gaps line on a
 // case that ran nothing is no known gap but a misplaced line
 // (Case.Misplaced), which neither fails nor freezes the case, so it
 // counts as none. Otherwise it is MarkPassed. to is the member's standing

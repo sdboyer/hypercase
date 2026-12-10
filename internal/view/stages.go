@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/sdboyer/hypercase/internal/diff"
+	"github.com/sdboyer/hypercase/internal/registry"
 )
 
 // The kinds of a stage.
@@ -75,6 +76,12 @@ type Stage struct {
 type StageFile struct {
 	Path    string `json:"path"`
 	Section string `json:"section"`
+	// Description is the description of the output declaration of the
+	// file's test that its path matches, a lift's product declaration for
+	// a file of its product, or nil where the file is an input view's, or
+	// where no declaration, or more than one, matches it, as
+	// registry.OneMatch decides.
+	Description Text `json:"description,omitempty"`
 	// From is, for each stage before this one on a path of the row, by its
 	// ID, the files of it that this file comes from, as its inputs map
 	// says, composed through the stages between: a file that comes from
@@ -359,7 +366,7 @@ func (b *stager) product(lift string) string {
 		s := Stage{Kind: StageProduct, Name: lift, Test: lift}
 		kase, _ := caseAt(*b.row, lift)
 		for _, p := range kase.Product {
-			s.Files = append(s.Files, StageFile{Path: p, Section: b.row.Prefix + "via/" + lift + "/" + p})
+			s.Files = append(s.Files, StageFile{Path: p, Section: b.row.Prefix + "via/" + lift + "/" + p, Description: describe(b.decls[lift].ProductFiles, p)})
 		}
 		if slices.Contains(kase.Files, "error.txt") {
 			s.Error = b.row.Prefix + "out/" + lift + "/error.txt"
@@ -377,7 +384,7 @@ func (b *stager) own(test string) string {
 		}
 		kase, _ := caseAt(*b.row, test)
 		for _, p := range kase.Files {
-			s.Files = append(s.Files, StageFile{Path: p, Section: b.row.Prefix + "out/" + test + "/" + p})
+			s.Files = append(s.Files, StageFile{Path: p, Section: b.row.Prefix + "out/" + test + "/" + p, Description: describe(b.decls[test].Outputs, p)})
 			if !framework[p] {
 				s.Opaque = false
 			}
@@ -387,6 +394,20 @@ func (b *stager) own(test string) string {
 		}
 		return s
 	})
+}
+
+// describe is the description of the one declaration among outs whose
+// pattern matches a file's path, or nil where none does or more than one
+// does.
+func describe(outs []Output, p string) Text {
+	patterns := make([]string, len(outs))
+	for i, o := range outs {
+		patterns[i] = o.Pattern
+	}
+	if i := registry.OneMatch(patterns, p); i >= 0 {
+		return outs[i].Description
+	}
+	return nil
 }
 
 // viewFiles are an input view's files as a stage's.

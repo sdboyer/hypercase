@@ -339,7 +339,8 @@ type Case struct {
 	Reads   []string `json:"reads"`
 	Detail  string   `json:"detail"`
 	// Gap is the text of the gaps line that marks the case, and Frozen
-	// records that it marks one that exists and ran. Misplaced records
+	// records that it marks one that exists and ran, which the run doesn't
+	// fail as committed: a known gap. Misplaced records
 	// that it marks one that ran nothing: one the probe skipped, or where
 	// lifting stopped. A gaps line marks a case whose test fails, so the
 	// run refuses such a line, and it is a problem with the archive, not
@@ -349,8 +350,10 @@ type Case struct {
 	Misplaced bool `json:"misplaced,omitempty"`
 	// Fails records that the run fails the case as it is committed: its
 	// outcome says failed or panicked, the test's own verdict, and no gaps
-	// line freezes it; or it says skipped under a test with no probe
-	// (Test.NoProbe), which the run runs.
+	// line freezes it; it says skipped under a test with no probe
+	// (Test.NoProbe), which the run runs, whether or not a gaps line marks
+	// it; or a gaps line marks it and it says passed, a gap that is
+	// closed, until the line goes.
 	Fails bool `json:"fails"`
 	// Files are its files under out/<test>/, less outcome and, for a
 	// case that ran, inputs, which a case that didn't run has none of, and

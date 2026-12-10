@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"html"
 	"io"
+	"math"
 	"path"
 	"regexp"
 	"slices"
@@ -27,6 +28,7 @@ import (
 	chromahtml "github.com/alecthomas/chroma/v2/formatters/html"
 	"github.com/alecthomas/chroma/v2/lexers"
 	"github.com/alecthomas/chroma/v2/styles"
+	"github.com/dlclark/regexp2/v2"
 
 	"github.com/sdboyer/hypercase/internal/view"
 )
@@ -57,12 +59,18 @@ var formatter = chromahtml.New(chromahtml.WithClasses(true), chromahtml.WithLine
 // Write writes the page of a model. The model and the files are JSON with
 // every <, > and & escaped, so no text in them can end the element that
 // holds it.
-func Write(w io.Writer, m *view.Model) error {
+func Write(w io.Writer, m *view.Model) error { return write(w, m, Bound) }
+
+// write is Write, with each lexer's time bounded by bound.
+func write(w io.Writer, m *view.Model, bound time.Duration) error {
 	data, err := json.Marshal(m) // escapes <, > and & for HTML
 	if err != nil {
 		return err
 	}
-	fs := Files(m)
+	fs, err := files(m, bound)
+	if err != nil {
+		return err
+	}
 	files, err := json.Marshal(fs)
 	if err != nil {
 		return err
@@ -135,8 +143,12 @@ func isHash(name, commit string) bool {
 // section that isn't UTF-8, or that the loader dropped, is left out. An
 // inputs file a case lists among its files, one beside a case the run
 // doesn't run, is a file the run fails, which a case shows though the
-// loader drops its maps.
-func Files(m *view.Model) map[string]map[string]File {
+// loader drops its maps. It fails where a file's lexer takes longer than
+// Bound, naming the file's archive.
+func Files(m *view.Model) (map[string]map[string]File, error) { return files(m, Bound) }
+
+// files is Files, with each lexer's time bounded by bound.
+func files(m *view.Model, bound time.Duration) (map[string]map[string]File, error) {
 	listed := map[string]map[string]bool{}
 	for _, c := range m.Corpora {
 		for _, r := range c.Rows {
@@ -157,11 +169,15 @@ func Files(m *view.Model) map[string]map[string]File {
 			if s.Base64 || !listed[a.Path][s.Name] && (s.Dropped || !isFile(s.Name)) {
 				continue
 			}
-			secs[s.Name] = Highlight(s.Name, s.Data)
+			f, err := highlight(s.Name, s.Data, bound)
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", a.Path, err)
+			}
+			secs[s.Name] = f
 		}
 		out[a.Path] = secs
 	}
-	return out
+	return out, nil
 }
 
 // inputs is the name of a case's inputs file.
@@ -185,21 +201,45 @@ func isFile(name string) bool {
 	return false
 }
 
+// TokenBudget is how many tokens a lexer may give for each byte of a
+// file, and for an empty file, before the file shows as plain text. A
+// token holds at least one byte of the file, but for the few empty ones a
+// lexer gives as it changes state, so a lexer past the budget is one that
+// never ends, as chroma's Jungle and JSONata lexers do on some ordinary
+// text, giving empty tokens without end. It counts tokens, not time, so
+// whether a file highlights doesn't depend on the machine. The files of
+// hypercase's own corpora, the walkthrough's and the self-tests', give at
+// most one token for each byte and one more.
+var TokenBudget = 4
+
 // Bound is how long highlighting one file may take, from its lexer's start
-// to its HTML, before the file shows as plain text. A file of a project's
-// archives takes a few milliseconds, its lexer chosen with it, so a lexer
-// that takes a second is one that never ends, as some of chroma's do on
-// ordinary text, and the page waits that long for each such file. Whether
-// a file that takes about as long as Bound highlights depends on the
-// machine, so two pages of one revision can differ there.
-const Bound = time.Second
+// to its HTML, before Highlight, and so the page, fails. A file of a
+// project's archives takes a few milliseconds, and a lexer that gives
+// tokens without end is stopped by TokenBudget, so a lexer past Bound is
+// one stuck within one call, which nothing else stops. The page has no
+// file whose highlighting depends on the clock: past Bound it isn't
+// written.
+const Bound = 10 * time.Second
+
+// NoMatchTimeouts turns off the match timeouts of the regular expressions
+// chroma's lexers match with, for the whole process. chroma gives each of
+// a lexer's rules a timeout of 250ms, past which the rule doesn't match,
+// so a file's tokens, and its page's bytes, would depend on how fast the
+// machine is. Without them, a lexer that never ends is stopped by
+// TokenBudget, or, stuck within one call, fails at Bound. It changes every
+// regular expression of the regexp2 package the process matches, so a
+// command calls it before it highlights anything, and no import of this
+// package does. It sets regexp2's clock to tick once in about 146 years,
+// past every deadline a match sets, which a period of the largest
+// duration would overflow.
+func NoMatchTimeouts() { regexp2.SetTimeoutCheckPeriod(math.MaxInt64 / 2) }
 
 // A File is one file of a page, as HTML.
 type File struct {
 	HTML string `json:"html"`
 	// Plain is why the file shows as plain text though chroma has a lexer
 	// for its name: the lexer erred, gave tokens that don't hold the file's
-	// text, or panicked or took longer than Bound highlighting it. It is ""
+	// text or more than TokenBudget allows, or panicked. It is ""
 	// for a file its lexer highlights, and for a plain-text file: one of
 	// chroma's plaintext lexer, such as a .txt file, or one chroma has no
 	// lexer for, which no lexer reads.
@@ -217,12 +257,13 @@ type File struct {
 // parser would make it a line break, or drop a NUL. The lexer reads each
 // CRLF as a line feed, so a file with CRLF line ends highlights as its
 // form with LF ones does. Where the lexer errs on the file, gives tokens
-// that don't hold the file's text, or panics or takes longer than Bound
-// highlighting it, the file shows as plain text, and File.Plain says why.
-func Highlight(name, data string) File { return highlight(name, data, Bound) }
+// that don't hold the file's text or more than TokenBudget allows, or
+// panics, the file shows as plain text, and File.Plain says why. Where it
+// takes longer than Bound, Highlight fails.
+func Highlight(name, data string) (File, error) { return highlight(name, data, Bound) }
 
 // highlight is Highlight, with a lexer's time bounded by bound.
-func highlight(name, data string, bound time.Duration) File {
+func highlight(name, data string, bound time.Duration) (File, error) {
 	lexer := lexerFor(name)
 	// The lexer reads the file with each CRLF's carriage return taken out,
 	// and each other carriage return and each NUL replaced by a rune the
@@ -271,18 +312,18 @@ func highlight(name, data string, bound time.Duration) File {
 		return h
 	}
 	if lexer == plaintext {
-		return File{HTML: plain()}
+		return File{HTML: plain()}, nil
 	}
 	timer := time.NewTimer(bound)
 	defer timer.Stop()
-	h, err := run(lexer, text, timer.C, render)
+	h, err := run(lexer, text, TokenBudget*(len(text)+1), timer.C, render)
 	if errors.Is(err, errLate) {
-		err = fmt.Errorf("highlighting with chroma's %s lexer took longer than %v", lexer.Config().Name, bound)
+		return File{}, fmt.Errorf("highlighting %s with chroma's %s lexer took longer than %v", name, lexer.Config().Name, bound)
 	}
 	if err != nil {
-		return File{HTML: plain(), Plain: err.Error()}
+		return File{HTML: plain(), Plain: err.Error()}, nil
 	}
-	return File{HTML: h}
+	return File{HTML: h}, nil
 }
 
 // errLate is run's error where late comes before render's HTML.
@@ -292,14 +333,15 @@ var errLate = errors.New("late")
 var plaintext = lexers.Get("plaintext")
 
 // run returns what render makes of a lexer's tokens of a text, or why
-// there is none: the lexer erred, render failed on its tokens, the two
-// panicked, or late gave a value first, for which the error is errLate.
-// They run on a goroutine of their own, which a lexer still running is
-// left on: its iterator gives no more tokens, so the goroutine ends at
-// the lexer's next token. A lexer that never returns from one call, as
-// one that loops within a token or within its Tokenise does, keeps the
-// goroutine, and whatever work it does, until the command exits.
-func run(lexer chroma.Lexer, text string, late <-chan time.Time, render func([]chroma.Token) (string, error)) (string, error) {
+// there is none: the lexer erred, gave more than budget tokens, render
+// failed on its tokens, the two panicked, or late gave a value first, for
+// which the error is errLate. They run on a goroutine of their own, which
+// a lexer still running is left on: its iterator gives no more tokens, so
+// the goroutine ends at the lexer's next token. A lexer that never
+// returns from one call, as one that loops within a token or within its
+// Tokenise does, keeps the goroutine, and whatever work it does, until
+// the command exits.
+func run(lexer chroma.Lexer, text string, budget int, late <-chan time.Time, render func([]chroma.Token) (string, error)) (string, error) {
 	// The lexer's name is read only for why there is no HTML, as reading a
 	// lexer's configuration is what choosing one does for each lexer.
 	name := func() string { return lexer.Config().Name }
@@ -308,19 +350,24 @@ func run(lexer chroma.Lexer, text string, late <-chan time.Time, render func([]c
 		err  error
 	}
 	done := make(chan result, 1) // so a goroutine past the bound sends to no one, and ends
-	var stop atomic.Bool
+	var stop, over atomic.Bool
 	go func() {
 		defer func() {
 			if r := recover(); r != nil {
 				done <- result{err: fmt.Errorf("highlighting with chroma's %s lexer panicked: %v", name(), r)}
 			}
 		}()
-		it, err := chroma.Coalesce(stopping{lexer, &stop}).Tokenise(&chroma.TokeniseOptions{State: "root"}, text)
+		it, err := chroma.Coalesce(stopping{Lexer: lexer, stop: &stop, budget: budget, over: &over}).Tokenise(&chroma.TokeniseOptions{State: "root"}, text)
 		if err != nil {
 			done <- result{err: fmt.Errorf("chroma's %s lexer: %w", name(), err)}
 			return
 		}
-		h, err := render(it.Tokens())
+		toks := it.Tokens()
+		if over.Load() {
+			done <- result{err: fmt.Errorf("chroma's %s lexer gave more than %d tokens for the file's %d bytes, %d for each byte and %d more", name(), budget, len(text), TokenBudget, TokenBudget)}
+			return
+		}
+		h, err := render(toks)
 		if err != nil {
 			err = fmt.Errorf("chroma's %s lexer: %w", name(), err)
 		}
@@ -335,10 +382,13 @@ func run(lexer chroma.Lexer, text string, late <-chan time.Time, render func([]c
 	}
 }
 
-// A stopping lexer is a lexer whose iterator ends once stop is set.
+// A stopping lexer is a lexer whose iterator ends once stop is set, or
+// once it has given budget tokens, past which it sets over.
 type stopping struct {
 	chroma.Lexer
-	stop *atomic.Bool
+	stop   *atomic.Bool
+	budget int
+	over   *atomic.Bool
 }
 
 func (l stopping) Tokenise(options *chroma.TokeniseOptions, text string) (chroma.Iterator, error) {
@@ -346,11 +396,20 @@ func (l stopping) Tokenise(options *chroma.TokeniseOptions, text string) (chroma
 	if err != nil {
 		return nil, err
 	}
+	n := 0
 	return func() chroma.Token {
-		if l.stop.Load() {
+		if l.stop.Load() || l.over.Load() {
 			return chroma.EOF
 		}
-		return it()
+		t := it()
+		if t == chroma.EOF {
+			return t
+		}
+		if n++; n > l.budget {
+			l.over.Store(true)
+			return chroma.EOF
+		}
+		return t
 	}, nil
 }
 

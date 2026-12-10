@@ -439,3 +439,59 @@ func TestNavigate(t *testing.T) {
 		t.Errorf("the neighbours given changes\n got %v\nwant %v", got, want)
 	}
 }
+
+// TestStageDescriptions: each file of a test's own stage has the
+// description of the one output declaration of the test whose pattern
+// matches its path, and each file of a file lift's product that of the
+// one product declaration that matches it. A file no declaration
+// matches, or more than one does, has none, and so does each file of an
+// input view.
+func TestStageDescriptions(t *testing.T) {
+	t.Parallel()
+	m := layouts()
+	text := func(s string) Text { return Text{{Text: s}} }
+	for i := range m.Tests {
+		switch c := &m.Tests[i]; c.Name {
+		case "parse":
+			c.Outputs = []Output{{Pattern: "parsed.txt", Description: text("Each formula, parsed.")}, {Pattern: "error.txt", Description: text("What doesn't parse.")}}
+		case "layout":
+			// A product declaration describes a product's file, and an
+			// output declaration of the same pattern none of it.
+			c.Outputs = []Output{{Pattern: "grid.txt", Description: text("Not the product's.")}}
+			c.ProductFiles = []Output{{Pattern: "grid.txt", Description: text("The grid, a name a line.")}}
+		case "format":
+			// Two patterns match formulas.txt, so no declaration decides it.
+			c.Outputs = []Output{{Pattern: "formulas.txt", Description: text("The formulas.")}, {Pattern: "*.txt", Description: text("Any text.")}}
+		}
+	}
+	m.AddStages()
+	got := map[string]string{}
+	for _, r := range m.Corpora[0].Rows {
+		for _, s := range r.Stages {
+			for _, f := range s.Files {
+				got[r.Input+" "+s.ID+" "+f.Path] = plainText(f.Description)
+			}
+		}
+	}
+	want := map[string]string{
+		"sheet/divide in sheet/A1":                          "",
+		"sheet/divide in sheet/B1":                          "",
+		"sheet/divide in sheet/C1":                          "",
+		"sheet/divide out/parse parsed.txt":                 "Each formula, parsed.",
+		"sheet/divide via/layout grid.txt":                  "The grid, a name a line.",
+		"sheet/divide out/format formulas.txt":              "",
+		"sheet/divide out/render page.txt":                  "",
+		"sheet/divide/variant/wide in sheet/A1":             "",
+		"sheet/divide/variant/wide in sheet/B1":             "",
+		"sheet/divide/variant/wide in sheet/C1":             "",
+		"sheet/divide/variant/wide variant/wide sheet/A1":   "",
+		"sheet/divide/variant/wide variant/wide sheet/B1":   "",
+		"sheet/divide/variant/wide variant/wide sheet/C1":   "",
+		"sheet/divide/variant/wide variant/wide sheet/D1":   "",
+		"sheet/divide/variant/wide out/parse error.txt":     "What doesn't parse.",
+		"sheet/divide/variant/wide out/format formulas.txt": "",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("the stages' files' descriptions\n got %v\nwant %v", got, want)
+	}
+}
