@@ -13,10 +13,12 @@
 // own, which site refuses to remove.
 //
 // Each code block of the doc that a marker names, as package docmark reads
-// it, becomes a pointer to what it shows, in the files pane. A step's files
-// are the files git tracks in its package's directory, but for an HTML
-// page: a Go file as a source marker naming it shows it, without its region
-// delimiters, and any other file whole.
+// it, becomes a pointer to what it shows, in the files pane. A code block
+// with no marker is commands, which the files pane shows as one more file,
+// and has at least one line. Only a step has code blocks: the intro has no
+// files pane. A step's files are the files git tracks in its package's
+// directory, but for an HTML page: a Go file as a source marker naming it
+// shows it, without its region delimiters, and any other file whole.
 //
 // A step whose package has report_test.go gets a view of a change, between
 // the two revisions that test makes, and its report page, the test's
@@ -300,15 +302,22 @@ func parseBlocks(s *step, lines []docLine) ([]block, error) {
 	return blocks, nil
 }
 
-// ref returns the pointer to what the code block at l shows. A marker names
-// a file of the step's directory, and what it shows of the file is some of
-// its lines; or, for the matrix, the step's corpus root, which has a view.
+// ref returns the pointer to what the code block at l shows. Only a step
+// has code blocks, since the intro has no files pane. A marker names a file
+// of the step's directory, and what it shows of the file is some of its
+// lines; or, for the matrix, the step's corpus root, which has a view. A
+// block with no marker is commands, and has at least one line.
 func (s *step) ref(l docLine) (block, error) {
+	at := fmt.Sprintf("TUTORIAL.md:%d: ", l.no)
 	m := l.block.Marker
-	if m == nil {
+	switch {
+	case s.dir == "":
+		return block{}, fmt.Errorf("%sthe intro has a code block, and the site shows code only in a step's files pane", at)
+	case m == nil && len(l.code) == 0:
+		return block{}, fmt.Errorf("%sthe code block has no line", at)
+	case m == nil:
 		return block{kind: "ref", file: shellFile}, nil
 	}
-	at := fmt.Sprintf("TUTORIAL.md:%d: ", l.no)
 	prefix := stepsDir + "/" + s.dir + "/"
 	if m.Kind == docmark.Matrix {
 		if m.Path+"/" != prefix || !s.view.pane {
@@ -370,13 +379,14 @@ func inlineText(s string) string {
 	})
 }
 
-// findFile returns the one file a code span names, by its path from the
-// step's directory, with or without the step's directory before it, or by
-// a trailing part of that path; or nil, when it names none or several.
+// findFile returns the one file a code span names, by a trailing part of its
+// path from the repository's root that starts at a slash or at the path's
+// start; or nil, when it names none or several. The commands are no file a
+// code span names.
 func findFile(files []*file, name string) *file {
 	var found *file
 	for _, f := range files {
-		if f.rel == name || strings.HasSuffix(f.rel, "/"+name) || strings.HasSuffix(name, "/"+f.rel) && strings.Count(name, "/") == strings.Count(f.rel, "/")+1 {
+		if !f.pseudo() && strings.HasSuffix("/"+f.path, "/"+name) {
 			if found != nil {
 				return nil
 			}
