@@ -13,6 +13,9 @@
 // states and each known gap on the case it marks, linked to its issue; the
 // descriptions of what the registries and archives declare; and the
 // problems it found, where it doesn't pick.
+//
+// It also builds the model of hypercase view, BuildView: one revision, the
+// working tree or a commit, read through the same loader.
 package report
 
 import (
@@ -49,7 +52,8 @@ type Options struct {
 	A, B string
 }
 
-// A Rev is a revision: the name it was given by, and its commit.
+// A Rev is a revision: the name it was given by, and its commit, or, for
+// the working tree a view reads, WorkingTree and "".
 type Rev struct {
 	Name, Commit string
 }
@@ -98,8 +102,11 @@ const (
 	RangesChanged              // its inputs file alone differs, under the same outcome
 )
 
+// rankNames are the ranks' names, by rank, one for each.
+var rankNames = [...]string{"outcome changed", "appeared", "disappeared", "bytes changed", "ranges changed"}
+
 func (r Rank) String() string {
-	return [...]string{"outcome changed", "appeared", "disappeared", "bytes changed", "ranges changed"}[r]
+	return rankNames[r]
 }
 
 // A Change is one case's change.
@@ -114,6 +121,11 @@ type Change struct {
 	// or whose reverse maps alone changed, by path, then, for a file
 	// lift's case, its product's, by path. Its inputs file is none of them.
 	Files []FileChange
+	// Inputs is how its inputs file changed, as a file's How says: added,
+	// changed or removed, or "" where it didn't. Of a file lift's case
+	// whose product the report leaves out, its product's maps aren't
+	// compared.
+	Inputs string
 	// Properties are what the input states, at B, or at A for a case that
 	// disappeared.
 	Properties []Property
@@ -127,8 +139,12 @@ type Change struct {
 // path from the input's via/, as via/<lift>/<path>: its bytes, with a line
 // diff from A to B, or its reverse map alone.
 type FileChange struct {
-	Path string
-	How  string // added, changed or removed, or RangesOnly
+	// Path is the file's path in its case's out/ directory, or, for a
+	// file of the case's product, Product, its path under via/, which
+	// starts with via/ and the case's test.
+	Path    string
+	Product bool
+	How     string // added, changed or removed, or RangesOnly
 	// Diff is the line diff, and Added and Removed count its lines only at
 	// B and only at A. Unaligned records that the diff left out a stretch
 	// it can't align, so Added and Removed don't count the file's change.
@@ -188,14 +204,14 @@ func Build(opts Options) (*Report, error) {
 			return nil, err
 		}
 	}
-	root, err := corpusRoot(opts.Root, repo.Prefix(), revs, trees)
+	root, err := corpusRoot(command, opts.Root, repo.Prefix(), revs[:], trees[:])
 	if err != nil {
 		return nil, err
 	}
 	var regs [2][]found
 	for i := range revs {
 		if mod, ok := findModule(trees[i], root); ok {
-			if regs[i], err = readRegistries(revs[i], trees[i], mod, root); err != nil {
+			if regs[i], err = readRegistries(command, revs[i], trees[i], mod, root); err != nil {
 				return nil, err
 			}
 		}
@@ -209,20 +225,12 @@ func Build(opts Options) (*Report, error) {
 	}
 	var snaps [2]*snapshot
 	for i := range revs {
-		if snaps[i], err = load(revs[i], trees[i], root, regs[i]); err != nil {
+		if snaps[i], err = load(command, true, revs[i], trees[i], root, regs[i]); err != nil {
 			return nil, err
 		}
 	}
 	a, b := snaps[0], snaps[1]
-	links, bad := newLinker(b.links)
-	for _, bl := range bad {
-		regs := b.linkRegs[bl.pattern]
-		verb := "gives"
-		if len(regs) > 1 {
-			verb = "give"
-		}
-		b.problem("", fmt.Sprintf("%s %s the issue link pattern %q, which is not a regular expression (%v), so the report links no text through it.", andList(regs), verb, bl.pattern, bl.err))
-	}
+	links := b.linker()
 	r := &Report{A: a.rev, B: b.rev, Root: root}
 	r.Problems = append(slices.Clone(b.problems), a.problems...)
 	// A property's description is B's, or A's where B lists no property of
@@ -236,13 +244,33 @@ func Build(opts Options) (*Report, error) {
 	return r, nil
 }
 
+// command names the report, in what it says.
+const command = "report"
+
+// linker returns the linker of the snapshot's link patterns, and records
+// a problem for each pattern that isn't a regular expression, which links
+// no text in what the snapshot's command shows.
+func (s *snapshot) linker() *linker {
+	links, bad := newLinker(s.links)
+	for _, bl := range bad {
+		regs := s.linkRegs[bl.pattern]
+		verb := "gives"
+		if len(regs) > 1 {
+			verb = "give"
+		}
+		s.problem("", fmt.Sprintf("%s %s the issue link pattern %q, which is not a regular expression (%v), so the %s links no text through it.", andList(regs), verb, bl.pattern, bl.err, s.cmd))
+	}
+	return links
+}
+
 // corpusRoot returns the corpus root, as a slash path from the top of the
-// repository. Given one, it is relative to the directory the report runs
+// repository. Given one, it is relative to the directory the command runs
 // in, whose path from the top is prefix. Without one, it is found as a test
-// finds it, at B, or at A when B has no module there: the corpus root that
-// the registry of the package in that directory records, or else the
-// module root.
-func corpusRoot(given, prefix string, revs [2]Rev, trees [2]fs.FS) (string, error) {
+// finds it, at the last of revs, or at the one before it where that has no
+// module there, and so on: the corpus root that the registry of the
+// package in that directory records, or else the module root. trees are
+// the revisions' trees, and cmd names the command, in what it says.
+func corpusRoot(cmd, given, prefix string, revs []Rev, trees []fs.FS) (string, error) {
 	if given != "" {
 		if filepath.IsAbs(given) {
 			return "", fmt.Errorf("-root %s is an absolute path. Name the corpus root relative to the current directory", given)
@@ -253,7 +281,7 @@ func corpusRoot(given, prefix string, revs [2]Rev, trees [2]fs.FS) (string, erro
 		}
 		return root, nil
 	}
-	for _, i := range []int{1, 0} {
+	for i := len(revs) - 1; i >= 0; i-- {
 		mod, ok := findModule(trees[i], prefix)
 		if !ok {
 			continue
@@ -268,11 +296,15 @@ func corpusRoot(given, prefix string, revs [2]Rev, trees [2]fs.FS) (string, erro
 		}
 		h, err := registry.Peek(data)
 		if err != nil {
-			return "", unreadable(p, revs[i], err)
+			return "", unreadable(cmd, p, revs[i], err)
 		}
 		return path.Join(mod, h.CorpusRoot), nil
 	}
-	return "", fmt.Errorf("no go.mod is in %s or any directory above it, at %s or at %s", prefix, revs[0].Name, revs[1].Name)
+	var names []string
+	for _, r := range revs {
+		names = append(names, r.Name)
+	}
+	return "", fmt.Errorf("no go.mod is in %s or any directory above it, at %s", prefix, strings.Join(names, " or at "))
 }
 
 // findModule returns the module root of a directory in a tree: the nearest
@@ -322,12 +354,20 @@ func changes(a, b *snapshot, props map[string]string, links *linker) []Change {
 		leftOut := a.leftOut[k] || b.leftOut[k]
 		ch.Files = fileChanges([2]*snapshot{a, b}, k, !leftOut)
 		onceDiffs(ch.Files)
+		var product string
+		if leftOut {
+			product = archive.Via + "/" + k.test + "/"
+		}
+		var ia, ib *inputsFile
+		if ca != nil {
+			ia = ca.inputs
+		}
+		if cb != nil {
+			ib = cb.inputs
+		}
+		ch.Inputs = inputsChange(ia, ib, product)
 		if ch.Rank == BytesChanged && !slices.ContainsFunc(ch.Files, func(f FileChange) bool { return f.How != RangesOnly }) {
-			var product string
-			if leftOut {
-				product = archive.Via + "/" + k.test + "/"
-			}
-			if inputsEqual(ca.inputs, cb.inputs, product) {
+			if ch.Inputs == "" {
 				continue
 			}
 			ch.Rank = RangesChanged
@@ -342,14 +382,22 @@ func changes(a, b *snapshot, props map[string]string, links *linker) []Change {
 	return out
 }
 
-// inputsEqual reports whether two revisions' inputs files of a case are
-// the same: both absent, or both present with the same bytes, less the
-// maps of the files under product, where product isn't "".
-func inputsEqual(a, b *inputsFile, product string) bool {
-	if a == nil || b == nil {
-		return a == b
+// inputsChange returns how a case's inputs file changed from a to b, as
+// a file's How says, or "" where it didn't: where both are absent, or
+// both present with the same bytes, less the maps of the files under
+// product, where product isn't "".
+func inputsChange(a, b *inputsFile, product string) string {
+	switch {
+	case a == nil && b == nil:
+		return ""
+	case a == nil:
+		return "added"
+	case b == nil:
+		return "removed"
+	case bytes.Equal(a.less(product), b.less(product)):
+		return ""
 	}
-	return bytes.Equal(a.less(product), b.less(product))
+	return "changed"
 }
 
 // fileChanges returns a case's files, other than its outcome and its inputs
@@ -390,7 +438,7 @@ func changedFiles(snaps [2]*snapshot, cases [2]*caseAt, k caseKey, set [2]map[st
 	for _, p := range slices.Sorted(maps.Keys(paths)) {
 		da, inA := fa[p]
 		db, inB := fb[p]
-		fc := FileChange{Path: prefix + p}
+		fc := FileChange{Path: prefix + p, Product: prefix != ""}
 		if inA && inB {
 			fc.Ranges = rangeChanges(ca.mapOf(fc.Path), cb.mapOf(fc.Path))
 		}

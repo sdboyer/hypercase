@@ -67,6 +67,24 @@ func Format(p *Parsed) []byte {
 	return b
 }
 
+// FormatAll prints every cell, one per line, in cell order: a formula cell as
+// Format prints it, and a number cell as its number in canonical form: A2 4.
+func FormatAll(p *Parsed) []byte {
+	var b []byte
+	for _, c := range p.cells {
+		b = append(b, c.name...)
+		b = append(b, ' ')
+		if c.formula == nil {
+			b = appendValue(b, c.value)
+		} else {
+			b = append(b, '=')
+			b = appendExpr(b, c.formula)
+		}
+		b = append(b, '\n')
+	}
+	return b
+}
+
 // Parse reads and parses every cell of the sheet in fsys. A file system with
 // no sheet/ holds an empty sheet. Parse reads everything under sheet/ before
 // it parses a cell, so an error reading a file or a directory comes before

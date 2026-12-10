@@ -15,15 +15,34 @@ import (
 // and only the cases' files and inputs files are changes.
 func TestRanks(t *testing.T) {
 	t.Parallel()
+	for _, tt := range rankCases() {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			g := gittest.New(t)
+			c := revisions(t, g, module(tt.a), module(tt.b))
+			want := problemsText(c, tt.text) + tt.want
+			if got := ok(t, g, "", "report", "-text", c[0], c[1]); got != want {
+				t.Errorf("got:\n%s\nwant:\n%s", got, want)
+			}
+		})
+	}
+}
+
+// A rankCase is two revisions of the archives of module, and what the
+// report ranks from the first to the second.
+type rankCase struct {
+	name string
+	a, b map[string]string
+	want string
+	// text is the problem -text writes at a and at b, if any.
+	text [2]string
+}
+
+// rankCases are the cases of TestRanks.
+func rankCases() []rankCase {
 	const head = "An input.\n-- in/sheet/A1 --\n1\n"
 	const noCase = "testdata/sheet/x.txtar, out/calc/: the case has files and no outcome file. A case exists where its outcome file does, so the report shows no case here."
-	for _, tt := range []struct {
-		name string
-		a, b map[string]string
-		want string
-		// text is the problem -text writes at a and at b, if any.
-		text [2]string
-	}{
+	return []rankCase{
 		{
 			name: "unchanged",
 			a:    map[string]string{"x": head + "-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n1\n"},
@@ -143,16 +162,6 @@ func TestRanks(t *testing.T) {
 				"-- gaps --\ncalc Waits on sheets#1.\n-- out/calc/outcome --\npassed\n"},
 			want: "",
 		},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			g := gittest.New(t)
-			c := revisions(t, g, module(tt.a), module(tt.b))
-			want := problemsText(c, tt.text) + tt.want
-			if got := ok(t, g, "", "report", "-text", c[0], c[1]); got != want {
-				t.Errorf("got:\n%s\nwant:\n%s", got, want)
-			}
-		})
 	}
 }
 

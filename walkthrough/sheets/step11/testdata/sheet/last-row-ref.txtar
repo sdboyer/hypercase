@@ -23,9 +23,13 @@ formulas.txt
 -- out/format/outcome --
 passed
 -- out/parse/inputs --
+parsed.txt
+  in/sheet/A1
 -- out/parse/outcome --
 passed
 reads malformed
+-- out/parse/parsed.txt --
+A1 =B1048576
 -- out/resolve/error.txt --
 A1: B1048576 doesn't exist
   sheet/A1:1: =B1048576

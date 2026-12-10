@@ -13,7 +13,15 @@ import (
 	"github.com/sdboyer/hypercase/internal/gittest"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/revmap"
+	"github.com/sdboyer/hypercase/internal/view/page"
 )
+
+// TestMain turns off the match timeouts of the view's highlighting, as
+// main does, since the tests run the command through run, not main.
+func TestMain(m *testing.M) {
+	page.NoMatchTimeouts()
+	os.Exit(m.Run())
+}
 
 // revisions commits each set of files in turn, as the whole working tree,
 // and returns the commits.
@@ -57,7 +65,10 @@ func module(archives map[string]string) map[string]string {
 // inputs files is what an update would commit, and the report finds no
 // case that ran without one. Each inputs file is added after the archive's
 // last section, and an archive that doesn't end with a newline is returned
-// as it is.
+// as it is. A skipped case gets none, as from the update, which writes
+// skipped only where a probe skips the case: a fixture that commits one
+// gives its test a probe, since the loader reads a skipped case in a
+// test with none as one a run runs, which has an inputs file.
 func mapped(data string) string {
 	if !strings.HasSuffix(data, "\n") {
 		return data
@@ -120,7 +131,9 @@ func moduleRegistry() registry.Registry {
 		IssueLinks: []registry.IssueLink{{Pattern: `sheets#(\d+)`, URL: sheetsLink}},
 		Properties: []registry.Property{{Name: "circular", Description: "A loop."}},
 		Suites: []registry.Suite{
-			{Name: "calc", Description: "Runs calc.", Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)},
+			// calc has a probe, which skips the fixtures' sheets with no
+			// formulas.
+			{Name: "calc", Description: "Runs calc.", Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(true)},
 			{Name: "evaluate", Description: "Evaluates.", Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)},
 		},
 	}

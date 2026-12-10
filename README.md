@@ -28,6 +28,30 @@ A matrix of inputs × tests shows, in the change that causes it, how that
 change moves other parts' outputs. txtar is only how inputs and their cases
 are stored, not the point.
 
+## Commands
+
+`cmd/hypercase` is the command line a person runs over a project's corpus:
+
+- `hypercase report <a> <b>` compares two git revisions of a corpus root,
+  and writes what changed, ranked, as one HTML page.
+- `hypercase strip` removes update-written sections from a corpus root's
+  archives, for the next update to write again.
+- `hypercase view -base <a>` writes one HTML page of what changed in a
+  corpus root since revision `<a>`: a matrix of the inputs against the
+  tests, grouped by type, that keeps only the inputs and the tests with a
+  hypercase that changed, and those only one revision has, most
+  significant first, and folds the rest. Each changed hypercase shows how its variants
+  changed, and each changed case its files' diffs and the input lines they
+  come from. Its inputs expand into their variants and its tests into
+  theirs, where there is more than one, and every variant that is no case
+  says why. A case opens to the stages of its path, from its input through
+  each lift's product to its test's outputs, two side by side, each file on
+  the right marked by the files and lines on the left it comes from.
+  Without `-base`, it shows one revision as it is.
+
+Each one's reference is the command's package documentation,
+`go doc ./cmd/hypercase`.
+
 ## Status
 
 In design. The spec is a walkthrough, `WALKTHROUGH.md`, committed whole

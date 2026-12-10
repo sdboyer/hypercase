@@ -17,7 +17,7 @@ func TestUsage(t *testing.T) {
 	g := gittest.New(t)
 	c := revisions(t, g, module(nil), module(nil))
 	const usage = "usage: hypercase report [-root dir] [-text] <a> <b>"
-	const both = usage + "\n       hypercase strip [-root dir] [-test name] [-perturbation name] [-frozen]\n"
+	const both = usage + "\n       hypercase strip [-root dir] [-test name] [-perturbation name] [-frozen]\n       hypercase view [-root dir] [-base rev] [-rev rev] [-json]\n"
 	fails(t, g, "", 2, nil, both)
 	fails(t, g, "", 2, []string{"nope"}, `hypercase: no command "nope"`, both)
 	fails(t, g, "", 2, []string{"report", c[0]}, "hypercase report takes two revisions, and was given 1.", usage)
