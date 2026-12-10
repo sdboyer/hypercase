@@ -510,7 +510,7 @@ func viewModel(t *testing.T, name string) *viewmodel.Model {
 	open := []byte(`<script type="application/json" id="` + page.ModelID + `">`)
 	i := bytes.Index(data, open)
 	if i < 0 {
-		t.Fatalf("%s holds no model", name)
+		t.Fatalf("%s has no model", name)
 	}
 	data = data[i+len(open):]
 	j := bytes.Index(data, []byte("</script>"))
