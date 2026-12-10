@@ -84,6 +84,19 @@ $ go test ./b  # hyp-b-looped-fails
     --- PASS: TestCorpus/checks
         --- SKIP: TestCorpus/checks/loops
 PASS
+$ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # hyp-b-looped-fails
+    cells/twice/perturbation/looped: the perturbation looped failed on the base, and the package that owns it reports why.
+    the hypothesis loops classifies inputs by its predicate, and the cases of cells/twice/perturbation/looped didn't run, so the predicate didn't classify them. A run that runs every case evaluates it.
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/cells
+        --- PASS: TestCorpus/cells/twice
+            --- PASS: TestCorpus/cells/twice/show
+            --- PASS: TestCorpus/cells/twice/variant/cycle
+                --- PASS: TestCorpus/cells/twice/variant/cycle/show
+            --- SKIP: TestCorpus/cells/twice/perturbation/looped
+    --- PASS: TestCorpus/checks
+        --- SKIP: TestCorpus/checks/loops
+PASS
 $ go test  # hyp
     the hypothesis circular in . and the hypothesis loops in ./b each classify inputs by a predicate for the property circular. A corpus root has one predicate per property, so an input's polarity is one fact.
         Give the predicate to one hypothesis, and let the others classify by statements.
