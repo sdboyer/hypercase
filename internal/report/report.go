@@ -88,6 +88,9 @@ type Report struct {
 // as it is. The report shows the problem, and doesn't pick.
 type Problem struct {
 	At string // the revision's name
+	// FromA records that the report found the problem at A, not at B. The
+	// two revisions may go by the same name.
+	FromA bool
 	// Where is the file, then the section and line in it, from the top of
 	// the repository, or "" for the corpus root as a whole.
 	Where string
@@ -247,7 +250,11 @@ func Build(opts Options) (*Report, error) {
 	links := b.linker()
 	r := &Report{A: a.rev, B: b.rev, Root: root}
 	for _, s := range []*snapshot{b, a} {
-		r.Problems = append(append(r.Problems, s.problems...), misplacedGaps(s)...)
+		ps := append(slices.Clone(s.problems), misplacedGaps(s)...)
+		for i := range ps {
+			ps[i].FromA = s == a
+		}
+		r.Problems = append(r.Problems, ps...)
 	}
 	// A flaw's description is B's, or A's where B lists no flaw of
 	// its name.

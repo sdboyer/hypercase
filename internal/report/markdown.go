@@ -189,7 +189,7 @@ func (r *Report) mdCounts() []mdCount {
 func (r *Report) problemsAt(b bool) []Problem {
 	var out []Problem
 	for _, p := range r.Problems {
-		if (p.At == r.B.Name) == b {
+		if p.FromA != b {
 			out = append(out, p)
 		}
 	}

@@ -19,7 +19,7 @@ func mdReport() *Report {
 		Problems: []Problem{
 			{At: "fedcba9876543210fedcba9876543210fedcba98", Where: "testdata/sheet/x.txtar, gaps, line 1", Msg: "the line names the test y."},
 			{At: "fedcba9876543210fedcba9876543210fedcba98", Msg: "two registries claim calc."},
-			{At: "main", Where: "testdata/sheet/", Msg: "the directory holds 1 case of z."},
+			{At: "main", FromA: true, Where: "testdata/sheet/", Msg: "the directory holds 1 case of z."},
 		},
 		Findings: []FindingsChange{{Package: "step09", Check: "codes", Description: Text{{Text: "Every code is some case's."}}, Disappeared: []string{"S101"}, Appeared: []string{"S202", "S203"}}},
 		Changes: []Change{
@@ -217,7 +217,7 @@ func TestWriteMarkdownProblemsAtA(t *testing.T) {
 		A:        Rev{Name: "main", Commit: "0123456789abcdef0123456789abcdef01234567"},
 		B:        Rev{Name: "HEAD", Commit: "fedcba9876543210fedcba9876543210fedcba98"},
 		Root:     "step09",
-		Problems: []Problem{{At: "main", Msg: "two registries claim calc."}},
+		Problems: []Problem{{At: "main", FromA: true, Msg: "two registries claim calc."}},
 	}
 	var b strings.Builder
 	if err := r.WriteMarkdown(&b, MarkdownOptions{MaxBytes: DefaultMaxBytes}); err != nil {

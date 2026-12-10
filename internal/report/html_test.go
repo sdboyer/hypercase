@@ -85,12 +85,12 @@ func TestDiffLine(t *testing.T) {
 // nothing, which the run refuses; and a known gap otherwise.
 func TestHTMLChangeGapLabel(t *testing.T) {
 	for _, tt := range []struct {
-		label             string
+		label, after      string
 		closed, misplaced bool
 	}{
-		{"closed gap", true, false},
-		{"misplaced gaps line", false, true},
-		{"known gap", false, false},
+		{"closed gap", "passed", true, false},
+		{"misplaced gaps line", "stopped import", false, true},
+		{"known gap", "failed; codes S102", false, false},
 	} {
 		t.Run(tt.label, func(t *testing.T) {
 			r := &Report{Changes: []Change{{
@@ -98,7 +98,7 @@ func TestHTMLChangeGapLabel(t *testing.T) {
 				Input:        "sheet/negative",
 				Test:         "parse",
 				Before:       "failed; codes S101",
-				After:        "passed",
+				After:        tt.after,
 				Gap:          Text{{Text: "A negative number is valid."}},
 				GapClosed:    tt.closed,
 				GapMisplaced: tt.misplaced,

@@ -261,6 +261,20 @@ func TestMarkdownNoChange(t *testing.T) {
 	golden(t, "nochange.md", ok(t, g, "", "report", "-format", "markdown", c[0], c[1]))
 }
 
+// TestMarkdownSameName: where both revisions go by one name, the state
+// counts the problems the report found at <b> as its problems, and those
+// at <a> apart, named for <a>, though both have the name.
+func TestMarkdownSameName(t *testing.T) {
+	t.Parallel()
+	g := gittest.New(t)
+	same := module(map[string]string{
+		"x": "An input.\n-- in/sheet/A1 --\n1\n-- gaps --\ncalc Waits on sheets#1.\n-- out/calc/outcome --\nskipped no formulas\n",
+	})
+	c := revisions(t, g, same, same)
+	md := ok(t, g, "", "report", "-format", "markdown", c[1], c[1])
+	holds(t, "the report", md, "0 cases fail · 0 cases changed · 1 problem · 1 problem at `"+c[1][:12]+"`\n")
+}
+
 // TestMarkdownMisplacedGap: a gaps line on a case that ran nothing, here
 // one the probe skipped, which the run refuses, is a problem of the
 // report, which the state counts and the details list, as the view lists

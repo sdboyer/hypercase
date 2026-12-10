@@ -107,7 +107,9 @@ func closingAt(t *testing.T, name, negative string) *snapshot {
 // TestChangeGapClosed: a changed case whose test passes at B under a gaps
 // line has the line as its gap, marked closed, as the shared judgement
 // says; one that ran nothing at B has it marked misplaced; and one whose
-// test fails under the line has it as a known gap, marked neither.
+// test fails under the line has it as a known gap, marked neither. So does
+// one skipped under parse, which has no probe, though the run fails it and
+// the line freezes nothing: a known gap, #136, which this row records.
 func TestChangeGapClosed(t *testing.T) {
 	const head = "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n"
 	a := closingAt(t, "a", head+"-- gaps --\nparse Waits on sheets#3.\n-- out/parse/error.txt --\nA1: unexpected \"-\"\n-- out/parse/inputs --\nerror.txt\n-- out/parse/outcome --\nfailed\ncodes S101\n")
@@ -117,6 +119,7 @@ func TestChangeGapClosed(t *testing.T) {
 	}{
 		{"passing", head + "-- gaps --\nparse Waits on sheets#3.\n-- out/parse/inputs --\n-- out/parse/outcome --\npassed\n", true, false},
 		{"stopped", head + "-- gaps --\nparse Waits on sheets#3.\n-- out/parse/outcome --\nstopped import\n", false, true},
+		{"skipped, no probe", head + "-- gaps --\nparse Waits on sheets#3.\n-- out/parse/inputs --\n-- out/parse/outcome --\nskipped no formulas\n", false, false},
 		{"failing", head + "-- gaps --\nparse Waits on sheets#3.\n-- out/parse/error.txt --\nA1: no\n-- out/parse/inputs --\nerror.txt\n-- out/parse/outcome --\nfailed\ncodes S101\n", false, false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
