@@ -1136,6 +1136,11 @@
                 {
                   "path": "sheet/A1",
                   "section": "via/import/sheet/A1",
+                  "description": [
+                    {
+                      "text": "One file per cell, as a sheet's in/sheet/ holds them."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -1153,6 +1158,11 @@
                 {
                   "path": "sheet/B1",
                   "section": "via/import/sheet/B1",
+                  "description": [
+                    {
+                      "text": "One file per cell, as a sheet's in/sheet/ holds them."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -1189,6 +1199,11 @@
                 {
                   "path": "parsed.txt",
                   "section": "out/parse/parsed.txt",
+                  "description": [
+                    {
+                      "text": "Every cell as parsed, one per line, in cell order: a number, or a formula in canonical form."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -1224,6 +1239,11 @@
                 {
                   "path": "error.txt",
                   "section": "out/resolve/error.txt",
+                  "description": [
+                    {
+                      "text": "The cycle, or the reference to a missing cell."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -1279,6 +1299,11 @@
                 {
                   "path": "error.txt",
                   "section": "out/calc/error.txt",
+                  "description": [
+                    {
+                      "text": "Why calc failed."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -1327,6 +1352,11 @@
                 {
                   "path": "formulas.txt",
                   "section": "out/format/formulas.txt",
+                  "description": [
+                    {
+                      "text": "Each formula cell and its formula, in cell order."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -1593,6 +1623,11 @@
                 {
                   "path": "error.txt",
                   "section": "out/import/error.txt",
+                  "description": [
+                    {
+                      "text": "The line the importer can't read, and why."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -1925,6 +1960,11 @@
                 {
                   "path": "error.txt",
                   "section": "out/import/error.txt",
+                  "description": [
+                    {
+                      "text": "The line the importer can't read, and why."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -2393,6 +2433,11 @@
                 {
                   "path": "sheet/A1",
                   "section": "via/import/sheet/A1",
+                  "description": [
+                    {
+                      "text": "One file per cell, as a sheet's in/sheet/ holds them."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -2410,6 +2455,11 @@
                 {
                   "path": "sheet/B1",
                   "section": "via/import/sheet/B1",
+                  "description": [
+                    {
+                      "text": "One file per cell, as a sheet's in/sheet/ holds them."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -2427,6 +2477,11 @@
                 {
                   "path": "sheet/C1",
                   "section": "via/import/sheet/C1",
+                  "description": [
+                    {
+                      "text": "One file per cell, as a sheet's in/sheet/ holds them."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -2463,6 +2518,11 @@
                 {
                   "path": "parsed.txt",
                   "section": "out/parse/parsed.txt",
+                  "description": [
+                    {
+                      "text": "Every cell as parsed, one per line, in cell order: a number, or a formula in canonical form."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -2501,6 +2561,11 @@
                 {
                   "path": "order.txt",
                   "section": "out/resolve/order.txt",
+                  "description": [
+                    {
+                      "text": "The cells in the order evaluate computes them, one per line."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -2545,6 +2610,11 @@
                 {
                   "path": "stdout.txt",
                   "section": "out/calc/stdout.txt",
+                  "description": [
+                    {
+                      "text": "The sheet's values as CSV, one row per line."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -2583,6 +2653,11 @@
                 {
                   "path": "formulas.txt",
                   "section": "out/format/formulas.txt",
+                  "description": [
+                    {
+                      "text": "Each formula cell and its formula, in cell order."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -2621,6 +2696,11 @@
                 {
                   "path": "values.txt",
                   "section": "out/evaluate/values.txt",
+                  "description": [
+                    {
+                      "text": "Each cell's value, one per line, in cell order."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -2887,6 +2967,11 @@
                 {
                   "path": "error.txt",
                   "section": "out/import/error.txt",
+                  "description": [
+                    {
+                      "text": "The line the importer can't read, and why."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -3267,6 +3352,11 @@
                 {
                   "path": "sheet/A1",
                   "section": "via/import/sheet/A1",
+                  "description": [
+                    {
+                      "text": "One file per cell, as a sheet's in/sheet/ holds them."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -3284,6 +3374,11 @@
                 {
                   "path": "sheet/B1",
                   "section": "via/import/sheet/B1",
+                  "description": [
+                    {
+                      "text": "One file per cell, as a sheet's in/sheet/ holds them."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -3320,6 +3415,11 @@
                 {
                   "path": "error.txt",
                   "section": "out/parse/error.txt",
+                  "description": [
+                    {
+                      "text": "The cell that is neither a number nor a formula."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -3370,6 +3470,11 @@
                 {
                   "path": "error.txt",
                   "section": "out/calc/error.txt",
+                  "description": [
+                    {
+                      "text": "Why calc failed."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -3686,6 +3791,11 @@
                 {
                   "path": "error.txt",
                   "section": "out/parse/error.txt",
+                  "description": [
+                    {
+                      "text": "The cell that is neither a number nor a formula."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -3719,6 +3829,11 @@
                 {
                   "path": "error.txt",
                   "section": "out/calc/error.txt",
+                  "description": [
+                    {
+                      "text": "Why calc failed."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -3984,6 +4099,11 @@
                 {
                   "path": "error.txt",
                   "section": "out/parse/error.txt",
+                  "description": [
+                    {
+                      "text": "The cell that is neither a number nor a formula."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -4020,6 +4140,11 @@
                 {
                   "path": "error.txt",
                   "section": "out/calc/error.txt",
+                  "description": [
+                    {
+                      "text": "Why calc failed."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -4360,6 +4485,11 @@
                 {
                   "path": "parsed.txt",
                   "section": "out/parse/parsed.txt",
+                  "description": [
+                    {
+                      "text": "Every cell as parsed, one per line, in cell order: a number, or a formula in canonical form."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -4387,6 +4517,11 @@
                 {
                   "path": "order.txt",
                   "section": "out/resolve/order.txt",
+                  "description": [
+                    {
+                      "text": "The cells in the order evaluate computes them, one per line."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -4420,6 +4555,11 @@
                 {
                   "path": "stderr.txt",
                   "section": "out/calc/stderr.txt",
+                  "description": [
+                    {
+                      "text": "A warning for each cell that divides by zero."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -4437,6 +4577,11 @@
                 {
                   "path": "stdout.txt",
                   "section": "out/calc/stdout.txt",
+                  "description": [
+                    {
+                      "text": "The sheet's values as CSV, one row per line."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -4464,6 +4609,11 @@
                 {
                   "path": "formulas.txt",
                   "section": "out/format/formulas.txt",
+                  "description": [
+                    {
+                      "text": "Each formula cell and its formula, in cell order."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -4491,6 +4641,11 @@
                 {
                   "path": "values.txt",
                   "section": "out/evaluate/values.txt",
+                  "description": [
+                    {
+                      "text": "Each cell's value, one per line, in cell order."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -4863,6 +5018,11 @@
                 {
                   "path": "parsed.txt",
                   "section": "perturbation/looped/out/parse/parsed.txt",
+                  "description": [
+                    {
+                      "text": "Every cell as parsed, one per line, in cell order: a number, or a formula in canonical form."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -4901,6 +5061,11 @@
                 {
                   "path": "error.txt",
                   "section": "perturbation/looped/out/resolve/error.txt",
+                  "description": [
+                    {
+                      "text": "The cycle, or the reference to a missing cell."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -4941,6 +5106,11 @@
                 {
                   "path": "error.txt",
                   "section": "perturbation/looped/out/calc/error.txt",
+                  "description": [
+                    {
+                      "text": "Why calc failed."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -4974,6 +5144,11 @@
                 {
                   "path": "formulas.txt",
                   "section": "perturbation/looped/out/format/formulas.txt",
+                  "description": [
+                    {
+                      "text": "Each formula cell and its formula, in cell order."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -5426,6 +5601,11 @@
                 {
                   "path": "parsed.txt",
                   "section": "perturbation/renamed/out/parse/parsed.txt",
+                  "description": [
+                    {
+                      "text": "Every cell as parsed, one per line, in cell order: a number, or a formula in canonical form."
+                    }
+                  ],
                   "from": {
                     "perturbation/renamed": [
                       {
@@ -5453,6 +5633,11 @@
                 {
                   "path": "order.txt",
                   "section": "perturbation/renamed/out/resolve/order.txt",
+                  "description": [
+                    {
+                      "text": "The cells in the order evaluate computes them, one per line."
+                    }
+                  ],
                   "from": {
                     "out/parse": [
                       {
@@ -5486,6 +5671,11 @@
                 {
                   "path": "stderr.txt",
                   "section": "perturbation/renamed/out/calc/stderr.txt",
+                  "description": [
+                    {
+                      "text": "A warning for each cell that divides by zero."
+                    }
+                  ],
                   "from": {
                     "perturbation/renamed": [
                       {
@@ -5503,6 +5693,11 @@
                 {
                   "path": "stdout.txt",
                   "section": "perturbation/renamed/out/calc/stdout.txt",
+                  "description": [
+                    {
+                      "text": "The sheet's values as CSV, one row per line."
+                    }
+                  ],
                   "from": {
                     "perturbation/renamed": [
                       {
@@ -5530,6 +5725,11 @@
                 {
                   "path": "formulas.txt",
                   "section": "perturbation/renamed/out/format/formulas.txt",
+                  "description": [
+                    {
+                      "text": "Each formula cell and its formula, in cell order."
+                    }
+                  ],
                   "from": {
                     "out/parse": [
                       {
@@ -5557,6 +5757,11 @@
                 {
                   "path": "values.txt",
                   "section": "perturbation/renamed/out/evaluate/values.txt",
+                  "description": [
+                    {
+                      "text": "Each cell's value, one per line, in cell order."
+                    }
+                  ],
                   "from": {
                     "out/parse": [
                       {
@@ -5837,6 +6042,11 @@
                 {
                   "path": "parsed.txt",
                   "section": "out/parse/parsed.txt",
+                  "description": [
+                    {
+                      "text": "Every cell as parsed, one per line, in cell order: a number, or a formula in canonical form."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -5858,6 +6068,11 @@
                 {
                   "path": "error.txt",
                   "section": "out/resolve/error.txt",
+                  "description": [
+                    {
+                      "text": "The cycle, or the reference to a missing cell."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -5893,6 +6108,11 @@
                 {
                   "path": "error.txt",
                   "section": "out/calc/error.txt",
+                  "description": [
+                    {
+                      "text": "Why calc failed."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -5921,6 +6141,11 @@
                 {
                   "path": "formulas.txt",
                   "section": "out/format/formulas.txt",
+                  "description": [
+                    {
+                      "text": "Each formula cell and its formula, in cell order."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -6198,6 +6423,11 @@
                 {
                   "path": "parsed.txt",
                   "section": "out/parse/parsed.txt",
+                  "description": [
+                    {
+                      "text": "Every cell as parsed, one per line, in cell order: a number, or a formula in canonical form."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -6219,6 +6449,11 @@
                 {
                   "path": "error.txt",
                   "section": "out/resolve/error.txt",
+                  "description": [
+                    {
+                      "text": "The cycle, or the reference to a missing cell."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -6254,6 +6489,11 @@
                 {
                   "path": "error.txt",
                   "section": "out/calc/error.txt",
+                  "description": [
+                    {
+                      "text": "Why calc failed."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -6282,6 +6522,11 @@
                 {
                   "path": "formulas.txt",
                   "section": "out/format/formulas.txt",
+                  "description": [
+                    {
+                      "text": "Each formula cell and its formula, in cell order."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -6584,6 +6829,11 @@
                 {
                   "path": "parsed.txt",
                   "section": "out/parse/parsed.txt",
+                  "description": [
+                    {
+                      "text": "Every cell as parsed, one per line, in cell order: a number, or a formula in canonical form."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -6608,6 +6858,11 @@
                 {
                   "path": "error.txt",
                   "section": "out/resolve/error.txt",
+                  "description": [
+                    {
+                      "text": "The cycle, or the reference to a missing cell."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -6652,6 +6907,11 @@
                 {
                   "path": "error.txt",
                   "section": "out/calc/error.txt",
+                  "description": [
+                    {
+                      "text": "Why calc failed."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -6689,6 +6949,11 @@
                 {
                   "path": "formulas.txt",
                   "section": "out/format/formulas.txt",
+                  "description": [
+                    {
+                      "text": "Each formula cell and its formula, in cell order."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -7045,6 +7310,11 @@
                 {
                   "path": "parsed.txt",
                   "section": "perturbation/looped/out/parse/parsed.txt",
+                  "description": [
+                    {
+                      "text": "Every cell as parsed, one per line, in cell order: a number, or a formula in canonical form."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -7077,6 +7347,11 @@
                 {
                   "path": "error.txt",
                   "section": "perturbation/looped/out/resolve/error.txt",
+                  "description": [
+                    {
+                      "text": "The cycle, or the reference to a missing cell."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -7117,6 +7392,11 @@
                 {
                   "path": "error.txt",
                   "section": "perturbation/looped/out/calc/error.txt",
+                  "description": [
+                    {
+                      "text": "Why calc failed."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -7150,6 +7430,11 @@
                 {
                   "path": "formulas.txt",
                   "section": "perturbation/looped/out/format/formulas.txt",
+                  "description": [
+                    {
+                      "text": "Each formula cell and its formula, in cell order."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -7549,6 +7834,11 @@
                 {
                   "path": "parsed.txt",
                   "section": "perturbation/renamed/out/parse/parsed.txt",
+                  "description": [
+                    {
+                      "text": "Every cell as parsed, one per line, in cell order: a number, or a formula in canonical form."
+                    }
+                  ],
                   "from": {
                     "perturbation/renamed": [
                       {
@@ -7573,6 +7863,11 @@
                 {
                   "path": "error.txt",
                   "section": "perturbation/renamed/out/resolve/error.txt",
+                  "description": [
+                    {
+                      "text": "The cycle, or the reference to a missing cell."
+                    }
+                  ],
                   "from": {
                     "out/parse": [
                       {
@@ -7617,6 +7912,11 @@
                 {
                   "path": "error.txt",
                   "section": "perturbation/renamed/out/calc/error.txt",
+                  "description": [
+                    {
+                      "text": "Why calc failed."
+                    }
+                  ],
                   "from": {
                     "perturbation/renamed": [
                       {
@@ -7654,6 +7954,11 @@
                 {
                   "path": "formulas.txt",
                   "section": "perturbation/renamed/out/format/formulas.txt",
+                  "description": [
+                    {
+                      "text": "Each formula cell and its formula, in cell order."
+                    }
+                  ],
                   "from": {
                     "out/parse": [
                       {
@@ -7934,6 +8239,11 @@
                 {
                   "path": "parsed.txt",
                   "section": "out/parse/parsed.txt",
+                  "description": [
+                    {
+                      "text": "Every cell as parsed, one per line, in cell order: a number, or a formula in canonical form."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -7955,6 +8265,11 @@
                 {
                   "path": "error.txt",
                   "section": "out/resolve/error.txt",
+                  "description": [
+                    {
+                      "text": "The cycle, or the reference to a missing cell."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -7990,6 +8305,11 @@
                 {
                   "path": "error.txt",
                   "section": "out/calc/error.txt",
+                  "description": [
+                    {
+                      "text": "Why calc failed."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -8018,6 +8338,11 @@
                 {
                   "path": "formulas.txt",
                   "section": "out/format/formulas.txt",
+                  "description": [
+                    {
+                      "text": "Each formula cell and its formula, in cell order."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -8347,6 +8672,11 @@
                 {
                   "path": "parsed.txt",
                   "section": "perturbation/renamed/out/parse/parsed.txt",
+                  "description": [
+                    {
+                      "text": "Every cell as parsed, one per line, in cell order: a number, or a formula in canonical form."
+                    }
+                  ],
                   "from": {
                     "perturbation/renamed": [
                       {
@@ -8368,6 +8698,11 @@
                 {
                   "path": "error.txt",
                   "section": "perturbation/renamed/out/resolve/error.txt",
+                  "description": [
+                    {
+                      "text": "The cycle, or the reference to a missing cell."
+                    }
+                  ],
                   "from": {
                     "out/parse": [
                       {
@@ -8403,6 +8738,11 @@
                 {
                   "path": "error.txt",
                   "section": "perturbation/renamed/out/calc/error.txt",
+                  "description": [
+                    {
+                      "text": "Why calc failed."
+                    }
+                  ],
                   "from": {
                     "perturbation/renamed": [
                       {
@@ -8431,6 +8771,11 @@
                 {
                   "path": "formulas.txt",
                   "section": "perturbation/renamed/out/format/formulas.txt",
+                  "description": [
+                    {
+                      "text": "Each formula cell and its formula, in cell order."
+                    }
+                  ],
                   "from": {
                     "out/parse": [
                       {
@@ -8687,6 +9032,11 @@
                 {
                   "path": "error.txt",
                   "section": "out/parse/error.txt",
+                  "description": [
+                    {
+                      "text": "The cell that is neither a number nor a formula."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -8731,6 +9081,11 @@
                 {
                   "path": "error.txt",
                   "section": "out/calc/error.txt",
+                  "description": [
+                    {
+                      "text": "Why calc failed."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -9078,6 +9433,11 @@
                 {
                   "path": "parsed.txt",
                   "section": "perturbation/looped/out/parse/parsed.txt",
+                  "description": [
+                    {
+                      "text": "Every cell as parsed, one per line, in cell order: a number, or a formula in canonical form."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -9104,6 +9464,11 @@
                 {
                   "path": "error.txt",
                   "section": "perturbation/looped/out/resolve/error.txt",
+                  "description": [
+                    {
+                      "text": "The cycle, or the reference to a missing cell."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -9144,6 +9509,11 @@
                 {
                   "path": "error.txt",
                   "section": "perturbation/looped/out/calc/error.txt",
+                  "description": [
+                    {
+                      "text": "Why calc failed."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -9177,6 +9547,11 @@
                 {
                   "path": "formulas.txt",
                   "section": "perturbation/looped/out/format/formulas.txt",
+                  "description": [
+                    {
+                      "text": "Each formula cell and its formula, in cell order."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -9489,6 +9864,11 @@
                 {
                   "path": "error.txt",
                   "section": "perturbation/renamed/out/parse/error.txt",
+                  "description": [
+                    {
+                      "text": "The cell that is neither a number nor a formula."
+                    }
+                  ],
                   "from": {
                     "perturbation/renamed": [
                       {
@@ -9533,6 +9913,11 @@
                 {
                   "path": "error.txt",
                   "section": "perturbation/renamed/out/calc/error.txt",
+                  "description": [
+                    {
+                      "text": "Why calc failed."
+                    }
+                  ],
                   "from": {
                     "perturbation/renamed": [
                       {
@@ -9794,6 +10179,11 @@
                 {
                   "path": "error.txt",
                   "section": "out/parse/error.txt",
+                  "description": [
+                    {
+                      "text": "The cell that is neither a number nor a formula."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -9827,6 +10217,11 @@
                 {
                   "path": "error.txt",
                   "section": "out/calc/error.txt",
+                  "description": [
+                    {
+                      "text": "Why calc failed."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -10077,6 +10472,11 @@
                 {
                   "path": "error.txt",
                   "section": "out/parse/error.txt",
+                  "description": [
+                    {
+                      "text": "The cell that is neither a number nor a formula."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -10110,6 +10510,11 @@
                 {
                   "path": "error.txt",
                   "section": "out/calc/error.txt",
+                  "description": [
+                    {
+                      "text": "Why calc failed."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -10441,6 +10846,11 @@
                 {
                   "path": "parsed.txt",
                   "section": "out/parse/parsed.txt",
+                  "description": [
+                    {
+                      "text": "Every cell as parsed, one per line, in cell order: a number, or a formula in canonical form."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -10468,6 +10878,11 @@
                 {
                   "path": "order.txt",
                   "section": "out/resolve/order.txt",
+                  "description": [
+                    {
+                      "text": "The cells in the order evaluate computes them, one per line."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -10501,6 +10916,11 @@
                 {
                   "path": "stdout.txt",
                   "section": "out/calc/stdout.txt",
+                  "description": [
+                    {
+                      "text": "The sheet's values as CSV, one row per line."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -10528,6 +10948,11 @@
                 {
                   "path": "formulas.txt",
                   "section": "out/format/formulas.txt",
+                  "description": [
+                    {
+                      "text": "Each formula cell and its formula, in cell order."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -10555,6 +10980,11 @@
                 {
                   "path": "values.txt",
                   "section": "out/evaluate/values.txt",
+                  "description": [
+                    {
+                      "text": "Each cell's value, one per line, in cell order."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -10932,6 +11362,11 @@
                 {
                   "path": "parsed.txt",
                   "section": "perturbation/looped/out/parse/parsed.txt",
+                  "description": [
+                    {
+                      "text": "Every cell as parsed, one per line, in cell order: a number, or a formula in canonical form."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -10970,6 +11405,11 @@
                 {
                   "path": "error.txt",
                   "section": "perturbation/looped/out/resolve/error.txt",
+                  "description": [
+                    {
+                      "text": "The cycle, or the reference to a missing cell."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -11010,6 +11450,11 @@
                 {
                   "path": "error.txt",
                   "section": "perturbation/looped/out/calc/error.txt",
+                  "description": [
+                    {
+                      "text": "Why calc failed."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -11043,6 +11488,11 @@
                 {
                   "path": "formulas.txt",
                   "section": "perturbation/looped/out/format/formulas.txt",
+                  "description": [
+                    {
+                      "text": "Each formula cell and its formula, in cell order."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -11495,6 +11945,11 @@
                 {
                   "path": "parsed.txt",
                   "section": "perturbation/renamed/out/parse/parsed.txt",
+                  "description": [
+                    {
+                      "text": "Every cell as parsed, one per line, in cell order: a number, or a formula in canonical form."
+                    }
+                  ],
                   "from": {
                     "perturbation/renamed": [
                       {
@@ -11522,6 +11977,11 @@
                 {
                   "path": "order.txt",
                   "section": "perturbation/renamed/out/resolve/order.txt",
+                  "description": [
+                    {
+                      "text": "The cells in the order evaluate computes them, one per line."
+                    }
+                  ],
                   "from": {
                     "out/parse": [
                       {
@@ -11555,6 +12015,11 @@
                 {
                   "path": "stdout.txt",
                   "section": "perturbation/renamed/out/calc/stdout.txt",
+                  "description": [
+                    {
+                      "text": "The sheet's values as CSV, one row per line."
+                    }
+                  ],
                   "from": {
                     "perturbation/renamed": [
                       {
@@ -11582,6 +12047,11 @@
                 {
                   "path": "formulas.txt",
                   "section": "perturbation/renamed/out/format/formulas.txt",
+                  "description": [
+                    {
+                      "text": "Each formula cell and its formula, in cell order."
+                    }
+                  ],
                   "from": {
                     "out/parse": [
                       {
@@ -11609,6 +12079,11 @@
                 {
                   "path": "values.txt",
                   "section": "perturbation/renamed/out/evaluate/values.txt",
+                  "description": [
+                    {
+                      "text": "Each cell's value, one per line, in cell order."
+                    }
+                  ],
                   "from": {
                     "out/parse": [
                       {
@@ -11863,6 +12338,11 @@
                 {
                   "path": "error.txt",
                   "section": "out/parse/error.txt",
+                  "description": [
+                    {
+                      "text": "The cell that is neither a number nor a formula."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -11902,6 +12382,11 @@
                 {
                   "path": "error.txt",
                   "section": "out/calc/error.txt",
+                  "description": [
+                    {
+                      "text": "Why calc failed."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -12219,6 +12704,11 @@
                 {
                   "path": "parsed.txt",
                   "section": "out/parse/parsed.txt",
+                  "description": [
+                    {
+                      "text": "Every cell as parsed, one per line, in cell order: a number, or a formula in canonical form."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -12243,6 +12733,11 @@
                 {
                   "path": "order.txt",
                   "section": "out/resolve/order.txt",
+                  "description": [
+                    {
+                      "text": "The cells in the order evaluate computes them, one per line."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -12273,6 +12768,11 @@
                 {
                   "path": "stdout.txt",
                   "section": "out/calc/stdout.txt",
+                  "description": [
+                    {
+                      "text": "The sheet's values as CSV, one row per line."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -12297,6 +12797,11 @@
                 {
                   "path": "formulas.txt",
                   "section": "out/format/formulas.txt",
+                  "description": [
+                    {
+                      "text": "Each formula cell and its formula, in cell order."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -12324,6 +12829,11 @@
                 {
                   "path": "values.txt",
                   "section": "out/evaluate/values.txt",
+                  "description": [
+                    {
+                      "text": "Each cell's value, one per line, in cell order."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -12690,6 +13200,11 @@
                 {
                   "path": "parsed.txt",
                   "section": "variant/cycle/out/parse/parsed.txt",
+                  "description": [
+                    {
+                      "text": "Every cell as parsed, one per line, in cell order: a number, or a formula in canonical form."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -12722,6 +13237,11 @@
                 {
                   "path": "error.txt",
                   "section": "variant/cycle/out/resolve/error.txt",
+                  "description": [
+                    {
+                      "text": "The cycle, or the reference to a missing cell."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -12780,6 +13300,11 @@
                 {
                   "path": "error.txt",
                   "section": "variant/cycle/out/calc/error.txt",
+                  "description": [
+                    {
+                      "text": "Why calc failed."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -12831,6 +13356,11 @@
                 {
                   "path": "formulas.txt",
                   "section": "variant/cycle/out/format/formulas.txt",
+                  "description": [
+                    {
+                      "text": "Each formula cell and its formula, in cell order."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -13172,6 +13702,11 @@
                 {
                   "path": "parsed.txt",
                   "section": "variant/missing/out/parse/parsed.txt",
+                  "description": [
+                    {
+                      "text": "Every cell as parsed, one per line, in cell order: a number, or a formula in canonical form."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -13198,6 +13733,11 @@
                 {
                   "path": "error.txt",
                   "section": "variant/missing/out/resolve/error.txt",
+                  "description": [
+                    {
+                      "text": "The cycle, or the reference to a missing cell."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -13244,6 +13784,11 @@
                 {
                   "path": "error.txt",
                   "section": "variant/missing/out/calc/error.txt",
+                  "description": [
+                    {
+                      "text": "Why calc failed."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -13283,6 +13828,11 @@
                 {
                   "path": "formulas.txt",
                   "section": "variant/missing/out/format/formulas.txt",
+                  "description": [
+                    {
+                      "text": "Each formula cell and its formula, in cell order."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -13636,6 +14186,11 @@
                 {
                   "path": "parsed.txt",
                   "section": "perturbation/looped/out/parse/parsed.txt",
+                  "description": [
+                    {
+                      "text": "Every cell as parsed, one per line, in cell order: a number, or a formula in canonical form."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -13668,6 +14223,11 @@
                 {
                   "path": "error.txt",
                   "section": "perturbation/looped/out/resolve/error.txt",
+                  "description": [
+                    {
+                      "text": "The cycle, or the reference to a missing cell."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -13708,6 +14268,11 @@
                 {
                   "path": "error.txt",
                   "section": "perturbation/looped/out/calc/error.txt",
+                  "description": [
+                    {
+                      "text": "Why calc failed."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -13741,6 +14306,11 @@
                 {
                   "path": "formulas.txt",
                   "section": "perturbation/looped/out/format/formulas.txt",
+                  "description": [
+                    {
+                      "text": "Each formula cell and its formula, in cell order."
+                    }
+                  ],
                   "from": {
                     "in": [
                       {
@@ -14133,6 +14703,11 @@
                 {
                   "path": "parsed.txt",
                   "section": "perturbation/renamed/out/parse/parsed.txt",
+                  "description": [
+                    {
+                      "text": "Every cell as parsed, one per line, in cell order: a number, or a formula in canonical form."
+                    }
+                  ],
                   "from": {
                     "perturbation/renamed": [
                       {
@@ -14157,6 +14732,11 @@
                 {
                   "path": "order.txt",
                   "section": "perturbation/renamed/out/resolve/order.txt",
+                  "description": [
+                    {
+                      "text": "The cells in the order evaluate computes them, one per line."
+                    }
+                  ],
                   "from": {
                     "out/parse": [
                       {
@@ -14187,6 +14767,11 @@
                 {
                   "path": "stdout.txt",
                   "section": "perturbation/renamed/out/calc/stdout.txt",
+                  "description": [
+                    {
+                      "text": "The sheet's values as CSV, one row per line."
+                    }
+                  ],
                   "from": {
                     "perturbation/renamed": [
                       {
@@ -14211,6 +14796,11 @@
                 {
                   "path": "formulas.txt",
                   "section": "perturbation/renamed/out/format/formulas.txt",
+                  "description": [
+                    {
+                      "text": "Each formula cell and its formula, in cell order."
+                    }
+                  ],
                   "from": {
                     "out/parse": [
                       {
@@ -14238,6 +14828,11 @@
                 {
                   "path": "values.txt",
                   "section": "perturbation/renamed/out/evaluate/values.txt",
+                  "description": [
+                    {
+                      "text": "Each cell's value, one per line, in cell order."
+                    }
+                  ],
                   "from": {
                     "out/parse": [
                       {

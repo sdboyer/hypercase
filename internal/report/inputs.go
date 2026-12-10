@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"fmt"
 	"maps"
-	"path"
 	"slices"
 	"strings"
 
@@ -367,21 +366,20 @@ func (s *snapshot) kept(k caseKey, c *caseAt) string {
 	for _, f := range slices.Sorted(maps.Keys(c.product)) {
 		files = append(files, archive.Via+"/"+k.test+"/"+f)
 	}
+	patterns := make([]string, len(test.outputs))
+	for i, o := range test.outputs {
+		patterns[i] = o.Pattern
+	}
 	for _, f := range files {
-		var decls []registry.Output
-		for _, o := range test.outputs {
-			if ok, _ := path.Match(o.Pattern, f); ok {
-				decls = append(decls, o)
-			}
-		}
-		if len(decls) != 1 {
+		i := registry.OneMatch(patterns, f)
+		if i < 0 {
 			continue
 		}
 		var why string
 		switch {
-		case decls[0].Inputs == registry.InputsNone:
+		case test.outputs[i].Inputs == registry.InputsNone:
 			why = fmt.Sprintf("%s's declaration states no source of ranges", f)
-		case decls[0].Inputs == registry.InputsPositions && !test.positions:
+		case test.outputs[i].Inputs == registry.InputsPositions && !test.positions:
 			why = fmt.Sprintf("%s takes its ranges from Positions, which the project doesn't supply", f)
 		default:
 			continue

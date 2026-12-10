@@ -633,3 +633,28 @@ func TestVariantProperties(t *testing.T) {
 		}
 	}
 }
+
+// TestOneMatch: the one pattern that matches a path is the one that
+// decides it; with none, or more than one, none does. A pattern that
+// isn't one in the syntax of path.Match matches nothing.
+func TestOneMatch(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		patterns []string
+		path     string
+		want     int
+	}{
+		{nil, "values.txt", -1},
+		{[]string{"values.txt"}, "values.txt", 0},
+		{[]string{"error.txt", "values.txt"}, "values.txt", 1},
+		{[]string{"error.txt"}, "values.txt", -1},
+		{[]string{"values.txt", "*.txt"}, "values.txt", -1},
+		{[]string{"*.txt"}, "tables/a.txt", -1},
+		{[]string{"tables/*.csv", "*.txt"}, "tables/a.csv", 0},
+		{[]string{"[", "values.txt"}, "values.txt", 1},
+	} {
+		if got := OneMatch(tc.patterns, tc.path); got != tc.want {
+			t.Errorf("OneMatch(%q, %q) = %d, want %d", tc.patterns, tc.path, got, tc.want)
+		}
+	}
+}

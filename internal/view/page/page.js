@@ -1462,7 +1462,10 @@
         if (src.length) chips += ` <span class="from" title="${esc(sourceWords(pairs.L, src))}">${fw('◂', 'pair')} ${src.length === 1 ? nm(pathTail(pairs.L.files[src[0].file].path)) : `${src.length} ${fw('files')}`}</span>`;
         attrs = ` data-rf="${i}"`;
       }
-      return `<details open class="sf"${attrs}><summary tabindex="0"><code${delta}>${esc(f.path)}</code>${chips}${plainMark(row.archive, f.section)}</summary>${codeHTML(row.archive, f.section, marks)}</details>`;
+      // An output's declaration describes it, in the project's words, on a
+      // line of its own under its name.
+      const desc = f.description && f.description.length ? `<span class="sdesc">${prose(text(f.description))}</span>` : '';
+      return `<details open class="sf"${attrs}><summary tabindex="0"><code${delta}>${esc(f.path)}</code>${chips}${plainMark(row.archive, f.section)}${desc}</summary>${codeHTML(row.archive, f.section, marks)}</details>`;
     }).join('');
     const gone = removedHere.map(fd => `<details open class="sf gone"><summary><code class="dl-del" title="only the left stage has this path">${esc(fd.path)}</code></summary></details>`).join('');
     // A file the stage had before and lacks now shows, under since, as its
