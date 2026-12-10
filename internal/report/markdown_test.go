@@ -28,7 +28,7 @@ func mdReport() *Report {
 			{Rank: Appeared, Input: "sheet/twice/perturbation/looped", Test: "format", After: "passed", Inputs: "added", Gap: issue, GapClosed: true,
 				Flaws: []Flaw{{Name: "circular", How: Given}},
 				Files: []FileChange{{Path: "via/import/sheet/A1", Product: true, How: "added", Diff: []diff.Line{{Kind: '+', Text: "=A1"}}, Added: 1}}},
-			{Rank: Disappeared, Input: "sheet/blank", Test: "format", Before: "skipped no formulas"},
+			{Rank: Disappeared, Input: "sheet/blank", Test: "format", Before: "skipped no formulas", Gap: Text{{Text: "Waits on sheets#5."}}, GapMisplaced: true},
 			{Rank: BytesChanged, Input: "sheet/loop", Test: "calc", Before: "passed; codes S201", After: "passed; codes S201", Gap: Text{{Text: "Waits on sheets#4."}},
 				Files: []FileChange{
 					{Path: "error.txt", How: "changed", Diff: []diff.Line{{Kind: '-', Text: "A1 -> B1"}, {Kind: '+', Text: "cycle: A1 -> B1"}, {Kind: ' ', Text: "  sheet/A1:1: =B1"}, {Kind: diff.Skip}}, Added: 1, Removed: 1,
@@ -41,6 +41,8 @@ func mdReport() *Report {
 		Matrices: []Matrix{{Corpus: "sheet", Rows: []Row{
 			{Input: "sheet/div", Cases: []Case{{Test: "calc", Present: true, Outcome: "passed", State: "passed"}, {Test: "evaluate", Present: true, Outcome: "panicked", State: "panicked", Fails: true}}},
 			{Input: "sheet/twice/perturbation/looped", Cases: []Case{{Test: "format", Present: true, Outcome: "passed", State: "passed", Gap: issue, Fails: true, Closed: true}}},
+			// The run fails this case, and its line freezes nothing, yet it is
+			// labelled a known gap, as the view labels it: #136.
 			{Input: "sheet/twice/variant/skipped", Cases: []Case{{Test: "format", Present: true, Outcome: "skipped no formulas", State: "skipped", Gap: issue, Fails: true}}},
 		}}},
 	}
@@ -50,16 +52,17 @@ func mdReport() *Report {
 // to the view and the revisions, a revision named by its hash shown by its
 // commit alone, and follows with the details' sections, each folded: the
 // cases the run fails at B, the known gaps closed, the changed findings,
-// the problems by revision, and the ranked changes, each case folded on
-// its own. A gaps line on a case whose test passed is labelled a closed
-// gap, and any other a known gap.
+// the problems at B, then those at A, which the state names for A, and the
+// ranked changes, each case folded on its own. A gaps line on a case whose
+// test passed is labelled a closed gap, one on a case that ran nothing a
+// misplaced gaps line, and any other a known gap.
 func TestWriteMarkdown(t *testing.T) {
 	var b strings.Builder
 	if err := mdReport().WriteMarkdown(&b, MarkdownOptions{ViewURL: "https://example.com/view.html", MaxBytes: DefaultMaxBytes}); err != nil {
 		t.Fatal(err)
 	}
 	const want = "### hypercase report\n\n" +
-		"**3 cases fail** · 5 cases changed · 1 known gap closed · 1 corpus check's findings changed · 3 problems\n\n" +
+		"**3 cases fail** · 5 cases changed · 1 known gap closed · 1 corpus check's findings changed · 2 problems · 1 problem at `main` (`0123456789ab`)\n\n" +
 		"[The view of this change](<https://example.com/view.html>)\n\n" +
 		"From `main` (`0123456789ab`) to `fedcba987654`, over the corpus root `step09`.\n\n" +
 		"<details><summary>3 cases fail at <code>fedcba987654</code></summary>\n\n" +
@@ -74,11 +77,11 @@ func TestWriteMarkdown(t *testing.T) {
 		"`step09` `codes`: Every code is some case\\'s\\.\n\n" +
 		"```diff\n- S101\n+ S202\n+ S203\n```\n\n" +
 		"</details>\n\n" +
-		"<details><summary>3 problems</summary>\n\n" +
-		"At `fedcba987654`:\n\n" +
+		"<details><summary>2 problems at <code>fedcba987654</code></summary>\n\n" +
 		"- `testdata/sheet/x.txtar, gaps, line 1`: the line names the test y\\.\n" +
 		"- two registries claim calc\\.\n" +
-		"\nAt `main` (`0123456789ab`):\n\n" +
+		"\n</details>\n\n" +
+		"<details><summary>1 problem at <code>main</code> (<code>0123456789ab</code>)</summary>\n\n" +
 		"- `testdata/sheet/`: the directory holds 1 case of z\\.\n" +
 		"\n</details>\n\n" +
 		"<details><summary>5 cases changed: 1 outcome changed, 1 appeared, 1 disappeared, 1 bytes changed, 1 ranges changed</summary>\n\n" +
@@ -99,6 +102,7 @@ func TestWriteMarkdown(t *testing.T) {
 		"</details>\n\n" +
 		"**disappeared: 1**\n\n" +
 		"<details><summary><code>sheet/blank</code> <code>format</code>: <code>skipped no formulas</code></summary>\n\n" +
+		"Misplaced gaps line: Waits on sheets\\#5\\.\n\n" +
 		"No file other than its outcome changed.\n\n" +
 		"</details>\n\n" +
 		"**bytes changed: 1**\n\n" +
@@ -202,6 +206,31 @@ func TestWriteMarkdownCutNoView(t *testing.T) {
 	const want = "\n\nThe details stop here, to keep this comment within 1000 bytes. `hypercase report` writes the whole report as an HTML page.\n"
 	if got := b.String(); !strings.HasSuffix(got, want) || len(got) > 1000 || strings.Contains(got, "[The view") {
 		t.Errorf("the report doesn't end with\n%s\nwithin 1000 bytes, with no link. It is:\n%s", want, got)
+	}
+}
+
+// TestWriteMarkdownProblemsAtA: a problem found only at A, as where the
+// change fixes it, is not counted as the state's problems: the state names
+// it for A.
+func TestWriteMarkdownProblemsAtA(t *testing.T) {
+	r := &Report{
+		A:        Rev{Name: "main", Commit: "0123456789abcdef0123456789abcdef01234567"},
+		B:        Rev{Name: "HEAD", Commit: "fedcba9876543210fedcba9876543210fedcba98"},
+		Root:     "step09",
+		Problems: []Problem{{At: "main", Msg: "two registries claim calc."}},
+	}
+	var b strings.Builder
+	if err := r.WriteMarkdown(&b, MarkdownOptions{MaxBytes: DefaultMaxBytes}); err != nil {
+		t.Fatal(err)
+	}
+	const want = "### hypercase report\n\n" +
+		"0 cases fail · 0 cases changed · 1 problem at `main` (`0123456789ab`)\n\n" +
+		"From `main` (`0123456789ab`) to `HEAD` (`fedcba987654`), over the corpus root `step09`.\n\n" +
+		"<details><summary>1 problem at <code>main</code> (<code>0123456789ab</code>)</summary>\n\n" +
+		"- two registries claim calc\\.\n" +
+		"\n</details>\n"
+	if got := b.String(); got != want {
+		t.Errorf("the report differs (-want +got):\n%s", diff.Lines([]byte(want), []byte(got)))
 	}
 }
 

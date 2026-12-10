@@ -26,18 +26,20 @@ type MarkdownOptions struct {
 // WriteMarkdown writes the report as Markdown, for a comment on a pull or
 // merge request. It opens with the state, on one line: how many cases the
 // run fails at B, how many changed, then, where there are any, how many
-// known gaps the change closed, how many corpus checks' findings changed
-// and how many problems the report found. The link to opts.ViewURL
+// known gaps the change closed, how many corpus checks' findings changed,
+// how many problems the report found at B, and how many at A, named. The
+// link to opts.ViewURL
 // follows, where it is given, then the revisions and the corpus root.
 // The details come next, each section folded in a details element: the
 // cases the run fails at B, each with its outcome and the gaps line that
 // marks it, labelled a closed gap where its test passed; the known gaps
 // closed, each with its case and its line at A; the corpus checks whose
 // findings changed, each with its findings only at A, marked -, then
-// those only at B, marked +; the problems, by revision; and the ranked
-// changes, each case folded on its own, with its flaws, its gaps line at
-// the revision its change is read at, labelled a closed gap where its test
-// passed there, the line of a gap it closed, and each of its files that
+// those only at B, marked +; the problems at B, then those at A; and the
+// ranked changes, each case folded on its own, with its flaws, its gaps
+// line at the revision its change is read at, labelled a closed gap where
+// its test passed there and a misplaced gaps line where the case ran
+// nothing there, the line of a gap it closed, and each of its files that
 // changed, with its line diff and what changed in its reverse map, and how
 // its inputs file changed. It leaves out the input lines each file comes
 // from, the matrices and the descriptions, which the HTML page shows.
@@ -137,10 +139,7 @@ func (r *Report) mdHead(viewURL string) string {
 		if c.n == 0 && !c.always {
 			continue
 		}
-		part := fmt.Sprintf("%d %s", c.n, c.one)
-		if c.n != 1 {
-			part = fmt.Sprintf("%d %s", c.n, c.many)
-		}
+		part := c.String()
 		if i == 0 && c.n > 0 {
 			part = "**" + part + "**"
 		}
@@ -162,16 +161,39 @@ type mdCount struct {
 	always    bool
 }
 
+// String returns the count with its noun phrase.
+func (c mdCount) String() string {
+	if c.n == 1 {
+		return fmt.Sprintf("%d %s", c.n, c.one)
+	}
+	return fmt.Sprintf("%d %s", c.n, c.many)
+}
+
 // mdCounts returns the counts the state gives, in its order. The first
 // is the cases the run fails, which the state marks where there are any.
+// The problems at A are named for their revision, since they are not the
+// state the change leaves.
 func (r *Report) mdCounts() []mdCount {
+	atA := " at " + mdRev(r.A)
 	return []mdCount{
 		{len(r.failing()), "case fails", "cases fail", true},
 		{len(r.Changes), "case changed", "cases changed", true},
 		{len(r.closed()), "known gap closed", "known gaps closed", false},
 		{len(r.Findings), "corpus check's findings changed", "corpus checks' findings changed", false},
-		{len(r.Problems), "problem", "problems", false},
+		{len(r.problemsAt(true)), "problem", "problems", false},
+		{len(r.problemsAt(false)), "problem" + atA, "problems" + atA, false},
 	}
+}
+
+// problemsAt returns the problems the report found at B, or at A.
+func (r *Report) problemsAt(b bool) []Problem {
+	var out []Problem
+	for _, p := range r.Problems {
+		if (p.At == r.B.Name) == b {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 // A failure is a case the run fails at B, with its input.
@@ -215,13 +237,7 @@ func (r *Report) mdSections() []mdSection {
 		}
 	}
 	counts := r.mdCounts()
-	summary := func(i int) string {
-		c := counts[i]
-		if c.n == 1 {
-			return fmt.Sprintf("%d %s", c.n, c.one)
-		}
-		return fmt.Sprintf("%d %s", c.n, c.many)
-	}
+	summary := func(i int) string { return counts[i].String() }
 
 	fails := mdSection{summary: summary(0) + " at " + htmlRev(r.B)}
 	for _, f := range r.failing() {
@@ -259,22 +275,21 @@ func (r *Report) mdSections() []mdSection {
 	}
 	add(findings)
 
-	problems := mdSection{summary: summary(4)}
-	for i, p := range r.Problems {
-		var e string
-		if i == 0 || r.Problems[i-1].At != p.At {
-			if i > 0 {
-				e = "\n"
+	for _, at := range []struct {
+		b   bool
+		rev Rev
+	}{{true, r.B}, {false, r.A}} {
+		ps := r.problemsAt(at.b)
+		problems := mdSection{summary: mdCount{len(ps), "problem", "problems", false}.String() + " at " + htmlRev(at.rev)}
+		for _, p := range ps {
+			e := "- "
+			if p.Where != "" {
+				e += mdCode(p.Where) + ": "
 			}
-			e += "At " + r.mdRevNamed(p.At) + ":\n\n"
+			problems.entries = append(problems.entries, e+mdEscape(p.Msg)+"\n")
 		}
-		e += "- "
-		if p.Where != "" {
-			e += mdCode(p.Where) + ": "
-		}
-		problems.entries = append(problems.entries, e+mdEscape(p.Msg)+"\n")
+		add(problems)
 	}
-	add(problems)
 
 	var ranks []string
 	for _, g := range groups(r.Changes) {
@@ -321,6 +336,8 @@ func mdChange(ch Change) string {
 		b.WriteString("Flaws: " + strings.Join(flaws, ", ") + "\n\n")
 	}
 	switch {
+	case ch.GapMisplaced:
+		b.WriteString("Misplaced gaps line: " + mdText(ch.Gap) + "\n\n")
 	case ch.GapClosed:
 		b.WriteString("Closed gap: " + mdText(ch.Gap) + "\n\n")
 	case ch.Gap != nil:
@@ -466,17 +483,6 @@ func mdRev(r Rev) string {
 		return mdCode(short(r.Commit))
 	}
 	return mdCode(r.Name) + " (" + mdCode(short(r.Commit)) + ")"
-}
-
-// mdRevNamed returns the revision of a name as mdRev does, or the name
-// alone where neither revision has it.
-func (r *Report) mdRevNamed(name string) string {
-	for _, rev := range []Rev{r.B, r.A} {
-		if rev.Name == name {
-			return mdRev(rev)
-		}
-	}
-	return mdCode(name)
 }
 
 func htmlRev(r Rev) string {

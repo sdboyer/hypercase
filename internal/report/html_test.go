@@ -79,25 +79,38 @@ func TestDiffLine(t *testing.T) {
 	}
 }
 
-// TestHTMLChangeClosedGap: a changed case whose test passed under a gaps
-// line, which the run fails until the line goes, shows the line labelled a
-// closed gap, as the view labels it.
-func TestHTMLChangeClosedGap(t *testing.T) {
-	r := &Report{Changes: []Change{{
-		Rank:      OutcomeChanged,
-		Input:     "sheet/negative",
-		Test:      "parse",
-		Before:    "failed; codes S101",
-		After:     "passed",
-		Gap:       Text{{Text: "A negative number is valid."}},
-		GapClosed: true,
-	}}}
-	var b strings.Builder
-	if err := r.WriteHTML(&b); err != nil {
-		t.Fatal(err)
-	}
-	const want = `<p class="gap"><span class="badge">closed gap</span> A negative number is valid.</p>`
-	if !strings.Contains(b.String(), want) {
-		t.Errorf("the page doesn't show the change's gap as\n%s\nIt is:\n%s", want, b.String())
+// TestHTMLChangeGapLabel: a changed case's gaps line is labelled as the
+// view labels it: a closed gap where the case's test passed, which the run
+// fails until the line goes; a misplaced gaps line where the case ran
+// nothing, which the run refuses; and a known gap otherwise.
+func TestHTMLChangeGapLabel(t *testing.T) {
+	for _, tt := range []struct {
+		label             string
+		closed, misplaced bool
+	}{
+		{"closed gap", true, false},
+		{"misplaced gaps line", false, true},
+		{"known gap", false, false},
+	} {
+		t.Run(tt.label, func(t *testing.T) {
+			r := &Report{Changes: []Change{{
+				Rank:         OutcomeChanged,
+				Input:        "sheet/negative",
+				Test:         "parse",
+				Before:       "failed; codes S101",
+				After:        "passed",
+				Gap:          Text{{Text: "A negative number is valid."}},
+				GapClosed:    tt.closed,
+				GapMisplaced: tt.misplaced,
+			}}}
+			var b strings.Builder
+			if err := r.WriteHTML(&b); err != nil {
+				t.Fatal(err)
+			}
+			want := `<p class="gap"><span class="badge">` + tt.label + `</span> A negative number is valid.</p>`
+			if !strings.Contains(b.String(), want) {
+				t.Errorf("the page doesn't show the change's gap as\n%s\nIt is:\n%s", want, b.String())
+			}
+		})
 	}
 }

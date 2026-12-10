@@ -17,8 +17,9 @@
 // same outcome, then inputs files that alone changed, each file with its
 // line diff, what changed in its reverse map and the input lines it comes
 // from, and each case with the gaps line that marks it, labelled a closed
-// gap where its test passed, which the run fails until the line goes, or,
-// where the change closed a known gap, the line that froze the case at
+// gap where its test passed, which the run fails until the line goes, and
+// a misplaced gaps line where the case ran nothing, which the run refuses,
+// or, where the change closed a known gap, the line that froze the case at
 // <a>: no line marks it at <b>, and its outcome there says passed; the
 // matrix of each corpus at <b>, each case marked where the run fails it or
 // a gaps line freezes it; and the descriptions of what the registries and
@@ -26,28 +27,29 @@
 // writes the problems, the changed findings and the ranked changes as
 // plain text instead.
 //
-// With -format markdown, report writes the report as Markdown instead, for
-// a comment on a pull or merge request, which the caller posts. It opens
-// with the state, on one line: how many cases the run fails at <b>, as its
-// test failed or panicked on one that no gaps line freezes, or a probe
-// skipped one under a test with none, or a gaps line marks one whose test
-// passed, a gap that is closed; how many cases changed; and, where there
-// are any, how many known gaps the change closed, how many corpus checks'
-// findings changed and how many problems the report found. A link to
-// -view-url follows, where it is given: the address of a page of hypercase
-// view of the same change, an absolute http or https URL. Then come the
-// revisions and the details, each section folded in a details element,
-// which GitHub and GitLab render: the cases the run fails at <b>, a gaps
-// line on one whose test passed labelled a closed gap, the known gaps
-// closed, the changed findings, the problems, and the ranked changes, each
-// case folded on its own, with its files' line diffs. It leaves out
-// the input lines, the matrices and the descriptions. -max-bytes caps its
-// length, at 60000 bytes unless given, which fits a GitHub comment, of at
-// most 65536 characters, with room for lines the caller adds. Past the
+// With -format markdown, report writes the report as Markdown instead, for a
+// comment on a pull or merge request, which the caller posts. It opens with
+// the state, on one line: how many cases the run fails at <b>, as its test
+// failed or panicked on one that no gaps line freezes, or a probe skipped
+// one under a test with none, or a gaps line marks one whose test passed, a
+// gap that is closed; how many cases changed; and, where there are any, how
+// many known gaps the change closed, how many corpus checks' findings
+// changed, how many problems the report found at <b>, and how many at <a>,
+// named for it. A link to -view-url follows, where it is given: the address
+// of a page of hypercase view of the same change, an absolute http or https
+// URL. Then come the revisions and the details, each section folded in a
+// details element, which GitHub and GitLab render: the cases the run fails
+// at <b>, a gaps line on one whose test passed labelled a closed gap, the
+// known gaps closed, the changed findings, the problems at <b>, then those
+// at <a>, and the ranked changes, each case folded on its own, with its
+// files' line diffs and its gaps line, labelled as the HTML labels it. It
+// leaves out the input lines, the matrices and the descriptions. -max-bytes
+// caps its length, at 60000 bytes unless given, which fits a GitHub comment,
+// of at most 65536 characters, with room for lines the caller adds. Past the
 // cap, the details stop before the first case, problem, check's findings or
 // known gap that doesn't fit, and a line says so, pointing to -view-url
-// where it is given. report fails, writing nothing, where the state and
-// that line alone pass the cap.
+// where it is given. report fails, writing nothing, where the state and that
+// line alone pass the cap.
 //
 // report exits 2 for a usage error: an unknown flag; -text and -format
 // given together; -format other than html or markdown; -view-url or
