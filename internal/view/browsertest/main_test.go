@@ -30,13 +30,22 @@ import (
 // browser is the context of the Chrome every test opens its tabs in.
 var browser context.Context
 
+// startLimit is how long TestMain waits for Chrome to answer once it has
+// started, where chromedp's default is 30s. On CI runners that had just
+// booted, 50 first starts of Chrome took from 0.9s to 44s, each reading
+// about 300MB of the browser from a slow disk, and later starts mostly
+// 0.2s; these are measurements in CI, in #139, which no test here repeats.
+// The limit is near three times the slowest, and still fails a Chrome that
+// never answers.
+const startLimit = 2 * time.Minute
+
 // TestMain starts one headless Chrome for every test, and fails the run
 // where it can't: a machine with no Chrome fails these tests, and never
 // skips them. Its sandbox is off, as a CI runner's kernel can refuse it,
 // and every page it opens is one a test wrote.
 func TestMain(m *testing.M) {
 	page.NoMatchTimeouts()
-	opts := append(chromedp.DefaultExecAllocatorOptions[:], chromedp.NoSandbox)
+	opts := append(chromedp.DefaultExecAllocatorOptions[:], chromedp.NoSandbox, chromedp.StartTimeout(startLimit))
 	actx, cancelAlloc := chromedp.NewExecAllocator(context.Background(), opts...)
 	ctx, cancel := chromedp.NewContext(actx)
 	if err := chromedp.Do(ctx); err != nil {
