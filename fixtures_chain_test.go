@@ -62,7 +62,7 @@ type (
 	Unpacked struct{ view fs.FS }
 )
 
-var unterminated = decl.Property{Name: "unterminated", Description: "The export holds a quoted field it never closes."}
+var unterminated = decl.Flaw{Name: "unterminated", Description: "The export holds a quoted field it never closes."}
 
 // A codedError is an error with a code, which projectCodesAs finds by
 // errors.As, through the jenny's wrapping.
@@ -353,7 +353,7 @@ var (
 	louder = decl.Perturbation[Export]{
 		Name:        "louder",
 		Description: "Uppercases every file under import/out/evaluate/out/.",
-		Keeps:       []decl.Property{unterminated},
+		Keeps:       []decl.Flaw{unterminated},
 		Probe: func(in Export) (string, bool) {
 			if m, _ := fs.Glob(in, "import/out/evaluate/out/*"); len(m) == 0 {
 				return "the export makes no output of evaluate", false
@@ -383,7 +383,7 @@ var (
 	exportType      = decl.Type[Export]{Dir: "export", Description: "Exports, whose import/ tree says what the importer makes of them.", Perturbations: []decl.Perturbation[Export]{louder}}
 	plainExportType = decl.Type[Export]{Dir: "export", Description: exportType.Description}
 
-	chainProps = []any{malformed, circular, dangling, unterminated}
+	chainFlaws = []any{malformed, circular, dangling, unterminated}
 
 	// exportCheck finds each committed file of import's product, with its
 	// bytes, as a corpus check reads it.
@@ -410,12 +410,12 @@ var (
 )
 
 func chain(p decl.Project, items ...any) {
-	hypercase.Register(append([]any{p, rootPkg, scriptType}, append(chainProps, items...)...)...)
+	hypercase.Register(append([]any{p, rootPkg, scriptType}, append(chainFlaws, items...)...)...)
 }
 
 // chainB registers ./b of the chain-shared fixture, with the Project p.
 func chainB(p decl.Project) {
-	hypercase.Register(append([]any{p, scriptType, exportType, hypercase.Use(importLift, parse, resolve), own(evaluate, list, louder)}, chainProps...)...)
+	hypercase.Register(append([]any{p, scriptType, exportType, hypercase.Use(importLift, parse, resolve), own(evaluate, list, louder)}, chainFlaws...)...)
 }
 
 // chainRegistrations are step 10's declaration sets, by name.
@@ -475,17 +475,17 @@ var chainRegistrations = map[string]func(){
 		chain(project, plainExportType, own(parse, resolve, pathsCheck), hypercase.Use(importLift))
 	},
 	"used-fewer-b": func() {
-		hypercase.Register(append([]any{project, scriptType, plainExportType, own(importLift, evaluate), hypercase.Use(parse, resolve)}, chainProps...)...)
+		hypercase.Register(append([]any{project, scriptType, plainExportType, own(importLift, evaluate), hypercase.Use(parse, resolve)}, chainFlaws...)...)
 	},
 	// used-unowned-b is used-fewer-b using import, which no package owns,
 	// and used-unowned-a-fixed reaches parse and resolve from export as
 	// ./b does, by owning import.
 	"used-unowned-b": func() {
-		hypercase.Register(append([]any{project, scriptType, plainExportType, own(evaluate), hypercase.Use(importLift, parse, resolve)}, chainProps...)...)
+		hypercase.Register(append([]any{project, scriptType, plainExportType, own(evaluate), hypercase.Use(importLift, parse, resolve)}, chainFlaws...)...)
 	},
 	"used-unowned-a-fixed": func() { chain(project, plainExportType, own(importLift, parse, resolve, pathsCheck)) },
 	// used-unregistered-b is used-unowned-b registering none of the
-	// properties import reads, which import's owner, used-unowned-a-fixed,
+	// flaws import reads, which import's owner, used-unowned-a-fixed,
 	// registers.
 	"used-unregistered-b": func() {
 		hypercase.Register(project, scriptType, plainExportType, malformed, circular, dangling, own(evaluate), hypercase.Use(importLift, parse, resolve))
@@ -497,14 +497,14 @@ var chainRegistrations = map[string]func(){
 	"chain-b-nooutputs": func() {
 		l := importLift
 		l.Outputs = nil
-		hypercase.Register(append([]any{project, scriptType, exportType, hypercase.Use(l, parse, resolve), own(evaluate, list, louder)}, chainProps...)...)
+		hypercase.Register(append([]any{project, scriptType, exportType, hypercase.Use(l, parse, resolve), own(evaluate, list, louder)}, chainFlaws...)...)
 	},
 
 	// Packages over one grid corpus: . owns export, and ./b uses it, and
 	// owns import and list.
 	"chain-twice-a": func() { chain(project, gridType, plainExportType, own(exportGrid)) },
 	"chain-twice-b": func() {
-		hypercase.Register(append([]any{project, scriptType, gridType, plainExportType, hypercase.Use(exportGrid), own(importLift, list)}, chainProps...)...)
+		hypercase.Register(append([]any{project, scriptType, gridType, plainExportType, hypercase.Use(exportGrid), own(importLift, list)}, chainFlaws...)...)
 	},
 
 	// Refusals.

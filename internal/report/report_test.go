@@ -43,7 +43,7 @@ func TestChangeClosedGap(t *testing.T) {
 	if bad != nil {
 		t.Fatal(bad)
 	}
-	got := changes(a, b, b.props, links)
+	got := changes(a, b, b.flaws, links)
 	want := []Change{{
 		Rank:   OutcomeChanged,
 		Input:  "sheet/negative",

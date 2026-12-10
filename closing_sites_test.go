@@ -567,7 +567,7 @@ var messageSites = map[string][]messageSite{
 		{"compose", "inputState{ r: r, c: c, tb: tb, plan: p, root: p.root.new(from.view), origin: from, runs: map[*lift]*liftRun{}, reads: map[*lift]*liftRead{}, update: r.update, }", "the input's Go test, which the input's state keeps to make each lift's T: no message"},
 	},
 	"inputState.newT": {
-		{"return", "return newT(tb, s.c.archive, test, isLift, s.c.properties, s.r.property)", "a test's or a lift's T on the input, which records what it reports: no message"},
+		{"return", "return newT(tb, s.c.archive, test, isLift, s.c.flaws, s.r.flaw)", "a test's or a lift's T on the input, which records what it reports: no message"},
 	},
 	"inputState.runLift": {
 		{"assign", "t := s.newT(s.tb, l.name, true)", "the lift's T on the input, which records what its Run reports: no message"},
@@ -578,8 +578,8 @@ var messageSites = map[string][]messageSite{
 		{"assign", "s.asUpdate.tb = s.tb", "the input's Go test, which the state an update would run keeps to make each lift's T: no message"},
 	},
 	"newT": {
-		{"compose", "T{TB: tb, archive: archive, test: test, isLift: isLift, stated: stated, property: property, reads: map[string]bool{}}", "the Go test a T embeds, whose failure methods T overrides to record: no message"},
-		{"assign", "t := &T{TB: tb, archive: archive, test: test, isLift: isLift, stated: stated, property: property, reads: map[string]bool{}}", "a T, which records what its test reports: no message"},
+		{"compose", "T{TB: tb, archive: archive, test: test, isLift: isLift, stated: stated, flaw: flaw, reads: map[string]bool{}}", "the Go test a T embeds, whose failure methods T overrides to record: no message"},
+		{"assign", "t := &T{TB: tb, archive: archive, test: test, isLift: isLift, stated: stated, flaw: flaw, reads: map[string]bool{}}", "a T, which records what its test reports: no message"},
 		{"return", "return t", "the T, with a suite's Context: no message"},
 	},
 	"runT": {
@@ -618,8 +618,8 @@ var messageSites = map[string][]messageSite{
 		{"Logf", "The root-package check for %s runs in normal runs, so it runs after the update: go test ./...", "when the root-package check runs, in an update"},
 	},
 	"checkRegistered": {
-		{"Errorf", "%s %s %s, and the package registers no property of that name. Register the property, or remove it from %s.", "a property a registration names that the package doesn't register"},
-		{"Errorf", "%s %s a property named %s, which the package registers with another description. Keep one declaration of %s, with one description: register it, and list it in %s.", "a property registered with two descriptions"},
+		{"Errorf", "%s %s %s, and the package registers no flaw of that name. Register the flaw, or remove it from %s.", "a flaw a registration names that the package doesn't register"},
+		{"Errorf", "%s %s a flaw named %s, which the package registers with another description. Keep one declaration of %s, with one description: register it, and list it in %s.", "a flaw registered with two descriptions"},
 	},
 	"newRunner": {
 		{"Errorf", "the package registered no decl.Project. Register the project, with its UpdateVar, from an init function.", "a package that registers no project"},
@@ -639,7 +639,7 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "%s: %s Write the input's description, in prose, as the archive's comment, the text before its first section.", "an archive with no description, in the root-package check"},
 		{"Errorf", "%s: %s Write each variant's description, in prose, in its about section.", "a variant with no description, in the root-package check"},
 		{"Errorf", "%s has update-written sections out of their place. Run %s to put them in place.", "an archive's update-written sections out of place, in the root-package check"},
-		{"Errorf", "%s: %s states %s, and no registry under %s lists a property of that name. Declare the property, or correct the line.", "a properties line naming no registered property, in the root-package check"},
+		{"Errorf", "%s: %s states %s, and no registry under %s lists a flaw of that name. Declare the flaw, or correct the line.", "a flaws line naming no registered flaw, in the root-package check"},
 		{"Errorf", "%s: %s, line %d, names perturbation/%s, and no corpus type of testdata/%s/ lists a perturbation of that name. List the perturbation, or remove the line.", "a gaps line naming no perturbation, in the root-package check"},
 		{"Errorf", "%s: %s, line %d, names %s, and no registry has a test of that name over the corpus %s. Register the test, or remove the line.", "a gaps line naming no test, in the root-package check"},
 		{"Errorf", "%s: no registry claims %s: %s. %s leaves them in place. Delete them by hand, or run %s at the module root: with no flags, it removes every section an update writes, from every archive under %s but a frozen case's, and the registries and findings files of the root, and lists what it leaves. Then run %s until it changes nothing, and read what it reports.", "sections no registry claims, of a test whose name hypercase strip refuses, in the root-package check"},
@@ -651,7 +651,7 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "the %s %s declares the output %s with no description. Add one: it says what the files hold, in prose.", "a test's output declared with no description"},
 	},
 	"runner.checkDescriptions": {
-		{"Errorf", "the property %s has no description. Add one: it says what the fact about an input is, in prose.", "a property with no description"},
+		{"Errorf", "the flaw %s has no description. Add one: it says what the fact about an input is, in prose.", "a flaw with no description"},
 		{"Errorf", "the corpus type %s, of testdata/%s/, has no description. Add one: it says what the type's inputs are, in prose.", "a corpus type with no description"},
 		{"Errorf", "the perturbation %s, of the corpus type %s, has no description. Add one: it says what the perturbation changes, in prose, and it describes each variant the perturbation makes.", "a perturbation with no description"},
 		{"Errorf", "the lift %s declares the product file %s with no description. Add one: it says what the files hold, in prose.", "a lift's product file declared with no description"},
@@ -722,7 +722,7 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "the corpus directory %s has two different corpus types: %s An archive's directory gives its type. %s", "a corpus directory with two corpus types, in the root-package check"},
 		{"Errorf", "the perturbation %s, of testdata/%s/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.%s %s", "a perturbation no package owns, in the root-package check"},
 		{"Errorf", "the perturbation %s, of testdata/%s/, is owned by %s. One package owns each perturbation. Own it in one of them.", "a perturbation two packages own, in the root-package check"},
-		{"Errorf", "the property %s has two different entries: %s Declare the property once, in a package the others import, and register that declaration. %s", "a property's differing entries, in the root-package check"},
+		{"Errorf", "the flaw %s has two different entries: %s Declare the flaw once, in a package the others import, and register that declaration. %s", "a flaw's differing entries, in the root-package check"},
 		{"Errorf", "the registries that own or use the lift %s differ in %s: %s Every package that owns or uses a lift registers one declaration of it: %s. Declare the lift once, in a package the others import, and register that declaration. %s", "a lift's differing registry entries, in the root-package check"},
 		{"Errorf", "%s is a temp file left by a write that was cut short. Delete it.", "a registry temp file a write left, in the root-package check"},
 		{"Errorf", "reading %s: %v", "testdata/, which can't be read, in the root-package check"},

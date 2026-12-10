@@ -118,7 +118,7 @@ func moduleRegistry() registry.Registry {
 	return registry.Registry{
 		UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: ".", RootPackage: true,
 		IssueLinks: []registry.IssueLink{{Pattern: `sheets#(\d+)`, URL: sheetsLink}},
-		Properties: []registry.Property{{Name: "circular", Description: "A loop."}},
+		Flaws:      []registry.Flaw{{Name: "circular", Description: "A loop."}},
 		Suites: []registry.Suite{
 			{Name: "calc", Description: "Runs calc.", Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)},
 			{Name: "evaluate", Description: "Evaluates.", Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)},

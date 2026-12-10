@@ -109,7 +109,7 @@ func TestNestedModule(t *testing.T) {
 func TestFormats(t *testing.T) {
 	t.Parallel()
 	arch := map[string]string{"x": "An input about sheets#4.\n-- out/calc/outcome --\npassed\n"}
-	v1 := `{"format": 1, "updateVar": "M_UPDATE_GOLDEN", "corpusRoot": ".", "rootPackage": true, "properties": [],` +
+	v1 := `{"format": 1, "updateVar": "M_UPDATE_GOLDEN", "corpusRoot": ".", "rootPackage": true, "flaws": [],` +
 		` "suites": [{"name": "calc", "description": "Runs calc.", "corpus": "sheet", "outputs": [], "rejects": []}]}` + "\n"
 	withRegistry := func(files map[string]string, data string) map[string]string {
 		files["testdata/hypercase.json"] = data

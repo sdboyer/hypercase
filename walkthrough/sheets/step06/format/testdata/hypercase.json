@@ -1,12 +1,12 @@
 {
-  "format": 12,
+  "format": 13,
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "corpusRoot": "step06",
   "rootPackage": false,
   "codes": false,
   "positions": true,
   "issueLinks": [],
-  "properties": [],
+  "flaws": [],
   "types": [
     {
       "dir": "sheet",

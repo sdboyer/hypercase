@@ -1,4 +1,4 @@
-$ edit testdata/script/loop.txtar  # an input that states a property only b registers
+$ edit testdata/script/loop.txtar  # an input that states a flaw only b registers
 $ edit testdata/script/gapped.txtar  # a gaps line naming b's test, whose case now differs
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # pkg-b-circular
     script/gapped: shout prints A1 wrongly, which its test finds, a known gap in b's case.

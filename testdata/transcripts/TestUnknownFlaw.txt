@@ -1,7 +1,7 @@
 $ go test  # judged
-    testdata/script/loopy.txtar: properties states loopy, and no registry under the module-root corpus lists a property of that name.
-        Declare the property, or correct the line.
-    script/loopy: The input states a property nothing declares.
+    testdata/script/loopy.txtar: flaws states loopy, and no registry under the module-root corpus lists a flaw of that name.
+        Declare the flaw, or correct the line.
+    script/loopy: The input states a flaw nothing declares.
         echo: Does what the input's do/ tree says.
         out/echo/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
@@ -23,10 +23,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # judged
             --- PASS: TestCorpus/script/loopy/echo
 PASS
 $ cat testdata/script/loopy.txtar
-The input states a property nothing declares.
+The input states a flaw nothing declares.
 -- in/do/out/values.txt --
 A1 6
--- properties --
+-- flaws --
 loopy
 -- out/echo/inputs --
 values.txt

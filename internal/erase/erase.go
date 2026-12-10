@@ -10,8 +10,8 @@ import (
 	"github.com/sdboyer/jenny"
 )
 
-// A Property mirrors decl.Property.
-type Property struct {
+// A Flaw mirrors decl.Flaw.
+type Flaw struct {
 	Name        string
 	Description string
 }
@@ -30,8 +30,8 @@ type Type struct {
 type Perturbation struct {
 	Name        string
 	Description string
-	Gives       []Property
-	Keeps       []Property
+	Gives       []Flaw
+	Keeps       []Flaw
 	// GoType is the corpus type the perturbation is of.
 	GoType reflect.Type
 	// Probe calls the perturbation's Probe on a base's input view, or is nil

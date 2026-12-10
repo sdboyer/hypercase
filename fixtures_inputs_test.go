@@ -157,7 +157,7 @@ var inputsRegistrations = map[string]func(){
 	// . owns importNone, and ./b uses it.
 	"inputs-none-product-a": func() { chain(project, exportType, own(importNone, parse, resolve)) },
 	"inputs-none-product-b": func() {
-		hypercase.Register(append([]any{project, scriptType, exportType, hypercase.Use(importNone, parse, resolve), own(evaluate, list, louder)}, chainProps...)...)
+		hypercase.Register(append([]any{project, scriptType, exportType, hypercase.Use(importNone, parse, resolve), own(evaluate, list, louder)}, chainFlaws...)...)
 	},
 	"inputs-no-positions": func() { ladder(projectNoPositions, parse, resolve, evaluate, format, calc) },
 	// One declaration, sharedStderr, of a lift and of a suite.

@@ -1,5 +1,5 @@
 $ edit testdata/script/nameless.txtar  # an archive with no description
-$ edit testdata/script/loopy.txtar  # an input with a property and a gaps line nothing declares
+$ edit testdata/script/loopy.txtar  # an input with a flaw and a gaps line nothing declares
 $ edit testdata/script/typo.txtar  # an archive with a problem of form
 $ edit testdata/script/old/x.txtar  # an archive in no corpus's directory
 $ edit testdata/renamed/x.txtar  # an archive in a directory no registry declares
@@ -22,14 +22,14 @@ $ go test  # pkg-a
         Declare a decl.Type with that Dir, or move or delete the archives.
     testdata/script/old/ holds archives, and no registry declares the directory: no corpus type has it as its Dir, and no suite names it as its Corpus.
         Declare a decl.Type with that Dir, or move or delete the archives.
-    testdata/script/loopy.txtar: properties states loopy, and no registry under the module-root corpus lists a property of that name.
-        Declare the property, or correct the line.
+    testdata/script/loopy.txtar: flaws states loopy, and no registry under the module-root corpus lists a flaw of that name.
+        Declare the flaw, or correct the line.
     testdata/script/loopy.txtar: gaps, line 1, names format, and no registry has a test of that name over the corpus script.
         Register the test, or remove the line.
     testdata/script/nameless.txtar: the archive has no description: its comment, the text before the first section, is empty
         Write the input's description, in prose, as the archive's comment, the text before its first section.
     testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes it:
-          ni/do/out/values.txt: ni is not one of the framework's top-level names (gaps, in, out, perturbation, properties, variant, via)
+          ni/do/out/values.txt: ni is not one of the framework's top-level names (flaws, gaps, in, out, perturbation, variant, via)
         Fix the archive by hand.
     testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes it. The root-package check reports them.
 --- FAIL: TestCorpus

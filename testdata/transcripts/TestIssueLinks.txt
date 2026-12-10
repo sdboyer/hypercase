@@ -7,7 +7,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo-links
 PASS
 $ cat testdata/hypercase.json
 {
-  "format": 12,
+  "format": 13,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -23,7 +23,7 @@ $ cat testdata/hypercase.json
       "url": "https://example.com/sheets/issues/$1"
     }
   ],
-  "properties": [],
+  "flaws": [],
   "types": [
     {
       "dir": "script",
@@ -112,7 +112,7 @@ $ go test  # echo
         -     }
         -   ],
         +   "issueLinks": [],
-            "properties": [],
+            "flaws": [],
             "types": [
               {
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.

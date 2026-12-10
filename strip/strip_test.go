@@ -21,7 +21,7 @@ const tricky = `A1 is twice B1, with names that read like an update's.
 =B1*2
 -- in/sheet/via/B1 --
 3
--- properties --
+-- flaws --
 circular
 -- out/evaluate/outcome --
 accepted
@@ -41,7 +41,7 @@ out/A1
 accepted
 -- variant/via/about --
 A variant named via, whose B1 is four.
--- variant/via/properties --
+-- variant/via/flaws --
 circular
 -- variant/via/in/sheet/via/B1 --
 4
@@ -270,7 +270,7 @@ func TestRemove(t *testing.T) {
 		want  string
 	}{
 		{[]string{"variant/out/in/out/A1"}, "variant/out/in/out/A1 is hand-written, and only update-written sections are removed"},
-		{[]string{"in/sheet/via/B1", "properties"}, "in/sheet/via/B1 is hand-written, and only update-written sections are removed; properties is hand-written"},
+		{[]string{"in/sheet/via/B1", "flaws"}, "in/sheet/via/B1 is hand-written, and only update-written sections are removed; flaws is hand-written"},
 		{[]string{"out/evaluate/stdout.txt"}, "the archive has no section out/evaluate/stdout.txt"},
 		{[]string{"out/evaluate/outcome", "out/evaluate/outcome"}, "out/evaluate/outcome is named twice"},
 		{[]string{"out/evaluate/outcome", "variant/out/about", "perturbation/in/out/gone"}, "variant/out/about is hand-written, and only update-written sections are removed; the archive has no section perturbation/in/out/gone. Nothing was removed"},
@@ -305,7 +305,7 @@ func TestRefusals(t *testing.T) {
 	}
 	root := corpusRoot(t, archives)
 	for _, tt := range []struct{ path, want string }{
-		{"sheet/notes.txtar", "the archive has problems of form, so no update writes it: variant/cycle/notes: notes is not one of a hand-written variant's sections: about, in, delete, properties, gaps, via and out. Fix the archive by hand"},
+		{"sheet/notes.txtar", "the archive has problems of form, so no update writes it: variant/cycle/notes: notes is not one of a hand-written variant's sections: about, in, delete, flaws, gaps, via and out. Fix the archive by hand"},
 		{"sheet/twice.txtar", "the archive has problems of form, so no update writes it: out/evaluate/outcome: the section appears twice."},
 		{"x.txtar", "an archive belongs in a corpus's directory, testdata/<corpus>/, and this one is directly in testdata/. Move it into one, or delete it"},
 		{"sheet/old/y.txtar", "an archive belongs directly in a corpus's directory, testdata/<corpus>/, and this one is below testdata/sheet/, so it is no input."},

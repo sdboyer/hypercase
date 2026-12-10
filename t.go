@@ -18,7 +18,7 @@ import (
 
 // A T is what a test receives for one case: the case's testing.TB, through
 // which the test logs and fails as any Go test does, and the ways it writes
-// the case's files and reads its input's properties.
+// the case's files and reads its input's flaws.
 //
 // T overrides testing.TB's failure methods, Error, Errorf, Fatal, Fatalf,
 // Fail and FailNow, its Failed, its Cleanup and its Context, so the
@@ -50,11 +50,11 @@ import (
 type T struct {
 	testing.TB
 
-	archive  string
-	test     string // the test's name
-	isLift   bool   // a lift's test
-	stated   []string
-	property func(name string) (decl.Property, bool) // nil for a lift another package owns
+	archive string
+	test    string // the test's name
+	isLift  bool   // a lift's test
+	stated  []string
+	flaw    func(name string) (decl.Flaw, bool) // nil for a lift another package owns
 
 	// ctx is a suite's Context, which cancel cancels just before its
 	// cleanups run. A lift has neither: its Context is its input's Go
@@ -91,10 +91,10 @@ type wrote struct {
 }
 
 // newT is the T of one run of a test on an input: tb is the Go test it
-// embeds, stated the properties the input states, and property finds a
-// property the package registers, by name.
-func newT(tb testing.TB, archive, test string, isLift bool, stated []string, property func(string) (decl.Property, bool)) *T {
-	t := &T{TB: tb, archive: archive, test: test, isLift: isLift, stated: stated, property: property, reads: map[string]bool{}}
+// embeds, stated the flaws the input states, and flaw finds a
+// flaw the package registers, by name.
+func newT(tb testing.TB, archive, test string, isLift bool, stated []string, flaw func(string) (decl.Flaw, bool)) *T {
+	t := &T{TB: tb, archive: archive, test: test, isLift: isLift, stated: stated, flaw: flaw, reads: map[string]bool{}}
 	if !isLift {
 		t.ctx, t.cancel = context.WithCancel(tb.Context())
 	}
@@ -204,28 +204,28 @@ func (w tWriter) Write(p []byte) (int, error) {
 // Archive returns the name of the case's archive.
 func (t *T) Archive() string { return t.archive }
 
-// Has reports whether the input states any of the properties given, and
-// records that the test read each: the case's outcome lists the properties
-// its test read. Each is a property the package registers, as it registers
+// Has reports whether the input states any of the flaws given, and
+// records that the test read each: the case's outcome lists the flaws
+// its test read. Each is a flaw the package registers, as it registers
 // it. A package that uses a lift another package owns needn't register
 // what the lift reads: the owner's run checks it. Registration can't see
 // what a test reads, so a call of Has is checked as it runs: one that no
 // input's run reaches is never checked.
-func (t *T) Has(properties ...decl.Property) bool {
+func (t *T) Has(flaws ...decl.Flaw) bool {
 	t.lock("a call of Has")
 	defer t.mu.Unlock()
-	if len(properties) == 0 {
-		t.fault("The test called Has with no property.", "Fix the test: give Has the properties it reads.")
+	if len(flaws) == 0 {
+		t.fault("The test called Has with no flaw.", "Fix the test: give Has the flaws it reads.")
 		return false
 	}
 	has := false
-	for _, p := range properties {
+	for _, p := range flaws {
 		switch q, ok := t.lookup(p); {
 		case !ok:
-			t.fault(fmt.Sprintf("The test called Has with the property %s, and the package registers no property of that name.", p.Name), "Register the property, or fix the test.")
+			t.fault(fmt.Sprintf("The test called Has with the flaw %s, and the package registers no flaw of that name.", p.Name), "Register the flaw, or fix the test.")
 			continue
 		case q != p:
-			t.fault(fmt.Sprintf("The test called Has with a property named %s, which the package registers with another description.", p.Name), fmt.Sprintf("Keep one declaration of %s, with one description: register it, and give it to Has.", p.Name))
+			t.fault(fmt.Sprintf("The test called Has with a flaw named %s, which the package registers with another description.", p.Name), fmt.Sprintf("Keep one declaration of %s, with one description: register it, and give it to Has.", p.Name))
 			continue
 		}
 		t.reads[p.Name] = true
@@ -398,16 +398,16 @@ func (t *T) failure() []byte {
 	return b
 }
 
-// lookup finds a property the package registers, by the name of p; p
+// lookup finds a flaw the package registers, by the name of p; p
 // itself, for a lift another package owns.
-func (t *T) lookup(p decl.Property) (decl.Property, bool) {
-	if t.property == nil {
+func (t *T) lookup(p decl.Flaw) (decl.Flaw, bool) {
+	if t.flaw == nil {
 		return p, true
 	}
-	return t.property(p.Name)
+	return t.flaw(p.Name)
 }
 
-// read returns the properties the test read, sorted.
+// read returns the flaws the test read, sorted.
 func (t *T) read() []string {
 	var names []string
 	for n := range t.reads {

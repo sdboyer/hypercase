@@ -212,7 +212,7 @@ FAIL
 [exit 1]
 $ cat testdata/export/names.txtar
 import makes files named as a case's own files are, which list reads.
--- properties --
+-- flaws --
 unterminated
 -- in/import/error --
 line 2: unclosed quote

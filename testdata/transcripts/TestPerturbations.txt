@@ -64,7 +64,7 @@ echo errs on a cycle, and prints part of its values.
 A1 -> A1: cycle
 -- in/do/out/values.txt --
 partial
--- properties --
+-- flaws --
 circular
 -- out/echo/error.txt --
 A1 -> A1: cycle
@@ -96,7 +96,7 @@ $ cat testdata/script/garbled.txtar
 An input that states malformed, which no perturbation gives or keeps.
 -- in/do/out/values.txt --
 x
--- properties --
+-- flaws --
 malformed
 -- out/echo/inputs --
 values.txt
@@ -112,14 +112,14 @@ the base states malformed, which looped neither gives nor keeps
 the base states malformed, which upper neither gives nor keeps
 $ cat testdata/hypercase.json
 {
-  "format": 12,
+  "format": 13,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
   "codes": false,
   "positions": true,
   "issueLinks": [],
-  "properties": [
+  "flaws": [
     {
       "name": "circular",
       "description": "Some cell's formula refers back to itself, directly or through other cells."

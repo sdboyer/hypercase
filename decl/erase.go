@@ -43,10 +43,10 @@ func (t Perturbation[T]) erase() any {
 		GoType:      reflect.TypeFor[T](),
 	}
 	for _, p := range t.Gives {
-		e.Gives = append(e.Gives, erase.Property(p))
+		e.Gives = append(e.Gives, erase.Flaw(p))
 	}
 	for _, p := range t.Keeps {
-		e.Keeps = append(e.Keeps, erase.Property(p))
+		e.Keeps = append(e.Keeps, erase.Flaw(p))
 	}
 	if t.Probe != nil {
 		probe := t.Probe

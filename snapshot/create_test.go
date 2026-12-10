@@ -133,7 +133,7 @@ func TestCreateRefuses(t *testing.T) {
 		{"..", sheetType, ss, `the input's name, "..", breaks the naming rule`},
 		{"Open_Quote", sheetType, ss, `the input's name, "Open_Quote", breaks the naming rule`},
 		{"twice", sheetType, append(ss[:1:1], archive.Section{Name: "out/evaluate/values.txt", Data: []byte("A1 6\n")}), "the section out/evaluate/values.txt isn't under in/"},
-		{"twice", sheetType, append(ss[:1:1], archive.Section{Name: "properties", Data: []byte("circular\n")}), "the section properties isn't under in/"},
+		{"twice", sheetType, append(ss[:1:1], archive.Section{Name: "flaws", Data: []byte("circular\n")}), "the section flaws isn't under in/"},
 		{"twice", sheetType, nil, "there are no sections for the input twice"},
 		{"twice", sheetType, []archive.Section{{Name: "in/params/x", Data: []byte("1\n")}}, "in/params/x: the tree name params is reserved"},
 		{"twice", sheetType, append(ss[:1:1], ss[0]), "in/sheet/A1: the section appears twice"},
@@ -709,15 +709,15 @@ func TestCreateAfterACrash(t *testing.T) {
 	same(t, path, format(ss))
 }
 
-// TestCreateNoProperties: a new input states no property, and its comment
+// TestCreateNoFlaws: a new input states no flaw, and its comment
 // is empty.
-func TestCreateNoProperties(t *testing.T) {
+func TestCreateNoFlaws(t *testing.T) {
 	path, err := Create(newCorpus(t), project, sheetType, "twice", serialize(t, inputTrees))
 	if err != nil {
 		t.Fatal(err)
 	}
 	a := archive.Parse(readFile(t, path))
-	if len(a.Comment) != 0 || a.Properties() != nil {
-		t.Errorf("the new input has the comment %q and the properties %q", a.Comment, a.Properties())
+	if len(a.Comment) != 0 || a.Flaws() != nil {
+		t.Errorf("the new input has the comment %q and the flaws %q", a.Comment, a.Flaws())
 	}
 }

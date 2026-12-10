@@ -137,9 +137,9 @@ func TestRanks(t *testing.T) {
 			text: [2]string{"", unlisted("sheet", "t")},
 		},
 		{
-			name: "an input's description, inputs, properties and gaps are no case's files",
+			name: "an input's description, inputs, flaws and gaps are no case's files",
 			a:    map[string]string{"x": head + "-- out/calc/outcome --\npassed\n"},
-			b: map[string]string{"x": "Another description.\n-- in/sheet/A1 --\n2\n-- properties --\ncircular\n" +
+			b: map[string]string{"x": "Another description.\n-- in/sheet/A1 --\n2\n-- flaws --\ncircular\n" +
 				"-- gaps --\ncalc Waits on sheets#1.\n-- out/calc/outcome --\npassed\n"},
 			want: "",
 		},

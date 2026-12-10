@@ -22,7 +22,7 @@ A1 6
 B1 3
 -- variant/cycle/about --
 B1 refers back to A1, so the sheet has a cycle.
--- variant/cycle/properties --
+-- variant/cycle/flaws --
 circular
 -- variant/cycle/in/sheet/B1 --
 =A1
@@ -30,7 +30,7 @@ circular
 A1 -> B1 -> A1: cycle
 -- variant/missing/about --
 B1 is gone, so A1 refers to a cell that doesn't exist.
--- variant/missing/properties --
+-- variant/missing/flaws --
 dangling
 -- variant/missing/delete --
 sheet/B1
@@ -71,11 +71,11 @@ func TestVariantsWellFormed(t *testing.T) {
 		t.Errorf("the variants are %q, want %q", inputs, want)
 	}
 	vs := a.Variants()
-	if got := vs[0].Properties; !slices.Equal(got, []string{"circular"}) {
+	if got := vs[0].Flaws; !slices.Equal(got, []string{"circular"}) {
 		t.Errorf("variant/cycle states %q", got)
 	}
-	if got := a.Properties(); got != nil {
-		t.Errorf("the base states %q: a variant's properties are its own", got)
+	if got := a.Flaws(); got != nil {
+		t.Errorf("the base states %q: a variant's flaws are its own", got)
 	}
 	gaps := a.Gaps()
 	if len(gaps) != 1 || gaps[0].Perturbation != "renamed" || gaps[0].Test != "evaluate" || gaps[0].Text != "A2 prints as 6.0. Waits on sheets#9." {
@@ -171,14 +171,14 @@ func TestSplitInput(t *testing.T) {
 func TestHandWritten(t *testing.T) {
 	for name, want := range map[string]bool{
 		"in/sheet/A1":                      true,
-		"properties":                       true,
+		"flaws":                            true,
 		"gaps":                             true,
 		"out/calc/values.txt":              false,
 		"via/parse/sheet.json":             false,
 		"variant/cycle/about":              true,
 		"variant/cycle/in/sheet/B1":        true,
 		"variant/cycle/delete":             true,
-		"variant/cycle/properties":         true,
+		"variant/cycle/flaws":              true,
 		"variant/cycle/gaps":               true,
 		"variant/cycle/out/calc/x":         false,
 		"variant/cycle/via/parse/x":        false,
@@ -206,7 +206,7 @@ func TestVariantProblems(t *testing.T) {
 		{"no name", "-- variant/about --\nx\n", []string{"variant/about: a variant's section belongs under its name, as variant/<name>/<section>"}},
 		{"bad name", "-- variant/Cycle/about --\nx\n", []string{`variant/Cycle/about: the variant's name, "Cycle", breaks the naming rule`}},
 		{"perturbation bad name", "-- perturbation/x_y/in/sheet/A1 --\n=A1\n", []string{`perturbation/x_y/in/sheet/A1: the variant's name, "x_y", breaks the naming rule`}},
-		{"unknown section", "-- variant/cycle/notes --\nx\n", []string{"variant/cycle/notes: notes is not one of a hand-written variant's sections: about, in, delete, properties, gaps, via and out"}},
+		{"unknown section", "-- variant/cycle/notes --\nx\n", []string{"variant/cycle/notes: notes is not one of a hand-written variant's sections: about, in, delete, flaws, gaps, via and out"}},
 		{"unknown perturbation section", "-- perturbation/looped/about --\nx\n", []string{"perturbation/looped/about: about is not one of a perturbation's sections: in, delete, declined, via and out, none of them hand-written"}},
 		// A perturbation's declined section says why it declines the base,
 		// which the runs compare with what the perturbation says, and the
@@ -219,7 +219,7 @@ func TestVariantProblems(t *testing.T) {
 		{"declined below", "-- perturbation/looped/declined/x --\nx\n", []string{"perturbation/looped/declined/x: declined is one section, with nothing below it"}},
 		{"delete below", "-- perturbation/looped/delete/x --\nx\n", []string{"perturbation/looped/delete/x: delete is one section, with nothing below it"}},
 		{"variant declined", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/declined --\nx\n", []string{"variant/cycle/declined: declined is not one of a hand-written variant's sections"}},
-		{"perturbation properties", "-- perturbation/looped/properties --\ncircular\n", []string{"perturbation/looped/properties: properties is not one of a perturbation's sections"}},
+		{"perturbation flaws", "-- perturbation/looped/flaws --\ncircular\n", []string{"perturbation/looped/flaws: flaws is not one of a perturbation's sections"}},
 		{"about below", "-- variant/cycle/about/x --\nx\n", []string{"variant/cycle/about/x: about is one section, with nothing below it"}},
 		// A product is a variant's whole, in its own section names, and
 		// none of it is checked against the base's.
@@ -234,8 +234,8 @@ func TestVariantProblems(t *testing.T) {
 		{"input with no tree", "-- variant/cycle/in/B1 --\n=A1\n", []string{"variant/cycle/in/B1: an input belongs in a tree, as variant/cycle/in/<tree>/<file>"}},
 		{"params", "-- variant/cycle/in/params/x --\n1\n", []string{"variant/cycle/in/params/x: the tree name params is reserved"}},
 		{"output with no test", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/out/x --\n1\n", []string{"variant/cycle/out/x: an output belongs under its test, as variant/cycle/out/<test>/<file>"}},
-		{"bad properties", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/properties --\nCircular\n", []string{`variant/cycle/properties, line 1: "Circular" is not one property's name`}},
-		{"empty properties", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/properties --\n", []string{"variant/cycle/properties: the section is empty"}},
+		{"bad flaws", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/flaws --\nCircular\n", []string{`variant/cycle/flaws, line 1: "Circular" is not one flaw's name`}},
+		{"empty flaws", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/flaws --\n", []string{"variant/cycle/flaws: the section is empty"}},
 		{"perturbation line in a variant's gaps", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/gaps --\nperturbation/looped calc x. Waits on sheets#1.\n", []string{"variant/cycle/gaps, line 1: the line starts with perturbation/looped, and a hand-written variant's gaps mark its own cases"}},
 		{"delete a missing path", "-- variant/missing/delete --\nsheet/C1\n", []string{"variant/missing/delete, line 1: the base has no sheet/C1 to remove"}},
 		{"delete a bad path", "-- variant/missing/delete --\n/sheet/B1\n", []string{`variant/missing/delete, line 1: "/sheet/B1" is not a path in the input view`}},
@@ -254,14 +254,14 @@ func TestVariantProblems(t *testing.T) {
 		{"perturbation overlay and delete", "-- perturbation/trim/in/sheet/B1 --\n=A1\n-- perturbation/trim/delete --\nsheet/B1\n", nil},
 		{"perturbation file below a base file", "-- perturbation/deep/in/sheet/B1/x --\n1\n", nil},
 		{"file below a base file", "-- variant/deep/in/sheet/B1/x --\n1\n", []string{"variant/deep: the variant's input view holds sheet/B1, and sheet/B1/x below it"}},
-		{"base after a variant", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- properties --\ncircular\n", []string{"properties: the base's hand-written section sits after a variant's"}},
-		{"variant split", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/missing/delete --\nsheet/B1\n-- variant/cycle/properties --\ncircular\n", []string{"variant/cycle/properties: the section sits apart from variant/cycle's other hand-written sections"}},
+		{"base after a variant", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- flaws --\ncircular\n", []string{"flaws: the base's hand-written section sits after a variant's"}},
+		{"variant split", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/missing/delete --\nsheet/B1\n-- variant/cycle/flaws --\ncircular\n", []string{"variant/cycle/flaws: the section sits apart from variant/cycle's other hand-written sections"}},
 		// A perturbation's variant whose inputs an update removed leaves its
 		// outputs, which are orphans, not a problem of form.
 		{"perturbation leftovers", "-- perturbation/looped/out/calc/error.txt --\nx\n", nil},
 		// Update-written sections between an input's hand-written ones don't
 		// split it.
-		{"variant around outputs", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/out/calc/x --\n1\n-- variant/cycle/properties --\ncircular\n", nil},
+		{"variant around outputs", "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/out/calc/x --\n1\n-- variant/cycle/flaws --\ncircular\n", nil},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			a := Parse([]byte(base + tt.sections))

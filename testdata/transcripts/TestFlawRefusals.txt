@@ -1,0 +1,8 @@
+$ go test  # two-flaws
+panic: hypercase: two flaws are named circular. Register each flaw once.
+[stack]
+[exit 2]
+$ go test  # bad-flaw-name
+panic: hypercase: the flaw name "Circular" breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Rename the flaw.
+[stack]
+[exit 2]

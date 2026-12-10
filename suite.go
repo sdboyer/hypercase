@@ -40,7 +40,7 @@ type Suite[In any] struct {
 	// its case, and so does one that two declarations match.
 	Outputs []decl.Output
 	// Run runs the test on one input, as a Go test does: it reads the
-	// input's properties with t.Has, calls the code under test, and fails
+	// input's flaws with t.Has, calls the code under test, and fails
 	// with t.Error when the code did wrong. It writes the case's files with
 	// t.WriteFile, the error the code returned with t.WriteError, and what
 	// the code wrote with t.Stdout and t.Stderr, compared as stdout.txt and

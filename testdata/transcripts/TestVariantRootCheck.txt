@@ -17,8 +17,8 @@ $ go test  # variants
         Write each variant's description, in prose, in its about section.
     testdata/script/twice.txtar: gaps, line 1, names perturbation/nope, and no corpus type of testdata/script/ lists a perturbation of that name.
         List the perturbation, or remove the line.
-    testdata/script/twice.txtar: variant/more/properties states loopy, and no registry under the module-root corpus lists a property of that name.
-        Declare the property, or correct the line.
+    testdata/script/twice.txtar: variant/more/flaws states loopy, and no registry under the module-root corpus lists a flaw of that name.
+        Declare the flaw, or correct the line.
     testdata/script/twice.txtar: variant/more/gaps, line 1, names format, and no registry has a test of that name over the corpus script.
         Register the test, or remove the line.
     testdata/script/twice.txtar: no registry claims perturbation/nope/in/do/out/values.txt and perturbation/nope/out/echo/values.txt: no corpus type of testdata/script/ lists a perturbation named nope.

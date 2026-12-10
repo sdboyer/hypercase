@@ -1,5 +1,5 @@
 import makes a script with a cycle, whose quote/text the renderer of resolve's error quotes.
--- properties --
+-- flaws --
 circular
 -- in/import/out/quote/text --
 the product's text

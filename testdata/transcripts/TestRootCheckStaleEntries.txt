@@ -48,12 +48,12 @@ $ go test  # pkg-a-circular
         --- PASS: TestCorpus/script/twice
             --- PASS: TestCorpus/script/twice/echo
 PASS
-$ edit b/testdata/hypercase.json  # b's registry records another the property circular's description, which b's code doesn't
+$ edit b/testdata/hypercase.json  # b's registry records another the flaw circular's description, which b's code doesn't
 $ go test  # pkg-a-circular
-    the property circular has two different entries:
+    the flaw circular has two different entries:
           .: "Some cell's formula refers back to itself, directly or through other cells."
           ./b: "A loop."
-        Declare the property once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
+        Declare the flaw once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/twice

@@ -154,9 +154,9 @@ func TestInputsFaults(t *testing.T) {
 				"The Inputs of echo's output values.txt failed on out/echo/values.txt: the map is lost\n    Fix values.txt's Inputs. An update writes nothing for this case."},
 			{"panicking", "An Inputs that panics.\n-- in/do/out/a.txt --\na\n-- in/do/ranges/a.txt --\npanic the map panicked\n",
 				"The Inputs of echo's output ?.txt panicked on out/echo/a.txt: the map panicked\n    Fix ?.txt's Inputs. An update writes nothing for this case."},
-			{"finder", "A Positions that panics.\n-- in/do/error --\nA1 -> A1: cycle\nat panic the finder panicked\n-- properties --\ncircular\n",
+			{"finder", "A Positions that panics.\n-- in/do/error --\nA1 -> A1: cycle\nat panic the finder panicked\n-- flaws --\ncircular\n",
 				"The project's Positions panicked on echo's error: the finder panicked\n    Fix Positions. An update writes nothing for this case."},
-			{"pointing", "A Positions that gives a range past its file's last line.\n-- in/do/error --\nA1 -> A1: cycle\nat 1 3 do/error\n-- properties --\ncircular\n",
+			{"pointing", "A Positions that gives a range past its file's last line.\n-- in/do/error --\nA1 -> A1: cycle\nat 1 3 do/error\n-- flaws --\ncircular\n",
 				"The project's Positions, on echo's error, gave out/echo/error.txt the range decl.Range{Path: \"do/error\", Start: 1, End: 3}, and its End, 3, is past the last line of do/error, which has 2 lines.\n    Fix Positions. An update writes nothing for this case."},
 		}
 		var want []string
@@ -176,7 +176,7 @@ func TestInputsFaults(t *testing.T) {
 		t.Parallel()
 		s := newSandbox(t, "ladder")
 		const finder = "testdata/script/finder.txtar"
-		data := []byte("A Positions that panics on parse's error.\n-- in/calc/error --\nD1: not a number\n-- in/parse/error --\nD1: not a number\nat panic the finder panicked\n-- properties --\nmalformed\n")
+		data := []byte("A Positions that panics on parse's error.\n-- in/calc/error --\nD1: not a number\n-- in/parse/error --\nD1: not a number\nat panic the finder panicked\n-- flaws --\nmalformed\n")
 		s.write(finder, data, "an input whose parse case's Positions panics")
 		want := "The project's Positions panicked on parse's error: the finder panicked\n    Fix Positions. An update writes nothing for this case."
 		s.fails(s.update("ladder"), want)
@@ -230,7 +230,7 @@ func TestFrozenInputs(t *testing.T) {
 	s.passes(s.update("judged"))
 	s.same(loop, before)
 
-	s.edit(loop, "the code now maps values.txt to its first line alone", insert("in/do/ranges/values.txt", "1 1 do/out/values.txt\n", "properties"))
+	s.edit(loop, "the code now maps values.txt to its first line alone", insert("in/do/ranges/values.txt", "1 1 do/out/values.txt\n", "flaws"))
 	edited := s.read(loop)
 	want := head + "Its committed files record today's behavior, and the run now produces different ones:\n    out/echo/inputs differs (-committed +got):\n      values.txt\n    -   in/do/out/values.txt\n    +   in/do/out/values.txt:1-1\n    If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files."
 	s.fails(s.normal("judged"), want)
@@ -306,7 +306,7 @@ func TestInputsPositionsOfAnotherPackage(t *testing.T) {
 		s.passes(r)
 	}
 	s.edit(prices, "import now rejects prices, with an error whose positions panic", func(a *archive.Archive) {
-		insert("properties", "unterminated\n", "in/")(a)
+		insert("flaws", "unterminated\n", "in/")(a)
 		insert("in/import/error", "line 1: unclosed quote\nat panic the finder panicked\n", "in/import/out/")(a)
 	})
 	s.fails(s.update("chain-a"), "The project's Positions panicked on import's error: the finder panicked\n    Fix Positions. An update writes nothing for this case.")
@@ -328,7 +328,7 @@ func TestInputsPositionsReadTheView(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "basic")
 	const rooted = "testdata/script/rooted.txtar"
-	s.write(rooted, []byte("The error names its file by an absolute path, under the root the view names.\n-- in/do/error --\nA1 -> A1: cycle\nat 2 2 /sheets@v1/do/error\n-- in/loader/root --\n/sheets@v1\n-- properties --\ncircular\n-- variant/moved/about --\nThe root moves, and the error names its file under the new one.\n-- variant/moved/properties --\ncircular\n-- variant/moved/in/do/error --\nA1 -> A1: cycle\nat 1 2 /sheets@v2/do/error\n-- variant/moved/in/loader/root --\n/sheets@v2\n"), "a case whose error names its file under the root its view names")
+	s.write(rooted, []byte("The error names its file by an absolute path, under the root the view names.\n-- in/do/error --\nA1 -> A1: cycle\nat 2 2 /sheets@v1/do/error\n-- in/loader/root --\n/sheets@v1\n-- flaws --\ncircular\n-- variant/moved/about --\nThe root moves, and the error names its file under the new one.\n-- variant/moved/flaws --\ncircular\n-- variant/moved/in/do/error --\nA1 -> A1: cycle\nat 1 2 /sheets@v2/do/error\n-- variant/moved/in/loader/root --\n/sheets@v2\n"), "a case whose error names its file under the root its view names")
 	s.passes(s.update("judged"))
 	s.hasSections(rooted, map[string]string{
 		"out/echo/inputs":               "error.txt\n  in/do/error:2-2\n",

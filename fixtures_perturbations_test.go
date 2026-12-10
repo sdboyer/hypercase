@@ -95,7 +95,7 @@ var (
 				}
 				return "", true
 			})
-		tr.Gives = []decl.Property{circular}
+		tr.Gives = []decl.Flaw{circular}
 		return tr
 	}()
 	// upper changes what echo prints, and keeps circular and dangling.
@@ -114,7 +114,7 @@ var (
 				}
 				return "", true
 			})
-		tr.Keeps = []decl.Property{circular, dangling}
+		tr.Keeps = []decl.Flaw{circular, dangling}
 		return tr
 	}()
 	// upperTwice is upper with its jenny's code changed: it uppercases
@@ -141,7 +141,7 @@ var (
 				delete(files, "do/out/values.txt")
 				files["do/out/k.txt"] = []byte("kept\n")
 			}, nil)
-		tr.Keeps = []decl.Property{circular}
+		tr.Keeps = []decl.Flaw{circular}
 		return tr
 	}()
 
@@ -159,10 +159,10 @@ func typeWith(trs ...decl.Perturbation[Script]) decl.Type[Script] {
 	return decl.Type[Script]{Dir: "script", Description: scriptType.Description, Perturbations: trs}
 }
 
-var sheetsProps = []any{circular, dangling, malformed}
+var sheetsFlaws = []any{circular, dangling, malformed}
 
 func perturbations(items ...any) {
-	hypercase.Register(append([]any{project, rootPkg}, append(sheetsProps, items...)...)...)
+	hypercase.Register(append([]any{project, rootPkg}, append(sheetsFlaws, items...)...)...)
 }
 
 var echoJudged = withJudge(echo, circular, dangling)
@@ -170,7 +170,7 @@ var echoJudged = withJudge(echo, circular, dangling)
 // perturbationRegistrations are step 7's declaration sets, by name.
 var perturbationRegistrations = map[string]func(){
 	"variants":      func() { perturbations(scriptType, own(echoJudged)) },
-	"variants-b":    func() { hypercase.Register(append([]any{project, scriptType, own(shout)}, sheetsProps...)...) },
+	"variants-b":    func() { hypercase.Register(append([]any{project, scriptType, own(shout)}, sheetsFlaws...)...) },
 	"perturbations": func() { perturbations(perturbationType, own(echoJudged, looped, upper)) },
 	"tr-ladder":     func() { perturbations(perturbationType, own(parse, resolve, looped, upper)) },
 	// Lifting stops before evaluate's case of looped's variant: resolve errs
@@ -181,39 +181,39 @@ var perturbationRegistrations = map[string]func(){
 	"tr-owns-looped": func() { perturbations(perturbationType, own(echoJudged, looped)) },
 	// tr-unowned-noroot is tr-unowned without the root-package check.
 	"tr-unowned-noroot": func() {
-		hypercase.Register(append([]any{project, perturbationType, own(echoJudged)}, sheetsProps...)...)
+		hypercase.Register(append([]any{project, perturbationType, own(echoJudged)}, sheetsFlaws...)...)
 	},
 	"tr-b": func() {
-		hypercase.Register(append([]any{project, perturbationType, own(withName(echoJudged, "copy"))}, sheetsProps...)...)
+		hypercase.Register(append([]any{project, perturbationType, own(withName(echoJudged, "copy"))}, sheetsFlaws...)...)
 	},
 	"tr-b-probe": func() {
-		hypercase.Register(append([]any{project, perturbationType, own(withName(withProbe(echoJudged), "copy"))}, sheetsProps...)...)
+		hypercase.Register(append([]any{project, perturbationType, own(withName(withProbe(echoJudged), "copy"))}, sheetsFlaws...)...)
 	},
 	"tr-b-keep": func() {
-		hypercase.Register(append([]any{project, perturbationType, own(withName(withProbe(echoJudged), "copy"), withName(echoJudged, "keep"))}, sheetsProps...)...)
+		hypercase.Register(append([]any{project, perturbationType, own(withName(withProbe(echoJudged), "copy"), withName(echoJudged, "keep"))}, sheetsFlaws...)...)
 	},
 	"tr-b-owns": func() {
-		hypercase.Register(append([]any{project, perturbationType, own(withName(echoJudged, "copy"), upper)}, sheetsProps...)...)
+		hypercase.Register(append([]any{project, perturbationType, own(withName(echoJudged, "copy"), upper)}, sheetsFlaws...)...)
 	},
 	"tr-b-differs": func() {
-		hypercase.Register(append([]any{project, typeWith(looped), own(withName(echoJudged, "copy"))}, sheetsProps...)...)
+		hypercase.Register(append([]any{project, typeWith(looped), own(withName(echoJudged, "copy"))}, sheetsFlaws...)...)
 	},
-	"tr-props": func() {
+	"tr-flaws": func() {
 		// looped gives nothing, so its variant's error is unexpected, and
 		// upper gives circular, which echo rejects and still passes.
 		lp, up := looped, upper
 		lp.Gives = nil
-		up.Gives, up.Keeps = []decl.Property{circular}, []decl.Property{dangling}
+		up.Gives, up.Keeps = []decl.Flaw{circular}, []decl.Flaw{dangling}
 		perturbations(typeWith(up, lp), own(echoJudged, lp, up))
 	},
 	"tr-jenny": func() { perturbations(typeWith(upperTwice, looped), own(echoJudged, looped, upperTwice)) },
 	"tr-b-jenny": func() {
-		hypercase.Register(append([]any{project, typeWith(upperTwice, looped), own(withName(echoJudged, "copy"))}, sheetsProps...)...)
+		hypercase.Register(append([]any{project, typeWith(upperTwice, looped), own(withName(echoJudged, "copy"))}, sheetsFlaws...)...)
 	},
 	"poke": func() { perturbations(pokeType, own(echoJudged, poke)) },
 	"trim": func() { perturbations(typeWith(trim), own(echoJudged, trim)) },
 	"poke-b": func() {
-		hypercase.Register(append([]any{project, pokeType, own(withName(echoJudged, "copy"))}, sheetsProps...)...)
+		hypercase.Register(append([]any{project, pokeType, own(withName(echoJudged, "copy"))}, sheetsFlaws...)...)
 	},
 
 	// Refusals at registration.
@@ -223,9 +223,9 @@ var perturbationRegistrations = map[string]func(){
 	"tr-bad-name":        func() { perturbations(typeWith(withPerturbationName(looped, "Looped"))) },
 	"tr-two-names":       func() { perturbations(typeWith(looped, withPerturbationName(upper, "looped"))) },
 	"tr-no-jenny":        func() { tr := looped; tr.Jenny = jenny.Jenny[Script]{}; perturbations(typeWith(tr)) },
-	"tr-gives-keeps":     func() { tr := looped; tr.Keeps = []decl.Property{circular}; perturbations(typeWith(tr)) },
-	"tr-gives-twice":     func() { tr := looped; tr.Gives = []decl.Property{circular, circular}; perturbations(typeWith(tr)) },
-	"tr-keeps-twice":     func() { tr := upper; tr.Keeps = []decl.Property{dangling, dangling}; perturbations(typeWith(tr)) },
+	"tr-gives-keeps":     func() { tr := looped; tr.Keeps = []decl.Flaw{circular}; perturbations(typeWith(tr)) },
+	"tr-gives-twice":     func() { tr := looped; tr.Gives = []decl.Flaw{circular, circular}; perturbations(typeWith(tr)) },
+	"tr-keeps-twice":     func() { tr := upper; tr.Keeps = []decl.Flaw{dangling, dangling}; perturbations(typeWith(tr)) },
 	"suite-variant":      func() { perturbations(scriptType, own(withName(echo, "variant"))) },
 	"suite-perturbation": func() { perturbations(scriptType, own(withName(echo, "perturbation"))) },
 	"lift-variant":       func() { l := parse; l.Name = "variant"; perturbations(scriptType, own(l)) },

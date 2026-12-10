@@ -1,12 +1,12 @@
 {
-  "format": 12,
+  "format": 13,
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "corpusRoot": "step05",
   "rootPackage": false,
   "codes": false,
   "positions": true,
   "issueLinks": [],
-  "properties": [
+  "flaws": [
     {
       "name": "malformed",
       "description": "Some cell holds neither a number nor a formula."

@@ -88,11 +88,11 @@ func TestVariants(t *testing.T) {
 	s.contains(r, "--- PASS: TestCorpus/script/twice/variant/cycle/echo")
 	s.lacks(r, "TestCorpus/script/twice/echo", "variant/more")
 
-	// A variant inherits none of the base's properties: each input states
+	// A variant inherits none of the base's flaws: each input states
 	// its own.
-	s.edit(twice, "move cycle's properties to the base", func(a *archive.Archive) {
-		drop("variant/cycle/properties")(a)
-		insert("properties", "circular\n", "out/")(a)
+	s.edit(twice, "move cycle's flaws to the base", func(a *archive.Archive) {
+		drop("variant/cycle/flaws")(a)
+		insert("flaws", "circular\n", "out/")(a)
 	})
 	r = s.normal("variants")
 	s.fails(r,
@@ -123,7 +123,7 @@ func TestVariantGaps(t *testing.T) {
 }
 
 // TestVariantRootCheck: the root-package check reads each variant's
-// description, properties and gaps, and the sections no registry claims
+// description, flaws and gaps, and the sections no registry claims
 // in any input.
 func TestVariantRootCheck(t *testing.T) {
 	t.Parallel()
@@ -131,7 +131,7 @@ func TestVariantRootCheck(t *testing.T) {
 	s.passes(s.update("variants"))
 	s.edit(twice, "a variant with no about, states and lines nothing declares, and sections no registry claims", func(a *archive.Archive) {
 		drop("variant/blank/about")(a)
-		insert("variant/more/properties", "loopy\n", "variant/more/out/")(a)
+		insert("variant/more/flaws", "loopy\n", "variant/more/out/")(a)
 		insert("variant/more/gaps", "format b1 prints wrongly. Waits on sheets#3.\n", "variant/more/out/")(a)
 		insert("gaps", "perturbation/nope echo Waits on sheets#4.\n", "out/")(a)
 		set("variant/more/out/shout/values.txt", "B1 THREE\n")(a)
@@ -141,7 +141,7 @@ func TestVariantRootCheck(t *testing.T) {
 	r := s.normal("variants")
 	s.fails(r,
 		"testdata/script/twice.txtar: variant/blank/about: the variant has no description: its about section is missing or empty\nWrite each variant's description, in prose, in its about section.",
-		"testdata/script/twice.txtar: variant/more/properties states loopy, and no registry under the module-root corpus lists a property of that name.",
+		"testdata/script/twice.txtar: variant/more/flaws states loopy, and no registry under the module-root corpus lists a flaw of that name.",
 		"testdata/script/twice.txtar: variant/more/gaps, line 1, names format, and no registry has a test of that name over the corpus script.",
 		"testdata/script/twice.txtar: gaps, line 1, names perturbation/nope, and no corpus type of testdata/script/ lists a perturbation of that name.\nList the perturbation, or remove the line.",
 		"testdata/script/twice.txtar: no registry claims variant/more/out/shout/values.txt: no test named shout runs over the corpus script.",
@@ -188,8 +188,8 @@ func TestVariantsShared(t *testing.T) {
 // it doesn't decline, and each test's cases on it; a normal run checks
 // them like goldens. For each base a perturbation declines, the update writes
 // why, in its declined section: the probe's reason as the probe gives it,
-// or, for a base that states a property the perturbation neither gives nor
-// keeps, that property.
+// or, for a base that states a flaw the perturbation neither gives nor
+// keeps, that flaw.
 func TestPerturbations(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "perturbations")
@@ -282,7 +282,7 @@ func TestPerturbationBaseEdited(t *testing.T) {
 	s.edit(twice, "give the base what looped adds, so looped's committed variant equals it", func(a *archive.Archive) {
 		insert("in/do/error", "A1 -> A1: cycle\n", "in/do/out/")(a)
 		insert("in/resolve/error", "A1 -> A1: cycle\n", "out/")(a)
-		insert("properties", "circular\n", "out/")(a)
+		insert("flaws", "circular\n", "out/")(a)
 	})
 	r = s.normal("perturbations")
 	s.fails(r, "perturbation/looped/in/do/error and perturbation/looped/in/resolve/error are written, and looped declines the base: the base's do/ tree already errs\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to remove them.")
@@ -365,7 +365,7 @@ func TestPerturbationDeclines(t *testing.T) {
 	fresh := s.read(twice)
 	s.edit(twice, "make the base err, so looped declines it", func(a *archive.Archive) {
 		insert("in/do/error", "A1 -> B1 -> A1: cycle\n", "out/")(a)
-		insert("properties", "circular\n", "out/")(a)
+		insert("flaws", "circular\n", "out/")(a)
 	})
 	erring := s.read(twice)
 	r := s.normal("perturbations")
@@ -459,7 +459,7 @@ func TestPerturbationLifts(t *testing.T) {
 	s.remove("testdata/script/garbled.txtar", "")
 	s.edit(twice, "a hand-written variant parse errs on", func(a *archive.Archive) {
 		set("variant/bad/about", "parse errs on the variant.\n")(a)
-		set("variant/bad/properties", "malformed\n")(a)
+		set("variant/bad/flaws", "malformed\n")(a)
 		set("variant/bad/in/parse/error", "A1: not a number\n")(a)
 	})
 	r := s.update("tr-ladder")
@@ -479,17 +479,17 @@ func TestPerturbationLifts(t *testing.T) {
 
 // TestPerturbationExpectedErrors: a perturbation's variant states what the
 // perturbation gives and keeps, so a failure of a test that read the
-// variant's properties says what the variant states, and names the
+// variant's flaws says what the variant states, and names the
 // perturbation's jenny, Gives and Keeps, where a case's names its
-// properties.
+// flaws.
 func TestPerturbationExpectedErrors(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "perturbations")
-	r := s.update("tr-props")
+	r := s.update("tr-flaws")
 	s.fails(r,
-		"script/twice/perturbation/looped: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    echo: Does what the input's do/ tree says.\n    echo failed:\n      an error, and the input states none of circular, dangling: A1 -> A1: cycle\n    The variant states what looped gives, and each property it keeps that the base states. Here, that is nothing.\n    Fix the code or the test, or looped's jenny, Gives or Keeps.",
-		"script/twice/perturbation/upper: Uppercases every file under do/out/.\n    echo: Does what the input's do/ tree says.\n    echo failed:\n      no error, and the input states one of circular, dangling\n    The variant states what upper gives, and each property it keeps that the base states. Here, that is circular.\n    Fix the code or the test, or upper's jenny, Gives or Keeps.")
-	s.lacks(r, "the input's properties", "state the property on the input")
+		"script/twice/perturbation/looped: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    echo: Does what the input's do/ tree says.\n    echo failed:\n      an error, and the input states none of circular, dangling: A1 -> A1: cycle\n    The variant states what looped gives, and each flaw it keeps that the base states. Here, that is nothing.\n    Fix the code or the test, or looped's jenny, Gives or Keeps.",
+		"script/twice/perturbation/upper: Uppercases every file under do/out/.\n    echo: Does what the input's do/ tree says.\n    echo failed:\n      no error, and the input states one of circular, dangling\n    The variant states what upper gives, and each flaw it keeps that the base states. Here, that is circular.\n    Fix the code or the test, or upper's jenny, Gives or Keeps.")
+	s.lacks(r, "the input's flaws", "state the flaw on the input")
 	s.done()
 }
 
@@ -976,9 +976,9 @@ func TestPerturbationRefusals(t *testing.T) {
 		{"tr-bad-name", `panic: hypercase: the corpus type hypercase_test.Script lists a perturbation named "Looped", which breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Rename the perturbation.`},
 		{"tr-two-names", "panic: hypercase: the corpus type hypercase_test.Script lists two perturbations named looped. Perturbation names are unique per corpus type; rename one."},
 		{"tr-no-jenny", "panic: hypercase: the perturbation looped, of the corpus type hypercase_test.Script, has no Jenny. Give it the jenny that makes its variant's input view from the base's."},
-		{"tr-gives-keeps", "panic: hypercase: the perturbation looped both gives and keeps circular. Every variant has a property the perturbation gives: list it in Gives alone."},
-		{"tr-gives-twice", "panic: hypercase: the perturbation looped gives circular twice. List each property once."},
-		{"tr-keeps-twice", "panic: hypercase: the perturbation upper keeps dangling twice. List each property once."},
+		{"tr-gives-keeps", "panic: hypercase: the perturbation looped both gives and keeps circular. Every variant has a flaw the perturbation gives: list it in Gives alone."},
+		{"tr-gives-twice", "panic: hypercase: the perturbation looped gives circular twice. List each flaw once."},
+		{"tr-keeps-twice", "panic: hypercase: the perturbation upper keeps dangling twice. List each flaw once."},
 		{"suite-variant", "panic: hypercase: the suite name variant is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>. Rename the suite."},
 		{"suite-perturbation", "panic: hypercase: the suite name perturbation is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>. Rename the suite."},
 		{"lift-variant", "panic: hypercase: the lift name variant is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>. Rename the lift."},
@@ -1001,10 +1001,10 @@ func TestPerturbationRelations(t *testing.T) {
 		{"tr-own-unlisted", "the package owns the perturbation upper, and the corpus type hypercase_test.Script lists no perturbation of that name.\nList the perturbation in the type's Perturbations, or remove it from hypercase.Own."},
 		{"tr-own-no-type", "the package owns the perturbation looped, of the corpus type hypercase_test.Script, and registers no such corpus type.\nRegister the corpus type, which lists the perturbation in its Perturbations."},
 		{"tr-own-differs", "the package owns a perturbation named looped that differs from the one the corpus type hypercase_test.Script lists.\nOwn the declaration the type lists: declare the perturbation once, and use that declaration in both places."},
-		{"tr-unregistered-gives", "the perturbation looped, of the corpus type hypercase_test.Script, gives circular, and the package registers no property of that name.\nRegister the property, or remove it from looped's Gives."},
-		{"tr-unregistered-keeps", "the perturbation upper, of the corpus type hypercase_test.Script, keeps circular, and the package registers no property of that name.\nRegister the property, or remove it from upper's Keeps."},
-		{"tr-other-description", "the perturbation upper, of the corpus type hypercase_test.Script, keeps a property named circular, which the package registers with another description.\nKeep one declaration of circular, with one description: register it, and list it in upper's Keeps."},
-		{"tr-other-gives", "the perturbation looped, of the corpus type hypercase_test.Script, gives a property named circular, which the package registers with another description.\nKeep one declaration of circular, with one description: register it, and list it in looped's Gives."},
+		{"tr-unregistered-gives", "the perturbation looped, of the corpus type hypercase_test.Script, gives circular, and the package registers no flaw of that name.\nRegister the flaw, or remove it from looped's Gives."},
+		{"tr-unregistered-keeps", "the perturbation upper, of the corpus type hypercase_test.Script, keeps circular, and the package registers no flaw of that name.\nRegister the flaw, or remove it from upper's Keeps."},
+		{"tr-other-description", "the perturbation upper, of the corpus type hypercase_test.Script, keeps a flaw named circular, which the package registers with another description.\nKeep one declaration of circular, with one description: register it, and list it in upper's Keeps."},
+		{"tr-other-gives", "the perturbation looped, of the corpus type hypercase_test.Script, gives a flaw named circular, which the package registers with another description.\nKeep one declaration of circular, with one description: register it, and list it in looped's Gives."},
 	} {
 		r := s.normal(tt.reg)
 		s.fails(r, tt.want, "No case runs until the registrations agree.")

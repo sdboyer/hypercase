@@ -3,7 +3,7 @@ resolve errs on the script, which states circular. format reads the parsed scrip
 A1 -> A1: cycle
 -- in/format/out/values.txt --
 format 2
--- properties --
+-- flaws --
 circular
 -- out/calc/inputs --
 -- out/calc/outcome --

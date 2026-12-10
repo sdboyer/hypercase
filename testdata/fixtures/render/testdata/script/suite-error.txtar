@@ -3,7 +3,7 @@ calc, a suite over the raw trees, errs on the script, and its error goes through
 D1: not a number
 -- in/parse/panic --
 parse: boom
--- properties --
+-- flaws --
 malformed
 -- gaps --
 parse Panics on a script with a panic tree. Waits on sheets#5.

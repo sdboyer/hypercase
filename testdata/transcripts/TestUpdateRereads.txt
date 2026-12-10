@@ -34,7 +34,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # pkg-a
         --- PASS: TestCorpus/script/twice
             --- PASS: TestCorpus/script/twice/echo
 PASS
-$ edit testdata/script/twice.txtar  # echo's run adds a line to properties, as a person's edit during the update would
+$ edit testdata/script/twice.txtar  # echo's run adds a line to flaws, as a person's edit during the update would
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # pkg-a
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     testdata/script/twice.txtar changed while the update ran: its comment or hand-written sections differ from those its cases ran on, so the update wrote nothing to it.
@@ -74,7 +74,7 @@ $ cat testdata/script/twice.txtar
 A1 is twice B1. The root package, ., prints it with echo, and ./b with shout.
 -- in/note/text --
 A note.
--- properties --
+-- flaws --
 circular
 -- gaps --
 shout A1 is SIX. Waits on sheets#14.

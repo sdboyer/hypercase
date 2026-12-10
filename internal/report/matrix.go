@@ -25,7 +25,7 @@ type Test struct {
 type Row struct {
 	Input       string
 	Description Text
-	Properties  []Property
+	Flaws       []Flaw
 	Cases       []Case // one per test, in the matrix's test order
 }
 
@@ -46,9 +46,9 @@ type Case struct {
 	Change  Rank
 }
 
-// matrices returns each corpus the registries at B declare, by name. props
-// holds each property's description.
-func matrices(b *snapshot, changes []Change, props map[string]string, links *linker) []Matrix {
+// matrices returns each corpus the registries at B declare, by name. flaws
+// holds each flaw's description.
+func matrices(b *snapshot, changes []Change, flaws map[string]string, links *linker) []Matrix {
 	changed := map[[2]string]Rank{}
 	for _, ch := range changes {
 		if ch.Rank != Disappeared {
@@ -87,7 +87,7 @@ func matrices(b *snapshot, changes []Change, props map[string]string, links *lin
 			row := Row{
 				Input:       k.String(),
 				Description: links.text(b.inputs[k].description),
-				Properties:  b.properties(k, props, links),
+				Flaws:       b.statedFlaws(k, flaws, links),
 			}
 			for _, test := range m.Tests {
 				ck := caseKey{c: k, test: test.Name}

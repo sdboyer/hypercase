@@ -392,7 +392,7 @@ func TestRunCantSkip(t *testing.T) {
 
 // TestTMisuse: a test that runs a subtest or asks to run in parallel
 // panics, through T, which runs neither; that, and one that writes a nil
-// error, or two, or asks Has of no property, misuses T, a fault of its
+// error, or two, or asks Has of no flaw, misuses T, a fault of its
 // case; and one that fails through Fail fails with no message, which says
 // so. Each fails its case, and the update writes nothing for it. A gaps
 // line freezes no misuse of T. A test that fails and misuses T has its
@@ -406,10 +406,10 @@ func TestTMisuse(t *testing.T) {
 		{"parallel", "-- in/do/parallel --\nyes\n", "The test called T.Parallel, and a case doesn't run in parallel: hypercase runs each input's tests itself.\nFix the test. An update writes nothing for this case."},
 		{"nil-error", "-- in/do/nil-error --\nyes\n", "The test called WriteError with a nil error.\nFix the test: write the error the code under test returned, when it returned one. An update writes nothing for this case."},
 		{"error-twice", "-- in/do/error-twice --\nA1: unexpected \"-\"\n", "The test called WriteError twice, and a case has one error.txt.\nFix the test: write the error the code under test returned, once. An update writes nothing for this case."},
-		{"has-none", "-- in/do/has-none --\nyes\n", "The test called Has with no property.\nFix the test: give Has the properties it reads. An update writes nothing for this case."},
+		{"has-none", "-- in/do/has-none --\nyes\n", "The test called Has with no flaw.\nFix the test: give Has the flaws it reads. An update writes nothing for this case."},
 		{"fail", "-- in/do/fail --\nyes\n", "echo failed, with no message.\nFix the code or the test. An update writes nothing for this case."},
-		{"fail-and-misuse", "-- in/do/errorf --\nwrong value\n-- in/do/has-none --\nyes\n", "The test called Has with no property.\nFix the test: give Has the properties it reads. An update writes nothing for this case.\necho failed too:\n  wrong value\nFix the code or the test. An update writes nothing for this case."},
-		{"fail-only-and-misuse", "-- in/do/fail --\nyes\n-- in/do/has-none --\nyes\n", "The test called Has with no property.\nFix the test: give Has the properties it reads. An update writes nothing for this case.\necho failed too, with no message.\nFix the code or the test. An update writes nothing for this case."},
+		{"fail-and-misuse", "-- in/do/errorf --\nwrong value\n-- in/do/has-none --\nyes\n", "The test called Has with no flaw.\nFix the test: give Has the flaws it reads. An update writes nothing for this case.\necho failed too:\n  wrong value\nFix the code or the test. An update writes nothing for this case."},
+		{"fail-only-and-misuse", "-- in/do/fail --\nyes\n-- in/do/has-none --\nyes\n", "The test called Has with no flaw.\nFix the test: give Has the flaws it reads. An update writes nothing for this case.\necho failed too, with no message.\nFix the code or the test. An update writes nothing for this case."},
 	}
 	var want []string
 	for _, m := range misuses {
@@ -435,7 +435,7 @@ func misuseAbout(name string) string {
 	return "A test that misuses T: " + name + ".\n"
 }
 
-// TestTConcurrent: a test may fail, read properties and write to stderr
+// TestTConcurrent: a test may fail, read flaws and write to stderr
 // from goroutines it starts, as with testing.T: T takes each call whole.
 // A frozen case records every failure, and its stderr.txt every write.
 func TestTConcurrent(t *testing.T) {

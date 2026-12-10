@@ -588,9 +588,9 @@ func (s *inputState) runLift(l *lift, in any) *liftRun {
 	}
 	t := s.newT(s.tb, l.name, true)
 	if !l.owned {
-		// The owner's run checks the properties the lift reads against
+		// The owner's run checks the flaws the lift reads against
 		// its registrations, which needn't be this package's.
-		t.property = nil
+		t.flaw = nil
 	}
 	if !l.file {
 		lr.out = runT(t, func(o *called) { lr.value, o.err = l.run(t, in) })
@@ -626,7 +626,7 @@ func (s *inputState) runLift(l *lift, in any) *liftRun {
 // newT is the T of a test's run on the input: tb is the Go test it embeds,
 // the input's case's for a suite, the input's for a lift.
 func (s *inputState) newT(tb testing.TB, test string, isLift bool) *T {
-	return newT(tb, s.c.archive, test, isLift, s.c.properties, s.r.property)
+	return newT(tb, s.c.archive, test, isLift, s.c.flaws, s.r.flaw)
 }
 
 // productOf reads a file lift's product from what its Run made, for a

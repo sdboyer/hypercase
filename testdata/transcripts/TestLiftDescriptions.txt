@@ -7,7 +7,7 @@ $ go test  # lift-nodesc
         Add one: it says what the files hold, in prose.
     testdata/hypercase.json differs from what the package registers (-committed +registered):
             "issueLinks": [],
-            "properties": [
+            "flaws": [
               {
         -       "name": "circular",
         -       "description": "Some cell's formula refers back to itself, directly or through other cells."

@@ -22,7 +22,7 @@ import (
 
 // olderData is a registry of an older format, which only Peek reads.
 const olderData = `{"format": 1, "updateVar": "X", "corpusRoot": "step05", "rootPackage": true,
-	"properties": [{"name": "circular", "description": "A loop."}],
+	"flaws": [{"name": "circular", "description": "A loop."}],
 	"suites": [{"name": "calc", "description": "Runs calc.", "corpus": "sheet",
 		"outputs": [{"pattern": "stdout.txt", "description": "What it prints."}], "rejects": ["circular"]}]}`
 
@@ -45,7 +45,7 @@ func TestParse(t *testing.T) {
 	if !bytes.Equal(got.Marshal(), now.Marshal()) {
 		t.Errorf("format %d read back as\n%s\nwant\n%s", Format, got.Marshal(), now.Marshal())
 	}
-	// Marshal sorts the perturbations by name, and their properties.
+	// Marshal sorts the perturbations by name, and their flaws.
 	if trs := got.Types[0].Perturbations; trs[0].Name != "looped" || !slices.Equal(trs[1].Keeps, []string{"circular", "dangling"}) || trs[0].Keeps == nil {
 		t.Errorf("the perturbations are written as %+v", trs)
 	}
@@ -335,7 +335,7 @@ const keysVar = "HYPERCASE_UPDATE_GOLDEN"
 // holds today's format, a change to its keys is a new format, which only
 // the person changing them knows, so no update rewrites the sum.
 var frozenKeys = map[int]string{
-	12: "898e417ced6e936407831bc47fb2a49b16d701da913695d6adbdd1df18174d74",
+	13: "a646fec0071c844f23a574f564b789dc22b98ebf7c6da2c7c4abe9517b431176",
 }
 
 // TestFormatKeys: testdata/keys-<N>.txt holds the key paths of a registry
@@ -612,24 +612,24 @@ func TestFindFS(t *testing.T) {
 	}
 }
 
-// TestVariantProperties: a perturbation's variant states what the perturbation
+// TestVariantFlaws: a perturbation's variant states what the perturbation
 // gives, then what it keeps that the base states, in the base's order; a
-// base that states a property the perturbation neither gives nor keeps is
+// base that states a flaw the perturbation neither gives nor keeps is
 // declined, and its variant states nothing.
-func TestVariantProperties(t *testing.T) {
+func TestVariantFlaws(t *testing.T) {
 	for _, c := range []struct {
 		name                   string
 		gives, keeps, base     []string
-		wantProps, wantNeither []string
+		wantFlaws, wantNeither []string
 	}{
-		{name: "gives", gives: []string{"circular"}, wantProps: []string{"circular"}},
-		{name: "keeps in the base's order", gives: []string{"x"}, keeps: []string{"b", "a", "c"}, base: []string{"a", "b"}, wantProps: []string{"x", "a", "b"}},
-		{name: "a given property the base states", gives: []string{"a"}, keeps: []string{"b"}, base: []string{"b", "a"}, wantProps: []string{"a", "b"}},
+		{name: "gives", gives: []string{"circular"}, wantFlaws: []string{"circular"}},
+		{name: "keeps in the base's order", gives: []string{"x"}, keeps: []string{"b", "a", "c"}, base: []string{"a", "b"}, wantFlaws: []string{"x", "a", "b"}},
+		{name: "a given flaw the base states", gives: []string{"a"}, keeps: []string{"b"}, base: []string{"b", "a"}, wantFlaws: []string{"a", "b"}},
 		{name: "declines", gives: []string{"circular"}, keeps: []string{"a"}, base: []string{"a", "dangling", "z"}, wantNeither: []string{"dangling", "z"}},
 	} {
-		props, neither := VariantProperties(c.gives, c.keeps, c.base)
-		if !slices.Equal(props, c.wantProps) || !slices.Equal(neither, c.wantNeither) {
-			t.Errorf("%s: VariantProperties = %q, %q, want %q, %q", c.name, props, neither, c.wantProps, c.wantNeither)
+		flaws, neither := VariantFlaws(c.gives, c.keeps, c.base)
+		if !slices.Equal(flaws, c.wantFlaws) || !slices.Equal(neither, c.wantNeither) {
+			t.Errorf("%s: VariantFlaws = %q, %q, want %q, %q", c.name, flaws, neither, c.wantFlaws, c.wantNeither)
 		}
 	}
 }

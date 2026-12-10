@@ -11,7 +11,7 @@ import (
 var looped = decl.Perturbation[Sheet]{
 	Name:        "looped",
 	Description: "The first cell, in cell order, replaced by a reference to itself, so the sheet has a cycle.",
-	Gives:       []decl.Property{circular},
+	Gives:       []decl.Flaw{circular},
 	Probe:       func(base Sheet) (why string, ok bool) { return sheet.Loopable(base) },
 	Jenny: jenny.For[Sheet]().New("looped", func(base Sheet) (jenny.Files, error) {
 		return files(sheet.Loop(base))

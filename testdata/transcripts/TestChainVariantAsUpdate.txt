@@ -124,7 +124,7 @@ $ go test  # chain
         import: Imports the export as a script, as its import/ tree says.
         import failed:
           an error, and the input states none of unterminated: import: line 1: unclosed quote
-        The variant states what louder gives, and each property it keeps that the base states. Here, that is nothing.
+        The variant states what louder gives, and each flaw it keeps that the base states. Here, that is nothing.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs import on another value than this run: it runs the variant on what louder makes now, where a normal run reads the inputs the archive holds. Run it, fix what it reports, and read the diff before committing.
         perturbation/louder/via/import/evaluate/out/values.txt is recorded, and import has no product for the input in this run.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs import on another value than this run: it runs the variant on what louder makes now, where a normal run reads the inputs the archive holds. Its run may still make the file: delete nothing by hand before it has run.
@@ -560,7 +560,7 @@ $ go test  # chain
         import: Imports the export as a script, as its import/ tree says.
         import failed:
           no error, and the input states one of unterminated
-        The variant states what louder gives, and each property it keeps that the base states. Here, that is unterminated.
+        The variant states what louder gives, and each flaw it keeps that the base states. Here, that is unterminated.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs import on another value than this run: it runs the variant on what louder makes now, where a normal run reads the inputs the archive holds. Run it, fix what it reports, and read the diff before committing.
         perturbation/louder/out/import/error.txt records an error, but the run has none.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs import on another value than this run: it runs the variant on what louder makes now, where a normal run reads the inputs the archive holds. Its run may still write the file: delete nothing by hand before it has run.

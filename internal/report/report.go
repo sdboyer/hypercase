@@ -9,7 +9,7 @@
 // whose files changed under the same outcome, then cases whose inputs file
 // alone changed, each with a line diff of its files, what changed in their
 // reverse maps, and the input lines they come from. It shows the matrix of
-// each corpus at the second revision, each input with the properties it
+// each corpus at the second revision, each input with the flaws it
 // states and each known gap on the case it marks, linked to its issue; the
 // descriptions of what the registries and archives declare; and the
 // problems it found, where it doesn't pick.
@@ -71,10 +71,10 @@ type Report struct {
 	Changes []Change
 	// Matrices are the corpora at B, by name.
 	Matrices []Matrix
-	// Corpora describe each corpus at B or at A, by name, and Properties
-	// each property, by name.
-	Corpora    []Corpus
-	Properties []Described
+	// Corpora describe each corpus at B or at A, by name, and Flaws
+	// each flaw, by name.
+	Corpora []Corpus
+	Flaws   []Described
 }
 
 // A Problem is what the report found at one revision that it can't show
@@ -114,9 +114,9 @@ type Change struct {
 	// or whose reverse maps alone changed, by path, then, for a file
 	// lift's case, its product's, by path. Its inputs file is none of them.
 	Files []FileChange
-	// Properties are what the input states, at B, or at A for a case that
+	// Flaws are what the input states, at B, or at A for a case that
 	// disappeared.
-	Properties []Property
+	Flaws []Flaw
 	// Gap is the text of the gaps line that marks the case, at the same
 	// revision, or nil.
 	Gap Text
@@ -157,11 +157,11 @@ type RangeLine struct {
 	Text string
 }
 
-// A Property is a property an input states, with its description at B, or
-// at A for a property B lacks. How is "" for what the input's own
-// properties section states, and Given or Kept for what a perturbation's
+// A Flaw is a flaw an input states, with its description at B, or
+// at A for a flaw B lacks. How is "" for what the input's own
+// flaws section states, and Given or Kept for what a perturbation's
 // variant states.
-type Property struct {
+type Flaw struct {
 	Name        string
 	Description Text
 	How         string
@@ -225,14 +225,14 @@ func Build(opts Options) (*Report, error) {
 	}
 	r := &Report{A: a.rev, B: b.rev, Root: root}
 	r.Problems = append(slices.Clone(b.problems), a.problems...)
-	// A property's description is B's, or A's where B lists no property of
+	// A flaw's description is B's, or A's where B lists no flaw of
 	// its name.
-	props := maps.Clone(a.props)
-	maps.Copy(props, b.props)
+	flaws := maps.Clone(a.flaws)
+	maps.Copy(flaws, b.flaws)
 	r.Findings = findingsChanges(a, b, links)
-	r.Changes = changes(a, b, props, links)
-	r.Matrices = matrices(b, r.Changes, props, links)
-	r.Corpora, r.Properties = describe(a, b, links)
+	r.Changes = changes(a, b, flaws, links)
+	r.Matrices = matrices(b, r.Changes, flaws, links)
+	r.Corpora, r.Flaws = describe(a, b, links)
 	return r, nil
 }
 
@@ -292,8 +292,8 @@ func findModule(tree fs.FS, dir string) (string, bool) {
 // changed. A case whose product either revision leaves out has no product
 // to compare. A case whose files are the same ranks on its inputs file,
 // byte for byte, less the maps of a product either revision leaves out.
-// props holds each property's description.
-func changes(a, b *snapshot, props map[string]string, links *linker) []Change {
+// flaws holds each flaw's description.
+func changes(a, b *snapshot, flaws map[string]string, links *linker) []Change {
 	keys := map[caseKey]bool{}
 	for k := range a.cases {
 		keys[k] = true
@@ -332,7 +332,7 @@ func changes(a, b *snapshot, props map[string]string, links *linker) []Change {
 			}
 			ch.Rank = RangesChanged
 		}
-		ch.Properties = at.properties(k.c, props, links)
+		ch.Flaws = at.statedFlaws(k.c, flaws, links)
 		if text, ok := at.gaps[k]; ok {
 			ch.Gap = links.text(text)
 		}
@@ -434,16 +434,16 @@ func rangeChanges(a, b *revmap.File) []RangeLine {
 	return out
 }
 
-// properties returns what an input states, each with its description from
-// props.
-func (s *snapshot) properties(k inputKey, props map[string]string, links *linker) []Property {
+// statedFlaws returns what an input states, each with its description from
+// flaws.
+func (s *snapshot) statedFlaws(k inputKey, flaws map[string]string, links *linker) []Flaw {
 	c := s.inputs[k]
 	if c == nil {
 		return nil
 	}
-	var out []Property
-	for _, st := range c.properties {
-		out = append(out, Property{Name: st.name, Description: links.text(props[st.name]), How: st.how})
+	var out []Flaw
+	for _, st := range c.flaws {
+		out = append(out, Flaw{Name: st.name, Description: links.text(flaws[st.name]), How: st.how})
 	}
 	return out
 }

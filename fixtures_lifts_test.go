@@ -316,7 +316,7 @@ var projectRender = decl.Project{
 	},
 }
 
-var ladderProps = []any{malformed, circular, dangling}
+var ladderFlaws = []any{malformed, circular, dangling}
 
 // parse2 is a copy of parse under another name.
 func parse2() hypercase.Lift[Script, *Parsed] {
@@ -326,7 +326,7 @@ func parse2() hypercase.Lift[Script, *Parsed] {
 }
 
 func ladder(p decl.Project, tests ...any) {
-	hypercase.Register(append([]any{p, rootPkg, scriptType, own(tests...)}, ladderProps...)...)
+	hypercase.Register(append([]any{p, rootPkg, scriptType, own(tests...)}, ladderFlaws...)...)
 }
 
 // writeSteered writes, with WriteFile, each file of the input view's
@@ -378,16 +378,16 @@ var liftRegistrations = map[string]func(){
 	// copy of parse it owns, where ., as ladder-a-paths, owns parse and
 	// resolve.
 	"ladder-b-producer": func() {
-		hypercase.Register(append([]any{project, scriptType, own(parse2(), evaluate), hypercase.Use(resolve)}, ladderProps...)...)
+		hypercase.Register(append([]any{project, scriptType, own(parse2(), evaluate), hypercase.Use(resolve)}, ladderFlaws...)...)
 	},
 	// ladder-a-uses-producer reaches resolve as ladder-b-producer does, by
 	// using parse2, in place of owning parse.
 	"ladder-a-uses-producer": func() {
-		hypercase.Register(append([]any{project, rootPkg, scriptType, own(resolve, pathsCheck), hypercase.Use(parse2())}, ladderProps...)...)
+		hypercase.Register(append([]any{project, rootPkg, scriptType, own(resolve, pathsCheck), hypercase.Use(parse2())}, ladderFlaws...)...)
 	},
 	// ladder-b-shared-producer reaches resolve as . does, by using parse.
 	"ladder-b-shared-producer": func() {
-		hypercase.Register(append([]any{project, scriptType, own(evaluate), hypercase.Use(parse, resolve)}, ladderProps...)...)
+		hypercase.Register(append([]any{project, scriptType, own(evaluate), hypercase.Use(parse, resolve)}, ladderFlaws...)...)
 	},
 	"ladder-a-paths": func() { ladder(project, parse, resolve, pathsCheck) },
 	// ladder-b-suite owns a suite named parse, which follows the outline/

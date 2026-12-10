@@ -25,7 +25,7 @@ reads circular dangling
 a1 six
 -- variant/cycle/about --
 The do/ tree errs, as on a cycle.
--- variant/cycle/properties --
+-- variant/cycle/flaws --
 circular
 -- variant/cycle/in/do/error --
 A1 -> B1 -> A1: cycle
@@ -83,7 +83,7 @@ $ go test -run=TestCorpus/script/twice/variant/cycle/echo  # variants
             --- PASS: TestCorpus/script/twice/variant/cycle
                 --- PASS: TestCorpus/script/twice/variant/cycle/echo
 PASS
-$ edit testdata/script/twice.txtar  # move cycle's properties to the base
+$ edit testdata/script/twice.txtar  # move cycle's flaws to the base
 $ go test  # variants
     script/twice: A1 is twice B1, which echo prints in words.
         echo: Does what the input's do/ tree says.

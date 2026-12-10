@@ -28,8 +28,8 @@ func (r *runner) ownRegistry() registry.Registry {
 	for _, l := range r.issueLinks {
 		g.IssueLinks = append(g.IssueLinks, registry.IssueLink{Pattern: l.Pattern, URL: l.URL})
 	}
-	for _, p := range r.properties {
-		g.Properties = append(g.Properties, registry.Property{Name: p.Name, Description: p.Description})
+	for _, p := range r.flaws {
+		g.Flaws = append(g.Flaws, registry.Flaw{Name: p.Name, Description: p.Description})
 	}
 	for _, ct := range r.types {
 		rt := registry.Type{Dir: ct.dir, Description: ct.description, GoType: goTypeName(ct.goType)}
@@ -37,8 +37,8 @@ func (r *runner) ownRegistry() registry.Registry {
 			rt.Perturbations = append(rt.Perturbations, registry.Perturbation{
 				Name:        tr.name,
 				Description: tr.description,
-				Gives:       propertyNames(tr.gives),
-				Keeps:       propertyNames(tr.keeps),
+				Gives:       flawNames(tr.gives),
+				Keeps:       flawNames(tr.keeps),
 				Probe:       tr.probe != nil,
 				Owned:       r.owned[tr],
 			})
@@ -104,7 +104,7 @@ var recordedInputs = map[statement]string{
 	statesPositions: registry.InputsPositions,
 }
 
-func propertyNames(ps []decl.Property) []string {
+func flawNames(ps []decl.Flaw) []string {
 	var names []string
 	for _, p := range ps {
 		names = append(names, p.Name)

@@ -16,7 +16,7 @@ type Sheet struct{ fs.FS } // in/sheet/A1, in/sheet/B1, …
 var Looped = decl.Perturbation[Sheet]{
 	Name:        "looped",
 	Description: "The first cell in cell order, row by row then column by column, replaced by a reference to itself, so the sheet has a cycle.",
-	Gives:       []decl.Property{Circular},
+	Gives:       []decl.Flaw{Circular},
 	Probe:       func(base Sheet) (why string, ok bool) { return sheet.Loopable(base) },
 	Jenny: jenny.For[Sheet]().New("looped", func(base Sheet) (jenny.Files, error) {
 		return view(sheet.Loop(base))
@@ -26,7 +26,7 @@ var Looped = decl.Perturbation[Sheet]{
 var Renamed = decl.Perturbation[Sheet]{
 	Name:        "renamed",
 	Description: "Every cell moved one row down, A1 to A2, with every reference rewritten to the moved cell.",
-	Keeps:       []decl.Property{Circular, Dangling},
+	Keeps:       []decl.Flaw{Circular, Dangling},
 	Probe:       func(base Sheet) (why string, ok bool) { return sheet.Movable(base) },
 	Jenny: jenny.For[Sheet]().New("renamed", func(base Sheet) (jenny.Files, error) {
 		return view(sheet.MoveDown(base))

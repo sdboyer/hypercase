@@ -1,4 +1,4 @@
-$ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-props
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-flaws
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/errs/perturbation/looped: looped declines the base: the base states circular, which looped neither gives nor keeps
     script/garbled/perturbation/looped: looped declines the base: the base states malformed, which looped neither gives nor keeps
@@ -7,13 +7,13 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-props
         echo: Does what the input's do/ tree says.
         echo failed:
           an error, and the input states none of circular, dangling: A1 -> A1: cycle
-        The variant states what looped gives, and each property it keeps that the base states. Here, that is nothing.
+        The variant states what looped gives, and each flaw it keeps that the base states. Here, that is nothing.
         Fix the code or the test, or looped's jenny, Gives or Keeps. An update writes nothing for this case.
     script/twice/perturbation/upper: Uppercases every file under do/out/.
         echo: Does what the input's do/ tree says.
         echo failed:
           no error, and the input states one of circular, dangling
-        The variant states what upper gives, and each property it keeps that the base states. Here, that is circular.
+        The variant states what upper gives, and each flaw it keeps that the base states. Here, that is circular.
         Fix the code or the test, or upper's jenny, Gives or Keeps. An update writes nothing for this case.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script

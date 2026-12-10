@@ -1,5 +1,5 @@
 {
-  "format": 12,
+  "format": 13,
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "corpusRoot": "step11",
   "rootPackage": true,
@@ -11,7 +11,7 @@
       "url": "https://example.com/sheets/issues/$1"
     }
   ],
-  "properties": [
+  "flaws": [
     {
       "name": "circular",
       "description": "Some cell's formula refers back to itself, directly or through other cells."

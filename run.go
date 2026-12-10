@@ -116,7 +116,7 @@ type runner struct {
 	rootRel     string // the corpus root, relative to the module root
 	corpusRoot  string
 	rootPackage bool
-	properties  []decl.Property
+	flaws       []decl.Flaw
 	types       []*corpusType
 	lifts       []*lift                    // owned and used
 	tests       []*aTest                   // sorted by name
@@ -140,7 +140,7 @@ type testStats struct {
 func newRunner(t *testing.T) (*runner, bool) {
 	t.Helper()
 	reg.mu.Lock()
-	project, properties, tests := reg.project, slices.Clone(reg.properties), slices.Clone(reg.tests)
+	project, flaws, tests := reg.project, slices.Clone(reg.flaws), slices.Clone(reg.tests)
 	types, lifts := slices.Clone(reg.types), slices.Clone(reg.lifts)
 	ownedPerturbations, checks := slices.Clone(reg.ownedPerturbations), slices.Clone(reg.checks)
 	rootRel, rootPackage := reg.root, reg.rootPackage
@@ -157,7 +157,7 @@ func newRunner(t *testing.T) (*runner, bool) {
 		issueLinks:  slices.Clone(project.IssueLinks),
 		rootRel:     rootRel,
 		rootPackage: rootPackage,
-		properties:  properties,
+		flaws:       flaws,
 		types:       types,
 		lifts:       lifts,
 		tests:       tests,
@@ -200,7 +200,7 @@ func newRunner(t *testing.T) (*runner, bool) {
 }
 
 // checkRelations checks what relates two registrations, once
-// initialization is over: each property a perturbation gives or keeps is
+// initialization is over: each flaw a perturbation gives or keeps is
 // registered, each perturbation the package owns is one a corpus type it
 // registers lists, and each file lift's product is a corpus type it
 // registers.
@@ -226,36 +226,36 @@ func (r *runner) checkRelations(t *testing.T, ownedPerturbations []*perturbation
 	return ok
 }
 
-// checkRegistered checks that each property of one of a registration's
+// checkRegistered checks that each flaw of one of a registration's
 // lists is one the package registers, as it registers it: what names the
 // registration, as "the perturbation circle", verb says what it does with
-// the list's properties, as "gives", and list names the list, as
+// the list's flaws, as "gives", and list names the list, as
 // "circle's Gives".
-func checkRegistered(t *testing.T, what, verb, list string, ps []decl.Property) bool {
+func checkRegistered(t *testing.T, what, verb, list string, ps []decl.Flaw) bool {
 	t.Helper()
 	ok := true
 	for _, p := range ps {
-		q, found := reg.property(p.Name)
+		q, found := reg.flaw(p.Name)
 		switch {
 		case !found:
-			t.Errorf("%s %s %s, and the package registers no property of that name.\nRegister the property, or remove it from %s.", what, verb, p.Name, list)
+			t.Errorf("%s %s %s, and the package registers no flaw of that name.\nRegister the flaw, or remove it from %s.", what, verb, p.Name, list)
 			ok = false
 		case q != p:
-			t.Errorf("%s %s a property named %s, which the package registers with another description.\nKeep one declaration of %s, with one description: register it, and list it in %s.", what, verb, p.Name, p.Name, list)
+			t.Errorf("%s %s a flaw named %s, which the package registers with another description.\nKeep one declaration of %s, with one description: register it, and list it in %s.", what, verb, p.Name, p.Name, list)
 			ok = false
 		}
 	}
 	return ok
 }
 
-// property returns the property of a name the package registers.
-func (r *runner) property(name string) (decl.Property, bool) {
-	for _, p := range r.properties {
+// flaw returns the flaw of a name the package registers.
+func (r *runner) flaw(name string) (decl.Flaw, bool) {
+	for _, p := range r.flaws {
 		if p.Name == name {
 			return p, true
 		}
 	}
-	return decl.Property{}, false
+	return decl.Flaw{}, false
 }
 
 // updateCmd is the command that runs an update.
@@ -296,9 +296,9 @@ func (r *runner) lockPath() string {
 
 func (r *runner) checkDescriptions(t *testing.T) {
 	t.Helper()
-	for _, p := range r.properties {
+	for _, p := range r.flaws {
 		if strings.TrimSpace(p.Description) == "" {
-			t.Errorf("the property %s has no description.\nAdd one: it says what the fact about an input is, in prose.", p.Name)
+			t.Errorf("the flaw %s has no description.\nAdd one: it says what the fact about an input is, in prose.", p.Name)
 		}
 	}
 	for _, ct := range r.types {
@@ -462,17 +462,17 @@ func (r *runner) planCorpus(t *testing.T, p *plan) []plannedArchive {
 
 // anInput is one input: an archive's base, or one of its variants.
 type anInput struct {
-	name       string // <corpus>/<archive>, then /variant/<name> or /perturbation/<name> for a variant
-	archive    string // the archive's name
-	path       string // the archive's file
-	prefix     string // what the input's sections' names start with: "" for the base, variant/<name>/ or perturbation/<name>/
-	about      []byte // the input's description
-	gapsAt     string // the section that holds the input's gaps lines
-	a          *archive.Archive
-	properties []string
-	gaps       []archive.Gap // the lines that mark the input's cases
-	state      *inputState
-	tr         *perturbation // the perturbation whose variant the input is, if any
+	name    string // <corpus>/<archive>, then /variant/<name> or /perturbation/<name> for a variant
+	archive string // the archive's name
+	path    string // the archive's file
+	prefix  string // what the input's sections' names start with: "" for the base, variant/<name>/ or perturbation/<name>/
+	about   []byte // the input's description
+	gapsAt  string // the section that holds the input's gaps lines
+	a       *archive.Archive
+	flaws   []string
+	gaps    []archive.Gap // the lines that mark the input's cases
+	state   *inputState
+	tr      *perturbation // the perturbation whose variant the input is, if any
 }
 
 // inputsAt names what to fix for the inputs to change: the input,
@@ -486,21 +486,21 @@ func (c *anInput) inputsAt() string {
 }
 
 // newInput makes an input of an archive, with no input view yet.
-func (r *runner) newInput(p *plan, pc plannedArchive, prefix string, about []byte, gapsAt string, properties []string, gaps []archive.Gap) *anInput {
+func (r *runner) newInput(p *plan, pc plannedArchive, prefix string, about []byte, gapsAt string, flaws []string, gaps []archive.Gap) *anInput {
 	name := p.root.dir + "/" + pc.name
 	if prefix != "" {
 		name += "/" + strings.TrimSuffix(prefix, "/")
 	}
 	return &anInput{
-		name:       name,
-		archive:    pc.name,
-		path:       pc.path,
-		prefix:     prefix,
-		about:      about,
-		gapsAt:     gapsAt,
-		a:          pc.a,
-		properties: properties,
-		gaps:       gaps,
+		name:    name,
+		archive: pc.name,
+		path:    pc.path,
+		prefix:  prefix,
+		about:   about,
+		gapsAt:  gapsAt,
+		a:       pc.a,
+		flaws:   flaws,
+		gaps:    gaps,
 	}
 }
 
@@ -568,7 +568,7 @@ func (r *runner) runArchive(t *testing.T, p *plan, pc plannedArchive) {
 			gaps = append(gaps, g)
 		}
 	}
-	base := r.newInput(p, pc, "", pc.a.Comment, archive.Gaps, pc.a.Properties(), gaps)
+	base := r.newInput(p, pc, "", pc.a.Comment, archive.Gaps, pc.a.Flaws(), gaps)
 	// The view copies the base's files, so it is made here, where the
 	// base's cases read it, and held no longer than they run.
 	base.setView(r, p, baseOrigin(pc.base.View()), t)
@@ -1243,8 +1243,8 @@ func (r *runner) judge(ns *notes, c *anInput, test *aTest, o archive.Outcome, ou
 			// The test read what the variant states, which the
 			// perturbation gives and keeps, not the archive.
 			stated := "nothing"
-			if len(c.properties) > 0 {
-				stated = andList(c.properties)
+			if len(c.flaws) > 0 {
+				stated = andList(c.flaws)
 			}
 			msg += fmt.Sprintf("\n%s Here, that is %s.", c.tr.states(), stated)
 			advice = fmt.Sprintf("Fix the code or the test, or %s's jenny, Gives or Keeps.", c.tr.name)
@@ -1505,7 +1505,7 @@ func (r *runner) ranNothing(ns *notes, c *anInput, test *aTest, o archive.Outcom
 
 // outcome is a case's outcome, from what its run did, which its test's
 // classifier, if any, refines: panicked, or the test's verdict, passed or
-// failed, with the codes of the error it wrote and the properties it read.
+// failed, with the codes of the error it wrote and the flaws it read.
 // It reports a misuse of T, a code, a classifier or a detail that fails, a
 // lift whose run ended through FailNow or a runtime.Goexit that T didn't
 // make, and a lift that returned neither a product nor an error; the case

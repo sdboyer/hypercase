@@ -73,12 +73,12 @@ func TestArchiveForm(t *testing.T) {
 		{"a detail with a space at its end", head + "-- out/calc/outcome --\npassed div-zero \n", `out/calc/outcome: "div-zero " can't be held in an outcome: it is one line, not empty, with no space at either end`},
 		{"a variant's outcome", head + "-- variant/v/out/calc/outcome --\npassed \n", "variant/v/out/calc/outcome: "},
 		{"a section twice", head + "-- out/calc/outcome --\npassed\n-- out/calc/outcome --\npassed\n", "out/calc/outcome: the section appears twice"},
-		{"a blank properties line", head + "-- properties --\ncircular\n\n", "properties, line 2: the line is blank"},
+		{"a blank flaws line", head + "-- flaws --\ncircular\n\n", "flaws, line 2: the line is blank"},
 		{"a gaps line with no text", head + "-- gaps --\ncalc Waits on sheets#1.\nevaluate\n", "gaps, line 2: the line names evaluate and has no text"},
 		{"two gaps lines for one case", head + "-- gaps --\ncalc Waits on sheets#1.\ncalc Waits on sheets#2.\n", "gaps, line 2: lines 1 and 2 both mark the case of calc"},
 		{"a perturbation's gaps line with no test", head + "-- gaps --\nperturbation/t Waits.\n", `gaps, line 1: the line names perturbation/t, then "Waits.", which is not a test's name`},
 		{"a perturbation's line in a variant's gaps", head + "-- variant/v/gaps --\nperturbation/t calc Waits.\n", "variant/v/gaps, line 1: the line starts with perturbation/t, and a hand-written variant's gaps mark its own cases"},
-		{"a blank line in a variant's properties", head + "-- variant/v/properties --\ncircular\n\n", "variant/v/properties, line 2: the line is blank"},
+		{"a blank line in a variant's flaws", head + "-- variant/v/flaws --\ncircular\n\n", "variant/v/flaws, line 2: the line is blank"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()

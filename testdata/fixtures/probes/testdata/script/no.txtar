@@ -1,7 +1,7 @@
-The probe says no, and the case is skipped, though the input states a property echo's test reads.
+The probe says no, and the case is skipped, though the input states a flaw echo's test reads.
 -- in/do/probe --
 already serves 4
--- properties --
+-- flaws --
 circular
 -- out/echo/outcome --
 skipped already serves 4

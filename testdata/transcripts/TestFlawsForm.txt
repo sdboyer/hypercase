@@ -1,15 +1,15 @@
 $ go test  # judged
     testdata/script/lines.txtar has problems of form, so none of its cases run, and no update writes it:
-          properties, line 2: the line is blank
-          properties, line 3: circular is stated twice, on lines 1 and 3
-          properties, line 4: "Circular" is not one property's name, which is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
-          properties, line 5: "circular dangling" is not one property's name, which is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
+          flaws, line 2: the line is blank
+          flaws, line 3: circular is stated twice, on lines 1 and 3
+          flaws, line 4: "Circular" is not one flaw's name, which is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
+          flaws, line 5: "circular dangling" is not one flaw's name, which is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
         Fix the archive by hand.
     testdata/script/sections.txtar has problems of form, so none of its cases run, and no update writes it:
-          properties: the section is empty; an input with no properties has no properties section
-          properties/x: properties is one section, with nothing below it
+          flaws: the section is empty; an input with no flaws has no flaws section
+          flaws/x: flaws is one section, with nothing below it
           gaps/x: gaps is one section, with nothing below it
-          properties: the section is also the directory of properties/x
+          flaws: the section is also the directory of flaws/x
         Fix the archive by hand.
     testdata/script/lines.txtar has problems of form, so none of its cases run, and no update writes it. The root-package check reports them.
     testdata/script/sections.txtar has problems of form, so none of its cases run, and no update writes it. The root-package check reports them.

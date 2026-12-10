@@ -2180,7 +2180,7 @@ var (
 		{"F4 probe bad", insert("in/import/out/evaluate/probe", "one\ntwo\n", "in/import/out/quote/")},
 		{"F5 resolve error", insert("in/import/out/resolve/error", "boom\n", "in/import/out/quote/")},
 		{"F6 parse error", insert("in/import/out/parse/error", "bad\n", "in/import/out/quote/")},
-		{"F7 import errs, stated", seq(insert("properties", "unterminated\n", "in/"), insert("in/import/error", "line 1\n", "in/import/out/"))},
+		{"F7 import errs, stated", seq(insert("flaws", "unterminated\n", "in/"), insert("in/import/error", "line 1\n", "in/import/out/"))},
 		{"F8 import fault", insert("in/import/fail", "gen\n", "in/import/out/")},
 		{"F9 values change", set("in/import/out/evaluate/out/values.txt", "a1 4\nb1 8\n")},
 		{"F10 evaluate error", insert("in/import/out/evaluate/error", "e\n", "in/import/out/quote/")},
@@ -2238,7 +2238,7 @@ var (
 var (
 	twiceF = []gridEdit{
 		{"T0 none", func(*archive.Archive) {}},
-		{"T1 export errs, stated", seq(insert("properties", "unterminated\n", "in/"), insert("in/export/error", "x\n", "in/export/out/"))},
+		{"T1 export errs, stated", seq(insert("flaws", "unterminated\n", "in/"), insert("in/export/error", "x\n", "in/export/out/"))},
 		{"T2 export errs", insert("in/export/error", "x\n", "in/export/out/")},
 		{"T3 export fault", insert("in/export/fail", "gen\n", "in/export/out/")},
 		{"T4 export panic", insert("in/export/panic", "xp\n", "in/export/out/")},
@@ -2341,7 +2341,7 @@ func closingGrids() []closingGrid {
 	render := closingGrid{fixture: "chain-render", archive: "testdata/export/quoted.txtar", pkgs: []childRun{{pkg: "", registration: "chain-render"}}}
 	add("chain-render", render, cross([]gridEdit{
 		{"R0 none", func(*archive.Archive) {}},
-		{"R1 import errs, and the renderer panics", seq(set("properties", "circular\nunterminated\n"), insert("in/import/error", "line 1: unclosed quote\n", "in/quote/"), insert("in/render/panic", "the renderer panicked\n", "via/"))},
+		{"R1 import errs, and the renderer panics", seq(set("flaws", "circular\nunterminated\n"), insert("in/import/error", "line 1: unclosed quote\n", "in/quote/"), insert("in/render/panic", "the renderer panicked\n", "via/"))},
 	}))
 	// chain-twice: export, then import, two file lifts in sequence.
 	add("chain-twice", twice, cross(twiceF, twiceC))
