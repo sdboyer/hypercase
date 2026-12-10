@@ -332,7 +332,7 @@ func readRegistries(cmd string, rev Rev, tree fs.FS, mod, root string) ([]found,
 		}
 		g, err := registry.ParseAny(data)
 		if err != nil {
-			return nil, unreadable(cmd, p, mod, rev, err)
+			return nil, unreadable(cmd, p, rev, err)
 		}
 		out = append(out, found{path: p, reg: g})
 	}
@@ -343,22 +343,19 @@ func readRegistries(cmd string, rev Rev, tree fs.FS, mod, root string) ([]found,
 // format older than registry.Oldest gives its format and the oldest this
 // hypercase reads, and one of a newer format than registry.Format says
 // which hypercase's cmd, the command, reads it: a commit's, or, in the
-// working tree, the one its module, at mod, requires, which go run gives
-// in the module's directory, with no workspace's.
-func unreadable(cmd, p, mod string, rev Rev, err error) error {
+// working tree, the one its module requires. go run gives either, run as
+// the command was, where it was, with no workspace's go.work to pick
+// another.
+func unreadable(cmd, p string, rev Rev, err error) error {
 	var fe *registry.FormatError
 	switch {
 	case errors.As(err, &fe) && fe.Format < registry.Oldest:
 		return fmt.Errorf("%s at %s has registry format %d, and the oldest format this hypercase reads is %d.",
 			p, rev.Name, fe.Format, registry.Oldest)
 	case errors.As(err, &fe):
-		advice := fmt.Sprintf("Run the %s from %s's hypercase, which reads it: in a checkout of %s, run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase.", cmd, rev.Name, rev.Name)
+		advice := fmt.Sprintf("Run the %s from %s's hypercase, which reads it: in a checkout of %s, run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase, with GOWORK=off.", cmd, rev.Name, rev.Name)
 		if rev.Commit == "" {
-			where := "in " + mod
-			if mod == "." {
-				where = "at the top of the working tree"
-			}
-			advice = fmt.Sprintf("Run the %s with the hypercase its module requires, which reads it: %s, run the same command as GOWORK=off go run github.com/sdboyer/hypercase/cmd/hypercase.", cmd, where)
+			advice = fmt.Sprintf("Run the %s with the hypercase its module requires, which reads it: run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase, with GOWORK=off.", cmd)
 		}
 		return fmt.Errorf("%s at %s has registry format %d, and the newest format this hypercase reads is %d.\n%s",
 			p, rev.Name, fe.Format, registry.Format, advice)

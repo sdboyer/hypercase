@@ -450,22 +450,20 @@ func TestViewBaseLinks(t *testing.T) {
 
 // TestUnreadableAdvice: a registry of a newer format than this hypercase
 // reads, in the working tree, is read by the hypercase its module
-// requires, which go run gives in the module's directory with no
-// workspace's; at a commit, by the commit's.
+// requires; at a commit, by the commit's. go run gives either, run as the
+// command was, with no workspace's go.work to pick another.
 func TestUnreadableAdvice(t *testing.T) {
 	newer := &registry.FormatError{Format: registry.Format + 1}
 	for _, tt := range []struct {
-		mod  string
 		rev  Rev
 		want string
 	}{
-		{"step11", Rev{Name: WorkingTree}, "Run the view with the hypercase its module requires, which reads it: in step11, run the same command as GOWORK=off go run github.com/sdboyer/hypercase/cmd/hypercase."},
-		{".", Rev{Name: WorkingTree}, "Run the view with the hypercase its module requires, which reads it: at the top of the working tree, run the same command as GOWORK=off go run github.com/sdboyer/hypercase/cmd/hypercase."},
-		{"step11", Rev{Name: "HEAD", Commit: "c0ffee"}, "Run the view from HEAD's hypercase, which reads it: in a checkout of HEAD, run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase."},
+		{Rev{Name: WorkingTree}, "Run the view with the hypercase its module requires, which reads it: run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase, with GOWORK=off."},
+		{Rev{Name: "HEAD", Commit: "c0ffee"}, "Run the view from HEAD's hypercase, which reads it: in a checkout of HEAD, run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase, with GOWORK=off."},
 	} {
-		err := unreadable(viewCommand, "step11/testdata/hypercase.json", tt.mod, tt.rev, newer)
+		err := unreadable(viewCommand, "step11/testdata/hypercase.json", tt.rev, newer)
 		if _, advice, _ := strings.Cut(err.Error(), "\n"); advice != tt.want {
-			t.Errorf("%s at %s: the advice is %q, want %q", tt.mod, tt.rev.Name, advice, tt.want)
+			t.Errorf("at %s: the advice is %q, want %q", tt.rev.Name, advice, tt.want)
 		}
 	}
 }

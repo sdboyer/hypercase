@@ -296,7 +296,7 @@ func corpusRoot(cmd, given, prefix string, revs []Rev, trees []fs.FS) (string, e
 		}
 		h, err := registry.Peek(data)
 		if err != nil {
-			return "", unreadable(cmd, p, mod, revs[i], err)
+			return "", unreadable(cmd, p, revs[i], err)
 		}
 		return path.Join(mod, h.CorpusRoot), nil
 	}
