@@ -1,0 +1,55 @@
+name: Pages
+
+# The tutorial's site. Every push to main and every pull request builds it,
+# with the hypercase command of the same revision, so a change that breaks
+# it fails; a push to main deploys it to GitHub Pages.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+          cache-dependency-path: |
+            go.sum
+            walkthrough/sheets/go.sum
+
+      - name: Build hypercase
+        run: go build -o "$RUNNER_TEMP/hypercase" ./cmd/hypercase
+
+      - name: Build the site
+        run: go run ./walkthrough/site -hc "$RUNNER_TEMP/hypercase" -out "$RUNNER_TEMP/site"
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/site
+
+  deploy:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    # One deployment at a time; a newer one waits for the one under way.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

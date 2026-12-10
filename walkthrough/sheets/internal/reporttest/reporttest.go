@@ -6,6 +6,7 @@ package reporttest
 import (
 	"bytes"
 	"errors"
+	"flag"
 	"fmt"
 	"io/fs"
 	"os"
@@ -41,6 +42,18 @@ type Step struct {
 	Change []Edit
 }
 
+// keep names a directory for Report to make its scratch repository in, and
+// to leave there when the test ends, for a tool that reads the two
+// revisions after it: the tutorial's site shows step 9's view of them. It
+// is a flag of each test binary that imports the package:
+//
+//	go test -run '^TestReport$' ./tutorial/step09 -args -reporttest.keep=<dir>
+//
+// The path is absolute, and names a directory that doesn't exist, in one
+// that does, so that one Report keeps its repository there, and a second
+// fails.
+var keep = flag.String("reporttest.keep", "", "make the report's scratch repository in `dir`, which must not exist, and leave it there")
+
 // An Edit is one change to a file of the scratch module, by slash path from
 // its root: the file renamed to To, or else Old replaced by New, once.
 type Edit struct {
@@ -54,7 +67,8 @@ type Edit struct {
 // change, runs the update there, commits again, and reports from the merge
 // base to HEAD, in the corpus root. The ranked changes, as plain text, are
 // testdata/report.txt, and the page is testdata/report.html. The update
-// rewrites both.
+// rewrites both. The scratch repository is the test's temp dir, or the one
+// -reporttest.keep names, which the test leaves behind.
 //
 // The scratch repository's commits contain what the report reads, and
 // nothing else: go.mod, which places the module root, and s.Read. The Go
@@ -69,7 +83,10 @@ type Edit struct {
 func (s Step) Report(t *testing.T) {
 	update := s.updating(t)
 	hypercase := s.buildHypercase(t)
-	repo := t.TempDir()
+	repo, err := scratchRepo(*keep, t.TempDir)
+	if err != nil {
+		t.Fatal(err)
+	}
 	modfile := s.scratch(t, repo)
 	if s.Prepare != nil {
 		s.Prepare(t, repo)
@@ -88,6 +105,21 @@ func (s Step) Report(t *testing.T) {
 	dir := filepath.Join(repo, filepath.FromSlash(s.Dir))
 	s.golden(t, update, "testdata/report.txt", report(t, hypercase, dir, "-text", base, "HEAD"))
 	s.golden(t, update, "testdata/report.html", report(t, hypercase, dir, base, "HEAD"))
+}
+
+// scratchRepo returns the directory Report makes its scratch repository in:
+// keep, made new, where it is set, or else a new directory temp returns.
+func scratchRepo(keep string, temp func() string) (string, error) {
+	if keep == "" {
+		return temp(), nil
+	}
+	if !filepath.IsAbs(keep) {
+		return "", fmt.Errorf("-reporttest.keep is %s, which is not an absolute path", keep)
+	}
+	if err := os.Mkdir(keep, 0o755); err != nil {
+		return "", fmt.Errorf("-reporttest.keep: %v", err)
+	}
+	return keep, nil
 }
 
 // Commit writes each file named, by slash path, in a new scratch
