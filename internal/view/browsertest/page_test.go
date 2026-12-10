@@ -939,3 +939,45 @@ func TestFlawWords(t *testing.T) {
 		}
 	}
 }
+
+// TestClosedGapSince: given a base, a gaps line added on a case whose
+// test passed is a closed gap: the case's modal labels the line so, and
+// says the change added one; and the legend gives frozen as a known gap
+// opened or moved, or a gaps line removed, since a gap that closes while
+// its line stays is marked failed.
+func TestClosedGapSince(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	g.Commit("the toy")
+	const archive = "step11/testdata/csv/prices.txtar"
+	data, err := os.ReadFile(filepath.Join(g.Dir, archive))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := txtar.Parse(data)
+	a.Files = append(a.Files, txtar.File{Name: "gaps", Data: []byte("calc calc should fail here\n")})
+	g.Write(map[string]string{archive: string(txtar.Format(a))})
+	page, m := serve(t, g, "HEAD")
+	c := caseOf(t, rowOf(t, m, "csv/prices"), "calc")
+	if c.State != "passed" {
+		t.Fatalf("%s's outcome says %s, and the test needs passed", c.Address, c.State)
+	}
+	ctx := tab(t)
+	do(t, ctx, load(link(page, c.Address, "", "")))
+	dim := func(label string) string {
+		return eval[string](t, ctx, `(() => { const d = [...document.querySelectorAll('#case .dim')].find(x => x.querySelector('.lab').textContent.startsWith(`+jsString(label)+`)); return d ? d.querySelector('.val').textContent : ''; })()`)
+	}
+	if got := dim("closed gap"); got != "calc should fail here" {
+		t.Errorf("the case's closed gap line reads %q, want its gaps line's text", got)
+	}
+	if got := dim("known gap"); got != "" {
+		t.Errorf("the case has a known gap line, %q, though its gap is closed", got)
+	}
+	if got := dim("since"); !strings.HasPrefix(got, "closed gap added") {
+		t.Errorf("the case's change reads %q, want it to say a closed gap was added", got)
+	}
+	legend := eval[string](t, ctx, `[...document.querySelectorAll('#legend li')].map(l => l.textContent).find(x => x.includes('frozen')) || ''`)
+	if !strings.HasSuffix(legend, "frozen a known gap opened or moved, or a gaps line removed") {
+		t.Errorf("the legend's frozen reads %q, want a known gap opened or moved, or a gaps line removed", legend)
+	}
+}

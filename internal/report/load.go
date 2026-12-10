@@ -246,6 +246,42 @@ func (s *snapshot) runs(ck caseKey, c *caseAt) bool {
 	return c.ran() || (c.outcome.State == archive.Skipped && s.noProbe(ck.test))
 }
 
+// A marking is how the run stands, as committed, on a case a gaps line
+// marks. The view's model and the report's matrix both read it, so they
+// agree.
+type marking struct {
+	// misplaced: the case ran nothing, so the run refuses the line.
+	misplaced bool
+	// closed: its test passed, so the gap is closed, and the run fails
+	// the case until the line goes.
+	closed bool
+	// fails: the run fails the case: it is closed, or it says skipped
+	// under a test with no probe, which the run runs, and the line can't
+	// keep that outcome.
+	fails bool
+	// frozen: the line freezes the case, its test's failure a known gap.
+	frozen bool
+}
+
+// marking returns how the run stands on a case a gaps line marks. A case
+// that doesn't exist is none of a marking's.
+func (s *snapshot) marking(ck caseKey) marking {
+	c := s.cases[ck]
+	switch {
+	case c == nil:
+		return marking{}
+	case !s.runs(ck, c):
+		return marking{misplaced: true}
+	}
+	// A case the run runs that says skipped is under a test with no
+	// probe.
+	var m marking
+	m.closed = c.outcome.State == archive.Passed
+	m.fails = m.closed || c.outcome.State == archive.Skipped
+	m.frozen = !m.fails
+	return m
+}
+
 // mapOf returns the reverse map of one of the case's files, by its path
 // under out/<test>/, or as via/<test>/<path> for its product's, or nil
 // where the case's inputs file gives none: where the case has none, the

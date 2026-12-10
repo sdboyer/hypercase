@@ -330,10 +330,11 @@ func TestNoProbeAgrees(t *testing.T) {
 
 // TestViewClosedGap: a gaps line on a case whose test passed marks a gap
 // that is closed, which the run fails until the line goes, so the case
-// fails and isn't frozen, and its hypercase is marked failed; so does a
-// case that says skipped under a test with no probe, which the run runs,
-// with a gaps line or without; a gaps line on a case whose test failed
-// freezes it.
+// is closed, fails and isn't frozen, and its hypercase is marked failed;
+// so does a case that says skipped under a test with no probe, which the
+// run runs, with a gaps line or without, though it isn't closed; a gaps
+// line on a case whose test failed freezes it. The report's matrix
+// freezes the same cases.
 func TestViewClosedGap(t *testing.T) {
 	sheet := []string{"sheet"}
 	suite := func(name string) registry.Suite {
@@ -356,11 +357,17 @@ func TestViewClosedGap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := newModel(s, regs, s.linker())
-	want := map[string][2]bool{"calc": {true, false}, "evaluate": {false, true}, "lint": {true, false}} // fails, frozen
+	links := s.linker()
+	m := newModel(s, regs, links)
+	want := map[string][3]bool{"calc": {true, false, true}, "evaluate": {false, true, false}, "lint": {true, false, false}} // fails, frozen, closed
 	for _, c := range m.Corpora[0].Rows[0].Cases {
-		if w := want[c.Test]; c.Fails != w[0] || c.Frozen != w[1] {
-			t.Errorf("%s: fails %v, frozen %v; want %v, %v", c.Test, c.Fails, c.Frozen, w[0], w[1])
+		if w := want[c.Test]; c.Fails != w[0] || c.Frozen != w[1] || c.Closed != w[2] {
+			t.Errorf("%s: fails %v, frozen %v, closed %v; want %v, %v, %v", c.Test, c.Fails, c.Frozen, c.Closed, w[0], w[1], w[2])
+		}
+	}
+	for _, c := range matrices(s, nil, s.flaws, links)[0].Rows[0].Cases {
+		if c.Frozen != want[c.Test][1] {
+			t.Errorf("%s: the report's matrix has it frozen %v, want %v", c.Test, c.Frozen, want[c.Test][1])
 		}
 	}
 	marks := map[string]string{}
