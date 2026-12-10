@@ -145,8 +145,8 @@
 // inline, and loads nothing. It draws hypercase's own
 // words as chips, the project's names in monospace and its prose in a
 // serif, and whatever a click acts on in one color, which
-// nothing else takes. It opens on lists of what a person has to do, below,
-// and a switch shows its matrix instead, which the page's address then
+// nothing else takes. It opens on its matrix, and a switch shows lists of
+// what a person has to do instead, below, which the page's address then
 // names. Its matrix has a row for each input, an archive's
 // base, grouped by its corpus's type, and runs across the tests, every
 // lift and suite, grouped by the type each consumes, both in lift order, so
@@ -272,7 +272,7 @@
 // the corpus checks whose findings changed, the cases report ranks that are
 // in no hypercase, and what the loader found at -base.
 //
-// The lists the page opens on are of what a person has to do about the
+// The lists the switch shows are of what a person has to do about the
 // revision, or, with -base, about the change, each list only where it has
 // an item, in this order. With -base, first come the cases to approve:
 // those that changed, but those a list after it takes, grouped by their

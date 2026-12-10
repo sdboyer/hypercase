@@ -128,14 +128,14 @@ func opener(archive, input, test string) string {
 	return `[data-open='` + string(k) + `']`
 }
 
-// matrix is the page's URL with a hash that shows the matrix, which the
-// page shows a switch away from the to-do view it opens on.
-func matrix(page string) string { return page + "#view=matrix" }
+// todo is the page's URL with a hash that shows the to-do view, which the
+// page shows a switch away from the matrix it opens on.
+func todo(page string) string { return page + "#view=todo" }
 
-// link is the page's URL with a hash that shows the matrix and opens a
-// case by its address, with its handles' stages where given.
+// link is the page's URL with a hash that opens a case by its address,
+// with its handles' stages where given.
 func link(page, address, l, r string) string {
-	q := []string{"view=matrix", "case=" + url.QueryEscape(address)}
+	q := []string{"case=" + url.QueryEscape(address)}
 	if l != "" {
 		q = append(q, "l="+url.QueryEscape(l))
 	}
@@ -201,7 +201,7 @@ func TestOpenFromMatrix(t *testing.T) {
 	r := rowOf(t, m, "csv/prices")
 	c := caseOf(t, r, "evaluate")
 	ctx := tab(t)
-	do(t, ctx, load(matrix(page)), chromedp.Click(chromedp.CSS(entry(r.Archive, "evaluate"))))
+	do(t, ctx, load(page), chromedp.Click(chromedp.CSS(entry(r.Archive, "evaluate"))))
 	got := shown(t, ctx)
 	if !got.Open || got.Address != c.Address {
 		t.Fatalf("after a click on the entry, the modal shows %+v, want it open on %s", got, c.Address)
@@ -252,7 +252,7 @@ func TestOpenFromLink(t *testing.T) {
 	}
 
 	act, _ := json.Marshal(map[string]any{"act": map[string]any{"hypercase": []string{r.Archive, "evaluate"}}})
-	do(t, ctx, load(matrix(page)+"&m="+url.QueryEscape(string(act))))
+	do(t, ctx, load(page+"#m="+url.QueryEscape(string(act))))
 	if got := shown(t, ctx); !got.Open || got.Address != c.Address {
 		t.Errorf("a link asking for a click on %s's hypercase of evaluate opens %+v, want %s", r.Archive, got, c.Address)
 	}
@@ -694,7 +694,7 @@ func TestInputViews(t *testing.T) {
 	variant := rowOf(t, m, "sheet/twice/variant/cycle")
 	ctx := tab(t)
 	vo, _ := json.Marshal(base.Archive)
-	do(t, ctx, load(matrix(page)),
+	do(t, ctx, load(page),
 		chromedp.Click(chromedp.CSS(`#matrix [data-act="vo"][data-k='`+string(vo)+`']`)),
 		chromedp.Click(chromedp.CSS(`#matrix `+opener(base.Archive, base.Input, ""))))
 	got := shown(t, ctx)
@@ -864,7 +864,7 @@ func TestClosedGap(t *testing.T) {
 		t.Fatalf("%s's outcome says %s, and the test needs passed", c.Address, c.State)
 	}
 	ctx := tab(t)
-	do(t, ctx, load(matrix(page)))
+	do(t, ctx, load(page))
 	if cls := eval[string](t, ctx, `document.querySelector(`+jsString(entry(r.Archive, "calc"))+`).className`); !strings.Contains(" "+cls+" ", " m-failed ") {
 		t.Errorf("the entry of csv/prices × calc has the classes %q, want it marked failed", cls)
 	}
@@ -900,11 +900,12 @@ func todoLine(address string) string {
 	return `#todo button.name[data-todo=` + jsString(address) + `]`
 }
 
-// TestTodoOpens: the page opens on the to-do view, the matrix hidden; a
-// click on a case's line opens it in the modal, at the handles the model
-// gives it, which the hash keeps; Escape closes it and gives the focus
-// back to the line; and the view's switch shows the matrix, which the
-// hash keeps.
+// TestTodoOpens: the page opens on the matrix, the to-do view hidden, and
+// the view's switch shows the to-do view, which the hash keeps; a click
+// on a case's line opens it in the modal, at the handles the model gives
+// it, which the hash keeps; Escape closes it and gives the focus back to
+// the line; and the switch shows the matrix again, which the hash keeps
+// by naming no view.
 func TestTodoOpens(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
@@ -925,8 +926,16 @@ func TestTodoOpens(t *testing.T) {
 		Matrix bool `json:"matrix"`
 	}
 	const visible = `({ todo: document.getElementById('todo-pane').offsetParent !== null, matrix: document.getElementById('matrix-pane').offsetParent !== null })`
+	const view = `new URLSearchParams(location.hash.slice(1)).get('view') || ''`
+	if got := eval[panes](t, ctx, visible); got.Todo || !got.Matrix {
+		t.Errorf("as the page opens, the to-do view shows: %v, the matrix: %v; want the matrix alone", got.Todo, got.Matrix)
+	}
+	do(t, ctx, chromedp.Click(chromedp.CSS(`[data-set="view"][data-v="todo"]`)))
 	if got := eval[panes](t, ctx, visible); !got.Todo || got.Matrix {
-		t.Errorf("as the page opens, the to-do view shows: %v, the matrix: %v; want the to-do view alone", got.Todo, got.Matrix)
+		t.Errorf("after the switch, the to-do view shows: %v, the matrix: %v; want the to-do view alone", got.Todo, got.Matrix)
+	}
+	if h := eval[string](t, ctx, view); h != "todo" {
+		t.Errorf("after the switch, the hash's view is %q, want todo", h)
 	}
 	do(t, ctx, chromedp.Click(chromedp.CSS(todoLine(c.Address))))
 	got := shown(t, ctx)
@@ -941,8 +950,8 @@ func TestTodoOpens(t *testing.T) {
 	if got := eval[panes](t, ctx, visible); got.Todo || !got.Matrix {
 		t.Errorf("after the switch, the to-do view shows: %v, the matrix: %v; want the matrix alone", got.Todo, got.Matrix)
 	}
-	if h := eval[string](t, ctx, `new URLSearchParams(location.hash.slice(1)).get('view') || ''`); h != "matrix" {
-		t.Errorf("after the switch, the hash's view is %q, want matrix", h)
+	if h := eval[string](t, ctx, view); h != "" {
+		t.Errorf("after the switch back, the hash's view is %q, want none", h)
 	}
 }
 
@@ -973,7 +982,7 @@ func TestTodoApproveHandles(t *testing.T) {
 		t.Fatalf("the model opens csv/prices × import at %s and %s, of %v; the test needs its input and its product, before its last stage", c.L, c.R, stages)
 	}
 	ctx := tab(t)
-	do(t, ctx, load(page), chromedp.Click(chromedp.CSS(todoLine(c.Address))))
+	do(t, ctx, load(todo(page)), chromedp.Click(chromedp.CSS(todoLine(c.Address))))
 	got := shown(t, ctx)
 	if !got.Open || got.Address != c.Address || got.At != [2]int{slices.Index(stages, c.L), slices.Index(stages, c.R)} {
 		t.Errorf("csv/prices × import opens %+v, want its handles at %s and %s, of %v", got, c.L, c.R, stages)
@@ -1001,7 +1010,7 @@ func TestTodoArrows(t *testing.T) {
 	}
 	next := todoCase(t, m, "", first.Next)
 	ctx := tab(t)
-	u := page + "#case=" + url.QueryEscape(first.Address) + "&l=" + url.QueryEscape(first.L) + "&r=" + url.QueryEscape(first.R)
+	u := todo(page) + "&case=" + url.QueryEscape(first.Address) + "&l=" + url.QueryEscape(first.L) + "&r=" + url.QueryEscape(first.R)
 	do(t, ctx, load(u))
 	if n := eval[int](t, ctx, `document.querySelectorAll('#case .compass .go').length`); n != 2 {
 		t.Errorf("the compass has %d buttons, want 2, before and after", n)
@@ -1038,7 +1047,7 @@ func TestTodoUnplaced(t *testing.T) {
 	m.Changes.Unplaced = []view.CaseChange{{Input: "sheet/ghost", Test: "calc", Rank: view.KindBytes, Files: []view.FileChange{{Path: "stdout.txt", How: "changed"}}}}
 	m.AddTodo()
 	ctx := tab(t)
-	do(t, ctx, load(servePage(t, m)))
+	do(t, ctx, load(todo(servePage(t, m))))
 	type list struct {
 		Lines []string `json:"lines"`
 		None  bool     `json:"none"`
@@ -1050,14 +1059,14 @@ func TestTodoUnplaced(t *testing.T) {
 }
 
 // TestTodoMatrixState: the to-do view reads none of the matrix's state
-// in the hash, as a link from before the view had none, so a popover
-// the matrix's layout draws throws nothing where there is no matrix.
+// in the hash, so a popover the matrix's layout draws throws nothing
+// where there is no matrix.
 func TestTodoMatrixState(t *testing.T) {
 	t.Parallel()
 	page, m := serve(t, toy(t), "")
 	state, _ := json.Marshal(map[string]any{"pop": []string{"drill", rowOf(t, m, "csv/prices").Archive, "calc"}})
 	ctx := tab(t)
-	do(t, ctx, load(page+"#m="+url.QueryEscape(string(state))))
+	do(t, ctx, load(todo(page)+"&m="+url.QueryEscape(string(state))))
 	if !eval[bool](t, ctx, `document.getElementById('todo-pane').offsetParent !== null`) {
 		t.Errorf("with the matrix's state in the hash, the page doesn't show the to-do view")
 	}
@@ -1084,7 +1093,7 @@ func TestTodoIssueLinks(t *testing.T) {
 	}
 	issue.URL = "javascript:alert(1)"
 	ctx := tab(t)
-	do(t, ctx, load(servePage(t, m)))
+	do(t, ctx, load(todo(servePage(t, m))))
 	type links struct {
 		Bad  int  `json:"bad"`
 		Text bool `json:"text"`
@@ -1123,7 +1132,7 @@ func TestTodoCompassOutsideLists(t *testing.T) {
 		t.Fatalf("the toy has no case outside the to-do lists with a case after it, and the test needs one")
 	}
 	ctx := tab(t)
-	do(t, ctx, load(page+"#case="+url.QueryEscape(kase.Address)))
+	do(t, ctx, load(todo(page)+"&case="+url.QueryEscape(kase.Address)))
 	var want []string
 	for _, i := range []int{0, 2, 3, 1} {
 		if kase.Neighbours[i] != "" {
@@ -1160,7 +1169,7 @@ func TestTodoGoneCase(t *testing.T) {
 		t.Fatalf("%s has no case after it in the lists, and the test needs one", c.Address)
 	}
 	ctx := tab(t)
-	do(t, ctx, load(page), chromedp.Click(chromedp.CSS(todoLine(c.Address))))
+	do(t, ctx, load(todo(page)), chromedp.Click(chromedp.CSS(todoLine(c.Address))))
 	type compass struct {
 		Go   []string `json:"go"`
 		Keys string   `json:"keys"`
@@ -1204,14 +1213,14 @@ func TestTodoLinkHandles(t *testing.T) {
 		t.Fatalf("csv/prices × import opens at %s and %s, of %v, its last two stages; the test needs others", c.L, c.R, stages)
 	}
 	ctx := tab(t)
-	do(t, ctx, load(page+"#case="+url.QueryEscape(c.Address)))
+	do(t, ctx, load(todo(page)+"&case="+url.QueryEscape(c.Address)))
 	if got := shown(t, ctx); !got.Open || got.Address != c.Address || got.At != at {
 		t.Errorf("a link to %s opens %+v, want its handles at %s and %s, of %v", c.Address, got, c.L, c.R, stages)
 	}
 
 	// csv/prices × calc passed, and no gaps line marks it.
 	other := caseOf(t, rowOf(t, m, "csv/prices"), "calc")
-	do(t, ctx, load(page+"#case="+url.QueryEscape(other.Address)))
+	do(t, ctx, load(todo(page)+"&case="+url.QueryEscape(other.Address)))
 	if got := shown(t, ctx); !got.Open || got.Address != other.Address {
 		t.Fatalf("a link to %s opens %+v, want the modal open on it", other.Address, got)
 	}
@@ -1233,7 +1242,7 @@ func TestFlawWords(t *testing.T) {
 	t.Parallel()
 	page, m := serve(t, toy(t), "")
 	ctx := tab(t)
-	do(t, ctx, load(matrix(page)))
+	do(t, ctx, load(page))
 
 	// sheet/loop's variants, opened, each give the flaws the model says
 	// it states. Every other input's rows are closed, or it has one

@@ -10,9 +10,9 @@
 // the tests with a changed hypercase, most significant first,
 // as the model orders them, and those with none fold into one summary per
 // axis; the side pane shows a changed case's diff.
-// The page opens on the to-do view: the model's lists of what to do about
-// the revision, or the change, a case a line. The matrix is the other
-// view, a switch away.
+// The page opens on the matrix. The other view, a switch away, is the
+// to-do view: the model's lists of what to do about the revision, or the
+// change, a case a line.
 (function () {
   const M = JSON.parse(document.getElementById('model').textContent);
   const F = JSON.parse(document.getElementById('files').textContent);
@@ -265,14 +265,14 @@
   // view is the view the page shows, todo or matrix; tp are the to-do
   // items whose prose shows, by key, and tw the to-do lists whose
   // explanation does.
-  const S = { view: 'todo', mode: 'expand', click: 'expand', vo: new Set(), po: new Set(), to: new Set(), ho: new Map(), align: '', sel: null, l: null, r: null, dm: '', pop: null, ui: false, ut: false, uv: new Set(), tp: new Set(), tw: new Set() };
+  const S = { view: 'matrix', mode: 'expand', click: 'expand', vo: new Set(), po: new Set(), to: new Set(), ho: new Map(), align: '', sel: null, l: null, r: null, dm: '', pop: null, ui: false, ut: false, uv: new Set(), tp: new Set(), tw: new Set() };
   let act = null; // a click the hash asks the page to make once, as it loads
   // The hash is a query: view, matrix where the page shows the matrix;
   // case, the modal's case by its address, l and r its handles' stages, dm
   // its diff, and m the matrix's state, as JSON, in the matrix view. Each is encoded as a URI
   // component, so an address's # is %23.
   const Q = (() => { try { return new URLSearchParams(location.hash.slice(1)); } catch (e) { return new URLSearchParams(); } })();
-  if (Q.get('view') === 'matrix') S.view = 'matrix';
+  if (Q.get('view') === 'todo') S.view = 'todo';
   // m is the matrix's state, which the to-do view neither writes nor
   // reads.
   try {
@@ -317,7 +317,7 @@
     const h = { mode: S.mode, click: S.click, vo: [...S.vo], po: [...S.po], to: [...S.to], ho: [...S.ho].map(([k, o]) => [...k.split('\u0000'), o]), align: S.align, pop: S.pop };
     if (C) Object.assign(h, { ui: S.ui, ut: S.ut, uv: [...S.uv] });
     const q = [];
-    if (S.view === 'matrix') q.push('view=matrix');
+    if (S.view === 'todo') q.push('view=todo');
     if (S.sel) {
       q.push('case=' + encodeURIComponent(addressOf(S.sel)));
       if (S.l) q.push('l=' + encodeURIComponent(S.l));
@@ -395,7 +395,7 @@
     return [...opts.values()].sort((a, b) => order[a.v.kind] - order[b.v.kind] || (a.k < b.k ? -1 : 1));
   }
   function renderControls() {
-    let html = `<span class="ctl">${fw('view')} ${seg('view', S.view, [['todo', 'to do', 'what to do, a case a line'], ['matrix', 'matrix', 'every input against every test']])}</span>`;
+    let html = `<span class="ctl">${fw('view')} ${seg('view', S.view, [['matrix', 'matrix', 'every input against every test'], ['todo', 'to do', 'what to do, a case a line']])}</span>`;
     if (S.view !== 'matrix') { document.getElementById('controls').innerHTML = html; return; }
     html += `<span class="ctl">${fw('rows')} ${seg('mode', S.mode, [['expand', 'inputs', 'expand inputs'], ['align', 'align', 'align a variant']])}</span>`;
     if (S.mode === 'align') {
