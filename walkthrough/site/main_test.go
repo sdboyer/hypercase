@@ -302,7 +302,7 @@ func TestFilePanes(t *testing.T) {
 		if commands != nil {
 			var b strings.Builder
 			for j, c := range commands {
-				if j == 0 || !strings.HasSuffix(commands[j-1], `\`) {
+				if j == 0 || !continues(commands[j-1]) {
 					b.WriteString("$ ")
 				}
 				b.WriteString(c + "\n")

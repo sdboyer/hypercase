@@ -19,16 +19,18 @@
 //
 // The prose is paragraphs, and lists whose items start "- ", with code
 // spans, bold terms and links, which may have a code span inside. site
-// refuses, with its line, any other block of Markdown: a heading but a
-// step's or a part's, a numbered list, a block quote, an indented code
-// block, or a code block that never closes.
+// refuses, with its line, these other blocks of Markdown: a heading but a
+// step's or a part's, a thematic break, a block quote, a list whose bullet
+// is * or +, a numbered list, an HTML block, an indented code block, and
+// a code block that never closes.
 //
 // Each code block of the doc that a marker names, as package docmark reads
 // it, becomes a pointer to what it shows, in the files pane. A code block
 // with no marker is commands, one to each of its lines, which the files
 // pane shows as one more file: its info string is sh or none, it has at
 // least one line, and no blank one, and a line after one that ends in a
-// backslash continues that command, with no prompt of its own. Only a step
+// backslash, unescaped, continues that command, with no prompt of its own,
+// within the block. Only a step
 // has code blocks, since the intro has no files pane, and each starts at
 // the margin, not in a list item, nested or not. A step's files are the files
 // git tracks in its package's directory, but for an HTML page: a Go file as
@@ -402,13 +404,22 @@ func parseBlocks(s *step, lines []docLine) ([]block, error) {
 			// A code block that docmark finds ends the list, so that ref
 			// sees it, and refuses it when it is indented under an item.
 			for ; i < len(lines) && lines[i].block == nil && (strings.HasPrefix(lines[i].text, "- ") || strings.HasPrefix(lines[i].text, "  ")); i++ {
-				// A fence indented four spaces or more, as under a
-				// nested item, is no block docmark finds.
-				if _, _, ok := docmark.OpenFence(strings.TrimLeft(lines[i].text, " ")); ok {
+				// An item's text starts a paragraph of its own, and a line
+				// under it goes on with it. A fence on an item's line, or
+				// indented four spaces or more, as under a nested item,
+				// is no block docmark finds.
+				text, first := strings.TrimLeft(lines[i].text, " \t"), false
+				if item, ok := strings.CutPrefix(lines[i].text, "- "); ok {
+					text, first = item, true
+				}
+				if _, _, ok := docmark.OpenFence(strings.TrimLeft(text, " \t")); ok {
 					return nil, s.unplaced(lines[i].no, true)
 				}
-				if strings.HasPrefix(lines[i].text, "- ") {
-					items = append(items, []string{lines[i].text[2:]})
+				if what := unread(text, first); what != "" {
+					return nil, fmt.Errorf("TUTORIAL.md:%d: the line starts %s, which the site doesn't render", lines[i].no, what)
+				}
+				if first {
+					items = append(items, []string{text})
 				} else {
 					items[len(items)-1] = append(items[len(items)-1], strings.TrimSpace(lines[i].text))
 				}
@@ -419,6 +430,9 @@ func parseBlocks(s *step, lines []docLine) ([]block, error) {
 		}
 		var para []string
 		for ; i < len(lines) && strings.TrimSpace(lines[i].text) != "" && lines[i].block == nil && !strings.HasPrefix(lines[i].text, "- "); i++ {
+			if _, _, ok := docmark.OpenFence(strings.TrimLeft(lines[i].text, " \t")); ok && len(para) == 0 {
+				return nil, s.unplaced(lines[i].no, true)
+			}
 			if what := unread(lines[i].text, len(para) == 0); what != "" {
 				return nil, fmt.Errorf("TUTORIAL.md:%d: the line starts %s, which the site doesn't render", lines[i].no, what)
 			}
@@ -431,29 +445,52 @@ func parseBlocks(s *step, lines []docLine) ([]block, error) {
 }
 
 var (
-	headingStart = regexp.MustCompile(`^ {0,3}#{1,6}(?: |$)`)
+	headingStart = regexp.MustCompile(`^ {0,3}#{1,6}(?:[ \t]|$)`)
+	setextLine   = regexp.MustCompile(`^ {0,3}(?:=+|-+)[ \t]*$`)
+	breakLine    = regexp.MustCompile(`^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$`)
 	quoteStart   = regexp.MustCompile(`^ {0,3}>`)
-	numberStart  = regexp.MustCompile(`^ {0,3}(\d{1,9})[.)](?: |$)`)
+	// bulletStart and numberStart capture an item's first character, or
+	// nothing for an empty item.
+	bulletStart = regexp.MustCompile(`^ {0,3}[*+](?:[ \t]+(\S)|[ \t]*$)`)
+	numberStart = regexp.MustCompile(`^ {0,3}(\d{1,9})[.)](?:[ \t]+(\S)|[ \t]*$)`)
+	htmlStart   = regexp.MustCompile(`^ {0,3}<[A-Za-z!?/]`)
 )
 
 // unread returns the block of Markdown a line of prose starts that the
-// site doesn't render, or "": a heading, since only a step's and a part's
-// are read, by splitDoc; a block quote; a numbered list item, which starts
-// a line within a paragraph only at 1, as CommonMark has it; or, at a
-// paragraph's start, an indented code block.
+// site doesn't render, or "", as CommonMark starts blocks, where first says
+// the line starts a paragraph: a heading, since only a step's and a part's
+// are read, by splitDoc, and a line of = or - under a paragraph's line
+// makes one; a thematic break; a block quote; a list item whose bullet is
+// * or +, or a numbered one, which starts a line within a paragraph only
+// where it has text, and a numbered one only at 1; and, at a paragraph's
+// start, an HTML block, or an indented code block, by four spaces or a
+// tab.
 func unread(text string, first bool) string {
+	b := bulletStart.FindStringSubmatch(text)
 	n := numberStart.FindStringSubmatch(text)
 	switch {
-	case headingStart.MatchString(text):
+	case headingStart.MatchString(text), !first && setextLine.MatchString(text):
 		return "a heading other than a step's or a part's"
+	case breakLine.MatchString(text):
+		return "a thematic break"
 	case quoteStart.MatchString(text):
 		return "a block quote"
-	case n != nil && (first || n[1] == "1"):
+	case b != nil && (first || b[1] != ""):
+		return "a list whose bullet is * or +"
+	case n != nil && (first || n[2] != "" && strings.TrimLeft(n[1], "0") == "1"):
 		return "a numbered list"
-	case first && strings.HasPrefix(text, "    "):
+	case first && htmlStart.MatchString(text):
+		return "an HTML block"
+	case first && (strings.HasPrefix(text, "    ") || strings.HasPrefix(strings.TrimLeft(text, " "), "\t")):
 		return "an indented code block"
 	}
 	return ""
+}
+
+// continues reports whether a command's line goes on to the next line, as
+// a shell's does after a backslash at its end that no backslash escapes.
+func continues(line string) bool {
+	return (len(line)-len(strings.TrimRight(line, `\`)))%2 == 1
 }
 
 // unplaced returns the error for a code block at line no of the doc that
@@ -494,6 +531,9 @@ func (s *step) ref(l docLine) (block, error) {
 				return block{}, fmt.Errorf("TUTORIAL.md:%d: the line is blank, and each line of a code block with no marker is a command", l.block.Open+2+k)
 			}
 		}
+		if continues(l.code[len(l.code)-1]) {
+			return block{}, fmt.Errorf("TUTORIAL.md:%d: the line ends in a backslash, and a command goes on no further than its code block", l.block.Open+1+len(l.code))
+		}
 		return block{kind: "ref", file: shellFile}, nil
 	}
 	prefix := stepsDir + "/" + s.dir + "/"
@@ -532,6 +572,9 @@ var (
 // of a part of it the reference shows. A link or a bold term may have a
 // code span inside it.
 func inline(s string, files []*file, focus map[string]string) string {
+	// A NUL of the doc's renders as the replacement character, as a
+	// browser renders it, so none poses as a code span set aside.
+	s = strings.ReplaceAll(s, "\x00", "\uFFFD")
 	var codes []string
 	s = codeSpan.ReplaceAllStringFunc(s, func(m string) string {
 		codes = append(codes, m[1:len(m)-1])
@@ -545,7 +588,11 @@ func inline(s string, files []*file, focus map[string]string) string {
 	s = bold.ReplaceAllString(s, `<strong class="term">$1</strong>`)
 	s = link.ReplaceAllStringFunc(s, func(m string) string {
 		sm := link.FindStringSubmatch(m)
-		// CommonMark reads no code span in a link's destination.
+		// CommonMark reads no code span in a link's destination, so a
+		// span set aside there is its text. Code spans are set aside
+		// before links are found, though, so a backtick in a
+		// destination pairs with one past the link, which CommonMark
+		// ends first (#119).
 		href := setAside.ReplaceAllStringFunc(sm[2], func(m string) string { return html.EscapeString("`" + code(m) + "`") })
 		if !strings.Contains(href, "://") {
 			href = sourceBase + href
@@ -1378,7 +1425,7 @@ func renderFile(f *file) string {
 			} else {
 				lines = append(lines, `<span class="prompt">$ </span>`+html.EscapeString(l.text))
 			}
-			cont = strings.HasSuffix(l.text, `\`)
+			cont = continues(l.text)
 		}
 	default:
 		for _, l := range f.lines {
