@@ -4,10 +4,9 @@
 // hypercase view writes of the step's corpus root, where the step has one.
 // The steps are in parts, each a heading of the first level, "# Part <n>:
 // <title>", with a plain-text title, above its steps, and one paragraph
-// under it at most. A step's
-// page names its part, and a rule divides its row of steps between the
-// parts; the intro lists the steps by part, under each part's heading and
-// paragraph.
+// under it at most. A step's page names its part, and a rule divides its
+// row of steps between the parts; the intro lists the steps by part, under
+// each part's heading and paragraph.
 //
 // From the repository's root:
 //
