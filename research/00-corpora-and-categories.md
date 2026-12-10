@@ -48,9 +48,10 @@ come in a fixed order:
 ML data work converges on the same order, for the same reason: a label is
 cheapest to get exactly where the data was generated.
 
-Flaws are labelled in two of the same ways, by a perturbation's `Gives` and
-by an input's `flaws` section, but they are no slice: a flaw says what the
-code should refuse, and no hypothesis reads one.
+Flaws are labelled in two of the same ways: by construction, in a
+perturbation's `Gives`, and by hand, in an input's `flaws` section, which a
+perturbation's `Keeps` carries over to its variant. But they are no slice:
+a flaw says what the code should refuse, and no hypothesis reads one.
 
 **Behavioral testing.** CheckList (Ribeiro et al., 2020) tests NLP models
 with three kinds of test, and each has a hypercase counterpart:
