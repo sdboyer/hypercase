@@ -46,16 +46,9 @@ const startLimit = 2 * time.Minute
 func TestMain(m *testing.M) {
 	page.NoMatchTimeouts()
 	opts := append(chromedp.DefaultExecAllocatorOptions[:], chromedp.NoSandbox, chromedp.StartTimeout(startLimit))
-	if os.Getenv("STARTDIAG_DEFAULT_LIMIT") != "" { // STARTDIAG: temporary
-		opts = opts[:len(opts)-1]
-	}
 	actx, cancelAlloc := chromedp.NewExecAllocator(context.Background(), opts...)
-	ta := &startdiagTimed{Allocator: chromedp.FromContext(actx).Allocator} // STARTDIAG
-	tctx, _ := chromedp.NewAllocatorContext(actx, ta)                      // STARTDIAG
-	ctx, cancel := chromedp.NewContext(tctx)
-	err := chromedp.Do(ctx)
-	startdiagReport(ta.d, err) // STARTDIAG
-	if err != nil {
+	ctx, cancel := chromedp.NewContext(actx)
+	if err := chromedp.Do(ctx); err != nil {
 		fmt.Fprintf(os.Stderr, "browsertest: starting Chrome: %v\nThese tests drive the view's page in Chrome or Chromium, installed where chromedp looks for it.\n", err)
 		cancel()
 		cancelAlloc()
@@ -174,29 +167,4 @@ func tabSized(t *testing.T, width, height int64) context.Context {
 		t.Fatal(err)
 	}
 	return ctx
-}
-
-// STARTDIAG: temporary timing of Chrome's start, deleted before the merge.
-type startdiagTimed struct {
-	chromedp.Allocator
-	d time.Duration
-}
-
-func (t *startdiagTimed) Allocate(ctx context.Context, opts ...chromedp.BrowserOption) (*chromedp.Browser, error) {
-	t0 := time.Now()
-	b, err := t.Allocator.Allocate(ctx, opts...)
-	t.d = time.Since(t0)
-	return b, err
-}
-
-func startdiagReport(d time.Duration, err error) {
-	limit := startLimit.String()
-	if os.Getenv("STARTDIAG_DEFAULT_LIMIT") != "" {
-		limit = "chromedp's default"
-	}
-	line := fmt.Sprintf("STARTDIAG TestMain: Chrome answered after %.2fs, the limit %s, err=%v\n", d.Seconds(), limit, err)
-	fmt.Fprint(os.Stderr, line)
-	if f := os.Getenv("STARTDIAG_OUT"); f != "" {
-		os.WriteFile(f, []byte(line), 0o644)
-	}
 }

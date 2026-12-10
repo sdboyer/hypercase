@@ -95,45 +95,7 @@ jobs:
       # without one fails the tests, which never skip.
       - name: Test the view's page in Chrome
         working-directory: internal/view/browsertest
-        env:
-          STARTDIAG_OUT: ${{ runner.temp }}/start.txt
         run: go test ./...
-
-      - name: Start time
-        if: always()
-        run: cat "$RUNNER_TEMP/start.txt" || echo "no start was timed"
-
-  pagediag:
-    name: pagediag (${{ matrix.limit }} ${{ matrix.shard }})
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        limit: [default, fix]
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25]
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: internal/view/browsertest/go.mod
-          cache: true
-          cache-dependency-path: internal/view/browsertest/go.sum
-
-      - name: Vet
-        working-directory: internal/view/browsertest
-        run: go vet ./...
-
-      - name: Test the view's page in Chrome
-        working-directory: internal/view/browsertest
-        env:
-          STARTDIAG_OUT: ${{ runner.temp }}/start.txt
-          STARTDIAG_DEFAULT_LIMIT: ${{ matrix.limit == 'default' && '1' || '' }}
-        run: go test -count=1 -timeout 5m ./...
-
-      - name: Start time
-        if: always()
-        run: cat "$RUNNER_TEMP/start.txt" || echo "no start was timed"
 
   report:
     name: report
