@@ -14,8 +14,10 @@ import (
 // step is this corpus root, and the branch's change: six edits. Each of the
 // first three moves cases of one rank or two, as at step 9. The last three
 // move what step 11 adds to the report: input lines, ranges alone, and
-// findings. One update writes the corpus root, for the toy as copied and
-// for the change, as the normal run after it shows.
+// findings. Two updates write the corpus root, for the toy as copied and
+// for the change, as the normal run after them shows: the hypothesis
+// circular predicts format's outcomes, which step12/format writes, so its
+// findings can take the second.
 var step = reporttest.Step{
 	Dir:       "step12",
 	UpdateVar: sheetcorpus.Project.UpdateVar,
@@ -25,6 +27,7 @@ var step = reporttest.Step{
 		":(glob)step12/**/testdata/checks/*",
 	},
 	Packages: "./step12/...",
+	Updates:  2,
 	Prepare:  stale,
 	Change: []reporttest.Edit{
 		// calc gains a classifier, which refines the outcome of each case

@@ -87,13 +87,13 @@ var cyclic = decl.Property{
 
 var circular = hypercase.Hypothesis{
 	Name:        "circular",
-	Description: "resolve refuses a sheet with a cycle and accepts one without, evaluate is stopped at resolve on a sheet with a cycle, and parse's outcome doesn't depend on whether a sheet has one.",
+	Description: "resolve refuses a sheet with a cycle and accepts one without, evaluate is stopped at resolve on a sheet with a cycle, and format's outcome doesn't depend on whether a sheet has one.",
 	Property:    cyclic,
 	Predicate:   hasCycle,
 	Predictions: []hypercase.Prediction{
 		{Test: "resolve", P: "passed; codes S201", AntiP: "passed"},
 		{Test: "evaluate", P: "stopped resolve"},
-		{Test: "parse", SameOutcome: true},
+		{Test: "format", SameOutcome: true},
 	},
 }
 

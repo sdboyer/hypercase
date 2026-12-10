@@ -33,9 +33,14 @@ type Step struct {
 	// commit contains.
 	Read []string
 	// Packages is the go test pattern of the packages whose update writes
-	// the corpus root, from the module root. One update of them writes it
-	// all.
+	// the corpus root, from the module root. Updates of them write it all.
 	Packages string
+	// Updates is how many updates of Packages write the corpus root, one
+	// when it is 0. The update runs the packages at once, so a corpus
+	// check or a hypothesis that reads another package's cases can read
+	// them before that package writes them, and its findings take a
+	// second update to settle.
+	Updates int
 	// Prepare, if set, changes the scratch module before main's update.
 	Prepare func(t *testing.T, repo string)
 	// Change is the branch's change.
@@ -392,10 +397,11 @@ func (s Step) commit(t *testing.T, repo, msg string) {
 	git(t, repo, "commit", "-q", "-m", msg)
 }
 
-// runUpdate runs the update of s.Packages in the scratch module, then their
-// normal run, which fails unless the update wrote everything. Both build
-// with -trimpath, which keeps the scratch module's directory, new in each
-// run, out of the build cache's keys, so that the cache serves them.
+// runUpdate runs s.Updates updates of s.Packages in the scratch module, at
+// least one, then their normal run, which fails unless the updates wrote
+// everything. Both build with -trimpath, which keeps the scratch module's
+// directory, new in each run, out of the build cache's keys, so that the
+// cache serves them.
 func (s Step) runUpdate(t *testing.T, repo, modfile string) {
 	t.Helper()
 	gotest := func(env []string) ([]byte, error) {
@@ -404,8 +410,10 @@ func (s Step) runUpdate(t *testing.T, repo, modfile string) {
 		cmd.Env = env
 		return cmd.CombinedOutput()
 	}
-	if out, err := gotest(s.goEnv(s.UpdateVar + "=1")); err != nil {
-		t.Fatalf("the update: %v\n%s", err, out)
+	for range max(s.Updates, 1) {
+		if out, err := gotest(s.goEnv(s.UpdateVar + "=1")); err != nil {
+			t.Fatalf("the update: %v\n%s", err, out)
+		}
 	}
 	if out, err := gotest(s.goEnv("")); err != nil {
 		t.Fatalf("the normal run after the update: %v\n%s", err, out)
