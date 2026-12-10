@@ -107,7 +107,9 @@
 // inline, and loads nothing. It draws hypercase's own
 // words as chips, the project's names in monospace and its prose in a
 // serif, and whatever a click acts on in one color, which
-// nothing else takes. Its matrix has a row for each input, an archive's
+// nothing else takes. It opens on lists of what a person has to do, below,
+// and a switch shows its matrix instead, which the page's address then
+// names. Its matrix has a row for each input, an archive's
 // base, grouped by its corpus's type, and runs across the tests, every
 // lift and suite, grouped by the type each consumes, both in lift order, so
 // each chain of lifts stays together. Where an input meets a test its
@@ -170,9 +172,10 @@
 // its diff since the base, and each stage the files it lost; two stages
 // whose files are laid out alike can also diff file by file. The panes
 // show the diff the reader picked where their two stages offer it, and
-// else the first they offer. The four nearest cases are buttons in the
-// modal's corner, which the arrow keys outside the panes press too, and
-// the page's address names the case and its handles' stages. Selecting a
+// else the first they offer. Opened from the matrix, the four nearest
+// cases are buttons in the modal's corner, which the arrow keys outside
+// the panes press too, and the page's address names the case and its
+// handles' stages. Selecting a
 // variant the probe skipped, or one where lifting stopped whose case a gaps
 // line marks or has files, opens its case too, which ran nothing: it
 // shows the variant's input, the gaps line, and the files an earlier run
@@ -230,6 +233,33 @@
 // the variants that changed by kind, each once, says what folds, and opens
 // the corpus checks whose findings changed, the cases report ranks that are
 // in no hypercase, and what the loader found at -base.
+//
+// The lists the page opens on are of what a person has to do about the
+// revision, or, with -base, about the change, each list only where it has
+// an item, in this order. With -base, first come the cases to approve:
+// those that changed, but those a list after it takes, grouped by their
+// most significant kind, those that appeared first, then those whose
+// outcome, files' bytes or inputs file alone changed, those that
+// disappeared, and those whose gaps line, declined section or standing
+// changed, a perturbation's change where it made no variant at either
+// revision showing once, with the tests it changed under. Then, with
+// -base, the corpus checks whose findings changed. Then, at -rev, or in
+// the working tree without it, the cases the run fails that no gaps line
+// marks, grouped by their outcome's state; the gaps lines that mark a case
+// whose test passed, each a gap that is closed; the gaps lines that mark a
+// case that ran nothing, which the run refuses, each with where it is; the
+// cases with no outcome under a test their corpus reaches, then the
+// perturbations whose variant is missing; what the loader found, but those
+// gaps lines; and last, the known gaps no list before takes, grouped by
+// the issue each gaps line first links, in the order of the links' text,
+// numbers by value. A case is in one list at most. Each item is one line
+// of its state, with its prose behind a disclosure, and selecting one
+// opens its case with the rail's handles at its test's immediate input,
+// the stage just before its test's first on its first path, and at its
+// output: its test's stage that holds the first of its files that changed
+// since -base, or else its test's last. Opened from the lists, the modal's
+// corner has two buttons, the cases before and after it in the lists,
+// which the up and down arrow keys outside the panes press too.
 //
 // With -json, view writes the model instead, the page's whole input but
 // the files' highlighting, which the page derives from the model's

@@ -49,17 +49,22 @@ are stored, not the point.
 - `hypercase strip` removes update-written sections from a corpus root's
   archives, for the next update to write again.
 - `hypercase view -base <a>` writes one HTML page of what changed in a
-  corpus root since revision `<a>`: a matrix of the inputs against the
-  tests, grouped by type, that keeps only the inputs and the tests with a
-  hypercase that changed, and those only one revision has, most
+  corpus root since revision `<a>`. It opens on lists of what the change
+  leaves a person to do, one line to each item: the cases to approve, new
+  ones first, the cases the run fails, the gaps lines to remove or fix,
+  what an update has yet to write, and the known gaps by their issue. A
+  switch shows instead a matrix of the inputs against the tests, grouped
+  by type, that keeps only the inputs and the tests with a hypercase that
+  changed, and those only one revision has, most
   significant first, and folds the rest. Each changed hypercase shows how its variants
   changed, and each changed case its files' diffs and the input lines they
   come from. Its inputs expand into their variants and its tests into
   theirs, where there is more than one, and every variant that is no case
   says why. A case opens to the stages of its path, from its input through
   each lift's product to its test's outputs, two side by side, each file on
-  the right marked by the files and lines on the left it comes from.
-  Without `-base`, it shows one revision as it is.
+  the right marked by the files and lines on the left it comes from; a
+  case opened from the lists starts at what its test received and what it
+  wrote. Without `-base`, it shows one revision as it is.
 
 Each one's reference is the command's package documentation,
 `go doc ./cmd/hypercase`.
