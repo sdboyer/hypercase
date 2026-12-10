@@ -68,8 +68,8 @@ type Stage struct {
 	Layout string `json:"layout"`
 	// Same are, for each stage before this one on some path of the row
 	// with the same Layout, by the order of the paths, how this stage's
-	// files differ from that one's. A stage with no files has none: it
-	// has nothing to diff.
+	// files differ from that one's, but where neither has files, which
+	// leaves nothing to diff.
 	Same []StageDiff `json:"same"`
 }
 
@@ -644,15 +644,13 @@ func joinRuns(runs [][2]int) [][2]int {
 }
 
 // same records, on the stage at k of a path, how its files differ from
-// each earlier stage's on the path of its layout.
+// each earlier stage's on the path of its layout, but where neither has
+// files.
 func (b *stager) same(p []string, k int) {
 	s := b.stage(p[k])
-	if len(s.Files) == 0 {
-		return
-	}
 	for e := range k {
 		E := b.stage(p[e])
-		if E.Layout != s.Layout || slices.ContainsFunc(s.Same, func(d StageDiff) bool { return d.Stage == E.ID }) {
+		if E.Layout != s.Layout || len(E.Files)+len(s.Files) == 0 || slices.ContainsFunc(s.Same, func(d StageDiff) bool { return d.Stage == E.ID }) {
 			continue
 		}
 		d := StageDiff{Stage: E.ID, Files: []FileDiff{}}
