@@ -521,11 +521,16 @@ func TestTCleanup(t *testing.T) {
 	s.fails(s.normal("echo", "-test.run=TestCorpus/script/exits/"), "--- FAIL: TestCorpus/script/exits/echo", "panic: test executed panic(nil) or runtime.Goexit")
 	// The Go test fails first with what T recorded, the run's failure and
 	// a misuse of T, and logs its stderr.
-	s.write("testdata/script/exitfailed.txtar", []byte("A test that fails, misuses T and writes to stderr, whose cleanup calls runtime.Goexit.\n-- in/do/cleanup-goexit --\nyes\n-- in/do/errorf --\nwrong value\n-- in/do/nil-error --\nyes\n-- in/do/stderr --\na diagnostic\n"), "a case whose test fails, and whose cleanup calls runtime.Goexit")
+	s.write("testdata/script/exitfailed.txtar", []byte("A test that fails, misuses T and writes to stderr and stdout, whose cleanup calls runtime.Goexit.\n-- in/do/cleanup-goexit --\nyes\n-- in/do/errorf --\nwrong value\n-- in/do/nil-error --\nyes\n-- in/do/stderr --\na diagnostic\n-- in/do/stdout --\na note\n"), "a case whose test fails, and whose cleanup calls runtime.Goexit")
 	r = s.normal("echo", "-test.run=TestCorpus/script/exitfailed/")
 	s.fails(r, "--- FAIL: TestCorpus/script/exitfailed/echo", "echo failed:\nwrong value", "The test called WriteError with a nil error.", "echo wrote to stderr:\na diagnostic", "panic: test executed panic(nil) or runtime.Goexit")
 	// Today, what the test wrote to stdout is lost on this path (#116).
 	s.lacks(r, "a note")
+	// Today, a cleanup's panic after the testing.TB failed the Go test,
+	// with no FailNow, and another cleanup's runtime.Goexit, ends the test
+	// binary, where the panic should be the case's (#116).
+	s.write("testdata/script/tbfailed.txtar", []byte("A test that fails through the testing.TB T embeds, whose cleanups call runtime.Goexit and panic.\n-- in/do/cleanup-goexit-panic --\nboom\n-- in/do/tb-errorf --\nfailed around T\n"), "a case whose test fails through the testing.TB, and whose cleanups call runtime.Goexit and panic")
+	s.fails(s.normal("echo", "-test.run=TestCorpus/script/tbfailed/"), "--- FAIL: TestCorpus/script/tbfailed/echo", "A cleanup of echo's run panicked: boom", "panic: test executed panic(nil) or runtime.Goexit")
 	// A failure with no message is said.
 	s.write("testdata/script/exitfail.txtar", []byte("A test that fails with no message, whose cleanup calls runtime.Goexit.\n-- in/do/cleanup-goexit --\nyes\n-- in/do/fail --\nyes\n"), "a case whose test fails with no message, and whose cleanup calls runtime.Goexit")
 	s.fails(s.normal("echo", "-test.run=TestCorpus/script/exitfail/"), "--- FAIL: TestCorpus/script/exitfail/echo", "echo failed, with no message.", "panic: test executed panic(nil) or runtime.Goexit")

@@ -111,6 +111,18 @@ $ go test -run=TestCorpus/script/exitfailed/  # echo
 panic: test executed panic(nil) or runtime.Goexit
 [stack]
 [exit 2]
+$ edit testdata/script/tbfailed.txtar  # a case whose test fails through the testing.TB, and whose cleanups call runtime.Goexit and panic
+$ go test -run=TestCorpus/script/tbfailed/  # echo
+    failed around T
+    A cleanup of echo's run panicked: boom
+    stack of the panic: [stack]
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/tbfailed
+            --- FAIL: TestCorpus/script/tbfailed/echo
+panic: test executed panic(nil) or runtime.Goexit
+[stack]
+[exit 2]
 $ edit testdata/script/exitfail.txtar  # a case whose test fails with no message, and whose cleanup calls runtime.Goexit
 $ go test -run=TestCorpus/script/exitfail/  # echo
     echo failed, with no message.
