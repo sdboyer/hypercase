@@ -60,7 +60,7 @@ button { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* Chrome: the site's own labels, in small capitals. */
-.kicker, .group-title, .legend-title, .pager .dir {
+.kicker, .group-title, .legend-title, .pager .dir, .index-main .part h2 {
   font: 600 11px/1.3 var(--sans);
   letter-spacing: .08em;
   text-transform: uppercase;
@@ -88,7 +88,12 @@ body.step.wide-view { grid-template-columns: minmax(17rem, 21rem) minmax(0, .8fr
 .steps .home { font-size: 13px; text-decoration: none; }
 .steps .home:hover { text-decoration: underline; }
 /* The steps share the row evenly, each at least 26px wide, and wrap into
-   even rows where the pane is too narrow for one. */
+   even rows where the pane is too narrow for one. Each part's steps are a
+   list of their own, as wide as its steps need, and a rule divides the
+   parts. */
+.steps .parts { display: flex; }
+.steps .parts ol { flex: var(--steps) 1 calc((var(--steps) - 1) * 5px); min-width: 26px; }
+.steps .parts ol + ol { margin-left: 7px; padding-left: 7px; border-left: 1px solid var(--rule); }
 .steps ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(26px, 1fr)); gap: 5px; }
 .steps ol a {
   display: block; text-align: center;
@@ -207,6 +212,9 @@ body.index { overflow: auto; }
 .index-main h1 { font: 600 36px/1.15 var(--serif); margin: 4px 0 18px; }
 .index-main code { font-size: .85em; }
 .toc { list-style: none; padding: 0; margin: 28px 0; display: flex; flex-direction: column; gap: 6px; }
+.index-main .part { margin: 28px 0; }
+.index-main .part > p { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
+.index-main .part .toc { margin: 10px 0 0; }
 .toc a { display: flex; gap: 14px; text-decoration: none; align-items: baseline; }
 .toc .num { font: 13px var(--mono); color: var(--muted); width: 1.5em; text-align: right; }
 .toc .t { text-decoration: underline; text-underline-offset: 3px; }

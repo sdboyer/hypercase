@@ -286,24 +286,29 @@ func TestPagePerturbationFlaws(t *testing.T) {
 }
 
 // TestPageGaps: each gaps line is shown on the case it marks, linked to
-// its issue, and marks a case that exists frozen. A base's line marks the
-// base's case, never a variant's, and a perturbation's line, in its base's
-// gaps, marks the perturbation's variant's case.
+// its issue, and marks frozen a case the run runs and judges failed, but
+// not one whose test passed, a gap that is closed, which the page marks as
+// one the run fails, as it marks one that panicked. A base's line marks
+// the base's case, never a variant's, and a perturbation's line, in its
+// base's gaps, marks the perturbation's variant's case.
 func TestPageGaps(t *testing.T) {
 	t.Parallel()
 	g, a, b := sheets(t)
 	page := ok(t, g, "step09", "report", a, b)
 	_, cases := matrixRow(t, page, "sheet", "sheet/negative")
+	lacks(t, "negative's evaluate", cases[1], "fails")
 	holds(t, "negative's evaluate", cases[1], "frozen", `<div class="gap">A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div>`)
 	holds(t, "negative's calc", cases[0], `class="case s-empty"`, `<div class="gap">A negative number is valid. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div>`)
 	lacks(t, "negative's calc", cases[0], "frozen")
 	lacks(t, "negative's format", cases[2], "gap")
 	_, cases = matrixRow(t, page, "sheet", "sheet/negative/variant/positive")
 	holds(t, "negative/variant/positive's evaluate", cases[1], `class="case s-passed"`)
-	lacks(t, "negative/variant/positive's evaluate", cases[1], "frozen", "gap")
+	lacks(t, "negative/variant/positive's evaluate", cases[1], "frozen", "gap", "fails")
+	holds(t, "negative/variant/positive's calc", cases[0], `class="case s-panicked fails"`, `<span class="badge fails">fails</span>`)
 
 	_, cases = matrixRow(t, page, "sheet", "sheet/twice/perturbation/looped")
-	holds(t, "twice/perturbation/looped's format", cases[2], "frozen", `Waits on <a href="https://example.com/sheets/issues/7">sheets#7</a>.`)
+	holds(t, "twice/perturbation/looped's format", cases[2], `class="case s-passed fails"`, `<span class="badge fails">fails</span>`, `Waits on <a href="https://example.com/sheets/issues/7">sheets#7</a>.`)
+	lacks(t, "twice/perturbation/looped's format", cases[2], "frozen")
 	_, cases = matrixRow(t, page, "sheet", "sheet/twice")
 	lacks(t, "twice's format", cases[2], "frozen", "gap")
 	_, cases = matrixRow(t, page, "sheet", "sheet/twice/variant/cycle")

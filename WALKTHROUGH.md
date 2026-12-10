@@ -1747,12 +1747,12 @@ stopped parse
   the input has no product, and the lift's case fails whether or not a
   `gaps` line marks it. A panic leaves no product either.
 - A lift has no probe. Its `t.Skip` fails its case, as a suite's does.
-- A lift's `t.Cleanup` functions run once every case of its input has run,
-  since the cases past the lift read its product, and its `t.Context()` is
-  canceled just before them. They come after the lift's verdict, so a call
-  to `T` from one that writes, a failure among them, panics. A panic in
-  one fails the input's Go test, which reports it, and the other inputs
-  run on.
+- A lift's `t.Cleanup` functions run when its input's Go test ends, after
+  every case of the input, since the cases past the lift read its product,
+  and its `t.Context()` is canceled just before they run. They come after
+  the lift's verdict, so a call to `T` from one that writes, a failure
+  among them, panics. A panic in one fails the input's Go test, which
+  reports it, and the other inputs run on.
 - A lift's case writes `error.txt` when its `Run` returns an error,
   `stderr.txt` when it writes to `t.Stderr()`, and each file it writes with
   `t.WriteFile`, such as a rendering of its product. Each is declared in its
@@ -3207,16 +3207,20 @@ the same outcome.
   variant, its perturbation's `Gives`, and each of its `Keeps` that the base
   states, marked given or kept. Each `gaps` line shows on the case it marks,
   linked to its issue through the patterns the project supplies, one per
-  issue tracker its `gaps` lines name.
+  issue tracker its `gaps` lines name, and labelled a closed gap where the
+  case is closed (step 4), and a misplaced gaps line where the case ran
+  nothing. A changed case that a line marks at
+  `<a>`, and none at `<b>`, where its outcome says passed, shows `<a>`'s
+  line as the known gap the change closed.
 - What the report can't show as it is, it lists as a problem at its
   revision, and doesn't pick: a test two registries claim, whose
   descriptions it shows neither of; a committed test no registry claims; a
   stated flaw no registry lists; a `gaps` line naming a test, or a
   perturbation, no registry has; a section it can't place in an input or a
   case; a case with files and no `outcome`, whose files it leaves out; a
-  perturbation's variant whose perturbation no corpus type lists; and a
-  link pattern at `<b>` that is not a regular expression, which links
-  nothing. A `flaws`, `gaps` or `outcome` section it can't parse, and
+  perturbation's variant whose perturbation no corpus type lists; a link
+  pattern at `<b>` that is not a regular expression, which links nothing;
+  and a `gaps` line on a case that ran nothing, which the run refuses. A `flaws`, `gaps` or `outcome` section it can't parse, and
   a section an archive has twice, each fail the report.
 - hypercase's own CI runs the report over the toy on each pull request, from
   its merge base to its head, once per corpus root, and keeps the pages.
@@ -3251,8 +3255,9 @@ styles are inline, and every archive's text is escaped. In order:
   adds and removes, and its line diff, folded;
 - a matrix per corpus type at `<b>`: its inputs by each test that
   runs on the type's archives. Each case shows its state and detail, its
-  rank if it changed, and the `gaps` line that marks it; a marked case that
-  exists is frozen;
+  rank if it changed, and the `gaps` line that marks it; a marked case the
+  run runs and judges failed is frozen, and a case the run fails, as a
+  marked one whose test passed, is marked so;
 - the descriptions of each corpus type, test, output declaration,
   classifier, perturbation and flaw, from `<b>`, or from `<a>` for what
   `<b>` lacks, marked as such; and of each archive and hand-written variant

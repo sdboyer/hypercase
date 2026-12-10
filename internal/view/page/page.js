@@ -211,7 +211,7 @@
   const glyph = (k, n, all) => `<span class="kg ${KIND_DL(k)} ${KIND_CLASS(k)}" title="${esc(n ? `${n} ${n === 1 ? 'variant' : 'variants'}: ${k}` : k)}">${KINDS[k] || '?'}${n > 1 || all && n ? n : ''}</span>`;
   const glyphs = (ks, counted, all) => ks.map(k => counted ? glyph(k.kind, k.n, all) : glyph(k)).join('');
   // The marks of a change: how its case stands at the head.
-  const MARKS = { failed: 'failed: the run fails the case', frozen: 'a known gap opened, closed or moved', passed: 'passed' };
+  const MARKS = { failed: 'failed: the run fails the case', frozen: 'a known gap opened or moved, or a gaps line removed', passed: 'passed' };
   const markDot = mark => `<i class="dot m-${mark}" title="${esc(MARKS[mark] || mark)}"></i>`;
   const KIND = { base: 'base', variant: 'hand-written variant', perturbation: 'perturbation' };
   const KIND_SHORT = { base: 'base', variant: 'hand-written', perturbation: 'perturbation' };
@@ -890,7 +890,8 @@
   }
   // changeText says what changed of a member, as plain text; changeHTML
   // as HTML, with a gaps line's links. A gaps line on a case that ran
-  // nothing isn't a known gap: it is misplaced, a problem with the archive.
+  // nothing isn't a known gap: it is misplaced, a problem with the archive;
+  // one on a case whose test passed marks a closed gap.
   const changeText = m => changeWords(m, false);
   const changeHTML = m => changeWords(m, true);
   // bare leaves out the change's mark and its files, as a case's view
@@ -902,12 +903,12 @@
     const sep = html ? ' ' : ': ';
     const names = xs => xs.length ? xs.map(n).join(', ') : w('nothing');
     const reason = x => x ? (html ? prose(esc(x)) : x) : w(html ? 'no reason' : 'no reason given');
-    const kind = misplaced => misplaced ? 'misplaced gaps line' : 'known gap';
+    const kind = (misplaced, closed) => misplaced ? 'misplaced gaps line' : closed ? 'closed gap' : 'known gap';
     const problem = misplaced => !misplaced ? '' : html ? `, <button class="link" ${data('pop', ['problems'])}>a problem with the archive</button>` : ', a problem with the archive';
     const out = [];
     if (m.from !== m.to) out.push(`${w(standText(m.from))} → ${w(standText(m.to))}`);
     if (m.fromOutcome !== m.toOutcome && m.fromOutcome && m.toOutcome) out.push(`${n(m.fromOutcome)} → ${n(m.toOutcome)}`);
-    if (m.gap) out.push(!plain(m.fromGap) ? `${w(kind(m.toMisplaced) + ' added')}${problem(m.toMisplaced)}${sep}${gap(m.toGap)}` : !plain(m.toGap) ? `${w(kind(m.fromMisplaced) + ' removed')}${sep}${gap(m.fromGap)}` : `${w(kind(m.toMisplaced) + ' now')}${problem(m.toMisplaced)}${sep}${gap(m.toGap)}`);
+    if (m.gap) out.push(!plain(m.fromGap) ? `${w(kind(m.toMisplaced, m.toClosed) + ' added')}${problem(m.toMisplaced)}${sep}${gap(m.toGap)}` : !plain(m.toGap) ? `${w(kind(m.fromMisplaced, m.fromClosed) + ' removed')}${sep}${gap(m.fromGap)}` : `${w(kind(m.toMisplaced, m.toClosed) + ' now')}${problem(m.toMisplaced)}${sep}${gap(m.toGap)}`);
     if (m.declined) out.push(m.fromDeclined === m.toDeclined ? w('the bytes of its declined section') : `${w(html ? 'declined' : 'declined, for')} ${reason(m.fromDeclined)} → ${reason(m.toDeclined)}`);
     if (m.files.length && !bare) out.push(`${w('files')} ${m.files.map(f => html ? `<code class="${DL(f.how)}" title="${esc(f.how)}">${esc(f.path)}</code>` : `${f.path} ${f.how}`).join(', ')}`);
     if (m.inputs) out.push(html ? `<span class="${DL(m.inputs)}" title="${esc(m.inputs)}">${w('its inputs file')}</span>` : `its inputs file ${m.inputs}`);
@@ -1122,7 +1123,7 @@
     const item = (key, term, what) => `<li><span class="key">${key}</span>${term ? fw(term) : ''}${what ? ` <span class="what">${esc(what)}</span>` : ''}</li>`;
     const group = (title, items) => `<div class="lg"><h4>${esc(title)}</h4><ul>${items.join('')}</ul></div>`;
     const marks = C
-      ? group('how a change stands after', ['failed', 'frozen', 'passed'].map(m => item(markDot(m), m, { failed: 'the run fails the case', frozen: 'a known gap opened, closed or moved', passed: 'no case fails' }[m])))
+      ? group('how a change stands after', ['failed', 'frozen', 'passed'].map(m => item(markDot(m), m, { failed: 'the run fails the case', frozen: 'a known gap opened or moved, or a gaps line removed', passed: 'no case fails' }[m])))
       : group('how a hypercase stands', [item(markDot('failed'), 'failed', 'the run fails a case'), item(markDot('frozen'), 'frozen', 'a known gap: a gaps line marks a case whose test fails'), item(markDot('passed'), 'passed', 'every case passed')]);
     const deltas = C ? [group('what changed', [
       item('<span class="kg dl-add">name</span>', '', 'only after, or added'),
@@ -1672,7 +1673,7 @@
       : `${st}${kase.detail ? ' ' + prose(esc(kase.detail)) : ''}`;
     if (kase.codes.length) words += ` · ${fw('codes')} ${kase.codes.map(nm).join(' ')}`;
     if (kase.state === 'skipped' && ran) words += ` · the ${decls.get(test).kind === 'lift' ? 'lift' : 'suite'} has no probe, so the run runs it and fails the outcome`;
-    else if (kase.fails && kase.gap && kase.gap.length) words += ' · its test passed, so the gap its gaps line marks is closed, and the run fails it until the line goes';
+    else if (kase.closed) words += ' · its test passed, so the gap its gaps line marks is closed, and the run fails it until the line goes';
     else if (kase.fails) words += ' · the run fails it';
     else if (kase.frozen) words += ` · ${fw('frozen', 'frozen')} by its known gap`;
     return words;
@@ -1692,7 +1693,7 @@
       ['outcome', outcomeWords(kase, ran, test)],
       kase.gap && (kase.misplaced
         ? ['misplaced gaps line', `${prose(text(kase.gap))} <span class="what">The case ran nothing, so no gaps line belongs on it, and the run refuses this one: ${problem}.</span>`, 'd-problem']
-        : ['known gap', prose(text(kase.gap))]),
+        : [kase.closed ? 'closed gap' : 'known gap', prose(text(kase.gap))]),
       ran && ['reads', kase.reads.length ? kase.reads.map(nm).join(', ') : '<span class="what">no flaw</span>'],
       h.paths && h.paths.length > 1 && ['paths', `${h.paths.map(p => pathText(p.lifts)).join('; ')} <span class="what">the rail shows the first</span>`],
       mc && [{ html: `${fw('since')} ${side('before')}` }, changeWords(mc, true, true)],

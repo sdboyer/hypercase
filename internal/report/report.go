@@ -8,11 +8,14 @@
 // first, then cases that appeared, then cases that disappeared, then cases
 // whose files changed under the same outcome, then cases whose inputs file
 // alone changed, each with a line diff of its files, what changed in their
-// reverse maps, and the input lines they come from. It shows the matrix of
-// each corpus at the second revision, each input with the flaws it
-// states and each known gap on the case it marks, linked to its issue; the
-// descriptions of what the registries and archives declare; and the
-// problems it found, where it doesn't pick.
+// reverse maps, and the input lines they come from, and the known gap the
+// change closed, where it closed one. It shows the matrix of each corpus
+// at the second revision, each input with the flaws it states, each known
+// gap on the case it marks, linked to its issue, and each case as the run
+// judges it, as the view does; the descriptions of what the registries and
+// archives declare; and the problems it found, where it doesn't pick. It
+// writes the report as an HTML page, as plain text, or as Markdown for a
+// comment on a pull or merge request.
 //
 // It also builds the model of hypercase view, BuildView: one revision, the
 // working tree or a commit, read through the same loader.
@@ -85,10 +88,16 @@ type Report struct {
 // as it is. The report shows the problem, and doesn't pick.
 type Problem struct {
 	At string // the revision's name
+	// FromA records that the report found the problem at A, not at B. The
+	// two revisions may go by the same name.
+	FromA bool
 	// Where is the file, then the section and line in it, from the top of
 	// the repository, or "" for the corpus root as a whole.
 	Where string
 	Msg   string
+	// Case is, for a gaps line that marks a case that ran nothing, the
+	// case's address, as the view names it; "" for any other problem.
+	Case string
 }
 
 // A Rank is a class of change to a case.
@@ -130,8 +139,19 @@ type Change struct {
 	// disappeared.
 	Flaws []Flaw
 	// Gap is the text of the gaps line that marks the case, at the same
-	// revision, or nil.
-	Gap Text
+	// revision, or nil. GapClosed records that the case's test passed
+	// there, so the gap is closed, and the run fails the case until the
+	// line goes (verdict.closed); GapMisplaced, that the case ran nothing
+	// there, so the run refuses the line (verdict.misplaced).
+	Gap          Text
+	GapClosed    bool
+	GapMisplaced bool
+	// Closed is the text of the gaps line that froze the case at A, where
+	// the change closed the gap: no line marks the case at B, and its
+	// outcome there says passed. It is nil otherwise, as it is for a line
+	// at A that froze nothing: on no case, on a case that ran nothing, or
+	// on one the run failed, as one whose test passed.
+	Closed Text
 }
 
 // A FileChange is one file of a case that changed, by its path under the
@@ -232,7 +252,13 @@ func Build(opts Options) (*Report, error) {
 	a, b := snaps[0], snaps[1]
 	links := b.linker()
 	r := &Report{A: a.rev, B: b.rev, Root: root}
-	r.Problems = append(slices.Clone(b.problems), a.problems...)
+	for _, s := range []*snapshot{b, a} {
+		ps := append(slices.Clone(s.problems), misplacedGaps(s)...)
+		for i := range ps {
+			ps[i].FromA = s == a
+		}
+		r.Problems = append(r.Problems, ps...)
+	}
 	// A flaw's description is B's, or A's where B lists no flaw of
 	// its name.
 	flaws := maps.Clone(a.flaws)
@@ -374,7 +400,13 @@ func changes(a, b *snapshot, flaws map[string]string, links *linker) []Change {
 		}
 		ch.Flaws = at.statedFlaws(k.c, flaws, links)
 		if text, ok := at.gaps[k]; ok {
-			ch.Gap = links.text(text)
+			v := at.judge(k)
+			ch.Gap, ch.GapClosed, ch.GapMisplaced = links.text(text), v.closed, v.misplaced
+		}
+		if text, ok := a.gaps[k]; ok && a.judge(k).frozen && cb != nil && cb.outcome.State == archive.Passed {
+			if _, still := b.gaps[k]; !still {
+				ch.Closed = links.text(text)
+			}
 		}
 		out = append(out, ch)
 	}

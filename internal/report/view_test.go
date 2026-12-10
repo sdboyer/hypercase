@@ -9,6 +9,7 @@ import (
 	"testing/fstest"
 
 	"github.com/sdboyer/hypercase/archive"
+	"github.com/sdboyer/hypercase/internal/gittest"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/view"
 )
@@ -330,10 +331,11 @@ func TestNoProbeAgrees(t *testing.T) {
 
 // TestViewClosedGap: a gaps line on a case whose test passed marks a gap
 // that is closed, which the run fails until the line goes, so the case
-// fails and isn't frozen, and its hypercase is marked failed; so does a
-// case that says skipped under a test with no probe, which the run runs,
-// with a gaps line or without; a gaps line on a case whose test failed
-// freezes it.
+// is closed, fails and isn't frozen, and its hypercase is marked failed;
+// so does a case that says skipped under a test with no probe, which the
+// run runs, with a gaps line or without, though it isn't closed; a gaps
+// line on a case whose test failed freezes it. The report's matrix
+// freezes the same cases.
 func TestViewClosedGap(t *testing.T) {
 	sheet := []string{"sheet"}
 	suite := func(name string) registry.Suite {
@@ -356,11 +358,17 @@ func TestViewClosedGap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := newModel(s, regs, s.linker())
-	want := map[string][2]bool{"calc": {true, false}, "evaluate": {false, true}, "lint": {true, false}} // fails, frozen
+	links := s.linker()
+	m := newModel(s, regs, links)
+	want := map[string][3]bool{"calc": {true, false, true}, "evaluate": {false, true, false}, "lint": {true, false, false}} // fails, frozen, closed
 	for _, c := range m.Corpora[0].Rows[0].Cases {
-		if w := want[c.Test]; c.Fails != w[0] || c.Frozen != w[1] {
-			t.Errorf("%s: fails %v, frozen %v; want %v, %v", c.Test, c.Fails, c.Frozen, w[0], w[1])
+		if w := want[c.Test]; c.Fails != w[0] || c.Frozen != w[1] || c.Closed != w[2] {
+			t.Errorf("%s: fails %v, frozen %v, closed %v; want %v, %v, %v", c.Test, c.Fails, c.Frozen, c.Closed, w[0], w[1], w[2])
+		}
+	}
+	for _, c := range matrices(s, nil, s.flaws, links)[0].Rows[0].Cases {
+		if c.Frozen != want[c.Test][1] {
+			t.Errorf("%s: the report's matrix has it frozen %v, want %v", c.Test, c.Frozen, want[c.Test][1])
 		}
 	}
 	marks := map[string]string{}
@@ -373,5 +381,90 @@ func TestViewClosedGap(t *testing.T) {
 	}
 	if want := map[string]string{"calc": view.MarkFailed, "evaluate": view.MarkFrozen, "lint": view.MarkFailed}; !maps.Equal(marks, want) {
 		t.Errorf("the hypercases' marks are %v, want %v", marks, want)
+	}
+}
+
+// TestViewBaseLinks: given a base, the base's model links its text with
+// the base's issue link patterns, not the head's, so a gaps line that
+// changed links as each revision's patterns say; and a base's pattern
+// that isn't a regular expression is a problem among the base's, which
+// the head, without it, doesn't have. The description of a corpus check
+// only the base has is linked by the head's patterns, which #123 records.
+func TestViewBaseLinks(t *testing.T) {
+	rev := func(links []registry.IssueLink, gap string, checks ...registry.Check) map[string]string {
+		reg := registry.Registry{
+			UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: ".", RootPackage: true, IssueLinks: links, Checks: checks,
+			Suites: []registry.Suite{{Name: "calc", Description: "Runs calc.", Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}},
+		}
+		files := map[string]string{
+			"go.mod":                  "module example.com/m\n\ngo 1.27\n",
+			"testdata/hypercase.json": string(reg.Marshal()),
+			"testdata/sheet/x.txtar": "A sheet.\n-- in/sheet/A1 --\n1\n-- gaps --\ncalc " + gap + "\n" +
+				"-- out/calc/failure --\nwrong\n-- out/calc/inputs --\n-- out/calc/outcome --\nfailed\n",
+		}
+		for _, c := range checks {
+			files["testdata/checks/"+c.Name+".txt"] = "x\n"
+		}
+		return files
+	}
+	g := gittest.New(t)
+	g.Write(rev([]registry.IssueLink{{Pattern: `base#(\d+)`, URL: "https://example.com/base/$1"}, {Pattern: "(", URL: "https://example.com/bad"}}, "calc should pass, base#4",
+		registry.Check{Name: "codes", Description: "Lists the codes, as base#3 asks."}))
+	g.Commit("the base")
+	g.Remove("testdata/checks")
+	g.Write(rev([]registry.IssueLink{{Pattern: `head#(\d+)`, URL: "https://example.com/head/$1"}}, "calc should pass, head#5"))
+	m, err := BuildView(ViewOptions{Dir: g.Dir, Env: gittest.Env(), Base: "HEAD"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var mc *view.MemberChange
+	for _, h := range m.Changes.Hypercases {
+		for i := range h.Members {
+			if h.Test == "calc" {
+				mc = &h.Members[i]
+			}
+		}
+	}
+	if mc == nil {
+		t.Fatalf("x × calc has no change, and the test needs its gaps line's: %+v", m.Changes.Hypercases)
+	}
+	if want := (view.Text{{Text: "calc should pass, "}, {Text: "base#4", URL: "https://example.com/base/4"}}); !slices.Equal(mc.FromGap, want) {
+		t.Errorf("the base's gaps line is %+v, want it linked by the base's pattern, %+v", mc.FromGap, want)
+	}
+	if want := (view.Text{{Text: "calc should pass, "}, {Text: "head#5", URL: "https://example.com/head/5"}}); !slices.Equal(mc.ToGap, want) {
+		t.Errorf("the head's gaps line is %+v, want it linked by the head's pattern, %+v", mc.ToGap, want)
+	}
+	bad := func(ps []view.Problem) bool {
+		return slices.ContainsFunc(ps, func(p view.Problem) bool {
+			return strings.Contains(p.Msg, `the issue link pattern "(", which is not a regular expression`)
+		})
+	}
+	if !bad(m.Changes.Problems) || bad(m.Problems) {
+		t.Errorf("the base's problems are %+v, and the head's %+v; want the base's bad pattern among the base's alone", m.Changes.Problems, m.Problems)
+	}
+	// Today's: the base's check is described in plain text, where the
+	// base's pattern would link base#3 (#123).
+	if f := m.Changes.Findings; len(f) != 1 || !slices.Equal(f[0].Description, view.Text{{Text: "Lists the codes, as base#3 asks."}}) {
+		t.Errorf("the findings changes are %+v, want today's one, of codes, its description in plain text", f)
+	}
+}
+
+// TestUnreadableAdvice: a registry of a newer format than this hypercase
+// reads, in the working tree, is read by the hypercase its module
+// requires; at a commit, by the commit's. go run gives either, run as the
+// command was, with no workspace's go.work to pick another.
+func TestUnreadableAdvice(t *testing.T) {
+	newer := &registry.FormatError{Format: registry.Format + 1}
+	for _, tt := range []struct {
+		rev  Rev
+		want string
+	}{
+		{Rev{Name: WorkingTree}, "Run the view with the hypercase its module requires, which reads it: run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase, with GOWORK=off."},
+		{Rev{Name: "HEAD", Commit: "c0ffee"}, "Run the view from HEAD's hypercase, which reads it: in a checkout of HEAD, run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase, with GOWORK=off."},
+	} {
+		err := unreadable(viewCommand, "step11/testdata/hypercase.json", tt.rev, newer)
+		if _, advice, _ := strings.Cut(err.Error(), "\n"); advice != tt.want {
+			t.Errorf("at %s: the advice is %q, want %q", tt.rev.Name, advice, tt.want)
+		}
 	}
 }

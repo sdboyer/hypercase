@@ -2,7 +2,7 @@
 //
 // Usage:
 //
-//	hypercase report [-root dir] [-text] <a> <b>
+//	hypercase report [-root dir] [-text | -format markdown [-view-url url] [-max-bytes n]] <a> <b>
 //	hypercase strip [-root dir] [-test name] [-perturbation name] [-frozen]
 //	hypercase view [-root dir] [-base rev] [-rev rev] [-json]
 //
@@ -10,15 +10,53 @@
 // repository's object store, never the working tree. A case exists at a
 // revision when its outcome file does. The report writes one HTML page on
 // stdout, which runs no script and loads nothing: the problems it found
-// and doesn't pick between; the corpus checks whose findings changed; the
+// and doesn't pick between, a gaps line on a case that ran nothing, which
+// the run refuses, among them; the corpus checks whose findings changed; the
 // cases that changed, ranked, with changed outcomes first, then cases that
 // appeared, then cases that disappeared, then files that changed under the
 // same outcome, then inputs files that alone changed, each file with its
 // line diff, what changed in its reverse map and the input lines it comes
-// from; the matrix of each corpus at <b>; and the descriptions of what the
-// registries and archives declare, from <b>, or from <a> for what <b>
-// lacks. With -text it writes the problems, the changed findings and the
-// ranked changes as plain text instead.
+// from, and each case with the gaps line that marks it, labelled a closed
+// gap where its test passed, which the run fails until the line goes, and
+// a misplaced gaps line where the case ran nothing, which the run refuses,
+// or, where the change closed a known gap, the line that froze the case at
+// <a>: no line marks it at <b>, and its outcome there says passed; the
+// matrix of each corpus at <b>, each case marked where the run fails it or
+// a gaps line freezes it; and the descriptions of what the registries and
+// archives declare, from <b>, or from <a> for what <b> lacks. With -text it
+// writes the problems, the changed findings and the ranked changes as
+// plain text instead.
+//
+// With -format markdown, report writes the report as Markdown instead, for a
+// comment on a pull or merge request, which the caller posts. It opens with
+// the state, on one line: how many cases the run fails at <b>, as its test
+// failed or panicked on one that no gaps line freezes, or a probe skipped
+// one under a test with none, or a gaps line marks one whose test passed, a
+// gap that is closed; how many cases changed; and, where there are any, how
+// many known gaps the change closed, how many corpus checks' findings
+// changed, how many problems the report found at <b>, and how many at <a>,
+// named for it. A link to -view-url follows, where it is given: the address
+// of a page of hypercase view of the same change, an absolute http or https
+// URL. Then come the revisions and the details, each section folded in a
+// details element, which GitHub and GitLab render: the cases the run fails
+// at <b>, a gaps line on one whose test passed labelled a closed gap, the
+// known gaps closed, the changed findings, the problems at <b>, then those
+// at <a>, and the ranked changes, each case folded on its own, with its
+// files' line diffs and its gaps line, labelled as the HTML labels it. It
+// leaves out the input lines, the matrices and the descriptions. -max-bytes
+// caps its length, at 60000 bytes unless given, which fits a GitHub comment,
+// of at most 65536 characters, with room for lines the caller adds. Past the
+// cap, the details stop before the first case, problem, check's findings or
+// known gap that doesn't fit, and a line says so, pointing to -view-url
+// where it is given. report fails, writing nothing, where the state and that
+// line alone pass the cap.
+//
+// report exits 2 for a usage error: an unknown flag; -text and -format
+// given together; -format other than html or markdown; -view-url or
+// -max-bytes without -format markdown; -max-bytes below 1; -view-url that
+// is no absolute http or https URL, or holds a space; or a number of
+// revisions other than two. It exits 1, with the cause on stderr, where it
+// can't build the report or write it.
 //
 // It reads registries of each format from the oldest this hypercase reads
 // to its own, and refuses another: an older one giving its format and the
@@ -204,8 +242,8 @@
 // has, of an input the other doesn't have or under a test the other doesn't
 // have or doesn't reach the input from, as no change. Its mark is failed
 // where the run fails its case at -rev, or in the working tree without
-// it, frozen where a known gap opened, closed or moved, and passed
-// otherwise. Each kind is a glyph and each mark a
+// it, frozen where a known gap opened or moved, or a gaps line was
+// removed, and passed otherwise. Each kind is a glyph and each mark a
 // dot, and a hypercase shows its most significant variant's mark and how
 // many of its variants have each kind. The matrix keeps only the inputs and
 // the tests with a hypercase that changed, and those only one revision has,
@@ -283,7 +321,9 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
+	"strings"
 
 	"github.com/sdboyer/hypercase/internal/report"
 	"github.com/sdboyer/hypercase/internal/view/page"
@@ -297,7 +337,7 @@ func main() {
 }
 
 const (
-	reportUsage = `hypercase report [-root dir] [-text] <a> <b>`
+	reportUsage = `hypercase report [-root dir] [-text | -format markdown [-view-url url] [-max-bytes n]] <a> <b>`
 	stripUsage  = `hypercase strip [-root dir] [-test name] [-perturbation name] [-frozen]`
 	viewUsage   = `hypercase view [-root dir] [-base rev] [-rev rev] [-json]`
 	usage       = "usage: " + reportUsage + "\n       " + stripUsage + "\n       " + viewUsage
@@ -332,11 +372,32 @@ func runReport(dir string, env []string, args []string, stdout, stderr io.Writer
 	}
 	root := fs.String("root", "", "the corpus root, relative to the current directory")
 	text := fs.Bool("text", false, "write the ranked changes as plain text instead of the page")
+	format := fs.String("format", "html", "the report's format: html, or markdown, for a comment on a pull or merge request")
+	viewURL := fs.String("view-url", "", "with -format markdown, the address of a page of hypercase view of the same change, which the report links to")
+	maxBytes := fs.Int("max-bytes", report.DefaultMaxBytes, "with -format markdown, the report's length in bytes, past which its details stop")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
 		}
 		return 2
+	}
+	set := map[string]bool{}
+	fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+	usageErr := func(msg string) int {
+		fmt.Fprintf(stderr, "hypercase report: %s\nusage: %s\n", msg, reportUsage)
+		return 2
+	}
+	switch {
+	case *format != "html" && *format != "markdown":
+		return usageErr(fmt.Sprintf("-format is html or markdown, not %q.", *format))
+	case *text && set["format"]:
+		return usageErr("-text and -format each choose the format; give one.")
+	case *format != "markdown" && (set["view-url"] || set["max-bytes"]):
+		return usageErr("-view-url and -max-bytes shape the Markdown report, and are given only with -format markdown.")
+	case *maxBytes <= 0:
+		return usageErr(fmt.Sprintf("-max-bytes is a number of bytes above 0, not %d.", *maxBytes))
+	case set["view-url"] && !absoluteURL(*viewURL):
+		return usageErr(fmt.Sprintf("-view-url %q is not an absolute http or https URL.", *viewURL))
 	}
 	if fs.NArg() != 2 {
 		fmt.Fprintf(stderr, "hypercase report takes two revisions, and was given %d.\nusage: %s\n", fs.NArg(), reportUsage)
@@ -347,9 +408,12 @@ func runReport(dir string, env []string, args []string, stdout, stderr io.Writer
 		fmt.Fprintf(stderr, "hypercase report: %v\n", err)
 		return 1
 	}
-	if *text {
+	switch {
+	case *text:
 		err = r.WriteText(stdout)
-	} else {
+	case *format == "markdown":
+		err = r.WriteMarkdown(stdout, report.MarkdownOptions{ViewURL: *viewURL, MaxBytes: *maxBytes})
+	default:
 		err = r.WriteHTML(stdout)
 	}
 	if err != nil {
@@ -357,6 +421,14 @@ func runReport(dir string, env []string, args []string, stdout, stderr io.Writer
 		return 1
 	}
 	return 0
+}
+
+// absoluteURL reports whether s is an absolute http or https URL, with a
+// host, and no space or control character.
+func absoluteURL(s string) bool {
+	u, err := url.Parse(s)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != "" &&
+		!strings.ContainsFunc(s, func(r rune) bool { return r <= ' ' || r == 0x7f })
 }
 
 func runView(dir string, env []string, args []string, stdout, stderr io.Writer) int {

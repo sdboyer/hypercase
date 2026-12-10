@@ -78,3 +78,39 @@ func TestDiffLine(t *testing.T) {
 		}
 	}
 }
+
+// TestHTMLChangeGapLabel: a changed case's gaps line is labelled as the
+// view labels it: a closed gap where the case's test passed, which the run
+// fails until the line goes; a misplaced gaps line where the case ran
+// nothing, which the run refuses; and a known gap otherwise.
+func TestHTMLChangeGapLabel(t *testing.T) {
+	for _, tt := range []struct {
+		label, after      string
+		closed, misplaced bool
+	}{
+		{"closed gap", "passed", true, false},
+		{"misplaced gaps line", "stopped import", false, true},
+		{"known gap", "failed; codes S102", false, false},
+	} {
+		t.Run(tt.label, func(t *testing.T) {
+			r := &Report{Changes: []Change{{
+				Rank:         OutcomeChanged,
+				Input:        "sheet/negative",
+				Test:         "parse",
+				Before:       "failed; codes S101",
+				After:        tt.after,
+				Gap:          Text{{Text: "A negative number is valid."}},
+				GapClosed:    tt.closed,
+				GapMisplaced: tt.misplaced,
+			}}}
+			var b strings.Builder
+			if err := r.WriteHTML(&b); err != nil {
+				t.Fatal(err)
+			}
+			want := `<p class="gap"><span class="badge">` + tt.label + `</span> A negative number is valid.</p>`
+			if !strings.Contains(b.String(), want) {
+				t.Errorf("the page doesn't show the change's gap as\n%s\nIt is:\n%s", want, b.String())
+			}
+		})
+	}
+}

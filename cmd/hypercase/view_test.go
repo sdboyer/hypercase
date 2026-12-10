@@ -255,7 +255,7 @@ func TestViewUsage(t *testing.T) {
 	outside := &gittest.Repo{Dir: t.TempDir()}
 	fails(t, outside, "", 1, []string{"view"}, "hypercase view: git rev-parse: fatal: not a git repository")
 	g.Write(map[string]string{"step11/testdata/hypercase.json": fmt.Sprintf(`{"format": %d, "corpusRoot": "."}`+"\n", registry.Format+1)})
-	fails(t, g, "step11", 1, []string{"view"}, fmt.Sprintf("hypercase view: step11/testdata/hypercase.json at the working tree has registry format %d, and the newest format this hypercase reads is %d.\nRun the view from the working tree's hypercase, which reads it: in the working tree, run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase.\n", registry.Format+1, registry.Format))
+	fails(t, g, "step11", 1, []string{"view"}, fmt.Sprintf("hypercase view: step11/testdata/hypercase.json at the working tree has registry format %d, and the newest format this hypercase reads is %d.\nRun the view with the hypercase its module requires, which reads it: run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase, with GOWORK=off.\n", registry.Format+1, registry.Format))
 	older := toy(t)
 	older.Write(map[string]string{"step11/testdata/hypercase.json": fmt.Sprintf(`{"format": %d, "corpusRoot": "."}`+"\n", registry.Oldest-1)})
 	fails(t, older, "step11", 1, []string{"view"}, fmt.Sprintf("hypercase view: step11/testdata/hypercase.json at the working tree has registry format %d, and the oldest format this hypercase reads is %d.\n", registry.Oldest-1, registry.Oldest))

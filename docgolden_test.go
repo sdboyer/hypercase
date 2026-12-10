@@ -81,12 +81,10 @@ func docGolden(root, name string, update bool) (blocks int, problems []string) {
 			problems = append(problems, p.msg)
 		}
 	}
+	// The doc is renamed into place, since another package's tests may
+	// read it as the update runs.
 	if update && !bytes.Equal(out, doc) {
-		info, err := os.Stat(path)
-		if err == nil {
-			err = os.WriteFile(path, out, info.Mode().Perm())
-		}
-		if err != nil {
+		if err := archive.WriteFile(path, out); err != nil {
 			problems = append(problems, err.Error())
 		}
 	}

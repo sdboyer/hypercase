@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -228,6 +229,82 @@ func TestStageSame(t *testing.T) {
 	for _, s := range m.Corpora[0].Rows[0].Stages {
 		if len(s.Same) != 0 {
 			t.Errorf("divide's %s has diffs %+v, and no earlier stage on its paths has its layout", s.ID, s.Same)
+		}
+	}
+}
+
+// TestStageLayouts: a stage of a test's files is never laid out as an
+// input view, even where its only file is named input, so it records no
+// diff from one; and a stage with no files records no diff from an
+// earlier stage on its path that has none either, though it does from one
+// that has some, and the other way round: a variant that deletes every
+// file of the input's, one that adds files to an input of none, and one
+// of no files over an input of none.
+func TestStageLayouts(t *testing.T) {
+	t.Parallel()
+	m := layouts()
+	parse := &m.Corpora[0].Rows[0].Cases[0]
+	parse.Files, parse.Inputs = []string{"input"}, []Map{{Path: "input", All: true}}
+	m.Archives[0].Sections = append(m.Archives[0].Sections, Section{Name: "out/parse/input", Data: "A1\n"})
+	m.AddStages()
+	s := stageOf(t, m.Corpora[0].Rows[0], "out/parse")
+	if s.Layout == stageOf(t, m.Corpora[0].Rows[0], "in").Layout || len(s.Same) != 0 {
+		t.Errorf("parse's stage, whose only file is input, has the layout %q and the diffs %+v, want no input view's layout and none", s.Layout, s.Same)
+	}
+
+	// parse's stage and layout's own, after it on layout's path, have no
+	// files.
+	m = layouts()
+	parse = &m.Corpora[0].Rows[0].Cases[0]
+	parse.Files, parse.Inputs = []string{}, nil
+	m.AddStages()
+	r := m.Corpora[0].Rows[0]
+	if n := len(stageOf(t, r, "out/parse").Files) + len(stageOf(t, r, "out/layout").Files); n != 0 {
+		t.Fatalf("parse's stage and layout's have %d files, and the test needs none", n)
+	}
+	if same := stageOf(t, r, "out/layout").Same; len(same) != 0 {
+		t.Errorf("layout's stage, with no files, has the diffs %+v, want none", same)
+	}
+
+	// wide deletes each of the input's files, and adds none.
+	m = layouts()
+	m.Archives[0].Sections = slices.DeleteFunc(m.Archives[0].Sections, func(s Section) bool { return strings.HasPrefix(s.Name, "variant/wide/in/") })
+	m.Archives[0].Sections = append(m.Archives[0].Sections, Section{Name: "variant/wide/delete", Data: "sheet/A1\nsheet/B1\nsheet/C1\n"})
+	m.AddStages()
+	wide := stageOf(t, m.Corpora[0].Rows[1], "variant/wide")
+	var removed []string
+	for _, d := range wide.Same {
+		for _, f := range d.Files {
+			removed = append(removed, d.Stage+" "+f.Path+" "+f.How)
+		}
+	}
+	if want := []string{"in sheet/A1 removed", "in sheet/B1 removed", "in sheet/C1 removed"}; len(wide.Files) != 0 || !slices.Equal(removed, want) {
+		t.Errorf("wide, with %d files, differs from the input as %q, want no files and %q", len(wide.Files), removed, want)
+	}
+
+	// The input has no files; wide adds its own, or has none either.
+	for _, tt := range []struct {
+		name string
+		keep func(Section) bool
+		want []string
+	}{
+		{"adds", func(s Section) bool { return !strings.HasPrefix(s.Name, "in/") }, []string{"in sheet/B1 added", "in sheet/D1 added"}},
+		{"has none", func(s Section) bool { return !strings.Contains(s.Name, "in/") }, nil},
+	} {
+		m = layouts()
+		m.Archives[0].Sections = slices.DeleteFunc(m.Archives[0].Sections, func(s Section) bool { return !tt.keep(s) })
+		m.AddStages()
+		var got []string
+		for _, d := range stageOf(t, m.Corpora[0].Rows[1], "variant/wide").Same {
+			if len(d.Files) == 0 {
+				got = append(got, d.Stage+" with no file")
+			}
+			for _, f := range d.Files {
+				got = append(got, d.Stage+" "+f.Path+" "+f.How)
+			}
+		}
+		if !slices.Equal(got, tt.want) {
+			t.Errorf("wide, which %s, differs from the input of no files as %q, want %q", tt.name, got, tt.want)
 		}
 	}
 }
