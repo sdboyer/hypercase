@@ -378,15 +378,16 @@ func TestLiftFatal(t *testing.T) {
 // TestLiftCleanup: a lift's cleanups run when its input's Go test ends,
 // once every case past the lift has read its product, with its Context,
 // the input's Go test's, canceled just before. They come after the lift's
-// verdict, so a failure from one panics, and says so.
+// verdict, so a failure from one panics, and says so. The panic fails the
+// input's Go test, which reports it, and the other inputs run on.
 func TestLiftCleanup(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "ladder")
 	const fine = "testdata/script/fine.txtar"
 	s.edit(fine, "parse registers a cleanup", insert("in/parse/cleanup", "yes\n", "out/"))
 	r := s.update("ladder")
-	s.passes(r)
-	s.contains(r, "calc ran on fine\nparse ran on fine\nparse's context in its run on fine: <nil>\nresolve ran on fine\nevaluate's probe ran\nevaluate ran on fine\nformat's probe ran\nformat ran on fine\nparse's cleanup ran on fine, its context: context canceled\nhypercase: a failure came on the T of parse on fine after its run returned. Wait for the goroutines the run starts before it returns. A lift's cleanups run once every case of its input has run, after the lift's verdict, so they call nothing of T's that writes.\ncalc ran on loop\n")
+	s.fails(r, "--- FAIL: TestCorpus/script/fine\n", "A cleanup of the lift parse on fine panicked: hypercase: a failure came on the T of parse on fine after its run returned. Wait for the goroutines the run starts before it returns. A lift's cleanups run once every case of its input has run, after the lift's verdict, so they call nothing of T's that writes.", "--- PASS: TestCorpus/script/fine/format", "--- PASS: TestCorpus/script/noisy/parse")
+	s.contains(r, "calc ran on fine\nparse ran on fine\nparse's context in its run on fine: <nil>\nresolve ran on fine\nevaluate's probe ran\nevaluate ran on fine\nformat's probe ran\nformat ran on fine\nparse's cleanup ran on fine, its context: context canceled\ncalc ran on loop\n")
 	s.done()
 }
 

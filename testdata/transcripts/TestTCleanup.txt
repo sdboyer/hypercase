@@ -6,6 +6,7 @@ $ edit testdata/script/panicky.txtar  # a case whose test has cleanups
 $ edit testdata/script/stopper.txtar  # a case whose test has cleanups
 $ edit testdata/script/twopanics.txtar  # a case whose test has cleanups
 $ edit testdata/script/exitpanic.txtar  # a case whose test has cleanups
+$ edit testdata/script/tbexit.txtar  # a case whose test has cleanups
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/leaky: A test whose cleanup finds a leak.
@@ -13,6 +14,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
         echo failed:
           leaked
         Fix the code or the test. An update writes nothing for this cell.
+    A cleanup of echo's run panicked: boom
+    stack of the panic: [stack]
     script/twopanics: A test whose cleanup panics after the test panicked.
         echo: Does what the case's do/ tree says.
         A cleanup of echo's run panicked, after an earlier panic: cleanup: boom
@@ -34,6 +37,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
             --- PASS: TestCorpus/script/panicky/echo
         --- PASS: TestCorpus/script/stopper
             --- PASS: TestCorpus/script/stopper/echo
+        --- FAIL: TestCorpus/script/tbexit
+            --- FAIL: TestCorpus/script/tbexit/echo
         --- PASS: TestCorpus/script/timed
             --- PASS: TestCorpus/script/timed/echo
         --- PASS: TestCorpus/script/twice
@@ -48,6 +53,24 @@ $ go test -run=TestCorpus/script/exits/  # echo
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/exits
             --- FAIL: TestCorpus/script/exits/echo
+panic: test executed panic(nil) or runtime.Goexit
+[stack]
+[exit 2]
+$ edit testdata/script/exitfatal.txtar  # a case whose test's cleanup calls runtime.Goexit after the run ended
+$ go test -run=TestCorpus/script/exitfatal/  # echo
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/exitfatal
+            --- FAIL: TestCorpus/script/exitfatal/echo
+panic: test executed panic(nil) or runtime.Goexit
+[stack]
+[exit 2]
+$ edit testdata/script/exitskip.txtar  # a case whose test's cleanup calls runtime.Goexit after the run ended
+$ go test -run=TestCorpus/script/exitskip/  # echo
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/exitskip
+            --- FAIL: TestCorpus/script/exitskip/echo
 panic: test executed panic(nil) or runtime.Goexit
 [stack]
 [exit 2]

@@ -90,8 +90,8 @@ var writtenFrom = decl.InputsFunc(func(in fs.FS, p string) ([]decl.Range, error)
 // goexit calls runtime.Goexit, as the testing.TB T embeds does on
 // FailNow; panic panics, errorf fails the case with its text, and error is
 // the error the lift returns. cleanup logs whether t.Context is canceled,
-// and registers a cleanup that logs it again, then fails the case,
-// logging what that panics with.
+// and registers a cleanup that logs it again, then fails the case, which
+// panics, since the lift's run has returned.
 func steerLift(t *hypercase.T, name string, in fs.FS) error {
 	logRun("%s ran on %s", name, t.Archive())
 	if data, err := fs.ReadFile(in, name+"/errorf"); err == nil {
@@ -118,7 +118,6 @@ func steerLift(t *hypercase.T, name string, in fs.FS) error {
 		logRun("%s's context in its run on %s: %v", name, archive, ctx.Err())
 		t.Cleanup(func() {
 			logRun("%s's cleanup ran on %s, its context: %v", name, archive, ctx.Err())
-			defer func() { logRun("%v", recover()) }()
 			t.Errorf("a failure from the cleanup")
 		})
 	}

@@ -4,6 +4,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
     script/both: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case.
     script/both: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case.
     script/both: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case.
+    A cleanup of the lift parse on fine panicked: hypercase: a failure came on the T of parse on fine after its run returned. Wait for the goroutines the run starts before it returns. A lift's cleanups run once every case of its input has run, after the lift's verdict, so they call nothing of T's that writes.
+    stack of the panic: [stack]
     script/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
     script/stray: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case.
     script/stray: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case.
@@ -20,7 +22,6 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
         format's probe ran
         format ran on fine
         parse's cleanup ran on fine, its context: context canceled
-        hypercase: a failure came on the T of parse on fine after its run returned. Wait for the goroutines the run starts before it returns. A lift's cleanups run once every case of its input has run, after the lift's verdict, so they call nothing of T's that writes.
         calc ran on loop
         parse ran on loop
         resolve ran on loop
@@ -35,15 +36,15 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
         format ran on noisy
         calc ran on stray
         parse ran on stray
---- PASS: TestCorpus
-    --- PASS: TestCorpus/script
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
         --- PASS: TestCorpus/script/both
             --- PASS: TestCorpus/script/both/calc
             --- SKIP: TestCorpus/script/both/evaluate
             --- SKIP: TestCorpus/script/both/format
             --- PASS: TestCorpus/script/both/parse
             --- SKIP: TestCorpus/script/both/resolve
-        --- PASS: TestCorpus/script/fine
+        --- FAIL: TestCorpus/script/fine
             --- PASS: TestCorpus/script/fine/calc
             --- PASS: TestCorpus/script/fine/evaluate
             --- PASS: TestCorpus/script/fine/format
@@ -67,4 +68,5 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
             --- SKIP: TestCorpus/script/stray/format
             --- PASS: TestCorpus/script/stray/parse
             --- SKIP: TestCorpus/script/stray/resolve
-PASS
+FAIL
+[exit 1]

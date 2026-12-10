@@ -806,10 +806,12 @@ func call(fn func(c *called)) (c *called) {
 // run's or a cleanup's, is the case's; a later one, a fault. A
 // runtime.Goexit that T didn't make, as the embedded testing.TB's FailNow
 // makes, ends a lift's run, as FailNow does, since a lift's T embeds its
-// input's Go test. A suite's, in its run or a cleanup, goes on through
-// runT to the goroutine that called it, once the cleanups have run, and
-// ends the Go test, unless a cleanup panicked: the panic is then the
-// case's.
+// input's Go test. A suite's, in its run or a cleanup, however the run
+// ended, goes on through runT to the goroutine that called it, once the
+// cleanups have run, and ends the Go test. A cleanup's panic takes the
+// place of a bare one, and is the case's; one through the testing.TB,
+// which has failed or skipped the Go test already, goes on, once the Go
+// test reports the panic.
 func runT(t *T, fn func(c *called)) *called {
 	c := &called{t: t}
 	e := goRun(func() { fn(c) })
@@ -846,13 +848,25 @@ func runT(t *T, fn func(c *called)) *called {
 	}
 	c.misused = e.misused
 	c.panicked, c.panicValue, c.stack = e.panicked, e.value, e.stack
+	if e.exited {
+		switch ended {
+		case endedFatal:
+			c.fatal = true
+		case endedSkip:
+			c.skipped = true
+		}
+	}
+	// A Goexit through the embedded testing.TB has failed or skipped the
+	// case's Go test already, so it goes on even past a cleanup's panic,
+	// which the Go test reports first.
+	tbEnded := t.TB.Failed() || t.TB.Skipped()
 	switch {
-	case e.exited && ended == endedFatal:
-		c.fatal = true
-	case e.exited && ended == endedSkip:
-		c.skipped = true
 	case goexit && t.isLift:
 		c.goexit = true
+	case goexit && c.panicked && tbEnded:
+		t.TB.Errorf("A cleanup of %s's run panicked: %v", t.test, c.panicValue)
+		t.TB.Logf("stack of the panic:\n%s", c.stack)
+		runtime.Goexit()
 	case goexit && !c.panicked:
 		runtime.Goexit()
 	}

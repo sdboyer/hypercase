@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"runtime"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"sync"
@@ -294,19 +295,28 @@ func (t *T) Fatalf(format string, args ...any) {
 }
 
 // Cleanup registers a function to call when the test's run ends, however
-// it ends, last registered first, as testing.T's does. It runs before the
-// case's files and verdict are made, so it may fail the case. A cleanup's
-// FailNow ends only that cleanup, and the rest run.
+// it ends, last registered first, as testing.T's does. A suite's cleanup
+// runs before the case's files and verdict are made, so it may fail the
+// case. Its FailNow ends only that cleanup, and the rest run.
 //
 // A lift's cleanups run when its input's Go test ends, once every case of
 // the input has run, since the cases past the lift read its product. They
 // come after the lift's verdict, so they call nothing of T's that writes:
-// such a call panics.
+// such a call panics. A panic in one, that one or any other, fails the
+// input's Go test, which reports it, and the rest run.
 func (t *T) Cleanup(f func()) {
 	t.lock("a call of Cleanup")
 	defer t.mu.Unlock()
 	if t.isLift {
-		t.TB.Cleanup(f)
+		t.TB.Cleanup(func() {
+			defer func() {
+				if v := recover(); v != nil {
+					t.TB.Errorf("A cleanup of the lift %s on %s panicked: %v", t.test, t.archive, v)
+					t.TB.Logf("stack of the panic:\n%s", debug.Stack())
+				}
+			}()
+			f()
+		})
 		return
 	}
 	t.cleanups = append(t.cleanups, f)

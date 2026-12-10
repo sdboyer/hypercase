@@ -246,8 +246,12 @@ var steeredErr error
 // and cleanup-context one, which writes whether the run's Context is
 // canceled, as the run does. cleanup-panics registers a cleanup that
 // panics, then panics, each with its text; cleanup-goexit one that calls
-// runtime.Goexit; and cleanup-goexit-panic two, the first to run calling
-// runtime.Goexit and the second panicking with its text.
+// runtime.Goexit; cleanup-goexit-fatal and cleanup-goexit-skip one that
+// calls runtime.Goexit, before the run calls Fatal, or Skip, with its
+// text; cleanup-goexit-panic two, the first to run calling runtime.Goexit
+// and the second panicking with its text; and cleanup-tb-failnow-panic
+// one that panics with its text, before the run calls the FailNow of the
+// testing.TB T embeds.
 func runSteered(t *hypercase.T, tree string, in fs.FS) {
 	steeredErr = nil
 	var failOn string
@@ -346,6 +350,15 @@ func runSteered(t *hypercase.T, tree string, in fs.FS) {
 		case "cleanup-goexit-panic":
 			t.Cleanup(func() { panic(text) })
 			t.Cleanup(runtime.Goexit)
+		case "cleanup-goexit-fatal":
+			t.Cleanup(runtime.Goexit)
+			t.Fatal(text)
+		case "cleanup-goexit-skip":
+			t.Cleanup(runtime.Goexit)
+			t.Skip(text)
+		case "cleanup-tb-failnow-panic":
+			t.Cleanup(func() { panic(text) })
+			t.TB.FailNow()
 		case "subtest-go":
 			done := make(chan struct{})
 			go func() {
