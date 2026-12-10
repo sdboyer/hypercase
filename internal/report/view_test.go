@@ -326,3 +326,46 @@ func TestNoProbeAgrees(t *testing.T) {
 		}
 	}
 }
+
+// TestViewClosedGap: a gaps line on a case whose test passed marks a gap
+// that is closed, which the run fails until the line goes, so the case
+// fails and isn't frozen, and its hypercase is marked failed; a gaps line
+// on a case whose test failed freezes it.
+func TestViewClosedGap(t *testing.T) {
+	sheet := []string{"sheet"}
+	suite := func(name string) registry.Suite {
+		return registry.Suite{Name: name, Description: "Runs.", Consumes: "a.Sheet", Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(true)}
+	}
+	reg := &registry.Registry{
+		Format: registry.Format,
+		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "a.Sheet"}},
+		Suites: []registry.Suite{suite("calc"), suite("evaluate")},
+	}
+	regs := []found{{path: "testdata/hypercase.json", reg: reg}}
+	const x = "A sheet.\n-- in/sheet/A1 --\n1\n" +
+		"-- gaps --\ncalc calc should fail here\nevaluate evaluate is wrong\n" +
+		"-- out/calc/inputs --\n-- out/calc/outcome --\npassed\n" +
+		"-- out/evaluate/failure --\nwrong\n-- out/evaluate/inputs --\n-- out/evaluate/outcome --\nfailed\n"
+	s, err := load(viewCommand, false, Rev{Name: "a"}, fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte(x)}}, ".", regs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := newModel(s, regs, s.linker())
+	want := map[string][2]bool{"calc": {true, false}, "evaluate": {false, true}} // fails, frozen
+	for _, c := range m.Corpora[0].Rows[0].Cases {
+		if w := want[c.Test]; c.Fails != w[0] || c.Frozen != w[1] {
+			t.Errorf("%s: fails %v, frozen %v; want %v, %v", c.Test, c.Fails, c.Frozen, w[0], w[1])
+		}
+	}
+	marks := map[string]string{}
+	for _, g := range view.NewMatrix(m).Rows {
+		for _, in := range g.Inputs {
+			for _, h := range in.Hypercases {
+				marks[h.Test] = h.Mark
+			}
+		}
+	}
+	if want := map[string]string{"calc": view.MarkFailed, "evaluate": view.MarkFrozen}; !maps.Equal(marks, want) {
+		t.Errorf("the hypercases' marks are %v, want %v", marks, want)
+	}
+}

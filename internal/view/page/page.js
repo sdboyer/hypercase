@@ -1508,6 +1508,7 @@
       : `${st}${kase.detail ? ' ' + prose(esc(kase.detail)) : ''}`;
     if (kase.codes.length) words += ` · ${fw('codes')} ${kase.codes.map(nm).join(' ')}`;
     if (kase.state === 'skipped' && ran) words += ` · the ${decls.get(test).kind === 'lift' ? 'lift' : 'suite'} has no probe, so the run runs it and fails the outcome`;
+    else if (kase.fails && kase.gap && kase.gap.length) words += ' · its test passed, so the gap its gaps line marks is closed, and the run fails it until the line goes';
     else if (kase.fails) words += ' · the run fails it';
     else if (kase.frozen) words += ` · ${fw('frozen', 'frozen')} by its known gap`;
     return words;

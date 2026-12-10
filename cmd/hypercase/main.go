@@ -116,9 +116,9 @@
 // variants. Each shows how many cases it has, marked failed where the
 // run fails one that no gaps line freezes, as its test failed or panicked
 // on it, or its outcome says a probe skipped it under a test with none, as
-// a lift, else frozen where a gaps line freezes one, else passed; variants
-// the test's probe skipped are
-// counted apart, as n/a. An input's variants and its paths expand into rows
+// a lift, or where a gaps line marks one whose test passed, a gap that is
+// closed, else frozen where a gaps line freezes one, else passed; variants
+// the test's probe skipped are counted apart, as n/a. An input's variants and its paths expand into rows
 // below it, and a test's variants beside it, each axis of more
 // than one member showing how many it has, and the input's and the test's
 // totals stay; an axis of one member, as each test's variants and an

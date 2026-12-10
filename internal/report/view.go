@@ -670,7 +670,11 @@ func viewRow(s *snapshot, k inputKey, names []string, tests map[string]*view.Tes
 		if marked {
 			kase.Gap = text(gap)
 			kase.Misplaced = c != nil && !s.runs(ck, c)
-			kase.Frozen = kase.Present && !kase.Misplaced
+			// A gaps line on a case whose test passed marks a gap that
+			// is closed, which the run fails until the line goes.
+			closed := kase.Present && !kase.Misplaced && kase.State == archive.Passed
+			kase.Frozen = kase.Present && !kase.Misplaced && !closed
+			kase.Fails = closed
 		}
 		// A failed or a panicked outcome is the test's own verdict, which
 		// the run fails unless a gaps line freezes the case; a skipped one

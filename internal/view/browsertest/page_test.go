@@ -834,3 +834,37 @@ func TestGoneCase(t *testing.T) {
 		t.Errorf("the case only the base has shows the outcome %q and %d files' diffs, want its outcome before, no case after, and its files' diffs", got.Outcome, got.Diffs)
 	}
 }
+
+// TestClosedGap: a case a gaps line marks whose test passed is a gap
+// that is closed, which the run fails: its matrix entry is marked failed,
+// and its modal says why.
+func TestClosedGap(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	const archive = "step11/testdata/csv/prices.txtar"
+	data, err := os.ReadFile(filepath.Join(g.Dir, archive))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := txtar.Parse(data)
+	if slices.ContainsFunc(a.Files, func(f txtar.File) bool { return f.Name == "gaps" }) {
+		t.Fatalf("%s has a gaps section, and the test adds one", archive)
+	}
+	a.Files = append(a.Files, txtar.File{Name: "gaps", Data: []byte("calc calc should fail here\n")})
+	g.Write(map[string]string{archive: string(txtar.Format(a))})
+	page, m := serve(t, g, "")
+	r := rowOf(t, m, "csv/prices")
+	if c := caseOf(t, r, "calc"); c.State != "passed" {
+		t.Fatalf("%s's outcome says %s, and the test needs passed", c.Address, c.State)
+	}
+	ctx := tab(t)
+	do(t, ctx, load(page))
+	if cls := eval[string](t, ctx, `document.querySelector(`+jsString(entry(r.Archive, "calc"))+`).className`); !strings.Contains(" "+cls+" ", " m-failed ") {
+		t.Errorf("the entry of csv/prices × calc has the classes %q, want it marked failed", cls)
+	}
+	do(t, ctx, chromedp.Click(chromedp.CSS(entry(r.Archive, "calc"))))
+	outcome := eval[string](t, ctx, `(() => { const d = [...document.querySelectorAll('#case .dim')].find(x => x.querySelector('.lab').textContent === 'outcome'); return d ? d.querySelector('.val').textContent : ''; })()`)
+	if !strings.HasSuffix(outcome, "the run fails it until the line goes") {
+		t.Errorf("the case's outcome reads %q, want it to say the run fails it until the gaps line goes", outcome)
+	}
+}
