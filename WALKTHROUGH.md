@@ -614,17 +614,18 @@ input, at the cost of a judgment call about what counts as a new point.
 At step 3 the test fails on every error, so an input the code should refuse
 can't pass. Committing its `error.txt` doesn't help: committed outputs say
 only that a run matches the last update, and regenerating them erases that.
-So what an input is, such as a sheet with a cycle, is stated by hand, with
-flaws, where no update writes, and the test reads it to decide whether
-the code's error is right.
+So what makes an input one to refuse, such as a sheet with a cycle, is
+stated by hand, as a flaw, where no update writes, and the test reads it to
+decide whether the code's error is right.
 
 ### What the author writes
 
-A **flaw** is a named fact about an input, such as `circular`: a sheet in
-which some formula refers back to itself. The author declares flaws in
-Go and states on each input the flaws it has. The test reads them with
-`t.Has`, fails with `t.Errorf` where the code disagrees with them, and writes
-the code's error with `t.WriteError`.
+A **flaw** is a named fact about an input that the code under test should
+refuse it for, such as `circular`: a sheet in which some formula refers back
+to itself. The author declares flaws in Go and states on each input the
+flaws it has. The test reads them with `t.Has`, fails with `t.Errorf` where
+the code disagrees with them, and writes the code's error with
+`t.WriteError`.
 
 Proposed names: `decl.Flaw`, `T.Has` and `T.WriteError`.
 
@@ -819,8 +820,8 @@ under step 3's rule.
 
 ### What can now be seen
 
-- What each input is, stated where no update writes, and a test that reads
-  it and fails when the code disagrees.
+- Each input's flaws, stated where no update writes, and a test that reads
+  them and fails when the code disagrees.
 - Each known gap on the case it marks, saying what is right and which issue
   it waits on. The case's committed files record today's wrong behavior,
   what its test said among them, and any change to it fails until a person
@@ -4400,8 +4401,9 @@ of `via/import/sheet/B1` at `<a>`, and line 2 of `via/import/sheet/A1` at
 ## 12. Hypotheses
 
 > **Design not settled.** This step is target text. #20 settles its design.
-> Hypotheses classify inputs by names of their own, apart from the
-> properties tests read (#19, #90).
+> Hypotheses classify inputs by properties, which hypercase doesn't have
+> yet. Properties are apart from the flaws tests read (step 4), in names of
+> their own (#19).
 
 ### What step 11 leaves
 
@@ -4433,8 +4435,9 @@ The target text proposes:
   revisions come later.
 - A hypothesis carries a description, under step 3's rule.
 
-For illustration, `circular` is P for a sheet that parses and has a cycle,
-and anti-P for one that parses, has no cycle and refers to no missing cell.
+For illustration, take a property `circular`, apart from the flaw of that
+name. It is P for a sheet that parses and has a cycle, and anti-P for one
+that parses, has no cycle and refers to no missing cell.
 Every other sheet is neither: one that doesn't parse never reaches
 `resolve`, and `resolve` errs on a `dangling` sheet with no cycle for another
 reason, so no prediction about cycles can be made from either.

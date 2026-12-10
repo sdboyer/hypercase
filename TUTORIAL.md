@@ -235,11 +235,12 @@ what the package registers.
 
 `sheet.Eval` must refuse a sheet whose formulas refer to each other in a
 cycle, and the test has to know which inputs those are. A **flaw** is a
-named fact about an input: it is declared in Go, and an archive states it
-in its `flaws` section. `t.Has(circular)` reports whether the input
-states `circular`. The test fails the case when the code errs on an input
-that doesn't state `circular`, or doesn't err on one that does. It writes
-the code's error as `error.txt`, with `t.WriteError`.
+named fact about an input that the code should refuse it for: it is
+declared in Go, and an archive states it in its `flaws` section.
+`t.Has(circular)` reports whether the input states `circular`. The test
+fails the case when the code errs on an input that doesn't state
+`circular`, or doesn't err on one that does. It writes the code's error as
+`error.txt`, with `t.WriteError`.
 
 The step declares `circular` and registers it, declares `error.txt`, and
 replaces `t.Fatal` with those checks:
