@@ -8,8 +8,8 @@ them say together.
 
 ## The tutorial
 
-The tutorial follows one Go test from a table test to a matrix, in nine
-steps, on the API as built. Read it at <https://sdboyer.github.io/hypercase/>,
+The tutorial follows one Go test from a table test to a matrix, and on to
+a hypothesis over its cases, in ten steps, on the API as built. Read it at <https://sdboyer.github.io/hypercase/>,
 where each step stands beside its files as they are at that step and the
 page `hypercase view` writes of them, or as one document,
 [TUTORIAL.md](TUTORIAL.md).
@@ -67,9 +67,8 @@ Each one's reference is the command's package documentation,
 ## Status
 
 In design. The spec is a walkthrough, [WALKTHROUGH.md](WALKTHROUGH.md),
-committed whole before the code (#2), with target snippets for the steps not
-built yet. Each step's PR adds the runnable example its snippets come from,
-which CI runs, and corrects the doc where the implementation differs.
+committed whole before the code (#2). Every step is built: its snippets come
+from a runnable example, which CI runs.
 
 ## License
 

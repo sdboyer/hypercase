@@ -2,11 +2,10 @@
 
 This walkthrough is hypercase's spec. It starts at a table test, which Go
 developers already write, and adds one idea per step. It ends at hypotheses,
-claims that relate many runs to each other, whose design is not settled.
+claims that relate many runs to each other.
 
 A reader can stop at any step and use what it taught. Each step's idea is
-useful without the later ones, and hypercase is worth having even if step 12
-never pans out.
+useful without the later ones.
 
 hypercase is one framework, with everything on. It has no levels to opt into.
 A project that upgrades to a later commit carries what later steps add: an
@@ -15,8 +14,8 @@ with an `inputs` file per case that runs (step 11). Earlier steps' examples
 keep running, and gain what later steps require.
 
 Every step is shown in one toy domain, spreadsheet formulas, which step 1
-introduces. Steps 1 to 11 show the Go an author writes at that
-step, against the API the step adds. A name or format marked "proposed" is not
+introduces. Each step shows the Go an author writes at that step, against
+the API the step adds. A name or format marked "proposed" is not
 settled yet.
 
 ## 1. A table test
@@ -2564,8 +2563,10 @@ stopped parse
 perturbation's description is its variant's.
 
 **Beside a property-based tester.** A perturbation resembles a generator in a
-property-based tester, and what such a tester calls a property is what this
-doc calls a hypothesis (step 12). The resemblance is in structure, not
+property-based tester, and what such a tester calls a property, a claim
+checked over many inputs, is what this doc calls a hypothesis (step 12). This
+doc's property is the fact about an input that a hypothesis classifies
+inputs by. The resemblance is in structure, not
 volume: a perturbation is deterministic and makes one committed variant per
 base, where such a tester runs thousands of throwaway inputs and shrinks the
 ones that fail. For volume, run one beside the matrix and commit what it
@@ -2921,10 +2922,9 @@ from their committed files. Proposed names: `hypercase.Check`, with its
 `Name`, `Description` and `Run` fields, and `hypercase.Case`, a case as a
 check sees it.
 
-Corpus checks are shown here, beside the outcomes they read (proposed).
-Trade-off: step 12 would put them beside hypotheses, the other assertions
-about groups of cases, at the cost of placing a built feature in a step
-whose design isn't settled.
+Corpus checks are shown here, beside the outcomes they read. Step 12's
+hypotheses, the other assertions about groups of cases, are evaluated as
+corpus checks.
 
 `walkthrough/sheets/step08/corpus_test.go` declares `codes`, which its
 `init` gives to `Own`:
@@ -4408,11 +4408,6 @@ of `via/import/sheet/B1` at `<a>`, and line 2 of `via/import/sheet/A1` at
 
 ## 12. Hypotheses
 
-> **Design not settled.** This step is target text. #20 settles its design.
-> Hypotheses classify inputs by properties, which hypercase doesn't have
-> yet. Properties are apart from the flaws tests read (step 4), in names of
-> their own (#19).
-
 ### What step 11 leaves
 
 Outcomes, the report and corpus checks say what each case did. They don't
@@ -4422,71 +4417,252 @@ say why groups of cases move together.
 
 A **hypothesis** is a claim that relates several runs. Formal methods calls
 such a claim a **hyperproperty**, and the `hyper` in the name refers to
-that.
+that. A hypothesis names a property, classifies every input under the
+corpus root by it, and predicts, test by test, the outcome of the cases of
+inputs that have it and of inputs that have its opposite.
 
-These terms are settled:
+A **property** is a fact about an input, a `decl.Property` with a name and
+a description, registered with `Register` as a flaw is. It is apart from
+the flaws tests read (step 4): `t.Has` takes flaws only, and a hypothesis
+never reads them. An input's **polarity** for a property P is P, anti-P or
+neither, and it is a fact about the input. P is a property of the input,
+never of the system under test. Neither means no prediction can be made
+from the input.
 
-- An input's **polarity** for a property P is P, anti-P or neither, and it
-  is a fact about the input.
-- A test's polarity is P, anti-P or neutral, and it is a hypothesis's
-  claim.
-- P is a property of the input, never of the system under test.
-- Neither means no prediction can be made from the input. Neutral is a
-  claim of indifference, which an input can't make.
+`walkthrough/sheets/step12/corpus_test.go` declares the property `cyclic`
+and the hypothesis `circular`, and its `init` registers `cyclic` and owns
+`circular`:
 
-The target text proposes:
+<!-- source: walkthrough/sheets/step12/corpus_test.go#hypothesis -->
+```go
+var cyclic = decl.Property{
+	Name:        "cyclic",
+	Description: "Some cell's formula refers back to itself, directly or through other cells.",
+}
 
-- A hypothesis has a name, a description, its property, a polarity for each
-  test it lists, and predictions on the outcome axis.
-- It is evaluated for one revision as a corpus check, so its violations are
-  committed findings that the report shows. Predictions about deltas between
-  revisions come later.
-- A hypothesis carries a description, under step 3's rule.
+var circular = hypercase.Hypothesis{
+	Name:        "circular",
+	Description: "resolve refuses a sheet with a cycle and accepts one without, evaluate is stopped at resolve on a sheet with a cycle, and format's outcome doesn't depend on whether a sheet has one.",
+	Property:    cyclic,
+	Predicate:   hasCycle,
+	Predictions: []hypercase.Prediction{
+		{Test: "resolve", P: "passed; codes S201", AntiP: "passed"},
+		{Test: "evaluate", P: "stopped resolve"},
+		{Test: "format", SameOutcome: true},
+	},
+}
+```
 
-For illustration, take a property `circular`, apart from the flaw of that
-name. It is P for a sheet that parses and has a cycle, and anti-P for one
-that parses, has no cycle and refers to no missing cell.
-Every other sheet is neither: one that doesn't parse never reaches
-`resolve`, and `resolve` errs on a `dangling` sheet with no cycle for another
-reason, so no prediction about cycles can be made from either.
+A **prediction** names a test, and what it predicts of that test's cases:
+`P`, the outcome of the case of each input whose polarity is P; `AntiP`,
+the outcome of the case of each anti-P input; and `SameOutcome`, that over
+each **pair**, a base and one of its variants, one P and the other anti-P,
+the two cases have the same outcome. An outcome is written as an outcome
+file's lines (step 8) joined by `; `, with no `reads` line. Nothing labels
+a test P, anti-P or neutral: a prediction says what it predicts of each
+polarity, and nothing more.
 
-- `resolve` is P: a matching case's outcome has `codes S201`, and a
-  mismatching one's has no `codes` line.
-- `evaluate` is P: a matching case is `stopped resolve`.
-- `format` is neutral: both inputs of a pair, a sheet with formulas and no
-  cycle and its `looped` variant, have the same outcome.
+An input's polarity comes from two sources. An archive states it by hand,
+in a `properties` section: the line `cyclic` states P, and `anti cyclic`
+states anti-P. A hand-written variant states its own, in
+`variant/<name>/properties`, and takes nothing from its base's.
+`loop.txtar` states `cyclic`, and `twice.txtar` states `anti cyclic`, which
+its variant `cycle` contradicts:
+
+<!-- sections: walkthrough/sheets/step12/testdata/sheet/twice.txtar properties variant/cycle/properties -->
+```
+-- properties --
+anti cyclic
+-- variant/cycle/properties --
+cyclic
+```
+
+The other source is the hypothesis's **predicate**, which classifies each
+input from its value of a type: a corpus type, or a type a lift reaches.
+`hasCycle` reads `parse`'s product, the parsed sheet:
+
+<!-- source: walkthrough/sheets/step12/corpus_test.go#predicate -->
+```go
+var hasCycle = hypercase.Predicate[*sheet.Parsed]{
+	Description: "P where the parsed formulas make a cycle; neither where they make none and refer to a missing cell; anti-P otherwise.",
+	Classify: func(p *sheet.Parsed) (hypercase.Polarity, error) {
+		refs := p.Refs()
+		state := map[string]int{} // 1 while a cell's references are visited, 2 after
+		var onCycle func(c string) bool
+		onCycle = func(c string) bool {
+			if state[c] != 0 {
+				return state[c] == 1
+			}
+			state[c] = 1
+			for _, r := range refs[c] {
+				if _, ok := refs[r]; ok && onCycle(r) {
+					return true
+				}
+			}
+			state[c] = 2
+			return false
+		}
+		for _, c := range slices.Sorted(maps.Keys(refs)) {
+			if onCycle(c) {
+				return hypercase.P, nil
+			}
+		}
+		for _, rs := range refs {
+			for _, r := range rs {
+				if _, ok := refs[r]; !ok {
+					return hypercase.Neither, nil
+				}
+			}
+		}
+		return hypercase.AntiP, nil
+	},
+}
+```
 
 ### How the files change
 
-A hypothesis evaluated as a corpus check commits its findings at
-`<pkg>/testdata/checks/<name>.txt`, as any check does (step 8). Each finding
-names the input, the test, the prediction and the committed outcome
-(proposed). A change that breaks a claim shows as that file's diff, and in
-the report.
+The update evaluates each hypothesis once the package's cases have run, as
+the subtest `checks/<name>`, as it runs a corpus check (step 8), and
+writes its findings to `<pkg>/testdata/checks/<name>.txt`. They have one
+line for every input under the corpus root, its polarity and where the
+polarity came from, and one for each case that breaks a prediction, a
+**violation**. `step12/testdata/checks/circular.txt`:
 
-### Evidence first
+<!-- source: walkthrough/sheets/step12/testdata/checks/circular.txt -->
+```
+polarity csv/loop: P, by the predicate through import, then parse
+polarity csv/open-quote: unclassified; lifting stopped at import before the predicate
+polarity csv/past-xfd: unclassified; lifting stopped at import before the predicate
+polarity csv/prices: anti-P, by the predicate through import, then parse
+polarity csv/stray-quote: unclassified; lifting stopped at import before the predicate
+polarity csv/wrapped: unclassified; lifting stopped at parse before the predicate
+polarity sheet/blank: unclassified; lifting stopped at parse before the predicate
+polarity sheet/directory: unclassified; lifting stopped at parse before the predicate
+polarity sheet/divide/perturbation/looped: P, by the predicate through parse
+polarity sheet/divide/perturbation/renamed: anti-P, by the predicate through parse
+polarity sheet/divide: anti-P, by the predicate through parse
+polarity sheet/last-row-ref: neither, by the predicate through parse
+polarity sheet/last-row: P, by the predicate through parse
+polarity sheet/loop/perturbation/looped: P, by the predicate through parse
+polarity sheet/loop/perturbation/renamed: P, by the predicate through parse
+polarity sheet/loop: P, stated and by the predicate through parse
+polarity sheet/missing/perturbation/renamed: neither, by the predicate through parse
+polarity sheet/missing: neither, by the predicate through parse
+polarity sheet/negative/perturbation/looped: P, by the predicate through parse
+polarity sheet/negative/perturbation/renamed: unclassified; lifting stopped at parse before the predicate (known gap: sheet/negative/perturbation/renamed parse)
+polarity sheet/negative: unclassified; lifting stopped at parse before the predicate (known gap: sheet/negative parse)
+polarity sheet/notes-directory: unclassified; lifting stopped at parse before the predicate
+polarity sheet/notes: unclassified; lifting stopped at parse before the predicate
+polarity sheet/prices/perturbation/looped: P, by the predicate through parse
+polarity sheet/prices/perturbation/renamed: anti-P, by the predicate through parse
+polarity sheet/prices: anti-P, by the predicate through parse
+polarity sheet/stray: unclassified; lifting stopped at parse before the predicate
+polarity sheet/twice/perturbation/looped: P, by the predicate through parse
+polarity sheet/twice/perturbation/renamed: anti-P, by the predicate through parse
+polarity sheet/twice/variant/cycle: P, stated and by the predicate through parse
+polarity sheet/twice/variant/missing: neither, by the predicate through parse
+polarity sheet/twice: anti-P, stated and by the predicate through parse
+```
 
-Two or three hypotheses, written by hand as corpus checks over the toy and
-over a consuming project's corpus, show what a hypothesis has to say, what a
-violation looks like, and where it shows up. The design follows from them.
+Every case meets its predictions, so it has no violation. Each polarity
+the predicate gave names the lifts it followed: `through import, then
+parse` for a CSV export, whose path to the parsed sheet runs through the
+file lift. Where lifting stops before the predicate's type, the predicate
+gives nothing, and the line says where lifting stopped, and names the
+known gap on that lift's case, if any.
 
-### What #20 settles
+A violation names the input, the test, the outcome predicted, the polarity
+it was predicted for and where that came from, and the outcome committed.
+Its known gap, the case's own or the one on the lift where lifting
+stopped, follows it.
 
-- How hypotheses are evaluated.
-- How a predicate over a stage, whose answer depends on the lifts under
-  test, is kept from following a regression in them.
-- The order of polarity sources, and what happens when two disagree, so a
-  statement and a predicate never disagree silently: whether a source that
-  disagrees with the one that decided fails the run.
-- How an input states anti-P, and whether an input no source applies to is
-  neither or a separate state.
-- Whether test polarity earns its keep on the outcome axis.
-- What a delta prediction is about.
-- Whether a prediction that doesn't fit its test's polarity fails
-  registration.
+The registry lists the package's properties under `properties`, each with
+its description, and gives each hypothesis an entry in `checks`, beside
+the corpus checks, whose `hypothesis` records its property, its
+predicate's description, type, corpora and path from each, or `null` for
+none, and its predictions, each with `p`, `antiP` and `sameOutcome`. A
+corpus check's `hypothesis` is `null`.
+
+A change that breaks a prediction, once the update writes the outcomes it
+moves, shows as new violation lines in the findings' diff, and in the
+report and `hypercase view`, which list each check whose findings
+changed (steps 9 and 11).
+
+The report and the view read `properties` sections, and list a stated
+property no registry lists as a problem, as they do a stated flaw
+(step 9). A `properties` section they can't parse fails them. They show
+no statements beside an input's flaws.
+
+### Rules
+
+**Registration.** A property and a hypothesis are named under the naming
+rule. A hypothesis's name is unique among the package's corpus checks and
+hypotheses, whose findings share `testdata/checks/`. A hypothesis names a
+property and gives at least one prediction. Registration refuses, naming
+the hypothesis and what to change:
+
+- a prediction whose test is no name, or a hypothesis that predicts one
+  test twice;
+- a prediction that predicts nothing;
+- an outcome that isn't one, or that names the flaws the test reads;
+- `SameOutcome` beside a P outcome and an anti-P outcome that differ,
+  which contradicts itself on every pair;
+- a predicate with no `Classify`;
+- a second predicate for one property in the package.
+
+**Before any case runs.** The run fails on a hypothesis whose property the
+package doesn't register, or registers with another description, and on a
+property, a hypothesis or a predicate with no description, under step 3's
+rule. A predicate's path from each corpus type is planned as a test's is
+(step 6): one path, or no case runs.
+
+**Polarity.**
+
+- Where a statement and the predicate agree, the input has that polarity,
+  from both. Where only one classifies the input, that one gives it.
+- Where they disagree, P against anti-P or a stated polarity against the
+  predicate's neither, the hypothesis fails every run, updates included,
+  naming each input and the lifts the predicate followed, and an update
+  writes no findings for it.
+- An input no source classifies is **unclassified**, a state apart from
+  neither, which no prediction applies to.
+- A perturbation gives no properties and keeps none: its variants are
+  classified by the predicate alone.
+- A corpus root has at most one predicate per property, so an input's
+  polarity is one fact. The root-package check refuses a second in another
+  package, and a property two packages register with different
+  descriptions, and a `properties` line that names a property no registry
+  under the corpus root lists.
+
+**Evaluation.** The predicate runs in the owner's run, once per input, on
+the value the input's cases read: past a file lift, in a normal run, the
+committed product. Its error or panic fails the hypothesis. So does:
+
+- a hypothesis that classifies no input P or anti-P, which predicts
+  nothing;
+- a prediction of a test no registry under the corpus root has;
+- a predicted `stopped <lift>` whose lift is on none of the test's paths.
+
+A case meets a prediction when its committed outcome has the predicted
+state, detail and codes. A case with no outcome file meets none. Where
+`-run` or `-skip` keeps some inputs' subtests from running, a hypothesis
+whose predicate reaches them is skipped, saying why; one with no
+predicate is evaluated from the committed files. An input whose subtest
+ran and ended before the predicate, as a variant whose perturbation
+failed on the base does, fails the hypothesis.
+
+**Findings.** They are a golden, as a corpus check's are: a normal run
+fails while the committed file differs from what the evaluation gives, and
+an update writes it. A violation fails nothing on its own: it is the
+claim's verdict, committed and shown by its diff.
 
 ### What can now be seen
 
-One claim over many cases. A change that moves many cases either fits the
-stated hypotheses, or shows up as their violations, each named by input and
-test.
+- One claim over many cases, and every input's polarity for it, in one
+  file.
+- A change that breaks the claim, as violation lines in the findings'
+  diff, and among the checks whose findings changed in the report.
+- A change to a lift a predicate reads that reclassifies an input, as its
+  polarity line's diff, naming the lift, even where no violation moves.
+- Where a statement and what the code makes of the input disagree, as a
+  failure naming both.

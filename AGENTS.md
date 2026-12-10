@@ -20,7 +20,8 @@ rules below.
    hypercase carries a description, and the framework enforces it. That
    covers flaws, corpus types, lifts, suites, every output declaration
    (`stdout.txt`, `stderr.txt` and `error.txt` included), perturbations,
-   classifiers, corpus checks, and hypotheses once they exist. It also
+   classifiers, corpus checks, properties, hypotheses and their
+   predicates. It also
    covers each archive's comment, which describes its base input, each
    hand-written variant's `variant/<name>/about`, and the text of each
    `gaps` line, which says what is right and names the issue it waits on. A

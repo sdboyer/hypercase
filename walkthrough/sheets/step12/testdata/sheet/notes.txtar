@@ -1,0 +1,37 @@
+A note kept beside the cells, in a file that is not a cell.
+-- in/sheet/A1 --
+1
+-- in/sheet/notes --
+remember the milk
+-- flaws --
+malformed
+-- out/calc/error.txt --
+notes: not a cell name
+  sheet/notes
+-- out/calc/inputs --
+error.txt
+  in/sheet/notes
+-- out/calc/outcome --
+passed
+codes S101
+reads circular dangling malformed
+-- out/evaluate/outcome --
+stopped parse
+-- out/format/outcome --
+stopped parse
+-- out/parse/error.txt --
+notes: not a cell name
+  sheet/notes
+-- out/parse/inputs --
+error.txt
+  in/sheet/notes
+-- out/parse/outcome --
+passed
+codes S101
+reads malformed
+-- out/resolve/outcome --
+stopped parse
+-- perturbation/looped/declined --
+the base states malformed, which looped neither gives nor keeps
+-- perturbation/renamed/declined --
+the base states malformed, which renamed neither gives nor keeps

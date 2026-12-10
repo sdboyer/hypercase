@@ -13,9 +13,9 @@ The structure, in one paragraph:
   refuse it for. An input states its flaws, and a test reads them to judge
   the code's error.
 - A property P classifies inputs: an input's polarity (P, anti-P or neither)
-  is a fact about it. A hypothesis classifies tests: a test's polarity (P,
-  anti-P or neutral) is a claim. Properties are named apart from flaws
-  (#19), and neither they nor hypotheses are built yet (#20).
+  is a fact about it. Properties are named apart from flaws (#19). A
+  hypothesis predicts, test by test, the outcomes of the cases of P inputs
+  and of anti-P inputs; no test has a polarity of its own (#20).
 - A perturbation makes a variant of an input. A pair is an input and a
   variant that differ in P.
 
@@ -30,23 +30,25 @@ The structure, in one paragraph:
 | a property, an input's polarity | a data slice, or an attribute |
 | a predicate that classifies inputs | a labeling function |
 | a perturbation, and the variant it makes | a perturbation or augmentation, and the item it makes |
-| a neutral test over pairs | an invariance test |
-| a P or anti-P test | a directional expectation |
+| a prediction of the same outcome over pairs | an invariance test |
+| a prediction for P or anti-P inputs | a directional expectation |
 | a reverse map | data attribution |
 | parameters fixed in Go | hyperparameters |
 
-**Slices and labels.** An input's polarity is slice membership. Its sources
-come in a fixed order:
-1. **Perturbations.** The label is known by construction, as it is for
-   synthetic data.
-2. **Predicates.** These are programmatic labels, as in weak supervision
-   (Snorkel's labeling functions). They are cheap, and can disagree with
-   each other.
-3. **Declarations.** These are manual annotation, the most expensive, so
-   they come last.
+**Slices and labels.** An input's polarity is slice membership. It has two
+sources:
+1. **Predicates.** These are programmatic labels, as in weak supervision
+   (Snorkel's labeling functions). A corpus root has at most one per
+   property, so two predicates never label one input.
+2. **Statements.** These are manual annotation, in an input's
+   `properties` section.
 
-ML data work converges on the same order, for the same reason: a label is
-cheapest to get exactly where the data was generated.
+Where both label an input, they must agree, and a disagreement fails the
+hypothesis. Weak supervision treats disagreeing labels as noise to model;
+here there is no noise, so a disagreement is a bug in the code the
+predicate reads, in the predicate, or in the statement. A perturbation
+labels no property: labels known by construction, as they are for
+synthetic data, are not built for properties (#20).
 
 Flaws are labelled in two of the same ways: by construction, in a
 perturbation's `Gives`, and by hand, in an input's `flaws` section. A
@@ -60,14 +62,15 @@ with three kinds of test, and each has a hypercase counterpart:
 | CheckList | What it tests | hypercase |
 |---|---|---|
 | minimum functionality tests | fixed expected outputs per case | an ordinary golden |
-| invariance tests | a perturbation should not change the output | a neutral test over pairs |
-| directional expectation tests | a perturbation should change the output in a known way | a P or anti-P test over pairs |
+| invariance tests | a perturbation should not change the output | a prediction of the same outcome over pairs |
+| directional expectation tests | a perturbation should change the output in a known way | predictions for P and anti-P inputs |
 
 Metamorphic testing (Chen et al., 1998) is the older software-testing form of
-the same idea. What hypercase adds is where the claim sits. It is on the
-test, as a declared polarity, apart from the inputs. So one property is
-checked against every test at once, and on the changes between two
-revisions as well as at one.
+the same idea. What hypercase adds is where the claim sits. It is in a
+hypothesis, apart from both the inputs and the tests: the inputs are
+classified by the property once, and each test the hypothesis names is
+checked against that classification. Claims about the changes between two
+revisions are not built (#20).
 
 **Hypotheses first.** Stating a hypothesis before reading results is
 preregistration. Inference that only explains violations of stated
@@ -104,8 +107,8 @@ versioned record. For each input it holds:
 - the code's verdict;
 - where each output line came from;
 - the input's flaws, and which of them each test read;
-- once hypotheses exist, the input's property labels, and the tests'
-  declared polarities.
+- the properties the input states, and each hypothesis's findings: every
+  input's polarity, and each prediction its cases break.
 
 Across revisions it adds each change's delta, the predictions stated for
 it, and whether they held. That is the shape of supervision for agents that
@@ -146,29 +149,29 @@ So a change upstream shows at the lift, and not in every test downstream.
 **Variants.** A perturbation is an endomorphism `t: R → R` on a root type. It is
 partial, because it may decline a base. A pair is `(x, t ∘ x)`.
 
-**Neutral is invariance.**
-- A neutral test that claims "equals base" says `s ∘ p ∘ t = s ∘ p`. The
-  test is invariant under `t`, so it factors through the coequalizer of
-  `id` and `t`.
-- Neutral on outcome only is the same equation after projecting
-  `Out → Outcome`.
+**The same outcome is invariance.**
+- A claim that a test's output "equals base", which is not built, says
+  `s ∘ p ∘ t = s ∘ p`. The test is invariant under `t`, so it factors
+  through the coequalizer of `id` and `t`.
+- A prediction of the same outcome over pairs is the same equation after
+  projecting `Out → Outcome`.
 - A directional claim is, more generally, equivariance: `s ∘ p ∘ t = g ∘ s ∘
   p` for some `g` on outputs. Metamorphic relations are such squares.
 
-**Polarity is a claim about factoring.**
+**A hypothesis is a claim about factoring.**
 - Input polarity is a map `π_C: Inputs → {P, anti-P, neither}`.
-- Test polarity is a partial map `π_S: Tests → {P, anti-P, neutral}`,
-  undefined on the tests a hypothesis doesn't list.
-- A hypothesis claims that, where `π_S` is defined, the outcome relation
-  factors through `π_C × π_S` and a small prediction table.
+- A hypothesis claims that, for each test it predicts, the outcome
+  relation on the P and anti-P inputs factors through `π_C` and its
+  prediction for that test.
 - Its violations are the cases where it doesn't factor.
 
 **Properties across types.**
-- A property may have a predicate `P_A` on `A` and `P_B` on `B`. It is
-  coherent along a lift `f: A → B` when `P_B ∘ f = P_A` wherever `f`
-  succeeds: `f` preserves the property.
-- Then `f` carries a pair in `A` to a pair in `B`, and a neutral claim about
-  a test over `B` can be checked with pairs made in `A`.
+- Take a predicate `P_A` on `A` and `P_B` on `B` for one property, which
+  a corpus root doesn't allow today: it has one predicate per property
+  (#20). The property is coherent along a lift `f: A → B` when
+  `P_B ∘ f = P_A` wherever `f` succeeds: `f` preserves the property.
+- Then `f` carries a pair in `A` to a pair in `B`, and a claim of the same
+  outcome about a test over `B` can be checked with pairs made in `A`.
 - Where `f` doesn't preserve the property, a conclusion drawn within one type
   doesn't carry across to the other. This is the precise sense in which a
   property can manifest differently in different types.
@@ -183,10 +186,10 @@ partial, because it may decline a base. A pair is `(x, t ∘ x)`.
 
 **Deltas.** Two revisions interpret the same diagram twice. The lift and
 suite names stay; the functions behind them change. A delta prediction says
-the two interpretations agree on the neutral tests for a change aimed at
+the two interpretations agree on some tests for a change aimed at
 P. Loosely, it is a natural transformation between two functors from the
-registered diagram into the Kleisli category, the identity on the neutral
-part.
+registered diagram into the Kleisli category, the identity on those
+tests. None is built (#20).
 
 **Reverse maps.** Each output declaration pairs a forward function with a
 backward map, from output lines to input ranges. Forward-and-backward pairs
