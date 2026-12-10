@@ -362,8 +362,8 @@ Its `.gitignore` names the corpus root's lock, which an update takes
   run sees one **input view**: everything under `in/`, with the prefix
   removed, as an `fs.FS`. `in/sheet/A1` is `sheet/A1` in the view.
 - The top level of an archive is the framework's, a closed set: `in`, `out`,
-  `via`, `flaws`, `gaps`, `variant` and `perturbation`. Any other top-level
-  name fails the run, so a typo such as `ni/sheet/A1` can't pass
+  `via`, `flaws`, `properties`, `gaps`, `variant` and `perturbation`. Any
+  other top-level name fails the run, so a typo such as `ni/sheet/A1` can't pass
   unread. Later steps give most of these names their meaning. `params` is
   reserved as a tree name under `in/` (step 6), and `checks` as a directory
   name under `testdata/` (step 8).
@@ -442,7 +442,7 @@ Its `.gitignore` names the corpus root's lock, which an update takes
 
 | Hand-written, never touched by an update | Update-written |
 |---|---|
-| the comment, `in/**`, `flaws`, `gaps` | `out/**`, `via/**` |
+| the comment, `in/**`, `flaws`, `properties`, `gaps` | `out/**`, `via/**` |
 
 - Step 7 adds the variants' sections.
 - No update changes `in/…`. Of the snapshot primitives (#12), the two that
@@ -1287,7 +1287,8 @@ inputs by, stays empty until step 12:
 - Every package over a corpus root shares its corpora,
   `testdata/<corpus>/*.txtar` (step 3).
 - A package owns the tests it registers, and writes and judges only their
-  sections. It reads the comment, `in/`, `flaws` and `gaps` as input.
+  sections. It reads the comment, `in/`, `flaws`, `properties` and `gaps`
+  as input.
 - A normal run only reads.
 - An update is a read-modify-write per archive under the corpus root's lock,
   `testdata/.hypercase.lock`, which git ignores: take the lock, re-read the
@@ -1322,6 +1323,8 @@ inputs by, stays empty until step 12:
   - one flaw name with two different entries, which the packages
     declare differently, or which a stale registry records, as one edited
     by hand: the update, which rewrites the registries, ends the second;
+    and so for a property name (step 12);
+  - a second predicate for one property, in another package (step 12);
   - a section no registry claims, such as `out/<suite>/…` after that suite
     was removed, whose failure names `hypercase strip -root <dir> -test
     <suite>`, to run at the module root, then the update. `-root` names
@@ -1341,7 +1344,8 @@ inputs by, stays empty until step 12:
   - a problem of an archive as a whole: a missing description, a top-level
     name outside the closed set, hand-written sections that don't sit
     together, a `flaws`
-    line naming a flaw nothing declares, a `gaps` line naming a test
+    line naming a flaw nothing declares, a `properties` line naming a
+    property no registry lists (step 12), a `gaps` line naming a test
     no registry has;
   - a registry file whose directory has no `_test.go` file;
   - a registry it can't read, as one of another format version, whose
@@ -2276,7 +2280,7 @@ whether each has a probe, and whether the package owns it.
 **Hand-written variants.**
 
 - Hand-written: `about`, which describes the variant; `in/**`, its overlay;
-  `delete`; `flaws`; `gaps`. Update-written: `variant/<name>/out/**` and
+  `delete`; `flaws`; `properties` (step 12); `gaps`. Update-written: `variant/<name>/out/**` and
   `variant/<name>/via/**`.
 - The overlay is laid over the base path by path: the same path replaces, a
   new path adds, and everything else is inherited.
@@ -2284,8 +2288,9 @@ whether each has a probe, and whether the package owns it.
   in the input view (proposed). A line naming a path the base lacks fails, naming the
   path. So does a path that the variant both overlays and deletes.
 - A variant whose input view equals the base's fails.
-- A variant inherits none of the base's flaws or gaps: each input
-  states its own, in `variant/<name>/flaws` and `variant/<name>/gaps`.
+- A variant inherits none of the base's flaws, properties or gaps: each
+  input states its own, in `variant/<name>/flaws`,
+  `variant/<name>/properties` and `variant/<name>/gaps`.
 
 **Perturbations.**
 
@@ -2554,8 +2559,8 @@ stopped parse
 
 | Hand-written, never touched by an update | Update-written |
 |---|---|
-| the comment, `in/**`, `flaws`, `gaps` | `out/**`, `via/**` |
-| `variant/<name>/`: `about`, `in/**`, `delete`, `flaws`, `gaps` | `variant/<name>/`: `out/**`, `via/**` |
+| the comment, `in/**`, `flaws`, `properties`, `gaps` | `out/**`, `via/**` |
+| `variant/<name>/`: `about`, `in/**`, `delete`, `flaws`, `properties`, `gaps` | `variant/<name>/`: `out/**`, `via/**` |
 | | everything under `perturbation/<name>/` |
 
 **Descriptions.** Each perturbation, and each hand-written variant's
@@ -4442,13 +4447,13 @@ var cyclic = decl.Property{
 
 var circular = hypercase.Hypothesis{
 	Name:        "circular",
-	Description: "resolve refuses a sheet with a cycle and accepts one without, evaluate is stopped at resolve on a sheet with a cycle, and format's outcome doesn't depend on whether a sheet has one.",
+	Description: "resolve refuses a sheet with a cycle and accepts one without, evaluate is stopped at resolve on a sheet with a cycle, and parse's outcome doesn't depend on whether a sheet has one.",
 	Property:    cyclic,
 	Predicate:   hasCycle,
 	Predictions: []hypercase.Prediction{
 		{Test: "resolve", P: "passed; codes S201", AntiP: "passed"},
 		{Test: "evaluate", P: "stopped resolve"},
-		{Test: "format", SameOutcome: true},
+		{Test: "parse", SameOutcome: true},
 	},
 }
 ```
@@ -4484,9 +4489,16 @@ input from its value of a type: a corpus type, or a type a lift reaches.
 <!-- source: walkthrough/sheets/step12/corpus_test.go#predicate -->
 ```go
 var hasCycle = hypercase.Predicate[*sheet.Parsed]{
-	Description: "P where the parsed formulas make a cycle; neither where they make none and refer to a missing cell; anti-P otherwise.",
+	Description: "Neither where a formula refers to a missing cell, which resolve reports before any cycle; P where the formulas make a cycle; anti-P otherwise.",
 	Classify: func(p *sheet.Parsed) (hypercase.Polarity, error) {
 		refs := p.Refs()
+		for _, rs := range refs {
+			for _, r := range rs {
+				if _, ok := refs[r]; !ok {
+					return hypercase.Neither, nil
+				}
+			}
+		}
 		state := map[string]int{} // 1 while a cell's references are visited, 2 after
 		var onCycle func(c string) bool
 		onCycle = func(c string) bool {
@@ -4495,7 +4507,7 @@ var hasCycle = hypercase.Predicate[*sheet.Parsed]{
 			}
 			state[c] = 1
 			for _, r := range refs[c] {
-				if _, ok := refs[r]; ok && onCycle(r) {
+				if onCycle(r) {
 					return true
 				}
 			}
@@ -4507,17 +4519,14 @@ var hasCycle = hypercase.Predicate[*sheet.Parsed]{
 				return hypercase.P, nil
 			}
 		}
-		for _, rs := range refs {
-			for _, r := range rs {
-				if _, ok := refs[r]; !ok {
-					return hypercase.Neither, nil
-				}
-			}
-		}
 		return hypercase.AntiP, nil
 	},
 }
 ```
+
+A sheet with a missing reference is neither, cycle or not: `resolve` fails
+on it with `S202` before it looks for a cycle, so the hypothesis predicts
+nothing of it.
 
 ### How the files change
 
@@ -4559,6 +4568,7 @@ polarity sheet/prices: anti-P, by the predicate through parse
 polarity sheet/stray: unclassified; lifting stopped at parse before the predicate
 polarity sheet/twice/perturbation/looped: P, by the predicate through parse
 polarity sheet/twice/perturbation/renamed: anti-P, by the predicate through parse
+polarity sheet/twice/variant/cycle-missing: neither, by the predicate through parse
 polarity sheet/twice/variant/cycle: P, stated and by the predicate through parse
 polarity sheet/twice/variant/missing: neither, by the predicate through parse
 polarity sheet/twice: anti-P, stated and by the predicate through parse

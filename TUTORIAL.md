@@ -842,8 +842,10 @@ violation sheet/negative parse: predicted "passed" for anti-P, stated; committed
 ```
 
 The findings are a golden. A change that breaks the claim shows as lines
-added to the file, and step 9's report lists them. Over step 9's change,
-which closes the known gap, the violation goes:
+added to the file. Step 9's report lists the checks whose findings
+changed, a hypothesis among them, under `findings changed`, before the
+ranked cases. Over step 9's change, which closes the known gap, the
+violation goes:
 
 <!-- source: walkthrough/sheets/tutorial/step10/testdata/report.txt -->
 ```

@@ -48,10 +48,10 @@ hypothesis. Weak supervision treats disagreeing labels as noise to model;
 here there is no noise, so a disagreement is a bug in the code the
 predicate reads, in the predicate, or in the statement. A perturbation
 labels no property: labels known by construction, as they are for
-synthetic data, are not built for properties (#20).
+synthetic data, are not built for properties (#142).
 
-Flaws are labelled in two of the same ways: by construction, in a
-perturbation's `Gives`, and by hand, in an input's `flaws` section. A
+Flaws are labelled by construction, in a perturbation's `Gives`, and by
+hand, in an input's `flaws` section, as properties are by statements. A
 perturbation's variant also states each flaw its `Keeps` names that the
 base states. But they are no slice: a flaw says what the code should
 refuse, and no hypothesis reads one.
@@ -70,7 +70,7 @@ the same idea. What hypercase adds is where the claim sits. It is in a
 hypothesis, apart from both the inputs and the tests: the inputs are
 classified by the property once, and each test the hypothesis names is
 checked against that classification. Claims about the changes between two
-revisions are not built (#20).
+revisions are not built (#142).
 
 **Hypotheses first.** Stating a hypothesis before reading results is
 preregistration. Inference that only explains violations of stated
@@ -168,7 +168,7 @@ partial, because it may decline a base. A pair is `(x, t ∘ x)`.
 **Properties across types.**
 - Take a predicate `P_A` on `A` and `P_B` on `B` for one property, which
   a corpus root doesn't allow today: it has one predicate per property
-  (#20). The property is coherent along a lift `f: A → B` when
+  (#142). The property is coherent along a lift `f: A → B` when
   `P_B ∘ f = P_A` wherever `f` succeeds: `f` preserves the property.
 - Then `f` carries a pair in `A` to a pair in `B`, and a claim of the same
   outcome about a test over `B` can be checked with pairs made in `A`.
@@ -189,7 +189,7 @@ suite names stay; the functions behind them change. A delta prediction says
 the two interpretations agree on some tests for a change aimed at
 P. Loosely, it is a natural transformation between two functors from the
 registered diagram into the Kleisli category, the identity on those
-tests. None is built (#20).
+tests. None is built (#142).
 
 **Reverse maps.** Each output declaration pairs a forward function with a
 backward map, from output lines to input ranges. Forward-and-backward pairs
