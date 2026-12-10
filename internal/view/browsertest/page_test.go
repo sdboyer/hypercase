@@ -16,6 +16,7 @@ import (
 	"github.com/chromedp/chromedp"
 	"github.com/chromedp/chromedp/kb"
 	"github.com/sdboyer/hypercase/internal/view"
+	"golang.org/x/tools/txtar"
 )
 
 // modal is what the case modal shows, as the page has it.
@@ -791,5 +792,45 @@ func TestDescriptions(t *testing.T) {
 	}
 	if len(stageOf(t, r, stages[0]).Files[0].Description) != 0 {
 		t.Errorf("the model describes the input's file, which the test needs undescribed")
+	}
+}
+
+// TestGoneCase: given a base, a case only the base has, of a variant the
+// head no longer has, opens in the modal with its outcome before, no case
+// after, and its files' diffs from the base. It has no rail and no panes,
+// which #120 asks for.
+func TestGoneCase(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	g.Commit("the toy")
+	const archive = "step11/testdata/sheet/twice.txtar"
+	data, err := os.ReadFile(filepath.Join(g.Dir, archive))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := txtar.Parse(data)
+	n := len(a.Files)
+	a.Files = slices.DeleteFunc(a.Files, func(f txtar.File) bool { return strings.HasPrefix(f.Name, "variant/cycle/") })
+	if len(a.Files) == n {
+		t.Fatalf("%s has no variant cycle, which the test removes", archive)
+	}
+	g.Write(map[string]string{archive: string(txtar.Format(a))})
+	page, _ := serve(t, g, "HEAD")
+	ctx := tab(t)
+	const address = "sheet/twice/variant/cycle#parse"
+	do(t, ctx, load(link(page, address, "", "")))
+	if got := shown(t, ctx); !got.Open || got.Address != address || len(got.Panes) != 0 || got.At != [2]int{-1, -1} {
+		t.Errorf("the case only the base has opens %+v, want the modal open on %s, with no rail and no panes", got, address)
+	}
+	type gone struct {
+		Outcome string `json:"outcome"`
+		Diffs   int    `json:"diffs"`
+	}
+	got := eval[gone](t, ctx, `(() => {
+  const d = [...document.querySelectorAll('#case .dim')].find(x => x.querySelector('.lab').textContent === 'outcome');
+  return { outcome: d ? d.querySelector('.val').textContent : '', diffs: document.querySelectorAll('#case .gonebody details.fdiff').length };
+})()`)
+	if !strings.HasSuffix(got.Outcome, "before; after, no case") || got.Diffs == 0 {
+		t.Errorf("the case only the base has shows the outcome %q and %d files' diffs, want its outcome before, no case after, and its files' diffs", got.Outcome, got.Diffs)
 	}
 }
