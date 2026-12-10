@@ -136,6 +136,7 @@ func BuildView(opts ViewOptions) (*view.Model, error) {
 		m.Changes.Base.Subject = subjects[0]
 	}
 	m.Navigate()
+	m.AddTodo()
 	return m, nil
 }
 
@@ -613,7 +614,7 @@ func misplacedGaps(s *snapshot) []view.Problem {
 		if c.outcome.State == archive.Skipped {
 			why = fmt.Sprintf("%s's probe skipped it: %s", ck.test, c.outcome.Detail)
 		}
-		out = append(out, view.Problem{Where: where, Msg: fmt.Sprintf("the line marks %s under %s, and %s, so the case ran nothing. A gaps line marks a case whose test fails, so the run refuses this one.", ck.c, ck.test, why)})
+		out = append(out, view.Problem{Where: where, Msg: fmt.Sprintf("the line marks %s under %s, and %s, so the case ran nothing. A gaps line marks a case whose test fails, so the run refuses this one.", ck.c, ck.test, why), Case: ck.c.String() + "#" + ck.test})
 	}
 	slices.SortFunc(out, func(a, b view.Problem) int { return cmp.Compare(a.Where, b.Where) })
 	return out

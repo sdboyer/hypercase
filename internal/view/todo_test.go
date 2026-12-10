@@ -1,0 +1,327 @@
+package view
+
+import (
+	"reflect"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+// outline is a Todo as lines a test compares: each list's kind and count,
+// then each group's kind or issue, then each item, by address, or by input
+// where it has none, with the tests a variant's change spans.
+func outline(td *Todo) []string {
+	var out []string
+	for _, l := range td.Lists {
+		out = append(out, l.Kind+" "+strconv.Itoa(l.N))
+		for _, g := range l.Groups {
+			head := "  " + g.Kind
+			if g.Issue != nil {
+				head = "  " + g.Issue.Text
+			}
+			out = append(out, head)
+			for _, c := range g.Cases {
+				id := c.Address
+				if id == "" {
+					id = c.Input + " (no address)"
+				}
+				if len(c.Tests) > 0 {
+					id += " under " + strings.Join(c.Tests, ",")
+				}
+				out = append(out, "    "+id)
+			}
+		}
+		for _, p := range l.Problems {
+			out = append(out, "  "+p.Where)
+		}
+		for _, f := range l.Findings {
+			out = append(out, "  "+f.Package+" "+f.Check)
+		}
+	}
+	return out
+}
+
+// todoOf builds a model's matrix, stages and Todo, as the report does.
+func todoOf(m *Model) *Todo {
+	if m.Matrix == nil {
+		m.Matrix = NewMatrix(m)
+		m.AddStages()
+	}
+	m.Navigate()
+	m.AddTodo()
+	return m.Todo
+}
+
+// todoCase returns a Todo's case of an address, failing the test where
+// it has none.
+func todoCase(t *testing.T, td *Todo, address string) TodoCase {
+	t.Helper()
+	for _, l := range td.Lists {
+		for _, g := range l.Groups {
+			for _, c := range g.Cases {
+				if c.Address == address {
+					return c
+				}
+			}
+		}
+	}
+	t.Fatalf("the to-do lists have no case %s", address)
+	return TodoCase{}
+}
+
+// sheetsTodo is the sheets model with a case of each list: csv/prices's
+// calc passed, and a gaps line marks it, a closed gap; divide's broken
+// variant's resolve, where lifting stopped, has a gaps line, which is
+// misplaced; and known gaps on divide's evaluate, of #12, on empty's calc,
+// of #3, and, as the model has it, on divide's looped variant's resolve,
+// which links to no issue. Two problems: the misplaced line's, and one of
+// no case.
+func sheetsTodo() *Model {
+	m := sheets()
+	link := func(words, issue string) Text {
+		return Text{{Text: words + " Waits on "}, {Text: issue, URL: "https://example.com/" + strings.TrimPrefix(issue, "#")}, {Text: "."}}
+	}
+	prices := &m.Corpora[0].Rows[0]
+	prices.Cases[2].Gap, prices.Cases[2].Fails = link("calc should refuse the empty row.", "#2"), true
+	broken := &m.Corpora[2].Rows[1]
+	broken.Cases[1].Gap, broken.Cases[1].Misplaced = link("resolve should see the broken cell.", "#5"), true
+	divide := &m.Corpora[2].Rows[0]
+	divide.Cases[4].State, divide.Cases[4].Outcome, divide.Cases[4].Frozen = "failed", "failed", true
+	divide.Cases[4].Gap = link("evaluate should divide.", "#12")
+	empty := &m.Corpora[2].Rows[4]
+	empty.Cases[2].State, empty.Cases[2].Outcome, empty.Cases[2].Frozen = "failed", "failed", true
+	empty.Cases[2].Gap = link("calc should sum nothing to 0.", "#3")
+	m.Problems = []Problem{
+		{Where: "testdata/sheet/divide.txtar, gaps, line 1", Msg: "the line marks a case that ran nothing", Case: "sheet/divide/variant/broken#resolve"},
+		{Where: "testdata/sheet/loop.txtar, out/calc/inputs", Msg: "a range names a section the archive doesn't hold"},
+	}
+	return m
+}
+
+// TestTodoLists: without a base, the lists are the cases the run fails,
+// grouped by state; the closed gaps; the misplaced gaps lines, each with
+// where its line is; the cases with no outcome, then the perturbations
+// whose variant is missing, each once; the problems that aren't a
+// misplaced line's; and the known gaps by issue, in natural order, those
+// that link to none last. Each list is in the matrix's order, and a list
+// with nothing in it is left out.
+func TestTodoLists(t *testing.T) {
+	t.Parallel()
+	td := todoOf(sheetsTodo())
+	want := []string{
+		"failed 2",
+		"  failed",
+		"    sheet/loop#calc",
+		"  panicked",
+		"    sheet/loop#format",
+		"closed 1",
+		"  ",
+		"    csv/prices#calc",
+		"misplaced 1",
+		"  ",
+		"    sheet/divide/variant/broken#resolve",
+		"nooutcome 5",
+		"  nooutcome",
+		"    grid/wide#evaluate",
+		"  missing",
+		"    sheet/divide/perturbation/spill (no address)",
+		"    sheet/loop/perturbation/renamed (no address)",
+		"    sheet/loop/perturbation/spill (no address)",
+		"    sheet/empty/perturbation/spill (no address)",
+		"problems 1",
+		"  testdata/sheet/loop.txtar, out/calc/inputs",
+		"gaps 3",
+		"  #3",
+		"    sheet/empty#calc",
+		"  #12",
+		"    sheet/divide#evaluate",
+		"  ",
+		"    sheet/divide/perturbation/looped#resolve",
+	}
+	if got := outline(td); !reflect.DeepEqual(got, want) {
+		t.Errorf("the to-do lists\n got %q\nwant %q", got, want)
+	}
+	if c := todoCase(t, td, "sheet/divide/variant/broken#resolve"); c.Where != "testdata/sheet/divide.txtar, gaps, line 1" || c.Issue == nil || c.Issue.Text != "#5" || c.Standing != StandStopped {
+		t.Errorf("the misplaced line's case %+v, want its line's place, its issue #5 and its standing stopped", c)
+	}
+	if c := todoCase(t, td, "csv/prices#calc"); c.Issue == nil || c.Issue.URL != "https://example.com/2" || c.Name != "csv/prices" || c.Kind != Base {
+		t.Errorf("the closed gap's case %+v, want its issue #2, its input csv/prices and its base", c)
+	}
+}
+
+// TestTodoNothing: a revision whose run fails nothing, with no known gap,
+// no problem and nothing for an update to write, has no lists.
+func TestTodoNothing(t *testing.T) {
+	t.Parallel()
+	m := grid()
+	for i := range m.Corpora[0].Rows {
+		r := &m.Corpora[0].Rows[i]
+		r.Cases = nil
+		for _, test := range []string{"a", "b", "c"} {
+			r.Cases = append(r.Cases, Case{Test: test, Present: true, Outcome: "passed", State: "passed", Codes: []string{}, Reads: []string{}, Files: []string{}, Product: []string{}})
+		}
+	}
+	if got := todoOf(m); len(got.Lists) != 0 {
+		t.Errorf("the to-do lists %q, want none", outline(got))
+	}
+}
+
+// TestTodoNav: each case a page opens has the cases before it and after
+// it, across every list, in the lists' order; one with no address, as a
+// missing variant, is passed over.
+func TestTodoNav(t *testing.T) {
+	t.Parallel()
+	td := todoOf(sheetsTodo())
+	var got [][3]string
+	for _, l := range td.Lists {
+		for _, g := range l.Groups {
+			for _, c := range g.Cases {
+				if c.Address != "" {
+					got = append(got, [3]string{c.Prev, c.Address, c.Next})
+				} else if c.Prev != "" || c.Next != "" {
+					t.Errorf("%s, which a page doesn't open, has %q before it and %q after it", c.Input, c.Prev, c.Next)
+				}
+			}
+		}
+	}
+	want := [][3]string{
+		{"", "sheet/loop#calc", "sheet/loop#format"},
+		{"sheet/loop#calc", "sheet/loop#format", "csv/prices#calc"},
+		{"sheet/loop#format", "csv/prices#calc", "sheet/divide/variant/broken#resolve"},
+		{"csv/prices#calc", "sheet/divide/variant/broken#resolve", "grid/wide#evaluate"},
+		{"sheet/divide/variant/broken#resolve", "grid/wide#evaluate", "sheet/empty#calc"},
+		{"grid/wide#evaluate", "sheet/empty#calc", "sheet/divide#evaluate"},
+		{"sheet/empty#calc", "sheet/divide#evaluate", "sheet/divide/perturbation/looped#resolve"},
+		{"sheet/divide#evaluate", "sheet/divide/perturbation/looped#resolve", ""},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("the cases before and after each\n got %q\nwant %q", got, want)
+	}
+}
+
+// TestTodoHandles: a case opens with its left handle on what its test
+// received, the stage just before the test's first, and its right on
+// its output, the test's last stage: a suite after a file lift, on the
+// lift's product and its own files; a value lift on the input, or the
+// variant; a file lift on the stage before its product and its own files,
+// or its product where the first of its files that changed is the
+// product's.
+func TestTodoHandles(t *testing.T) {
+	t.Parallel()
+	m := layouts()
+	m.Matrix = NewMatrix(m)
+	m.AddStages()
+	tt := &todoer{m: m, rows: rowsByInput(m)}
+	for _, tc := range []struct {
+		input, test string
+		files       []FileChange
+		l, r        string
+	}{
+		{"sheet/divide", "render", nil, "via/layout", "out/render"},
+		{"sheet/divide", "parse", nil, "in", "out/parse"},
+		{"sheet/divide/variant/wide", "parse", nil, "variant/wide", "out/parse"},
+		{"sheet/divide/variant/wide", "format", nil, "out/parse", "out/format"},
+		{"sheet/divide", "layout", nil, "out/parse", "out/layout"},
+		{"sheet/divide", "layout", []FileChange{{Path: "error.txt"}}, "out/parse", "out/layout"},
+		{"sheet/divide", "layout", []FileChange{{Path: "via/layout/grid.txt"}, {Path: "error.txt"}}, "out/parse", "via/layout"},
+		{"sheet/divide/variant/wide", "render", nil, "", ""}, // no such case
+	} {
+		l, r := tt.judge(TodoCase{Input: tc.input, Test: tc.test}, tc.files)
+		if l != tc.l || r != tc.r {
+			t.Errorf("%s × %s with %v opens at %q, %q; want %q, %q", tc.input, tc.test, tc.files, l, r, tc.l, tc.r)
+		}
+	}
+}
+
+// TestTodoApprove: given a base, the cases that changed are to approve,
+// grouped by their kind of change, the new cases first, each group in
+// Changes' order; a case that changed and that the run fails is failing,
+// not to approve; a perturbation's decline that changed is one item,
+// under every test it changed in, in Changes' order, which opens no case; and the corpus
+// checks whose findings changed are a list of their own, after.
+func TestTodoApprove(t *testing.T) {
+	t.Parallel()
+	base, head := sheets(), sheets()
+	// renamed declines divide for another reason.
+	head.Archives[0].Sections[6].Data = "the base's last row is full\n"
+	// Each case keeps its outcome; the report ranks some changed.
+	changes := slices.Concat(
+		[]CaseChange{{Input: "csv/prices", Test: "calc", Rank: KindBytes, Files: []FileChange{{Path: "stdout.txt", How: "changed"}}}},
+		ranked(KindOutcome, "sheet/loop", "calc"), // which the run fails
+		ranked(KindAppeared, "sheet/divide", "parse"),
+		ranked(KindRanges, "sheet/divide/perturbation/looped", "format"),
+	)
+	head.Changes = Compare(base, head, changes)
+	head.Changes.Findings = []FindingsChange{{Package: "sheets", Check: "codes", Appeared: []string{"S9"}, Disappeared: []string{}}}
+	td := todoOf(head)
+	got := outline(td)
+	want := []string{
+		"approve 4",
+		"  appeared",
+		"    sheet/divide#parse",
+		"  bytes changed",
+		"    csv/prices#calc",
+		"  ranges changed",
+		"    sheet/divide/perturbation/looped#format",
+		"  declined changed",
+		"    sheet/divide/perturbation/renamed (no address) under parse,format,calc,resolve,evaluate",
+		"findings 1",
+		"  sheets codes",
+		"failed 2",
+		"  failed",
+		"    sheet/loop#calc",
+		"  panicked",
+		"    sheet/loop#format",
+	}
+	if len(got) < len(want) || !reflect.DeepEqual(got[:len(want)], want) {
+		t.Errorf("the to-do lists given a base\n got %q\nwant them to start %q", got, want)
+	}
+	if c := todoCase(t, td, "csv/prices#calc"); c.L != "out/import" || c.R != "out/calc" {
+		t.Errorf("csv/prices × calc opens at %q, %q; want out/import, out/calc", c.L, c.R)
+	}
+}
+
+// TestTodoApproveTaken: given a base, a case that changed and that a list
+// before approve takes is only in that list: a gaps line added to a case
+// that passed is a closed gap, and one added to a case that ran nothing
+// is misplaced.
+func TestTodoApproveTaken(t *testing.T) {
+	t.Parallel()
+	base, head := sheets(), sheetsTodo()
+	head.Changes = Compare(base, head, nil)
+	td := todoOf(head)
+	for _, l := range td.Lists {
+		if l.Kind == TodoApprove {
+			for _, g := range l.Groups {
+				for _, c := range g.Cases {
+					if c.Address == "csv/prices#calc" || c.Address == "sheet/divide/variant/broken#resolve" {
+						t.Errorf("%s is to approve, and %s takes it", c.Address, map[string]string{"csv/prices#calc": TodoClosed, "sheet/divide/variant/broken#resolve": TodoMisplaced}[c.Address])
+					}
+				}
+			}
+		}
+	}
+	todoCase(t, td, "csv/prices#calc")
+	todoCase(t, td, "sheet/divide/variant/broken#resolve")
+}
+
+// TestNatural: runs of digits compare by value, the rest as bytes.
+func TestNatural(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		a, b string
+		want int
+	}{
+		{"sheets#3", "sheets#12", -1},
+		{"sheets#12", "sheets#3", 1},
+		{"sheets#3", "sheets#3", 0},
+		{"a#3", "b#1", -1},
+		{"sheets#3", "sheets#3a", -1},
+		{"#007", "#7", -1}, // the same value, so by bytes
+	} {
+		if got := natural(tc.a, tc.b); got != tc.want {
+			t.Errorf("natural(%q, %q) = %d, want %d", tc.a, tc.b, got, tc.want)
+		}
+	}
+}

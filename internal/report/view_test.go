@@ -208,8 +208,9 @@ func TestConflictKind(t *testing.T) {
 // TestViewMisplacedGaps: a gaps line that marks a case that ran nothing,
 // one the probe skipped or one where lifting stopped, is misplaced, not a
 // known gap: its case is misplaced and not frozen, and the model has a
-// problem of it, at the line, saying why the case ran nothing. One that
-// marks a case its test failed on freezes it.
+// problem of it, at the line, saying why the case ran nothing, which names
+// the case by its address. One that marks a case its test failed on
+// freezes it.
 func TestViewMisplacedGaps(t *testing.T) {
 	sheet := []string{"sheet"}
 	suite := func(name string, lifts ...string) registry.Suite {
@@ -239,8 +240,8 @@ func TestViewMisplacedGaps(t *testing.T) {
 		}
 	}
 	for _, p := range []view.Problem{
-		{Where: "testdata/sheet/x.txtar, gaps, line 1", Msg: "the line marks sheet/x under calc, and calc's probe skipped it: no formulas, so the case ran nothing. A gaps line marks a case whose test fails, so the run refuses this one."},
-		{Where: "testdata/sheet/x.txtar, gaps, line 2", Msg: "the line marks sheet/x under format, and lifting stopped at parse, so the case ran nothing. A gaps line marks a case whose test fails, so the run refuses this one."},
+		{Where: "testdata/sheet/x.txtar, gaps, line 1", Msg: "the line marks sheet/x under calc, and calc's probe skipped it: no formulas, so the case ran nothing. A gaps line marks a case whose test fails, so the run refuses this one.", Case: "sheet/x#calc"},
+		{Where: "testdata/sheet/x.txtar, gaps, line 2", Msg: "the line marks sheet/x under format, and lifting stopped at parse, so the case ran nothing. A gaps line marks a case whose test fails, so the run refuses this one.", Case: "sheet/x#format"},
 	} {
 		if !slices.Contains(m.Problems, p) {
 			t.Errorf("no problem %+v among %+v", p, m.Problems)
