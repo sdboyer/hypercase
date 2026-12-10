@@ -1,0 +1,480 @@
+package report
+
+import (
+	"fmt"
+	"html"
+	"io"
+	"strings"
+)
+
+// DefaultMaxBytes is the length a Markdown report is capped at unless
+// asked otherwise. A GitHub comment holds 65536 characters, and a
+// character is at least one byte, so the cap fits one, with room for
+// lines the caller adds, such as a marker to find the comment by.
+const DefaultMaxBytes = 60000
+
+// MarkdownOptions are what a Markdown report is asked for.
+type MarkdownOptions struct {
+	// ViewURL is the address of a page of hypercase view of the same
+	// change, which the report links to in its first lines, and points to
+	// where its details stop, or "".
+	ViewURL string
+	// MaxBytes caps the report's length, in bytes.
+	MaxBytes int
+}
+
+// WriteMarkdown writes the report as Markdown, for a comment on a pull or
+// merge request. It opens with the state, on one line: how many cases the
+// run fails at B, how many changed, then, where there are any, how many
+// known gaps the change closed, how many corpus checks' findings changed
+// and how many problems the report found. The link to opts.ViewURL
+// follows, where it is given, then the revisions and the corpus root.
+// The details come next, each section folded in a details element: the
+// cases the run fails at B, each with its outcome and the gaps line that
+// marks it; the known gaps closed, each with its case and its line at A;
+// the corpus checks whose findings changed, each with its findings only
+// at A, marked -, then those only at B, marked +; the problems, by
+// revision; and the ranked changes, each case folded on its own, with its
+// flaws, its gaps line at the revision its change is read at, the line of
+// a gap it closed, and each of its files that changed, with its line
+// diff and what changed in its reverse map, and how its inputs file
+// changed. It leaves out the input lines each file comes from, the
+// matrices and the descriptions, which the HTML page shows.
+//
+// Where the whole report is longer than opts.MaxBytes, the details stop
+// before the first entry that doesn't fit, an entry being a case, a
+// problem, a check's findings or a known gap, and a line says so, pointing
+// to opts.ViewURL where it is given. WriteMarkdown fails, writing
+// nothing, where the state and that line alone are longer than the cap.
+func (r *Report) WriteMarkdown(w io.Writer, opts MarkdownOptions) error {
+	head := r.mdHead(opts.ViewURL)
+	sections := r.mdSections()
+	var full strings.Builder
+	full.WriteString(head)
+	for _, s := range sections {
+		full.WriteString(s.open())
+		for _, e := range s.entries {
+			full.WriteString(e)
+		}
+		full.WriteString(mdClose(s.entries[len(s.entries)-1]))
+	}
+	if whole := mdEnd(full.String()); len(whole) <= opts.MaxBytes {
+		_, err := io.WriteString(w, whole)
+		return err
+	}
+	note := fmt.Sprintf("The details stop here, to keep this comment within %d bytes.", opts.MaxBytes)
+	if opts.ViewURL != "" {
+		note += " The rest is in [the view of this change](" + mdURL(opts.ViewURL) + ")."
+	} else {
+		note += " `hypercase report` writes the whole report as an HTML page."
+	}
+	note += "\n"
+	if len(head)+len(note) > opts.MaxBytes {
+		return fmt.Errorf("the state and the line that says where the details stop take %d bytes, more than the %d the report is capped at", len(head)+len(note), opts.MaxBytes)
+	}
+	var b strings.Builder
+	b.WriteString(head)
+	for _, s := range sections {
+		for i, e := range s.entries {
+			need := len(e) + len(mdClose(e)) + len(note)
+			if i == 0 {
+				need += len(s.open())
+			}
+			if b.Len()+need > opts.MaxBytes {
+				if i > 0 {
+					b.WriteString(mdClose(s.entries[i-1]))
+				}
+				b.WriteString(note)
+				_, err := io.WriteString(w, mdEnd(b.String()))
+				return err
+			}
+			if i == 0 {
+				b.WriteString(s.open())
+			}
+			b.WriteString(e)
+		}
+		b.WriteString(mdClose(s.entries[len(s.entries)-1]))
+	}
+	// The whole report is longer than the cap, so some entry doesn't fit,
+	// with the note, and the loop returns before it gets here.
+	panic("unreachable")
+}
+
+// mdEnd returns a report ending in one newline.
+func mdEnd(s string) string {
+	return strings.TrimRight(s, "\n") + "\n"
+}
+
+// An mdSection is a section of a Markdown report's details: its summary,
+// as HTML, and its entries, each Markdown that stands alone.
+type mdSection struct {
+	summary string
+	entries []string
+}
+
+func (s mdSection) open() string {
+	return "<details><summary>" + s.summary + "</summary>\n\n"
+}
+
+// mdClose returns what closes a section after its entry e: a blank line,
+// where e doesn't end with one, so that Markdown ends there, and the
+// section's end tag.
+func mdClose(e string) string {
+	if strings.HasSuffix(e, "\n\n") {
+		return "</details>\n\n"
+	}
+	return "\n</details>\n\n"
+}
+
+// mdHead returns the report's first lines: its title, its state, the
+// link to the view, where there is one, and the revisions.
+func (r *Report) mdHead(viewURL string) string {
+	var b strings.Builder
+	b.WriteString("### hypercase report\n\n")
+	var parts []string
+	for i, c := range r.mdCounts() {
+		if c.n == 0 && !c.always {
+			continue
+		}
+		part := fmt.Sprintf("%d %s", c.n, c.one)
+		if c.n != 1 {
+			part = fmt.Sprintf("%d %s", c.n, c.many)
+		}
+		if i == 0 && c.n > 0 {
+			part = "**" + part + "**"
+		}
+		parts = append(parts, part)
+	}
+	b.WriteString(strings.Join(parts, " · ") + "\n\n")
+	if viewURL != "" {
+		b.WriteString("[The view of this change](" + mdURL(viewURL) + ")\n\n")
+	}
+	b.WriteString("From " + mdRev(r.A) + " to " + mdRev(r.B) + ", over the corpus root " + mdCode(r.Root) + ".\n\n")
+	return b.String()
+}
+
+// An mdCount is a count the state gives, with its noun phrase for one and
+// for more or none, and whether the state gives it when it is none.
+type mdCount struct {
+	n         int
+	one, many string
+	always    bool
+}
+
+// mdCounts returns the counts the state gives, in its order. The first
+// is the cases the run fails, which the state marks where there are any.
+func (r *Report) mdCounts() []mdCount {
+	return []mdCount{
+		{len(r.failing()), "case fails", "cases fail", true},
+		{len(r.Changes), "case changed", "cases changed", true},
+		{len(r.closed()), "known gap closed", "known gaps closed", false},
+		{len(r.Findings), "corpus check's findings changed", "corpus checks' findings changed", false},
+		{len(r.Problems), "problem", "problems", false},
+	}
+}
+
+// A failure is a case the run fails at B, with its input.
+type failure struct {
+	input string
+	Case
+}
+
+// failing returns the cases the run fails at B, in the matrices' order.
+func (r *Report) failing() []failure {
+	var out []failure
+	for _, m := range r.Matrices {
+		for _, row := range m.Rows {
+			for _, c := range row.Cases {
+				if c.Fails {
+					out = append(out, failure{input: row.Input, Case: c})
+				}
+			}
+		}
+	}
+	return out
+}
+
+// closed returns the changes that closed a known gap, in rank order.
+func (r *Report) closed() []Change {
+	var out []Change
+	for _, ch := range r.Changes {
+		if ch.Closed != nil {
+			out = append(out, ch)
+		}
+	}
+	return out
+}
+
+// mdSections returns the details' sections that have entries, in order.
+func (r *Report) mdSections() []mdSection {
+	var out []mdSection
+	add := func(s mdSection) {
+		if len(s.entries) > 0 {
+			out = append(out, s)
+		}
+	}
+	counts := r.mdCounts()
+	summary := func(i int) string {
+		c := counts[i]
+		if c.n == 1 {
+			return fmt.Sprintf("%d %s", c.n, c.one)
+		}
+		return fmt.Sprintf("%d %s", c.n, c.many)
+	}
+
+	fails := mdSection{summary: summary(0) + " at " + htmlRev(r.B)}
+	for _, f := range r.failing() {
+		e := "- " + mdCode(f.input) + " " + mdCode(f.Test) + ": " + mdCode(f.Outcome)
+		if f.Gap != nil {
+			e += ", known gap: " + mdText(f.Gap)
+		}
+		fails.entries = append(fails.entries, e+"\n")
+	}
+	add(fails)
+
+	closed := mdSection{summary: summary(2)}
+	for _, ch := range r.closed() {
+		closed.entries = append(closed.entries, "- "+mdCode(ch.Input)+" "+mdCode(ch.Test)+": "+mdText(ch.Closed)+"\n")
+	}
+	add(closed)
+
+	findings := mdSection{summary: summary(3)}
+	for _, fc := range r.Findings {
+		e := mdCode(fc.Package) + " " + mdCode(fc.Check)
+		if fc.Description != nil {
+			e += ": " + mdText(fc.Description)
+		}
+		var lines []string
+		for _, f := range fc.Disappeared {
+			lines = append(lines, "- "+f)
+		}
+		for _, f := range fc.Appeared {
+			lines = append(lines, "+ "+f)
+		}
+		findings.entries = append(findings.entries, e+"\n\n"+mdBlock(lines)+"\n")
+	}
+	add(findings)
+
+	problems := mdSection{summary: summary(4)}
+	for i, p := range r.Problems {
+		var e string
+		if i == 0 || r.Problems[i-1].At != p.At {
+			if i > 0 {
+				e = "\n"
+			}
+			e += "At " + r.mdRevNamed(p.At) + ":\n\n"
+		}
+		e += "- "
+		if p.Where != "" {
+			e += mdCode(p.Where) + ": "
+		}
+		problems.entries = append(problems.entries, e+mdEscape(p.Msg)+"\n")
+	}
+	add(problems)
+
+	var ranks []string
+	for _, g := range groups(r.Changes) {
+		ranks = append(ranks, fmt.Sprintf("%d %s", len(g.Changes), g.Rank))
+	}
+	changes := mdSection{summary: summary(1)}
+	if len(ranks) > 0 {
+		changes.summary += ": " + html.EscapeString(strings.Join(ranks, ", "))
+	}
+	for _, g := range groups(r.Changes) {
+		for i, ch := range g.Changes {
+			var e string
+			if i == 0 {
+				e = fmt.Sprintf("**%s: %d**\n\n", g.Rank, len(g.Changes))
+			}
+			changes.entries = append(changes.entries, e+mdChange(ch))
+		}
+	}
+	add(changes)
+	return out
+}
+
+// mdChange returns a change as an entry: a details element whose summary
+// is its case and its outcomes, and which opens to the rest.
+func mdChange(ch Change) string {
+	var b strings.Builder
+	b.WriteString("<details><summary>" + htmlCode(ch.Input) + " " + htmlCode(ch.Test) + ":")
+	for i, o := range ch.Outcomes() {
+		if i > 0 {
+			b.WriteString(" to")
+		}
+		b.WriteString(" " + htmlCode(o))
+	}
+	b.WriteString("</summary>\n\n")
+	if len(ch.Flaws) > 0 {
+		var flaws []string
+		for _, f := range ch.Flaws {
+			s := mdCode(f.Name)
+			if f.How != "" {
+				s += " (" + f.How + ")"
+			}
+			flaws = append(flaws, s)
+		}
+		b.WriteString("Flaws: " + strings.Join(flaws, ", ") + "\n\n")
+	}
+	if ch.Gap != nil {
+		b.WriteString("Known gap: " + mdText(ch.Gap) + "\n\n")
+	}
+	if ch.Closed != nil {
+		b.WriteString("Known gap closed: " + mdText(ch.Closed) + "\n\n")
+	}
+	for _, f := range ch.Files {
+		b.WriteString(mdCode(f.Path) + " " + f.How)
+		if f.How != RangesOnly {
+			if f.Unaligned {
+				b.WriteString(", partly unaligned")
+			} else {
+				fmt.Fprintf(&b, ", +%d -%d", f.Added, f.Removed)
+			}
+			var lines []string
+			for _, l := range f.Diff {
+				_, text := diffLine(l)
+				lines = append(lines, text)
+			}
+			b.WriteString("\n\n" + mdBlock(lines))
+		}
+		if len(f.Ranges) > 0 {
+			if f.How != RangesOnly {
+				b.WriteString("\nWhat changed in its reverse map:")
+			}
+			var lines []string
+			for _, l := range f.Ranges {
+				lines = append(lines, string(l.Kind)+" "+l.Text)
+			}
+			b.WriteString("\n\n" + mdBlock(lines))
+		}
+		b.WriteString("\n")
+	}
+	switch ch.Inputs {
+	case "added", "removed":
+		b.WriteString("Its inputs file was " + ch.Inputs + ".\n\n")
+	case "changed":
+		b.WriteString("Its inputs file changed.\n\n")
+	}
+	if len(ch.Files) == 0 && ch.Inputs == "" {
+		b.WriteString("No file other than its outcome changed.\n\n")
+	}
+	b.WriteString("</details>\n\n")
+	return b.String()
+}
+
+// mdBlock returns lines as a fenced code block that diff highlighting
+// colors, its fence longer than any run of backticks in them, so that no
+// line ends it.
+func mdBlock(lines []string) string {
+	fence := strings.Repeat("`", max(3, longestRun(strings.Join(lines, "\n"), '`')+1))
+	return fence + "diff\n" + strings.Join(lines, "\n") + "\n" + fence + "\n"
+}
+
+// longestRun returns the length of the longest run of c in s.
+func longestRun(s string, c byte) int {
+	longest, run := 0, 0
+	for i := 0; i < len(s); i++ {
+		if s[i] == c {
+			run++
+			longest = max(longest, run)
+		} else {
+			run = 0
+		}
+	}
+	return longest
+}
+
+// mdCode returns s as a Markdown code span, on one line.
+func mdCode(s string) string {
+	s = oneLine(s)
+	run := longestRun(s, '`')
+	fence := strings.Repeat("`", run+1)
+	if run > 0 || strings.HasPrefix(s, " ") || strings.HasSuffix(s, " ") {
+		return fence + " " + s + " " + fence
+	}
+	return fence + s + fence
+}
+
+// mdEscape returns s as Markdown text that reads as s, on one line: each
+// ASCII punctuation character is escaped, so none starts markup, a link,
+// an entity, math or an emoji.
+func mdEscape(s string) string {
+	var b strings.Builder
+	for _, r := range oneLine(s) {
+		if r < 0x80 && strings.ContainsRune("!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~", r) {
+			b.WriteByte('\\')
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
+// mdText returns text as Markdown, each linked segment a link.
+func mdText(t Text) string {
+	var b strings.Builder
+	for _, s := range t {
+		if s.URL == "" {
+			b.WriteString(mdEscape(s.Text))
+			continue
+		}
+		b.WriteString("[" + mdEscape(s.Text) + "](" + mdURL(s.URL) + ")")
+	}
+	return b.String()
+}
+
+// mdURL returns a link's destination, in angle brackets, with each byte
+// that can't stand there, or that would read as something else, percent
+// encoded.
+func mdURL(u string) string {
+	var b strings.Builder
+	b.WriteByte('<')
+	for i := 0; i < len(u); i++ {
+		c := u[i]
+		if c <= ' ' || c == 0x7f || c == '<' || c == '>' || c == '\\' {
+			fmt.Fprintf(&b, "%%%02X", c)
+			continue
+		}
+		b.WriteByte(c)
+	}
+	b.WriteByte('>')
+	return b.String()
+}
+
+// oneLine returns s with each line break a space.
+func oneLine(s string) string {
+	return strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ").Replace(s)
+}
+
+// htmlCode returns s as HTML code, for a summary, which Markdown doesn't
+// reach.
+func htmlCode(s string) string {
+	return "<code>" + html.EscapeString(oneLine(s)) + "</code>"
+}
+
+// mdRev and htmlRev return a revision as the report names it: by its
+// name, then its commit, short, or by its commit alone where its name is
+// the commit's hash.
+func mdRev(r Rev) string {
+	if r.Name == r.Commit {
+		return mdCode(short(r.Commit))
+	}
+	return mdCode(r.Name) + " (" + mdCode(short(r.Commit)) + ")"
+}
+
+// mdRevNamed returns the revision of a name as mdRev does, or the name
+// alone where neither revision has it.
+func (r *Report) mdRevNamed(name string) string {
+	for _, rev := range []Rev{r.B, r.A} {
+		if rev.Name == name {
+			return mdRev(rev)
+		}
+	}
+	return mdCode(name)
+}
+
+func htmlRev(r Rev) string {
+	if r.Name == r.Commit {
+		return htmlCode(short(r.Commit))
+	}
+	return htmlCode(r.Name) + " (" + htmlCode(short(r.Commit)) + ")"
+}

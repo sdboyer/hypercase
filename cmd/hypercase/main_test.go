@@ -215,3 +215,45 @@ func TestText(t *testing.T) {
 	g, a, b := sheets(t)
 	golden(t, "sheets.txt", ok(t, g, "step09", "report", "-text", a, b))
 }
+
+// TestMarkdown: the Markdown report of the sheets fixture, with a link to
+// a view, is the same on every run, and the golden records it.
+func TestMarkdown(t *testing.T) {
+	t.Parallel()
+	g, a, b := sheets(t)
+	args := []string{"report", "-format", "markdown", "-view-url", "https://example.com/view/sheets.html", a, b}
+	md := ok(t, g, "step09", args...)
+	if again := ok(t, g, "step09", args...); again != md {
+		t.Error("two runs over the same revisions wrote different reports")
+	}
+	golden(t, "sheets.md", md)
+}
+
+// TestMarkdownCut: the Markdown report of the sheets fixture, capped below
+// its length, keeps its state and its link, and stops its details before
+// the first entry that doesn't fit, with a line that says so and points
+// to the view. It is no longer than the cap.
+func TestMarkdownCut(t *testing.T) {
+	t.Parallel()
+	g, a, b := sheets(t)
+	const limit = 2000
+	md := ok(t, g, "step09", "report", "-format", "markdown", "-view-url", "https://example.com/view/sheets.html", "-max-bytes", fmt.Sprint(limit), a, b)
+	if len(md) > limit {
+		t.Errorf("the report is %d bytes, over the cap of %d", len(md), limit)
+	}
+	golden(t, "sheets-cut.md", md)
+}
+
+// TestMarkdownNoChange: the Markdown report of two revisions whose corpus
+// is the same says that no case changed, and has no details but the cases
+// the run fails, with no link where no view is given.
+func TestMarkdownNoChange(t *testing.T) {
+	t.Parallel()
+	same := module(map[string]string{
+		"x": "An input.\n-- out/evaluate/outcome --\npassed\n",
+		"y": "Another input.\n-- out/evaluate/error.txt --\nboom\n-- out/evaluate/outcome --\nfailed\n",
+	})
+	g := gittest.New(t)
+	c := revisions(t, g, same, same)
+	golden(t, "nochange.md", ok(t, g, "", "report", "-format", "markdown", c[0], c[1]))
+}

@@ -8,11 +8,14 @@
 // first, then cases that appeared, then cases that disappeared, then cases
 // whose files changed under the same outcome, then cases whose inputs file
 // alone changed, each with a line diff of its files, what changed in their
-// reverse maps, and the input lines they come from. It shows the matrix of
-// each corpus at the second revision, each input with the flaws it
-// states and each known gap on the case it marks, linked to its issue; the
-// descriptions of what the registries and archives declare; and the
-// problems it found, where it doesn't pick.
+// reverse maps, and the input lines they come from, and the known gap the
+// change closed, where it closed one. It shows the matrix of each corpus
+// at the second revision, each input with the flaws it states, each known
+// gap on the case it marks, linked to its issue, and each case as the run
+// judges it, as the view does; the descriptions of what the registries and
+// archives declare; and the problems it found, where it doesn't pick. It
+// writes the report as an HTML page, as plain text, or as Markdown for a
+// comment on a pull or merge request.
 //
 // It also builds the model of hypercase view, BuildView: one revision, the
 // working tree or a commit, read through the same loader.
