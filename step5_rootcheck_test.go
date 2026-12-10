@@ -312,7 +312,7 @@ func TestRootCheckOtherRoots(t *testing.T) {
 	s.write("sib/corpus_test.go", []byte(packageTestFile), "a package over the corpus root sib")
 	for _, tt := range []struct{ why, data string }{
 		{"its registry, in format 1", `{"format": 1, "updateVar": "FIXTURE_UPDATE_GOLDEN", "corpusRoot": "sib", "rootPackage": true,` +
-			` "suites": [{"name": "calc", "description": "Runs calc.", "corpus": "sheet", "outputs": []}]}` + "\n"},
+			` "suites": [{"name": "calc", "description": "Runs calc.", "corpus": "sheet", "outputs": [], "rejects": []}]}` + "\n"},
 		{"its registry, from a later hypercase", fmt.Sprintf(`{"format": %d, "corpusRoot": "sib", "a field of a later hypercase": {}}`+"\n", registry.Format+1)},
 	} {
 		s.write("sib/testdata/hypercase.json", []byte(tt.data), tt.why)

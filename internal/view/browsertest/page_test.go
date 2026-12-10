@@ -873,7 +873,10 @@ func TestClosedGap(t *testing.T) {
 // the flaws the variant states in a stated-flaws wrapper, titled with
 // them; the input's popover's variants table gives each variant's flaws
 // under states; and a case's reads entry names the flaws its test reads,
-// or says it reads no flaw.
+// or says it reads no flaw. An input's own row header gives none, though
+// the report gives an input's flaws beside it: so an input of one
+// variant, which has no variant rows, shows its flaws only in its
+// popover, which #124 records.
 func TestFlawWords(t *testing.T) {
 	t.Parallel()
 	page, m := serve(t, toy(t), "")
@@ -881,7 +884,8 @@ func TestFlawWords(t *testing.T) {
 	do(t, ctx, load(page))
 
 	// sheet/loop's variants, opened, each give the flaws the model says
-	// it states, and no other row gives any.
+	// it states. Every other input's rows are closed, or it has one
+	// variant, so its row headers are its input's, which give none.
 	loop := rowOf(t, m, "sheet/loop")
 	var want [][2]string
 	for _, c := range m.Corpora {
@@ -909,9 +913,14 @@ func TestFlawWords(t *testing.T) {
 		t.Errorf("the row headers give the flaws their variants state as %q, want %q", got, want)
 	}
 
-	// csv/loop, of one variant, states circular.
+	// csv/loop, of one variant, states circular, which only its popover
+	// gives.
 	pop, _ := json.Marshal([]string{"input", rowOf(t, m, "csv/loop").Archive})
-	do(t, ctx, chromedp.Click(chromedp.CSS(`#matrix th.rh button.name[data-pop='`+string(pop)+`']`)))
+	name := `#matrix th.rh button.name[data-pop='` + string(pop) + `']`
+	if n := eval[int](t, ctx, `document.querySelector(`+jsString(name)+`).closest('th').querySelectorAll('.stated-flaws').length`); n != 0 {
+		t.Errorf("csv/loop's row header gives its flaws, %d wrappers, where today it gives none (#124)", n)
+	}
+	do(t, ctx, chromedp.Click(chromedp.CSS(name)))
 	table := eval[[][]string](t, ctx, `[...document.querySelectorAll('#pop table tr')].map(tr => [...tr.children].map(c => c.textContent))`)
 	if want := [][]string{{"variant", "kind", "states"}, {"base", "base", "circular"}}; !slices.EqualFunc(table, want, slices.Equal) {
 		t.Errorf("csv/loop's popover's variants table is %q, want %q", table, want)
