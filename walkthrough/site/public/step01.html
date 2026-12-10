@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hypercase tutorial: 1. A table test</title>
+<link rel="stylesheet" href="site.css">
+</head>
+<body class="step">
+<section class="pane prose">
+<nav class="steps" aria-label="Steps">
+<a class="home" href="intro.html">Tutorial</a>
+<ol>
+<li><a href="step01.html" aria-current="page" title="1. A table test">1</a></li>
+<li><a href="step02.html" title="2. Goldens">2</a></li>
+<li><a href="step03.html" title="3. Inputs">3</a></li>
+<li><a href="step04.html" title="4. Expected errors">4</a></li>
+<li><a href="step05.html" title="5. Known gaps">5</a></li>
+<li><a href="step06.html" title="6. A value lift">6</a></li>
+<li><a href="step07.html" title="7. Variants">7</a></li>
+<li><a href="step08.html" title="8. A file lift">8</a></li>
+<li><a href="step09.html" title="9. Reading a change">9</a></li>
+</ol>
+</nav>
+<header class="step-head"><p class="kicker">Step 1 of 9</p><h1>A table test</h1></header>
+<div class="text">
+<p><code>evaluate</code> starts as a table test. Each row names a sheet, gives its cells, and wants its values.</p>
+<p class="goto"><button class="chip" data-file="evaluate_test.go"><span class="arrow">→</span> evaluate_test.go</button></p>
+<p><code>go test -v ./tutorial/step01</code> lists each row, a subtest of its name.</p>
+</div>
+<nav class="pager">
+<a class="prev" rel="prev" href="intro.html"><span class="dir">← previous</span><span class="t">Introduction</span></a>
+<a class="next" rel="next" href="step02.html"><span class="dir">next →</span><span class="t">2. Goldens</span></a>
+</nav>
+</section>
+<section class="pane files">
+<div class="group group-code" data-group="code">
+<div class="tabs" role="tablist">
+<span class="group-title">Go</span>
+<button class="tab" role="tab" aria-selected="true" data-file="evaluate_test.go">evaluate_test.go</button>
+</div>
+<div class="panels">
+<div class="panel kind-go" data-file="evaluate_test.go">
+<p class="path">walkthrough/sheets/tutorial/step01/evaluate_test.go</p>
+<pre class="code"><code><span class="ln"><span class="no">1</span><span class="g-kw">package</span> step01</span><span class="ln"><span class="no">2</span></span><span class="ln"><span class="no">3</span><span class="g-kw">import</span> (</span><span class="ln"><span class="no">4</span>	<span class="g-str">&#34;maps&#34;</span></span><span class="ln"><span class="no">5</span>	<span class="g-str">&#34;testing&#34;</span></span><span class="ln"><span class="no">6</span></span><span class="ln"><span class="no">7</span>	<span class="g-str">&#34;github.com/sdboyer/hypercase/walkthrough/sheets/sheet&#34;</span></span><span class="ln"><span class="no">8</span>)</span><span class="ln"><span class="no">9</span></span><span class="ln"><span class="no">10</span><span class="g-kw">func</span> TestEvaluate(t *testing.T) {</span><span class="ln"><span class="no">11</span>	tests := []<span class="g-kw">struct</span> {</span><span class="ln"><span class="no">12</span>		name  <span class="g-pre">string</span></span><span class="ln"><span class="no">13</span>		cells <span class="g-kw">map</span>[<span class="g-pre">string</span>]<span class="g-pre">string</span></span><span class="ln"><span class="no">14</span>		want  sheet.Values</span><span class="ln"><span class="no">15</span>	}{</span><span class="ln"><span class="no">16</span>		{</span><span class="ln"><span class="no">17</span>			name:  <span class="g-str">&#34;twice&#34;</span>,</span><span class="ln"><span class="no">18</span>			cells: <span class="g-kw">map</span>[<span class="g-pre">string</span>]<span class="g-pre">string</span>{<span class="g-str">&#34;A1&#34;</span>: <span class="g-str">&#34;=B1*2&#34;</span>, <span class="g-str">&#34;B1&#34;</span>: <span class="g-str">&#34;3&#34;</span>},</span><span class="ln"><span class="no">19</span>			want:  sheet.Values{<span class="g-str">&#34;A1&#34;</span>: <span class="g-num">6</span>, <span class="g-str">&#34;B1&#34;</span>: <span class="g-num">3</span>},</span><span class="ln"><span class="no">20</span>		},</span><span class="ln"><span class="no">21</span>		{</span><span class="ln"><span class="no">22</span>			name:  <span class="g-str">&#34;prices&#34;</span>,</span><span class="ln"><span class="no">23</span>			cells: <span class="g-kw">map</span>[<span class="g-pre">string</span>]<span class="g-pre">string</span>{<span class="g-str">&#34;A1&#34;</span>: <span class="g-str">&#34;4&#34;</span>, <span class="g-str">&#34;B1&#34;</span>: <span class="g-str">&#34;6&#34;</span>, <span class="g-str">&#34;C1&#34;</span>: <span class="g-str">&#34;=A1+B1&#34;</span>},</span><span class="ln"><span class="no">24</span>			want:  sheet.Values{<span class="g-str">&#34;A1&#34;</span>: <span class="g-num">4</span>, <span class="g-str">&#34;B1&#34;</span>: <span class="g-num">6</span>, <span class="g-str">&#34;C1&#34;</span>: <span class="g-num">10</span>},</span><span class="ln"><span class="no">25</span>		},</span><span class="ln"><span class="no">26</span>	}</span><span class="ln"><span class="no">27</span>	<span class="g-kw">for</span> _, tt := <span class="g-kw">range</span> tests {</span><span class="ln"><span class="no">28</span>		t.Run(tt.name, <span class="g-kw">func</span>(t *testing.T) {</span><span class="ln"><span class="no">29</span>			got, err := sheet.EvalCells(tt.cells)</span><span class="ln"><span class="no">30</span>			<span class="g-kw">if</span> err != <span class="g-pre">nil</span> {</span><span class="ln"><span class="no">31</span>				t.Fatal(err)</span><span class="ln"><span class="no">32</span>			}</span><span class="ln"><span class="no">33</span>			<span class="g-kw">if</span> !maps.Equal(got, tt.want) {</span><span class="ln"><span class="no">34</span>				t.Errorf(<span class="g-str">&#34;got %v, want %v&#34;</span>, got, tt.want)</span><span class="ln"><span class="no">35</span>			}</span><span class="ln"><span class="no">36</span>		})</span><span class="ln"><span class="no">37</span>	}</span><span class="ln"><span class="no">38</span>}</span></code></pre>
+</div>
+</div>
+</div>
+</section>
+<script src="site.js"></script>
+</body>
+</html>

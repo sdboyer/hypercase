@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hypercase tutorial: 3. Inputs</title>
+<link rel="stylesheet" href="site.css">
+</head>
+<body class="step has-view">
+<section class="pane prose">
+<nav class="steps" aria-label="Steps">
+<a class="home" href="intro.html">Tutorial</a>
+<ol>
+<li><a href="step01.html" title="1. A table test">1</a></li>
+<li><a href="step02.html" title="2. Goldens">2</a></li>
+<li><a href="step03.html" aria-current="page" title="3. Inputs">3</a></li>
+<li><a href="step04.html" title="4. Expected errors">4</a></li>
+<li><a href="step05.html" title="5. Known gaps">5</a></li>
+<li><a href="step06.html" title="6. A value lift">6</a></li>
+<li><a href="step07.html" title="7. Variants">7</a></li>
+<li><a href="step08.html" title="8. A file lift">8</a></li>
+<li><a href="step09.html" title="9. Reading a change">9</a></li>
+</ol>
+</nav>
+<header class="step-head"><p class="kicker">Step 3 of 9</p><h1>Inputs</h1></header>
+<div class="text">
+<p>A row&#39;s cells are in Go and its golden is in a file, tied together by a name, and a new row means editing the test. hypercase puts each row in one file, an <strong class="term">archive</strong>: a <a href="https://pkg.go.dev/golang.org/x/tools/txtar">txtar</a> file whose comment describes the row, whose <code>in/</code> sections are its <strong class="term">input</strong>, and whose <code>out/</code> sections are its goldens. The archives under <code>testdata/sheet/</code> are the <strong class="term">corpus</strong> <code>sheet</code>.</p>
+<p>The loop becomes a <strong class="term">test</strong> in hypercase&#39;s sense: a <code>hypercase.Suite</code>, which hypercase runs on every input of its corpus. One input run through one test is a <strong class="term">case</strong>. The test receives the input as an <code>fs.FS</code>, and a <code>*hypercase.T</code>: a <code>testing.TB</code> that also writes the case&#39;s goldens. <code>t.WriteFile</code> writes <code>values.txt</code> under the test&#39;s directory, <code>out/evaluate/</code>. The test is rewritten whole:</p>
+<p class="goto"><button class="chip" data-file="evaluate_test.go"><span class="arrow">→</span> evaluate_test.go</button></p>
+<ul>
+<li><code>decl.Project</code> names the update&#39;s variable.</li>
+<li><code>hypercase.Root</code> makes the step&#39;s directory its <strong class="term">corpus root</strong>, the directory whose <code>testdata/</code> has the corpora.</li>
+<li><code>hypercase.RootPackage</code> makes this package the one that checks the whole corpus root: it reports an archive no test runs on, and a section no test writes.</li>
+<li>Each output declares its <code>Inputs</code>, the input files it comes from: <code>decl.AllInputs</code> says all of them.</li>
+<li><code>TestCorpus</code> runs every case.</li>
+</ul>
+<p>The archive&#39;s comment and <code>in/</code> sections are written by hand. The update writes the rest:</p>
+<p class="goto"><button class="chip" data-file="testdata/sheet/twice.txtar"><span class="arrow">→</span> sheet/twice.txtar</button></p>
+<p><code>values.txt</code> is the golden. <code>outcome</code> is the test&#39;s verdict on the case, and <code>inputs</code> lists, for each file, the inputs its declaration states. The update also writes the registry, <button class="ref" data-file="testdata/hypercase.json"><code>testdata/hypercase.json</code></button>, which records what the package registers.</p>
+</div>
+<nav class="pager">
+<a class="prev" rel="prev" href="step02.html"><span class="dir">← previous</span><span class="t">2. Goldens</span></a>
+<a class="next" rel="next" href="step04.html"><span class="dir">next →</span><span class="t">4. Expected errors</span></a>
+</nav>
+<aside class="legend" aria-label="Legend">
+<p class="legend-title">In the files</p>
+<ul>
+<li><span class="sw sw-add"></span>a line added since step 2</li>
+<li><span class="sw sw-chg"></span>a line changed since step 2</li>
+<li><span class="sw sw-del"></span>lines removed here</li>
+<li><span class="sw-text hand">abc</span>text written by hand</li>
+<li><span class="sw-text upd">abc</span>text the update writes</li>
+</ul>
+</aside>
+</section>
+<section class="pane files">
+<div class="group group-code" data-group="code">
+<div class="tabs" role="tablist">
+<span class="group-title">Go</span>
+<button class="tab" role="tab" aria-selected="true" data-file="evaluate_test.go">evaluate_test.go<span class="dot dot-chg" title="changed in this step"></span></button>
+</div>
+<div class="panels">
+<div class="panel kind-go" data-file="evaluate_test.go">
+<p class="path">walkthrough/sheets/tutorial/step03/evaluate_test.go</p>
+<pre class="code"><code><span class="ln"><span class="no">1</span><span class="g-kw">package</span> step03</span><span class="ln"><span class="no">2</span></span><span class="ln"><span class="no">3</span><span class="g-kw">import</span> (</span><span class="ln m-chg"><span class="no">4</span>	<span class="g-str">&#34;io/fs&#34;</span></span><span class="ln"><span class="no">5</span>	<span class="g-str">&#34;testing&#34;</span></span><span class="ln"><span class="no">6</span></span><span class="ln m-add"><span class="no">7</span>	<span class="g-str">&#34;github.com/sdboyer/hypercase&#34;</span></span><span class="ln m-add"><span class="no">8</span>	<span class="g-str">&#34;github.com/sdboyer/hypercase/decl&#34;</span></span><span class="ln"><span class="no">9</span>	<span class="g-str">&#34;github.com/sdboyer/hypercase/walkthrough/sheets/sheet&#34;</span></span><span class="ln"><span class="no">10</span>)</span><span class="ln"><span class="no">11</span></span><span class="ln m-chg"><span class="no">12</span><span class="g-kw">var</span> project = decl.Project{UpdateVar: <span class="g-str">&#34;SHEETS_UPDATE_GOLDEN&#34;</span>}</span><span class="ln m-chg"><span class="no">13</span></span><span class="ln m-chg"><span class="no">14</span><span class="g-kw">func</span> init() {</span><span class="ln m-chg"><span class="no">15</span>	hypercase.Register(project, hypercase.Root(<span class="g-str">&#34;tutorial/step03&#34;</span>), hypercase.RootPackage(), evaluate)</span><span class="ln m-chg"><span class="no">16</span>}</span><span class="ln"><span class="no">17</span></span><span class="ln m-chg"><span class="no">18</span><span class="g-kw">var</span> evaluate = hypercase.Suite[fs.FS]{</span><span class="ln m-chg"><span class="no">19</span>	Name:        <span class="g-str">&#34;evaluate&#34;</span>,</span><span class="ln m-chg"><span class="no">20</span>	Description: <span class="g-str">&#34;Evaluates every cell of the sheet.&#34;</span>,</span><span class="ln m-chg"><span class="no">21</span>	Corpus:      <span class="g-str">&#34;sheet&#34;</span>,</span><span class="ln m-chg"><span class="no">22</span>	Outputs: []decl.Output{</span><span class="ln m-chg"><span class="no">23</span>		{Pattern: <span class="g-str">&#34;values.txt&#34;</span>, Description: <span class="g-str">&#34;Each cell&#39;s value, one per line, in cell order.&#34;</span>, Inputs: decl.AllInputs},</span><span class="ln m-chg"><span class="no">24</span>	},</span><span class="ln m-chg"><span class="no">25</span>	Run: <span class="g-kw">func</span>(t *hypercase.T, in fs.FS) {</span><span class="ln m-chg"><span class="no">26</span>		values, err := sheet.Eval(in)</span><span class="ln m-chg"><span class="no">27</span>		<span class="g-kw">if</span> err != <span class="g-pre">nil</span> {</span><span class="ln m-chg"><span class="no">28</span>			t.Fatal(err)</span><span class="ln m-chg"><span class="no">29</span>		}</span><span class="ln m-chg"><span class="no">30</span>		t.WriteFile(<span class="g-str">&#34;values.txt&#34;</span>, values.Format())</span><span class="ln m-chg"><span class="no">31</span>	},</span><span class="ln"><span class="no">32</span>}</span><span class="ln m-add"><span class="no">33</span></span><span class="ln m-add"><span class="no">34</span><span class="g-kw">func</span> TestCorpus(t *testing.T) { hypercase.Test(t) }</span></code></pre>
+</div>
+</div>
+</div>
+<div class="group group-data" data-group="data">
+<div class="tabs" role="tablist">
+<span class="group-title">testdata</span>
+<button class="tab" role="tab" aria-selected="false" data-file="testdata/sheet/prices.txtar">sheet/prices.txtar<span class="dot dot-new" title="new in this step"></span></button>
+<button class="tab" role="tab" aria-selected="true" data-file="testdata/sheet/twice.txtar">sheet/twice.txtar<span class="dot dot-new" title="new in this step"></span></button>
+<button class="tab" role="tab" aria-selected="false" data-file="testdata/hypercase.json">hypercase.json<span class="dot dot-new" title="new in this step"></span></button>
+</div>
+<div class="panels">
+<div class="panel kind-txtar" data-file="testdata/sheet/prices.txtar" hidden>
+<p class="path">walkthrough/sheets/tutorial/step03/testdata/sheet/prices.txtar</p>
+<pre class="code"><code><span class="ln"><span class="no">1</span><span class="comment-text hand">Two prices and their total.</span></span><span class="ln"><span class="no">2</span><span class="sec-head hand" data-sec="in/sheet/A1">-- in/sheet/A1 --</span></span><span class="ln"><span class="no">3</span><span class="hand" data-sec="in/sheet/A1">4</span></span><span class="ln"><span class="no">4</span><span class="sec-head hand" data-sec="in/sheet/B1">-- in/sheet/B1 --</span></span><span class="ln"><span class="no">5</span><span class="hand" data-sec="in/sheet/B1">6</span></span><span class="ln"><span class="no">6</span><span class="sec-head hand" data-sec="in/sheet/C1">-- in/sheet/C1 --</span></span><span class="ln"><span class="no">7</span><span class="hand" data-sec="in/sheet/C1">=A1+B1</span></span><span class="ln"><span class="no">8</span><span class="sec-head upd" data-sec="out/evaluate/inputs">-- out/evaluate/inputs --</span></span><span class="ln"><span class="no">9</span><span class="upd" data-sec="out/evaluate/inputs">values.txt</span></span><span class="ln"><span class="no">10</span><span class="upd" data-sec="out/evaluate/inputs">  all inputs</span></span><span class="ln"><span class="no">11</span><span class="sec-head upd" data-sec="out/evaluate/outcome">-- out/evaluate/outcome --</span></span><span class="ln"><span class="no">12</span><span class="upd" data-sec="out/evaluate/outcome">passed</span></span><span class="ln"><span class="no">13</span><span class="sec-head upd" data-sec="out/evaluate/values.txt">-- out/evaluate/values.txt --</span></span><span class="ln"><span class="no">14</span><span class="upd" data-sec="out/evaluate/values.txt">A1 4</span></span><span class="ln"><span class="no">15</span><span class="upd" data-sec="out/evaluate/values.txt">B1 6</span></span><span class="ln"><span class="no">16</span><span class="upd" data-sec="out/evaluate/values.txt">C1 10</span></span></code></pre>
+</div>
+<div class="panel kind-txtar" data-file="testdata/sheet/twice.txtar">
+<p class="path">walkthrough/sheets/tutorial/step03/testdata/sheet/twice.txtar</p>
+<pre class="code"><code><span class="ln"><span class="no">1</span><span class="comment-text hand">A1 is twice B1.</span></span><span class="ln"><span class="no">2</span><span class="sec-head hand" data-sec="in/sheet/A1">-- in/sheet/A1 --</span></span><span class="ln"><span class="no">3</span><span class="hand" data-sec="in/sheet/A1">=B1*2</span></span><span class="ln"><span class="no">4</span><span class="sec-head hand" data-sec="in/sheet/B1">-- in/sheet/B1 --</span></span><span class="ln"><span class="no">5</span><span class="hand" data-sec="in/sheet/B1">3</span></span><span class="ln"><span class="no">6</span><span class="sec-head upd" data-sec="out/evaluate/inputs">-- out/evaluate/inputs --</span></span><span class="ln"><span class="no">7</span><span class="upd" data-sec="out/evaluate/inputs">values.txt</span></span><span class="ln"><span class="no">8</span><span class="upd" data-sec="out/evaluate/inputs">  all inputs</span></span><span class="ln"><span class="no">9</span><span class="sec-head upd" data-sec="out/evaluate/outcome">-- out/evaluate/outcome --</span></span><span class="ln"><span class="no">10</span><span class="upd" data-sec="out/evaluate/outcome">passed</span></span><span class="ln"><span class="no">11</span><span class="sec-head upd" data-sec="out/evaluate/values.txt">-- out/evaluate/values.txt --</span></span><span class="ln"><span class="no">12</span><span class="upd" data-sec="out/evaluate/values.txt">A1 6</span></span><span class="ln"><span class="no">13</span><span class="upd" data-sec="out/evaluate/values.txt">B1 3</span></span></code></pre>
+</div>
+<div class="panel kind-text" data-file="testdata/hypercase.json" hidden>
+<p class="path">walkthrough/sheets/tutorial/step03/testdata/hypercase.json</p>
+<pre class="code"><code><span class="ln"><span class="no">1</span><span class="upd">{</span></span><span class="ln"><span class="no">2</span><span class="upd">  &#34;format&#34;: 12,</span></span><span class="ln"><span class="no">3</span><span class="upd">  &#34;updateVar&#34;: &#34;SHEETS_UPDATE_GOLDEN&#34;,</span></span><span class="ln"><span class="no">4</span><span class="upd">  &#34;corpusRoot&#34;: &#34;tutorial/step03&#34;,</span></span><span class="ln"><span class="no">5</span><span class="upd">  &#34;rootPackage&#34;: true,</span></span><span class="ln"><span class="no">6</span><span class="upd">  &#34;codes&#34;: false,</span></span><span class="ln"><span class="no">7</span><span class="upd">  &#34;positions&#34;: false,</span></span><span class="ln"><span class="no">8</span><span class="upd">  &#34;issueLinks&#34;: [],</span></span><span class="ln"><span class="no">9</span><span class="upd">  &#34;properties&#34;: [],</span></span><span class="ln"><span class="no">10</span><span class="upd">  &#34;types&#34;: [],</span></span><span class="ln"><span class="no">11</span><span class="upd">  &#34;lifts&#34;: [],</span></span><span class="ln"><span class="no">12</span><span class="upd">  &#34;suites&#34;: [</span></span><span class="ln"><span class="no">13</span><span class="upd">    {</span></span><span class="ln"><span class="no">14</span><span class="upd">      &#34;name&#34;: &#34;evaluate&#34;,</span></span><span class="ln"><span class="no">15</span><span class="upd">      &#34;description&#34;: &#34;Evaluates every cell of the sheet.&#34;,</span></span><span class="ln"><span class="no">16</span><span class="upd">      &#34;consumes&#34;: &#34;io/fs.FS&#34;,</span></span><span class="ln"><span class="no">17</span><span class="upd">      &#34;corpora&#34;: [</span></span><span class="ln"><span class="no">18</span><span class="upd">        &#34;sheet&#34;</span></span><span class="ln"><span class="no">19</span><span class="upd">      ],</span></span><span class="ln"><span class="no">20</span><span class="upd">      &#34;paths&#34;: [</span></span><span class="ln"><span class="no">21</span><span class="upd">        {</span></span><span class="ln"><span class="no">22</span><span class="upd">          &#34;corpus&#34;: &#34;sheet&#34;,</span></span><span class="ln"><span class="no">23</span><span class="upd">          &#34;lifts&#34;: []</span></span><span class="ln"><span class="no">24</span><span class="upd">        }</span></span><span class="ln"><span class="no">25</span><span class="upd">      ],</span></span><span class="ln"><span class="no">26</span><span class="upd">      &#34;probe&#34;: false,</span></span><span class="ln"><span class="no">27</span><span class="upd">      &#34;outputs&#34;: [</span></span><span class="ln"><span class="no">28</span><span class="upd">        {</span></span><span class="ln"><span class="no">29</span><span class="upd">          &#34;pattern&#34;: &#34;values.txt&#34;,</span></span><span class="ln"><span class="no">30</span><span class="upd">          &#34;description&#34;: &#34;Each cell&#39;s value, one per line, in cell order.&#34;,</span></span><span class="ln"><span class="no">31</span><span class="upd">          &#34;inputs&#34;: &#34;all&#34;</span></span><span class="ln"><span class="no">32</span><span class="upd">        }</span></span><span class="ln"><span class="no">33</span><span class="upd">      ],</span></span><span class="ln"><span class="no">34</span><span class="upd">      &#34;classifier&#34;: null</span></span><span class="ln"><span class="no">35</span><span class="upd">    }</span></span><span class="ln"><span class="no">36</span><span class="upd">  ],</span></span><span class="ln"><span class="no">37</span><span class="upd">  &#34;checks&#34;: []</span></span><span class="ln"><span class="no">38</span><span class="upd">}</span></span></code></pre>
+</div>
+</div>
+</div>
+</section>
+<section class="pane view" id="view">
+<header class="view-head">
+<p class="view-title"><code>hypercase view</code></p>
+<p class="view-how">one revision: the step&#39;s files as committed</p>
+<a class="open" href="view/step03.html" target="_blank">open in its own tab ↗</a>
+</header>
+<iframe src="view/step03.html" title="hypercase view of step 3"></iframe>
+</section>
+<script src="site.js"></script>
+</body>
+</html>
