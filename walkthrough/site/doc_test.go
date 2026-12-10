@@ -109,7 +109,7 @@ func TestPartHeadings(t *testing.T) {
 	if steps[0].part != steps[1].part {
 		t.Error("steps 1 and 2 are in two parts of one heading")
 	}
-	if b := steps[1].body; len(b) == 0 || b[len(b)-1].text != "" || b[len(b)-2].text != "```" {
+	if b := steps[1].body; len(b) < 2 || b[len(b)-1].text != "" || b[len(b)-2].text != "```" {
 		t.Errorf("step 2's section doesn't end at the code block before part 2's heading: %+v", b)
 	}
 
@@ -120,7 +120,14 @@ func TestPartHeadings(t *testing.T) {
 			`TUTORIAL.md:3: step 1 is in no part; a part's heading, "# Part <n>: <title>", comes above its first step`},
 		{"not a part", "# T\n\n# Part 1: P\n\n## 1. One\n\n# Interlude\n", "TUTORIAL.md:7: " + heading},
 		{"a part on the first line", "# Part 1: P\n\n## 1. One\n",
-			`TUTORIAL.md:3: step 1 is in no part; a part's heading, "# Part <n>: <title>", comes above its first step`},
+			"TUTORIAL.md:1: the doc's first line is its title, and a part's heading comes below it"},
+		{"a leading zero", "# T\n\n# Part 01: P\n\n## 1. One\n", "TUTORIAL.md:3: " + heading},
+		{"a number past int", "# T\n\n# Part 1: P\n\n## 1. One\n\n# Part 99999999999999999999: Q\n\n## 2. Two\n",
+			"TUTORIAL.md:7: part 99999999999999999999 follows part 1"},
+		{"a code span in a title", "# T\n\n# Part 1: Reading `hypercase report`\n\n## 1. One\n",
+			"TUTORIAL.md:3: a part's title is plain text, with no code span, bold term or link"},
+		{"a link in a title", "# T\n\n# Part 1: Reading [the report](README.md)\n\n## 1. One\n",
+			"TUTORIAL.md:3: a part's title is plain text, with no code span, bold term or link"},
 		{"title below the first line", "\n# T\n\n# Part 1: P\n\n## 1. One\n", "TUTORIAL.md:2: " + heading},
 		{"first part not 1", "# T\n\n# Part 2: P\n\n## 1. One\n", "TUTORIAL.md:3: part 2 follows part 0"},
 		{"part skipped", "# T\n\n# Part 1: P\n\n## 1. One\n\n# Part 3: Q\n\n## 2. Two\n", "TUTORIAL.md:7: part 3 follows part 1"},
@@ -231,6 +238,15 @@ func TestKnownGaps(t *testing.T) {
 		want := []string{"p ### Sub", "p 1. one", "p > quoted", "p Text:", "p     indented"}
 		if strings.Join(got, "\n") != strings.Join(want, "\n") {
 			t.Errorf("got blocks %q, want today's %q", got, want)
+		}
+		// So is any such line under a part's heading, which is the part's
+		// paragraph.
+		_, steps, err := splitDoc("# T\n\n# Part 1: P\n\n### Sub\nText.\n> quoted\n1. one\n\n## 1. One\n")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, want := steps[0].part.text, []string{"### Sub", "Text.", "> quoted", "1. one"}; !slices.Equal(got, want) {
+			t.Errorf("the part's paragraph is %q, want today's %q", got, want)
 		}
 	})
 	t.Run("code span in a link", func(t *testing.T) {

@@ -3,7 +3,8 @@
 // second the step's files as they are at that step, and the third the page
 // hypercase view writes of the step's corpus root, where the step has one.
 // The steps are in parts, each a heading of the first level, "# Part <n>:
-// <title>", above its steps, with one paragraph under it at most. A step's
+// <title>", with a plain-text title, above its steps, and one paragraph
+// under it at most. A step's
 // page names its part, and a rule divides its row of steps between the
 // parts; the intro lists the steps by part, under each part's heading and
 // paragraph.
@@ -205,8 +206,8 @@ type docLine struct {
 	code  []string // the block's lines, between its fences
 }
 
-// A part is a run of steps: its heading's number and title, and the lines
-// of the paragraph under its heading, or none.
+// A part is a run of steps: its heading's number and title, plain text,
+// and the lines of the paragraph under its heading, or none.
 type part struct {
 	num   int
 	title string
@@ -215,22 +216,22 @@ type part struct {
 
 // name returns the part's heading, as HTML.
 func (p *part) name() string {
-	return fmt.Sprintf("Part %d: %s", p.num, inline(p.title, nil, nil))
+	return html.EscapeString(fmt.Sprintf("Part %d: %s", p.num, p.title))
 }
 
 var (
 	stepHeading = regexp.MustCompile(`^## (\d+)\. (.+)$`)
-	partHeading = regexp.MustCompile(`^# Part (\d+): (.+)$`)
+	partHeading = regexp.MustCompile(`^# Part ([1-9]\d*): (.+)$`)
 )
 
 // splitDoc splits the doc into the lines before the first part's heading,
 // but for its title, and each step. A heading of the first level outside a
 // code block is the doc's title on its first line, and a part's anywhere
 // else; every heading of the second level outside a code block is a
-// step's. The parts and the steps are each numbered from 1, in order. A
-// step is in the part whose heading is the last above it, and every step
-// is in a part, and every part has a step. Between a part's heading and
-// its first step's is one paragraph at most.
+// step's. The parts and the steps are each numbered from 1, in order, and
+// a part's title is plain text. A step is in the part whose heading is the
+// last above it, and every step is in a part, and every part has a step.
+// Between a part's heading and its first step's is one paragraph at most.
 func splitDoc(doc string) (intro []docLine, steps []step, err error) {
 	lines := strings.Split(strings.TrimSuffix(doc, "\n"), "\n")
 	starts := map[int]*docmark.Block{}
@@ -254,6 +255,8 @@ func splitDoc(doc string) (intro []docLine, steps []step, err error) {
 			dl.code = lines[b.Open+1 : b.Close]
 		}
 		switch {
+		case i == 0 && partHeading.MatchString(l):
+			return nil, nil, errors.New("TUTORIAL.md:1: the doc's first line is its title, and a part's heading comes below it")
 		case i == 0 && strings.HasPrefix(l, "# "):
 			continue
 		case !inBlock[i] && strings.HasPrefix(l, "# "):
@@ -264,13 +267,16 @@ func splitDoc(doc string) (intro []docLine, steps []step, err error) {
 			if empty() {
 				return nil, nil, fmt.Errorf("TUTORIAL.md:%d: part %d has no step", curAt, cur.num)
 			}
-			n, _ := strconv.Atoi(m[1])
+			n, err := strconv.Atoi(m[1])
 			prev := 0
 			if cur != nil {
 				prev = cur.num
 			}
-			if n != prev+1 {
-				return nil, nil, fmt.Errorf("TUTORIAL.md:%d: part %d follows part %d", i+1, n, prev)
+			if err != nil || n != prev+1 {
+				return nil, nil, fmt.Errorf("TUTORIAL.md:%d: part %s follows part %d", i+1, m[1], prev)
+			}
+			if inline(m[2], nil, nil) != html.EscapeString(m[2]) {
+				return nil, nil, fmt.Errorf("TUTORIAL.md:%d: a part's title is plain text, with no code span, bold term or link", i+1)
 			}
 			cur, curAt, under = &part{num: n, title: m[2]}, i+1, nil
 			continue
@@ -1142,7 +1148,7 @@ func stepPage(steps []step, i int) string {
 					n++
 				}
 			}
-			fmt.Fprintf(&b, "<ol aria-label=\"%s\" style=\"--steps: %d\">\n", html.EscapeString(fmt.Sprintf("Part %d: %s", o.part.num, o.part.title)), n)
+			fmt.Fprintf(&b, "<ol aria-label=\"%s\" style=\"--steps: %d\">\n", o.part.name(), n)
 		}
 		cur := ""
 		if j == i {

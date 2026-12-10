@@ -237,15 +237,19 @@ func TestParts(t *testing.T) {
 		t.Fatalf("the intro lists %d parts; TUTORIAL.md has %d", len(sections), len(parts))
 	}
 	for j, sec := range sections {
-		p, text := parts[j], ""
+		p, text, want := parts[j], "", ""
 		if ps := sec.find(func(n *node) bool { return n.name == "p" }); len(ps) == 1 {
 			text = ps[0].text()
+		}
+		if p.text != "" {
+			// The paragraph is prose, rendered as the doc's other prose is.
+			want = parseHTML(t, []byte("<p>"+inline(p.text, nil, nil)+"</p>")).text()
 		}
 		if got := sec.first("h2").text(); got != p.heading {
 			t.Errorf("the intro's part %d is headed %q, want %q", j+1, got, p.heading)
 		}
-		if text != p.text {
-			t.Errorf("the intro's part %d says %q, want %q", j+1, text, p.text)
+		if text != want {
+			t.Errorf("the intro's part %d says %q, want %q", j+1, text, want)
 		}
 		if got := numbers(sec.first("ol")); !slices.Equal(got, p.steps) {
 			t.Errorf("the intro's part %d lists steps %v, want %v", j+1, got, p.steps)
