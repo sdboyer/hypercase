@@ -9,7 +9,7 @@ From `3ee72175ded5` to `e8c655d981bf`, over the corpus root `step09`.
 <details><summary>2 cases fail at <code>e8c655d981bf</code></summary>
 
 - `sheet/negative/variant/positive` `calc`: `panicked`
-- `sheet/twice/perturbation/looped` `format`: `passed`, known gap: Prints the reference to itself as \=A1\. Waits on [sheets\#7](<https://example.com/sheets/issues/7>)\.
+- `sheet/twice/perturbation/looped` `format`: `passed`, closed gap: Prints the reference to itself as \=A1\. Waits on [sheets\#7](<https://example.com/sheets/issues/7>)\.
 
 </details>
 

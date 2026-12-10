@@ -25,11 +25,11 @@ func mdReport() *Report {
 		Changes: []Change{
 			{Rank: OutcomeChanged, Input: "sheet/negative", Test: "parse", Before: "failed; codes S101", After: "passed", Inputs: "changed", Closed: issue,
 				Files: []FileChange{{Path: "error.txt", How: "removed", Diff: []diff.Line{{Kind: '-', Text: "A1: unexpected \"-\"", NoNewline: true}}, Removed: 1}}},
-			{Rank: Appeared, Input: "sheet/twice/perturbation/looped", Test: "format", After: "passed", Inputs: "added", Gap: issue,
+			{Rank: Appeared, Input: "sheet/twice/perturbation/looped", Test: "format", After: "passed", Inputs: "added", Gap: issue, GapClosed: true,
 				Flaws: []Flaw{{Name: "circular", How: Given}},
 				Files: []FileChange{{Path: "via/import/sheet/A1", Product: true, How: "added", Diff: []diff.Line{{Kind: '+', Text: "=A1"}}, Added: 1}}},
 			{Rank: Disappeared, Input: "sheet/blank", Test: "format", Before: "skipped no formulas"},
-			{Rank: BytesChanged, Input: "sheet/loop", Test: "calc", Before: "passed; codes S201", After: "passed; codes S201",
+			{Rank: BytesChanged, Input: "sheet/loop", Test: "calc", Before: "passed; codes S201", After: "passed; codes S201", Gap: Text{{Text: "Waits on sheets#4."}},
 				Files: []FileChange{
 					{Path: "error.txt", How: "changed", Diff: []diff.Line{{Kind: '-', Text: "A1 -> B1"}, {Kind: '+', Text: "cycle: A1 -> B1"}, {Kind: ' ', Text: "  sheet/A1:1: =B1"}, {Kind: diff.Skip}}, Added: 1, Removed: 1,
 						Ranges: []RangeLine{{Kind: '-', Text: "sheet/A1 1-1"}, {Kind: '+', Text: "sheet/A1 1-2"}}},
@@ -40,7 +40,8 @@ func mdReport() *Report {
 		},
 		Matrices: []Matrix{{Corpus: "sheet", Rows: []Row{
 			{Input: "sheet/div", Cases: []Case{{Test: "calc", Present: true, Outcome: "passed", State: "passed"}, {Test: "evaluate", Present: true, Outcome: "panicked", State: "panicked", Fails: true}}},
-			{Input: "sheet/twice/perturbation/looped", Cases: []Case{{Test: "format", Present: true, Outcome: "passed", State: "passed", Gap: issue, Fails: true}}},
+			{Input: "sheet/twice/perturbation/looped", Cases: []Case{{Test: "format", Present: true, Outcome: "passed", State: "passed", Gap: issue, Fails: true, Closed: true}}},
+			{Input: "sheet/twice/variant/skipped", Cases: []Case{{Test: "format", Present: true, Outcome: "skipped no formulas", State: "skipped", Gap: issue, Fails: true}}},
 		}}},
 	}
 }
@@ -50,19 +51,21 @@ func mdReport() *Report {
 // commit alone, and follows with the details' sections, each folded: the
 // cases the run fails at B, the known gaps closed, the changed findings,
 // the problems by revision, and the ranked changes, each case folded on
-// its own.
+// its own. A gaps line on a case whose test passed is labelled a closed
+// gap, and any other a known gap.
 func TestWriteMarkdown(t *testing.T) {
 	var b strings.Builder
 	if err := mdReport().WriteMarkdown(&b, MarkdownOptions{ViewURL: "https://example.com/view.html", MaxBytes: DefaultMaxBytes}); err != nil {
 		t.Fatal(err)
 	}
 	const want = "### hypercase report\n\n" +
-		"**2 cases fail** · 5 cases changed · 1 known gap closed · 1 corpus check's findings changed · 3 problems\n\n" +
+		"**3 cases fail** · 5 cases changed · 1 known gap closed · 1 corpus check's findings changed · 3 problems\n\n" +
 		"[The view of this change](<https://example.com/view.html>)\n\n" +
 		"From `main` (`0123456789ab`) to `fedcba987654`, over the corpus root `step09`.\n\n" +
-		"<details><summary>2 cases fail at <code>fedcba987654</code></summary>\n\n" +
+		"<details><summary>3 cases fail at <code>fedcba987654</code></summary>\n\n" +
 		"- `sheet/div` `evaluate`: `panicked`\n" +
-		"- `sheet/twice/perturbation/looped` `format`: `passed`, known gap: Waits on [sheets\\#3](<https://example.com/sheets/issues/3>)\\.\n" +
+		"- `sheet/twice/perturbation/looped` `format`: `passed`, closed gap: Waits on [sheets\\#3](<https://example.com/sheets/issues/3>)\\.\n" +
+		"- `sheet/twice/variant/skipped` `format`: `skipped no formulas`, known gap: Waits on [sheets\\#3](<https://example.com/sheets/issues/3>)\\.\n" +
 		"\n</details>\n\n" +
 		"<details><summary>1 known gap closed</summary>\n\n" +
 		"- `sheet/negative` `parse`: Waits on [sheets\\#3](<https://example.com/sheets/issues/3>)\\.\n" +
@@ -89,7 +92,7 @@ func TestWriteMarkdown(t *testing.T) {
 		"**appeared: 1**\n\n" +
 		"<details><summary><code>sheet/twice/perturbation/looped</code> <code>format</code>: <code>passed</code></summary>\n\n" +
 		"Flaws: `circular` (given)\n\n" +
-		"Known gap: Waits on [sheets\\#3](<https://example.com/sheets/issues/3>)\\.\n\n" +
+		"Closed gap: Waits on [sheets\\#3](<https://example.com/sheets/issues/3>)\\.\n\n" +
 		"`via/import/sheet/A1` added, +1 -0\n\n" +
 		"```diff\n+ =A1\n```\n\n" +
 		"Its inputs file was added.\n\n" +
@@ -100,6 +103,7 @@ func TestWriteMarkdown(t *testing.T) {
 		"</details>\n\n" +
 		"**bytes changed: 1**\n\n" +
 		"<details><summary><code>sheet/loop</code> <code>calc</code>: <code>passed; codes S201</code></summary>\n\n" +
+		"Known gap: Waits on sheets\\#4\\.\n\n" +
 		"`error.txt` changed, +1 -1\n\n" +
 		"```diff\n- A1 -> B1\n+ cycle: A1 -> B1\n    sheet/A1:1: =B1\n  ...\n```\n\n" +
 		"What changed in its reverse map:\n\n" +

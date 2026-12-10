@@ -15,7 +15,8 @@ import (
 // problems the report found, the corpus checks whose findings changed, the
 // ranked changes with each changed file's line diff, what changed in its
 // reverse map and the input lines it comes from, and each change's gaps
-// line, or the line of the known gap it closed, then the matrix of each
+// line, labelled a closed gap where the case's test passed, or the line of
+// the known gap it closed, then the matrix of each
 // corpus at B, each input with the flaws it states, each known gap on the
 // case it marks, and each case marked where the run fails it or a gaps
 // line freezes it, then the descriptions of what the registries declare.
@@ -304,7 +305,7 @@ const pageTemplate = `<!doctype html>
 </ul>
 {{- end}}
 {{- if .Gap}}
-<p class="gap"><span class="badge">known gap</span> {{template "text" .Gap}}</p>
+<p class="gap"><span class="badge">{{if .GapClosed}}closed gap{{else}}known gap{{end}}</span> {{template "text" .Gap}}</p>
 {{- end}}
 {{- if .Closed}}
 <p class="gap"><span class="badge">known gap closed</span> {{template "text" .Closed}}</p>

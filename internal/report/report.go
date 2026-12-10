@@ -133,8 +133,11 @@ type Change struct {
 	// disappeared.
 	Flaws []Flaw
 	// Gap is the text of the gaps line that marks the case, at the same
-	// revision, or nil.
-	Gap Text
+	// revision, or nil, and GapClosed records that the case's test passed
+	// there, so the gap is closed, and the run fails the case until the
+	// line goes (verdict.closed).
+	Gap       Text
+	GapClosed bool
 	// Closed is the text of the gaps line that froze the case at A, where
 	// the change closed the gap: no line marks the case at B, and its
 	// outcome there says passed. It is nil otherwise, as it is for a line
@@ -385,7 +388,7 @@ func changes(a, b *snapshot, flaws map[string]string, links *linker) []Change {
 		}
 		ch.Flaws = at.statedFlaws(k.c, flaws, links)
 		if text, ok := at.gaps[k]; ok {
-			ch.Gap = links.text(text)
+			ch.Gap, ch.GapClosed = links.text(text), at.judge(k).closed
 		}
 		if text, ok := a.gaps[k]; ok && a.judge(k).frozen && cb != nil && cb.outcome.State == archive.Passed {
 			if _, still := b.gaps[k]; !still {

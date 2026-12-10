@@ -103,3 +103,30 @@ func closingAt(t *testing.T, name, negative string) *snapshot {
 	}
 	return s
 }
+
+// TestChangeGapClosed: a changed case whose test passes at B under a gaps
+// line has the line as its gap, marked closed, as the shared judgement
+// says, and one whose test fails under the line has it as a known gap.
+func TestChangeGapClosed(t *testing.T) {
+	const head = "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n"
+	a := closingAt(t, "a", head+"-- gaps --\nparse Waits on sheets#3.\n-- out/parse/error.txt --\nA1: unexpected \"-\"\n-- out/parse/inputs --\nerror.txt\n-- out/parse/outcome --\nfailed\ncodes S101\n")
+	for _, tt := range []struct {
+		name, b string
+		closed  bool
+	}{
+		{"passing", head + "-- gaps --\nparse Waits on sheets#3.\n-- out/parse/inputs --\n-- out/parse/outcome --\npassed\n", true},
+		{"failing", head + "-- gaps --\nparse Waits on sheets#3.\n-- out/parse/error.txt --\nA1: no\n-- out/parse/inputs --\nerror.txt\n-- out/parse/outcome --\nfailed\ncodes S101\n", false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			b := closingAt(t, "b", tt.b)
+			links, bad := newLinker(b.links)
+			if bad != nil {
+				t.Fatal(bad)
+			}
+			chs := changes(a, b, b.flaws, links)
+			if len(chs) != 1 || chs[0].Gap == nil || chs[0].GapClosed != tt.closed {
+				t.Errorf("the changes are %+v, want one with a gap, closed %v", chs, tt.closed)
+			}
+		})
+	}
+}

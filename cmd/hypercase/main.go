@@ -16,14 +16,15 @@
 // appeared, then cases that disappeared, then files that changed under the
 // same outcome, then inputs files that alone changed, each file with its
 // line diff, what changed in its reverse map and the input lines it comes
-// from, and each case with the gaps line that marks it, or, where the
-// change closed a known gap, the line that froze the case at <a>: no line
-// marks it at <b>, and its outcome there says passed; the matrix of each
-// corpus at <b>, each case marked where the run fails it or a gaps line
-// freezes it; and the descriptions of what the registries and archives
-// declare, from <b>, or from <a> for what <b> lacks. With -text it writes
-// the problems, the changed findings and the ranked changes as plain text
-// instead.
+// from, and each case with the gaps line that marks it, labelled a closed
+// gap where its test passed, which the run fails until the line goes, or,
+// where the change closed a known gap, the line that froze the case at
+// <a>: no line marks it at <b>, and its outcome there says passed; the
+// matrix of each corpus at <b>, each case marked where the run fails it or
+// a gaps line freezes it; and the descriptions of what the registries and
+// archives declare, from <b>, or from <a> for what <b> lacks. With -text it
+// writes the problems, the changed findings and the ranked changes as
+// plain text instead.
 //
 // With -format markdown, report writes the report as Markdown instead, for
 // a comment on a pull or merge request, which the caller posts. It opens
@@ -36,9 +37,10 @@
 // -view-url follows, where it is given: the address of a page of hypercase
 // view of the same change, an absolute http or https URL. Then come the
 // revisions and the details, each section folded in a details element,
-// which GitHub and GitLab render: the cases the run fails at <b>, the known
-// gaps closed, the changed findings, the problems, and the ranked changes,
-// each case folded on its own, with its files' line diffs. It leaves out
+// which GitHub and GitLab render: the cases the run fails at <b>, a gaps
+// line on one whose test passed labelled a closed gap, the known gaps
+// closed, the changed findings, the problems, and the ranked changes, each
+// case folded on its own, with its files' line diffs. It leaves out
 // the input lines, the matrices and the descriptions. -max-bytes caps its
 // length, at 60000 bytes unless given, which fits a GitHub comment, of at
 // most 65536 characters, with room for lines the caller adds. Past the
