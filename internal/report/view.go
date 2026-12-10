@@ -131,8 +131,11 @@ func BuildView(opts ViewOptions) (*view.Model, error) {
 	m := newModel(hs, regs[head], links)
 	m.Rev.Subject = subjects[head]
 	if opts.Base != "" {
+		// The base's model links its text with the base's own patterns,
+		// and has a problem for each of them that isn't a regular
+		// expression, as the head's has for its.
 		bs := snaps[0]
-		m.Changes = viewChanges(bs, hs, newModel(bs, regs[0], links), m, links)
+		m.Changes = viewChanges(bs, hs, newModel(bs, regs[0], bs.linker()), m, links)
 		m.Changes.Base.Subject = subjects[0]
 	}
 	m.Navigate()

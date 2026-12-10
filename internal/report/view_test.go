@@ -9,6 +9,7 @@ import (
 	"testing/fstest"
 
 	"github.com/sdboyer/hypercase/archive"
+	"github.com/sdboyer/hypercase/internal/gittest"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/view"
 )
@@ -372,5 +373,58 @@ func TestViewClosedGap(t *testing.T) {
 	}
 	if want := map[string]string{"calc": view.MarkFailed, "evaluate": view.MarkFrozen, "lint": view.MarkFailed}; !maps.Equal(marks, want) {
 		t.Errorf("the hypercases' marks are %v, want %v", marks, want)
+	}
+}
+
+// TestViewBaseLinks: given a base, the base's model links its text with
+// the base's issue link patterns, not the head's, so a gaps line that
+// changed links as each revision's patterns say; and a base's pattern
+// that isn't a regular expression is a problem among the base's, which
+// the head, without it, doesn't have.
+func TestViewBaseLinks(t *testing.T) {
+	rev := func(links []registry.IssueLink, gap string) map[string]string {
+		reg := registry.Registry{
+			UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: ".", RootPackage: true, IssueLinks: links,
+			Suites: []registry.Suite{{Name: "calc", Description: "Runs calc.", Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}},
+		}
+		return map[string]string{
+			"go.mod":                  "module example.com/m\n\ngo 1.27\n",
+			"testdata/hypercase.json": string(reg.Marshal()),
+			"testdata/sheet/x.txtar": "A sheet.\n-- in/sheet/A1 --\n1\n-- gaps --\ncalc " + gap + "\n" +
+				"-- out/calc/failure --\nwrong\n-- out/calc/inputs --\n-- out/calc/outcome --\nfailed\n",
+		}
+	}
+	g := gittest.New(t)
+	g.Write(rev([]registry.IssueLink{{Pattern: `base#(\d+)`, URL: "https://example.com/base/$1"}, {Pattern: "(", URL: "https://example.com/bad"}}, "calc should pass, base#4"))
+	g.Commit("the base")
+	g.Write(rev([]registry.IssueLink{{Pattern: `head#(\d+)`, URL: "https://example.com/head/$1"}}, "calc should pass, head#5"))
+	m, err := BuildView(ViewOptions{Dir: g.Dir, Env: gittest.Env(), Base: "HEAD"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var mc *view.MemberChange
+	for _, h := range m.Changes.Hypercases {
+		for i := range h.Members {
+			if h.Test == "calc" {
+				mc = &h.Members[i]
+			}
+		}
+	}
+	if mc == nil {
+		t.Fatalf("x × calc has no change, and the test needs its gaps line's: %+v", m.Changes.Hypercases)
+	}
+	if want := (view.Text{{Text: "calc should pass, "}, {Text: "base#4", URL: "https://example.com/base/4"}}); !slices.Equal(mc.FromGap, want) {
+		t.Errorf("the base's gaps line is %+v, want it linked by the base's pattern, %+v", mc.FromGap, want)
+	}
+	if want := (view.Text{{Text: "calc should pass, "}, {Text: "head#5", URL: "https://example.com/head/5"}}); !slices.Equal(mc.ToGap, want) {
+		t.Errorf("the head's gaps line is %+v, want it linked by the head's pattern, %+v", mc.ToGap, want)
+	}
+	bad := func(ps []view.Problem) bool {
+		return slices.ContainsFunc(ps, func(p view.Problem) bool {
+			return strings.Contains(p.Msg, `the issue link pattern "(", which is not a regular expression`)
+		})
+	}
+	if !bad(m.Changes.Problems) || bad(m.Problems) {
+		t.Errorf("the base's problems are %+v, and the head's %+v; want the base's bad pattern among the base's alone", m.Changes.Problems, m.Problems)
 	}
 }
