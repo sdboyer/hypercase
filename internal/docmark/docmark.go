@@ -1,0 +1,348 @@
+// Package docmark reads the markers of hypercase's Markdown docs, and what
+// each marked block shows. The doc golden checks each marked block against
+// what it shows, and the tutorial's site shows each block's file in its
+// place, both through this package.
+//
+// A code block in a doc can name what it shows with a marker, an HTML
+// comment on the line directly before the block's opening fence. A marker
+// names a path under walkthrough/:
+//
+//	<!-- source: walkthrough/sheets/step01/evaluate_test.go -->
+//	<!-- source: walkthrough/sheets/step02/evaluate_test.go#loop -->
+//	<!-- sections: walkthrough/sheets/tutorial/step07/testdata/sheet/twice.txtar variant/cycle/ -->
+//	<!-- matrix: walkthrough/sheets/tutorial/step06 parse evaluate -->
+//
+// A source block shows a file. The second form names a region of a Go file:
+// the lines between the delimiter lines "// doc:begin loop" and
+// "// doc:end loop", less the blank lines at the region's start and end, so
+// that a delimiter can stand apart from the code beside it, as gofmt sets a
+// comment after a declaration. A block never shows a delimiter line, its own
+// or another region's. Any other file is shown whole, with nothing taken out.
+// A Go file shown whole that starts with a comment naming a path under
+// walkthrough/ must name itself.
+//
+// A sections block shows the sections of an archive that the names given
+// match, in the archive's order, as txtar writes them: a name ending in a
+// slash matches every section under it, and any other name the section of
+// that name. Each name matches at least one section.
+//
+// A matrix block shows the outcome of each case of the corpus root named,
+// for the tests named: a row for each input, by archive and variant, and an
+// entry for each test, in that order.
+//
+// A block with no marker shows whatever it shows, and nothing checks it.
+package docmark
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io/fs"
+	"regexp"
+	"strings"
+
+	"github.com/sdboyer/hypercase/archive"
+)
+
+// The kinds of marker.
+const (
+	Source   = "source"
+	Sections = "sections"
+	Matrix   = "matrix"
+)
+
+// Forms lists the forms of a marker, for a message about a malformed one.
+const Forms = "<!-- source: walkthrough/<path> -->, <!-- source: walkthrough/<path>#<region> -->, " +
+	"<!-- sections: walkthrough/<archive> <section>... --> or <!-- matrix: walkthrough/<corpus root> <test>... -->"
+
+// CRNote says why a doc, and what its blocks show, has no carriage return.
+const CRNote = "a line ends with a newline alone, as CommonMark's fences are found here"
+
+var (
+	// markerStart is looser than marker, so that a near miss, such as
+	// "Source:", a missing colon or an indenting tab, is reported rather
+	// than read as prose.
+	markerStart = regexp.MustCompile(`(?i)^[ \t]*<!--\s*(?:source|sections|matrix)\b`)
+	marker      = regexp.MustCompile(`^ *<!-- (source|sections|matrix): (\S+(?: \S+)*) -->$`)
+	sourceArg   = regexp.MustCompile(`^([^#]+)(?:#([A-Za-z0-9_.-]+))?$`)
+	delimStart  = regexp.MustCompile(`^//\s*doc:(?:begin|end)\b`)
+	delim       = regexp.MustCompile(`^// doc:(begin|end) ([A-Za-z0-9_.-]+)$`)
+	header      = regexp.MustCompile(`^// (walkthrough/[^\s:]+)`)
+)
+
+// A Marker is a marker's kind and what it names.
+type Marker struct {
+	Kind string // Source, Sections or Matrix
+	// Text is what follows the marker's colon, as written.
+	Text string
+	// Path is the file or corpus root named, a slash path under
+	// walkthrough/.
+	Path string
+	// Region is the region a source marker names, or "".
+	Region string
+	// Names are the sections a sections marker names, or the tests a
+	// matrix marker names.
+	Names []string
+}
+
+// parseMarker parses a line that markerStart matches.
+func parseMarker(line string) (Marker, error) {
+	malformed := errors.New("malformed marker; want " + Forms)
+	m := marker.FindStringSubmatch(line)
+	if m == nil {
+		return Marker{}, malformed
+	}
+	kind, args, region := m[1], strings.Fields(m[2]), ""
+	if kind == Source && len(args) == 1 {
+		if s := sourceArg.FindStringSubmatch(args[0]); s != nil {
+			args[0], region = s[1], s[2]
+		} else {
+			args = nil
+		}
+	}
+	if kind == Source && len(args) != 1 || kind != Source && len(args) < 2 {
+		return Marker{}, malformed
+	}
+	if !fs.ValidPath(args[0]) || !strings.HasPrefix(args[0], "walkthrough/") {
+		return Marker{}, fmt.Errorf("the marker names %s, which is not under walkthrough/", args[0])
+	}
+	return Marker{Kind: kind, Text: m[2], Path: args[0], Region: region, Names: args[1:]}, nil
+}
+
+// A Block is a fenced code block of a doc, with the marker on the line
+// directly before its opening fence, if it has one; or a marker that is
+// malformed or names no block.
+type Block struct {
+	// Line is the marker's line, counted from 0, or the opening fence's
+	// for a block with no marker.
+	Line int
+	// Marker is the block's marker, or nil for a block with none.
+	Marker *Marker
+	// Err is what is wrong with the marker, or nil. Where the marker is
+	// malformed, Marker is nil, and the block it may stand before is the
+	// next Block, with no marker. Where it names no block, Open and Close
+	// are -1.
+	Err error
+	// Open and Close are the lines of the block's fences, counted from 0.
+	Open, Close int
+	// Indent and Fence are the opening fence's indentation and its run of
+	// backticks or tildes.
+	Indent, Fence string
+}
+
+// Scan returns the fenced code blocks of a doc, by its lines, each without
+// its newline, and its markers' problems, in doc order. A block that never
+// closes runs to the end of the doc, and ends the scan; a marker before it
+// says so.
+func Scan(lines []string) []Block {
+	var blocks []Block
+	for i := 0; i < len(lines); i++ {
+		if !markerStart.MatchString(lines[i]) {
+			if indent, fence, ok := OpenFence(lines[i]); ok {
+				end, closed := closeFence(lines, i+1, indent, fence)
+				if !closed {
+					break
+				}
+				blocks = append(blocks, Block{Line: i, Open: i, Close: end, Indent: indent, Fence: fence})
+				i = end
+			}
+			continue
+		}
+		m, err := parseMarker(lines[i])
+		if err != nil {
+			blocks = append(blocks, Block{Line: i, Err: err, Open: -1, Close: -1})
+			continue
+		}
+		var indent, fence string
+		ok := false
+		if i+1 < len(lines) {
+			indent, fence, ok = OpenFence(lines[i+1])
+		}
+		if !ok {
+			blocks = append(blocks, Block{Line: i, Marker: &m, Err: errors.New("the marker is not directly followed by a code block"), Open: -1, Close: -1})
+			continue
+		}
+		end, closed := closeFence(lines, i+2, indent, fence)
+		if !closed {
+			blocks = append(blocks, Block{Line: i, Marker: &m, Err: errors.New("its code block never closes"), Open: -1, Close: -1})
+			break
+		}
+		blocks = append(blocks, Block{Line: i, Marker: &m, Open: i + 1, Close: end, Indent: indent, Fence: fence})
+		i = end
+	}
+	return blocks
+}
+
+// OpenFence reports whether line opens a fenced code block, as CommonMark
+// has it outside a container: three or more backticks or tildes, indented by
+// at most three spaces, where a backtick fence's info string has no backtick.
+// The docs aren't read for containers, so a fence a list indents by four or
+// more is not one here.
+func OpenFence(line string) (indent, fence string, ok bool) {
+	rest := strings.TrimLeft(line, " ")
+	if len(line)-len(rest) > 3 || rest == "" || rest[0] != '`' && rest[0] != '~' {
+		return "", "", false
+	}
+	n := len(rest) - len(strings.TrimLeft(rest, rest[:1]))
+	if n < 3 || rest[0] == '`' && strings.Contains(rest[n:], "`") {
+		return "", "", false
+	}
+	return line[:len(line)-len(rest)], rest[:n], true
+}
+
+// Closes reports whether line closes a block opened by fence, indented by
+// indent: as many of fence's character or more, indented by at most three
+// spaces more than the fence, and nothing after but spaces and tabs.
+func Closes(line, indent, fence string) bool {
+	rest := strings.TrimLeft(line, " ")
+	if len(line)-len(rest) > len(indent)+3 {
+		return false
+	}
+	n := len(rest) - len(strings.TrimLeft(rest, fence[:1]))
+	return n >= len(fence) && strings.Trim(rest[n:], " \t") == ""
+}
+
+// closeFence returns the line, from line from on, that closes a block
+// opened by fence, indented by indent.
+func closeFence(lines []string, from int, indent, fence string) (int, bool) {
+	for j := from; j < len(lines); j++ {
+		if Closes(lines[j], indent, fence) {
+			return j, true
+		}
+	}
+	return 0, false
+}
+
+// A Line is a line of a file: where it starts, and its text.
+type Line struct {
+	Off  int
+	Text []byte // with its newline, if it has one
+}
+
+// Trimmed returns the line's text without its newline.
+func (l Line) Trimmed() string { return string(bytes.TrimSuffix(l.Text, []byte("\n"))) }
+
+// Lines splits data into lines, and adds an empty last line at its end, so
+// that lines[i].Off is where line i starts, for every line and for the end.
+func Lines(data []byte) []Line {
+	var lines []Line
+	for off := 0; off < len(data); {
+		n := bytes.IndexByte(data[off:], '\n') + 1
+		if n == 0 {
+			n = len(data) - off
+		}
+		lines = append(lines, Line{off, data[off : off+n]})
+		off += n
+	}
+	return append(lines, Line{len(data), nil})
+}
+
+// Shown returns the lines of the file at the slash path name, whose bytes
+// are data, that a source marker naming it shows, with region, or the
+// whole file where region is "": the file's lines, as [Lines] splits them
+// but for the empty last line, and the index of each line shown among them,
+// in order.
+func Shown(name string, data []byte, region string) (lines []Line, shown []int, err error) {
+	if bytes.IndexByte(data, '\r') >= 0 {
+		return nil, nil, fmt.Errorf("%s has a carriage return; %s", name, CRNote)
+	}
+	isGo := strings.HasSuffix(name, ".go")
+	if region != "" && !isGo {
+		return nil, nil, fmt.Errorf("%s is not a Go file, so it has no regions", name)
+	}
+	lines = Lines(data)
+	lines = lines[:len(lines)-1]
+	if isGo && region == "" && len(lines) > 0 {
+		if m := header.FindStringSubmatch(lines[0].Trimmed()); m != nil && m[1] != name {
+			return nil, nil, fmt.Errorf("%s:1 names %s; the file is %s", name, m[1], name)
+		}
+	}
+
+	// Every delimiter line, and the lines each region spans.
+	isDelim := make([]bool, len(lines))
+	type span struct{ begin, end int }
+	regions := map[string]*span{}
+	var open []string
+	for j, l := range lines {
+		text := strings.Trim(l.Trimmed(), " \t")
+		if !isGo || !delimStart.MatchString(text) {
+			continue
+		}
+		at := fmt.Sprintf("%s:%d: ", name, j+1)
+		m := delim.FindStringSubmatch(text)
+		if m == nil {
+			return nil, nil, errors.New(at + "malformed region delimiter; want // doc:begin <name> or // doc:end <name>")
+		}
+		isDelim[j] = true
+		s := regions[m[2]]
+		switch {
+		case m[1] == "begin" && s != nil:
+			return nil, nil, fmt.Errorf("%sregion %q begins twice", at, m[2])
+		case m[1] == "begin":
+			regions[m[2]] = &span{j, -1}
+			open = append(open, m[2])
+		case s == nil || s.end >= 0:
+			return nil, nil, fmt.Errorf("%sregion %q ends, but doesn't begin before it", at, m[2])
+		default:
+			s.end = j
+			for k, n := range open {
+				if n == m[2] {
+					open = append(open[:k], open[k+1:]...)
+					break
+				}
+			}
+		}
+	}
+	if len(open) > 0 {
+		return nil, nil, fmt.Errorf("%s:%d: region %q never ends", name, regions[open[0]].begin+1, open[0])
+	}
+
+	from, to := 0, len(lines)
+	if region != "" {
+		s := regions[region]
+		if s == nil {
+			return nil, nil, fmt.Errorf("%s has no region %q", name, region)
+		}
+		from, to = s.begin+1, s.end
+	}
+	for j := from; j < to; j++ {
+		if !isDelim[j] {
+			shown = append(shown, j)
+		}
+	}
+	if region != "" {
+		blank := func(j int) bool { return strings.Trim(lines[j].Trimmed(), " \t") == "" }
+		for len(shown) > 0 && blank(shown[0]) {
+			shown = shown[1:]
+		}
+		for len(shown) > 0 && blank(shown[len(shown)-1]) {
+			shown = shown[:len(shown)-1]
+		}
+	}
+	return lines, shown, nil
+}
+
+// MatchSections returns the index of each of sections, those of the
+// archive at the slash path name, that names match, in order, as a sections
+// marker naming them shows them. Each name matches at least one section.
+func MatchSections(name string, sections []archive.Section, names []string) ([]int, error) {
+	var hits []int
+	matched := make([]bool, len(names))
+	for k, s := range sections {
+		hit := false
+		for i, n := range names {
+			if s.Name == n || strings.HasSuffix(n, "/") && strings.HasPrefix(s.Name, n) {
+				matched[i], hit = true, true
+			}
+		}
+		if hit {
+			hits = append(hits, k)
+		}
+	}
+	for i, n := range names {
+		if !matched[i] {
+			return nil, fmt.Errorf("%s has no section %s", name, n)
+		}
+	}
+	return hits, nil
+}
