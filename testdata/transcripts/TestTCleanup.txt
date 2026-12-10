@@ -100,8 +100,8 @@ $ edit testdata/script/exitfailed.txtar  # a case whose test fails, and whose cl
 $ go test -run=TestCorpus/script/exitfailed/  # echo
     echo failed:
         wrong value
-    The test called WriteError with a nil error.
-    Fix the test: write the error the code under test returned, when it returned one.
+    echo misused T: The test called WriteError with a nil error.
+        Fix the test: write the error the code under test returned, when it returned one.
     echo wrote to stderr:
         a diagnostic
 --- FAIL: TestCorpus
@@ -146,8 +146,8 @@ panic: test executed panic(nil) or runtime.Goexit
 [exit 2]
 $ edit testdata/script/exitskip.txtar  # a case whose test's cleanup calls runtime.Goexit after the run ended
 $ go test -run=TestCorpus/script/exitskip/  # echo
-    The test skipped its case: ended.
-    A test can't skip a case: a probe decides which inputs are for a suite.
+    echo misused T: The test skipped its case: ended.
+        A test can't skip a case: a probe decides which inputs are for a suite.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/exitskip

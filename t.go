@@ -381,8 +381,7 @@ func (t *T) failRecords() {
 		t.TB.Errorf("%s failed, with no message.", t.test)
 	}
 	for _, f := range t.faults {
-		t.TB.Error(f.body)
-		t.TB.Log(f.advice)
+		t.TB.Errorf("%s misused T: %s\n%s", t.test, f.body, f.advice)
 	}
 	if t.stderr.Len() > 0 {
 		t.TB.Logf("%s wrote to stderr:\n%s", t.test, strings.TrimSuffix(t.stderr.String(), "\n"))
