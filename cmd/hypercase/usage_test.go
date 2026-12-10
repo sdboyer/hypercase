@@ -46,7 +46,7 @@ func TestUsage(t *testing.T) {
 func TestMissingBlob(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
-	c := revisions(t, g, module(nil), module(map[string]string{"x": "A case.\n-- out/calc/outcome --\naccepted\n"}))
+	c := revisions(t, g, module(nil), module(map[string]string{"x": "A case.\n-- out/calc/outcome --\npassed\n"}))
 	hash := strings.TrimSpace(g.Git("rev-parse", c[1]+":testdata/sheet/x.txtar"))
 	if err := os.Remove(filepath.Join(g.Dir, ".git", "objects", hash[:2], hash[2:])); err != nil {
 		t.Fatal(err)
@@ -62,17 +62,17 @@ func TestArchiveForm(t *testing.T) {
 	t.Parallel()
 	const head = "A case.\n-- in/sheet/A1 --\n1\n"
 	for _, tt := range []struct{ name, archive, want string }{
-		{"empty", head + "-- out/calc/outcome --\n-- out/calc/stdout.txt --\n1\n", "out/calc/outcome: an outcome is one line, ending with a newline"},
-		{"two lines", head + "-- out/calc/outcome --\naccepted\naccepted\n", "out/calc/outcome: an outcome is one line, ending with a newline"},
-		{"no state", head + "-- out/calc/outcome --\nfine\n", `out/calc/outcome: an outcome starts with its state, one of accepted, rejected, panicked, stopped, skipped, not "fine"`},
-		{"the word blocked, which no outcome states", head + "-- out/calc/outcome --\nblocked parse\n", `out/calc/outcome: an outcome starts with its state, one of accepted, rejected, panicked, stopped, skipped, not "blocked"`},
-		{"panicked with detail", head + "-- out/calc/outcome --\npanicked boom\n", "out/calc/outcome: panicked stands alone"},
+		{"empty", head + "-- out/calc/outcome --\n-- out/calc/stdout.txt --\n1\n", "out/calc/outcome: an outcome is lines, each ending with a newline, with no carriage return"},
+		{"two states", head + "-- out/calc/outcome --\npassed\npassed\n", `out/calc/outcome: the outcome line "passed" is not one an outcome file holds: the state's line is followed by a line of codes, then a line of reads, each at most once`},
+		{"no state", head + "-- out/calc/outcome --\nfine\n", `out/calc/outcome: an outcome starts with its state, one of passed, failed, panicked, stopped, skipped, not "fine"`},
+		{"the word blocked, which no outcome states", head + "-- out/calc/outcome --\nblocked parse\n", `out/calc/outcome: an outcome starts with its state, one of passed, failed, panicked, stopped, skipped, not "blocked"`},
+		{"panicked with detail", head + "-- out/calc/outcome --\npanicked boom\n", "out/calc/outcome: panicked has no detail"},
 		{"stopped at nothing", head + "-- out/calc/outcome --\nstopped\n", "out/calc/outcome: stopped is followed by the lift where lifting stopped"},
 		{"skipped for no reason", head + "-- out/calc/outcome --\nskipped\n", "out/calc/outcome: skipped is followed by the probe's reason"},
-		{"codes out of order", head + "-- out/calc/outcome --\nrejected S2 S1\n", "out/calc/outcome: a rejected outcome's codes are sorted byte by byte, each once, and S1 follows S2"},
-		{"a detail with a space at its end", head + "-- out/calc/outcome --\naccepted div-zero \n", `out/calc/outcome: "div-zero " can't be held in an outcome: it is one line, not empty, with no space at either end`},
-		{"a variant's outcome", head + "-- variant/v/out/calc/outcome --\naccepted \n", "variant/v/out/calc/outcome: "},
-		{"a section twice", head + "-- out/calc/outcome --\naccepted\n-- out/calc/outcome --\naccepted\n", "out/calc/outcome: the section appears twice"},
+		{"codes out of order", head + "-- out/calc/outcome --\nfailed\ncodes S2 S1\n", "out/calc/outcome: an outcome's codes are sorted byte by byte, each once, and S1 follows S2"},
+		{"a detail with a space at its end", head + "-- out/calc/outcome --\npassed div-zero \n", `out/calc/outcome: "div-zero " can't be held in an outcome: it is one line, not empty, with no space at either end`},
+		{"a variant's outcome", head + "-- variant/v/out/calc/outcome --\npassed \n", "variant/v/out/calc/outcome: "},
+		{"a section twice", head + "-- out/calc/outcome --\npassed\n-- out/calc/outcome --\npassed\n", "out/calc/outcome: the section appears twice"},
 		{"a blank properties line", head + "-- properties --\ncircular\n\n", "properties, line 2: the line is blank"},
 		{"a gaps line with no text", head + "-- gaps --\ncalc Waits on sheets#1.\nevaluate\n", "gaps, line 2: the line names evaluate and has no text"},
 		{"two gaps lines for one cell", head + "-- gaps --\ncalc Waits on sheets#1.\ncalc Waits on sheets#2.\n", "gaps, line 2: lines 1 and 2 both mark the cell of calc"},

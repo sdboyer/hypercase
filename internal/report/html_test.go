@@ -14,8 +14,8 @@ func TestHTMLChangeGap(t *testing.T) {
 		Rank:   OutcomeChanged,
 		Case:   "sheet/negative",
 		Column: "parse",
-		Before: "rejected S101",
-		After:  "accepted",
+		Before: "failed; codes S101",
+		After:  "passed",
 		Gap: Text{
 			{Text: "A negative number is valid. Waits on "},
 			{Text: "sheets#3", URL: "https://example.com/sheets/issues/3"},
@@ -30,6 +30,31 @@ func TestHTMLChangeGap(t *testing.T) {
 </li>`
 	if !strings.Contains(b.String(), want) {
 		t.Errorf("the page doesn't show the change's gap as\n%s\nIt is:\n%s", want, b.String())
+	}
+}
+
+// TestHTMLOutcomeState: an outcome's line is styled by its state, which a
+// space or, where the state stands alone on its line in the outcome file,
+// a semicolon ends.
+func TestHTMLOutcomeState(t *testing.T) {
+	r := &Report{Changes: []Change{{
+		Rank:   OutcomeChanged,
+		Case:   "sheet/div",
+		Column: "calc",
+		Before: "passed div-zero",
+		After:  "failed; codes S202",
+	}}}
+	var b strings.Builder
+	if err := r.WriteHTML(&b); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`<span class="outcome s-passed">passed div-zero</span>`,
+		`<span class="outcome s-failed">failed; codes S202</span>`,
+	} {
+		if !strings.Contains(b.String(), want) {
+			t.Errorf("the page doesn't show the outcome as\n%s\nIt is:\n%s", want, b.String())
+		}
 	}
 }
 

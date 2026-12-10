@@ -6,7 +6,7 @@ B1 3
 values.txt
   in/do/out/values.txt
 -- out/echo/outcome --
-accepted
+passed
 -- out/echo/values.txt --
 A1 6
 B1 3

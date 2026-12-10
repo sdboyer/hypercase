@@ -4,12 +4,16 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
+	"maps"
 	"os"
+	"path"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/sdboyer/hypercase"
@@ -54,13 +58,19 @@ var (
 //	<tree>/up/<path>       returned as ../<path>, outside the cell's directory
 //	<tree>/stdout          written to stdout
 //	<tree>/stderr          written to stderr
-//	<tree>/error           returned as the error, less its final newline
+//	<tree>/error           written as the error, less its final newline
 //	<tree>/panic           panicked with, less its final newline
 //	<tree>/fatal           given to t.Fatal
 //	<tree>/errorf          given to t.Errorf, less its final newline
+//	<tree>/fail            calls t.Fail, which gives no text
 //	<tree>/skip            given to t.Skip
-//	<tree>/tempdir         returned as dir.txt: the path of a t.TempDir
-//	<tree>/archive         returned as archive.txt: the archive's name
+//	<tree>/subtest         given to t.Run as the subtest's name
+//	<tree>/parallel        calls t.Parallel
+//	<tree>/nil-error       calls t.WriteError with a nil error
+//	<tree>/error-twice     written as the error twice, less its final newline
+//	<tree>/has-none        calls t.Has with no property
+//	<tree>/tempdir         written as dir.txt: the path of a t.TempDir
+//	<tree>/archive         written as archive.txt: the archive's name
 //	<tree>/edit            names a section of the archive, or "comment", then
 //	                       optionally a line: the run adds the line, or
 //	                       "edited", to it on disk, as a person's edit
@@ -79,9 +89,7 @@ func steered[T ~struct{ fs.FS }](name, tree string) hypercase.Suite[T] {
 		Name:        name,
 		Description: "Does what the case's " + tree + "/ tree says.",
 		Outputs:     steeredOutputs(tree),
-		Run: func(t testing.TB, archiveName string, in T, stdout, stderr io.Writer) ([]hypercase.File, error) {
-			return runSteered(t, archiveName, tree, struct{ fs.FS }(in).FS, stdout, stderr)
-		},
+		Run:         func(t *hypercase.T, in T) { runSteered(t, tree, struct{ fs.FS }(in).FS) },
 	}
 }
 
@@ -216,13 +224,42 @@ var (
 	shout = steered[Script]("shout", "shout")
 )
 
-func runSteered(t testing.TB, archiveName, tree string, in fs.FS, stdout, stderr io.Writer) ([]hypercase.File, error) {
-	var files []hypercase.File
+// steeredErr is the error the last steered run wrote, or nil, which
+// withJudge reads. A test binary runs one case at a time.
+var steeredErr error
+
+// runSteered runs the instructions of a case's tree, by the file under it
+// each is in: out/<path> writes <path>, error writes the error, errorf
+// fails the case with its text, and fail-on fails it where a file that
+// out/ writes contains its text, as a perturbation's variant may where the
+// base doesn't; fail-on/<test> does so only in that test's case.
+// concurrent fails with its text, reads circular and writes to stderr
+// from goroutines of the run's own, 1024 times in all; has asks Has of a
+// property named by its text, which no package registers; late fails
+// with its text from a goroutine the run doesn't wait for, once the run
+// has returned, and prints what that panics with; cleanup fails with its
+// text from a cleanup; and subtest-go calls T.Run from a goroutine of the
+// run's. The other cleanup- instructions register cleanups that write to
+// stderr: cleanup-order three, which number themselves; cleanup-fatal and
+// cleanup-panic one, before the run calls Fatal, or panics, with its text;
+// cleanup-failnow two, the second to run calling Fatal with its text first;
+// and cleanup-context one, which writes whether the run's Context is
+// canceled, as the run does. cleanup-panics registers a cleanup that
+// panics, then panics, each with its text; cleanup-goexit one that calls
+// runtime.Goexit; cleanup-goexit-fatal and cleanup-goexit-skip one that
+// calls runtime.Goexit, before the run calls Fatal, or Skip, with its
+// text; cleanup-goexit-panic two, the first to run calling runtime.Goexit
+// and the second panicking with its text; and cleanup-tb-failnow-panic
+// one that panics with its text, before the run calls the FailNow of the
+// testing.TB T embeds.
+func runSteered(t *hypercase.T, tree string, in fs.FS) {
+	steeredErr = nil
+	var failOn string
+	wrote := map[string][]byte{}
 	paths, err := archive.Paths(in)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var retErr error
 	for _, p := range paths {
 		rest, ok := strings.CutPrefix(p, tree+"/")
 		if !ok {
@@ -236,45 +273,160 @@ func runSteered(t testing.TB, archiveName, tree string, in fs.FS, stdout, stderr
 		kind, sub, _ := strings.Cut(rest, "/")
 		switch kind {
 		case "out":
-			files = append(files, hypercase.File{Path: sub, Data: data})
+			t.WriteFile(sub, data)
+			wrote[sub] = data
+		case "fail-on":
+			if sub == "" || sub == path.Base(t.Name()) {
+				failOn = text
+			}
 		case "nonl":
-			files = append(files, hypercase.File{Path: sub, Data: bytes.TrimSuffix(data, []byte("\n"))})
+			t.WriteFile(sub, bytes.TrimSuffix(data, []byte("\n")))
 		case "crlf":
-			files = append(files, hypercase.File{Path: sub, Data: bytes.ReplaceAll(data, []byte("\n"), []byte("\r\n"))})
+			t.WriteFile(sub, bytes.ReplaceAll(data, []byte("\n"), []byte("\r\n")))
 		case "extranl":
-			files = append(files, hypercase.File{Path: sub, Data: append(bytes.Clone(data), '\n')})
+			t.WriteFile(sub, append(bytes.Clone(data), '\n'))
 		case "marker":
-			files = append(files, hypercase.File{Path: sub, Data: append(bytes.Clone(data), "-- x --\n"...)})
+			t.WriteFile(sub, append(bytes.Clone(data), "-- x --\n"...))
 		case "twice":
-			files = append(files, hypercase.File{Path: sub, Data: data}, hypercase.File{Path: sub, Data: data})
+			t.WriteFile(sub, data)
+			t.WriteFile(sub, data)
 		case "up":
-			files = append(files, hypercase.File{Path: "../" + sub, Data: data})
+			t.WriteFile("../"+sub, data)
 		case "stdout":
-			fmt.Fprint(stdout, string(data))
+			fmt.Fprint(t.Stdout(), string(data))
 		case "stderr":
-			fmt.Fprint(stderr, string(data))
+			fmt.Fprint(t.Stderr(), string(data))
 		case "error":
-			retErr = errors.New(text)
+			steeredErr = errors.New(text)
+			t.WriteError(steeredErr)
 		case "panic":
 			panic(text)
 		case "fatal":
 			t.Fatal(text)
 		case "errorf":
 			t.Errorf("%s", text)
+		case "fail":
+			t.Fail()
 		case "skip":
 			t.Skip(text)
+		case "subtest":
+			t.Run(text, func(*hypercase.T) {})
+		case "parallel":
+			t.Parallel()
+		case "nil-error":
+			t.WriteError(nil)
+		case "error-twice":
+			t.WriteError(errors.New(text))
+			t.WriteError(errors.New(text))
+		case "has-none":
+			t.Has()
+		case "cleanup":
+			t.Cleanup(func() { t.Errorf("%s", text) })
+		case "cleanup-order":
+			for i := range 3 {
+				t.Cleanup(func() { fmt.Fprintf(t.Stderr(), "cleanup %d\n", i+1) })
+			}
+		case "cleanup-fatal":
+			t.Cleanup(func() { fmt.Fprintln(t.Stderr(), "cleaned up") })
+			t.Fatal(text)
+		case "cleanup-panic":
+			t.Cleanup(func() { fmt.Fprintln(t.Stderr(), "cleaned up") })
+			panic(text)
+		case "cleanup-failnow":
+			t.Cleanup(func() { fmt.Fprintln(t.Stderr(), "the next cleanup ran") })
+			t.Cleanup(func() {
+				t.Fatal(text)
+				fmt.Fprintln(t.Stderr(), "the cleanup went on past Fatal")
+			})
+		case "cleanup-context":
+			ctx := t.Context()
+			fmt.Fprintln(t.Stderr(), "run:", ctx.Err())
+			t.Cleanup(func() { fmt.Fprintln(t.Stderr(), "cleanup:", ctx.Err()) })
+		case "cleanup-panics":
+			t.Cleanup(func() { panic("cleanup: " + text) })
+			panic(text)
+		case "cleanup-goexit":
+			t.Cleanup(runtime.Goexit)
+		case "cleanup-goexit-panic":
+			t.Cleanup(func() { panic(text) })
+			t.Cleanup(runtime.Goexit)
+		case "cleanup-goexit-fatal":
+			t.Cleanup(runtime.Goexit)
+			t.Fatal(text)
+		case "cleanup-goexit-skip":
+			t.Cleanup(runtime.Goexit)
+			t.Skip(text)
+		case "cleanup-tb-failnow-panic":
+			t.Cleanup(func() { panic(text) })
+			t.TB.FailNow()
+		case "subtest-go":
+			done := make(chan struct{})
+			go func() {
+				defer close(done)
+				t.Run(text, func(*hypercase.T) {})
+			}()
+			<-done
+		case "has":
+			t.Has(decl.Property{Name: text, Description: "A property no package registers."})
+		case "concurrent":
+			var wg sync.WaitGroup
+			for range 16 {
+				wg.Go(func() {
+					for range 64 {
+						t.Errorf("%s", text)
+						t.Has(circular)
+						fmt.Fprintln(t.Stderr(), ".")
+					}
+				})
+			}
+			wg.Wait()
+		case "late":
+			// The case's Go test's own cleanup, which the fixture reaches
+			// around T for, comes after the run returned and T's cleanups
+			// ran, with the case's verdict made: it lets the goroutine go,
+			// and prints what its call panicked with.
+			start, panicked := make(chan struct{}), make(chan string)
+			go func() {
+				defer func() { panicked <- fmt.Sprint(recover()) }()
+				<-start
+				t.Errorf("%s", text)
+			}()
+			t.TB.Cleanup(func() {
+				close(start)
+				fmt.Fprintln(os.Stderr, <-panicked)
+			})
 		case "tempdir":
-			files = append(files, hypercase.File{Path: "dir.txt", Data: []byte(t.TempDir() + "\n")})
+			t.WriteFile("dir.txt", []byte(t.TempDir()+"\n"))
 		case "archive":
-			files = append(files, hypercase.File{Path: "archive.txt", Data: []byte(archiveName + "\n")})
+			t.WriteFile("archive.txt", []byte(t.Archive()+"\n"))
 		case "edit":
-			editArchive(t, archiveName, text)
+			editArchive(t, t.Archive(), text)
 		case "probe", "probe-panic", "ranges":
 		default:
 			t.Fatalf("%s: no instruction %s", tree, p)
 		}
 	}
-	return files, retErr
+	for _, p := range slices.Sorted(maps.Keys(wrote)) {
+		if failOn != "" && bytes.Contains(wrote[p], []byte(failOn)) {
+			t.Errorf("%s contains %s", p, failOn)
+		}
+	}
+}
+
+// judgeErr is the judgment of a test whose code under test errs exactly on
+// the inputs that state one of ps: it fails the test on an error where the
+// input states none of them, and on none where it states one.
+func judgeErr(t *hypercase.T, err error, ps ...decl.Property) {
+	var names []string
+	for _, p := range ps {
+		names = append(names, p.Name)
+	}
+	switch has := t.Has(ps...); {
+	case has && err == nil:
+		t.Errorf("no error, and the input states one of %s", strings.Join(names, ", "))
+	case !has && err != nil:
+		t.Errorf("an error, and the input states none of %s: %v", strings.Join(names, ", "), err)
+	}
 }
 
 // editArchive adds a line to a section of the archive, or to its comment,
@@ -349,8 +501,13 @@ func withDescription[T any](s hypercase.Suite[T], d string) hypercase.Suite[T] {
 	return s
 }
 
-func withRejects[T any](s hypercase.Suite[T], ps ...decl.Property) hypercase.Suite[T] {
-	s.Rejects = ps
+// withJudge makes a steered suite judge its error by ps, as judgeErr does.
+func withJudge[T any](s hypercase.Suite[T], ps ...decl.Property) hypercase.Suite[T] {
+	run := s.Run
+	s.Run = func(t *hypercase.T, in T) {
+		run(t, in)
+		judgeErr(t, steeredErr, ps...)
+	}
 	return s
 }
 
@@ -367,8 +524,8 @@ func withOutputs[T any](s hypercase.Suite[T], os ...decl.Output) hypercase.Suite
 var (
 	circular = decl.Property{Name: "circular", Description: "Some cell's formula refers back to itself, directly or through other cells."}
 	dangling = decl.Property{Name: "dangling", Description: "Some formula refers to a cell the sheet doesn't have."}
-	// malformed is registered, and no column of the step 3 to 5 fixtures
-	// rejects it.
+	// malformed is registered, and no test of the step 3 to 5 fixtures
+	// judges by it.
 	malformed = decl.Property{Name: "malformed", Description: "Some cell holds neither a number nor a formula."}
 	// loop is circular, declared again with another description.
 	loop = decl.Property{Name: "circular", Description: "A loop."}
@@ -391,26 +548,23 @@ var registrations = map[string]func(){
 	"late":    func() { hypercase.Register(project, rootPkg, scriptType, own(echo)) },
 	"unknown": func() { hypercase.Register(project, 42) },
 
-	"rejects": func() {
-		hypercase.Register(project, rootPkg, circular, dangling, malformed, scriptType, own(withRejects(echo, circular, dangling)))
+	"judged": func() {
+		hypercase.Register(project, rootPkg, circular, dangling, malformed, scriptType, own(withJudge(echo, circular, dangling)))
 	},
-	"rejects-unregistered": func() { hypercase.Register(project, rootPkg, scriptType, own(withRejects(echo, circular))) },
-	"rejects-registered-later": func() {
-		hypercase.Register(project, rootPkg, scriptType, own(withRejects(echo, circular)))
-		hypercase.Register(circular)
+	"has-unregistered": func() { hypercase.Register(project, rootPkg, scriptType, own(withJudge(echo, circular))) },
+	"has-registered-later": func() {
+		hypercase.Register(project, rootPkg, scriptType, own(withJudge(echo, circular, dangling)))
+		hypercase.Register(circular, dangling)
 	},
-	"rejects-other-description": func() {
-		hypercase.Register(project, rootPkg, loop, scriptType, own(withRejects(echo, circular)))
+	"has-other-description": func() {
+		hypercase.Register(project, rootPkg, loop, scriptType, own(withJudge(echo, circular)))
 	},
 	"property-nodesc": func() {
 		p := decl.Property{Name: "circular"}
-		hypercase.Register(project, rootPkg, p, scriptType, own(withRejects(echo, p)))
+		hypercase.Register(project, rootPkg, p, scriptType, own(withJudge(echo, p)))
 	},
 	"two-properties":    func() { hypercase.Register(project, circular, circular) },
 	"bad-property-name": func() { hypercase.Register(project, decl.Property{Name: "Circular", Description: "A loop."}) },
-	"rejects-twice": func() {
-		hypercase.Register(project, circular, scriptType, own(withRejects(echo, circular, circular)))
-	},
 
 	"echo-shout": func() { hypercase.Register(project, rootPkg, scriptType, own(echo, shout)) },
 	// echo-shout, with two corpus checks, registered out of name order.
@@ -421,10 +575,10 @@ var registrations = map[string]func(){
 		hypercase.Register(project, rootPkg, scriptType, otherType, own(echo, steered[Other]("shout", "shout")))
 	},
 	"probe": func() {
-		hypercase.Register(project, rootPkg, circular, scriptType, own(withRejects(withProbe(echo), circular)))
+		hypercase.Register(project, rootPkg, circular, scriptType, own(withJudge(withProbe(echo), circular)))
 	},
 	"probe-none": func() {
-		hypercase.Register(project, rootPkg, circular, scriptType, own(withRejects(echo, circular)))
+		hypercase.Register(project, rootPkg, circular, scriptType, own(withJudge(echo, circular)))
 	},
 	"nested": func() {
 		hypercase.Register(project, rootPkg, scriptType, own(withOutputs(echo, append(steeredOutputs("do"),
@@ -468,8 +622,8 @@ var registrations = map[string]func(){
 	"pkg-b-gone":     func() { hypercase.Register(project) },
 	"root-only":      func() { hypercase.Register(project, rootPkg) },
 	"pkg-b-echo":     func() { hypercase.Register(project, scriptType, own(withName(shout, "echo"))) },
-	"pkg-b-circular": func() { hypercase.Register(project, circular, scriptType, own(withRejects(shout, circular))) },
-	"pkg-b-loop":     func() { hypercase.Register(project, loop, scriptType, own(withRejects(shout, loop))) },
+	"pkg-b-circular": func() { hypercase.Register(project, circular, scriptType, own(withJudge(shout, circular))) },
+	"pkg-b-loop":     func() { hypercase.Register(project, loop, scriptType, own(withJudge(shout, loop))) },
 	"pkg-b-root":     func() { hypercase.Register(project, rootPkg, scriptType, own(shout)) },
 	"pkg-b-other":    func() { hypercase.Register(project, hypercase.Root("other"), scriptType, own(shout)) },
 	"pkg-b-later":    func() { hypercase.Register(project, laterType, own(steered[Later]("shout", "shout"))) },
@@ -517,28 +671,28 @@ var fixturePackages = map[string][]fixturePkg{
 	"changed":          {{".", "echo"}},
 	"descriptions":     {{".", "echo"}},
 	"error":            {{".", "echo"}},
-	"expected":         {{".", "rejects"}},
+	"expected":         {{".", "judged"}},
 	"fatal":            {{".", "echo"}},
 	"form":             {{".", "echo"}},
 	"framework-names":  {{".", "echo"}},
-	"gaps":             {{".", "rejects"}},
-	"gaps-form":        {{".", "rejects"}},
-	"missing-error":    {{".", "rejects"}},
+	"gaps":             {{".", "judged"}},
+	"gaps-form":        {{".", "judged"}},
+	"missing-error":    {{".", "judged"}},
 	"missing-golden":   {{".", "echo"}},
 	"newline":          {{".", "echo"}},
 	"order":            {{".", "echo"}},
 	"orphans":          {{".", "echo"}},
 	"panic":            {{".", "echo"}},
-	"panic-states":     {{".", "rejects"}},
-	"properties-form":  {{".", "rejects"}},
+	"panic-states":     {{".", "judged"}},
+	"properties-form":  {{".", "judged"}},
 	"regen":            {{".", "echo"}},
 	"skip":             {{".", "echo"}},
 	"temp-left":        {{".", "echo"}},
 	"tempdir":          {{".", "echo"}},
-	"unexpected":       {{".", "rejects"}},
-	"unknown-property": {{".", "rejects"}},
-	"unrejected":       {{".", "rejects"}},
-	"weakness":         {{".", "rejects"}},
+	"unexpected":       {{".", "judged"}},
+	"unknown-property": {{".", "judged"}},
+	"unread-property":  {{".", "judged"}},
+	"weakness":         {{".", "judged"}},
 
 	"two-columns":  {{".", "echo-shout"}},
 	"two-corpora":  {{".", "two-corpora"}},

@@ -9,16 +9,11 @@ $ go test -run=TestCorpus/script/no$/  # probe-none
                   {
                     "pattern": "?.txt",
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
-    script/no: The probe says no, and the cell is skipped, though the case states a property echo rejects.
+    script/no: The probe says no, and the cell is skipped, though the case states a property echo's test reads.
         echo: Does what the case's do/ tree says.
-        echo returned no error, but the case states circular, which echo rejects.
-        Fix the code, or correct the case's properties or echo's Rejects.
-        out/echo/inputs has no golden.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/echo/outcome differs (-golden +got):
-        - skipped already serves 4
-        + accepted
-        If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
+        echo failed:
+          no error, and the input states one of circular
+        Fix the code or the test. An update writes nothing for this cell.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/no

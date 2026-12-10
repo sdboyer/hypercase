@@ -23,7 +23,7 @@ import (
 
 // Format is the version of what a registry holds. It changes on any change
 // to that.
-const Format = 11
+const Format = 12
 
 // Name is a registry's file name, in its package's testdata/ directory.
 const Name = "hypercase.json"
@@ -40,8 +40,8 @@ type Registry struct {
 	// RootPackage records that the package runs the root-package check for
 	// its corpus root.
 	RootPackage bool `json:"rootPackage"`
-	// Codes records that the project supplies Codes, which gives a
-	// rejected cell's outcome its codes.
+	// Codes records that the project supplies Codes, which gives the
+	// outcome of each case that wrote an error its codes.
 	Codes bool `json:"codes"`
 	// Positions records that the project supplies Positions, which finds
 	// where an error points: the ranges of each error.txt whose
@@ -130,10 +130,10 @@ type Lift struct {
 	Product string `json:"product"`
 	// Owned records that the package owns the lift's column.
 	Owned bool `json:"owned"`
-	// Bytes records a bytes lift: its product is a corpus type's input
+	// File records a file lift: its product is a corpus type's input
 	// view, which each case commits under via/<Name>/, beside the lift's
-	// cell files under out/<Name>/.
-	Bytes bool `json:"bytes"`
+	// case's files under out/<Name>/.
+	File bool `json:"file"`
 	// Corpora are the directories of the corpus types that reach the
 	// lift's input, under the corpus root's testdata/.
 	Corpora []string `json:"corpora"`
@@ -141,11 +141,9 @@ type Lift struct {
 	// from each of Corpora.
 	Paths   []Path   `json:"paths"`
 	Outputs []Output `json:"outputs"`
-	// ProductFiles declares a bytes lift's product's files, by their paths
+	// ProductFiles declares a file lift's product's files, by their paths
 	// under via/<Name>/. Any other lift's is empty.
 	ProductFiles []Output `json:"productFiles"`
-	// Rejects names the properties the lift rejects.
-	Rejects []string `json:"rejects"`
 }
 
 // A Suite is a registered suite.
@@ -165,8 +163,6 @@ type Suite struct {
 	// Parse refuses a registry that doesn't say.
 	Probe   *bool    `json:"probe"`
 	Outputs []Output `json:"outputs"`
-	// Rejects names the properties the suite rejects.
-	Rejects []string `json:"rejects"`
 	// Classifier is the suite's classifier, which refines its cells'
 	// outcomes, or nil.
 	Classifier *Classifier `json:"classifier"`
@@ -221,13 +217,13 @@ const (
 	InputsNone = "none"
 )
 
-// BytesLifts returns what the registries say of the columns over each
-// corpus, by corpus and then column: whether the column is a bytes lift,
+// FileLifts returns what the registries say of the columns over each
+// corpus, by corpus and then column: whether the column is a file lift,
 // whose via/<column>/… is part of its cell. A column is one when any of
 // their entries for a lift of its name over the corpus, owned or used,
-// records a bytes lift. Every other column they record over the corpus, a
+// records a file lift. Every other column they record over the corpus, a
 // suite or a lift, is none. So registries that disagree on a lift make it
-// a bytes lift, and a frozen cell keeps its via/. The root-package check
+// a file lift, and a frozen cell keeps its via/. The root-package check
 // fails on each registry that makes them disagree: on the lift's entries
 // where the registries of packages with tests differ, and on a registry
 // in a package with none by its own failure, since it compares no such
@@ -235,14 +231,14 @@ const (
 // read the registries through it, so that the check's advice on a frozen
 // cell's via/ is what strip does, and while they disagree on a lift, the
 // check's advice on a frozen cell's via/ of the lift waits on them.
-func BytesLifts(regs []*Registry) map[string]map[string]bool {
+func FileLifts(regs []*Registry) map[string]map[string]bool {
 	lifts := map[string]map[string]bool{}
-	column := func(name string, bytes bool, corpora []string) {
+	column := func(name string, file bool, corpora []string) {
 		for _, c := range corpora {
 			if lifts[c] == nil {
 				lifts[c] = map[string]bool{}
 			}
-			lifts[c][name] = lifts[c][name] || bytes
+			lifts[c][name] = lifts[c][name] || file
 		}
 	}
 	for _, r := range regs {
@@ -250,7 +246,7 @@ func BytesLifts(regs []*Registry) map[string]map[string]bool {
 			column(s.Name, false, s.Corpora)
 		}
 		for _, l := range r.Lifts {
-			column(l.Name, l.Bytes, l.Corpora)
+			column(l.Name, l.File, l.Corpora)
 		}
 	}
 	return lifts
@@ -283,7 +279,6 @@ func (r Registry) Marshal() []byte {
 		l.Paths = sortedPaths(l.Paths)
 		l.Outputs = sorted(l.Outputs, func(o Output) string { return o.Pattern })
 		l.ProductFiles = sorted(l.ProductFiles, func(o Output) string { return o.Pattern })
-		l.Rejects = sorted(l.Rejects, func(n string) string { return n })
 		lifts[i] = l
 	}
 	r.Lifts = lifts
@@ -292,7 +287,6 @@ func (r Registry) Marshal() []byte {
 		s.Corpora = sorted(s.Corpora, func(n string) string { return n })
 		s.Paths = sortedPaths(s.Paths)
 		s.Outputs = sorted(s.Outputs, func(o Output) string { return o.Pattern })
-		s.Rejects = sorted(s.Rejects, func(n string) string { return n })
 		suites[i] = s
 	}
 	r.Suites = suites
@@ -593,7 +587,7 @@ func decode(data []byte) (*Registry, error) {
 }
 
 // Oldest is the oldest format version [ParseAny] reads.
-const Oldest = 11
+const Oldest = 12
 
 // added is what each format version after Oldest added to the one before
 // it, by its key, which a registry of an older format doesn't have. No

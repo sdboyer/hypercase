@@ -101,19 +101,19 @@ func TestRootCheckRemovedSuiteMarked(t *testing.T) {
 }
 
 // TestRootCheckViaMarked: a via/ of no column, in a cell a gaps line
-// marks. No registry says the column is no bytes lift, so strip reads the
+// marks. No registry says the column is no file lift, so strip reads the
 // via/ as part of the marked cell and leaves it, and the message says to
 // remove the line before the strip, as for a removed suite's sections.
 // Once the line is gone, strip and the update leave the check passing.
 func TestRootCheckViaMarked(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared")
-	s.edit(twice, "a product no bytes lift makes, in a cell a gaps line marks", func(a *archive.Archive) {
+	s.edit(twice, "a product no file lift makes, in a cell a gaps line marks", func(a *archive.Archive) {
 		insert("gaps", "nobody Writes A1's product. Waits on sheets#16.\n", "out/")(a)
 		insert("via/nobody/script/A1", "3\n", "out/")(a)
 	})
 	const line = "testdata/script/twice.txtar: gaps, line 1, names nobody, and no registry has a column of that name over the corpus script.\nRegister the column, or remove the line."
-	const want = "testdata/script/twice.txtar: no registry claims via/nobody/script/A1: no bytes lift named nobody runs over the corpus script.\nIf a bytes lift should write them, register it. If not, remove gaps line 1, which marks a cell of theirs, so that strip removes them; then run hypercase strip -root . -column nobody at the module root."
+	const want = "testdata/script/twice.txtar: no registry claims via/nobody/script/A1: no file lift named nobody runs over the corpus script.\nIf a file lift should write them, register it. If not, remove gaps line 1, which marks a cell of theirs, so that strip removes them; then run hypercase strip -root . -column nobody at the module root."
 	r := s.normal("pkg-a")
 	s.fails(r, line, want)
 	cmd := s.printedStrip(r, "-column", "nobody")
@@ -214,8 +214,8 @@ func TestRootCheckStaleEntries(t *testing.T) {
 func TestStatementsOfAnotherPackage(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared")
-	s.write("testdata/script/loop.txtar", []byte("A1 refers to itself, which only b's shout rejects.\n-- in/do/out/values.txt --\nA1 0\n-- in/shout/error --\nA1 -> A1: cycle\n-- properties --\ncircular\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\naccepted\n-- out/echo/values.txt --\nA1 0\n-- out/shout/error.txt --\nA1 -> A1: cycle\n-- out/shout/outcome --\nrejected\n"), "a case that states a property only b registers")
-	s.write("testdata/script/gapped.txtar", []byte("shout prints A1 wrongly, a known gap in b's cell.\n-- in/do/out/values.txt --\nA1 6\n-- in/shout/out/values.txt --\nA1 SEVEN\n-- gaps --\nshout A1 is SIX. Waits on sheets#15.\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\naccepted\n-- out/echo/values.txt --\nA1 6\n-- out/shout/outcome --\naccepted\n-- out/shout/values.txt --\nA1 SIX\n"), "a gaps line naming b's column, whose cell now differs")
+	s.write("testdata/script/loop.txtar", []byte("A1 refers to itself, and only b's shout reads circular.\n-- in/do/out/values.txt --\nA1 0\n-- in/shout/error --\nA1 -> A1: cycle\n-- properties --\ncircular\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\npassed\n-- out/echo/values.txt --\nA1 0\n-- out/shout/error.txt --\nA1 -> A1: cycle\n-- out/shout/outcome --\npassed\nreads circular\n"), "a case that states a property only b registers")
+	s.write("testdata/script/gapped.txtar", []byte("shout prints A1 wrongly, which its test finds, a known gap in b's cell.\n-- in/do/out/values.txt --\nA1 6\n-- in/shout/errorf --\nA1 is not SIX.\n-- in/shout/out/values.txt --\nA1 SEVEN\n-- gaps --\nshout A1 is SIX. Waits on sheets#15.\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\npassed\n-- out/echo/values.txt --\nA1 6\n-- out/shout/failure --\nA1 is not SIX.\n-- out/shout/outcome --\nfailed\nreads circular\n-- out/shout/values.txt --\nA1 SIX\n"), "a gaps line naming b's column, whose cell now differs")
 	// b's update writes loop's cell, and fails on its frozen one, as committed.
 	s.fails(s.run("b", "pkg-b-circular", true), "The cell is frozen by its known gap")
 	s.cat("testdata/script/gapped.txtar")
@@ -231,7 +231,7 @@ func TestRootCheckArchives(t *testing.T) {
 	s := newSandbox(t, "shared")
 	data := string(s.read(twice))
 	s.write("testdata/script/nameless.txtar", []byte(data[strings.Index(data, "-- "):]), "an archive with no description")
-	s.write("testdata/script/loopy.txtar", []byte("A case that states a property nothing declares.\n-- in/do/out/values.txt --\nA1 6\n-- properties --\nloopy\n-- gaps --\nformat A1 prints as =6. Waits on sheets#8.\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\naccepted\n-- out/echo/values.txt --\nA1 6\n-- out/shout/inputs --\n-- out/shout/outcome --\naccepted\n"), "a case with a property and a gaps line nothing declares")
+	s.write("testdata/script/loopy.txtar", []byte("A case that states a property nothing declares.\n-- in/do/out/values.txt --\nA1 6\n-- properties --\nloopy\n-- gaps --\nformat A1 prints as =6. Waits on sheets#8.\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\npassed\n-- out/echo/values.txt --\nA1 6\n-- out/shout/inputs --\n-- out/shout/outcome --\npassed\n"), "a case with a property and a gaps line nothing declares")
 	s.write("testdata/script/typo.txtar", []byte("A section outside the closed set.\n-- ni/do/out/values.txt --\nA1 6\n"), "an archive with a problem of form")
 	s.write("testdata/script/old/x.txtar", []byte("An archive in a directory below a corpus's.\n"), "an archive in no corpus's directory")
 	s.write("testdata/renamed/x.txtar", []byte("An archive of a corpus whose directory was renamed in Go.\n"), "an archive in a directory no registry declares")
@@ -262,7 +262,7 @@ func TestRootCheckDeclaredDirectory(t *testing.T) {
 	s := newSandbox(t, "shared")
 	s.run("b", "pkg-b-later", true)
 	s.remove("testdata/script/twice.txtar", "")
-	s.write(twice, []byte("A1 is twice B1, and only echo prints it.\n-- in/do/out/values.txt --\nA1 6\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\naccepted\n-- out/echo/values.txt --\nA1 6\n"), "")
+	s.write(twice, []byte("A1 is twice B1, and only echo prints it.\n-- in/do/out/values.txt --\nA1 6\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\npassed\n-- out/echo/values.txt --\nA1 6\n"), "")
 	r := s.normal("pkg-a")
 	s.passes(r)
 	s.done()
@@ -312,7 +312,7 @@ func TestRootCheckOtherRoots(t *testing.T) {
 	s.write("sib/corpus_test.go", []byte(packageTestFile), "a package over the corpus root sib")
 	for _, tt := range []struct{ why, data string }{
 		{"its registry, in format 1", `{"format": 1, "updateVar": "FIXTURE_UPDATE_GOLDEN", "corpusRoot": "sib", "rootPackage": true, "properties": [],` +
-			` "suites": [{"name": "calc", "description": "Runs calc.", "corpus": "sheet", "outputs": [], "rejects": []}]}` + "\n"},
+			` "suites": [{"name": "calc", "description": "Runs calc.", "corpus": "sheet", "outputs": [], "judged": []}]}` + "\n"},
 		{"its registry, from a later hypercase", fmt.Sprintf(`{"format": %d, "corpusRoot": "sib", "a field of a later hypercase": {}}`+"\n", registry.Format+1)},
 	} {
 		s.write("sib/testdata/hypercase.json", []byte(tt.data), tt.why)

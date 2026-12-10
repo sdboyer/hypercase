@@ -1,4 +1,6 @@
-A1 rounds wrongly, and nothing has run the update since the gap was stated.
+A1 rounds wrongly, which its test finds, and nothing has run the update since the gap was stated.
+-- in/do/errorf --
+A1 is 0.3333, and should round to 0.33.
 -- in/do/out/values.txt --
 A1 0.3333
 -- gaps --

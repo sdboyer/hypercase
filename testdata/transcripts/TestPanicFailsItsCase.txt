@@ -2,13 +2,7 @@ $ go test  # echo
     script/boom: The code panics on this sheet.
         echo: Does what the case's do/ tree says.
         echo panicked: index out of range
-        Fix the code. A panic is never an expected error.
-        out/echo/error.txt has no golden.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/echo/inputs has no golden.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/echo/outcome has no golden.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        Fix the code. An update writes nothing for this cell.
     stack of the panic: [stack]
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -23,7 +17,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
     script/boom: The code panics on this sheet.
         echo: Does what the case's do/ tree says.
         echo panicked: index out of range
-        Fix the code. A panic is never an expected error.
+        Fix the code. An update writes nothing for this cell.
     stack of the panic: [stack]
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -33,15 +27,39 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
             --- PASS: TestCorpus/script/calm/echo
 FAIL
 [exit 1]
+$ edit testdata/script/boom.txtar  # mark the case as a known gap
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/boom
+            --- PASS: TestCorpus/script/boom/echo
+        --- PASS: TestCorpus/script/calm
+            --- PASS: TestCorpus/script/calm/echo
+PASS
 $ cat testdata/script/boom.txtar
 The code panics on this sheet.
 -- in/do/out/values.txt --
 A1 6
 -- in/do/panic --
 index out of range
+-- gaps --
+echo Panics on a panic tree. Waits on sheets#9.
 -- out/echo/error.txt --
 index out of range
 -- out/echo/inputs --
 error.txt
+values.txt
+  in/do/out/values.txt
 -- out/echo/outcome --
 panicked
+-- out/echo/values.txt --
+A1 6
+$ go test  # echo
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/boom
+            --- PASS: TestCorpus/script/boom/echo
+        --- PASS: TestCorpus/script/calm
+            --- PASS: TestCorpus/script/calm/echo
+PASS

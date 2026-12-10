@@ -338,7 +338,7 @@ func (r *runner) runVariant(t *testing.T, p *plan, pc plannedCase, v *plannedVar
 	var diffs string
 	switch {
 	case v.tr == nil:
-		c.setView(r, p, overlayOrigin(pc.base.VariantView(v.committed), c.prefix, v.committed.Overlay))
+		c.setView(r, p, overlayOrigin(pc.base.VariantView(v.committed), c.prefix, v.committed.Overlay), t)
 	case v.problem != "" && owner:
 		var ns notes
 		ns.add(aboutFault, v.problem, closing{advice: v.fix})
@@ -356,7 +356,7 @@ func (r *runner) runVariant(t *testing.T, p *plan, pc plannedCase, v *plannedVar
 		if owner {
 			r.judgeInputs(t, c, pc, v, w)
 		}
-		c.setView(r, p, madeOrigin(v, c.prefix))
+		c.setView(r, p, madeOrigin(v, c.prefix), t)
 	default:
 		// A normal run reads the inputs the archive holds.
 		view, invalid := pc.base.InputView(v.committed)
@@ -371,7 +371,7 @@ func (r *runner) runVariant(t *testing.T, p *plan, pc plannedCase, v *plannedVar
 		if owner {
 			r.judgeInputs(t, c, pc, v, w)
 		}
-		c.setView(r, p, overlayOrigin(view, c.prefix, v.committed.Overlay))
+		c.setView(r, p, overlayOrigin(view, c.prefix, v.committed.Overlay), t)
 		// A cell before which lifting stops on the inputs may be one the
 		// update, which stages the variant on what the perturbation makes,
 		// runs. Inputs that differ only in a delete line naming a path the
@@ -472,7 +472,7 @@ func (r *runner) judgeInputs(t *testing.T, c *aCase, pc plannedCase, v *plannedV
 // no cell runs. Its owner's update replaces the variant's inputs with its
 // declined section, which says why, and its owner's normal run compares
 // the section as it does an outcome. What is left under
-// perturbation/<name>/out/ is each column's orphan. A bytes lift has no
+// perturbation/<name>/out/ is each column's orphan. A file lift has no
 // product on the variant, so its owner's update removes the committed one,
 // which other cells read, unless a gaps line marks its cell.
 func (r *runner) declined(t *testing.T, c *aCase, p *plan, pc plannedCase, v *plannedVariant, owner bool, w *caseWrites) {
@@ -504,7 +504,7 @@ func (r *runner) declined(t *testing.T, c *aCase, p *plan, pc plannedCase, v *pl
 		for _, f := range slices.Sorted(maps.Keys(c.goldens(col.name))) {
 			ns.addFile(aboutOrphan, c.out(col.name, f), fmt.Sprintf("%s is recorded, and %s declines the base: %s", c.out(col.name, f), v.name, v.declined), closing{"If the perturbation should make the variant, fix it. If not, delete the section by hand;", claims{Leaves: c.out(col.name, f)}})
 		}
-		if col.lift == nil || !col.lift.bytes || marked {
+		if col.lift == nil || !col.lift.file || marked {
 			continue
 		}
 		dir := col.lift.viaDir(c.prefix)

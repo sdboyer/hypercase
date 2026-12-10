@@ -11,7 +11,6 @@ import (
 	"testing"
 
 	"github.com/sdboyer/hypercase/archive"
-	"github.com/sdboyer/hypercase/internal/erase"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/jenny"
 )
@@ -233,19 +232,21 @@ func pathString(ct *corpusType, path []*lift) string {
 
 // A caseState holds a case's values: its corpus type's, and each stage's,
 // memoized, so a lift runs at most once per case however many cells read
-// its product, but for a normal run's asUpdate. Past a bytes lift, a
+// its product, but for a normal run's asUpdate. Past a file lift, a
 // normal run reads the product and the outcome that the archive commits
 // for the case, and runs nothing before them; an update reads the product
 // the lift makes.
 type caseState struct {
-	r      *runner
-	c      *aCase
+	r *runner
+	c *aCase
+	// tb is the input's Go test, which the T of each lift's run embeds.
+	tb     testing.TB
 	plan   *plan
 	root   any
 	origin *origin // the case's input view, and where the archive commits its files
 	runs   map[*lift]*liftRun
 	reads  map[*lift]*liftRead
-	// update says how the state stages the types past a bytes lift: by
+	// update says how the state stages the types past a file lift: by
 	// running the lift, as an update does, or by reading what the archive
 	// commits for it, as a normal run does.
 	update bool
@@ -258,29 +259,30 @@ type caseState struct {
 	// asUpdate is, in a normal run, the case staged as the package's
 	// update stages it, made when a cell first asks what the update does
 	// with it. Its normal is the normal run's state, whose runs it shares
-	// for each lift no bytes lift precedes: such a lift's input is the same
-	// in both. A lift past a bytes lift runs once in each. When the update
+	// for each lift no file lift precedes: such a lift's input is the same
+	// in both. A lift past a file lift runs once in each. When the update
 	// stages the case on made, no lift's input need be the same in both,
 	// so it has no normal, and shares no run.
 	asUpdate *caseState
 	normal   *caseState
 }
 
-// A liftRun is what one call of a lift's function left. A bytes lift's
-// also holds its product's files, and the faults of its jenny, if any: an
-// error that is no rejection, or a product an archive can't hold. Only a
-// product with no fault has a view and a value.
+// A liftRun is what one call of a lift's function left. A file lift's
+// also holds its product's files, and the faults of its Run, if any: files
+// with no call of its pipeline recorded, files jenny refuses, or a product
+// an archive can't hold. Only a product with no fault has a view and a
+// value.
 type liftRun struct {
 	value    any
 	out      *called
-	product  map[string][]byte // a bytes lift's product, by path in its view; nil when it made none
+	product  map[string][]byte // a file lift's product, by path in its view; nil when it made none
 	origin   *origin
 	problems notes
-	verdict  *liftVerdict // a bytes lift's cell's, once judged
-	bare     *liftVerdict // a bytes lift's cell's under a bare Project, once judged
+	verdict  *liftVerdict // a file lift's cell's, once judged
+	bare     *liftVerdict // a file lift's cell's under a bare Project, once judged
 }
 
-// A liftRead is what a normal run reads of a bytes lift on a case: the
+// A liftRead is what a normal run reads of a file lift on a case: the
 // committed product, which the cells past it read, or where lifting stops
 // before them.
 type liftRead struct {
@@ -290,37 +292,40 @@ type liftRead struct {
 }
 
 // A stoppage is what keeps a cell from running: a lift on its path that
-// failed on the case, where lifting stopped.
+// has no product for the case, where lifting stopped.
 type stoppage struct {
-	// lift is the lift that failed, or the bytes lift whose committed
-	// outcome stops lifting before the cell.
+	// lift is the lift that has no product, or the file lift whose
+	// committed outcome or error stops lifting before the cell.
 	lift *lift
-	// failed names the lift that failed, which the cell's outcome names.
+	// failed names the lift that has no product, which the cell's outcome
+	// names.
 	failed string
-	// outcome is, for a stop a bytes lift's committed outcome makes, the
+	// outcome is, for a stop a file lift's committed outcome makes, the
 	// section that holds it, and committed its line; missing records that
-	// the archive has no such section. outcome is "" for a lift that
-	// failed in this run.
+	// the archive has no such section, and erred names the lift's committed
+	// error.txt, where the archive commits one. outcome is "" for a lift
+	// that failed in this run.
 	outcome   string
 	committed string
 	missing   bool
-	// broken records that, in an update, the bytes lift's cell isn't
-	// written, as a fault of its jenny or any other problem of the cell
-	// keeps it from being: the cell runs nothing, and the update writes
-	// nothing for it.
+	erred     string
+	// broken records that, in an update, the file lift's cell isn't
+	// written, as a fault of its Run, a failure of its test or any other
+	// problem of the cell keeps it from being: the cell runs nothing, and
+	// the update writes nothing for it.
 	broken bool
 }
 
 // stage returns the value of a type the plan reaches, and the input view
 // it comes from, with where the archive commits its files: the case's, or,
-// past a bytes lift, the last one's product. It returns where lifting
+// past a file lift, the last one's product. It returns where lifting
 // stops before the type instead, when it does.
 func (s *caseState) stage(typ reflect.Type) (any, *origin, *stoppage) {
 	if typ == s.plan.root.goType {
 		return s.root, s.origin, nil
 	}
 	l := s.plan.producer[typ]
-	if l.bytes && !s.update {
+	if l.file && !s.update {
 		rd := s.read(l)
 		return rd.value, rd.origin, rd.stop
 	}
@@ -329,29 +334,30 @@ func (s *caseState) stage(typ reflect.Type) (any, *origin, *stoppage) {
 		return nil, nil, b
 	}
 	lr := s.runLift(l, in)
-	// Past a bytes lift, which runs here only in an update, or in a normal
+	// Past a file lift, which runs here only in an update, or in a normal
 	// run's staging of the case as its update stages it, a cell is written
 	// only with the lift's cell: a normal run reads what that writes.
-	if l.bytes && s.heldBack(l, lr, in, from) {
+	if l.file && s.heldBack(l, lr, in, from) {
 		return nil, nil, &stoppage{lift: l, failed: l.name, broken: true}
 	}
 	switch {
-	case lr.out.panicked || lr.out.err != nil || lr.out.noProduct:
+	case lr.out.none():
 		return nil, nil, &stoppage{lift: l, failed: l.name}
-	case !l.bytes:
+	case !l.file:
 		return lr.value, from, nil
 	}
 	return lr.value, lr.origin, nil
 }
 
-// heldBack reports whether, in an update, the cells past the bytes lift l
+// heldBack reports whether, in an update, the cells past the file lift l
 // wait for its cell: whether the update writes nothing for the cell, whose
 // outcome and product a normal run reads. The package that owns l holds
 // them back on the cell's verdict. Another package's Project doesn't judge
 // l's cell, and the owner's may differ, so it holds them back on the
 // cell's verdict under a bare Project, which fails no cell: on what keeps
 // the update from writing the cell whatever the owner's Project, such as a
-// fault of the jenny or a product an archive can't hold, when it registers
+// fault of its Run, a failure of its test or a product an archive can't
+// hold, when it registers
 // the owner's declaration of l. The root-package check fails on two
 // declarations whose registry entries differ.
 func (s *caseState) heldBack(l *lift, lr *liftRun, in any, from *origin) bool {
@@ -381,8 +387,9 @@ type updateFate struct {
 	// it with no reason, or with one an outcome can't hold.
 	fault string
 	// panicked records that the fault is the probe's panic, for which the
-	// update writes the outcome panicked, and the panic in error.txt. For
-	// the other faults, it writes nothing for the cell.
+	// update writes the outcome panicked, and the panic in error.txt, on a
+	// cell a gaps line marks. For the other faults, it writes nothing for
+	// the cell.
 	panicked bool
 }
 
@@ -409,9 +416,9 @@ func probePanics(col *column, v any) string {
 // type col consumes before lifting stops, and if it does, what col's probe,
 // if it has one, says of the value it reaches. The update stages a
 // perturbation's variant on what the perturbation makes, where a normal run
-// reads the committed inputs, and runs each bytes lift, where a normal run
+// reads the committed inputs, and runs each file lift, where a normal run
 // reads what the archive commits for it. A normal run runs only the bytes
-// lifts the package owns, so only a package that owns every bytes lift on
+// lifts the package owns, so only a package that owns every file lift on
 // the way asks.
 func (s *caseState) updateFate(col *column) updateFate {
 	if s.asUpdate == nil {
@@ -426,6 +433,7 @@ func (s *caseState) updateFate(col *column) updateFate {
 			update: true,
 			normal: s,
 		}
+		s.asUpdate.tb = s.tb
 		if s.made != nil {
 			s.asUpdate.root, s.asUpdate.origin, s.asUpdate.normal = s.plan.root.new(s.made.view), s.made, nil
 		}
@@ -467,14 +475,14 @@ func probeFault(col *column, why string) string {
 
 // restages reports, in a normal run, once updateFate says the update runs
 // col's cell, whether the update runs it on another value than this run
-// does. Past a bytes lift, the cell's value comes from the last bytes
+// does. Past a file lift, the cell's value comes from the last bytes
 // lift's product alone, so it differs when that lift makes another
-// product than the one the archive commits. With no bytes lift on the
+// product than the one the archive commits. With no file lift on the
 // path, it differs when the update stages a perturbation's variant on what
 // the perturbation makes, whose input view differs from the committed
 // inputs'.
 func (s *caseState) restages(col *column) bool {
-	last, _ := s.plan.bytesOnPath(col.consumes)
+	last, _ := s.plan.fileLiftsOnPath(col.consumes)
 	if last == nil {
 		return s.made != nil
 	}
@@ -485,16 +493,16 @@ func (s *caseState) restages(col *column) bool {
 	return !ok || !maps.EqualFunc(lr.product, s.c.product(last), bytes.Equal)
 }
 
-// bytesOnPath returns the last bytes lift on the plan's path to typ, and
+// fileLiftsOnPath returns the last file lift on the plan's path to typ, and
 // the last there that the package doesn't own, each nil when there is
 // none.
-func (p *plan) bytesOnPath(typ reflect.Type) (last, unowned *lift) {
+func (p *plan) fileLiftsOnPath(typ reflect.Type) (last, unowned *lift) {
 	for typ != p.root.goType {
 		l := p.producer[typ]
-		if l.bytes && last == nil {
+		if l.file && last == nil {
 			last = l
 		}
-		if l.bytes && !l.owned && unowned == nil {
+		if l.file && !l.owned && unowned == nil {
 			unowned = l
 		}
 		typ = l.in
@@ -502,7 +510,7 @@ func (p *plan) bytesOnPath(typ reflect.Type) (last, unowned *lift) {
 	return last, unowned
 }
 
-// reran returns the last bytes lift on the plan's path to typ that an
+// reran returns the last file lift on the plan's path to typ that an
 // update runs, where f is its fate for the cell: past the lift where
 // lifting stops before the cell, if it does, it runs nothing, so it is the
 // last at or before that lift. It is nil where the update runs none.
@@ -511,7 +519,7 @@ func (p *plan) reran(typ reflect.Type, f updateFate) *lift {
 	for typ != p.root.goType {
 		l := p.producer[typ]
 		reached = reached || l == f.stop.lift
-		if reached && l.bytes {
+		if reached && l.file {
 			return l
 		}
 		typ = l.in
@@ -519,11 +527,12 @@ func (p *plan) reran(typ reflect.Type, f updateFate) *lift {
 	return nil
 }
 
-// read reads, once, what the archive commits for a bytes lift on the
-// case. Its committed outcome decides: accepted gives the committed
-// product, an empty one included; stopped at another lift stops lifting
-// before the cells past it at that lift; anything else, and no outcome,
-// stops it at the lift itself.
+// read reads, once, what the archive commits for a file lift on the
+// case. Its committed outcome decides: passed or failed, with no committed
+// error.txt, gives the committed product, an empty one included; stopped at
+// another lift stops lifting before the cells past it at that lift;
+// anything else, a committed error.txt, and no outcome, stops it at the
+// lift itself.
 func (s *caseState) read(l *lift) *liftRead {
 	if rd, ok := s.reads[l]; ok {
 		return rd
@@ -540,7 +549,12 @@ func (s *caseState) read(l *lift) *liftRead {
 	switch o, err := archive.ParseOutcome(data); {
 	case err != nil:
 		rd.stop = b
-	case o.State == archive.Accepted:
+	case o.State == archive.Passed || o.State == archive.Failed:
+		if e := s.c.out(l.name, errorFile); hasSection(s.c.a, e) {
+			b.erred = e
+			rd.stop = b
+			break
+		}
 		rd.origin = viaOrigin(l, s.c.prefix, s.c.product(l))
 		rd.value = s.r.products[l].new(rd.origin.view)
 	case o.State == archive.Stopped:
@@ -554,12 +568,13 @@ func (s *caseState) read(l *lift) *liftRead {
 
 // runLift runs a lift on its input, once. A lift whose product type is an
 // interface can return neither a product nor an error, which is the lift's
-// own failure. A bytes lift's jenny makes its product's files, and rejects
-// the case only by an error decl.Reject marks: any other error is a fault
-// of the jenny, as a product an archive can't hold is.
+// own failure. A file lift's Run returns its product's files, made by the
+// jenny pipeline it calls with t.Calls, which records each call: one that
+// returns files with no call recorded fails the case, and so do files jenny
+// refuses, and a product an archive can't hold.
 func (s *caseState) runLift(l *lift, in any) *liftRun {
 	if s.normal != nil {
-		if last, _ := s.plan.bytesOnPath(l.in); last == nil {
+		if last, _ := s.plan.fileLiftsOnPath(l.in); last == nil {
 			return s.normal.runLift(l, in)
 		}
 	}
@@ -571,28 +586,36 @@ func (s *caseState) runLift(l *lift, in any) *liftRun {
 	if observe.lift != nil {
 		observe.lift(s, l)
 	}
-	if !l.bytes {
-		lr.out = call(func(o *called) {
-			lr.value, o.err = l.run(s.c.archive, in, &o.stderr)
-		})
-		lr.out.noProduct = !lr.out.panicked && lr.out.err == nil && lr.value == nil
+	t := s.newT(s.tb, l.name, true)
+	if !l.owned {
+		// The owner's run checks the properties the lift reads against
+		// its registrations, which needn't be this package's.
+		t.property = nil
+	}
+	if !l.file {
+		lr.out = runT(t, func(o *called) { lr.value, o.err = l.run(t, in) })
+		lr.out.noProduct = !lr.out.none() && lr.value == nil
 		return lr
 	}
-	var made *jenny.FS
-	lr.out = call(func(o *called) { made, o.err = l.generate(in) })
-	switch {
-	case lr.out.panicked:
+	var files jenny.Files
+	lr.out = runT(t, func(o *called) { files, o.err = l.files(t, in) })
+	if lr.out.none() {
 		return lr
-	case lr.out.err != nil && erase.IsRejection(lr.out.err):
-		return lr
-	case lr.out.err != nil:
-		lr.out.jennyErr, lr.out.err = lr.out.err, nil
+	}
+	if len(t.calls) == 0 {
 		lr.problems.add(aboutFault,
-			fmt.Sprintf("%s's jenny failed on the case, with an error that is no rejection:\n  %s", l.name, indent(lr.out.jennyErr.Error(), "  ")),
-			closing{fmt.Sprintf("If %s rejects the case, return the error as decl.Reject(err). If not, fix %s's jenny.", l.name, l.name), claims{Nothing: true}})
+			fmt.Sprintf("%s's Run returned its product, and recorded no call of the jenny pipeline that makes it.", l.name),
+			closing{fmt.Sprintf("Fix %s's Run: call the pipeline with GenerateWith(t.Calls, in), so the case records each call it makes.", l.name), claims{Nothing: true}})
+	}
+	made := jenny.NewFS()
+	if err := made.Add(files...); err != nil {
+		lr.problems.add(aboutFault,
+			fmt.Sprintf("%s's Run returned files that jenny refuses:\n  %s", l.name, indent(err.Error(), "  ")),
+			closing{fmt.Sprintf("Fix %s's jenny pipeline.", l.name), claims{Nothing: true}})
 		return lr
 	}
-	lr.product, lr.problems = productOf(l, s.c.prefix, made)
+	product, problems := productOf(l, s.c.prefix, made)
+	lr.product, lr.problems = product, append(lr.problems, problems...)
 	if len(lr.problems) == 0 {
 		lr.origin = viaOrigin(l, s.c.prefix, lr.product)
 		lr.value = s.r.products[l].new(lr.origin.view)
@@ -600,7 +623,13 @@ func (s *caseState) runLift(l *lift, in any) *liftRun {
 	return lr
 }
 
-// productOf reads a bytes lift's product from what its jenny made, for a
+// newT is the T of a test's run on the case: tb is the Go test it embeds,
+// the case's cell's for a suite, the input's for a lift.
+func (s *caseState) newT(tb testing.TB, test string, isLift bool) *T {
+	return newT(tb, s.c.archive, test, isLift, s.c.properties, s.r.property)
+}
+
+// productOf reads a file lift's product from what its Run made, for a
 // case whose sections start with prefix, and says why an archive can't
 // hold it, if it can't: a file whose name doesn't read back as written; a
 // file outside any tree, or in the tree params; a file that is also a
@@ -654,4 +683,10 @@ func productOf(l *lift, prefix string, made *jenny.FS) (map[string][]byte, notes
 		}
 	}
 	return files, problems
+}
+
+// hasSection reports whether an archive has a section of a name.
+func hasSection(a *archive.Archive, name string) bool {
+	_, ok := a.Section(name)
+	return ok
 }

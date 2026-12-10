@@ -34,15 +34,15 @@ import (
 // Each grid takes a fixture whose archive one update has written, and runs
 // scenarios on it: an edit of what a lift or the case makes now (the
 // code's side, F) crossed with an edit of what the archive commits for a
-// bytes lift, a perturbation's variant or a cell (the committed side, C).
+// file lift, a perturbation's variant or a cell (the committed side, C).
 // The hand-picked grids, closingGrids, each take one fixture's chain of
 // lifts and its packages. The topology grids, topologyGrids, take every
-// chain of up to maxChain lifts, bytes lifts or stages, with each
+// chain of up to maxChain lifts, file lifts or stages, with each
 // assignment of its lifts and its suite to two packages that topologies
 // keeps, and every way the hand-picked grids make one lift on the chain
 // fail, crossed with each edit of what the archive commits that they make;
 // and, in perturbationGrid, one chain with a perturbation's variant, on which
-// the perturbation makes the stage before the bytes lift fail.
+// the perturbation makes the stage before the file lift fail.
 // Each scenario runs a normal run, then an update, of each of the grid's
 // packages, as go test ./... runs them, in children that record each
 // cell's fate and files and whether its test failed, each run of a lift's
@@ -65,7 +65,7 @@ import (
 //     for, skips it for the probe's reason, or fails it with the probe's
 //     fault.
 //   - In a normal run, a closing that says the package can't tell only in a
-//     package that doesn't own a bytes lift on the cell's path, where every
+//     package that doesn't own a file lift on the cell's path, where every
 //     closing of such a cell says so.
 //   - Each of its claims, which give every sentence it says of the update,
 //     holds of what the update did (claimChecks): the outcome it writes, a
@@ -89,8 +89,8 @@ import (
 // its closing that a note can give (closingPairs), every field of a
 // closing's claims, set in some note and unset in another, and a closing
 // in which the update stages a perturbation's variant on what the perturbation
-// makes and lifting stops at a lift before every bytes lift on the cell's
-// path, where the closing names no bytes lift.
+// makes and lifting stops at a lift before every file lift on the cell's
+// path, where the closing names no file lift.
 func TestClosings(t *testing.T) {
 	t.Parallel()
 	kinds := hypercase.NoteKinds(t)
@@ -181,9 +181,9 @@ func TestClosings(t *testing.T) {
 		}
 	}
 	if restaged == "" {
-		t.Errorf("no scenario gives a closing in which the update stages a perturbation's variant on what the perturbation makes, and lifting stops at a lift before every bytes lift on the cell's path.\nAdd a scenario that does to perturbationGrid.")
+		t.Errorf("no scenario gives a closing in which the update stages a perturbation's variant on what the perturbation makes, and lifting stops at a lift before every file lift on the cell's path.\nAdd a scenario that does to perturbationGrid.")
 	} else {
-		t.Logf("the update stages a perturbation's variant, and lifting stops at a lift before every bytes lift on a cell's path, first in %s", restaged)
+		t.Logf("the update stages a perturbation's variant, and lifting stops at a lift before every file lift on a cell's path, first in %s", restaged)
 	}
 }
 
@@ -229,9 +229,10 @@ func closingPairs(t *testing.T, kinds map[int]string) []closingPair {
 		{"fault", []string{"runs"}, "a fault is of a cell the normal run ran on a value, which the update doesn't run as a cell that ran nothing"},
 		{"file", []string{"runs"}, "a file is one the normal run's run of the cell made, so the cell ran on a value"},
 		{"frozen", []string{"runs"}, "a frozen cell's note is of its run on a value, or its committed files, which a cell that ran nothing has none of"},
+		{"closed", []string{"runs"}, "a closed gap's note is of a cell whose test ran on a value and passed, which the update doesn't run as a cell that ran nothing"},
 		{"gap", []string{"runs-another"}, "a gaps line's note is of a cell that ran nothing, which the update never runs on another value"},
 		{"probeFault", []string{"runs-another"}, "a probe's fault is of a cell that ran nothing, which the update never runs on another value"},
-		{"productOrphan", []string{"skipped", "panicked", "fault"}, "a bytes lift's product is a lift's, which has no probe to skip it or fail it"},
+		{"productOrphan", []string{"skipped", "panicked", "fault"}, "a file lift's product is a lift's, which has no probe to skip it or fail it"},
 		{"inputs", staged, "a note of a variant's inputs is about no one cell, so it closes on its default"},
 	}
 	names := slices.Sorted(maps.Values(kinds))
@@ -313,9 +314,25 @@ func seq(fns ...func(a *archive.Archive)) func(a *archive.Archive) {
 	}
 }
 
-// gapOn marks a column's cell of the base with a gaps line.
-func gapOn(col string) gridEdit {
-	return gridEdit{"gap " + col, insert("gaps", col+" The importer reads quoted fields. Waits on sheets#9.\n", "in/")}
+// A gap marks a column's cell of a grid's base with a gaps line, in the
+// grid's prep, before the first update, which writes the cell, frozen:
+// its test fails on the base, through the fail-on instruction at the
+// section at, whose text a file the test reads contains. The instruction
+// goes before the first section whose name starts with before. A variant
+// that changes what the text is found in passes the test.
+type gap struct{ col, at, text, before string }
+
+// prep returns the grid's prep that marks the cell, in archive, after
+// first, if it isn't nil.
+func (gp gap) prep(archive string, first func(*sandbox)) func(*sandbox) {
+	return func(s *sandbox) {
+		if first != nil {
+			first(s)
+		}
+		s.edit(archive, "mark "+gp.col+"'s cell, whose test fails on the base", seq(
+			insert("gaps", gp.col+" The importer reads quoted fields. Waits on sheets#9.\n", "in/"),
+			insert(gp.at, gp.text+"\n", gp.before)))
+	}
 }
 
 // A closingGrid is a fixture, the packages that run over it, and the
@@ -330,7 +347,7 @@ type closingGrid struct {
 	prep          func(s *sandbox)  // what is done before the first update
 	archive       string            // the archive the scenarios edit
 	pkgs          []childRun        // the packages, as go test ./... runs them
-	unowned       map[string]string // in a package that doesn't own a bytes lift: each column past it, "<pkg> <column>", and the lift
+	unowned       map[string]string // in a package that doesn't own a file lift: each column past it, "<pkg> <column>", and the lift
 	scenarios     []gridScenario
 	packed        bool
 }
@@ -380,7 +397,7 @@ func (g closingGrid) runAll(s *sandbox, update bool, observe string) []rawResult
 // the fields of the claims some note sets, and some note leaves unset, and
 // whether a normal run's closing says the update stages a perturbation's
 // variant on what the perturbation makes and lifting stops at a lift before
-// every bytes lift on the cell's path, where it names no bytes lift:
+// every file lift on the cell's path, where it names no file lift:
 // restaged.
 type reach struct {
 	pairs      []closingPair
@@ -953,7 +970,7 @@ var claimChecks = map[string]claimCheck{
 		}
 		return ""
 	}},
-	// The lift a closing says the update reruns is the last bytes lift on
+	// The lift a closing says the update reruns is the last file lift on
 	// the cell's path whose function the package's update ran on the case,
 	// as its records of each run of a lift show, and none where the
 	// closing says nothing of what the update does with the cell: in its
@@ -969,18 +986,19 @@ var claimChecks = map[string]claimCheck{
 			}
 		}
 		if c.cl.Reruns != want {
-			return fmt.Sprintf("the closing says the update reruns %q, and the last bytes lift on the cell's path, %v, whose function the update ran on the case is %q", c.cl.Reruns, u.cell.Path, want)
+			return fmt.Sprintf("the closing says the update reruns %q, and the last file lift on the cell's path, %v, whose function the update ran on the case is %q", c.cl.Reruns, u.cell.Path, want)
 		}
 		return ""
 	}},
 	// Where the closing says what the update does with the cell, and the
-	// update stages no variant and runs no bytes lift on the cell's path,
+	// update stages no variant and runs no file lift on the cell's path,
 	// as its records of each run of a lift show, the closing names the
 	// last of them, and this run's cell took what the archive commits for
-	// it. At an outcome other than accepted, lifting stops before the cell,
-	// at the lift a stopped one names, or at the lift itself. An accepted
-	// one gives its product, which is the cell's input view, or which a
-	// lift past it fails on: one that isn't a bytes lift, and isn't the
+	// it. At an outcome other than passed or failed, or beside a committed
+	// error.txt, lifting stops before the cell, at the lift a stopped
+	// outcome names, or at the lift itself. A passed or failed one gives
+	// its product, which is the cell's input view, or which a
+	// lift past it fails on: one that isn't a file lift, and isn't the
 	// lift the update fails before them.
 	"Reads": {check: func(c *noteCheck, u *updated) string {
 		var want string
@@ -990,13 +1008,13 @@ var claimChecks = map[string]claimCheck{
 		}
 		switch {
 		case c.cl.Reads != want:
-			return fmt.Sprintf("the closing says a normal run reads %q's outcome and product, where the update reaches no bytes lift on the cell's path, and the last of %v, which the update reaches none of: %v, is %q", c.cl.Reads, u.cell.Path, !reached, want)
+			return fmt.Sprintf("the closing says a normal run reads %q's outcome and product, where the update reaches no file lift on the cell's path, and the last of %v, which the update reaches none of: %v, is %q", c.cl.Reads, u.cell.Path, !reached, want)
 		case want == "":
 			return ""
 		}
 		return readsCommitted(c.before, c.n.Prefix, want, c.this, u.cell.Path, c.cl.Does)
 	}},
-	// Where the update writes nothing for a cell past a bytes lift whose
+	// Where the update writes nothing for a cell past a file lift whose
 	// cell it writes nothing for, its fate there, a closing that says what
 	// the update does with the cell names the lift, as does the update's
 	// own note of the cell. The update wrote neither cell, as each of its
@@ -1036,13 +1054,13 @@ var claimChecks = map[string]claimCheck{
 		}
 		return ""
 	}},
-	// The bytes lift a closing says the package can't tell past is the
+	// The file lift a closing says the package can't tell past is the
 	// last on the cell's path that the package doesn't own, as the grid's
 	// registrations say. Only its owner runs it in a normal run: this
 	// package's normal run ran its function on the case nowhere, in its
 	// staging as the update stages it neither, and took what the archive
 	// commits for it, as its record of the cell past the lift, the next
-	// bytes lift on the path or the cell itself, shows.
+	// file lift on the path or the cell itself, shows.
 	"CantTell": {check: func(c *noteCheck, u *updated) string {
 		var want string
 		if c.cell && !c.n.Update {
@@ -1050,7 +1068,7 @@ var claimChecks = map[string]claimCheck{
 		}
 		switch {
 		case c.cl.CantTell != want:
-			return fmt.Sprintf("the closing says the package can't tell, as it doesn't own %q, and the bytes lift on the cell's path it doesn't own is %q", c.cl.CantTell, want)
+			return fmt.Sprintf("the closing says the package can't tell, as it doesn't own %q, and the file lift on the cell's path it doesn't own is %q", c.cl.CantTell, want)
 		case want == "":
 			return ""
 		case u.normalLifts[liftKey{c.n.Pkg, c.n.Case, want}]:
@@ -1058,7 +1076,7 @@ var claimChecks = map[string]claimCheck{
 		}
 		i := slices.Index(u.cell.Path, want)
 		if i < 0 {
-			return fmt.Sprintf("the closing names %s, which no bytes lift on the cell's path, %v, is", want, u.cell.Path)
+			return fmt.Sprintf("the closing names %s, which no file lift on the cell's path, %v, is", want, u.cell.Path)
 		}
 		col := c.n.Column
 		if i > 0 {
@@ -1231,7 +1249,7 @@ var claimChecks = map[string]claimCheck{
 			}
 			return ""
 		}
-		// A file of the cell's, or of its bytes lift's product.
+		// A file of the cell's, or of its file lift's product.
 		want, made := "", false
 		if rel, ok := strings.CutPrefix(c.cl.Writes, c.n.Prefix+"out/"+c.n.Column+"/"); ok {
 			want, made = u.cell.Files[rel]
@@ -1376,30 +1394,32 @@ func inputsMade(c *noteCheck, u *updated, tr string) string {
 }
 
 // readsCommitted checks that r, a normal run's record of a cell with no
-// bytes lift between it and the bytes lift l on its path, took what the
-// archive before the runs commits for l. At an outcome other than
-// accepted, lifting stops before the cell, at the lift a stopped one
-// names, or at l itself. An accepted one gives its product, which is the
+// file lift between it and the file lift l on its path, took what the
+// archive before the runs commits for l. At an outcome other than passed
+// or failed, or one with an error.txt, lifting stops before the cell, at
+// the lift a stopped one names, or at l itself. Any other gives its
+// product, which is the
 // cell's input view, or which a lift past l fails on: one that isn't a
-// bytes lift on path, and whose stop isn't the fate notFate. It returns
+// file lift on path, and whose stop isn't the fate notFate. It returns
 // what is wrong, or "".
 func readsCommitted(before *indexed, prefix, l string, r hypercase.Observed, path []string, notFate string) string {
 	data, _ := section(before, prefix+"out/"+l+"/"+archive.OutcomeFile)
 	o, err := archive.ParseOutcome([]byte(data))
-	accepted := err == nil && o.State == archive.Accepted
+	_, erred := section(before, prefix+"out/"+l+"/error.txt")
+	gives := err == nil && (o.State == archive.Passed || o.State == archive.Failed) && !erred
 	wantFate := "stopped " + l
 	if err == nil && o.State == archive.Stopped {
 		wantFate = "stopped " + o.Detail
 	}
 	stoppedAt, stopped := strings.CutPrefix(r.Fate, "stopped ")
 	switch {
-	case !accepted && r.Fate != wantFate:
+	case !gives && r.Fate != wantFate:
 		return fmt.Sprintf("the closing says a normal run reads %s's outcome, which the archive commits as %q, and the normal run's fate of %s is %q", l, data, r.Column, r.Fate)
-	case !accepted:
+	case !gives:
 	case !stopped && !maps.Equal(r.View, product(before, prefix, l)):
-		return fmt.Sprintf("the closing says a normal run reads %s's product, whose committed outcome is accepted, and the normal run's input view of %s isn't the committed product: %v", l, r.Column, r.View)
+		return fmt.Sprintf("the closing says a normal run reads %s's product, whose committed outcome gives it, and the normal run's input view of %s isn't the committed product: %v", l, r.Column, r.View)
 	case stopped && (slices.Contains(path, stoppedAt) || r.Fate == notFate):
-		return fmt.Sprintf("the closing says a normal run reads %s's product, whose committed outcome is accepted, and lifting stops before %s in the normal run at %s, a bytes lift on its path or the lift the update fails", l, r.Column, stoppedAt)
+		return fmt.Sprintf("the closing says a normal run reads %s's product, whose committed outcome gives it, and lifting stops before %s in the normal run at %s, a file lift on its path or the lift the update fails", l, r.Column, stoppedAt)
 	}
 	return ""
 }
@@ -2007,7 +2027,7 @@ func cellSections(x *indexed, prefix, col string) map[string]string {
 	return maps.Clone(x.cells[cellAt{prefix, col}])
 }
 
-// product returns a bytes lift's cell's product in an archive, by its
+// product returns a file lift's cell's product in an archive, by its
 // files' paths below via/<column>/.
 func product(x *indexed, prefix, col string) map[string]string {
 	return maps.Clone(x.products[cellAt{prefix, col}])
@@ -2020,7 +2040,7 @@ func inputs(x *indexed, tr string) map[string]string {
 }
 
 // written checks each cell the update records against the archive after
-// it: a cell it wrote holds its files, and a bytes lift's its product, and
+// it: a cell it wrote holds its files, and a file lift's its product, and
 // a cell it didn't write is as it was. Each range of an inputs file it
 // wrote names a section of the cell's view's directories, which holds the
 // bytes the view had at the range's path, and lines of them (inputsHeld).
@@ -2056,7 +2076,7 @@ func (j *judge) unowned(ur hypercase.Observed) bool {
 	return kind == archive.Perturbation && !j.u.owners[name]
 }
 
-// frozenOnPath reports whether the last bytes lift on a cell's path, the
+// frozenOnPath reports whether the last file lift on a cell's path, the
 // one whose product the cell's ranges name, has a frozen cell in the
 // update, in any package: the archive then keeps the lift's committed
 // product, and the cell's view is what the lift made.
@@ -2074,11 +2094,11 @@ func (j *judge) frozenOnPath(ur hypercase.Observed) bool {
 
 // inputsHeld says how the inputs file an update wrote for a cell doesn't
 // map it into the cell's view, or "". Each range names a section under the
-// directory that commits the view's files: past a bytes lift, the last
+// directory that commits the view's files: past a file lift, the last
 // one's product's, <prefix>via/<lift>/; otherwise in/, or the case's own
 // <prefix>in/. The section holds the bytes the view had at its path, and
 // the range's lines are lines of them, unless the update left the section
-// as it was: past a bytes lift whose cell is frozen, frozen, or in the
+// as it was: past a file lift whose cell is frozen, frozen, or in the
 // own in/ of a perturbation's variant no package owns, unowned.
 func inputsHeld(x *indexed, ur hypercase.Observed, frozen, unowned bool) string {
 	files, err := revmap.Parse([]byte(ur.Files["inputs"]))
@@ -2124,7 +2144,7 @@ func inputsHeld(x *indexed, ur hypercase.Observed, frozen, unowned bool) string 
 }
 
 // holdsCell says how an archive doesn't hold what an update records it
-// wrote for a cell: its files, and a bytes lift's product, or "".
+// wrote for a cell: its files, and a file lift's product, or "".
 func holdsCell(x *indexed, ur hypercase.Observed) string {
 	out := ur.Prefix + "out/" + ur.Column + "/"
 	for _, p := range slices.Sorted(maps.Keys(ur.Files)) {
@@ -2160,18 +2180,18 @@ var (
 		{"F4 probe bad", insert("in/import/out/evaluate/probe", "one\ntwo\n", "in/import/out/quote/")},
 		{"F5 resolve error", insert("in/import/out/resolve/error", "boom\n", "in/import/out/quote/")},
 		{"F6 parse error", insert("in/import/out/parse/error", "bad\n", "in/import/out/quote/")},
-		{"F7 import rejects, stated", seq(insert("properties", "unterminated\n", "in/"), insert("in/import/error", "line 1\n", "in/import/out/"))},
+		{"F7 import errs, stated", seq(insert("properties", "unterminated\n", "in/"), insert("in/import/error", "line 1\n", "in/import/out/"))},
 		{"F8 import fault", insert("in/import/fail", "gen\n", "in/import/out/")},
 		{"F9 values change", set("in/import/out/evaluate/out/values.txt", "a1 4\nb1 8\n")},
 		{"F10 evaluate error", insert("in/import/out/evaluate/error", "e\n", "in/import/out/quote/")},
 		{"F11 evaluate panic", insert("in/import/out/evaluate/panic", "ep\n", "in/import/out/quote/")},
-		{"F12 import rejects", insert("in/import/error", "line 1\n", "in/import/out/")},
+		{"F12 import errs", insert("in/import/error", "line 1\n", "in/import/out/")},
 		{"F13 evaluate errorf", insert("in/import/out/evaluate/errorf", "e\n", "in/import/out/quote/")},
 		{"F14 evaluate makes no output", drop("in/import/out/evaluate/out/values.txt")},
 	}
 	chainC = []gridEdit{
 		{"C0 none", func(*archive.Archive) {}},
-		{"C1 import outcome rejected", set("out/import/outcome", "rejected\n")},
+		{"C1 import error committed", insert("out/import/error.txt", "stale\n", "out/import/inputs")},
 		{"C2 import outcome missing", drop("out/import/outcome")},
 		{"C3 import outcome stopped foo", set("out/import/outcome", "stopped foo\n")},
 		{"C4 via probe stale", insert("via/import/evaluate/probe", "stale\n", "via/import/quote/")},
@@ -2192,6 +2212,8 @@ var (
 		{"C19 via undeclared out and values", seq(insert("via/import/evaluate/out/zz.json", "x\n", "via/import/evaluate/out/values.txt"), set("via/import/evaluate/out/values.txt", "a1 9\n"))},
 		{"C20 via evaluate errorf", insert("via/import/evaluate/errorf", "stale\n", "via/import/quote/")},
 		{"C21 via evaluate fatal", insert("via/import/evaluate/fatal", "stale\n", "via/import/quote/")},
+		{"C22 via values, b1 kept", set("via/import/evaluate/out/values.txt", "a1 9\nb1 6\n")},
+		{"C23 evaluate's files deleted", drop("out/evaluate/")},
 	}
 	// louderC edits louder's variant of prices: its committed inputs, and
 	// what its cells commit.
@@ -2216,8 +2238,8 @@ var (
 var (
 	twiceF = []gridEdit{
 		{"T0 none", func(*archive.Archive) {}},
-		{"T1 export rejects, stated", seq(insert("properties", "unterminated\n", "in/"), insert("in/export/error", "x\n", "in/export/out/"))},
-		{"T2 export rejects", insert("in/export/error", "x\n", "in/export/out/")},
+		{"T1 export errs, stated", seq(insert("properties", "unterminated\n", "in/"), insert("in/export/error", "x\n", "in/export/out/"))},
+		{"T2 export errs", insert("in/export/error", "x\n", "in/export/out/")},
 		{"T3 export fault", insert("in/export/fail", "gen\n", "in/export/out/")},
 		{"T4 export panic", insert("in/export/panic", "xp\n", "in/export/out/")},
 		{"T5 export makes import/error", insert("in/export/out/import/error", "ie\n", "in/export/out/import/out/")},
@@ -2233,11 +2255,11 @@ var (
 		{"D2 via export import/error", insert("via/export/import/error", "stale\n", "via/export/import/out/")},
 		{"D3 via export import/fail", insert("via/export/import/fail", "stale\n", "via/export/import/out/")},
 		{"D4 via export import/panic", insert("via/export/import/panic", "stale\n", "via/export/import/out/")},
-		{"D5 export outcome rejected", set("out/export/outcome", "rejected\n")},
+		{"D5 export error committed", insert("out/export/error.txt", "stale\n", "out/export/inputs")},
 		{"D6 export outcome missing", drop("out/export/outcome")},
 		{"D7 via import Z9", insert("via/import/quote/Z9", "9\n", "out/")},
 		{"D8 via import drops A1", drop("via/import/quote/A1")},
-		{"D9 import outcome rejected", set("out/import/outcome", "rejected\n")},
+		{"D9 import error committed", insert("out/import/error.txt", "stale\n", "out/import/inputs")},
 		{"D10 list files stale", set("out/list/files.txt", "0 files\n")},
 		{"D11 via export A1 changed", set("via/export/import/out/quote/A1", "4\n")},
 		{"D12 via export import undeclared", insert("via/export/import/out/undeclared/x", "x\n", "via/import/")},
@@ -2246,7 +2268,7 @@ var (
 )
 
 // The perturbations fixture's edits of twice's base, and of what upper's
-// variant commits, on a path with no bytes lift.
+// variant commits, on a path with no file lift.
 var (
 	perturbationsF = []gridEdit{
 		{"B0 none", func(*archive.Archive) {}},
@@ -2273,12 +2295,6 @@ var (
 	}
 )
 
-// gapNoOutcome marks a column's cell of the base with a gaps line, and
-// removes the outcome it commits.
-func gapNoOutcome(col string) gridEdit {
-	return gridEdit{"gap " + col + ", no outcome", seq(gapOn(col).fn, drop("out/"+col+"/outcome"))}
-}
-
 // closingGrids are the grids TestClosings runs.
 func closingGrids() []closingGrid {
 	const prices = "testdata/export/prices.txtar"
@@ -2293,37 +2309,66 @@ func closingGrids() []closingGrid {
 		g.name, g.scenarios = name, scs
 		gs = append(gs, g)
 	}
-	// chain: one package owns import, a bytes lift, and the ladder and
+	// chain: one package owns import, a file lift, and the ladder and
 	// suites past it.
 	add("chain", chain, cross(chainF, chainC))
 	// louder: the perturbation's variant past import, which it declines where
 	// evaluate makes no output.
 	add("louder", chain, cross(editsOf(chainF, "F0", "F1", "F5", "F9", "F12", "F14"), louderC))
-	// frozen: a gaps line freezes a cell of import, or past it.
-	var frozenF []gridEdit
-	for _, col := range []string{"import", "evaluate", "list"} {
-		frozenF = append(frozenF, gapOn(col))
+	// frozen-<column>: a gaps line freezes a cell of import, or past it,
+	// whose test fails on the base's b1, which the doubled variant and
+	// louder's change.
+	chainGaps := map[string]gap{
+		"import":   {"import", "in/import/fail-on", "b1 6", "in/import/out/"},
+		"evaluate": {"evaluate", "in/import/out/evaluate/fail-on", "b1 6", "in/import/out/evaluate/out/"},
+		"list":     {"list", "in/import/out/list/fail-on", "b1 6", "in/import/out/quote/"},
 	}
-	add("frozen", chain, cross(frozenF, editsOf(chainF, "F0", "F1", "F2", "F3", "F5", "F8", "F9", "F12"), editsOf(chainC, "C0", "C1", "C4", "C5", "C8", "C10", "C11")))
-	// frozen-outcome: a gaps line freezes a cell that commits no outcome.
-	add("frozen-outcome", chain, cross([]gridEdit{gapNoOutcome("evaluate"), gapNoOutcome("import")}, editsOf(chainF, "F0", "F9")))
-	// chain-render: import rejects quoted, and the project's RenderError
+	for _, col := range []string{"import", "evaluate", "list"} {
+		g := chain
+		g.prep = chainGaps[col].prep(prices, nil)
+		add("frozen-"+col, g, cross(editsOf(chainF, "F0", "F1", "F2", "F3", "F5", "F8", "F9", "F12"), editsOf(chainC, "C0", "C1", "C4", "C5", "C8", "C10", "C11", "C22", "C23")))
+	}
+	// frozen-outcome-<column>: a gaps line freezes a cell that commits no
+	// outcome.
+	for _, col := range []string{"evaluate", "import"} {
+		g := chain
+		g.prep = chainGaps[col].prep(prices, nil)
+		add("frozen-outcome-"+col, g, cross([]gridEdit{{"no outcome", drop("out/" + col + "/outcome")}}, editsOf(chainF, "F0", "F9")))
+	}
+	// chain-render: import errs on quoted, and the project's RenderError
 	// panics on its error, so the update writes nothing for import's cell,
-	// and holds back the cells past it.
+	// or for the cells past it.
 	render := closingGrid{fixture: "chain-render", archive: "testdata/export/quoted.txtar", pkgs: []childRun{{pkg: "", registration: "chain-render"}}}
 	add("chain-render", render, cross([]gridEdit{
 		{"R0 none", func(*archive.Archive) {}},
-		{"R1 import rejects, and the renderer panics", seq(set("properties", "circular\nunterminated\n"), insert("in/import/error", "line 1: unclosed quote\n", "in/quote/"), insert("in/render/panic", "the renderer panicked\n", "via/"))},
+		{"R1 import errs, and the renderer panics", seq(set("properties", "circular\nunterminated\n"), insert("in/import/error", "line 1: unclosed quote\n", "in/quote/"), insert("in/render/panic", "the renderer panicked\n", "via/"))},
 	}))
-	// chain-twice: export, then import, two bytes lifts in sequence.
+	// chain-twice: export, then import, two file lifts in sequence.
 	add("chain-twice", twice, cross(twiceF, twiceC))
-	add("chain-twice-frozen", twice, cross([]gridEdit{gapOn("export"), gapOn("import"), gapOn("list")}, editsOf(twiceF, "T0", "T1", "T3", "T7"), editsOf(twiceC, "D0", "D1", "D2", "D5", "D7", "D11")))
+	// chain-twice-frozen-<column>: a gaps line freezes a cell of export,
+	// or past it, whose test fails on the grid's A1, which T7 changes.
+	twiceGaps := map[string]gap{
+		"export": {"export", "in/export/fail-on", "3", "in/export/out/"},
+		"import": {"import", "in/export/out/import/fail-on", "3", "in/export/out/import/out/"},
+		"list":   {"list", "in/export/out/import/out/list/fail-on", "3", "in/export/out/import/out/quote/"},
+	}
+	for _, col := range []string{"export", "import", "list"} {
+		g := twice
+		g.prep = twiceGaps[col].prep(sheet, nil)
+		add("chain-twice-frozen-"+col, g, cross(editsOf(twiceF, "T0", "T1", "T3", "T7"), editsOf(twiceC, "D0", "D1", "D2", "D5", "D7", "D11")))
+	}
 	// chain-twice-shared: ./b owns import and list, and only uses export.
 	shared := twice
 	shared.prep = writeB
 	shared.pkgs = []childRun{{pkg: "", registration: "chain-twice-a"}, {pkg: "b", registration: "chain-twice-b"}}
 	shared.unowned = map[string]string{"b import": "export", "b list": "export"}
-	add("chain-twice-shared", shared, cross(slices.Concat(twiceF, []gridEdit{gapOn("import"), gapOn("list")}), editsOf(twiceC, "D0", "D1", "D2", "D5", "D7", "D8", "D10", "D11", "D12")))
+	sharedC := editsOf(twiceC, "D0", "D1", "D2", "D5", "D7", "D8", "D10", "D11", "D12")
+	add("chain-twice-shared", shared, cross(twiceF, sharedC))
+	for _, col := range []string{"import", "list"} {
+		g := shared
+		g.prep = twiceGaps[col].prep(sheet, writeB)
+		add("chain-twice-shared-frozen-"+col, g, cross(sharedC))
+	}
 	// chain-shared: ./b owns evaluate, whose probe runs past import, which
 	// it only uses, and louder, which the root package only uses.
 	cs := closingGrid{
@@ -2331,8 +2376,14 @@ func closingGrids() []closingGrid {
 		pkgs:    []childRun{{pkg: "", registration: "chain-a"}, {pkg: "b", registration: "chain-b"}},
 		unowned: map[string]string{"b evaluate": "import", "b list": "import"},
 	}
-	add("chain-shared", cs, cross([]gridEdit{{"no gap", func(*archive.Archive) {}}, gapOn("evaluate")}, editsOf(chainF, "F0", "F1", "F3", "F5", "F9", "F12"), slices.Concat(editsOf(chainC, "C0", "C1", "C4", "C5", "C10", "C13"), editsOf(louderC, "V1", "V5"))))
-	// perturbations: upper's variant, with no bytes lift on any path.
+	csF, csC := editsOf(chainF, "F0", "F1", "F3", "F5", "F9", "F12"), slices.Concat(editsOf(chainC, "C0", "C1", "C4", "C5", "C10", "C13"), editsOf(louderC, "V1", "V5"))
+	add("chain-shared", cs, cross(csF, csC))
+	// chain-shared-frozen-evaluate: a gaps line freezes evaluate's cell,
+	// whose test fails on the base's a1.
+	csFrozen := cs
+	csFrozen.prep = gap{"evaluate", "in/import/out/evaluate/fail-on", "a1 3", "in/import/out/evaluate/out/"}.prep(prices, nil)
+	add("chain-shared-frozen-evaluate", csFrozen, cross(csF, csC))
+	// perturbations: upper's variant, with no file lift on any path.
 	tr := closingGrid{
 		fixture: "perturbations", archive: "testdata/script/twice.txtar",
 		remove: []string{"testdata/script/errs.txtar", "testdata/script/garbled.txtar"},

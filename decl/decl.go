@@ -5,7 +5,6 @@
 package decl
 
 import (
-	"io"
 	"io/fs"
 
 	"github.com/sdboyer/jenny"
@@ -19,25 +18,25 @@ type Project struct {
 	// variable covers every corpus in the project, and an update is the
 	// whole module's: UpdateVar=1 go test ./..., at the module root.
 	UpdateVar string
-	// RenderError renders an error that a column's function returned, for
-	// the cell's error.txt. It receives the cell's input view, so it can
-	// quote the input the error points at, and what it returns ends with a
-	// newline. Without it, error.txt holds the error's text and a newline.
-	// A panic's error.txt is never rendered: it holds the panic value.
+	// RenderError renders an error that a test wrote with T.WriteError, or
+	// that a lift's Run returned, for the case's error.txt. It receives the
+	// case's input view, so it can quote the input the error points at, and
+	// what it returns ends with a newline. Without it, error.txt is the
+	// error's text and a newline. A panic's error.txt is never rendered: it
+	// is the panic value.
 	RenderError func(in fs.FS, err error) []byte
-	// Codes gives the codes of an error that a column's function returned,
-	// for the cell's outcome: rejected, then the codes, sorted, each once.
-	// A code is not empty, and holds no space, semicolon, carriage return
-	// or newline.
-	// Without Codes, a rejected cell carries no codes.
+	// Codes gives the codes of an error that a test wrote or a lift
+	// returned, for the codes line of the case's outcome, sorted, each
+	// once. A code is not empty, and has no space, semicolon, carriage
+	// return or newline. Without Codes, an outcome has no codes line.
 	Codes func(err error) []string
-	// Positions finds where in the cell's input view an error that a
-	// column's function returned points: the ranges of an error.txt whose
+	// Positions finds where in the case's input view an error that a test
+	// wrote or a lift returned points: the ranges of an error.txt whose
 	// declaration states FromPositions. It receives that view, the one
 	// RenderError receives, so it can read what turns a position into a
 	// path in the view, such as a file that names the root the error's
 	// positions are under. It may be called for such an error.txt on any
-	// run of its cell, so it is a function of its arguments alone. Every
+	// run of its case, so it is a function of its arguments alone. Every
 	// package that registers such a declaration, owned or used, supplies
 	// it. A panic's error.txt has no error to give it, and so no ranges.
 	Positions func(in fs.FS, err error) []Range
@@ -48,9 +47,9 @@ type Project struct {
 	IssueLinks []IssueLink
 }
 
-// A Range is a span of lines in one file of a cell's input view: the view
-// RenderError receives, the case's input view with its variant's overlay
-// laid over it, or, past a bytes lift, the last one's product.
+// A Range is a span of lines in one file of a case's input view: the view
+// RenderError receives, the input's view with its variant's overlay laid
+// over it, or, past a file lift, the last one's product.
 type Range struct {
 	// Path is the file's slash path in the view: sheet/A1.
 	Path string
@@ -60,18 +59,18 @@ type Range struct {
 }
 
 // Inputs says where an output declaration's files come from, in the
-// cell's input view: an InputsFunc, which maps each file to its ranges;
+// case's input view: an InputsFunc, which maps each file to its ranges;
 // AllInputs, which says each file depends on the whole view; or, on a
 // declaration whose pattern is error.txt, FromPositions. Nothing else
 // implements it.
 type Inputs interface{ inputs() }
 
-// An InputsFunc maps one output file, by its path under the column's
-// directory, or, for a bytes lift's product, by its path in the product,
-// to the ranges of the cell's input view it comes from. It receives that
-// view, the one RenderError receives, which past a bytes lift is the last
-// one's product; for a bytes lift's own declarations, it is the lift's
-// input view. It is called for each file of each run of the cell, so it
+// An InputsFunc maps one output file, by its path under the test's
+// directory, or, for a file lift's product, by its path in the product,
+// to the ranges of the case's input view it comes from. It receives that
+// view, the one RenderError receives, which past a file lift is the last
+// one's product; for a file lift's own declarations, it is the lift's
+// input view. It is called for each file of each run of the case, so it
 // is a function of its arguments alone. An error.txt declaration takes no
 // InputsFunc.
 type InputsFunc func(in fs.FS, path string) ([]Range, error)
@@ -87,7 +86,7 @@ func (inputsKind) inputs() {}
 const (
 	// AllInputs states that each of the declaration's files depends on the
 	// whole input view. It is the explicit escape from a map, and the
-	// cell's inputs file says so of each file.
+	// case's inputs file says so of each file.
 	AllInputs inputsKind = 1
 	// FromPositions states that an error.txt's ranges are where the
 	// project's Positions says the error points. Only a declaration whose
@@ -109,9 +108,9 @@ type IssueLink struct {
 }
 
 // A Type is a corpus type: a directory of archives, given a Go type. T
-// wraps a case's input view, everything under its archive's in/, with the
-// trees as its top-level directories. A column that consumes T receives
-// the raw trees.
+// wraps an input view, everything under its archive's in/, with the trees
+// as its top-level directories. A test that consumes T receives the raw
+// trees.
 type Type[T ~struct{ fs.FS }] struct {
 	// Dir names the directory of the type's archives, testdata/<Dir>/
 	// under the corpus root. Nothing in an archive names its type.
@@ -125,10 +124,10 @@ type Type[T ~struct{ fs.FS }] struct {
 	Perturbations []Perturbation[T]
 }
 
-// A Perturbation makes a variant of a case from its base: one mechanical
-// change, such as a cycle added, that makes a useful case from most bases
-// of its corpus type. An update writes the variant's inputs, under
-// perturbation/<Name>/ in the base's archive, and each column's cells run on
+// A Perturbation makes a variant of an input from its base: one
+// mechanical change, such as a cycle added, that makes a useful input from
+// most bases of its corpus type. An update writes the variant's in/ files,
+// under perturbation/<Name>/ in the base's archive, and every test runs on
 // it. Where the perturbation declines the base, the update writes why
 // instead, as perturbation/<Name>/declined.
 type Perturbation[T ~struct{ fs.FS }] struct {
@@ -158,122 +157,33 @@ type Perturbation[T ~struct{ fs.FS }] struct {
 	Jenny jenny.Jenny[T]
 }
 
-// A Lift is a registered function from one type to the next: from a corpus
-// type or a stage to the type the lift reaches, a stage or another corpus
-// type. Each lift is a column, so a case the lift rejects is tested once,
-// at the lift. Its cell files go under out/<Name>/: error.txt when its
-// function returns an error, and stderr.txt when it writes to stderr.
-//
-// A lift whose product is a corpus type is a bytes lift. Its product is
-// the files it makes, that type's input view, and they are committed in
-// the case's archive under via/<Name>/, laid out as the type's in/ would
-// be: via/<Name>/sheet/A1 is sheet/A1 in the view its readers get. A
-// normal run gives the columns past it the committed product, and an
-// update the product the lift makes.
-type Lift[In, Out any] struct {
-	// Name is the column's name, and names its directory, out/<Name>/, and
-	// a bytes lift's product's, via/<Name>/. Lifts and suites share one
-	// name space.
-	Name string
-	// Description says what the lift does. It is required.
-	Description string
-	// Outputs declares error.txt and stderr.txt, as a suite declares its
-	// outputs, each with a description. A bytes lift's cell writes no
-	// stderr.txt, since its jenny has no stderr, so it declares error.txt
-	// alone.
-	Outputs []Output
-	// Product declares a bytes lift's product's files, by their paths in
-	// its input view, as Outputs declares the cell's files: sheet/*. Each
-	// file is in a tree, a top-level directory of the view, and the tree
-	// params is reserved, as in every input view. A file no declaration
-	// matches fails the lift's cell, and so does one that two match. A lift
-	// whose product isn't a corpus type declares none.
-	Product []Output
-	// Rejects lists the properties the lift rejects. Its cell is expected
-	// to err exactly when its case states one of them.
-	Rejects []Property
-	// Run makes the product from the input, for a lift whose product is a
-	// stage. It receives the archive's name, the typed input and a writer
-	// for stderr, and the error it returns is its rejection. It takes no
-	// testing.TB, so a command can call it too. Its product is read-only
-	// to the columns that read it.
-	Run func(archive string, in In, stderr io.Writer) (Out, error)
-	// Jenny makes a bytes lift's product, in place of Run: the files it
-	// generates from the input are the product's input view, by their
-	// paths in it. An error it returns is the lift's rejection when
-	// [Reject] marks all of it: each error the returned one wraps or joins,
-	// down to those that wrap none, is one Reject made or below one, as
-	// Unwrap finds them. Any other error is a fault of the jenny, jenny's
-	// own included, such as two files at one path, and so is a rejection
-	// joined with a fault, as jenny's Pipeline joins its jennies' errors:
-	// it fails the lift's cell, and no update writes the cell.
-	Jenny jenny.Jenny[In]
-}
-
-// Reject marks err as a bytes lift's rejection of its input, for the
-// lift's jenny to return. A jenny's error has two sources, the jenny's
-// generator and jenny itself, and only an error Reject marks all of is a
-// rejection, so jenny's own fault, alone or joined with a rejection, is
-// no rejection. But Reject marks all of err, whatever it holds: a
-// generator that runs a jenny of its own and returns that jenny's error
-// marked has jenny's faults in it, such as two files at one path,
-// recorded as its rejection. Mark only what the generator rejects.
-//
-// The framework finds the marks through Unwrap() error and
-// Unwrap() []error alone, never through an error's own As or Is method.
-// So an error that reaches the errors it holds through As, and not
-// through Unwrap, is a fault, however many of them Reject marks.
-// go-multierror's is such an error when it holds two or more: its Unwrap
-// gives a chain, and each chain's Unwrap gives the chain of the rest,
-// never an error the chain holds, down to the last, which wraps none.
-// Holding one error, its Unwrap gives that error, so one error Reject
-// marks is a rejection there. When the generator rejects the input with
-// an error that holds others, mark that error whole, with Reject. An
-// error reached through more than 100 Unwrap calls, as in an error whose
-// Unwrap leads back to itself, makes the whole error a fault.
-//
-// The rejection's text is err's, and it wraps err, so errors.As reaches
-// err through it. Reject returns nil for a nil err.
-func Reject(err error) error {
-	if err == nil {
-		return nil
-	}
-	return &rejection{err}
-}
-
-// A rejection is an error Reject marks.
-type rejection struct{ err error }
-
-func (r *rejection) Error() string { return r.err.Error() }
-func (r *rejection) Unwrap() error { return r.err }
-
-// A Property is a named fact about a case, such as circular: a sheet in
-// which some formula refers back to itself. A case states the properties it
-// has in its archive's properties section, and a column lists those it
-// rejects. A case is expected to err in a column exactly when it states a
-// property the column rejects.
+// A Property is a named fact about an input, such as circular: a sheet in
+// which some formula refers back to itself. An input states the properties
+// it has in its archive's properties section, and a test reads them with
+// T.Has.
 type Property struct {
-	// Name is the property's name, as a case's properties section states it.
+	// Name is the property's name, as an input's properties section states
+	// it.
 	Name string
 	// Description says what the fact is. It is required.
 	Description string
 }
 
-// An Output declares a class of files a column writes under its directory,
-// out/<column>/. Every file a cell produces matches exactly one of its
-// column's declarations: each file the run returns, and stdout.txt,
+// An Output declares a class of files a test writes under its directory,
+// out/<test>/. Every file a case writes matches exactly one of its test's
+// declarations: each file it writes with T.WriteFile, and stdout.txt,
 // stderr.txt and error.txt, which the framework writes for it.
 type Output struct {
-	// Pattern matches the files' slash paths under the column's directory,
+	// Pattern matches the files' slash paths under the test's directory,
 	// in the syntax of path.Match: values.txt, or tables/*.csv. A * doesn't
 	// match a slash.
 	Pattern string
 	// Description says what the files hold. It is required.
 	Description string
-	// Inputs says where in the cell's input view the files come from: a
+	// Inputs says where in the case's input view the files come from: a
 	// map, an InputsFunc; AllInputs; or, for error.txt, FromPositions or
 	// AllInputs. It is required: a declaration that states none fails the
-	// run. The cell's inputs file, out/<column>/inputs, records what it
+	// run. The case's inputs file, out/<test>/inputs, records what it
 	// gives for each file.
 	Inputs Inputs
 }

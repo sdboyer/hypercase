@@ -1,5 +1,5 @@
 {
-  "format": 11,
+  "format": 12,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -51,7 +51,7 @@
       "input": "github.com/sdboyer/hypercase_test.Grid",
       "product": "github.com/sdboyer/hypercase_test.Export",
       "owned": true,
-      "bytes": true,
+      "file": true,
       "corpora": [
         "grid"
       ],
@@ -64,19 +64,26 @@
       "outputs": [
         {
           "pattern": "error.txt",
-          "description": "Why the exporter rejects the grid.",
+          "description": "Why the exporter errs on the grid.",
           "inputs": "positions"
         }
       ],
       "productFiles": [
         {
+          "pattern": "import/fail-on",
+          "description": "What import's Run fails on.",
+          "inputs": "func"
+        },
+        {
+          "pattern": "import/out/list/*",
+          "description": "What import makes as its product's list/ tree.",
+          "inputs": "func"
+        },
+        {
           "pattern": "import/out/quote/*",
           "description": "What import makes as its product's quote/ tree.",
           "inputs": "func"
         }
-      ],
-      "rejects": [
-        "unterminated"
       ]
     },
     {
@@ -85,7 +92,7 @@
       "input": "github.com/sdboyer/hypercase_test.Export",
       "product": "github.com/sdboyer/hypercase_test.Script",
       "owned": true,
-      "bytes": true,
+      "file": true,
       "corpora": [
         "export",
         "grid"
@@ -105,7 +112,7 @@
       "outputs": [
         {
           "pattern": "error.txt",
-          "description": "Why the importer rejects the export.",
+          "description": "Why the importer errs on the export.",
           "inputs": "positions"
         }
       ],
@@ -123,6 +130,11 @@
         {
           "pattern": "inputs/*",
           "description": "A tree named as a cell's inputs file is.",
+          "inputs": "func"
+        },
+        {
+          "pattern": "list/*",
+          "description": "What list does, as a script's list/ tree says.",
           "inputs": "func"
         },
         {
@@ -145,9 +157,6 @@
           "description": "What resolve does, as a script's resolve/ tree says.",
           "inputs": "func"
         }
-      ],
-      "rejects": [
-        "unterminated"
       ]
     }
   ],
@@ -188,7 +197,6 @@
           "inputs": "func"
         }
       ],
-      "rejects": [],
       "classifier": null
     }
   ],

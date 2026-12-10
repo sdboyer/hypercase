@@ -15,7 +15,7 @@ import (
 )
 
 // The types of TestOrigins' plan: a corpus type, and the products of two
-// bytes lifts, a from the corpus type and b from a's product.
+// file lifts, a from the corpus type and b from a's product.
 type (
 	originIn struct{ fs.FS }
 	originA  struct{ fs.FS }
@@ -43,7 +43,7 @@ const (
 )
 
 // ownSection is where a case of each kind commits a file of each status,
-// with no bytes lift on the path: the base's in/, or the case's own in/.
+// with no file lift on the path: the base's in/, or the case's own in/.
 // A deleted file has none.
 var ownSection = map[string]map[string]string{
 	kindBase:      {inherited: "in/"},
@@ -56,8 +56,8 @@ var ownSection = map[string]map[string]string{
 // of the view the value comes from, the section the archive commits it
 // in: where a normal run reads it, and where an update writes it. It is
 // generated over every kind of case, every status of a path against the
-// base, zero, one and two bytes lifts on the path, and both runs, and
-// checked against ownSection: past a bytes lift, every file is the last
+// base, zero, one and two file lifts on the path, and both runs, and
+// checked against ownSection: past a file lift, every file is the last
 // one's product's, under <prefix>via/<lift>/.
 func TestOrigins(t *testing.T) {
 	tIn, tA, tB := reflect.TypeFor[originIn](), reflect.TypeFor[originA](), reflect.TypeFor[originB]()
@@ -79,10 +79,10 @@ func TestOrigins(t *testing.T) {
 	ja := jenny.For[originIn]().New("a", func(in originIn) (jenny.Files, error) { return copies(in) })
 	jb := jenny.For[originA]().New("b", func(in originA) (jenny.Files, error) { return copies(in) })
 	product := []decl.Output{{Pattern: "sheet/*", Description: "The copy."}}
-	la := &lift{name: "a", in: tIn, out: tA, bytes: true, owned: true, product: product,
-		generate: func(in any) (*jenny.FS, error) { return ja.GenerateFS(in.(originIn)) }}
-	lb := &lift{name: "b", in: tA, out: tB, bytes: true, owned: true, product: product,
-		generate: func(in any) (*jenny.FS, error) { return jb.GenerateFS(in.(originA)) }}
+	la := &lift{name: "a", in: tIn, out: tA, file: true, owned: true, product: product,
+		files: func(t *T, in any) (jenny.Files, error) { return ja.GenerateWith(t.Calls, in.(originIn)) }}
+	lb := &lift{name: "b", in: tA, out: tB, file: true, owned: true, product: product,
+		files: func(t *T, in any) (jenny.Files, error) { return jb.GenerateWith(t.Calls, in.(originA)) }}
 	p := &plan{
 		root:     &corpusType{goType: tIn, new: func(v fs.FS) any { return originIn{v} }},
 		producer: map[reflect.Type]*lift{tA: la, tB: lb},
@@ -174,7 +174,7 @@ func TestOrigins(t *testing.T) {
 // stageOrigin stages a case of the kind as a run does, with the bytes
 // lifts on the plan's path to typ, and returns the origin of the value it
 // reaches. The archive holds the base and the variant's sections, and, for
-// a normal run, what an update writes for each bytes lift: its accepted
+// a normal run, what an update writes for each file lift: its accepted
 // outcome, and its product, which copies its input view.
 func stageOrigin(t *testing.T, name string, p *plan, products map[*lift]*corpusType, typ reflect.Type, kind, prefix string, base, overlay map[string]string, gone []string, view map[string]string, update bool) *origin {
 	t.Helper()
@@ -192,7 +192,7 @@ func stageOrigin(t *testing.T, name string, p *plan, products map[*lift]*corpusT
 	}
 	if !update {
 		for _, l := range []string{"a", "b"} {
-			sections = append(sections, archive.Section{Name: prefix + "out/" + l + "/outcome", Data: archive.Outcome{State: archive.Accepted}.Format()})
+			sections = append(sections, archive.Section{Name: prefix + "out/" + l + "/outcome", Data: archive.Outcome{State: archive.Passed}.Format()})
 			for _, path := range slices.Sorted(maps.Keys(view)) {
 				sections = append(sections, archive.Section{Name: prefix + "via/" + l + "/" + path, Data: []byte(view[path])})
 			}
@@ -228,7 +228,7 @@ func stageOrigin(t *testing.T, name string, p *plan, products map[*lift]*corpusT
 	}
 	r := &runner{update: update, products: products}
 	c := &aCase{name: "origins/x", archive: "x", prefix: prefix, a: a}
-	c.setView(r, p, from)
+	c.setView(r, p, from, t)
 	_, got, stop := c.state.stage(typ)
 	if stop != nil {
 		t.Errorf("%s: lifting stopped at %s", name, stop.failed)

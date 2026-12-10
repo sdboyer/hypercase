@@ -82,7 +82,7 @@ func checkInputs(kind, name string, outputs []decl.Output) {
 	}
 }
 
-// checkProductInputs refuses what a bytes lift's product declarations
+// checkProductInputs refuses what a file lift's product declarations
 // state in Inputs that none may: a value that is none of an InputsFunc,
 // AllInputs and FromPositions, and FromPositions, since no product file is
 // an error.txt.
@@ -157,7 +157,7 @@ func (r *runner) checkStatements(t *testing.T) {
 type origin struct {
 	view fs.FS
 	// dir is the prefix of the sections of the view's files but its own:
-	// in/, or, past a bytes lift, its product's, <prefix>via/<lift>/.
+	// in/, or, past a file lift, its product's, <prefix>via/<lift>/.
 	dir string
 	// over is the prefix of a variant's own in/ sections, <prefix>in/,
 	// and own the paths of the files they hold.
@@ -207,7 +207,7 @@ func madeOrigin(v *plannedVariant, prefix string) *origin {
 	return &origin{view: archive.NewFS(v.made), dir: archive.In + "/", over: prefix + archive.In + "/", own: own}
 }
 
-// viaOrigin is the origin of a bytes lift's product, in a case whose
+// viaOrigin is the origin of a file lift's product, in a case whose
 // sections start with prefix: every file is under its via/.
 func viaOrigin(l *lift, prefix string, product map[string][]byte) *origin {
 	return &origin{view: archive.NewFS(product), dir: l.viaDir(prefix)}
@@ -315,7 +315,7 @@ func lineCount(data []byte) int {
 }
 
 // A mapped is one file a cell's inputs file maps: rel, its path under
-// out/<column>/, or a bytes lift's product file's under via/<lift>/;
+// out/<column>/, or a file lift's product file's under via/<lift>/;
 // section, the section that commits it; and the declaration it matches,
 // in a column's Outputs, or in the lift's Product.
 type mapped struct {
@@ -325,10 +325,10 @@ type mapped struct {
 }
 
 // mapInputs computes a cell's inputs file: for each of the cell's files
-// but its outcome, and each file of a bytes lift's product, the ranges of
+// but its outcome and its failure, and each file of a file lift's product, the ranges of
 // the cell's input view, from, it comes from, as its declaration's Inputs
 // states. from is the input view a lift's cell runs its lift on. lr is
-// the run of a bytes lift's cell, and nil for any other column.
+// the run of a file lift's cell, and nil for any other column.
 //
 // It returns the file's bytes, with ok, or leaves it unjudged: where a
 // file of the cell is unjudged, a product file among them, so the map
@@ -344,7 +344,7 @@ func (r *runner) mapInputs(ns *notes, c *aCase, col *column, from *origin, files
 	}
 	var each []mapped
 	for _, p := range slices.Sorted(maps.Keys(files)) {
-		if p == outcomeFile {
+		if p == outcomeFile || p == failureFile {
 			continue
 		}
 		each = append(each, mapped{rel: p, section: c.out(col.name, p), decl: declaration(col.outputs, p)})

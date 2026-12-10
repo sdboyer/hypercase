@@ -42,7 +42,7 @@ $ go test  # lift-nodesc
                 "outputs": [
                   {
                     "pattern": "error.txt",
-        -           "description": "Why the lift rejects the case.",
+        -           "description": "Why the lift has no product for the case.",
         +           "description": " ",
                     "inputs": "positions"
                   },
@@ -53,10 +53,7 @@ $ go test  # lift-nodesc
                     "inputs": "all"
                   }
                 ],
-          ...
-                "rejects": [
-                  "malformed"
-                ]
+                "productFiles": []
         -     },
         -     {
         -       "name": "resolve",
@@ -64,7 +61,7 @@ $ go test  # lift-nodesc
         -       "input": "*github.com/sdboyer/hypercase_test.Parsed",
         -       "product": "*github.com/sdboyer/hypercase_test.Graph",
         -       "owned": true,
-        -       "bytes": false,
+        -       "file": false,
         -       "corpora": [
         -         "script"
         -       ],
@@ -79,7 +76,7 @@ $ go test  # lift-nodesc
         -       "outputs": [
         -         {
         -           "pattern": "error.txt",
-        -           "description": "Why the lift rejects the case.",
+        -           "description": "Why the lift has no product for the case.",
         -           "inputs": "positions"
         -         },
         -         {
@@ -88,18 +85,22 @@ $ go test  # lift-nodesc
         -           "inputs": "all"
         -         }
         -       ],
-        -       "productFiles": [],
-        -       "rejects": [
-        -         "circular",
-        -         "dangling"
-        -       ]
+        -       "productFiles": []
               }
             ],
             "suites": [
           ...
-                "rejects": [
-                  "malformed"
-                ],
+                  {
+                    "pattern": "stdout.txt",
+                    "description": "What the case's instructions write to stdout.",
+        -           "inputs": "func"
+        -         },
+        -         {
+        -           "pattern": "values.txt",
+        -           "description": "The values the case's instructions give.",
+        -           "inputs": "func"
+        -         }
+        -       ],
         -       "classifier": null
         -     },
         -     {
@@ -156,7 +157,6 @@ $ go test  # lift-nodesc
         -           "inputs": "func"
         -         }
         -       ],
-        -       "rejects": [],
         -       "classifier": null
         -     },
         -     {
@@ -209,11 +209,10 @@ $ go test  # lift-nodesc
         -         {
         -           "pattern": "trail.txt",
         -           "description": "The trail of the parsed script, as the suite received it.",
-        -           "inputs": "func"
-        -         },
-          ... (10 more lines of diff)
+                    "inputs": "func"
+          ... (2 more lines of diff)
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
-    script/both: The script is malformed and circular. parse rejects it, so lifting stops before resolve's cell, and nothing expects it to err.
+    script/both: The script is malformed and circular. parse errs on it, so lifting stops before resolve's cell, and resolve's test never runs on it.
         calc: Does what the case's calc/ tree says.
         out/calc/error.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
@@ -221,7 +220,7 @@ $ go test  # lift-nodesc
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
         out/calc/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-    script/both: The script is malformed and circular. parse rejects it, so lifting stops before resolve's cell, and nothing expects it to err.
+    script/both: The script is malformed and circular. parse errs on it, so lifting stops before resolve's cell, and resolve's test never runs on it.
         parse: 
         out/parse/error.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
@@ -229,7 +228,7 @@ $ go test  # lift-nodesc
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
         out/parse/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-    script/fine: A script every column reads, and no lift rejects.
+    script/fine: A script every column reads, on which no lift errs.
         calc: Does what the case's calc/ tree says.
         out/calc/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
@@ -237,7 +236,7 @@ $ go test  # lift-nodesc
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
         out/calc/values.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-    script/fine: A script every column reads, and no lift rejects.
+    script/fine: A script every column reads, on which no lift errs.
         parse: 
         out/parse/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
@@ -253,7 +252,7 @@ $ go test  # lift-nodesc
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
         out/parse/stderr.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-    script/stray: parse rejects the script, which states malformed. calc reads the raw trees, and rejects it too.
+    script/stray: parse errs on the script, which states malformed. calc reads the raw trees, and errs on it too.
         calc: Does what the case's calc/ tree says.
         out/calc/error.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
@@ -261,7 +260,7 @@ $ go test  # lift-nodesc
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
         out/calc/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-    script/stray: parse rejects the script, which states malformed. calc reads the raw trees, and rejects it too.
+    script/stray: parse errs on the script, which states malformed. calc reads the raw trees, and errs on it too.
         parse: 
         out/parse/error.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.

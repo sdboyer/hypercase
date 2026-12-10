@@ -88,7 +88,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
 PASS
 $ edit testdata/export/prices.txtar  # a removed column's sections
 $ edit testdata/export/prices.txtar  # a dropped perturbation's sections
-$ edit testdata/export/prices.txtar  # a dropped bytes lift's product
+$ edit testdata/export/prices.txtar  # a dropped file lift's product
 $ edit testdata/export/prices.txtar  # an output list no longer produces
 $ edit b/testdata/checks/old.txt  # a findings file no check writes
 $ hypercase strip

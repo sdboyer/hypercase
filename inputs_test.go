@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/sdboyer/hypercase/decl"
-	"github.com/sdboyer/hypercase/internal/erase"
 	"github.com/sdboyer/jenny"
 )
 
@@ -34,8 +33,8 @@ func TestStated(t *testing.T) {
 	}
 }
 
-// TestLiftInputsRoundTrip: a lift's output and product declarations reach
-// the framework through its erased form, and each keeps its Inputs: an
+// TestLiftInputsRoundTrip: a file lift's output and product declarations
+// reach the framework through its registered form, and each keeps its Inputs: an
 // InputsFunc that the framework calls as the lift declared it, AllInputs,
 // FromPositions, and none.
 func TestLiftInputsRoundTrip(t *testing.T) {
@@ -44,7 +43,7 @@ func TestLiftInputsRoundTrip(t *testing.T) {
 	mapped := decl.InputsFunc(func(_ fs.FS, p string) ([]decl.Range, error) {
 		return []decl.Range{{Path: "src/" + p, Start: 1, End: 2}}, nil
 	})
-	l := decl.Lift[in, out]{
+	l := FileLift[in, out]{
 		Name: "l",
 		Outputs: []decl.Output{
 			{Pattern: "error.txt", Description: "Why.", Inputs: decl.FromPositions},
@@ -56,14 +55,10 @@ func TestLiftInputsRoundTrip(t *testing.T) {
 			{Pattern: "u/*", Description: "Whole.", Inputs: decl.AllInputs},
 			{Pattern: "v/*", Description: "Neither.", Inputs: decl.InputsFunc(nil)},
 		},
-		Jenny: jenny.For[in]().New("l", func(in) (jenny.Files, error) { return nil, nil }),
+		Run: func(*T, in) (jenny.Files, error) { return nil, nil },
 	}
 	for _, owned := range []bool{true, false} {
-		e, ok := erase.Of(l)
-		if !ok {
-			t.Fatal("the lift has no erased form")
-		}
-		got := newLift(e.(*erase.Lift), owned)
+		got := l.lift(owned)
 		check := func(what string, got, want []decl.Output) {
 			if len(got) != len(want) {
 				t.Fatalf("owned %v: %s: %d declarations, want %d", owned, what, len(got), len(want))

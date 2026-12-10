@@ -1,0 +1,418 @@
+package hypercase
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"io"
+	"runtime"
+	"runtime/debug"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/sdboyer/hypercase/decl"
+	"github.com/sdboyer/jenny"
+)
+
+// A T is what a test receives for one case: the case's testing.TB, through
+// which the test logs and fails as any Go test does, and the ways it writes
+// the case's files and reads its input's properties.
+//
+// T overrides testing.TB's failure methods, Error, Errorf, Fatal, Fatalf,
+// Fail and FailNow, its Failed, its Cleanup and its Context, so the
+// framework decides what a failure means: a case whose test fails is a
+// failed case, which fails its Go test unless a gaps line marks it, and on
+// a frozen case is recorded and compared with what the case commits. Each
+// message given to Error, Errorf, Fatal or Fatalf is the failure's text,
+// in order. FailNow, and so Fatal and Fatalf, ends the test's run through
+// runtime.Goexit, as testing.T's does, so no recover in the code under
+// test stops it.
+//
+// T's Skip, Skipf and SkipNow fail the case: a probe decides which cases
+// are for a suite, and a lift has no probe. Each ends the test's run.
+//
+// T.Run and T.Parallel panic, and fail the case whether or not a gaps line
+// marks it: hypercase expands inputs and tests itself, so a subtest or a
+// parallel run inside a case has no meaning. Called on a goroutine the run
+// starts, the panic, as any there, ends the test binary. Code that goes
+// around T to the testing.TB it embeds gets undefined behavior.
+//
+// As with testing.T, a test may call T's methods from goroutines it
+// starts, but FailNow, Fatal, Fatalf and the skips only from the
+// goroutine that runs it: elsewhere, each ends only its own goroutine.
+// Failures and writes from several goroutines are recorded in the order
+// they come, so on a frozen case, whose failure and files are compared,
+// the test orders them. The run's goroutines finish before it returns, and
+// a suite's cleanups run then: once they have, a call of T's that writes
+// panics. Cleanup says when a lift's run.
+type T struct {
+	testing.TB
+
+	archive  string
+	test     string // the test's name
+	isLift   bool   // a lift's test
+	stated   []string
+	property func(name string) (decl.Property, bool) // nil for a lift another package owns
+
+	// ctx is a suite's Context, which cancel cancels just before its
+	// cleanups run. A lift has neither: its Context is its input's Go
+	// test's, which runs its cleanups.
+	ctx    context.Context
+	cancel context.CancelFunc
+
+	// mu guards what follows, which the run's goroutines may change.
+	mu       sync.Mutex
+	returned bool   // the run returned, so T takes no more
+	ended    ending // how T first ended the run, through FailNow or a skip
+	ends     int    // how many times T ended a run or a cleanup's
+	files    []wrote
+	cleanups []func()
+	stdout   bytes.Buffer
+	stderr   bytes.Buffer
+	err      error
+	wroteErr bool
+	failed   bool
+	failures []string
+	reads    map[string]bool
+	calls    []jenny.Call
+	faults   []tFault
+}
+
+// A tFault is a misuse of T: what was wrong, and what to do.
+type tFault struct{ body, advice string }
+
+// A wrote is one file a case's test wrote: its path under the test's
+// directory, out/<test>/, and its bytes.
+type wrote struct {
+	path string
+	data []byte
+}
+
+// newT is the T of one run of a test on a case: tb is the Go test it
+// embeds, stated the properties the input states, and property finds a
+// property the package registers, by name.
+func newT(tb testing.TB, archive, test string, isLift bool, stated []string, property func(string) (decl.Property, bool)) *T {
+	t := &T{TB: tb, archive: archive, test: test, isLift: isLift, stated: stated, property: property, reads: map[string]bool{}}
+	if !isLift {
+		t.ctx, t.cancel = context.WithCancel(tb.Context())
+	}
+	return t
+}
+
+// An ending is how T ended a test's run, through runtime.Goexit.
+type ending int
+
+const (
+	notEnded ending = iota
+	endedFatal
+	endedSkip
+)
+
+// misuse is what T.Run and T.Parallel panic with, once the fault is
+// recorded: runT recovers it, and the fault fails the case.
+type misuse string
+
+func (m misuse) Error() string { return string(m) }
+
+// lock locks t for what writes, a call from the run's goroutine or one it
+// started. Once the run has returned, its case's files and verdict are
+// made, so what comes then panics, as testing.T's log does after its test.
+func (t *T) lock(what string) {
+	t.mu.Lock()
+	if t.returned {
+		t.mu.Unlock()
+		msg := fmt.Sprintf("hypercase: %s came on the T of %s on %s after its run returned. Wait for the goroutines the run starts before it returns.", what, t.test, t.archive)
+		if t.isLift {
+			msg += " A lift's cleanups run once every case of its input has run, after the lift's verdict, so they call nothing of T's that writes."
+		}
+		panic(msg)
+	}
+}
+
+// fault records a misuse of T, which fails the case whether or not a gaps
+// line marks it: the case has no outcome, and an update writes nothing for
+// it. Each fault is recorded once. The caller has locked t.mu.
+func (t *T) fault(body, advice string) {
+	if f := (tFault{body, advice}); !slices.Contains(t.faults, f) {
+		t.faults = append(t.faults, f)
+	}
+}
+
+// WriteFile writes a file of the case, at a slash path under the test's
+// directory, out/<test>/. The test's Outputs declare it, and an update
+// writes it as the case's golden. A lift writes its files as a suite's test
+// does, a rendering of its product among them: they are its own case's,
+// and never part of its product, which is what its Run returns.
+func (t *T) WriteFile(path string, data []byte) {
+	t.lock("a call of WriteFile")
+	defer t.mu.Unlock()
+	t.files = append(t.files, wrote{path: path, data: bytes.Clone(data)})
+}
+
+// WriteError writes the error the code under test returned, as the case's
+// error.txt: through the project's RenderError, with the ranges of its
+// inputs file from the project's Positions, where error.txt's declaration
+// states decl.FromPositions, and the codes of its outcome from the
+// project's Codes. Writing an error doesn't fail the test. A test writes
+// at most one error, and never a nil one. A lift's error is the one its
+// Run returns, so a lift calls none.
+func (t *T) WriteError(err error) {
+	t.lock("a call of WriteError")
+	defer t.mu.Unlock()
+	switch {
+	case t.isLift:
+		t.fault(fmt.Sprintf("The lift %s called WriteError, and a lift's error is the one its Run returns.", t.test), "Fix the lift.")
+	case err == nil:
+		t.fault("The test called WriteError with a nil error.", "Fix the test: write the error the code under test returned, when it returned one.")
+	case t.wroteErr:
+		t.fault("The test called WriteError twice, and a case has one error.txt.", "Fix the test: write the error the code under test returned, once.")
+	default:
+		t.err, t.wroteErr = err, true
+	}
+}
+
+// Stdout returns the writer of the case's stdout.txt. A lift writes no
+// stdout.txt.
+func (t *T) Stdout() io.Writer {
+	t.lock("a call of Stdout")
+	defer t.mu.Unlock()
+	if t.isLift {
+		t.fault(fmt.Sprintf("The lift %s called Stdout, and a lift writes no stdout.txt.", t.test), "Fix the lift: what it writes to Stderr is its stderr.txt.")
+		return io.Discard
+	}
+	return tWriter{t, &t.stdout, "a write to Stdout"}
+}
+
+// Stderr returns the writer of the case's stderr.txt.
+func (t *T) Stderr() io.Writer { return tWriter{t, &t.stderr, "a write to Stderr"} }
+
+// A tWriter writes to one of T's buffers, under its lock.
+type tWriter struct {
+	t    *T
+	buf  *bytes.Buffer
+	what string
+}
+
+func (w tWriter) Write(p []byte) (int, error) {
+	w.t.lock(w.what)
+	defer w.t.mu.Unlock()
+	return w.buf.Write(p)
+}
+
+// Archive returns the name of the case's archive.
+func (t *T) Archive() string { return t.archive }
+
+// Has reports whether the input states any of the properties given, and
+// records that the test read each: the case's outcome lists the properties
+// its test read. Each is a property the package registers, as it registers
+// it. A package that uses a lift another package owns needn't register
+// what the lift reads: the owner's run checks it. Registration can't see
+// what a test reads, so a call of Has is checked as it runs: one that no
+// input's run reaches is never checked.
+func (t *T) Has(properties ...decl.Property) bool {
+	t.lock("a call of Has")
+	defer t.mu.Unlock()
+	if len(properties) == 0 {
+		t.fault("The test called Has with no property.", "Fix the test: give Has the properties it reads.")
+		return false
+	}
+	has := false
+	for _, p := range properties {
+		switch q, ok := t.lookup(p); {
+		case !ok:
+			t.fault(fmt.Sprintf("The test called Has with the property %s, and the package registers no property of that name.", p.Name), "Register the property, or fix the test.")
+			continue
+		case q != p:
+			t.fault(fmt.Sprintf("The test called Has with a property named %s, which the package registers with another description.", p.Name), fmt.Sprintf("Keep one declaration of %s, with one description: register it, and give it to Has.", p.Name))
+			continue
+		}
+		t.reads[p.Name] = true
+		has = has || slices.Contains(t.stated, p.Name)
+	}
+	return has
+}
+
+// Calls records one call a jenny made, as jenny.Jenny.GenerateWith reports
+// it: a file lift's Run passes it to GenerateWith, as the observer of the
+// pipeline that makes its product. A call of kind jenny.Check, a check of
+// jenny's own that failed, fails the case whether or not a gaps line marks
+// it. A test that observes one call itself wraps Calls:
+//
+//	func(c jenny.Call) { t.Calls(c); ... }
+func (t *T) Calls(c jenny.Call) {
+	t.lock("a call of Calls")
+	defer t.mu.Unlock()
+	t.calls = append(t.calls, c)
+	if c.Kind == jenny.Check {
+		t.fault(fmt.Sprintf("jenny's own check %s failed on the case:\n  %s", c.Name, strings.ReplaceAll(fmt.Sprint(c.Err), "\n", "\n  ")), "Fix the jenny pipeline.")
+	}
+}
+
+// Error records a failure of the test, with the text fmt.Sprintln gives
+// args, less its newline.
+func (t *T) Error(args ...any) { t.fail(fmt.Sprintln(args...)) }
+
+// Errorf records a failure of the test, with the text fmt.Sprintf gives.
+func (t *T) Errorf(format string, args ...any) { t.fail(fmt.Sprintf(format, args...)) }
+
+// Fail records a failure of the test, with no text.
+func (t *T) Fail() {
+	t.lock("a call of Fail")
+	defer t.mu.Unlock()
+	t.failed = true
+}
+
+// FailNow records a failure of the test, with no text, and ends its run.
+func (t *T) FailNow() {
+	t.lock("a call of FailNow")
+	t.failed = true
+	t.end(endedFatal)
+}
+
+// end records how T ends the run, or a cleanup, and ends it. The caller
+// has locked t.mu, which end unlocks.
+func (t *T) end(e ending) {
+	if t.ended == notEnded {
+		t.ended = e
+	}
+	t.ends++
+	t.mu.Unlock()
+	runtime.Goexit()
+}
+
+// Fatal is Error, then FailNow.
+func (t *T) Fatal(args ...any) {
+	t.Error(args...)
+	t.FailNow()
+}
+
+// Fatalf is Errorf, then FailNow.
+func (t *T) Fatalf(format string, args ...any) {
+	t.Errorf(format, args...)
+	t.FailNow()
+}
+
+// Cleanup registers a function to call when the test's run ends, however
+// it ends, last registered first, as testing.T's does. A suite's cleanup
+// runs before the case's files and verdict are made, so it may fail the
+// case. Its FailNow ends only that cleanup, and the rest run.
+//
+// A lift's cleanups run when its input's Go test ends, once every case of
+// the input has run, since the cases past the lift read its product. They
+// come after the lift's verdict, so they call nothing of T's that writes:
+// such a call panics. A panic in one, that one or any other, fails the
+// input's Go test, which reports it, and the rest run.
+func (t *T) Cleanup(f func()) {
+	t.lock("a call of Cleanup")
+	defer t.mu.Unlock()
+	if t.isLift {
+		t.TB.Cleanup(func() {
+			defer func() {
+				if v := recover(); v != nil {
+					t.TB.Errorf("A cleanup of the lift %s on %s panicked: %v", t.test, t.archive, v)
+					t.TB.Logf("stack of the panic:\n%s", debug.Stack())
+				}
+			}()
+			f()
+		})
+		return
+	}
+	t.cleanups = append(t.cleanups, f)
+}
+
+// Context returns a context canceled just before the test's cleanups run,
+// as testing.T's is. A lift's is its input's Go test's, which runs the
+// lift's cleanups.
+func (t *T) Context() context.Context {
+	if t.isLift {
+		return t.TB.Context()
+	}
+	return t.ctx
+}
+
+// Failed reports whether the test failed on the case.
+func (t *T) Failed() bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.failed
+}
+
+// Skip fails the case, and ends the test's run.
+func (t *T) Skip(args ...any) { t.skip(fmt.Sprintln(args...)) }
+
+// Skipf fails the case, and ends the test's run.
+func (t *T) Skipf(format string, args ...any) { t.skip(fmt.Sprintf(format, args...)) }
+
+// SkipNow fails the case, and ends the test's run.
+func (t *T) SkipNow() { t.skip("") }
+
+// Run panics, and fails the case: a case runs no subtests.
+func (t *T) Run(name string, f func(t *T)) bool {
+	t.misuse("Run", fmt.Sprintf("The test called T.Run(%q), and a case runs no subtests: hypercase expands inputs and tests itself.", name))
+	return false
+}
+
+// Parallel panics, and fails the case: a case doesn't run in parallel.
+func (t *T) Parallel() {
+	t.misuse("Parallel", "The test called T.Parallel, and a case doesn't run in parallel: hypercase runs each case's tests itself.")
+}
+
+// misuse records the fault of a call T has no meaning for, and panics.
+func (t *T) misuse(method, body string) {
+	t.lock("a call of " + method)
+	t.fault(body, "Fix the test.")
+	t.mu.Unlock()
+	panic(misuse("hypercase: " + body))
+}
+
+func (t *T) fail(msg string) {
+	t.lock("a failure")
+	defer t.mu.Unlock()
+	t.failed = true
+	t.failures = append(t.failures, strings.TrimSuffix(msg, "\n"))
+}
+
+func (t *T) skip(msg string) {
+	why := "A test can't skip a case: a probe decides which cases are for a suite."
+	if t.isLift {
+		why = "A lift can't skip a case: a lift runs on every input of the type it consumes."
+	}
+	if msg = strings.TrimSuffix(msg, "\n"); msg != "" {
+		msg = ": " + msg
+	}
+	t.lock("a skip")
+	t.fault(fmt.Sprintf("The test skipped its case%s.", msg), why)
+	t.end(endedSkip)
+}
+
+// failure is the text of the test's failure, its failure file: each
+// message, ending with a newline.
+func (t *T) failure() []byte {
+	var b []byte
+	for _, m := range t.failures {
+		b = append(b, m...)
+		b = append(b, '\n')
+	}
+	return b
+}
+
+// lookup finds a property the package registers, by the name of p; p
+// itself, for a lift another package owns.
+func (t *T) lookup(p decl.Property) (decl.Property, bool) {
+	if t.property == nil {
+		return p, true
+	}
+	return t.property(p.Name)
+}
+
+// read returns the properties the test read, sorted.
+func (t *T) read() []string {
+	var names []string
+	for n := range t.reads {
+		names = append(names, n)
+	}
+	slices.Sort(names)
+	return names
+}

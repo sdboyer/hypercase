@@ -1,50 +1,39 @@
 $ go test  # ladder
-    script/gapped: lifting stopped at parse, on evaluate's path, where the lift failed on the case, and testdata/script/gapped.txtar, out/parse/error.txt, records its error.
-    script/gapped: lifting stopped at parse, on format's path, where the lift failed on the case, and testdata/script/gapped.txtar, out/parse/error.txt, records its error.
-    script/gapped: lifting stopped at parse, on resolve's path, where the lift failed on the case, and testdata/script/gapped.txtar, out/parse/error.txt, records its error.
-    script/panics-gapped: lifting stopped at parse, on evaluate's path, where the lift failed on the case, and testdata/script/panics-gapped.txtar, out/parse/error.txt, records its error.
-    script/panics-gapped: lifting stopped at parse, on format's path, where the lift failed on the case, and testdata/script/panics-gapped.txtar, out/parse/error.txt, records its error.
-    script/panics-gapped: lifting stopped at parse, on resolve's path, where the lift failed on the case, and testdata/script/panics-gapped.txtar, out/parse/error.txt, records its error.
-    script/panics: lifting stopped at parse, on evaluate's path, where the lift failed on the case, and testdata/script/panics.txtar, out/parse/error.txt, records its error.
-    script/panics: lifting stopped at parse, on format's path, where the lift failed on the case, and testdata/script/panics.txtar, out/parse/error.txt, records its error.
+    script/gapped: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/script/gapped.txtar, out/parse/error.txt, records the error.
+    script/gapped: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case, and testdata/script/gapped.txtar, out/parse/error.txt, records the error.
+    script/gapped: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case, and testdata/script/gapped.txtar, out/parse/error.txt, records the error.
+    script/panics-gapped: lifting stopped at parse, on evaluate's path, where the lift panicked on the case.
+    script/panics-gapped: lifting stopped at parse, on format's path, where the lift panicked on the case.
+    script/panics-gapped: lifting stopped at parse, on resolve's path, where the lift panicked on the case.
+    script/panics: lifting stopped at parse, on evaluate's path, where the lift panicked on the case.
+    script/panics: lifting stopped at parse, on format's path, where the lift panicked on the case.
     script/panics: parse panics on the script, which states malformed.
         parse: Parses the script, as its parse/ tree says.
         parse panicked: parse: boom
-        Fix the code. A panic is never an expected error.
-        out/parse/error.txt has no golden.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/parse/inputs has no golden.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/parse/outcome has no golden.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        Fix the code. An update writes nothing for this cell.
     stack of the panic: [stack]
-    script/panics: lifting stopped at parse, on resolve's path, where the lift failed on the case, and testdata/script/panics.txtar, out/parse/error.txt, records its error.
+    script/panics: lifting stopped at parse, on resolve's path, where the lift panicked on the case.
     script/quiet: The script states malformed, and parse accepts it.
         parse: Parses the script, as its parse/ tree says.
-        parse returned no error, but the case states malformed, which parse rejects.
-        Fix the code, or correct the case's properties or parse's Rejects.
-    script/stopped-gap: resolve rejects the script, and a gaps line names evaluate, before which lifting stops at resolve.
+        parse failed:
+          no error, and the input states one of malformed
+        Fix the code or the test. An update writes nothing for this cell.
+    script/stopped-gap: resolve errs on the script, and a gaps line names evaluate, before which lifting stops at resolve.
         evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
-        gaps, line 1, marks the cell, and lifting stopped at resolve, on evaluate's path, where the lift failed on the case, so the cell runs nothing.
+        gaps, line 1, marks the cell, and lifting stopped at resolve, on evaluate's path, where the lift has no product for the case, so the cell runs nothing.
         Remove the line, or fix the lift or the case.
-    script/stopped-orphan: resolve now rejects the script, so evaluate's committed values are orphans.
+    script/stopped-orphan: resolve now errs on the script, so evaluate's committed values are orphans.
         evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
-        out/evaluate/values.txt is recorded, and lifting stopped at resolve, on evaluate's path, where the lift failed on the case.
+        out/evaluate/values.txt is recorded, and lifting stopped at resolve, on evaluate's path, where the lift has no product for the case.
         If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    script/unstated: lifting stopped at parse, on evaluate's path, where the lift failed on the case, and testdata/script/unstated.txtar, out/parse/error.txt, records its error.
-    script/unstated: lifting stopped at parse, on format's path, where the lift failed on the case, and testdata/script/unstated.txtar, out/parse/error.txt, records its error.
-    script/unstated: parse rejects a script that states nothing.
+    script/unstated: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    script/unstated: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case.
+    script/unstated: parse errs on a script that states nothing.
         parse: Parses the script, as its parse/ tree says.
-        parse returned an error, but the case states no property parse rejects:
-          A1: not a number
-        Fix the code, or state the property on the case and in parse's Rejects.
-        out/parse/error.txt has no golden.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/parse/inputs has no golden.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/parse/outcome has no golden.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-    script/unstated: lifting stopped at parse, on resolve's path, where the lift failed on the case, and testdata/script/unstated.txtar, out/parse/error.txt, records its error.
+        parse failed:
+          an error, and the input states none of malformed: A1: not a number
+        Fix the code or the test. An update writes nothing for this cell.
+    script/unstated: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case.
     what ran, in order:
         calc ran on gapped
         parse ran on gapped
@@ -119,40 +108,41 @@ FAIL
 [exit 1]
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    script/gapped: lifting stopped at parse, on evaluate's path, where the lift failed on the case, and testdata/script/gapped.txtar, out/parse/error.txt, records its error.
-    script/gapped: lifting stopped at parse, on format's path, where the lift failed on the case, and testdata/script/gapped.txtar, out/parse/error.txt, records its error.
-    script/gapped: lifting stopped at parse, on resolve's path, where the lift failed on the case, and testdata/script/gapped.txtar, out/parse/error.txt, records its error.
-    script/panics-gapped: lifting stopped at parse, on evaluate's path, where the lift failed on the case, and testdata/script/panics-gapped.txtar, out/parse/error.txt, records its error.
-    script/panics-gapped: lifting stopped at parse, on format's path, where the lift failed on the case, and testdata/script/panics-gapped.txtar, out/parse/error.txt, records its error.
-    script/panics-gapped: lifting stopped at parse, on resolve's path, where the lift failed on the case, and testdata/script/panics-gapped.txtar, out/parse/error.txt, records its error.
-    script/panics: lifting stopped at parse, on evaluate's path, where the lift failed on the case, and testdata/script/panics.txtar, out/parse/error.txt, records its error.
-    script/panics: lifting stopped at parse, on format's path, where the lift failed on the case, and testdata/script/panics.txtar, out/parse/error.txt, records its error.
+    script/gapped: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    script/gapped: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case.
+    script/gapped: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case.
+    script/panics-gapped: lifting stopped at parse, on evaluate's path, where the lift panicked on the case.
+    script/panics-gapped: lifting stopped at parse, on format's path, where the lift panicked on the case.
+    script/panics-gapped: lifting stopped at parse, on resolve's path, where the lift panicked on the case.
+    script/panics: lifting stopped at parse, on evaluate's path, where the lift panicked on the case.
+    script/panics: lifting stopped at parse, on format's path, where the lift panicked on the case.
     script/panics: parse panics on the script, which states malformed.
         parse: Parses the script, as its parse/ tree says.
         parse panicked: parse: boom
-        Fix the code. A panic is never an expected error.
+        Fix the code. An update writes nothing for this cell.
     stack of the panic: [stack]
-    script/panics: lifting stopped at parse, on resolve's path, where the lift failed on the case, and testdata/script/panics.txtar, out/parse/error.txt, records its error.
+    script/panics: lifting stopped at parse, on resolve's path, where the lift panicked on the case.
     script/quiet: The script states malformed, and parse accepts it.
         parse: Parses the script, as its parse/ tree says.
-        parse returned no error, but the case states malformed, which parse rejects.
-        Fix the code, or correct the case's properties or parse's Rejects.
-    script/stopped-gap: resolve rejects the script, and a gaps line names evaluate, before which lifting stops at resolve.
+        parse failed:
+          no error, and the input states one of malformed
+        Fix the code or the test. An update writes nothing for this cell.
+    script/stopped-gap: resolve errs on the script, and a gaps line names evaluate, before which lifting stops at resolve.
         evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
-        gaps, line 1, marks the cell, and lifting stopped at resolve, on evaluate's path, where the lift failed on the case, so the cell runs nothing.
+        gaps, line 1, marks the cell, and lifting stopped at resolve, on evaluate's path, where the lift has no product for the case, so the cell runs nothing.
         Remove the line, or fix the lift or the case.
-    script/stopped-orphan: resolve now rejects the script, so evaluate's committed values are orphans.
+    script/stopped-orphan: resolve now errs on the script, so evaluate's committed values are orphans.
         evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
-        out/evaluate/values.txt is recorded, and lifting stopped at resolve, on evaluate's path, where the lift failed on the case.
+        out/evaluate/values.txt is recorded, and lifting stopped at resolve, on evaluate's path, where the lift has no product for the case.
         If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    script/unstated: lifting stopped at parse, on evaluate's path, where the lift failed on the case, and testdata/script/unstated.txtar, out/parse/error.txt, records its error.
-    script/unstated: lifting stopped at parse, on format's path, where the lift failed on the case, and testdata/script/unstated.txtar, out/parse/error.txt, records its error.
-    script/unstated: parse rejects a script that states nothing.
+    script/unstated: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    script/unstated: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case.
+    script/unstated: parse errs on a script that states nothing.
         parse: Parses the script, as its parse/ tree says.
-        parse returned an error, but the case states no property parse rejects:
-          A1: not a number
-        Fix the code, or state the property on the case and in parse's Rejects.
-    script/unstated: lifting stopped at parse, on resolve's path, where the lift failed on the case, and testdata/script/unstated.txtar, out/parse/error.txt, records its error.
+        parse failed:
+          an error, and the input states none of malformed: A1: not a number
+        Fix the code or the test. An update writes nothing for this cell.
+    script/unstated: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case.
     what ran, in order:
         calc ran on gapped
         parse ran on gapped
@@ -227,20 +217,23 @@ FAIL
 [exit 1]
 $ edit testdata/script/gapped.txtar  # parse's wrong error is reworded
 $ go test -run=TestCorpus/script/gapped/  # ladder
-    script/gapped: lifting stopped at parse, on evaluate's path, where the lift failed on the case, and testdata/script/gapped.txtar, out/parse/error.txt, records its error.
-    script/gapped: lifting stopped at parse, on format's path, where the lift failed on the case, and testdata/script/gapped.txtar, out/parse/error.txt, records its error.
-    script/gapped: parse rejects a valid script, a known gap.
+    script/gapped: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/script/gapped.txtar, out/parse/error.txt, records the error.
+    script/gapped: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case, and testdata/script/gapped.txtar, out/parse/error.txt, records the error.
+    script/gapped: parse errs on a valid script, a known gap.
         parse: Parses the script, as its parse/ tree says.
-        The cell is frozen by its known gap, gaps line 1: "parse rejects a valid script. Waits on sheets#3."
+        The cell is frozen by its known gap, gaps line 1: "parse errs on a valid script. Waits on sheets#3."
         Its committed files record today's behavior, and the run now produces different ones:
         out/parse/error.txt differs (-committed +got):
-        - A1: wrongly rejected
-        + A1: wrongly rejected, reworded
+        - A1: wrongly an error
+        + A1: wrongly an error, reworded
+        out/parse/failure differs (-committed +got):
+        - an error, and the input states none of malformed: A1: wrongly an error
+        + an error, and the input states none of malformed: A1: wrongly an error, reworded
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the cell's files.
-    script/gapped: lifting stopped at parse, on resolve's path, where the lift failed on the case, and testdata/script/gapped.txtar, out/parse/error.txt, records its error.
-    script/panics-gapped: lifting stopped at parse, on evaluate's path, where the lift failed on the case, and testdata/script/panics-gapped.txtar, out/parse/error.txt, records its error.
-    script/panics-gapped: lifting stopped at parse, on format's path, where the lift failed on the case, and testdata/script/panics-gapped.txtar, out/parse/error.txt, records its error.
-    script/panics-gapped: lifting stopped at parse, on resolve's path, where the lift failed on the case, and testdata/script/panics-gapped.txtar, out/parse/error.txt, records its error.
+    script/gapped: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case, and testdata/script/gapped.txtar, out/parse/error.txt, records the error.
+    script/panics-gapped: lifting stopped at parse, on evaluate's path, where the lift panicked on the case.
+    script/panics-gapped: lifting stopped at parse, on format's path, where the lift panicked on the case.
+    script/panics-gapped: lifting stopped at parse, on resolve's path, where the lift panicked on the case.
     what ran, in order:
         calc ran on gapped
         parse ran on gapped
@@ -264,20 +257,23 @@ FAIL
 [exit 1]
 $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/gapped/  # ladder
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    script/gapped: lifting stopped at parse, on evaluate's path, where the lift failed on the case, and testdata/script/gapped.txtar, out/parse/error.txt, records its error.
-    script/gapped: lifting stopped at parse, on format's path, where the lift failed on the case, and testdata/script/gapped.txtar, out/parse/error.txt, records its error.
-    script/gapped: parse rejects a valid script, a known gap.
+    script/gapped: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    script/gapped: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case.
+    script/gapped: parse errs on a valid script, a known gap.
         parse: Parses the script, as its parse/ tree says.
-        The cell is frozen by its known gap, gaps line 1: "parse rejects a valid script. Waits on sheets#3."
+        The cell is frozen by its known gap, gaps line 1: "parse errs on a valid script. Waits on sheets#3."
         Its committed files record today's behavior, and the run now produces different ones:
         out/parse/error.txt differs (-committed +got):
-        - A1: wrongly rejected
-        + A1: wrongly rejected, reworded
+        - A1: wrongly an error
+        + A1: wrongly an error, reworded
+        out/parse/failure differs (-committed +got):
+        - an error, and the input states none of malformed: A1: wrongly an error
+        + an error, and the input states none of malformed: A1: wrongly an error, reworded
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the cell's files.
-    script/gapped: lifting stopped at parse, on resolve's path, where the lift failed on the case, and testdata/script/gapped.txtar, out/parse/error.txt, records its error.
-    script/panics-gapped: lifting stopped at parse, on evaluate's path, where the lift failed on the case, and testdata/script/panics-gapped.txtar, out/parse/error.txt, records its error.
-    script/panics-gapped: lifting stopped at parse, on format's path, where the lift failed on the case, and testdata/script/panics-gapped.txtar, out/parse/error.txt, records its error.
-    script/panics-gapped: lifting stopped at parse, on resolve's path, where the lift failed on the case, and testdata/script/panics-gapped.txtar, out/parse/error.txt, records its error.
+    script/gapped: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case.
+    script/panics-gapped: lifting stopped at parse, on evaluate's path, where the lift panicked on the case.
+    script/panics-gapped: lifting stopped at parse, on format's path, where the lift panicked on the case.
+    script/panics-gapped: lifting stopped at parse, on resolve's path, where the lift panicked on the case.
     what ran, in order:
         calc ran on gapped
         parse ran on gapped

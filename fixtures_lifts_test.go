@@ -3,15 +3,14 @@ package hypercase_test
 import (
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
+	"runtime"
 	"slices"
 	"strings"
-	"testing"
 
 	"github.com/sdboyer/hypercase"
+	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/decl"
-	"github.com/sdboyer/jenny"
 )
 
 // Step 6's fixtures: a ladder of lifts over the corpus type Script,
@@ -22,10 +21,15 @@ import (
 // evaluate over *Graph. Each lift follows the instructions under the input
 // view's <lift>/:
 //
-//	<lift>/error    returned as the error, less its final newline
-//	<lift>/panic    panicked with, less its final newline
-//	<lift>/stderr   written to stderr
-//	<lift>/archive  the archive's name, written to stderr
+//	<lift>/error          returned as the error, less its final newline
+//	<lift>/errorf         failed the case with, less its final newline
+//	<lift>/fatal          given to t.Fatal, less its final newline
+//	<lift>/panic          panicked with, less its final newline
+//	<lift>/stderr         written to stderr
+//	<lift>/stdout         written to stdout, which a lift can't
+//	<lift>/write-error    given to t.WriteError, which a lift can't call
+//	<lift>/archive        the archive's name, written to stderr
+//	<lift>/write/<path>   written with WriteFile, as <path>
 
 type (
 	// Parsed and Graph are the stages: the case's view, and the trail of
@@ -55,17 +59,79 @@ func logRun(format string, args ...any) { runLog = append(runLog, fmt.Sprintf(fo
 // error.txt comes from where the error points, and stderr.txt, which
 // <lift>/stderr and <lift>/archive steer, from the whole input view.
 var liftOutputs = []decl.Output{
-	{Pattern: "error.txt", Description: "Why the lift rejects the case.", Inputs: decl.FromPositions},
+	{Pattern: "error.txt", Description: "Why the lift has no product for the case.", Inputs: decl.FromPositions},
 	{Pattern: "stderr.txt", Description: "What the lift writes to stderr.", Inputs: decl.AllInputs},
 }
 
-func steerLift(name, archiveName string, in fs.FS, stderr io.Writer) error {
-	logRun("%s ran on %s", name, archiveName)
-	if data, err := fs.ReadFile(in, name+"/stderr"); err == nil {
-		stderr.Write(data)
+// renderOutput declares the files a lift writes from its <lift>/write/
+// tree, which liftOutputs leaves out.
+var renderOutput = decl.Output{Pattern: "render/*", Description: "A rendering of the lift's product, as the input's <lift>/write/ tree says.", Inputs: writtenFrom}
+
+// writtenFrom maps a file a lift writes to the file of its input view's
+// <lift>/write/ tree that writeSteered writes it from.
+var writtenFrom = decl.InputsFunc(func(in fs.FS, p string) ([]decl.Range, error) {
+	paths, err := archive.Paths(in)
+	if err != nil {
+		return nil, err
 	}
+	for _, from := range paths {
+		if _, rest, ok := strings.Cut(from, "/write/"); ok && rest == p {
+			return []decl.Range{{Path: from}}, nil
+		}
+	}
+	return nil, nil
+})
+
+// steerLift runs a lift's instructions, under <lift>/ in its input view:
+// stderr and archive write to stderr, stdout to stdout, write-error is
+// given to t.WriteError, write/<path> is written as <path>,
+// fatal is given to t.Fatal, and recover-fatal too, under a recover, as
+// code that recovers around a callback has; failnow calls t.FailNow;
+// goexit calls runtime.Goexit, as the testing.TB T embeds does on
+// FailNow; panic panics, errorf fails the case with its text, and error is
+// the error the lift returns. cleanup logs whether t.Context is canceled,
+// and registers a cleanup that logs it again, then fails the case, which
+// panics, since the lift's run has returned.
+func steerLift(t *hypercase.T, name string, in fs.FS) error {
+	logRun("%s ran on %s", name, t.Archive())
+	if data, err := fs.ReadFile(in, name+"/errorf"); err == nil {
+		t.Errorf("%s", strings.TrimSuffix(string(data), "\n"))
+	}
+	if data, err := fs.ReadFile(in, name+"/stderr"); err == nil {
+		t.Stderr().Write(data)
+	}
+	if data, err := fs.ReadFile(in, name+"/stdout"); err == nil {
+		t.Stdout().Write(data)
+	}
+	if data, err := fs.ReadFile(in, name+"/write-error"); err == nil {
+		t.WriteError(errors.New(strings.TrimSuffix(string(data), "\n")))
+	}
+	writeSteered(t, name, in)
 	if _, err := fs.ReadFile(in, name+"/archive"); err == nil {
-		fmt.Fprintf(stderr, "archive: %s\n", archiveName)
+		fmt.Fprintf(t.Stderr(), "archive: %s\n", t.Archive())
+	}
+	if data, err := fs.ReadFile(in, name+"/fatal"); err == nil {
+		t.Fatal(strings.TrimSuffix(string(data), "\n"))
+	}
+	if _, err := fs.ReadFile(in, name+"/cleanup"); err == nil {
+		ctx, archive := t.Context(), t.Archive()
+		logRun("%s's context in its run on %s: %v", name, archive, ctx.Err())
+		t.Cleanup(func() {
+			logRun("%s's cleanup ran on %s, its context: %v", name, archive, ctx.Err())
+			t.Errorf("a failure from the cleanup")
+		})
+	}
+	if _, err := fs.ReadFile(in, name+"/failnow"); err == nil {
+		t.FailNow()
+	}
+	if data, err := fs.ReadFile(in, name+"/recover-fatal"); err == nil {
+		func() {
+			defer func() { _ = recover() }()
+			t.Fatal(strings.TrimSuffix(string(data), "\n"))
+		}()
+	}
+	if _, err := fs.ReadFile(in, name+"/goexit"); err == nil {
+		runtime.Goexit()
 	}
 	if data, err := fs.ReadFile(in, name+"/panic"); err == nil {
 		panic(strings.TrimSuffix(string(data), "\n"))
@@ -77,54 +143,56 @@ func steerLift(name, archiveName string, in fs.FS, stderr io.Writer) error {
 }
 
 var (
-	parse = decl.Lift[Script, *Parsed]{
+	parse = hypercase.Lift[Script, *Parsed]{
 		Name:        "parse",
 		Description: "Parses the script, as its parse/ tree says.",
 		Outputs:     liftOutputs,
-		Rejects:     []decl.Property{malformed},
-		Run: func(archiveName string, in Script, stderr io.Writer) (*Parsed, error) {
-			if err := steerLift("parse", archiveName, in, stderr); err != nil {
+		Run: func(t *hypercase.T, in Script) (*Parsed, error) {
+			err := steerLift(t, "parse", in)
+			judgeErr(t, err, malformed)
+			if err != nil {
 				return nil, err
 			}
 			return &Parsed{view: in.FS, trail: []string{"parse"}}, nil
 		},
 	}
-	resolve = decl.Lift[*Parsed, *Graph]{
+	resolve = hypercase.Lift[*Parsed, *Graph]{
 		Name:        "resolve",
 		Description: "Resolves the parsed script, as its resolve/ tree says.",
 		Outputs:     liftOutputs,
-		Rejects:     []decl.Property{circular, dangling},
-		Run: func(archiveName string, p *Parsed, stderr io.Writer) (*Graph, error) {
-			if err := steerLift("resolve", archiveName, p.view, stderr); err != nil {
+		Run: func(t *hypercase.T, p *Parsed) (*Graph, error) {
+			err := steerLift(t, "resolve", p.view)
+			judgeErr(t, err, circular, dangling)
+			if err != nil {
 				return nil, err
 			}
 			return &Graph{view: p.view, trail: append(slices.Clone(p.trail), "resolve")}, nil
 		},
 	}
 	// direct is a second path from Script to *Graph.
-	direct = decl.Lift[Script, *Graph]{
+	direct = hypercase.Lift[Script, *Graph]{
 		Name:        "direct",
 		Description: "Resolves the script without parsing it.",
 		Outputs:     liftOutputs,
-		Run: func(archiveName string, in Script, stderr io.Writer) (*Graph, error) {
-			return &Graph{view: in.FS, trail: []string{"direct"}}, steerLift("direct", archiveName, in, stderr)
+		Run: func(t *hypercase.T, in Script) (*Graph, error) {
+			return &Graph{view: in.FS, trail: []string{"direct"}}, steerLift(t, "direct", in)
 		},
 	}
 	// back closes a cycle: *Graph back to *Parsed.
-	back = decl.Lift[*Graph, *Parsed]{
+	back = hypercase.Lift[*Graph, *Parsed]{
 		Name:        "back",
 		Description: "Turns a graph back into a parsed script.",
 		Outputs:     liftOutputs,
-		Run: func(archiveName string, g *Graph, stderr io.Writer) (*Parsed, error) {
+		Run: func(t *hypercase.T, g *Graph) (*Parsed, error) {
 			return &Parsed{view: g.view, trail: append(slices.Clone(g.trail), "back")}, nil
 		},
 	}
-	gridParse = decl.Lift[Grid, *Parsed]{
+	gridParse = hypercase.Lift[Grid, *Parsed]{
 		Name:        "grid-parse",
 		Description: "Parses a grid, as its parse/ tree says.",
 		Outputs:     liftOutputs,
-		Run: func(archiveName string, in Grid, stderr io.Writer) (*Parsed, error) {
-			if err := steerLift("grid-parse", archiveName, in, stderr); err != nil {
+		Run: func(t *hypercase.T, in Grid) (*Parsed, error) {
+			if err := steerLift(t, "grid-parse", in); err != nil {
 				return nil, err
 			}
 			return &Parsed{view: in.FS, trail: []string{"grid-parse"}}, nil
@@ -143,9 +211,9 @@ func staged[T any](name, tree string, view func(T) fs.FS) hypercase.Suite[T] {
 			logRun("%s's probe ran", name)
 			return steeredProbe(view(in), tree)
 		},
-		Run: func(t testing.TB, archiveName string, in T, stdout, stderr io.Writer) ([]hypercase.File, error) {
-			logRun("%s ran on %s", name, archiveName)
-			return runSteered(t, archiveName, tree, view(in), stdout, stderr)
+		Run: func(t *hypercase.T, in T) {
+			logRun("%s ran on %s", name, t.Archive())
+			runSteered(t, tree, view(in))
 		},
 	}
 }
@@ -165,12 +233,12 @@ func (p picked) View() fs.FS { return p.view }
 var (
 	// pick returns no product and no error when the case's pick/none says
 	// so.
-	pick = decl.Lift[Script, Picked]{
+	pick = hypercase.Lift[Script, Picked]{
 		Name:        "pick",
 		Description: "Picks the script's view, as its pick/ tree says.",
 		Outputs:     liftOutputs,
-		Run: func(archiveName string, in Script, stderr io.Writer) (Picked, error) {
-			if err := steerLift("pick", archiveName, in, stderr); err != nil {
+		Run: func(t *hypercase.T, in Script) (Picked, error) {
+			if err := steerLift(t, "pick", in); err != nil {
 				return nil, err
 			}
 			if _, err := fs.Stat(in, "pick/none"); err == nil {
@@ -179,11 +247,11 @@ var (
 			return picked{in.FS}, nil
 		},
 	}
-	unpick = decl.Lift[Picked, *Parsed]{
+	unpick = hypercase.Lift[Picked, *Parsed]{
 		Name:        "unpick",
 		Description: "Parses the picked view.",
 		Outputs:     liftOutputs,
-		Run: func(archiveName string, p Picked, stderr io.Writer) (*Parsed, error) {
+		Run: func(t *hypercase.T, p Picked) (*Parsed, error) {
 			return &Parsed{view: p.View(), trail: []string{"unpick"}}, nil
 		},
 	}
@@ -193,15 +261,14 @@ var (
 var (
 	evaluate = staged("evaluate", "evaluate", graphView)
 	format   = withTrail(staged("format", "format", parsedView))
-	calc     = withRejects(logged(steered[Script]("calc", "calc")), malformed)
+	calc     = withJudge(logged(steered[Script]("calc", "calc")), malformed)
 	outline  = staged("outline", "outline", parsedView)
 	// mutate appends to the shared *Parsed, which its readers must not do.
 	mutate = hypercase.Suite[*Parsed]{
 		Name:        "mutate",
 		Description: "Appends itself to the parsed script's trail.",
-		Run: func(t testing.TB, archiveName string, p *Parsed, stdout, stderr io.Writer) ([]hypercase.File, error) {
+		Run: func(t *hypercase.T, p *Parsed) {
 			p.trail = append(p.trail, "mutate")
-			return nil, nil
 		},
 	}
 )
@@ -211,18 +278,18 @@ var (
 func withTrail(s hypercase.Suite[*Parsed]) hypercase.Suite[*Parsed] {
 	run := s.Run
 	s.Outputs = append(slices.Clone(s.Outputs), decl.Output{Pattern: "trail.txt", Description: "The trail of the parsed script, as the suite received it.", Inputs: mapsNothing})
-	s.Run = func(t testing.TB, archiveName string, p *Parsed, stdout, stderr io.Writer) ([]hypercase.File, error) {
-		files, err := run(t, archiveName, p, stdout, stderr)
-		return append(files, hypercase.File{Path: "trail.txt", Data: []byte(strings.Join(p.trail, " ") + "\n")}), err
+	s.Run = func(t *hypercase.T, p *Parsed) {
+		run(t, p)
+		t.WriteFile("trail.txt", []byte(strings.Join(p.trail, " ")+"\n"))
 	}
 	return s
 }
 
 func logged[T any](s hypercase.Suite[T]) hypercase.Suite[T] {
 	run := s.Run
-	s.Run = func(t testing.TB, archiveName string, in T, stdout, stderr io.Writer) ([]hypercase.File, error) {
-		logRun("%s ran on %s", s.Name, archiveName)
-		return run(t, archiveName, in, stdout, stderr)
+	s.Run = func(t *hypercase.T, in T) {
+		logRun("%s ran on %s", s.Name, t.Archive())
+		run(t, in)
 	}
 	return s
 }
@@ -252,7 +319,7 @@ var projectRender = decl.Project{
 var ladderProps = []any{malformed, circular, dangling}
 
 // parse2 is a copy of parse under another name.
-func parse2() decl.Lift[Script, *Parsed] {
+func parse2() hypercase.Lift[Script, *Parsed] {
 	p := parse
 	p.Name = "parse2"
 	return p
@@ -262,12 +329,43 @@ func ladder(p decl.Project, columns ...any) {
 	hypercase.Register(append([]any{p, rootPkg, scriptType, own(columns...)}, ladderProps...)...)
 }
 
+// writeSteered writes, with WriteFile, each file of the input view's
+// <name>/write/ tree, at its path below the tree.
+func writeSteered(t *hypercase.T, name string, in fs.FS) {
+	dir := name + "/write"
+	if _, err := fs.Stat(in, dir); err != nil {
+		return
+	}
+	err := fs.WalkDir(in, dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		data, err := fs.ReadFile(in, p)
+		if err != nil {
+			return err
+		}
+		t.WriteFile(strings.TrimPrefix(p, dir+"/"), data)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// writing returns a copy of the lift l whose Outputs declare, beside
+// liftOutputs, the files it writes from its <lift>/write/ tree.
+func writing[In, Out any](l hypercase.Lift[In, Out]) hypercase.Lift[In, Out] {
+	l.Outputs = append(slices.Clone(l.Outputs), renderOutput)
+	return l
+}
+
 // liftRegistrations are step 6's declaration sets, by name.
 var liftRegistrations = map[string]func(){
 	"ladder":          func() { ladder(project, parse, resolve, evaluate, format, calc) },
 	"ladder-shuffled": func() { ladder(project, format, calc, resolve, evaluate, parse) },
 	"ladder-mutate":   func() { ladder(project, parse, resolve, evaluate, format, calc, mutate) },
 	"ladder-render":   func() { ladder(projectRender, parse, resolve, evaluate, format, calc) },
+	"ladder-writes":   func() { ladder(project, writing(parse), resolve, evaluate, format, calc) },
 
 	// Packages over one shared ladder: a owns the lifts, b uses parse.
 	"ladder-a": func() { ladder(project, parse, resolve, evaluate) },
@@ -313,9 +411,9 @@ var liftRegistrations = map[string]func(){
 	"unreached":    func() { ladder(project, evaluate) },
 	"picked":       func() { ladder(project, pick, walk, unpick, format) },
 	"fs-lift": func() {
-		hypercase.Register(project, rootPkg, scriptType, own(decl.Lift[fs.FS, *Parsed]{
+		hypercase.Register(project, rootPkg, scriptType, own(hypercase.Lift[fs.FS, *Parsed]{
 			Name: "parse-raw", Description: "Parses the raw view.",
-			Run: func(_ string, in fs.FS, _ io.Writer) (*Parsed, error) { return &Parsed{view: in}, nil },
+			Run: func(_ *hypercase.T, in fs.FS) (*Parsed, error) { return &Parsed{view: in}, nil },
 		}))
 	},
 	"two-types": func() {
@@ -324,23 +422,22 @@ var liftRegistrations = map[string]func(){
 
 	// Refusals.
 	"fs-product": func() {
-		hypercase.Register(project, scriptType, own(decl.Lift[Script, Other]{
+		hypercase.Register(project, scriptType, own(hypercase.Lift[Script, Other]{
 			Name: "copy", Description: "Copies the script.",
-			Run: func(_ string, in Script, _ io.Writer) (Other, error) { return Other{in.FS}, nil },
-		}))
-	},
-	"jenny-lift": func() {
-		hypercase.Register(project, scriptType, own(decl.Lift[Script, *Parsed]{
-			Name: "parse", Description: "Parses the script.",
-			Jenny: jenny.For[Script]().New("parse", func(Script) (jenny.File, error) { return nil, nil }),
+			Run: func(_ *hypercase.T, in Script) (Other, error) { return Other{in.FS}, nil },
 		}))
 	},
 	"lift-no-run": func() {
-		hypercase.Register(project, scriptType, own(decl.Lift[Script, *Parsed]{Name: "parse", Description: "Parses nothing."}))
+		hypercase.Register(project, scriptType, own(hypercase.Lift[Script, *Parsed]{Name: "parse", Description: "Parses nothing."}))
 	},
-	"lift-bad-output": func() {
+	"lift-stdout": func() {
 		l := parse
-		l.Outputs = []decl.Output{{Pattern: "values.txt", Description: "The values.", Inputs: decl.AllInputs}}
+		l.Outputs = append(slices.Clone(l.Outputs), decl.Output{Pattern: "stdout.txt", Description: "What it prints.", Inputs: decl.AllInputs})
+		hypercase.Register(project, scriptType, own(l))
+	},
+	"lift-txt": func() {
+		l := parse
+		l.Outputs = append(slices.Clone(l.Outputs), decl.Output{Pattern: "*.txt", Description: "Its renderings.", Inputs: decl.AllInputs})
 		hypercase.Register(project, scriptType, own(l))
 	},
 	"lift-bad-name": func() {
@@ -380,8 +477,8 @@ var liftRegistrations = map[string]func(){
 	"own-other": func() { hypercase.Register(project, scriptType, own(malformed)) },
 
 	// Relations and descriptions.
-	"lift-rejects-unregistered": func() { hypercase.Register(project, rootPkg, scriptType, own(parse)) },
-	"lift-rejects-later": func() {
+	"lift-reads-unregistered": func() { hypercase.Register(project, rootPkg, scriptType, own(parse)) },
+	"lift-reads-later": func() {
 		hypercase.Register(project, rootPkg, scriptType, own(parse))
 		hypercase.Register(malformed)
 	},

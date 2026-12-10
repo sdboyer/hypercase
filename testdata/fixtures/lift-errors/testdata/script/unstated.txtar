@@ -1,9 +1,10 @@
-parse rejects a script that states nothing.
+parse errs on a script that states nothing.
 -- in/parse/error --
 A1: not a number
 -- out/calc/inputs --
 -- out/calc/outcome --
-accepted
+passed
+reads malformed
 -- out/evaluate/outcome --
 stopped parse
 -- out/format/outcome --

@@ -8,19 +8,21 @@ D1: not a number
 -- out/calc/inputs --
 error.txt
 -- out/calc/outcome --
-rejected
+passed
+reads malformed
 -- out/evaluate/inputs --
 -- out/evaluate/outcome --
-accepted
+passed
 -- out/format/inputs --
 trail.txt
 -- out/format/outcome --
-accepted
+passed
 -- out/format/trail.txt --
 parse
 -- out/parse/inputs --
 -- out/parse/outcome --
-accepted
+passed
 -- out/resolve/inputs --
 -- out/resolve/outcome --
-accepted
+passed
+reads circular dangling

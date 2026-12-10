@@ -4,12 +4,10 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"maps"
 	"slices"
 	"strings"
-	"testing"
 
 	"github.com/sdboyer/hypercase"
 	"github.com/sdboyer/hypercase/archive"
@@ -17,9 +15,9 @@ import (
 	"github.com/sdboyer/jenny"
 )
 
-// Step 10's declarations: bytes lifts, whose product is a corpus type's
+// Step 10's declarations: file lifts, whose product is a corpus type's
 // input view, committed under via/<lift>/. Export is the corpus type of
-// testdata/export/, and the bytes lift import makes a Script of each
+// testdata/export/, and the file lift import makes a Script of each
 // export, which step 6's ladder runs on:
 //
 //	Export → import → Script → parse → *Parsed → resolve → *Graph
@@ -39,19 +37,26 @@ import (
 //	import/dup/<path>     made as <path>, twice
 //	import/case/<path>    made as <path>, and as <path> in upper case
 //	import/render/<path>  made as <path>, a tree that fails to render
-//	import/error          returned as the error, less its final newline,
-//	                      which decl.Reject marks as the rejection
-//	import/fail           returned as the error, less its final newline,
-//	                      unmarked
+//	import/error          returned as the error, less its final newline
+//	import/fail           returned as the error, less its final newline
 //	import/coded          a *codedError, with the code it holds, less its
-//	                      final newline, which decl.Reject marks
+//	                      final newline
 //	import/panic          panicked with, less its final newline
 //	import/ranges/<path>  read by importedFrom, as steeredRanges reads it,
 //	                      in place of its own map of the product's <path>
+//	import/fail-on        read by import's Run, which fails its case where
+//	                      a file of the product contains its text, less
+//	                      its final newline
+//	import/write/<path>   written by import's Run, with WriteFile, as
+//	                      <path> under out/import/
+//	import/errorf         failed the case with, by import's Run, less its
+//	                      final newline
 //
 // An import/ tree with more than one of error, fail and coded returns
 // their errors joined, with errors.Join, in that order. An export whose
-// import/ tree has none of these is imported as an empty product.
+// import/ tree has none of these is imported as an empty product. list
+// reads list/fail-on in its view as import's Run reads import/fail-on,
+// and fails where another file of the view contains its text.
 type (
 	Export   struct{ fs.FS }
 	Unpacked struct{ view fs.FS }
@@ -60,7 +65,7 @@ type (
 var unterminated = decl.Property{Name: "unterminated", Description: "The export holds a quoted field it never closes."}
 
 // A codedError is an error with a code, which projectCodesAs finds by
-// errors.As, through decl.Reject and the jenny's wrapping.
+// errors.As, through the jenny's wrapping.
 type codedError struct{ code string }
 
 func (e *codedError) Error() string { return "an error with the code " + e.code }
@@ -77,7 +82,7 @@ var projectCodesAs = decl.Project{
 	},
 }
 
-// steerImport is a bytes lift's jenny, which the export's <name>/ tree
+// steerImport is a file lift's generator, which the export's <name>/ tree
 // steers.
 func steerImport(name string, in fs.FS) (jenny.Files, error) {
 	logRun("%s ran", name)
@@ -86,13 +91,13 @@ func steerImport(name string, in fs.FS) (jenny.Files, error) {
 	}
 	var errs []error
 	if data, err := fs.ReadFile(in, name+"/error"); err == nil {
-		errs = append(errs, decl.Reject(errors.New(strings.TrimSuffix(string(data), "\n"))))
+		errs = append(errs, errors.New(strings.TrimSuffix(string(data), "\n")))
 	}
 	if data, err := fs.ReadFile(in, name+"/fail"); err == nil {
 		errs = append(errs, errors.New(strings.TrimSuffix(string(data), "\n")))
 	}
 	if data, err := fs.ReadFile(in, name+"/coded"); err == nil {
-		errs = append(errs, decl.Reject(&codedError{code: strings.TrimSuffix(string(data), "\n")}))
+		errs = append(errs, &codedError{code: strings.TrimSuffix(string(data), "\n")})
 	}
 	switch len(errs) {
 	case 0:
@@ -152,7 +157,34 @@ func steerImport(name string, in fs.FS) (jenny.Files, error) {
 	return append(out, faulty...), nil
 }
 
-// importProduct declares the product files of the bytes lift whose jenny
+// failOn fails a case where in holds <name>/fail-on and one of files, by
+// path, contains its text, less its final newline: a case whose test
+// fails on what some inputs make, as a known gap's does.
+func failOn(t *hypercase.T, in fs.FS, name string, files map[string][]byte) {
+	data, err := fs.ReadFile(in, name+"/fail-on")
+	if err != nil {
+		return
+	}
+	text := strings.TrimSuffix(string(data), "\n")
+	for _, p := range slices.Sorted(maps.Keys(files)) {
+		if bytes.Contains(files[p], []byte(text)) {
+			t.Errorf("%s contains %s", p, text)
+		}
+	}
+}
+
+// rendered is the bytes of each file that renders, by path.
+func rendered(files jenny.Files) map[string][]byte {
+	out := map[string][]byte{}
+	for _, f := range files {
+		if data, err := f.Render(); err == nil {
+			out[f.Path()] = data
+		}
+	}
+	return out
+}
+
+// importProduct declares the product files of the file lift whose jenny
 // steerImport steers as name: each comes from the instruction that makes
 // it, as importedFrom maps it.
 func importProduct(name string) []decl.Output {
@@ -165,10 +197,11 @@ func importProduct(name string) []decl.Output {
 		{Pattern: "quote/*", Description: "What a renderer of errors quotes.", Inputs: in},
 		{Pattern: "names/*", Description: "Files named as a cell's own files are.", Inputs: in},
 		{Pattern: "inputs/*", Description: "A tree named as a cell's inputs file is.", Inputs: in},
+		{Pattern: "list/*", Description: "What list does, as a script's list/ tree says.", Inputs: in},
 	}
 }
 
-// importedFrom maps a product file of the bytes lift whose jenny
+// importedFrom maps a product file of the file lift whose jenny
 // steerImport steers as name to the instruction of its input view that
 // makes it, whole: <name>/out/<path>. The other instructions make files no
 // archive holds, so no product of them is mapped. Where the view holds
@@ -202,64 +235,86 @@ var wholeView = decl.InputsFunc(func(in fs.FS, _ string) ([]decl.Range, error) {
 })
 
 var (
-	importOutputs = []decl.Output{{Pattern: "error.txt", Description: "Why the importer rejects the export.", Inputs: decl.FromPositions}}
+	importOutputs = []decl.Output{{Pattern: "error.txt", Description: "Why the importer errs on the export.", Inputs: decl.FromPositions}}
 
-	importLift = decl.Lift[Export, Script]{
+	importJenny = jenny.For[Export]().New("import", func(in Export) (jenny.Files, error) {
+		return steerImport("import", in)
+	})
+	importLift = hypercase.FileLift[Export, Script]{
 		Name:        "import",
 		Description: "Imports the export as a script, as its import/ tree says.",
 		Outputs:     importOutputs,
 		Product:     importProduct("import"),
-		Rejects:     []decl.Property{unterminated},
-		Jenny: jenny.For[Export]().New("import", func(in Export) (jenny.Files, error) {
-			return steerImport("import", in)
-		}),
+		Run: func(t *hypercase.T, in Export) (jenny.Files, error) {
+			files, err := importJenny.GenerateWith(t.Calls, in)
+			judgeErr(t, err, unterminated)
+			failOn(t, in, "import", rendered(files))
+			if data, err := fs.ReadFile(in, "import/errorf"); err == nil {
+				t.Errorf("%s", strings.TrimSuffix(string(data), "\n"))
+			}
+			writeSteered(t, "import", in.FS)
+			return files, err
+		},
 	}
 	// unpack and repack are a ladder of two lifts to Script, the second a
-	// bytes lift: unpack follows the export's unpack/ tree as step 6's
+	// file lift: unpack follows the export's unpack/ tree as step 6's
 	// lifts do, and repack its repack/ tree as import does its import/.
-	unpack = decl.Lift[Export, *Unpacked]{
+	unpack = hypercase.Lift[Export, *Unpacked]{
 		Name:        "unpack",
 		Description: "Unpacks the export, as its unpack/ tree says.",
 		Outputs:     liftOutputs,
-		Rejects:     []decl.Property{unterminated},
-		Run: func(archiveName string, in Export, stderr io.Writer) (*Unpacked, error) {
-			if err := steerLift("unpack", archiveName, in, stderr); err != nil {
+		Run: func(t *hypercase.T, in Export) (*Unpacked, error) {
+			err := steerLift(t, "unpack", in)
+			judgeErr(t, err, unterminated)
+			if err != nil {
 				return nil, err
 			}
 			return &Unpacked{view: in.FS}, nil
 		},
 	}
-	repack = decl.Lift[*Unpacked, Script]{
+	repackJenny = jenny.For[*Unpacked]().New("repack", func(in *Unpacked) (jenny.Files, error) {
+		return steerImport("repack", in.view)
+	})
+	repack = hypercase.FileLift[*Unpacked, Script]{
 		Name:        "repack",
 		Description: "Repacks the unpacked export as a script, as its repack/ tree says.",
 		Outputs:     importOutputs,
 		Product:     importProduct("repack"),
-		Jenny: jenny.For[*Unpacked]().New("repack", func(in *Unpacked) (jenny.Files, error) {
-			return steerImport("repack", in.view)
-		}),
+		Run: func(t *hypercase.T, in *Unpacked) (jenny.Files, error) {
+			return repackJenny.GenerateWith(t.Calls, in)
+		},
 	}
 	// importParsed is a second path from Export to *Parsed, beside import
 	// then parse.
-	importParsed = decl.Lift[Export, *Parsed]{
+	importParsed = hypercase.Lift[Export, *Parsed]{
 		Name:        "import-parse",
 		Description: "Parses the export without importing it.",
 		Outputs:     liftOutputs,
-		Run: func(_ string, in Export, _ io.Writer) (*Parsed, error) {
+		Run: func(_ *hypercase.T, in Export) (*Parsed, error) {
 			return &Parsed{view: in.FS, trail: []string{"import-parse"}}, nil
 		},
 	}
-	// exportGrid is a bytes lift to Export, which import lifts on, so a
-	// grid reaches Script through two bytes lifts: export follows the
+	// exportGrid is a file lift to Export, which import lifts on, so a
+	// grid reaches Script through two file lifts: export follows the
 	// grid's export/ tree as import does its import/.
-	exportGrid = decl.Lift[Grid, Export]{
+	exportJenny = jenny.For[Grid]().New("export", func(in Grid) (jenny.Files, error) {
+		return steerImport("export", in)
+	})
+	exportGrid = hypercase.FileLift[Grid, Export]{
 		Name:        "export",
 		Description: "Exports the grid, as its export/ tree says.",
-		Outputs:     []decl.Output{{Pattern: "error.txt", Description: "Why the exporter rejects the grid.", Inputs: decl.FromPositions}},
-		Product:     []decl.Output{{Pattern: "import/out/quote/*", Description: "What import makes as its product's quote/ tree.", Inputs: importedFrom("export")}},
-		Rejects:     []decl.Property{unterminated},
-		Jenny: jenny.For[Grid]().New("export", func(in Grid) (jenny.Files, error) {
-			return steerImport("export", in)
-		}),
+		Outputs:     []decl.Output{{Pattern: "error.txt", Description: "Why the exporter errs on the grid.", Inputs: decl.FromPositions}},
+		Product: []decl.Output{
+			{Pattern: "import/out/quote/*", Description: "What import makes as its product's quote/ tree.", Inputs: importedFrom("export")},
+			{Pattern: "import/out/list/*", Description: "What import makes as its product's list/ tree.", Inputs: importedFrom("export")},
+			{Pattern: "import/fail-on", Description: "What import's Run fails on.", Inputs: importedFrom("export")},
+		},
+		Run: func(t *hypercase.T, in Grid) (jenny.Files, error) {
+			files, err := exportJenny.GenerateWith(t.Calls, in)
+			judgeErr(t, err, unterminated)
+			failOn(t, in, "export", rendered(files))
+			return files, err
+		},
 	}
 
 	// list lists its input view, which, past import, is import's product.
@@ -267,21 +322,30 @@ var (
 		Name:        "list",
 		Description: "Lists the files of the script's input view, with their bytes.",
 		Outputs:     []decl.Output{{Pattern: "files.txt", Description: "How many files the view holds, then each one's path and bytes, quoted.", Inputs: wholeView}},
-		Run: func(t testing.TB, _ string, in Script, _, _ io.Writer) ([]hypercase.File, error) {
+		Run: func(t *hypercase.T, in Script) {
 			paths, err := archive.Paths(in)
 			if err != nil {
-				return nil, err
+				t.Fatal(err)
 			}
 			var b strings.Builder
 			fmt.Fprintf(&b, "%d files\n", len(paths))
 			for _, p := range paths {
 				data, err := fs.ReadFile(in, p)
 				if err != nil {
-					return nil, err
+					t.Fatal(err)
 				}
 				fmt.Fprintf(&b, "%s %q\n", p, data)
 			}
-			return []hypercase.File{{Path: "files.txt", Data: []byte(b.String())}}, nil
+			t.WriteFile("files.txt", []byte(b.String()))
+			others := map[string][]byte{}
+			for _, p := range paths {
+				if !strings.HasPrefix(p, "list/") {
+					if others[p], err = fs.ReadFile(in, p); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			failOn(t, in, "list", others)
 		},
 	}
 
@@ -357,9 +421,28 @@ func chainB(p decl.Project) {
 // chainRegistrations are step 10's declaration sets, by name.
 var chainRegistrations = map[string]func(){
 	"chain": func() { chain(project, exportType, own(importLift, parse, resolve, evaluate, list, louder)) },
-	"chain-norejects": func() {
+	"chain-writes": func() {
 		l := importLift
-		l.Rejects = nil
+		l.Outputs = append(slices.Clone(l.Outputs), renderOutput)
+		chain(project, exportType, own(l, parse, resolve, evaluate, list, louder))
+	},
+	// chain-uncalled's import returns its pipeline's files and records no
+	// call of it.
+	"chain-uncalled": func() {
+		l := importLift
+		l.Run = func(t *hypercase.T, in Export) (jenny.Files, error) { return importJenny.Generate(in) }
+		chain(project, exportType, own(l, parse, resolve, evaluate, list, louder))
+	},
+	// chain-uncalled-empty's import returns an empty product, and records
+	// no call of its pipeline.
+	"chain-uncalled-empty": func() {
+		l := importLift
+		l.Run = func(t *hypercase.T, in Export) (jenny.Files, error) { return nil, nil }
+		chain(project, exportType, own(l, parse, resolve, evaluate, list, louder))
+	},
+	"chain-unjudged": func() {
+		l := importLift
+		l.Run = func(t *hypercase.T, in Export) (jenny.Files, error) { return importJenny.GenerateWith(t.Calls, in) }
 		chain(project, exportType, own(l, parse, resolve, evaluate, list, louder))
 	},
 	"chain-check": func() {
@@ -401,7 +484,14 @@ var chainRegistrations = map[string]func(){
 		hypercase.Register(append([]any{project, scriptType, plainExportType, own(evaluate), hypercase.Use(importLift, parse, resolve)}, chainProps...)...)
 	},
 	"used-unowned-a-fixed": func() { chain(project, plainExportType, own(importLift, parse, resolve, pathsCheck)) },
-	"chain-b-render":       func() { chainB(projectRender) },
+	// used-unregistered-b is used-unowned-b registering none of the
+	// properties import reads, which import's owner, used-unowned-a-fixed,
+	// registers.
+	"used-unregistered-b": func() {
+		hypercase.Register(project, scriptType, plainExportType, malformed, circular, dangling, own(evaluate), hypercase.Use(importLift, parse, resolve))
+	},
+	"chain-b-render": func() { chainB(projectRender) },
+
 	// chain-b-nooutputs is chain-b with a copy of import that declares no
 	// outputs.
 	"chain-b-nooutputs": func() {
@@ -418,57 +508,42 @@ var chainRegistrations = map[string]func(){
 	},
 
 	// Refusals.
-	"bytes-run": func() {
-		hypercase.Register(project, scriptType, plainExportType, own(decl.Lift[Export, Script]{
-			Name: "import", Description: "Imports the export.", Product: importProduct("import"),
-			Run: func(_ string, in Export, _ io.Writer) (Script, error) { return Script{in.FS}, nil },
+	"file-value-lift": func() {
+		hypercase.Register(project, scriptType, plainExportType, own(hypercase.Lift[Export, Script]{
+			Name: "import", Description: "Imports the export.",
+			Run: func(_ *hypercase.T, in Export) (Script, error) { return Script{in.FS}, nil },
 		}))
 	},
-	"bytes-both": func() {
+	"file-no-run": func() {
 		l := importLift
-		l.Run = func(_ string, in Export, _ io.Writer) (Script, error) { return Script{in.FS}, nil }
+		l.Run = nil
 		hypercase.Register(project, scriptType, plainExportType, unterminated, own(l))
 	},
-	"bytes-no-jenny": func() {
-		l := importLift
-		l.Jenny = jenny.Jenny[Export]{}
-		hypercase.Register(project, scriptType, plainExportType, unterminated, own(l))
-	},
-	"bytes-no-product": func() {
+	"file-no-product": func() {
 		l := importLift
 		l.Product = nil
 		hypercase.Register(project, scriptType, plainExportType, unterminated, own(l))
 	},
-	"bytes-stderr": func() {
-		l := importLift
-		l.Outputs = liftOutputs
-		hypercase.Register(project, scriptType, plainExportType, unterminated, own(l))
-	},
-	"bytes-product-flat": func() {
+	"file-product-flat": func() {
 		l := importLift
 		l.Product = []decl.Output{{Pattern: "*", Description: "A file.", Inputs: importedFrom("import")}}
 		hypercase.Register(project, scriptType, plainExportType, unterminated, own(l))
 	},
-	"bytes-product-params": func() {
+	"file-product-params": func() {
 		l := importLift
 		l.Product = []decl.Output{{Pattern: "params/*", Description: "A parameter.", Inputs: importedFrom("import")}}
 		hypercase.Register(project, scriptType, plainExportType, unterminated, own(l))
 	},
-	"bytes-product-pattern": func() {
+	"file-product-pattern": func() {
 		l := importLift
 		l.Product = []decl.Output{{Pattern: "parse/[", Description: "A broken pattern.", Inputs: importedFrom("import")}}
 		hypercase.Register(project, scriptType, plainExportType, unterminated, own(l))
 	},
-	"stage-product": func() {
-		l := parse
-		l.Product = importProduct("import")
-		hypercase.Register(project, scriptType, malformed, own(l))
-	},
-	// bytes-unregistered registers no corpus type of import's product.
-	"bytes-unregistered": func() {
+	// file-unregistered registers no corpus type of import's product.
+	"file-unregistered": func() {
 		hypercase.Register(project, rootPkg, plainExportType, unterminated, own(importLift))
 	},
-	"bytes-product-nodesc": func() {
+	"file-product-nodesc": func() {
 		l := importLift
 		l.Product = []decl.Output{{Pattern: "parse/*", Description: " ", Inputs: importedFrom("import")}}
 		hypercase.Register(project, rootPkg, scriptType, plainExportType, unterminated, own(l))

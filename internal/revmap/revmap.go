@@ -34,7 +34,7 @@ const Name = "inputs"
 // A File is the reverse map of one output file.
 type File struct {
 	// Path names the output file: its path under its column's directory,
-	// or, for a bytes lift's product file, its section below the case's
+	// or, for a file lift's product file, its section below the case's
 	// prefix, via/<lift>/<path>.
 	Path string
 	// All records that the file depends on all of the cell's inputs, as

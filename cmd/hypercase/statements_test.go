@@ -32,7 +32,7 @@ func statementSentence(inputs string, positions bool) string {
 // TestPageStatements: the descriptions show what each output declaration
 // states its ranges come from, and for one that takes them from Positions,
 // whether its column's registry records that the project supplies it. A
-// bytes lift's product declarations show theirs too.
+// file lift's product declarations show theirs too.
 //
 // The declarations are generated: each statement a registry records for
 // an output, each one it records for a product file, and each in a
@@ -51,7 +51,7 @@ func TestPageStatements(t *testing.T) {
 		suite := registry.Suite{Name: "calc-" + suffix, Description: "Runs calc.", Consumes: sheet.GoType, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}
 		lift := registry.Lift{
 			Name: "import-" + suffix, Description: "Imports the CSV as a sheet.", Input: csv.GoType, Product: sheet.GoType,
-			Owned: true, Bytes: true, Corpora: []string{"csv"}, Paths: []registry.Path{{Corpus: "csv"}},
+			Owned: true, File: true, Corpora: []string{"csv"}, Paths: []registry.Path{{Corpus: "csv"}},
 		}
 		for _, s := range []string{registry.InputsFunc, registry.InputsPositions, registry.InputsAll, registry.InputsNone} {
 			pattern := s + ".txt"
@@ -103,7 +103,7 @@ func TestPageStatements(t *testing.T) {
 // declaration that states no source of ranges, or one that takes its
 // ranges from Positions where the project doesn't supply it. The note is
 // shown with the map's statement, all inputs or no ranges among them, and
-// where the map's ranges show no lines. A bytes lift's product file is a
+// where the map's ranges show no lines. A file lift's product file is a
 // file of its cell. A cell with neither, an error.txt whose project
 // supplies Positions, and a file two declarations match, carry none.
 func TestInputLinesKept(t *testing.T) {
@@ -120,7 +120,7 @@ func TestInputLinesKept(t *testing.T) {
 	unsupplied.RootPackage = false
 	unsupplied.Suites = unsupplied.Suites[1:] // evaluate
 	unsupplied.Suites[0].Outputs = []registry.Output{out("error.txt", registry.InputsPositions), out("stdout.txt", registry.InputsFunc)}
-	// A bytes lift whose product files state no source of ranges.
+	// A file lift whose product files state no source of ranges.
 	lift := productRegistry()
 	lift.RootPackage, lift.Codes, lift.Suites = false, false, nil
 	lift.Lifts[0].ProductFiles[0].Inputs = registry.InputsNone
@@ -130,16 +130,16 @@ func TestInputLinesKept(t *testing.T) {
 	whole := lines("in/sheet/A1", 0, 0)
 	archives := func(v string) map[string]string {
 		return map[string]string{
-			"kept": "A case.\n" + a1 + cellOf("", "calc", "accepted", [][2]string{{"kept.txt", "k\n"}, {"stdout.txt", v}}, revmap.File{Path: "kept.txt"}, std(whole)),
-			"unsupplied": "A case.\n" + a1 + cellOf("", "evaluate", "rejected", [][2]string{{"error.txt", v}},
+			"kept": "A case.\n" + a1 + cellOf("", "calc", "passed", [][2]string{{"kept.txt", "k\n"}, {"stdout.txt", v}}, revmap.File{Path: "kept.txt"}, std(whole)),
+			"unsupplied": "A case.\n" + a1 + cellOf("", "evaluate", "failed", [][2]string{{"error.txt", v}},
 				revmap.File{Path: "error.txt", Ranges: []revmap.Range{lines("in/sheet/A1", 1, 1)}}),
-			"all-kept": "A case.\n" + a1 + cellOf("", "evaluate", "rejected", [][2]string{{"error.txt", v}}, revmap.File{Path: "error.txt", All: true}),
-			"supplied": "A case.\n" + a1 + cellOf("", "calc", "rejected", [][2]string{{"error.txt", v}},
+			"all-kept": "A case.\n" + a1 + cellOf("", "evaluate", "failed", [][2]string{{"error.txt", v}}, revmap.File{Path: "error.txt", All: true}),
+			"supplied": "A case.\n" + a1 + cellOf("", "calc", "failed", [][2]string{{"error.txt", v}},
 				revmap.File{Path: "error.txt", Ranges: []revmap.Range{lines("in/sheet/A1", 1, 1)}}),
-			"plain": "A case.\n" + a1 + cellOf("", "evaluate", "accepted", [][2]string{{"stdout.txt", v}}, std(whole)),
-			"dup":   "A case.\n" + a1 + cellOf("", "calc", "accepted", [][2]string{{"dup.txt", v}}, revmap.File{Path: "dup.txt", Ranges: []revmap.Range{whole}}),
+			"plain": "A case.\n" + a1 + cellOf("", "evaluate", "passed", [][2]string{{"stdout.txt", v}}, std(whole)),
+			"dup":   "A case.\n" + a1 + cellOf("", "calc", "passed", [][2]string{{"dup.txt", v}}, revmap.File{Path: "dup.txt", Ranges: []revmap.Range{whole}}),
 			// kept.txt's one range is into a section the archive lacks.
-			"kept-bad": "A case.\n" + a1 + cellOf("", "calc", "accepted", [][2]string{{"kept.txt", v}}, revmap.File{Path: "kept.txt", Ranges: []revmap.Range{lines("in/sheet/Z9", 0, 0)}}),
+			"kept-bad": "A case.\n" + a1 + cellOf("", "calc", "passed", [][2]string{{"kept.txt", v}}, revmap.File{Path: "kept.txt", Ranges: []revmap.Range{lines("in/sheet/Z9", 0, 0)}}),
 		}
 	}
 	var revs [2]map[string]string
@@ -149,7 +149,7 @@ func TestInputLinesKept(t *testing.T) {
 			"testdata/hypercase.json":   string(supplied.Marshal()),
 			"p/testdata/hypercase.json": string(unsupplied.Marshal()),
 			"q/testdata/hypercase.json": string(lift.Marshal()),
-			"testdata/csv/product.txtar": "A CSV.\n-- in/csv/data --\na\n" + cellOf("", "import", "accepted", nil, revmap.File{Path: "via/import/sheet/A1"}) +
+			"testdata/csv/product.txtar": "A CSV.\n-- in/csv/data --\na\n" + cellOf("", "import", "passed", nil, revmap.File{Path: "via/import/sheet/A1"}) +
 				"-- via/import/sheet/A1 --\n" + v,
 		}
 		for name, data := range archives(v) {

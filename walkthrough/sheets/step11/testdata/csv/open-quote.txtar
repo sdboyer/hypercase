@@ -16,7 +16,9 @@ import: line 1: quote never closes
 error.txt
   in/csv/open-quote.csv:1-1
 -- out/import/outcome --
-rejected C101
+passed
+codes C101
+reads out-of-range stray-quote unterminated
 -- out/parse/outcome --
 stopped import
 -- out/resolve/outcome --

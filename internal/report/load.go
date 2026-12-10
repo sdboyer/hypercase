@@ -34,19 +34,19 @@ type snapshot struct {
 	// owned holds the perturbations over each corpus that some registry owns,
 	// whose package writes their variants' own inputs.
 	owned map[string]map[string]bool
-	// bytesLifts holds the names of the bytes lifts any registry declares
+	// fileLifts holds the names of the file lifts any registry declares
 	// over each corpus, whose cells commit a product under via/<lift>/.
-	bytesLifts map[string]map[string]bool
-	cases      map[caseKey]*caseAt
-	cells      map[cellKey]*cellAt
-	gaps       map[cellKey]string // the text of the gaps line that marks a cell
+	fileLifts map[string]map[string]bool
+	cases     map[caseKey]*caseAt
+	cells     map[cellKey]*cellAt
+	gaps      map[cellKey]string // the text of the gaps line that marks a cell
 	// sections holds each archive's sections, by their whole names, which
 	// a range names.
 	sections map[archiveKey]map[string][]byte
 	problems []Problem
 	// leftOut holds the cells whose product the report leaves out: those
 	// with a via/<lift>/ section whose lift no registry declares as a
-	// bytes lift over the corpus.
+	// file lift over the corpus.
 	leftOut map[cellKey]bool
 	// checks holds the description of each corpus check a registry lists,
 	// findings each check's findings, as its findings file holds them, and
@@ -67,7 +67,7 @@ type archiveKey struct {
 // package owns.
 type column struct {
 	description string
-	// outputs are its output declarations, and a bytes lift's product
+	// outputs are its output declarations, and a file lift's product
 	// declarations, each as via/<lift>/<pattern>.
 	outputs    []registry.Output
 	classifier *registry.Classifier
@@ -164,7 +164,7 @@ const (
 )
 
 // A cellAt is a cell's committed files: its outcome, its inputs file, the
-// rest of its files under out/<column>/, and, for a bytes lift's cell, its
+// rest of its files under out/<column>/, and, for a file lift's cell, its
 // product under via/<column>/. A cell exists at a revision when its
 // outcome file does.
 type cellAt struct {
@@ -204,7 +204,7 @@ func (in *inputsAt) less(prefix string) []byte {
 	return revmap.Format(files)
 }
 
-// ran reports whether the cell ran: whether it is accepted, rejected or
+// ran reports whether the cell ran: whether it is passed, failed or
 // panicked, and so has an inputs file.
 func (c *cellAt) ran() bool {
 	return c.outcome.State != archive.Skipped && c.outcome.State != archive.Stopped
@@ -299,7 +299,7 @@ func load(rev Rev, tree fs.FS, root string, regs []found) (*snapshot, error) {
 		props:         map[string]string{},
 		perturbations: map[string]map[string]registry.Perturbation{},
 		owned:         map[string]map[string]bool{},
-		bytesLifts:    map[string]map[string]bool{},
+		fileLifts:     map[string]map[string]bool{},
 		leftOut:       map[cellKey]bool{},
 		cases:         map[caseKey]*caseAt{},
 		cells:         map[cellKey]*cellAt{},
@@ -357,16 +357,16 @@ func load(rev Rev, tree fs.FS, root string, regs []found) (*snapshot, error) {
 			claim(suite.Name, suite.Description, suite.Outputs, suite.Classifier, suite.Corpora)
 		}
 		for _, l := range g.Lifts {
-			if l.Bytes {
+			if l.File {
 				for _, corpus := range l.Corpora {
-					if s.bytesLifts[corpus] == nil {
-						s.bytesLifts[corpus] = map[string]bool{}
+					if s.fileLifts[corpus] == nil {
+						s.fileLifts[corpus] = map[string]bool{}
 					}
-					s.bytesLifts[corpus][l.Name] = true
+					s.fileLifts[corpus][l.Name] = true
 				}
 			}
 			if l.Owned {
-				// A bytes lift's product declarations are described with
+				// A file lift's product declarations are described with
 				// its outputs, each named via/<lift>/<pattern>, as its
 				// product's files are shown, and its map names them.
 				outputs := slices.Clone(l.Outputs)
@@ -421,7 +421,7 @@ func load(rev Rev, tree fs.FS, root string, regs []found) (*snapshot, error) {
 // section by its name: a case's inputs and its other hand-written
 // sections, and a perturbation's in/ and delete, belong to the case, its
 // out/<column>/ sections to its cells, and its via/<lift>/ sections, a
-// bytes lift's product, to the lift's cell. A perturbation's declined
+// file lift's product, to the lift's cell. A perturbation's declined
 // section says why the perturbation declines the base, and it places it
 // in no case: the report doesn't show it, and the section is a problem
 // only where no corpus type lists the perturbation and the archive holds
@@ -436,7 +436,7 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 	var perturbations []caseKey        // the archive's perturbations' variants
 	var declined []caseKey             // the variants whose declined section the archive holds
 	withSections := map[caseKey]bool{} // the cases a section is placed in
-	var cells []cellKey                // the archive's cells, in the order met
+	var cells []cellKey                // the archive's cells, in the order found
 	caseOf := func(k caseKey) *caseAt {
 		if s.cases[k] == nil {
 			s.cases[k] = &caseAt{path: p}
@@ -513,17 +513,17 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 			if err != nil {
 				return problem(sec.Name, 0, err.Error())
 			}
-			c.known, c.outcome, c.line = true, o, strings.TrimSuffix(string(sec.Data), "\n")
+			c.known, c.outcome, c.line = true, o, o.Line()
 		case top == archive.Via:
-			// A file of a bytes lift's product, which belongs to the lift's
+			// A file of a file lift's product, which belongs to the lift's
 			// cell.
 			lift, file, _ := strings.Cut(below, "/")
 			if lift == "" || file == "" || !fs.ValidPath(below) {
 				cantPlace(sec.Name)
 				continue
 			}
-			if !s.bytesLifts[corpus][lift] {
-				s.problem(p+", "+sec.Name, fmt.Sprintf("the section is a product of %s, and no registry declares a bytes lift of that name over testdata/%s/, so the report leaves it out, and doesn't compare its cell's product.", lift, corpus))
+			if !s.fileLifts[corpus][lift] {
+				s.problem(p+", "+sec.Name, fmt.Sprintf("the section is a product of %s, and no registry declares a file lift of that name over testdata/%s/, so the report leaves it out, and doesn't compare its cell's product.", lift, corpus))
 				s.leftOut[cellKey{c: k, column: lift}] = true
 				continue
 			}
@@ -581,7 +581,7 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 		if c.known {
 			continue
 		}
-		// The cell's files are under out/<column>/, and a bytes lift's
+		// The cell's files are under out/<column>/, and a file lift's
 		// product under via/<column>/.
 		var dirs []string
 		has := "files"
@@ -636,7 +636,8 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 // disagrees with the cell: a cell that ran and has none; one beside a cell
 // that didn't run, whose maps the report shows none of; and, in one the
 // report reads, each file it maps that the cell lacks, each of the cell's
-// files it doesn't map, and each range that names a section the archive
+// files it doesn't map but its failure file, which no inputs file maps,
+// and each range that names a section the archive
 // doesn't hold, or lines past its last. A product's files are mapped as
 // via/<column>/<path>, except where the report leaves the product out,
 // whose files it doesn't compare. p is the archive's path.
@@ -658,7 +659,9 @@ func (s *snapshot) checkInputs(p string, ck cellKey, c *cellAt) {
 	via := archive.Via + "/" + ck.column + "/"
 	files := map[string]bool{}
 	for f := range c.files {
-		files[f] = true
+		if f != archive.FailureFile {
+			files[f] = true
+		}
 	}
 	for f := range c.product {
 		files[via+f] = true

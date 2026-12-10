@@ -1,9 +1,7 @@
 package hypercase_test
 
 import (
-	"io"
 	"io/fs"
-	"testing"
 
 	"github.com/sdboyer/hypercase"
 	"github.com/sdboyer/hypercase/decl"
@@ -20,9 +18,7 @@ func rawSteered(name, tree string) hypercase.Suite[fs.FS] {
 		Description: "Does what the case's " + tree + "/ tree says.",
 		Corpus:      "script",
 		Outputs:     steeredOutputs(tree),
-		Run: func(t testing.TB, archiveName string, in fs.FS, stdout, stderr io.Writer) ([]hypercase.File, error) {
-			return runSteered(t, archiveName, tree, in, stdout, stderr)
-		},
+		Run:         func(t *hypercase.T, in fs.FS) { runSteered(t, tree, in) },
 	}
 }
 
@@ -42,7 +38,7 @@ func rawProbe(s hypercase.Suite[fs.FS]) hypercase.Suite[fs.FS] {
 // steps.
 var rawForms = map[string]string{
 	"echo":        "raw-echo",
-	"rejects":     "raw-rejects",
+	"judged":      "raw-judged",
 	"echo-shout":  "raw-echo-shout",
 	"two-corpora": "raw-two-corpora",
 	"probe":       "raw-probe",
@@ -53,13 +49,13 @@ var rawForms = map[string]string{
 
 var rawRegistrations = map[string]func(){
 	"raw-echo": func() { hypercase.Register(project, rootPkg, rawEcho) },
-	"raw-rejects": func() {
-		hypercase.Register(project, rootPkg, circular, dangling, malformed, withRejects(rawEcho, circular, dangling))
+	"raw-judged": func() {
+		hypercase.Register(project, rootPkg, circular, dangling, malformed, withJudge(rawEcho, circular, dangling))
 	},
 	"raw-echo-shout":  func() { hypercase.Register(project, rootPkg, rawEcho, rawShout) },
 	"raw-two-corpora": func() { hypercase.Register(project, rootPkg, rawEcho, withCorpus(rawShout, "other")) },
 	"raw-probe": func() {
-		hypercase.Register(project, rootPkg, circular, withRejects(rawProbe(rawEcho), circular))
+		hypercase.Register(project, rootPkg, circular, withJudge(rawProbe(rawEcho), circular))
 	},
 	"raw-narrow": func() {
 		hypercase.Register(project, rootPkg, withOutputs(rawEcho,

@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>hypercase report: 5cc021ff964d8e312b9af5b12655622b566b6255 to ceec84e7ab242995ef5371fad083f7578914077e</title>
+<title>hypercase report: b1dbd1c5f92a2aa6738d70b02cdcdede4fa06234 to 7705913710058c1fee40e7830c693b2fec32498a</title>
 <style>
 :root {
   color-scheme: light dark;
   --bg: #fdfdfc; --fg: #1d1d1b; --muted: #6b6b66; --line: #deddd8; --head: #f3f2ee;
-  --accepted: #e3f1e4; --rejected: #fbecd6; --panicked: #f8dcdc; --stopped: #e9e4f3; --skipped: #ecebe8;
+  --passed: #e3f1e4; --failed: #fbecd6; --panicked: #f8dcdc; --stopped: #e9e4f3; --skipped: #ecebe8;
   --changed: #c0392b; --appeared: #1f7a3f; --bytes: #9a6b00; --ranges: #2f7f86; --link: #1f5fa8;
   --add: #e3f1e4; --del: #f8dcdc;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #171716; --fg: #e8e7e3; --muted: #a09f99; --line: #3a3936; --head: #22221f;
-    --accepted: #1f3a24; --rejected: #44341a; --panicked: #4a2222; --stopped: #322b45; --skipped: #2b2a27;
+    --passed: #1f3a24; --failed: #44341a; --panicked: #4a2222; --stopped: #322b45; --skipped: #2b2a27;
     --changed: #ff7b6b; --appeared: #6fd08f; --bytes: #e0b24a; --ranges: #6cc4c9; --link: #8cbcff;
     --add: #1f3a24; --del: #4a2222;
   }
@@ -44,8 +44,8 @@ li.change { padding: 6px 0; border-bottom: 1px solid var(--line); }
 .line { overflow-wrap: anywhere; }
 .col, .check { font-weight: 600; }
 .outcome { padding: 1px 6px; border-radius: 4px; background: var(--head); }
-.s-accepted .outcome, .outcome.s-accepted { background: var(--accepted); }
-.s-rejected .outcome, .outcome.s-rejected { background: var(--rejected); }
+.s-passed .outcome, .outcome.s-passed { background: var(--passed); }
+.s-failed .outcome, .outcome.s-failed { background: var(--failed); }
 .s-panicked .outcome, .outcome.s-panicked { background: var(--panicked); }
 .s-stopped .outcome, .outcome.s-stopped { background: var(--stopped); }
 .s-skipped .outcome, .outcome.s-skipped { background: var(--skipped); }
@@ -76,8 +76,8 @@ thead th { background: var(--head); white-space: nowrap; }
 tbody th { font-weight: normal; min-width: 220px; }
 .desc { color: var(--muted); font-size: 0.9em; margin-top: 2px; }
 td.cell { min-width: 120px; }
-td.s-accepted { background: var(--accepted); }
-td.s-rejected { background: var(--rejected); }
+td.s-passed { background: var(--passed); }
+td.s-failed { background: var(--failed); }
 td.s-panicked { background: var(--panicked); }
 td.s-stopped { background: var(--stopped); }
 td.s-skipped { background: var(--skipped); }
@@ -99,7 +99,7 @@ ul.outputs { padding-left: 18px; }
 <body>
 <header>
 <h1>hypercase report</h1>
-<p class="revs"><span class="rev">5cc021ff964d8e312b9af5b12655622b566b6255</span> <code>5cc021ff964d</code> to <span class="rev">ceec84e7ab242995ef5371fad083f7578914077e</span> <code>ceec84e7ab24</code>, over the corpus root <code>step09</code></p>
+<p class="revs"><span class="rev">b1dbd1c5f92a2aa6738d70b02cdcdede4fa06234</span> <code>b1dbd1c5f92a</code> to <span class="rev">7705913710058c1fee40e7830c693b2fec32498a</span> <code>770591371005</code>, over the corpus root <code>step09</code></p>
 </header>
 <main>
 <section id="changes">
@@ -107,68 +107,68 @@ ul.outputs { padding-left: 18px; }
 <h3 class="rank findings-changed">findings changed <span class="count">1</span></h3>
 <ul class="changes">
 <li class="change findings-changed">
-<div class="line"><span class="pkg">step09</span> <span class="check">codes</span>: Every code the formula evaluator defines is the code of some rejected cell.</div>
+<div class="line"><span class="pkg">step09</span> <span class="check">codes</span>: Every code the formula evaluator defines is the code of some case&#39;s error.</div>
 <pre class="findings"><span class="add">&#43; S202</span></pre>
 </li>
 </ul>
 <h3 class="rank outcome-changed">outcome changed <span class="count">2</span></h3>
 <ul class="changes">
 <li class="change outcome-changed">
-<div class="line"><span class="case">sheet/div</span> <span class="col">calc</span> <span class="outcome s-accepted">accepted</span> <span class="arrow">to</span> <span class="outcome s-rejected">rejected S202</span></div>
+<div class="line"><span class="case">sheet/div</span> <span class="col">calc</span> <span class="outcome s-passed">passed</span> <span class="arrow">to</span> <span class="outcome s-passed">passed; codes S202</span></div>
 <ul class="files">
 <li class="added"><details><summary><code>error.txt</code> added <span class="stat"><span class="add">+1</span> <span class="del">-0</span></span></summary>
 <pre class="diff"><span class="add">&#43; C1: division by zero</span></pre></details>
 <details class="inputs"><summary>input lines</summary>
-<p class="map">At <span class="rev">ceec84e7ab242995ef5371fad083f7578914077e</span>: no ranges.</p>
+<p class="map">At <span class="rev">7705913710058c1fee40e7830c693b2fec32498a</span>: no ranges.</p>
 </details></li>
 <li class="removed"><details><summary><code>stdout.txt</code> removed <span class="stat"><span class="add">+0</span> <span class="del">-1</span></span></summary>
 <pre class="diff"><span class="del">- 1,0,#DIV/0!</span></pre></details>
 <details class="inputs"><summary>input lines</summary>
-<p class="map">At <span class="rev">5cc021ff964d8e312b9af5b12655622b566b6255</span>: no ranges.</p>
+<p class="map">At <span class="rev">b1dbd1c5f92a2aa6738d70b02cdcdede4fa06234</span>: no ranges.</p>
 </details></li>
 </ul>
 </li>
 <li class="change outcome-changed">
-<div class="line"><span class="case">sheet/div</span> <span class="col">evaluate</span> <span class="outcome s-accepted">accepted</span> <span class="arrow">to</span> <span class="outcome s-accepted">accepted div-zero</span></div>
+<div class="line"><span class="case">sheet/div</span> <span class="col">evaluate</span> <span class="outcome s-passed">passed</span> <span class="arrow">to</span> <span class="outcome s-passed">passed div-zero</span></div>
 </li>
 </ul>
 <h3 class="rank appeared">appeared <span class="count">5</span></h3>
 <ul class="changes">
 <li class="change appeared">
-<div class="line"><span class="case">sheet/ratio</span> <span class="col">calc</span> <span class="outcome s-accepted">accepted</span></div>
+<div class="line"><span class="case">sheet/ratio</span> <span class="col">calc</span> <span class="outcome s-passed">passed</span></div>
 <ul class="files">
 <li class="added"><details><summary><code>stdout.txt</code> added <span class="stat"><span class="add">+1</span> <span class="del">-0</span></span></summary>
 <pre class="diff"><span class="add">&#43; 0.25,1,4</span></pre></details>
 <details class="inputs"><summary>input lines</summary>
-<p class="map">At <span class="rev">ceec84e7ab242995ef5371fad083f7578914077e</span>: no ranges.</p>
+<p class="map">At <span class="rev">7705913710058c1fee40e7830c693b2fec32498a</span>: no ranges.</p>
 </details></li>
 </ul>
 </li>
 <li class="change appeared">
-<div class="line"><span class="case">sheet/ratio</span> <span class="col">evaluate</span> <span class="outcome s-accepted">accepted</span></div>
+<div class="line"><span class="case">sheet/ratio</span> <span class="col">evaluate</span> <span class="outcome s-passed">passed</span></div>
 <ul class="files">
 <li class="added"><details><summary><code>values.txt</code> added <span class="stat"><span class="add">+3</span> <span class="del">-0</span></span></summary>
 <pre class="diff"><span class="add">&#43; A1 0.25</span><span class="add">&#43; B1 1</span><span class="add">&#43; C1 4</span></pre></details>
 <details class="inputs"><summary>input lines</summary>
-<p class="map">At <span class="rev">ceec84e7ab242995ef5371fad083f7578914077e</span>: no ranges.</p>
+<p class="map">At <span class="rev">7705913710058c1fee40e7830c693b2fec32498a</span>: no ranges.</p>
 </details></li>
 </ul>
 </li>
 <li class="change appeared">
-<div class="line"><span class="case">sheet/ratio</span> <span class="col">format</span> <span class="outcome s-accepted">accepted</span></div>
+<div class="line"><span class="case">sheet/ratio</span> <span class="col">format</span> <span class="outcome s-passed">passed</span></div>
 <ul class="files">
 <li class="added"><details><summary><code>formulas.txt</code> added <span class="stat"><span class="add">+1</span> <span class="del">-0</span></span></summary>
 <pre class="diff"><span class="add">&#43; A1 =B1 / C1</span></pre></details>
 <details class="inputs"><summary>input lines</summary>
-<p class="map">At <span class="rev">ceec84e7ab242995ef5371fad083f7578914077e</span>: no ranges.</p>
+<p class="map">At <span class="rev">7705913710058c1fee40e7830c693b2fec32498a</span>: no ranges.</p>
 </details></li>
 </ul>
 </li>
 <li class="change appeared">
-<div class="line"><span class="case">sheet/ratio</span> <span class="col">parse</span> <span class="outcome s-accepted">accepted</span></div>
+<div class="line"><span class="case">sheet/ratio</span> <span class="col">parse</span> <span class="outcome s-passed">passed</span></div>
 </li>
 <li class="change appeared">
-<div class="line"><span class="case">sheet/ratio</span> <span class="col">resolve</span> <span class="outcome s-accepted">accepted</span></div>
+<div class="line"><span class="case">sheet/ratio</span> <span class="col">resolve</span> <span class="outcome s-passed">passed</span></div>
 </li>
 </ul>
 <h3 class="rank disappeared">disappeared <span class="count">2</span></h3>
@@ -177,48 +177,48 @@ ul.outputs { padding-left: 18px; }
 <div class="line"><span class="case">sheet/blank</span> <span class="col">format</span> <span class="outcome s-skipped">skipped no formulas</span></div>
 </li>
 <li class="change disappeared">
-<div class="line"><span class="case">sheet/blank</span> <span class="col">parse</span> <span class="outcome s-accepted">accepted</span></div>
+<div class="line"><span class="case">sheet/blank</span> <span class="col">parse</span> <span class="outcome s-passed">passed</span></div>
 </li>
 </ul>
 <h3 class="rank bytes-changed">bytes changed <span class="count">4</span></h3>
 <ul class="changes">
 <li class="change bytes-changed">
-<div class="line"><span class="case">sheet/loop</span> <span class="col">calc</span> <span class="outcome s-rejected">rejected S201</span> <span class="props"><span class="prop" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span></div>
+<div class="line"><span class="case">sheet/loop</span> <span class="col">calc</span> <span class="outcome s-passed">passed; codes S201</span> <span class="props"><span class="prop" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span></div>
 <ul class="files">
 <li class="changed"><details><summary><code>error.txt</code> changed <span class="stat"><span class="add">+1</span> <span class="del">-1</span></span></summary>
 <pre class="diff"><span class="del">- A1 -&gt; B1 -&gt; A1: cycle</span><span class="add">&#43; cycle: A1 -&gt; B1 -&gt; A1</span><span class="ctx">    sheet/A1:1: =B1</span><span class="ctx">    sheet/B1:1: =A1</span></pre></details>
 <details class="inputs"><summary>input lines</summary>
-<p class="map">At <span class="rev">ceec84e7ab242995ef5371fad083f7578914077e</span>: no ranges.</p>
+<p class="map">At <span class="rev">7705913710058c1fee40e7830c693b2fec32498a</span>: no ranges.</p>
 </details></li>
 </ul>
 </li>
 <li class="change bytes-changed">
-<div class="line"><span class="case">sheet/loop</span> <span class="col">resolve</span> <span class="outcome s-rejected">rejected S201</span> <span class="props"><span class="prop" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span></div>
+<div class="line"><span class="case">sheet/loop</span> <span class="col">resolve</span> <span class="outcome s-passed">passed; codes S201</span> <span class="props"><span class="prop" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span></div>
 <ul class="files">
 <li class="changed"><details><summary><code>error.txt</code> changed <span class="stat"><span class="add">+1</span> <span class="del">-1</span></span></summary>
 <pre class="diff"><span class="del">- A1 -&gt; B1 -&gt; A1: cycle</span><span class="add">&#43; cycle: A1 -&gt; B1 -&gt; A1</span><span class="ctx">    sheet/A1:1: =B1</span><span class="ctx">    sheet/B1:1: =A1</span></pre></details>
 <details class="inputs"><summary>input lines</summary>
-<p class="map">At <span class="rev">ceec84e7ab242995ef5371fad083f7578914077e</span>: no ranges.</p>
+<p class="map">At <span class="rev">7705913710058c1fee40e7830c693b2fec32498a</span>: no ranges.</p>
 </details></li>
 </ul>
 </li>
 <li class="change bytes-changed">
-<div class="line"><span class="case">sheet/twice/variant/cycle</span> <span class="col">calc</span> <span class="outcome s-rejected">rejected S201</span> <span class="props"><span class="prop" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span></div>
+<div class="line"><span class="case">sheet/twice/variant/cycle</span> <span class="col">calc</span> <span class="outcome s-passed">passed; codes S201</span> <span class="props"><span class="prop" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span></div>
 <ul class="files">
 <li class="changed"><details><summary><code>error.txt</code> changed <span class="stat"><span class="add">+1</span> <span class="del">-1</span></span></summary>
 <pre class="diff"><span class="del">- A1 -&gt; B1 -&gt; A1: cycle</span><span class="add">&#43; cycle: A1 -&gt; B1 -&gt; A1</span><span class="ctx">    sheet/A1:1: =B1*2</span><span class="ctx">    sheet/B1:1: =A1</span></pre></details>
 <details class="inputs"><summary>input lines</summary>
-<p class="map">At <span class="rev">ceec84e7ab242995ef5371fad083f7578914077e</span>: no ranges.</p>
+<p class="map">At <span class="rev">7705913710058c1fee40e7830c693b2fec32498a</span>: no ranges.</p>
 </details></li>
 </ul>
 </li>
 <li class="change bytes-changed">
-<div class="line"><span class="case">sheet/twice/variant/cycle</span> <span class="col">resolve</span> <span class="outcome s-rejected">rejected S201</span> <span class="props"><span class="prop" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span></div>
+<div class="line"><span class="case">sheet/twice/variant/cycle</span> <span class="col">resolve</span> <span class="outcome s-passed">passed; codes S201</span> <span class="props"><span class="prop" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span></div>
 <ul class="files">
 <li class="changed"><details><summary><code>error.txt</code> changed <span class="stat"><span class="add">+1</span> <span class="del">-1</span></span></summary>
 <pre class="diff"><span class="del">- A1 -&gt; B1 -&gt; A1: cycle</span><span class="add">&#43; cycle: A1 -&gt; B1 -&gt; A1</span><span class="ctx">    sheet/A1:1: =B1*2</span><span class="ctx">    sheet/B1:1: =A1</span></pre></details>
 <details class="inputs"><summary>input lines</summary>
-<p class="map">At <span class="rev">ceec84e7ab242995ef5371fad083f7578914077e</span>: no ranges.</p>
+<p class="map">At <span class="rev">7705913710058c1fee40e7830c693b2fec32498a</span>: no ranges.</p>
 </details></li>
 </ul>
 </li>
@@ -235,24 +235,24 @@ ul.outputs { padding-left: 18px; }
 <tbody>
 <tr>
 <th scope="row"><span class="case">sheet/div</span><div class="desc">C1 divides A1 by B1, which is zero.</div></th>
-<td class="cell s-rejected outcome-changed"><span class="outcome">rejected S202</span> <span class="badge">outcome changed</span></td>
-<td class="cell s-accepted outcome-changed"><span class="outcome">accepted div-zero</span> <span class="badge">outcome changed</span></td>
+<td class="cell s-passed outcome-changed"><span class="outcome">passed; codes S202</span> <span class="badge">outcome changed</span></td>
+<td class="cell s-passed outcome-changed"><span class="outcome">passed div-zero</span> <span class="badge">outcome changed</span></td>
 <td class="cell s-empty"></td>
 <td class="cell s-empty"></td>
 <td class="cell s-empty"></td>
 </tr>
 <tr>
 <th scope="row"><span class="case">sheet/loop</span> <span class="props"><span class="prop" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span><div class="desc">A1 and B1 refer to each other.</div></th>
-<td class="cell s-rejected bytes-changed"><span class="outcome">rejected S201</span> <span class="badge">bytes changed</span></td>
+<td class="cell s-passed bytes-changed"><span class="outcome">passed; codes S201</span> <span class="badge">bytes changed</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped resolve</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-rejected bytes-changed"><span class="outcome">rejected S201</span> <span class="badge">bytes changed</span></td>
+<td class="cell s-passed"><span class="outcome">passed</span></td>
+<td class="cell s-passed"><span class="outcome">passed</span></td>
+<td class="cell s-passed bytes-changed"><span class="outcome">passed; codes S201</span> <span class="badge">bytes changed</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="case">sheet/negative</span><div class="desc">A1 is a negative number, which <a href="https://example.com/sheets/issues/3">sheets#3</a> is about.</div></th>
 <td class="cell s-empty"><div class="gap">A negative number is valid. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
-<td class="cell s-rejected frozen"><span class="outcome">rejected S101</span> <span class="badge">frozen</span><div class="gap">A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
+<td class="cell s-failed frozen"><span class="outcome">failed; codes S101</span> <span class="badge">frozen</span><div class="gap">A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
 <td class="cell s-empty"></td>
 <td class="cell s-empty"></td>
 <td class="cell s-empty"></td>
@@ -260,42 +260,42 @@ ul.outputs { padding-left: 18px; }
 <tr>
 <th scope="row"><span class="case">sheet/negative/variant/positive</span><div class="desc">A1 is 3, which every column reads.</div></th>
 <td class="cell s-panicked"><span class="outcome">panicked</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
+<td class="cell s-passed"><span class="outcome">passed</span></td>
 <td class="cell s-skipped"><span class="outcome">skipped no formulas</span></td>
 <td class="cell s-empty"></td>
 <td class="cell s-empty"></td>
 </tr>
 <tr>
 <th scope="row"><span class="case">sheet/ratio</span><div class="desc">A1 over B1, a ratio &lt;1.</div></th>
-<td class="cell s-accepted appeared"><span class="outcome">accepted</span> <span class="badge">appeared</span></td>
-<td class="cell s-accepted appeared"><span class="outcome">accepted</span> <span class="badge">appeared</span></td>
-<td class="cell s-accepted appeared"><span class="outcome">accepted</span> <span class="badge">appeared</span></td>
-<td class="cell s-accepted appeared"><span class="outcome">accepted</span> <span class="badge">appeared</span></td>
-<td class="cell s-accepted appeared"><span class="outcome">accepted</span> <span class="badge">appeared</span></td>
+<td class="cell s-passed appeared"><span class="outcome">passed</span> <span class="badge">appeared</span></td>
+<td class="cell s-passed appeared"><span class="outcome">passed</span> <span class="badge">appeared</span></td>
+<td class="cell s-passed appeared"><span class="outcome">passed</span> <span class="badge">appeared</span></td>
+<td class="cell s-passed appeared"><span class="outcome">passed</span> <span class="badge">appeared</span></td>
+<td class="cell s-passed appeared"><span class="outcome">passed</span> <span class="badge">appeared</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="case">sheet/twice</span><div class="desc">A1 is twice B1.</div></th>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
+<td class="cell s-passed"><span class="outcome">passed</span></td>
+<td class="cell s-passed"><span class="outcome">passed</span></td>
+<td class="cell s-passed"><span class="outcome">passed</span></td>
+<td class="cell s-passed"><span class="outcome">passed</span></td>
+<td class="cell s-passed"><span class="outcome">passed</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="case">sheet/twice/variant/cycle</span> <span class="props"><span class="prop" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span><div class="desc">B1 refers back to A1, so the sheet has a cycle.</div></th>
-<td class="cell s-rejected bytes-changed"><span class="outcome">rejected S201</span> <span class="badge">bytes changed</span></td>
+<td class="cell s-passed bytes-changed"><span class="outcome">passed; codes S201</span> <span class="badge">bytes changed</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped resolve</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-rejected bytes-changed"><span class="outcome">rejected S201</span> <span class="badge">bytes changed</span></td>
+<td class="cell s-passed"><span class="outcome">passed</span></td>
+<td class="cell s-passed"><span class="outcome">passed</span></td>
+<td class="cell s-passed bytes-changed"><span class="outcome">passed; codes S201</span> <span class="badge">bytes changed</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="case">sheet/twice/perturbation/looped</span> <span class="props"><span class="prop given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
 <td class="cell s-empty"></td>
 <td class="cell s-empty"></td>
-<td class="cell s-accepted frozen"><span class="outcome">accepted</span> <span class="badge">frozen</span><div class="gap">Prints the reference to itself as =A1. Waits on <a href="https://example.com/sheets/issues/7">sheets#7</a>.</div></td>
+<td class="cell s-passed frozen"><span class="outcome">passed</span> <span class="badge">frozen</span><div class="gap">Prints the reference to itself as =A1. Waits on <a href="https://example.com/sheets/issues/7">sheets#7</a>.</div></td>
 <td class="cell s-empty"></td>
-<td class="cell s-rejected"><span class="outcome">rejected S201</span></td>
+<td class="cell s-passed"><span class="outcome">passed; codes S201</span></td>
 </tr>
 </tbody>
 </table>
@@ -318,7 +318,7 @@ ul.outputs { padding-left: 18px; }
 <dl class="perturbations">
 <dt>looped</dt><dd>Makes A1 refer to itself, so the sheet has a cycle.<p>Gives <span class="prop">circular</span>.</p></dd>
 </dl>
-<h4>Cases only at <span class="rev">5cc021ff964d8e312b9af5b12655622b566b6255</span></h4>
+<h4>Cases only at <span class="rev">b1dbd1c5f92a2aa6738d70b02cdcdede4fa06234</span></h4>
 <dl class="cases">
 <dt><span class="case">sheet/blank</span></dt><dd>A1 is empty.</dd>
 </dl>

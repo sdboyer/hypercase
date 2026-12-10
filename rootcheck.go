@@ -70,7 +70,7 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 	liftPkgs := map[string][]string{}               // lift → the packages that own it
 	untestedLifts := map[string][]string{}          // lift → the packages with no _test.go file whose registries own it
 	claimed := map[string]map[string]bool{}         // corpus → the columns over it
-	products := map[string]map[string]bool{}        // corpus → the bytes lifts whose columns are over it
+	products := map[string]map[string]bool{}        // corpus → the file lifts whose columns are over it
 	usedPkgs := map[string][]string{}               // lift → the packages that only use it
 	declared := map[string]bool{}                   // the corpus types' directories, and the suites' Corpus
 	typeEntries := map[string]map[string][]string{} // directory → type entry → packages
@@ -143,7 +143,7 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 				continue
 			}
 			claim(l.Name, l.Corpora)
-			if l.Bytes {
+			if l.File {
 				for _, corpus := range l.Corpora {
 					if products[corpus] == nil {
 						products[corpus] = map[string]bool{}
@@ -278,9 +278,9 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 	}
 	for _, name := range slices.Sorted(maps.Keys(liftEntries)) {
 		var differ, blocks []string
-		bytesLift := false
+		fileLift := false
 		for _, e := range liftEntries[name] {
-			bytesLift = bytesLift || e.lift.Bytes
+			fileLift = fileLift || e.lift.File
 		}
 		for _, f := range liftFields {
 			pkgs := map[string][]string{} // value → packages
@@ -305,8 +305,8 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 			continue
 		}
 		why := "a package that only uses a lift runs its own declaration of it to stage the cells past it, and the lift's cell, which the package that owns it writes, records what the owner's declaration does"
-		if bytesLift {
-			why = "a package that only uses a bytes lift tells by its own declaration whether an update writes the lift's cell, and so the cells past it"
+		if fileLift {
+			why = "a package that only uses a file lift tells by its own declaration whether an update writes the lift's cell, and so the cells past it"
 		}
 		t.Errorf("the registries that own or use the lift %s differ in %s:\n%s\nEvery package that owns or uses a lift registers one declaration of it: %s. Declare the lift once, in a package the others import, and register that declaration. %s", name, andList(differ), strings.Join(blocks, "\n"), why, stale)
 	}
@@ -348,7 +348,7 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 	}
 
 	props := func(name string) bool { _, ok := propEntries[name]; return ok }
-	// What the registries say of the bytes lifts over each corpus, read as
+	// What the registries say of the file lifts over each corpus, read as
 	// strip reads them, to say which gaps lines keep it from removing a
 	// section. And the lifts whose entries in them, owned or used, in a
 	// package with tests or not, differ on whether the lift is a bytes
@@ -361,14 +361,14 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 	for _, g := range regs {
 		parsed = append(parsed, g.reg)
 	}
-	bytesLifts := registry.BytesLifts(parsed)
-	says := map[string]map[bool]bool{} // lift → what its entries say of whether it is a bytes lift
+	fileLifts := registry.FileLifts(parsed)
+	says := map[string]map[bool]bool{} // lift → what its entries say of whether it is a file lift
 	for _, g := range parsed {
 		for _, l := range g.Lifts {
 			if says[l.Name] == nil {
 				says[l.Name] = map[bool]bool{}
 			}
-			says[l.Name][l.Bytes] = true
+			says[l.Name][l.File] = true
 		}
 	}
 	disputed := map[string]bool{}
@@ -378,7 +378,7 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 	for _, corpus := range slices.Sorted(maps.Keys(archives)) {
 		cols := claimed[corpus]
 		for _, file := range archives[corpus] {
-			r.checkArchive(t, filepath.Join(td, corpus, file), corpus, cols, products[corpus], bytesLifts[corpus], disputed, perturbations[corpus], props)
+			r.checkArchive(t, filepath.Join(td, corpus, file), corpus, cols, products[corpus], fileLifts[corpus], disputed, perturbations[corpus], props)
 		}
 	}
 }
@@ -548,15 +548,9 @@ var liftFields = []struct {
 	{"description", func(l registry.Lift) string { return fmt.Sprintf("%q", l.Description) }},
 	{"input", func(l registry.Lift) string { return l.Input }},
 	{"product", func(l registry.Lift) string { return l.Product }},
-	{"bytes", func(l registry.Lift) string { return fmt.Sprint(l.Bytes) }},
+	{"file", func(l registry.Lift) string { return fmt.Sprint(l.File) }},
 	{"outputs", func(l registry.Lift) string { return outputsEntry(l.Outputs) }},
 	{"productFiles", func(l registry.Lift) string { return outputsEntry(l.ProductFiles) }},
-	{"rejects", func(l registry.Lift) string {
-		if len(l.Rejects) == 0 {
-			return "none"
-		}
-		return strings.Join(l.Rejects, ", ")
-	}},
 }
 
 // outputsEntry shows a registry's output declarations: each pattern, with
@@ -604,13 +598,13 @@ func typeEntry(ct registry.Type) string {
 }
 
 // checkArchive reports the problems of one archive as a whole. cols are
-// the columns over its corpus, products the bytes lifts among them that a
-// registry owns, in a package with tests or not, bytesLifts what the
+// the columns over its corpus, products the file lifts among them that a
+// registry owns, in a package with tests or not, fileLifts what the
 // registries say of the columns over it as strip reads them (see
-// [registry.BytesLifts]), disputed the lifts whose entries in the
-// registries differ on whether they are bytes lifts, and perturbations its
+// [registry.FileLifts]), disputed the lifts whose entries in the
+// registries differ on whether they are file lifts, and perturbations its
 // corpus type's.
-func (r *runner) checkArchive(t *testing.T, p, corpus string, cols, products, bytesLifts, disputed, perturbations map[string]bool, props func(string) bool) {
+func (r *runner) checkArchive(t *testing.T, p, corpus string, cols, products, fileLifts, disputed, perturbations map[string]bool, props func(string) bool) {
 	t.Helper()
 	rel := r.rel(p)
 	// An archive hypercase strip refuses by its path runs no cell, and
@@ -662,12 +656,12 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, cols, products, by
 		marked(v.Prefix()+archive.Gaps, v.Gaps)
 	}
 
-	// Sections no registry claims: a column's outputs and a bytes lift's
+	// Sections no registry claims: a column's outputs and a file lift's
 	// product, in any case, and a perturbation's variant, whole, when no
 	// corpus type lists the perturbation. A claim's why says why no registry
 	// claims them, and its strip is the flag that limits hypercase strip
 	// to them, or "" where strip would refuse the flag; whose names them.
-	// A claim of a bytes lift's product names the lift.
+	// A claim of a file lift's product names the lift.
 	type claim struct{ what, why, strip, whose, lift string }
 	unclaimed := map[claim][]string{}
 	// columnClaim builds a claim of the sections of the column col, of
@@ -687,7 +681,7 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, cols, products, by
 	kept := map[claim][]string{}
 	marks := cells.Marks(a)
 	keep := func(c claim, section string) {
-		if l, ok := stripKeeps(marks, section, bytesLifts); ok && !slices.Contains(kept[c], l) {
+		if l, ok := stripKeeps(marks, section, fileLifts); ok && !slices.Contains(kept[c], l) {
 			kept[c] = append(kept[c], l)
 		}
 	}
@@ -710,7 +704,7 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, cols, products, by
 		}
 		if via, ok := strings.CutPrefix(rest, archive.Via+"/"); ok {
 			if l, _, _ := strings.Cut(via, "/"); !products[l] {
-				c := columnClaim(archive.Via+"/"+l, fmt.Sprintf("no bytes lift named %s runs over the corpus %s", l, corpus), "If a bytes lift should write them, register it", l, l+"'s sections", l)
+				c := columnClaim(archive.Via+"/"+l, fmt.Sprintf("no file lift named %s runs over the corpus %s", l, corpus), "If a file lift should write them, register it", l, l+"'s sections", l)
 				unclaimed[c] = append(unclaimed[c], s.Name)
 				keep(c, s.Name)
 			}
@@ -727,14 +721,14 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, cols, products, by
 			continue
 		}
 		// Whether a gaps line keeps strip from removing a lift's product
-		// turns on whether the lift is a bytes lift, so while the
+		// turns on whether the lift is a file lift, so while the
 		// registries differ on that, the advice waits on them.
 		if ls := kept[c]; len(ls) > 0 && disputed[c.lift] {
 			keeps := fmt.Sprintf("%s, which marks a cell of theirs, keeps", ls[0])
 			if len(ls) > 1 {
 				keeps = fmt.Sprintf("%s, which mark cells of theirs, keep", andList(ls))
 			}
-			t.Errorf("%s: no registry claims %s: %s. If not, first settle whether %s is a bytes lift, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether %s strip from removing them.", rel, andList(unclaimed[c]), c.why, c.lift, keeps)
+			t.Errorf("%s: no registry claims %s: %s. If not, first settle whether %s is a file lift, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether %s strip from removing them.", rel, andList(unclaimed[c]), c.why, c.lift, keeps)
 			continue
 		}
 		first := ""
@@ -751,10 +745,10 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, cols, products, by
 // -frozen, from removing an archive's section, as strip reads the
 // archive's cells, and whether one does: the line that marks the cell the
 // section is part of. marks are the cells the archive's gaps lines mark,
-// and bytesLifts says which columns over its corpus are bytes lifts.
-func stripKeeps(marks map[cells.Cell]cells.Mark, section string, bytesLifts map[string]bool) (string, bool) {
+// and fileLifts says which columns over its corpus are file lifts.
+func stripKeeps(marks map[cells.Cell]cells.Mark, section string, fileLifts map[string]bool) (string, bool) {
 	c, ok := cells.Of(section)
-	if !ok || !cells.Part(section, bytesLifts) {
+	if !ok || !cells.Part(section, fileLifts) {
 		return "", false
 	}
 	m, ok := marks[c]

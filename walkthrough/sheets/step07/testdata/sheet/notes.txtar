@@ -12,7 +12,8 @@ notes: not a cell name
 error.txt
   in/sheet/notes
 -- out/calc/outcome --
-rejected
+passed
+reads circular dangling malformed
 -- out/evaluate/outcome --
 stopped parse
 -- out/format/outcome --
@@ -24,7 +25,8 @@ notes: not a cell name
 error.txt
   in/sheet/notes
 -- out/parse/outcome --
-rejected
+passed
+reads malformed
 -- out/resolve/outcome --
 stopped parse
 -- perturbation/looped/declined --

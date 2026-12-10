@@ -2,7 +2,6 @@
 package format
 
 import (
-	"io"
 	"testing"
 
 	"github.com/sdboyer/hypercase"
@@ -37,8 +36,8 @@ var format = hypercase.Suite[*sheet.Parsed]{
 	Outputs: []decl.Output{
 		{Pattern: "formulas.txt", Description: "Each formula cell and its formula, in cell order.", Inputs: sheetcorpus.Formulas},
 	},
-	Run: func(t testing.TB, archive string, p *sheet.Parsed, stdout, stderr io.Writer) ([]hypercase.File, error) {
-		return []hypercase.File{{Path: "formulas.txt", Data: sheet.Format(p)}}, nil
+	Run: func(t *hypercase.T, p *sheet.Parsed) {
+		t.WriteFile("formulas.txt", sheet.Format(p))
 	},
 }
 

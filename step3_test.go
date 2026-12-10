@@ -64,16 +64,19 @@ func TestChangedOutput(t *testing.T) {
 	s.done()
 }
 
-func TestErrorFailsItsCase(t *testing.T) {
+// TestErrorIsWritten: the error a test writes is its case's error.txt,
+// which an update writes like any other output. The error fails nothing:
+// what it means is the test's to decide.
+func TestErrorIsWritten(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "error")
-	s.fails(s.normal("echo"), "echo returned an error, but the case states no property echo rejects:\n", `A1: unexpected "-"`, "out/echo/values.txt differs", "out/echo/error.txt has no golden.")
-	s.fails(s.update("echo"), "echo returned an error, but the case states no property echo rejects:\n")
+	s.fails(s.normal("echo"), "out/echo/values.txt differs", "out/echo/error.txt has no golden.")
+	s.passes(s.update("echo"))
 	s.cat("testdata/script/negative.txtar")
 	if !bytes.Contains(s.read("testdata/script/negative.txtar"), []byte("-- out/echo/error.txt --\nA1: unexpected \"-\"\n")) {
 		t.Error("the update didn't write error.txt with the error's text and a final newline")
 	}
-	s.fails(s.normal("echo"), "echo returned an error, but the case states no property echo rejects:\n")
+	s.passes(s.normal("echo"))
 	s.done()
 }
 
@@ -82,17 +85,26 @@ func TestPanicFailsItsCase(t *testing.T) {
 	s := newSandbox(t, "panic")
 	r := s.normal("echo")
 	s.fails(r, "--- FAIL: TestCorpus/script/boom/echo", "echo panicked: index out of range", "--- PASS: TestCorpus/script/calm/echo")
-	s.fails(s.update("echo"), "echo panicked: index out of range")
+	boom := s.read("testdata/script/boom.txtar")
+	s.fails(s.update("echo"), "echo panicked: index out of range\nFix the code. An update writes nothing for this cell.")
+	s.same("testdata/script/boom.txtar", boom)
+	// Marked as a known gap, the case is written: its error.txt is the
+	// panic's value, with no stack, the same from any process.
+	marked := []byte(string(boom) + "-- gaps --\necho Panics on a panic tree. Waits on sheets#9.\n")
+	s.write("testdata/script/boom.txtar", marked, "mark the case as a known gap")
+	s.passes(s.update("echo"))
 	s.cat("testdata/script/boom.txtar")
 	got := s.read("testdata/script/boom.txtar")
 	if !bytes.Contains(got, []byte("-- out/echo/error.txt --\nindex out of range\n")) || bytes.Contains(got, []byte("goroutine")) {
 		t.Error("error.txt should hold the panic value and no stack")
 	}
 	again := newSandbox(t, "panic")
+	again.write("testdata/script/boom.txtar", marked, "mark the case as a known gap")
 	again.update("echo")
 	if a, b := got, again.read("testdata/script/boom.txtar"); !bytes.Equal(a, b) {
 		t.Errorf("two processes wrote different archives:\n%s\nand:\n%s", a, b)
 	}
+	s.passes(s.normal("echo"))
 	s.done()
 }
 
@@ -102,7 +114,7 @@ func TestFrameworkNamesFail(t *testing.T) {
 	before := s.read("testdata/script/names.txtar")
 	r := s.normal("echo")
 	for _, name := range []string{"error.txt", "inputs", "outcome", "stderr.txt", "stdout.txt"} {
-		s.contains(r, "The run returned an output at "+name+", a name the framework owns under out/echo/.")
+		s.contains(r, "The test wrote a file at "+name+", a name the framework owns under out/echo/.")
 	}
 	// No update writes the cell, so no file of it is one to write.
 	s.lacks(r, "has no golden")
@@ -121,9 +133,9 @@ func TestUnwritableCell(t *testing.T) {
 	s := newSandbox(t, "basic")
 	s.remove("testdata/script/twice.txtar", "leave only the unwritable cells")
 	causes := []struct{ name, comment, input, want string }{
-		{"framework", "The run returns an output at a name the framework owns.", "-- in/do/out/outcome --\nx\n", "The run returned an output at outcome, a name the framework owns under out/echo/."},
-		{"doubled", "The run returns two outputs at one path.", "-- in/do/twice/b.txt --\nx\n", "The run returned two outputs at b.txt."},
-		{"up", "The run returns an output outside its cell's directory.", "-- in/do/up/b.txt --\nx\n", `The run returned an output at "../b.txt", which is not a valid slash path under out/echo/.`},
+		{"framework", "The run returns an output at a name the framework owns.", "-- in/do/out/outcome --\nx\n", "The test wrote a file at outcome, a name the framework owns under out/echo/."},
+		{"doubled", "The run returns two outputs at one path.", "-- in/do/twice/b.txt --\nx\n", "The test wrote two files at b.txt."},
+		{"up", "The run returns an output outside its cell's directory.", "-- in/do/up/b.txt --\nx\n", `The test wrote a file at "../b.txt", which is not a valid slash path under out/echo/.`},
 		{"render", "RenderError panics on the run's error.", "-- in/do/error --\nboom\n-- in/render/panic --\nrender boom\n", "The project's RenderError panicked on echo's error: render boom"},
 		{"render-nonl", "RenderError gives the run's error with no final newline.", "-- in/do/error --\nboom\n-- in/render/nonl --\n", `The project's RenderError returned "rendered: boom" for echo's error, which doesn't end with a newline.`},
 		{"conflict", "The run returns c.txt, and c.txt/d below it.", "-- in/do/extranl/c.txt/d --\nx\n-- in/do/out/c.txt --\nx\n", "out/echo/c.txt can't be held in an archive: the section is also the directory of out/echo/c.txt/d."},
@@ -189,7 +201,7 @@ func TestFailedTestWritesNothing(t *testing.T) {
 	s := newSandbox(t, "fatal")
 	before := s.read("testdata/script/fatal.txtar")
 	s.fails(s.normal("echo"), "the fixture's database won't start")
-	s.fails(s.update("echo"), "The run failed its test, through its testing.TB.\nFix the code. An update writes nothing for this cell.")
+	s.fails(s.update("echo"), "echo failed:\n  the fixture's database won't start\nFix the code or the test. An update writes nothing for this cell.")
 	s.same("testdata/script/fatal.txtar", before)
 	s.done()
 }
@@ -211,7 +223,7 @@ func TestOrphans(t *testing.T) {
 	gone, quiet := s.read("testdata/script/gone.txtar"), s.read("testdata/script/quiet.txtar")
 	want := []string{
 		"out/echo/old.txt is an output the run no longer produces.",
-		"out/echo/error.txt records an error, but the run returned none.",
+		"out/echo/error.txt records an error, but the run has none.",
 		"out/echo/stdout.txt records output, but the run wrote nothing to stdout.",
 		"out/echo/stderr.txt records output, but the run wrote nothing to stderr.",
 		"If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.",
@@ -374,7 +386,148 @@ func TestOutputsFileAndDirectory(t *testing.T) {
 func TestRunCantSkip(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "skip")
-	s.fails(s.normal("echo"), "--- FAIL: TestCorpus/script/skip/echo", "The run skipped its cell.")
+	s.fails(s.normal("echo"), "--- FAIL: TestCorpus/script/skip/echo", "The test skipped its case: not today.\nA test can't skip a case: a probe decides which cases are for a suite.")
+	s.done()
+}
+
+// TestTMisuse: a test that runs a subtest or asks to run in parallel
+// panics, through T, which runs neither; that, and one that writes a nil
+// error, or two, or asks Has of no property, misuses T, a fault of its
+// case; and one that fails through Fail fails with no message, which says
+// so. Each fails its case, and the update writes nothing for it. A gaps
+// line freezes no misuse of T. A test that fails and misuses T has its
+// failure reported beside the misuse.
+func TestTMisuse(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "basic")
+	misuses := []struct{ name, instruction, want string }{
+		{"subtest", "-- in/do/subtest --\nsub\n", "The test called T.Run(\"sub\"), and a case runs no subtests: hypercase expands inputs and tests itself.\nFix the test. An update writes nothing for this cell."},
+		{"subtest-marked", "-- gaps --\necho Runs a subtest, which no gap excuses.\n-- in/do/subtest --\nsub\n", "The test called T.Run(\"sub\"), and a case runs no subtests: hypercase expands inputs and tests itself.\nFix the test. An update writes nothing for this cell."},
+		{"parallel", "-- in/do/parallel --\nyes\n", "The test called T.Parallel, and a case doesn't run in parallel: hypercase runs each case's tests itself.\nFix the test. An update writes nothing for this cell."},
+		{"nil-error", "-- in/do/nil-error --\nyes\n", "The test called WriteError with a nil error.\nFix the test: write the error the code under test returned, when it returned one. An update writes nothing for this cell."},
+		{"error-twice", "-- in/do/error-twice --\nA1: unexpected \"-\"\n", "The test called WriteError twice, and a case has one error.txt.\nFix the test: write the error the code under test returned, once. An update writes nothing for this cell."},
+		{"has-none", "-- in/do/has-none --\nyes\n", "The test called Has with no property.\nFix the test: give Has the properties it reads. An update writes nothing for this cell."},
+		{"fail", "-- in/do/fail --\nyes\n", "echo failed, with no message.\nFix the code or the test. An update writes nothing for this cell."},
+		{"fail-and-misuse", "-- in/do/errorf --\nwrong value\n-- in/do/has-none --\nyes\n", "The test called Has with no property.\nFix the test: give Has the properties it reads. An update writes nothing for this cell.\necho failed too:\n  wrong value\nFix the code or the test. An update writes nothing for this cell."},
+		{"fail-only-and-misuse", "-- in/do/fail --\nyes\n-- in/do/has-none --\nyes\n", "The test called Has with no property.\nFix the test: give Has the properties it reads. An update writes nothing for this cell.\necho failed too, with no message.\nFix the code or the test. An update writes nothing for this cell."},
+	}
+	var want []string
+	for _, m := range misuses {
+		s.write("testdata/script/"+m.name+".txtar", []byte(misuseAbout(m.name)+m.instruction), "a case whose test misuses T, or fails with no message")
+		want = append(want, "--- FAIL: TestCorpus/script/"+m.name+"/echo", m.want)
+	}
+	s.fails(s.update("echo"), want...)
+	for _, m := range misuses {
+		s.same("testdata/script/"+m.name+".txtar", []byte(misuseAbout(m.name)+m.instruction))
+	}
+	s.fails(s.normal("echo"), want...)
+	s.done()
+}
+
+// misuseAbout is the description of TestTMisuse's case of an instruction.
+func misuseAbout(name string) string {
+	switch name {
+	case "fail":
+		return "A test that fails with no message.\n"
+	case "fail-and-misuse", "fail-only-and-misuse":
+		return "A test that fails, and misuses T.\n"
+	}
+	return "A test that misuses T: " + name + ".\n"
+}
+
+// TestTConcurrent: a test may fail, read properties and write to stderr
+// from goroutines it starts, as with testing.T: T takes each call whole.
+// A frozen case records every failure, and its stderr.txt every write.
+func TestTConcurrent(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "expected")
+	const fanout = "testdata/script/fanout.txtar"
+	s.write(fanout, []byte("A test that fans out to goroutines.\n-- gaps --\necho Fails from goroutines of its own, as it should.\n-- in/do/concurrent --\nraced\n"), "a case whose test fails from goroutines")
+	s.passes(s.update("judged"))
+	s.hasSections(fanout, map[string]string{
+		"out/echo/failure":    strings.Repeat("raced\n", 1024),
+		"out/echo/stderr.txt": strings.Repeat(".\n", 1024),
+		"out/echo/outcome":    "failed\nreads circular dangling\n",
+	})
+	s.passes(s.normal("judged"))
+	s.done()
+}
+
+// TestTCleanup: a test's cleanups run once its run has ended, however it
+// ended, last registered first, before the case's verdict is made, so a
+// failure in one fails the case, as with testing.T. A cleanup's FailNow
+// ends only that cleanup, and the test's Context is canceled just before
+// the cleanups run. The first panic, the run's or a cleanup's, is the
+// case's, and a later one a fault that names both. A runtime.Goexit that
+// T didn't make, in a cleanup, ends the case's Go test once the cleanups
+// have run, however the run ended. A cleanup's panic takes the place of a
+// bare one; one through the testing.TB T embeds goes on, once the Go test
+// reports the panic, since the TB has failed the Go test already.
+func TestTCleanup(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "basic")
+	cases := []struct{ name, desc, body string }{
+		{"leaky", "A test whose cleanup finds a leak.", "-- in/do/cleanup --\nleaked\n"},
+		{"ordered", "A test with three cleanups.", "-- in/do/cleanup-order --\nyes\n"},
+		{"timed", "A test whose cleanup reads its context.", "-- in/do/cleanup-context --\nyes\n"},
+		{"fatal", "A test that calls Fatal after it registers a cleanup.\n-- gaps --\necho Fails, as it should.", "-- in/do/cleanup-fatal --\nbroke\n"},
+		{"panicky", "A test that panics after it registers a cleanup.\n-- gaps --\necho Panics, as it should.", "-- in/do/cleanup-panic --\nboom\n"},
+		{"stopper", "A test whose cleanup calls Fatal, before another cleanup.\n-- gaps --\necho Fails, as it should.", "-- in/do/cleanup-failnow --\nbroke in cleanup\n"},
+		{"twopanics", "A test whose cleanup panics after the test panicked.", "-- in/do/cleanup-panics --\nboom\n"},
+		{"exitpanic", "A test whose cleanup panics after another called runtime.Goexit.\n-- gaps --\necho Panics, as it should.", "-- in/do/cleanup-goexit-panic --\nboom\n"},
+		{"tbexit", "A test whose cleanup panics after the test called the FailNow of the testing.TB T embeds.\n-- gaps --\necho Panics, as it should.", "-- in/do/cleanup-tb-failnow-panic --\nboom\n"},
+	}
+	for _, c := range cases {
+		s.write("testdata/script/"+c.name+".txtar", []byte(c.desc+"\n"+c.body), "a case whose test has cleanups")
+	}
+	r := s.update("echo")
+	s.fails(r,
+		"--- FAIL: TestCorpus/script/leaky/echo", "echo failed:\n  leaked\nFix the code or the test. An update writes nothing for this cell.",
+		"--- FAIL: TestCorpus/script/twopanics/echo", "A cleanup of echo's run panicked, after an earlier panic: cleanup: boom\nFix the code. An update writes nothing for this cell.", "echo panicked too: boom\nFix the code.",
+		"--- PASS: TestCorpus/script/exitpanic/echo",
+		"--- FAIL: TestCorpus/script/tbexit/echo", "A cleanup of echo's run panicked: boom",
+	)
+	if bytes.Contains(s.read("testdata/script/tbexit.txtar"), []byte("-- out/echo/outcome --")) {
+		t.Error("the update wrote an outcome for tbexit, whose Go test failed through the testing.TB's FailNow")
+	}
+	s.hasSections("testdata/script/ordered.txtar", map[string]string{"out/echo/stderr.txt": "cleanup 3\ncleanup 2\ncleanup 1\n", "out/echo/outcome": "passed\n"})
+	s.hasSections("testdata/script/timed.txtar", map[string]string{"out/echo/stderr.txt": "run: <nil>\ncleanup: context canceled\n", "out/echo/outcome": "passed\n"})
+	s.hasSections("testdata/script/fatal.txtar", map[string]string{"out/echo/stderr.txt": "cleaned up\n", "out/echo/failure": "broke\n", "out/echo/outcome": "failed\n"})
+	s.hasSections("testdata/script/panicky.txtar", map[string]string{"out/echo/stderr.txt": "cleaned up\n", "out/echo/error.txt": "boom\n", "out/echo/outcome": "panicked\n"})
+	s.hasSections("testdata/script/stopper.txtar", map[string]string{"out/echo/stderr.txt": "the next cleanup ran\n", "out/echo/failure": "broke in cleanup\n", "out/echo/outcome": "failed\n"})
+	s.hasSections("testdata/script/exitpanic.txtar", map[string]string{"out/echo/error.txt": "boom\n", "out/echo/outcome": "panicked\n"})
+	// A bare runtime.Goexit ends a Go test as testing reports it: by
+	// ending the test binary.
+	s.write("testdata/script/exits.txtar", []byte("A test whose cleanup calls runtime.Goexit.\n-- in/do/cleanup-goexit --\nyes\n"), "a case whose test's cleanup calls runtime.Goexit")
+	s.fails(s.normal("echo", "-test.run=TestCorpus/script/exits/"), "--- FAIL: TestCorpus/script/exits/echo", "panic: test executed panic(nil) or runtime.Goexit")
+	// So does one after the run ended through T's Fatal, or its Skip.
+	for _, c := range []struct{ name, instruction string }{{"exitfatal", "cleanup-goexit-fatal"}, {"exitskip", "cleanup-goexit-skip"}} {
+		s.write("testdata/script/"+c.name+".txtar", []byte("A test whose cleanup calls runtime.Goexit after its run ends through "+c.instruction+".\n-- in/do/"+c.instruction+" --\nended\n"), "a case whose test's cleanup calls runtime.Goexit after the run ended")
+		s.fails(s.normal("echo", "-test.run=TestCorpus/script/"+c.name+"/"), "--- FAIL: TestCorpus/script/"+c.name+"/echo", "panic: test executed panic(nil) or runtime.Goexit")
+	}
+	s.done()
+}
+
+// TestTRunOffGoroutine records what T.Run does on a goroutine the run
+// starts: its panic, as any there, ends the test binary.
+func TestTRunOffGoroutine(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "basic")
+	s.write("testdata/script/fanned.txtar", []byte("A test that runs a subtest from a goroutine of its own.\n-- in/do/subtest-go --\nsub\n"), "a case whose test calls T.Run from a goroutine")
+	s.fails(s.normal("echo"), `panic: hypercase: The test called T.Run("sub"), and a case runs no subtests: hypercase expands inputs and tests itself.`)
+	s.done()
+}
+
+// TestTAfterReturn: a goroutine of the test's that calls T once the run
+// has returned panics, as testing.T does, since the case's files and
+// verdict are made: what it says names the test and the archive.
+func TestTAfterReturn(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "basic")
+	s.write("testdata/script/straggler.txtar", []byte("A test whose goroutine outlives its run.\n-- in/do/late --\ntoo late\n"), "a case whose test leaves a goroutine running")
+	r := s.update("echo")
+	s.passes(r)
+	s.contains(r, "hypercase: a failure came on the T of echo on straggler after its run returned. Wait for the goroutines the run starts before it returns.")
 	s.done()
 }
 

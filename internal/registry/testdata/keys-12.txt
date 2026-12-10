@@ -8,9 +8,9 @@ issueLinks
 issueLinks[].pattern
 issueLinks[].url
 lifts
-lifts[].bytes
 lifts[].corpora
 lifts[].description
+lifts[].file
 lifts[].input
 lifts[].name
 lifts[].outputs
@@ -26,7 +26,6 @@ lifts[].productFiles
 lifts[].productFiles[].description
 lifts[].productFiles[].inputs
 lifts[].productFiles[].pattern
-lifts[].rejects
 positions
 properties
 properties[].description
@@ -48,7 +47,6 @@ suites[].paths
 suites[].paths[].corpus
 suites[].paths[].lifts
 suites[].probe
-suites[].rejects
 types
 types[].description
 types[].dir

@@ -46,8 +46,9 @@ $ go test  # chain-a
     export/prices/perturbation/louder: Uppercases every file under import/out/evaluate/out/.
         parse: Parses the script, as its parse/ tree says.
         perturbation/louder/out/parse/outcome differs (-golden +got):
-        - rejected
-        + accepted
+        - panicked
+        + passed
+        + reads malformed
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
     what ran, in order:
         import ran

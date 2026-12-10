@@ -6,7 +6,7 @@ replace github.com/sdboyer/hypercase => ../..
 
 require (
 	github.com/sdboyer/hypercase v0.0.0
-	github.com/sdboyer/jenny v0.0.0-20261104111933-0b7b48565c8d
+	github.com/sdboyer/jenny v0.0.0-20261208170803-6ed1519f145d
 )
 
 require (

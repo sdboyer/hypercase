@@ -7,23 +7,28 @@ perturbation/looped echo A cycle's error starts with the cell where it starts. W
 values.txt
   in/do/out/values.txt
 -- out/echo/outcome --
-accepted
+passed
+reads circular dangling
 -- out/echo/values.txt --
 A1 one
 -- variant/neg/about --
-A1 is a negative number, which the code wrongly rejects.
+A1 is a negative number, on which the code wrongly errs.
 -- variant/neg/in/do/error --
 unexpected "-" in A1
 -- variant/neg/gaps --
 echo A negative number is valid, and evaluates to itself. Waits on sheets#3.
 -- variant/neg/out/echo/error.txt --
 unexpected "-" in A1
+-- variant/neg/out/echo/failure --
+an error, and the input states none of circular, dangling: unexpected "-" in A1
+the error starts with no cell: unexpected "-" in A1
 -- variant/neg/out/echo/inputs --
 error.txt
 values.txt
   in/do/out/values.txt
 -- variant/neg/out/echo/outcome --
-rejected
+failed
+reads circular dangling
 -- variant/neg/out/echo/values.txt --
 A1 one
 -- perturbation/looped/in/do/error --
@@ -32,12 +37,15 @@ A1 -> A1: cycle
 A1 -> A1: cycle
 -- perturbation/looped/out/echo/error.txt --
 A1 -> A1: cycle
+-- perturbation/looped/out/echo/failure --
+the error starts with no cell: A1 -> A1: cycle
 -- perturbation/looped/out/echo/inputs --
 error.txt
 values.txt
   in/do/out/values.txt
 -- perturbation/looped/out/echo/outcome --
-rejected
+failed
+reads circular dangling
 -- perturbation/looped/out/echo/values.txt --
 A1 one
 -- perturbation/upper/in/do/out/values.txt --
@@ -46,6 +54,7 @@ A1 ONE
 values.txt
   perturbation/upper/in/do/out/values.txt
 -- perturbation/upper/out/echo/outcome --
-accepted
+passed
+reads circular dangling
 -- perturbation/upper/out/echo/values.txt --
 A1 ONE

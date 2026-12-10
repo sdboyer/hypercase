@@ -41,13 +41,13 @@ func sheetsRegistries(link, codes string) map[string]string {
 	// path is a column's path from the sheet, through lifts.
 	path := func(lifts ...string) []registry.Path { return []registry.Path{{Corpus: "sheet", Lifts: lifts}} }
 	errorTxt := []registry.Output{{Pattern: "error.txt", Description: "The error, and each line it points at.", Inputs: registry.InputsPositions}}
-	parse := registry.Lift{Name: "parse", Description: "Parses every cell.", Input: sheet.GoType, Product: parsed, Owned: true, Corpora: corpora, Paths: path(), Outputs: errorTxt, Rejects: []string{"malformed"}}
-	resolve := registry.Lift{Name: "resolve", Description: "Orders the cells so that each comes after the cells it refers to.", Input: parsed, Product: graph, Owned: true, Corpora: corpora, Paths: path("parse"), Outputs: errorTxt, Rejects: []string{"circular", "dangling"}}
+	parse := registry.Lift{Name: "parse", Description: "Parses every cell.", Input: sheet.GoType, Product: parsed, Owned: true, Corpora: corpora, Paths: path(), Outputs: errorTxt}
+	resolve := registry.Lift{Name: "resolve", Description: "Orders the cells so that each comes after the cells it refers to.", Input: parsed, Product: graph, Owned: true, Corpora: corpora, Paths: path("parse"), Outputs: errorTxt}
 	used := parse
 	used.Owned = false
-	suite := func(name, desc, consumes string, paths []registry.Path, output registry.Output, rejects ...string) registry.Suite {
+	suite := func(name, desc, consumes string, paths []registry.Path, output registry.Output) registry.Suite {
 		return registry.Suite{Name: name, Description: desc, Consumes: consumes, Corpora: corpora, Paths: paths, Probe: new(false),
-			Outputs: []registry.Output{output}, Rejects: rejects}
+			Outputs: []registry.Output{output}}
 	}
 	evaluate := suite("evaluate", "Evaluates every cell of the sheet.", graph, path("resolve", "parse"),
 		registry.Output{Pattern: "values.txt", Description: "Each cell's value, one per line, in cell order.", Inputs: registry.InputsFunc})
@@ -59,7 +59,7 @@ func sheetsRegistries(link, codes string) map[string]string {
 			IssueLinks: links, Properties: props, Types: []registry.Type{owner},
 			Lifts:  []registry.Lift{parse, resolve},
 			Suites: []registry.Suite{evaluate},
-			Checks: []registry.Check{{Name: "codes", Description: "Every code the formula evaluator defines is the code of some rejected cell."}},
+			Checks: []registry.Check{{Name: "codes", Description: "Every code the formula evaluator defines is the code of some case's error."}},
 		}.Marshal()),
 		"step09/testdata/checks/codes.txt": codes,
 		"step09/format/testdata/hypercase.json": string(registry.Registry{
@@ -71,7 +71,7 @@ func sheetsRegistries(link, codes string) map[string]string {
 		"step09/cli/testdata/hypercase.json": string(registry.Registry{
 			UpdateVar: "SHEETS_UPDATE_GOLDEN", CorpusRoot: "step09", Codes: true, Positions: true, IssueLinks: links, Properties: props, Types: []registry.Type{sheet},
 			Suites: []registry.Suite{suite("calc", "Runs the calc command on the sheet; see sheets#12.", sheet.GoType, path(),
-				registry.Output{Pattern: "stdout.txt", Description: "What calc prints: each cell's value, as one CSV line.", Inputs: registry.InputsAll}, "circular", "dangling", "malformed")},
+				registry.Output{Pattern: "stdout.txt", Description: "What calc prints: each cell's value, as one CSV line.", Inputs: registry.InputsAll})},
 		}.Marshal()),
 	}
 }
@@ -122,22 +122,24 @@ A1 -> B1 -> A1: cycle
   sheet/A1:1: =B1
   sheet/B1:1: =A1
 -- out/calc/outcome --
-rejected S201
+passed
+codes S201
 -- out/evaluate/outcome --
 stopped resolve
 -- out/format/formulas.txt --
 A1 =B1
 B1 =A1
 -- out/format/outcome --
-accepted
+passed
 -- out/parse/outcome --
-accepted
+passed
 -- out/resolve/error.txt --
 A1 -> B1 -> A1: cycle
   sheet/A1:1: =B1
   sheet/B1:1: =A1
 -- out/resolve/outcome --
-rejected S201
+passed
+codes S201
 `
 
 const loopB = `A1 and B1 refer to each other.
@@ -152,22 +154,24 @@ cycle: A1 -> B1 -> A1
   sheet/A1:1: =B1
   sheet/B1:1: =A1
 -- out/calc/outcome --
-rejected S201
+passed
+codes S201
 -- out/evaluate/outcome --
 stopped resolve
 -- out/format/formulas.txt --
 A1 =B1
 B1 =A1
 -- out/format/outcome --
-accepted
+passed
 -- out/parse/outcome --
-accepted
+passed
 -- out/resolve/error.txt --
 cycle: A1 -> B1 -> A1
   sheet/A1:1: =B1
   sheet/B1:1: =A1
 -- out/resolve/outcome --
-rejected S201
+passed
+codes S201
 `
 
 const twiceHead = `A1 is twice B1.
@@ -178,22 +182,22 @@ const twiceHead = `A1 is twice B1.
 -- gaps --
 perturbation/looped format Prints the reference to itself as =A1. Waits on sheets#7.
 -- out/calc/outcome --
-accepted
+passed
 -- out/calc/stdout.txt --
 6,3
 -- out/evaluate/outcome --
-accepted
+passed
 -- out/evaluate/values.txt --
 A1 6
 B1 3
 -- out/format/formulas.txt --
 A1 =B1 * 2
 -- out/format/outcome --
-accepted
+passed
 -- out/parse/outcome --
-accepted
+passed
 -- out/resolve/outcome --
-accepted
+passed
 -- variant/cycle/about --
 B1 refers back to A1, so the sheet has a cycle.
 -- variant/cycle/properties --
@@ -208,17 +212,18 @@ stopped resolve
 A1 =B1 * 2
 B1 =A1
 -- variant/cycle/out/format/outcome --
-accepted
+passed
 -- variant/cycle/out/parse/outcome --
-accepted
+passed
 -- perturbation/looped/in/sheet/A1 --
 =A1
 -- perturbation/looped/out/format/formulas.txt --
 A1 = A1
 -- perturbation/looped/out/format/outcome --
-accepted
+passed
 -- perturbation/looped/out/resolve/outcome --
-rejected S201
+passed
+codes S201
 -- perturbation/looped/out/resolve/error.txt --
 A1 -> A1: cycle
   sheet/A1:1: =A1
@@ -229,13 +234,15 @@ A1 -> B1 -> A1: cycle
   sheet/A1:1: =B1*2
   sheet/B1:1: =A1
 -- variant/cycle/out/calc/outcome --
-rejected S201
+passed
+codes S201
 ` + twiceTail + `-- variant/cycle/out/resolve/error.txt --
 A1 -> B1 -> A1: cycle
   sheet/A1:1: =B1*2
   sheet/B1:1: =A1
 -- variant/cycle/out/resolve/outcome --
-rejected S201
+passed
+codes S201
 `
 
 const twiceB = twiceHead + `-- variant/cycle/out/calc/error.txt --
@@ -243,13 +250,15 @@ cycle: A1 -> B1 -> A1
   sheet/A1:1: =B1*2
   sheet/B1:1: =A1
 -- variant/cycle/out/calc/outcome --
-rejected S201
+passed
+codes S201
 ` + twiceTail + `-- variant/cycle/out/resolve/error.txt --
 cycle: A1 -> B1 -> A1
   sheet/A1:1: =B1*2
   sheet/B1:1: =A1
 -- variant/cycle/out/resolve/outcome --
-rejected S201
+passed
+codes S201
 `
 
 // negative's evaluate is a known gap, frozen; its calc gap marks a cell
@@ -263,7 +272,8 @@ calc A negative number is valid. Waits on sheets#3.
 -- out/evaluate/error.txt --
 A1: unexpected "-"
 -- out/evaluate/outcome --
-rejected S101
+failed
+codes S101
 -- variant/positive/about --
 A1 is 3, which every column reads.
 -- variant/positive/in/sheet/A1 --
@@ -273,7 +283,7 @@ runtime error: index out of range [1] with length 1
 -- variant/positive/out/calc/outcome --
 panicked
 -- variant/positive/out/evaluate/outcome --
-accepted
+passed
 -- variant/positive/out/evaluate/values.txt --
 A1 3
 -- variant/positive/out/format/outcome --
@@ -288,11 +298,11 @@ const divA = `C1 divides A1 by B1, which is zero.
 -- in/sheet/C1 --
 =A1/B1
 -- out/calc/outcome --
-accepted
+passed
 -- out/calc/stdout.txt --
 1,0,#DIV/0!
 -- out/evaluate/outcome --
-accepted
+passed
 -- out/evaluate/values.txt --
 A1 1
 B1 0
@@ -309,9 +319,10 @@ const divB = `C1 divides A1 by B1, which is zero.
 -- out/calc/error.txt --
 C1: division by zero
 -- out/calc/outcome --
-rejected S202
+passed
+codes S202
 -- out/evaluate/outcome --
-accepted div-zero
+passed div-zero
 -- out/evaluate/values.txt --
 A1 1
 B1 0
@@ -323,7 +334,7 @@ const blank = `A1 is empty.
 -- out/format/outcome --
 skipped no formulas
 -- out/parse/outcome --
-accepted
+passed
 `
 
 const ratio = `A1 over B1, a ratio <1.
@@ -334,11 +345,11 @@ const ratio = `A1 over B1, a ratio <1.
 -- in/sheet/C1 --
 4
 -- out/calc/outcome --
-accepted
+passed
 -- out/calc/stdout.txt --
 0.25,1,4
 -- out/evaluate/outcome --
-accepted
+passed
 -- out/evaluate/values.txt --
 A1 0.25
 B1 1
@@ -346,9 +357,9 @@ C1 4
 -- out/format/formulas.txt --
 A1 =B1 / C1
 -- out/format/outcome --
-accepted
+passed
 -- out/parse/outcome --
-accepted
+passed
 -- out/resolve/outcome --
-accepted
+passed
 `

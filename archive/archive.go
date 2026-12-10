@@ -1,5 +1,6 @@
 // Package archive reads and writes hypercase's archives. An archive is one
-// txtar file holding one case: its description, its inputs and its goldens.
+// txtar file of an input, its base: its description, its in/ files, its
+// variants, and the goldens of every case of them.
 //
 // The package doesn't import testing, so commands and a project's own code
 // can read and write archives the way a test does.
@@ -17,8 +18,8 @@ import (
 	"golang.org/x/tools/txtar"
 )
 
-// An Archive is a parsed archive: its comment, which describes the case, and
-// its sections in the order the file holds them.
+// An Archive is a parsed archive: its comment, which describes the base, and
+// its sections in file order.
 type Archive struct {
 	Comment  []byte
 	Sections []Section
@@ -137,7 +138,7 @@ func (p Problem) String() string {
 }
 
 // Check reports the problems of the archive's form, in section order. An
-// archive with a problem of form runs no cells, and no update writes it.
+// archive with a problem of form runs no cases, and no update writes it.
 func (a *Archive) Check() []Problem {
 	var ps []Problem
 	seen := map[string]bool{}
@@ -213,7 +214,7 @@ func checkOut(section, rest string) []Problem {
 	return nil
 }
 
-// checkVia reports the problems of the name of one file of a bytes lift's
+// checkVia reports the problems of the name of one file of a file lift's
 // product: section is the whole name, and rest its part below via/, empty
 // for a section named via itself. The product is an input view, laid out
 // as an archive's in/ is.
@@ -235,10 +236,10 @@ func checkVia(section, rest string) []Problem {
 	return nil
 }
 
-// CheckVia reports the problems of form that the sections holding a bytes
-// lift's product would have: the product's files are at paths in its
-// input view, and its sections are via/<lift>/<path>, after the prefix of
-// the case's sections. It reports a file outside any tree or in the tree
+// CheckVia reports the problems of form that the sections of a file lift's
+// product would have: the product's files are at paths in its input view,
+// and its sections are via/<lift>/<path>, after the prefix of the input's
+// sections. It reports a file outside any tree or in the tree
 // params, and one that is also the directory of another.
 func CheckVia(prefix, lift string, paths []string) []Problem {
 	var ps []Problem
@@ -279,8 +280,8 @@ func Conflicts(names []string) []Problem {
 	return ps
 }
 
-// Description checks the archive's comment, which describes its case. It is
-// required, and holds prose only.
+// Description checks the archive's comment, which describes its base. It
+// is required, and is prose only.
 func (a *Archive) Description() []Problem {
 	return CheckDescription(a.Comment)
 }

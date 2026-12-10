@@ -19,7 +19,8 @@ a1 six
 values.txt
   in/do/out/values.txt
 -- out/echo/outcome --
-accepted
+passed
+reads circular dangling
 -- out/echo/values.txt --
 a1 six
 -- variant/cycle/about --
@@ -35,7 +36,8 @@ error.txt
 values.txt
   in/do/out/values.txt
 -- variant/cycle/out/echo/outcome --
-rejected
+passed
+reads circular dangling
 -- variant/cycle/out/echo/values.txt --
 a1 six
 -- variant/blank/about --
@@ -44,7 +46,8 @@ The do/ tree's output is gone, so echo prints nothing.
 do/out/values.txt
 -- variant/blank/out/echo/inputs --
 -- variant/blank/out/echo/outcome --
-accepted
+passed
+reads circular dangling
 -- variant/more/about --
 The do/ tree gains a second output.
 -- variant/more/in/do/out/b.txt --
@@ -57,7 +60,8 @@ b.txt
 values.txt
   in/do/out/values.txt
 -- variant/more/out/echo/outcome --
-accepted
+passed
+reads circular dangling
 -- variant/more/out/echo/values.txt --
 a1 six
 $ go test  # variants
@@ -83,13 +87,14 @@ $ edit testdata/script/twice.txtar  # move cycle's properties to the base
 $ go test  # variants
     script/twice: A1 is twice B1, which echo prints in words.
         echo: Does what the case's do/ tree says.
-        echo returned no error, but the case states circular, which echo rejects.
-        Fix the code, or correct the case's properties or echo's Rejects.
+        echo failed:
+          no error, and the input states one of circular, dangling
+        Fix the code or the test. An update writes nothing for this cell.
     script/twice/variant/cycle: The do/ tree errs, as on a cycle.
         echo: Does what the case's do/ tree says.
-        echo returned an error, but the case states no property echo rejects:
-          A1 -> B1 -> A1: cycle
-        Fix the code, or state the property on the case and in echo's Rejects.
+        echo failed:
+          an error, and the input states none of circular, dangling: A1 -> B1 -> A1: cycle
+        Fix the code or the test. An update writes nothing for this cell.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/twice

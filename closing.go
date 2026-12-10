@@ -16,7 +16,7 @@ import (
 // does with the cell, as the staging tells: the note's own default where
 // the update does with the cell what this run does, what the update does
 // where it does otherwise, and that the package can't tell where it
-// doesn't own every bytes lift on the cell's path. A note's default is all
+// doesn't own every file lift on the cell's path. A note's default is all
 // a message site gives of its closing, and report, which takes the notes
 // and the staging, is the one way a cell's notes fail its test. The notes
 // of a perturbation's variant that are about no one cell close on their
@@ -27,11 +27,11 @@ import (
 type noteKind int
 
 const (
-	// aboutFault is what the cell's run, its code, its probe or the
-	// project's hooks did wrong on the case, an error the case's
-	// properties don't expect among them.
+	// aboutFault is what the cell's run, its code, its test, its probe or
+	// the project's hooks did wrong on the case, a failure of its test
+	// among them.
 	aboutFault noteKind = iota
-	// aboutFile is a file the cell made, or a bytes lift's product file,
+	// aboutFile is a file the cell made, or a file lift's product file,
 	// that differs from its golden or has none.
 	aboutFile
 	// aboutOutcome is the cell's outcome, which differs from its golden or
@@ -40,11 +40,13 @@ const (
 	// aboutOrphan is a file the cell commits under out/<column>/ that this
 	// run doesn't produce.
 	aboutOrphan
-	// aboutProductOrphan is a file of a bytes lift's committed product that
+	// aboutProductOrphan is a file of a file lift's committed product that
 	// this run of the lift doesn't make.
 	aboutProductOrphan
 	// aboutGap is a gaps line that marks a cell that ran nothing.
 	aboutGap
+	// aboutClosed is a gaps line that marks a cell whose test passes.
+	aboutClosed
 	// aboutProbeFault is a probe's fault in a cell that ran nothing: it said
 	// the case isn't for it with no reason, or with one an outcome can't
 	// hold, so the cell has no outcome.
@@ -113,27 +115,27 @@ type claims struct {
 	// Variant names the perturbation on whose output the update stages the
 	// case, a variant of it, where this run reads its committed inputs.
 	Variant string `json:"variant,omitempty"`
-	// Reruns names the bytes lift the update reruns, whose outcome and
+	// Reruns names the file lift the update reruns, whose outcome and
 	// product this run reads from the archive: the last on the cell's path
 	// that the update reaches.
 	Reruns string `json:"reruns,omitempty"`
-	// Reads names the last bytes lift on the cell's path, whose outcome
+	// Reads names the last file lift on the cell's path, whose outcome
 	// and product this run reads from the archive, where, in the update,
-	// lifting stops at a lift before every bytes lift there, so it reaches
+	// lifting stops at a lift before every file lift there, so it reaches
 	// none of them, and stages no variant.
 	Reads string `json:"reads,omitempty"`
-	// Unwritten names the bytes lift on the cell's path whose cell the
+	// Unwritten names the file lift on the cell's path whose cell the
 	// update writes nothing for, as a problem of the cell keeps it from
 	// being written, so the update writes nothing for the cell either.
 	Unwritten string `json:"unwritten,omitempty"`
-	// CantTell names the bytes lift on the cell's path that the package
+	// CantTell names the file lift on the cell's path that the package
 	// doesn't own, so it can't tell what the update does with the cell: a
 	// normal run of the package reads the lift's outcome and product from
 	// the archive, and only the package that owns it runs it. A lift before
 	// it may fail in the update, which then reaches it in no package, so
 	// CantTell says nothing of what the update reruns.
 	CantTell string `json:"cantTell,omitempty"`
-	// PastFresh records, of a frozen bytes lift's cell, that the update
+	// PastFresh records, of a frozen file lift's cell, that the update
 	// writes the cells past the lift from what it makes now, and leaves
 	// the cell's committed outcome and product in place.
 	PastFresh bool `json:"pastFresh,omitempty"`
@@ -177,7 +179,7 @@ type claims struct {
 // A staging is what a normal run tells of what the package's update does
 // with one cell, which the cell's closings say. The update may stage the
 // case otherwise than this run: on what a perturbation makes, where this run
-// reads a variant's committed inputs, and rerunning each bytes lift on the
+// reads a variant's committed inputs, and rerunning each file lift on the
 // cell's path, where this run reads what the archive commits for it. It is
 // told once, when a closing first needs it, since telling may run lifts
 // again.
@@ -201,14 +203,14 @@ type staging struct {
 	declined bool
 
 	told bool
-	// last is the last bytes lift on the cell's path, nil where there is
+	// last is the last file lift on the cell's path, nil where there is
 	// none, and unowned the last there that the package doesn't own, which
-	// keeps it from telling: only the package that owns a bytes lift runs
+	// keeps it from telling: only the package that owns a file lift runs
 	// it in a normal run.
 	last, unowned *lift
 	// f is the cell's fate in the update, and otherwise says whether the
 	// update does otherwise with the cell than this run. reran is the last
-	// bytes lift on the cell's path that the update runs, nil where it runs
+	// file lift on the cell's path that the update runs, nil where it runs
 	// none.
 	f         updateFate
 	otherwise bool
@@ -246,7 +248,7 @@ func (st *staging) tell() {
 		return
 	}
 	s := st.c.state
-	last, unowned := s.plan.bytesOnPath(st.col.consumes)
+	last, unowned := s.plan.fileLiftsOnPath(st.col.consumes)
 	st.last = last
 	switch {
 	case last == nil && s.made == nil:
@@ -257,7 +259,7 @@ func (st *staging) tell() {
 	}
 	st.f = s.updateFate(st.col)
 	// A cell this run ran meets another value in the update when the last
-	// bytes lift on its path makes another product, or, with none, when
+	// file lift on its path makes another product, or, with none, when
 	// the update stages the variant on what the perturbation makes.
 	if st.f.same(st.this) && !(st.ran && st.this.runs() && s.restages(st.col)) {
 		return
@@ -295,7 +297,7 @@ func (st *staging) close(n note) (string, claims) {
 		if st.reran != nil {
 			c.claims.Reruns = st.reran.name
 		} else if st.c.state.made == nil {
-			// The update reaches no bytes lift on the cell's path, so lifting
+			// The update reaches no file lift on the cell's path, so lifting
 			// stops there at a lift before them all, and this run differs
 			// from it by reading the last one's outcome and product.
 			c.claims.Reads = st.last.name
@@ -378,10 +380,11 @@ func (st *staging) tail(n note) closing {
 }
 
 // faultWrites is what the update writes for a cell whose probe fails
-// there: for a panic, the outcome panicked, and the panic in error.txt;
-// for any other fault, nothing.
+// there: for a panic on a cell a gaps line marks, the outcome panicked, and
+// the panic in error.txt; for a panic on any other cell, and for any other
+// fault, nothing.
 func (st *staging) faultWrites() claims {
-	if !st.f.panicked {
+	if _, marked := st.c.gap(st.col.name); !st.f.panicked || !marked {
 		return claims{Nothing: true}
 	}
 	cl := st.writes(archive.Outcome{State: archive.Panicked})
@@ -585,7 +588,7 @@ func (st *staging) does(cl claims) string {
 		return fmt.Sprintf("%s skips %s: %s, and %s's probe says the case isn't for it: %s", u, col, how, col, detail)
 	case fateBroken:
 		// The update reruns the lift whose cell it writes nothing for: the
-		// last bytes lift it runs on the cell's path, as Reruns names it. Its
+		// last file lift it runs on the cell's path, as Reruns names it. Its
 		// claims name the lift three times, and the sentence names the one
 		// Does does, and says once whose outcome and product a normal run
 		// reads, in how.
@@ -595,15 +598,15 @@ func (st *staging) does(cl claims) string {
 		return fmt.Sprintf("%s writes nothing for %s: %s, and it writes nothing for the cell of the lift %s, on %s's path.", u, col, how, detail, col)
 	case fateStopped:
 		// The update runs every lift on the cell's path, so the lift where
-		// lifting stops there failed on the case. One that fails before
-		// every bytes lift on the path, with no variant, leaves the update
-		// nothing it stages otherwise than this run: what differs is the
-		// outcome and product of the last one, which this run reads from
-		// the archive, as Reads names it.
+		// lifting stops there has no product for the case. One before every
+		// file lift on the path, with no variant, leaves the update nothing
+		// it stages otherwise than this run: what differs is the outcome
+		// and product of the last one, which this run reads from the
+		// archive, as Reads names it.
 		if cl.Reads != "" {
-			return fmt.Sprintf("%s doesn't run %s: lifting stopped at %s, on %s's path, where the lift failed on the case, before %s, whose outcome and product a normal run reads from the archive.", u, col, detail, col, cl.Reads)
+			return fmt.Sprintf("%s doesn't run %s: lifting stopped at %s, on %s's path, where the lift has no product for the case, before %s, whose outcome and product a normal run reads from the archive.", u, col, detail, col, cl.Reads)
 		}
-		return fmt.Sprintf("%s doesn't run %s: %s, and lifting stopped at %s, on %s's path, where the lift failed on the case.", u, col, how, detail, col)
+		return fmt.Sprintf("%s doesn't run %s: %s, and lifting stopped at %s, on %s's path, where the lift has no product for the case.", u, col, how, detail, col)
 	}
 	panic(fmt.Sprintf("hypercase: no words for what an update does with a cell, %q", cl.Does))
 }

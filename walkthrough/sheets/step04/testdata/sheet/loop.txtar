@@ -12,4 +12,5 @@ error.txt
   in/sheet/A1:1-1
   in/sheet/B1:1-1
 -- out/evaluate/outcome --
-rejected
+passed
+reads circular

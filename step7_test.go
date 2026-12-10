@@ -78,7 +78,7 @@ func TestVariants(t *testing.T) {
 		"variant/more/out/echo/b.txt":       "b1 three\n",
 		"variant/more/out/echo/values.txt":  "a1 six\n",
 		"variant/blank/out/echo/inputs":     "",
-		"variant/blank/out/echo/outcome":    "accepted\n",
+		"variant/blank/out/echo/outcome":    "passed\n",
 	}, "variant/blank/out/")
 	s.passes(s.normal("variants"))
 
@@ -96,8 +96,8 @@ func TestVariants(t *testing.T) {
 	})
 	r = s.normal("variants")
 	s.fails(r,
-		"script/twice: A1 is twice B1, which echo prints in words.\n    echo: Does what the case's do/ tree says.\n    echo returned no error, but the case states circular, which echo rejects.",
-		"script/twice/variant/cycle: The do/ tree errs, as on a cycle.\n    echo: Does what the case's do/ tree says.\n    echo returned an error, but the case states no property echo rejects:")
+		"script/twice: A1 is twice B1, which echo prints in words.\n    echo: Does what the case's do/ tree says.\n    echo failed:\n      no error, and the input states one of circular, dangling\n    Fix the code or the test.",
+		"script/twice/variant/cycle: The do/ tree errs, as on a cycle.\n    echo: Does what the case's do/ tree says.\n    echo failed:\n      an error, and the input states none of circular, dangling: A1 -> B1 -> A1: cycle\n    Fix the code or the test.")
 	s.done()
 }
 
@@ -107,9 +107,10 @@ func TestVariantGaps(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "variants")
 	s.passes(s.update("variants"))
-	s.edit(twice, "mark more's cell, and change what it prints", func(a *archive.Archive) {
+	s.edit(twice, "mark more's cell, and change what it prints, which its test fails", func(a *archive.Archive) {
 		insert("variant/more/gaps", "echo b1 is three, in digits. Waits on sheets#3.\n", "variant/more/out/")(a)
 		set("variant/more/in/do/out/b.txt", "b1 3\n")(a)
+		insert("variant/more/in/do/fail-on", "3\n", "variant/more/in/do/out/")(a)
 	})
 	r := s.normal("variants")
 	s.fails(r, "script/twice/variant/more: The do/ tree gains a second output.\n    echo: Does what the case's do/ tree says.\n    The cell is frozen by its known gap, variant/more/gaps line 1: \"echo b1 is three, in digits. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/more/out/echo/b.txt differs (-committed +got):")
@@ -417,19 +418,30 @@ func TestPerturbationDeclines(t *testing.T) {
 }
 
 // TestPerturbationGaps: a known gap in a cell of a perturbation's variant is a
-// line of the base's gaps that names the perturbation.
+// line of the base's gaps that names the perturbation, and freezes the
+// cell, whose test fails on the variant and passes on the base.
 func TestPerturbationGaps(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "perturbations")
-	s.passes(s.update("perturbations"))
 	errs := "testdata/script/errs.txtar"
-	s.edit(errs, "mark upper's cell of echo, and record what is right", func(a *archive.Archive) {
+	s.edit(errs, "mark upper's cell of echo, whose test fails on what upper makes", func(a *archive.Archive) {
 		insert("gaps", "perturbation/upper echo partial stays lowercase. Waits on sheets#7.\n", "out/")(a)
-		set("perturbation/upper/out/echo/values.txt", "partial\n")(a)
+		insert("in/do/fail-on", "PARTIAL\n", "in/do/out/")(a)
 	})
+	s.passes(s.update("perturbations"))
+	s.hasSections(errs, map[string]string{
+		"perturbation/upper/out/echo/failure": "values.txt contains PARTIAL\n",
+		"out/echo/values.txt":                 "partial\n",
+	}, "out/echo/failure")
+	s.passes(s.normal("perturbations"))
+
+	// The frozen cell's files record today's behavior, so one edited by
+	// hand fails it, and no other cell.
+	s.edit(errs, "edit what upper's cell of echo records", set("perturbation/upper/out/echo/values.txt", "partial\n"))
 	r := s.normal("perturbations")
 	s.fails(r, "script/errs/perturbation/upper: Uppercases every file under do/out/.\n    echo: Does what the case's do/ tree says.\n    The cell is frozen by its known gap, gaps line 1: \"perturbation/upper echo partial stays lowercase. Waits on sheets#7.\"")
 	s.lacks(r, "--- FAIL: TestCorpus/script/errs/echo")
+	s.edit(errs, "put it back", set("perturbation/upper/out/echo/values.txt", "PARTIAL\n"))
 
 	// A line that marks a cell of a variant its perturbation declines fails.
 	s.edit("testdata/script/garbled.txtar", "mark looped's cell of echo", insert("gaps", "perturbation/looped echo Waits on sheets#8.\n", "out/"))
@@ -437,22 +449,22 @@ func TestPerturbationGaps(t *testing.T) {
 	s.done()
 }
 
-// TestPerturbationLifts: a lift is a column on every variant too: resolve
+// TestPerturbationLifts: a lift is a test on every variant too: resolve
 // errs on each of looped's variants, which give circular, and lifting
-// stops at parse, on a variant it rejects, before the cells past it.
+// stops at parse, on a variant it errs on, before the cases past it.
 func TestPerturbationLifts(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "perturbations")
 	s.remove("testdata/script/errs.txtar", "")
 	s.remove("testdata/script/garbled.txtar", "")
-	s.edit(twice, "a hand-written variant parse rejects", func(a *archive.Archive) {
-		set("variant/bad/about", "parse rejects the variant.\n")(a)
+	s.edit(twice, "a hand-written variant parse errs on", func(a *archive.Archive) {
+		set("variant/bad/about", "parse errs on the variant.\n")(a)
 		set("variant/bad/properties", "malformed\n")(a)
 		set("variant/bad/in/parse/error", "A1: not a number\n")(a)
 	})
 	r := s.update("tr-ladder")
 	s.passes(r)
-	s.contains(r, "script/twice/variant/bad: lifting stopped at parse, on resolve's path, where the lift failed on the case, and testdata/script/twice.txtar, variant/bad/out/parse/error.txt, records its error.")
+	s.contains(r, "script/twice/variant/bad: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case.")
 	s.hasSections(twice, map[string]string{
 		"variant/bad/out/parse/error.txt":           "A1: not a number\n",
 		"perturbation/looped/out/resolve/error.txt": "A1 -> A1: cycle\n",
@@ -466,16 +478,17 @@ func TestPerturbationLifts(t *testing.T) {
 }
 
 // TestPerturbationExpectedErrors: a perturbation's variant states what the
-// perturbation gives and keeps, so the expected-error check on one of its
-// cells names those, and the perturbation's jenny, where a case's names its
+// perturbation gives and keeps, so a failure of a test that read the
+// variant's properties says what the variant states, and names the
+// perturbation's jenny, Gives and Keeps, where a case's names its
 // properties.
 func TestPerturbationExpectedErrors(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "perturbations")
 	r := s.update("tr-props")
 	s.fails(r,
-		"script/twice/perturbation/looped: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    echo: Does what the case's do/ tree says.\n    echo returned an error, but the variant states no property echo rejects:\n      A1 -> A1: cycle\n    The variant states what looped gives, and each property it keeps that the base states.\n    Fix the code or looped's jenny, or give the variant the property, in looped's Gives or Keeps, and list it in echo's Rejects.",
-		"script/twice/perturbation/upper: Uppercases every file under do/out/.\n    echo: Does what the case's do/ tree says.\n    echo returned no error, but the variant states circular, which echo rejects.\n    The variant states what upper gives, and each property it keeps that the base states.\n    Fix the code or upper's jenny, or correct upper's Gives or Keeps, or echo's Rejects.")
+		"script/twice/perturbation/looped: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    echo: Does what the case's do/ tree says.\n    echo failed:\n      an error, and the input states none of circular, dangling: A1 -> A1: cycle\n    The variant states what looped gives, and each property it keeps that the base states. Here, that is nothing.\n    Fix the code or the test, or looped's jenny, Gives or Keeps.",
+		"script/twice/perturbation/upper: Uppercases every file under do/out/.\n    echo: Does what the case's do/ tree says.\n    echo failed:\n      no error, and the input states one of circular, dangling\n    The variant states what upper gives, and each property it keeps that the base states. Here, that is circular.\n    Fix the code or the test, or upper's jenny, Gives or Keeps.")
 	s.lacks(r, "the case's properties", "state the property on the case")
 	s.done()
 }
@@ -570,27 +583,36 @@ func TestPerturbationJennyChanges(t *testing.T) {
 	s.done()
 }
 
-// TestPerturbationJennyFrozen: a frozen cell is the exception to one pass of
+// TestPerturbationJennyFrozen: a frozen case is the exception to one pass of
 // the module's update settling a jenny's change. No update writes it, so
 // when the change moves its output, every update of the package that owns
-// its column fails on it, and so does each of that package's normal runs
+// its test fails on it, and so does each of that package's normal runs
 // once the perturbation's owner has rewritten the inputs. Before that, the
-// cell reads the old inputs, and that package's run of the frozen cell
+// case reads the old inputs, and that package's run of the frozen case
 // passes, while the perturbation owner's normal run fails on the inputs,
 // which differ from what the perturbation makes. It fails until a person
-// deletes its files or removes its gaps line, and then the package that
-// owns its column runs its update, which writes the cell. Until then,
-// that package's normal run still fails on it, since no other package's
-// update writes it.
+// deletes its files, or fixes its test and removes its gaps line, and then
+// the package that owns its test runs its update, which writes the case,
+// and removes the failure file of one whose test passes. Until then, that
+// package's normal run still fails on it, since no other package's update
+// writes it.
 func TestPerturbationJennyFrozen(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "perturbations")
 	s.remove("testdata/script/errs.txtar", "leave twice, whose frozen cells this follows")
 	s.remove("testdata/script/garbled.txtar", "leave twice, whose frozen cells this follows")
 	s.write("b/corpus_test.go", []byte(packageTestFile), "a package b over the corpus")
+	s.edit(twice, "mark upper's cells of echo and copy, whose tests fail on what upper makes", func(a *archive.Archive) {
+		insert("in/do/fail-on/copy", "SIX\n", "in/do/out/")(a)
+		insert("in/do/fail-on/echo", "SIX\n", "in/do/out/")(a)
+		insert("gaps", "perturbation/upper echo Waits on sheets#9.\nperturbation/upper copy Waits on sheets#10.\n", "out/")(a)
+	})
 	s.passes(s.update("perturbations"))
 	s.passes(s.run("b", "tr-b", true))
-	s.edit(twice, "mark upper's cells of echo and copy", insert("gaps", "perturbation/upper echo Waits on sheets#9.\nperturbation/upper copy Waits on sheets#10.\n", "out/"))
+	s.hasSections(twice, map[string]string{
+		"perturbation/upper/out/echo/failure": "values.txt contains SIX\n",
+		"perturbation/upper/out/copy/failure": "values.txt contains SIX\n",
+	}, "out/echo/failure", "out/copy/failure")
 	s.passes(s.normal("perturbations"))
 	s.passes(s.run("b", "tr-b", false))
 
@@ -623,7 +645,7 @@ func TestPerturbationJennyFrozen(t *testing.T) {
 	// A person deletes echo's frozen files alone. The root package's
 	// normal run fails on the cell, and b's update, which fails on its own
 	// frozen cell, leaves echo's unwritten too.
-	echoMissing := "echo: Does what the case's do/ tree says.\n    perturbation/upper/out/echo/inputs has no golden.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.\n    perturbation/upper/out/echo/outcome has no golden.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.\n    perturbation/upper/out/echo/values.txt has no golden."
+	echoMissing := "echo: Does what the case's do/ tree says.\n    perturbation/upper/out/echo/failure has no golden.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.\n    perturbation/upper/out/echo/inputs has no golden.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.\n    perturbation/upper/out/echo/outcome has no golden.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.\n    perturbation/upper/out/echo/values.txt has no golden."
 	frozenBoth := s.read(twice)
 	s.edit(twice, "delete upper's frozen cell of echo", drop("perturbation/upper/out/echo/"))
 	s.fails(s.normal("tr-jenny"), echoMissing)
@@ -631,13 +653,15 @@ func TestPerturbationJennyFrozen(t *testing.T) {
 	s.hasSections(twice, nil, "perturbation/upper/out/echo/")
 	s.write(twice, frozenBoth, "restore echo's frozen cell")
 
-	// A person deletes echo's frozen files, and removes copy's gaps line,
-	// so no package's update fails on a frozen cell. Each package's normal
-	// run fails on its own cell until its update writes it, and the other
-	// package's update, which passes, leaves that cell as it is: first
-	// with the root package's update first, then with b's.
+	// A person deletes echo's frozen files, and fixes copy's test and
+	// removes its gaps line, so no package's update fails on a frozen
+	// case. Each package's normal run fails on its own case until its
+	// update writes it, and the other package's update, which passes,
+	// leaves that case as it is: first with the root package's update
+	// first, then with b's. b's update removes copy's failure file.
 	s.edit(twice, "delete upper's frozen cell of echo, and close copy's gap", func(a *archive.Archive) {
 		drop("perturbation/upper/out/echo/")(a)
+		drop("in/do/fail-on/copy")(a)
 		set("gaps", "perturbation/upper echo Waits on sheets#9.\n")(a)
 	})
 	edited := s.read(twice)
@@ -651,13 +675,13 @@ func TestPerturbationJennyFrozen(t *testing.T) {
 	})
 	s.fails(s.run("b", "tr-b-jenny", false), copyDiffers)
 	s.passes(s.run("b", "tr-b-jenny", true))
-	s.hasSections(twice, map[string]string{"perturbation/upper/out/copy/values.txt": "A1 SIX\nA1 SIX\n"})
+	s.hasSections(twice, map[string]string{"perturbation/upper/out/copy/values.txt": "A1 SIX\nA1 SIX\n"}, "perturbation/upper/out/copy/failure")
 	s.passes(s.normal("tr-jenny"))
 	s.passes(s.run("b", "tr-b-jenny", false))
 
 	s.write(twice, edited, "restore the edited archive, for b's update first")
 	s.passes(s.run("b", "tr-b-jenny", true))
-	s.hasSections(twice, map[string]string{"perturbation/upper/out/copy/values.txt": "A1 SIX\nA1 SIX\n"}, "perturbation/upper/out/echo/")
+	s.hasSections(twice, map[string]string{"perturbation/upper/out/copy/values.txt": "A1 SIX\nA1 SIX\n"}, "perturbation/upper/out/echo/", "perturbation/upper/out/copy/failure")
 	s.fails(s.normal("tr-jenny"), echoMissing)
 	s.passes(s.update("tr-jenny"))
 	s.hasSections(twice, map[string]string{"perturbation/upper/out/echo/values.txt": "A1 SIX\nA1 SIX\n"})
@@ -668,12 +692,11 @@ func TestPerturbationJennyFrozen(t *testing.T) {
 
 // TestPerturbationStaleInputs: another package's normal run on a variant
 // whose committed inputs differ from what its perturbation makes notes it
-// once for the variant, however a cell fails: here a run that fails its
-// test through its testing.TB, a probe that says no with no reason, and a
-// frozen cell. The variant's note says what an update does with the
-// inputs, and each cell's own note what it does with the cell, which it
-// runs on what the perturbation makes, frozen or not, so the variant's note
-// names no cell.
+// once for the variant, however a case fails: here a test that fails, a
+// probe that says no with no reason, and a frozen case. The variant's note
+// says what an update does with the inputs, and each case's own note what
+// it does with the case, which it runs on what the perturbation makes,
+// frozen or not, so the variant's note names no case.
 func TestPerturbationStaleInputs(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "perturbations")
@@ -684,7 +707,7 @@ func TestPerturbationStaleInputs(t *testing.T) {
 	const restaged = "FIXTURE_UPDATE_GOLDEN=1 go test ./... runs copy on another value than this run: it runs the variant on what upper makes now, where a normal run reads the inputs the archive holds. Run it, fix what it reports, and read the diff before committing."
 
 	s.edit(twice, "add a fatal instruction to upper's input by hand", insert("perturbation/upper/in/do/fatal", "stop\n", "perturbation/upper/in/do/out/"))
-	s.fails(s.run("b", "tr-b", false), "The run failed its test, through its testing.TB.\n"+restaged,
+	s.fails(s.run("b", "tr-b", false), "copy failed:\n  stop\n"+restaged,
 		"A cell of the variant failed, and the archive's inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/in/do/fatal is no longer made\nThe module's update, FIXTURE_UPDATE_GOLDEN=1 go test ./..., rewrites them, in the package that owns upper.")
 
 	s.write(twice, settled, "restore the settled archive")
@@ -693,25 +716,31 @@ func TestPerturbationStaleInputs(t *testing.T) {
 	s.fails(s.run("b", "tr-b-probe", false), "copy's probe said the case isn't for it, and gave no reason.",
 		"A cell of the variant failed, and the archive's inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/in/do/probe is no longer made\nThe module's update, FIXTURE_UPDATE_GOLDEN=1 go test ./..., rewrites them, in the package that owns upper.")
 
-	// A frozen cell's own note says the update runs it on what upper
+	// A frozen case's own note says the update runs it on what upper
 	// makes.
 	s.write(twice, settled, "restore the settled archive")
-	s.passes(s.run("b", "tr-b", true))
-	s.edit(twice, "mark upper's cell of copy, and edit upper's input by hand", func(a *archive.Archive) {
+	s.edit(twice, "mark upper's cell of copy, whose test fails on what upper makes, and delete its files", func(a *archive.Archive) {
+		insert("in/do/fail-on/copy", "A1\n", "in/do/out/")(a)
 		insert("gaps", "perturbation/upper copy Waits on sheets#9.\n", "out/")(a)
-		set("perturbation/upper/in/do/out/values.txt", "A1 SEVEN\n")(a)
+		drop("perturbation/upper/out/copy/")(a)
 	})
+	s.passes(s.run("b", "tr-b", true))
+	s.edit(twice, "edit upper's input by hand", set("perturbation/upper/in/do/out/values.txt", "A1 SEVEN\n"))
 	const rewrites = "The module's update, FIXTURE_UPDATE_GOLDEN=1 go test ./..., rewrites them, in the package that owns upper. If no package owns upper, no update rewrites the inputs.\n"
 	r := s.run("b", "tr-b", false)
 	s.fails(r, "The cell is frozen by its known gap, gaps line 1: \"perturbation/upper copy Waits on sheets#9.\"\nIts committed files record today's behavior, and the run now produces different ones:\nperturbation/upper/out/copy/values.txt differs (-committed +got):\n- A1 SIX\n+ A1 SEVEN\n"+restaged,
 		"A cell of the variant failed, and the archive's inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/in/do/out/values.txt differs (-committed +made):\n- A1 SEVEN\n+ A1 SIX\n"+rewrites)
 	s.lacks(r, "frozen ones", "copy's")
 
-	// Only the cells that failed are noted: not a frozen one that passes.
+	// Only the cases that failed are noted: not a frozen one that passes.
 	s.write(twice, settled, "restore the settled archive")
+	s.edit(twice, "mark upper's cell of keep, whose test fails on what upper makes", func(a *archive.Archive) {
+		insert("in/do/fail-on/keep", "A1\n", "in/do/out/")(a)
+		insert("gaps", "perturbation/upper keep Waits on sheets#10.\n", "out/")(a)
+	})
 	s.passes(s.run("b", "tr-b-keep", true))
-	s.edit(twice, "mark upper's cells of copy and keep, and add a probe instruction to upper's input by hand", func(a *archive.Archive) {
-		insert("gaps", "perturbation/upper copy Waits on sheets#9.\nperturbation/upper keep Waits on sheets#10.\n", "out/")(a)
+	s.edit(twice, "mark upper's cell of copy too, and add a probe instruction to upper's input by hand", func(a *archive.Archive) {
+		set("gaps", "perturbation/upper copy Waits on sheets#9.\nperturbation/upper keep Waits on sheets#10.\n")(a)
 		insert("perturbation/upper/in/do/probe", "not for copy\n", "perturbation/upper/out/")(a)
 	})
 	r = s.run("b", "tr-b-keep", false)

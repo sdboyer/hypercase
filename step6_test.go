@@ -51,7 +51,7 @@ func TestLadder(t *testing.T) {
 	// A lift's cell records its function's error once, and its stderr.
 	s.hasSections("testdata/script/stray.txtar", map[string]string{
 		"out/parse/error.txt":  "D1: not a number or a formula: \"total\"\n",
-		"out/parse/outcome":    "rejected\n",
+		"out/parse/outcome":    "passed\nreads malformed\n",
 		"out/calc/error.txt":   "D1: not a number or a formula: \"total\"\n",
 		"out/evaluate/outcome": "stopped parse\n",
 		"out/format/outcome":   "stopped parse\n",
@@ -62,7 +62,7 @@ func TestLadder(t *testing.T) {
 		"out/format/trail.txt":  "parse\n",
 		"out/evaluate/outcome":  "stopped resolve\n",
 		"out/parse/inputs":      "",
-		"out/parse/outcome":     "accepted\n",
+		"out/parse/outcome":     "passed\nreads malformed\n",
 	}, "out/evaluate/", "out/parse/")
 	s.hasSections("testdata/script/both.txtar", map[string]string{"out/parse/error.txt": "D1: not a number\n", "out/resolve/outcome": "stopped parse\n"}, "out/resolve/")
 	s.hasSections("testdata/script/noisy.txtar", map[string]string{"out/parse/stderr.txt": "parse: a warning\n"}, "out/parse/error.txt")
@@ -79,15 +79,15 @@ func TestLadder(t *testing.T) {
 		"--- PASS: TestCorpus/script/stray/calc",
 		"--- PASS: TestCorpus/script/stray/parse",
 		"--- SKIP: TestCorpus/script/stray/evaluate",
-		"script/stray: lifting stopped at parse, on evaluate's path, where the lift failed on the case, and testdata/script/stray.txtar, out/parse/error.txt, records its error.",
-		"script/stray: lifting stopped at parse, on format's path, where the lift failed on the case",
-		"script/stray: lifting stopped at parse, on resolve's path, where the lift failed on the case",
-		"script/loop: lifting stopped at resolve, on evaluate's path, where the lift failed on the case, and testdata/script/loop.txtar, out/resolve/error.txt, records its error.",
+		"script/stray: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/script/stray.txtar, out/parse/error.txt, records the error.",
+		"script/stray: lifting stopped at parse, on format's path, where the lift returned an error",
+		"script/stray: lifting stopped at parse, on resolve's path, where the lift returned an error",
+		"script/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.",
 		"--- PASS: TestCorpus/script/loop/format",
 		"--- PASS: TestCorpus/script/loop/resolve",
 		// Lifting stopped before it, so resolve's cell isn't checked for the
 		// error both states.
-		"script/both: lifting stopped at parse, on resolve's path, where the lift failed on the case",
+		"script/both: lifting stopped at parse, on resolve's path, where the lift returned an error",
 	)
 	// The probe of a suite before which lifting stopped isn't called.
 	s.lacks(r, "evaluate's probe says no")
@@ -153,38 +153,40 @@ func equalSnapshots(a, b map[string][]byte) bool {
 	return true
 }
 
-// TestLiftExpectedErrors: the expected-error check judges a lift's cell as
-// it does a suite's, and leaves a cell before which lifting stopped
-// unchecked.
-func TestLiftExpectedErrors(t *testing.T) {
+// TestLiftErrors: a lift's test judges its case as a suite's does, and a
+// case before which lifting stopped runs no test. The update writes no
+// case whose test fails or panics, but one a gaps line marks.
+func TestLiftErrors(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "lift-errors")
 	gapped := s.read("testdata/script/gapped.txtar")
 	panicsGapped := s.read("testdata/script/panics-gapped.txtar")
 	orphan := s.read("testdata/script/stopped-orphan.txtar")
-	unstated := "script/unstated: parse rejects a script that states nothing.\nparse: Parses the script, as its parse/ tree says.\nparse returned an error, but the case states no property parse rejects:\n  A1: not a number\nFix the code, or state the property on the case and in parse's Rejects."
-	quiet := "parse returned no error, but the case states malformed, which parse rejects."
-	stoppedGap := "gaps, line 1, marks the cell, and lifting stopped at resolve, on evaluate's path, where the lift failed on the case, so the cell runs nothing.\nRemove the line, or fix the lift or the case."
-	stoppedOrphan := "out/evaluate/values.txt is recorded, and lifting stopped at resolve, on evaluate's path, where the lift failed on the case.\nIf the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place."
-	panics := "parse panicked: parse: boom\nFix the code. A panic is never an expected error."
+	unstatedArchive, panicsArchive := s.read("testdata/script/unstated.txtar"), s.read("testdata/script/panics.txtar")
+	unstated := "script/unstated: parse errs on a script that states nothing.\nparse: Parses the script, as its parse/ tree says.\nparse failed:\n  an error, and the input states none of malformed: A1: not a number\nFix the code or the test. An update writes nothing for this cell."
+	quiet := "parse failed:\n  no error, and the input states one of malformed\nFix the code or the test. An update writes nothing for this cell."
+	stoppedGap := "gaps, line 1, marks the cell, and lifting stopped at resolve, on evaluate's path, where the lift has no product for the case, so the cell runs nothing.\nRemove the line, or fix the lift or the case."
+	stoppedOrphan := "out/evaluate/values.txt is recorded, and lifting stopped at resolve, on evaluate's path, where the lift has no product for the case.\nIf the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place."
+	panics := "parse panicked: parse: boom\nFix the code. An update writes nothing for this cell."
 	for _, update := range []bool{false, true} {
 		r := s.run("", "ladder", update)
 		s.fails(r, unstated, quiet, stoppedGap, stoppedOrphan, panics,
 			"--- PASS: TestCorpus/script/gapped/parse",
 			"--- PASS: TestCorpus/script/panics-gapped/parse",
-			"script/panics: lifting stopped at parse, on evaluate's path, where the lift failed on the case")
+			"script/panics: lifting stopped at parse, on evaluate's path, where the lift panicked on the case.")
 		s.lacks(r, "--- FAIL: TestCorpus/script/gapped/", "--- FAIL: TestCorpus/script/panics-gapped/")
 	}
-	// The update writes parse's error, keeps the frozen cells' files, and
-	// leaves the orphan of the cell before which lifting stopped in place.
-	s.hasSections("testdata/script/unstated.txtar", map[string]string{"out/parse/error.txt": "A1: not a number\n"})
-	s.hasSections("testdata/script/panics.txtar", map[string]string{"out/parse/error.txt": "parse: boom\n"})
+	// The update writes nothing of the cases that fail or panic, keeps the
+	// frozen ones' files, and leaves the orphan of the case before which
+	// lifting stopped in place.
+	s.same("testdata/script/unstated.txtar", unstatedArchive)
+	s.same("testdata/script/panics.txtar", panicsArchive)
 	s.same("testdata/script/gapped.txtar", gapped)
 	s.same("testdata/script/panics-gapped.txtar", panicsGapped)
 	s.same("testdata/script/stopped-orphan.txtar", orphan)
 
 	// The frozen cell fails once its error text changes.
-	s.write("testdata/script/gapped.txtar", bytes.Replace(gapped, []byte("-- in/parse/error --\nA1: wrongly rejected\n"), []byte("-- in/parse/error --\nA1: wrongly rejected, reworded\n"), 1), "parse's wrong error is reworded")
+	s.write("testdata/script/gapped.txtar", bytes.Replace(gapped, []byte("-- in/parse/error --\nA1: wrongly an error\n"), []byte("-- in/parse/error --\nA1: wrongly an error, reworded\n"), 1), "parse's wrong error is reworded")
 	for _, update := range []bool{false, true} {
 		s.fails(s.run("", "ladder", update, "-test.run=TestCorpus/script/gapped/"), "The cell is frozen by its known gap, gaps line 1")
 	}
@@ -270,15 +272,15 @@ func TestLiftNoProduct(t *testing.T) {
 	s := newSandbox(t, "no-product")
 	none := s.read("testdata/script/none.txtar")
 	marked := s.read("testdata/script/marked.txtar")
-	const noProduct = "pick: Picks the script's view, as its pick/ tree says.\npick returned no product and no error, so the cell has no outcome.\nFix the lift: it returns its product, or an error that says why it has none. Returning neither is never an expected error. An update writes nothing for this cell."
+	const noProduct = "pick: Picks the script's view, as its pick/ tree says.\npick returned no product and no error, so the cell has no outcome.\nFix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this cell."
 	want := []string{
 		"script/none: pick returns no product.\n" + noProduct,
 		"script/marked: pick returns no product, and a gaps line marks its cell.\n" + noProduct,
 		"--- FAIL: TestCorpus/script/marked/pick",
 		"--- SKIP: TestCorpus/script/marked/walk",
-		"script/none: lifting stopped at pick, on walk's path, where the lift failed on the case: it returned no product and no error.",
-		"script/none: lifting stopped at pick, on unpick's path, where the lift failed on the case: it returned no product and no error.",
-		"script/none: lifting stopped at pick, on format's path, where the lift failed on the case: it returned no product and no error.",
+		"script/none: lifting stopped at pick, on walk's path, where the lift has no product for the case: it returned no product and no error.",
+		"script/none: lifting stopped at pick, on unpick's path, where the lift has no product for the case: it returned no product and no error.",
+		"script/none: lifting stopped at pick, on format's path, where the lift has no product for the case: it returned no product and no error.",
 		"--- FAIL: TestCorpus/script/none/pick",
 		"--- SKIP: TestCorpus/script/none/walk",
 		"--- SKIP: TestCorpus/script/none/unpick",
@@ -292,7 +294,7 @@ func TestLiftNoProduct(t *testing.T) {
 	s.same("testdata/script/marked.txtar", marked)
 
 	// A committed file freezes the marked cell, and it fails the same.
-	s.edit("testdata/script/marked.txtar", "commit an outcome for the marked cell", insert("out/pick/outcome", "accepted\n", "out/unpick/"))
+	s.edit("testdata/script/marked.txtar", "commit an outcome for the marked cell", insert("out/pick/outcome", "passed\n", "out/unpick/"))
 	marked = s.read("testdata/script/marked.txtar")
 	for _, update := range []bool{false, true} {
 		r := s.run(".", "picked", update)
@@ -303,14 +305,126 @@ func TestLiftNoProduct(t *testing.T) {
 	s.done()
 }
 
+// TestLiftWriteFile: a value lift writes files with WriteFile, a rendering
+// of its product among them, as a suite's test does: they are its case's,
+// under out/<lift>/, its Outputs declare them, and a normal run compares
+// each with its golden, apart from the product the tests past it read.
+func TestLiftWriteFile(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "ladder")
+	const fine = "testdata/script/fine.txtar"
+	s.passes(s.update("ladder"))
+	s.edit(fine, "parse writes a rendering", insert("in/parse/write/render/trail", "parsed\n", "out/"))
+	s.fails(s.normal("ladder"), "out/parse/render/trail is not declared.\nDeclare it in parse's Outputs, with a description, or fix the code.")
+	s.passes(s.update("ladder-writes"))
+	s.hasSections(fine, map[string]string{
+		"out/parse/render/trail": "parsed\n",
+		"out/parse/inputs":       "render/trail\n  in/parse/write/render/trail\n",
+		"out/parse/outcome":      "passed\n",
+	})
+	s.passes(s.normal("ladder-writes"))
+	s.edit(fine, "parse writes another rendering", set("in/parse/write/render/trail", "reparsed\n"))
+	r := s.normal("ladder-writes")
+	s.fails(r, "--- FAIL: TestCorpus/script/fine/parse", "out/parse/render/trail differs (-golden +got):\n- parsed\n+ reparsed")
+	s.contains(r, "--- PASS: TestCorpus/script/fine/format", "--- PASS: TestCorpus/script/fine/evaluate")
+	s.done()
+}
+
+// TestLiftFatal: a lift whose Run ends through t.Fatal returns no product
+// and no error, a fault of its case, whose message quotes what the lift
+// said. An update writes nothing for the case, and lifting stops at the
+// lift for the cases past it. t.Fatal ends the run as testing.T's does, so
+// a recover in the code under test doesn't stop it. A runtime.Goexit that
+// T didn't make, as the testing.TB T embeds makes on FailNow, ends the
+// lift's run alone, as t.Fatal does.
+func TestLiftFatal(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "ladder")
+	const fine = "testdata/script/fine.txtar"
+	s.passes(s.update("ladder"))
+	s.edit(fine, "parse ends its run through t.Fatal", insert("in/parse/fatal", "can't read the script\n", "out/"))
+	const fault = "parse ended its run through FailNow, as t.Fatal does, so it returned no product and no error. It failed:\n  can't read the script\nFix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this cell."
+	s.fails(s.update("ladder"), "--- FAIL: TestCorpus/script/fine/parse", fault)
+	s.hasSections(fine, map[string]string{
+		"out/parse/outcome":   "passed\nreads malformed\n",
+		"out/format/outcome":  "stopped parse\n",
+		"out/resolve/outcome": "stopped parse\n",
+	})
+	s.fails(s.normal("ladder"), "--- FAIL: TestCorpus/script/fine/parse", fault)
+	s.edit(fine, "parse calls t.Fatal under a recover", func(a *archive.Archive) {
+		drop("in/parse/fatal")(a)
+		insert("in/parse/recover-fatal", "can't read the script\n", "out/")(a)
+	})
+	s.fails(s.normal("ladder"), "--- FAIL: TestCorpus/script/fine/parse", fault)
+	s.edit(fine, "parse calls runtime.Goexit", func(a *archive.Archive) {
+		drop("in/parse/recover-fatal")(a)
+		insert("in/parse/goexit", "yes\n", "out/")(a)
+	})
+	r := s.normal("ladder")
+	s.fails(r, "--- FAIL: TestCorpus/script/fine/parse", "parse ended its run through a runtime.Goexit that T didn't make, as t.TB.FailNow and t.TB.SkipNow make, so it returned no product and no error.\nFix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this cell.")
+	s.contains(r, "--- PASS: TestCorpus/script/noisy/parse")
+	// FailNow with no message is one fault: the failure it records is the
+	// fault's.
+	s.edit(fine, "parse calls t.FailNow", func(a *archive.Archive) {
+		drop("in/parse/goexit")(a)
+		insert("in/parse/failnow", "yes\n", "out/")(a)
+	})
+	r = s.normal("ladder")
+	s.fails(r, "--- FAIL: TestCorpus/script/fine/parse", "parse ended its run through FailNow, as t.Fatal does, so it returned no product and no error.\nFix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this cell.")
+	s.lacks(r, "parse failed too")
+	s.done()
+}
+
+// TestLiftCleanup: a lift's cleanups run when its input's Go test ends,
+// once every case past the lift has read its product, with its Context,
+// the input's Go test's, canceled just before. They come after the lift's
+// verdict, so a failure from one panics, and says so. The panic fails the
+// input's Go test, which reports it, and the other inputs run on.
+func TestLiftCleanup(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "ladder")
+	const fine = "testdata/script/fine.txtar"
+	s.edit(fine, "parse registers a cleanup", insert("in/parse/cleanup", "yes\n", "out/"))
+	r := s.update("ladder")
+	s.fails(r, "--- FAIL: TestCorpus/script/fine\n", "A cleanup of the lift parse on fine panicked: hypercase: a failure came on the T of parse on fine after its run returned. Wait for the goroutines the run starts before it returns. A lift's cleanups run once every case of its input has run, after the lift's verdict, so they call nothing of T's that writes.", "--- PASS: TestCorpus/script/fine/format", "--- PASS: TestCorpus/script/noisy/parse")
+	s.contains(r, "calc ran on fine\nparse ran on fine\nparse's context in its run on fine: <nil>\nresolve ran on fine\nevaluate's probe ran\nevaluate ran on fine\nformat's probe ran\nformat ran on fine\nparse's cleanup ran on fine, its context: context canceled\ncalc ran on loop\n")
+	s.done()
+}
+
+// TestLiftTMisuse: a lift's error is the one its Run returns, and a lift
+// writes no stdout.txt, so a lift that calls WriteError or Stdout misuses
+// T, a fault of its case. The update writes nothing for the case, and
+// lifting stops at the lift for the cases past it.
+func TestLiftTMisuse(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "ladder")
+	misuses := []struct{ name, instruction, want string }{
+		{"write-error", "-- in/parse/write-error --\nA1: unexpected \"-\"\n", "The lift parse called WriteError, and a lift's error is the one its Run returns.\nFix the lift. An update writes nothing for this cell."},
+		{"stdout", "-- in/parse/stdout --\nparsed\n", "The lift parse called Stdout, and a lift writes no stdout.txt.\nFix the lift: what it writes to Stderr is its stderr.txt. An update writes nothing for this cell."},
+	}
+	var want []string
+	for _, m := range misuses {
+		s.write("testdata/script/"+m.name+".txtar", []byte("A lift that misuses T: "+m.name+".\n"+m.instruction), "a case whose lift misuses T")
+		want = append(want, "--- FAIL: TestCorpus/script/"+m.name+"/parse", m.want)
+	}
+	s.fails(s.update("ladder"), want...)
+	for _, m := range misuses {
+		s.hasSections("testdata/script/"+m.name+".txtar", nil, "out/parse/")
+		if _, ok := archive.Parse(s.read("testdata/script/" + m.name + ".txtar")).Section("out/parse/outcome"); ok {
+			t.Errorf("the update wrote parse's outcome for %s, whose lift misuses T", m.name)
+		}
+	}
+	s.fails(s.normal("ladder"), want...)
+	s.done()
+}
+
 func TestLiftRefusals(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "ladder")
 	for _, tt := range []struct{ reg, want string }{
-		{"fs-product", "panic: hypercase: the lift copy's product, hypercase_test.Other, is a corpus type, and the lift gives Run. Give it Jenny in place of Run: the files the jenny generates from the input are the product's input view."},
-		{"jenny-lift", "panic: hypercase: the lift parse gives a Jenny, which makes a product that is a corpus type, and its product is *hypercase_test.Parsed. Give it Run, which makes the product."},
+		{"fs-product", "panic: hypercase: the lift copy is a hypercase.Lift, and its product, hypercase_test.Other, is shaped as a corpus type, whose input view is files. Declare it as a hypercase.FileLift, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper."},
 		{"lift-no-run", "panic: hypercase: the lift parse has no Run. Give it the function that makes its product."},
-		{"lift-bad-output", `panic: hypercase: the lift parse declares an output with the pattern "values.txt", which matches neither error.txt nor stderr.txt, the only files a lift's cell writes. Remove the declaration.`},
+		{"lift-stdout", "panic: hypercase: the lift parse declares the output stdout.txt, which a lift never writes: what it writes to t.Stderr is its stderr.txt. Remove the declaration."},
 		{"lift-bad-name", `panic: hypercase: the lift name "Parse" breaks the naming rule`},
 		{"checks-dir", "panic: hypercase: the corpus type hypercase_test.Script declares the directory checks, a name reserved for the findings of corpus checks. Name another directory."},
 		{"type-twice", "panic: hypercase: the corpus type hypercase_test.Script is registered twice. Register it once."},
@@ -322,27 +436,34 @@ func TestLiftRefusals(t *testing.T) {
 		{"two-lifts-name", "panic: hypercase: two columns are named parse: the lift parse, from hypercase_test.Script to *hypercase_test.Parsed, and the lift parse, from hypercase_test.Grid to *hypercase_test.Parsed. Column names are unique; rename one."},
 		{"own-and-use", "panic: hypercase: the lift parse is given to both hypercase.Own and hypercase.Use. A package owns a lift, or only uses it: pass it to one."},
 		{"own-and-use-calls", "panic: hypercase: the lift parse is given to both hypercase.Own and hypercase.Use."},
-		{"bare-lift", "panic: hypercase: Register was given the lift parse. Pass it to hypercase.Own, in the package that owns its column, or to hypercase.Use, in a package that only reads its product."},
+		{"bare-lift", "panic: hypercase: Register was given the lift parse. Pass it to hypercase.Own, in the package that owns its test, or to hypercase.Use, in a package that only reads its product."},
 		{"use-suite", "panic: hypercase: hypercase.Use was given the suite calc. It takes lifts only: a package runs only its own suites. Register the suite, or give it to hypercase.Own, in the package that runs it."},
-		{"own-other", "panic: hypercase: hypercase.Own was given a decl.Property. It takes the columns the package owns, hypercase.Suite and decl.Lift values, the perturbations it owns, decl.Perturbation values, and the corpus checks it owns, hypercase.Check values."},
+		{"own-other", "panic: hypercase: hypercase.Own was given a decl.Property. It takes the tests the package owns, hypercase.Suite, hypercase.Lift and hypercase.FileLift values, the perturbations it owns, decl.Perturbation values, and the corpus checks it owns, hypercase.Check values."},
 	} {
 		r := s.normal(tt.reg)
 		s.fails(r, tt.want)
 		s.lacks(r, "--- ")
 	}
+	// A pattern that matches stdout.txt among others, as one for the
+	// lift's renderings does, is accepted.
+	s.lacks(s.normal("lift-txt"), "panic: hypercase")
 	s.done()
 }
 
+// TestLiftRelations: a lift's test that no archive reaches is no failure;
+// a suite's is. A lift's test that asks Has of a property the package
+// doesn't register fails each case it runs on, and one registered in a
+// later Register call is found.
 func TestLiftRelations(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "no-archive")
-	r := s.normal("lift-rejects-unregistered")
-	s.fails(r, "the lift parse rejects malformed, and the package registers no property of that name.\nRegister the property, or remove it from parse's Rejects.", "No case runs until the registrations agree.")
-	s.passes(s.normal("lift-rejects-later"))
-	// A lift's column that no archive reaches is no failure; a suite's is.
 	s.passes(s.normal("lift-only"))
 	s.fails(s.update("calc-only"), "the suite calc applies to no case: its corpus, testdata/script/, holds no archive whose cells run.")
 	s.cat("testdata/hypercase.json")
+	s.write("testdata/script/fine.txtar", []byte("A script parse reads.\n"), "an archive parse runs on")
+	s.passes(s.update("lift-only"))
+	s.fails(s.normal("lift-reads-unregistered"), "--- FAIL: TestCorpus/script/fine/parse", "The test called Has with the property malformed, and the package registers no property of that name.\nRegister the property, or fix the test.")
+	s.passes(s.normal("lift-reads-later"))
 	s.done()
 }
 

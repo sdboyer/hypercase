@@ -3,4 +3,5 @@ A script, which parse makes a *Parsed of.
 format a
 -- out/parse/inputs --
 -- out/parse/outcome --
-accepted
+passed
+reads malformed

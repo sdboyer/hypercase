@@ -11,7 +11,8 @@ Two prices and their total, exported as CSV.
 stdout.txt
   all inputs
 -- out/calc/outcome --
-accepted
+passed
+reads circular dangling malformed
 -- out/calc/stdout.txt --
 4,6,10
 -- out/evaluate/inputs --
@@ -20,7 +21,7 @@ values.txt
   via/import/sheet/B1
   via/import/sheet/C1
 -- out/evaluate/outcome --
-accepted
+passed
 -- out/evaluate/values.txt --
 A1 4
 B1 6
@@ -31,7 +32,7 @@ C1 =A1 + B1
 formulas.txt
   via/import/sheet/C1
 -- out/format/outcome --
-accepted
+passed
 -- out/import/inputs --
 via/import/sheet/A1
   in/csv/prices.csv
@@ -40,10 +41,13 @@ via/import/sheet/B1
 via/import/sheet/C1
   in/csv/prices.csv
 -- out/import/outcome --
-accepted
+passed
+reads out-of-range stray-quote unterminated
 -- out/parse/inputs --
 -- out/parse/outcome --
-accepted
+passed
+reads malformed
 -- out/resolve/inputs --
 -- out/resolve/outcome --
-accepted
+passed
+reads circular dangling

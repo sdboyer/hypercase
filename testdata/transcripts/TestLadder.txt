@@ -1,12 +1,12 @@
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    script/both: lifting stopped at parse, on evaluate's path, where the lift failed on the case, and testdata/script/both.txtar, out/parse/error.txt, records its error.
-    script/both: lifting stopped at parse, on format's path, where the lift failed on the case, and testdata/script/both.txtar, out/parse/error.txt, records its error.
-    script/both: lifting stopped at parse, on resolve's path, where the lift failed on the case, and testdata/script/both.txtar, out/parse/error.txt, records its error.
-    script/loop: lifting stopped at resolve, on evaluate's path, where the lift failed on the case, and testdata/script/loop.txtar, out/resolve/error.txt, records its error.
-    script/stray: lifting stopped at parse, on evaluate's path, where the lift failed on the case, and testdata/script/stray.txtar, out/parse/error.txt, records its error.
-    script/stray: lifting stopped at parse, on format's path, where the lift failed on the case, and testdata/script/stray.txtar, out/parse/error.txt, records its error.
-    script/stray: lifting stopped at parse, on resolve's path, where the lift failed on the case, and testdata/script/stray.txtar, out/parse/error.txt, records its error.
+    script/both: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    script/both: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case.
+    script/both: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case.
+    script/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    script/stray: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    script/stray: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case.
+    script/stray: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case.
     what ran, in order:
         calc ran on both
         parse ran on both
@@ -65,7 +65,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
             --- SKIP: TestCorpus/script/stray/resolve
 PASS
 $ cat testdata/script/fine.txtar
-A script every column reads, and no lift rejects.
+A script every column reads, on which no lift errs.
 -- in/calc/out/values.txt --
 calc 1
 -- in/evaluate/archive --
@@ -80,7 +80,8 @@ yes
 values.txt
   in/calc/out/values.txt
 -- out/calc/outcome --
-accepted
+passed
+reads malformed
 -- out/calc/values.txt --
 calc 1
 -- out/evaluate/archive.txt --
@@ -91,7 +92,7 @@ archive.txt
 values.txt
   in/evaluate/out/values.txt
 -- out/evaluate/outcome --
-accepted
+passed
 -- out/evaluate/values.txt --
 evaluate 1
 -- out/format/inputs --
@@ -99,7 +100,7 @@ trail.txt
 values.txt
   in/format/out/values.txt
 -- out/format/outcome --
-accepted
+passed
 -- out/format/trail.txt --
 parse
 -- out/format/values.txt --
@@ -108,14 +109,16 @@ format 1
 stderr.txt
   all inputs
 -- out/parse/outcome --
-accepted
+passed
+reads malformed
 -- out/parse/stderr.txt --
 archive: fine
 -- out/resolve/inputs --
 -- out/resolve/outcome --
-accepted
+passed
+reads circular dangling
 $ cat testdata/script/stray.txtar
-parse rejects the script, which states malformed. calc reads the raw trees, and rejects it too.
+parse errs on the script, which states malformed. calc reads the raw trees, and errs on it too.
 -- in/parse/error --
 D1: not a number or a formula: "total"
 -- in/calc/error --
@@ -129,7 +132,8 @@ D1: not a number or a formula: "total"
 -- out/calc/inputs --
 error.txt
 -- out/calc/outcome --
-rejected
+passed
+reads malformed
 -- out/evaluate/outcome --
 stopped parse
 -- out/format/outcome --
@@ -139,11 +143,12 @@ D1: not a number or a formula: "total"
 -- out/parse/inputs --
 error.txt
 -- out/parse/outcome --
-rejected
+passed
+reads malformed
 -- out/resolve/outcome --
 stopped parse
 $ cat testdata/script/loop.txtar
-resolve rejects the script, which states circular. format reads the parsed script, and runs.
+resolve errs on the script, which states circular. format reads the parsed script, and runs.
 -- in/resolve/error --
 A1 -> A1: cycle
 -- in/format/out/values.txt --
@@ -152,7 +157,8 @@ format 2
 circular
 -- out/calc/inputs --
 -- out/calc/outcome --
-accepted
+passed
+reads malformed
 -- out/evaluate/outcome --
 stopped resolve
 -- out/format/inputs --
@@ -160,22 +166,24 @@ trail.txt
 values.txt
   in/format/out/values.txt
 -- out/format/outcome --
-accepted
+passed
 -- out/format/trail.txt --
 parse
 -- out/format/values.txt --
 format 2
 -- out/parse/inputs --
 -- out/parse/outcome --
-accepted
+passed
+reads malformed
 -- out/resolve/error.txt --
 A1 -> A1: cycle
 -- out/resolve/inputs --
 error.txt
 -- out/resolve/outcome --
-rejected
+passed
+reads circular dangling
 $ cat testdata/script/both.txtar
-The script is malformed and circular. parse rejects it, so lifting stops before resolve's cell, and nothing expects it to err.
+The script is malformed and circular. parse errs on it, so lifting stops before resolve's cell, and resolve's test never runs on it.
 -- in/parse/error --
 D1: not a number
 -- in/resolve/error --
@@ -190,7 +198,8 @@ D1: not a number
 -- out/calc/inputs --
 error.txt
 -- out/calc/outcome --
-rejected
+passed
+reads malformed
 -- out/evaluate/outcome --
 stopped parse
 -- out/format/outcome --
@@ -200,7 +209,8 @@ D1: not a number
 -- out/parse/inputs --
 error.txt
 -- out/parse/outcome --
-rejected
+passed
+reads malformed
 -- out/resolve/outcome --
 stopped parse
 $ cat testdata/script/noisy.txtar
@@ -209,34 +219,37 @@ parse warns on stderr, and goes on.
 parse: a warning
 -- out/calc/inputs --
 -- out/calc/outcome --
-accepted
+passed
+reads malformed
 -- out/evaluate/inputs --
 -- out/evaluate/outcome --
-accepted
+passed
 -- out/format/inputs --
 trail.txt
 -- out/format/outcome --
-accepted
+passed
 -- out/format/trail.txt --
 parse
 -- out/parse/inputs --
 stderr.txt
   all inputs
 -- out/parse/outcome --
-accepted
+passed
+reads malformed
 -- out/parse/stderr.txt --
 parse: a warning
 -- out/resolve/inputs --
 -- out/resolve/outcome --
-accepted
+passed
+reads circular dangling
 $ go test  # ladder
-    script/both: lifting stopped at parse, on evaluate's path, where the lift failed on the case, and testdata/script/both.txtar, out/parse/error.txt, records its error.
-    script/both: lifting stopped at parse, on format's path, where the lift failed on the case, and testdata/script/both.txtar, out/parse/error.txt, records its error.
-    script/both: lifting stopped at parse, on resolve's path, where the lift failed on the case, and testdata/script/both.txtar, out/parse/error.txt, records its error.
-    script/loop: lifting stopped at resolve, on evaluate's path, where the lift failed on the case, and testdata/script/loop.txtar, out/resolve/error.txt, records its error.
-    script/stray: lifting stopped at parse, on evaluate's path, where the lift failed on the case, and testdata/script/stray.txtar, out/parse/error.txt, records its error.
-    script/stray: lifting stopped at parse, on format's path, where the lift failed on the case, and testdata/script/stray.txtar, out/parse/error.txt, records its error.
-    script/stray: lifting stopped at parse, on resolve's path, where the lift failed on the case, and testdata/script/stray.txtar, out/parse/error.txt, records its error.
+    script/both: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/script/both.txtar, out/parse/error.txt, records the error.
+    script/both: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case, and testdata/script/both.txtar, out/parse/error.txt, records the error.
+    script/both: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case, and testdata/script/both.txtar, out/parse/error.txt, records the error.
+    script/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.
+    script/stray: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
+    script/stray: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
+    script/stray: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
     what ran, in order:
         calc ran on both
         parse ran on both

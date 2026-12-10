@@ -24,12 +24,14 @@ A grid that export makes an export of, whose import makes a script of one quoted
 via/export/import/out/quote/A1
   in/export/out/import/out/quote/A1
 -- out/export/outcome --
-accepted
+passed
+reads unterminated
 -- out/import/inputs --
 via/import/quote/A1
   via/export/import/out/quote/A1
 -- out/import/outcome --
-accepted
+passed
+reads unterminated
 -- out/list/files.txt --
 1 files
 quote/A1 "3\n"
@@ -37,7 +39,7 @@ quote/A1 "3\n"
 files.txt
   via/import/quote/A1
 -- out/list/outcome --
-accepted
+passed
 $ go test  # chain-twice
     what ran, in order:
         export ran
@@ -60,7 +62,8 @@ $ go test  # chain-twice
     grid/sheet: A grid that export makes an export of, whose import makes a script of one quoted cell.
         import: Imports the export as a script, as its import/ tree says.
         out/import/outcome differs (-golden +got):
-        - accepted
+        - passed
+        - reads unterminated
         + stopped export
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs import: it reruns export, whose outcome and product a normal run reads from the archive. What it writes for the cell, if anything, is its run's.
         out/import/inputs is recorded, and lifting stopped at export, on import's path, where the lift has no committed outcome, out/export/outcome, which a normal run reads.
@@ -93,18 +96,18 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-twice
             --- PASS: TestCorpus/grid/sheet/list
     --- PASS: TestCorpus/script
 PASS
-$ edit testdata/grid/sheet.txtar  # export now rejects the grid, which says so
+$ edit testdata/grid/sheet.txtar  # export now errs on the grid, which says so
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-twice
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     grid/sheet: A grid that export makes an export of, whose import makes a script of one quoted cell.
         import: Imports the export as a script, as its import/ tree says.
-        out/import/inputs is recorded, and lifting stopped at export, on import's path, where the lift failed on the case.
+        out/import/inputs is recorded, and lifting stopped at export, on import's path, where the lift has no product for the case.
         If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     grid/sheet: A grid that export makes an export of, whose import makes a script of one quoted cell.
         list: Lists the files of the script's input view, with their bytes.
-        out/list/files.txt is recorded, and lifting stopped at export, on list's path, where the lift failed on the case.
+        out/list/files.txt is recorded, and lifting stopped at export, on list's path, where the lift has no product for the case.
         If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/list/inputs is recorded, and lifting stopped at export, on list's path, where the lift failed on the case.
+        out/list/inputs is recorded, and lifting stopped at export, on list's path, where the lift has no product for the case.
         If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     what ran, in order:
         export ran
@@ -122,9 +125,9 @@ $ edit testdata/grid/sheet.txtar  # import's product back by hand
 $ go test  # chain-twice
     grid/sheet: A grid that export makes an export of, whose import makes a script of one quoted cell.
         import: Imports the export as a script, as its import/ tree says.
-        out/import/inputs is recorded, and lifting stopped at export, on import's path, where the lift has the committed outcome "rejected", in out/export/outcome.
+        out/import/inputs is recorded, and lifting stopped at export, on import's path, where the lift has a committed error, out/export/error.txt, which a normal run reads.
         If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        via/import/quote/A1 is recorded, and lifting stopped at export, on import's path, where the lift has the committed outcome "rejected", in out/export/outcome, so import has no product in this run.
+        via/import/quote/A1 is recorded, and lifting stopped at export, on import's path, where the lift has a committed error, out/export/error.txt, which a normal run reads, so import has no product in this run.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which removes it, and read the diff before committing.
     grid/sheet: A grid that export makes an export of, whose import makes a script of one quoted cell.
         list: Lists the files of the script's input view, with their bytes.
@@ -144,7 +147,7 @@ $ go test  # chain-twice
     --- PASS: TestCorpus/script
 FAIL
 [exit 1]
-$ edit testdata/grid/sheet.txtar  # export accepts the grid again, and its error is deleted by hand
+$ edit testdata/grid/sheet.txtar  # export makes a product of the grid again
 $ go test  # chain-twice
     grid/sheet: A grid that export makes an export of, whose import makes a script of one quoted cell.
         export: Exports the grid, as its export/ tree says.
@@ -153,17 +156,15 @@ $ go test  # chain-twice
         + via/export/import/out/quote/A1
         +   in/export/out/import/out/quote/A1
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
-        out/export/outcome differs (-golden +got):
-        - rejected
-        + accepted
-        If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
+        out/export/error.txt records an error, but the run has none.
+        If the run should still write it, fix the code. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         via/export/import/out/quote/A1 has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     grid/sheet: A grid that export makes an export of, whose import makes a script of one quoted cell.
         import: Imports the export as a script, as its import/ tree says.
-        out/import/inputs is recorded, and lifting stopped at export, on import's path, where the lift has the committed outcome "rejected", in out/export/outcome.
+        out/import/inputs is recorded, and lifting stopped at export, on import's path, where the lift has a committed error, out/export/error.txt, which a normal run reads.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs import: it reruns export, whose outcome and product a normal run reads from the archive. Delete nothing by hand before it has run.
-        via/import/quote/A1 is recorded, and lifting stopped at export, on import's path, where the lift has the committed outcome "rejected", in out/export/outcome, so import has no product in this run.
+        via/import/quote/A1 is recorded, and lifting stopped at export, on import's path, where the lift has a committed error, out/export/error.txt, which a normal run reads, so import has no product in this run.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs import: it reruns export, whose outcome and product a normal run reads from the archive. Delete nothing by hand before it has run.
     grid/sheet: A grid that export makes an export of, whose import makes a script of one quoted cell.
         list: Lists the files of the script's input view, with their bytes.
@@ -184,6 +185,7 @@ $ go test  # chain-twice
     --- PASS: TestCorpus/script
 FAIL
 [exit 1]
+$ edit testdata/grid/sheet.txtar  # export's error deleted by hand, as its message says
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-twice
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     what ran, in order:
@@ -204,12 +206,13 @@ $ go test  # chain-twice
         import: Imports the export as a script, as its import/ tree says.
         out/import/outcome differs (-golden +got):
         - stopped foo
-        + accepted
+        + passed
+        + reads unterminated
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
     grid/sheet: A grid that export makes an export of, whose import makes a script of one quoted cell.
         list: Lists the files of the script's input view, with their bytes.
         out/list/outcome differs (-golden +got):
-        - accepted
+        - passed
         + stopped foo
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the cell, if anything, is its run's.
         out/list/files.txt is recorded, and the lift import, on list's path, has the committed outcome "stopped foo", in out/import/outcome, which records that lifting stopped at foo.
@@ -250,12 +253,13 @@ $ go test  # chain-twice
         import: Imports the export as a script, as its import/ tree says.
         out/import/outcome differs (-golden +got):
         - blocked export
-        + accepted
+        + passed
+        + reads unterminated
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
     grid/sheet: A grid that export makes an export of, whose import makes a script of one quoted cell.
         list: Lists the files of the script's input view, with their bytes.
         out/list/outcome differs (-golden +got):
-        - accepted
+        - passed
         + stopped import
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the cell, if anything, is its run's.
         out/list/files.txt is recorded, and lifting stopped at import, on list's path, where the lift has the committed outcome "blocked export", in out/import/outcome.

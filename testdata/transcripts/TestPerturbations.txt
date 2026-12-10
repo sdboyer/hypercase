@@ -29,7 +29,8 @@ a1 six
 values.txt
   in/do/out/values.txt
 -- out/echo/outcome --
-accepted
+passed
+reads circular dangling
 -- out/echo/values.txt --
 a1 six
 -- perturbation/looped/in/do/error --
@@ -43,7 +44,8 @@ error.txt
 values.txt
   in/do/out/values.txt
 -- perturbation/looped/out/echo/outcome --
-rejected
+passed
+reads circular dangling
 -- perturbation/looped/out/echo/values.txt --
 a1 six
 -- perturbation/upper/in/do/out/values.txt --
@@ -52,7 +54,8 @@ A1 SIX
 values.txt
   perturbation/upper/in/do/out/values.txt
 -- perturbation/upper/out/echo/outcome --
-accepted
+passed
+reads circular dangling
 -- perturbation/upper/out/echo/values.txt --
 A1 SIX
 $ cat testdata/script/errs.txtar
@@ -70,7 +73,8 @@ error.txt
 values.txt
   in/do/out/values.txt
 -- out/echo/outcome --
-rejected
+passed
+reads circular dangling
 -- out/echo/values.txt --
 partial
 -- perturbation/looped/declined --
@@ -84,7 +88,8 @@ error.txt
 values.txt
   perturbation/upper/in/do/out/values.txt
 -- perturbation/upper/out/echo/outcome --
-rejected
+passed
+reads circular dangling
 -- perturbation/upper/out/echo/values.txt --
 PARTIAL
 $ cat testdata/script/garbled.txtar
@@ -97,7 +102,8 @@ malformed
 values.txt
   in/do/out/values.txt
 -- out/echo/outcome --
-accepted
+passed
+reads circular dangling
 -- out/echo/values.txt --
 x
 -- perturbation/looped/declined --
@@ -106,7 +112,7 @@ the base states malformed, which looped neither gives nor keeps
 the base states malformed, which upper neither gives nor keeps
 $ cat testdata/hypercase.json
 {
-  "format": 11,
+  "format": 12,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -209,10 +215,6 @@ $ cat testdata/hypercase.json
           "description": "The values the case's instructions give.",
           "inputs": "func"
         }
-      ],
-      "rejects": [
-        "circular",
-        "dangling"
       ],
       "classifier": null
     }

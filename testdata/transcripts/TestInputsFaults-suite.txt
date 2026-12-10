@@ -4,7 +4,7 @@ $ edit testdata/script/failing.txtar  # a case whose echo cell has a fault in it
 $ edit testdata/script/panicking.txtar  # a case whose echo cell has a fault in its inputs
 $ edit testdata/script/finder.txtar  # a case whose echo cell has a fault in its inputs
 $ edit testdata/script/pointing.txtar  # a case whose echo cell has a fault in its inputs
-$ FIXTURE_UPDATE_GOLDEN=1 go test  # rejects
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # judged
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/failing: An Inputs that fails.
         echo: Does what the case's do/ tree says.
@@ -42,7 +42,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # rejects
             --- PASS: TestCorpus/script/twice/echo
 FAIL
 [exit 1]
-$ go test  # rejects
+$ go test  # judged
     script/failing: An Inputs that fails.
         echo: Does what the case's do/ tree says.
         The Inputs of echo's output values.txt failed on out/echo/values.txt: the map is lost

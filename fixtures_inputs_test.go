@@ -33,12 +33,12 @@ func stating(in decl.Inputs, outputs []decl.Output) []decl.Output {
 // error.txt and stderr.txt state nothing, and importNone, import's copy
 // whose product files state nothing.
 var (
-	parseNone = func() decl.Lift[Script, *Parsed] {
+	parseNone = func() hypercase.Lift[Script, *Parsed] {
 		l := parse
 		l.Outputs = stating(nil, l.Outputs)
 		return l
 	}()
-	importNone = func() decl.Lift[Export, Script] {
+	importNone = func() hypercase.FileLift[Export, Script] {
 		l := importLift
 		l.Product = stating(nil, l.Product)
 		return l
@@ -132,7 +132,7 @@ var sharedStderr = decl.Output{
 
 var (
 	// parseShared is parse, declaring sharedStderr.
-	parseShared = func() decl.Lift[Script, *Parsed] {
+	parseShared = func() hypercase.Lift[Script, *Parsed] {
 		l := parse
 		l.Outputs = []decl.Output{liftOutputs[0], sharedStderr}
 		return l

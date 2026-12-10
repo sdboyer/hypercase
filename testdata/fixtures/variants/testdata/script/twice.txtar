@@ -13,7 +13,8 @@ The do/ tree's output is gone, so echo prints nothing.
 do/out/values.txt
 -- variant/blank/out/echo/inputs --
 -- variant/blank/out/echo/outcome --
-accepted
+passed
+reads circular dangling
 -- variant/more/about --
 The do/ tree gains a second output.
 -- variant/more/in/do/out/b.txt --

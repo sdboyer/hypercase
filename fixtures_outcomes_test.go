@@ -38,6 +38,7 @@ var projectCodes = decl.Project{UpdateVar: fixtureUpdate, Codes: steeredCodes, P
 //	cl/detail  its bytes, less a final newline, are the detail
 //	cl/file    names a cell's file, whose bytes, trimmed, are the detail
 //	cl/err     the detail says whether the run returned an error
+//	cl/failed  the detail says whether the test failed
 //	cl/error   the classifier fails with what it holds
 //	cl/panic   the classifier panics with what it holds
 var steeredClassifier = hypercase.Classifier[Script]{
@@ -66,6 +67,12 @@ var steeredClassifier = hypercase.Classifier[Script]{
 			}
 			return "saw-none", nil
 		}
+		if _, ok := read("failed"); ok {
+			if got.Failed {
+				return "saw-failure", nil
+			}
+			return "saw-pass", nil
+		}
 		return "", nil
 	},
 }
@@ -75,9 +82,9 @@ func withClassifier(s hypercase.Suite[Script], c hypercase.Classifier[Script]) h
 	return s
 }
 
-// classified is echo with a probe and the steered classifier, rejecting
-// circular.
-var classified = withClassifier(withRejects(withProbe(echo), circular), steeredClassifier)
+// classified is echo with a probe and the steered classifier, judging
+// its error by circular.
+var classified = withClassifier(withJudge(withProbe(echo), circular), steeredClassifier)
 
 // cellsCheck lists every cell, with what a check reads of it.
 var cellsCheck = hypercase.Check{
@@ -90,12 +97,12 @@ var cellsCheck = hypercase.Check{
 			if c.Case != "" {
 				name += "/" + c.Case
 			}
-			outcome := strings.TrimSuffix(string(c.Outcome.Format()), "\n")
+			outcome := c.Outcome.Line()
 			if c.Outcome.State == "" {
 				outcome = "no outcome"
 			}
-			out = append(out, fmt.Sprintf("%s %s: %s; the %s %s of %s, rejecting [%s]; states [%s]; files [%s]",
-				name, c.Column, outcome, c.Entry.Kind, c.Entry.Name, c.Entry.Package, strings.Join(c.Entry.Rejects, " "),
+			out = append(out, fmt.Sprintf("%s %s: %s; the %s %s of %s; states [%s]; files [%s]",
+				name, c.Column, outcome, c.Entry.Kind, c.Entry.Name, c.Entry.Package,
 				strings.Join(c.Properties, " "), strings.Join(slices.Sorted(maps.Keys(c.Files)), " ")))
 		}
 		return out, nil
@@ -131,13 +138,13 @@ var (
 	}
 )
 
-// locatedCheck requires every rejected cell's error.txt to start with
-// the cell it is about, as "A1: ". A cell a gaps line marks is excused.
+// locatedCheck requires every error.txt to start with the cell it is
+// about, as "A1: ". A cell a gaps line marks is excused.
 // Each such cell is a finding, with its gap, whatever its outcome, so the
 // findings record every cell's Gap.
 var locatedCheck = hypercase.Check{
 	Name:        "located",
-	Description: "Every rejected cell's error starts with the cell it is about, but a known gap's.",
+	Description: "Every cell's error starts with the cell it is about, but a known gap's.",
 	Run: func(cells []hypercase.Cell) ([]string, error) {
 		var findings, unlocated []string
 		for _, c := range cells {
@@ -149,7 +156,7 @@ var locatedCheck = hypercase.Check{
 			switch {
 			case c.Gap != "":
 				findings = append(findings, name+" is a known gap: "+c.Gap)
-			case c.Outcome.State == archive.Rejected && !cellLead.Match(c.Files["error.txt"]):
+			case c.Files["error.txt"] != nil && !cellLead.Match(c.Files["error.txt"]):
 				unlocated = append(unlocated, name)
 			}
 		}
@@ -161,6 +168,20 @@ var locatedCheck = hypercase.Check{
 }
 
 var cellLead = regexp.MustCompile(`^[A-Z]+[0-9]+: `)
+
+// locatedEcho is echoJudged, and also fails a case whose error starts with
+// no cell, which is what located requires of the cells it checks.
+var locatedEcho = func() hypercase.Suite[Script] {
+	s := echoJudged
+	run := s.Run
+	s.Run = func(t *hypercase.T, in Script) {
+		run(t, in)
+		if steeredErr != nil && !cellLead.MatchString(steeredErr.Error()) {
+			t.Errorf("the error starts with no cell: %v", steeredErr)
+		}
+	}
+	return s
+}()
 
 // cellCase names a cell's case: its corpus, its archive, and the variant,
 // if any.
@@ -223,14 +244,14 @@ var pathMutatingCheck = hypercase.Check{
 	},
 }
 
-// pageCheck lists what a page made of evaluate's accepted cells shows. It
-// holds back each cell a gaps line marks, and each cell built through a
-// lift's cell a gaps line marks: the line freezes the lift's cell, and the
-// lift's product still reaches the cells past it, which may be built on
-// what the case says is wrong.
+// pageCheck lists what a page made of evaluate's cases that ran shows. It
+// leaves out each case a gaps line marks, and each case built through a
+// lift's case a gaps line marks: the line freezes the lift's case, and the
+// lift's product still reaches the cases past it, which may be built on
+// what the gap says is wrong.
 var pageCheck = hypercase.Check{
 	Name:        "page",
-	Description: "Lists what a page of evaluate's accepted cells shows, holding back each known gap and each cell built through one.",
+	Description: "Lists what a page of evaluate's cases that ran shows, leaving out each known gap and each case built through one.",
 	Run: func(cells []hypercase.Cell) ([]string, error) {
 		gapped := map[string]bool{} // a cell, by its case and its column
 		for _, c := range cells {
@@ -240,7 +261,7 @@ var pageCheck = hypercase.Check{
 		}
 		var findings []string
 		for _, c := range cells {
-			if c.Column != "evaluate" || c.Outcome.State != archive.Accepted {
+			if ran := c.Outcome.State == archive.Passed || c.Outcome.State == archive.Failed; c.Column != "evaluate" || !ran {
 				continue
 			}
 			var through []string
@@ -251,9 +272,9 @@ var pageCheck = hypercase.Check{
 			}
 			switch {
 			case c.Gap != "":
-				findings = append(findings, cellCase(c)+": held back, a known gap")
+				findings = append(findings, cellCase(c)+": left out, a known gap")
 			case len(through) > 0:
-				findings = append(findings, cellCase(c)+": held back, built through the known gaps of "+strings.Join(through, ", "))
+				findings = append(findings, cellCase(c)+": left out, built through the known gaps of "+strings.Join(through, ", "))
 			default:
 				findings = append(findings, cellCase(c)+": shown")
 			}
@@ -269,9 +290,9 @@ func checks(items ...any) {
 // outcomeRegistrations are step 8's declaration sets, by name.
 var outcomeRegistrations = map[string]func(){
 	"outcomes": func() { hypercase.Register(projectCodes, rootPkg, circular, scriptType, own(classified)) },
-	// rejects, in a project that supplies Codes.
-	"rejects-codes": func() {
-		hypercase.Register(projectCodes, rootPkg, circular, dangling, malformed, scriptType, own(withRejects(echo, circular, dangling)))
+	// judged, in a project that supplies Codes.
+	"judged-codes": func() {
+		hypercase.Register(projectCodes, rootPkg, circular, dangling, malformed, scriptType, own(withJudge(echo, circular, dangling)))
 	},
 
 	// Classifiers that break a rule.
@@ -293,17 +314,17 @@ var outcomeRegistrations = map[string]func(){
 
 	// Corpus checks.
 	"tr-checks": func() {
-		perturbations(perturbationType, own(echoRejects, looped, upper), cellsCheck, unsortedCheck, mutatingCheck)
+		perturbations(perturbationType, own(echoJudged, looped, upper), cellsCheck, unsortedCheck, mutatingCheck)
 	},
-	"check-gaps": func() { perturbations(perturbationType, own(echoRejects, looped, upper), locatedCheck) },
+	"check-gaps": func() { perturbations(perturbationType, own(locatedEcho, looped, upper), locatedCheck) },
 	"two-types-paths": func() {
 		hypercase.Register(project, rootPkg, malformed, scriptType, gridType, own(parse, gridParse, format, pathMutatingCheck, pathsCheck))
 	},
 	"ladder-page": func() { ladder(project, parse, resolve, evaluate, format, calc, pageCheck) },
 	"tr-b-checks": func() {
-		hypercase.Register(append([]any{project, perturbationType, own(withName(echoRejects, "copy"), cellsCheck)}, sheetsProps...)...)
+		hypercase.Register(append([]any{project, perturbationType, own(withName(echoJudged, "copy"), cellsCheck)}, sheetsProps...)...)
 	},
-	"check-error": func() { checks(own(echo), steeredCheck("fails", nil, errors.New("no cell is rejected"))) },
+	"check-error": func() { checks(own(echo), steeredCheck("fails", nil, errors.New("no case failed"))) },
 	"check-panic": func() {
 		checks(own(echo, hypercase.Check{Name: "boom", Description: "Panics.", Run: func([]hypercase.Cell) ([]string, error) { panic("check boom") }}))
 	},

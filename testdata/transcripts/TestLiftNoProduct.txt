@@ -1,18 +1,18 @@
 $ go test  # picked
-    script/marked: lifting stopped at pick, on format's path, where the lift failed on the case: it returned no product and no error.
+    script/marked: lifting stopped at pick, on format's path, where the lift has no product for the case: it returned no product and no error.
     script/marked: pick returns no product, and a gaps line marks its cell.
         pick: Picks the script's view, as its pick/ tree says.
         pick returned no product and no error, so the cell has no outcome.
-        Fix the lift: it returns its product, or an error that says why it has none. Returning neither is never an expected error. An update writes nothing for this cell.
-    script/marked: lifting stopped at pick, on unpick's path, where the lift failed on the case: it returned no product and no error.
-    script/marked: lifting stopped at pick, on walk's path, where the lift failed on the case: it returned no product and no error.
-    script/none: lifting stopped at pick, on format's path, where the lift failed on the case: it returned no product and no error.
+        Fix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this cell.
+    script/marked: lifting stopped at pick, on unpick's path, where the lift has no product for the case: it returned no product and no error.
+    script/marked: lifting stopped at pick, on walk's path, where the lift has no product for the case: it returned no product and no error.
+    script/none: lifting stopped at pick, on format's path, where the lift has no product for the case: it returned no product and no error.
     script/none: pick returns no product.
         pick: Picks the script's view, as its pick/ tree says.
         pick returned no product and no error, so the cell has no outcome.
-        Fix the lift: it returns its product, or an error that says why it has none. Returning neither is never an expected error. An update writes nothing for this cell.
-    script/none: lifting stopped at pick, on unpick's path, where the lift failed on the case: it returned no product and no error.
-    script/none: lifting stopped at pick, on walk's path, where the lift failed on the case: it returned no product and no error.
+        Fix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this cell.
+    script/none: lifting stopped at pick, on unpick's path, where the lift has no product for the case: it returned no product and no error.
+    script/none: lifting stopped at pick, on walk's path, where the lift has no product for the case: it returned no product and no error.
     what ran, in order:
         pick ran on marked
         pick ran on none
@@ -42,20 +42,20 @@ FAIL
 [exit 1]
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # picked
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    script/marked: lifting stopped at pick, on format's path, where the lift failed on the case: it returned no product and no error.
+    script/marked: lifting stopped at pick, on format's path, where the lift has no product for the case: it returned no product and no error.
     script/marked: pick returns no product, and a gaps line marks its cell.
         pick: Picks the script's view, as its pick/ tree says.
         pick returned no product and no error, so the cell has no outcome.
-        Fix the lift: it returns its product, or an error that says why it has none. Returning neither is never an expected error. An update writes nothing for this cell.
-    script/marked: lifting stopped at pick, on unpick's path, where the lift failed on the case: it returned no product and no error.
-    script/marked: lifting stopped at pick, on walk's path, where the lift failed on the case: it returned no product and no error.
-    script/none: lifting stopped at pick, on format's path, where the lift failed on the case: it returned no product and no error.
+        Fix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this cell.
+    script/marked: lifting stopped at pick, on unpick's path, where the lift has no product for the case: it returned no product and no error.
+    script/marked: lifting stopped at pick, on walk's path, where the lift has no product for the case: it returned no product and no error.
+    script/none: lifting stopped at pick, on format's path, where the lift has no product for the case: it returned no product and no error.
     script/none: pick returns no product.
         pick: Picks the script's view, as its pick/ tree says.
         pick returned no product and no error, so the cell has no outcome.
-        Fix the lift: it returns its product, or an error that says why it has none. Returning neither is never an expected error. An update writes nothing for this cell.
-    script/none: lifting stopped at pick, on unpick's path, where the lift failed on the case: it returned no product and no error.
-    script/none: lifting stopped at pick, on walk's path, where the lift failed on the case: it returned no product and no error.
+        Fix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this cell.
+    script/none: lifting stopped at pick, on unpick's path, where the lift has no product for the case: it returned no product and no error.
+    script/none: lifting stopped at pick, on walk's path, where the lift has no product for the case: it returned no product and no error.
     what ran, in order:
         pick ran on marked
         pick ran on none
@@ -85,20 +85,20 @@ FAIL
 [exit 1]
 $ edit testdata/script/marked.txtar  # commit an outcome for the marked cell
 $ go test  # picked
-    script/marked: lifting stopped at pick, on format's path, where the lift failed on the case: it returned no product and no error.
+    script/marked: lifting stopped at pick, on format's path, where the lift has no product for the case: it returned no product and no error.
     script/marked: pick returns no product, and a gaps line marks its cell.
         pick: Picks the script's view, as its pick/ tree says.
         pick returned no product and no error, so the cell has no outcome.
-        Fix the lift: it returns its product, or an error that says why it has none. Returning neither is never an expected error. An update writes nothing for this cell.
-    script/marked: lifting stopped at pick, on unpick's path, where the lift failed on the case: it returned no product and no error.
-    script/marked: lifting stopped at pick, on walk's path, where the lift failed on the case: it returned no product and no error.
-    script/none: lifting stopped at pick, on format's path, where the lift failed on the case: it returned no product and no error.
+        Fix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this cell.
+    script/marked: lifting stopped at pick, on unpick's path, where the lift has no product for the case: it returned no product and no error.
+    script/marked: lifting stopped at pick, on walk's path, where the lift has no product for the case: it returned no product and no error.
+    script/none: lifting stopped at pick, on format's path, where the lift has no product for the case: it returned no product and no error.
     script/none: pick returns no product.
         pick: Picks the script's view, as its pick/ tree says.
         pick returned no product and no error, so the cell has no outcome.
-        Fix the lift: it returns its product, or an error that says why it has none. Returning neither is never an expected error. An update writes nothing for this cell.
-    script/none: lifting stopped at pick, on unpick's path, where the lift failed on the case: it returned no product and no error.
-    script/none: lifting stopped at pick, on walk's path, where the lift failed on the case: it returned no product and no error.
+        Fix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this cell.
+    script/none: lifting stopped at pick, on unpick's path, where the lift has no product for the case: it returned no product and no error.
+    script/none: lifting stopped at pick, on walk's path, where the lift has no product for the case: it returned no product and no error.
     what ran, in order:
         pick ran on marked
         pick ran on none
@@ -128,20 +128,20 @@ FAIL
 [exit 1]
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # picked
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    script/marked: lifting stopped at pick, on format's path, where the lift failed on the case: it returned no product and no error.
+    script/marked: lifting stopped at pick, on format's path, where the lift has no product for the case: it returned no product and no error.
     script/marked: pick returns no product, and a gaps line marks its cell.
         pick: Picks the script's view, as its pick/ tree says.
         pick returned no product and no error, so the cell has no outcome.
-        Fix the lift: it returns its product, or an error that says why it has none. Returning neither is never an expected error. An update writes nothing for this cell.
-    script/marked: lifting stopped at pick, on unpick's path, where the lift failed on the case: it returned no product and no error.
-    script/marked: lifting stopped at pick, on walk's path, where the lift failed on the case: it returned no product and no error.
-    script/none: lifting stopped at pick, on format's path, where the lift failed on the case: it returned no product and no error.
+        Fix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this cell.
+    script/marked: lifting stopped at pick, on unpick's path, where the lift has no product for the case: it returned no product and no error.
+    script/marked: lifting stopped at pick, on walk's path, where the lift has no product for the case: it returned no product and no error.
+    script/none: lifting stopped at pick, on format's path, where the lift has no product for the case: it returned no product and no error.
     script/none: pick returns no product.
         pick: Picks the script's view, as its pick/ tree says.
         pick returned no product and no error, so the cell has no outcome.
-        Fix the lift: it returns its product, or an error that says why it has none. Returning neither is never an expected error. An update writes nothing for this cell.
-    script/none: lifting stopped at pick, on unpick's path, where the lift failed on the case: it returned no product and no error.
-    script/none: lifting stopped at pick, on walk's path, where the lift failed on the case: it returned no product and no error.
+        Fix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this cell.
+    script/none: lifting stopped at pick, on unpick's path, where the lift has no product for the case: it returned no product and no error.
+    script/none: lifting stopped at pick, on walk's path, where the lift has no product for the case: it returned no product and no error.
     what ran, in order:
         pick ran on marked
         pick ran on none

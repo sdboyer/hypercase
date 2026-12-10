@@ -1,4 +1,4 @@
-A1 and B1 refer to each other, and the case states the wrong one of the two properties echo rejects.
+A1 and B1 refer to each other, and the case states the wrong one of the two properties echo's test reads.
 -- in/do/error --
 A1 -> B1 -> A1: cycle
 -- properties --
@@ -8,4 +8,5 @@ A1 -> B1 -> A1: cycle
 -- out/echo/inputs --
 error.txt
 -- out/echo/outcome --
-rejected
+passed
+reads circular dangling

@@ -5,6 +5,6 @@ A1 SIX
 values.txt
   in/shout/out/values.txt
 -- out/shout/outcome --
-accepted
+passed
 -- out/shout/values.txt --
 A1 SIX

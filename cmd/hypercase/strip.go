@@ -207,7 +207,7 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 			vars[h.UpdateVar] = append(vars[h.UpdateVar], rel(f.Path))
 		}
 		// The columns it registers over each corpus, so that strip can
-		// tell a bytes lift's via/ from a section of no cell. A registry
+		// tell a file lift's via/ from a section of no cell. A registry
 		// of another format holds them in a form this strip doesn't read,
 		// and tells it of no column.
 		reg, err := registry.Parse(data)
@@ -216,11 +216,11 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 		case errors.As(err, &format):
 			continue
 		case err != nil:
-			return fail("%s can't be read as a registry: %v. So strip can't tell which of the columns it registers are bytes lifts. Nothing was removed.\nFix the file or delete it, then run %s again.", rel(f.Path), err, again)
+			return fail("%s can't be read as a registry: %v. So strip can't tell which of the columns it registers are file lifts. Nothing was removed.\nFix the file or delete it, then run %s again.", rel(f.Path), err, again)
 		}
 		regs = append(regs, reg)
 	}
-	lifts := registry.BytesLifts(regs) // corpus → column → whether it is a bytes lift
+	lifts := registry.FileLifts(regs) // corpus → column → whether it is a file lift
 	if len(vars) > 1 {
 		var each []string
 		for _, v := range slices.Sorted(maps.Keys(vars)) {
@@ -266,10 +266,10 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 	// its path or for problems of form, or one whose write failed.
 	leftArchive := false
 	for _, p := range paths {
-		// What the registries say of the bytes lifts over the corpus.
+		// What the registries say of the file lifts over the corpus.
 		each := sel
 		corpus, _, _ := strings.Cut(root.Rel(td, p), "/")
-		each.BytesLifts = lifts[corpus]
+		each.FileLifts = lifts[corpus]
 		r, err := strip.Archive(corpusRoot, p, each)
 		if err != nil {
 			add(p, fmt.Sprintf("left as it was: %v, then run %s again.", err, again), true)

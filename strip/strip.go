@@ -5,12 +5,11 @@
 // run it as hypercase.Test runs them.
 //
 // It tells the sections apart by name alone, as [archive.HandWritten]
-// does: it reads no registry and runs no Go. A frozen cell's sections,
-// those of a cell a gaps line marks, are left in place unless the
-// selection says to strip them too. Whether a via/<column>/… section is
-// part of a cell turns on whether the column is a bytes lift, which no
-// name tells, so the caller says what it knows in
-// [Selection.BytesLifts].
+// does: it reads no registry and runs no Go. A frozen case's sections,
+// those of a case a gaps line marks, are left in place unless the
+// selection says to strip them too. Whether a via/<test>/… section is
+// part of a case turns on whether the test is a file lift, which no name
+// tells, so the caller says what it knows in [Selection.FileLifts].
 //
 // The package doesn't import testing.
 package strip
@@ -26,33 +25,33 @@ import (
 )
 
 // A Selection says which update-written sections [Archive] removes. The
-// zero Selection is every one, frozen cells' aside.
+// zero Selection is every one, frozen cases' aside.
 type Selection struct {
-	// Column limits it to the column's sections, at every level:
+	// Column limits it to the test's sections, at every level:
 	// out/<Column>/… and via/<Column>/…, and the same under each
-	// variant/<name>/ and perturbation/<name>/. "" is every column.
+	// variant/<name>/ and perturbation/<name>/. "" is every test.
 	Column string
 	// Perturbation limits it to the sections under
 	// perturbation/<Perturbation>/: its in/…, its delete, its declined, and
-	// its cells' sections. Given with Column, it limits it to the column's
+	// its cases' sections. Given with Column, it limits it to the test's
 	// sections under that perturbation's variant. "" is no limit by
 	// perturbation.
 	Perturbation string
-	// Frozen strips frozen cells' sections too.
+	// Frozen strips frozen cases' sections too.
 	Frozen bool
-	// BytesLifts says, of the columns over the archive's corpus that the
-	// caller knows, which are bytes lifts: true for a bytes lift, false
-	// for any other column. A via/<column>/… section is a bytes lift's
-	// product, part of the lift's cell, and of no other column's. So a
-	// frozen cell keeps its via/<column>/… unless BytesLifts gives its
-	// column false, and then that section is removed like one of no cell.
-	// A column BytesLifts doesn't hold may be a bytes lift, so its cell
-	// keeps its via/<column>/… when frozen. nil knows no column.
-	BytesLifts map[string]bool
+	// FileLifts says, of the tests over the archive's corpus that the
+	// caller knows, which are file lifts: true for a file lift, false
+	// for any other test. A via/<test>/… section is a file lift's
+	// product, part of the lift's case, and of no other test's. So a
+	// frozen case keeps its via/<test>/… unless FileLifts gives its
+	// test false, and then that section is removed like one of no case.
+	// A test FileLifts doesn't name may be a file lift, so its case
+	// keeps its via/<test>/… when frozen. nil knows no test.
+	FileLifts map[string]bool
 }
 
 // Selects reports whether sel selects the named section: an
-// update-written one within its limits, whether or not a frozen cell
+// update-written one within its limits, whether or not a frozen case
 // keeps it.
 func (sel Selection) Selects(section string) bool { return selected(section, sel) }
 
@@ -69,36 +68,35 @@ func (sel Selection) check() error {
 }
 
 // A Result is what [Archive] did to one archive: the sections it removed,
-// and the frozen cells it left.
+// and the frozen cases it left.
 type Result struct {
-	// Removed are the sections removed, in the order the archive held
-	// them.
+	// Removed are the sections removed, in archive order.
 	Removed []string
-	// Frozen are the frozen cells left in place, in the order of their
+	// Frozen are the frozen cases left in place, in the order of their
 	// first sections.
 	Frozen []Frozen
 }
 
-// A Frozen is a frozen cell left in place: a cell that a gaps line marks,
+// A Frozen is a frozen case left in place: a case that a gaps line marks,
 // whose sections the selection would otherwise remove.
 type Frozen struct {
 	// Case is "" for the base, or variant/<name> or perturbation/<name> for
 	// one of its variants.
 	Case   string
 	Column string
-	// Gaps is the section that holds the line that marks the cell: gaps,
-	// for the base's cells and a perturbation's variant's, or
+	// Gaps is the section of the line that marks the case: gaps, for the
+	// base's cases and a perturbation's variant's, or
 	// variant/<name>/gaps, for a hand-written variant's. Line is the
 	// line's number in it.
 	Gaps string
 	Line int
-	// Sections are the cell's sections left, in the order the archive
-	// holds them: its out/<Column>/…, and its via/<Column>/… unless the
-	// selection's BytesLifts says the column is no bytes lift.
+	// Sections are the case's sections left, in archive order: its
+	// out/<Column>/…, and its via/<Column>/… unless the selection's
+	// FileLifts says the test is no file lift.
 	Sections []string
 }
 
-// Plan returns what [Archive] removes from a, and the frozen cells it
+// Plan returns what [Archive] removes from a, and the frozen cases it
 // leaves, and writes nothing. It is meant for an archive
 // [archive.Archive.Check] passes, the one kind Archive strips.
 func Plan(a *archive.Archive, sel Selection) Result {
@@ -109,7 +107,7 @@ func Plan(a *archive.Archive, sel Selection) Result {
 		if !selected(s.Name, sel) {
 			continue
 		}
-		if c, ok := cells.Of(s.Name); ok && !sel.Frozen && cells.Part(s.Name, sel.BytesLifts) {
+		if c, ok := cells.Of(s.Name); ok && !sel.Frozen && cells.Part(s.Name, sel.FileLifts) {
 			if m, ok := marked[c]; ok {
 				i, seen := frozen[c]
 				if !seen {
@@ -146,7 +144,7 @@ func selected(name string, sel Selection) bool {
 
 // Archive removes from the archive at path every update-written section
 // sel selects, under the corpus root's lock, and returns what it removed
-// and the frozen cells it left. It takes the lock, reads the archive,
+// and the frozen cases it left. It takes the lock, reads the archive,
 // writes what is left to a temp file in the archive's directory, through
 // the archive package's read-back check, renames it over the archive, and
 // only then releases the lock. The sections left keep their bytes and
@@ -193,7 +191,7 @@ func failed(err, refused error) error {
 // Remove removes the named sections from the archive at path, under the
 // corpus root's lock, as [Archive] writes. Each must be update-written by
 // name: a hand-written name, one the archive lacks, and one named twice
-// are each refused, naming it, and nothing is written. A frozen cell's
+// are each refused, naming it, and nothing is written. A frozen case's
 // section is removed like any other, since naming it is the choice. Like
 // Archive, it refuses a path that isn't an archive of the corpus root, and
 // an archive with problems of form.
@@ -253,7 +251,7 @@ func without(a *archive.Archive, names []string) *archive.Archive {
 
 // CheckForm reports why [Archive] and [Remove] refuse an archive for its
 // form, or nil when they don't: an archive with problems of form, none of
-// whose cells run, so that no update writes it, and no strip does either.
+// whose cases run, so that no update writes it, and no strip does either.
 func CheckForm(a *archive.Archive) error {
 	ps := a.Check()
 	if len(ps) == 0 {
@@ -275,9 +273,9 @@ func lockPath(root string) string {
 // CheckPath reports why path is no archive of the corpus root, or nil
 // when it is one: a file of a corpus's directory,
 // testdata/<corpus>/<archive>.txtar under the root, where the corpus's
-// directory is not testdata/checks/, which holds corpus checks' findings,
-// and each name follows the naming rule. Only such an archive's cells
-// run, so only it is one an update writes.
+// directory is not testdata/checks/, the corpus checks' findings, and
+// each name follows the naming rule. Only such an archive's cases run,
+// so only it is one an update writes.
 func CheckPath(root, path string) error {
 	return walk.CheckPath(root, path)
 }

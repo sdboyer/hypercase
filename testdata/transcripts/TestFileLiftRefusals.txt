@@ -1,47 +1,35 @@
-$ go test  # bytes-run
-panic: hypercase: the lift import's product, hypercase_test.Script, is a corpus type, and the lift gives Run. Give it Jenny in place of Run: the files the jenny generates from the input are the product's input view.
+$ go test  # file-value-lift
+panic: hypercase: the lift import is a hypercase.Lift, and its product, hypercase_test.Script, is shaped as a corpus type, whose input view is files. Declare it as a hypercase.FileLift, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper.
 [stack]
 [exit 2]
-$ go test  # bytes-both
-panic: hypercase: the lift import gives both Run and Jenny. Its product, hypercase_test.Script, is a corpus type, whose files the jenny makes: remove Run.
+$ go test  # file-no-run
+panic: hypercase: the file lift import has no Run. Give it the function that makes its product's files.
 [stack]
 [exit 2]
-$ go test  # bytes-no-jenny
-panic: hypercase: the lift import's product, hypercase_test.Script, is a corpus type, and the lift gives no Jenny. Give it the jenny that makes the product's files.
+$ go test  # file-no-product
+panic: hypercase: the file lift import declares no Product. Declare the product's files in Product, each with a pattern and a description, as a suite declares its outputs.
 [stack]
 [exit 2]
-$ go test  # bytes-no-product
-panic: hypercase: the lift import's product, hypercase_test.Script, is a corpus type, and the lift declares no Product. Declare the product's files in Product, each with a pattern and a description, as a suite declares its outputs.
-[stack]
-[exit 2]
-$ go test  # bytes-stderr
-panic: hypercase: the lift import declares an output with the pattern "stderr.txt", which doesn't match error.txt, the only file a bytes lift's cell writes: its jenny has no stderr. Remove the declaration.
-[stack]
-[exit 2]
-$ go test  # bytes-product-flat
+$ go test  # file-product-flat
 panic: hypercase: the lift import declares a product file with the pattern "*", which matches only files outside any tree. A product's file is in a tree, a top-level directory of its input view, as sheet/A1 is: fix the pattern.
 [stack]
 [exit 2]
-$ go test  # bytes-product-params
+$ go test  # file-product-params
 panic: hypercase: the lift import declares a product file with the pattern "params/*", in the tree params, which every input view reserves. Fix the pattern.
 [stack]
 [exit 2]
-$ go test  # bytes-product-pattern
+$ go test  # file-product-pattern
 panic: hypercase: the lift import declares a product file with the pattern "parse/[", which is not a pattern of slash paths in its product's input view, in the syntax of path.Match. Fix the pattern.
 [stack]
 [exit 2]
-$ go test  # stage-product
-panic: hypercase: the lift parse declares a Product, and its product, *hypercase_test.Parsed, isn't a corpus type, so it makes no files. Remove Product.
-[stack]
-[exit 2]
-$ go test  # bytes-unregistered
-    the lift import's product, hypercase_test.Script, is shaped as a corpus type, and the package registers no such corpus type.
-        Register the corpus type, whose input view the lift's product is, or make the product a stage, a type that isn't a named fs.FS wrapper.
+$ go test  # file-unregistered
+    the file lift import's product, hypercase_test.Script, is a corpus type the package doesn't register.
+        Register the corpus type, whose input view the lift's product is.
     No case runs until the registrations agree.
 --- FAIL: TestCorpus
 FAIL
 [exit 1]
-$ go test  # bytes-product-nodesc
+$ go test  # file-product-nodesc
     the lift import declares the product file parse/* with no description.
         Add one: it says what the files hold, in prose.
     testdata/hypercase.json differs from what the package registers (-committed +registered):
@@ -102,6 +90,11 @@ $ go test  # bytes-product-nodesc
         -           "inputs": "func"
         -         },
         -         {
+        -           "pattern": "list/*",
+        -           "description": "What list does, as a script's list/ tree says.",
+        -           "inputs": "func"
+        -         },
+        -         {
         -           "pattern": "names/*",
         -           "description": "Files named as a cell's own files are.",
         -           "inputs": "func"
@@ -122,9 +115,6 @@ $ go test  # bytes-product-nodesc
         -           "description": "What resolve does, as a script's resolve/ tree says.",
         -           "inputs": "func"
                   }
-                ],
-                "rejects": [
-                  "unterminated"
                 ]
         -     },
         -     {
@@ -133,7 +123,7 @@ $ go test  # bytes-product-nodesc
         -       "input": "github.com/sdboyer/hypercase_test.Script",
         -       "product": "*github.com/sdboyer/hypercase_test.Parsed",
         -       "owned": true,
-        -       "bytes": false,
+        -       "file": false,
         -       "corpora": [
         -         "export",
         -         "script"
@@ -153,7 +143,7 @@ $ go test  # bytes-product-nodesc
         -       "outputs": [
         -         {
         -           "pattern": "error.txt",
-        -           "description": "Why the lift rejects the case.",
+        -           "description": "Why the lift has no product for the case.",
         -           "inputs": "positions"
         -         },
         -         {
@@ -162,10 +152,7 @@ $ go test  # bytes-product-nodesc
         -           "inputs": "all"
         -         }
         -       ],
-        -       "productFiles": [],
-        -       "rejects": [
-        -         "malformed"
-        -       ]
+        -       "productFiles": []
         -     },
         -     {
         -       "name": "resolve",
@@ -173,7 +160,7 @@ $ go test  # bytes-product-nodesc
         -       "input": "*github.com/sdboyer/hypercase_test.Parsed",
         -       "product": "*github.com/sdboyer/hypercase_test.Graph",
         -       "owned": true,
-        -       "bytes": false,
+        -       "file": false,
         -       "corpora": [
         -         "export",
         -         "script"
@@ -196,7 +183,7 @@ $ go test  # bytes-product-nodesc
         -       "outputs": [
         -         {
         -           "pattern": "error.txt",
-        -           "description": "Why the lift rejects the case.",
+        -           "description": "Why the lift has no product for the case.",
         -           "inputs": "positions"
         -         },
         -         {
@@ -205,11 +192,7 @@ $ go test  # bytes-product-nodesc
         -           "inputs": "all"
         -         }
         -       ],
-        -       "productFiles": [],
-        -       "rejects": [
-        -         "circular",
-        -         "dangling"
-        -       ]
+        -       "productFiles": []
               }
             ],
         -   "suites": [
@@ -247,7 +230,12 @@ $ go test  # bytes-product-nodesc
         -         },
         -         {
         -           "pattern": "archive.txt",
-          ... (67 more lines of diff)
+        -           "description": "The archive's name, as the run received it.",
+        -           "inputs": "func"
+        -         },
+        -         {
+        -           "pattern": "dir.txt",
+          ... (60 more lines of diff)
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
     export/empty: import makes no file of this export, so its product is empty, and list reads an empty view.
         import: Imports the export as a script, as its import/ tree says.
@@ -255,7 +243,7 @@ $ go test  # bytes-product-nodesc
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
         out/import/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-    export/looped: import makes a script with a cycle, which resolve rejects, and the export states.
+    export/looped: import makes a script with a cycle, on which resolve errs, and the export states.
         import: Imports the export as a script, as its import/ tree says.
         via/import/resolve/error is not declared.
         Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this cell.
@@ -275,7 +263,7 @@ $ go test  # bytes-product-nodesc
         Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this cell.
         via/import/quote/B1 is not declared.
         Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this cell.
-    export/prices/variant/unclosed: An unclosed quote, which the importer rejects.
+    export/prices/variant/unclosed: An unclosed quote, on which the importer errs.
         import: Imports the export as a script, as its import/ tree says.
         variant/unclosed/out/import/error.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.

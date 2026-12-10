@@ -123,7 +123,7 @@ type Change struct {
 }
 
 // A FileChange is one file of a cell that changed, by its path under the
-// column's directory, or, for a file of a bytes lift's product, by its
+// column's directory, or, for a file of a file lift's product, by its
 // path from the case's via/, as via/<lift>/<path>: its bytes, with a line
 // diff from A to B, or its reverse map alone.
 type FileChange struct {

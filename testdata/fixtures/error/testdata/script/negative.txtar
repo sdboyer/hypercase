@@ -1,4 +1,4 @@
-A1 is a negative number, which the code rejects.
+A1 is a negative number, on which the code errs.
 -- in/do/error --
 A1: unexpected "-"
 -- in/do/out/values.txt --
@@ -8,6 +8,6 @@ error.txt
 values.txt
   in/do/out/values.txt
 -- out/echo/outcome --
-rejected
+passed
 -- out/echo/values.txt --
 A1 3

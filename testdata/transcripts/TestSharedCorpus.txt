@@ -84,14 +84,14 @@ A1 SIX
 values.txt
   in/do/out/values.txt
 -- out/echo/outcome --
-accepted
+passed
 -- out/echo/values.txt --
 A1 7
 -- out/shout/inputs --
 values.txt
   in/shout/out/values.txt
 -- out/shout/outcome --
-accepted
+passed
 -- out/shout/values.txt --
 A1 SIX
 $ edit testdata/script/twice.txtar  # move b's section before a's

@@ -117,13 +117,13 @@ func TestPageMatrix(t *testing.T) {
 	}
 
 	_, cells := matrixRow(t, page, "sheet", "sheet/loop")
-	holds(t, "loop's calc", cells[0], `class="cell s-rejected bytes-changed"`, "rejected S201")
+	holds(t, "loop's calc", cells[0], `class="cell s-passed bytes-changed"`, "passed; codes S201")
 	holds(t, "loop's evaluate", cells[1], `class="cell s-stopped"`, "stopped resolve")
 	_, cells = matrixRow(t, page, "sheet", "sheet/div")
-	holds(t, "div's evaluate", cells[1], `class="cell s-accepted outcome-changed"`, "accepted div-zero")
+	holds(t, "div's evaluate", cells[1], `class="cell s-passed outcome-changed"`, "passed div-zero")
 	holds(t, "div's format", cells[2], `class="cell s-empty"`)
 	_, cells = matrixRow(t, page, "sheet", "sheet/ratio")
-	holds(t, "ratio's parse", cells[3], `class="cell s-accepted appeared"`)
+	holds(t, "ratio's parse", cells[3], `class="cell s-passed appeared"`)
 	_, cells = matrixRow(t, page, "sheet", "sheet/twice")
 	lacks(t, "twice's calc", cells[0], "changed", "appeared")
 	lacks(t, "the matrix", m, "sheet/blank")
@@ -160,9 +160,9 @@ func TestPageProperties(t *testing.T) {
 // nothing.
 func TestPagePerturbationProperties(t *testing.T) {
 	t.Parallel()
-	const archive = "A dangling reference.\n-- in/sheet/A1 --\n=B9\n-- properties --\ndangling\n-- out/calc/outcome --\nrejected\n" +
-		"-- variant/v/about --\nA1 refers to itself instead.\n-- variant/v/in/sheet/A1 --\n=A1\n-- variant/v/properties --\ncircular\n-- variant/v/out/calc/outcome --\nrejected\n" +
-		"-- perturbation/t/in/sheet/A1 --\n=A1\n-- perturbation/t/in/sheet/B1 --\n=B9\n-- perturbation/t/out/calc/outcome --\nrejected\n"
+	const archive = "A dangling reference.\n-- in/sheet/A1 --\n=B9\n-- properties --\ndangling\n-- out/calc/outcome --\nfailed\n" +
+		"-- variant/v/about --\nA1 refers to itself instead.\n-- variant/v/in/sheet/A1 --\n=A1\n-- variant/v/properties --\ncircular\n-- variant/v/out/calc/outcome --\nfailed\n" +
+		"-- perturbation/t/in/sheet/A1 --\n=A1\n-- perturbation/t/in/sheet/B1 --\n=B9\n-- perturbation/t/out/calc/outcome --\nfailed\n"
 	const (
 		dangling = `<span class="prop" title="A reference to nothing.">dangling</span>`
 		circular = `<span class="prop" title="A loop.">circular</span>`
@@ -218,10 +218,10 @@ func TestPagePerturbationProperties(t *testing.T) {
 		{Name: "kept", Description: "Adds a number.", Keeps: []string{"dangling", "circular"}, Owned: true},
 	}}}
 	files := module(map[string]string{
-		"plain": "A number.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\naccepted\n-- perturbation/kept/in/sheet/B1 --\n1\n-- perturbation/kept/out/calc/outcome --\naccepted\n-- perturbation/looped/in/sheet/A1 --\n=A1\n-- perturbation/looped/out/calc/outcome --\nrejected\n",
+		"plain": "A number.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n-- perturbation/kept/in/sheet/B1 --\n1\n-- perturbation/kept/out/calc/outcome --\npassed\n-- perturbation/looped/in/sheet/A1 --\n=A1\n-- perturbation/looped/out/calc/outcome --\nfailed\n",
 		// looped declines both bases: it neither gives nor keeps dangling.
-		"orphan": "A dangling reference.\n-- in/sheet/A1 --\n=B9\n-- properties --\ndangling\n-- out/calc/outcome --\nrejected\n-- perturbation/looped/out/calc/outcome --\nrejected\n",
-		"gap":    "A dangling reference.\n-- in/sheet/A1 --\n=B9\n-- properties --\ndangling\n-- gaps --\nperturbation/looped calc Waits on sheets#5.\n-- out/calc/outcome --\nrejected\n",
+		"orphan": "A dangling reference.\n-- in/sheet/A1 --\n=B9\n-- properties --\ndangling\n-- out/calc/outcome --\nfailed\n-- perturbation/looped/out/calc/outcome --\nfailed\n",
+		"gap":    "A dangling reference.\n-- in/sheet/A1 --\n=B9\n-- properties --\ndangling\n-- gaps --\nperturbation/looped calc Waits on sheets#5.\n-- out/calc/outcome --\nfailed\n",
 	})
 	files["testdata/hypercase.json"] = string(reg.Marshal())
 	g := gittest.New(t)
@@ -251,7 +251,7 @@ func TestPageGaps(t *testing.T) {
 	lacks(t, "negative's calc", cells[0], "frozen")
 	lacks(t, "negative's format", cells[2], "gap")
 	_, cells = matrixRow(t, page, "sheet", "sheet/negative/variant/positive")
-	holds(t, "negative/variant/positive's evaluate", cells[1], `class="cell s-accepted"`)
+	holds(t, "negative/variant/positive's evaluate", cells[1], `class="cell s-passed"`)
 	lacks(t, "negative/variant/positive's evaluate", cells[1], "frozen", "gap")
 
 	_, cells = matrixRow(t, page, "sheet", "sheet/twice/perturbation/looped")
@@ -268,7 +268,7 @@ func TestPageGapWithoutCell(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
 	c := revisions(t, g, module(nil), module(map[string]string{
-		"x": "A case.\n-- in/sheet/A1 --\n1\n-- gaps --\nperturbation/doubled evaluate Waits on sheets#5.\n-- out/calc/outcome --\naccepted\n",
+		"x": "A case.\n-- in/sheet/A1 --\n1\n-- gaps --\nperturbation/doubled evaluate Waits on sheets#5.\n-- out/calc/outcome --\npassed\n",
 	}))
 	page := ok(t, g, "", "report", c[0], c[1])
 	_, cells := matrixRow(t, page, "sheet", "sheet/x/perturbation/doubled")
@@ -309,7 +309,7 @@ func TestPageTwoTrackers(t *testing.T) {
 	files := module(map[string]string{
 		"x": "Waits on sheets#1 and calc-lib#2, and not on other#3.\n-- in/sheet/A1 --\n1\n" +
 			"-- gaps --\ncalc Waits on calc-lib#4.\nevaluate Waits on sheets#5, not other#6.\n" +
-			"-- out/calc/outcome --\naccepted\n-- out/evaluate/outcome --\naccepted\n",
+			"-- out/calc/outcome --\npassed\n-- out/evaluate/outcome --\npassed\n",
 	})
 	files["testdata/hypercase.json"] = string(reg.Marshal())
 	g := gittest.New(t)
@@ -340,7 +340,7 @@ func TestPageBadLink(t *testing.T) {
 	}
 	other := registry.Registry{UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: ".", IssueLinks: reg.IssueLinks[1:]}
 	files := module(map[string]string{
-		"x": "Waits on sheets#1 and calc-lib#(2.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\naccepted\n",
+		"x": "Waits on sheets#1 and calc-lib#(2.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n",
 	})
 	files["testdata/hypercase.json"] = string(reg.Marshal())
 	files["pkg/testdata/hypercase.json"] = string(other.Marshal())
@@ -359,7 +359,7 @@ func TestPageBadLink(t *testing.T) {
 	// One registry that gives the pattern twice, with two URLs, is named
 	// once, in a problem of its own.
 	reg.IssueLinks = append(reg.IssueLinks, registry.IssueLink{Pattern: `calc-lib#(\d+`, URL: "https://example.com/calc-lib/issues/$1"})
-	files = module(map[string]string{"x": "A case.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\naccepted\n"})
+	files = module(map[string]string{"x": "A case.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n"})
 	files["testdata/hypercase.json"] = string(reg.Marshal())
 	g = gittest.New(t)
 	c = revisions(t, g, module(nil), files)

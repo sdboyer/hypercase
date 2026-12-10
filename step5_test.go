@@ -62,27 +62,30 @@ func TestProbes(t *testing.T) {
 	stale, no := s.read("testdata/script/stale.txtar"), s.read("testdata/script/no.txtar")
 	want := []string{
 		"--- PASS: TestCorpus/script/yes/echo",
-		// A skipped cell isn't checked for an expected error: no states
-		// circular, which echo rejects, and echo didn't run to err.
+		// A skipped case isn't run, so its test can't fail: no states
+		// circular, which echo's test reads, and echo didn't run to err.
 		"--- SKIP: TestCorpus/script/no/echo",
 		"echo's probe says the case isn't for it: already serves 4",
 		"--- FAIL: TestCorpus/script/noreason/echo",
 		"echo's probe said the case isn't for it, and gave no reason.\nFix the probe: when it says no, it says why.",
 		"out/echo/values.txt is recorded, and echo's probe says the case isn't for it: no formulas\nIf the suite should run on the case, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.",
 		"gaps, line 1, marks the cell, and echo's probe says the case isn't for it: no formulas\nRemove the line, or fix the probe.",
-		"echo's probe panicked: probe overflow\nFix the probe. A panic is never an expected error.",
+		"echo's probe panicked: probe overflow\nFix the probe. An update writes nothing for this cell.",
 	}
+	panics := s.read("testdata/script/panics.txtar")
 	s.fails(s.normal("probe"), want...)
 	s.fails(s.update("probe"), want[1:]...)
 	s.same("testdata/script/stale.txtar", stale)
 	s.same("testdata/script/no.txtar", no)
-	// A panic in a probe is recorded like one in a run, as error.txt.
+	s.same("testdata/script/panics.txtar", panics)
+	// Marked as a known gap, a panic in a probe is recorded like one in a
+	// run, as error.txt.
+	s.write("testdata/script/panics.txtar", append(panics, "-- gaps --\necho The probe reads every cell. Waits on sheets#13.\n"...), "mark the cell as a known gap")
+	s.contains(s.update("probe"), "--- PASS: TestCorpus/script/panics/echo")
 	s.cat("testdata/script/panics.txtar")
-	panics := s.read("testdata/script/panics.txtar")
-	if !bytes.Contains(panics, []byte("-- out/echo/error.txt --\nprobe overflow\n")) {
+	if !bytes.Contains(s.read("testdata/script/panics.txtar"), []byte("-- out/echo/error.txt --\nprobe overflow\n")) {
 		t.Error("the update didn't write the probe's panic as error.txt")
 	}
-	s.write("testdata/script/panics.txtar", bytes.Replace(panics, []byte("-- out/echo/"), []byte("-- gaps --\necho The probe reads every cell. Waits on sheets#13.\n-- out/echo/"), 1), "mark the cell as a known gap")
 	s.contains(s.normal("probe"), "--- PASS: TestCorpus/script/panics/echo")
 	s.done()
 }
@@ -104,12 +107,12 @@ func TestProbeRegistry(t *testing.T) {
 	s.done()
 }
 
-// TestProbeSkipsTheCheck: without the probe, the case the probe skipped
-// fails as a cell that didn't err.
+// TestProbeSkipsTheCheck: without the probe, the test runs on the case the
+// probe skipped, and fails it for not erring.
 func TestProbeSkipsTheCheck(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "probes")
-	s.fails(s.normal("probe-none", "-test.run=TestCorpus/script/no$/"), "--- FAIL: TestCorpus/script/no/echo", "echo returned no error, but the case states circular, which echo rejects.")
+	s.fails(s.normal("probe-none", "-test.run=TestCorpus/script/no$/"), "--- FAIL: TestCorpus/script/no/echo", "echo failed:\n  no error, and the input states one of circular")
 	s.done()
 }
 
@@ -142,7 +145,7 @@ func TestDeclaredOutputs(t *testing.T) {
 		"out/echo/notes.txt is not declared.\nDeclare it in echo's Outputs, with a description, or fix the code. An update writes nothing for this cell.",
 		"out/echo/stdout.txt, which holds what the run wrote to stdout, is not declared.",
 		"out/echo/stderr.txt, which holds what the run wrote to stderr, is not declared.",
-		"out/echo/error.txt, which holds the error the run returned, is not declared.",
+		"out/echo/error.txt, which holds the error the test wrote, is not declared.",
 		"out/echo/a.txt matches two of echo's output declarations, ?.txt and a.txt.\nChange the patterns so that one declaration matches each file. An update writes nothing for this cell.",
 	}
 	r := s.normal("narrow")

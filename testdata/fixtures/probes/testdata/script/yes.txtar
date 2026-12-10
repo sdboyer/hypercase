@@ -5,6 +5,7 @@ A1 6
 values.txt
   in/do/out/values.txt
 -- out/echo/outcome --
-accepted
+passed
+reads circular
 -- out/echo/values.txt --
 A1 6
