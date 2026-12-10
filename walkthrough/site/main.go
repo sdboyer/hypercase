@@ -15,7 +15,7 @@
 // Each code block of the doc that a marker names, as package docmark reads
 // it, becomes a pointer to what it shows, in the files pane. A code block
 // with no marker is commands, which the files pane shows as one more file,
-// and has at least one line. Only a step has code blocks: the intro has no
+// and has at least one. Only a step has code blocks: the intro has no
 // files pane. A step's files are the files git tracks in its package's
 // directory, but for an HTML page: a Go file as a source marker naming it
 // shows it, without its region delimiters, and any other file whole.
@@ -281,7 +281,9 @@ func parseBlocks(s *step, lines []docLine) ([]block, error) {
 			continue
 		case strings.HasPrefix(l.text, "- "):
 			var items [][]string
-			for ; i < len(lines) && (strings.HasPrefix(lines[i].text, "- ") || strings.HasPrefix(lines[i].text, "  ")); i++ {
+			// A code block ends the list, even indented under an item, so
+			// that every code block is a ref.
+			for ; i < len(lines) && lines[i].block == nil && (strings.HasPrefix(lines[i].text, "- ") || strings.HasPrefix(lines[i].text, "  ")); i++ {
 				if strings.HasPrefix(lines[i].text, "- ") {
 					items = append(items, []string{lines[i].text[2:]})
 				} else {
@@ -306,15 +308,15 @@ func parseBlocks(s *step, lines []docLine) ([]block, error) {
 // has code blocks, since the intro has no files pane. A marker names a file
 // of the step's directory, and what it shows of the file is some of its
 // lines; or, for the matrix, the step's corpus root, which has a view. A
-// block with no marker is commands, and has at least one line.
+// block with no marker is commands, and has at least one.
 func (s *step) ref(l docLine) (block, error) {
 	at := fmt.Sprintf("TUTORIAL.md:%d: ", l.no)
 	m := l.block.Marker
 	switch {
 	case s.dir == "":
 		return block{}, fmt.Errorf("%sthe intro has a code block, and the site shows code only in a step's files pane", at)
-	case m == nil && len(l.code) == 0:
-		return block{}, fmt.Errorf("%sthe code block has no line", at)
+	case m == nil && !slices.ContainsFunc(l.code, func(c string) bool { return strings.TrimSpace(c) != "" }):
+		return block{}, fmt.Errorf("%sthe code block has no command", at)
 	case m == nil:
 		return block{kind: "ref", file: shellFile}, nil
 	}
@@ -381,12 +383,12 @@ func inlineText(s string) string {
 
 // findFile returns the one file a code span names, by a trailing part of its
 // path from the repository's root that starts at a slash or at the path's
-// start; or nil, when it names none or several. The commands are no file a
-// code span names.
+// start; or nil, when it names none or several. The commands have no path,
+// so no code span names them.
 func findFile(files []*file, name string) *file {
 	var found *file
 	for _, f := range files {
-		if !f.pseudo() && strings.HasSuffix("/"+f.path, "/"+name) {
+		if strings.HasSuffix("/"+f.path, "/"+name) {
 			if found != nil {
 				return nil
 			}

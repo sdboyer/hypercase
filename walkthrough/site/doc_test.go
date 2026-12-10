@@ -48,8 +48,13 @@ func TestRef(t *testing.T) {
 			"TUTORIAL.md:5: the intro has a code block, and the site shows code only in a step's files pane"},
 		{"intro source", "The test:\n\n" + marker + "```go\npackage step01\n```\n", "Text.\n",
 			"TUTORIAL.md:5: the intro has a code block, and the site shows code only in a step's files pane"},
+		{"commands in a list", "Text.\n", "- Run:\n  ```\n  go test\n  ```\n", ""},
+		{"intro commands in a list", "- Run:\n  ```\n  go test\n  ```\n", "Text.\n",
+			"TUTORIAL.md:4: the intro has a code block, and the site shows code only in a step's files pane"},
 		{"empty commands", "Text.\n", "Run nothing:\n\n```\n```\n",
-			"TUTORIAL.md:9: the code block has no line"},
+			"TUTORIAL.md:9: the code block has no command"},
+		{"blank commands", "Text.\n", "Run nothing:\n\n```\n   \n\n```\n",
+			"TUTORIAL.md:9: the code block has no command"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			_, s, err := parseDoc(t, tutorialDoc(c.intro, c.body), []*file{stepFile("evaluate_test.go")})
