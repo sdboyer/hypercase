@@ -102,6 +102,54 @@ error.txt
 passed
 codes S201
 reads circular dangling
+-- variant/cycle-missing/about --
+B1 refers back to A1, and to C1, which the sheet doesn't have, so the sheet has a cycle and a missing reference.
+-- variant/cycle-missing/flaws --
+circular
+dangling
+-- variant/cycle-missing/in/sheet/B1 --
+=A1+C1
+-- variant/cycle-missing/out/calc/error.txt --
+B1: C1 doesn't exist
+  sheet/B1:1: =A1+C1
+-- variant/cycle-missing/out/calc/inputs --
+error.txt
+  variant/cycle-missing/in/sheet/B1:1-1
+-- variant/cycle-missing/out/calc/outcome --
+passed
+codes S202
+reads circular dangling malformed
+-- variant/cycle-missing/out/evaluate/outcome --
+stopped resolve
+-- variant/cycle-missing/out/format/formulas.txt --
+A1 =B1 * 2
+B1 =A1 + C1
+-- variant/cycle-missing/out/format/inputs --
+formulas.txt
+  in/sheet/A1
+  variant/cycle-missing/in/sheet/B1
+-- variant/cycle-missing/out/format/outcome --
+passed
+-- variant/cycle-missing/out/parse/inputs --
+parsed.txt
+  in/sheet/A1
+  variant/cycle-missing/in/sheet/B1
+-- variant/cycle-missing/out/parse/outcome --
+passed
+reads malformed
+-- variant/cycle-missing/out/parse/parsed.txt --
+A1 =B1 * 2
+B1 =A1 + C1
+-- variant/cycle-missing/out/resolve/error.txt --
+B1: C1 doesn't exist
+  sheet/B1:1: =A1+C1
+-- variant/cycle-missing/out/resolve/inputs --
+error.txt
+  variant/cycle-missing/in/sheet/B1:1-1
+-- variant/cycle-missing/out/resolve/outcome --
+passed
+codes S202
+reads circular dangling
 -- variant/missing/about --
 B1 is gone, so A1 refers to a cell that doesn't exist.
 -- variant/missing/flaws --

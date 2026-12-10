@@ -27,6 +27,7 @@ polarity sheet/prices: anti-P, by the predicate through parse
 polarity sheet/stray: unclassified; lifting stopped at parse before the predicate
 polarity sheet/twice/perturbation/looped: P, by the predicate through parse
 polarity sheet/twice/perturbation/renamed: anti-P, by the predicate through parse
+polarity sheet/twice/variant/cycle-missing: neither, by the predicate through parse
 polarity sheet/twice/variant/cycle: P, stated and by the predicate through parse
 polarity sheet/twice/variant/missing: neither, by the predicate through parse
 polarity sheet/twice: anti-P, stated and by the predicate through parse

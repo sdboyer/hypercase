@@ -232,11 +232,11 @@
   "checks": [
     {
       "name": "circular",
-      "description": "resolve refuses a sheet with a cycle and accepts one without, evaluate is stopped at resolve on a sheet with a cycle, and format's outcome doesn't depend on whether a sheet has one.",
+      "description": "resolve refuses a sheet with a cycle and accepts one without, evaluate is stopped at resolve on a sheet with a cycle, and parse's outcome doesn't depend on whether a sheet has one.",
       "hypothesis": {
         "property": "cyclic",
         "predicate": {
-          "description": "P where the parsed formulas make a cycle; neither where they make none and refer to a missing cell; anti-P otherwise.",
+          "description": "Neither where a formula refers to a missing cell, which resolve reports before any cycle; P where the formulas make a cycle; anti-P otherwise.",
           "consumes": "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
           "corpora": [
             "csv",
@@ -266,7 +266,7 @@
             "sameOutcome": false
           },
           {
-            "test": "format",
+            "test": "parse",
             "p": "",
             "antiP": "",
             "sameOutcome": true

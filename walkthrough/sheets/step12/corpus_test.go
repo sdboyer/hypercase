@@ -87,13 +87,13 @@ var cyclic = decl.Property{
 
 var circular = hypercase.Hypothesis{
 	Name:        "circular",
-	Description: "resolve refuses a sheet with a cycle and accepts one without, evaluate is stopped at resolve on a sheet with a cycle, and format's outcome doesn't depend on whether a sheet has one.",
+	Description: "resolve refuses a sheet with a cycle and accepts one without, evaluate is stopped at resolve on a sheet with a cycle, and parse's outcome doesn't depend on whether a sheet has one.",
 	Property:    cyclic,
 	Predicate:   hasCycle,
 	Predictions: []hypercase.Prediction{
 		{Test: "resolve", P: "passed; codes S201", AntiP: "passed"},
 		{Test: "evaluate", P: "stopped resolve"},
-		{Test: "format", SameOutcome: true},
+		{Test: "parse", SameOutcome: true},
 	},
 }
 
@@ -101,9 +101,16 @@ var circular = hypercase.Hypothesis{
 
 // doc:begin predicate
 var hasCycle = hypercase.Predicate[*sheet.Parsed]{
-	Description: "P where the parsed formulas make a cycle; neither where they make none and refer to a missing cell; anti-P otherwise.",
+	Description: "Neither where a formula refers to a missing cell, which resolve reports before any cycle; P where the formulas make a cycle; anti-P otherwise.",
 	Classify: func(p *sheet.Parsed) (hypercase.Polarity, error) {
 		refs := p.Refs()
+		for _, rs := range refs {
+			for _, r := range rs {
+				if _, ok := refs[r]; !ok {
+					return hypercase.Neither, nil
+				}
+			}
+		}
 		state := map[string]int{} // 1 while a cell's references are visited, 2 after
 		var onCycle func(c string) bool
 		onCycle = func(c string) bool {
@@ -112,7 +119,7 @@ var hasCycle = hypercase.Predicate[*sheet.Parsed]{
 			}
 			state[c] = 1
 			for _, r := range refs[c] {
-				if _, ok := refs[r]; ok && onCycle(r) {
+				if onCycle(r) {
 					return true
 				}
 			}
@@ -122,13 +129,6 @@ var hasCycle = hypercase.Predicate[*sheet.Parsed]{
 		for _, c := range slices.Sorted(maps.Keys(refs)) {
 			if onCycle(c) {
 				return hypercase.P, nil
-			}
-		}
-		for _, rs := range refs {
-			for _, r := range rs {
-				if _, ok := refs[r]; !ok {
-					return hypercase.Neither, nil
-				}
 			}
 		}
 		return hypercase.AntiP, nil
