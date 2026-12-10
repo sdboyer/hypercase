@@ -205,6 +205,54 @@ func TestConflictKind(t *testing.T) {
 	}
 }
 
+// TestViewMisplacedGaps: a gaps line that marks a case that ran nothing,
+// one the probe skipped or one where lifting stopped, is misplaced, not a
+// known gap: its cell is misplaced and not frozen, and the model has a
+// problem of it, at the line, saying why the case ran nothing. One that
+// marks a case its test failed on freezes it.
+func TestViewMisplacedGaps(t *testing.T) {
+	sheet := []string{"sheet"}
+	suite := func(name string, lifts ...string) registry.Suite {
+		return registry.Suite{Name: name, Description: "Runs.", Consumes: "a.Parsed", Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet", Lifts: lifts}}, Probe: new(true)}
+	}
+	reg := &registry.Registry{
+		Format: registry.Format,
+		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "a.Sheet"}},
+		Lifts:  []registry.Lift{{Name: "parse", Description: "Parses.", Input: "a.Sheet", Product: "a.Parsed", Owned: true, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet"}}}},
+		Suites: []registry.Suite{suite("calc", "parse"), suite("format", "parse"), suite("evaluate", "parse")},
+	}
+	regs := []found{{path: "testdata/hypercase.json", reg: reg}}
+	const x = "A sheet.\n-- in/sheet/A1 --\n1\n" +
+		"-- gaps --\ncalc calc should take a sheet with no formulas\nformat format should run where parse fails\nevaluate evaluate is wrong\n" +
+		"-- out/calc/outcome --\nskipped no formulas\n" +
+		"-- out/evaluate/failure --\nwrong\n-- out/evaluate/inputs --\n-- out/evaluate/outcome --\nfailed\n" +
+		"-- out/format/outcome --\nstopped parse\n"
+	s, err := load(viewCommand, false, Rev{Name: "a"}, fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte(x)}}, ".", regs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := newModel(s, regs, s.linker())
+	want := map[string][2]bool{"calc": {true, false}, "format": {true, false}, "evaluate": {false, true}} // misplaced, frozen
+	for _, c := range m.Corpora[0].Rows[0].Cells {
+		if w := want[c.Column]; c.Misplaced != w[0] || c.Frozen != w[1] {
+			t.Errorf("%s: misplaced %v, frozen %v; want %v, %v", c.Column, c.Misplaced, c.Frozen, w[0], w[1])
+		}
+	}
+	for _, p := range []view.Problem{
+		{Where: "testdata/sheet/x.txtar, gaps, line 1", Msg: "the line marks sheet/x under calc, and calc's probe skipped it: no formulas, so the case ran nothing. A gaps line marks a case whose test fails, so the run refuses this one."},
+		{Where: "testdata/sheet/x.txtar, gaps, line 2", Msg: "the line marks sheet/x under format, and lifting stopped at parse, so the case ran nothing. A gaps line marks a case whose test fails, so the run refuses this one."},
+	} {
+		if !slices.Contains(m.Problems, p) {
+			t.Errorf("no problem %+v among %+v", p, m.Problems)
+		}
+	}
+	for _, p := range m.Problems {
+		if strings.Contains(p.Where, "line 3") {
+			t.Errorf("a problem of the line on a case that ran: %+v", p)
+		}
+	}
+}
+
 // TestSnapshotNoProbe: a column skips nothing where one registry alone
 // claims it with no probe, as a lift or as a suite whose registry records
 // none, or where it is a lift no registry owns; not where two registries

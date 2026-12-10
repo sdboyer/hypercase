@@ -568,17 +568,18 @@ func TestCompareReportOnly(t *testing.T) {
 }
 
 // TestCompareMarkNotRun: a case that ran nothing is never failed, as a
-// hypercase's mark counts its cases alone: a gaps line added to a case
-// where lifting stopped, which the run fails, is a known gap opened,
-// frozen; and a case whose lifting now stops, with a file left beside
-// it, which the run fails too, is passed.
+// hypercase's mark counts its cases alone. A gaps line added to a case
+// where lifting stopped is misplaced, a problem with the archive and no
+// known gap, so it is neither failed nor frozen, but passed, and the
+// change says it is misplaced; and a case whose lifting now stops, with
+// a file left beside it, which the run fails, is passed.
 func TestCompareMarkNotRun(t *testing.T) {
 	head := sheets()
 	cell := &head.Corpora[2].Rows[1].Cells[1] // sheet/divide/variant/broken × resolve, stopped at parse
-	cell.Gap = Text{{Text: "resolve should run on broken (#12)"}}
+	cell.Gap, cell.Misplaced = Text{{Text: "resolve should run on broken (#12)"}}, true
 	ch := Compare(sheets(), head, nil)
-	if m := memberOf(ch, divideA, "resolve", "sheet/divide/variant/broken"); m == nil || m.Mark != MarkFrozen || !slices.Equal(m.Kinds, []string{KindGap}) {
-		t.Errorf("broken × resolve: %+v, want frozen, its gaps line changed", m)
+	if m := memberOf(ch, divideA, "resolve", "sheet/divide/variant/broken"); m == nil || m.Mark != MarkPassed || !slices.Equal(m.Kinds, []string{KindGap}) || !m.ToMisplaced || m.FromMisplaced {
+		t.Errorf("broken × resolve: %+v, want passed, its gaps line changed, and misplaced at the head", m)
 	}
 	head = sheets()
 	cell = &head.Corpora[2].Rows[0].Cells[1] // sheet/divide × resolve, passed at the base

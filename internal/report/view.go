@@ -166,6 +166,7 @@ func newModel(s *snapshot, regs []found, links *linker) *view.Model {
 		return cmp.Or(cmp.Compare(a.Depth, b.Depth), cmp.Compare(a.ID, b.ID))
 	}))
 	m.Corpora = viewCorpora(s, regs, cols, types, text)
+	m.Problems = append(m.Problems, misplacedGaps(s)...)
 	m.Archives = viewArchives(s)
 	// Each column's end states, from its cells in every corpus.
 	cells := map[string][]view.Cell{}
@@ -599,6 +600,26 @@ func viewCorpora(s *snapshot, regs []found, cols map[string]*view.Column, types 
 	return out
 }
 
+// misplacedGaps returns a problem for each gaps line that marks a case
+// that ran nothing, which the run refuses (Cell.Misplaced), by where the
+// line is: one the probe skipped, or where lifting stopped.
+func misplacedGaps(s *snapshot) []view.Problem {
+	var out []view.Problem
+	for ck, where := range s.gapAt {
+		c := s.cells[ck]
+		if c == nil || s.runs(ck, c) {
+			continue
+		}
+		why := fmt.Sprintf("lifting stopped at %s", c.outcome.Detail)
+		if c.outcome.State == archive.Skipped {
+			why = fmt.Sprintf("%s's probe skipped it: %s", ck.column, c.outcome.Detail)
+		}
+		out = append(out, view.Problem{Where: where, Msg: fmt.Sprintf("the line marks %s under %s, and %s, so the case ran nothing. A gaps line marks a case whose test fails, so the run refuses this one.", ck.c, ck.column, why)})
+	}
+	slices.SortFunc(out, func(a, b view.Problem) int { return cmp.Compare(a.Where, b.Where) })
+	return out
+}
+
 // viewRow returns a case's row of its corpus's matrix, with a cell for
 // each of columns that exists or that a gaps line marks.
 func viewRow(s *snapshot, k caseKey, columns []string, cols map[string]*view.Column, text func(string) view.Text) view.Row {
@@ -648,7 +669,8 @@ func viewRow(s *snapshot, k caseKey, columns []string, cols map[string]*view.Col
 		}
 		if marked {
 			cell.Gap = text(gap)
-			cell.Frozen = cell.Present
+			cell.Misplaced = c != nil && !s.runs(ck, c)
+			cell.Frozen = cell.Present && !cell.Misplaced
 		}
 		// A failed or a panicked outcome is the test's own verdict, which
 		// the run fails unless a gaps line freezes the case; a skipped one

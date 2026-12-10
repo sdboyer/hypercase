@@ -338,9 +338,14 @@ type Cell struct {
 	Reads   []string `json:"reads"`
 	Detail  string   `json:"detail"`
 	// Gap is the text of the gaps line that marks the cell, and Frozen
-	// records that it marks one that exists.
-	Gap    Text `json:"gap"`
-	Frozen bool `json:"frozen"`
+	// records that it marks one that exists and ran. Misplaced records
+	// that it marks one that ran nothing: one the probe skipped, or where
+	// lifting stopped. A gaps line marks a case whose test fails, so the
+	// run refuses such a line, and it is a problem with the archive, not
+	// a known gap, which Model.Problems names.
+	Gap       Text `json:"gap"`
+	Frozen    bool `json:"frozen"`
+	Misplaced bool `json:"misplaced,omitempty"`
 	// Fails records that the run fails the case as it is committed: its
 	// outcome says failed or panicked, the test's own verdict, and no gaps
 	// line freezes it; or it says skipped under a test with no probe

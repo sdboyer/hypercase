@@ -273,6 +273,10 @@ type MemberChange struct {
 	Gap     bool `json:"gap"`
 	FromGap Text `json:"fromGap"`
 	ToGap   Text `json:"toGap"`
+	// FromMisplaced and ToMisplaced record that the gaps line at the base,
+	// and at the head, marks a case that ran nothing (Cell.Misplaced).
+	FromMisplaced bool `json:"fromMisplaced,omitempty"`
+	ToMisplaced   bool `json:"toMisplaced,omitempty"`
 	// FromDeclined and ToDeclined are, where it is a perturbation that
 	// declined the base, the reason its archive gives there. Declined records that it
 	// declined the base at both and its declined section's bytes differ,
@@ -930,10 +934,10 @@ func memberChange(variant, test string, b, h side, cells map[[2]string]CellChang
 	// A gaps line can mark a cell that doesn't exist, so a cell's gap is
 	// compared whether it is present or not.
 	if bcell != nil && bcell.Gap != nil {
-		mc.FromGap = bcell.Gap
+		mc.FromGap, mc.FromMisplaced = bcell.Gap, bcell.Misplaced
 	}
 	if hcell != nil && hcell.Gap != nil {
-		mc.ToGap = hcell.Gap
+		mc.ToGap, mc.ToMisplaced = hcell.Gap, hcell.Misplaced
 	}
 	if bcell != nil && bcell.Present {
 		mc.FromOutcome = bcell.Outcome
@@ -995,14 +999,17 @@ func memberChange(variant, test string, b, h side, cells map[[2]string]CellChang
 // freezes it. Otherwise it is MarkFrozen where a gaps line marks the
 // member's case, whether the case exists or not, at one revision and not
 // the other, or marks it at either and the change is more than the
-// line's words: a known gap opened, closed or moved. Otherwise it is
-// MarkPassed. to is the member's standing at the head, bcell and hcell its
+// line's words: a known gap opened, closed or moved. A gaps line on a
+// case that ran nothing is no known gap but a misplaced line
+// (Cell.Misplaced), which neither fails nor freezes the case, so it
+// counts as none. Otherwise it is MarkPassed. to is the member's standing at the head, bcell and hcell its
 // case at the base and at the head, or nil, and kinds its change's kinds.
 func changeMark(to string, bcell, hcell *Cell, kinds []string) string {
 	if to == StandCase && hcell != nil && hcell.Present && hcell.Fails {
 		return MarkFailed
 	}
-	bg, hg := bcell != nil && bcell.Gap != nil, hcell != nil && hcell.Gap != nil
+	bg := bcell != nil && bcell.Gap != nil && !bcell.Misplaced
+	hg := hcell != nil && hcell.Gap != nil && !hcell.Misplaced
 	if bg != hg || (bg || hg) && slices.ContainsFunc(kinds, func(k string) bool { return k != KindGap }) {
 		return MarkFrozen
 	}

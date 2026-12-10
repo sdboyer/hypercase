@@ -49,6 +49,7 @@ type snapshot struct {
 	cases     map[caseKey]*caseAt
 	cells     map[cellKey]*cellAt
 	gaps      map[cellKey]string // the text of the gaps line that marks a cell
+	gapAt     map[cellKey]string // where that line is, as a problem names it
 	// sections holds each archive's sections, by their whole names, which
 	// a range names, and archives each archive as parsed, its sections in
 	// their order.
@@ -347,6 +348,7 @@ func load(cmd string, compares bool, rev Rev, tree fs.FS, root string, regs []fo
 		cases:         map[caseKey]*caseAt{},
 		cells:         map[cellKey]*cellAt{},
 		gaps:          map[cellKey]string{},
+		gapAt:         map[cellKey]string{},
 		sections:      map[archiveKey]map[string][]byte{},
 		archives:      map[archiveKey]*archive.Archive{},
 		dropped:       map[archiveKey]map[string]bool{},
@@ -625,6 +627,7 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 					s.problem(where, fmt.Sprintf("the line names the column %s, and no registry claims a column of that name over testdata/%s/.", g.Column, corpus))
 				}
 				s.gaps[ck] = g.Text
+				s.gapAt[ck] = where
 			}
 		default:
 			cantPlace(sec.Name)

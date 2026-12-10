@@ -11,8 +11,8 @@ import (
 // viewChanges returns what changed from bs, the base's snapshot, to hs,
 // the head's, as the view's model has it: the cells' changes as the
 // report ranks them, each placed in its hypercase by view.Compare, the
-// corpus checks' findings changes and the base's problems, as the report
-// gives each. bm and hm are the two snapshots' models.
+// corpus checks' findings changes and the base's problems, as its model
+// gives them. bm and hm are the two snapshots' models.
 func viewChanges(bs, hs *snapshot, bm, hm *view.Model, links *linker) *view.Changes {
 	// A property's description is the head's, or the base's where the
 	// head lists no property of its name, as the report's is.
@@ -40,9 +40,7 @@ func viewChanges(bs, hs *snapshot, bm, hm *view.Model, links *linker) *view.Chan
 			Disappeared: list(f.Disappeared), Appeared: list(f.Appeared),
 		})
 	}
-	for _, p := range bs.problems {
-		ch.Problems = append(ch.Problems, view.Problem{Where: p.Where, Msg: p.Msg})
-	}
+	ch.Problems = append(ch.Problems, bm.Problems...)
 	return ch
 }
 
