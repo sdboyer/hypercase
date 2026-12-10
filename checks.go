@@ -180,8 +180,8 @@ func (r *runner) runChecks(t *testing.T, found []registry.Found) {
 					return
 				}
 				if h := c.hypothesis; h != nil {
-					if missing := r.unclassifiedInputs(h, cases); len(missing) > 0 && filtered() {
-						t.Skipf("the hypothesis %s classifies inputs by its predicate, and -run kept the cases of %s from running, so the predicate didn't classify them. A run that runs every case evaluates it.", h.name, andList(missing))
+					if missing := r.unrunInputs(h, cases); len(missing) > 0 {
+						t.Skipf("the hypothesis %s classifies inputs by its predicate, and -run or -skip kept the cases of %s from running, so the predicate didn't classify them. A run that runs every case evaluates it.", h.name, andList(missing))
 					}
 					r.runCheck(t, c, func(cases []Case) ([]string, error) { return r.evaluateHypothesis(h, cases) }, cloneCases(cases))
 					return

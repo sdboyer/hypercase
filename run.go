@@ -132,9 +132,12 @@ type runner struct {
 	// predicate's corpus directories, sorted, and its path from each, by
 	// the hypothesis's name. classified is what each predicate said of each
 	// input whose cases ran, by the hypothesis's name and then the input's.
+	// ran holds the inputs whose subtests ran, by name: -run and -skip keep
+	// the others from running.
 	predicateCorpora map[string][]string
 	predicatePaths   map[string][]registry.Path
 	classified       map[string]map[string]classification
+	ran              map[string]bool
 }
 
 // testStats counts a suite's cases, for the check that it applies to some
@@ -178,6 +181,7 @@ func newRunner(t *testing.T) (*runner, bool) {
 		predicateCorpora: map[string][]string{},
 		predicatePaths:   map[string][]registry.Path{},
 		classified:       map[string]map[string]classification{},
+		ran:              map[string]bool{},
 	}
 	slices.SortFunc(r.tests, func(a, b *aTest) int { return strings.Compare(a.name, b.name) })
 	slices.SortFunc(r.checks, func(a, b Check) int { return strings.Compare(a.Name, b.Name) })
@@ -595,6 +599,7 @@ func (r *runner) runArchive(t *testing.T, p *plan, pc plannedArchive) {
 		}
 	}
 	base := r.newInput(p, pc, "", pc.a.Comment, archive.Gaps, pc.a.Flaws(), gaps)
+	r.ran[base.name] = true
 	// The view copies the base's files, so it is made here, where the
 	// base's cases read it, and held no longer than they run.
 	base.setView(r, p, baseOrigin(pc.base.View()), t)

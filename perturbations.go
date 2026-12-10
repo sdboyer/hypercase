@@ -329,6 +329,7 @@ func (v *plannedVariant) inputs(a *archive.Archive) []archive.Section {
 // perturbation, judges the variant's inputs.
 func (r *runner) runVariant(t *testing.T, p *plan, pc plannedArchive, v *plannedVariant, w *archiveWrites) {
 	c := r.newInput(p, pc, v.kind+"/"+v.name+"/", v.about, v.gapsAt, v.flaws, v.gaps)
+	r.ran[c.name] = true
 	c.tr = v.tr
 	owner := v.tr != nil && r.owned[v.tr]
 	// stale is whether a failing case may be one the module's update

@@ -341,8 +341,9 @@ func TestHypothesisRelations(t *testing.T) {
 // and the lifts it followed; a hypothesis that classifies no input P or
 // anti-P; a prediction of a test no registry under the corpus root has;
 // and one whose outcome is stopped at a lift on none of the test's paths.
-// So does a statement the predicate's neither disagrees with. A predicate
-// over a type nothing reaches fails the run before any case runs. A
+// So does a statement the predicate's neither disagrees with, and an input
+// whose subtest ran and ended before the predicate. A predicate over a
+// type nothing reaches fails the run before any case runs. A
 // predicate over the corpus type follows no lift, and its polarities say
 // so.
 func TestHypothesisFailures(t *testing.T) {
@@ -350,6 +351,14 @@ func TestHypothesisFailures(t *testing.T) {
 	s := newSandbox(t, "hypotheses")
 	s.passes(s.update("hyp"))
 	findings := s.read(circularFindings)
+	// An input whose subtest ran and ended before the predicate fails the
+	// hypothesis, which -run and -skip, keeping the subtest from running,
+	// don't.
+	r := s.normal("hyp-looped-fails")
+	s.fails(r,
+		"looped failed on the base: looped: can't loop",
+		"the hypothesis circular fails: the predicate didn't classify cells/interest/perturbation/looped: its subtest ran, and ended before the predicate could. Fix what the subtest reports.\nAn update writes no findings.")
+	s.lacks(r, "--- SKIP: TestCorpus/checks/circular")
 	for _, tt := range []struct{ reg, want string }{
 		{"hyp-predicate-errs", "the hypothesis circular fails: its predicate can't classify every input:\n  on cells/interest, the predicate through parse failed: can't follow the cycle\n"},
 		{"hyp-predicate-panics", "the hypothesis circular fails: its predicate can't classify every input:\n  on cells/interest, the predicate through parse panicked: predicate boom\n"},
@@ -384,10 +393,10 @@ func TestHypothesisFailures(t *testing.T) {
 	s.done()
 }
 
-// TestHypothesisRunFilter: under -run, a hypothesis whose predicate didn't
-// classify every input, since their cases didn't run, is skipped, saying
-// why, and leaves its findings as they are. One that classifies by
-// statements alone is evaluated from the committed files.
+// TestHypothesisRunFilter: under -run or -skip, a hypothesis whose
+// predicate didn't classify every input, since their cases didn't run, is
+// skipped, saying why, and leaves its findings as they are. One that
+// classifies by statements alone is evaluated from the committed files.
 func TestHypothesisRunFilter(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "hypotheses")
@@ -397,9 +406,17 @@ func TestHypothesisRunFilter(t *testing.T) {
 	s.passes(r)
 	s.contains(r,
 		"--- SKIP: TestCorpus/checks/circular",
-		"the hypothesis circular classifies inputs by its predicate, and -run kept the cases of cells/interest, cells/interest/perturbation/looped, cells/loop, cells/loop/perturbation/looped, cells/missing, cells/missing/perturbation/looped, cells/negative and cells/negative/perturbation/looped from running, so the predicate didn't classify them. A run that runs every case evaluates it.",
+		"the hypothesis circular classifies inputs by its predicate, and -run or -skip kept the cases of cells/interest, cells/interest/perturbation/looped, cells/loop, cells/loop/perturbation/looped, cells/missing, cells/missing/perturbation/looped, cells/negative and cells/negative/perturbation/looped from running, so the predicate didn't classify them. A run that runs every case evaluates it.",
 		"--- PASS: TestCorpus/checks/circular-stated")
 	s.passes(s.update("hyp", "-test.run=TestCorpus/(cells|checks)/(twice|circular)"))
+	s.same(circularFindings, findings)
+	r = s.normal("hyp", "-test.skip=TestCorpus/cells/negative")
+	s.passes(r)
+	s.contains(r,
+		"--- SKIP: TestCorpus/checks/circular",
+		"the hypothesis circular classifies inputs by its predicate, and -run or -skip kept the cases of cells/negative and cells/negative/perturbation/looped from running, so the predicate didn't classify them. A run that runs every case evaluates it.",
+		"--- PASS: TestCorpus/checks/circular-stated")
+	s.passes(s.update("hyp", "-test.skip=TestCorpus/cells/negative"))
 	s.same(circularFindings, findings)
 	s.done()
 }
