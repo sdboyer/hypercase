@@ -103,7 +103,7 @@ func TestOutcomeRefused(t *testing.T) {
 		{"passed two \n", `"two " can't be held in an outcome`},
 		// A detail with a semicolon would make the outcome's line one
 		// that another outcome, with a codes line, has too.
-		{"passed x; codes S1\n", `"x; codes S1" can't be held in an outcome: it has a semicolon, which joins an outcome's lines when it is shown on one`},
+		{"passed x; codes S1\n", `"x; codes S1" can't be an outcome's detail: it has a semicolon, which joins an outcome's lines when it is shown on one`},
 		{"passed\ncodes S201 S101\n", "S101 follows S201"},
 		{"passed\ncodes S201 S201\n", "S201 follows S201"},
 		{"passed\ncodes  S201\n", `the code "" can't be held`},

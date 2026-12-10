@@ -30,10 +30,10 @@ type Suite[In any] struct {
 	// Probe decides whether an input is for the suite, from the value of the
 	// type it consumes alone. When it says no, it gives the reason, one line
 	// with no space at either end and no semicolon, as an outcome's detail
-	// is, and the case is skipped: it runs nothing. A suite with no probe is for every
-	// input. A probe says no only to an input the suite can never apply to.
-	// An input the test gets wrong today is a known gap, a line in its
-	// archive's gaps section.
+	// is, and the case is skipped: it runs nothing. A suite with no probe is
+	// for every input. A probe says no only to an input the suite can never
+	// apply to. An input the test gets wrong today is a known gap, a line in
+	// its archive's gaps section.
 	Probe func(in In) (why string, ok bool)
 	// Outputs declares every file the suite's cases may write, stdout.txt,
 	// stderr.txt and error.txt included. A file no declaration matches fails

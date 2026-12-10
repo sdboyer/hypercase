@@ -395,8 +395,9 @@ Its `.gitignore` names the corpus root's lock, which an update takes
   `recover` in the code under test stops it. As with `testing.T`, the run
   may call `T` from goroutines it starts, and `FailNow` only from its own.
   Those goroutines finish before the run returns, and its `t.Cleanup`
-  functions run then, before the case's verdict, so a cleanup may fail the
-  case. A call to `T` that comes after panics.
+  functions run then, last registered first, however the run ended, and
+  before the case's verdict, so a cleanup may fail the case. `t.Context()`
+  is canceled just before they run. A call to `T` that comes after panics.
 - What the run writes to `t.Stdout()` and `t.Stderr()` is compared as the
   `stdout.txt` and `stderr.txt` goldens. Each of those files exists when the
   run wrote to its stream. The process's `os.Stdout` is never replaced.
@@ -1745,6 +1746,10 @@ stopped parse
   the input has no product, and the lift's case fails whether or not a
   `gaps` line marks it. A panic leaves no product either.
 - A lift has no probe. Its `t.Skip` fails its case, as a suite's does.
+- A lift's `t.Cleanup` functions run once every case of its input has run,
+  since the cases past the lift read its product, and its `t.Context()` is
+  canceled just before them. They come after the lift's verdict, so a call
+  to `T` from one that writes, a failure among them, panics.
 - A lift's case writes `error.txt` when its `Run` returns an error,
   `stderr.txt` when it writes to `t.Stderr()`, and each file it writes with
   `t.WriteFile`, such as a rendering of its product. Each is declared in its

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -238,7 +239,15 @@ var steeredErr error
 // with its text from a goroutine the run doesn't wait for, once the run
 // has returned, and prints what that panics with; cleanup fails with its
 // text from a cleanup; and subtest-go calls T.Run from a goroutine of the
-// run's.
+// run's. The other cleanup- instructions register cleanups that write to
+// stderr: cleanup-order three, which number themselves; cleanup-fatal and
+// cleanup-panic one, before the run calls Fatal, or panics, with its text;
+// cleanup-failnow two, the second to run calling Fatal with its text first;
+// and cleanup-context one, which writes whether the run's Context is
+// canceled, as the run does. cleanup-panics registers a cleanup that
+// panics, then panics, each with its text; cleanup-goexit one that calls
+// runtime.Goexit; and cleanup-goexit-panic two, the first to run calling
+// runtime.Goexit and the second panicking with its text.
 func runSteered(t *hypercase.T, tree string, in fs.FS) {
 	steeredErr = nil
 	var failOn string
@@ -309,6 +318,34 @@ func runSteered(t *hypercase.T, tree string, in fs.FS) {
 			t.Has()
 		case "cleanup":
 			t.Cleanup(func() { t.Errorf("%s", text) })
+		case "cleanup-order":
+			for i := range 3 {
+				t.Cleanup(func() { fmt.Fprintf(t.Stderr(), "cleanup %d\n", i+1) })
+			}
+		case "cleanup-fatal":
+			t.Cleanup(func() { fmt.Fprintln(t.Stderr(), "cleaned up") })
+			t.Fatal(text)
+		case "cleanup-panic":
+			t.Cleanup(func() { fmt.Fprintln(t.Stderr(), "cleaned up") })
+			panic(text)
+		case "cleanup-failnow":
+			t.Cleanup(func() { fmt.Fprintln(t.Stderr(), "the next cleanup ran") })
+			t.Cleanup(func() {
+				t.Fatal(text)
+				fmt.Fprintln(t.Stderr(), "the cleanup went on past Fatal")
+			})
+		case "cleanup-context":
+			ctx := t.Context()
+			fmt.Fprintln(t.Stderr(), "run:", ctx.Err())
+			t.Cleanup(func() { fmt.Fprintln(t.Stderr(), "cleanup:", ctx.Err()) })
+		case "cleanup-panics":
+			t.Cleanup(func() { panic("cleanup: " + text) })
+			panic(text)
+		case "cleanup-goexit":
+			t.Cleanup(runtime.Goexit)
+		case "cleanup-goexit-panic":
+			t.Cleanup(func() { panic(text) })
+			t.Cleanup(runtime.Goexit)
 		case "subtest-go":
 			done := make(chan struct{})
 			go func() {
@@ -331,9 +368,10 @@ func runSteered(t *hypercase.T, tree string, in fs.FS) {
 			}
 			wg.Wait()
 		case "late":
-			// The Go test's cleanup comes after the run returned: it
-			// lets the goroutine go, and prints what its call panicked
-			// with.
+			// The case's Go test's own cleanup, which the fixture reaches
+			// around T for, comes after the run returned and T's cleanups
+			// ran, with the case's verdict made: it lets the goroutine go,
+			// and prints what its call panicked with.
 			start, panicked := make(chan struct{}), make(chan string)
 			go func() {
 				defer func() { panicked <- fmt.Sprint(recover()) }()

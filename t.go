@@ -2,6 +2,7 @@ package hypercase
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"io"
 	"runtime"
@@ -19,14 +20,14 @@ import (
 // the case's files and reads its input's properties.
 //
 // T overrides testing.TB's failure methods, Error, Errorf, Fatal, Fatalf,
-// Fail and FailNow, its Failed, and its Cleanup, so the framework decides
-// what a
-// failure means: a case whose test fails is a failed case, which fails its
-// Go test unless a gaps line marks it, and on a frozen case is recorded
-// and compared with what the case commits. Each message given to Error,
-// Errorf, Fatal or Fatalf is the failure's text, in order. FailNow, and so
-// Fatal and Fatalf, ends the test's run through runtime.Goexit, as
-// testing.T's does, so no recover in the code under test stops it.
+// Fail and FailNow, its Failed, its Cleanup and its Context, so the
+// framework decides what a failure means: a case whose test fails is a
+// failed case, which fails its Go test unless a gaps line marks it, and on
+// a frozen case is recorded and compared with what the case commits. Each
+// message given to Error, Errorf, Fatal or Fatalf is the failure's text,
+// in order. FailNow, and so Fatal and Fatalf, ends the test's run through
+// runtime.Goexit, as testing.T's does, so no recover in the code under
+// test stops it.
 //
 // T's Skip, Skipf and SkipNow fail the case: a probe decides which cases
 // are for a suite, and a lift has no probe. Each ends the test's run.
@@ -43,7 +44,8 @@ import (
 // Failures and writes from several goroutines are recorded in the order
 // they come, so on a frozen case, whose failure and files are compared,
 // the test orders them. The run's goroutines finish before it returns, and
-// its cleanups run then: once they have, a call of T's that writes panics.
+// a suite's cleanups run then: once they have, a call of T's that writes
+// panics. Cleanup says when a lift's run.
 type T struct {
 	testing.TB
 
@@ -53,10 +55,17 @@ type T struct {
 	stated   []string
 	property func(name string) (decl.Property, bool) // nil for a lift another package owns
 
+	// ctx is a suite's Context, which cancel cancels just before its
+	// cleanups run. A lift has neither: its Context is its input's Go
+	// test's, which runs its cleanups.
+	ctx    context.Context
+	cancel context.CancelFunc
+
 	// mu guards what follows, which the run's goroutines may change.
 	mu       sync.Mutex
 	returned bool   // the run returned, so T takes no more
-	ended    ending // how T ended the run, through FailNow or a skip
+	ended    ending // how T first ended the run, through FailNow or a skip
+	ends     int    // how many times T ended a run or a cleanup's
 	files    []wrote
 	cleanups []func()
 	stdout   bytes.Buffer
@@ -84,7 +93,11 @@ type wrote struct {
 // embeds, stated the properties the input states, and property finds a
 // property the package registers, by name.
 func newT(tb testing.TB, archive, test string, isLift bool, stated []string, property func(string) (decl.Property, bool)) *T {
-	return &T{TB: tb, archive: archive, test: test, isLift: isLift, stated: stated, property: property, reads: map[string]bool{}}
+	t := &T{TB: tb, archive: archive, test: test, isLift: isLift, stated: stated, property: property, reads: map[string]bool{}}
+	if !isLift {
+		t.ctx, t.cancel = context.WithCancel(tb.Context())
+	}
+	return t
 }
 
 // An ending is how T ended a test's run, through runtime.Goexit.
@@ -109,13 +122,17 @@ func (t *T) lock(what string) {
 	t.mu.Lock()
 	if t.returned {
 		t.mu.Unlock()
-		panic(fmt.Sprintf("hypercase: %s came on the T of %s on %s after its run returned. Wait for the goroutines the run starts before it returns.", what, t.test, t.archive))
+		msg := fmt.Sprintf("hypercase: %s came on the T of %s on %s after its run returned. Wait for the goroutines the run starts before it returns.", what, t.test, t.archive)
+		if t.isLift {
+			msg += " A lift's cleanups run once every case of its input has run, after the lift's verdict, so they call nothing of T's that writes."
+		}
+		panic(msg)
 	}
 }
 
 // fault records a misuse of T, which fails the case whether or not a gaps
 // line marks it: the case has no outcome, and an update writes nothing for
-// it. Each fault is recorded once. The caller holds t.mu.
+// it. Each fault is recorded once. The caller has locked t.mu.
 func (t *T) fault(body, advice string) {
 	if f := (tFault{body, advice}); !slices.Contains(t.faults, f) {
 		t.faults = append(t.faults, f)
@@ -253,12 +270,13 @@ func (t *T) FailNow() {
 	t.end(endedFatal)
 }
 
-// end records how T ends the run, and ends it. The caller holds t.mu,
-// which end releases.
+// end records how T ends the run, or a cleanup, and ends it. The caller
+// has locked t.mu, which end unlocks.
 func (t *T) end(e ending) {
 	if t.ended == notEnded {
 		t.ended = e
 	}
+	t.ends++
 	t.mu.Unlock()
 	runtime.Goexit()
 }
@@ -277,11 +295,31 @@ func (t *T) Fatalf(format string, args ...any) {
 
 // Cleanup registers a function to call when the test's run ends, however
 // it ends, last registered first, as testing.T's does. It runs before the
-// case's files and verdict are made, so it may fail the case.
+// case's files and verdict are made, so it may fail the case. A cleanup's
+// FailNow ends only that cleanup, and the rest run.
+//
+// A lift's cleanups run when its input's Go test ends, once every case of
+// the input has run, since the cases past the lift read its product. They
+// come after the lift's verdict, so they call nothing of T's that writes:
+// such a call panics.
 func (t *T) Cleanup(f func()) {
 	t.lock("a call of Cleanup")
 	defer t.mu.Unlock()
+	if t.isLift {
+		t.TB.Cleanup(f)
+		return
+	}
 	t.cleanups = append(t.cleanups, f)
+}
+
+// Context returns a context canceled just before the test's cleanups run,
+// as testing.T's is. A lift's is its input's Go test's, which runs the
+// lift's cleanups.
+func (t *T) Context() context.Context {
+	if t.isLift {
+		return t.TB.Context()
+	}
+	return t.ctx
 }
 
 // Failed reports whether the test failed on the case.

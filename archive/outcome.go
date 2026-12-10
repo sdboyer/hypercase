@@ -97,7 +97,8 @@ func (o Outcome) Line() string {
 // code holds no space, semicolon, carriage return or newline, and the
 // codes are sorted, each once; each read is a property's name, and the
 // reads are sorted, each once; the detail is one line with no space at
-// either end; and each state has the parts its format gives it.
+// either end and no semicolon; and each state has the parts its format
+// gives it.
 func (o Outcome) Check() error {
 	if !slices.Contains(States, o.State) {
 		return fmt.Errorf("an outcome starts with its state, one of %s, not %q", strings.Join(States, ", "), o.State)
@@ -161,7 +162,7 @@ func CheckDetail(text string) error {
 		return fmt.Errorf("%q can't be held in an outcome: it is one line, not empty, with no space at either end", text)
 	}
 	if strings.Contains(text, ";") {
-		return fmt.Errorf("%q can't be held in an outcome: it has a semicolon, which joins an outcome's lines when it is shown on one", text)
+		return fmt.Errorf("%q can't be an outcome's detail: it has a semicolon, which joins an outcome's lines when it is shown on one", text)
 	}
 	return nil
 }
