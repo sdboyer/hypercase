@@ -41,24 +41,27 @@ $ cat testdata/script/six.txtar
 values.txt
   in/calc/out/values.txt
 -- out/calc/outcome --
-accepted
+passed
+reads malformed
 -- out/calc/values.txt --
 6
 -- out/evaluate/inputs --
 -- out/evaluate/outcome --
-accepted
+passed
 -- out/format/inputs --
 trail.txt
 -- out/format/outcome --
-accepted
+passed
 -- out/format/trail.txt --
 parse
 -- out/parse/inputs --
 -- out/parse/outcome --
-accepted
+passed
+reads malformed
 -- out/resolve/inputs --
 -- out/resolve/outcome --
-accepted
+passed
+reads circular dangling
 $ go test  # ladder
     testdata/script/six.txtar: the archive has no description: its comment, the text before the first section, is empty
         Write the case's description, in prose, as the archive's comment, the text before its first section.

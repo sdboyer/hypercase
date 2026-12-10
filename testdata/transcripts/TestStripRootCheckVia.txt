@@ -1,3 +1,4 @@
+$ edit testdata/export/prices.txtar  # a known gap in parse's case, whose test fails on prices and its louder variant
 # the update, run until a pass changes nothing; that pass:
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
@@ -85,12 +86,12 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/products
 PASS
-$ edit testdata/export/prices.txtar  # products no bytes lift makes, and a known gap in parse's cell
+$ edit testdata/export/prices.txtar  # products no file lift makes
 $ go test  # strip-a
-    testdata/export/prices.txtar: no registry claims via/nobody/quote/A1 and variant/doubled/via/nobody/quote/A1: no bytes lift named nobody runs over the corpus export.
-        If a bytes lift should write them, register it. If not, run hypercase strip -root . -column nobody at the module root. It removes nobody's sections from every archive under the module-root corpus, but a frozen cell's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
-    testdata/export/prices.txtar: no registry claims via/parse/quote/A1: no bytes lift named parse runs over the corpus export.
-        If a bytes lift should write them, register it. If not, run hypercase strip -root . -column parse at the module root. It removes parse's sections from every archive under the module-root corpus, but a frozen cell's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    testdata/export/prices.txtar: no registry claims via/nobody/quote/A1 and variant/doubled/via/nobody/quote/A1: no file lift named nobody runs over the corpus export.
+        If a file lift should write them, register it. If not, run hypercase strip -root . -column nobody at the module root. It removes nobody's sections from every archive under the module-root corpus, but a frozen cell's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    testdata/export/prices.txtar: no registry claims via/parse/quote/A1: no file lift named parse runs over the corpus export.
+        If a file lift should write them, register it. If not, run hypercase strip -root . -column parse at the module root. It removes parse's sections from every archive under the module-root corpus, but a frozen cell's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
     what ran, in order:
         import ran
         parse ran on prices
@@ -134,8 +135,9 @@ $ hypercase strip -root . -column nobody
 testdata/export/prices.txtar: removed 2 sections
 Next, run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the module root, and again until it changes nothing.
 $ hypercase strip -root . -column parse
-testdata/export/prices.txtar: removed 5 sections
+testdata/export/prices.txtar: removed 3 sections
 testdata/export/prices.txtar: left the cell parse, frozen by its known gap, gaps line 1; hypercase strip -column parse -frozen strips it, and parse's other frozen cells
+testdata/export/prices.txtar: left the cell perturbation/louder/parse, frozen by its known gap, gaps line 2; hypercase strip -column parse -perturbation louder -frozen strips it, and parse's other frozen cells under perturbation/louder/
 testdata/script/plain.txtar: removed 4 sections
 Next, run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the module root, and again until it changes nothing.
 # the update, run until a pass changes nothing; that pass:

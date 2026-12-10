@@ -1,0 +1,5 @@
+$ edit testdata/script/fanned.txtar  # a case whose test calls T.Run from a goroutine
+$ go test  # echo
+panic: hypercase: The test called T.Run("sub"), and a case runs no subtests: hypercase expands inputs and tests itself.
+[stack]
+[exit 2]

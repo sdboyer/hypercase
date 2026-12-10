@@ -97,7 +97,8 @@ func (o Outcome) Line() string {
 // code holds no space, semicolon, carriage return or newline, and the
 // codes are sorted, each once; each read is a property's name, and the
 // reads are sorted, each once; the detail is one line with no space at
-// either end; and each state has the parts its format gives it.
+// either end and no semicolon; and each state has the parts its format
+// gives it.
 func (o Outcome) Check() error {
 	if !slices.Contains(States, o.State) {
 		return fmt.Errorf("an outcome starts with its state, one of %s, not %q", strings.Join(States, ", "), o.State)
@@ -154,12 +155,22 @@ func CheckCode(code string) error {
 
 // CheckDetail reports what makes a string no detail an outcome holds: a
 // probe's reason or a classifier's detail is one line, not empty, with no
-// space at either end.
+// space at either end, and has no semicolon, so that the outcome's
+// [Outcome.Line] is one no other outcome has.
 func CheckDetail(text string) error {
-	if text == "" || strings.ContainsAny(text, "\n\r") || strings.TrimSpace(text) != text {
+	if !oneLine(text) {
 		return fmt.Errorf("%q can't be held in an outcome: it is one line, not empty, with no space at either end", text)
 	}
+	if strings.Contains(text, ";") {
+		return fmt.Errorf("%q can't be an outcome's detail: it has a semicolon, which joins an outcome's lines when it is shown on one", text)
+	}
 	return nil
+}
+
+// oneLine reports whether text is one line, not empty, with no space at
+// either end.
+func oneLine(text string) bool {
+	return text != "" && !strings.ContainsAny(text, "\n\r") && strings.TrimSpace(text) == text
 }
 
 // ParseOutcome reads an outcome file. It accepts only the bytes

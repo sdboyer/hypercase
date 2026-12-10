@@ -64,8 +64,8 @@ type FileLift[In any, Out ~struct{ fs.FS }] struct {
 	// Run makes the product's files from the input, by their paths in its
 	// input view, through the jenny pipeline that makes them, which it
 	// calls with GenerateWith(t.Calls, in): t.Calls records each call the
-	// pipeline makes, and a Run that returns files with no call recorded
-	// fails the lift's case. The framework validates the files as a jenny
+	// pipeline makes, and a Run that returns a product with no call
+	// recorded, an empty one included, fails the lift's case. The framework validates the files as a jenny
 	// FS does, and a file it refuses fails the case. An error Run returns
 	// means only that the input has no product, as a value lift's does.
 	Run func(t *T, in In) (jenny.Files, error)

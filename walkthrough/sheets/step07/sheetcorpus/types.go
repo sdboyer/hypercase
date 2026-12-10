@@ -2,9 +2,9 @@
 package sheetcorpus
 
 import (
-	"io"
 	"io/fs"
 
+	"github.com/sdboyer/hypercase"
 	"github.com/sdboyer/hypercase/decl"
 	"github.com/sdboyer/hypercase/walkthrough/sheets/sheet"
 	"github.com/sdboyer/jenny"
@@ -62,26 +62,38 @@ func view(fsys fs.FS, err error) (jenny.Files, error) {
 
 // doc:end perturbations
 
-var Parse = decl.Lift[Sheet, *sheet.Parsed]{
+var Parse = hypercase.Lift[Sheet, *sheet.Parsed]{
 	Name:        "parse",
 	Description: "Parses every cell.",
 	Outputs: []decl.Output{
 		{Pattern: "error.txt", Description: "The cell that is neither a number nor a formula.", Inputs: decl.FromPositions},
 	},
-	Rejects: []decl.Property{Malformed},
-	Run: func(archive string, in Sheet, stderr io.Writer) (*sheet.Parsed, error) {
-		return sheet.Parse(in)
+	Run: func(t *hypercase.T, in Sheet) (*sheet.Parsed, error) {
+		p, err := sheet.Parse(in)
+		switch {
+		case err != nil && !t.Has(Malformed):
+			t.Errorf("can't parse the sheet: %v", err)
+		case err == nil && t.Has(Malformed):
+			t.Error("parsed a malformed sheet")
+		}
+		return p, err
 	},
 }
 
-var Resolve = decl.Lift[*sheet.Parsed, *sheet.Graph]{
+var Resolve = hypercase.Lift[*sheet.Parsed, *sheet.Graph]{
 	Name:        "resolve",
 	Description: "Orders the cells so that each comes after the cells it refers to.",
 	Outputs: []decl.Output{
 		{Pattern: "error.txt", Description: "The cycle, or the reference to a missing cell.", Inputs: decl.FromPositions},
 	},
-	Rejects: []decl.Property{Circular, Dangling},
-	Run: func(archive string, p *sheet.Parsed, stderr io.Writer) (*sheet.Graph, error) {
-		return sheet.Resolve(p)
+	Run: func(t *hypercase.T, p *sheet.Parsed) (*sheet.Graph, error) {
+		g, err := sheet.Resolve(p)
+		switch {
+		case err != nil && !t.Has(Circular, Dangling):
+			t.Errorf("can't resolve the sheet: %v", err)
+		case err == nil && t.Has(Circular, Dangling):
+			t.Error("resolved a circular or dangling sheet")
+		}
+		return g, err
 	},
 }

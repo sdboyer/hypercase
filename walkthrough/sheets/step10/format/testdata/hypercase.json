@@ -1,5 +1,5 @@
 {
-  "format": 11,
+  "format": 12,
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "corpusRoot": "step10",
   "rootPackage": false,
@@ -64,7 +64,7 @@
       "input": "github.com/sdboyer/hypercase/walkthrough/sheets/step10/sheetcorpus.CSV",
       "product": "github.com/sdboyer/hypercase/walkthrough/sheets/step10/sheetcorpus.Sheet",
       "owned": false,
-      "bytes": true,
+      "file": true,
       "corpora": [
         "csv"
       ],
@@ -87,11 +87,6 @@
           "description": "One file per cell, as a sheet's in/sheet/ holds them.",
           "inputs": "func"
         }
-      ],
-      "rejects": [
-        "out-of-range",
-        "stray-quote",
-        "unterminated"
       ]
     },
     {
@@ -100,7 +95,7 @@
       "input": "github.com/sdboyer/hypercase/walkthrough/sheets/step10/sheetcorpus.Sheet",
       "product": "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
       "owned": false,
-      "bytes": false,
+      "file": false,
       "corpora": [
         "csv",
         "sheet"
@@ -124,10 +119,7 @@
           "inputs": "positions"
         }
       ],
-      "productFiles": [],
-      "rejects": [
-        "malformed"
-      ]
+      "productFiles": []
     }
   ],
   "suites": [
@@ -162,7 +154,6 @@
           "inputs": "func"
         }
       ],
-      "rejects": [],
       "classifier": null
     }
   ],

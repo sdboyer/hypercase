@@ -16,7 +16,9 @@ import: line 1: past the last column, XFD
 error.txt
   in/csv/past-xfd.csv:1-1
 -- out/import/outcome --
-rejected C103
+passed
+codes C103
+reads out-of-range stray-quote unterminated
 -- out/parse/outcome --
 stopped import
 -- out/resolve/outcome --

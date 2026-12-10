@@ -292,12 +292,13 @@ type liftRead struct {
 }
 
 // A stoppage is what keeps a cell from running: a lift on its path that
-// failed on the case, where lifting stopped.
+// has no product for the case, where lifting stopped.
 type stoppage struct {
-	// lift is the lift that failed, or the file lift whose committed
-	// outcome stops lifting before the cell.
+	// lift is the lift that has no product, or the file lift whose
+	// committed outcome or error stops lifting before the cell.
 	lift *lift
-	// failed names the lift that failed, which the cell's outcome names.
+	// failed names the lift that has no product, which the cell's outcome
+	// names.
 	failed string
 	// outcome is, for a stop a file lift's committed outcome makes, the
 	// section that holds it, and committed its line; missing records that
@@ -586,6 +587,11 @@ func (s *caseState) runLift(l *lift, in any) *liftRun {
 		observe.lift(s, l)
 	}
 	t := s.newT(s.tb, l.name, true)
+	if !l.owned {
+		// The owner's run checks the properties the lift reads against
+		// its registrations, which needn't be this package's.
+		t.property = nil
+	}
 	if !l.file {
 		lr.out = runT(t, func(o *called) { lr.value, o.err = l.run(t, in) })
 		lr.out.noProduct = !lr.out.none() && lr.value == nil
@@ -598,7 +604,7 @@ func (s *caseState) runLift(l *lift, in any) *liftRun {
 	}
 	if len(t.calls) == 0 {
 		lr.problems.add(aboutFault,
-			fmt.Sprintf("%s's Run returned files, and recorded no call of the jenny pipeline that makes them.", l.name),
+			fmt.Sprintf("%s's Run returned its product, and recorded no call of the jenny pipeline that makes it.", l.name),
 			closing{fmt.Sprintf("Fix %s's Run: call the pipeline with GenerateWith(t.Calls, in), so the case records each call it makes.", l.name), claims{Nothing: true}})
 	}
 	made := jenny.NewFS()

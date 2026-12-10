@@ -12,17 +12,16 @@ formula such as `=B1*2`. `sheet.Eval` parses every cell, resolves the
 references between cells, and evaluates them.
 
 Each step's code is a package under `walkthrough/sheets/tutorial/`, from
-`step01` to `step09`. Each diff is against the previous step's file, with
-the previous step's name written as this step's, so that it shows the
-step's change alone. From `walkthrough/sheets`, `go test ./tutorial/step03`
-runs a step's tests.
+`step01` to `step09`. Each step says what it changes, and shows the files
+it changes as they are after it. From `walkthrough/sheets`,
+`go test ./tutorial/step03` runs a step's tests.
 
 ## 1. A table test
 
 `evaluate` starts as a table test. Each row names a sheet, gives its cells,
 and wants its values.
 
-<!-- tutorial: file step01/evaluate_test.go -->
+<!-- source: walkthrough/sheets/tutorial/step01/evaluate_test.go -->
 ```go
 package step01
 
@@ -74,72 +73,67 @@ file, its **golden**, which the test compares with the output byte for
 byte. The **update** is the run that writes the goldens instead of
 comparing them: here, a run with `SHEETS_UPDATE_GOLDEN=1`.
 
-<!-- tutorial: diff step02/evaluate_test.go -->
-```diff
---- step01/evaluate_test.go
-+++ step02/evaluate_test.go
-@@ -1,27 +1,28 @@
- package step02
- 
- import (
--	"maps"
-+	"bytes"
-+	"os"
-+	"path/filepath"
- 	"testing"
- 
- 	"github.com/sdboyer/hypercase/walkthrough/sheets/sheet"
- )
- 
-+var update = os.Getenv("SHEETS_UPDATE_GOLDEN") == "1"
-+
- func TestEvaluate(t *testing.T) {
- 	tests := []struct {
- 		name  string
- 		cells map[string]string
--		want  sheet.Values
- 	}{
- 		{
- 			name:  "twice",
- 			cells: map[string]string{"A1": "=B1*2", "B1": "3"},
--			want:  sheet.Values{"A1": 6, "B1": 3},
- 		},
- 		{
- 			name:  "prices",
- 			cells: map[string]string{"A1": "4", "B1": "6", "C1": "=A1+B1"},
--			want:  sheet.Values{"A1": 4, "B1": 6, "C1": 10},
- 		},
- 	}
- 	for _, tt := range tests {
-@@ -30,9 +31,20 @@
- 			if err != nil {
- 				t.Fatal(err)
- 			}
--			if !maps.Equal(got, tt.want) {
--				t.Errorf("got %v, want %v", got, tt.want)
-+			golden := filepath.Join("testdata", tt.name+".golden")
-+			if update {
-+				if err := os.WriteFile(golden, got.Format(), 0o644); err != nil {
-+					t.Fatal(err)
-+				}
-+				return
- 			}
-+			want, err := os.ReadFile(golden)
-+			if err != nil {
-+				t.Fatal(err)
-+			}
-+			if !bytes.Equal(got.Format(), want) {
-+				t.Errorf("%s differs:\ngot:\n%s\nwant:\n%s", golden, got.Format(), want)
-+			}
- 		})
- 	}
- }
+The rows lose their wants. Each subtest writes its output to its golden,
+`testdata/<name>.golden`, in the update, and compares the two otherwise:
+
+<!-- source: walkthrough/sheets/tutorial/step02/evaluate_test.go -->
+```go
+package step02
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/sdboyer/hypercase/walkthrough/sheets/sheet"
+)
+
+var update = os.Getenv("SHEETS_UPDATE_GOLDEN") == "1"
+
+func TestEvaluate(t *testing.T) {
+	tests := []struct {
+		name  string
+		cells map[string]string
+	}{
+		{
+			name:  "twice",
+			cells: map[string]string{"A1": "=B1*2", "B1": "3"},
+		},
+		{
+			name:  "prices",
+			cells: map[string]string{"A1": "4", "B1": "6", "C1": "=A1+B1"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := sheet.EvalCells(tt.cells)
+			if err != nil {
+				t.Fatal(err)
+			}
+			golden := filepath.Join("testdata", tt.name+".golden")
+			if update {
+				if err := os.WriteFile(golden, got.Format(), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			want, err := os.ReadFile(golden)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Equal(got.Format(), want) {
+				t.Errorf("%s differs:\ngot:\n%s\nwant:\n%s", golden, got.Format(), want)
+			}
+		})
+	}
+}
 ```
 
 `SHEETS_UPDATE_GOLDEN=1 go test ./tutorial/step02` writes
 `testdata/twice.golden`:
 
-<!-- tutorial: file step02/testdata/twice.golden -->
+<!-- source: walkthrough/sheets/tutorial/step02/testdata/twice.golden -->
 ```
 A1 6
 B1 3
@@ -164,7 +158,7 @@ one test is a **case**. The test receives the input as an `fs.FS`, and a
 `t.WriteFile` writes `values.txt` under the test's directory,
 `out/evaluate/`. The test is rewritten whole:
 
-<!-- tutorial: file step03/evaluate_test.go -->
+<!-- source: walkthrough/sheets/tutorial/step03/evaluate_test.go -->
 ```go
 package step03
 
@@ -215,7 +209,7 @@ func TestCorpus(t *testing.T) { hypercase.Test(t) }
 The archive's comment and `in/` sections are written by hand. The update
 writes the rest:
 
-<!-- tutorial: file step03/testdata/sheet/twice.txtar -->
+<!-- source: walkthrough/sheets/tutorial/step03/testdata/sheet/twice.txtar -->
 ```
 A1 is twice B1.
 -- in/sheet/A1 --
@@ -247,52 +241,63 @@ states `circular`. The test fails the case when the code errs on an input
 that doesn't state `circular`, or doesn't err on one that does. It writes
 the code's error as `error.txt`, with `t.WriteError`.
 
-<!-- tutorial: diff step04/evaluate_test.go -->
-```diff
---- step03/evaluate_test.go
-+++ step04/evaluate_test.go
-@@ -11,8 +11,13 @@
- 
- var project = decl.Project{UpdateVar: "SHEETS_UPDATE_GOLDEN"}
- 
-+var circular = decl.Property{
-+	Name:        "circular",
-+	Description: "Some cell's formula refers back to itself, directly or through other cells.",
-+}
-+
- func init() {
--	hypercase.Register(project, hypercase.Root("tutorial/step04"), hypercase.RootPackage(), evaluate)
-+	hypercase.Register(project, hypercase.Root("tutorial/step04"), hypercase.RootPackage(), circular, evaluate)
- }
- 
- var evaluate = hypercase.Suite[fs.FS]{
-@@ -21,12 +26,20 @@
- 	Corpus:      "sheet",
- 	Outputs: []decl.Output{
- 		{Pattern: "values.txt", Description: "Each cell's value, one per line, in cell order.", Inputs: decl.AllInputs},
-+		{Pattern: "error.txt", Description: "Why the sheet can't be evaluated.", Inputs: decl.AllInputs},
- 	},
- 	Run: func(t *hypercase.T, in fs.FS) {
- 		values, err := sheet.Eval(in)
- 		if err != nil {
--			t.Fatal(err)
-+			if !t.Has(circular) {
-+				t.Errorf("can't evaluate the sheet: %v", err)
-+			}
-+			t.WriteError(err)
-+			return
- 		}
-+		if t.Has(circular) {
-+			t.Error("evaluated a circular sheet")
-+		}
- 		t.WriteFile("values.txt", values.Format())
- 	},
- }
+The step declares `circular` and registers it, declares `error.txt`, and
+replaces `t.Fatal` with those checks:
+
+<!-- source: walkthrough/sheets/tutorial/step04/evaluate_test.go -->
+```go
+package step04
+
+import (
+	"io/fs"
+	"testing"
+
+	"github.com/sdboyer/hypercase"
+	"github.com/sdboyer/hypercase/decl"
+	"github.com/sdboyer/hypercase/walkthrough/sheets/sheet"
+)
+
+var project = decl.Project{UpdateVar: "SHEETS_UPDATE_GOLDEN"}
+
+var circular = decl.Property{
+	Name:        "circular",
+	Description: "Some cell's formula refers back to itself, directly or through other cells.",
+}
+
+func init() {
+	hypercase.Register(project, hypercase.Root("tutorial/step04"), hypercase.RootPackage(), circular, evaluate)
+}
+
+var evaluate = hypercase.Suite[fs.FS]{
+	Name:        "evaluate",
+	Description: "Evaluates every cell of the sheet.",
+	Corpus:      "sheet",
+	Outputs: []decl.Output{
+		{Pattern: "values.txt", Description: "Each cell's value, one per line, in cell order.", Inputs: decl.AllInputs},
+		{Pattern: "error.txt", Description: "Why the sheet can't be evaluated.", Inputs: decl.AllInputs},
+	},
+	Run: func(t *hypercase.T, in fs.FS) {
+		values, err := sheet.Eval(in)
+		if err != nil {
+			if !t.Has(circular) {
+				t.Errorf("can't evaluate the sheet: %v", err)
+			}
+			t.WriteError(err)
+			return
+		}
+		if t.Has(circular) {
+			t.Error("evaluated a circular sheet")
+		}
+		t.WriteFile("values.txt", values.Format())
+	},
+}
+
+func TestCorpus(t *testing.T) { hypercase.Test(t) }
 ```
 
 `testdata/sheet/loop.txtar`, after the update:
 
-<!-- tutorial: file step04/testdata/sheet/loop.txtar -->
+<!-- source: walkthrough/sheets/tutorial/step04/testdata/sheet/loop.txtar -->
 ```
 A1 and B1 refer to each other.
 -- in/sheet/A1 --
@@ -325,7 +330,7 @@ the test's name, then what is right and the issue it waits on.
 The step changes no code. `testdata/sheet/negative.txtar`, after the
 update:
 
-<!-- tutorial: file step05/testdata/sheet/negative.txtar -->
+<!-- source: walkthrough/sheets/tutorial/step05/testdata/sheet/negative.txtar -->
 ```
 A1 is a negative number.
 -- in/sheet/A1 --
@@ -368,7 +373,7 @@ files, and resolves and evaluates it.
 
 `parse_test.go` is new:
 
-<!-- tutorial: file step06/parse_test.go -->
+<!-- source: walkthrough/sheets/tutorial/step06/parse_test.go -->
 ```go
 package step06
 
@@ -403,58 +408,63 @@ var parse = hypercase.Lift[Sheet, *sheet.Parsed]{
 }
 ```
 
-<!-- tutorial: diff step06/evaluate_test.go -->
-```diff
---- step05/evaluate_test.go
-+++ step06/evaluate_test.go
-@@ -1,7 +1,6 @@
- package step06
- 
- import (
--	"io/fs"
- 	"testing"
- 
- 	"github.com/sdboyer/hypercase"
-@@ -17,19 +16,18 @@
- }
- 
- func init() {
--	hypercase.Register(project, hypercase.Root("tutorial/step06"), hypercase.RootPackage(), circular, evaluate)
-+	hypercase.Register(project, hypercase.Root("tutorial/step06"), hypercase.RootPackage(), circular, sheetType, hypercase.Own(parse), evaluate)
- }
- 
--var evaluate = hypercase.Suite[fs.FS]{
-+var evaluate = hypercase.Suite[*sheet.Parsed]{
- 	Name:        "evaluate",
- 	Description: "Evaluates every cell of the sheet.",
--	Corpus:      "sheet",
- 	Outputs: []decl.Output{
- 		{Pattern: "values.txt", Description: "Each cell's value, one per line, in cell order.", Inputs: decl.AllInputs},
- 		{Pattern: "error.txt", Description: "Why the sheet can't be evaluated.", Inputs: decl.AllInputs},
- 	},
--	Run: func(t *hypercase.T, in fs.FS) {
--		values, err := sheet.Eval(in)
-+	Run: func(t *hypercase.T, in *sheet.Parsed) {
-+		g, err := sheet.Resolve(in)
- 		if err != nil {
- 			if !t.Has(circular) {
- 				t.Errorf("can't evaluate the sheet: %v", err)
-@@ -40,7 +38,7 @@
- 		if t.Has(circular) {
- 			t.Error("evaluated a circular sheet")
- 		}
--		t.WriteFile("values.txt", values.Format())
-+		t.WriteFile("values.txt", g.Evaluate().Format())
- 	},
- }
- 
+`evaluate` drops its `Corpus` and takes a `*sheet.Parsed`, and `init`
+registers `sheetType` and `parse`:
+
+<!-- source: walkthrough/sheets/tutorial/step06/evaluate_test.go -->
+```go
+package step06
+
+import (
+	"testing"
+
+	"github.com/sdboyer/hypercase"
+	"github.com/sdboyer/hypercase/decl"
+	"github.com/sdboyer/hypercase/walkthrough/sheets/sheet"
+)
+
+var project = decl.Project{UpdateVar: "SHEETS_UPDATE_GOLDEN"}
+
+var circular = decl.Property{
+	Name:        "circular",
+	Description: "Some cell's formula refers back to itself, directly or through other cells.",
+}
+
+func init() {
+	hypercase.Register(project, hypercase.Root("tutorial/step06"), hypercase.RootPackage(), circular, sheetType, hypercase.Own(parse), evaluate)
+}
+
+var evaluate = hypercase.Suite[*sheet.Parsed]{
+	Name:        "evaluate",
+	Description: "Evaluates every cell of the sheet.",
+	Outputs: []decl.Output{
+		{Pattern: "values.txt", Description: "Each cell's value, one per line, in cell order.", Inputs: decl.AllInputs},
+		{Pattern: "error.txt", Description: "Why the sheet can't be evaluated.", Inputs: decl.AllInputs},
+	},
+	Run: func(t *hypercase.T, in *sheet.Parsed) {
+		g, err := sheet.Resolve(in)
+		if err != nil {
+			if !t.Has(circular) {
+				t.Errorf("can't evaluate the sheet: %v", err)
+			}
+			t.WriteError(err)
+			return
+		}
+		if t.Has(circular) {
+			t.Error("evaluated a circular sheet")
+		}
+		t.WriteFile("values.txt", g.Evaluate().Format())
+	},
+}
+
+func TestCorpus(t *testing.T) { hypercase.Test(t) }
 ```
 
 `negative`'s gaps line moves to `parse`, whose case is the one that fails.
 `evaluate` is stopped, so it writes only its outcome, and its old sections
 are deleted by hand, since an update deletes no section. After the update:
 
-<!-- tutorial: file step06/testdata/sheet/negative.txtar -->
+<!-- source: walkthrough/sheets/tutorial/step06/testdata/sheet/negative.txtar -->
 ```
 A1 is a negative number.
 -- in/sheet/A1 --
@@ -477,7 +487,7 @@ failed
 With two tests, the cases form the **matrix**: one row per input, and one
 outcome per test.
 
-<!-- tutorial: matrix step06 parse evaluate -->
+<!-- matrix: walkthrough/sheets/tutorial/step06 parse evaluate -->
 ```
 input           parse               evaluate
 sheet/loop      passed              passed
@@ -504,7 +514,7 @@ corpus type lists it, and `hypercase.Own` registers it as this package's.
 
 `looped_test.go` is new:
 
-<!-- tutorial: file step07/looped_test.go -->
+<!-- source: walkthrough/sheets/tutorial/step07/looped_test.go -->
 ```go
 package step07
 
@@ -544,37 +554,24 @@ func files(fsys fs.FS, err error) (jenny.Files, error) {
 }
 ```
 
-<!-- tutorial: diff step07/parse_test.go -->
-```diff
---- step06/parse_test.go
-+++ step07/parse_test.go
-@@ -11,8 +11,9 @@
- type Sheet struct{ fs.FS }
- 
- var sheetType = decl.Type[Sheet]{
--	Dir:         "sheet",
--	Description: "A spreadsheet: one file per cell under in/sheet/, containing a number or a formula.",
-+	Dir:           "sheet",
-+	Description:   "A spreadsheet: one file per cell under in/sheet/, containing a number or a formula.",
-+	Perturbations: []decl.Perturbation[Sheet]{looped},
- }
- 
- var parse = hypercase.Lift[Sheet, *sheet.Parsed]{
+`sheetType`, in `parse_test.go`, lists `looped`:
+
+<!-- source: walkthrough/sheets/tutorial/step07/parse_test.go#type -->
+```go
+var sheetType = decl.Type[Sheet]{
+	Dir:           "sheet",
+	Description:   "A spreadsheet: one file per cell under in/sheet/, containing a number or a formula.",
+	Perturbations: []decl.Perturbation[Sheet]{looped},
+}
 ```
 
-<!-- tutorial: diff step07/evaluate_test.go -->
-```diff
---- step06/evaluate_test.go
-+++ step07/evaluate_test.go
-@@ -16,7 +16,7 @@
- }
- 
- func init() {
--	hypercase.Register(project, hypercase.Root("tutorial/step07"), hypercase.RootPackage(), circular, sheetType, hypercase.Own(parse), evaluate)
-+	hypercase.Register(project, hypercase.Root("tutorial/step07"), hypercase.RootPackage(), circular, sheetType, hypercase.Own(parse, looped), evaluate)
- }
- 
- var evaluate = hypercase.Suite[*sheet.Parsed]{
+`init`, in `evaluate_test.go`, registers it:
+
+<!-- source: walkthrough/sheets/tutorial/step07/evaluate_test.go#register -->
+```go
+func init() {
+	hypercase.Register(project, hypercase.Root("tutorial/step07"), hypercase.RootPackage(), circular, sheetType, hypercase.Own(parse, looped), evaluate)
+}
 ```
 
 `twice.txtar` gains the variant `cycle` by hand: its `about`, which
@@ -584,7 +581,7 @@ archive the perturbation declines, only a `declined` section there, with
 the reason. It writes each variant's cases under its prefix, such as
 `variant/cycle/out/`. In `twice.txtar`:
 
-<!-- tutorial: sections step07/testdata/sheet/twice.txtar variant/cycle/about variant/cycle/properties variant/cycle/in/ perturbation/looped/in/ -->
+<!-- sections: walkthrough/sheets/tutorial/step07/testdata/sheet/twice.txtar variant/cycle/about variant/cycle/properties variant/cycle/in/ perturbation/looped/in/ -->
 ```
 -- variant/cycle/about --
 B1 refers back to A1, so the sheet has a cycle.
@@ -596,7 +593,7 @@ circular
 =A1
 ```
 
-<!-- tutorial: matrix step07 parse evaluate -->
+<!-- matrix: walkthrough/sheets/tutorial/step07 parse evaluate -->
 ```
 input                               parse               evaluate
 sheet/loop                          passed              passed
@@ -623,7 +620,7 @@ makes. The update writes the lift's files into the archive under
 
 `import_test.go` is new:
 
-<!-- tutorial: file step08/import_test.go -->
+<!-- source: walkthrough/sheets/tutorial/step08/import_test.go -->
 ```go
 package step08
 
@@ -666,26 +663,20 @@ var importCSV = hypercase.FileLift[CSV, Sheet]{
 }
 ```
 
-<!-- tutorial: diff step08/evaluate_test.go -->
-```diff
---- step07/evaluate_test.go
-+++ step08/evaluate_test.go
-@@ -16,7 +16,7 @@
- }
- 
- func init() {
--	hypercase.Register(project, hypercase.Root("tutorial/step08"), hypercase.RootPackage(), circular, sheetType, hypercase.Own(parse, looped), evaluate)
-+	hypercase.Register(project, hypercase.Root("tutorial/step08"), hypercase.RootPackage(), circular, sheetType, csvType, hypercase.Own(importCSV, parse, looped), evaluate)
- }
- 
- var evaluate = hypercase.Suite[*sheet.Parsed]{
+`init`, in `evaluate_test.go`, registers `csvType` and `importCSV`:
+
+<!-- source: walkthrough/sheets/tutorial/step08/evaluate_test.go#register -->
+```go
+func init() {
+	hypercase.Register(project, hypercase.Root("tutorial/step08"), hypercase.RootPackage(), circular, sheetType, csvType, hypercase.Own(importCSV, parse, looped), evaluate)
+}
 ```
 
 `testdata/csv/prices.txtar`'s comment and `in/csv/sheet.csv` are written
 by hand. The update writes the lift's files, and `evaluate`'s values from
 them:
 
-<!-- tutorial: sections step08/testdata/csv/prices.txtar in/csv/sheet.csv via/import/ out/evaluate/values.txt -->
+<!-- sections: walkthrough/sheets/tutorial/step08/testdata/csv/prices.txtar in/csv/sheet.csv via/import/ out/evaluate/values.txt -->
 ```
 -- in/csv/sheet.csv --
 4,6,=A1+B1
@@ -705,7 +696,7 @@ C1 10
 consumes CSV inputs alone, so a sheet input has no `import` case, shown as
 `-`:
 
-<!-- tutorial: matrix step08 import parse evaluate -->
+<!-- matrix: walkthrough/sheets/tutorial/step08 import parse evaluate -->
 ```
 input                               import  parse               evaluate
 csv/loop                            passed  passed              passed
@@ -743,7 +734,7 @@ hypercase report -text "$(git merge-base main HEAD)" HEAD
 
 The text:
 
-<!-- tutorial: file step09/testdata/report.txt -->
+<!-- source: walkthrough/sheets/tutorial/step09/testdata/report.txt -->
 ```
 outcome changed
   sheet/negative evaluate: stopped parse -> passed; reads circular
@@ -753,6 +744,6 @@ outcome changed
     failure removed
 ```
 
-`step09/report_test.go` makes the two revisions in a scratch repository and
-runs the report, so the text above and the page,
-`step09/testdata/report.html`, come from real revisions.
+Its `report_test.go` makes the two revisions in a scratch repository and
+runs the report, so the text above and the page, `testdata/report.html`,
+come from real revisions.

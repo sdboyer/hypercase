@@ -49,6 +49,8 @@ import (
 //	                      its final newline
 //	import/write/<path>   written by import's Run, with WriteFile, as
 //	                      <path> under out/import/
+//	import/errorf         failed the case with, by import's Run, less its
+//	                      final newline
 //
 // An import/ tree with more than one of error, fail and coded returns
 // their errors joined, with errors.Join, in that order. An export whose
@@ -247,6 +249,9 @@ var (
 			files, err := importJenny.GenerateWith(t.Calls, in)
 			judgeErr(t, err, unterminated)
 			failOn(t, in, "import", rendered(files))
+			if data, err := fs.ReadFile(in, "import/errorf"); err == nil {
+				t.Errorf("%s", strings.TrimSuffix(string(data), "\n"))
+			}
 			writeSteered(t, "import", in.FS)
 			return files, err
 		},
@@ -421,6 +426,20 @@ var chainRegistrations = map[string]func(){
 		l.Outputs = append(slices.Clone(l.Outputs), renderOutput)
 		chain(project, exportType, own(l, parse, resolve, evaluate, list, louder))
 	},
+	// chain-uncalled's import returns its pipeline's files and records no
+	// call of it.
+	"chain-uncalled": func() {
+		l := importLift
+		l.Run = func(t *hypercase.T, in Export) (jenny.Files, error) { return importJenny.Generate(in) }
+		chain(project, exportType, own(l, parse, resolve, evaluate, list, louder))
+	},
+	// chain-uncalled-empty's import returns an empty product, and records
+	// no call of its pipeline.
+	"chain-uncalled-empty": func() {
+		l := importLift
+		l.Run = func(t *hypercase.T, in Export) (jenny.Files, error) { return nil, nil }
+		chain(project, exportType, own(l, parse, resolve, evaluate, list, louder))
+	},
 	"chain-unjudged": func() {
 		l := importLift
 		l.Run = func(t *hypercase.T, in Export) (jenny.Files, error) { return importJenny.GenerateWith(t.Calls, in) }
@@ -465,7 +484,14 @@ var chainRegistrations = map[string]func(){
 		hypercase.Register(append([]any{project, scriptType, plainExportType, own(evaluate), hypercase.Use(importLift, parse, resolve)}, chainProps...)...)
 	},
 	"used-unowned-a-fixed": func() { chain(project, plainExportType, own(importLift, parse, resolve, pathsCheck)) },
-	"chain-b-render":       func() { chainB(projectRender) },
+	// used-unregistered-b is used-unowned-b registering none of the
+	// properties import reads, which import's owner, used-unowned-a-fixed,
+	// registers.
+	"used-unregistered-b": func() {
+		hypercase.Register(project, scriptType, plainExportType, malformed, circular, dangling, own(evaluate), hypercase.Use(importLift, parse, resolve))
+	},
+	"chain-b-render": func() { chainB(projectRender) },
+
 	// chain-b-nooutputs is chain-b with a copy of import that declares no
 	// outputs.
 	"chain-b-nooutputs": func() {

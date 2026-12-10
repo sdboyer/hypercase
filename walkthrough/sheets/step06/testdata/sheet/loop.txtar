@@ -14,7 +14,8 @@ error.txt
   in/sheet/A1:1-1
   in/sheet/B1:1-1
 -- out/calc/outcome --
-rejected
+passed
+reads circular dangling malformed
 -- out/evaluate/outcome --
 stopped resolve
 -- out/format/formulas.txt --
@@ -25,10 +26,11 @@ formulas.txt
   in/sheet/A1
   in/sheet/B1
 -- out/format/outcome --
-accepted
+passed
 -- out/parse/inputs --
 -- out/parse/outcome --
-accepted
+passed
+reads malformed
 -- out/resolve/error.txt --
 A1 -> B1 -> A1: cycle
   sheet/A1:1: =B1
@@ -38,4 +40,5 @@ error.txt
   in/sheet/A1:1-1
   in/sheet/B1:1-1
 -- out/resolve/outcome --
-rejected
+passed
+reads circular dangling

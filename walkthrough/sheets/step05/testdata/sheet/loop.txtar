@@ -12,7 +12,8 @@ error.txt
   in/sheet/A1:1-1
   in/sheet/B1:1-1
 -- out/calc/outcome --
-rejected
+passed
+reads circular dangling malformed
 -- out/evaluate/error.txt --
 A1 -> B1 -> A1: cycle
 -- out/evaluate/inputs --
@@ -20,7 +21,8 @@ error.txt
   in/sheet/A1:1-1
   in/sheet/B1:1-1
 -- out/evaluate/outcome --
-rejected
+passed
+reads circular dangling malformed
 -- out/format/formulas.txt --
 A1 =B1
 B1 =A1
@@ -29,4 +31,5 @@ formulas.txt
   in/sheet/A1
   in/sheet/B1
 -- out/format/outcome --
-accepted
+passed
+reads malformed

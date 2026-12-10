@@ -17,7 +17,7 @@ import (
 	"github.com/sdboyer/hypercase/internal/registry"
 )
 
-// A Check is a corpus check: an assertion about a group of cells, read
+// A Check is a corpus check: an assertion about a group of cases, read
 // from their committed files. It never runs a suite, a lift or a
 // perturbation. The package that registers it, with [Register] or [Own],
 // owns it, and [Test] runs it as the subtest checks/<Name>, once the
@@ -32,70 +32,71 @@ type Check struct {
 	Name string
 	// Description says what the check asserts. It is required.
 	Description string
-	// Run reads every cell over the corpus root, frozen ones included,
+	// Run reads every case over the corpus root, frozen ones included,
 	// and returns the check's findings, each one line, not empty. An error
-	// is a requirement the cells violate: it fails every run, updates
+	// is a requirement the cases violate: it fails every run, updates
 	// included, and an update then writes no findings. So does a panic.
 	Run func(cells []Cell) ([]string, error)
 }
 
-// A Cell is a cell as a corpus check sees it: what the archives and the
-// registries under the corpus root commit, read from disk.
+// A Cell is a case as a corpus check sees it, one input through one test:
+// what the archives and the registries under the corpus root commit, read
+// from disk.
 type Cell struct {
-	// Type names the cell's corpus by its directory, testdata/<Type>/
+	// Type names the input's corpus by its directory, testdata/<Type>/
 	// under the corpus root.
 	Type string
 	// Archive is the archive's name, less .txtar.
 	Archive string
-	// Case is "" for the archive's base, or variant/<name> or
-	// perturbation/<name> for one of its variants.
+	// Case names the input within the archive: "" for the archive's base,
+	// or variant/<name> or perturbation/<name> for one of its variants.
 	Case string
-	// Column is the column's name.
+	// Column is the test's name.
 	Column string
-	// Outcome is the cell's committed outcome. It is the zero Outcome
-	// when the cell has no outcome file.
+	// Outcome is the case's committed outcome. It is the zero Outcome
+	// when the case has no outcome file.
 	Outcome archive.Outcome
-	// Entry is the cell's column, as its package's registry records it.
+	// Entry is the case's test, as its package's registry records it.
 	Entry Entry
-	// Path names the lifts the column's input passes through from the
-	// cell's corpus type, nearest the column first, as the registry of the
-	// column's package records them: resolve, then parse, for evaluate's
-	// cell of a sheet, and past a file lift, resolve, parse, then import,
-	// for its cell of a CSV that import makes a sheet of. Each is a lift's
-	// column. Where the root-package check passes, each lift's cell of the
-	// case is the one the cell is built through: a package that uses a lift
-	// reaches it from each corpus by the path the lift's owner records.
-	// Path is empty for a column that consumes its corpus type, and for a
-	// suite that runs over its Corpus's raw input views.
+	// Path names the lifts the test's input passes through from the
+	// input's corpus type, nearest the test first, as the registry of the
+	// test's package records them: resolve, then parse, for evaluate's
+	// case of a sheet, and past a file lift, resolve, parse, then import,
+	// for its case of a CSV that import makes a sheet of. Each is a lift's
+	// test. Where the root-package check passes, each lift's case of the
+	// input is the one the case is built through: a package that uses a
+	// lift reaches it from each corpus by the path the lift's owner
+	// records. Path is empty for a test that consumes its corpus type, and
+	// for a suite that runs over its Corpus's raw input views.
 	Path []string
-	// Properties are what the case states: the base's properties, a
+	// Properties are what the input states: the base's properties, a
 	// hand-written variant's own, or what a perturbation gives and each
 	// property it keeps that the base states.
 	Properties []string
-	// Files are the cell's committed files, the outcome among them, by
+	// Files are the case's committed files, the outcome among them, by
 	// their paths under out/<Column>/.
 	Files map[string][]byte
 	// Product is a file lift's committed product, by its files' paths
-	// under via/<Column>/, and empty when the case commits none. It is nil
-	// for every other column.
+	// under via/<Column>/, and empty when the input commits none. It is
+	// nil for every other test.
 	Product map[string][]byte
-	// Gap is the text of the gaps line that marks the cell, and so
+	// Gap is the text of the gaps line that marks the case, and so
 	// freezes it while it has committed files: what is right, and the
-	// issue it waits on. It is "" when no line marks the cell. A
+	// issue it waits on. It is "" when no line marks the case. A
 	// hand-written variant's lines are its own gaps'; a perturbation's
 	// variant's are the base's that start perturbation/<name>. The framework
-	// exempts no frozen cell from a check: each check decides whether a
-	// known gap excuses a cell.
+	// exempts no frozen case from a check: each check decides whether a
+	// known gap excuses a case.
 	Gap string
 }
 
-// An Entry is a column as its package's registry records it.
+// An Entry is a test as its package's registry records it.
 type Entry struct {
 	// Kind is "suite" or "lift".
 	Kind        string
 	Name        string
 	Description string
-	// Package is the package that owns the column, by its directory
+	// Package is the package that owns the test, by its directory
 	// relative to the module root, as go test names it: ., ./format.
 	Package string
 	// Classifier names a suite's classifier, or is "" for none.

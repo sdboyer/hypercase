@@ -7,7 +7,8 @@ A1 is twice B1.
 stdout.txt
   all inputs
 -- out/calc/outcome --
-accepted
+passed
+reads circular dangling malformed
 -- out/calc/stdout.txt --
 6,3
 -- out/evaluate/inputs --
@@ -15,7 +16,7 @@ values.txt
   in/sheet/A1
   in/sheet/B1
 -- out/evaluate/outcome --
-accepted
+passed
 -- out/evaluate/values.txt --
 A1 6
 B1 3
@@ -25,13 +26,15 @@ A1 =B1 * 2
 formulas.txt
   in/sheet/A1
 -- out/format/outcome --
-accepted
+passed
 -- out/parse/inputs --
 -- out/parse/outcome --
-accepted
+passed
+reads malformed
 -- out/resolve/inputs --
 -- out/resolve/outcome --
-accepted
+passed
+reads circular dangling
 -- variant/cycle/about --
 B1 refers back to A1, so the sheet has a cycle.
 -- variant/cycle/properties --
@@ -47,7 +50,8 @@ error.txt
   in/sheet/A1:1-1
   variant/cycle/in/sheet/B1:1-1
 -- variant/cycle/out/calc/outcome --
-rejected
+passed
+reads circular dangling malformed
 -- variant/cycle/out/evaluate/outcome --
 stopped resolve
 -- variant/cycle/out/format/formulas.txt --
@@ -58,10 +62,11 @@ formulas.txt
   in/sheet/A1
   variant/cycle/in/sheet/B1
 -- variant/cycle/out/format/outcome --
-accepted
+passed
 -- variant/cycle/out/parse/inputs --
 -- variant/cycle/out/parse/outcome --
-accepted
+passed
+reads malformed
 -- variant/cycle/out/resolve/error.txt --
 A1 -> B1 -> A1: cycle
   sheet/A1:1: =B1*2
@@ -71,7 +76,8 @@ error.txt
   in/sheet/A1:1-1
   variant/cycle/in/sheet/B1:1-1
 -- variant/cycle/out/resolve/outcome --
-rejected
+passed
+reads circular dangling
 -- variant/missing/about --
 B1 is gone, so A1 refers to a cell that doesn't exist.
 -- variant/missing/properties --
@@ -85,7 +91,8 @@ A1: B1 doesn't exist
 error.txt
   in/sheet/A1:1-1
 -- variant/missing/out/calc/outcome --
-rejected
+passed
+reads circular dangling malformed
 -- variant/missing/out/evaluate/outcome --
 stopped resolve
 -- variant/missing/out/format/formulas.txt --
@@ -94,10 +101,11 @@ A1 =B1 * 2
 formulas.txt
   in/sheet/A1
 -- variant/missing/out/format/outcome --
-accepted
+passed
 -- variant/missing/out/parse/inputs --
 -- variant/missing/out/parse/outcome --
-accepted
+passed
+reads malformed
 -- variant/missing/out/resolve/error.txt --
 A1: B1 doesn't exist
   sheet/A1:1: =B1*2
@@ -105,7 +113,8 @@ A1: B1 doesn't exist
 error.txt
   in/sheet/A1:1-1
 -- variant/missing/out/resolve/outcome --
-rejected
+passed
+reads circular dangling
 -- perturbation/looped/in/sheet/A1 --
 =A1
 -- perturbation/looped/out/calc/error.txt --
@@ -115,7 +124,8 @@ A1 -> A1: cycle
 error.txt
   perturbation/looped/in/sheet/A1:1-1
 -- perturbation/looped/out/calc/outcome --
-rejected
+passed
+reads circular dangling malformed
 -- perturbation/looped/out/evaluate/outcome --
 stopped resolve
 -- perturbation/looped/out/format/formulas.txt --
@@ -124,10 +134,11 @@ A1 =A1
 formulas.txt
   perturbation/looped/in/sheet/A1
 -- perturbation/looped/out/format/outcome --
-accepted
+passed
 -- perturbation/looped/out/parse/inputs --
 -- perturbation/looped/out/parse/outcome --
-accepted
+passed
+reads malformed
 -- perturbation/looped/out/resolve/error.txt --
 A1 -> A1: cycle
   sheet/A1:1: =A1
@@ -135,7 +146,8 @@ A1 -> A1: cycle
 error.txt
   perturbation/looped/in/sheet/A1:1-1
 -- perturbation/looped/out/resolve/outcome --
-rejected
+passed
+reads circular dangling
 -- perturbation/renamed/in/sheet/A2 --
 =B2*2
 -- perturbation/renamed/in/sheet/B2 --
@@ -147,7 +159,8 @@ sheet/B1
 stdout.txt
   all inputs
 -- perturbation/renamed/out/calc/outcome --
-accepted
+passed
+reads circular dangling malformed
 -- perturbation/renamed/out/calc/stdout.txt --
 ,
 6,3
@@ -156,7 +169,7 @@ values.txt
   perturbation/renamed/in/sheet/A2
   perturbation/renamed/in/sheet/B2
 -- perturbation/renamed/out/evaluate/outcome --
-accepted
+passed
 -- perturbation/renamed/out/evaluate/values.txt --
 A2 6
 B2 3
@@ -166,10 +179,12 @@ A2 =B2 * 2
 formulas.txt
   perturbation/renamed/in/sheet/A2
 -- perturbation/renamed/out/format/outcome --
-accepted
+passed
 -- perturbation/renamed/out/parse/inputs --
 -- perturbation/renamed/out/parse/outcome --
-accepted
+passed
+reads malformed
 -- perturbation/renamed/out/resolve/inputs --
 -- perturbation/renamed/out/resolve/outcome --
-accepted
+passed
+reads circular dangling
