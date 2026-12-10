@@ -1,5 +1,5 @@
 {
-  "format": 11,
+  "format": 12,
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "corpusRoot": "step09",
   "rootPackage": false,
@@ -87,11 +87,6 @@
           "description": "The sheet's values as CSV, one row per line.",
           "inputs": "all"
         }
-      ],
-      "rejects": [
-        "circular",
-        "dangling",
-        "malformed"
       ],
       "classifier": null
     }

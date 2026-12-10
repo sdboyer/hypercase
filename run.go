@@ -8,6 +8,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"runtime"
 	"runtime/debug"
 	"slices"
 	"strings"
@@ -23,11 +24,11 @@ import (
 	"github.com/sdboyer/hypercase/root"
 )
 
-// Test runs every case through every column the package registered, as
-// subtests of t: one per corpus, one per case within it, named for its
-// archive, and one per cell within that, named for its column. So
-// TestCorpus/recipe/pancakes/scale is the cell of the case recipe/pancakes
-// in the column scale. In the package that registers [RootPackage], Test
+// Test runs every input through every test the package registered, as
+// subtests of t: one per corpus, one per input within it, named for its
+// archive, and one per case within that, named for its test. So
+// TestCorpus/recipe/pancakes/scale is the case of the input
+// recipe/pancakes through the test scale. In the package that registers [RootPackage], Test
 // first runs the root-package check, on t itself.
 //
 // Without the project's update variable, Test only reads: each output is
@@ -772,12 +773,13 @@ type called struct {
 	inProbe    bool // the panic was the probe's
 	noProduct  bool // a lift returned neither a product nor an error
 	// fatal and skipped record that the test's run ended through T's
-	// FailNow, or its SkipNow.
-	fatal, skipped bool
+	// FailNow, or its SkipNow; misused, through the panic of T.Run or
+	// T.Parallel; goexit, only a lift's, through a runtime.Goexit that T
+	// didn't make.
+	fatal, skipped, misused, goexit bool
 }
 
-// call runs fn, recovering a panic, and the unwinding of T's FailNow and
-// SkipNow. A runtime.Goexit goes on through it.
+// call runs fn, recovering a panic. A runtime.Goexit goes on through it.
 func call(fn func(c *called)) (c *called) {
 	c = &called{}
 	returned := false
@@ -785,11 +787,7 @@ func call(fn func(c *called)) (c *called) {
 		if returned {
 			return
 		}
-		switch v := recover(); v := v.(type) {
-		case nil:
-		case unwound:
-			c.fatal, c.skipped = !v.skip, v.skip
-		default:
+		if v := recover(); v != nil {
 			c.panicked, c.panicValue, c.stack = true, v, debug.Stack()
 		}
 	}()
@@ -798,21 +796,128 @@ func call(fn func(c *called)) (c *called) {
 	return c
 }
 
-// runT calls a test's run fn with its T, as call does, and records the T.
+// runT calls a test's run fn with its T, on a goroutine of its own, as
+// testing runs a test, and records the T. T's FailNow and skips end the
+// run through runtime.Goexit, which no recover in the code under test
+// stops. It recovers a panic as call does. Once the run has ended, however
+// it ended, runT cancels the T's Context and runs its cleanups, a
+// suite's, last registered first, each on a goroutine of its own: a lift
+// registers its cleanups with its input's Go test. The first panic, the
+// run's or a cleanup's, is the case's; a later one, a fault. A
+// runtime.Goexit that T didn't make, as the embedded testing.TB's FailNow
+// makes, ends a lift's run, as FailNow does, since a lift's T embeds its
+// input's Go test. A suite's, in its run or a cleanup, however the run
+// ended, goes on through runT to the goroutine that called it, once the
+// cleanups have run, and ends the Go test. A cleanup's panic takes the
+// place of a bare one, and is the case's; one through the testing.TB,
+// which has failed or skipped the Go test already, goes on, once the Go
+// test reports the panic.
 func runT(t *T, fn func(c *called)) *called {
-	c := call(fn)
-	c.t = t
+	c := &called{t: t}
+	e := goRun(func() { fn(c) })
+	if t.cancel != nil {
+		t.cancel()
+	}
+	t.mu.Lock()
+	ended := t.ended
+	t.mu.Unlock()
+	goexit := e.exited && ended == notEnded
+	for {
+		t.mu.Lock()
+		n := len(t.cleanups)
+		if n == 0 {
+			t.returned = true
+			t.mu.Unlock()
+			break
+		}
+		f := t.cleanups[n-1]
+		t.cleanups = t.cleanups[:n-1]
+		ends := t.ends
+		t.mu.Unlock()
+		ce := goRun(f)
+		t.mu.Lock()
+		goexit = goexit || ce.exited && t.ends == ends
+		if ce.panicked && (e.panicked || e.misused) {
+			t.fault(fmt.Sprintf("A cleanup of %s's run panicked, after an earlier panic: %v", t.test, ce.value), "Fix the code.")
+		}
+		t.mu.Unlock()
+		e.misused = e.misused || ce.misused
+		if ce.panicked && !e.panicked {
+			e.panicked, e.value, e.stack = true, ce.value, ce.stack
+		}
+	}
+	c.misused = e.misused
+	c.panicked, c.panicValue, c.stack = e.panicked, e.value, e.stack
+	if e.exited {
+		switch ended {
+		case endedFatal:
+			c.fatal = true
+		case endedSkip:
+			c.skipped = true
+		}
+	}
+	// A Goexit through the embedded testing.TB has failed or skipped the
+	// case's Go test already, so it goes on even past a cleanup's panic,
+	// which the Go test reports first.
+	tbEnded := t.TB.Failed() || t.TB.Skipped()
+	switch {
+	case goexit && t.isLift:
+		c.goexit = true
+	case goexit && c.panicked && tbEnded:
+		t.TB.Errorf("A cleanup of %s's run panicked: %v", t.test, c.panicValue)
+		t.TB.Logf("stack of the panic:\n%s", c.stack)
+		runtime.Goexit()
+	case goexit && !c.panicked:
+		runtime.Goexit()
+	}
 	if c.err == nil {
 		c.err = t.err
 	}
 	return c
 }
 
+// A runEnd is how a function goRun ran ended, if not by returning.
+type runEnd struct {
+	exited   bool // through runtime.Goexit
+	misused  bool // through the panic of T.Run or T.Parallel
+	panicked bool // through another panic, recovered
+	value    any
+	stack    []byte
+}
+
+// goRun runs fn on a goroutine of its own, as testing runs a test, and
+// reports how it ended.
+func goRun(fn func()) (e runEnd) {
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		returned := false
+		defer func() {
+			if returned {
+				return
+			}
+			switch v := recover(); v.(type) {
+			case nil:
+				e.exited = true
+			case misuse:
+				e.misused = true
+			default:
+				e.panicked, e.value, e.stack = true, v, debug.Stack()
+			}
+		}()
+		fn()
+		returned = true
+	}()
+	<-done
+	return e
+}
+
 // none reports whether a lift's run left no product: it panicked, returned
-// an error, ended through FailNow or SkipNow, or returned neither a product
-// nor an error.
+// an error, ended through FailNow, SkipNow or a runtime.Goexit that T
+// didn't make, misused T through T.Run or T.Parallel, or returned neither
+// a product nor an error.
 func (c *called) none() bool {
-	return c.panicked || c.err != nil || c.noProduct || c.fatal || c.skipped
+	return c.panicked || c.err != nil || c.noProduct || c.fatal || c.skipped || c.misused || c.goexit
 }
 
 func (r *runner) runCell(t *testing.T, c *aCase, col *column, res *cellResult) {
@@ -1341,11 +1446,14 @@ func (r *runner) stopped(t *testing.T, c *aCase, header string, col *column, b *
 		t.Skipf("%s: lifting stopped at %s, on %s's path, where %s, %s, records the lift's outcome as %q.", c.name, b.lift.name, col.name, r.rel(c.path), b.outcome, b.committed)
 	case c.state.runs[b.lift].out.noProduct:
 		t.Skipf("%s: lifting stopped at %s, on %s's path, where the lift has no product for the case: it returned no product and no error.", c.name, b.failed, col.name)
-	case c.state.runs[b.lift].out.fatal || c.state.runs[b.lift].out.skipped:
+	case c.state.runs[b.lift].out.fatal || c.state.runs[b.lift].out.skipped || c.state.runs[b.lift].out.goexit:
 		t.Skipf("%s: lifting stopped at %s, on %s's path, where the lift has no product for the case: its run ended before it returned.", c.name, b.failed, col.name)
-	case c.state.runs[b.lift].out.panicked:
+	case c.state.runs[b.lift].out.panicked || c.state.runs[b.lift].out.misused:
 		t.Skipf("%s: lifting stopped at %s, on %s's path, where the lift panicked on the case.", c.name, b.failed, col.name)
-	case hasSection(c.a, c.out(b.failed, errorFile)):
+	case !r.update && hasSection(c.a, c.out(b.failed, errorFile)):
+		// An update's archive may be another package's to write, in its
+		// own update, which go test ./... runs at once: only a normal run
+		// reads what it commits.
 		t.Skipf("%s: lifting stopped at %s, on %s's path, where the lift returned an error, so it has no product for the case, and %s, %s, records the error.", c.name, b.failed, col.name, r.rel(c.path), c.out(b.failed, errorFile))
 	default:
 		t.Skipf("%s: lifting stopped at %s, on %s's path, where the lift returned an error, so it has no product for the case.", c.name, b.failed, col.name)
@@ -1395,21 +1503,36 @@ func (r *runner) ranNothing(ns *notes, c *aCase, col *column, o archive.Outcome,
 	}
 }
 
-// outcome is a cell's outcome, from what its run did, which its column's
+// outcome is a case's outcome, from what its run did, which its test's
 // classifier, if any, refines: panicked, or the test's verdict, passed or
 // failed, with the codes of the error it wrote and the properties it read.
 // It reports a misuse of T, a code, a classifier or a detail that fails, a
-// lift whose run ended through FailNow, and a lift that returned neither a
-// product nor an error; the cell then has no outcome, and an update writes
-// nothing for it. Each fails the cell whether or not a gaps line marks it:
-// the line freezes the test's verdict, and such a cell has none.
-func (r *runner) outcome(ns *notes, col *column, in any, out *called, files map[string][]byte) (archive.Outcome, bool) {
-	var o archive.Outcome
+// lift whose run ended through FailNow or a runtime.Goexit that T didn't
+// make, and a lift that returned neither a product nor an error; the case
+// then has no outcome, and an update writes nothing for it. Each fails the
+// case whether or not a gaps line marks it: the line freezes the test's
+// verdict, and such a case has none. The test's panic and its failure, if
+// it panicked or failed, are then reported too, which no other note
+// shows.
+func (r *runner) outcome(ns *notes, col *column, in any, out *called, files map[string][]byte) (o archive.Outcome, ok bool) {
+	quoted := false // a note covers the test's failure
+	defer func() {
+		switch {
+		case ok || quoted || out.t == nil || !out.t.failed:
+		case len(out.t.failures) == 0:
+			ns.add(aboutFault, fmt.Sprintf("%s failed too, with no message.", col.name), closing{"Fix the code or the test.", claims{Nothing: true}})
+		default:
+			ns.add(aboutFault, fmt.Sprintf("%s failed too:\n  %s", col.name, indent(strings.TrimSuffix(string(out.t.failure()), "\n"), "  ")), closing{"Fix the code or the test.", claims{Nothing: true}})
+		}
+	}()
 	if out.t != nil {
 		for _, f := range out.t.faults {
 			ns.add(aboutFault, f.body, closing{f.advice, claims{Nothing: true}})
 		}
 		if len(out.t.faults) > 0 {
+			if out.panicked {
+				ns.add(aboutFault, fmt.Sprintf("%s panicked too: %v", col.name, out.panicValue), closing{"Fix the code.", claims{Nothing: true}})
+			}
 			return o, false
 		}
 		o.Reads = out.t.read()
@@ -1418,10 +1541,19 @@ func (r *runner) outcome(ns *notes, col *column, in any, out *called, files map[
 	case out.panicked:
 		o.State = archive.Panicked
 		return o, true
-	case out.fatal:
-		// Only a lift's: a suite's test that ends through FailNow failed.
+	case out.fatal || out.goexit:
+		// Only a lift's: a suite's test that ends through FailNow failed,
+		// and a Goexit T didn't make ends a suite's Go test.
 		if col.lift != nil {
-			ns.add(aboutFault, fmt.Sprintf("%s ended its run through FailNow, as t.Fatal does, so the input has no product, and no error says why.", col.name), closing{"Fix the lift: it returns its product, or an error that says why the input has none.", claims{Nothing: true}})
+			msg := fmt.Sprintf("%s ended its run through FailNow, as t.Fatal does, so it returned no product and no error.", col.name)
+			if out.goexit {
+				msg = fmt.Sprintf("%s ended its run through a runtime.Goexit that T didn't make, as t.TB.FailNow and t.TB.SkipNow make, so it returned no product and no error.", col.name)
+			}
+			if out.t != nil && len(out.t.failures) > 0 {
+				msg += fmt.Sprintf(" It failed:\n  %s", indent(strings.TrimSuffix(string(out.t.failure()), "\n"), "  "))
+			}
+			quoted = true
+			ns.add(aboutFault, msg, closing{"Fix the lift: it returns its product, or an error that says why the input has none.", claims{Nothing: true}})
 			return o, false
 		}
 	case out.noProduct:
@@ -1702,7 +1834,7 @@ func (r *runner) compareProduct(ns *notes, c *aCase, l *lift, out *called, produ
 		}
 		if failed {
 			ns.addFile(aboutProductOrphan, dir+p,
-				fmt.Sprintf("%s is recorded, and %s failed on the case in this run, so this run has no product.", dir+p, l.name),
+				fmt.Sprintf("%s is recorded, and %s has no product for the case in this run.", dir+p, l.name),
 				cl)
 			continue
 		}

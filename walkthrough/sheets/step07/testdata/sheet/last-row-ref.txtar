@@ -10,7 +10,8 @@ A1: B1048576 doesn't exist
 error.txt
   in/sheet/A1:1-1
 -- out/calc/outcome --
-rejected
+passed
+reads circular dangling malformed
 -- out/evaluate/outcome --
 stopped resolve
 -- out/format/formulas.txt --
@@ -19,10 +20,11 @@ A1 =B1048576
 formulas.txt
   in/sheet/A1
 -- out/format/outcome --
-accepted
+passed
 -- out/parse/inputs --
 -- out/parse/outcome --
-accepted
+passed
+reads malformed
 -- out/resolve/error.txt --
 A1: B1048576 doesn't exist
   sheet/A1:1: =B1048576
@@ -30,7 +32,8 @@ A1: B1048576 doesn't exist
 error.txt
   in/sheet/A1:1-1
 -- out/resolve/outcome --
-rejected
+passed
+reads circular dangling
 -- perturbation/looped/declined --
 the base states dangling, which looped neither gives nor keeps
 -- perturbation/renamed/declined --

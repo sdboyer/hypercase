@@ -4,13 +4,11 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"reflect"
 	"slices"
 	"testing"
 	"testing/fstest"
 	"unicode"
 
-	"github.com/sdboyer/hypercase/decl"
 	"github.com/sdboyer/hypercase/walkthrough/sheets/sheet"
 	"github.com/sdboyer/hypercase/walkthrough/sheets/step10/sheetcorpus"
 )
@@ -20,9 +18,8 @@ import (
 // name holding a character that is neither white space nor a format
 // character). White space is Unicode's White_Space, and a format character
 // is one of its category Cf, such as a zero-width space. The error is its
-// own, not the importer's, so it carries no code, and no mark of
-// decl.Reject. It gives the path in the jenny's view, csv/<name>.csv, as it
-// gives the files the input holds.
+// own, not the importer's, so it carries no code. It gives the path in the
+// jenny's view, csv/<name>.csv, as it gives the files the input holds.
 func TestImportInput(t *testing.T) {
 	csv := &fstest.MapFile{Data: []byte("4,6\n")}
 	type refusal struct {
@@ -54,7 +51,7 @@ func TestImportInput(t *testing.T) {
 	}
 	for _, tt := range refusals {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := sheetcorpus.Import.Jenny.Generate(sheetcorpus.CSV{FS: tt.in})
+			_, err := sheetcorpus.Importer.Generate(sheetcorpus.CSV{FS: tt.in})
 			want := "import: the input holds " + tt.want + ", and a CSV export is one file, csv/<name>.csv, with a name holding a character that is neither white space nor a format character"
 			if err == nil || err.Error() != want {
 				t.Fatalf("got %v, want %s", err, want)
@@ -62,9 +59,6 @@ func TestImportInput(t *testing.T) {
 			var e *sheet.Error
 			if errors.As(err, &e) {
 				t.Errorf("the error carries the importer's code %s", e.Code)
-			}
-			if marked(err) {
-				t.Errorf("the error carries decl.Reject's mark: %v", err)
 			}
 		})
 	}
@@ -78,7 +72,7 @@ func TestImportInput(t *testing.T) {
 		{"zwsp-letter", "csv/\u200ba.csv"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			files, err := sheetcorpus.Import.Jenny.Generate(sheetcorpus.CSV{FS: fstest.MapFS{tt.path: csv}})
+			files, err := sheetcorpus.Importer.Generate(sheetcorpus.CSV{FS: fstest.MapFS{tt.path: csv}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -113,19 +107,20 @@ func runes(table *unicode.RangeTable) []rune {
 	return rs
 }
 
-// TestImportReadFault: import rejects a case only with the importer's own
-// error. A CSV it can't read, or an input it can't walk, is a fault,
-// returned unmarked.
+// TestImportReadFault: a CSV the importer can't read, or an input it can't
+// walk, gives the read's error, with no code: not the importer's own
+// error, so import's test takes it for a fault.
 func TestImportReadFault(t *testing.T) {
 	for _, name := range []string{"csv/a.csv", "csv"} {
 		t.Run(name, func(t *testing.T) {
 			in := unopenable{fstest.MapFS{"csv/a.csv": {Data: []byte("4,6\n")}}, name}
-			_, err := sheetcorpus.Import.Jenny.Generate(sheetcorpus.CSV{FS: in})
+			_, err := sheetcorpus.Importer.Generate(sheetcorpus.CSV{FS: in})
 			if !errors.Is(err, fs.ErrPermission) {
 				t.Fatalf("got %v, want the open's error", err)
 			}
-			if marked(err) {
-				t.Errorf("the read's error carries decl.Reject's mark: %v", err)
+			var e *sheet.Error
+			if errors.As(err, &e) {
+				t.Errorf("the read's error carries the importer's code %s", e.Code)
 			}
 		})
 	}
@@ -143,14 +138,4 @@ func (u unopenable) Open(name string) (fs.File, error) {
 		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrPermission}
 	}
 	return u.files.Open(name)
-}
-
-// marked reports whether some error in err's tree is one decl.Reject made.
-// An error with no mark anywhere is no rejection, which needs a mark on
-// every path through the tree, so a test that wants no rejection wants no
-// mark. The mark's type is decl's own, so it is taken from a mark Reject
-// makes.
-func marked(err error) bool {
-	mark := reflect.New(reflect.TypeOf(decl.Reject(errors.New("a rejection"))))
-	return errors.As(err, mark.Interface())
 }

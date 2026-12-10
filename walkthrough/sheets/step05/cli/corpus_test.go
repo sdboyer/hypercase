@@ -2,7 +2,6 @@
 package cli
 
 import (
-	"io"
 	"io/fs"
 	"testing"
 
@@ -31,9 +30,17 @@ var calc = hypercase.Suite[fs.FS]{
 		{Pattern: "stderr.txt", Description: "A warning for each cell that divides by zero.", Inputs: decl.AllInputs},
 		{Pattern: "error.txt", Description: "Why calc failed.", Inputs: decl.FromPositions},
 	},
-	Rejects: []decl.Property{sheetcorpus.Malformed, sheetcorpus.Circular, sheetcorpus.Dangling},
-	Run: func(t testing.TB, archive string, in fs.FS, stdout, stderr io.Writer) ([]hypercase.File, error) {
-		return nil, sheet.Calc(in, stdout, stderr)
+	Run: func(t *hypercase.T, in fs.FS) {
+		err := sheet.Calc(in, t.Stdout(), t.Stderr())
+		if err != nil {
+			t.WriteError(err)
+		}
+		switch bad := t.Has(sheetcorpus.Malformed, sheetcorpus.Circular, sheetcorpus.Dangling); {
+		case err != nil && !bad:
+			t.Errorf("calc failed: %v", err)
+		case err == nil && bad:
+			t.Error("calc ran a sheet it can't compute")
+		}
 	},
 }
 

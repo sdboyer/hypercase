@@ -79,25 +79,29 @@ func (s *sandbox) registers(registration string) {
 
 // TestSnapshotProperties: a case that Create wrote from a script whose
 // resolve/ tree makes resolve err, as a sheet with a cycle does, states
-// no property. After an update, resolve's cell fails as an unexpected
-// error, and passes once a person adds a properties section stating
-// circular.
+// no property. resolve's test finds an error on a case that states none of
+// the properties it reads, so the case fails, and the update writes
+// nothing for it. Once a person adds a properties section stating
+// circular, the update writes the case, and it passes.
 func TestSnapshotProperties(t *testing.T) {
 	t.Setenv(fixtureUpdate, "")
 	s := newSandbox(t, "")
 	s.registers("ladder")
 	rel := s.create("cycle", map[string]fs.FS{"resolve": fstest.MapFS{"error": {Data: []byte("A1 -> B1 -> A1: cycle\n")}}})
-	unexpected := "resolve returned an error, but the case states no property resolve rejects:"
-	s.fails(s.update("ladder"), unexpected)
+	failed := "resolve failed:\n  an error, and the input states none of circular, dangling: A1 -> B1 -> A1: cycle\nFix the code or the test. An update writes nothing for this cell."
+	s.fails(s.update("ladder"), failed)
 	s.cat(rel)
-	s.hasSections(rel, map[string]string{"out/resolve/error.txt": "A1 -> B1 -> A1: cycle\n"})
+	if _, ok := archive.Parse(s.read(rel)).Section("out/resolve/outcome"); ok {
+		t.Errorf("the update wrote resolve's outcome, for a case whose test fails:\n%s", s.read(rel))
+	}
 	s.edit(rel, "a person describes the case", func(a *archive.Archive) {
 		a.Comment = []byte("resolve meets a cycle.\n")
 	})
-	r := s.normal("ladder")
-	s.fails(r, unexpected, "--- FAIL: TestCorpus/script/cycle/resolve")
+	s.fails(s.normal("ladder"), failed, "--- FAIL: TestCorpus/script/cycle/resolve")
 	s.edit(rel, "a person states circular", insert("properties", "circular\n", "out/"))
-	r = s.normal("ladder")
+	s.passes(s.update("ladder"))
+	s.hasSections(rel, map[string]string{"out/resolve/error.txt": "A1 -> B1 -> A1: cycle\n"})
+	r := s.normal("ladder")
 	s.passes(r)
 	s.contains(r, "--- PASS: TestCorpus/script/cycle/resolve")
 	s.done()

@@ -14,7 +14,9 @@ error.txt
   in/sheet/A1:1-1
   in/sheet/B1:1-1
 -- out/calc/outcome --
-rejected S201
+passed
+codes S201
+reads circular dangling malformed
 -- out/evaluate/outcome --
 stopped resolve
 -- out/format/formulas.txt --
@@ -25,10 +27,11 @@ formulas.txt
   in/sheet/A1
   in/sheet/B1
 -- out/format/outcome --
-accepted
+passed
 -- out/parse/inputs --
 -- out/parse/outcome --
-accepted
+passed
+reads malformed
 -- out/resolve/error.txt --
 A1 -> B1 -> A1: cycle
   sheet/A1:1: =B1
@@ -38,7 +41,9 @@ error.txt
   in/sheet/A1:1-1
   in/sheet/B1:1-1
 -- out/resolve/outcome --
-rejected S201
+passed
+codes S201
+reads circular dangling
 -- perturbation/looped/in/sheet/A1 --
 =A1
 -- perturbation/looped/out/calc/error.txt --
@@ -48,7 +53,9 @@ A1 -> A1: cycle
 error.txt
   perturbation/looped/in/sheet/A1:1-1
 -- perturbation/looped/out/calc/outcome --
-rejected S201
+passed
+codes S201
+reads circular dangling malformed
 -- perturbation/looped/out/evaluate/outcome --
 stopped resolve
 -- perturbation/looped/out/format/formulas.txt --
@@ -59,10 +66,11 @@ formulas.txt
   in/sheet/B1
   perturbation/looped/in/sheet/A1
 -- perturbation/looped/out/format/outcome --
-accepted
+passed
 -- perturbation/looped/out/parse/inputs --
 -- perturbation/looped/out/parse/outcome --
-accepted
+passed
+reads malformed
 -- perturbation/looped/out/resolve/error.txt --
 A1 -> A1: cycle
   sheet/A1:1: =A1
@@ -70,7 +78,9 @@ A1 -> A1: cycle
 error.txt
   perturbation/looped/in/sheet/A1:1-1
 -- perturbation/looped/out/resolve/outcome --
-rejected S201
+passed
+codes S201
+reads circular dangling
 -- perturbation/renamed/in/sheet/A2 --
 =B2
 -- perturbation/renamed/in/sheet/B2 --
@@ -87,7 +97,9 @@ error.txt
   perturbation/renamed/in/sheet/A2:1-1
   perturbation/renamed/in/sheet/B2:1-1
 -- perturbation/renamed/out/calc/outcome --
-rejected S201
+passed
+codes S201
+reads circular dangling malformed
 -- perturbation/renamed/out/evaluate/outcome --
 stopped resolve
 -- perturbation/renamed/out/format/formulas.txt --
@@ -98,10 +110,11 @@ formulas.txt
   perturbation/renamed/in/sheet/A2
   perturbation/renamed/in/sheet/B2
 -- perturbation/renamed/out/format/outcome --
-accepted
+passed
 -- perturbation/renamed/out/parse/inputs --
 -- perturbation/renamed/out/parse/outcome --
-accepted
+passed
+reads malformed
 -- perturbation/renamed/out/resolve/error.txt --
 A2 -> B2 -> A2: cycle
   sheet/A2:1: =B2
@@ -111,4 +124,6 @@ error.txt
   perturbation/renamed/in/sheet/A2:1-1
   perturbation/renamed/in/sheet/B2:1-1
 -- perturbation/renamed/out/resolve/outcome --
-rejected S201
+passed
+codes S201
+reads circular dangling

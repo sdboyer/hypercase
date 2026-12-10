@@ -10,7 +10,9 @@ A1: B1 doesn't exist
 error.txt
   in/sheet/A1:1-1
 -- out/calc/outcome --
-rejected S202
+passed
+codes S202
+reads circular dangling malformed
 -- out/evaluate/outcome --
 stopped resolve
 -- out/format/formulas.txt --
@@ -19,10 +21,11 @@ A1 =B1 + 1
 formulas.txt
   in/sheet/A1
 -- out/format/outcome --
-accepted
+passed
 -- out/parse/inputs --
 -- out/parse/outcome --
-accepted
+passed
+reads malformed
 -- out/resolve/error.txt --
 A1: B1 doesn't exist
   sheet/A1:1: =B1+1
@@ -30,7 +33,9 @@ A1: B1 doesn't exist
 error.txt
   in/sheet/A1:1-1
 -- out/resolve/outcome --
-rejected S202
+passed
+codes S202
+reads circular dangling
 -- perturbation/looped/declined --
 the base states dangling, which looped neither gives nor keeps
 -- perturbation/renamed/in/sheet/A2 --
@@ -44,7 +49,9 @@ A2: B2 doesn't exist
 error.txt
   perturbation/renamed/in/sheet/A2:1-1
 -- perturbation/renamed/out/calc/outcome --
-rejected S202
+passed
+codes S202
+reads circular dangling malformed
 -- perturbation/renamed/out/evaluate/outcome --
 stopped resolve
 -- perturbation/renamed/out/format/formulas.txt --
@@ -53,10 +60,11 @@ A2 =B2 + 1
 formulas.txt
   perturbation/renamed/in/sheet/A2
 -- perturbation/renamed/out/format/outcome --
-accepted
+passed
 -- perturbation/renamed/out/parse/inputs --
 -- perturbation/renamed/out/parse/outcome --
-accepted
+passed
+reads malformed
 -- perturbation/renamed/out/resolve/error.txt --
 A2: B2 doesn't exist
   sheet/A2:1: =B2+1
@@ -64,4 +72,6 @@ A2: B2 doesn't exist
 error.txt
   perturbation/renamed/in/sheet/A2:1-1
 -- perturbation/renamed/out/resolve/outcome --
-rejected S202
+passed
+codes S202
+reads circular dangling

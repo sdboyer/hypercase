@@ -4,7 +4,6 @@ package step09
 import (
 	"bytes"
 	"fmt"
-	"io"
 	"strings"
 	"testing"
 
@@ -33,8 +32,8 @@ var evaluate = hypercase.Suite[*sheet.Graph]{
 	Outputs: []decl.Output{
 		{Pattern: "values.txt", Description: "Each cell's value, one per line, in cell order.", Inputs: sheetcorpus.Cells},
 	},
-	Run: func(t testing.TB, archive string, g *sheet.Graph, stdout, stderr io.Writer) ([]hypercase.File, error) {
-		return []hypercase.File{{Path: "values.txt", Data: g.Evaluate().Format()}}, nil
+	Run: func(t *hypercase.T, g *sheet.Graph) {
+		t.WriteFile("values.txt", g.Evaluate().Format())
 	},
 	Classifier: hypercase.Classifier[*sheet.Graph]{
 		Name:        "div-zero",
@@ -50,11 +49,11 @@ var evaluate = hypercase.Suite[*sheet.Graph]{
 
 var codes = hypercase.Check{
 	Name:        "codes",
-	Description: "Every code the formula evaluator defines is the code of some rejected cell.",
+	Description: "Every code the formula evaluator defines is the code of some case's error.",
 	Run: func(cells []hypercase.Cell) ([]string, error) {
 		seen := map[string]bool{}
 		for _, c := range cells {
-			for _, code := range c.Outcome.Codes { // empty unless rejected
+			for _, code := range c.Outcome.Codes { // empty unless the case's test wrote an error
 				seen[code] = true
 			}
 		}
@@ -67,7 +66,7 @@ var codes = hypercase.Check{
 			}
 		}
 		if len(missing) > 0 {
-			return nil, fmt.Errorf("no rejected cell has %s", strings.Join(missing, ", "))
+			return nil, fmt.Errorf("no case's error has %s", strings.Join(missing, ", "))
 		}
 		return found, nil
 	},

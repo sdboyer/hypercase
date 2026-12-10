@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -22,8 +23,11 @@ import (
 //
 //	<lift>/error          returned as the error, less its final newline
 //	<lift>/errorf         failed the case with, less its final newline
+//	<lift>/fatal          given to t.Fatal, less its final newline
 //	<lift>/panic          panicked with, less its final newline
 //	<lift>/stderr         written to stderr
+//	<lift>/stdout         written to stdout, which a lift can't
+//	<lift>/write-error    given to t.WriteError, which a lift can't call
 //	<lift>/archive        the archive's name, written to stderr
 //	<lift>/write/<path>   written with WriteFile, as <path>
 
@@ -79,9 +83,15 @@ var writtenFrom = decl.InputsFunc(func(in fs.FS, p string) ([]decl.Range, error)
 })
 
 // steerLift runs a lift's instructions, under <lift>/ in its input view:
-// stderr and archive write to stderr, write/<path> is written as <path>,
-// panic panics, errorf fails the case with its text, and error is the
-// error the lift returns.
+// stderr and archive write to stderr, stdout to stdout, write-error is
+// given to t.WriteError, write/<path> is written as <path>,
+// fatal is given to t.Fatal, and recover-fatal too, under a recover, as
+// code that recovers around a callback has; failnow calls t.FailNow;
+// goexit calls runtime.Goexit, as the testing.TB T embeds does on
+// FailNow; panic panics, errorf fails the case with its text, and error is
+// the error the lift returns. cleanup logs whether t.Context is canceled,
+// and registers a cleanup that logs it again, then fails the case, which
+// panics, since the lift's run has returned.
 func steerLift(t *hypercase.T, name string, in fs.FS) error {
 	logRun("%s ran on %s", name, t.Archive())
 	if data, err := fs.ReadFile(in, name+"/errorf"); err == nil {
@@ -90,9 +100,38 @@ func steerLift(t *hypercase.T, name string, in fs.FS) error {
 	if data, err := fs.ReadFile(in, name+"/stderr"); err == nil {
 		t.Stderr().Write(data)
 	}
+	if data, err := fs.ReadFile(in, name+"/stdout"); err == nil {
+		t.Stdout().Write(data)
+	}
+	if data, err := fs.ReadFile(in, name+"/write-error"); err == nil {
+		t.WriteError(errors.New(strings.TrimSuffix(string(data), "\n")))
+	}
 	writeSteered(t, name, in)
 	if _, err := fs.ReadFile(in, name+"/archive"); err == nil {
 		fmt.Fprintf(t.Stderr(), "archive: %s\n", t.Archive())
+	}
+	if data, err := fs.ReadFile(in, name+"/fatal"); err == nil {
+		t.Fatal(strings.TrimSuffix(string(data), "\n"))
+	}
+	if _, err := fs.ReadFile(in, name+"/cleanup"); err == nil {
+		ctx, archive := t.Context(), t.Archive()
+		logRun("%s's context in its run on %s: %v", name, archive, ctx.Err())
+		t.Cleanup(func() {
+			logRun("%s's cleanup ran on %s, its context: %v", name, archive, ctx.Err())
+			t.Errorf("a failure from the cleanup")
+		})
+	}
+	if _, err := fs.ReadFile(in, name+"/failnow"); err == nil {
+		t.FailNow()
+	}
+	if data, err := fs.ReadFile(in, name+"/recover-fatal"); err == nil {
+		func() {
+			defer func() { _ = recover() }()
+			t.Fatal(strings.TrimSuffix(string(data), "\n"))
+		}()
+	}
+	if _, err := fs.ReadFile(in, name+"/goexit"); err == nil {
+		runtime.Goexit()
 	}
 	if data, err := fs.ReadFile(in, name+"/panic"); err == nil {
 		panic(strings.TrimSuffix(string(data), "\n"))
@@ -390,6 +429,16 @@ var liftRegistrations = map[string]func(){
 	},
 	"lift-no-run": func() {
 		hypercase.Register(project, scriptType, own(hypercase.Lift[Script, *Parsed]{Name: "parse", Description: "Parses nothing."}))
+	},
+	"lift-stdout": func() {
+		l := parse
+		l.Outputs = append(slices.Clone(l.Outputs), decl.Output{Pattern: "stdout.txt", Description: "What it prints.", Inputs: decl.AllInputs})
+		hypercase.Register(project, scriptType, own(l))
+	},
+	"lift-txt": func() {
+		l := parse
+		l.Outputs = append(slices.Clone(l.Outputs), decl.Output{Pattern: "*.txt", Description: "Its renderings.", Inputs: decl.AllInputs})
+		hypercase.Register(project, scriptType, own(l))
 	},
 	"lift-bad-name": func() {
 		l := parse

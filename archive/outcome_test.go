@@ -15,7 +15,7 @@ func TestOutcomeFormat(t *testing.T) {
 	}{
 		{"passed\n", Outcome{State: Passed}},
 		{"passed div-zero\n", Outcome{State: Passed, Detail: "div-zero"}},
-		{"passed two words; and more\n", Outcome{State: Passed, Detail: "two words; and more"}},
+		{"passed two words, and more\n", Outcome{State: Passed, Detail: "two words, and more"}},
 		{"failed\n", Outcome{State: Failed}},
 		{"failed div-zero\n", Outcome{State: Failed, Detail: "div-zero"}},
 		{"passed\ncodes S201\n", Outcome{State: Passed, Codes: []string{"S201"}}},
@@ -101,6 +101,9 @@ func TestOutcomeRefused(t *testing.T) {
 		{"passed \n", `it reads as "passed"`},
 		{"passed  two\n", `" two" can't be held in an outcome`},
 		{"passed two \n", `"two " can't be held in an outcome`},
+		// A detail with a semicolon would make the outcome's line one
+		// that another outcome, with a codes line, has too.
+		{"passed x; codes S1\n", `"x; codes S1" can't be an outcome's detail: it has a semicolon, which joins an outcome's lines when it is shown on one`},
 		{"passed\ncodes S201 S101\n", "S101 follows S201"},
 		{"passed\ncodes S201 S201\n", "S201 follows S201"},
 		{"passed\ncodes  S201\n", `the code "" can't be held`},

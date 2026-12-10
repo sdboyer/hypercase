@@ -77,7 +77,7 @@ FAIL
 [exit 1]
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-ladder-eval
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    script/twice/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/script/twice.txtar, perturbation/looped/out/resolve/error.txt, records the error.
+    script/twice/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
     what ran, in order:
         parse ran on twice
         resolve ran on twice

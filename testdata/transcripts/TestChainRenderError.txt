@@ -1,6 +1,6 @@
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-render
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    export/quoted: lifting stopped at resolve, on evaluate's path, where the lift failed on the case, and testdata/export/quoted.txtar, out/resolve/error.txt, records its error.
+    export/quoted: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
     what ran, in order:
         import ran
         parse ran on quoted
@@ -15,7 +15,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-render
     --- PASS: TestCorpus/script
 PASS
 $ go test  # chain-render
-    export/quoted: lifting stopped at resolve, on evaluate's path, where the lift failed on the case, and testdata/export/quoted.txtar, out/resolve/error.txt, records its error.
+    export/quoted: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/export/quoted.txtar, out/resolve/error.txt, records the error.
     what ran, in order:
         parse ran on quoted
         resolve ran on quoted
@@ -31,7 +31,7 @@ $ go test  # chain-render
 PASS
 $ edit testdata/export/quoted.txtar  # the committed product's text differs
 $ go test  # chain-render
-    export/quoted: lifting stopped at resolve, on evaluate's path, where the lift failed on the case, and testdata/export/quoted.txtar, out/resolve/error.txt, records its error.
+    export/quoted: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/export/quoted.txtar, out/resolve/error.txt, records the error.
     export/quoted: import makes a script with a cycle, whose quote/text the renderer of resolve's error quotes.
         import: Imports the export as a script, as its import/ tree says.
         via/import/quote/text differs (-golden +got):

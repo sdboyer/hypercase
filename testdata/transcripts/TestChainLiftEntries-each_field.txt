@@ -67,7 +67,7 @@ $ go test  # chain-a
           description:
             .: "Imports the export as a script, as its import/ tree says."
             ./b: "Imports the export."
-        Every package that owns or uses a lift registers one declaration of it: a package that only uses a bytes lift tells by its own declaration whether an update writes the lift's cell, and so the cells past it. Declare the lift once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
+        Every package that owns or uses a lift registers one declaration of it: a package that only uses a file lift tells by its own declaration whether an update writes the lift's cell, and so the cells past it. Declare the lift once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
     what ran, in order:
         import ran
         parse ran on prices
@@ -94,7 +94,7 @@ $ go test  # chain-a
           input:
             .: github.com/sdboyer/hypercase_test.Export
             ./b: github.com/sdboyer/hypercase_test.Grid
-        Every package that owns or uses a lift registers one declaration of it: a package that only uses a bytes lift tells by its own declaration whether an update writes the lift's cell, and so the cells past it. Declare the lift once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
+        Every package that owns or uses a lift registers one declaration of it: a package that only uses a file lift tells by its own declaration whether an update writes the lift's cell, and so the cells past it. Declare the lift once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
     what ran, in order:
         import ran
         parse ran on prices
@@ -121,7 +121,7 @@ $ go test  # chain-a
           product:
             .: github.com/sdboyer/hypercase_test.Script
             ./b: *github.com/sdboyer/hypercase_test.Parsed
-        Every package that owns or uses a lift registers one declaration of it: a package that only uses a bytes lift tells by its own declaration whether an update writes the lift's cell, and so the cells past it. Declare the lift once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
+        Every package that owns or uses a lift registers one declaration of it: a package that only uses a file lift tells by its own declaration whether an update writes the lift's cell, and so the cells past it. Declare the lift once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
     what ran, in order:
         import ran
         parse ran on prices
@@ -142,13 +142,13 @@ $ go test  # chain-a
     --- PASS: TestCorpus/script
 FAIL
 [exit 1]
-$ edit b/testdata/hypercase.json  # b's registry records another bytes for import
+$ edit b/testdata/hypercase.json  # b's registry records another file for import
 $ go test  # chain-a
-    the registries that own or use the lift import differ in bytes:
-          bytes:
+    the registries that own or use the lift import differ in file:
+          file:
             .: true
             ./b: false
-        Every package that owns or uses a lift registers one declaration of it: a package that only uses a bytes lift tells by its own declaration whether an update writes the lift's cell, and so the cells past it. Declare the lift once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
+        Every package that owns or uses a lift registers one declaration of it: a package that only uses a file lift tells by its own declaration whether an update writes the lift's cell, and so the cells past it. Declare the lift once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
     what ran, in order:
         import ran
         parse ran on prices
@@ -173,9 +173,9 @@ $ edit b/testdata/hypercase.json  # b's registry records another outputs for imp
 $ go test  # chain-a
     the registries that own or use the lift import differ in outputs:
           outputs:
-            .: error.txt "Why the importer rejects the export." (inputs: positions)
+            .: error.txt "Why the importer errs on the export." (inputs: positions)
             ./b: error.txt "Why." (inputs: positions)
-        Every package that owns or uses a lift registers one declaration of it: a package that only uses a bytes lift tells by its own declaration whether an update writes the lift's cell, and so the cells past it. Declare the lift once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
+        Every package that owns or uses a lift registers one declaration of it: a package that only uses a file lift tells by its own declaration whether an update writes the lift's cell, and so the cells past it. Declare the lift once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
     what ran, in order:
         import ran
         parse ran on prices
@@ -200,9 +200,9 @@ $ edit b/testdata/hypercase.json  # b's registry records another outputs for imp
 $ go test  # chain-a
     the registries that own or use the lift import differ in outputs:
           outputs:
-            .: error.txt "Why the importer rejects the export." (inputs: positions)
-            ./b: error.txt "Why the importer rejects the export." (inputs: all)
-        Every package that owns or uses a lift registers one declaration of it: a package that only uses a bytes lift tells by its own declaration whether an update writes the lift's cell, and so the cells past it. Declare the lift once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
+            .: error.txt "Why the importer errs on the export." (inputs: positions)
+            ./b: error.txt "Why the importer errs on the export." (inputs: all)
+        Every package that owns or uses a lift registers one declaration of it: a package that only uses a file lift tells by its own declaration whether an update writes the lift's cell, and so the cells past it. Declare the lift once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
     what ran, in order:
         import ran
         parse ran on prices
@@ -227,9 +227,9 @@ $ edit b/testdata/hypercase.json  # b's registry records another productFiles fo
 $ go test  # chain-a
     the registries that own or use the lift import differ in productFiles:
           productFiles:
-            .: evaluate/* "What evaluate does, as a script's evaluate/ tree says." (inputs: func), evaluate/out/* "An output evaluate returns." (inputs: func), inputs/* "A tree named as a cell's inputs file is." (inputs: func), names/* "Files named as a cell's own files are." (inputs: func), parse/* "What parse does, as a script's parse/ tree says." (inputs: func), quote/* "What a renderer of errors quotes." (inputs: func), resolve/* "What resolve does, as a script's resolve/ tree says." (inputs: func)
+            .: evaluate/* "What evaluate does, as a script's evaluate/ tree says." (inputs: func), evaluate/out/* "An output evaluate returns." (inputs: func), inputs/* "A tree named as a cell's inputs file is." (inputs: func), list/* "What list does, as a script's list/ tree says." (inputs: func), names/* "Files named as a cell's own files are." (inputs: func), parse/* "What parse does, as a script's parse/ tree says." (inputs: func), quote/* "What a renderer of errors quotes." (inputs: func), resolve/* "What resolve does, as a script's resolve/ tree says." (inputs: func)
             ./b: evaluate/* "What evaluate does, as a script's evaluate/ tree says." (inputs: func)
-        Every package that owns or uses a lift registers one declaration of it: a package that only uses a bytes lift tells by its own declaration whether an update writes the lift's cell, and so the cells past it. Declare the lift once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
+        Every package that owns or uses a lift registers one declaration of it: a package that only uses a file lift tells by its own declaration whether an update writes the lift's cell, and so the cells past it. Declare the lift once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
     what ran, in order:
         import ran
         parse ran on prices
@@ -254,9 +254,9 @@ $ edit b/testdata/hypercase.json  # b's registry records another productFiles fo
 $ go test  # chain-a
     the registries that own or use the lift import differ in productFiles:
           productFiles:
-            .: evaluate/* "What evaluate does, as a script's evaluate/ tree says." (inputs: func), evaluate/out/* "An output evaluate returns." (inputs: func), inputs/* "A tree named as a cell's inputs file is." (inputs: func), names/* "Files named as a cell's own files are." (inputs: func), parse/* "What parse does, as a script's parse/ tree says." (inputs: func), quote/* "What a renderer of errors quotes." (inputs: func), resolve/* "What resolve does, as a script's resolve/ tree says." (inputs: func)
-            ./b: evaluate/* "What evaluate does, as a script's evaluate/ tree says." (inputs: all), evaluate/out/* "An output evaluate returns." (inputs: func), inputs/* "A tree named as a cell's inputs file is." (inputs: func), names/* "Files named as a cell's own files are." (inputs: func), parse/* "What parse does, as a script's parse/ tree says." (inputs: func), quote/* "What a renderer of errors quotes." (inputs: func), resolve/* "What resolve does, as a script's resolve/ tree says." (inputs: func)
-        Every package that owns or uses a lift registers one declaration of it: a package that only uses a bytes lift tells by its own declaration whether an update writes the lift's cell, and so the cells past it. Declare the lift once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
+            .: evaluate/* "What evaluate does, as a script's evaluate/ tree says." (inputs: func), evaluate/out/* "An output evaluate returns." (inputs: func), inputs/* "A tree named as a cell's inputs file is." (inputs: func), list/* "What list does, as a script's list/ tree says." (inputs: func), names/* "Files named as a cell's own files are." (inputs: func), parse/* "What parse does, as a script's parse/ tree says." (inputs: func), quote/* "What a renderer of errors quotes." (inputs: func), resolve/* "What resolve does, as a script's resolve/ tree says." (inputs: func)
+            ./b: evaluate/* "What evaluate does, as a script's evaluate/ tree says." (inputs: all), evaluate/out/* "An output evaluate returns." (inputs: func), inputs/* "A tree named as a cell's inputs file is." (inputs: func), list/* "What list does, as a script's list/ tree says." (inputs: func), names/* "Files named as a cell's own files are." (inputs: func), parse/* "What parse does, as a script's parse/ tree says." (inputs: func), quote/* "What a renderer of errors quotes." (inputs: func), resolve/* "What resolve does, as a script's resolve/ tree says." (inputs: func)
+        Every package that owns or uses a lift registers one declaration of it: a package that only uses a file lift tells by its own declaration whether an update writes the lift's cell, and so the cells past it. Declare the lift once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
     what ran, in order:
         import ran
         parse ran on prices
@@ -277,43 +277,16 @@ $ go test  # chain-a
     --- PASS: TestCorpus/script
 FAIL
 [exit 1]
-$ edit b/testdata/hypercase.json  # b's registry records another rejects for import
+$ edit b/testdata/hypercase.json  # b's registry records another description and other outputs for import
 $ go test  # chain-a
-    the registries that own or use the lift import differ in rejects:
-          rejects:
-            .: unterminated
-            ./b: none
-        Every package that owns or uses a lift registers one declaration of it: a package that only uses a bytes lift tells by its own declaration whether an update writes the lift's cell, and so the cells past it. Declare the lift once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
-    what ran, in order:
-        import ran
-        parse ran on prices
-        resolve ran on prices
-        import ran
-        parse ran on prices
-        resolve ran on prices
---- FAIL: TestCorpus
-    --- PASS: TestCorpus/export
-        --- PASS: TestCorpus/export/prices
-            --- PASS: TestCorpus/export/prices/import
-            --- PASS: TestCorpus/export/prices/parse
-            --- PASS: TestCorpus/export/prices/resolve
-            --- PASS: TestCorpus/export/prices/perturbation/louder
-                --- PASS: TestCorpus/export/prices/perturbation/louder/import
-                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
-                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
-    --- PASS: TestCorpus/script
-FAIL
-[exit 1]
-$ edit b/testdata/hypercase.json  # b's registry records another description and other rejects for import
-$ go test  # chain-a
-    the registries that own or use the lift import differ in description and rejects:
+    the registries that own or use the lift import differ in description and outputs:
           description:
             .: "Imports the export as a script, as its import/ tree says."
             ./b: "Imports the export."
-          rejects:
-            .: unterminated
-            ./b: none
-        Every package that owns or uses a lift registers one declaration of it: a package that only uses a bytes lift tells by its own declaration whether an update writes the lift's cell, and so the cells past it. Declare the lift once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
+          outputs:
+            .: error.txt "Why the importer errs on the export." (inputs: positions)
+            ./b: error.txt "Why." (inputs: positions)
+        Every package that owns or uses a lift registers one declaration of it: a package that only uses a file lift tells by its own declaration whether an update writes the lift's cell, and so the cells past it. Declare the lift once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
     what ran, in order:
         import ran
         parse ran on prices

@@ -24,9 +24,9 @@ practice and ends at hyperproperties. Each step's idea is useful without the
 later ones, and the framework is worth having even if the last step never
 pans out.
 
-A matrix of cases × columns shows, in the change that causes it, how that
-change moves other parts' outputs. txtar is only how a case is stored, not
-the point.
+A matrix of inputs × tests shows, in the change that causes it, how that
+change moves other parts' outputs. txtar is only how inputs and their cases
+are stored, not the point.
 
 ## Status
 

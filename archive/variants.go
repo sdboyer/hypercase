@@ -20,7 +20,7 @@ const (
 	Declined = "declined"
 )
 
-// A VariantCase is a case an archive holds beside its base: a hand-written
+// A VariantCase is an input an archive has beside its base: a hand-written
 // variant, under variant/<name>/, or a perturbation's, under
 // perturbation/<name>/.
 type VariantCase struct {
@@ -53,8 +53,9 @@ func (v VariantCase) Case() string { return v.Kind + "/" + v.Name }
 // perturbation/<name>/.
 func (v VariantCase) Prefix() string { return v.Case() + "/" }
 
-// SplitCase splits a section's name into the case it belongs to and its
-// name within the case. For the base's sections, kind and name are "".
+// SplitCase splits a section's name into the input it belongs to and its
+// name within the input's sections. For the base's sections, kind and name
+// are "".
 func SplitCase(section string) (kind, name, rest string) {
 	top, r, _ := strings.Cut(section, "/")
 	if top == Variant || top == Perturbation {
@@ -210,10 +211,10 @@ func (b Base) VariantSections(kind, name string, view map[string][]byte) []Secti
 
 // CheckDeclined reports what makes a reason one that a perturbation's
 // declined section can't hold as its one line: a reason is one line, not
-// empty, with no space at either end, as an outcome's detail is, and is
-// held as written, so no line shaped like a section marker.
+// empty, with no space at either end, and is kept as written, so no line
+// shaped like a section marker.
 func CheckDeclined(reason string) error {
-	if CheckDetail(reason) != nil {
+	if !oneLine(reason) {
 		return fmt.Errorf("%q can't be held in a declined section: a reason is one line, not empty, with no space at either end", reason)
 	}
 	if err := Holds([]byte(reason + "\n")); err != nil {

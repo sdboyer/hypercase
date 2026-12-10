@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>hypercase report: 1a6684ffab07dd3418092547dfac321b01015658 to HEAD</title>
+<title>hypercase report: 44a6bfe119e86ea1a0cd171da6f66fb73080cdbc to HEAD</title>
 <style>
 :root {
   color-scheme: light dark;
   --bg: #fdfdfc; --fg: #1d1d1b; --muted: #6b6b66; --line: #deddd8; --head: #f3f2ee;
-  --accepted: #e3f1e4; --rejected: #fbecd6; --panicked: #f8dcdc; --stopped: #e9e4f3; --skipped: #ecebe8;
+  --passed: #e3f1e4; --failed: #fbecd6; --panicked: #f8dcdc; --stopped: #e9e4f3; --skipped: #ecebe8;
   --changed: #c0392b; --appeared: #1f7a3f; --bytes: #9a6b00; --ranges: #2f7f86; --link: #1f5fa8;
   --add: #e3f1e4; --del: #f8dcdc;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #171716; --fg: #e8e7e3; --muted: #a09f99; --line: #3a3936; --head: #22221f;
-    --accepted: #1f3a24; --rejected: #44341a; --panicked: #4a2222; --stopped: #322b45; --skipped: #2b2a27;
+    --passed: #1f3a24; --failed: #44341a; --panicked: #4a2222; --stopped: #322b45; --skipped: #2b2a27;
     --changed: #ff7b6b; --appeared: #6fd08f; --bytes: #e0b24a; --ranges: #6cc4c9; --link: #8cbcff;
     --add: #1f3a24; --del: #4a2222;
   }
@@ -44,8 +44,8 @@ li.change { padding: 6px 0; border-bottom: 1px solid var(--line); }
 .line { overflow-wrap: anywhere; }
 .col, .check { font-weight: 600; }
 .outcome { padding: 1px 6px; border-radius: 4px; background: var(--head); }
-.s-accepted .outcome, .outcome.s-accepted { background: var(--accepted); }
-.s-rejected .outcome, .outcome.s-rejected { background: var(--rejected); }
+.s-passed .outcome, .outcome.s-passed { background: var(--passed); }
+.s-failed .outcome, .outcome.s-failed { background: var(--failed); }
 .s-panicked .outcome, .outcome.s-panicked { background: var(--panicked); }
 .s-stopped .outcome, .outcome.s-stopped { background: var(--stopped); }
 .s-skipped .outcome, .outcome.s-skipped { background: var(--skipped); }
@@ -76,8 +76,8 @@ thead th { background: var(--head); white-space: nowrap; }
 tbody th { font-weight: normal; min-width: 220px; }
 .desc { color: var(--muted); font-size: 0.9em; margin-top: 2px; }
 td.cell { min-width: 120px; }
-td.s-accepted { background: var(--accepted); }
-td.s-rejected { background: var(--rejected); }
+td.s-passed { background: var(--passed); }
+td.s-failed { background: var(--failed); }
 td.s-panicked { background: var(--panicked); }
 td.s-stopped { background: var(--stopped); }
 td.s-skipped { background: var(--skipped); }
@@ -99,7 +99,7 @@ ul.outputs { padding-left: 18px; }
 <body>
 <header>
 <h1>hypercase report</h1>
-<p class="revs"><span class="rev">1a6684ffab07dd3418092547dfac321b01015658</span> <code>1a6684ffab07</code> to <span class="rev">HEAD</span> <code>4131b33bad22</code>, over the corpus root <code>step10</code></p>
+<p class="revs"><span class="rev">44a6bfe119e86ea1a0cd171da6f66fb73080cdbc</span> <code>44a6bfe119e8</code> to <span class="rev">HEAD</span> <code>cb7f4e003747</code>, over the corpus root <code>step10</code></p>
 </header>
 <main>
 <section id="changes">
@@ -107,16 +107,16 @@ ul.outputs { padding-left: 18px; }
 <h3 class="rank outcome-changed">outcome changed <span class="count">2</span></h3>
 <ul class="changes">
 <li class="change outcome-changed">
-<div class="line"><span class="case">sheet/divide</span> <span class="col">calc</span> <span class="outcome s-accepted">accepted</span> <span class="arrow">to</span> <span class="outcome s-accepted">accepted warned</span></div>
+<div class="line"><span class="case">sheet/divide</span> <span class="col">calc</span> <span class="outcome s-passed">passed; reads circular dangling malformed</span> <span class="arrow">to</span> <span class="outcome s-passed">passed warned; reads circular dangling malformed</span></div>
 </li>
 <li class="change outcome-changed">
-<div class="line"><span class="case">sheet/divide/perturbation/renamed</span> <span class="col">calc</span> <span class="outcome s-accepted">accepted</span> <span class="arrow">to</span> <span class="outcome s-accepted">accepted warned</span></div>
+<div class="line"><span class="case">sheet/divide/perturbation/renamed</span> <span class="col">calc</span> <span class="outcome s-passed">passed; reads circular dangling malformed</span> <span class="arrow">to</span> <span class="outcome s-passed">passed warned; reads circular dangling malformed</span></div>
 </li>
 </ul>
 <h3 class="rank appeared">appeared <span class="count">5</span></h3>
 <ul class="changes">
 <li class="change appeared">
-<div class="line"><span class="case">sheet/empty</span> <span class="col">calc</span> <span class="outcome s-rejected">rejected S101</span> <span class="props"><span class="prop" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
+<div class="line"><span class="case">sheet/empty</span> <span class="col">calc</span> <span class="outcome s-passed">passed; codes S101; reads circular dangling malformed</span> <span class="props"><span class="prop" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
 <ul class="files">
 <li class="added"><details><summary><code>error.txt</code> added <span class="stat"><span class="add">+2</span> <span class="del">-0</span></span></summary>
 <pre class="diff"><span class="add">&#43; A1: not a number or a formula: &#34;&#34;</span><span class="add">&#43;   sheet/A1</span></pre></details></li>
@@ -129,7 +129,7 @@ ul.outputs { padding-left: 18px; }
 <div class="line"><span class="case">sheet/empty</span> <span class="col">format</span> <span class="outcome s-stopped">stopped parse</span> <span class="props"><span class="prop" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
 </li>
 <li class="change appeared">
-<div class="line"><span class="case">sheet/empty</span> <span class="col">parse</span> <span class="outcome s-rejected">rejected S101</span> <span class="props"><span class="prop" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
+<div class="line"><span class="case">sheet/empty</span> <span class="col">parse</span> <span class="outcome s-passed">passed; codes S101; reads malformed</span> <span class="props"><span class="prop" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
 <ul class="files">
 <li class="added"><details><summary><code>error.txt</code> added <span class="stat"><span class="add">+2</span> <span class="del">-0</span></span></summary>
 <pre class="diff"><span class="add">&#43; A1: not a number or a formula: &#34;&#34;</span><span class="add">&#43;   sheet/A1</span></pre></details></li>
@@ -142,7 +142,7 @@ ul.outputs { padding-left: 18px; }
 <h3 class="rank disappeared">disappeared <span class="count">5</span></h3>
 <ul class="changes">
 <li class="change disappeared">
-<div class="line"><span class="case">sheet/blank</span> <span class="col">calc</span> <span class="outcome s-rejected">rejected S101</span> <span class="props"><span class="prop" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
+<div class="line"><span class="case">sheet/blank</span> <span class="col">calc</span> <span class="outcome s-passed">passed; codes S101; reads circular dangling malformed</span> <span class="props"><span class="prop" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
 <ul class="files">
 <li class="removed"><details><summary><code>error.txt</code> removed <span class="stat"><span class="add">+0</span> <span class="del">-2</span></span></summary>
 <pre class="diff"><span class="del">- A1: not a number or a formula: &#34;&#34;</span><span class="del">-   sheet/A1</span></pre></details></li>
@@ -155,7 +155,7 @@ ul.outputs { padding-left: 18px; }
 <div class="line"><span class="case">sheet/blank</span> <span class="col">format</span> <span class="outcome s-stopped">stopped parse</span> <span class="props"><span class="prop" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
 </li>
 <li class="change disappeared">
-<div class="line"><span class="case">sheet/blank</span> <span class="col">parse</span> <span class="outcome s-rejected">rejected S101</span> <span class="props"><span class="prop" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
+<div class="line"><span class="case">sheet/blank</span> <span class="col">parse</span> <span class="outcome s-passed">passed; codes S101; reads malformed</span> <span class="props"><span class="prop" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
 <ul class="files">
 <li class="removed"><details><summary><code>error.txt</code> removed <span class="stat"><span class="add">+0</span> <span class="del">-2</span></span></summary>
 <pre class="diff"><span class="del">- A1: not a number or a formula: &#34;&#34;</span><span class="del">-   sheet/A1</span></pre></details></li>
@@ -168,7 +168,7 @@ ul.outputs { padding-left: 18px; }
 <h3 class="rank bytes-changed">bytes changed <span class="count">2</span></h3>
 <ul class="changes">
 <li class="change bytes-changed">
-<div class="line"><span class="case">sheet/notes</span> <span class="col">calc</span> <span class="outcome s-rejected">rejected S101</span> <span class="props"><span class="prop" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
+<div class="line"><span class="case">sheet/notes</span> <span class="col">calc</span> <span class="outcome s-passed">passed; codes S101; reads circular dangling malformed</span> <span class="props"><span class="prop" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
 <ul class="files">
 <li class="changed"><details><summary><code>error.txt</code> changed <span class="stat"><span class="add">+1</span> <span class="del">-1</span></span></summary>
 <pre class="diff"><span class="del">- notes: not a cell name</span><span class="add">&#43; notes: not the name of a cell</span><span class="ctx">    sheet/notes</span></pre></details>
@@ -179,7 +179,7 @@ ul.outputs { padding-left: 18px; }
 </ul>
 </li>
 <li class="change bytes-changed">
-<div class="line"><span class="case">sheet/notes</span> <span class="col">parse</span> <span class="outcome s-rejected">rejected S101</span> <span class="props"><span class="prop" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
+<div class="line"><span class="case">sheet/notes</span> <span class="col">parse</span> <span class="outcome s-passed">passed; codes S101; reads malformed</span> <span class="props"><span class="prop" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
 <ul class="files">
 <li class="changed"><details><summary><code>error.txt</code> changed <span class="stat"><span class="add">+1</span> <span class="del">-1</span></span></summary>
 <pre class="diff"><span class="del">- notes: not a cell name</span><span class="add">&#43; notes: not the name of a cell</span><span class="ctx">    sheet/notes</span></pre></details>
@@ -202,19 +202,19 @@ ul.outputs { padding-left: 18px; }
 <tbody>
 <tr>
 <th scope="row"><span class="case">csv/loop</span> <span class="props"><span class="prop" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span><div class="desc">A1 and B1 refer to each other, exported as CSV.</div></th>
-<td class="cell s-rejected"><span class="outcome">rejected S201</span></td>
+<td class="cell s-passed"><span class="outcome">passed; codes S201; reads circular dangling malformed</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped resolve</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-rejected"><span class="outcome">rejected S201</span></td>
+<td class="cell s-passed"><span class="outcome">passed</span></td>
+<td class="cell s-passed"><span class="outcome">passed; reads out-of-range stray-quote unterminated</span></td>
+<td class="cell s-passed"><span class="outcome">passed; reads malformed</span></td>
+<td class="cell s-passed"><span class="outcome">passed; codes S201; reads circular dangling</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="case">csv/open-quote</span> <span class="props"><span class="prop" title="Some quoted field is never closed.">unterminated</span></span><div class="desc">A quoted field that never closes.</div></th>
 <td class="cell s-stopped"><span class="outcome">stopped import</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped import</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped import</span></td>
-<td class="cell s-rejected"><span class="outcome">rejected C101</span></td>
+<td class="cell s-passed"><span class="outcome">passed; codes C101; reads out-of-range stray-quote unterminated</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped import</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped import</span></td>
 </tr>
@@ -223,25 +223,25 @@ ul.outputs { padding-left: 18px; }
 <td class="cell s-stopped"><span class="outcome">stopped import</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped import</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped import</span></td>
-<td class="cell s-rejected"><span class="outcome">rejected C103</span></td>
+<td class="cell s-passed"><span class="outcome">passed; codes C103; reads out-of-range stray-quote unterminated</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped import</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped import</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="case">csv/prices</span><div class="desc">Two prices and their total, exported as CSV.</div></th>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
+<td class="cell s-passed"><span class="outcome">passed; reads circular dangling malformed</span></td>
+<td class="cell s-passed"><span class="outcome">passed</span></td>
+<td class="cell s-passed"><span class="outcome">passed</span></td>
+<td class="cell s-passed"><span class="outcome">passed; reads out-of-range stray-quote unterminated</span></td>
+<td class="cell s-passed"><span class="outcome">passed; reads malformed</span></td>
+<td class="cell s-passed"><span class="outcome">passed; reads circular dangling</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="case">csv/stray-quote</span> <span class="props"><span class="prop" title="Some unquoted field holds a quote, or some quoted field has text after its closing quote.">stray-quote</span></span><div class="desc">A quote inside an unquoted field, exported as CSV.</div></th>
 <td class="cell s-stopped"><span class="outcome">stopped import</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped import</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped import</span></td>
-<td class="cell s-rejected"><span class="outcome">rejected C102</span></td>
+<td class="cell s-passed"><span class="outcome">passed; codes C102; reads out-of-range stray-quote unterminated</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped import</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped import</span></td>
 </tr>
@@ -260,195 +260,195 @@ ul.outputs { padding-left: 18px; }
 <tbody>
 <tr>
 <th scope="row"><span class="case">sheet/divide</span><div class="desc">A1 divides B1 by C1, which is zero.</div></th>
-<td class="cell s-accepted outcome-changed"><span class="outcome">accepted warned</span> <span class="badge">outcome changed</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted div-zero</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
+<td class="cell s-passed outcome-changed"><span class="outcome">passed warned; reads circular dangling malformed</span> <span class="badge">outcome changed</span></td>
+<td class="cell s-passed"><span class="outcome">passed div-zero</span></td>
+<td class="cell s-passed"><span class="outcome">passed</span></td>
+<td class="cell s-passed"><span class="outcome">passed; reads malformed</span></td>
+<td class="cell s-passed"><span class="outcome">passed; reads circular dangling</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="case">sheet/divide/perturbation/looped</span> <span class="props"><span class="prop given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
-<td class="cell s-rejected"><span class="outcome">rejected S201</span></td>
+<td class="cell s-passed"><span class="outcome">passed; codes S201; reads circular dangling malformed</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped resolve</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-rejected"><span class="outcome">rejected S201</span></td>
+<td class="cell s-passed"><span class="outcome">passed</span></td>
+<td class="cell s-passed"><span class="outcome">passed; reads malformed</span></td>
+<td class="cell s-passed"><span class="outcome">passed; codes S201; reads circular dangling</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="case">sheet/divide/perturbation/renamed</span></th>
-<td class="cell s-accepted outcome-changed"><span class="outcome">accepted warned</span> <span class="badge">outcome changed</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted div-zero</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
+<td class="cell s-passed outcome-changed"><span class="outcome">passed warned; reads circular dangling malformed</span> <span class="badge">outcome changed</span></td>
+<td class="cell s-passed"><span class="outcome">passed div-zero</span></td>
+<td class="cell s-passed"><span class="outcome">passed</span></td>
+<td class="cell s-passed"><span class="outcome">passed; reads malformed</span></td>
+<td class="cell s-passed"><span class="outcome">passed; reads circular dangling</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="case">sheet/empty</span> <span class="props"><span class="prop" title="Some cell holds neither a number nor a formula.">malformed</span></span><div class="desc">A1 is a cell file with nothing in it.</div></th>
-<td class="cell s-rejected appeared"><span class="outcome">rejected S101</span> <span class="badge">appeared</span></td>
+<td class="cell s-passed appeared"><span class="outcome">passed; codes S101; reads circular dangling malformed</span> <span class="badge">appeared</span></td>
 <td class="cell s-stopped appeared"><span class="outcome">stopped parse</span> <span class="badge">appeared</span></td>
 <td class="cell s-stopped appeared"><span class="outcome">stopped parse</span> <span class="badge">appeared</span></td>
-<td class="cell s-rejected appeared"><span class="outcome">rejected S101</span> <span class="badge">appeared</span></td>
+<td class="cell s-passed appeared"><span class="outcome">passed; codes S101; reads malformed</span> <span class="badge">appeared</span></td>
 <td class="cell s-stopped appeared"><span class="outcome">stopped parse</span> <span class="badge">appeared</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="case">sheet/last-row</span> <span class="props"><span class="prop" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span><div class="desc">A1048576, on the sheet&#39;s last row, refers to itself.</div></th>
-<td class="cell s-rejected"><span class="outcome">rejected S201</span></td>
+<td class="cell s-passed"><span class="outcome">passed; codes S201; reads circular dangling malformed</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped resolve</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-rejected"><span class="outcome">rejected S201</span></td>
+<td class="cell s-passed"><span class="outcome">passed</span></td>
+<td class="cell s-passed"><span class="outcome">passed; reads malformed</span></td>
+<td class="cell s-passed"><span class="outcome">passed; codes S201; reads circular dangling</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="case">sheet/last-row-ref</span> <span class="props"><span class="prop" title="Some formula refers to a cell the sheet doesn&#39;t have.">dangling</span></span><div class="desc">A1 refers to B1048576, on the sheet&#39;s last row, which the sheet lacks.</div></th>
-<td class="cell s-rejected"><span class="outcome">rejected S202</span></td>
+<td class="cell s-passed"><span class="outcome">passed; codes S202; reads circular dangling malformed</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped resolve</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-rejected"><span class="outcome">rejected S202</span></td>
+<td class="cell s-passed"><span class="outcome">passed</span></td>
+<td class="cell s-passed"><span class="outcome">passed; reads malformed</span></td>
+<td class="cell s-passed"><span class="outcome">passed; codes S202; reads circular dangling</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="case">sheet/loop</span> <span class="props"><span class="prop" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span><div class="desc">A1 and B1 refer to each other.</div></th>
-<td class="cell s-rejected"><span class="outcome">rejected S201</span></td>
+<td class="cell s-passed"><span class="outcome">passed; codes S201; reads circular dangling malformed</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped resolve</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-rejected"><span class="outcome">rejected S201</span></td>
+<td class="cell s-passed"><span class="outcome">passed</span></td>
+<td class="cell s-passed"><span class="outcome">passed; reads malformed</span></td>
+<td class="cell s-passed"><span class="outcome">passed; codes S201; reads circular dangling</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="case">sheet/loop/perturbation/looped</span> <span class="props"><span class="prop given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
-<td class="cell s-rejected"><span class="outcome">rejected S201</span></td>
+<td class="cell s-passed"><span class="outcome">passed; codes S201; reads circular dangling malformed</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped resolve</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-rejected"><span class="outcome">rejected S201</span></td>
+<td class="cell s-passed"><span class="outcome">passed</span></td>
+<td class="cell s-passed"><span class="outcome">passed; reads malformed</span></td>
+<td class="cell s-passed"><span class="outcome">passed; codes S201; reads circular dangling</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="case">sheet/loop/perturbation/renamed</span> <span class="props"><span class="prop kept" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">kept</span></span></span></th>
-<td class="cell s-rejected"><span class="outcome">rejected S201</span></td>
+<td class="cell s-passed"><span class="outcome">passed; codes S201; reads circular dangling malformed</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped resolve</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-rejected"><span class="outcome">rejected S201</span></td>
+<td class="cell s-passed"><span class="outcome">passed</span></td>
+<td class="cell s-passed"><span class="outcome">passed; reads malformed</span></td>
+<td class="cell s-passed"><span class="outcome">passed; codes S201; reads circular dangling</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="case">sheet/missing</span> <span class="props"><span class="prop" title="Some formula refers to a cell the sheet doesn&#39;t have.">dangling</span></span><div class="desc">A1 refers to B1, which the sheet lacks.</div></th>
-<td class="cell s-rejected"><span class="outcome">rejected S202</span></td>
+<td class="cell s-passed"><span class="outcome">passed; codes S202; reads circular dangling malformed</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped resolve</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-rejected"><span class="outcome">rejected S202</span></td>
+<td class="cell s-passed"><span class="outcome">passed</span></td>
+<td class="cell s-passed"><span class="outcome">passed; reads malformed</span></td>
+<td class="cell s-passed"><span class="outcome">passed; codes S202; reads circular dangling</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="case">sheet/missing/perturbation/renamed</span> <span class="props"><span class="prop kept" title="Some formula refers to a cell the sheet doesn&#39;t have.">dangling <span class="how">kept</span></span></span></th>
-<td class="cell s-rejected"><span class="outcome">rejected S202</span></td>
+<td class="cell s-passed"><span class="outcome">passed; codes S202; reads circular dangling malformed</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped resolve</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-rejected"><span class="outcome">rejected S202</span></td>
+<td class="cell s-passed"><span class="outcome">passed</span></td>
+<td class="cell s-passed"><span class="outcome">passed; reads malformed</span></td>
+<td class="cell s-passed"><span class="outcome">passed; codes S202; reads circular dangling</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="case">sheet/negative</span><div class="desc">A1 is a negative number.</div></th>
-<td class="cell s-rejected frozen"><span class="outcome">rejected S101</span> <span class="badge">frozen</span><div class="gap">A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
+<td class="cell s-failed frozen"><span class="outcome">failed; codes S101; reads circular dangling malformed</span> <span class="badge">frozen</span><div class="gap">A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
 <td class="cell s-stopped"><span class="outcome">stopped parse</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped parse</span></td>
-<td class="cell s-rejected frozen"><span class="outcome">rejected S101</span> <span class="badge">frozen</span><div class="gap">A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
+<td class="cell s-failed frozen"><span class="outcome">failed; codes S101; reads malformed</span> <span class="badge">frozen</span><div class="gap">A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
 <td class="cell s-stopped"><span class="outcome">stopped parse</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="case">sheet/negative/perturbation/looped</span> <span class="props"><span class="prop given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
-<td class="cell s-rejected"><span class="outcome">rejected S201</span></td>
+<td class="cell s-passed"><span class="outcome">passed; codes S201; reads circular dangling malformed</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped resolve</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-rejected"><span class="outcome">rejected S201</span></td>
+<td class="cell s-passed"><span class="outcome">passed</span></td>
+<td class="cell s-passed"><span class="outcome">passed; reads malformed</span></td>
+<td class="cell s-passed"><span class="outcome">passed; codes S201; reads circular dangling</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="case">sheet/negative/perturbation/renamed</span></th>
-<td class="cell s-rejected frozen"><span class="outcome">rejected S101</span> <span class="badge">frozen</span><div class="gap">A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
+<td class="cell s-failed frozen"><span class="outcome">failed; codes S101; reads circular dangling malformed</span> <span class="badge">frozen</span><div class="gap">A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
 <td class="cell s-stopped"><span class="outcome">stopped parse</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped parse</span></td>
-<td class="cell s-rejected frozen"><span class="outcome">rejected S101</span> <span class="badge">frozen</span><div class="gap">A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
+<td class="cell s-failed frozen"><span class="outcome">failed; codes S101; reads malformed</span> <span class="badge">frozen</span><div class="gap">A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
 <td class="cell s-stopped"><span class="outcome">stopped parse</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="case">sheet/notes</span> <span class="props"><span class="prop" title="Some cell holds neither a number nor a formula.">malformed</span></span><div class="desc">A note kept beside the cells, in a file that is not a cell.</div></th>
-<td class="cell s-rejected bytes-changed"><span class="outcome">rejected S101</span> <span class="badge">bytes changed</span></td>
+<td class="cell s-passed bytes-changed"><span class="outcome">passed; codes S101; reads circular dangling malformed</span> <span class="badge">bytes changed</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped parse</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped parse</span></td>
-<td class="cell s-rejected bytes-changed"><span class="outcome">rejected S101</span> <span class="badge">bytes changed</span></td>
+<td class="cell s-passed bytes-changed"><span class="outcome">passed; codes S101; reads malformed</span> <span class="badge">bytes changed</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped parse</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="case">sheet/prices</span><div class="desc">Two prices and their total.</div></th>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
+<td class="cell s-passed"><span class="outcome">passed; reads circular dangling malformed</span></td>
+<td class="cell s-passed"><span class="outcome">passed</span></td>
+<td class="cell s-passed"><span class="outcome">passed</span></td>
+<td class="cell s-passed"><span class="outcome">passed; reads malformed</span></td>
+<td class="cell s-passed"><span class="outcome">passed; reads circular dangling</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="case">sheet/prices/perturbation/looped</span> <span class="props"><span class="prop given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
-<td class="cell s-rejected"><span class="outcome">rejected S201</span></td>
+<td class="cell s-passed"><span class="outcome">passed; codes S201; reads circular dangling malformed</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped resolve</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-rejected"><span class="outcome">rejected S201</span></td>
+<td class="cell s-passed"><span class="outcome">passed</span></td>
+<td class="cell s-passed"><span class="outcome">passed; reads malformed</span></td>
+<td class="cell s-passed"><span class="outcome">passed; codes S201; reads circular dangling</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="case">sheet/prices/perturbation/renamed</span></th>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
+<td class="cell s-passed"><span class="outcome">passed; reads circular dangling malformed</span></td>
+<td class="cell s-passed"><span class="outcome">passed</span></td>
+<td class="cell s-passed"><span class="outcome">passed</span></td>
+<td class="cell s-passed"><span class="outcome">passed; reads malformed</span></td>
+<td class="cell s-passed"><span class="outcome">passed; reads circular dangling</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="case">sheet/stray</span> <span class="props"><span class="prop" title="Some cell holds neither a number nor a formula.">malformed</span></span><div class="desc">D1 holds a word, which is neither a number nor a formula.</div></th>
-<td class="cell s-rejected"><span class="outcome">rejected S101</span></td>
+<td class="cell s-passed"><span class="outcome">passed; codes S101; reads circular dangling malformed</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped parse</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped parse</span></td>
-<td class="cell s-rejected"><span class="outcome">rejected S101</span></td>
+<td class="cell s-passed"><span class="outcome">passed; codes S101; reads malformed</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped parse</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="case">sheet/twice</span><div class="desc">A1 is twice B1.</div></th>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
+<td class="cell s-passed"><span class="outcome">passed; reads circular dangling malformed</span></td>
+<td class="cell s-passed"><span class="outcome">passed</span></td>
+<td class="cell s-passed"><span class="outcome">passed</span></td>
+<td class="cell s-passed"><span class="outcome">passed; reads malformed</span></td>
+<td class="cell s-passed"><span class="outcome">passed; reads circular dangling</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="case">sheet/twice/variant/cycle</span> <span class="props"><span class="prop" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span><div class="desc">B1 refers back to A1, so the sheet has a cycle.</div></th>
-<td class="cell s-rejected"><span class="outcome">rejected S201</span></td>
+<td class="cell s-passed"><span class="outcome">passed; codes S201; reads circular dangling malformed</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped resolve</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-rejected"><span class="outcome">rejected S201</span></td>
+<td class="cell s-passed"><span class="outcome">passed</span></td>
+<td class="cell s-passed"><span class="outcome">passed; reads malformed</span></td>
+<td class="cell s-passed"><span class="outcome">passed; codes S201; reads circular dangling</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="case">sheet/twice/variant/missing</span> <span class="props"><span class="prop" title="Some formula refers to a cell the sheet doesn&#39;t have.">dangling</span></span><div class="desc">B1 is gone, so A1 refers to a cell that doesn&#39;t exist.</div></th>
-<td class="cell s-rejected"><span class="outcome">rejected S202</span></td>
+<td class="cell s-passed"><span class="outcome">passed; codes S202; reads circular dangling malformed</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped resolve</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-rejected"><span class="outcome">rejected S202</span></td>
+<td class="cell s-passed"><span class="outcome">passed</span></td>
+<td class="cell s-passed"><span class="outcome">passed; reads malformed</span></td>
+<td class="cell s-passed"><span class="outcome">passed; codes S202; reads circular dangling</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="case">sheet/twice/perturbation/looped</span> <span class="props"><span class="prop given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
-<td class="cell s-rejected"><span class="outcome">rejected S201</span></td>
+<td class="cell s-passed"><span class="outcome">passed; codes S201; reads circular dangling malformed</span></td>
 <td class="cell s-stopped"><span class="outcome">stopped resolve</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-rejected"><span class="outcome">rejected S201</span></td>
+<td class="cell s-passed"><span class="outcome">passed</span></td>
+<td class="cell s-passed"><span class="outcome">passed; reads malformed</span></td>
+<td class="cell s-passed"><span class="outcome">passed; codes S201; reads circular dangling</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="case">sheet/twice/perturbation/renamed</span></th>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
-<td class="cell s-accepted"><span class="outcome">accepted</span></td>
+<td class="cell s-passed"><span class="outcome">passed; reads circular dangling malformed</span></td>
+<td class="cell s-passed"><span class="outcome">passed</span></td>
+<td class="cell s-passed"><span class="outcome">passed</span></td>
+<td class="cell s-passed"><span class="outcome">passed; reads malformed</span></td>
+<td class="cell s-passed"><span class="outcome">passed; reads circular dangling</span></td>
 </tr>
 </tbody>
 </table>
@@ -485,7 +485,7 @@ ul.outputs { padding-left: 18px; }
 <dt>looped</dt><dd>The first cell in cell order, row by row then column by column, replaced by a reference to itself, so the sheet has a cycle.<p>Gives <span class="prop">circular</span>.</p></dd>
 <dt>renamed</dt><dd>Every cell moved one row down, A1 to A2, with every reference rewritten to the moved cell.<p>Keeps <span class="prop">circular</span>, <span class="prop">dangling</span>.</p></dd>
 </dl>
-<h4>Cases only at <span class="rev">1a6684ffab07dd3418092547dfac321b01015658</span></h4>
+<h4>Cases only at <span class="rev">44a6bfe119e86ea1a0cd171da6f66fb73080cdbc</span></h4>
 <dl class="cases">
 <dt><span class="case">sheet/blank</span></dt><dd>A1 is a cell file with nothing in it.</dd>
 </dl>

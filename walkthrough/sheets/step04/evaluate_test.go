@@ -2,7 +2,6 @@
 package step04
 
 import (
-	"io"
 	"io/fs"
 	"testing"
 
@@ -25,13 +24,19 @@ var evaluate = hypercase.Suite[fs.FS]{
 		{Pattern: "values.txt", Description: "Each cell's value, one per line, in cell order.", Inputs: sheetcorpus.Cells},
 		{Pattern: "error.txt", Description: "Why the sheet can't be evaluated.", Inputs: decl.FromPositions},
 	},
-	Rejects: []decl.Property{sheetcorpus.Circular},
-	Run: func(t testing.TB, archive string, in fs.FS, stdout, stderr io.Writer) ([]hypercase.File, error) {
+	Run: func(t *hypercase.T, in fs.FS) {
 		values, err := sheet.Eval(in) // as in step 3
 		if err != nil {
-			return nil, err
+			if !t.Has(sheetcorpus.Circular) {
+				t.Errorf("can't evaluate the sheet: %v", err)
+			}
+			t.WriteError(err)
+			return
 		}
-		return []hypercase.File{{Path: "values.txt", Data: values.Format()}}, nil
+		if t.Has(sheetcorpus.Circular) {
+			t.Error("evaluated a circular sheet")
+		}
+		t.WriteFile("values.txt", values.Format())
 	},
 }
 

@@ -16,7 +16,9 @@ error.txt
   in/sheet/A1/note
   in/sheet/A1/value
 -- out/calc/outcome --
-rejected S101
+passed
+codes S101
+reads circular dangling malformed
 -- out/evaluate/outcome --
 stopped parse
 -- out/format/outcome --
@@ -30,7 +32,9 @@ error.txt
   in/sheet/A1/note
   in/sheet/A1/value
 -- out/parse/outcome --
-rejected S101
+passed
+codes S101
+reads malformed
 -- out/resolve/outcome --
 stopped parse
 -- perturbation/looped/declined --

@@ -176,7 +176,7 @@ func TestDeclined(t *testing.T) {
 -- in/sheet/A1 --
 =B1048576
 -- out/evaluate/outcome --
-rejected
+passed
 -- perturbation/looped/declined --
 the base states dangling, which looped neither gives nor keeps
 -- perturbation/renamed/declined --

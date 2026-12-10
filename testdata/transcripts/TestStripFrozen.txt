@@ -1,3 +1,4 @@
+$ edit testdata/export/prices.txtar  # a known gap marks list's case, whose test fails on prices, and only on prices
 # the update, run until a pass changes nothing; that pass:
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
@@ -85,7 +86,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/products
 PASS
-$ edit testdata/export/prices.txtar  # a known gap freezes list's cell, whose committed files record an older behavior
+$ edit testdata/export/prices.txtar  # list's frozen case's committed files record an older behavior
 $ go test ./b  # strip-b
     export/prices: One export of prices: import makes a script whose quote/ tree list shows.
         list: Lists the files of the script's input view, with their bytes.
@@ -93,8 +94,9 @@ $ go test ./b  # strip-b
         Its committed files record today's behavior, and the run now produces different ones:
         out/list/files.txt differs (-committed +got):
         - 2 files
-        + 3 files
+        + 4 files
         + evaluate/out/values.txt "a1 3\n"
+        + list/fail-on "a1 3\n"
         + quote/A1 "3\n"
         + quote/B1 "=A1*2\n"
         Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's outcome and product from the archive. Run it, fix what it reports, and read the diff before committing.
@@ -142,7 +144,7 @@ $ go test ./b  # strip-b
 FAIL
 [exit 1]
 $ hypercase strip
-testdata/export/prices.txtar: removed 43 sections
+testdata/export/prices.txtar: removed 45 sections
 testdata/export/prices.txtar: left the cell list, frozen by its known gap, gaps line 1; hypercase strip -column list -frozen strips it, and list's other frozen cells
 testdata/script/plain.txtar: removed 20 sections
 Next, run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the module root, and again until it changes nothing.
@@ -194,8 +196,9 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
         Its committed files record today's behavior, and the run now produces different ones:
         out/list/files.txt differs (-committed +got):
         - 2 files
-        + 3 files
+        + 4 files
         + evaluate/out/values.txt "a1 3\n"
+        + list/fail-on "a1 3\n"
         + quote/A1 "3\n"
         + quote/B1 "=A1*2\n"
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the cell's files.
@@ -252,8 +255,9 @@ $ go test ./b  # strip-b
         Its committed files record today's behavior, and the run now produces different ones:
         out/list/files.txt differs (-committed +got):
         - 2 files
-        + 3 files
+        + 4 files
         + evaluate/out/values.txt "a1 3\n"
+        + list/fail-on "a1 3\n"
         + quote/A1 "3\n"
         + quote/B1 "=A1*2\n"
         Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's outcome and product from the archive. Run it, fix what it reports, and read the diff before committing.
@@ -301,7 +305,7 @@ $ go test ./b  # strip-b
 FAIL
 [exit 1]
 $ hypercase strip -frozen
-testdata/export/prices.txtar: removed 46 sections
+testdata/export/prices.txtar: removed 49 sections
 testdata/script/plain.txtar: removed 20 sections
 Next, run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the module root, and again until it changes nothing.
 # the update, run until a pass changes nothing; that pass:

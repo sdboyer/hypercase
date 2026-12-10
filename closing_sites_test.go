@@ -579,13 +579,28 @@ var messageSites = map[string][]messageSite{
 	},
 	"newT": {
 		{"compose", "T{TB: tb, archive: archive, test: test, isLift: isLift, stated: stated, property: property, reads: map[string]bool{}}", "the Go test a T embeds, whose failure methods T overrides to record: no message"},
-		{"return", "return &T{TB: tb, archive: archive, test: test, isLift: isLift, stated: stated, property: property, reads: map[string]bool{}}", "a T, which records what its test reports: no message"},
+		{"assign", "t := &T{TB: tb, archive: archive, test: test, isLift: isLift, stated: stated, property: property, reads: map[string]bool{}}", "a T, which records what its test reports: no message"},
+		{"return", "return t", "the T, with a suite's Context: no message"},
 	},
 	"runT": {
-		{"assign", "c.t = t", "the T of a test's run, which the call keeps for its note: no message"},
+		{"compose", "called{t: t}", "the T of a test's run, which the call keeps for its note: no message"},
+		{"Errorf", "A cleanup of %s's run panicked: %v", "a cleanup's panic, past which a Goexit through the testing.TB ends the case's Go test with no note"},
+		{"Logf", "stack of the panic: %s", "the stack of that panic"},
+	},
+	"T.Cleanup": {
+		{"Errorf", "A cleanup of the lift %s on %s panicked: %v", "a lift's cleanup's panic, on the input's Go test, past every case of the input"},
+		{"Logf", "stack of the panic: %s", "the stack of that panic"},
+	},
+	"T.Stdout": {
+		{"compose", "tWriter{t, &t.stdout, \"a write to Stdout\"}", "the writer of the case's stdout.txt, which writes under T's lock: no message"},
+	},
+	"T.Stderr": {
+		{"compose", "tWriter{t, &t.stderr, \"a write to Stderr\"}", "the writer of the case's stderr.txt, which writes under T's lock: no message"},
 	},
 	"runner.outcome": {
+		{"use", "out.t == nil", "whether a case with no outcome had a test's run, which has a T, whose failure a note then reports: no message"},
 		{"use", "out.t != nil", "whether a test's run, which has a T, made the call: no message"},
+		{"use", "out.t != nil", "whether the lift's run, which has a T, failed with a text, which its fault quotes: no message"},
 		{"use", "out.t != nil", "whether a test's run, which has a T, made the call: no message"},
 	},
 	"runner.outputs": {

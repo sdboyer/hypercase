@@ -38,6 +38,7 @@ var projectCodes = decl.Project{UpdateVar: fixtureUpdate, Codes: steeredCodes, P
 //	cl/detail  its bytes, less a final newline, are the detail
 //	cl/file    names a cell's file, whose bytes, trimmed, are the detail
 //	cl/err     the detail says whether the run returned an error
+//	cl/failed  the detail says whether the test failed
 //	cl/error   the classifier fails with what it holds
 //	cl/panic   the classifier panics with what it holds
 var steeredClassifier = hypercase.Classifier[Script]{
@@ -65,6 +66,12 @@ var steeredClassifier = hypercase.Classifier[Script]{
 				return "saw-error", nil
 			}
 			return "saw-none", nil
+		}
+		if _, ok := read("failed"); ok {
+			if got.Failed {
+				return "saw-failure", nil
+			}
+			return "saw-pass", nil
 		}
 		return "", nil
 	},
@@ -317,7 +324,7 @@ var outcomeRegistrations = map[string]func(){
 	"tr-b-checks": func() {
 		hypercase.Register(append([]any{project, perturbationType, own(withName(echoJudged, "copy"), cellsCheck)}, sheetsProps...)...)
 	},
-	"check-error": func() { checks(own(echo), steeredCheck("fails", nil, errors.New("no cell is rejected"))) },
+	"check-error": func() { checks(own(echo), steeredCheck("fails", nil, errors.New("no case failed"))) },
 	"check-panic": func() {
 		checks(own(echo, hypercase.Check{Name: "boom", Description: "Panics.", Run: func([]hypercase.Cell) ([]string, error) { panic("check boom") }}))
 	},

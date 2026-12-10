@@ -9,9 +9,11 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/sdboyer/hypercase"
@@ -60,7 +62,13 @@ var (
 //	<tree>/panic           panicked with, less its final newline
 //	<tree>/fatal           given to t.Fatal
 //	<tree>/errorf          given to t.Errorf, less its final newline
+//	<tree>/fail            calls t.Fail, which gives no text
 //	<tree>/skip            given to t.Skip
+//	<tree>/subtest         given to t.Run as the subtest's name
+//	<tree>/parallel        calls t.Parallel
+//	<tree>/nil-error       calls t.WriteError with a nil error
+//	<tree>/error-twice     written as the error twice, less its final newline
+//	<tree>/has-none        calls t.Has with no property
 //	<tree>/tempdir         written as dir.txt: the path of a t.TempDir
 //	<tree>/archive         written as archive.txt: the archive's name
 //	<tree>/edit            names a section of the archive, or "comment", then
@@ -225,6 +233,25 @@ var steeredErr error
 // fails the case with its text, and fail-on fails it where a file that
 // out/ writes contains its text, as a perturbation's variant may where the
 // base doesn't; fail-on/<test> does so only in that test's case.
+// concurrent fails with its text, reads circular and writes to stderr
+// from goroutines of the run's own, 1024 times in all; has asks Has of a
+// property named by its text, which no package registers; late fails
+// with its text from a goroutine the run doesn't wait for, once the run
+// has returned, and prints what that panics with; cleanup fails with its
+// text from a cleanup; and subtest-go calls T.Run from a goroutine of the
+// run's. The other cleanup- instructions register cleanups that write to
+// stderr: cleanup-order three, which number themselves; cleanup-fatal and
+// cleanup-panic one, before the run calls Fatal, or panics, with its text;
+// cleanup-failnow two, the second to run calling Fatal with its text first;
+// and cleanup-context one, which writes whether the run's Context is
+// canceled, as the run does. cleanup-panics registers a cleanup that
+// panics, then panics, each with its text; cleanup-goexit one that calls
+// runtime.Goexit; cleanup-goexit-fatal and cleanup-goexit-skip one that
+// calls runtime.Goexit, before the run calls Fatal, or Skip, with its
+// text; cleanup-goexit-panic two, the first to run calling runtime.Goexit
+// and the second panicking with its text; and cleanup-tb-failnow-panic
+// one that panics with its text, before the run calls the FailNow of the
+// testing.TB T embeds.
 func runSteered(t *hypercase.T, tree string, in fs.FS) {
 	steeredErr = nil
 	var failOn string
@@ -278,8 +305,96 @@ func runSteered(t *hypercase.T, tree string, in fs.FS) {
 			t.Fatal(text)
 		case "errorf":
 			t.Errorf("%s", text)
+		case "fail":
+			t.Fail()
 		case "skip":
 			t.Skip(text)
+		case "subtest":
+			t.Run(text, func(*hypercase.T) {})
+		case "parallel":
+			t.Parallel()
+		case "nil-error":
+			t.WriteError(nil)
+		case "error-twice":
+			t.WriteError(errors.New(text))
+			t.WriteError(errors.New(text))
+		case "has-none":
+			t.Has()
+		case "cleanup":
+			t.Cleanup(func() { t.Errorf("%s", text) })
+		case "cleanup-order":
+			for i := range 3 {
+				t.Cleanup(func() { fmt.Fprintf(t.Stderr(), "cleanup %d\n", i+1) })
+			}
+		case "cleanup-fatal":
+			t.Cleanup(func() { fmt.Fprintln(t.Stderr(), "cleaned up") })
+			t.Fatal(text)
+		case "cleanup-panic":
+			t.Cleanup(func() { fmt.Fprintln(t.Stderr(), "cleaned up") })
+			panic(text)
+		case "cleanup-failnow":
+			t.Cleanup(func() { fmt.Fprintln(t.Stderr(), "the next cleanup ran") })
+			t.Cleanup(func() {
+				t.Fatal(text)
+				fmt.Fprintln(t.Stderr(), "the cleanup went on past Fatal")
+			})
+		case "cleanup-context":
+			ctx := t.Context()
+			fmt.Fprintln(t.Stderr(), "run:", ctx.Err())
+			t.Cleanup(func() { fmt.Fprintln(t.Stderr(), "cleanup:", ctx.Err()) })
+		case "cleanup-panics":
+			t.Cleanup(func() { panic("cleanup: " + text) })
+			panic(text)
+		case "cleanup-goexit":
+			t.Cleanup(runtime.Goexit)
+		case "cleanup-goexit-panic":
+			t.Cleanup(func() { panic(text) })
+			t.Cleanup(runtime.Goexit)
+		case "cleanup-goexit-fatal":
+			t.Cleanup(runtime.Goexit)
+			t.Fatal(text)
+		case "cleanup-goexit-skip":
+			t.Cleanup(runtime.Goexit)
+			t.Skip(text)
+		case "cleanup-tb-failnow-panic":
+			t.Cleanup(func() { panic(text) })
+			t.TB.FailNow()
+		case "subtest-go":
+			done := make(chan struct{})
+			go func() {
+				defer close(done)
+				t.Run(text, func(*hypercase.T) {})
+			}()
+			<-done
+		case "has":
+			t.Has(decl.Property{Name: text, Description: "A property no package registers."})
+		case "concurrent":
+			var wg sync.WaitGroup
+			for range 16 {
+				wg.Go(func() {
+					for range 64 {
+						t.Errorf("%s", text)
+						t.Has(circular)
+						fmt.Fprintln(t.Stderr(), ".")
+					}
+				})
+			}
+			wg.Wait()
+		case "late":
+			// The case's Go test's own cleanup, which the fixture reaches
+			// around T for, comes after the run returned and T's cleanups
+			// ran, with the case's verdict made: it lets the goroutine go,
+			// and prints what its call panicked with.
+			start, panicked := make(chan struct{}), make(chan string)
+			go func() {
+				defer func() { panicked <- fmt.Sprint(recover()) }()
+				<-start
+				t.Errorf("%s", text)
+			}()
+			t.TB.Cleanup(func() {
+				close(start)
+				fmt.Fprintln(os.Stderr, <-panicked)
+			})
 		case "tempdir":
 			t.WriteFile("dir.txt", []byte(t.TempDir()+"\n"))
 		case "archive":

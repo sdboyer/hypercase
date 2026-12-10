@@ -9,7 +9,8 @@ Two prices and their total.
 stdout.txt
   all inputs
 -- out/calc/outcome --
-accepted
+passed
+reads circular dangling malformed
 -- out/calc/stdout.txt --
 4,6,10
 -- out/evaluate/inputs --
@@ -18,7 +19,7 @@ values.txt
   in/sheet/B1
   in/sheet/C1
 -- out/evaluate/outcome --
-accepted
+passed
 -- out/evaluate/values.txt --
 A1 4
 B1 6
@@ -29,10 +30,12 @@ C1 =A1 + B1
 formulas.txt
   in/sheet/C1
 -- out/format/outcome --
-accepted
+passed
 -- out/parse/inputs --
 -- out/parse/outcome --
-accepted
+passed
+reads malformed
 -- out/resolve/inputs --
 -- out/resolve/outcome --
-accepted
+passed
+reads circular dangling
