@@ -262,8 +262,10 @@ func TestMarkdownNoChange(t *testing.T) {
 }
 
 // TestMarkdownSameName: where both revisions go by one name, the state
-// counts the problems the report found at <b> as its problems, and those
-// at <a> apart, named for <a>, though both have the name.
+// counts the problems the report found at each apart, though both have
+// the name. Both are one commit here, so the counts match; that a problem
+// found only at <b> counts as <b>'s is TestMarkdownMisplacedGap's. The
+// two labels read alike, a known gap of the same-name case, #130.
 func TestMarkdownSameName(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
