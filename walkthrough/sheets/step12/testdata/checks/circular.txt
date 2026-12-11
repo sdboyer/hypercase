@@ -1,0 +1,33 @@
+polarity csv/loop: P, by the predicate through import, then parse
+polarity csv/open-quote: unclassified; lifting stopped at import before the predicate
+polarity csv/past-xfd: unclassified; lifting stopped at import before the predicate
+polarity csv/prices: anti-P, by the predicate through import, then parse
+polarity csv/stray-quote: unclassified; lifting stopped at import before the predicate
+polarity csv/wrapped: unclassified; lifting stopped at parse before the predicate
+polarity sheet/blank: unclassified; lifting stopped at parse before the predicate
+polarity sheet/directory: unclassified; lifting stopped at parse before the predicate
+polarity sheet/divide/perturbation/looped: P, by the predicate through parse
+polarity sheet/divide/perturbation/renamed: anti-P, by the predicate through parse
+polarity sheet/divide: anti-P, by the predicate through parse
+polarity sheet/last-row-ref: neither, by the predicate through parse
+polarity sheet/last-row: P, by the predicate through parse
+polarity sheet/loop/perturbation/looped: P, by the predicate through parse
+polarity sheet/loop/perturbation/renamed: P, by the predicate through parse
+polarity sheet/loop: P, stated and by the predicate through parse
+polarity sheet/missing/perturbation/renamed: neither, by the predicate through parse
+polarity sheet/missing: neither, by the predicate through parse
+polarity sheet/negative/perturbation/looped: P, by the predicate through parse
+polarity sheet/negative/perturbation/renamed: unclassified; lifting stopped at parse before the predicate (known gap: sheet/negative/perturbation/renamed parse)
+polarity sheet/negative: unclassified; lifting stopped at parse before the predicate (known gap: sheet/negative parse)
+polarity sheet/notes-directory: unclassified; lifting stopped at parse before the predicate
+polarity sheet/notes: unclassified; lifting stopped at parse before the predicate
+polarity sheet/prices/perturbation/looped: P, by the predicate through parse
+polarity sheet/prices/perturbation/renamed: anti-P, by the predicate through parse
+polarity sheet/prices: anti-P, by the predicate through parse
+polarity sheet/stray: unclassified; lifting stopped at parse before the predicate
+polarity sheet/twice/perturbation/looped: P, by the predicate through parse
+polarity sheet/twice/perturbation/renamed: anti-P, by the predicate through parse
+polarity sheet/twice/variant/cycle-missing: neither, by the predicate through parse
+polarity sheet/twice/variant/cycle: P, stated and by the predicate through parse
+polarity sheet/twice/variant/missing: neither, by the predicate through parse
+polarity sheet/twice: anti-P, stated and by the predicate through parse

@@ -1,0 +1,68 @@
+findings changed
+  step12 circular
+    - polarity sheet/blank: unclassified; lifting stopped at parse before the predicate
+    + polarity sheet/empty: unclassified; lifting stopped at parse before the predicate
+  step12 codes
+    - C103
+    + C104
+outcome changed
+  csv/past-xfd import: passed; codes C103; reads out-of-range stray-quote unterminated -> passed; codes C104; reads out-of-range stray-quote unterminated
+  sheet/divide calc: passed; reads circular dangling malformed -> passed warned; reads circular dangling malformed
+  sheet/divide/perturbation/renamed calc: passed; reads circular dangling malformed -> passed warned; reads circular dangling malformed
+appeared
+  sheet/empty calc: passed; codes S101; reads circular dangling malformed
+    error.txt added
+  sheet/empty evaluate: stopped parse
+  sheet/empty format: stopped parse
+  sheet/empty parse: passed; codes S101; reads malformed
+    error.txt added
+  sheet/empty resolve: stopped parse
+disappeared
+  sheet/blank calc: passed; codes S101; reads circular dangling malformed
+    error.txt removed
+  sheet/blank evaluate: stopped parse
+  sheet/blank format: stopped parse
+  sheet/blank parse: passed; codes S101; reads malformed
+    error.txt removed
+  sheet/blank resolve: stopped parse
+bytes changed
+  csv/wrapped calc: passed; codes S101; reads circular dangling malformed
+    error.txt changed
+      - via/import/sheet/B1:2-2
+      + via/import/sheet/A1:2-2
+  csv/wrapped import: passed; reads out-of-range stray-quote unterminated
+    via/import/sheet/A1 changed
+      - in/csv/wrapped.csv:1-1
+      + in/csv/wrapped.csv:1-2
+    via/import/sheet/B1 ranges changed
+      - in/csv/wrapped.csv:1-2
+      + in/csv/wrapped.csv:2-3
+  csv/wrapped parse: passed; codes S101; reads malformed
+    error.txt changed
+      - via/import/sheet/B1:2-2
+      + via/import/sheet/A1:2-2
+  sheet/notes calc: passed; codes S101; reads circular dangling malformed
+    error.txt changed
+  sheet/notes parse: passed; codes S101; reads malformed
+    error.txt changed
+  sheet/notes-directory calc: passed; codes S101; reads circular dangling malformed
+    error.txt changed
+  sheet/notes-directory parse: passed; codes S101; reads malformed
+    error.txt changed
+ranges changed
+  sheet/twice/variant/cycle calc: passed; codes S201; reads circular dangling malformed
+    error.txt ranges changed
+      - in/sheet/A1:1-1
+      + variant/cycle/in/sheet/A1:1-1
+  sheet/twice/variant/cycle format: passed
+    formulas.txt ranges changed
+      - in/sheet/A1
+      + variant/cycle/in/sheet/A1
+  sheet/twice/variant/cycle parse: passed; reads malformed
+    parsed.txt ranges changed
+      - in/sheet/A1
+      + variant/cycle/in/sheet/A1
+  sheet/twice/variant/cycle resolve: passed; codes S201; reads circular dangling
+    error.txt ranges changed
+      - in/sheet/A1:1-1
+      + variant/cycle/in/sheet/A1:1-1

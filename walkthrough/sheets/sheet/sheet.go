@@ -51,6 +51,16 @@ func (p *Parsed) Formulas() []string {
 	return names
 }
 
+// Refs returns, for every cell, by its name, the cells its formula refers
+// to, each once, in the order they first appear: none for a number.
+func (p *Parsed) Refs() map[string][]string {
+	refs := map[string][]string{}
+	for _, c := range p.cells {
+		refs[c.name] = slices.Clone(c.refs)
+	}
+	return refs
+}
+
 // Format prints each formula cell and its formula in canonical form, one per
 // line, in cell order: A1 =B1 * 2.
 func Format(p *Parsed) []byte {

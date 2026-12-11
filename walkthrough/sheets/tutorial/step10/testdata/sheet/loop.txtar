@@ -1,0 +1,33 @@
+A1 and B1 refer to each other.
+-- in/sheet/A1 --
+=B1
+-- in/sheet/B1 --
+=A1
+-- flaws --
+circular
+-- properties --
+cyclic
+-- out/evaluate/error.txt --
+A1 -> B1 -> A1: cycle
+-- out/evaluate/inputs --
+error.txt
+  all inputs
+-- out/evaluate/outcome --
+passed
+reads circular
+-- out/parse/inputs --
+-- out/parse/outcome --
+passed
+-- perturbation/looped/in/sheet/A1 --
+=A1
+-- perturbation/looped/out/evaluate/error.txt --
+A1 -> A1: cycle
+-- perturbation/looped/out/evaluate/inputs --
+error.txt
+  all inputs
+-- perturbation/looped/out/evaluate/outcome --
+passed
+reads circular
+-- perturbation/looped/out/parse/inputs --
+-- perturbation/looped/out/parse/outcome --
+passed
