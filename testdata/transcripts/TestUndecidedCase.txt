@@ -113,3 +113,22 @@ $ go test -run=TestCorpus/script/ghost/  # judged
             --- FAIL: TestCorpus/script/ghost/echo
 FAIL
 [exit 1]
+$ edit testdata/script/ghost.txtar  # remove the line
+$ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/ghost/  # judged
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/ghost
+            --- PASS: TestCorpus/script/ghost/echo
+PASS
+$ go test -run=TestCorpus/script/ghost/  # judged
+    testdata/script/other-test.txtar: gaps, line 1, names format, and no registry has a test of that name over the corpus script.
+        Register the test, or remove the line.
+    testdata/script/out-of-place.txtar has update-written sections out of their place.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to put them in place.
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/ghost
+            --- PASS: TestCorpus/script/ghost/echo
+FAIL
+[exit 1]

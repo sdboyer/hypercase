@@ -247,8 +247,11 @@ func TestUndecidedCase(t *testing.T) {
 	s.write(ghost, []byte(comment+in), "a case that passes, whose right behavior is undecided")
 	s.contains(s.update("judged", only), "--- PASS: TestCorpus/script/ghost/echo")
 	s.hasSections(ghost, map[string]string{"out/echo/outcome": "passed\nreads circular dangling\n"}, "out/echo/failure")
-	passed := s.read(ghost)
-	files := strings.TrimPrefix(string(passed), comment+in)
+	passed := string(s.read(ghost))
+	if !strings.HasPrefix(passed, comment+in) {
+		t.Fatalf("the update rewrote ghost's comment or input:\n%s", passed)
+	}
+	files := strings.TrimPrefix(passed, comment+in)
 
 	closed := "gaps, line 1, marks the case, and its test passes.\nIf the gap is closed, remove the line."
 	s.write(ghost, []byte(comment+in+line+files), "mark the case with a line alone")
@@ -276,9 +279,18 @@ func TestUndecidedCase(t *testing.T) {
 	})
 	s.contains(s.normal("judged", only), "--- PASS: TestCorpus/script/ghost/echo")
 
-	// The decision goes the other way: withdrawing the flaw closes the gap.
-	s.write(ghost, []byte(strings.Replace(string(s.read(ghost)), "-- flaws --\ndangling\n", "", 1)), "withdraw the flaw")
+	// The decision goes the other way: withdrawing the flaw closes the gap,
+	// and with the line removed, the update writes the case as passed.
+	written := string(s.read(ghost))
+	if !strings.HasPrefix(written, stated) {
+		t.Fatalf("the update rewrote ghost's hand-written sections:\n%s", written)
+	}
+	s.write(ghost, []byte(comment+in+line+strings.TrimPrefix(written, stated)), "withdraw the flaw")
 	s.fails(s.normal("judged", only), closed)
+	s.write(ghost, []byte(comment+in+strings.TrimPrefix(written, stated)), "remove the line")
+	s.contains(s.update("judged", only), "--- PASS: TestCorpus/script/ghost/echo")
+	s.hasSections(ghost, map[string]string{"out/echo/outcome": "passed\nreads circular dangling\n"}, "out/echo/failure")
+	s.contains(s.normal("judged", only), "--- PASS: TestCorpus/script/ghost/echo")
 	s.done()
 }
 
