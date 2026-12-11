@@ -84,8 +84,9 @@ resolve Says which cell to break the cycle at. Waits on sheets#6.
 // TestMarksShared: a variant/* line of the base's marks each hand-written
 // variant's case of its test whose committed failure file is the base's,
 // byte for byte, and where the variant's own gaps don't mark it. It marks
-// no case with no failure file, or with another, nor a perturbation's
-// variant's, and none where the base commits no failure.
+// no case with no failure file, or with another, or whose outcome says
+// panicked, nor a perturbation's variant's, and none where the base
+// commits no failure.
 func TestMarksShared(t *testing.T) {
 	a := archive.Parse([]byte(`A1 is a negative number.
 -- in/sheet/A1 --
@@ -131,6 +132,14 @@ parse Its own line. Waits on sheets#8.
 can't parse the sheet: A1: unexpected "-"
 -- variant/kept/out/parse/outcome --
 failed
+-- variant/burst/about --
+B1 doubles A1, and parse fails on A1, then panics.
+-- variant/burst/in/sheet/B1 --
+=A1*2
+-- variant/burst/out/parse/failure --
+can't parse the sheet: A1: unexpected "-"
+-- variant/burst/out/parse/outcome --
+panicked
 -- variant/fixed/about --
 A1 is positive.
 -- variant/fixed/in/sheet/A1 --

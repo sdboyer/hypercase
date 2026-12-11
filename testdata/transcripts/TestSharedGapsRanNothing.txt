@@ -1,0 +1,80 @@
+$ edit testdata/script/negative.txtar  # a base whose gap its variant shares
+$ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/negative/  # probe
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/negative
+            --- PASS: TestCorpus/script/negative/echo
+            --- PASS: TestCorpus/script/negative/variant/doubled
+                --- PASS: TestCorpus/script/negative/variant/doubled/echo
+PASS
+$ edit testdata/script/negative.txtar  # doubled's probe now skips its case
+$ go test -run=TestCorpus/script/negative/  # probe
+    script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.
+        echo: Does what the input's do/ tree says.
+        gaps, line 2, marks the case, and echo's probe says the input isn't for it: B1 doubles nothing yet
+        Remove the line, or fix the probe.
+        variant/doubled/out/echo/b.txt is recorded, and echo's probe says the input isn't for it: B1 doubles nothing yet
+        If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        variant/doubled/out/echo/error.txt is recorded, and echo's probe says the input isn't for it: B1 doubles nothing yet
+        If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        variant/doubled/out/echo/failure is recorded, and echo's probe says the input isn't for it: B1 doubles nothing yet
+        If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        variant/doubled/out/echo/inputs is recorded, and echo's probe says the input isn't for it: B1 doubles nothing yet
+        If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/negative
+            --- PASS: TestCorpus/script/negative/echo
+            --- FAIL: TestCorpus/script/negative/variant/doubled
+                --- FAIL: TestCorpus/script/negative/variant/doubled/echo
+FAIL
+[exit 1]
+$ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/negative/  # probe
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.
+        echo: Does what the input's do/ tree says.
+        gaps, line 2, marks the case, and echo's probe says the input isn't for it: B1 doubles nothing yet
+        Remove the line, or fix the probe.
+        variant/doubled/out/echo/b.txt is recorded, and echo's probe says the input isn't for it: B1 doubles nothing yet
+        If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        variant/doubled/out/echo/error.txt is recorded, and echo's probe says the input isn't for it: B1 doubles nothing yet
+        If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        variant/doubled/out/echo/failure is recorded, and echo's probe says the input isn't for it: B1 doubles nothing yet
+        If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        variant/doubled/out/echo/inputs is recorded, and echo's probe says the input isn't for it: B1 doubles nothing yet
+        If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/negative
+            --- PASS: TestCorpus/script/negative/echo
+            --- FAIL: TestCorpus/script/negative/variant/doubled
+                --- FAIL: TestCorpus/script/negative/variant/doubled/echo
+FAIL
+[exit 1]
+$ edit testdata/script/probed.txtar  # a base whose probe panics, as its variant's does
+$ go test -run=TestCorpus/script/probed/  # probe
+    script/probed: A1 is a negative number, on which echo's probe panics.
+        echo: Does what the input's do/ tree says.
+        out/echo/error.txt has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        out/echo/inputs has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        out/echo/outcome has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+    script/probed/variant/doubled: B1 doubles A1, and echo's probe panics as on the base.
+        echo: Does what the input's do/ tree says.
+        echo's probe panicked: unexpected "-"
+        Fix the probe. An update writes nothing for this case.
+    stack of the panic: [stack]
+    script/probed: A1 is a negative number, on which echo's probe panics.
+        gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: the base's case of echo has no failure.
+        If the gap is closed, remove the line.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/probed
+            --- FAIL: TestCorpus/script/probed/echo
+            --- FAIL: TestCorpus/script/probed/variant/doubled
+                --- FAIL: TestCorpus/script/probed/variant/doubled/echo
+FAIL
+[exit 1]

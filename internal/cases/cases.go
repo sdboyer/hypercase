@@ -70,9 +70,10 @@ type Mark struct {
 // mark its own. A variant/* line of the base's marks each hand-written
 // variant's case of its test that the variant's own gaps don't mark, and
 // whose committed failure file is the base's case's, byte for byte, as
-// the run judges it where the case's committed files are its run's. A
-// case with no committed failure file has none to match, and neither has
-// a base without one.
+// the run judges it where the case's committed files are its run's, but
+// for a case whose committed outcome says panicked. A case with no
+// committed failure file has none to match, and neither has a base
+// without one.
 func Marks(a *archive.Archive) map[Case]Mark {
 	m := map[Case]Mark{}
 	var shared []archive.Gap
@@ -100,7 +101,8 @@ func Marks(a *archive.Archive) map[Case]Mark {
 			if _, own := m[c]; own {
 				continue
 			}
-			if sharesFailure(a, v.Prefix(), g.Test) {
+			base, ok := a.Section(archive.Out + "/" + g.Test + "/" + archive.FailureFile)
+			if ok && CommitsFailure(a, v.Prefix(), g.Test, base) {
 				m[c] = Mark{Input: v.Input(), Gaps: archive.Gaps, Line: g.Line, Text: g.Text}
 			}
 		}
@@ -108,16 +110,22 @@ func Marks(a *archive.Archive) map[Case]Mark {
 	return m
 }
 
-// sharesFailure reports whether the input whose sections' names start with
-// prefix commits a failure file for its case of test that is the base's,
-// byte for byte: whether a variant/* line of the base's marks the case, as
-// the archive commits it, where the input's own gaps don't.
-func sharesFailure(a *archive.Archive, prefix, test string) bool {
-	f := archive.Out + "/" + test + "/" + archive.FailureFile
-	base, ok := a.Section(f)
-	if !ok {
+// CommitsFailure reports whether the input whose sections' names start
+// with prefix commits, for its case of test, a failure file that is want,
+// byte for byte, and no outcome that says panicked: whether a variant/*
+// line of the base's marks the case, as the archive commits it, where the
+// input's own gaps don't and want is the base's failure. The run reads a
+// case whose test didn't run the same way.
+func CommitsFailure(a *archive.Archive, prefix, test string, want []byte) bool {
+	dir := prefix + archive.Out + "/" + test + "/"
+	got, ok := a.Section(dir + archive.FailureFile)
+	if !ok || !bytes.Equal(got, want) {
 		return false
 	}
-	got, ok := a.Section(prefix + f)
-	return ok && bytes.Equal(got, base)
+	if data, ok := a.Section(dir + archive.OutcomeFile); ok {
+		if o, err := archive.ParseOutcome(data); err == nil && o.State == archive.Panicked {
+			return false
+		}
+	}
+	return true
 }

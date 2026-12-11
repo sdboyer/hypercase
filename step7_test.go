@@ -269,6 +269,16 @@ b1 is twice a1
 	s.lacks(r, "--- FAIL: TestCorpus/script/panics/echo")
 	s.remove(panics, "remove it")
 
+	// A case that fails with the base's failure and then panics isn't
+	// marked: the panic is no part of the base's gap.
+	s.edit(negative, "summed fails as the base does, then panics", seq(
+		insert("variant/summed/in/do/errorf", failure, "variant/summed/in/"),
+		insert("variant/summed/in/do/panic", "boom\n", "variant/summed/in/")))
+	r = s.normal("variants", "-test.run=TestCorpus/script/negative/")
+	s.fails(r, "--- FAIL: TestCorpus/script/negative/variant/summed/echo", "echo panicked: boom")
+	s.lacks(r, "--- FAIL: TestCorpus/script/negative/variant/doubled/echo")
+	s.write(negative, written, "put it back")
+
 	// The root-package check reads the line's marks from the committed
 	// failure files: it keeps strip from removing doubled's sections of a
 	// test no registry has.
@@ -1206,5 +1216,57 @@ func TestPerturbationRelations(t *testing.T) {
 	r := s.normal("tr-no-description")
 	s.fails(r, "the perturbation looped, of the corpus type hypercase_test.Script, has no description.\nAdd one: it says what the perturbation changes, in prose, and it describes each variant the perturbation makes.")
 	s.contains(r, "--- FAIL: TestCorpus/script/twice/perturbation/looped/echo")
+	s.done()
+}
+
+// TestSharedGapsRanNothing: a hand-written variant's case that a variant/*
+// line marks by its committed failure stays marked when its test no
+// longer runs, as everything that reads the archive sees it: where its
+// probe skips it, the run fails the case as one a gaps line marks and
+// that ran nothing, and an update leaves its files as they are.
+func TestSharedGapsRanNothing(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "probes")
+	const negative = "testdata/script/negative.txtar"
+	s.write(negative, []byte(`A1 is a negative number, on which echo errs.
+-- in/do/error --
+A1: unexpected "-"
+-- gaps --
+echo A negative number is valid. Waits on sheets#3.
+variant/* echo A negative number is valid. Waits on sheets#3.
+-- variant/doubled/about --
+B1 doubles A1, and echo errs on A1 as on the base.
+-- variant/doubled/in/do/out/b.txt --
+b1 is twice a1
+`), "a base whose gap its variant shares")
+	only := "-test.run=TestCorpus/script/negative/"
+	s.contains(s.update("probe", only), "--- PASS: TestCorpus/script/negative/variant/doubled/echo")
+	s.hasSections(negative, map[string]string{"variant/doubled/out/echo/failure": "an error, and the input states none of circular: A1: unexpected \"-\"\n"})
+	s.edit(negative, "doubled's probe now skips its case", insert("variant/doubled/in/do/probe", "B1 doubles nothing yet\n", "variant/doubled/in/do/out/"))
+	marked := "script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    gaps, line 2, marks the case, and echo's probe says the input isn't for it: B1 doubles nothing yet\n    Remove the line, or fix the probe."
+	r := s.normal("probe", only)
+	s.fails(r, marked)
+	// The line marks doubled's case, so it marks one.
+	s.lacks(r, "and it marks none")
+	before := s.read(negative)
+	s.fails(s.update("probe", only), marked)
+	s.same(negative, before)
+
+	// A base whose probe panics has no failure, and its test didn't panic.
+	const probed = "testdata/script/probed.txtar"
+	s.write(probed, []byte(`A1 is a negative number, on which echo's probe panics.
+-- in/do/probe-panic --
+unexpected "-"
+-- gaps --
+echo A negative number is valid. Waits on sheets#3.
+variant/* echo A negative number is valid. Waits on sheets#3.
+-- variant/doubled/about --
+B1 doubles A1, and echo's probe panics as on the base.
+-- variant/doubled/in/do/out/b.txt --
+b1 is twice a1
+`), "a base whose probe panics, as its variant's does")
+	r = s.normal("probe", "-test.run=TestCorpus/script/probed/")
+	s.fails(r, "gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: the base's case of echo has no failure.")
+	s.lacks(r, "panicked without failing")
 	s.done()
 }

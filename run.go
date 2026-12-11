@@ -16,6 +16,7 @@ import (
 
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/decl"
+	casemarks "github.com/sdboyer/hypercase/internal/cases"
 	"github.com/sdboyer/hypercase/internal/diff"
 	"github.com/sdboyer/hypercase/internal/registry"
 	introot "github.com/sdboyer/hypercase/internal/root"
@@ -582,16 +583,27 @@ func (c *anInput) gap(test string) (archive.Gap, bool) {
 // mark returns the known gap that marks a test's case, if any, given out,
 // the case's run: the input's own, or, for a hand-written variant whose
 // own gaps don't mark the case, the base's variant/* line for the test,
-// where the case's test failed with the base's failure, byte for byte.
+// where the case's test failed with the base's failure, byte for byte,
+// and didn't panic. Where the case's test didn't run, out being nil or
+// holding no T, as where lifting stopped before it or its probe skipped
+// it, failed or panicked, the case's committed files say how it failed,
+// as cases.CommitsFailure reads them, so that the line freezes the case
+// in the run as everything that reads the archive sees it frozen.
 func (c *anInput) mark(test string, out *called) (archive.Gap, bool) {
 	if g, ok := c.gap(test); ok {
 		return g, true
 	}
 	g, ok := c.shared[test]
-	if !ok || out == nil || out.t == nil || !out.t.failed {
+	if !ok {
 		return archive.Gap{}, false
 	}
-	if want, ok := c.base.failure(test); !ok || !bytes.Equal(out.t.failure(), want) {
+	want, ok := c.base.failure(test)
+	switch {
+	case !ok:
+		return archive.Gap{}, false
+	case out == nil || out.t == nil:
+		return g, casemarks.CommitsFailure(c.a, c.prefix, test, want)
+	case !out.t.failed || out.panicked || !bytes.Equal(out.t.failure(), want):
 		return archive.Gap{}, false
 	}
 	return g, true
@@ -1075,7 +1087,10 @@ func (r *runner) runCase(t *testing.T, c *anInput, test *aTest, res *caseResult)
 	st.ran++
 	c.judged[test.name] = true
 	header := c.header() + "\n" + test.name + ": " + test.description
-	gap, marked := c.gap(test.name)
+	// A case that runs nothing has no run to tell how it failed, so a
+	// variant/* line marks it by its committed files.
+	gap, marked := c.mark(test.name, nil)
+	c.byShared[test.name] = marked && gap.Variants
 	cf := c.committed(test)
 	goldens := cf.goldens
 
@@ -1134,7 +1149,7 @@ func (r *runner) runCase(t *testing.T, c *anInput, test *aTest, res *caseResult)
 	if out.t != nil && out.t.failed {
 		c.failures[test.name] = out.t.failure()
 	}
-	c.panics[test.name] = out.panicked
+	c.panics[test.name] = out.panicked && !out.inProbe
 	// A variant/* line of the base's marks the case by how its test
 	// failed, which only its run tells.
 	gap, marked = c.mark(test.name, out)

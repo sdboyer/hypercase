@@ -2566,7 +2566,14 @@ one space, the test's name, one space, then the text.
   with another `failure` isn't marked, and fails, and its message shows the
   base's `failure`, which the line marks. A variant's own line for the test
   marks its case, whatever the case's `failure`. A case with no `failure`,
-  as one whose test panicked without failing, isn't marked.
+  as one whose test panicked without failing, isn't marked, and neither is
+  one whose test panicked after it failed, though its `failure` is the
+  base's.
+- A variant's case whose test didn't run, since lifting stopped before it
+  or its probe skipped it, failed or panicked, is marked by its committed
+  files, as what reads the archive without running its tests marks it
+  (below). The run fails such a marked case, as it fails any line that
+  marks a case whose test didn't run (step 6), and keeps its files.
 - The run compares what the variant's test said with what the base's said
   in the same run. Where the run leaves out the base's case, as a `-run`
   can, the base's committed `failure` stands in. Such a run marks what the
@@ -2586,7 +2593,8 @@ one space, the test's name, one space, then the text.
 - What reads the archive without running its tests, such as `hypercase
   strip`, the root-package check and step 8's checks, reads the line from
   the committed files: it marks a variant's case whose committed `failure`
-  is the base's committed `failure`. The report (step 9) and the view show
+  is the base's committed `failure`, and whose committed `outcome` isn't
+  `panicked`. The report (step 9) and the view show
   such a case's known gap as the base's `variant/*` line's.
 
 In `negative`, the third and fourth lines of the base's `gaps` above mark
