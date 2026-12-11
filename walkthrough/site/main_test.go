@@ -612,42 +612,6 @@ func TestFreshNames(t *testing.T) {
 	}
 }
 
-// nameKinds returns, by name, the words for the kinds of each name to keep
-// the registry r declares, as an alert names them.
-func nameKinds(r *registry.Registry) map[string][]string {
-	kinds := map[string][]string{}
-	add := func(name, kind string) {
-		if !slices.Contains(kinds[name], kind) {
-			kinds[name] = append(kinds[name], kind)
-		}
-	}
-	if r == nil {
-		return kinds
-	}
-	for _, ty := range r.Types {
-		add(ty.Dir, "corpus")
-	}
-	for _, l := range r.Lifts {
-		if l.File {
-			add(l.Name, "file lift")
-		} else {
-			add(l.Name, "value lift")
-		}
-	}
-	for _, s := range r.Suites {
-		add(s.Name, "test")
-		for _, c := range s.Corpora {
-			add(c, "corpus")
-		}
-	}
-	for _, c := range r.Checks {
-		if c.Hypothesis != nil {
-			add(c.Name, "hypothesis")
-		}
-	}
-	return kinds
-}
-
 // stepRegistry returns the registry of the k'th step's package, counted
 // from 0, or nil where it has none.
 func stepRegistry(t *testing.T, k int) *registry.Registry {

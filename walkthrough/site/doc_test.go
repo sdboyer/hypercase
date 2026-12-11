@@ -509,6 +509,16 @@ func TestAlerts(t *testing.T) {
 		{"another type", "Text.\n", "> [!TIP]\n> Text.\n", "TUTORIAL.md:9: the line starts the alert [!TIP], and the site renders only [!NOTE]"},
 		{"another type in lower case", "Text.\n", "> [!warning]\n> Text.\n",
 			"TUTORIAL.md:9: the line starts the alert [!warning], and the site renders only [!NOTE]"},
+		// An error about the marker gives the marker's line, after any
+		// blank line of the block quote.
+		{"another type after a blank line", "Text.\n", ">\n> [!TIP]\n> Text.\n",
+			"TUTORIAL.md:10: the line starts the alert [!TIP], and the site renders only [!NOTE]"},
+		{"a type GitHub hasn't, after a blank line", "Text.\n", ">\n> [!FOO]\n> Text.\n",
+			"TUTORIAL.md:10: GitHub has no alert [!FOO], so it renders a block quote, which the site doesn't render"},
+		{"text after the marker, after a blank line", "Text.\n", ">\n> [!NOTE] Text.\n",
+			"TUTORIAL.md:10: the line has text after [!NOTE], so GitHub renders a block quote, not an alert, which the site doesn't render"},
+		{"no text, after a blank line", "Text.\n", ">\n> [!NOTE]\n",
+			"TUTORIAL.md:10: the alert has no text, so GitHub renders a block quote, which the site doesn't render"},
 		{"text after the marker", "Text.\n", "> [!NOTE] Text.\n",
 			"TUTORIAL.md:9: the line has text after [!NOTE], so GitHub renders a block quote, not an alert, which the site doesn't render"},
 		{"no text", "Text.\n", "> [!NOTE]\n", noText},
@@ -540,6 +550,21 @@ func TestAlerts(t *testing.T) {
 				t.Errorf("got %q, want %q", got, c.want)
 			}
 		})
+	}
+	// An alert's block that is no paragraph is named for its kind; no
+	// block of a kind but a list and a code block gets past unread, and
+	// the rest are named alike.
+	for _, c := range []struct {
+		n    ast.Node
+		want string
+	}{
+		{ast.NewList('-'), "a list"},
+		{ast.NewFencedCodeBlock(nil), "a code block"},
+		{ast.NewHTMLBlock(ast.HTMLBlockType2), "a block other than a paragraph"},
+	} {
+		if got := blockName(c.n); got != c.want {
+			t.Errorf("blockName(%s) = %q, want %q", c.n.Kind(), got, c.want)
+		}
 	}
 	// Under a part's heading is one paragraph at most, and an alert is
 	// none.
@@ -586,27 +611,59 @@ func TestHandleSpans(t *testing.T) {
 
 // TestNamesToKeep: a registry's names to keep are its corpora, by the
 // directories of its corpus types and of its suites' raw inputs; its
-// tests, the lifts and the suites; and its hypotheses. A corpus check, a
-// flaw, a property and a perturbation are none, and a step with no
-// registry has none.
+// tests, the lifts and the suites; and its hypotheses; each with the word
+// for its kind, as the doc names it. A corpus check, a flaw, a property
+// and a perturbation are none, and a step with no registry has none. A
+// lift's corpora are corpus types', as every step's registry shows, so
+// the names to keep have them.
 func TestNamesToKeep(t *testing.T) {
 	r := &registry.Registry{
 		Flaws:      []registry.Flaw{{Name: "circular"}},
 		Properties: []registry.Property{{Name: "cyclic"}},
 		Types:      []registry.Type{{Dir: "csv", Perturbations: []registry.Perturbation{{Name: "looped"}}}},
-		Lifts:      []registry.Lift{{Name: "import", Corpora: []string{"csv"}}},
-		Suites:     []registry.Suite{{Name: "evaluate", Corpora: []string{"csv", "sheet"}}},
+		Lifts: []registry.Lift{
+			{Name: "import", File: true, Corpora: []string{"csv"}},
+			{Name: "parse", Corpora: []string{"csv", "sheet"}},
+		},
+		Suites: []registry.Suite{{Name: "evaluate", Corpora: []string{"csv", "sheet"}}},
 		Checks: []registry.Check{
 			{Name: "parse-ignores-cycles", Hypothesis: &registry.Hypothesis{Property: "cyclic"}},
 			{Name: "every-cell-parsed"},
 		},
 	}
-	want := []string{"csv", "evaluate", "import", "parse-ignores-cycles", "sheet"}
-	if got := slices.Sorted(maps.Keys(namesToKeep(r))); !slices.Equal(got, want) {
-		t.Errorf("namesToKeep = %v, want %v", got, want)
+	want := map[string][]string{
+		"csv":                  {"corpus"},
+		"evaluate":             {"test"},
+		"import":               {"file lift"},
+		"parse":                {"value lift"},
+		"parse-ignores-cycles": {"hypothesis"},
+		"sheet":                {"corpus"},
+	}
+	if got := nameKinds(r); !maps.EqualFunc(got, want, slices.Equal) {
+		t.Errorf("nameKinds = %v, want %v", got, want)
+	}
+	if got := slices.Sorted(maps.Keys(namesToKeep(r))); !slices.Equal(got, slices.Sorted(maps.Keys(want))) {
+		t.Errorf("namesToKeep = %v, want %v", got, slices.Sorted(maps.Keys(want)))
 	}
 	if got := namesToKeep(nil); len(got) != 0 {
 		t.Errorf("namesToKeep of no registry = %v, want none", got)
+	}
+	for k := range tutorialSteps(t) {
+		r := stepRegistry(t, k)
+		if r == nil {
+			continue
+		}
+		dirs := map[string]bool{}
+		for _, ty := range r.Types {
+			dirs[ty.Dir] = true
+		}
+		for _, l := range r.Lifts {
+			for _, c := range l.Corpora {
+				if !dirs[c] {
+					t.Errorf("%s's lift %s reaches the corpus %s, which is no corpus type's", stepDir(k), l.Name, c)
+				}
+			}
+		}
 	}
 }
 

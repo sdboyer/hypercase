@@ -821,7 +821,6 @@ var alertMarker = regexp.MustCompile(`^\[!([^\]\s]*)\](.*)$`)
 // other block quote: one that GitHub renders as a block quote, an alert of
 // another type, and an alert with a block in it but a paragraph.
 func (d *doc) alert(q *ast.Blockquote) (block, error) {
-	at := fmt.Sprintf("TUTORIAL.md:%d: ", d.line(q.Pos()))
 	p, ok := q.FirstChild().(*ast.Paragraph)
 	var m []string
 	if ok {
@@ -831,6 +830,9 @@ func (d *doc) alert(q *ast.Blockquote) (block, error) {
 	if m == nil {
 		return block{}, d.unread(q)
 	}
+	// The marker's line, which a blank line of the block quote may come
+	// before.
+	at := fmt.Sprintf("TUTORIAL.md:%d: ", d.line(p.Lines().At(0).Start))
 	marker, typ := "[!"+m[1]+"]", strings.ToUpper(m[1])
 	switch {
 	case alertTypes[typ] == "":
@@ -861,20 +863,26 @@ func (d *doc) alert(q *ast.Blockquote) (block, error) {
 		}
 		p, ok := c.(*ast.Paragraph)
 		if !ok {
-			what := "a block other than a paragraph"
-			switch c.(type) {
-			case *ast.List:
-				what = "a list"
-			case *ast.FencedCodeBlock:
-				what = "a code block"
-			}
-			return block{}, fmt.Errorf("TUTORIAL.md:%d: the line starts %s in an alert, which the site renders with paragraphs alone", d.line(c.Pos()), what)
+			return block{}, fmt.Errorf("TUTORIAL.md:%d: the line starts %s in an alert, which the site renders with paragraphs alone", d.line(c.Pos()), blockName(c))
 		}
 		if err := d.prose(p); err != nil {
 			return block{}, err
 		}
 	}
 	return block{kind: "alert", node: q, d: d}, nil
+}
+
+// blockName returns what a block of an alert that is no paragraph is, as
+// an error names it: a list, a code block, or, for any other that unread
+// lets by, a block other than a paragraph.
+func blockName(n ast.Node) string {
+	switch n.(type) {
+	case *ast.List:
+		return "a list"
+	case *ast.FencedCodeBlock:
+		return "a code block"
+	}
+	return "a block other than a paragraph"
 }
 
 // prose checks the text of a paragraph, a list item or a heading: text,
@@ -1453,32 +1461,53 @@ func (g *gen) registry(dir string) (*registry.Registry, error) {
 	return r, nil
 }
 
-// namesToKeep returns the names to keep that the registry r declares, or
-// none where r is nil: each corpus, by the directory of its archives under
-// testdata/, as a corpus type or a suite's raw input names it; each test,
-// a lift or a suite; and each hypothesis. A corpus check, a flaw, a
-// property and a perturbation are none.
-func namesToKeep(r *registry.Registry) map[string]bool {
-	names := map[string]bool{}
+// nameKinds returns, by name, the kinds of each name to keep that the
+// registry r declares, or none where r is nil, each as the doc names a
+// name of its kind: "corpus", for the directory of a corpus type's
+// archives or a suite's raw input under testdata/; "test", for a suite;
+// "value lift" or "file lift", for a lift; and "hypothesis". A lift's
+// corpora are corpus types', since only a suite runs on raw input. A
+// corpus check, a flaw, a property and a perturbation are none.
+func nameKinds(r *registry.Registry) map[string][]string {
+	kinds := map[string][]string{}
 	if r == nil {
-		return names
+		return kinds
+	}
+	add := func(name, kind string) {
+		if !slices.Contains(kinds[name], kind) {
+			kinds[name] = append(kinds[name], kind)
+		}
 	}
 	for _, t := range r.Types {
-		names[t.Dir] = true
+		add(t.Dir, "corpus")
 	}
 	for _, l := range r.Lifts {
-		names[l.Name] = true
+		if l.File {
+			add(l.Name, "file lift")
+		} else {
+			add(l.Name, "value lift")
+		}
 	}
 	for _, s := range r.Suites {
-		names[s.Name] = true
+		add(s.Name, "test")
 		for _, c := range s.Corpora {
-			names[c] = true
+			add(c, "corpus")
 		}
 	}
 	for _, c := range r.Checks {
 		if c.Hypothesis != nil {
-			names[c.Name] = true
+			add(c.Name, "hypothesis")
 		}
+	}
+	return kinds
+}
+
+// namesToKeep returns the names to keep that the registry r declares, as
+// nameKinds gives them, or none where r is nil.
+func namesToKeep(r *registry.Registry) map[string]bool {
+	names := map[string]bool{}
+	for n := range nameKinds(r) {
+		names[n] = true
 	}
 	return names
 }
