@@ -3060,7 +3060,8 @@ whose verdict changed mixed among those whose bytes did.
 A person runs `hypercase report`. The project supplies the patterns that
 link a known gap's text to the issue it waits on.
 
-The command takes the flags `--root` and `--format`. The patterns are
+The command takes the flags `--root` and `--format`, and with
+`--format markdown`, `--view-url` and `--max-bytes`. The patterns are
 `decl.Project`'s `IssueLinks` field, a list of `decl.IssueLink`, each a
 regular expression and a URL template.
 
@@ -3241,6 +3242,9 @@ the same outcome.
   any directory of the module.
 - `--format text` writes the problems and the ranked changes as plain text
   instead of the page.
+- `--format markdown` writes the report as Markdown instead, for a comment
+  on a pull or merge request, which `--view-url` links to a page of the
+  view and `--max-bytes` caps; `go doc ./cmd/hypercase` describes it.
 
 **Link patterns.** Each `decl.IssueLink` is a regular expression and a URL
 template, which may use the expression's groups. The report reads them from
