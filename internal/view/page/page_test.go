@@ -553,11 +553,11 @@ func TestHighlightBudget(t *testing.T) {
 	}
 }
 
-// slowA is a run of a's and a !, which slowLexer's rule takes far longer
-// than chroma's match timeout of 250ms to match: its first alternative
-// backtracks through each of the 2^24 ways to split the a's before its
-// second matches.
-var slowA = strings.Repeat("a", 25) + "!"
+// slowA is a run of a's and a !, which slowLexer's rule takes longer than
+// chroma's match timeout of 250ms to match, about a second on a fast
+// machine: its first alternative backtracks through each of the 2^23 ways
+// to split the a's before its second matches.
+var slowA = strings.Repeat("a", 24) + "!"
 
 // slowLexer makes a keyword of a run of a's ending in a !.
 var _ = lexers.Register(chroma.MustNewLexer(&chroma.Config{Name: "slow", Filenames: []string{"*.hcslow"}}, func() chroma.Rules {
@@ -566,13 +566,21 @@ var _ = lexers.Register(chroma.MustNewLexer(&chroma.Config{Name: "slow", Filenam
 
 // TestHighlightNoMatchTimeout: a rule of a lexer that takes longer than
 // chroma's match timeout of 250ms still matches, as NoMatchTimeouts makes
-// it, so the run of a's highlights as one keyword. With the timeout, the
-// rule doesn't match there, and the a's are tokens of chroma's error type.
+// it, so the run of a's is one keyword. With the timeout, the rule doesn't
+// match there, and the a's are tokens of chroma's error type. The lexer
+// runs with no bound on its time, as how long the rule takes depends on
+// the machine and its load, and what the test sees mustn't.
 func TestHighlightNoMatchTimeout(t *testing.T) {
 	t.Parallel()
-	h, err := highlighted("in/a.hcslow", slowA+"\n")
-	if err != nil || !strings.Contains(h, `<span class="k">`+slowA+`</span>`) {
-		t.Errorf("%s, %v, want the a's as one keyword", h, err)
+	text := slowA + "\n"
+	want := []chroma.Token{{Type: chroma.Keyword, Value: slowA}, {Type: chroma.Text, Value: "\n"}}
+	var got []chroma.Token
+	_, err := run(lexerFor("in/a.hcslow"), text, TokenBudget*(len(text)+1), nil, func(toks []chroma.Token) (string, error) {
+		got = toks
+		return "", nil
+	})
+	if err != nil || !slices.Equal(got, want) {
+		t.Errorf("%v, %v, want %v: the a's as one keyword", got, err, want)
 	}
 }
 
