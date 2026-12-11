@@ -215,6 +215,24 @@ func TestParseFS(t *testing.T) {
 	}
 }
 
+// TestRefs: Refs gives every cell, a number's with no references, and each
+// formula's references once, in the order they first appear, a missing
+// cell's included.
+func TestRefs(t *testing.T) {
+	p, err := sheet.Parse(fstest.MapFS{
+		"sheet/A1": {Data: []byte("=B1*B1+C1")},
+		"sheet/B1": {Data: []byte("2")},
+		"sheet/C1": {Data: []byte("=D1-A1")},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := fmt.Sprint(p.Refs())
+	if want := "map[A1:[B1 C1] B1:[] C1:[D1 A1]]"; got != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+}
+
 func TestResolve(t *testing.T) {
 	tests := []struct {
 		name  string

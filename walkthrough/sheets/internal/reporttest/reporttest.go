@@ -33,9 +33,14 @@ type Step struct {
 	// commit contains.
 	Read []string
 	// Packages is the go test pattern of the packages whose update writes
-	// the corpus root, from the module root. One update of them writes it
-	// all.
+	// the corpus root, from the module root. Updates of them write it all.
 	Packages string
+	// Updates is how many updates of Packages write the corpus root, one
+	// when it is 0. The update runs the packages at once, so a corpus
+	// check or a hypothesis that reads another package's cases can read
+	// them before that package writes them, and its findings take a
+	// second update to settle.
+	Updates int
 	// Prepare, if set, changes the scratch module before main's update.
 	Prepare func(t *testing.T, repo string)
 	// Change is the branch's change.
@@ -62,13 +67,14 @@ type Edit struct {
 	Old, New string
 }
 
-// Report runs the report. In a scratch repository, it runs the update on the
-// toy as it is on main and commits it, makes the change on the branch
-// change, runs the update there, commits again, and reports from the merge
-// base to HEAD, in the corpus root. The ranked changes, as plain text, are
-// testdata/report.txt, and the page is testdata/report.html. The update
-// rewrites both. The scratch repository is the test's temp dir, or the one
-// -reporttest.keep names, which the test leaves behind.
+// Report runs the report. In a scratch repository, it runs s.Updates
+// updates on the toy as it is on main and commits it, makes the change on
+// the branch change, runs the updates there, commits again, and reports
+// from the merge base to HEAD, in the corpus root. The ranked changes, as
+// plain text, are testdata/report.txt, and the page is
+// testdata/report.html. The update rewrites both. The scratch repository
+// is the test's temp dir, or the one -reporttest.keep names, which the
+// test leaves behind.
 //
 // The scratch repository's commits contain what the report reads, and
 // nothing else: go.mod, which places the module root, and s.Read. The Go
@@ -77,8 +83,8 @@ type Edit struct {
 //
 // The toy is copied from this module's working tree, which, in the module's
 // update, another package can be writing while the test copies it. Each
-// file is copied as it was before such a write or after it, and the update
-// before each commit rewrites what the toy's code writes, so each revision
+// file is copied as it was before such a write or after it, and the updates
+// before each commit rewrite what the toy's code writes, so each revision
 // contains what the code writes for it either way.
 func (s Step) Report(t *testing.T) {
 	update := s.updating(t)
@@ -392,10 +398,11 @@ func (s Step) commit(t *testing.T, repo, msg string) {
 	git(t, repo, "commit", "-q", "-m", msg)
 }
 
-// runUpdate runs the update of s.Packages in the scratch module, then their
-// normal run, which fails unless the update wrote everything. Both build
-// with -trimpath, which keeps the scratch module's directory, new in each
-// run, out of the build cache's keys, so that the cache serves them.
+// runUpdate runs s.Updates updates of s.Packages in the scratch module, at
+// least one, then their normal run, which fails unless the updates wrote
+// everything. Both build with -trimpath, which keeps the scratch module's
+// directory, new in each run, out of the build cache's keys, so that the
+// cache serves them.
 func (s Step) runUpdate(t *testing.T, repo, modfile string) {
 	t.Helper()
 	gotest := func(env []string) ([]byte, error) {
@@ -404,8 +411,10 @@ func (s Step) runUpdate(t *testing.T, repo, modfile string) {
 		cmd.Env = env
 		return cmd.CombinedOutput()
 	}
-	if out, err := gotest(s.goEnv(s.UpdateVar + "=1")); err != nil {
-		t.Fatalf("the update: %v\n%s", err, out)
+	for range max(s.Updates, 1) {
+		if out, err := gotest(s.goEnv(s.UpdateVar + "=1")); err != nil {
+			t.Fatalf("the update: %v\n%s", err, out)
+		}
 	}
 	if out, err := gotest(s.goEnv("")); err != nil {
 		t.Fatalf("the normal run after the update: %v\n%s", err, out)

@@ -16,16 +16,16 @@ rules below.
    are committed. Nothing a test compares depends on map iteration order, the
    clock, the environment or test order. A flake that turns up is fixed at
    its cause, never retried or skipped.
-3. **Descriptions everywhere.** Everything a project registers with
-   hypercase carries a description, and the framework enforces it. That
-   covers flaws, corpus types, lifts, suites, every output declaration
-   (`stdout.txt`, `stderr.txt` and `error.txt` included), perturbations,
-   classifiers, corpus checks, and hypotheses once they exist. It also
-   covers each archive's comment, which describes its base input, each
-   hand-written variant's `variant/<name>/about`, and the text of each
-   `gaps` line, which says what is right and names the issue it waits on. A
-   missing description fails the run, but does not stop an update from
-   writing outputs. hypercase's own corpus follows the rule too.
+3. **Descriptions everywhere.** Everything a project registers with hypercase
+   carries a description, and the framework enforces it. That covers flaws,
+   corpus types, lifts, suites, every output declaration (`stdout.txt`,
+   `stderr.txt` and `error.txt` included), perturbations, classifiers, corpus
+   checks, properties, hypotheses and their predicates. It also covers each
+   archive's comment, which describes its base input, each hand-written
+   variant's `variant/<name>/about`, and the text of each `gaps` line, which
+   says what is right and names the issue it waits on. A missing description
+   fails the run, but does not stop an update from writing outputs.
+   hypercase's own corpus follows the rule too.
 4. **No internals.** The repo is public. Issues, PRs, code, comments,
    examples and test data carry nothing from a private system: no internal
    hostnames, service names, error codes, ticket keys, account ids or
