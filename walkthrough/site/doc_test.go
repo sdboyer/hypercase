@@ -494,6 +494,7 @@ func TestAlerts(t *testing.T) {
 		// Two spaces after the marker make a hard line break, which goes
 		// with the marker.
 		{"spaces after the marker", "Text.\n", "> [!NOTE]  \n> Text.\n", "<p>Text.</p>\n" + note + "<p>Text.</p>\n</div>\n"},
+		{"a tab after the marker", "Text.\n", "> [!NOTE]\t\n> Text.\n", "<p>Text.</p>\n" + note + "<p>Text.</p>\n</div>\n"},
 		{"text after a blank line", "Text.\n", "> [!NOTE]\n>\n> One.\n>\n> Two.\n",
 			"<p>Text.</p>\n" + note + "<p>One.</p>\n<p>Two.</p>\n</div>\n"},
 		{"a lazy line", "Text.\n", "> [!NOTE]\n> One\ntwo.\n", "<p>Text.</p>\n" + note + "<p>One two.</p>\n</div>\n"},
@@ -519,6 +520,9 @@ func TestAlerts(t *testing.T) {
 			"TUTORIAL.md:10: the line has text after [!NOTE], so GitHub renders a block quote, not an alert, which the site doesn't render"},
 		{"no text, after a blank line", "Text.\n", ">\n> [!NOTE]\n",
 			"TUTORIAL.md:10: the alert has no text, so GitHub renders a block quote, which the site doesn't render"},
+		// GitHub renders a marker of another type with no text after it as
+		// a block quote, too, so it is no alert of that type.
+		{"another type with no text", "Text.\n", "> [!TIP]\n", noText},
 		{"text after the marker", "Text.\n", "> [!NOTE] Text.\n",
 			"TUTORIAL.md:9: the line has text after [!NOTE], so GitHub renders a block quote, not an alert, which the site doesn't render"},
 		{"no text", "Text.\n", "> [!NOTE]\n", noText},
@@ -1050,7 +1054,7 @@ func TestIntroHint(t *testing.T) {
 		t.Errorf("the intro's hint speaks of a view no step has:\n%s", page)
 	}
 	// It says names to keep are boxed only where a step declares one.
-	boxed := "the names to keep that its code declares are boxed"
+	boxed := "the names to keep that its code registers with hypercase are boxed"
 	if page := introPage("", nil, steps); strings.Contains(page, boxed) {
 		t.Errorf("the intro's hint speaks of boxed names, which no step declares:\n%s", page)
 	}

@@ -8,8 +8,8 @@ matrix those steps build. The exact behavior of each mechanism is in
 
 A project grows more tests than anyone reads. A reader keeps hold of what
 they test by a few names, those of its corpora, its tests and its
-hypotheses, and each step whose code first declares such a name opens
-with a note of the names to keep.
+hypotheses, and each step whose code first registers such a name with
+hypercase opens with a note of the names to keep.
 
 The code under test is `sheet`, a toy spreadsheet package in
 `walkthrough/sheets/sheet`. A sheet is a directory with one file per
@@ -156,8 +156,8 @@ one command.
 
 > [!NOTE]
 > Names to keep: the corpus `sheet` and the test `evaluate`. Every case
-> is named by its input's corpus and its test, so a report of a change is
-> read by these names.
+> is named by its input, under its corpus, and by its test, so a report of
+> a change is read by these names.
 
 A row's cells are in Go and its golden is in a file, tied together by a
 name, and a new row means editing the test. hypercase puts each row in one

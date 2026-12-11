@@ -34,12 +34,12 @@
 // An alert is GitHub's, of the type NOTE alone, which site renders as
 // GitHub does, as a box titled Note. It is a block quote at the margin, in
 // a step or the intro, whose first paragraph's first line is [!NOTE], in
-// any case, alone but for spaces after it, and whose text after that line
-// is paragraphs. site
-// refuses, with its line, any other block quote: one GitHub renders as a
-// block quote, as it does one in a list item or in another block quote; an
-// alert of another type; an alert with no text; and an alert with a block
-// in it but a paragraph.
+// any case, alone but for spaces and tabs after it, and whose text after
+// that line is paragraphs. site refuses, with its line, any other block
+// quote: one GitHub renders as a block quote, as it does one with no text
+// after the marker's line, and one in a list item or in another block
+// quote; an alert of another type; and an alert with a block in it but a
+// paragraph.
 //
 // A code span in a step's text that names a name to keep, one the step's
 // registry declares, is boxed: a corpus, by the directory of its archives
@@ -798,9 +798,9 @@ func (d *doc) unread(n ast.Node) error {
 // with the title GitHub gives it. Through its Markdown API, on 2026-12-11,
 // GitHub rendered a block quote as an alert of one of these types where
 // the first line of its first paragraph was [!<type>], in any case, alone
-// but for spaces after it, and the block quote had text after that line;
-// and as a block quote, with that line in its text, where it had none,
-// where the line had more text, and where it was in a list item or in
+// but for spaces and tabs after it, and the block quote had text after
+// that line; and as a block quote, with that line in its text, where it had
+// none, where the line had more text, and where it was in a list item or in
 // another block quote.
 var alertTypes = map[string]string{"NOTE": "Note", "TIP": "Tip", "IMPORTANT": "Important", "WARNING": "Warning", "CAUTION": "Caution"}
 
@@ -839,8 +839,6 @@ func (d *doc) alert(q *ast.Blockquote) (block, error) {
 		return block{}, fmt.Errorf("%sGitHub has no alert %s, so it renders a block quote, which the site doesn't render", at, marker)
 	case strings.Trim(m[2], " \t") != "":
 		return block{}, fmt.Errorf("%sthe line has text after %s, so GitHub renders a block quote, not an alert, which the site doesn't render", at, marker)
-	case typ != siteAlert:
-		return block{}, fmt.Errorf("%sthe line starts the alert %s, and the site renders only %s", at, marker, "[!"+siteAlert+"]")
 	}
 	// The marker's line is text alone, as alertMarker matched it, and a
 	// text ends at the end of its line.
@@ -854,8 +852,11 @@ func (d *doc) alert(q *ast.Blockquote) (block, error) {
 	if p.FirstChild() == nil {
 		q.RemoveChild(q, p)
 	}
-	if q.FirstChild() == nil {
+	switch {
+	case q.FirstChild() == nil:
 		return block{}, fmt.Errorf("%sthe alert has no text, so GitHub renders a block quote, which the site doesn't render", at)
+	case typ != siteAlert:
+		return block{}, fmt.Errorf("%sthe line starts the alert %s, and the site renders only %s", at, marker, "[!"+siteAlert+"]")
 	}
 	for c := q.FirstChild(); c != nil; c = c.NextSibling() {
 		if err := d.unread(c); err != nil {
@@ -1652,7 +1653,7 @@ func introPage(title string, intro []block, steps []step) string {
 	boxed := ""
 	for _, s := range steps {
 		if len(s.names) > 0 {
-			boxed = " In each step's text, the names to keep that its code declares are boxed."
+			boxed = " In each step's text, the names to keep that its code registers with hypercase are boxed."
 			break
 		}
 	}
