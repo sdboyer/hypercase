@@ -767,18 +767,20 @@ func (m *Model) Navigate() {
 			}
 		}
 	}
-	// at is the case a page opens at a row and a test, or nil.
-	at := func(i, j int) *Case {
+	// at is the case a page opens at a row and a test, or nil, and
+	// whether its change is recorded.
+	at := func(i, j int) (*Case, bool) {
 		r, t := rows[i], tests[j]
 		c := r.in.Variants[r.v].Input
 		kase := cases[[2]string{c, t}]
 		if kase == nil {
-			return nil
+			return nil, false
 		}
-		if r.in.Hypercases[testAt[t]].Members[r.v].Opens || changed[[3]string{r.in.Archive, t, c}] {
-			return kase
+		ch := changed[[3]string{r.in.Archive, t, c}]
+		if r.in.Hypercases[testAt[t]].Members[r.v].Opens || ch {
+			return kase, ch
 		}
-		return nil
+		return nil, false
 	}
 	// opened are the cases a page opens, by row and test, and reached the
 	// addresses of those a neighbour reaches, or "": given Changes, only
@@ -788,9 +790,9 @@ func (m *Model) Navigate() {
 	for i := range rows {
 		opened[i], reached[i] = make([]*Case, len(tests)), make([]string, len(tests))
 		for j := range tests {
-			c := at(i, j)
+			c, ch := at(i, j)
 			opened[i][j] = c
-			if c != nil && (m.Changes == nil || changed[[3]string{rows[i].in.Archive, tests[j], rows[i].in.Variants[rows[i].v].Input}]) {
+			if c != nil && (m.Changes == nil || ch) {
 				reached[i][j] = c.Address
 			}
 		}
