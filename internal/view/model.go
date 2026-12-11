@@ -384,9 +384,9 @@ type Case struct {
 	// for a test that records none, which has one with no lifts.
 	Paths [][]string `json:"paths"`
 	// Neighbours are the addresses of the nearest cases a page opens above
-	// it, below it, before it and after it in the matrix, as Navigate
-	// finds them, each "" where there is none; nil where Navigate didn't
-	// find them.
+	// it, below it, before it and after it in the matrix, given Changes
+	// the nearest that changed, as Navigate finds them, each "" where there
+	// is none; nil where Navigate didn't find them.
 	Neighbours []string `json:"neighbours"`
 }
 

@@ -1707,12 +1707,14 @@
     const n = nearest(sel);
     const todo = inLists(sel);
     const label = a => { const s = byAddress.get(a); if (!s) return a; const f = inputs.get(s[0]); const v = f && f.input.variants.find(x => x.input === s[1]); return `${f ? inputLabel(f.input) : s[0]} · ${v ? variantLabel(v) : s[1]} × ${s[2]}`; };
-    const b = (i, glyph, where) => n[i] ? `<button class="go g${i}" data-go="${esc(n[i])}" title="${esc(where + ': ' + label(n[i]))}">${glyph}</button>` : `<span class="go g${i} none" title="no case ${where}">${glyph}</span>`;
+    // Given a base, the matrix's neighbours are only cases that changed.
+    const none = todo ? 'no case' : C ? 'no changed case' : 'no case';
+    const b = (i, glyph, where) => n[i] ? `<button class="go g${i}" data-go="${esc(n[i])}" title="${esc(where + ': ' + label(n[i]))}">${glyph}</button>` : `<span class="go g${i} none" title="${none} ${where}">${glyph}</span>`;
     if (todo) return `<nav class="compass todo" aria-label="the cases before and after in the to-do lists">${b(0, '↑', 'before it to do')}${b(1, '↓', 'after it to do')}</nav>`;
-    return `<nav class="compass" aria-label="nearest cases">${b(0, '↑', 'above')}${b(2, '←', 'before')}${b(3, '→', 'after')}${b(1, '↓', 'below')}</nav>`;
+    return `<nav class="compass" aria-label="${C ? 'nearest changed cases' : 'nearest cases'}">${b(0, '↑', 'above')}${b(2, '←', 'before')}${b(3, '→', 'after')}${b(1, '↓', 'below')}</nav>`;
   }
   // keysHTML says which keys a case's modal answers to.
-  const keysHTML = sel => `<p class="keys">${fw('keys')} ${inLists(sel) ? '↑↓ the cases before and after it to do' : '←↑↓→ the nearest cases'}, outside the panes · a focused handle moves with ← → · Esc closes</p>`;
+  const keysHTML = sel => `<p class="keys">${fw('keys')} ${inLists(sel) ? '↑↓ the cases before and after it to do' : C ? '←↑↓→ the nearest cases that changed' : '←↑↓→ the nearest cases'}, outside the panes · a focused handle moves with ← → · Esc closes</p>`;
   // inLists reports whether a case steps through the to-do lists: in the
   // to-do view, where it is one of their cases.
   const inLists = sel => S.view === 'todo' && !!sel && todoBy.has(addressOf(sel));

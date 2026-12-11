@@ -522,12 +522,20 @@ func TestNavigate(t *testing.T) {
 	if got := neighbours(m); !reflect.DeepEqual(got, want) {
 		t.Errorf("the neighbours given changes\n got %v\nwant %v", got, want)
 	}
+	// Given changes where no hypercase changed, no case has a neighbour.
+	m = grid()
+	m.Changes = &Changes{Rows: []RowOrder{{Group: 0, Inputs: []InputOrder{{Archive: "testdata/sheet/x.txtar"}, {Archive: "testdata/sheet/y.txtar"}}}}, TestGroups: []TestGroupOrder{{Group: 0, Tests: []TestOrder{{Name: "a"}, {Name: "b"}, {Name: "c"}}}}}
+	for address, n := range neighbours(m) {
+		if !slices.Equal(n, []string{"", "", "", ""}) {
+			t.Errorf("given changes where nothing changed, %s has the neighbours %q, want none", address, n)
+		}
+	}
 }
 
 // TestNavigateChanged: given a base, every neighbour of every case is a
-// case that changed, over the sheets' matrix and a change of each kind
-// the report ranks; and a case that didn't change has neighbours too,
-// those that did.
+// case that changed, over the sheets' matrix and changes of four of the
+// report's ranks; and a case that didn't change has neighbours too,
+// those that did. TestNavigate tests that each is the nearest.
 func TestNavigateChanged(t *testing.T) {
 	t.Parallel()
 	base, head := sheets(), sheets()

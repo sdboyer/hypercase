@@ -689,8 +689,9 @@ func (b *stager) same(p []string, k int) {
 // member's case where Member.Opens says it does, or, given Changes, where
 // its change is recorded and the head has its case. Given Changes, the
 // neighbours are only cases that changed, the page's first purpose then:
-// a case that didn't change has them too, but is none of them. A variant
-// or a test only the base has is in no row and no place across.
+// a case that didn't change has them too, but is none of them, and where
+// no case changed, no case has any. A variant or a test only the base has
+// is in no row and no place across.
 func (m *Model) Navigate() {
 	if m.Matrix == nil {
 		return
@@ -779,38 +780,60 @@ func (m *Model) Navigate() {
 		}
 		return nil
 	}
-	// address is the address of the case a neighbour reaches at a row and
-	// a test, or "": given Changes, only a case that changed.
-	address := func(i, j int) string {
-		c := at(i, j)
-		if c == nil {
-			return ""
+	// opened are the cases a page opens, by row and test, and reached the
+	// addresses of those a neighbour reaches, or "": given Changes, only
+	// the cases that changed.
+	opened := make([][]*Case, len(rows))
+	reached := make([][]string, len(rows))
+	for i := range rows {
+		opened[i], reached[i] = make([]*Case, len(tests)), make([]string, len(tests))
+		for j := range tests {
+			c := at(i, j)
+			opened[i][j] = c
+			if c != nil && (m.Changes == nil || changed[[3]string{rows[i].in.Archive, tests[j], rows[i].in.Variants[rows[i].v].Input}]) {
+				reached[i][j] = c.Address
+			}
 		}
-		if m.Changes != nil && !changed[[3]string{rows[i].in.Archive, tests[j], rows[i].in.Variants[rows[i].v].Input}] {
-			return ""
-		}
-		return c.Address
 	}
 	for i := range rows {
 		for j := range tests {
-			kase := at(i, j)
-			if kase == nil {
-				continue
+			if c := opened[i][j]; c != nil {
+				c.Neighbours = []string{"", "", "", ""}
 			}
-			n := []string{"", "", "", ""}
-			for a := i - 1; a >= 0 && n[0] == ""; a-- {
-				n[0] = address(a, j)
+		}
+	}
+	// One pass each way along each test and each row: each case's
+	// neighbour that way is the last case reached before it.
+	for j := range tests {
+		last := ""
+		for i := range rows {
+			if c := opened[i][j]; c != nil {
+				c.Neighbours[0] = last
 			}
-			for a := i + 1; a < len(rows) && n[1] == ""; a++ {
-				n[1] = address(a, j)
+			last = cmp.Or(reached[i][j], last)
+		}
+		last = ""
+		for i := len(rows) - 1; i >= 0; i-- {
+			if c := opened[i][j]; c != nil {
+				c.Neighbours[1] = last
 			}
-			for b := j - 1; b >= 0 && n[2] == ""; b-- {
-				n[2] = address(i, b)
+			last = cmp.Or(reached[i][j], last)
+		}
+	}
+	for i := range rows {
+		last := ""
+		for j := range tests {
+			if c := opened[i][j]; c != nil {
+				c.Neighbours[2] = last
 			}
-			for b := j + 1; b < len(tests) && n[3] == ""; b++ {
-				n[3] = address(i, b)
+			last = cmp.Or(reached[i][j], last)
+		}
+		last = ""
+		for j := len(tests) - 1; j >= 0; j-- {
+			if c := opened[i][j]; c != nil {
+				c.Neighbours[3] = last
 			}
-			kase.Neighbours = n
+			last = cmp.Or(reached[i][j], last)
 		}
 	}
 }
