@@ -78,7 +78,12 @@
 // the margin, not in a list item, nested or not. A step's files are the files
 // git tracks in its package's directory, but for an HTML page: a Go file as
 // a source marker naming it shows it, without its region delimiters, and
-// any other file whole.
+// any other file whole. The pane highlights the code written by hand as
+// hypercase view highlights a case's files, in its colors, by chroma's
+// lexer for a file's name: a Go file, each hand-written section of an
+// archive, by the section's name, and the commands, as shell. A lexer that
+// leaves such code plain text fails the site. The text the update writes
+// is in a color of its own.
 //
 // A step whose package has report_test.go gets a view of a change, between
 // the two revisions that test makes, and its report page, the test's
@@ -107,11 +112,11 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
-	"unicode/utf8"
 
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/docmark"
 	"github.com/sdboyer/hypercase/internal/registry"
+	"github.com/sdboyer/hypercase/internal/view/page"
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
 	gmhtml "github.com/yuin/goldmark/renderer/html"
@@ -155,6 +160,7 @@ func main() {
 	if *hcBin == "" || flag.NArg() > 0 {
 		log.Fatal("usage: go run . -hc <hypercase binary> [-repo dir] [-out dir]")
 	}
+	page.NoMatchTimeouts()
 	if err := generate(*hcBin, *repo, outFor(*repo, *outDir)); err != nil {
 		log.Fatal(err)
 	}
@@ -226,7 +232,7 @@ func generate(hc, root, out string) error {
 	pages := map[string]string{
 		"intro.html": introPage(d.title, introBlocks, steps),
 		"index.html": indexPage(steps[0].dir),
-		"site.css":   siteCSS,
+		"site.css":   siteCSS + page.CSS(),
 		"site.js":    siteJS,
 	}
 	for i := range steps {
@@ -683,12 +689,16 @@ type block struct {
 	d      *doc            // the doc, which node is of
 	marker *docmark.Marker // the ref's marker, or nil for the commands
 	file   string          // the ref's file, relative to the step's directory, or shellFile
-	code   []string        // the commands, for a block with no marker
+	code   []line          // the commands, for a block with no marker
 }
 
 // shellFile is the files pane's name for the step's commands, its code
 // blocks with no marker, which show no file.
 const shellFile = "(shell)"
+
+// shellName is the name the commands are highlighted as, which gives them
+// chroma's lexer for shell.
+const shellName = "commands.sh"
 
 // parseBlocks parses the blocks of a step's section, or the intro's.
 func parseBlocks(s *step, d *doc, nodes []ast.Node) ([]block, error) {
@@ -985,7 +995,14 @@ func (s *step) ref(d *doc, n *ast.FencedCodeBlock) (block, error) {
 		if continues(code[len(code)-1]) {
 			return block{}, fmt.Errorf("TUTORIAL.md:%d: the line ends in a backslash, and a command goes on no further than its code block", fb.Open+1+len(code))
 		}
-		return block{kind: "ref", file: shellFile, code: code}, nil
+		commands := &file{path: fmt.Sprintf("TUTORIAL.md:%d", fb.Line+1)}
+		for _, c := range code {
+			commands.lines = append(commands.lines, line{text: c, hand: true, sec: -1})
+		}
+		if err := commands.highlight(0, len(code), shellName); err != nil {
+			return block{}, err
+		}
+		return block{kind: "ref", file: shellFile, code: commands.lines}, nil
 	}
 	prefix := stepsDir + "/" + s.dir + "/"
 	if m.Kind == docmark.Matrix {
@@ -1128,6 +1145,10 @@ type line struct {
 	sec  int    // the archive's section the line is in, or -1 for its comment
 	mark string // "add" for a line added since the previous step, "chg" for one changed
 	del  bool   // lines were removed just before it
+	// lit says the line is code written by hand, and html is its text as
+	// HTML, highlighted.
+	lit  bool
+	html string
 }
 
 // A span is the lines of the pane from from to to, to excluded, counted
@@ -1196,6 +1217,9 @@ func (f *file) split() error {
 			f.pane[j] = k
 			f.lines = append(f.lines, line{text: lines[j].Trimmed(), hand: true, sec: -1})
 		}
+		if err := f.highlight(0, len(f.lines), f.rel); err != nil {
+			return err
+		}
 	case "txtar":
 		a := archive.Parse(f.data)
 		if !bytes.Equal(a.Format(), f.data) {
@@ -1211,12 +1235,39 @@ func (f *file) split() error {
 			for _, l := range splitLines(string(s.Data)) {
 				f.lines = append(f.lines, line{text: l, hand: hand, sec: k})
 			}
+			if hand {
+				if err := f.highlight(from+1, len(f.lines), s.Name); err != nil {
+					return err
+				}
+			}
 			f.sections = append(f.sections, span{from, len(f.lines)})
 		}
 	default:
 		for _, l := range splitLines(string(f.data)) {
 			f.lines = append(f.lines, line{text: l, hand: !f.written, sec: -1})
 		}
+	}
+	return nil
+}
+
+// highlight highlights the file's lines from from to to, to excluded, as
+// a file of the name given, by chroma's lexer for the name's extension, as
+// hypercase view highlights the files of a case. It fails where the lexer
+// leaves them plain text.
+func (f *file) highlight(from, to int, name string) error {
+	var b strings.Builder
+	for _, l := range f.lines[from:to] {
+		b.WriteString(l.text + "\n")
+	}
+	lines, plain, err := page.Lines(name, b.String())
+	switch {
+	case err != nil:
+		return fmt.Errorf("%s: %v", f.path, err)
+	case plain != "":
+		return fmt.Errorf("%s: %s shows as plain text: %s", f.path, name, plain)
+	}
+	for k := range f.lines[from:to] {
+		f.lines[from+k].lit, f.lines[from+k].html = true, lines[k]
 	}
 	return nil
 }
@@ -1817,9 +1868,7 @@ func stepPage(steps []step, i int) string {
 	files := slices.Clone(s.files)
 	var commands []line
 	for _, bl := range s.blocks {
-		for _, c := range bl.code {
-			commands = append(commands, line{text: c, hand: true, sec: -1})
-		}
+		commands = append(commands, bl.code...)
 	}
 	if commands != nil {
 		files = append(files, &file{rel: shellFile, group: "code", kind: "shell", lines: commands})
@@ -1983,10 +2032,19 @@ func stepPage(steps []step, i int) string {
 
 // renderFile renders a file's lines, each with its number and its mark.
 func renderFile(f *file) string {
+	// body is a line's text as HTML, highlighted where it is code.
+	body := func(l line) string {
+		if l.lit {
+			return l.html
+		}
+		return html.EscapeString(l.text)
+	}
 	var lines []string
 	switch f.kind {
 	case "go":
-		lines = highlightGo(f.text())
+		for _, l := range f.lines {
+			lines = append(lines, body(l))
+		}
 	case "txtar":
 		for _, l := range f.lines {
 			c := "upd"
@@ -1999,7 +2057,7 @@ func renderFile(f *file) string {
 			case l.sec < 0:
 				c = "comment-text " + c
 			}
-			lines = append(lines, fmt.Sprintf(`<span class="%s">%s</span>`, c, html.EscapeString(l.text)))
+			lines = append(lines, fmt.Sprintf(`<span class="%s">%s</span>`, c, body(l)))
 		}
 	case "shell":
 		// A command's continuation line, after one that ends in a
@@ -2007,9 +2065,9 @@ func renderFile(f *file) string {
 		cont := false
 		for _, l := range f.lines {
 			if cont {
-				lines = append(lines, html.EscapeString(l.text))
+				lines = append(lines, body(l))
 			} else {
-				lines = append(lines, `<span class="prompt">$ </span>`+html.EscapeString(l.text))
+				lines = append(lines, `<span class="prompt">$ </span>`+body(l))
 			}
 			cont = continues(l.text)
 		}
@@ -2032,109 +2090,17 @@ func renderFile(f *file) string {
 		if l.del {
 			cls = append(cls, "m-del")
 		}
-		fmt.Fprintf(&b, "<span class=\"%s\"><span class=\"no\">%d</span><span class=\"tx\">%s</span></span>", strings.Join(cls, " "), i+1, lines[i])
+		// A highlighted line's tokens take their colors under the class
+		// chroma, as a case's files do in hypercase view.
+		tx := "tx"
+		if l.lit {
+			tx = "tx chroma"
+		}
+		fmt.Fprintf(&b, "<span class=\"%s\"><span class=\"no\">%d</span><span class=\"%s\">%s</span></span>", strings.Join(cls, " "), i+1, tx, lines[i])
 	}
 	if f.delEnd {
 		b.WriteString("<span class=\"ln m-del\"><span class=\"no\"></span><span class=\"tx\"></span></span>")
 	}
 	b.WriteString("</code></pre>\n")
 	return b.String()
-}
-
-var goKeywords, goPredeclared = map[string]bool{}, map[string]bool{}
-
-func init() {
-	for _, k := range strings.Fields("break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var") {
-		goKeywords[k] = true
-	}
-	for _, k := range strings.Fields("any bool byte error int int64 rune string uint8 true false nil iota len make append max min new panic") {
-		goPredeclared[k] = true
-	}
-}
-
-// highlightGo returns the HTML of each line of Go source, its comments,
-// strings, keywords and predeclared names marked.
-func highlightGo(src string) []string {
-	src = strings.TrimSuffix(src, "\n")
-	var lines []string
-	var cur strings.Builder
-	emit := func(cls, text string) {
-		for i, p := range strings.Split(text, "\n") {
-			if i > 0 {
-				lines = append(lines, cur.String())
-				cur.Reset()
-			}
-			if p == "" {
-				continue
-			}
-			if cls == "" {
-				cur.WriteString(html.EscapeString(p))
-			} else {
-				fmt.Fprintf(&cur, `<span class="%s">%s</span>`, cls, html.EscapeString(p))
-			}
-		}
-	}
-	isIdent := func(c byte) bool {
-		return c == '_' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9'
-	}
-	for i := 0; i < len(src); {
-		c := src[i]
-		switch {
-		case strings.HasPrefix(src[i:], "//"):
-			j := strings.IndexByte(src[i:], '\n')
-			if j < 0 {
-				j = len(src) - i
-			}
-			emit("g-com", src[i:i+j])
-			i += j
-		case strings.HasPrefix(src[i:], "/*"):
-			j := strings.Index(src[i+2:], "*/")
-			if j < 0 {
-				j = len(src) - i - 4
-			}
-			emit("g-com", src[i:i+j+4])
-			i += j + 4
-		case c == '"' || c == '\'':
-			j := i + 1
-			for j < len(src) && src[j] != c && src[j] != '\n' {
-				if src[j] == '\\' {
-					j++
-				}
-				j++
-			}
-			j = min(j+1, len(src))
-			emit("g-str", src[i:j])
-			i = j
-		case c == '`':
-			j := strings.IndexByte(src[i+1:], '`')
-			if j < 0 {
-				j = len(src) - i - 2
-			}
-			emit("g-str", src[i:i+j+2])
-			i += j + 2
-		case isIdent(c):
-			j := i
-			for j < len(src) && isIdent(src[j]) {
-				j++
-			}
-			w := src[i:j]
-			switch {
-			case goKeywords[w]:
-				emit("g-kw", w)
-			case goPredeclared[w]:
-				emit("g-pre", w)
-			case c >= '0' && c <= '9':
-				emit("g-num", w)
-			default:
-				emit("", w)
-			}
-			i = j
-		default:
-			_, n := utf8.DecodeRuneInString(src[i:])
-			emit("", src[i:i+n])
-			i += n
-		}
-	}
-	lines = append(lines, cur.String())
-	return lines
 }

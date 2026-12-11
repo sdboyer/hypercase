@@ -91,6 +91,65 @@ func TestHighlight(t *testing.T) {
 	}
 }
 
+// TestLines: a file's lines are the lines Highlight numbers, none for an
+// empty file, each without a line feed, and they show the text Highlight's
+// file shows, each byte but a line feed in spans of the same classes: a
+// token across lines, as a block comment or a raw string is, has its class
+// on its part of each line, and a carriage return or a NUL shows as its
+// mark.
+func TestLines(t *testing.T) {
+	for _, tt := range []struct{ name, data string }{
+		{"out/format/sheet.go", "package sheet\n\n/* a\nb */\nvar s = `x\ny`\n"},
+		{"in/sheet/schema.cue", "package sheet\n\nA1: 1\n"},
+		{"out/calc/values.json", "{\"A1\": 1}"},
+		{"in/sheet/style.yaml", "A1: bold\r\nB1: <i>\r\n"},
+		{"in/csv/sheet.csv", "4,6,=A1+B1\n\"tea, green\",2\n"},
+		{"out/format/nul.go", "package x\x00\n// a\rb\n"},
+		{"in/sheet/A1", "a <b> & c\n\n"},
+		{"in/sheet/B1", "\n"},
+	} {
+		f, err := highlighted(tt.name, tt.data)
+		if err != nil {
+			t.Fatalf("%s: %v", tt.name, err)
+		}
+		lines, plain, err := linesOf(tt.name, tt.data, 0)
+		if err != nil || plain != "" {
+			t.Fatalf("%s: %v, %s", tt.name, err, plain)
+		}
+		n := strings.Count(tt.data, "\n")
+		if !strings.HasSuffix(tt.data, "\n") {
+			n++
+		}
+		if len(lines) != n {
+			t.Errorf("%s has %d lines, want %d: %q", tt.name, len(lines), n, lines)
+		}
+		for i, l := range lines {
+			if strings.Contains(l, "\n") {
+				t.Errorf("%s's line %d has a line feed: %q", tt.name, i+1, l)
+			}
+		}
+		joined := strings.Join(lines, "\n")
+		if strings.HasSuffix(tt.data, "\n") {
+			joined += "\n"
+		}
+		got, gotClasses := shown(joined)
+		want, wantClasses := shown(f)
+		if got != want {
+			t.Errorf("%s's lines show %q, and Highlight's file %q", tt.name, got, want)
+			continue
+		}
+		for i := range got {
+			if got[i] != '\n' && gotClasses[i] != wantClasses[i] {
+				t.Errorf("%s's lines put byte %d, of %q, in a span of class %q, and Highlight's file in one of %q", tt.name, i, got, gotClasses[i], wantClasses[i])
+				break
+			}
+		}
+	}
+	if lines, plain, err := linesOf("out/format/empty.go", "", 0); lines != nil || plain != "" || err != nil {
+		t.Errorf("an empty file: %q, %q, %v, want no lines", lines, plain, err)
+	}
+}
+
 // TestHighlightCR: a file's lines are numbered by its line feeds, as an
 // inputs file's ranges count them, so a carriage return, alone or before a
 // line feed, starts no line, and shows as ␍, in its own span and in no
@@ -384,12 +443,15 @@ func plainText(h, text string) bool {
 
 // TestHighlightFails: a file whose lexer panics, errs, or gives tokens
 // that don't hold the file's text shows as plain text, and Highlight,
-// Files and the page's files say why, naming the lexer.
+// Lines, Files and the page's files say why, naming the lexer.
 func TestHighlightFails(t *testing.T) {
 	for _, ext := range []string{"hcpanic", "hcerror", "hcdrop", "hcadd", "hcswap"} {
 		name := "out/calc/x." + ext
 		if f, err := Highlight(name, "a\n"); err != nil || !plainText(f.HTML, "a\n") || !strings.Contains(f.Plain, "chroma's bad"+ext+" lexer") {
 			t.Errorf("%s: %+v, %v, want plain text and why, naming its lexer", name, f, err)
+		}
+		if lines, plain, err := Lines(name, "a\n"); err != nil || !slices.Equal(lines, []string{"a"}) || !strings.Contains(plain, "chroma's bad"+ext+" lexer") {
+			t.Errorf("Lines of %s: %q, %q, %v, want plain text and why, naming its lexer", name, lines, plain, err)
 		}
 		m := &view.Model{Archives: []view.Archive{{Path: "testdata/sheet/a.txtar", Sections: []view.Section{{Name: name, Data: "a\n"}}}}}
 		files, err := Files(m)
@@ -417,8 +479,8 @@ func TestHighlightFails(t *testing.T) {
 }
 
 // TestHighlightBound: where a file's lexer doesn't end within the bound,
-// highlighting fails, saying it took longer, and so does writing a page
-// of the file's archive, which writes nothing.
+// highlighting fails, saying it took longer, and so do the file's lines
+// and writing a page of the file's archive, which writes nothing.
 func TestHighlightBound(t *testing.T) {
 	t.Parallel()
 	const bound = 20 * time.Millisecond
@@ -426,6 +488,9 @@ func TestHighlightBound(t *testing.T) {
 	const want = "highlighting in/a.hchang with chroma's hang lexer took longer than 20ms"
 	if err == nil || err.Error() != want || f != (File{}) {
 		t.Errorf("%+v, %v, want no file, and %q", f, err, want)
+	}
+	if lines, plain, err := linesOf("in/a.hchang", "a\rb\n", bound); err == nil || err.Error() != want || lines != nil || plain != "" {
+		t.Errorf("its lines: %q, %q, %v, want none, and %q", lines, plain, err, want)
 	}
 	m := &view.Model{Archives: []view.Archive{{Path: "testdata/sheet/a.txtar", Sections: []view.Section{{Name: "in/a.hchang", Data: "a\n"}}}}}
 	m.Matrix = view.NewMatrix(m)
@@ -929,14 +994,14 @@ func contrast(t *testing.T, a, b string) float64 {
 	return (la + 0.05) / (lb + 0.05)
 }
 
-// TestChromaCSS: the dark style's rules apply under the page's dark theme
+// TestCSS: the dark style's rules apply under the page's dark theme
 // alone, after a rule that takes every token back to the text's color and
 // background, so no light rule colors a token the dark style leaves
 // alone, as the light style's color of an error token; neither style
 // gives a file or a token a background, which shades a delta alone, but
 // a diff's inserted and deleted lines.
-func TestChromaCSS(t *testing.T) {
-	css := chromaCSS()
+func TestCSS(t *testing.T) {
+	css := CSS()
 	light, dark, ok := strings.Cut(css, "@media (prefers-color-scheme: dark) {\n")
 	if !ok {
 		t.Fatalf("the style sheet has no dark theme:\n%s", css)
