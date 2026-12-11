@@ -247,6 +247,16 @@ func TestSharedGaps(t *testing.T) {
 	s.passes(r)
 	s.contains(r, "--- PASS: TestCorpus/script/negative/variant/doubled/echo")
 	s.lacks(r, "--- PASS: TestCorpus/script/negative/echo")
+
+	// The root-package check reads the line's marks from the committed
+	// failure files: it keeps strip from removing doubled's sections of a
+	// test no registry has.
+	s.edit(negative, "sections and lines of a test no registry has", func(a *archive.Archive) {
+		set("gaps", "echo A negative number is valid. Waits on sheets#3.\nvariant/* echo A negative number is valid. Waits on sheets#3.\nshout A negative number is valid. Waits on sheets#3.\nvariant/* shout A negative number is valid. Waits on sheets#3.\n")(a)
+		insert("out/shout/failure", "shouted\n", "variant/doubled/about")(a)
+		insert("variant/doubled/out/shout/failure", "shouted\n", "variant/summed/about")(a)
+	})
+	s.fails(s.normal("variants"), "testdata/script/negative.txtar: no registry claims out/shout/failure and variant/doubled/out/shout/failure: no test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, remove gaps line 3 and gaps line 4, which mark cases of theirs, so that strip removes them;")
 	s.done()
 }
 

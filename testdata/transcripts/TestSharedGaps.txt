@@ -490,3 +490,35 @@ $ go test -run=TestCorpus/script/negative/variant/doubled/echo  # variants
             --- PASS: TestCorpus/script/negative/variant/doubled
                 --- PASS: TestCorpus/script/negative/variant/doubled/echo
 PASS
+$ edit testdata/script/negative.txtar  # sections and lines of a test no registry has
+$ go test  # variants
+    testdata/script/negative.txtar: gaps, line 3, names shout, and no registry has a test of that name over the corpus script.
+        Register the test, or remove the line.
+    testdata/script/negative.txtar: gaps, line 4, names shout, and no registry has a test of that name over the corpus script.
+        Register the test, or remove the line.
+    testdata/script/negative.txtar: no registry claims out/shout/failure and variant/doubled/out/shout/failure: no test named shout runs over the corpus script.
+        If a test should write them, register the test. If not, remove gaps line 3 and gaps line 4, which mark cases of theirs, so that strip removes them; then run hypercase strip --root . --test shout at the module root. It removes shout's sections from every archive under the module-root corpus, but a frozen case's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/negative
+            --- PASS: TestCorpus/script/negative/echo
+            --- PASS: TestCorpus/script/negative/variant/doubled
+                --- PASS: TestCorpus/script/negative/variant/doubled/echo
+            --- PASS: TestCorpus/script/negative/variant/summed
+                --- PASS: TestCorpus/script/negative/variant/summed/echo
+            --- PASS: TestCorpus/script/negative/variant/kept
+                --- PASS: TestCorpus/script/negative/variant/kept/echo
+            --- PASS: TestCorpus/script/negative/variant/moved
+                --- PASS: TestCorpus/script/negative/variant/moved/echo
+            --- PASS: TestCorpus/script/negative/variant/fixed
+                --- PASS: TestCorpus/script/negative/variant/fixed/echo
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+            --- PASS: TestCorpus/script/twice/variant/cycle
+                --- PASS: TestCorpus/script/twice/variant/cycle/echo
+            --- PASS: TestCorpus/script/twice/variant/blank
+                --- PASS: TestCorpus/script/twice/variant/blank/echo
+            --- PASS: TestCorpus/script/twice/variant/more
+                --- PASS: TestCorpus/script/twice/variant/more/echo
+FAIL
+[exit 1]
