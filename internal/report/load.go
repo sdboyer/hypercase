@@ -321,9 +321,13 @@ type found struct {
 // readRegistries reads the registries of a revision's module that record
 // the corpus root, which a snapshot is loaded from. It reads each of a
 // format from registry.Oldest to registry.Format, and refuses another, as
-// unreadable says, for cmd, the command. Another corpus root's registry it
-// leaves unread, whatever its format. mod is the module root and root the
-// corpus root, as slash paths from the top of the repository.
+// unreadable says, for cmd, the command. It refuses one whose head names
+// the corpus root, and that is of a format it doesn't read, with a
+// *formatError, but only once it has read the rest, so a registry it
+// refuses for any other reason is refused so, whatever their order.
+// Another corpus root's registry it leaves unread, whatever its format.
+// mod is the module root and root the corpus root, as slash paths from
+// the top of the repository.
 func readRegistries(cmd string, rev Rev, tree fs.FS, mod, root string) ([]found, error) {
 	sub, err := fs.Sub(tree, mod)
 	if err != nil {
@@ -335,22 +339,61 @@ func readRegistries(cmd string, rev Rev, tree fs.FS, mod, root string) ([]found,
 	}
 	rel := relTo(mod, root)
 	var out []found
+	var unread *formatError
 	for _, pkg := range pkgs {
 		p := path.Join(mod, pkg, "testdata", registry.Name)
 		data, err := fs.ReadFile(tree, p)
 		if err != nil {
 			return nil, fmt.Errorf("reading %s at %s: %w", p, rev.Name, err)
 		}
-		if h, err := registry.Peek(data); err == nil && h.CorpusRoot != rel {
+		h, perr := registry.Peek(data)
+		if perr == nil && h.CorpusRoot != rel {
 			continue
 		}
 		g, err := registry.ParseAny(data)
-		if err != nil {
+		fe := (*registry.FormatError)(nil)
+		switch {
+		case perr == nil && errors.As(err, &fe):
+			if unread == nil {
+				unread = &formatError{path: p, format: fe.Format, err: unreadable(cmd, p, rev, err)}
+			}
+			continue
+		case perr != nil:
+			// What it can't tell of its head is why it is refused.
+			return nil, unreadable(cmd, p, rev, perr)
+		case err != nil:
 			return nil, unreadable(cmd, p, rev, err)
 		}
 		out = append(out, found{path: p, reg: g})
 	}
+	if unread != nil {
+		return nil, unread
+	}
 	return out, nil
+}
+
+// A formatError is a registry of the corpus root of a format this
+// hypercase doesn't read, by its path from the top of the repository, and
+// what the command says of it.
+type formatError struct {
+	path   string
+	format int
+	err    error
+}
+
+func (e *formatError) Error() string { return e.err.Error() }
+
+// unreadBase returns what cmd, the command, says of a base it reads
+// nothing at, since a registry of the corpus root there, fe's, is of a
+// format this hypercase doesn't read: that it shows no change since the
+// base, only the corpus at head.
+func unreadBase(cmd string, fe *formatError, base, head Rev) string {
+	reads := fmt.Sprintf("formats %d to %d", registry.Oldest, registry.Format)
+	if registry.Oldest == registry.Format {
+		reads = fmt.Sprintf("format %d", registry.Format)
+	}
+	return fmt.Sprintf("%s at %s has registry format %d, and this hypercase reads %s, so the %s shows no change since %s, only the corpus at %s.",
+		fe.path, base.Name, fe.format, reads, cmd, base.Name, head.Name)
 }
 
 // unreadable is the error of a registry that can't be read. One of a
