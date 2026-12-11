@@ -71,7 +71,7 @@ func lacks(t *testing.T, what, s string, unwanted ...string) {
 	}
 }
 
-// TestPage: without -text, the report is one HTML page on stdout, which
+// TestPage: with no --format, the report is one HTML page on stdout, which
 // loads nothing.
 func TestPage(t *testing.T) {
 	t.Parallel()

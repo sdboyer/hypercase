@@ -56,7 +56,7 @@ func TestRangesRank(t *testing.T) {
 		name string
 		a, b string
 		want string
-		// text is the problem -text writes at a and at b, if any.
+		// text is the problem --format text writes at a and at b, if any.
 		text [2]string
 	}{
 		{
@@ -176,7 +176,7 @@ func TestRangesRank(t *testing.T) {
 			g := gittest.New(t)
 			c := revisions(t, g, rangesModule(map[string]string{"x": tt.a}), rangesModule(map[string]string{"x": tt.b}))
 			want := problemsText(c, tt.text) + tt.want
-			if got := ok(t, g, "", "report", "-text", c[0], c[1]); got != want {
+			if got := ok(t, g, "", "report", "--format", "text", c[0], c[1]); got != want {
 				t.Errorf("got:\n%s\nwant:\n%s", got, want)
 			}
 			page := ok(t, g, "", "report", c[0], c[1])
@@ -225,7 +225,7 @@ func TestRangesNoProbeSkipped(t *testing.T) {
 			g := gittest.New(t)
 			c := revisions(t, g, rangesModule(map[string]string{"x": tt.a}), rangesModule(map[string]string{"x": tt.b}))
 			want := problemsText(c, tt.text) + tt.want
-			if got := ok(t, g, "", "report", "-text", c[0], c[1]); got != want {
+			if got := ok(t, g, "", "report", "--format", "text", c[0], c[1]); got != want {
 				t.Errorf("got:\n%s\nwant:\n%s", got, want)
 			}
 		})
@@ -348,10 +348,10 @@ func TestRangesGenerated(t *testing.T) {
 	}
 	g := gittest.New(t)
 	c := revisions(t, g, rangesModule(arch[0]), rangesModule(arch[1]))
-	if got, w := ok(t, g, "", "report", "-text", c[0], c[1]), want(names, at[0], at[1]); got != w {
+	if got, w := ok(t, g, "", "report", "--format", "text", c[0], c[1]), want(names, at[0], at[1]); got != w {
 		t.Errorf("from a to b, the report is:\n%s\nwant:\n%s", got, w)
 	}
-	if got, w := ok(t, g, "", "report", "-text", c[1], c[0]), want(names, at[1], at[0]); got != w {
+	if got, w := ok(t, g, "", "report", "--format", "text", c[1], c[0]), want(names, at[1], at[0]); got != w {
 		t.Errorf("from b to a, the report is:\n%s\nwant:\n%s", got, w)
 	}
 }

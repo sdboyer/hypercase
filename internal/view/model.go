@@ -425,7 +425,7 @@ type Section struct {
 }
 
 // JSON returns the model as indented JSON, ending with a newline, with no
-// character escaped for HTML: what hypercase view -json writes.
+// character escaped for HTML: what hypercase view --json writes.
 func (m *Model) JSON() []byte {
 	var b bytes.Buffer
 	enc := json.NewEncoder(&b)

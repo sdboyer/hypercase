@@ -2,7 +2,6 @@ package main
 
 import (
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"io/fs"
@@ -12,6 +11,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/spf13/cobra"
 
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/registry"
@@ -28,6 +29,7 @@ type once struct {
 }
 
 func (o *once) String() string { return o.value }
+func (o *once) Type() string   { return "string" }
 
 func (o *once) Set(v string) error {
 	if o.set {
@@ -40,7 +42,7 @@ func (o *once) Set(v string) error {
 // onceBool is a boolean flag that may be given once.
 type onceBool struct{ once }
 
-func (o *onceBool) IsBoolFlag() bool { return true }
+func (o *onceBool) Type() string { return "bool" }
 
 func (o *onceBool) Set(v string) error {
 	if _, err := strconv.ParseBool(v); err != nil {
@@ -54,44 +56,50 @@ func (o *onceBool) on() bool {
 	return b
 }
 
-func runStrip(dir string, args []string, stdout, stderr io.Writer) int {
-	set := flag.NewFlagSet("strip", flag.ContinueOnError)
-	set.SetOutput(stderr)
-	set.Usage = func() {
-		fmt.Fprintln(stderr, "usage: "+stripUsage)
-		set.PrintDefaults()
+type stripCommand struct {
+	dir                      string
+	root, test, perturbation once
+	frozen                   onceBool
+}
+
+func (sc *stripCommand) setup(parent *cobra.Command) {
+	cmd := &cobra.Command{
+		Use:   "strip [--root dir] [--test name] [--perturbation name] [--frozen]",
+		Short: "Remove update-written sections from a corpus root's archives",
+		Args:  sc.args,
+		RunE:  sc.run,
 	}
-	var rootFlag, test, perturbation once
-	var frozen onceBool
-	set.Var(&rootFlag, "root", "the corpus root `dir`, relative to the current directory or by an absolute path")
-	set.Var(&test, "test", "strip only the sections of the test `name`, at every level")
-	set.Var(&perturbation, "perturbation", "strip only the sections under the variant of the perturbation `name`")
-	set.Var(&frozen, "frozen", "strip frozen cases' sections too")
-	if err := set.Parse(args); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return 0
-		}
-		return 2
+	parent.AddCommand(cmd)
+	cmd.Flags().Var(&sc.root, "root", "the corpus root `dir`, relative to the current directory or by an absolute path")
+	cmd.Flags().Var(&sc.test, "test", "strip only the sections of the test `name`, at every level")
+	cmd.Flags().Var(&sc.perturbation, "perturbation", "strip only the sections under the variant of the perturbation `name`")
+	cmd.Flags().VarPF(&sc.frozen, "frozen", "", "strip frozen cases' sections too").NoOptDefVal = "true"
+}
+
+func (sc *stripCommand) args(cmd *cobra.Command, args []string) error {
+	if len(args) > 0 {
+		return usageError(fmt.Sprintf("%s takes no arguments, and was given %d: %s.", cmd.CommandPath(), len(args), strings.Join(args, " ")))
 	}
-	if set.NArg() > 0 {
-		fmt.Fprintf(stderr, "hypercase strip takes no arguments, and was given %d: %s.\nusage: %s\n", set.NArg(), strings.Join(set.Args(), " "), stripUsage)
-		return 2
-	}
+	return nil
+}
+
+func (sc *stripCommand) run(cmd *cobra.Command, _ []string) error {
 	for _, f := range []struct {
 		name, what string
 		o          once
-	}{{"root", "the corpus root", rootFlag}, {"test", "a test", test}, {"perturbation", "a perturbation", perturbation}} {
+	}{{"root", "the corpus root", sc.root}, {"test", "a test", sc.test}, {"perturbation", "a perturbation", sc.perturbation}} {
 		switch {
 		case f.o.set && f.o.value == "":
-			fmt.Fprintf(stderr, "hypercase strip: -%s names %s, and was given an empty name.\nusage: %s\n", f.name, f.what, stripUsage)
-			return 2
+			return usagef(cmd, "--%s names %s, and was given an empty name.", f.name, f.what)
 		case f.name != "root" && f.o.value != "" && !archive.ValidName(f.o.value):
-			fmt.Fprintf(stderr, "hypercase strip: -%s %s is no %s's name, which is %s.\nusage: %s\n", f.name, f.o.value, f.name, archive.NameRule, stripUsage)
-			return 2
+			return usagef(cmd, "--%s %s is no %s's name, which is %s.", f.name, f.o.value, f.name, archive.NameRule)
 		}
 	}
-	sel := strip.Selection{Test: test.value, Perturbation: perturbation.value, Frozen: frozen.on()}
-	return stripRoot(dir, rootFlag.value, sel, stdout, stderr)
+	sel := strip.Selection{Test: sc.test.value, Perturbation: sc.perturbation.value, Frozen: sc.frozen.on()}
+	if stripRoot(sc.dir, sc.root.value, sel, cmd.OutOrStdout(), cmd.ErrOrStderr()) != 0 {
+		return silent{}
+	}
+	return nil
 }
 
 // A stripped is what strip did to one file: a line of its output, which
@@ -117,10 +125,10 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 	if err != nil {
 		return fail("finding the current directory failed: %v.\nRun strip from a directory that exists.", err)
 	}
-	// The testdata/ strip reads first, -root's or else the current
+	// The testdata/ strip reads first, --root's or else the current
 	// directory's, where it finds the registry that records the corpus
 	// root: a symbolic link there fails strip before it reads anything
-	// through it. With -root, the current directory's is a package's
+	// through it. With --root, the current directory's is a package's
 	// testdata/ like any other, which strip reads for its registry, through
 	// a link too.
 	first := dir
@@ -133,14 +141,14 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 	link := filepath.Join(first, "testdata")
 	if fi, err := os.Lstat(link); err == nil && fi.Mode()&fs.ModeSymlink != 0 {
 		reason, it := walk.LinkReason(link, []string{link}, func(p string) string { return root.Rel(first, p) })
-		// Run again with no -root inside a module, away from its root,
+		// Run again with no --root inside a module, away from its root,
 		// strip finds the corpus root only by a registry in testdata/,
 		// which the fix may leave out. Outside a module, a registry is no
 		// help, and strip run again says what is.
 		more := ""
 		if given == "" {
 			if mod, err := root.Module(dir); err == nil && mod != dir {
-				more = " If the current directory then holds no registry, testdata/" + registry.Name + ", name the corpus root with -root, relative to the current directory or by an absolute path."
+				more = " If the current directory then holds no registry, testdata/" + registry.Name + ", name the corpus root with --root, relative to the current directory or by an absolute path."
 			}
 		}
 		return fail("%s. Nothing was removed.\n"+walk.LinkFix+", then run %s again.%s", reason, it, rerun(dir, first, given != "", sel), more)
@@ -154,11 +162,11 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 	td := filepath.Join(corpusRoot, "testdata")
 	tdInfo, err := os.Lstat(td)
 	if err != nil || !tdInfo.IsDir() && tdInfo.Mode()&fs.ModeSymlink == 0 {
-		return fail("%s holds no testdata/ directory, so it is no corpus root.\nName the corpus root with -root, relative to the current directory or by an absolute path.", corpusRoot)
+		return fail("%s holds no testdata/ directory, so it is no corpus root.\nName the corpus root with --root, relative to the current directory or by an absolute path.", corpusRoot)
 	}
 	mod, err := root.Module(corpusRoot)
 	if err != nil {
-		return fail("finding the module root of %s failed: %v.\nName a corpus root inside a Go module with -root, relative to the current directory or by an absolute path.", corpusRoot, err)
+		return fail("finding the module root of %s failed: %v.\nName a corpus root inside a Go module with --root, relative to the current directory or by an absolute path.", corpusRoot, err)
 	}
 	rootRel := root.Rel(mod, corpusRoot)
 	rootName := "the corpus root " + rootRel
@@ -166,8 +174,8 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 		rootName = "the module-root corpus"
 	}
 	rel := func(p string) string { return root.Rel(corpusRoot, p) }
-	// A line that says to run strip again names the root with -root,
-	// unless strip run again from dir with no -root finds the same root
+	// A line that says to run strip again names the root with --root,
+	// unless strip run again from dir with no --root finds the same root
 	// whether or not this run removes the registry there: dir is the module
 	// root, the corpus root the module-root corpus, and the registry there,
 	// if any, records it.
@@ -352,18 +360,18 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 }
 
 // rerun returns the command that strips sel from the corpus root again,
-// run from dir, naming the root with -root when named says to. It quotes
+// run from dir, naming the root with --root when named says to. It quotes
 // the root's path for a shell where the path needs it.
 func rerun(dir, corpusRoot string, named bool, sel strip.Selection) string {
 	cmd := []string{"hypercase", "strip"}
 	if named {
-		cmd = append(cmd, "-root", shell.Quote(root.Rel(dir, corpusRoot)))
+		cmd = append(cmd, "--root", shell.Quote(root.Rel(dir, corpusRoot)))
 	}
 	if f := flags(sel); f != "" {
 		cmd = append(cmd, f)
 	}
 	if sel.Frozen {
-		cmd = append(cmd, "-frozen")
+		cmd = append(cmd, "--frozen")
 	}
 	return strings.Join(cmd, " ")
 }
@@ -372,7 +380,7 @@ func rerun(dir, corpusRoot string, named bool, sel strip.Selection) string {
 // given, relative to dir; or else the one that the registry of the package
 // in dir records; or else, when dir is the module root, the module root.
 // Anywhere else with no registry, strip can't tell the package's corpus
-// root, and asks for -root. A registry's corpus root inside another
+// root, and asks for --root. A registry's corpus root inside another
 // module, one nested in the package's, is refused: strip reads a corpus
 // root's registries in its own module, and the package's is another.
 func findCorpusRoot(dir, given string) (string, error) {
@@ -382,13 +390,13 @@ func findCorpusRoot(dir, given string) (string, error) {
 			p = filepath.Join(dir, p)
 		}
 		if fi, err := os.Stat(p); err != nil || !fi.IsDir() {
-			return "", fmt.Errorf("-root %s names no directory.\nName the corpus root relative to the current directory or by an absolute path.", given)
+			return "", fmt.Errorf("--root %s names no directory.\nName the corpus root relative to the current directory or by an absolute path.", given)
 		}
 		return p, nil
 	}
 	mod, err := root.Module(dir)
 	if err != nil {
-		return "", fmt.Errorf("finding the module root failed: %v.\nRun strip inside a Go module, or name the corpus root with -root, relative to the current directory or by an absolute path.", err)
+		return "", fmt.Errorf("finding the module root failed: %v.\nRun strip inside a Go module, or name the corpus root with --root, relative to the current directory or by an absolute path.", err)
 	}
 	p := filepath.Join(dir, "testdata", registry.Name)
 	data, err := os.ReadFile(p)
@@ -396,20 +404,20 @@ func findCorpusRoot(dir, given string) (string, error) {
 	case errors.Is(err, fs.ErrNotExist) && dir == mod:
 		return mod, nil
 	case errors.Is(err, fs.ErrNotExist):
-		return "", fmt.Errorf("the current directory holds no registry, testdata/%s, to say which corpus root its package's tests read, and it isn't the module root, %s, where strip finds the module-root corpus.\nName the corpus root with -root, relative to the current directory or by an absolute path, or run strip at the module root.", registry.Name, root.Rel(dir, mod))
+		return "", fmt.Errorf("the current directory holds no registry, testdata/%s, to say which corpus root its package's tests read, and it isn't the module root, %s, where strip finds the module-root corpus.\nName the corpus root with --root, relative to the current directory or by an absolute path, or run strip at the module root.", registry.Name, root.Rel(dir, mod))
 	case err != nil:
-		return "", fmt.Errorf("reading %s failed: %v, so strip can't tell which corpus root it records.\nFix what failed, or name the corpus root with -root, relative to the current directory or by an absolute path.", root.Rel(dir, p), err)
+		return "", fmt.Errorf("reading %s failed: %v, so strip can't tell which corpus root it records.\nFix what failed, or name the corpus root with --root, relative to the current directory or by an absolute path.", root.Rel(dir, p), err)
 	}
 	h, err := registry.Peek(data)
 	if err != nil {
-		return "", fmt.Errorf("%s can't be read as a registry: %v, so strip can't tell which corpus root it records.\nName the corpus root with -root, relative to the current directory or by an absolute path.", root.Rel(dir, p), err)
+		return "", fmt.Errorf("%s can't be read as a registry: %v, so strip can't tell which corpus root it records.\nName the corpus root with --root, relative to the current directory or by an absolute path.", root.Rel(dir, p), err)
 	}
 	if !fs.ValidPath(h.CorpusRoot) {
-		return "", fmt.Errorf("%s records the corpus root %q, which isn't a slash path relative to the module root.\nName the corpus root with -root, relative to the current directory or by an absolute path.", root.Rel(dir, p), h.CorpusRoot)
+		return "", fmt.Errorf("%s records the corpus root %q, which isn't a slash path relative to the module root.\nName the corpus root with --root, relative to the current directory or by an absolute path.", root.Rel(dir, p), h.CorpusRoot)
 	}
 	corpusRoot := filepath.Join(mod, filepath.FromSlash(h.CorpusRoot))
 	if m, err := root.Module(corpusRoot); err == nil && m != mod {
-		return "", fmt.Errorf("%s records the corpus root %s, which lies inside the module at %s, and not in the module at %s, the package's.\nMove the corpus root out of the module at %s, or name it with -root, relative to the current directory or by an absolute path, to strip it as a corpus root of that module.", root.Rel(dir, p), h.CorpusRoot, root.Rel(dir, m), root.Rel(dir, mod), root.Rel(dir, m))
+		return "", fmt.Errorf("%s records the corpus root %s, which lies inside the module at %s, and not in the module at %s, the package's.\nMove the corpus root out of the module at %s, or name it with --root, relative to the current directory or by an absolute path, to strip it as a corpus root of that module.", root.Rel(dir, p), h.CorpusRoot, root.Rel(dir, m), root.Rel(dir, mod), root.Rel(dir, m))
 	}
 	return corpusRoot, nil
 }
@@ -447,10 +455,10 @@ func matches(corpusRoot string, paths []string, sel strip.Selection) (bool, []st
 func flags(sel strip.Selection) string {
 	var given []string
 	if sel.Test != "" {
-		given = append(given, "-test "+sel.Test)
+		given = append(given, "--test "+sel.Test)
 	}
 	if sel.Perturbation != "" {
-		given = append(given, "-perturbation "+sel.Perturbation)
+		given = append(given, "--perturbation "+sel.Perturbation)
 	}
 	return strings.Join(given, " ")
 }

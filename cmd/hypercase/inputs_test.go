@@ -208,7 +208,7 @@ func TestInputLines(t *testing.T) {
 	bad := change(t, page, "sheet/bad", "calc")
 	holds(t, "bad calc's change", bad, excerpt("in/sheet/A1", 0, 1)+`<span class="ctx">     1  w</span></pre></div>`)
 	lacks(t, "bad calc's change", bad, "<code>in/sheet/Z9</code>", `  3  y`)
-	text := ok(t, g, "", "report", "-text", c[0], c[1])
+	text := ok(t, g, "", "report", "--format", "text", c[0], c[1])
 	const x = "testdata/sheet/bad.txtar, out/calc/inputs: the inputs file maps stdout.txt to "
 	const unbornCase = "    testdata/csv/unborn.txtar, via/import/: the case has its product and no outcome file. A case exists where its outcome file does, so the report shows no case here.\n"
 	if want := "problems\n  at " + c[1] + "\n" + unbornCase +
