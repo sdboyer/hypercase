@@ -321,7 +321,7 @@ func (r *runner) uncoveredCorpora(others map[string]bool, cases []Case, property
 	for _, p := range archives {
 		data, err := os.ReadFile(p)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, fmt.Errorf("reading %s: %w", r.rel(p), err)
 		}
 		a := archive.Parse(data)
 		name := filepath.ToSlash(mustRel(td, p))

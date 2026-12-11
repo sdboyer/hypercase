@@ -3,7 +3,6 @@ package hypercase
 import (
 	"errors"
 	"fmt"
-	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -456,28 +455,47 @@ func (r *runner) evaluateHypothesis(h *hypothesis, cases []Case, uncovered func(
 			return nil, err
 		}
 		would := stating
-		for _, name := range slices.Sorted(maps.Keys(r.classified[h.name])) {
-			pol := r.classified[h.name][name].polarity
-			if _, ok := byName[name]; !ok && (pol == P || pol == AntiP) {
+		for name, got := range r.classified[h.name] {
+			if _, ok := byName[name]; !ok && (got.polarity == P || got.polarity == AntiP) {
 				would = append(would, name)
 			}
 		}
-		text := fmt.Sprintf("it classifies no input as P or anti-P for %s, so it predicts nothing", h.property.Name)
+		slices.Sort(would)
+		would = slices.Compact(would)
+		// The directories named are those of the inputs it would classify,
+		// where there are some, and otherwise all of them.
 		var names []string
 		for _, d := range dirs {
-			names = append(names, "testdata/"+d+"/")
+			if len(would) == 0 || slices.ContainsFunc(would, func(in string) bool { return strings.HasPrefix(in, d+"/") }) {
+				names = append(names, "testdata/"+d+"/")
+			}
 		}
+		state := "State the property in some input's properties section"
+		if len(dirs) > 0 {
+			state = "State the property in the properties section of an input a test runs over"
+		}
+		if h.predicate == nil {
+			state += ", or give the hypothesis a predicate"
+		}
+		text := fmt.Sprintf("it classifies no input as P or anti-P for %s, so it predicts nothing", h.property.Name)
 		switch {
 		case len(would) > 0:
-			inputs := "is an input"
+			inputs, corpus := "is an input", "the corpus"
 			if len(would) > 1 {
 				inputs = "are inputs"
 			}
-			text += fmt.Sprintf(", and %s, which it would classify, %s of no case, since no registry has a test over %s. Register a test over the corpus, or run the update that writes its registry", andList(would), inputs, andList(names))
+			if len(names) > 1 {
+				corpus = "each corpus"
+			}
+			text += fmt.Sprintf(", and %s, which it would classify, %s of no case", andList(would), inputs)
+			if len(names) > 0 {
+				text += ", since no registry has a test over " + andList(names)
+			}
+			text += ". Register a test over " + corpus + ", or run the update that writes its registry"
 		case len(dirs) > 0:
-			text += fmt.Sprintf(". State the property in the properties section of an input a test runs over, or give the hypothesis a predicate: no registry has a test over %s, so %s inputs of no case", andList(names), itsTheir(len(dirs)))
+			text += fmt.Sprintf(". %s: no registry has a test over %s, so %s inputs of no case", state, andList(names), itsTheir(len(dirs)))
 		default:
-			text += ". State the property in some input's properties section, or give the hypothesis a predicate"
+			text += ". " + state
 		}
 		faults = append(faults, hypothesisFault{text, len(would) > 0})
 	}
