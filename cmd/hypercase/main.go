@@ -210,10 +210,11 @@
 // its diff since the base, and each stage the files it lost; two stages
 // whose files are laid out alike can also diff file by file. The panes
 // show the diff the reader picked where their two stages offer it, and
-// else the first they offer. The four nearest cases are buttons in the
-// modal's corner, which the arrow keys outside the panes press too, but
-// for a case of the lists below while the page shows them, and the page's
-// address names the case and its handles' stages. Selecting a
+// else the first they offer. The four nearest cases, with -base the four
+// nearest that changed, are buttons in the modal's corner, which the arrow
+// keys outside the panes press too, but for a case of the lists below
+// while the page shows them, and the page's address names the case and
+// its handles' stages. Selecting a
 // variant the probe skipped, or one where lifting stopped whose case a gaps
 // line marks or has files, opens its case too, which ran nothing: it
 // shows the variant's input, the gaps line, and the files an earlier run

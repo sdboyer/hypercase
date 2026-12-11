@@ -494,9 +494,16 @@ func TestNavigate(t *testing.T) {
 		t.Errorf("the neighbours\n got %v\nwant %v", got, want)
 	}
 	// Given changes, y comes first, then x's variant v, which changed,
-	// then x's base; and the tests c, a, b.
+	// then x's base; and the tests c, a, b. Only y's c and b and v's b
+	// changed, so the neighbours are only those, the nearest that changed;
+	// a case that didn't change has them too.
 	m := grid()
 	m.Changes = &Changes{
+		Hypercases: []HypercaseChange{
+			{Archive: "testdata/sheet/y.txtar", Test: "c", Members: []MemberChange{{Input: "sheet/y", Kinds: []string{KindBytes}}}},
+			{Archive: "testdata/sheet/y.txtar", Test: "b", Members: []MemberChange{{Input: "sheet/y", Kinds: []string{KindBytes}}}},
+			{Archive: "testdata/sheet/x.txtar", Test: "b", Members: []MemberChange{{Input: "sheet/x/variant/v", Kinds: []string{KindBytes}}}},
+		},
 		Rows: []RowOrder{{Group: 0, Inputs: []InputOrder{
 			{Archive: "testdata/sheet/y.txtar"},
 			{Archive: "testdata/sheet/x.txtar", Variants: []string{"sheet/x/variant/v"}},
@@ -505,15 +512,61 @@ func TestNavigate(t *testing.T) {
 		TestGroups: []TestGroupOrder{{Group: 0, Tests: []TestOrder{{Name: "c"}, {Name: "a"}, {Name: "gone", Gone: true}, {Name: "b"}}}},
 	}
 	want = map[string][]string{
-		"sheet/y#c":           {"", "sheet/x#c", "", "sheet/y#b"},
+		"sheet/y#c":           {"", "", "", "sheet/y#b"},
 		"sheet/y#b":           {"", "sheet/x/variant/v#b", "sheet/y#c", ""},
-		"sheet/x/variant/v#a": {"", "sheet/x#a", "", "sheet/x/variant/v#b"},
-		"sheet/x/variant/v#b": {"sheet/y#b", "", "sheet/x/variant/v#a", ""},
-		"sheet/x#c":           {"sheet/y#c", "", "", "sheet/x#a"},
-		"sheet/x#a":           {"sheet/x/variant/v#a", "", "sheet/x#c", ""},
+		"sheet/x/variant/v#a": {"", "", "", "sheet/x/variant/v#b"},
+		"sheet/x/variant/v#b": {"sheet/y#b", "", "", ""},
+		"sheet/x#c":           {"sheet/y#c", "", "", ""},
+		"sheet/x#a":           {"", "", "", ""},
 	}
 	if got := neighbours(m); !reflect.DeepEqual(got, want) {
 		t.Errorf("the neighbours given changes\n got %v\nwant %v", got, want)
+	}
+}
+
+// TestNavigateChanged: given a base, every neighbour of every case is a
+// case that changed, over the sheets' matrix and a change of each kind
+// the report ranks; and a case that didn't change has neighbours too,
+// those that did.
+func TestNavigateChanged(t *testing.T) {
+	t.Parallel()
+	base, head := sheets(), sheets()
+	head.Changes = Compare(base, head, slices.Concat(
+		ranked(KindBytes, "csv/prices", "calc"),
+		ranked(KindOutcome, "sheet/loop", "calc"),
+		ranked(KindAppeared, "sheet/divide", "parse"),
+		ranked(KindRanges, "sheet/divide/perturbation/looped", "format"),
+	))
+	head.Matrix = NewMatrix(head)
+	head.AddStages()
+	head.Navigate()
+	changed := map[string]bool{}
+	for _, hc := range head.Changes.Hypercases {
+		for _, mc := range hc.Members {
+			changed[mc.Input+"#"+hc.Test] = true
+		}
+	}
+	reached, fromUnchanged := 0, 0
+	for _, cp := range head.Corpora {
+		for _, r := range cp.Rows {
+			for _, c := range r.Cases {
+				for _, n := range c.Neighbours {
+					if n == "" {
+						continue
+					}
+					if !changed[n] {
+						t.Errorf("%s has the neighbour %s, which didn't change", c.Address, n)
+					}
+					reached++
+					if !changed[c.Address] {
+						fromUnchanged++
+					}
+				}
+			}
+		}
+	}
+	if reached == 0 || fromUnchanged == 0 {
+		t.Errorf("the neighbours reach %d cases, %d of them from a case that didn't change; the test needs some of each", reached, fromUnchanged)
 	}
 }
 

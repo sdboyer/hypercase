@@ -687,8 +687,10 @@ func (b *stager) same(p []string, k int) {
 // inputs, the variants and the tests that changed first, as Changes
 // orders them, then the rest; otherwise the matrix's order. A page opens a
 // member's case where Member.Opens says it does, or, given Changes, where
-// its change is recorded and the head has its case. A variant or a test
-// only the base has is in no row and no place across.
+// its change is recorded and the head has its case. Given Changes, the
+// neighbours are only cases that changed, the page's first purpose then:
+// a case that didn't change has them too, but is none of them. A variant
+// or a test only the base has is in no row and no place across.
 func (m *Model) Navigate() {
 	if m.Matrix == nil {
 		return
@@ -777,11 +779,17 @@ func (m *Model) Navigate() {
 		}
 		return nil
 	}
+	// address is the address of the case a neighbour reaches at a row and
+	// a test, or "": given Changes, only a case that changed.
 	address := func(i, j int) string {
-		if c := at(i, j); c != nil {
-			return c.Address
+		c := at(i, j)
+		if c == nil {
+			return ""
 		}
-		return ""
+		if m.Changes != nil && !changed[[3]string{rows[i].in.Archive, tests[j], rows[i].in.Variants[rows[i].v].Input}] {
+			return ""
+		}
+		return c.Address
 	}
 	for i := range rows {
 		for j := range tests {
