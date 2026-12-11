@@ -675,6 +675,7 @@ func TestUnknownAnchor(t *testing.T) {
 		{"under a part", "# T\n\n# Part 1: P\n\nSee [it](#nowhere).\n\n## 1. One\n", refused(5, "#nowhere")},
 		{"in capitals", tutorialDoc("Text.\n", "[it](#Tutorial)\n"), refused(9, "#Tutorial")},
 		{"empty", tutorialDoc("Text.\n", "[it](#)\n"), refused(9, "#")},
+		{"percent-encoded", tutorialDoc("Text.\n", "[it](#1%2Da-step)\n"), refused(9, "#1%2Da-step")},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			d, intro, steps, err := splitDoc(c.doc)
