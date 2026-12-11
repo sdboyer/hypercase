@@ -1112,38 +1112,47 @@ func TestViewSharedGaps(t *testing.T) {
 
 // TestSharedGapMove: a gap that moves between a hand-written variant's own
 // line and the base's variant/* line, with the same text, is the same gap,
-// so neither the report nor the view counts it as a change.
+// so the view counts no change to the case, either way; a change to the
+// gap's text it counts. The report's list of changes has no notion of a
+// change to a gaps line: it doesn't name the case even where the text
+// changes.
 func TestSharedGapMove(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
-	own := strings.Replace(sharedNegative, "-- variant/doubled/about --", "-- variant/doubled/gaps --\ncalc A negative number is valid. Waits on sheets#3.\n-- variant/doubled/about --", 1)
+	const shared = "variant/* calc A negative number is valid. Waits on sheets#3.\n"
+	own := strings.Replace(strings.Replace(sharedNegative, shared, "", 1), "-- variant/doubled/about --", "-- variant/doubled/gaps --\ncalc A negative number is valid. Waits on sheets#3.\n-- variant/doubled/about --", 1)
 	g.Write(module(map[string]string{"negative": own}))
-	a := g.Commit("a")
+	a := g.Commit("doubled's own line marks its case")
 	g.Write(module(map[string]string{"negative": sharedNegative}))
-	b := g.Commit("b")
-	md := ok(t, g, "", "report", "--format", "markdown", a, b)
-	if strings.Contains(md, "sheet/negative/variant/doubled") {
-		t.Errorf("the Markdown report names doubled, whose gap only moved to the base's variant/* line:\n%s", md)
-	}
-	m := model(t, g, "", "--base", a)
-	if m.Changes == nil {
-		t.Fatal("the model has no changes, with --base")
-	}
-	for _, h := range m.Changes.Hypercases {
-		for _, mc := range h.Members {
-			if mc.Input == "sheet/negative/variant/doubled" && h.Test == "calc" {
-				t.Errorf("the view counts doubled's case of calc as changed, though its gap only moved to the base's variant/* line: %+v", mc)
+	b := g.Commit("the base's variant/* line marks it")
+	g.Write(module(map[string]string{"negative": strings.Replace(sharedNegative, shared, "variant/* calc A negative number is valid. Waits on sheets#4.\n", 1)}))
+	c := g.Commit("the variant/* line's text changes")
+	doubled := func(base, rev string) *view.MemberChange {
+		t.Helper()
+		m := model(t, g, "", "--base", base, "--rev", rev)
+		if m.Changes == nil {
+			t.Fatalf("the model from %s to %s has no changes", base, rev)
+		}
+		for _, h := range m.Changes.Hypercases {
+			for i, mc := range h.Members {
+				if mc.Input == "sheet/negative/variant/doubled" && h.Test == "calc" {
+					return &h.Members[i]
+				}
 			}
 		}
+		return nil
 	}
-	// So does the move back.
-	m = model(t, g, "", "--base", b, "--rev", a)
-	for _, h := range m.Changes.Hypercases {
-		for _, mc := range h.Members {
-			if mc.Input == "sheet/negative/variant/doubled" && h.Test == "calc" {
-				t.Errorf("the view counts doubled's case of calc as changed, though its gap only moved to its own line: %+v", mc)
-			}
-		}
+	if mc := doubled(a, b); mc != nil {
+		t.Errorf("the view counts doubled's case of calc as changed, though its gap only moved to the base's variant/* line: %+v", *mc)
+	}
+	if mc := doubled(b, a); mc != nil {
+		t.Errorf("the view counts doubled's case of calc as changed, though its gap only moved to its own line: %+v", *mc)
+	}
+	if mc := doubled(b, c); mc == nil || !slices.Contains(mc.Kinds, view.KindGap) {
+		t.Errorf("the view doesn't count the change to doubled's gap's text: %+v", mc)
+	}
+	if md := ok(t, g, "", "report", "--format", "markdown", b, c); strings.Contains(md, "sheet/negative/variant/doubled") {
+		t.Errorf("the Markdown report names doubled, whose case changed only in its gap's text:\n%s", md)
 	}
 }
 
