@@ -19,7 +19,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-unsettled
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     cells/twice/variant/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     cells/twice/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    the hypothesis rowed can't be evaluated yet: it predicts the outcomes of count, and no case under the corpus root is of a test of that name; it classifies no input as P or anti-P for rowed, so it predicts nothing, and the archives of testdata/rows/ are inputs of no case, since no registry has a test over their corpus. State the property in some input's properties section, or give the hypothesis a predicate.
+    the hypothesis rowed can't be evaluated yet: it predicts the outcomes of count, and no case under the corpus root is of a test of that name; it classifies no input as P or anti-P for rowed, so it predicts nothing, and rows/two, which it would classify, is an input of no case, since no registry has a test over testdata/rows/. Register a test over the corpus, or run the update that writes its registry.
         The module's update runs packages at once, so another package's update may yet write the registry that settles it, and this update writes no findings for the hypothesis. An update evaluates it once the registries settle it, and until then a normal run fails on it.
     the hypothesis shown can't be evaluated yet: it predicts the outcomes of show, and no case under the corpus root is of a test of that name.
         The module's update runs packages at once, so another package's update may yet write the registry that settles it, and this update writes no findings for the hypothesis. An update evaluates it once the registries settle it, and until then a normal run fails on it.
@@ -54,7 +54,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-unsettled
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     cells/twice/variant/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     cells/twice/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    the hypothesis rowed can't be evaluated yet: it classifies no input as P or anti-P for rowed, so it predicts nothing, and the archives of testdata/rows/ are inputs of no case, since no registry has a test over their corpus. State the property in some input's properties section, or give the hypothesis a predicate.
+    the hypothesis rowed can't be evaluated yet: it classifies no input as P or anti-P for rowed, so it predicts nothing, and rows/two, which it would classify, is an input of no case, since no registry has a test over testdata/rows/. Register a test over the corpus, or run the update that writes its registry.
         The module's update runs packages at once, so another package's update may yet write the registry that settles it, and this update writes no findings for the hypothesis. An update evaluates it once the registries settle it, and until then a normal run fails on it.
     the hypothesis shown-parsed can't be evaluated yet: it predicts "stopped parse" of show, and parse is on none of show's paths.
         The module's update runs packages at once, so another package's update may yet write the registry that settles it, and this update writes no findings for the hypothesis. An update evaluates it once the registries settle it, and until then a normal run fails on it.
@@ -91,7 +91,7 @@ $ go test  # hyp-unsettled
         Declare a decl.Type with that Dir, or move or delete the archives.
     cells/twice/variant/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/twice.txtar, variant/cycle/out/resolve/error.txt, records the error.
     cells/twice/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/twice.txtar, perturbation/looped/out/resolve/error.txt, records the error.
-    the hypothesis rowed fails: it classifies no input as P or anti-P for rowed, so it predicts nothing, and the archives of testdata/rows/ are inputs of no case, since no registry has a test over their corpus. State the property in some input's properties section, or give the hypothesis a predicate.
+    the hypothesis rowed fails: it classifies no input as P or anti-P for rowed, so it predicts nothing, and rows/two, which it would classify, is an input of no case, since no registry has a test over testdata/rows/. Register a test over the corpus, or run the update that writes its registry.
         An update writes no findings.
     the hypothesis shown-parsed fails: it predicts "stopped parse" of show, and parse is on none of show's paths.
         An update writes no findings.
@@ -243,7 +243,40 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-unsettled-none
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     cells/twice/variant/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     cells/twice/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    the hypothesis first-row-empty can't be evaluated yet: it classifies no input as P or anti-P for first-row-empty, so it predicts nothing, and the archives of testdata/grid/ are inputs of no case, since no registry has a test over their corpus. State the property in some input's properties section, or give the hypothesis a predicate.
+    the hypothesis first-row-empty fails: it classifies no input as P or anti-P for first-row-empty, so it predicts nothing. State the property in the properties section of an input a test runs over, or give the hypothesis a predicate: no registry has a test over testdata/grid/, so its archives are inputs of no case.
+        An update writes no findings.
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/cells
+        --- PASS: TestCorpus/cells/twice
+            --- PASS: TestCorpus/cells/twice/evaluate
+            --- PASS: TestCorpus/cells/twice/format
+            --- PASS: TestCorpus/cells/twice/parse
+            --- PASS: TestCorpus/cells/twice/resolve
+            --- PASS: TestCorpus/cells/twice/variant/cycle
+                --- SKIP: TestCorpus/cells/twice/variant/cycle/evaluate
+                --- PASS: TestCorpus/cells/twice/variant/cycle/format
+                --- PASS: TestCorpus/cells/twice/variant/cycle/parse
+                --- PASS: TestCorpus/cells/twice/variant/cycle/resolve
+            --- PASS: TestCorpus/cells/twice/perturbation/looped
+                --- SKIP: TestCorpus/cells/twice/perturbation/looped/evaluate
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/format
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/parse
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/resolve
+    --- FAIL: TestCorpus/checks
+        --- PASS: TestCorpus/checks/circular
+        --- PASS: TestCorpus/checks/circular-stated
+        --- FAIL: TestCorpus/checks/first-row-empty
+        --- PASS: TestCorpus/checks/rowed
+        --- PASS: TestCorpus/checks/shown
+        --- PASS: TestCorpus/checks/shown-parsed
+FAIL
+[exit 1]
+$ edit testdata/grid/one.txtar  # state first-row-empty
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-unsettled-none
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    cells/twice/variant/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/twice/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    the hypothesis first-row-empty can't be evaluated yet: it classifies no input as P or anti-P for first-row-empty, so it predicts nothing, and grid/one, which it would classify, is an input of no case, since no registry has a test over testdata/grid/. Register a test over the corpus, or run the update that writes its registry.
         The module's update runs packages at once, so another package's update may yet write the registry that settles it, and this update writes no findings for the hypothesis. An update evaluates it once the registries settle it, and until then a normal run fails on it.
 --- PASS: TestCorpus
     --- PASS: TestCorpus/cells
@@ -273,7 +306,7 @@ PASS
 $ go test  # hyp-unsettled-none
     cells/twice/variant/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/twice.txtar, variant/cycle/out/resolve/error.txt, records the error.
     cells/twice/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/twice.txtar, perturbation/looped/out/resolve/error.txt, records the error.
-    the hypothesis first-row-empty fails: it classifies no input as P or anti-P for first-row-empty, so it predicts nothing, and the archives of testdata/grid/ are inputs of no case, since no registry has a test over their corpus. State the property in some input's properties section, or give the hypothesis a predicate.
+    the hypothesis first-row-empty fails: it classifies no input as P or anti-P for first-row-empty, so it predicts nothing, and grid/one, which it would classify, is an input of no case, since no registry has a test over testdata/grid/. Register a test over the corpus, or run the update that writes its registry.
         An update writes no findings.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/cells

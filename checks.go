@@ -186,11 +186,11 @@ func (r *runner) runChecks(t *testing.T, found []registry.Found) {
 					}
 					var findings []string
 					var err error
-					uncovered := func() ([]string, error) { return r.uncoveredCorpora(others, cases) }
+					uncovered := func(property string) ([]string, []string, error) { return r.uncoveredCorpora(others, cases, property) }
 					p := call(func(*called) { findings, err = r.evaluateHypothesis(h, cloneCases(cases), uncovered) })
 					// The module's update runs packages at once, so another
-					// package may write the registry of a predicted test
-					// after this one reads the registries.
+					// package may write a registry this one has read after
+					// it reads it.
 					var unsettled *unsettledError
 					if r.update && errors.As(err, &unsettled) {
 						t.Skipf("the hypothesis %s can't be evaluated yet: %v.\nThe module's update runs packages at once, so another package's update may yet write the registry that settles it, and this update writes no findings for the hypothesis. An update evaluates it once the registries settle it, and until then a normal run fails on it.", h.name, unsettled)
@@ -294,27 +294,48 @@ func (r *runner) orphanFindings(t *testing.T) {
 
 // uncoveredCorpora names the directories under the corpus root's
 // testdata/ whose archives are inputs of no case, since no registry read
-// has a test over their corpus. others are the other corpus roots below
-// it, by path, as readCases gives them. An input exists for a hypothesis
-// only as cases, so in an update, another package's registry may yet
-// bring these.
-func (r *runner) uncoveredCorpora(others map[string]bool, cases []Case) ([]string, error) {
+// has a test over their corpus, and the inputs there that state property,
+// P or anti-P, in their properties sections. others are the other corpus
+// roots below it, by path, as readCases gives them.
+func (r *runner) uncoveredCorpora(others map[string]bool, cases []Case, property string) (dirs, stating []string, err error) {
 	covered := map[string]bool{}
 	for _, c := range cases {
 		covered[c.Type] = true
 	}
 	td := filepath.Join(r.corpusRoot, "testdata")
-	dirs := map[string]bool{}
-	_, err := walk.Testdata(td, others, func(p string, d fs.DirEntry) {
+	found := map[string]bool{}
+	var archives []string
+	_, err = walk.Testdata(td, others, func(p string, d fs.DirEntry) {
 		dir := filepath.ToSlash(mustRel(td, filepath.Dir(p)))
 		if strings.HasSuffix(d.Name(), ".txtar") && dir != "." && !covered[dir] {
-			dirs[dir] = true
+			found[dir] = true
+			archives = append(archives, p)
 		}
 	})
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return nil, err
+		return nil, nil, err
 	}
-	return slices.Sorted(maps.Keys(dirs)), nil
+	states := func(stmts []archive.Statement) bool {
+		return slices.ContainsFunc(stmts, func(st archive.Statement) bool { return st.Property == property })
+	}
+	for _, p := range archives {
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return nil, nil, err
+		}
+		a := archive.Parse(data)
+		name := filepath.ToSlash(mustRel(td, p))
+		name = strings.TrimSuffix(name, ".txtar")
+		if states(a.Properties()) {
+			stating = append(stating, name)
+		}
+		for _, v := range a.Variants() {
+			if v.Kind == archive.Variant && states(v.Properties) {
+				stating = append(stating, name+"/"+v.Input())
+			}
+		}
+	}
+	return slices.Sorted(maps.Keys(found)), stating, nil
 }
 
 // readCases reads every case over the corpus root: each input of each

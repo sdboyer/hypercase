@@ -3,6 +3,7 @@ package hypercase
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -329,10 +330,12 @@ type hypothesisInput struct {
 // disagreement between the sources, a prediction of a test no case is of
 // or of a stopped lift on none of the test's paths, and a hypothesis that
 // classifies no input P or anti-P, are errors. The error is an
-// *unsettledError when every fault it names is one another package's
-// update can settle. uncovered names the corpus directories whose
-// archives are inputs of no case.
-func (r *runner) evaluateHypothesis(h *hypothesis, cases []Case, uncovered func() ([]string, error)) ([]string, error) {
+// *unsettledError when a registry yet to be written may settle every
+// fault it names: one of a test the package doesn't register, or one
+// that an input of no case may change by becoming a case. uncovered gives the corpus directories whose
+// archives are inputs of no case, and the inputs there that state a
+// property, as uncoveredCorpora does.
+func (r *runner) evaluateHypothesis(h *hypothesis, cases []Case, uncovered func(property string) (dirs, stating []string, err error)) ([]string, error) {
 	var inputs []*hypothesisInput
 	byName := map[string]*hypothesisInput{}
 	var ended []string // the inputs whose subtests ran and ended before the predicate
@@ -442,25 +445,41 @@ func (r *runner) evaluateHypothesis(h *hypothesis, cases []Case, uncovered func(
 	default:
 		faults = append([]hypothesisFault{{fmt.Sprintf("it predicts the outcomes of %s, and no case under the corpus root is of a test of those names", andList(unknown)), !ownUnknown}}, faults...)
 	}
-	// An input exists here only as cases. While some corpus's archives
-	// are inputs of no case, an update can't tell whether another
-	// package's registry, missing or stale, will yet bring the inputs the
-	// hypothesis classifies, or none will: a normal run decides.
+	// An input exists here only as cases. Where an input of no case
+	// would be classified P or anti-P, by a statement in its archive or by
+	// the predicate, which ran on it, another package's registry, missing
+	// or stale, may yet make it a case. One the hypothesis wouldn't
+	// classify can't change what it classifies.
 	if !classified {
-		dirs, err := uncovered()
+		dirs, stating, err := uncovered(h.property.Name)
 		if err != nil {
 			return nil, err
 		}
-		text := fmt.Sprintf("it classifies no input as P or anti-P for %s, so it predicts nothing", h.property.Name)
-		if len(dirs) > 0 {
-			names := make([]string, len(dirs))
-			for i, d := range dirs {
-				names[i] = "testdata/" + d + "/"
+		would := stating
+		for _, name := range slices.Sorted(maps.Keys(r.classified[h.name])) {
+			pol := r.classified[h.name][name].polarity
+			if _, ok := byName[name]; !ok && (pol == P || pol == AntiP) {
+				would = append(would, name)
 			}
-			text += ", and the archives of " + andList(names) + " are inputs of no case, since no registry has a test over their corpus"
 		}
-		text += ". State the property in some input's properties section, or give the hypothesis a predicate"
-		faults = append(faults, hypothesisFault{text, len(dirs) > 0})
+		text := fmt.Sprintf("it classifies no input as P or anti-P for %s, so it predicts nothing", h.property.Name)
+		var names []string
+		for _, d := range dirs {
+			names = append(names, "testdata/"+d+"/")
+		}
+		switch {
+		case len(would) > 0:
+			inputs := "is an input"
+			if len(would) > 1 {
+				inputs = "are inputs"
+			}
+			text += fmt.Sprintf(", and %s, which it would classify, %s of no case, since no registry has a test over %s. Register a test over the corpus, or run the update that writes its registry", andList(would), inputs, andList(names))
+		case len(dirs) > 0:
+			text += fmt.Sprintf(". State the property in the properties section of an input a test runs over, or give the hypothesis a predicate: no registry has a test over %s, so %s inputs of no case", andList(names), itsTheir(len(dirs)))
+		default:
+			text += ". State the property in some input's properties section, or give the hypothesis a predicate"
+		}
+		faults = append(faults, hypothesisFault{text, len(would) > 0})
 	}
 	if len(faults) > 0 {
 		e := &unsettledError{}
@@ -650,4 +669,13 @@ func (h *hypothesis) entry(r *runner) *registry.Hypothesis {
 		e.Predictions = append(e.Predictions, rp)
 	}
 	return e
+}
+
+// itsTheir is "its archives are" for one directory, and "their archives
+// are" for more.
+func itsTheir(n int) string {
+	if n == 1 {
+		return "its archives are"
+	}
+	return "their archives are"
 }
