@@ -50,6 +50,10 @@ type Model struct {
 	// Changes are what changed in the hypercases since a base revision,
 	// for a view asked to compare two, and nil for one that isn't.
 	Changes *Changes `json:"changes,omitempty"`
+	// Todo is what a person has to do about the revision, or about the
+	// change since the base, which a page shows a switch away from its
+	// matrix, derived from the rest of the model by AddTodo.
+	Todo *Todo `json:"todo"`
 }
 
 // A Rev is a revision: the name it was given by, and its commit and the
@@ -64,10 +68,13 @@ type Rev struct {
 
 // A Problem is one the report's loader found: where, as a file, then the
 // section and line in it, from the top of the repository, or "" for the
-// corpus root as a whole; and what it is.
+// corpus root as a whole; and what it is. Case is the address of the case
+// a gaps line marks that ran nothing (Case.Misplaced), where that is the
+// problem, and otherwise "".
 type Problem struct {
 	Where string `json:"where"`
 	Msg   string `json:"msg"`
+	Case  string `json:"case,omitempty"`
 }
 
 // Text is text that may link to issues, through the project's link

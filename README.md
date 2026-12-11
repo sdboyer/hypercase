@@ -60,8 +60,14 @@ are stored, not the point.
   theirs, where there is more than one, and every variant that is no case
   says why. A case opens to the stages of its path, from its input through
   each lift's product to its test's outputs, two side by side, each file on
-  the right marked by the files and lines on the left it comes from.
-  Without `-base`, it shows one revision as it is.
+  the right marked by the files and lines on the left it comes from. A
+  switch shows instead lists of what the change leaves a person to do, one
+  line to each item: the cases to approve, new ones first, and the changes
+  no hypercase places; the corpus checks whose findings changed; the cases
+  the run fails, the gaps lines to remove or fix, and what an update has
+  yet to write; what the loader found; and the known gaps by their issue.
+  A case opened from the lists starts at what its test received and what
+  it wrote. Without `-base`, it shows one revision as it is.
 
 Each one's reference is the command's package documentation,
 `go doc ./cmd/hypercase`.
