@@ -1664,7 +1664,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-unknown-test
     cells/twice/variant/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     cells/twice/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     the hypothesis circular can't be evaluated yet: it predicts the outcomes of calc, and no case under the corpus root is of a test of that name.
-        The module's update runs packages at once, so another package's update may yet write the registry that settles it, and this update writes no findings for the hypothesis. The next update evaluates it, and a normal run fails on it.
+        The module's update runs packages at once, so another package's update may yet write the registry that settles it, and this update writes no findings for the hypothesis. An update evaluates it once the registries settle it, and until then a normal run fails on it.
 --- PASS: TestCorpus
     --- PASS: TestCorpus/cells
         --- PASS: TestCorpus/cells/interest
