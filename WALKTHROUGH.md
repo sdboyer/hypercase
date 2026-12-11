@@ -478,7 +478,7 @@ Its `.gitignore` names the corpus root's lock, which an update takes
 
 - What an update writes to a case depends only on the inputs and the code,
   never on committed outputs. Committed outputs decide whether a run fails,
-  and, from step 4, that a frozen case is left alone.
+  and, from step 4, that a known gap is left alone.
 - `hypercase strip`, from `cmd/hypercase` (step 9), removes update-written
   sections, which it tells from hand-written ones by name alone. Every
   hand-written section keeps its bytes, and the sections left keep their
@@ -511,12 +511,12 @@ Its `.gitignore` names the corpus root's lock, which an update takes
   corpus: a strip may remove the registry that named the root, and one
   that names another root would find that one. A path a shell would read
   as other than itself is quoted.
-- It leaves frozen cases (step 4) in place and lists them, and `--frozen`
-  strips those too. A frozen case's line gives the command that strips
-  it: `--test` with its test, and `--perturbation` for a case of a
-  perturbation's variant. No flag limits strip to one archive or to a
-  hand-written variant, so the command strips the test's other frozen
-  cases too. It leaves as it was, and lists with the reason, an
+- It leaves the cases a `gaps` line marks (step 4) in place and lists
+  them, and `--gaps` strips those too. A known gap's line gives the
+  command that strips it: `--test` with its test, and `--perturbation` for
+  a case of a perturbation's variant. No flag limits strip to one archive
+  or to a hand-written variant, so the command strips the test's other
+  known gaps too. It leaves as it was, and lists with the reason, an
   archive with a problem of form, and one that isn't
   `testdata/<corpus>/<archive>.txtar` with both names under the naming
   rule and `<corpus>` other than `checks`, and then exits non-zero. It
@@ -529,8 +529,8 @@ Its `.gitignore` names the corpus root's lock, which an update takes
   there that records the root, and the package's findings file, through
   the link (#57). Its last line is the update to run next.
 - Stripping and then updating, repeated until an update changes nothing,
-  reaches what updating the hand-written sections alone reaches, frozen
-  cases excepted: a known state.
+  reaches what updating the hand-written sections alone reaches, known
+  gaps excepted: a known state.
 
 **What an archive can't store** (proposed).
 
@@ -791,11 +791,11 @@ updates included.
   terse text. The variants' lines sit in the base's `gaps`, where a person
   writes, at the cost of two more line shapes, and a `variant/*` line marks
   several cases, at the cost of saying which only by their `failure` files.
-- The line **freezes** the case. While the case has committed files, no
-  update writes to it. Its committed files, its `failure` file among them,
-  are compared with what the run produces, and any difference fails the
-  case, in every run, updates included. `failure` is what the test said,
-  each message ending in a newline.
+- The line marks the case as a known gap. While the case has committed
+  files, no update writes to it. Its committed files, its `failure` file
+  among them, are compared with what the run produces, and any difference
+  fails the case, in every run, updates included. `failure` is what the
+  test said, each message ending in a newline.
 - A case the line marks whose test passes is **closed**: it fails, in every
   run, saying its gap is closed, and no update writes it.
 - A case of a base or a hand-written variant whose test passes, as the
@@ -805,7 +805,7 @@ updates included.
   need, one the case's test reads, so the case fails. They delete the
   case's files, and give it an ordinary line, whose text says what the
   flaw guesses is right and names the issue that decides. The next update
-  writes the case, and the line freezes it. Every other case whose test
+  writes the case, and the line marks it. Every other case whose test
   reads the flaw is judged by it too, and each that then fails takes the
   same steps. On a base, the flaw reaches the perturbations' variants as
   step 7 says: one that keeps it is judged by it, and one that neither
@@ -819,24 +819,24 @@ updates included.
 - A failing test's `failure` file, and from step 8 its outcome `failed` or
   `panicked`, are committed only on a case a `gaps` line marks. A marked
   case with no committed files is written by an update like any other.
-- The one exception to the freeze is for upgrades. An update adds to a
-  frozen case a framework file the case lacks (`outcome` at step 8,
+- The one exception is for upgrades. An update adds to a known gap a
+  framework file the case lacks (`outcome` at step 8,
   `inputs` at step 11), only when the case's existing files match today's
   run and nothing else in the run keeps an update from writing the case. It
   never changes or removes a file the case has.
-- A person resolves a failing frozen case: remove the line (the gap is
+- A person resolves a failing known gap: remove the line (the gap is
   closed, and the next update writes the case), or delete the case's files
   (the wrong behavior changed shape, and the next update writes them).
 - Any problem that keeps an update from writing a case, such as an output
   no declaration matches (step 3) or a failing classifier (step 8), fails a
-  frozen case first, and its message says an update writes nothing for the
+  known gap first, and its message says an update writes nothing for the
   case. If the case's files match the run, those messages are all the case
   reports. If they differ, it also lists the differences, and promises no
   write: the problems keep an update from writing the case, and so does the
-  line while it freezes the case.
+  line while it marks the case.
 - A line naming a test that did not run on the input fails the run.
 - No update writes or removes a `gaps` section.
-- An update may move a frozen case's sections into their place; it never
+- An update may move a known gap's sections into their place; it never
   changes their bytes.
 
 **Descriptions.** Flaws, and the text of each `gaps` line, are required
@@ -1269,7 +1269,7 @@ inputs by, stays empty until step 12:
 **Per case.**
 
 - The test's verdict, the panic rule and known gaps apply per case. A
-  `gaps` line names one test and freezes that case alone.
+  `gaps` line names one test and marks that case alone.
 - A skipped case is not judged, because it did not run.
 - A panic in a probe is recovered and fails its case like one in a run.
 - Orphans are judged per case, skipped cases included, so a suite that
@@ -1444,7 +1444,7 @@ nothing to test: a sheet with no formulas gives `format` nothing to print.
 Never skip an input the suite will cover later, or one the code should
 refuse. If the code under test should err on the input, the input states a
 flaw, and the test reads it (step 4). If the suite gets the input wrong
-today, it is a known gap (step 4): a `gaps` line freezes the case and names
+today, it is a known gap (step 4): a `gaps` line marks the case and names
 the issue it waits on. Every run judges both: the first fails when the code
 stops erring, and the second when its files change. A skipped case runs
 nothing, so nothing checks the code on its input. Trade-off: a skip always
@@ -1644,9 +1644,9 @@ its run as in step 5.
   test that didn't run fails. A person changes `negative`'s `evaluate`
   line to name `parse`, and removes `out/evaluate/error.txt` and
   `out/evaluate/inputs`, orphans like `stray`'s; the update removes
-  `out/evaluate/failure`. `calc`'s case stays frozen, and its `error.txt`
-  now differs, since `RenderError` quotes the input, so a person deletes
-  the case's files and the next update writes them.
+  `out/evaluate/failure`. `calc`'s case stays a known gap, and its
+  `error.txt` now differs, since `RenderError` quotes the input, so a
+  person deletes the case's files and the next update writes them.
 - `error.txt` is what `RenderError` writes. Two new archives show its
   other form, an error about a file as a whole, which names only the file.
   `notes` has a file under `in/sheet/` that is not a cell, and its error
@@ -2378,12 +2378,12 @@ whether each has a probe, and whether the package owns it.
 - Every package's update runs the variant's cases on what the perturbation
   makes, and every normal run on the committed sections. What an update
   writes depends only on the inputs and the code, so one pass of the
-  module's update settles, whichever package runs first. A frozen case is
+  module's update settles, whichever package runs first. A known gap is
   the exception: no update writes it, but for step 4's upgrades. When a
   perturbation's change moves its output, every update of the package that
   owns its test fails on it, and so does each of that package's normal
   runs once the perturbation's owner has rewritten the inputs. Before then,
-  the case reads the old inputs, and that package's run of the frozen case
+  the case reads the old inputs, and that package's run of the known gap
   passes, while the perturbation owner's normal run fails on the inputs, which
   differ from what the perturbation makes. It fails until a person deletes its
   files or removes its `gaps` line, and then the package that owns its
@@ -2408,7 +2408,7 @@ whether each has a probe, and whether the package owns it.
   its probe fails, a panic among them. What follows depends on what the
   message is about:
   - the case's run, a panic or a failing test among them, a file it makes,
-    or a frozen case's files: to run the update, fix what it reports, and
+    or a known gap's files: to run the update, fix what it reports, and
     read the diff before committing;
   - a probe that says no with no reason, or with one an outcome can't
     store, and, from step 8 on, the case's outcome: what the update writes
@@ -2464,7 +2464,7 @@ perturbation's variant is a line in the base's `gaps` section that names the
 perturbation. Its format (proposed) is `perturbation/<name>`, one space, the
 test's name, one space, then the text. In `negative`, whose `renamed`
 variant moves the negative number to A2 and errs the same wrong way as the
-base, the last two lines freeze that variant's `parse` and `calc` cases.
+base, the last two lines mark that variant's `parse` and `calc` cases.
 Its `looped` variant replaces the number with a cycle, on which `resolve`
 and `calc` err, as their tests find right, so no line marks it. The base's
 `in/…` and `gaps`, its `calc` and `parse` cases, and the perturbations'
@@ -2577,8 +2577,8 @@ one space, the test's name, one space, then the text.
 
 - It marks each hand-written variant's case of the test whose `failure` is
   the base's case's `failure`, byte for byte, unless the variant's own
-  `gaps` mark the case. A case it marks is frozen, as any marked case is
-  (step 4).
+  `gaps` mark the case. A case it marks is a known gap, as any marked case
+  is (step 4).
 - It needs the base's own line for the test, and the run fails without
   one. Two `variant/*` lines for one test fail the run, as do a
   `variant/*` line in a variant's `gaps` and a line that starts with any
@@ -2721,7 +2721,7 @@ the committed sections, not where they are written.
 
 ### What step 7 leaves
 
-A case passes or fails on its files and its test, and only a frozen case's
+A case passes or fails on its files and its test, and only a known gap's
 `failure` commits any of the test's verdict. Nothing records which
 flaws a test read, which codes an error has, that a case was skipped,
 or at which lift lifting stopped before it, and nothing asserts anything
@@ -2948,12 +2948,12 @@ step 5's `negative` shows. From step 6 it needs to parse as well, since
 there.
 
 `Codes` adds a `codes` line to the outcome of every case whose error it
-gives a code, frozen ones included; a case whose error it gives none has no
+gives a code, known gaps included; a case whose error it gives none has no
 such line. In archives that already carry outcomes, as step 7's do, the
-committed outcome of `negative`'s eight frozen cases has no `codes` line, and
+committed outcome of `negative`'s eight known gaps has no `codes` line, and
 their run now gives `codes S101`. So they fail, and no update writes them. A
 person deletes those eight `outcome` files, and the next update adds them, as
-step 4's upgrade does for a frozen case whose other files match its run.
+step 4's upgrade does for a known gap whose other files match its run.
 
 `hypercase.json` records each suite's classifier, whether the project
 supplies `Codes`, and the package's corpus checks: step 5's shows them unset
@@ -2990,7 +2990,7 @@ lists `codes`.
   test fails or panics.
 - Skipped and stopped cases write an outcome, and their other committed
   files are orphans, but for a `failure` file, which the update removes. A
-  frozen one keeps the files it has, outcome included: its `gaps` line
+  known gap keeps the files it has, outcome included: its `gaps` line
   fails it already.
 - A test that misuses `T` gives its case no outcome, and so does a lift
   that ends its run through `FailNow`, as `t.Fatal` does, or returns neither
@@ -2999,17 +2999,19 @@ lists `codes`.
   reported beside the reason. Such a lift has no product, so lifting stops
   there, and the cases past it are `stopped`.
 - A case with no outcome fails whether or not a `gaps` line marks it: the
-  line freezes the test's verdict, and such a case has none. That applies
-  to the cases above, and to a case whose classifier or `Codes` fails, or
-  whose code, reason or detail an outcome can't store (below).
-- A frozen case's `outcome` is one of its files. A case frozen before this
-  step has none: a normal run fails on the missing file and says to run the
-  update, and the update adds it when the case's other files match the run.
-  A case whose files differ gains nothing and fails as before, and so does
-  one whose run fails in a way that keeps an update from writing a case,
-  such as an output no declaration matches. That upgrade, of `outcome` here
-  and `inputs` at step 11, is the one write an update makes to a frozen
-  case, and it never changes or removes a file the case has.
+  line marks the test's verdict as known to be wrong, and such a case has
+  none. That applies to the cases above, and to a case whose classifier or
+  `Codes` fails, or whose code, reason or detail an outcome can't store
+  (below).
+- A known gap's `outcome` is one of its files. A case a line marked
+  before this step has none: a normal run fails on the missing file and
+  says to run the update, and the update adds it when the case's other
+  files match the run. A case whose files differ gains nothing and fails
+  as before, and so does one whose run fails in a way that keeps an update
+  from writing a case, such as an output no declaration matches. That
+  upgrade, of `outcome` here and `inputs` at step 11, is the one write an
+  update makes to a known gap, and it never changes or removes a file the
+  case has.
 - Between two revisions, a case moves on two axes: outcome and bytes.
 
 **The `outcome` format** (proposed).
@@ -3118,12 +3120,12 @@ S202
   `gaps` line marks can also excuse each case built through a lift's case
   a line marks, since the cases past it are still built on the lift's
   product.
-- A check sees every case, frozen ones included: the framework exempts
+- A check sees every case, known gaps included: the framework exempts
   none, and each check decides. One that states a requirement over cases
   can excuse a case with a `Gap`, so that a known gap and the requirement
-  coexist: it passes while every case that violates it is frozen, and
-  fails once a line is removed. One that counts what the corpus reaches,
-  such as `codes`, counts frozen cases too.
+  coexist: it passes while every case that violates it is a known gap,
+  and fails once a line is removed. One that counts what the corpus
+  reaches, such as `codes`, counts known gaps too.
 - A check reads only committed files, and never runs a suite, a lift or a
   perturbation. An archive that can't be read fails every check of the
   package, and an update writes no findings. So does a perturbation's variant
@@ -3392,8 +3394,8 @@ styles are inline, and every archive's text is escaped. In order:
 - a matrix per corpus type at `<b>`: its inputs by each test that
   runs on the type's archives. Each case shows its state and detail, its
   rank if it changed, and the `gaps` line that marks it; a marked case the
-  run runs and judges failed is frozen, and a case the run fails, as a
-  marked one whose test passed, is marked so;
+  run runs and judges failed is marked a known gap, and a case the run
+  fails, as a marked one whose test passed, is marked so;
 - the descriptions of each corpus type, test, output declaration,
   classifier, perturbation and flaw, from `<b>`, or from `<a>` for what
   `<b>` lacks, marked as such; and of each archive and hand-written variant
@@ -3470,7 +3472,7 @@ so neither makes a variant of it, and only its base's cases move.
 - A change ranked across the whole corpus. Changed verdicts come first, then
   what appeared or disappeared, then what was only reworded.
 - The matrix for each corpus type at `<b>`, each case with its state and
-  frozen cases marked.
+  known gaps marked.
 - Each known gap beside its case, linked to the issue it waits on.
 - The descriptions of everything the change touches, what it removed
   included.
@@ -3922,7 +3924,7 @@ lift.
   that reaches. Where the update does otherwise with the case, every
   message about the case ends with what it does, as step 7 gives for a
   perturbation's variant, a panic of the case's run or its probe and a
-  frozen case's files among them. So does each message about the lift's
+  known gap's files among them. So does each message about the lift's
   own case, a file of its committed product included. Where a lift before
   every file lift on the case's path has no product for the input in the
   update, which then reaches none of them, the message names it, and the
@@ -3957,19 +3959,19 @@ lift.
   stops before the lift, that it removes the file; if it writes nothing for
   the earlier lift's case, to fix what that case reports, and delete
   nothing by hand before the update has run.
-- A file lift's frozen case includes its `via/` product: no update writes
+- A file lift's known gap includes its `via/` product: no update writes
   it, and a product that differs from what the lift makes fails the case,
   in every run. An update writes the cases past it from what the lift makes
   now. So when the lift now makes a product where the committed outcome and
   `error.txt` give none, or the other way round, or both give one and the
   products differ, the cases past it fail normal runs, which read the
   committed outcome, `error.txt` and product, until a person resolves the
-  frozen case. Deleting the case's files includes deleting its product.
-  `hypercase strip` leaves both in place, and `--frozen` strips both. It
+  known gap. Deleting the case's files includes deleting its product.
+  `hypercase strip` leaves both in place, and `--gaps` strips both. It
   reads from the registries which tests are file lifts: a `via/<test>/…`
   of a test they say is none is part of no case, so strip removes it even
   when a `gaps` line marks the test's case. A test they don't name keeps
-  its `via/` with its frozen case, and so does one that any of them says is
+  its `via/` with its known gap, and so does one that any of them says is
   a file lift, where they disagree. The root-package check fails on each
   registry that makes them disagree: on the lift, where registries of
   packages with tests record it differently, and on a registry in a
@@ -4468,15 +4470,15 @@ of `via/import/sheet/B1` at `<a>`, and line 2 of `via/import/sheet/A1` at
   and that package's update writes them.
 - A case with any file that can't be judged, such as an output no
   declaration matches, has its `inputs` neither compared nor written.
-- A frozen case without `inputs` gains it on update, as with `outcome` at
+- A known gap without `inputs` gains it on update, as with `outcome` at
   step 8, when its other files match today's run; an update never changes
   or removes an `inputs` the case has. So an edit that shifts lines a
-  frozen case maps fails that case until a person deletes its files.
+  known gap maps fails that case until a person deletes its files.
   Whole-file ranges never shift.
 - An `inputs` beside a skipped or stopped case is an orphan, as any output
   the run no longer produces is (step 3), until a person removes it.
-- `hypercase strip` removes `inputs` with its test, keeps it with a
-  frozen case, and removes it under `--frozen`. Stripping a file lift's
+- `hypercase strip` removes `inputs` with its test, keeps it with a known
+  gap, and removes it under `--gaps`. Stripping a file lift's
   test removes its `via/` sections, which other cases' committed `inputs`
   still name, until the update rewrites both.
 - The registry records, for each output and product declaration,
@@ -4506,7 +4508,7 @@ of `via/import/sheet/B1` at `<a>`, and line 2 of `via/import/sheet/A1` at
 - A range into a section its revision's archive lacks, or past the
   section's last line, is a problem there, and the page shows none of its
   lines. What may not be what the case read carries a note: the lines of a
-  product past a frozen file lift's case; the own inputs of a perturbation's
+  product past a file lift's known gap; the own inputs of a perturbation's
   variant that no registry owns; and the map of a case with a file whose
   declaration states nothing, or `FromPositions` in a project with no
   `Positions`, whose `inputs` no update writes.

@@ -365,11 +365,11 @@ failed
 reads circular
 ```
 
-A gaps line freezes its case. The update writes the case's files only
-when the archive has none, and never changes them. The case passes while
-its test fails as committed: the same files, and the same text of the
-failure, in `failure`. When its test passes, the case fails, saying to
-remove the line.
+A gaps line marks its case as a known gap. The update writes the case's
+files only when the archive has none, and never changes them. The case
+passes while its test fails as committed: the same files, and the same
+text of the failure, in `failure`. When its test passes, the case fails,
+saying to remove the line.
 
 ## 6. A value lift
 
