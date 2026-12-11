@@ -4667,13 +4667,14 @@ A hypothesis reads the cases as they are committed when it runs, as a
 corpus check does (step 8). Where it predicts another package's test, as
 `circular` predicts `step12/format`'s `format`, its findings can take a
 second update to settle. For the same reason, an update skips a
-hypothesis whose every fault rests on a test the package doesn't
-register: a prediction of the last bullet, of such a test, or
-classifying no input while such a test has no case, since an input
-exists only as cases. Another package's update may yet write the
-registry that settles it, and a normal run fails on it. A fault that
-rests on the package's own tests fails the update, since the package
-wrote its registry before its checks run.
+hypothesis whose every fault another package's update may yet settle,
+by writing its registry: a prediction of the last bullet, of a test the
+package doesn't register, and classifying no input while some corpus's
+archives are inputs of no case, since no registry has a test over the
+corpus. An update can't tell whether such a registry will be written,
+so a normal run decides, and fails on it. A fault that rests on the
+package's own tests fails the update, since the package wrote its
+registry before its checks run.
 
 Where an input's subtest doesn't run, as under `-run` or `-skip`, or in a
 package that doesn't own a perturbation that failed on the base, a
