@@ -451,19 +451,20 @@ func (d *dir) ReadDir(n int) ([]fs.DirEntry, error) {
 
 // WorkTree returns the working tree whose top is top as a read-only file
 // system, read as a revision's tree is: a symbolic link is a file of mode
-// [fs.ModeSymlink], which Open and ReadFile refuse, no path goes through
-// one, and ReadFile finds no file at a directory. So a clean checkout's
-// links read as its commit's do. Its files are read from disk when they
-// are opened, untracked ones included, and each path is checked for
-// links before it is read, so a link put in its way between the two is
-// followed.
+// [fs.ModeSymlink], which Open and ReadFile refuse, no path in the tree
+// goes through one, and ReadFile finds no file at a directory. The top is
+// the tree's root even when top is reached through a link. So a clean
+// checkout's links read as its commit's do. Its files are read from disk
+// when they are opened, untracked ones included, and each path is checked
+// for links before it is read, so a link put in its way between the two
+// is followed, which no test shows.
 func WorkTree(top string) fs.FS { return workTree{top} }
 
 type workTree struct{ top string }
 
-// lstat returns what is at name without following a symbolic link: where
-// one of the directories on the way is a link, or no directory, nothing
-// is.
+// lstat returns what is at name without following a symbolic link in the
+// tree: where one of the directories on the way is a link, or no
+// directory, nothing is. The top is followed, as the root.
 func (w workTree) lstat(op, name string) (fs.FileInfo, error) {
 	if !fs.ValidPath(name) {
 		return nil, &fs.PathError{Op: op, Path: name, Err: fs.ErrInvalid}

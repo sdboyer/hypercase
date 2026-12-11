@@ -429,10 +429,11 @@ exec "$GIT" "$@"
 	})
 }
 
-// TestWorkTreeAgrees: the working tree of a clean checkout reads as its
-// commit's tree does, symbolic links included: a link is a file of its
-// mode, which Open and ReadFile refuse and ReadDir doesn't list into, and
-// no path goes through one, to a file or to a directory.
+// TestWorkTreeAgrees: a clean checkout's symbolic links read in its
+// working tree as in its commit's tree: a link is a file of its mode,
+// which Open and ReadFile refuse and ReadDir doesn't list into, and no
+// path goes through one, to a file or to a directory. A top reached
+// through a link is the tree's root all the same.
 func TestWorkTreeAgrees(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
@@ -485,14 +486,83 @@ func TestWorkTreeAgrees(t *testing.T) {
 	if got := read(work, "dir"); !strings.Contains(got, "up L---------") {
 		t.Errorf("dir: the working tree gives %s, want the link up listed as a link", got)
 	}
-	// The top, reached through a link, is the tree's root all the same.
 	top := filepath.Join(t.TempDir(), "top")
 	if err := os.Symlink(g.Dir, top); err != nil {
 		t.Fatal(err)
 	}
-	if fi, err := fs.Stat(gitfs.WorkTree(top), "."); err != nil || !fi.IsDir() {
-		t.Errorf("the root of a working tree whose top is a link: got %v, %v; want a directory", fi, err)
+	for _, name := range []string{".", "go.mod", "dir/a.txt"} {
+		if got, want := read(gitfs.WorkTree(top), name), read(work, name); got != want {
+			t.Errorf("%s, through a top that is a link: the working tree gives\n%s\nwant what it gives at the top itself\n%s", name, got, want)
+		}
 	}
+}
+
+// TestWorkTreeKnownGaps records where the working tree still reads unlike
+// a commit's tree, each a gap of #123. Each check fails once its gap is
+// closed, to be removed then.
+func TestWorkTreeKnownGaps(t *testing.T) {
+	t.Parallel()
+	g := gittest.New(t)
+	g.Write(map[string]string{"go.mod": "module x\n"})
+	commit, err := open(t, g.Dir).Tree(g.Commit("init"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	work := gitfs.WorkTree(g.Dir)
+
+	t.Run("the root's name", func(t *testing.T) {
+		// A commit's root is named ".", and the working tree's is named
+		// for its top.
+		fi, err := fs.Stat(commit, ".")
+		if err != nil {
+			t.Fatal(err)
+		}
+		wi, err := fs.Stat(work, ".")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, want := [2]string{fi.Name(), wi.Name()}, [2]string{".", filepath.Base(g.Dir)}; got != want {
+			t.Errorf("the roots of the commit and the working tree are named %q, want %q", got, want)
+		}
+	})
+
+	t.Run("a named pipe", func(t *testing.T) {
+		// A commit has no named pipe. The working tree has one where the
+		// disk does, and opening it waits for a writer.
+		fifo := filepath.Join(g.Dir, "pipe")
+		if err := exec.Command("mkfifo", fifo).Run(); err != nil {
+			t.Skipf("no named pipes here: %v", err)
+		}
+		if _, err := fs.Stat(commit, "pipe"); !errors.Is(err, fs.ErrNotExist) {
+			t.Fatalf("the commit's pipe: got %v, want nothing there", err)
+		}
+		fi, err := fs.Stat(work, "pipe")
+		if err != nil || fi.Mode().Type() != fs.ModeNamedPipe {
+			t.Errorf("the working tree's pipe: got %v, %v; want a named pipe", fi, err)
+		}
+		opened := make(chan error, 1)
+		go func() {
+			f, err := work.Open("pipe")
+			if err == nil {
+				f.Close()
+			}
+			opened <- err
+		}()
+		select {
+		case err := <-opened:
+			t.Errorf("Open of the pipe returned %v with no writer, want it to wait for one", err)
+			return
+		case <-time.After(200 * time.Millisecond):
+		}
+		w, err := os.OpenFile(fifo, os.O_WRONLY, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.Close()
+		if err := <-opened; err != nil {
+			t.Errorf("Open of the pipe, once it had a writer: %v", err)
+		}
+	})
 }
 
 // failure names how an FS failed: with nothing there, as a symbolic link,
