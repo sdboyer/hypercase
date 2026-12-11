@@ -583,11 +583,11 @@ func TestSlug(t *testing.T) {
 
 // headingIDsDoc is the doc of TestHeadingIDs, whose ids GitHub's Markdown
 // API gave on 2026-12-11.
-const headingIDsDoc = "# 2. Two\n\n# Part 1: P\n\n## 1. Run `go test` &amp; read **it** \\* now\n\n" +
+const headingIDsDoc = "# 2. [Two](README.md)\n\n# Part 1: P\n\n## 1. Run `go test` &amp; read **it** \\* now\n\n" +
 	"### 2. [Two](README.md)\n\n### Repeat\n\n### Repeat\n\n### Repeat-1\n\n### Repeat\n\n## 2. Two\n\nText.\n"
 
 // TestHeadingIDs: each heading has the id GitHub gives it, from the text
-// it renders as, in order: a repeat takes the first of -1, -2 and so on
+// it renders as, a link's text included, in order: a repeat takes the first of -1, -2 and so on
 // that no heading before it has. Its page is the intro for the title's and
 // a part's, and its page for a step's, and the page gives the heading the
 // id.
@@ -647,14 +647,16 @@ func TestHeadingWithNoID(t *testing.T) {
 // or the intro, for the title's and a part's, and a repeated heading's id
 // is told apart as GitHub tells it, from the paragraph under a part to a
 // step's heading after it, too. A destination is read with its backslash
-// escapes and character references resolved, and an anchor names its
-// heading percent-encoded too, as a browser finds it. Any other link is to
+// escapes and character references resolved, an escaped & starting one
+// too, as GitHub's Markdown API resolved #1-a\&#45;step to #1-a-step on
+// 2026-12-11; and an anchor names its heading percent-encoded too, as a
+// browser finds it. Any other link is to
 // a path in the repository, its fragment with it.
 func TestPortableLinks(t *testing.T) {
 	doc := "# 2. Another\n\nSee [the step](#2-another-1).\n\n# Part 1: A part\n\nIt leads to [another](#2-another-1).\n\n## 1. A step\n\n" +
 		"[a](mailto:a@b.example) [b](https://example.com/x?y#z) [c](tel:+15550100) [d](README.md) [e](walkthrough/README.md#a-section)\n\n" +
 		"[f](#2-another-1) [g](#1-a-step) [h](#2-another) [i](#part-1-a-part)\n\n" +
-		"[j](#1-a\\-step) [k](#1-a&#45;step) [l](#1%2Da-step) [m](mailto&#58;a@b.example)\n\n## 2. Another\n\nText.\n"
+		"[j](#1-a\\-step) [k](#1-a&#45;step) [l](#1%2Da-step) [m](mailto&#58;a@b.example) [n](#1-a\\&#45;step)\n\n## 2. Another\n\nText.\n"
 	d, introNodes, steps, err := splitDoc(doc)
 	if err != nil {
 		t.Fatal(err)
@@ -676,7 +678,7 @@ func TestPortableLinks(t *testing.T) {
 		{proseHTML(d, s.blocks[1].node, nil, nil), `<a href="step02.html#2-another-1">f</a> <a href="step01.html#1-a-step">g</a> ` +
 			`<a href="intro.html#2-another">h</a> <a href="intro.html#part-1-a-part">i</a>`},
 		{proseHTML(d, s.blocks[2].node, nil, nil), `<a href="step01.html#1-a-step">j</a> <a href="step01.html#1-a-step">k</a> ` +
-			`<a href="step01.html#1-a-step">l</a> <a href="mailto:a@b.example">m</a>`},
+			`<a href="step01.html#1-a-step">l</a> <a href="mailto:a@b.example">m</a> <a href="step01.html#1-a-step">n</a>`},
 	} {
 		if c.got != c.want {
 			t.Errorf("got\n%s\nwant\n%s", c.got, c.want)
@@ -704,6 +706,7 @@ func TestUnknownAnchor(t *testing.T) {
 		{"empty, though a heading has an empty slug", "# 🎉\n\n# Part 1: P\n\n## 1. One\n\n[it](#)\n", refused(7, "#")},
 		{"in the title", "# See [it](#nowhere)\n\n# Part 1: P\n\n## 1. One\n", refused(1, "#nowhere")},
 		{"escaped", tutorialDoc("Text.\n", "[it](#no\\-where)\n"), refused(9, "#no-where")},
+		{"an escaped backslash", tutorialDoc("Text.\n", "[it](#1-a\\\\&#45;step)\n"), refused(9, `#1-a\-step`)},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			d, intro, steps, err := splitDoc(c.doc)

@@ -416,9 +416,10 @@ func (d *doc) atMargin(h *ast.Heading) bool {
 // #, at the margin, is the doc's title on its first line, and a part's
 // anywhere else; every heading of ## at the margin is a step's. The parts
 // and the steps are each numbered from 1, in order, a part's title is
-// plain text, and a step's has no link. A step is in the part whose heading is the last above it,
-// and every step is in a part, and every part has a step. Between a part's
-// heading and its first step's is one paragraph at most.
+// plain text, and a step's has no link. A step is in the part whose
+// heading is the last above it, and every step is in a part, and every
+// part has a step. Between a part's heading and its first step's is one
+// paragraph at most.
 func splitDoc(text string) (d *doc, intro []ast.Node, steps []step, err error) {
 	d = &doc{src: []byte(text), lines: strings.Split(strings.TrimSuffix(text, "\n"), "\n"), starts: []int{0},
 		fences: map[int]docmark.Block{}, markers: map[int]bool{}}
@@ -461,7 +462,8 @@ func splitDoc(text string) (d *doc, intro []ast.Node, steps []step, err error) {
 			return nil, nil, nil, errors.New("TUTORIAL.md:1: the doc's first line is its title, and a part's heading comes below it")
 		case no == 1 && h.Level == 1:
 			// The title isn't written, but GitHub ids it by its text, so
-			// it has only the inline Markdown whose text the site reads.
+			// it is checked as a step's prose is, whose text the site reads
+			// as GitHub does.
 			if err := d.prose(h); err != nil {
 				return nil, nil, nil, err
 			}
@@ -852,8 +854,9 @@ func writeProse(b *strings.Builder, d *doc, n ast.Node, files []*file, focus map
 			switch {
 			case scheme.MatchString(dest):
 			case strings.HasPrefix(dest, "#"):
-				id, page, _ := d.anchor(dest)
-				href = page + "#" + string(util.URLEscape([]byte(id), false))
+				if id, page, ok := d.anchor(dest); ok {
+					href = page + "#" + string(util.URLEscape([]byte(id), false))
+				}
 			default:
 				href = sourceBase + href
 			}
