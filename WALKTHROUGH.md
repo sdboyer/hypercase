@@ -737,8 +737,10 @@ reads circular
 - Flaw names are scoped to a corpus root (step 5). Two flaws with
   one name are refused at registration (step 5).
 - An input states the flaws it has, by hand, in its `flaws`
-  section, one flaw name per line. An input with no section has none. A
-  name that no flaw declares fails the run.
+  section, one flaw name per line. The one exception is a flaw stated for
+  an undecided case (known gaps, below), which the input may not have. An
+  input with no section has none. A name that no flaw declares fails the
+  run.
 - The `flaws` format (proposed): each line is exactly one name. A blank
   line, a name stated twice, and an empty section each fail the run, naming
   the archive and the line. Trade-off: a careless hand edit fails loudly,
@@ -792,14 +794,21 @@ updates included.
   each message ending in a newline.
 - A case the line marks whose test passes is **closed**: it fails, in every
   run, saying its gap is closed, and no update writes it.
-- A case whose test passes, but whose right behavior waits on a decision,
-  can't take a line as it is: the line would be closed. A person states,
-  in the input's `flaws`, the flaw the decision would most likely need, so
-  the case fails, and gives it an ordinary line naming the issue that
-  decides. Where the decision goes the other way, the flaw is withdrawn,
-  the case passes, and the line, now closed, fails the run until a person
-  removes it. Trade-off: no second kind of line, which no run could tell
-  was stale, at the cost of a flaw that claims more than anyone knows.
+- A case whose test passes, where whether the code should err on the
+  input waits on a decision, can't take a line as it is: the line would be
+  closed. A person states, in the input's `flaws`, the flaw the decision
+  would most likely need, one the case's test reads, so the case fails.
+  They delete the case's files, and give it an ordinary line, whose text
+  says what the flaw guesses is right and names the issue that decides.
+  The next update writes the case, and the line freezes it. Every other
+  case whose test reads the flaw is judged by it too, and each that then
+  fails needs a line of its own; on a base, a perturbation that neither
+  gives nor keeps the flaw declines it (step 7). Where the decision goes
+  the other way, a person withdraws the flaw, and the case, now closed,
+  fails in every run until a person removes the line. Trade-off: no second
+  kind of line, at the cost of a flaw that claims more than anyone knows,
+  and of a person withdrawing it when the decision goes against it, which
+  no run tells.
 - A failing test's `failure` file, and from step 8 its outcome `failed` or
   `panicked`, are committed only on a case a `gaps` line marks. A marked
   case with no committed files is written by an update like any other.
