@@ -540,7 +540,7 @@ func TestStripUsage(t *testing.T) {
 	} {
 		stripFails(t, top, "", 2, tt.args, tt.want)
 	}
-	if r := stripIn(t, top, "", "-h"); r.code != 0 || r.stderr != "" || !strings.Contains(r.stdout, "hypercase strip [--root dir] [--test name] [--perturbation name] [--frozen]") || !strings.Contains(r.stdout, "the corpus root dir, relative to the current directory or by an absolute path") {
+	if r := stripIn(t, top, "", "-h"); r.code != 0 || r.stderr != "" || !strings.Contains(r.stdout, "hypercase strip [--root dir] [--test name] [--perturbation name] [--frozen]") || !strings.Contains(r.stdout, "the corpus root, at dir relative to the current directory, or absolute") {
 		t.Errorf("strip -h: exit %d, stdout %q, stderr %q", r.code, r.stdout, r.stderr)
 	}
 	sameTree(t, top, files)

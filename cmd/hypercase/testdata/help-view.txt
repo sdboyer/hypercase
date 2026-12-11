@@ -4,8 +4,8 @@ Usage:
   hypercase view [--root dir] [--base rev] [--rev rev] [--json]
 
 Flags:
-      --base rev   the revision rev the page shows what changed since; without it, the page shows one revision as it is
+      --base rev   show what changed since revision rev; without --base, the page shows one revision as it is
   -h, --help       help for view
       --json       write the page's model as JSON instead of the page
-      --rev rev    the revision rev to compare with --base, or to show, instead of the working tree
-      --root dir   the corpus root dir, relative to the current directory
+      --rev rev    compare --base with revision rev, or show it, instead of the working tree
+      --root dir   the corpus root, at dir relative to the current directory

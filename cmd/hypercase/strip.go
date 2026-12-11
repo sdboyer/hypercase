@@ -74,9 +74,9 @@ func (sc *stripCommand) setup(parent *cobra.Command) {
 		RunE:  sc.run,
 	}
 	parent.AddCommand(cmd)
-	cmd.Flags().Var(&sc.root, "root", "the corpus root `dir`, relative to the current directory or by an absolute path")
-	cmd.Flags().Var(&sc.test, "test", "strip only the sections of the test `name`, at every level")
-	cmd.Flags().Var(&sc.perturbation, "perturbation", "strip only the sections under the variant of the perturbation `name`")
+	cmd.Flags().Var(&sc.root, "root", "the corpus root, at `dir` relative to the current directory, or absolute")
+	cmd.Flags().Var(&sc.test, "test", "strip only the sections of test `name`, at every level")
+	cmd.Flags().Var(&sc.perturbation, "perturbation", "strip only the sections under the variant of perturbation `name`")
 	cmd.Flags().VarPF(&sc.frozen, "frozen", "", "strip frozen cases' sections too").NoOptDefVal = "true"
 }
 
