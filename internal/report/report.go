@@ -95,6 +95,9 @@ type Problem struct {
 	// the repository, or "" for the corpus root as a whole.
 	Where string
 	Msg   string
+	// Case is, for a gaps line that marks a case that ran nothing, the
+	// case's address, as the view names it; "" for any other problem.
+	Case string
 }
 
 // A Rank is a class of change to a case.

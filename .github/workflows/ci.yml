@@ -50,20 +50,21 @@ jobs:
           fi
 
       - name: Test
-        # The tutorial's site is tested in its own step, below. The
-        # assignment fails the step when go list fails, or when grep finds
-        # no package but the site, so no empty list tests the root alone.
-        run: |
-          set -o pipefail
-          pkgs=$(go list ./... | grep -v '/walkthrough/site$')
-          go test $pkgs
+        run: go test ./...
+
+      # The tutorial's site is a module of its own, which ./... doesn't
+      # reach from the root.
+      - name: Vet the tutorial's site
+        working-directory: walkthrough/site
+        run: go vet ./...
 
       - name: Test the tutorial's site
+        working-directory: walkthrough/site
         # -count=1: the site's tests build hypercase's command and run the
         # steps' tests and hypercase view, and go test's cache doesn't see
         # what those read, so a cached pass could stand for a site that has
         # changed.
-        run: go test -count=1 ./walkthrough/site
+        run: go test -count=1 ./...
 
       - name: Test the sheets toy
         working-directory: walkthrough/sheets

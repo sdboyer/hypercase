@@ -93,6 +93,7 @@ func write(w io.Writer, m *view.Model, bound time.Duration) error {
 <header id="top"></header>
 <div id="controls"></div>
 <main id="app">
+<section id="todo-pane" aria-label="To do"><div id="todo"></div></section>
 <section id="matrix-pane" aria-label="Hypercases"><div id="matrix"></div><div id="legend"></div></section>
 </main>
 <dialog id="case" aria-label="A case" tabindex="-1"><div id="case-body"></div></dialog>

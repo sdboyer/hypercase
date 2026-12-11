@@ -139,6 +139,7 @@ func BuildView(opts ViewOptions) (*view.Model, error) {
 		m.Changes.Base.Subject = subjects[0]
 	}
 	m.Navigate()
+	m.AddTodo()
 	return m, nil
 }
 
@@ -170,7 +171,7 @@ func newModel(s *snapshot, regs []found, links *linker) *view.Model {
 	}))
 	m.Corpora = viewCorpora(s, regs, tests, types, text)
 	for _, p := range misplacedGaps(s) {
-		m.Problems = append(m.Problems, view.Problem{Where: p.Where, Msg: p.Msg})
+		m.Problems = append(m.Problems, view.Problem{Where: p.Where, Msg: p.Msg, Case: p.Case})
 	}
 	m.Archives = viewArchives(s)
 	// Each test's end states, from its cases in every corpus.
@@ -619,7 +620,7 @@ func misplacedGaps(s *snapshot) []Problem {
 		if c.outcome.State == archive.Skipped {
 			why = fmt.Sprintf("%s's probe skipped it: %s", ck.test, c.outcome.Detail)
 		}
-		out = append(out, Problem{At: s.rev.Name, Where: where, Msg: fmt.Sprintf("the line marks %s under %s, and %s, so the case ran nothing. A gaps line marks a case whose test fails, so the run refuses this one.", ck.c, ck.test, why)})
+		out = append(out, Problem{At: s.rev.Name, Where: where, Msg: fmt.Sprintf("the line marks %s under %s, and %s, so the case ran nothing. A gaps line marks a case whose test fails, so the run refuses this one.", ck.c, ck.test, why), Case: ck.c.String() + "#" + ck.test})
 	}
 	slices.SortFunc(out, func(a, b Problem) int { return cmp.Compare(a.Where, b.Where) })
 	return out

@@ -21,6 +21,7 @@ import (
 	"github.com/sdboyer/hypercase/internal/docmark"
 	viewmodel "github.com/sdboyer/hypercase/internal/view"
 	"github.com/sdboyer/hypercase/internal/view/page"
+	"github.com/yuin/goldmark"
 )
 
 // root is the repository's root, from this package's directory.
@@ -52,7 +53,9 @@ func site(t *testing.T) (hc, out string) {
 			return
 		}
 		shared.hc = filepath.Join(shared.dir, "hypercase")
-		cmd := exec.Command("go", "build", "-o", shared.hc, "github.com/sdboyer/hypercase/cmd/hypercase")
+		// hypercase's command is built in hypercase's module.
+		cmd := exec.Command("go", "build", "-o", shared.hc, "./cmd/hypercase")
+		cmd.Dir = root
 		if out, err := cmd.CombinedOutput(); err != nil {
 			shared.err = fmt.Errorf("building hypercase: %v\n%s", err, out)
 			return
@@ -242,8 +245,12 @@ func TestParts(t *testing.T) {
 			text = ps[0].text()
 		}
 		if p.text != "" {
-			// The paragraph is prose, rendered as the doc's other prose is.
-			want = parseHTML(t, []byte("<p>"+inline(p.text, nil, nil)+"</p>")).text()
+			// The paragraph's text is as CommonMark renders it.
+			var b bytes.Buffer
+			if err := goldmark.Convert([]byte(p.text), &b); err != nil {
+				t.Fatal(err)
+			}
+			want = parseHTML(t, b.Bytes()).first("p").text()
 		}
 		if got := sec.first("h2").text(); got != p.heading {
 			t.Errorf("the intro's part %d is headed %q, want %q", j+1, got, p.heading)
