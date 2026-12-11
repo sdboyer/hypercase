@@ -1,7 +1,7 @@
 // Package gitfs reads a git repository's revisions from its object store,
 // never from its working tree, and reads the working tree as it reads a
-// revision. Each is an [fs.FS], so code that reads files on disk reads a
-// revision the same way, and reads a clean checkout as its commit.
+// revision, following no symbolic link. Each is an [fs.FS], so code that
+// reads files on disk reads a revision the same way.
 //
 // It runs the git command: git rev-parse to find where it is and to
 // resolve revisions, git ls-tree to list a tree, and one git cat-file
@@ -451,9 +451,12 @@ func (d *dir) ReadDir(n int) ([]fs.DirEntry, error) {
 
 // WorkTree returns the working tree whose top is top as a read-only file
 // system, read as a revision's tree is: a symbolic link is a file of mode
-// [fs.ModeSymlink], which Open and ReadFile refuse, and no path goes
-// through one. So a clean checkout reads as its commit does. Its files are
-// read from disk when they are opened, untracked ones included.
+// [fs.ModeSymlink], which Open and ReadFile refuse, no path goes through
+// one, and ReadFile finds no file at a directory. So a clean checkout's
+// links read as its commit's do. Its files are read from disk when they
+// are opened, untracked ones included, and each path is checked for
+// links before it is read, so a link put in its way between the two is
+// followed.
 func WorkTree(top string) fs.FS { return workTree{top} }
 
 type workTree struct{ top string }
@@ -465,22 +468,28 @@ func (w workTree) lstat(op, name string) (fs.FileInfo, error) {
 	if !fs.ValidPath(name) {
 		return nil, &fs.PathError{Op: op, Path: name, Err: fs.ErrInvalid}
 	}
-	p := w.top
-	if name != "." {
-		elems := strings.Split(name, "/")
-		for _, e := range elems[:len(elems)-1] {
-			p = filepath.Join(p, e)
-			fi, err := os.Lstat(p)
-			if err != nil {
-				return nil, &fs.PathError{Op: op, Path: name, Err: errors.Unwrap(err)}
-			}
-			if !fi.IsDir() {
-				return nil, &fs.PathError{Op: op, Path: name, Err: fs.ErrNotExist}
-			}
+	if name == "." {
+		// The top is the tree's root, not a path in it, and is read
+		// whether or not it is reached through a link.
+		fi, err := os.Stat(w.top)
+		if err != nil {
+			return nil, &fs.PathError{Op: op, Path: name, Err: errors.Unwrap(err)}
 		}
-		p = filepath.Join(p, elems[len(elems)-1])
+		return fi, nil
 	}
-	fi, err := os.Lstat(p)
+	p := w.top
+	elems := strings.Split(name, "/")
+	for _, e := range elems[:len(elems)-1] {
+		p = filepath.Join(p, e)
+		fi, err := os.Lstat(p)
+		if err != nil {
+			return nil, &fs.PathError{Op: op, Path: name, Err: errors.Unwrap(err)}
+		}
+		if !fi.IsDir() {
+			return nil, &fs.PathError{Op: op, Path: name, Err: fs.ErrNotExist}
+		}
+	}
+	fi, err := os.Lstat(filepath.Join(p, elems[len(elems)-1]))
 	if err != nil {
 		return nil, &fs.PathError{Op: op, Path: name, Err: errors.Unwrap(err)}
 	}
@@ -509,8 +518,11 @@ func (w workTree) ReadFile(name string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if fi.Mode()&fs.ModeSymlink != 0 {
+	switch {
+	case fi.Mode()&fs.ModeSymlink != 0:
 		return nil, &fs.PathError{Op: "readfile", Path: name, Err: errSymlink}
+	case fi.IsDir():
+		return nil, &fs.PathError{Op: "readfile", Path: name, Err: fs.ErrNotExist}
 	}
 	data, err := os.ReadFile(filepath.Join(w.top, filepath.FromSlash(name)))
 	if err != nil {

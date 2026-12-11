@@ -473,10 +473,10 @@ func TestUnreadableAdvice(t *testing.T) {
 }
 
 // TestViewWorkTreeLinks: without a revision, the view reads the working
-// tree as it reads a commit's tree, following no symbolic link, so it
-// reads a clean checkout as it reads the checkout's commit (#123): a
-// registry that is a link is no registry, and a corpus whose directory is
-// a link has no archive.
+// tree as it reads a commit's tree, following no symbolic link, so a clean
+// checkout's links read as its commit's do (#123): a registry that is a
+// link fails the view with the same error, and a corpus whose directory
+// is a link has no archive.
 func TestViewWorkTreeLinks(t *testing.T) {
 	reg := registry.Registry{
 		UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: ".", RootPackage: true,

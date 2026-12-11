@@ -137,8 +137,8 @@
 // the working tree, as it is on disk, committed or not, or, with -rev, to
 // the commit -rev names, each commit read from the repository's object
 // store. It reads the working tree as it reads a commit, following no
-// symbolic link, so a clean checkout shows as its commit does. It reads what report reads at each revision, through the same
-// loader, and takes what changed from what report compares: the cases
+// symbolic link. It reads what report reads at each revision, through the
+// same loader, and takes what changed from what report compares: the cases
 // report ranks, with their files' diffs and the input lines they come
 // from, and the corpus checks' findings that changed. Without -base, the
 // page shows the one revision as it is. The page carries its model as

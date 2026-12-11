@@ -447,24 +447,13 @@ func TestWorkTreeAgrees(t *testing.T) {
 		t.Fatal(err)
 	}
 	work := gitfs.WorkTree(g.Dir)
-	// read says what the FS gives for name: a directory's entries, a
-	// file's mode type, bytes and whether it opens, or how each fails.
+	// read says what the FS gives for name: its mode type, its bytes,
+	// whether it opens, and a directory's entries, or how each fails.
 	read := func(fsys fs.FS, name string) string {
 		var b strings.Builder
-		fi, err := fs.Stat(fsys, name)
-		switch {
-		case err != nil:
+		if fi, err := fs.Stat(fsys, name); err != nil {
 			fmt.Fprintf(&b, "stat: %s; ", failure(err))
-		case fi.IsDir():
-			entries, err := fs.ReadDir(fsys, name)
-			if err != nil {
-				return "readdir: " + failure(err)
-			}
-			for _, e := range entries {
-				fmt.Fprintf(&b, "%s %v, ", e.Name(), e.Type())
-			}
-			return b.String()
-		default:
+		} else {
 			fmt.Fprintf(&b, "stat: %v; ", fi.Mode().Type())
 		}
 		if data, err := fs.ReadFile(fsys, name); err != nil {
@@ -478,8 +467,13 @@ func TestWorkTreeAgrees(t *testing.T) {
 			f.Close()
 			b.WriteString("open: ok; ")
 		}
-		if _, err := fs.ReadDir(fsys, name); err != nil {
+		if entries, err := fs.ReadDir(fsys, name); err != nil {
 			fmt.Fprintf(&b, "readdir: %s", failure(err))
+		} else {
+			b.WriteString("readdir:")
+			for _, e := range entries {
+				fmt.Fprintf(&b, " %s %v,", e.Name(), e.Type())
+			}
 		}
 		return b.String()
 	}
@@ -490,6 +484,14 @@ func TestWorkTreeAgrees(t *testing.T) {
 	}
 	if got := read(work, "dir"); !strings.Contains(got, "up L---------") {
 		t.Errorf("dir: the working tree gives %s, want the link up listed as a link", got)
+	}
+	// The top, reached through a link, is the tree's root all the same.
+	top := filepath.Join(t.TempDir(), "top")
+	if err := os.Symlink(g.Dir, top); err != nil {
+		t.Fatal(err)
+	}
+	if fi, err := fs.Stat(gitfs.WorkTree(top), "."); err != nil || !fi.IsDir() {
+		t.Errorf("the root of a working tree whose top is a link: got %v, %v; want a directory", fi, err)
 	}
 }
 
