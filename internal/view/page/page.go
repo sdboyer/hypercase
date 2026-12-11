@@ -263,7 +263,8 @@ type File struct {
 // takes longer than Bound, Highlight fails.
 func Highlight(name, data string) (File, error) { return highlight(name, data, Bound) }
 
-// highlight is Highlight, with a lexer's time bounded by bound.
+// highlight is Highlight, with a lexer's time bounded by bound, or by
+// nothing where bound is 0 or less.
 func highlight(name, data string, bound time.Duration) (File, error) {
 	lexer := lexerFor(name)
 	// The lexer reads the file with each CRLF's carriage return taken out,
@@ -315,9 +316,13 @@ func highlight(name, data string, bound time.Duration) (File, error) {
 	if lexer == plaintext {
 		return File{HTML: plain()}, nil
 	}
-	timer := time.NewTimer(bound)
-	defer timer.Stop()
-	h, err := run(lexer, text, TokenBudget*(len(text)+1), timer.C, render)
+	var late <-chan time.Time // nil, so never ready, where there is no bound
+	if bound > 0 {
+		timer := time.NewTimer(bound)
+		defer timer.Stop()
+		late = timer.C
+	}
+	h, err := run(lexer, text, TokenBudget*(len(text)+1), late, render)
 	if errors.Is(err, errLate) {
 		return File{}, fmt.Errorf("highlighting %s with chroma's %s lexer took longer than %v", name, lexer.Config().Name, bound)
 	}
