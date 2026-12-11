@@ -72,9 +72,13 @@
 // write it.
 //
 // It reads registries of each format from the oldest this hypercase reads
-// to its own, and refuses another: an older one giving its format and the
-// oldest this hypercase reads, and a newer one naming the hypercase that
-// reads it.
+// to its own, and refuses another at <b>: an older one giving its format and
+// the oldest this hypercase reads, and a newer one naming the hypercase that
+// reads it. At <a>, it reads nothing else, and says so in every format, in
+// the changes' place, giving the format and those this hypercase reads: it
+// shows no change, only the corpus at <b>, and exits 0. So a change that
+// moves the hypercase a project requires to one that no longer reads the
+// base's format gets a report, not a failure.
 //
 // report's --root names the corpus root, relative to the current directory
 // and inside the repository; it refuses an absolute path. Without --root,
@@ -328,9 +332,12 @@
 // refuses, or an argument; and 1, with the cause on stderr, when it can't
 // build the model: when it runs outside a git repository, --rev or --base
 // names no commit, no registry records the corpus root at --rev, or in the
-// working tree without --rev, a registry is of a format this hypercase
-// doesn't read, or a file it reads can't be read or parsed, as an archive
-// whose outcome file has no outcome can't.
+// working tree without --rev, a registry there is of a format this
+// hypercase doesn't read, or a file it reads can't be read or parsed, as an
+// archive whose outcome file has no outcome can't. A registry at --base of
+// a format this hypercase doesn't read fails nothing: view reads nothing
+// else at --base and shows the revision alone, with a problem that says so,
+// as report does.
 package main
 
 import (

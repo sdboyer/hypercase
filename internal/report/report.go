@@ -67,6 +67,11 @@ type Report struct {
 	// Root is the corpus root, as a slash path from the top of the
 	// repository.
 	Root string
+	// Unread, where it isn't "", says that the report read nothing at A,
+	// since a registry of the corpus root there is of a format this
+	// hypercase doesn't read, and so shows no change, only the corpus at
+	// B. The report then has no findings or changes, and no problem at A.
+	Unread string
 	// Problems are what the report found that it can't show as it is: at
 	// B, then at A.
 	Problems []Problem
@@ -204,8 +209,11 @@ type Flaw struct {
 }
 
 // Build reads both revisions and compares them. It reads every registry
-// of the corpus root at both, and refuses one of a format it doesn't read,
-// before it reads anything else.
+// of the corpus root at both before it reads anything else. It refuses
+// one of a format it doesn't read at B. At A, it reads nothing else, and
+// the report says so (Report.Unread): a change that moves the hypercase a
+// project requires to one that no longer reads the base's format is
+// reported on, not refused.
 func Build(opts Options) (*Report, error) {
 	repo, err := gitfs.Open(opts.Dir, opts.Env)
 	if err != nil {
@@ -229,19 +237,23 @@ func Build(opts Options) (*Report, error) {
 		return nil, err
 	}
 	var regs [2][]found
+	var unread *formatError
 	for i := range revs {
 		if mod, ok := findModule(trees[i], root); ok {
-			if regs[i], err = readRegistries(command, revs[i], trees[i], mod, root); err != nil {
+			if regs[i], err = readRegistries(command, revs[i], trees[i], mod, root); i == 0 && errors.As(err, &unread) {
+				continue
+			} else if err != nil {
 				return nil, err
 			}
 		}
 	}
 	const advice = "Name the corpus root with --root, relative to the current directory, or run the report from the directory of a package that registers it"
 	switch {
-	case len(regs[0]) == 0 && len(regs[1]) == 0:
-		return nil, fmt.Errorf("no registry records the corpus root %s, at %s or at %s.\n%s", root, revs[0].Name, revs[1].Name, advice)
-	case len(regs[1]) == 0:
+	case len(regs[1]) > 0:
+	case len(regs[0]) > 0 || unread != nil:
 		return nil, fmt.Errorf("no registry records the corpus root %s at %s, though some do at %s, and the report shows the corpus at its second revision.\n%s", root, revs[1].Name, revs[0].Name, advice)
+	default:
+		return nil, fmt.Errorf("no registry records the corpus root %s, at %s or at %s.\n%s", root, revs[0].Name, revs[1].Name, advice)
 	}
 	var snaps [2]*snapshot
 	for i := range revs {
@@ -252,6 +264,13 @@ func Build(opts Options) (*Report, error) {
 	a, b := snaps[0], snaps[1]
 	links := b.linker()
 	r := &Report{A: a.rev, B: b.rev, Root: root}
+	if unread != nil {
+		r.Unread = unreadBase(command, unread, a.rev, b.rev)
+		r.Problems = append(slices.Clone(b.problems), misplacedGaps(b)...)
+		r.Matrices = matrices(b, nil, b.flaws, links)
+		r.Corpora, r.Flaws = describe(a, b, links)
+		return r, nil
+	}
 	for _, s := range []*snapshot{b, a} {
 		ps := append(slices.Clone(s.problems), misplacedGaps(s)...)
 		for i := range ps {

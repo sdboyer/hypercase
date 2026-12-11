@@ -20,7 +20,8 @@ import (
 // closed, then the matrix of each corpus at B, each input with the flaws
 // it states, each known gap on the case it marks, and each case marked
 // where the run fails it or a gaps line freezes it, then the descriptions
-// of what the registries declare.
+// of what the registries declare. Where the report read nothing at A
+// (Report.Unread), what it says of A takes the changes' place.
 // Text that names an issue links to it.
 func (r *Report) WriteHTML(w io.Writer) error {
 	return page.Execute(w, r)
@@ -256,7 +257,9 @@ const pageTemplate = `<!doctype html>
 {{- end}}
 </ul>
 {{- end}}
-{{- if not .Changes}}
+{{- if .Unread}}
+<p class="unread">{{.Unread}}</p>
+{{- else if not .Changes}}
 <p class="none">No case changed.</p>
 {{- end}}
 {{- range groups .Changes}}
@@ -496,4 +499,5 @@ dd p, dd ul { margin: 2px 0 0; }
 ul.outputs { padding-left: 18px; }
 .statement { color: var(--muted); }
 .none, .note { color: var(--muted); }
+.unread { border-left: 3px solid var(--changed); padding-left: 8px; }
 `

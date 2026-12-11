@@ -3188,9 +3188,13 @@ the same outcome.
   used hypercase does; every case at `<b>` then appeared. A corpus root that
   no registry records at `<b>` fails the report: the root is wrong.
 - It reads each registry format from 11, the oldest it reads, to its own,
-  and refuses any other, naming the revision, the registry and its format:
-  for a newer format, saying to run the report from that revision's
-  hypercase, and for an older one, giving the oldest format it reads. A
+  and refuses any other at `<b>`, naming the revision, the registry and its
+  format: for a newer format, saying to run the report from that revision's
+  hypercase, and for an older one, giving the oldest format it reads. At
+  `<a>`, it reads nothing else, and says so, giving the registry, its
+  format and those it reads: it shows no change, only the corpus at `<b>`,
+  and succeeds. A change that moves a project to a hypercase that no longer
+  reads its base's format gets a report, not a failure. A
   registry of an older format it reads that has what a later format added
   is refused too, and so is one the update couldn't have written, as a
   check refuses one of today's (step 8). A registry without
@@ -3227,10 +3231,6 @@ the same outcome.
   a section an archive has twice, each fail the report.
 - hypercase's own CI runs the report over the toy on each pull request, from
   its merge base to its head, once per corpus root, and keeps the pages.
-  Where the report refuses the merge base as of an older format than it
-  reads, there is no page, and CI keeps the refusal in its place, and
-  runs the report from the head to itself, which fails the job where the
-  head can't be read.
 - Step 11 adds a fifth rank, ranges changed, the input lines beside each
   changed file, and corpus checks' findings.
 

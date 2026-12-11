@@ -3,6 +3,7 @@ package report
 import (
 	"cmp"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"io/fs"
 	"maps"
@@ -53,8 +54,10 @@ const viewCommand = "view"
 // Given a base, it reads the base too, and the model's changes are what
 // changed since it, of the cases as the report ranks them, of the corpus
 // checks' findings as the report gives them, and of what the report
-// ranks no case on. It refuses a registry of a format it doesn't read
-// before it reads anything else.
+// ranks no case on. It reads every registry of the corpus root before it
+// reads anything else, and refuses one of a format it doesn't read at the
+// revision shown. At the base, it reads nothing else, and the model has
+// no changes, and a problem that says why, as a report says it.
 func BuildView(opts ViewOptions) (*view.Model, error) {
 	repo, err := gitfs.Open(opts.Dir, opts.Env)
 	if err != nil {
@@ -94,25 +97,32 @@ func BuildView(opts ViewOptions) (*view.Model, error) {
 	if err != nil {
 		return nil, err
 	}
+	head := len(revs) - 1
 	regs := make([][]found, len(revs))
+	var unread *formatError
 	for i := range revs {
 		if mod, ok := findModule(trees[i], root); ok {
-			if regs[i], err = readRegistries(viewCommand, revs[i], trees[i], mod, root); err != nil {
+			if regs[i], err = readRegistries(viewCommand, revs[i], trees[i], mod, root); i < head && errors.As(err, &unread) {
+				continue
+			} else if err != nil {
 				return nil, err
 			}
 		}
 	}
-	head := len(revs) - 1
 	const advice = "Name the corpus root with --root, relative to the current directory, or run the view from the directory of a package that registers it"
 	switch {
-	case len(regs[head]) == 0 && head > 0 && len(regs[0]) > 0:
+	case len(regs[head]) == 0 && head > 0 && (len(regs[0]) > 0 || unread != nil):
 		return nil, fmt.Errorf("no registry records the corpus root %s at %s, though some do at %s, and the view shows the corpus at %s.\n%s", root, rev.Name, revs[0].Name, rev.Name, advice)
 	case len(regs[head]) == 0:
 		return nil, fmt.Errorf("no registry records the corpus root %s at %s.\n%s", root, rev.Name, advice)
 	}
+	if unread != nil {
+		// The base is left unread, and the view shows the revision alone.
+		revs, trees, regs, head = revs[head:], trees[head:], regs[head:], 0
+	}
 	snaps := make([]*snapshot, len(revs))
 	for i := range revs {
-		if snaps[i], err = load(viewCommand, opts.Base != "", revs[i], trees[i], root, regs[i]); err != nil {
+		if snaps[i], err = load(viewCommand, head > 0, revs[i], trees[i], root, regs[i]); err != nil {
 			return nil, err
 		}
 	}
@@ -130,7 +140,10 @@ func BuildView(opts ViewOptions) (*view.Model, error) {
 	links := hs.linker()
 	m := newModel(hs, regs[head], links)
 	m.Rev.Subject = subjects[head]
-	if opts.Base != "" {
+	if unread != nil {
+		m.Problems = append([]view.Problem{{Where: unread.path, Msg: unreadBase(viewCommand, unread, Rev{Name: opts.Base}, rev)}}, m.Problems...)
+	}
+	if head > 0 {
 		// The base's model links its text with the base's own patterns,
 		// and has a problem for each of them that isn't a regular
 		// expression, as the head's has for its.
