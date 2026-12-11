@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -44,7 +45,7 @@ func prose(t *testing.T, text string, files []*file) string {
 	if len(s.blocks) != 1 || s.blocks[0].kind != "p" {
 		t.Fatalf("%q is %d blocks, not one paragraph", text, len(s.blocks))
 	}
-	return proseHTML(s.blocks[0].src, s.blocks[0].node, files, nil)
+	return proseHTML(s.blocks[0].d, s.blocks[0].node, files, nil)
 }
 
 // section returns the step's prose, body, as the site renders it.
@@ -150,14 +151,14 @@ func TestPartHeadings(t *testing.T) {
 	}
 	if len(intro) != 1 {
 		t.Errorf("the intro is %d blocks, not the paragraph %q", len(intro), "Intro.")
-	} else if p, ok := intro[0].(*ast.Paragraph); !ok || proseHTML(d.src, p, nil, nil) != "Intro." {
+	} else if p, ok := intro[0].(*ast.Paragraph); !ok || proseHTML(d, p, nil, nil) != "Intro." {
 		t.Errorf("the intro is a %s, not the paragraph %q", intro[0].Kind(), "Intro.")
 	}
 	var got []string
 	for _, s := range steps {
 		text := ""
 		if s.part.text != nil {
-			text = proseHTML(s.part.src, s.part.text, nil, nil)
+			text = proseHTML(s.part.d, s.part.text, nil, nil)
 		}
 		got = append(got, fmt.Sprintf("%d. %s in part %d: %s %q", s.num, s.title, s.part.num, s.part.title, text))
 	}
@@ -239,7 +240,7 @@ func TestTitles(t *testing.T) {
 	for _, want := range []string{
 		"<title>hypercase tutorial: 1. Run go test &amp; read</title>",
 		`title="1. Run go test &amp; read"`,
-		"<h1>Run <code>go test</code> &amp; read</h1>",
+		`<h1 id="1--run-go-test--read">Run <code>go test</code> &amp; read</h1>`,
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the step's page has no %s", want)
@@ -509,8 +510,9 @@ func TestCommonMark(t *testing.T) {
 
 // TestUnreadInline: inline Markdown the site doesn't render is refused,
 // with its line, in a step's prose, a list item, a link's text, a step's
-// title, and the paragraph under a part's heading: emphasis, an image, an
-// autolink, inline HTML, a hard line break, and a link's title.
+// title, the paragraph under a part's heading, and the doc's title, whose
+// text GitHub ids it by: emphasis, an image, an autolink, inline HTML, a
+// hard line break, and a link's title.
 func TestUnreadInline(t *testing.T) {
 	refused := func(no int, what string) string {
 		return fmt.Sprintf("TUTORIAL.md:%d: the line has %s, which the site doesn't render", no, what)
@@ -530,6 +532,273 @@ func TestUnreadInline(t *testing.T) {
 		{"emphasis in the intro", tutorialDoc("*So*.\n", "Text.\n"), refused(3, "emphasis")},
 		{"emphasis in a step's title", "# T\n\n# Part 1: P\n\n## 1. A *step*\n", refused(5, "emphasis")},
 		{"emphasis under a part", "# T\n\n# Part 1: P\n\n*So*.\n\n## 1. One\n", refused(5, "emphasis")},
+		{"an autolink in the title", "# Tutorial <https://example.com>\n\n# Part 1: P\n\n## 1. One\n", refused(1, "an autolink")},
+		{"an image in the title", "# Tutorial ![a sheet](sheet.png)\n\n# Part 1: P\n\n## 1. One\n", refused(1, "an image")},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			d, intro, steps, err := splitDoc(c.doc)
+			if err == nil {
+				s := &steps[0]
+				s.dir = "step01"
+				if _, err = parseBlocks(s, d, s.body); err == nil {
+					_, err = parseBlocks(&step{}, d, intro)
+				}
+			}
+			if err == nil || err.Error() != c.want {
+				t.Errorf("got %v, want %q", err, c.want)
+			}
+		})
+	}
+}
+
+// slugCases are headings' texts, each with the id GitHub's Markdown API
+// gave the heading, in a file's rendering, on 2026-12-11.
+var slugCases = []struct{ text, id string }{
+	{"Part 1: Building the matrix", "part-1-building-the-matrix"},
+	{"3. Foo  Bar", "3-foo--bar"},
+	{"4. Foo - Bar", "4-foo---bar"},
+	{"5. Ünïcödé ÄB", "5-ünïcödé-äb"},
+	{`6. under_score and a.b, c/d (e) [f] {g} 'h' "i" !?`, "6-under_score-and-ab-cd-e-f-g-h-i-"},
+	{"7. Emoji 😄 and :smile: shortcode", "7-emoji--and-smile-shortcode"},
+	{"8. Tab\tinside", "8-tabinside"},
+	{"9. nbsp\u00a0here", "9-nbsphere"},
+	{"10. En – dash — em ‐ hyphen", "10-en--dash--em--hyphen"},
+	{"11. Digits ٣ and ½ and Ⅻ and ‿ tie", "11-digits-٣-and--and-ⅻ-and-‿-tie"},
+	{"12. İstanbul ẞtraße ΣΑΣ", "12-i\u0307stanbul-ßtraße-σασ"},
+	{"13. Combining e\u0301 (e + U+0301)", "13-combining-e\u0301-e--u0301"},
+	{"14. Ends in a hyphen -", "14-ends-in-a-hyphen--"},
+	{"15. Ｆｕｌｌｗｉｄｔｈ and 漢字 and ㋐ and Ⓐ", "15-ｆｕｌｌｗｉｄｔｈ-and-漢字-and--and-ⓐ"},
+	{"16. Zero\u200dwidth, non\u200cjoiner and soft\u00adhyphen", "16-zero\u200dwidth-non\u200cjoiner-and-softhyphen"},
+}
+
+// TestSlug: a heading's id is the one GitHub gives it, for each of
+// slugCases.
+func TestSlug(t *testing.T) {
+	for _, c := range slugCases {
+		if got := slug(c.text); got != c.id {
+			t.Errorf("slug(%q) = %q, want GitHub's %q", c.text, got, c.id)
+		}
+	}
+}
+
+// headingIDsDoc is the doc of TestHeadingIDs, whose ids GitHub's Markdown
+// API gave on 2026-12-11.
+const headingIDsDoc = "# 2. [Two](README.md)\n\n# Part 1: P\n\n## 1. Run `go test` &amp; read **it** \\* now\n\n" +
+	"### 2. [Two](README.md)\n\n### Repeat\n\n### Repeat\n\n### Repeat-1\n\n### Repeat\n\n## 2. Two\n\nText.\n"
+
+// TestHeadingIDs: each heading has the id GitHub gives it, from the text
+// it renders as, a link's text included, in order: a repeat takes the first of -1, -2 and so on
+// that no heading before it has. Its page is the intro for the title's and
+// a part's, and its page for a step's, and the page gives the heading the
+// id.
+func TestHeadingIDs(t *testing.T) {
+	d, _, steps, err := splitDoc(headingIDsDoc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{
+		"2-two":                       "intro.html",
+		"part-1-p":                    "intro.html",
+		"1-run-go-test--read-it--now": "step01.html",
+		"2-two-1":                     "",
+		"repeat":                      "",
+		"repeat-1":                    "",
+		"repeat-1-1":                  "",
+		"repeat-2":                    "",
+		"2-two-2":                     "step02.html",
+	}
+	if !maps.Equal(d.pages, want) {
+		t.Errorf("the headings' pages, by id, are %v, want %v", d.pages, want)
+	}
+	if d.title != "2-two" || steps[0].part.id != "part-1-p" || steps[0].id != "1-run-go-test--read-it--now" || steps[1].id != "2-two-2" {
+		t.Errorf("the title's id is %q, the part's %q, and the steps' %q and %q", d.title, steps[0].part.id, steps[0].id, steps[1].id)
+	}
+	steps[0].dir, steps[1].dir = "step01", "step02"
+	for _, c := range []struct{ page, want string }{
+		{introPage(d.title, nil, steps), `<h1 id="2-two">Tutorial</h1>`},
+		{introPage(d.title, nil, steps), `<h2 id="part-1-p">Part 1: P</h2>`},
+		{stepPage(steps, 1), `<h1 id="2-two-2">Two</h1>`},
+	} {
+		if !strings.Contains(c.page, c.want) {
+			t.Errorf("the page has no %s", c.want)
+		}
+	}
+}
+
+// TestHeadingWithNoID: a heading whose slug is empty has no id, as GitHub
+// gives it none, but counts toward a repeat's: the next takes -1, as
+// GitHub's Markdown API gave on 2026-12-11.
+func TestHeadingWithNoID(t *testing.T) {
+	d, _, steps, err := splitDoc("# 🎉\n\n# Part 1: P\n\n## 1. One\n\n### 🎉\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := d.pages["-1"]; d.title != "" || !ok {
+		t.Errorf("the title's id is %q, and the pages, by id, are %v; want no id and -1's", d.title, d.pages)
+	}
+	if page := introPage(d.title, nil, steps); !strings.Contains(page, "<h1>Tutorial</h1>") {
+		t.Errorf("the intro's heading has an id, where the title has none")
+	}
+}
+
+// TestPortableLinks: a link lands where it does on GitHub. One of a URL
+// scheme GitHub links goes where it says, in any case, and so does a
+// network path. An anchor goes to the page of the heading
+// GitHub gives that id, at the id: another step's page, the step's own,
+// or the intro, for the title's and a part's, and a repeated heading's id
+// is told apart as GitHub tells it, from the paragraph under a part to a
+// step's heading after it, too. A destination is read with its backslash
+// escapes and character references resolved, an escaped & starting one
+// too, as GitHub's Markdown API resolved #1-a\&#45;step to #1-a-step on
+// 2026-12-11; and an anchor names its heading percent-encoded too, as a
+// browser finds it. Any other link is to a path in the repository, its
+// fragment with it, from the repository's root where it starts with a
+// slash, as github.com linked /docs/contributing/test.md in moby/moby's
+// hack/README.md to its blob at the root on 2026-12-11.
+func TestPortableLinks(t *testing.T) {
+	doc := "# 2. Another\n\nSee [the step](#2-another-1).\n\n# Part 1: A part\n\nIt leads to [another](#2-another-1).\n\n## 1. A step\n\n" +
+		"[a](mailto:a@b.example) [b](https://example.com/x?y#z) [c](xmpp:a@b.example) [d](README.md) [e](walkthrough/README.md#a-section)\n\n" +
+		"[f](#2-another-1) [g](#1-a-step) [h](#2-another) [i](#part-1-a-part)\n\n" +
+		"[j](#1-a\\-step) [k](#1-a&#45;step) [l](#1%2Da-step) [m](mailto&#58;a@b.example) [n](#1-a\\&#45;step)\n\n" +
+		"[o](HTTPS://example.com) [p](github-mac:x) [q](//example.com/x) [r](/README.md) [s](/walkthrough/README.md#a-section) [t](README.md?plain=1)\n\n## 2. Another\n\nText.\n"
+	d, introNodes, steps, err := splitDoc(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &steps[0]
+	s.dir = "step01"
+	intro, err := parseBlocks(&step{}, d, introNodes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.blocks, err = parseBlocks(s, d, s.body); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ got, want string }{
+		{proseHTML(d, intro[0].node, nil, nil), `See <a href="step02.html#2-another-1">the step</a>.`},
+		{proseHTML(d, s.part.text, nil, nil), `It leads to <a href="step02.html#2-another-1">another</a>.`},
+		{proseHTML(d, s.blocks[0].node, nil, nil), `<a href="mailto:a@b.example">a</a> <a href="https://example.com/x?y#z">b</a> <a href="xmpp:a@b.example">c</a> ` +
+			`<a href="` + sourceBase + `README.md">d</a> <a href="` + sourceBase + `walkthrough/README.md#a-section">e</a>`},
+		{proseHTML(d, s.blocks[1].node, nil, nil), `<a href="step02.html#2-another-1">f</a> <a href="step01.html#1-a-step">g</a> ` +
+			`<a href="intro.html#2-another">h</a> <a href="intro.html#part-1-a-part">i</a>`},
+		{proseHTML(d, s.blocks[2].node, nil, nil), `<a href="step01.html#1-a-step">j</a> <a href="step01.html#1-a-step">k</a> ` +
+			`<a href="step01.html#1-a-step">l</a> <a href="mailto:a@b.example">m</a> <a href="step01.html#1-a-step">n</a>`},
+		{proseHTML(d, s.blocks[3].node, nil, nil), `<a href="HTTPS://example.com">o</a> <a href="github-mac:x">p</a> <a href="//example.com/x">q</a> ` +
+			`<a href="` + sourceBase + `README.md">r</a> <a href="` + sourceBase + `walkthrough/README.md#a-section">s</a> <a href="` + sourceBase + `README.md?plain=1">t</a>`},
+	} {
+		if c.got != c.want {
+			t.Errorf("got\n%s\nwant\n%s", c.got, c.want)
+		}
+	}
+}
+
+// TestUnknownAnchor: a link to an anchor that names no heading, by the id
+// GitHub gives it, is refused, with its line, wherever the doc has links:
+// in a step's prose, the intro, the paragraph under a part, and the doc's
+// title. An empty anchor names no heading, though GitHub's slug of a
+// heading is empty.
+func TestUnknownAnchor(t *testing.T) {
+	refused := func(no int, anchor string) string {
+		return fmt.Sprintf("TUTORIAL.md:%d: the link to %s names no heading by the id GitHub gives it", no, anchor)
+	}
+	for _, c := range []struct{ name, doc, want string }{
+		{"in a step's prose", tutorialDoc("Text.\n", "See\n[it](#nowhere).\n"), refused(10, "#nowhere")},
+		{"in a list item", tutorialDoc("Text.\n", "- Outer\n  - [it](#nowhere)\n"), refused(10, "#nowhere")},
+		{"in a link's text", tutorialDoc("Text.\n", "[it `x`](#nowhere)\n"), refused(9, "#nowhere")},
+		{"in the intro", tutorialDoc("See [it](#nowhere).\n", "Text.\n"), refused(3, "#nowhere")},
+		{"under a part", "# T\n\n# Part 1: P\n\nSee [it](#nowhere).\n\n## 1. One\n", refused(5, "#nowhere")},
+		{"in capitals", tutorialDoc("Text.\n", "[it](#Tutorial)\n"), refused(9, "#Tutorial")},
+		{"empty", tutorialDoc("Text.\n", "[it](#)\n"), refused(9, "#")},
+		{"empty, though a heading has an empty slug", "# 🎉\n\n# Part 1: P\n\n## 1. One\n\n[it](#)\n", refused(7, "#")},
+		{"in the title", "# See [it](#nowhere)\n\n# Part 1: P\n\n## 1. One\n", refused(1, "#nowhere")},
+		{"escaped", tutorialDoc("Text.\n", "[it](#no\\-where)\n"), refused(9, "#no-where")},
+		{"an escaped backslash", tutorialDoc("Text.\n", "[it](#1-a\\\\&#45;step)\n"), refused(9, `#1-a\-step`)},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			d, intro, steps, err := splitDoc(c.doc)
+			if err == nil {
+				s := &steps[0]
+				s.dir = "step01"
+				if _, err = parseBlocks(s, d, s.body); err == nil {
+					_, err = parseBlocks(&step{}, d, intro)
+				}
+			}
+			if err == nil || err.Error() != c.want {
+				t.Errorf("got %v, want %q", err, c.want)
+			}
+		})
+	}
+}
+
+// TestTitleLink: a step's title has no link, since the site writes it
+// inside links of its own to the step, in the intro and the pager, and
+// HTML has no place for a link inside a link. One is refused at its
+// heading's line, inside a bold term too, and before the link's anchor is
+// checked. A part's title, plain text, has none either.
+func TestTitleLink(t *testing.T) {
+	refused := "a step's title has no link, since the site writes it inside links of its own to the step"
+	for _, c := range []struct{ name, doc, want string }{
+		{"a link", "# T\n\n# Part 1: P\n\n## 1. Read [the report](README.md)\n\nText.\n", "TUTORIAL.md:5: " + refused},
+		{"a link in a bold term", "# T\n\n# Part 1: P\n\nIntro.\n\n## 1. Read **[the report](README.md)**\n", "TUTORIAL.md:7: " + refused},
+		{"a later step's anchor", "# T\n\n# Part 1: P\n\n## 1. Before [two](#2-two)\n\nText.\n\n## 2. Two\n", "TUTORIAL.md:5: " + refused},
+		{"an anchor naming no heading", "# T\n\n# Part 1: P\n\n## 1. See [it](#nowhere)\n", "TUTORIAL.md:5: " + refused},
+		{"a part's", "# T\n\n# Part 1: Reading [the report](README.md)\n\n## 1. One\n",
+			"TUTORIAL.md:3: a part's title is plain text, with no code span, emphasis, link, image or HTML"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if _, _, _, err := splitDoc(c.doc); err == nil || err.Error() != c.want {
+				t.Errorf("got %v, want %q", err, c.want)
+			}
+		})
+	}
+}
+
+// TestUnlinkedLinks: a link that goes nowhere GitHub's goes is refused,
+// with its line: one of a scheme GitHub renders as plain text, as its
+// Markdown API rendered tel:, javascript:, ftp:, data: and irc: on
+// 2026-12-11; one with an empty destination; a network path with no host;
+// a backslash outside a URL; and a path that, without its fragment and
+// query and percent-decoded, isn't a plain path below the repository's
+// root: the root, a path above it, or one with an empty, . or .. element,
+// a backslash, or an encoded slash.
+func TestUnlinkedLinks(t *testing.T) {
+	plain := func(no int, dest string) string {
+		return fmt.Sprintf("TUTORIAL.md:%d: the link to %s has a scheme GitHub renders as plain text, with no link", no, dest)
+	}
+	empty := func(no int) string { return fmt.Sprintf("TUTORIAL.md:%d: the link has an empty destination", no) }
+	const notPlain = " is no plain path in the repository"
+	for _, c := range []struct{ name, doc, want string }{
+		{"tel", tutorialDoc("Text.\n", "Call\n[us](tel:+15550100).\n"), plain(10, "tel:+15550100")},
+		{"javascript", tutorialDoc("Text.\n", "[run](javascript:alert(1))\n"), plain(9, "javascript:alert(1)")},
+		{"ftp, in capitals", tutorialDoc("Text.\n", "[get](FTP://example.com/x)\n"), plain(9, "FTP://example.com/x")},
+		{"data, in a list item", tutorialDoc("Text.\n", "- [see](data:text/plain,x)\n"), plain(9, "data:text/plain,x")},
+		{"irc, in the intro", tutorialDoc("[chat](irc://example.com/x)\n", "Text.\n"), plain(3, "irc://example.com/x")},
+		{"an empty destination", tutorialDoc("Text.\n", "[it]()\n"), empty(9)},
+		{"an empty destination in brackets", tutorialDoc("Text.\n", "[it](<>)\n"), empty(9)},
+		{"an empty destination under a part", "# T\n\n# Part 1: P\n\nSee [it]().\n\n## 1. One\n", empty(5)},
+		{"a network path with no host", tutorialDoc("Text.\n", "[it](//)\n"), "TUTORIAL.md:9: the link to // has no host after its //"},
+		{"a network path of three slashes", tutorialDoc("Text.\n", "[it](///x)\n"), "TUTORIAL.md:9: the link to ///x has no host after its //"},
+		{"a network path of a fragment", tutorialDoc("Text.\n", "[it](//#a)\n"), "TUTORIAL.md:9: the link to //#a has no host after its //"},
+		{"a network path of a query", tutorialDoc("Text.\n", "[it](//?x)\n"), "TUTORIAL.md:9: the link to //?x has no host after its //"},
+		{"a network path of a user", tutorialDoc("Text.\n", "[it](//@example.com)\n"), "TUTORIAL.md:9: the link to //@example.com has no host after its //"},
+		{"a network path of a port", tutorialDoc("Text.\n", "[it](//:80/x)\n"), "TUTORIAL.md:9: the link to //:80/x has no host after its //"},
+		{"an encoded backslash", tutorialDoc("Text.\n", "[it](walkthrough%5CREADME.md)\n"), "TUTORIAL.md:9: the link to walkthrough%5CREADME.md" + notPlain},
+		{"an encoded slash", tutorialDoc("Text.\n", "[it](walkthrough%2FREADME.md)\n"), "TUTORIAL.md:9: the link to walkthrough%2FREADME.md" + notPlain},
+		{"a backslash for a host", tutorialDoc("Text.\n", "[it](/\\example.com)\n"), `TUTORIAL.md:9: the link to /\example.com has a backslash, which a browser reads as a slash`},
+		{"a backslash in a path", tutorialDoc("Text.\n", "[it](walkthrough\\README.md)\n"), `TUTORIAL.md:9: the link to walkthrough\README.md has a backslash, which a browser reads as a slash`},
+		{"the root", tutorialDoc("Text.\n", "[it](/)\n"), "TUTORIAL.md:9: the link to /" + notPlain},
+		{"the root with a fragment", tutorialDoc("Text.\n", "[it](/#a)\n"), "TUTORIAL.md:9: the link to /#a" + notPlain},
+		{"the root by a dot", tutorialDoc("Text.\n", "[it](./?x)\n"), "TUTORIAL.md:9: the link to ./?x" + notPlain},
+		{"the root, percent-encoded", tutorialDoc("Text.\n", "[it](%2e)\n"), "TUTORIAL.md:9: the link to %2e" + notPlain},
+		{"above the root", tutorialDoc("Text.\n", "[it](../README.md)\n"), "TUTORIAL.md:9: the link to ../README.md" + notPlain},
+		{"above the root from a slash", tutorialDoc("Text.\n", "[it](/../README.md)\n"), "TUTORIAL.md:9: the link to /../README.md" + notPlain},
+		{"above the root by a detour", tutorialDoc("Text.\n", "[it](walkthrough/../../x.md)\n"), "TUTORIAL.md:9: the link to walkthrough/../../x.md" + notPlain},
+		{"above the root, percent-encoded", tutorialDoc("Text.\n", "[it](%2e%2E/README.md)\n"), "TUTORIAL.md:9: the link to %2e%2E/README.md" + notPlain},
+		{"a dot element", tutorialDoc("Text.\n", "[it](./README.md)\n"), "TUTORIAL.md:9: the link to ./README.md" + notPlain},
+		{"a dot-dot element inside", tutorialDoc("Text.\n", "[it](walkthrough/../README.md)\n"), "TUTORIAL.md:9: the link to walkthrough/../README.md" + notPlain},
+		{"an empty element", tutorialDoc("Text.\n", "[it](walkthrough//README.md)\n"), "TUTORIAL.md:9: the link to walkthrough//README.md" + notPlain},
+		{"a trailing slash", tutorialDoc("Text.\n", "[it](walkthrough/)\n"), "TUTORIAL.md:9: the link to walkthrough/" + notPlain},
+		{"a stray percent", tutorialDoc("Text.\n", "[it](100%.md)\n"), "TUTORIAL.md:9: the link to 100%.md" + notPlain},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			d, intro, steps, err := splitDoc(c.doc)
@@ -548,30 +817,14 @@ func TestUnreadInline(t *testing.T) {
 }
 
 // TestKnownGaps records what the site does today where the reviews of
-// #145 found it wrong, each waiting on #119.
+// #145 found it wrong, waiting on #119.
 func TestKnownGaps(t *testing.T) {
-	// A link to an anchor, or of a scheme but a site's, is taken for a
-	// path in the repository.
-	if got, want := prose(t, "[a](#x) [b](mailto:a@b.example)", nil),
-		`<a href="`+sourceBase+`#x">a</a> <a href="`+sourceBase+`mailto:a@b.example">b</a>`; got != want {
-		t.Errorf("the links render as %s, want today's %s", got, want)
-	}
 	// A fence on a list item's line is refused for the item's closing
 	// fence, which docmark, reading no containers, takes for a fence that
 	// never closes, not as a code block in a list item.
 	_, _, _, err := splitDoc(tutorialDoc("Text.\n", "- ```\n  x\n  ```\n"))
 	if want := "TUTORIAL.md:11: the code block never closes"; err == nil || err.Error() != want {
 		t.Errorf("got %v, want today's %q", err, want)
-	}
-	// A link in a step's title is a link inside the intro's link to the
-	// step, and the pager's, which HTML has no place for.
-	_, _, steps, err := splitDoc("# T\n\n# Part 1: P\n\n## 1. Read [the report](README.md)\n\nText.\n")
-	if err != nil {
-		t.Fatal(err)
-	}
-	steps[0].dir = "step01"
-	if want := `<a href="step01.html"><span class="num">1</span><span class="t">Read <a href="` + sourceBase + `README.md">the report</a></span></a>`; !strings.Contains(introPage(nil, steps), want) {
-		t.Errorf("the intro doesn't have today's nested link, %s", want)
 	}
 }
 
@@ -580,10 +833,10 @@ func TestKnownGaps(t *testing.T) {
 func TestIntroHint(t *testing.T) {
 	p := &part{num: 1, title: "A part"}
 	steps := []step{{num: 1, dir: "step01", title: "A step", part: p}, {num: 2, dir: "step02", title: "Another", part: p, view: view{pane: true}}}
-	if page := introPage(nil, steps); !strings.Contains(page, "three panes:") || !strings.Contains(page, "from step 2 on") {
+	if page := introPage("", nil, steps); !strings.Contains(page, "three panes:") || !strings.Contains(page, "from step 2 on") {
 		t.Errorf("the intro's hint doesn't name step 2's view:\n%s", page)
 	}
-	if page := introPage(nil, steps[:1]); !strings.Contains(page, "two panes:") || strings.Contains(page, "hypercase view") {
+	if page := introPage("", nil, steps[:1]); !strings.Contains(page, "two panes:") || strings.Contains(page, "hypercase view") {
 		t.Errorf("the intro's hint speaks of a view no step has:\n%s", page)
 	}
 }
