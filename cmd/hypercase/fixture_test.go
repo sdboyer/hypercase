@@ -265,7 +265,7 @@ passed
 codes S201
 `
 
-// negative's evaluate is a known gap, frozen; its calc gap marks a case
+// negative's evaluate is a known gap; its calc gap marks a case
 // with no files.
 const negative = `A1 is a negative number, which sheets#3 is about.
 -- in/sheet/A1 --

@@ -63,12 +63,12 @@ func (o *onceBool) on() bool {
 type stripCommand struct {
 	dir                      string
 	root, test, perturbation once
-	frozen                   onceBool
+	gaps                     onceBool
 }
 
 func (sc *stripCommand) setup(parent *cobra.Command) {
 	cmd := &cobra.Command{
-		Use:   "strip [--root dir] [--test name] [--perturbation name] [--frozen]",
+		Use:   "strip [--root dir] [--test name] [--perturbation name] [--gaps]",
 		Short: "Remove update-written sections from a corpus root's archives",
 		Args:  sc.args,
 		RunE:  sc.run,
@@ -77,7 +77,7 @@ func (sc *stripCommand) setup(parent *cobra.Command) {
 	cmd.Flags().Var(&sc.root, "root", "the corpus root, at `dir` relative to the current directory, or absolute")
 	cmd.Flags().Var(&sc.test, "test", "strip only the sections of test `name`, at every level")
 	cmd.Flags().Var(&sc.perturbation, "perturbation", "strip only the sections under the variant of perturbation `name`")
-	cmd.Flags().VarPF(&sc.frozen, "frozen", "", "strip frozen cases' sections too").NoOptDefVal = "true"
+	cmd.Flags().VarPF(&sc.gaps, "gaps", "", "strip the sections of cases a gaps line marks too").NoOptDefVal = "true"
 }
 
 func (sc *stripCommand) args(cmd *cobra.Command, args []string) error {
@@ -99,7 +99,7 @@ func (sc *stripCommand) run(cmd *cobra.Command, _ []string) error {
 			return usagef(cmd, "--%s %s is no %s's name, which is %s.", f.name, f.o.value, f.name, archive.NameRule)
 		}
 	}
-	sel := strip.Selection{Test: sc.test.value, Perturbation: sc.perturbation.value, Frozen: sc.frozen.on()}
+	sel := strip.Selection{Test: sc.test.value, Perturbation: sc.perturbation.value, Gaps: sc.gaps.on()}
 	if stripRoot(sc.dir, sc.root.value, sel, cmd.OutOrStdout(), cmd.ErrOrStderr()) != 0 {
 		return silent{}
 	}
@@ -293,22 +293,22 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 		} else if n > 1 {
 			add(p, fmt.Sprintf("removed %d sections", n), false)
 		}
-		for _, f := range r.Frozen {
+		for _, g := range r.Gaps {
 			// The command that strips the case: its test's sections,
 			// under its perturbation for a perturbation's variant's case.
 			// No flag limits strip to one archive or to a hand-written
-			// variant, so it strips the test's other frozen cases too.
-			name := f.Test
-			thaw := strip.Selection{Test: f.Test, Frozen: true}
-			reach := f.Test + "'s other frozen cases"
-			if f.Input != "" {
-				name = f.Input + "/" + f.Test
-				if kind, t, _ := strings.Cut(f.Input, "/"); kind == archive.Perturbation {
-					thaw.Perturbation = t
+			// variant, so it strips the test's other known gaps too.
+			name := g.Test
+			gapSel := strip.Selection{Test: g.Test, Gaps: true}
+			reach := g.Test + "'s other known gaps"
+			if g.Input != "" {
+				name = g.Input + "/" + g.Test
+				if kind, t, _ := strings.Cut(g.Input, "/"); kind == archive.Perturbation {
+					gapSel.Perturbation = t
 					reach += " under " + archive.Perturbation + "/" + t + "/"
 				}
 			}
-			add(p, fmt.Sprintf("left the case %s, frozen by its known gap, %s line %d; %s strips it, and %s", name, f.Gaps, f.Line, rerun(dir, corpusRoot, named, thaw), reach), false)
+			add(p, fmt.Sprintf("left the case %s, which %s line %d marks as a known gap; %s strips it, and %s", name, g.Gaps, g.Line, rerun(dir, corpusRoot, named, gapSel), reach), false)
 		}
 	}
 	if sel.Test == "" && sel.Perturbation == "" {
@@ -374,8 +374,8 @@ func rerun(dir, corpusRoot string, named bool, sel strip.Selection) string {
 	if f := flags(sel); f != "" {
 		cmd = append(cmd, f)
 	}
-	if sel.Frozen {
-		cmd = append(cmd, "--frozen")
+	if sel.Gaps {
+		cmd = append(cmd, "--gaps")
 	}
 	return strings.Join(cmd, " ")
 }

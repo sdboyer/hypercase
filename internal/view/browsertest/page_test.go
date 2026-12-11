@@ -1365,7 +1365,7 @@ func TestFlawWords(t *testing.T) {
 
 // TestClosedGapSince: given a base, a gaps line added on a case whose
 // test passed is a closed gap: the case's modal labels the line so, and
-// says the change added one; and the legend gives frozen as a known gap
+// says the change added one; and the legend gives gap as a known gap
 // opened or moved, or a gaps line removed, since a gap that closes while
 // its line stays is marked failed.
 func TestClosedGapSince(t *testing.T) {
@@ -1399,9 +1399,9 @@ func TestClosedGapSince(t *testing.T) {
 	if got := dim("since"); !strings.HasPrefix(got, "closed gap added") {
 		t.Errorf("the case's change reads %q, want it to say a closed gap was added", got)
 	}
-	legend := eval[string](t, ctx, `[...document.querySelectorAll('#legend li')].map(l => l.textContent).find(x => x.includes('frozen')) || ''`)
-	if !strings.HasSuffix(legend, "frozen a known gap opened or moved, or a gaps line removed") {
-		t.Errorf("the legend's frozen reads %q, want a known gap opened or moved, or a gaps line removed", legend)
+	legend := eval[string](t, ctx, `[...document.querySelectorAll('#legend li')].map(l => l.textContent).find(x => x.includes('a known gap opened')) || ''`)
+	if !strings.HasSuffix(legend, "gap a known gap opened or moved, or a gaps line removed") {
+		t.Errorf("the legend's gap reads %q, want a known gap opened or moved, or a gaps line removed", legend)
 	}
 }
 

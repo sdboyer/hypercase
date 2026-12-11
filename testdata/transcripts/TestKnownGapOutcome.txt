@@ -1,4 +1,4 @@
-$ edit testdata/script/negative.txtar  # drop the frozen case's outcome, as before outcomes were written
+$ edit testdata/script/negative.txtar  # drop the known gap's outcome, as before outcomes were written
 $ go test  # judged
     testdata/script/other-test.txtar: gaps, line 1, names format, and no registry has a test of that name over the corpus script.
         Register the test, or remove the line.
@@ -6,7 +6,7 @@ $ go test  # judged
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to put them in place.
     script/negative: A1 is a negative number, on which the code wrongly errs.
         echo: Does what the input's do/ tree says.
-        The case is frozen by its known gap, gaps line 1: "echo A negative number is valid, and evaluates to itself. Waits on sheets#3."
+        gaps line 1 marks the case as a known gap: "echo A negative number is valid, and evaluates to itself. Waits on sheets#3."
         Its committed files match the run, and it has no out/echo/outcome, which every case that ran has.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the outcome and changes nothing else.
     script/unwritten: A1 rounds wrongly, which its test finds, and nothing has run the update since the gap was stated.
@@ -58,7 +58,7 @@ $ go test  # judged
         Register the test, or remove the line.
     script/negative: A1 is a negative number, on which the code wrongly errs.
         echo: Does what the input's do/ tree says.
-        The case is frozen by its known gap, gaps line 1: "echo A negative number is valid, and evaluates to itself. Waits on sheets#3."
+        gaps line 1 marks the case as a known gap: "echo A negative number is valid, and evaluates to itself. Waits on sheets#3."
         Its committed files record today's behavior, and the run now produces different ones:
         out/echo/error.txt differs (-committed +got):
         - A1: bad number
@@ -84,7 +84,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # judged
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/negative: A1 is a negative number, on which the code wrongly errs.
         echo: Does what the input's do/ tree says.
-        The case is frozen by its known gap, gaps line 1: "echo A negative number is valid, and evaluates to itself. Waits on sheets#3."
+        gaps line 1 marks the case as a known gap: "echo A negative number is valid, and evaluates to itself. Waits on sheets#3."
         Its committed files record today's behavior, and the run now produces different ones:
         out/echo/error.txt differs (-committed +got):
         - A1: bad number
@@ -106,7 +106,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # judged
             --- PASS: TestCorpus/script/unwritten/echo
 FAIL
 [exit 1]
-$ edit testdata/script/negative.txtar  # restore the frozen case
+$ edit testdata/script/negative.txtar  # restore the known gap
 $ edit testdata/script/negative.txtar  # drop the outcome, and give the run an undeclared output, committed too
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # judged
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...

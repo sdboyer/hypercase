@@ -44,7 +44,7 @@ func sheets() *Model {
 		return Case{Test: test, Present: true, Outcome: outcome, State: state, Detail: detail, Files: []string{}, Product: []string{}}
 	}
 	fails := func(c Case) Case { c.Fails = true; return c }
-	frozen := func(c Case, gap string) Case { c.Frozen, c.Gap = true, Text{{Text: gap}}; return c }
+	known := func(c Case, gap string) Case { c.KnownGap, c.Gap = true, Text{{Text: gap}}; return c }
 	withFiles := func(c Case, files ...string) Case { c.Files = files; return c }
 	path := func(corpus string, lifts ...string) Path {
 		return Path{Corpus: corpus, Lifts: append([]string{}, lifts...)}
@@ -104,7 +104,7 @@ func sheets() *Model {
 						kase("format", "stopped", "parse"), kase("evaluate", "stopped", "parse"),
 					}},
 					{Input: "sheet/divide/perturbation/looped", Archive: divideA, Prefix: "perturbation/looped/", Kind: PerturbationVariant, Name: "looped", Flaws: []Stated{{Name: "circular", How: "given"}}, Cases: []Case{
-						kase("parse", "passed", ""), frozen(kase("resolve", "passed", ""), "resolve misses the cycle (#9)"), kase("calc", "passed", ""),
+						kase("parse", "passed", ""), known(kase("resolve", "passed", ""), "resolve misses the cycle (#9)"), kase("calc", "passed", ""),
 						withFiles(kase("format", "passed", ""), "formulas.txt"), kase("evaluate", "passed", ""),
 					}},
 					{Input: "sheet/loop", Archive: loopA, Kind: Base, Flaws: []Stated{{Name: "circular"}, {Name: "dangling"}}, Cases: []Case{
@@ -467,7 +467,7 @@ func TestNewMatrixHypercases(t *testing.T) {
 				{Standing: StandCase, Opens: true},
 			}, declinedAt(divideA)...),
 			Cases: 1, NA: 1, Mark: MarkPassed}},
-		{divideA, "resolve", Hypercase{Test: "resolve", Expands: vs, Paths: sheetPath("parse"), Cases: 2, Mark: MarkFrozen, Frozen: 1,
+		{divideA, "resolve", Hypercase{Test: "resolve", Expands: vs, Paths: sheetPath("parse"), Cases: 2, Mark: MarkGap, Gaps: 1,
 			Members: append([]Member{{Standing: StandCase, Opens: true}, {Standing: StandStopped, Reason: "parse", Key: mergeKey(StandStopped, "parse", divideA)}, {Standing: StandCase, Opens: true}}, declinedAt(divideA)...)}},
 		{divideA, "import", Hypercase{Test: "import", Expands: vs, Unreached: ByType, Paths: []Path{}, Members: unreached(ByType, "Sheet", 5), Key: mergeKey(StandUnreached, ByType, "Sheet")}},
 		{loopA, "calc", Hypercase{Test: "calc", Expands: vs, Paths: sheetPath(),
@@ -594,8 +594,8 @@ func TestCompare(t *testing.T) {
 		t.Errorf("looped under resolve: %+v, want declined → stopped, appeared", m)
 	}
 	if m := member(divideA, "resolve", "sheet/divide"); m == nil || m.From != StandCase || m.To != StandStopped || !m.Gap || plainText(m.FromGap) != "resolve is slow on divide (#3)" || plainText(m.ToGap) != "" ||
-		!kinds(m, KindOutcome, KindGap) || m.Mark != MarkFrozen {
-		t.Errorf("divide under resolve: %+v, want case → stopped, outcome changed and its known gap gone, frozen", m)
+		!kinds(m, KindOutcome, KindGap) || m.Mark != MarkGap {
+		t.Errorf("divide under resolve: %+v, want case → stopped, outcome changed and its known gap gone, marked gap", m)
 	}
 	if m := member(emptyA, "parse", "sheet/empty"); m == nil || m.From != StandCase || m.To != StandNone || !kinds(m, KindDisappeared) {
 		t.Errorf("empty under parse: %+v, want case → none, disappeared", m)
@@ -1193,7 +1193,7 @@ func TestNewMatrixOpens(t *testing.T) {
 	sheet := &model.Corpora[2]
 	for i, c := range sheet.Rows[0].Cases {
 		if c.Test == "format" {
-			sheet.Rows[0].Cases[i].Gap, sheet.Rows[0].Cases[i].Frozen = Text{{Text: "the probe should not skip divide (#9)"}}, true
+			sheet.Rows[0].Cases[i].Gap, sheet.Rows[0].Cases[i].KnownGap = Text{{Text: "the probe should not skip divide (#9)"}}, true
 		}
 	}
 	for i, c := range sheet.Rows[1].Cases {

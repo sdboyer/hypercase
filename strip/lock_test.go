@@ -175,7 +175,7 @@ func TestNothingToStrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(r.Removed) > 0 || len(r.Frozen) > 0 {
+	if len(r.Removed) > 0 || len(r.Gaps) > 0 {
 		t.Errorf("Archive = %+v, of an archive with nothing to strip", r)
 	}
 	if err := Remove(root, p, nil); err != nil {

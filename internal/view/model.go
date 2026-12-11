@@ -345,7 +345,7 @@ type Case struct {
 	Codes   []string `json:"codes"`
 	Reads   []string `json:"reads"`
 	Detail  string   `json:"detail"`
-	// Gap is the text of the gaps line that marks the case, and Frozen
+	// Gap is the text of the gaps line that marks the case, and KnownGap
 	// records that it marks one that exists and ran, which the run doesn't
 	// fail as committed: a known gap. Misplaced records
 	// that it marks one that ran nothing: one the probe skipped, or where
@@ -353,7 +353,7 @@ type Case struct {
 	// run refuses such a line, and it is a problem with the archive, not
 	// a known gap, which Model.Problems names.
 	Gap       Text `json:"gap"`
-	Frozen    bool `json:"frozen"`
+	KnownGap  bool `json:"knownGap"`
 	Misplaced bool `json:"misplaced,omitempty"`
 	// Shared records that the gaps line is a variant/* line of the
 	// base's, which marks the case of a hand-written variant whose
@@ -364,7 +364,7 @@ type Case struct {
 	Closed bool `json:"closed,omitempty"`
 	// Fails records that the run fails the case as it is committed: its
 	// outcome says failed or panicked, the test's own verdict, and no gaps
-	// line freezes it; it says skipped under a test with no probe
+	// line marks it; it says skipped under a test with no probe
 	// (Test.NoProbe), which the run runs, whether or not a gaps line marks
 	// it; or a gaps line marks it and it says passed, a gap that is
 	// closed, until the line goes.
@@ -372,7 +372,7 @@ type Case struct {
 	// Files are its files under out/<test>/, less outcome and, for a
 	// case that ran, inputs, which a case that didn't run has none of, and
 	// Product a file lift's product's under via/<test>/, each by path.
-	// A frozen case's failure file, its test's failure text, is among
+	// A known gap's failure file, its test's failure text, is among
 	// Files.
 	Files   []string `json:"files"`
 	Product []string `json:"product"`

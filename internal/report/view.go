@@ -690,7 +690,7 @@ func viewRow(s *snapshot, k inputKey, names []string, text func(string) view.Tex
 			kase.Gap, kase.Shared = text(gap), s.shared[ck]
 		}
 		v := s.judge(ck)
-		kase.Fails, kase.Closed, kase.Frozen, kase.Misplaced = v.fails, v.closed, v.frozen, v.misplaced
+		kase.Fails, kase.Closed, kase.KnownGap, kase.Misplaced = v.fails, v.closed, v.knownGap, v.misplaced
 		row.Cases = append(row.Cases, kase)
 	}
 	return row

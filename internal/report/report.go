@@ -154,11 +154,11 @@ type Change struct {
 	GapClosed    bool
 	GapMisplaced bool
 	GapShared    bool
-	// Closed is the text of the gaps line that froze the case at A, where
-	// the change closed the gap: no line marks the case at B, and its
-	// outcome there says passed. It is nil otherwise, as it is for a line
-	// at A that froze nothing: on no case, on a case that ran nothing, or
-	// on one the run failed, as one whose test passed. ClosedShared records
+	// Closed is the text of the gaps line that marked the case as a known
+	// gap at A, where the change closed the gap: no line marks the case at
+	// B, and its outcome there says passed. It is nil otherwise, as it is
+	// for a line at A that marked no known gap: on no case, on a case that
+	// ran nothing, or on one the run failed, as one whose test passed. ClosedShared records
 	// that the line was a variant/* line of the base's.
 	Closed       Text
 	ClosedShared bool
@@ -427,7 +427,7 @@ func changes(a, b *snapshot, flaws map[string]string, links *linker) []Change {
 			v := at.judge(k)
 			ch.Gap, ch.GapClosed, ch.GapMisplaced, ch.GapShared = links.text(text), v.closed, v.misplaced, at.shared[k]
 		}
-		if text, ok := a.gaps[k]; ok && a.judge(k).frozen && cb != nil && cb.outcome.State == archive.Passed {
+		if text, ok := a.gaps[k]; ok && a.judge(k).knownGap && cb != nil && cb.outcome.State == archive.Passed {
 			if _, still := b.gaps[k]; !still {
 				ch.Closed, ch.ClosedShared = links.text(text), a.shared[k]
 			}

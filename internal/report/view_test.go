@@ -211,10 +211,10 @@ func TestConflictKind(t *testing.T) {
 
 // TestViewMisplacedGaps: a gaps line that marks a case that ran nothing,
 // one the probe skipped or one where lifting stopped, is misplaced, not a
-// known gap: its case is misplaced and not frozen, and the model has a
+// known gap: its case is misplaced and no known gap, and the model has a
 // problem of it, at the line, saying why the case ran nothing, which names
-// the case by its address. One that marks a case its test failed on
-// freezes it.
+// the case by its address. One that marks a case its test failed on makes
+// it a known gap.
 func TestViewMisplacedGaps(t *testing.T) {
 	sheet := []string{"sheet"}
 	suite := func(name string, lifts ...string) registry.Suite {
@@ -237,10 +237,10 @@ func TestViewMisplacedGaps(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := newModel(s, regs, s.linker())
-	want := map[string][2]bool{"calc": {true, false}, "format": {true, false}, "evaluate": {false, true}} // misplaced, frozen
+	want := map[string][2]bool{"calc": {true, false}, "format": {true, false}, "evaluate": {false, true}} // misplaced, known gap
 	for _, c := range m.Corpora[0].Rows[0].Cases {
-		if w := want[c.Test]; c.Misplaced != w[0] || c.Frozen != w[1] {
-			t.Errorf("%s: misplaced %v, frozen %v; want %v, %v", c.Test, c.Misplaced, c.Frozen, w[0], w[1])
+		if w := want[c.Test]; c.Misplaced != w[0] || c.KnownGap != w[1] {
+			t.Errorf("%s: misplaced %v, known gap %v; want %v, %v", c.Test, c.Misplaced, c.KnownGap, w[0], w[1])
 		}
 	}
 	for _, p := range []view.Problem{
@@ -334,11 +334,11 @@ func TestNoProbeAgrees(t *testing.T) {
 
 // TestViewClosedGap: a gaps line on a case whose test passed marks a gap
 // that is closed, which the run fails until the line goes, so the case
-// is closed, fails and isn't frozen, and its hypercase is marked failed;
-// so does a case that says skipped under a test with no probe, which the
-// run runs, with a gaps line or without, though it isn't closed; a gaps
-// line on a case whose test failed freezes it. The report's matrix
-// freezes the same cases.
+// is closed, fails and is no known gap, and its hypercase is marked
+// failed; so does a case that says skipped under a test with no probe,
+// which the run runs, with a gaps line or without, though it isn't
+// closed; a gaps line on a case whose test failed makes it a known gap.
+// The report's matrix has the same known gaps.
 func TestViewClosedGap(t *testing.T) {
 	sheet := []string{"sheet"}
 	suite := func(name string) registry.Suite {
@@ -363,15 +363,15 @@ func TestViewClosedGap(t *testing.T) {
 	}
 	links := s.linker()
 	m := newModel(s, regs, links)
-	want := map[string][3]bool{"calc": {true, false, true}, "evaluate": {false, true, false}, "lint": {true, false, false}} // fails, frozen, closed
+	want := map[string][3]bool{"calc": {true, false, true}, "evaluate": {false, true, false}, "lint": {true, false, false}} // fails, known gap, closed
 	for _, c := range m.Corpora[0].Rows[0].Cases {
-		if w := want[c.Test]; c.Fails != w[0] || c.Frozen != w[1] || c.Closed != w[2] {
-			t.Errorf("%s: fails %v, frozen %v, closed %v; want %v, %v, %v", c.Test, c.Fails, c.Frozen, c.Closed, w[0], w[1], w[2])
+		if w := want[c.Test]; c.Fails != w[0] || c.KnownGap != w[1] || c.Closed != w[2] {
+			t.Errorf("%s: fails %v, known gap %v, closed %v; want %v, %v, %v", c.Test, c.Fails, c.KnownGap, c.Closed, w[0], w[1], w[2])
 		}
 	}
 	for _, c := range matrices(s, nil, s.flaws, links)[0].Rows[0].Cases {
-		if c.Frozen != want[c.Test][1] {
-			t.Errorf("%s: the report's matrix has it frozen %v, want %v", c.Test, c.Frozen, want[c.Test][1])
+		if c.KnownGap != want[c.Test][1] {
+			t.Errorf("%s: the report's matrix has it a known gap %v, want %v", c.Test, c.KnownGap, want[c.Test][1])
 		}
 	}
 	marks := map[string]string{}
@@ -382,7 +382,7 @@ func TestViewClosedGap(t *testing.T) {
 			}
 		}
 	}
-	if want := map[string]string{"calc": view.MarkFailed, "evaluate": view.MarkFrozen, "lint": view.MarkFailed}; !maps.Equal(marks, want) {
+	if want := map[string]string{"calc": view.MarkFailed, "evaluate": view.MarkGap, "lint": view.MarkFailed}; !maps.Equal(marks, want) {
 		t.Errorf("the hypercases' marks are %v, want %v", marks, want)
 	}
 }

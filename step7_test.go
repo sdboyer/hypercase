@@ -101,8 +101,8 @@ func TestVariants(t *testing.T) {
 	s.done()
 }
 
-// TestVariantGaps: a hand-written variant's gaps mark its own cases, and
-// freeze them as the base's do.
+// TestVariantGaps: a hand-written variant's gaps mark its own cases as
+// known gaps, as the base's do.
 func TestVariantGaps(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "variants")
@@ -113,11 +113,11 @@ func TestVariantGaps(t *testing.T) {
 		insert("variant/more/in/do/fail-on", "3\n", "variant/more/in/do/out/")(a)
 	})
 	r := s.normal("variants")
-	s.fails(r, "script/twice/variant/more: The do/ tree gains a second output.\n    echo: Does what the input's do/ tree says.\n    The case is frozen by its known gap, variant/more/gaps line 1: \"echo b1 is three, in digits. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/more/out/echo/b.txt differs (-committed +got):")
+	s.fails(r, "script/twice/variant/more: The do/ tree gains a second output.\n    echo: Does what the input's do/ tree says.\n    variant/more/gaps line 1 marks the case as a known gap: \"echo b1 is three, in digits. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/more/out/echo/b.txt differs (-committed +got):")
 	s.lacks(r, "--- FAIL: TestCorpus/script/twice/echo")
-	// An update leaves the frozen case as it is.
+	// An update leaves the known gap as it is.
 	before := s.read(twice)
-	s.fails(s.update("variants"), "The case is frozen by its known gap")
+	s.fails(s.update("variants"), "marks the case as a known gap")
 	s.same(twice, before)
 	s.done()
 }
@@ -162,7 +162,7 @@ a1 3
 
 // TestSharedGaps: a variant/* line of the base's gaps marks each
 // hand-written variant's case of its test whose failure is the base's,
-// where the variant's own gaps don't mark it, and freezes it. A case that
+// where the variant's own gaps don't mark it, as a known gap. A case that
 // passes, or fails otherwise, it doesn't mark. Removing it unmarks every
 // case it marked, and a line that marks no case fails.
 func TestSharedGaps(t *testing.T) {
@@ -183,9 +183,9 @@ func TestSharedGaps(t *testing.T) {
 	written := s.read(negative)
 	s.passes(s.normal("variants"))
 
-	// A case the line marks is frozen.
+	// A case the line marks is a known gap.
 	s.edit(negative, "edit what doubled's case of echo records", set("variant/doubled/out/echo/b.txt", "b1 is three times a1\n"))
-	want := "script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    The case is frozen by its known gap, gaps line 2: \"variant/* echo A negative number is valid. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/doubled/out/echo/b.txt differs (-committed +got):"
+	want := "script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    gaps line 2 marks the case as a known gap: \"variant/* echo A negative number is valid. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/doubled/out/echo/b.txt differs (-committed +got):"
 	r := s.normal("variants")
 	s.fails(r, want)
 	s.lacks(r, "--- FAIL: TestCorpus/script/negative/echo", "--- FAIL: TestCorpus/script/negative/variant/summed/echo")
@@ -196,7 +196,7 @@ func TestSharedGaps(t *testing.T) {
 
 	// A variant's own line outranks it, whatever the case's failure.
 	s.edit(negative, "edit what kept's case of echo records", set("variant/kept/out/echo/b.txt", "b1 5\n"))
-	s.fails(s.normal("variants"), "The case is frozen by its known gap, variant/kept/gaps line 1: \"echo A negative number beside another is valid. Waits on sheets#4.\"")
+	s.fails(s.normal("variants"), "variant/kept/gaps line 1 marks the case as a known gap: \"echo A negative number beside another is valid. Waits on sheets#4.\"")
 	s.write(negative, written, "put it back")
 
 	// A case that fails otherwise isn't marked, and fails as an unmarked
@@ -661,8 +661,8 @@ func TestPerturbationDeclines(t *testing.T) {
 }
 
 // TestPerturbationGaps: a known gap in a case of a perturbation's variant is a
-// line of the base's gaps that names the perturbation, and freezes the
-// case, whose test fails on the variant and passes on the base.
+// line of the base's gaps that names the perturbation, and marks the case,
+// whose test fails on the variant and passes on the base.
 func TestPerturbationGaps(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "perturbations")
@@ -678,11 +678,11 @@ func TestPerturbationGaps(t *testing.T) {
 	}, "out/echo/failure")
 	s.passes(s.normal("perturbations"))
 
-	// The frozen case's files record today's behavior, so one edited by
+	// The known gap's files record today's behavior, so one edited by
 	// hand fails it, and no other case.
 	s.edit(errs, "edit what upper's case of echo records", set("perturbation/upper/out/echo/values.txt", "partial\n"))
 	r := s.normal("perturbations")
-	s.fails(r, "script/errs/perturbation/upper: Uppercases every file under do/out/.\n    echo: Does what the input's do/ tree says.\n    The case is frozen by its known gap, gaps line 1: \"perturbation/upper echo partial stays lowercase. Waits on sheets#7.\"")
+	s.fails(r, "script/errs/perturbation/upper: Uppercases every file under do/out/.\n    echo: Does what the input's do/ tree says.\n    gaps line 1 marks the case as a known gap: \"perturbation/upper echo partial stays lowercase. Waits on sheets#7.\"")
 	s.lacks(r, "--- FAIL: TestCorpus/script/errs/echo")
 	s.edit(errs, "put it back", set("perturbation/upper/out/echo/values.txt", "PARTIAL\n"))
 
@@ -826,12 +826,12 @@ func TestPerturbationJennyChanges(t *testing.T) {
 	s.done()
 }
 
-// TestPerturbationJennyFrozen: a frozen case is the exception to one pass of
+// TestPerturbationJennyKnownGap: a known gap is the exception to one pass of
 // the module's update settling a jenny's change. No update writes it, so
 // when the change moves its output, every update of the package that owns
 // its test fails on it, and so does each of that package's normal runs
 // once the perturbation's owner has rewritten the inputs. Before that, the
-// case reads the old inputs, and that package's run of the frozen case
+// case reads the old inputs, and that package's run of the known gap
 // passes, while the perturbation owner's normal run fails on the inputs,
 // which differ from what the perturbation makes. It fails until a person
 // deletes its files, or fixes its test and removes its gaps line, and then
@@ -839,11 +839,11 @@ func TestPerturbationJennyChanges(t *testing.T) {
 // and removes the failure file of one whose test passes. Until then, that
 // package's normal run still fails on it, since no other package's update
 // writes it.
-func TestPerturbationJennyFrozen(t *testing.T) {
+func TestPerturbationJennyKnownGap(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "perturbations")
-	s.remove("testdata/script/errs.txtar", "leave twice, whose frozen cases this follows")
-	s.remove("testdata/script/garbled.txtar", "leave twice, whose frozen cases this follows")
+	s.remove("testdata/script/errs.txtar", "leave twice, whose known gaps this follows")
+	s.remove("testdata/script/garbled.txtar", "leave twice, whose known gaps this follows")
 	s.write("b/corpus_test.go", []byte(packageTestFile), "a package b over the corpus")
 	s.edit(twice, "mark upper's cases of echo and copy, whose tests fail on what upper makes", func(a *archive.Archive) {
 		insert("in/do/fail-on/copy", "SIX\n", "in/do/out/")(a)
@@ -860,49 +860,49 @@ func TestPerturbationJennyFrozen(t *testing.T) {
 	s.passes(s.run("b", "tr-b", false))
 
 	// upper's jenny now doubles what it uppercases. b's update fails on
-	// its frozen case, and b's normal run, on the old inputs, passes it.
-	frozen := func(test, line string) string {
-		return "script/twice/perturbation/upper: Uppercases every file under do/out/.\n    " + test + ": Does what the input's do/ tree says.\n    The case is frozen by its known gap, gaps line " + line + ": \"perturbation/upper " + test + " Waits on sheets#"
+	// its known gap, and b's normal run, on the old inputs, passes it.
+	known := func(test, line string) string {
+		return "script/twice/perturbation/upper: Uppercases every file under do/out/.\n    " + test + ": Does what the input's do/ tree says.\n    gaps line " + line + " marks the case as a known gap: \"perturbation/upper " + test + " Waits on sheets#"
 	}
-	s.fails(s.run("b", "tr-b-jenny", true), frozen("copy", "2"))
+	s.fails(s.run("b", "tr-b-jenny", true), known("copy", "2"))
 	r := s.run("b", "tr-b-jenny", false)
 	s.passes(r)
 	s.contains(r, "--- PASS: TestCorpus/script/twice/perturbation/upper/copy")
-	// The owner's normal run, on the old inputs too, passes its frozen
-	// case, and fails on the inputs.
+	// The owner's normal run, on the old inputs too, passes its known
+	// gap, and fails on the inputs.
 	r = s.normal("tr-jenny")
 	s.fails(r, "upper's variant of the base differs from its committed inputs:", "--- PASS: TestCorpus/script/twice/perturbation/upper/echo")
-	s.lacks(r, "The case is frozen by its known gap")
+	s.lacks(r, "marks the case as a known gap")
 
-	// The owner's update rewrites the inputs, and leaves its frozen case.
-	s.fails(s.update("tr-jenny"), frozen("echo", "1"))
+	// The owner's update rewrites the inputs, and leaves its known gap.
+	s.fails(s.update("tr-jenny"), known("echo", "1"))
 	s.hasSections(twice, map[string]string{
 		"perturbation/upper/in/do/out/values.txt": "A1 SIX\nA1 SIX\n",
 		"perturbation/upper/out/echo/values.txt":  "A1 SIX\n",
 		"perturbation/upper/out/copy/values.txt":  "A1 SIX\n",
 	})
-	s.fails(s.update("tr-jenny"), frozen("echo", "1"))
-	s.fails(s.normal("tr-jenny"), frozen("echo", "1"))
-	s.fails(s.run("b", "tr-b-jenny", false), frozen("copy", "2"))
+	s.fails(s.update("tr-jenny"), known("echo", "1"))
+	s.fails(s.normal("tr-jenny"), known("echo", "1"))
+	s.fails(s.run("b", "tr-b-jenny", false), known("copy", "2"))
 
-	// A person deletes echo's frozen files alone. The root package's
-	// normal run fails on the case, and b's update, which fails on its own
-	// frozen case, leaves echo's unwritten too.
+	// A person deletes the files of echo's known gap alone. The root
+	// package's normal run fails on the case, and b's update, which fails
+	// on its own known gap, leaves echo's unwritten too.
 	echoMissing := "echo: Does what the input's do/ tree says.\n    perturbation/upper/out/echo/failure has no golden.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.\n    perturbation/upper/out/echo/inputs has no golden.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.\n    perturbation/upper/out/echo/outcome has no golden.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.\n    perturbation/upper/out/echo/values.txt has no golden."
-	frozenBoth := s.read(twice)
-	s.edit(twice, "delete upper's frozen case of echo", drop("perturbation/upper/out/echo/"))
+	bothGaps := s.read(twice)
+	s.edit(twice, "delete upper's known gap of echo", drop("perturbation/upper/out/echo/"))
 	s.fails(s.normal("tr-jenny"), echoMissing)
-	s.fails(s.run("b", "tr-b-jenny", true), frozen("copy", "2"))
+	s.fails(s.run("b", "tr-b-jenny", true), known("copy", "2"))
 	s.hasSections(twice, nil, "perturbation/upper/out/echo/")
-	s.write(twice, frozenBoth, "restore echo's frozen case")
+	s.write(twice, bothGaps, "restore echo's known gap")
 
-	// A person deletes echo's frozen files, and fixes copy's test and
-	// removes its gaps line, so no package's update fails on a frozen
-	// case. Each package's normal run fails on its own case until its
+	// A person deletes the files of echo's known gap, and fixes copy's
+	// test and removes its gaps line, so no package's update fails on a
+	// known gap. Each package's normal run fails on its own case until its
 	// update writes it, and the other package's update, which passes,
 	// leaves that case as it is: first with the root package's update
 	// first, then with b's. b's update removes copy's failure file.
-	s.edit(twice, "delete upper's frozen case of echo, and close copy's gap", func(a *archive.Archive) {
+	s.edit(twice, "delete upper's known gap of echo, and close copy's gap", func(a *archive.Archive) {
 		drop("perturbation/upper/out/echo/")(a)
 		drop("in/do/fail-on/copy")(a)
 		set("gaps", "perturbation/upper echo Waits on sheets#9.\n")(a)
@@ -936,10 +936,11 @@ func TestPerturbationJennyFrozen(t *testing.T) {
 // TestPerturbationStaleInputs: another package's normal run on a variant
 // whose committed inputs differ from what its perturbation makes notes it
 // once for the variant, however a case fails: here a test that fails, a
-// probe that says no with no reason, and a frozen case. The variant's note
+// probe that says no with no reason, and a known gap. The variant's note
 // says what an update does with the inputs, and each case's own note what
 // it does with the case, which it runs on what the perturbation makes,
-// frozen or not, so the variant's note names no case.
+// whether or not a gaps line marks it, so the variant's note names no
+// case.
 func TestPerturbationStaleInputs(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "perturbations")
@@ -959,7 +960,7 @@ func TestPerturbationStaleInputs(t *testing.T) {
 	s.fails(s.run("b", "tr-b-probe", false), "copy's probe said the input isn't for it, and gave no reason.",
 		"A case of the variant failed, and the archive's inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/in/do/probe is no longer made\nThe module's update, FIXTURE_UPDATE_GOLDEN=1 go test ./..., rewrites them, in the package that owns upper.")
 
-	// A frozen case's own note says the update runs it on what upper
+	// A known gap's own note says the update runs it on what upper
 	// makes.
 	s.write(twice, settled, "restore the settled archive")
 	s.edit(twice, "mark upper's case of copy, whose test fails on what upper makes, and delete its files", func(a *archive.Archive) {
@@ -971,11 +972,11 @@ func TestPerturbationStaleInputs(t *testing.T) {
 	s.edit(twice, "edit upper's input by hand", set("perturbation/upper/in/do/out/values.txt", "A1 SEVEN\n"))
 	const rewrites = "The module's update, FIXTURE_UPDATE_GOLDEN=1 go test ./..., rewrites them, in the package that owns upper. If no package owns upper, no update rewrites the inputs.\n"
 	r := s.run("b", "tr-b", false)
-	s.fails(r, "The case is frozen by its known gap, gaps line 1: \"perturbation/upper copy Waits on sheets#9.\"\nIts committed files record today's behavior, and the run now produces different ones:\nperturbation/upper/out/copy/values.txt differs (-committed +got):\n- A1 SIX\n+ A1 SEVEN\n"+restaged,
+	s.fails(r, "gaps line 1 marks the case as a known gap: \"perturbation/upper copy Waits on sheets#9.\"\nIts committed files record today's behavior, and the run now produces different ones:\nperturbation/upper/out/copy/values.txt differs (-committed +got):\n- A1 SIX\n+ A1 SEVEN\n"+restaged,
 		"A case of the variant failed, and the archive's inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/in/do/out/values.txt differs (-committed +made):\n- A1 SEVEN\n+ A1 SIX\n"+rewrites)
-	s.lacks(r, "frozen ones", "copy's")
+	s.lacks(r, "known gaps", "copy's")
 
-	// Only the cases that failed are noted: not a frozen one that passes.
+	// Only the cases that failed are noted: not a known gap that passes.
 	s.write(twice, settled, "restore the settled archive")
 	s.edit(twice, "mark upper's case of keep, whose test fails on what upper makes", func(a *archive.Archive) {
 		insert("in/do/fail-on/keep", "A1\n", "in/do/out/")(a)
@@ -1321,14 +1322,14 @@ b1 is twice a1
 
 	// And one whose probe panics: the line marks the case by its
 	// committed files, as it would the case of an own line, so the run
-	// fails the case as a frozen case whose run differs.
+	// fails the case as a known gap whose run differs.
 	s.edit(negative, "doubled's probe now panics", seq(drop("variant/doubled/in/do/probe"), insert("variant/doubled/in/do/probe-panic", "probe boom\n", "variant/doubled/in/do/out/")))
 	r = s.normal("probe", only)
-	s.fails(r, "script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    The case is frozen by its known gap, gaps line 2: \"variant/* echo A negative number is valid. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/doubled/out/echo/error.txt differs (-committed +got):")
+	s.fails(r, "script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    gaps line 2 marks the case as a known gap: \"variant/* echo A negative number is valid. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/doubled/out/echo/error.txt differs (-committed +got):")
 	s.lacks(r, "and it marks none", "echo's probe panicked")
 	s.edit(negative, "doubled's own line marks the case", insert("variant/doubled/gaps", "echo A negative number is valid. Waits on sheets#3.\n", "variant/doubled/in/"))
 	r = s.normal("probe", only)
-	s.fails(r, "The case is frozen by its known gap, variant/doubled/gaps line 1: \"echo A negative number is valid. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/doubled/out/echo/error.txt differs (-committed +got):")
+	s.fails(r, "variant/doubled/gaps line 1 marks the case as a known gap: \"echo A negative number is valid. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/doubled/out/echo/error.txt differs (-committed +got):")
 	s.lacks(r, "echo's probe panicked")
 
 	// A base whose probe panics ran nothing, and its test didn't panic.
@@ -1411,9 +1412,9 @@ B1 doubles A1, and evaluate fails on A1 as on the base.
 	s.write(neg, written, "put it back")
 
 	// The base's case passes, while lifting stops before doubled's. The
-	// base's closed line keeps its case frozen, with its failure, so the
-	// variant/* line still marks doubled's case, and a second update
-	// changes nothing.
+	// base's closed line keeps its case as committed, with its failure,
+	// so the variant/* line still marks doubled's case, and a second
+	// update changes nothing.
 	s.edit(neg, "the base's case passes, and parse errs on doubled", seq(
 		drop("in/evaluate/errorf"),
 		insert("variant/doubled/flaws", "malformed\n", "variant/doubled/in/sheet/B1"),

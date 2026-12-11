@@ -198,12 +198,12 @@ $ edit testdata/export/empty.txtar  # import now errs on empty, which says so
 $ go test  # chain
     export/empty: import makes no file of this export, so its product is empty, and list reads an empty view.
         import: Imports the export as a script, as its import/ tree says.
-        The case is frozen by its known gap, gaps line 1: "import The importer misreads quoted fields. Waits on sheets#9."
+        gaps line 1 marks the case as a known gap: "import The importer misreads quoted fields. Waits on sheets#9."
         Its committed files record today's behavior, and the run now produces different ones:
         out/import/error.txt is new
         out/import/inputs differs (-committed +got):
         + error.txt
-        The cases past import fail in normal runs until the frozen case is resolved: an update writes them from what import makes now, and leaves the case's committed outcome and product in place, which a normal run reads.
+        The cases past import fail in normal runs until the known gap is resolved: an update writes them from what import makes now, and leaves the case's committed outcome and product in place, which a normal run reads.
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files and its product, under out/import/ and via/import/.
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
@@ -310,12 +310,12 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
         If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     export/empty: import makes no file of this export, so its product is empty, and list reads an empty view.
         import: Imports the export as a script, as its import/ tree says.
-        The case is frozen by its known gap, gaps line 1: "import The importer misreads quoted fields. Waits on sheets#9."
+        gaps line 1 marks the case as a known gap: "import The importer misreads quoted fields. Waits on sheets#9."
         Its committed files record today's behavior, and the run now produces different ones:
         out/import/error.txt is new
         out/import/inputs differs (-committed +got):
         + error.txt
-        The cases past import fail in normal runs until the frozen case is resolved: an update writes them from what import makes now, and leaves the case's committed outcome and product in place, which a normal run reads.
+        The cases past import fail in normal runs until the known gap is resolved: an update writes them from what import makes now, and leaves the case's committed outcome and product in place, which a normal run reads.
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files and its product, under out/import/ and via/import/.
     export/empty: import makes no file of this export, so its product is empty, and list reads an empty view.
         list: Lists the files of the script's input view, with their bytes.
@@ -433,12 +433,12 @@ $ go test  # chain
         FIXTURE_UPDATE_GOLDEN=1 go test ./... doesn't run evaluate: it reruns import, whose outcome and product a normal run reads from the archive, and lifting stopped at import, on evaluate's path, where the lift has no product for the input. It writes the outcome "stopped import", not this one.
     export/empty: import makes no file of this export, so its product is empty, and list reads an empty view.
         import: Imports the export as a script, as its import/ tree says.
-        The case is frozen by its known gap, gaps line 1: "import The importer misreads quoted fields. Waits on sheets#9."
+        gaps line 1 marks the case as a known gap: "import The importer misreads quoted fields. Waits on sheets#9."
         Its committed files record today's behavior, and the run now produces different ones:
         out/import/error.txt is new
         out/import/inputs differs (-committed +got):
         + error.txt
-        The cases past import fail in normal runs until the frozen case is resolved: an update writes them from what import makes now, and leaves the case's committed outcome and product in place, which a normal run reads.
+        The cases past import fail in normal runs until the known gap is resolved: an update writes them from what import makes now, and leaves the case's committed outcome and product in place, which a normal run reads.
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files and its product, under out/import/ and via/import/.
     export/empty: import makes no file of this export, so its product is empty, and list reads an empty view.
         list: Lists the files of the script's input view, with their bytes.

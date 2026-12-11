@@ -1045,7 +1045,7 @@ const sharedNegative = "A1 is a negative number.\n-- in/sheet/A1 --\n=-3\n" +
 
 // TestViewSharedGaps: the model shows a hand-written variant's case that a
 // variant/* line of the base's marks as a known gap, with the line's text,
-// frozen, and the line the base's; one whose failure differs it shows
+// and the line the base's; one whose failure differs it shows
 // failing, with no gap; and a variant/* line that marks no case, which the
 // run fails, is a problem, saying why: no variant commits the base's
 // failure, or the base commits none, its case passing. A variant's case
@@ -1073,23 +1073,23 @@ func TestViewSharedGaps(t *testing.T) {
 	for _, r := range m.Corpora[0].Rows {
 		for _, c := range r.Cases {
 			if c.Test == "calc" {
-				got[r.Input] = fmt.Sprintf("gap %q frozen %v shared %v fails %v", plainGap(c.Gap), c.Frozen, c.Shared, c.Fails)
+				got[r.Input] = fmt.Sprintf("gap %q knownGap %v shared %v fails %v", plainGap(c.Gap), c.KnownGap, c.Shared, c.Fails)
 			}
 		}
 	}
 	const text = "A negative number is valid. Waits on sheets#3."
 	want := map[string]string{
-		"sheet/burst":                    fmt.Sprintf("gap %q frozen true shared false fails false", text),
-		"sheet/burst/variant/doubled":    `gap "" frozen false shared false fails true`,
-		"sheet/dropped":                  fmt.Sprintf("gap %q frozen true shared false fails false", text),
-		"sheet/fixed":                    fmt.Sprintf("gap %q frozen false shared false fails true", text),
-		"sheet/fixed/variant/doubled":    `gap "" frozen false shared false fails false`,
-		"sheet/lonely":                   fmt.Sprintf("gap %q frozen true shared false fails false", text),
-		"sheet/negative":                 fmt.Sprintf("gap %q frozen true shared false fails false", text),
-		"sheet/negative/variant/doubled": fmt.Sprintf("gap %q frozen true shared true fails false", text),
-		"sheet/negative/variant/moved":   `gap "" frozen false shared false fails true`,
-		"sheet/owned":                    fmt.Sprintf("gap %q frozen true shared false fails false", text),
-		"sheet/owned/variant/doubled":    `gap "A negative number in B1 is valid. Waits on sheets#3." frozen false shared false fails false`,
+		"sheet/burst":                    fmt.Sprintf("gap %q knownGap true shared false fails false", text),
+		"sheet/burst/variant/doubled":    `gap "" knownGap false shared false fails true`,
+		"sheet/dropped":                  fmt.Sprintf("gap %q knownGap true shared false fails false", text),
+		"sheet/fixed":                    fmt.Sprintf("gap %q knownGap false shared false fails true", text),
+		"sheet/fixed/variant/doubled":    `gap "" knownGap false shared false fails false`,
+		"sheet/lonely":                   fmt.Sprintf("gap %q knownGap true shared false fails false", text),
+		"sheet/negative":                 fmt.Sprintf("gap %q knownGap true shared false fails false", text),
+		"sheet/negative/variant/doubled": fmt.Sprintf("gap %q knownGap true shared true fails false", text),
+		"sheet/negative/variant/moved":   `gap "" knownGap false shared false fails true`,
+		"sheet/owned":                    fmt.Sprintf("gap %q knownGap true shared false fails false", text),
+		"sheet/owned/variant/doubled":    `gap "A negative number in B1 is valid. Waits on sheets#3." knownGap false shared false fails false`,
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("the calc cases are %v, want %v", got, want)

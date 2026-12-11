@@ -761,7 +761,7 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, tests, products, f
 	slices.SortFunc(claims, func(a, b claim) int { return strings.Compare(a.what, b.what) })
 	for _, c := range claims {
 		if c.strip == "" {
-			t.Errorf("%s: no registry claims %s: %s.\n%s leaves them in place. Delete them by hand, or run %s at the module root: with no flags, it removes every section an update writes, from every archive under %s but a frozen case's, and the registries and findings files of the root, and lists what it leaves. Then run %s until it changes nothing, and read what it reports.", rel, andList(unclaimed[c]), c.why, r.updateCmd(), r.stripCmd(""), r.rootName(), r.updateCmd())
+			t.Errorf("%s: no registry claims %s: %s.\n%s leaves them in place. Delete them by hand, or run %s at the module root: with no flags, it removes every section an update writes, from every archive under %s but a known gap's, and the registries and findings files of the root, and lists what it leaves. Then run %s until it changes nothing, and read what it reports.", rel, andList(unclaimed[c]), c.why, r.updateCmd(), r.stripCmd(""), r.rootName(), r.updateCmd())
 			continue
 		}
 		// Whether a gaps line keeps strip from removing a lift's product
@@ -781,12 +781,12 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, tests, products, f
 		} else if len(ls) > 1 {
 			first = fmt.Sprintf("remove %s, which mark cases of theirs, so that strip removes them; then ", andList(ls))
 		}
-		t.Errorf("%s: no registry claims %s: %s. If not, %srun %s at the module root. It removes %s from every archive under %s, but a frozen case's, and lists what it leaves. Then run %s until it changes nothing, and read what it reports.", rel, andList(unclaimed[c]), c.why, first, r.stripCmd(c.strip), c.whose, r.rootName(), r.updateCmd())
+		t.Errorf("%s: no registry claims %s: %s. If not, %srun %s at the module root. It removes %s from every archive under %s, but a known gap's, and lists what it leaves. Then run %s until it changes nothing, and read what it reports.", rel, andList(unclaimed[c]), c.why, first, r.stripCmd(c.strip), c.whose, r.rootName(), r.updateCmd())
 	}
 }
 
 // stripKeeps returns the gaps line that keeps hypercase strip, run without
-// --frozen, from removing an archive's section, as strip reads the
+// --gaps, from removing an archive's section, as strip reads the
 // archive's cases, and whether one does: the line that marks the case the
 // section is part of. marks are the cases the archive's gaps lines mark,
 // and fileLifts says which tests over its corpus are file lifts.

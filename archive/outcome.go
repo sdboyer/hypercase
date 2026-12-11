@@ -12,7 +12,7 @@ import (
 // out/<test>/outcome, and the same under a variant's prefix.
 const OutcomeFile = "outcome"
 
-// FailureFile is the name of a frozen case's failure messages, beside its
+// FailureFile is the name of a known gap's failure messages, beside its
 // outcome: what its test reported, each message ending in a newline. Like
 // the outcome, it is part of the verdict, and the inputs file doesn't map
 // it.

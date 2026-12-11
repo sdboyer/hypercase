@@ -60,13 +60,13 @@ func TestOutcomes(t *testing.T) {
 }
 
 // TestClassifierReadsVerdict: a classifier reads whether the case's test
-// failed, as it reads the error and the files: here, on a frozen case,
+// failed, as it reads the error and the files: here, on a known gap,
 // whose test fails, and on one whose test passes.
 func TestClassifierReadsVerdict(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "outcomes")
 	const failed, passed = "testdata/script/verdict-failed.txtar", "testdata/script/verdict-passed.txtar"
-	s.write(failed, []byte("echo's test fails, where a known gap marks the case.\n-- in/cl/failed --\nyes\n-- in/do/errorf --\nthe values are wrong\n-- gaps --\necho The values are wrong. Waits on sheets#9.\n"), "a frozen case, whose classifier reads the verdict")
+	s.write(failed, []byte("echo's test fails, where a known gap marks the case.\n-- in/cl/failed --\nyes\n-- in/do/errorf --\nthe values are wrong\n-- gaps --\necho The values are wrong. Waits on sheets#9.\n"), "a known gap, whose classifier reads the verdict")
 	s.write(passed, []byte("echo's test passes.\n-- in/cl/failed --\nyes\n"), "a case whose classifier reads the verdict")
 	s.passes(s.update("outcomes"))
 	s.hasSections(failed, map[string]string{"out/echo/outcome": "failed saw-failure\nreads circular\n"})
@@ -124,7 +124,7 @@ func TestOutcomeFailures(t *testing.T) {
 	for _, update := range []bool{false, true} {
 		r := s.run(".", "outcomes", update)
 		s.fails(r, want...)
-		s.lacks(r, "has no golden", "The case is frozen", "If the change is intended")
+		s.lacks(r, "has no golden", "marks the case as a known gap", "If the change is intended")
 	}
 	for _, name := range failing {
 		p := "testdata/script/" + name + ".txtar"
@@ -133,7 +133,7 @@ func TestOutcomeFailures(t *testing.T) {
 	}
 
 	// Such a case has no outcome to judge, so a committed one is no orphan,
-	// frozen or not, and the update leaves it.
+	// whether or not a gaps line marks it, and the update leaves it.
 	const clError = "testdata/script/cl-error.txtar"
 	s.edit(clError, "commit the case's files, as before the classifier failed", func(a *archive.Archive) {
 		set("out/echo/outcome", "passed\n")(a)
@@ -147,32 +147,32 @@ func TestOutcomeFailures(t *testing.T) {
 		s.lacks(r, "out/echo/outcome is an output the run no longer produces", "has no golden")
 	}
 	s.same(clError, committed)
-	s.edit(clError, "freeze the case", insert("gaps", "echo The classifier gives a detail. Waits on sheets#10.\n", "out/"))
+	s.edit(clError, "mark the case with a gaps line", insert("gaps", "echo The classifier gives a detail. Waits on sheets#10.\n", "out/"))
 	committed = s.read(clError)
 	for _, update := range []bool{false, true} {
 		r := s.run(".", "outcomes", update)
 		s.fails(r, clFails)
-		s.lacks(r, "out/echo/outcome is no longer produced", "The case is frozen")
+		s.lacks(r, "out/echo/outcome is no longer produced", "marks the case as a known gap")
 	}
 	s.same(clError, committed)
 
-	// A frozen case no update writes still reports what its run makes that
-	// differs from what it holds, and promises no write: its problems keep
-	// an update from writing it, and so does the line while it freezes it.
-	frozen := clFails + "\n    The case is frozen by its known gap, gaps line 1: \"echo The classifier gives a detail. Waits on sheets#10.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n"
+	// A known gap no update writes still reports what its run makes that
+	// differs from what it commits, and promises no write: its problems
+	// keep an update from writing it, and so does the line that marks it.
+	known := clFails + "\n    gaps line 1 marks the case as a known gap: \"echo The classifier gives a detail. Waits on sheets#10.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n"
 	s.edit(clError, "commit a values.txt the run no longer gives", set("out/echo/values.txt", "A1 7\n"))
 	committed = s.read(clError)
 	for _, update := range []bool{false, true} {
 		r := s.run(".", "outcomes", update)
-		s.fails(r, frozen+"    out/echo/values.txt differs (-committed +got):\n    - A1 7\n    + A1 6\n    Fix the problems above. An update writes nothing for this case, which a gaps line freezes.")
+		s.fails(r, known+"    out/echo/values.txt differs (-committed +got):\n    - A1 7\n    + A1 6\n    Fix the problems above. An update writes nothing for this case, as a gaps line marks it.")
 		s.lacks(r, "the next update writes")
 	}
 	s.same(clError, committed)
-	s.edit(clError, "commit only the frozen case's outcome", drop("out/echo/values.txt"))
+	s.edit(clError, "commit only the known gap's outcome", drop("out/echo/values.txt"))
 	committed = s.read(clError)
 	for _, update := range []bool{false, true} {
 		r := s.run(".", "outcomes", update)
-		s.fails(r, frozen+"    out/echo/values.txt is new\n    Fix the problems above. An update writes nothing for this case, which a gaps line freezes.")
+		s.fails(r, known+"    out/echo/values.txt is new\n    Fix the problems above. An update writes nothing for this case, as a gaps line marks it.")
 		s.lacks(r, "the next update writes")
 	}
 	s.same(clError, committed)
@@ -183,7 +183,7 @@ func TestOutcomeFailures(t *testing.T) {
 	committed = s.read(clError)
 	for _, update := range []bool{false, true} {
 		r := s.run(".", "outcomes", update)
-		s.fails(r, frozen+"    out/echo/g.txt is no longer produced\n    Fix the problems above. An update writes nothing for this case, which a gaps line freezes.")
+		s.fails(r, known+"    out/echo/g.txt is no longer produced\n    Fix the problems above. An update writes nothing for this case, as a gaps line marks it.")
 		s.lacks(r, "the next update writes")
 	}
 	s.same(clError, committed)
@@ -209,19 +209,20 @@ func TestClassifierRefusals(t *testing.T) {
 	s.done()
 }
 
-// TestFrozenOutcome: a case frozen before outcomes were written has none.
+// TestKnownGapOutcome: a case a gaps line marked before outcomes were
+// written has none.
 // A normal run fails on it, and says to run the update, which adds the
 // outcome and changes nothing else, when the case's other files match the
-// run. A frozen case whose files differ gains nothing, and fails as
+// run. A known gap whose files differ gains nothing, and fails as
 // before, and so does one whose run fails in a way that keeps an update
 // from writing a case.
-func TestFrozenOutcome(t *testing.T) {
+func TestKnownGapOutcome(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "gaps")
 	const negative = "testdata/script/negative.txtar"
 	before := s.read(negative)
-	s.edit(negative, "drop the frozen case's outcome, as before outcomes were written", drop("out/echo/outcome"))
-	s.fails(s.normal("judged"), "script/negative: A1 is a negative number, on which the code wrongly errs.\n    echo: Does what the input's do/ tree says.\n    The case is frozen by its known gap, gaps line 1: \"echo A negative number is valid, and evaluates to itself. Waits on sheets#3.\"\n    Its committed files match the run, and it has no out/echo/outcome, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the outcome and changes nothing else.")
+	s.edit(negative, "drop the known gap's outcome, as before outcomes were written", drop("out/echo/outcome"))
+	s.fails(s.normal("judged"), "script/negative: A1 is a negative number, on which the code wrongly errs.\n    echo: Does what the input's do/ tree says.\n    gaps line 1 marks the case as a known gap: \"echo A negative number is valid, and evaluates to itself. Waits on sheets#3.\"\n    Its committed files match the run, and it has no out/echo/outcome, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the outcome and changes nothing else.")
 	s.passes(s.update("judged"))
 	s.same(negative, before)
 
@@ -237,9 +238,9 @@ func TestFrozenOutcome(t *testing.T) {
 	s.fails(s.update("judged"), want)
 	s.same(negative, edited)
 
-	// A frozen case whose run fails otherwise gains no outcome: an update
+	// A known gap whose run fails otherwise gains no outcome: an update
 	// writes nothing for it, and no run says to add one.
-	s.write(negative, before, "restore the frozen case")
+	s.write(negative, before, "restore the known gap")
 	s.edit(negative, "drop the outcome, and give the run an undeclared output, committed too", func(a *archive.Archive) {
 		drop("out/echo/outcome")(a)
 		insert("in/do/out/zz.undeclared", "z\n", "gaps")(a)
@@ -257,19 +258,19 @@ func TestFrozenOutcome(t *testing.T) {
 	s.done()
 }
 
-// TestFrozenOutcomeCodes: a project that starts supplying Codes changes the
-// outcome of each case whose error Codes gives a code, a frozen one
-// included. The frozen case fails, and the update writes nothing for it,
+// TestKnownGapOutcomeCodes: a project that starts supplying Codes changes
+// the outcome of each case whose error Codes gives a code, a known gap
+// included. The known gap fails, and the update writes nothing for it,
 // until a person deletes its outcome: the next update adds it, and
-// changes nothing else. A frozen case whose error Codes gives no code
-// keeps its outcome.
-func TestFrozenOutcomeCodes(t *testing.T) {
+// changes nothing else. A known gap whose error Codes gives no code keeps
+// its outcome.
+func TestKnownGapOutcomeCodes(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "gaps")
 	const negative = "testdata/script/negative.txtar"
 	original := s.read(negative)
 	s.remove("testdata/script/other-test.txtar", "remove the input whose gaps line fails every normal run")
-	s.edit(negative, "give the frozen case an error that Codes, once supplied, gives the code S1", func(a *archive.Archive) {
+	s.edit(negative, "give the known gap an error that Codes, once supplied, gives the code S1", func(a *archive.Archive) {
 		set("in/do/error", "codes S1\n")(a)
 		set("out/echo/error.txt", "codes S1\n")(a)
 		set("out/echo/failure", "an error, and the input states none of circular, dangling: codes S1\n")(a)
@@ -284,7 +285,7 @@ func TestFrozenOutcomeCodes(t *testing.T) {
 	s.same(negative, edited)
 	s.fails(s.normal("judged-codes"), want)
 
-	s.edit(negative, "drop the frozen case's outcome", drop("out/echo/outcome"))
+	s.edit(negative, "drop the known gap's outcome", drop("out/echo/outcome"))
 	files := s.snapshot()
 	a := archive.Parse(edited)
 	set("out/echo/outcome", "failed\ncodes S1\nreads circular dangling\n")(a)
@@ -293,44 +294,44 @@ func TestFrozenOutcomeCodes(t *testing.T) {
 	s.unchanged(files)
 	s.passes(s.normal("judged-codes"))
 
-	s.write(negative, original, "restore the frozen case, whose error Codes gives no code")
+	s.write(negative, original, "restore the known gap, whose error Codes gives no code")
 	s.passes(s.normal("judged-codes"))
 	s.done()
 }
 
-// TestFrozenVariantOutcome: the upgrade adds a missing outcome to a frozen
-// case of a hand-written variant, and of a perturbation's variant, as it does
+// TestKnownGapVariantOutcome: the upgrade adds a missing outcome to a known
+// gap of a hand-written variant, and of a perturbation's variant, as it does
 // to a base's, and changes nothing else.
-func TestFrozenVariantOutcome(t *testing.T) {
+func TestKnownGapVariantOutcome(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "check-gaps")
 	const loop = "testdata/script/loop.txtar"
 	before := s.read(loop)
-	s.edit(loop, "drop the frozen variants' outcomes, as before outcomes were written", func(a *archive.Archive) {
+	s.edit(loop, "drop the outcomes of the variants' known gaps, as before outcomes were written", func(a *archive.Archive) {
 		drop("variant/neg/out/echo/outcome")(a)
 		drop("perturbation/looped/out/echo/outcome")(a)
 	})
 	s.fails(s.normal("check-gaps"),
-		"script/loop/variant/neg: A1 is a negative number, on which the code wrongly errs.\n    echo: Does what the input's do/ tree says.\n    The case is frozen by its known gap, variant/neg/gaps line 1: \"echo A negative number is valid, and evaluates to itself. Waits on sheets#3.\"\n    Its committed files match the run, and it has no variant/neg/out/echo/outcome, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the outcome and changes nothing else.",
-		"script/loop/perturbation/looped: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    echo: Does what the input's do/ tree says.\n    The case is frozen by its known gap, gaps line 1: \"perturbation/looped echo A cycle's error starts with the cell where it starts. Waits on sheets#4.\"\n    Its committed files match the run, and it has no perturbation/looped/out/echo/outcome, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the outcome and changes nothing else.")
+		"script/loop/variant/neg: A1 is a negative number, on which the code wrongly errs.\n    echo: Does what the input's do/ tree says.\n    variant/neg/gaps line 1 marks the case as a known gap: \"echo A negative number is valid, and evaluates to itself. Waits on sheets#3.\"\n    Its committed files match the run, and it has no variant/neg/out/echo/outcome, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the outcome and changes nothing else.",
+		"script/loop/perturbation/looped: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    echo: Does what the input's do/ tree says.\n    gaps line 1 marks the case as a known gap: \"perturbation/looped echo A cycle's error starts with the cell where it starts. Waits on sheets#4.\"\n    Its committed files match the run, and it has no perturbation/looped/out/echo/outcome, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the outcome and changes nothing else.")
 	s.passes(s.update("check-gaps"))
 	s.same(loop, before)
 	s.passes(s.normal("check-gaps"))
 	s.done()
 }
 
-// TestFrozenOutcomeStaleInputs: an update that rewrites a perturbation's
-// stale inputs runs the variant's frozen case on what the perturbation makes
+// TestKnownGapOutcomeStaleInputs: an update that rewrites a perturbation's
+// stale inputs runs the variant's known gap on what the perturbation makes
 // now, and adds its missing outcome when its files match that run. A case
 // whose files match only the old inputs gains nothing, and fails.
-func TestFrozenOutcomeStaleInputs(t *testing.T) {
+func TestKnownGapOutcomeStaleInputs(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "perturbations")
 	s.passes(s.update("perturbations"))
 	settled := s.read(twice)
-	// The frozen case's test fails on what upper makes, which is in upper
+	// The known gap's test fails on what upper makes, which is in upper
 	// case, as a person who marked it would have found.
-	freeze := func(values string) func(*archive.Archive) {
+	markGap := func(values string) func(*archive.Archive) {
 		return func(a *archive.Archive) {
 			insert("in/do/fail-on/echo", "SIX\n", "in/do/out/")(a)
 			insert("gaps", "perturbation/upper echo The values are printed once. Waits on sheets#9.\n", "out/")(a)
@@ -341,9 +342,9 @@ func TestFrozenOutcomeStaleInputs(t *testing.T) {
 	}
 	const doubled = "A1 SIX\nA1 SIX\n"
 
-	// upper's jenny now doubles what it uppercases, and the frozen case
-	// holds what the variant's case gives on the doubled inputs.
-	s.edit(twice, "freeze upper's echo case as before outcomes were written, with the values the changed jenny's variant gives", freeze(doubled))
+	// upper's jenny now doubles what it uppercases, and the known gap
+	// commits what the variant's case gives on the doubled inputs.
+	s.edit(twice, "mark upper's echo case as a known gap as before outcomes were written, with the values the changed jenny's variant gives", markGap(doubled))
 	s.passes(s.update("tr-jenny"))
 	s.hasSections(twice, map[string]string{
 		"perturbation/upper/in/do/out/values.txt": doubled,
@@ -352,10 +353,10 @@ func TestFrozenOutcomeStaleInputs(t *testing.T) {
 	})
 	s.passes(s.normal("tr-jenny"))
 
-	// The frozen case holds what the old inputs gave.
+	// The known gap commits what the old inputs gave.
 	s.write(twice, settled, "restore the settled archive")
-	s.edit(twice, "freeze upper's echo case as before outcomes were written, with the values the old inputs give", freeze("A1 SIX\n"))
-	s.fails(s.update("tr-jenny"), "The case is frozen by its known gap, gaps line 1: \"perturbation/upper echo The values are printed once. Waits on sheets#9.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    perturbation/upper/out/echo/values.txt differs (-committed +got):\n      A1 SIX\n    + A1 SIX")
+	s.edit(twice, "mark upper's echo case as a known gap as before outcomes were written, with the values the old inputs give", markGap("A1 SIX\n"))
+	s.fails(s.update("tr-jenny"), "gaps line 1 marks the case as a known gap: \"perturbation/upper echo The values are printed once. Waits on sheets#9.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    perturbation/upper/out/echo/values.txt differs (-committed +got):\n      A1 SIX\n    + A1 SIX")
 	s.hasSections(twice, map[string]string{
 		"perturbation/upper/in/do/out/values.txt": doubled,
 		"perturbation/upper/out/echo/values.txt":  "A1 SIX\n",
@@ -363,10 +364,10 @@ func TestFrozenOutcomeStaleInputs(t *testing.T) {
 	s.done()
 }
 
-// TestFrozenRanNothing: a skipped or stopped case that a gaps line marks,
-// with committed files, is frozen like any other: an update leaves its
-// outcome as committed, though the case now runs nothing.
-func TestFrozenRanNothing(t *testing.T) {
+// TestKnownGapRanNothing: a skipped or stopped case that a gaps line marks,
+// with committed files, is a known gap like any other: an update leaves
+// its outcome as committed, though the case now runs nothing.
+func TestKnownGapRanNothing(t *testing.T) {
 	t.Parallel()
 	t.Run("skipped", func(t *testing.T) {
 		t.Parallel()
@@ -374,12 +375,12 @@ func TestFrozenRanNothing(t *testing.T) {
 		for _, a := range []string{"marked", "no", "noreason", "panics", "stale"} {
 			s.remove("testdata/script/"+a+".txtar", "leave yes, which echo runs on")
 		}
-		const frozen = "testdata/script/frozen.txtar"
-		s.write(frozen, []byte("The probe now says no to a case a gaps line freezes.\n-- in/do/probe --\nno formulas\n-- gaps --\necho A1 should be 7. Waits on sheets#13.\n-- out/echo/outcome --\npassed\n"), "a frozen case the probe now skips")
-		before := s.read(frozen)
+		const gapped = "testdata/script/gapped.txtar"
+		s.write(gapped, []byte("The probe now says no to a case a gaps line marks.\n-- in/do/probe --\nno formulas\n-- gaps --\necho A1 should be 7. Waits on sheets#13.\n-- out/echo/outcome --\npassed\n"), "a known gap the probe now skips")
+		before := s.read(gapped)
 		skipped := "gaps, line 1, marks the case, and echo's probe says the input isn't for it: no formulas\n    Remove the line, or fix the probe."
 		s.fails(s.update("probe"), skipped)
-		s.same(frozen, before)
+		s.same(gapped, before)
 		r := s.normal("probe")
 		s.fails(r, skipped)
 		s.lacks(r, "out/echo/outcome differs")
@@ -693,9 +694,9 @@ func TestChecks(t *testing.T) {
 // the input's own, or for a perturbation's variant, the base's line that names
 // the perturbation. The check's findings record every case's gap, so no line
 // reaches a case it doesn't mark: not the base's, nor another perturbation's
-// variant's. The framework exempts no frozen case from a check, and a
-// check that excuses a known gap passes while each case that violates it
-// is frozen, and fails once a line is removed.
+// variant's. The framework exempts no known gap from a check, and a check
+// that excuses a known gap passes while each case that violates it is a
+// known gap, and fails once a line is removed.
 func TestCheckGaps(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "check-gaps")
@@ -822,7 +823,7 @@ func TestCheckPaths(t *testing.T) {
 
 // TestCheckPathGaps: a check that makes a page of evaluate's cases leaves
 // out, by each case's Path, a case built through a lift's case that a gaps
-// line marks, as well as a case a gaps line marks. The line freezes the
+// line marks, as well as a case a gaps line marks. The line marks the
 // lift's case, whose test fails, and the lift's product still reaches
 // evaluate's case, which runs on it. A line on a test off evaluate's path
 // leaves nothing out, and nor does a line on another case.

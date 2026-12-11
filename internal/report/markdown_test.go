@@ -41,7 +41,7 @@ func mdReport() *Report {
 		Matrices: []Matrix{{Corpus: "sheet", Rows: []Row{
 			{Input: "sheet/div", Cases: []Case{{Test: "calc", Present: true, Outcome: "passed", State: "passed"}, {Test: "evaluate", Present: true, Outcome: "panicked", State: "panicked", Fails: true}}},
 			{Input: "sheet/twice/perturbation/looped", Cases: []Case{{Test: "format", Present: true, Outcome: "passed", State: "passed", Gap: issue, Fails: true, Closed: true}}},
-			// The run fails this case, and its line freezes nothing, yet it is
+			// The run fails this case, and its line marks no known gap, yet it is
 			// labelled a known gap, as the view labels it: #136.
 			{Input: "sheet/twice/variant/skipped", Cases: []Case{{Test: "format", Present: true, Outcome: "skipped no formulas", State: "skipped", Gap: issue, Fails: true}}},
 		}}},

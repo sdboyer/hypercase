@@ -141,7 +141,7 @@ $ edit testdata/export/copy.txtar  # the archive renamed, as the message says
 $ rm testdata/export/Bad.txtar  # 
 $ go test  # strip-a
     testdata/export/copy.txtar: no registry claims out/nobody/outcome: no test named nobody runs over the corpus export.
-        If a test should write them, register the test. If not, run hypercase strip --root . --test nobody at the module root. It removes nobody's sections from every archive under the module-root corpus, but a frozen case's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+        If a test should write them, register the test. If not, run hypercase strip --root . --test nobody at the module root. It removes nobody's sections from every archive under the module-root corpus, but a known gap's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
     testdata/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):
         + export/copy evaluate: passed; the suite evaluate of ./b; states []; files [inputs outcome values.txt]
         + export/copy import: passed; reads unterminated; the lift import of .; states []; files [inputs outcome]

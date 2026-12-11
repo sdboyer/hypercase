@@ -74,9 +74,9 @@ func TestViewChanges(t *testing.T) {
 		t.Fatalf("hypercases %+v, want negative × parse's, then stray's", ch.Hypercases)
 	}
 	m := ch.Hypercases[0].Members[0]
-	if want := []string{view.KindOutcome, view.KindGap}; m.Input != "sheet/negative" || !reflect.DeepEqual(m.Kinds, want) || m.Mark != view.MarkFrozen ||
+	if want := []string{view.KindOutcome, view.KindGap}; m.Input != "sheet/negative" || !reflect.DeepEqual(m.Kinds, want) || m.Mark != view.MarkGap ||
 		plainText(m.FromGap) != "A negative number is valid. Waits on sheets#3." || len(m.FromGap) != 3 || m.FromGap[1].URL != "https://example.com/sheets/issues/3" {
-		t.Errorf("negative under parse: %+v, want outcome changed, its known gap closed, with its link, frozen", m)
+		t.Errorf("negative under parse: %+v, want outcome changed, its known gap closed, with its link, marked gap", m)
 	}
 	want := []view.FileChange{{
 		Path: "error.txt", Section: "out/parse/error.txt", How: "removed",

@@ -348,7 +348,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/neg/  # ladder
     script/neg: A1 is a negative number, on which evaluate fails.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
         gaps, line 1, marks the case, and its test passes.
-        If the gap is closed, remove the line. An update writes nothing for this case, which a gaps line freezes.
+        If the gap is closed, remove the line. An update writes nothing for this case, as a gaps line marks it.
     script/neg/variant/doubled: B1 doubles A1, and evaluate fails on A1 as on the base.
         calc: Does what the input's calc/ tree says.
         calc failed:
@@ -403,7 +403,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/neg/  # ladder
     script/neg: A1 is a negative number, on which evaluate fails.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
         gaps, line 1, marks the case, and its test passes.
-        If the gap is closed, remove the line. An update writes nothing for this case, which a gaps line freezes.
+        If the gap is closed, remove the line. An update writes nothing for this case, as a gaps line marks it.
     script/neg/variant/doubled: B1 doubles A1, and evaluate fails on A1 as on the base.
         calc: Does what the input's calc/ tree says.
         calc failed:

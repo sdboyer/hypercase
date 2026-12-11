@@ -1,9 +1,9 @@
 $ go test  # echo-shout
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script
-        --- PASS: TestCorpus/script/frozen
-            --- PASS: TestCorpus/script/frozen/echo
-            --- PASS: TestCorpus/script/frozen/shout
+        --- PASS: TestCorpus/script/gap
+            --- PASS: TestCorpus/script/gap/echo
+            --- PASS: TestCorpus/script/gap/shout
         --- PASS: TestCorpus/script/twice
             --- PASS: TestCorpus/script/twice/echo
             --- PASS: TestCorpus/script/twice/shout
@@ -18,9 +18,9 @@ $ go test  # echo-shout
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
-        --- PASS: TestCorpus/script/frozen
-            --- PASS: TestCorpus/script/frozen/echo
-            --- PASS: TestCorpus/script/frozen/shout
+        --- PASS: TestCorpus/script/gap
+            --- PASS: TestCorpus/script/gap/echo
+            --- PASS: TestCorpus/script/gap/shout
         --- FAIL: TestCorpus/script/twice
             --- PASS: TestCorpus/script/twice/echo
             --- FAIL: TestCorpus/script/twice/shout

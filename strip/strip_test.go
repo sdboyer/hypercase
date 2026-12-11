@@ -146,8 +146,8 @@ func TestRecognition(t *testing.T) {
 	if !slices.Equal(r.Removed, trickyUpdateWritten) {
 		t.Errorf("Archive removed %q, not %q", r.Removed, trickyUpdateWritten)
 	}
-	if len(r.Frozen) > 0 {
-		t.Errorf("Archive left frozen cases, and no gaps line marks one: %+v", r.Frozen)
+	if len(r.Gaps) > 0 {
+		t.Errorf("Archive left known gaps, and no gaps line marks one: %+v", r.Gaps)
 	}
 	if err := stripped(before, read(t, p), trickyUpdateWritten); err != nil {
 		t.Error(err)
@@ -237,14 +237,14 @@ func TestPlanWritesNothing(t *testing.T) {
 		t.Errorf("Plan changed the archive:\n%s", got)
 	}
 	hand := without(a, trickyUpdateWritten)
-	if r := Plan(hand, Selection{}); len(r.Removed) > 0 || len(r.Frozen) > 0 {
+	if r := Plan(hand, Selection{}); len(r.Removed) > 0 || len(r.Gaps) > 0 {
 		t.Errorf("Plan of an archive with only hand-written sections = %+v", r)
 	}
 }
 
 // TestPlanShared: a hand-written variant's case that a variant/* line of
-// the base's marks, as its committed failure is the base's, is frozen, and
-// Plan leaves it, naming the base's line. One whose failure differs isn't.
+// the base's marks, as its committed failure is the base's, is a known gap,
+// and Plan leaves it, naming the base's line. One whose failure differs isn't.
 func TestPlanShared(t *testing.T) {
 	t.Parallel()
 	a := archive.Parse([]byte(`A1 is a negative number.
@@ -280,12 +280,12 @@ failed
 		t.Fatal(ps)
 	}
 	r := Plan(a, Selection{})
-	want := []Frozen{
+	want := []Gap{
 		{Input: "", Test: "parse", Gaps: "gaps", Line: 1, Sections: []string{"out/parse/failure", "out/parse/outcome"}},
 		{Input: "variant/doubled", Test: "parse", Gaps: "gaps", Line: 2, Sections: []string{"variant/doubled/out/parse/failure", "variant/doubled/out/parse/outcome"}},
 	}
-	if fmt.Sprint(r.Frozen) != fmt.Sprint(want) {
-		t.Errorf("Plan leaves %+v, want %+v", r.Frozen, want)
+	if fmt.Sprint(r.Gaps) != fmt.Sprint(want) {
+		t.Errorf("Plan leaves %+v, want %+v", r.Gaps, want)
 	}
 	if want := []string{"variant/moved/out/parse/failure", "variant/moved/out/parse/outcome"}; !slices.Equal(r.Removed, want) {
 		t.Errorf("Plan removes %q, want %q", r.Removed, want)
@@ -393,11 +393,11 @@ func TestRefusals(t *testing.T) {
 	}
 }
 
-// TestFrozenVia: a via/<test>/… section is part of a frozen case when
+// TestGapVia: a via/<test>/… section is part of a known gap when
 // FileLifts says the test is a file lift, or doesn't know the test,
 // and of no case when FileLifts says it is no file lift: then the
 // section is removed, and the case's out/<test>/… is left.
-func TestFrozenVia(t *testing.T) {
+func TestGapVia(t *testing.T) {
 	t.Parallel()
 	a := archive.Parse([]byte(`A CSV that import makes a sheet of, with a via/ for resolve too.
 -- in/csv/prices.csv --
@@ -422,7 +422,7 @@ accepted
 		name    string
 		lifts   map[string]bool
 		removed []string
-		resolve []string // resolve's frozen case's sections
+		resolve []string // the sections of resolve's known gap
 	}{
 		{"known", map[string]bool{"import": true, "resolve": false}, []string{"via/resolve/sheet/A1"}, []string{"out/resolve/outcome"}},
 		{"unknown", nil, nil, []string{"via/resolve/sheet/A1", "out/resolve/outcome"}},
@@ -434,32 +434,32 @@ accepted
 				if !slices.Equal(r.Removed, tt.removed) {
 					t.Errorf("Plan(%+v) removes %q, not %q", sel, r.Removed, tt.removed)
 				}
-				frozen := map[string][]string{}
-				for _, f := range r.Frozen {
-					frozen[f.Test] = f.Sections
+				gaps := map[string][]string{}
+				for _, g := range r.Gaps {
+					gaps[g.Test] = g.Sections
 				}
-				if !slices.Equal(frozen["resolve"], tt.resolve) {
-					t.Errorf("Plan(%+v) leaves resolve's frozen case %q, not %q", sel, frozen["resolve"], tt.resolve)
+				if !slices.Equal(gaps["resolve"], tt.resolve) {
+					t.Errorf("Plan(%+v) leaves resolve's known gap %q, not %q", sel, gaps["resolve"], tt.resolve)
 				}
 				if want := importCase; sel.Test != "" {
-					if _, ok := frozen["import"]; ok {
+					if _, ok := gaps["import"]; ok {
 						t.Errorf("Plan(%+v) leaves import's case, which the selection doesn't select", sel)
 					}
-				} else if !slices.Equal(frozen["import"], want) {
-					t.Errorf("Plan(%+v) leaves import's frozen case %q, not %q", sel, frozen["import"], want)
+				} else if !slices.Equal(gaps["import"], want) {
+					t.Errorf("Plan(%+v) leaves import's known gap %q, not %q", sel, gaps["import"], want)
 				}
 			}
 		})
 	}
 }
 
-// TestFrozenInputs: a case's inputs file is one of its update-written
-// sections: a frozen case keeps it with its other sections, and lists it
-// among them, and a selection that strips frozen cases removes it, as one
-// of a case that isn't frozen is removed.
-func TestFrozenInputs(t *testing.T) {
+// TestGapInputs: a case's inputs file is one of its update-written
+// sections: a known gap keeps it with its other sections, and lists it
+// among them, and a selection that strips known gaps removes it, as one
+// of a case no gaps line marks is removed.
+func TestGapInputs(t *testing.T) {
 	t.Parallel()
-	a := archive.Parse([]byte(`A sheet whose evaluate case a gaps line freezes.
+	a := archive.Parse([]byte(`A sheet whose evaluate case a gaps line marks.
 -- in/sheet/A1 --
 3
 -- gaps --
@@ -487,23 +487,23 @@ accepted
 	for _, tt := range []struct {
 		sel     Selection
 		removed []string
-		frozen  []string
+		gaps    []string
 	}{
 		{Selection{}, list, evaluate},
 		{Selection{Test: "evaluate"}, nil, evaluate},
-		{Selection{Test: "evaluate", Frozen: true}, evaluate, nil},
-		{Selection{Frozen: true}, slices.Concat(evaluate, list), nil},
+		{Selection{Test: "evaluate", Gaps: true}, evaluate, nil},
+		{Selection{Gaps: true}, slices.Concat(evaluate, list), nil},
 	} {
 		r := Plan(a, tt.sel)
 		if !slices.Equal(r.Removed, tt.removed) {
 			t.Errorf("Plan(%+v) removes %q, not %q", tt.sel, r.Removed, tt.removed)
 		}
-		var frozen []string
-		for _, f := range r.Frozen {
-			frozen = append(frozen, f.Sections...)
+		var gaps []string
+		for _, g := range r.Gaps {
+			gaps = append(gaps, g.Sections...)
 		}
-		if !slices.Equal(frozen, tt.frozen) {
-			t.Errorf("Plan(%+v) leaves the frozen sections %q, not %q", tt.sel, frozen, tt.frozen)
+		if !slices.Equal(gaps, tt.gaps) {
+			t.Errorf("Plan(%+v) leaves the known gaps' sections %q, not %q", tt.sel, gaps, tt.gaps)
 		}
 	}
 }

@@ -173,7 +173,7 @@ func (m *Model) AddTodo() {
 			t.names[in.Archive] = in.Corpus + "/" + in.Name
 		}
 	}
-	var frozen []TodoCase
+	var gaps []TodoCase
 	for _, g := range m.Matrix.Rows {
 		for _, in := range g.Inputs {
 			for vi, v := range in.Variants {
@@ -200,8 +200,8 @@ func (m *Model) AddTodo() {
 						t.add(TodoClosed, "", nil, nil, tc)
 					case kase.Fails:
 						t.add(TodoFailed, kase.State, nil, nil, tc)
-					case kase.Frozen:
-						frozen = append(frozen, tc)
+					case kase.KnownGap:
+						gaps = append(gaps, tc)
 					}
 				}
 			}
@@ -244,7 +244,7 @@ func (m *Model) AddTodo() {
 			t.list(TodoFindings).Findings = ch.Findings
 		}
 	}
-	for _, tc := range frozen {
+	for _, tc := range gaps {
 		if t.taken[[2]string{tc.Input, tc.Test}] {
 			continue
 		}

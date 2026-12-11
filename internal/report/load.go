@@ -257,7 +257,7 @@ func (s *snapshot) runs(ck caseKey, c *caseAt) bool {
 // the report's matrix and its changes all read it, so they agree.
 type verdict struct {
 	// fails records that the run fails the case: its outcome says failed
-	// or panicked, the test's own verdict, and no gaps line freezes it; it
+	// or panicked, the test's own verdict, and no gaps line marks it; it
 	// says skipped under a test that skips nothing, which the run runs and
 	// which can't keep that outcome, whether or not a gaps line marks it;
 	// or it is closed.
@@ -265,12 +265,13 @@ type verdict struct {
 	// closed records that a gaps line marks the case and its test passed,
 	// so the gap is closed, and the run fails the case until the line goes.
 	closed bool
-	// frozen records that a gaps line freezes the case: the line marks a
-	// case the run runs, and judges failed, its test's failure a known gap.
-	frozen bool
+	// knownGap records that the case is a known gap: a gaps line marks a
+	// case the run runs, and judges failed, its test's failure known to be
+	// wrong.
+	knownGap bool
 	// misplaced records that a gaps line marks a case that ran nothing,
 	// which the run refuses: one the probe skipped, or where lifting
-	// stopped. Such a line neither fails nor freezes the case.
+	// stopped. Such a line neither fails the case nor makes it a known gap.
 	misplaced bool
 }
 
@@ -290,7 +291,7 @@ func (s *snapshot) judge(ck caseKey) verdict {
 		// probe.
 		closed := state == archive.Passed
 		fails := closed || state == archive.Skipped
-		return verdict{fails: fails, closed: closed, frozen: !fails}
+		return verdict{fails: fails, closed: closed, knownGap: !fails}
 	}
 	switch state {
 	case archive.Failed, archive.Panicked:

@@ -19,29 +19,29 @@ func TestTwoTests(t *testing.T) {
 	s.done()
 }
 
-func TestGapFreezesOneCase(t *testing.T) {
+func TestGapMarksOneCase(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "two-tests")
-	frozen := string(s.read("testdata/script/frozen.txtar"))
-	frozen = strings.Replace(frozen, "-- in/do/out/values.txt --\nA1 6\n", "-- in/do/out/values.txt --\nA1 7\n", 1)
-	frozen = strings.Replace(frozen, "-- in/shout/out/values.txt --\nA1 SIX!\n", "-- in/shout/out/values.txt --\nA1 SEVEN!\n", 1)
-	s.write("testdata/script/frozen.txtar", []byte(frozen), "both tests now print something else")
+	marked := string(s.read("testdata/script/gap.txtar"))
+	marked = strings.Replace(marked, "-- in/do/out/values.txt --\nA1 6\n", "-- in/do/out/values.txt --\nA1 7\n", 1)
+	marked = strings.Replace(marked, "-- in/shout/out/values.txt --\nA1 SIX!\n", "-- in/shout/out/values.txt --\nA1 SEVEN!\n", 1)
+	s.write("testdata/script/gap.txtar", []byte(marked), "both tests now print something else")
 	want := []string{
-		"--- FAIL: TestCorpus/script/frozen/echo",
+		"--- FAIL: TestCorpus/script/gap/echo",
 		"out/echo/values.txt differs (-golden +got):",
-		"--- FAIL: TestCorpus/script/frozen/shout",
-		`The case is frozen by its known gap, gaps line 1: "shout A1 is SIX, not SIX!. Waits on sheets#11."`,
+		"--- FAIL: TestCorpus/script/gap/shout",
+		`gaps line 1 marks the case as a known gap: "shout A1 is SIX, not SIX!. Waits on sheets#11."`,
 	}
 	s.fails(s.normal("echo-shout"), want...)
 	// The update writes echo's case, and leaves shout's as committed.
-	s.fails(s.update("echo-shout"), `The case is frozen by its known gap, gaps line 1: "shout A1 is SIX, not SIX!. Waits on sheets#11."`)
-	s.cat("testdata/script/frozen.txtar")
-	got := s.read("testdata/script/frozen.txtar")
+	s.fails(s.update("echo-shout"), `gaps line 1 marks the case as a known gap: "shout A1 is SIX, not SIX!. Waits on sheets#11."`)
+	s.cat("testdata/script/gap.txtar")
+	got := s.read("testdata/script/gap.txtar")
 	if !bytes.Contains(got, []byte("-- out/echo/values.txt --\nA1 7\n")) || !bytes.Contains(got, []byte("-- out/shout/values.txt --\nA1 SIX!\n")) {
-		t.Error("the update should write echo's case and leave shout's frozen one as committed")
+		t.Error("the update should write echo's case and leave shout's, a known gap, as committed")
 	}
 	r := s.normal("echo-shout")
-	s.fails(r, "--- PASS: TestCorpus/script/frozen/echo", "--- FAIL: TestCorpus/script/frozen/shout")
+	s.fails(r, "--- PASS: TestCorpus/script/gap/echo", "--- FAIL: TestCorpus/script/gap/shout")
 	s.done()
 }
 

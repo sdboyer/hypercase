@@ -360,19 +360,19 @@ func keysFile(f int) string {
 // goldens.
 const keysVar = "HYPERCASE_UPDATE_GOLDEN"
 
-// frozenKeys holds the SHA-256 sum of testdata/keys-<N>.txt for each format
+// keySums stores the SHA-256 sum of testdata/keys-<N>.txt for each format
 // N from Oldest to today's. A format that is no longer today's is history:
 // some commit of main holds registries of it, and its keys never change.
 // Today's keys change only with its sum, by hand: once a commit of main
 // holds today's format, a change to its keys is a new format, which only
 // the person changing them knows, so no update rewrites the sum.
-var frozenKeys = map[int]string{
+var keySums = map[int]string{
 	14: "3b648d6e7e2a93fb10ba9c69ea9181f1a1d08625aa72f3dffa0ce2c38ca9bdc4",
 }
 
 // TestFormatKeys: testdata/keys-<N>.txt holds the key paths of a registry
 // of format N, as encoding/json writes them, each written while its format
-// was today's, and frozen by its sum in frozenKeys, today's too. ParseAny's
+// was today's, and recorded by its sum in keySums, today's too. ParseAny's
 // added table is what they say each format added. No format drops a key
 // an older one holds. A key a format adds, whose parent the format before
 // it holds, is in added, at that format. A registry of each format, holding
@@ -398,20 +398,20 @@ func TestFormatKeys(t *testing.T) {
 			t.Errorf("a registry's keys are not those of format %d (-%s +today):\n%s\nA change to them is a new format, unless no commit of main holds format %d: bump Format if one does, give added what the change adds, and run %s=1 go test ./... to write the keys.", Format, keysFile(f), diff.Lines(data, now), Format, keysVar)
 		}
 		switch sum := fmt.Sprintf("%x", sha256.Sum256(data)); {
-		case frozenKeys[f] == "" && f < Format:
-			t.Errorf("format %d is below today's, %d, and frozenKeys has no sum of its keys, %s.\nGive frozenKeys %d: %q, the sum of the keys format %d held while it was today's.", f, Format, keysFile(f), f, sum, f)
-		case frozenKeys[f] == "":
-			t.Errorf("frozenKeys has no sum of today's format's keys, %s.\nGive frozenKeys %d: %q, once the keys are those format %d holds.", keysFile(f), f, sum, f)
-		case sum != frozenKeys[f] && f < Format:
-			t.Errorf("%s changed: format %d is below today's, %d, so its keys are history, and frozenKeys has the sum %s, where the file's is %s.\nRestore the keys whose sum frozenKeys holds. A change to a registry's keys is a new format.", keysFile(f), f, Format, frozenKeys[f], sum)
-		case sum != frozenKeys[f]:
-			t.Errorf("%s changed: frozenKeys has the sum %s of today's format's keys, where the file's is %s.\nIf a commit of main holds format %d, the change is a new format: restore the keys, bump Format, give added what the change adds, and run %s=1 go test ./... to write the new format's keys. If none does, give frozenKeys %d: %q.", keysFile(f), frozenKeys[f], sum, f, keysVar, f, sum)
+		case keySums[f] == "" && f < Format:
+			t.Errorf("format %d is below today's, %d, and keySums has no sum of its keys, %s.\nGive keySums %d: %q, the sum of the keys format %d held while it was today's.", f, Format, keysFile(f), f, sum, f)
+		case keySums[f] == "":
+			t.Errorf("keySums has no sum of today's format's keys, %s.\nGive keySums %d: %q, once the keys are those format %d holds.", keysFile(f), f, sum, f)
+		case sum != keySums[f] && f < Format:
+			t.Errorf("%s changed: format %d is below today's, %d, so its keys are history, and keySums has the sum %s, where the file's is %s.\nRestore the keys whose sum keySums records. A change to a registry's keys is a new format.", keysFile(f), f, Format, keySums[f], sum)
+		case sum != keySums[f]:
+			t.Errorf("%s changed: keySums has the sum %s of today's format's keys, where the file's is %s.\nIf a commit of main holds format %d, the change is a new format: restore the keys, bump Format, give added what the change adds, and run %s=1 go test ./... to write the new format's keys. If none does, give keySums %d: %q.", keysFile(f), keySums[f], sum, f, keysVar, f, sum)
 		}
 		keys[f] = strings.Fields(string(data))
 	}
-	for _, f := range slices.Sorted(maps.Keys(frozenKeys)) {
+	for _, f := range slices.Sorted(maps.Keys(keySums)) {
 		if f > Format || f < Oldest {
-			t.Errorf("frozenKeys has a sum for format %d, and freezes only the formats from Oldest, %d, to today's, %d.", f, Oldest, Format)
+			t.Errorf("keySums has a sum for format %d, and records sums only for the formats from Oldest, %d, to today's, %d.", f, Oldest, Format)
 		}
 	}
 

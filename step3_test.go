@@ -395,7 +395,7 @@ func TestRunCantSkip(t *testing.T) {
 // error, or two, or asks Has of no flaw, misuses T, a fault of its
 // case; and one that fails through Fail fails with no message, which says
 // so. Each fails its case, and the update writes nothing for it. A gaps
-// line freezes no misuse of T. A test that fails and misuses T has its
+// line excuses no misuse of T. A test that fails and misuses T has its
 // failure reported beside the misuse.
 func TestTMisuse(t *testing.T) {
 	t.Parallel()
@@ -437,7 +437,7 @@ func misuseAbout(name string) string {
 
 // TestTConcurrent: a test may fail, read flaws and write to stderr
 // from goroutines it starts, as with testing.T: T takes each call whole.
-// A frozen case records every failure, and its stderr.txt every write.
+// A known gap records every failure, and its stderr.txt every write.
 func TestTConcurrent(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "expected")
