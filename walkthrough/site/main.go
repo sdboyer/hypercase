@@ -4,9 +4,10 @@
 // hypercase view writes of the step's corpus root, where the step has one.
 // The steps are in parts, each a heading of the first level, "# Part <n>:
 // <title>", with a plain-text title, above its steps, and one paragraph
-// under it at most. A step's page names its part, and a rule divides its
-// row of steps between the parts; the intro lists the steps by part, under
-// each part's heading and paragraph.
+// under it at most. A step's title has no link, since the site writes it
+// inside links of its own to the step. A step's page names its part, and a
+// rule divides its row of steps between the parts; the intro lists the
+// steps by part, under each part's heading and paragraph.
 //
 // site is a module of its own, so that hypercase's doesn't require
 // goldmark, which it reads the doc with. From its directory:
@@ -386,8 +387,8 @@ func (d *doc) atMargin(h *ast.Heading) bool {
 // first part's heading, but for its title, and each step's. A heading of
 // #, at the margin, is the doc's title on its first line, and a part's
 // anywhere else; every heading of ## at the margin is a step's. The parts
-// and the steps are each numbered from 1, in order, and a part's title is
-// plain text. A step is in the part whose heading is the last above it,
+// and the steps are each numbered from 1, in order, a part's title is
+// plain text, and a step's has no link. A step is in the part whose heading is the last above it,
 // and every step is in a part, and every part has a step. Between a part's
 // heading and its first step's is one paragraph at most.
 func splitDoc(text string) (d *doc, intro []ast.Node, steps []step, err error) {
@@ -479,6 +480,17 @@ func splitDoc(text string) (d *doc, intro []ast.Node, steps []step, err error) {
 				}
 			}
 			d.after(h, len(head)-len(m[2]))
+			linked := false
+			ast.Walk(h, func(c ast.Node, entering bool) (ast.WalkStatus, error) {
+				_, linked = c.(*ast.Link)
+				if linked {
+					return ast.WalkStop, nil
+				}
+				return ast.WalkContinue, nil
+			})
+			if linked {
+				return nil, nil, nil, fmt.Errorf("TUTORIAL.md:%d: a step's title has no link, since the site writes it inside links of its own to the step", no)
+			}
 			if err := d.prose(h); err != nil {
 				return nil, nil, nil, err
 			}

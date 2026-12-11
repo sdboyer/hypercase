@@ -580,8 +580,8 @@ func TestSlug(t *testing.T) {
 
 // headingIDsDoc is the doc of TestHeadingIDs, whose ids GitHub's Markdown
 // API gave on 2026-12-11.
-const headingIDsDoc = "# 2. Two\n\n# Part 1: P\n\n## 1. Run `go test` &amp; [read](README.md) **it** \\* now\n\n" +
-	"### 2. Two\n\n### Repeat\n\n### Repeat\n\n### Repeat-1\n\n### Repeat\n\n## 2. Two\n\nText.\n"
+const headingIDsDoc = "# 2. Two\n\n# Part 1: P\n\n## 1. Run `go test` &amp; read **it** \\* now\n\n" +
+	"### 2. [Two](README.md)\n\n### Repeat\n\n### Repeat\n\n### Repeat-1\n\n### Repeat\n\n## 2. Two\n\nText.\n"
 
 // TestHeadingIDs: each heading has the id GitHub gives it, from the text
 // it renders as, in order: a repeat takes the first of -1, -2 and so on
@@ -626,13 +626,13 @@ func TestHeadingIDs(t *testing.T) {
 // scheme goes where it says. An anchor goes to the page of the heading
 // GitHub gives that id, at the id: another step's page, the step's own,
 // or the intro, for the title's and a part's, and a repeated heading's id
-// is told apart as GitHub tells it, from a step's title to a later step's
-// heading, too. Any other is a path in the repository, its fragment with
-// it.
+// is told apart as GitHub tells it, from the paragraph under a part to a
+// step's heading after it, too. Any other is a path in the repository, its
+// fragment with it.
 func TestPortableLinks(t *testing.T) {
-	doc := "# 2. Another\n\nSee [the step](#2-another-1).\n\n# Part 1: A part\n\n## 1. A step before [the next](#2-another-1)\n\n" +
+	doc := "# 2. Another\n\nSee [the step](#2-another-1).\n\n# Part 1: A part\n\nIt leads to [another](#2-another-1).\n\n## 1. A step\n\n" +
 		"[a](mailto:a@b.example) [b](https://example.com/x?y#z) [c](tel:+15550100) [d](README.md) [e](walkthrough/README.md#a-section)\n\n" +
-		"[f](#2-another-1) [g](#1-a-step-before-the-next) [h](#2-another) [i](#part-1-a-part)\n\n## 2. Another\n\nText.\n"
+		"[f](#2-another-1) [g](#1-a-step) [h](#2-another) [i](#part-1-a-part)\n\n## 2. Another\n\nText.\n"
 	d, introNodes, steps, err := splitDoc(doc)
 	if err != nil {
 		t.Fatal(err)
@@ -648,10 +648,10 @@ func TestPortableLinks(t *testing.T) {
 	}
 	for _, c := range []struct{ got, want string }{
 		{proseHTML(d, intro[0].node, nil, nil), `See <a href="step02.html#2-another-1">the step</a>.`},
-		{s.titleHTML, `A step before <a href="step02.html#2-another-1">the next</a>`},
+		{proseHTML(d, s.part.text, nil, nil), `It leads to <a href="step02.html#2-another-1">another</a>.`},
 		{proseHTML(d, s.blocks[0].node, nil, nil), `<a href="mailto:a@b.example">a</a> <a href="https://example.com/x?y#z">b</a> <a href="tel:+15550100">c</a> ` +
 			`<a href="` + sourceBase + `README.md">d</a> <a href="` + sourceBase + `walkthrough/README.md#a-section">e</a>`},
-		{proseHTML(d, s.blocks[1].node, nil, nil), `<a href="step02.html#2-another-1">f</a> <a href="step01.html#1-a-step-before-the-next">g</a> ` +
+		{proseHTML(d, s.blocks[1].node, nil, nil), `<a href="step02.html#2-another-1">f</a> <a href="step01.html#1-a-step">g</a> ` +
 			`<a href="intro.html#2-another">h</a> <a href="intro.html#part-1-a-part">i</a>`},
 	} {
 		if c.got != c.want {
@@ -661,7 +661,8 @@ func TestPortableLinks(t *testing.T) {
 }
 
 // TestUnknownAnchor: a link to an anchor that names no heading, by the id
-// GitHub gives it, is refused, with its line, wherever the doc has links.
+// GitHub gives it, is refused, with its line, wherever the doc has links:
+// in a step's prose, the intro, and the paragraph under a part.
 func TestUnknownAnchor(t *testing.T) {
 	refused := func(no int, anchor string) string {
 		return fmt.Sprintf("TUTORIAL.md:%d: the link to %s names no heading by the id GitHub gives it", no, anchor)
@@ -671,7 +672,6 @@ func TestUnknownAnchor(t *testing.T) {
 		{"in a list item", tutorialDoc("Text.\n", "- Outer\n  - [it](#nowhere)\n"), refused(10, "#nowhere")},
 		{"in a link's text", tutorialDoc("Text.\n", "[it `x`](#nowhere)\n"), refused(9, "#nowhere")},
 		{"in the intro", tutorialDoc("See [it](#nowhere).\n", "Text.\n"), refused(3, "#nowhere")},
-		{"in a step's title", "# T\n\n# Part 1: P\n\n## 1. See [it](#nowhere)\n", refused(5, "#nowhere")},
 		{"under a part", "# T\n\n# Part 1: P\n\nSee [it](#nowhere).\n\n## 1. One\n", refused(5, "#nowhere")},
 		{"in capitals", tutorialDoc("Text.\n", "[it](#Tutorial)\n"), refused(9, "#Tutorial")},
 		{"empty", tutorialDoc("Text.\n", "[it](#)\n"), refused(9, "#")},
@@ -693,6 +693,29 @@ func TestUnknownAnchor(t *testing.T) {
 	}
 }
 
+// TestTitleLink: a step's title has no link, since the site writes it
+// inside links of its own to the step, in the intro and the pager, and
+// HTML has no place for a link inside a link. One is refused at its
+// heading's line, inside a bold term too, and before the link's anchor is
+// checked. A part's title, plain text, has none either.
+func TestTitleLink(t *testing.T) {
+	refused := "a step's title has no link, since the site writes it inside links of its own to the step"
+	for _, c := range []struct{ name, doc, want string }{
+		{"a link", "# T\n\n# Part 1: P\n\n## 1. Read [the report](README.md)\n\nText.\n", "TUTORIAL.md:5: " + refused},
+		{"a link in a bold term", "# T\n\n# Part 1: P\n\nIntro.\n\n## 1. Read **[the report](README.md)**\n", "TUTORIAL.md:7: " + refused},
+		{"a later step's anchor", "# T\n\n# Part 1: P\n\n## 1. Before [two](#2-two)\n\nText.\n\n## 2. Two\n", "TUTORIAL.md:5: " + refused},
+		{"an anchor naming no heading", "# T\n\n# Part 1: P\n\n## 1. See [it](#nowhere)\n", "TUTORIAL.md:5: " + refused},
+		{"a part's", "# T\n\n# Part 1: Reading [the report](README.md)\n\n## 1. One\n",
+			"TUTORIAL.md:3: a part's title is plain text, with no code span, emphasis, link, image or HTML"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if _, _, _, err := splitDoc(c.doc); err == nil || err.Error() != c.want {
+				t.Errorf("got %v, want %q", err, c.want)
+			}
+		})
+	}
+}
+
 // TestKnownGaps records what the site does today where the reviews of
 // #145 found it wrong, each waiting on #119.
 func TestKnownGaps(t *testing.T) {
@@ -702,16 +725,6 @@ func TestKnownGaps(t *testing.T) {
 	_, _, _, err := splitDoc(tutorialDoc("Text.\n", "- ```\n  x\n  ```\n"))
 	if want := "TUTORIAL.md:11: the code block never closes"; err == nil || err.Error() != want {
 		t.Errorf("got %v, want today's %q", err, want)
-	}
-	// A link in a step's title is a link inside the intro's link to the
-	// step, and the pager's, which HTML has no place for.
-	_, _, steps, err := splitDoc("# T\n\n# Part 1: P\n\n## 1. Read [the report](README.md)\n\nText.\n")
-	if err != nil {
-		t.Fatal(err)
-	}
-	steps[0].dir = "step01"
-	if want := `<a href="step01.html"><span class="num">1</span><span class="t">Read <a href="` + sourceBase + `README.md">the report</a></span></a>`; !strings.Contains(introPage("", nil, steps), want) {
-		t.Errorf("the intro doesn't have today's nested link, %s", want)
 	}
 }
 
