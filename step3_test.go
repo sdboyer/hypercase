@@ -230,7 +230,7 @@ func TestOrphans(t *testing.T) {
 	}
 	// A section under a test nothing registers is the root-package
 	// check's to report, in a normal run.
-	unclaimed := "testdata/script/gone.txtar: no registry claims out/other/values.txt: no test named other runs over the corpus script.\nIf a test should write them, register the test. If not, run hypercase strip -root . -test other at the module root."
+	unclaimed := "testdata/script/gone.txtar: no registry claims out/other/values.txt: no test named other runs over the corpus script.\nIf a test should write them, register the test. If not, run hypercase strip --root . --test other at the module root."
 	s.fails(s.normal("echo"), append(want, unclaimed)...)
 	s.fails(s.update("echo"), want...)
 	s.same("testdata/script/gone.txtar", gone)

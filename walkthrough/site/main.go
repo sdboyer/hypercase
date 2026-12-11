@@ -1136,7 +1136,7 @@ func (g *gen) renderView(s *step) (view, error) {
 		}
 		v.how = "two revisions, made as report_test.go makes them: main, then the branch change"
 	} else {
-		if page, err = run(g.sheets, nil, g.hc, "view", "-root", rel); err != nil {
+		if page, err = run(g.sheets, nil, g.hc, "view", "--root", rel); err != nil {
 			return view{}, err
 		}
 		v.how = "one revision: the step's files as committed"
@@ -1169,7 +1169,7 @@ func (g *gen) changeView(rel, updateVar string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return run(repo, nil, g.hc, "view", "-root", rel, "-base", strings.TrimSpace(string(base)), "-rev", "HEAD")
+	return run(repo, nil, g.hc, "view", "--root", rel, "--base", strings.TrimSpace(string(base)), "--rev", "HEAD")
 }
 
 // run runs a command in dir, with env, or this process's environment where

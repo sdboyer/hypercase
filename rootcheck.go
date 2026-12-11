@@ -668,12 +668,12 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, tests, products, f
 	// which fact says why no registry claims them, and register what to
 	// do if one should. A name that breaks the naming rule, by
 	// archive.ValidName, no test or lift can have, and hypercase strip
-	// refuses it as -test, so such a claim has no register and no strip.
+	// refuses it as --test, so such a claim has no register and no strip.
 	testClaim := func(what, fact, register, test, whose, lift string) claim {
 		if !archive.ValidName(test) {
 			return claim{what, fact + ", and none can, since the name breaks the naming rule: " + nameRule, "", whose, lift}
 		}
-		return claim{what, fact + ".\n" + register, "-test " + test, whose, lift}
+		return claim{what, fact + ".\n" + register, "--test " + test, whose, lift}
 	}
 	// The gaps lines that keep strip from removing a claim's sections, as
 	// strip reads the archive's cases, knowing what the registries say of
@@ -689,8 +689,8 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, tests, products, f
 		kind, name, rest := archive.SplitInput(s.Name)
 		if kind == archive.Perturbation && !perturbations[name] {
 			// archive.Check refuses a perturbation's name that breaks the
-			// naming rule, so strip takes this one as -perturbation.
-			c := claim{archive.Perturbation + "/" + name, fmt.Sprintf("no corpus type of testdata/%s/ lists a perturbation named %s.\nIf a perturbation should make the variant, list it in its corpus type's Perturbations", corpus, name), "-perturbation " + name, "the sections under perturbation/" + name + "/", ""}
+			// naming rule, so strip takes this one as --perturbation.
+			c := claim{archive.Perturbation + "/" + name, fmt.Sprintf("no corpus type of testdata/%s/ lists a perturbation named %s.\nIf a perturbation should make the variant, list it in its corpus type's Perturbations", corpus, name), "--perturbation " + name, "the sections under perturbation/" + name + "/", ""}
 			unclaimed[c] = append(unclaimed[c], s.Name)
 			keep(c, s.Name)
 			continue
@@ -742,7 +742,7 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, tests, products, f
 }
 
 // stripKeeps returns the gaps line that keeps hypercase strip, run without
-// -frozen, from removing an archive's section, as strip reads the
+// --frozen, from removing an archive's section, as strip reads the
 // archive's cases, and whether one does: the line that marks the case the
 // section is part of. marks are the cases the archive's gaps lines mark,
 // and fileLifts says which tests over its corpus are file lifts.

@@ -84,7 +84,7 @@ func TestFindingsGenerated(t *testing.T) {
 			want.WriteString("  . " + p.name + "\n" + strings.Join(lines, "\n") + "\n")
 		}
 	}
-	text := ok(t, g, "", "report", "-text", c[0], c[1])
+	text := ok(t, g, "", "report", "--format", "text", c[0], c[1])
 	if w := "findings changed\n" + want.String(); text != w {
 		t.Errorf("got:\n%s\nwant:\n%s", text, w)
 	}
@@ -151,7 +151,7 @@ func TestFindingsProblems(t *testing.T) {
 	}
 	g := gittest.New(t)
 	c := revisions(t, g, a, b)
-	text := ok(t, g, "", "report", "-text", c[0], c[1])
+	text := ok(t, g, "", "report", "--format", "text", c[0], c[1])
 
 	const missing = "testdata/hypercase.json lists the corpus check missing, and the package has no findings file for it, which an update writes for each check it lists. So the report shows no change in its findings here."
 	const orphan = "the file is the findings of no corpus check testdata/hypercase.json lists, so the report leaves it out."

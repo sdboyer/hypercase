@@ -103,7 +103,7 @@ func (s Step) Report(t *testing.T) {
 
 	base := strings.TrimSpace(git(t, repo, "merge-base", "main", "HEAD"))
 	dir := filepath.Join(repo, filepath.FromSlash(s.Dir))
-	s.golden(t, update, "testdata/report.txt", report(t, hypercase, dir, "-text", base, "HEAD"))
+	s.golden(t, update, "testdata/report.txt", report(t, hypercase, dir, "--format", "text", base, "HEAD"))
 	s.golden(t, update, "testdata/report.html", report(t, hypercase, dir, base, "HEAD"))
 }
 

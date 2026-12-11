@@ -236,7 +236,7 @@ func Build(opts Options) (*Report, error) {
 			}
 		}
 	}
-	const advice = "Name the corpus root with -root, relative to the current directory, or run the report from the directory of a package that registers it"
+	const advice = "Name the corpus root with --root, relative to the current directory, or run the report from the directory of a package that registers it"
 	switch {
 	case len(regs[0]) == 0 && len(regs[1]) == 0:
 		return nil, fmt.Errorf("no registry records the corpus root %s, at %s or at %s.\n%s", root, revs[0].Name, revs[1].Name, advice)
@@ -299,11 +299,11 @@ func (s *snapshot) linker() *linker {
 func corpusRoot(cmd, given, prefix string, revs []Rev, trees []fs.FS) (string, error) {
 	if given != "" {
 		if filepath.IsAbs(given) {
-			return "", fmt.Errorf("-root %s is an absolute path. Name the corpus root relative to the current directory", given)
+			return "", fmt.Errorf("--root %s is an absolute path. Name the corpus root relative to the current directory", given)
 		}
 		root := path.Join(prefix, filepath.ToSlash(given))
 		if root == ".." || strings.HasPrefix(root, "../") {
-			return "", fmt.Errorf("-root %s is outside the repository", given)
+			return "", fmt.Errorf("--root %s is outside the repository", given)
 		}
 		return root, nil
 	}

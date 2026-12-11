@@ -2,9 +2,21 @@
 //
 // Usage:
 //
-//	hypercase report [-root dir] [-text | -format markdown [-view-url url] [-max-bytes n]] <a> <b>
-//	hypercase strip [-root dir] [-test name] [-perturbation name] [-frozen]
-//	hypercase view [-root dir] [-base rev] [-rev rev] [-json]
+//	hypercase report [--root dir] [--format text | --format markdown [--view-url url] [--max-bytes n]] <a> <b>
+//	hypercase strip [--root dir] [--test name] [--perturbation name] [--frozen]
+//	hypercase view [--root dir] [--base rev] [--rev rev] [--json]
+//
+// Each command takes its flags in their two-dash form, as --root, after
+// its name and before its first argument: every word after that is an
+// argument. A long flag given with one dash, as -root, is an unknown flag,
+// a usage error, and so is a flag before the command's name, but for
+// help's. --help, -h or the help command writes a command's help on
+// stdout. Among a command's flags, --help or -h writes its help whatever
+// arguments follow, as long as every flag parses; after a flag that takes
+// a value, as in --format --help, it is that value. The help command
+// refuses a topic that names no command, or has words after the command's
+// name, --help among them, a usage error. With no command, hypercase
+// writes its usage on stderr and exits 2.
 //
 // report compares two git revisions of a corpus root, read from the
 // repository's object store, never the working tree. A case exists at a
@@ -23,11 +35,11 @@
 // <a>: no line marks it at <b>, and its outcome there says passed; the
 // matrix of each corpus at <b>, each case marked where the run fails it or
 // a gaps line freezes it; and the descriptions of what the registries and
-// archives declare, from <b>, or from <a> for what <b> lacks. With -text it
-// writes the problems, the changed findings and the ranked changes as
-// plain text instead.
+// archives declare, from <b>, or from <a> for what <b> lacks. With --format
+// text it writes the problems, the changed findings and the ranked changes
+// as plain text instead.
 //
-// With -format markdown, report writes the report as Markdown instead, for a
+// With --format markdown, report writes the report as Markdown instead, for a
 // comment on a pull or merge request, which the caller posts. It opens with
 // the state, on one line: how many cases the run fails at <b>, as its test
 // failed or panicked on one that no gaps line freezes, or a probe skipped
@@ -35,7 +47,7 @@
 // gap that is closed; how many cases changed; and, where there are any, how
 // many known gaps the change closed, how many corpus checks' findings
 // changed, how many problems the report found at <b>, and how many at <a>,
-// named for it. A link to -view-url follows, where it is given: the address
+// named for it. A link to --view-url follows, where it is given: the address
 // of a page of hypercase view of the same change, an absolute http or https
 // URL. Then come the revisions and the details, each section folded in a
 // details element, which GitHub and GitLab render: the cases the run fails
@@ -43,28 +55,29 @@
 // known gaps closed, the changed findings, the problems at <b>, then those
 // at <a>, and the ranked changes, each case folded on its own, with its
 // files' line diffs and its gaps line, labelled as the HTML labels it. It
-// leaves out the input lines, the matrices and the descriptions. -max-bytes
+// leaves out the input lines, the matrices and the descriptions. --max-bytes
 // caps its length, at 60000 bytes unless given, which fits a GitHub comment,
 // of at most 65536 characters, with room for lines the caller adds. Past the
 // cap, the details stop before the first case, problem, check's findings or
-// known gap that doesn't fit, and a line says so, pointing to -view-url
+// known gap that doesn't fit, and a line says so, pointing to --view-url
 // where it is given. report fails, writing nothing, where the state and that
 // line alone pass the cap.
 //
-// report exits 2 for a usage error: an unknown flag; -text and -format
-// given together; -format other than html or markdown; -view-url or
-// -max-bytes without -format markdown; -max-bytes below 1; -view-url that
-// is no absolute http or https URL, or holds a space; or a number of
-// revisions other than two. It exits 1, with the cause on stderr, where it
-// can't build the report or write it.
+// report exits 2 for a usage error: an unknown flag, a flag without its
+// value, or a value its type refuses; --format other than html, text or
+// markdown; --view-url or --max-bytes without --format
+// markdown; --max-bytes below 1; --view-url that is no absolute http or
+// https URL, or holds a space; or a number of revisions other than two. It
+// exits 1, with the cause on stderr, where it can't build the report or
+// write it.
 //
 // It reads registries of each format from the oldest this hypercase reads
 // to its own, and refuses another: an older one giving its format and the
 // oldest this hypercase reads, and a newer one naming the hypercase that
 // reads it.
 //
-// report's -root names the corpus root, relative to the current directory
-// and inside the repository; it refuses an absolute path. Without -root,
+// report's --root names the corpus root, relative to the current directory
+// and inside the repository; it refuses an absolute path. Without --root,
 // the corpus root is the one the registry of the package in the current
 // directory records, at <b>, or at <a> where <b> has no module there, or,
 // with no registry there, the module root, from any directory of the
@@ -86,61 +99,61 @@
 // and every registry while it leaves a *.txtar file as it was, for a
 // problem of form, a failed write or a place that is no archive's, so that
 // strip run again reads the registries as this run did.
-// -test limits it to a test's sections, at every level, and
-// -perturbation to those under a perturbation's variant,
+// --test limits it to a test's sections, at every level, and
+// --perturbation to those under a perturbation's variant,
 // perturbation/<name>/; given together, they limit it to the test's
 // sections under that variant. Either leaves the registries and findings
 // files as they are. It leaves a frozen case's sections in place, and lists
-// the case; -frozen strips them too. It prints a line for each archive it
+// the case; --frozen strips them too. It prints a line for each archive it
 // changed, each frozen case it left and each file it left with a problem,
 // then the update to run. A frozen case's line gives the command that
-// strips it: -test with its test, -perturbation for a case of a
-// perturbation's variant, and -frozen. No flag limits strip to one archive
+// strips it: --test with its test, --perturbation for a case of a
+// perturbation's variant, and --frozen. No flag limits strip to one archive
 // or to a hand-written variant, so that command strips the test's other
 // frozen cases too. A line that says to run strip again gives the command,
-// with -root unless strip ran at the module root on the module-root corpus
+// with --root unless strip ran at the module root on the module-root corpus
 // and the registry there, if there is one, records that corpus. A command
 // quotes the root's path where a shell would read it as other than itself.
 //
 // strip exits 1 having removed nothing when the testdata/ it reads first,
-// -root's or else the current directory's, is a symbolic link; when it
+// --root's or else the current directory's, is a symbolic link; when it
 // can't find the corpus root or the module root, or the corpus root holds
 // no testdata/; when a registry under the module can't be read, or the
 // registries that record the corpus root record different update variables;
 // when reading the corpus root's testdata/ fails, or testdata/, or anything
 // strip reaches under it, is a symbolic link; and when no archive that
-// strip strips has a section -test or -perturbation selects, counting a
+// strip strips has a section --test or --perturbation selects, counting a
 // frozen case's sections, which it leaves. It exits 1 too when it left an
 // archive or a file in place for a problem, a failed write or removal
 // included. It exits 2 for a usage error: a flag given twice, an unknown
-// flag, an argument, an empty -root, or an empty or ill-formed -test or
-// -perturbation.
+// flag, a flag without its value, a value its type refuses, an argument,
+// an empty --root, or an empty or ill-formed --test or --perturbation.
 //
-// strip's -root names the corpus root, relative to the current directory,
-// or by an absolute path. Without -root, the corpus root is the one the
+// strip's --root names the corpus root, relative to the current directory,
+// or by an absolute path. Without --root, the corpus root is the one the
 // registry of the package in the current directory records, or, at the
 // module root with no registry there, the module root. Anywhere else with
-// no registry, strip asks for -root, and so it does for a registry's corpus
+// no registry, strip asks for --root, and so it does for a registry's corpus
 // root that lies inside a module nested in the package's. Before it reads
 // anything, strip fails when the testdata/ it reads first is a symbolic
-// link: -root's, or else the current directory's. Its line that says to run
-// strip again then gives -root where it was given, naming the same
-// directory, and, inside a module, away from its root, with no -root, says
-// to name the root with -root if the current directory then holds no
+// link: --root's, or else the current directory's. Its line that says to run
+// strip again then gives --root where it was given, naming the same
+// directory, and, inside a module, away from its root, with no --root, says
+// to name the root with --root if the current directory then holds no
 // registry. Strip reads any other package's testdata/ through a link in its
-// place, the current directory's under -root included, and removes a
+// place, the current directory's under --root included, and removes a
 // registry there that records the corpus root, and the package's findings
 // file, through the link (#57).
 //
 // view writes one HTML page on stdout of what changed in a corpus root
-// from one revision to another: from -base, the commit a revision names, to
-// the working tree, as it is on disk, committed or not, or, with -rev, to
-// the commit -rev names, each commit read from the repository's object
+// from one revision to another: from --base, the commit a revision names, to
+// the working tree, as it is on disk, committed or not, or, with --rev, to
+// the commit --rev names, each commit read from the repository's object
 // store. It reads the working tree as it reads a commit, following no
 // symbolic link. It reads what report reads at each revision, through the
 // same loader, and takes what changed from what report compares: the cases
 // report ranks, with their files' diffs and the input lines they come
-// from, and the corpus checks' findings that changed. Without -base, the
+// from, and the corpus checks' findings that changed. Without --base, the
 // page shows the one revision as it is. The page carries its model as
 // JSON, the files of its cases highlighted, and its script and style sheet
 // inline, and loads nothing. It draws hypercase's own
@@ -188,7 +201,7 @@
 // whether its test ran on it or the probe skipped it, and whose other
 // variants are each one where lifting stopped or a perturbation's that
 // made no variant, opens that case, unless the hypercase changed since
-// -base, where either lists its
+// --base, where either lists its
 // variants with their changes. Another switch shows one variant,
 // such as a perturbation's, in every input that has it.
 // Selecting a case opens it in a modal, which shows its known gap and its
@@ -207,14 +220,14 @@
 // files and lines on the left it comes from, as the inputs files map
 // them, composed through the stages between: pointing at the file marks
 // them, and a click on a line on the left marks the files on the right
-// that come from it, until a second click. With -base, each file can show
+// that come from it, until a second click. With --base, each file can show
 // its diff since the base, and each stage the files it lost; two stages
 // whose files are laid out alike can also diff file by file. The panes
 // show the diff the reader picked where their two stages offer it, and
 // else the first they offer. The four nearest cases are buttons in the
 // modal's corner, which the arrow keys outside the panes press too, but
 // for a case of the lists below while the page shows them, and the page's
-// address names the case and its handles' stages. With -base, they are
+// address names the case and its handles' stages. With --base, they are
 // the four nearest cases that changed, from any case, and there are none
 // where no case changed. Selecting a
 // variant the probe skipped, or one where lifting stopped whose case a gaps
@@ -232,7 +245,7 @@
 // lift's product; and the page's problems, what the loader found that it
 // can't show as it is.
 //
-// With -base, the page starts from what changed. A hypercase changed where
+// With --base, the page starts from what changed. A hypercase changed where
 // one of its variants did, and each variant's change has kinds and a mark.
 // Its kinds are first the rank report gives its case: its outcome changed,
 // it appeared, it disappeared, its files' bytes changed, or its inputs file
@@ -244,7 +257,7 @@
 // whether it declined the base, and one in a hypercase only one revision
 // has, of an input the other doesn't have or under a test the other doesn't
 // have or doesn't reach the input from, as no change. Its mark is failed
-// where the run fails its case at -rev, or in the working tree without
+// where the run fails its case at --rev, or in the working tree without
 // it, frozen where a known gap opened or moved, or a gaps line was
 // removed, and passed otherwise. Each kind is a glyph and each mark a
 // dot, and a hypercase shows its most significant variant's mark and how
@@ -256,7 +269,7 @@
 // test only one revision has with no change after those with one. The
 // inputs at both revisions with no change fold into one row, the tests with
 // none into one fold after the tests that changed, and an input's variants
-// with none, those only -base has among them, into one row below the ones
+// with none, those only --base has among them, into one row below the ones
 // that changed, each closed until its handle opens it, and in a row it
 // shows, what didn't change reads muted. Each fold counts apart, as
 // unreached, what the change doesn't reach, and the rest as unchanged: a
@@ -266,27 +279,27 @@
 // revision, and a variant where no test with a change reaches its input at
 // a revision that has the variant; where no hypercase changed, nothing is
 // unreached. What only one revision has is marked: an input, a test or a
-// variant only -base has, and an input or a test -base doesn't have. A
-// hypercase only -base reaches stays where it was. A changed case shows
-// each file that changed as its diff from -base, with the input lines it
+// variant only --base has, and an input or a test --base doesn't have. A
+// hypercase only --base reaches stays where it was. A changed case shows
+// each file that changed as its diff from --base, with the input lines it
 // comes from, or that only its inputs file changed, and its other files
 // closed. The page's header counts the hypercases that changed by mark and
 // the variants that changed by kind, each once, says what folds, and opens
 // the corpus checks whose findings changed, the cases report ranks that are
-// in no hypercase, and what the loader found at -base.
+// in no hypercase, and what the loader found at --base.
 //
 // The lists the switch shows are of what a person has to do about the
-// revision, or, with -base, about the change, each list only where it has
-// an item, in this order. With -base, first come the cases to approve:
+// revision, or, with --base, about the change, each list only where it has
+// an item, in this order. With --base, first come the cases to approve:
 // those that changed, but those a list after it takes, grouped by their
 // most significant kind, those that appeared first, then those whose
 // outcome, files' bytes or inputs file alone changed, those that
 // disappeared, and those whose gaps line, declined section or standing
 // changed, a perturbation's change where it made no variant at either
 // revision showing once, with the tests it changed under. Then, with
-// -base, the cases report ranks that are in no hypercase, each with its
+// --base, the cases report ranks that are in no hypercase, each with its
 // files, which open no case, and the corpus checks whose findings changed.
-// Then, at -rev, or in
+// Then, at --rev, or in
 // the working tree without it, the cases the run fails that no gaps line
 // marks, grouped by their outcome's state; the gaps lines that mark a case
 // whose test passed, each a gap that is closed; the gaps lines that mark a
@@ -300,33 +313,36 @@
 // opens its case with the rail's handles at its test's immediate input,
 // the stage just before its test's first on its first path, and at its
 // output: its test's stage that holds the first of its files that changed
-// since -base, or else its test's last. While the page shows the lists,
+// since --base, or else its test's last. While the page shows the lists,
 // the modal of a case of theirs has two buttons in its corner, the cases
 // before and after it in the lists, which the up and down arrow keys
 // outside the panes press too.
 //
-// With -json, view writes the model instead, the page's whole input but
+// With --json, view writes the model instead, the page's whole input but
 // the files' highlighting, which the page derives from the model's
 // sections, for a tool to read.
 //
-// view's -root names the corpus root as report's does, at each revision
+// view's --root names the corpus root as report's does, at each revision
 // view reads. view exits 0 when it writes the page or the model, 2 for a
-// usage error: an unknown flag or an argument; and 1, with the cause on
-// stderr, when it can't build the model: when it runs outside a git
-// repository, -rev or -base names no commit, no registry records the corpus
-// root at -rev, or in the working tree without -rev, a registry is of a
-// format this hypercase doesn't read, or a file it reads can't be read or
-// parsed, as an archive whose outcome file has no outcome can't.
+// usage error: an unknown flag, a flag without its value, a value its type
+// refuses, or an argument; and 1, with the cause on stderr, when it can't
+// build the model: when it runs outside a git repository, --rev or --base
+// names no commit, no registry records the corpus root at --rev, or in the
+// working tree without --rev, a registry is of a format this hypercase
+// doesn't read, or a file it reads can't be read or parsed, as an archive
+// whose outcome file has no outcome can't.
 package main
 
 import (
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"net/url"
 	"os"
 	"strings"
+
+	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"github.com/sdboyer/hypercase/internal/report"
 	"github.com/sdboyer/hypercase/internal/view/page"
@@ -339,91 +355,234 @@ func main() {
 	os.Exit(run(".", nil, os.Args[1:], os.Stdout, os.Stderr))
 }
 
-const (
-	reportUsage = `hypercase report [-root dir] [-text | -format markdown [-view-url url] [-max-bytes n]] <a> <b>`
-	stripUsage  = `hypercase strip [-root dir] [-test name] [-perturbation name] [-frozen]`
-	viewUsage   = `hypercase view [-root dir] [-base rev] [-rev rev] [-json]`
-	usage       = "usage: " + reportUsage + "\n       " + stripUsage + "\n       " + viewUsage
-)
-
 // run runs the command in dir, with git's environment env, or this
 // process's when env is nil, and returns its exit code: 2 for a usage
-// error, 1 for a failure.
+// error, 1 for a failure. With no command, it writes the usage on stderr,
+// and exits 2.
 func run(dir string, env []string, args []string, stdout, stderr io.Writer) int {
-	if len(args) == 0 {
-		fmt.Fprintln(stderr, usage)
+	root := newCommands(dir, env)
+	root.SetOut(stdout)
+	root.SetErr(stderr)
+	// cobra hands a flag given before the command's name to the command.
+	// The root takes no flag but help, so such a flag is refused as the
+	// root's.
+	if err := root.ParseFlags(args); err != nil {
+		return exit(root, err, stderr)
+	}
+	// A word that names no command is refused here, before cobra executes
+	// the line, which adds its hidden __complete when a line names it. A
+	// line that reaches the root without asking for help, as one that is
+	// empty or starts with --, names no command, where cobra would write
+	// the root's help and succeed.
+	cmd, _, err := root.Find(args)
+	if err != nil {
+		return exit(root, err, stderr)
+	}
+	if help, _ := root.Flags().GetBool("help"); cmd == root && !help {
+		fmt.Fprint(stderr, root.UsageString())
 		return 2
 	}
-	switch args[0] {
-	case "report":
-		return runReport(dir, env, args[1:], stdout, stderr)
-	case "strip":
-		return runStrip(dir, args[1:], stdout, stderr)
-	case "view":
-		return runView(dir, env, args[1:], stdout, stderr)
+	root.SetArgs(args)
+	cmd, err = root.ExecuteC()
+	return exit(cmd, err, stderr)
+}
+
+// newCommands builds the command tree beneath the root command, each
+// command run in dir with git's environment env. Each run builds its own,
+// as cobra keeps the flags a command line sets in its commands, and the
+// tests run the command concurrently.
+func newCommands(dir string, env []string) *cobra.Command {
+	root := &cobra.Command{
+		Use:   "hypercase <command>",
+		Short: "Report and view what changed in a corpus root, and strip its update-written sections",
 	}
-	fmt.Fprintf(stderr, "hypercase: no command %q\n%s\n", args[0], usage)
+	(&reportCommand{dir: dir, env: env}).setup(root)
+	(&stripCommand{dir: dir}).setup(root)
+	(&viewCommand{dir: dir, env: env}).setup(root)
+	// cobra adds the help command during Execute, after markRan and the
+	// walk below; add it now so that both reach it too.
+	root.InitDefaultHelpCmd()
+	// cobra's help command takes a topic that names no command as success;
+	// refuse it, as a command line that names no command is refused.
+	help, _, _ := root.Find([]string{"help"})
+	help.Args = func(_ *cobra.Command, args []string) error {
+		cmd, rest, err := root.Find(args)
+		if err == nil && len(rest) > 0 {
+			err = fmt.Errorf("a topic is a command's name alone, and %q follows %q", rest[0], cmd.CommandPath())
+		}
+		return err
+	}
+
+	walkCommands(root, func(cmd *cobra.Command) {
+		// exit writes errors and usage, and each command's usage line is
+		// its Use, without cobra's [flags].
+		cmd.DisableFlagsInUseLine = true
+		cmd.SilenceUsage = true
+		cmd.SilenceErrors = true
+		cmd.CompletionOptions = cobra.CompletionOptions{
+			DisableDefaultCmd: true,
+		}
+		// cobra adds the help flag during Execute; add it now so that a
+		// usage written before, as run writes the root's with no command,
+		// lists it.
+		cmd.InitDefaultHelpFlag()
+		// A command's flags end at its first argument: every word after
+		// it is an argument too, one that starts with a dash among them.
+		cmd.Flags().SetInterspersed(false)
+	})
+	markRan(root)
+	return root
+}
+
+// walkCommands calls f on cmd and on every command beneath it.
+func walkCommands(cmd *cobra.Command, f func(*cobra.Command)) {
+	f(cmd)
+	for _, sub := range cmd.Commands() {
+		walkCommands(sub, f)
+	}
+}
+
+// ran is an error a command's own code returned, as against one cobra
+// returned for the command line before any of that code ran.
+type ran struct{ err error }
+
+func (r ran) Error() string { return r.err.Error() }
+func (r ran) Unwrap() error { return r.err }
+
+type cobraefunc func(cmd *cobra.Command, args []string) error
+
+// markRan wraps the hooks of cmd and every command beneath it so that every
+// error they return is marked as ran.
+func markRan(cmd *cobra.Command) {
+	for _, sub := range cmd.Commands() {
+		markRan(sub)
+	}
+	for _, h := range []*cobraefunc{(*cobraefunc)(&cmd.PersistentPreRunE), (*cobraefunc)(&cmd.PreRunE), (*cobraefunc)(&cmd.RunE), (*cobraefunc)(&cmd.PostRunE), (*cobraefunc)(&cmd.PersistentPostRunE)} {
+		if f := *h; f != nil {
+			*h = func(cmd *cobra.Command, args []string) error {
+				if err := f(cmd, args); err != nil {
+					return ran{err}
+				}
+				return nil
+			}
+		}
+	}
+}
+
+// usageError is a command line that a command refuses after cobra took
+// it: the whole of what is wrong, which exit writes above the command's
+// usage line.
+type usageError string
+
+func (u usageError) Error() string { return string(u) }
+
+// usagef is a usageError, said by cmd.
+func usagef(cmd *cobra.Command, format string, args ...any) usageError {
+	return usageError(cmd.CommandPath() + ": " + fmt.Sprintf(format, args...))
+}
+
+// silent is a failure a command has already written everything about. It
+// exits 1, with nothing more.
+type silent struct{}
+
+func (silent) Error() string { return "" }
+
+// exit writes err, what running cmd returned, on stderr, and returns the
+// exit code. A usage error, a command's own or a command line cobra can't
+// take, an unknown flag, a flag without its value or a flag's value its
+// type refuses, exits 2; any other failure of a command's own code exits 1.
+func exit(cmd *cobra.Command, err error, stderr io.Writer) int {
+	var u usageError
+	var r ran
+	switch {
+	case err == nil:
+		return 0
+	case errors.As(err, &u):
+		fmt.Fprintf(stderr, "%s\nusage: %s\n", u, cmd.UseLine())
+		return 2
+	case errors.Is(err, silent{}):
+		return 1
+	case errors.As(err, &r):
+		fmt.Fprintf(stderr, "%s: %v\n", cmd.CommandPath(), r.err)
+		return 1
+	}
+	// pflag quotes the value a flag given twice was given the second time,
+	// which for a bare --frozen is a "true" nobody typed.
+	var invalid *pflag.InvalidValueError
+	if errors.As(err, &invalid) && errors.Is(err, errGivenTwice) {
+		err = fmt.Errorf("--%s %w", invalid.GetFlag().Name, errGivenTwice)
+	}
+	fmt.Fprintf(stderr, "%s: %v\n%s", cmd.CommandPath(), err, cmd.UsageString())
 	return 2
 }
 
-func runReport(dir string, env []string, args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("report", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	fs.Usage = func() {
-		fmt.Fprintln(stderr, "usage: "+reportUsage)
-		fs.PrintDefaults()
+// The report's formats, which --format names.
+const (
+	formatHTML     = "html"
+	formatText     = "text"
+	formatMarkdown = "markdown"
+)
+
+type reportCommand struct {
+	dir      string
+	env      []string
+	root     string
+	format   string
+	viewURL  string
+	maxBytes int
+}
+
+func (rc *reportCommand) setup(parent *cobra.Command) {
+	cmd := &cobra.Command{
+		Use:   "report [--root dir] [--format text | --format markdown [--view-url url] [--max-bytes n]] <a> <b>",
+		Short: "Report what changed in a corpus root from one git revision to another",
+		Args:  rc.args,
+		RunE:  rc.run,
 	}
-	root := fs.String("root", "", "the corpus root, relative to the current directory")
-	text := fs.Bool("text", false, "write the ranked changes as plain text instead of the page")
-	format := fs.String("format", "html", "the report's format: html, or markdown, for a comment on a pull or merge request")
-	viewURL := fs.String("view-url", "", "with -format markdown, the address of a page of hypercase view of the same change, which the report links to")
-	maxBytes := fs.Int("max-bytes", report.DefaultMaxBytes, "with -format markdown, the report's length in bytes, past which its details stop")
-	if err := fs.Parse(args); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return 0
-		}
-		return 2
-	}
-	set := map[string]bool{}
-	fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
-	usageErr := func(msg string) int {
-		fmt.Fprintf(stderr, "hypercase report: %s\nusage: %s\n", msg, reportUsage)
-		return 2
-	}
+	parent.AddCommand(cmd)
+	cmd.Flags().StringVar(&rc.root, "root", "", "the corpus root, at `dir` relative to the current directory")
+	cmd.Flags().StringVar(&rc.format, "format", formatHTML, "write the report in `format`: html, the page; text, the problems, the changed findings and the ranked changes as plain text; or markdown, for a comment on a pull or merge request")
+	cmd.Flags().StringVar(&rc.viewURL, "view-url", "", "with --format markdown, link the report to `url`, a page of hypercase view of the same change")
+	cmd.Flags().IntVar(&rc.maxBytes, "max-bytes", report.DefaultMaxBytes, "with --format markdown, stop the report's details past `n` bytes")
+}
+
+// args checks report's command line, its flags' values first, then its
+// number of revisions.
+func (rc *reportCommand) args(cmd *cobra.Command, args []string) error {
+	set := cmd.Flags().Changed
 	switch {
-	case *format != "html" && *format != "markdown":
-		return usageErr(fmt.Sprintf("-format is html or markdown, not %q.", *format))
-	case *text && set["format"]:
-		return usageErr("-text and -format each choose the format; give one.")
-	case *format != "markdown" && (set["view-url"] || set["max-bytes"]):
-		return usageErr("-view-url and -max-bytes shape the Markdown report, and are given only with -format markdown.")
-	case *maxBytes <= 0:
-		return usageErr(fmt.Sprintf("-max-bytes is a number of bytes above 0, not %d.", *maxBytes))
-	case set["view-url"] && !absoluteURL(*viewURL):
-		return usageErr(fmt.Sprintf("-view-url %q is not an absolute http or https URL.", *viewURL))
+	case rc.format != formatHTML && rc.format != formatText && rc.format != formatMarkdown:
+		return usagef(cmd, "--format is html, text or markdown, not %q.", rc.format)
+	case rc.format != formatMarkdown && (set("view-url") || set("max-bytes")):
+		return usagef(cmd, "--view-url and --max-bytes shape the Markdown report, and are given only with --format markdown.")
+	case rc.maxBytes <= 0:
+		return usagef(cmd, "--max-bytes is a number of bytes above 0, not %d.", rc.maxBytes)
+	case set("view-url") && !absoluteURL(rc.viewURL):
+		return usagef(cmd, "--view-url %q is not an absolute http or https URL.", rc.viewURL)
+	case len(args) != 2:
+		return usageError(fmt.Sprintf("%s takes two revisions, and was given %d.", cmd.CommandPath(), len(args)))
 	}
-	if fs.NArg() != 2 {
-		fmt.Fprintf(stderr, "hypercase report takes two revisions, and was given %d.\nusage: %s\n", fs.NArg(), reportUsage)
-		return 2
-	}
-	r, err := report.Build(report.Options{Dir: dir, Env: env, Root: *root, A: fs.Arg(0), B: fs.Arg(1)})
+	return nil
+}
+
+func (rc *reportCommand) run(cmd *cobra.Command, args []string) error {
+	r, err := report.Build(report.Options{Dir: rc.dir, Env: rc.env, Root: rc.root, A: args[0], B: args[1]})
 	if err != nil {
-		fmt.Fprintf(stderr, "hypercase report: %v\n", err)
-		return 1
+		return err
 	}
-	switch {
-	case *text:
+	stdout := cmd.OutOrStdout()
+	switch rc.format {
+	case formatText:
 		err = r.WriteText(stdout)
-	case *format == "markdown":
-		err = r.WriteMarkdown(stdout, report.MarkdownOptions{ViewURL: *viewURL, MaxBytes: *maxBytes})
+	case formatMarkdown:
+		err = r.WriteMarkdown(stdout, report.MarkdownOptions{ViewURL: rc.viewURL, MaxBytes: rc.maxBytes})
 	default:
 		err = r.WriteHTML(stdout)
 	}
 	if err != nil {
-		fmt.Fprintf(stderr, "hypercase report: writing the report: %v\n", err)
-		return 1
+		return fmt.Errorf("writing the report: %w", err)
 	}
-	return 0
+	return nil
 }
 
 // absoluteURL reports whether s is an absolute http or https URL, with a
@@ -434,40 +593,49 @@ func absoluteURL(s string) bool {
 		!strings.ContainsFunc(s, func(r rune) bool { return r <= ' ' || r == 0x7f })
 }
 
-func runView(dir string, env []string, args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("view", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	fs.Usage = func() {
-		fmt.Fprintln(stderr, "usage: "+viewUsage)
-		fs.PrintDefaults()
+type viewCommand struct {
+	dir    string
+	env    []string
+	root   string
+	base   string
+	rev    string
+	asJSON bool
+}
+
+func (vc *viewCommand) setup(parent *cobra.Command) {
+	cmd := &cobra.Command{
+		Use:   "view [--root dir] [--base rev] [--rev rev] [--json]",
+		Short: "Write a page of what changed in a corpus root, or of one revision of it",
+		Args:  vc.args,
+		RunE:  vc.run,
 	}
-	root := fs.String("root", "", "the corpus root, relative to the current directory")
-	base := fs.String("base", "", "the revision the page shows what changed since; without it, the page shows one revision as it is")
-	rev := fs.String("rev", "", "the revision to compare with -base, or to show, instead of the working tree")
-	asJSON := fs.Bool("json", false, "write the page's model as JSON instead of the page")
-	if err := fs.Parse(args); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return 0
-		}
-		return 2
+	parent.AddCommand(cmd)
+	cmd.Flags().StringVar(&vc.root, "root", "", "the corpus root, at `dir` relative to the current directory")
+	cmd.Flags().StringVar(&vc.base, "base", "", "show what changed since revision `rev`; without --base, the page shows one revision as it is")
+	cmd.Flags().StringVar(&vc.rev, "rev", "", "compare --base with revision `rev`, or show it, instead of the working tree")
+	cmd.Flags().BoolVar(&vc.asJSON, "json", false, "write the page's model as JSON instead of the page")
+}
+
+func (vc *viewCommand) args(cmd *cobra.Command, args []string) error {
+	if len(args) != 0 {
+		return usageError(fmt.Sprintf("%s takes no arguments, and was given %d; name the revision to compare with --base, or the one to show with --rev.", cmd.CommandPath(), len(args)))
 	}
-	if fs.NArg() != 0 {
-		fmt.Fprintf(stderr, "hypercase view takes no arguments, and was given %d; name the revision to compare with -base, or the one to show with -rev.\nusage: %s\n", fs.NArg(), viewUsage)
-		return 2
-	}
-	m, err := report.BuildView(report.ViewOptions{Dir: dir, Env: env, Root: *root, Rev: *rev, Base: *base})
+	return nil
+}
+
+func (vc *viewCommand) run(cmd *cobra.Command, _ []string) error {
+	m, err := report.BuildView(report.ViewOptions{Dir: vc.dir, Env: vc.env, Root: vc.root, Rev: vc.rev, Base: vc.base})
 	if err != nil {
-		fmt.Fprintf(stderr, "hypercase view: %v\n", err)
-		return 1
+		return err
 	}
-	if *asJSON {
+	stdout := cmd.OutOrStdout()
+	if vc.asJSON {
 		_, err = stdout.Write(m.JSON())
 	} else {
 		err = page.Write(stdout, m)
 	}
 	if err != nil {
-		fmt.Fprintf(stderr, "hypercase view: writing the view: %v\n", err)
-		return 1
+		return fmt.Errorf("writing the view: %w", err)
 	}
-	return 0
+	return nil
 }
