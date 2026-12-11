@@ -1301,6 +1301,12 @@ b1 is twice a1
 	r = s.normal("probe", only)
 	s.fails(r, "gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of echo that the variant's own gaps don't mark fails with the base's failure.")
 	s.lacks(r, "panicked too")
+	// So it does where the probe panics: the case's test didn't run, and
+	// the case reports the probe's panic.
+	s.edit(negative, "doubled's probe now panics", seq(drop("variant/doubled/in/do/probe"), insert("variant/doubled/in/do/probe-panic", "probe boom\n", "variant/doubled/in/do/out/")))
+	r = s.normal("probe", only)
+	s.fails(r, "echo's probe panicked: probe boom", "gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of echo that the variant's own gaps don't mark fails with the base's failure.\n    If no variant shares the base's gap, remove the line.")
+	s.lacks(r, "panicked too")
 	s.write(negative, before, "put it back")
 
 	// So does a probe that says no with no reason, which the run fails.

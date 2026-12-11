@@ -1059,11 +1059,11 @@ func TestViewSharedGaps(t *testing.T) {
 		"fixed": "A1 is a positive number, which calc evaluates.\n-- in/sheet/A1 --\n3\n-- gaps --\ncalc A negative number is valid. Waits on sheets#3.\nvariant/* calc A negative number is valid. Waits on sheets#3.\n-- out/calc/inputs --\n-- out/calc/outcome --\npassed\n" +
 			"-- variant/doubled/about --\nB1 doubles A1.\n-- variant/doubled/in/sheet/B1 --\n=A1*2\n-- variant/doubled/out/calc/inputs --\n-- variant/doubled/out/calc/outcome --\npassed\n",
 		"dropped": filtered(sharedNegative, "^variant/moved/|^variant/doubled/out/calc/outcome$"),
-		// Today a variant's own line still shows its gap on a case left
-		// out: #161.
 		// doubled commits the base's failure, and an outcome that says
 		// panicked, which the line doesn't mark.
 		"burst": strings.Replace(filtered(sharedNegative, "^variant/moved/"), "-- variant/doubled/out/calc/outcome --\nfailed\n", "-- variant/doubled/out/calc/outcome --\npanicked\n", 1),
+		// Today a variant's own line still shows its gap on a case left
+		// out: #161.
 		"owned": strings.Replace(filtered(sharedNegative, "^variant/moved/|^variant/doubled/out/calc/outcome$"), "-- variant/doubled/about --", "-- variant/doubled/gaps --\ncalc A negative number in B1 is valid. Waits on sheets#3.\n-- variant/doubled/about --", 1),
 	})
 	g := gittest.New(t)
@@ -1120,12 +1120,14 @@ func TestSharedGapMove(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
 	const shared = "variant/* calc A negative number is valid. Waits on sheets#3.\n"
-	own := strings.Replace(strings.Replace(sharedNegative, shared, "", 1), "-- variant/doubled/about --", "-- variant/doubled/gaps --\ncalc A negative number is valid. Waits on sheets#3.\n-- variant/doubled/about --", 1)
+	// moved fails otherwise, and no line marks it, so it is left out.
+	negative := filtered(sharedNegative, "^variant/moved/")
+	own := strings.Replace(strings.Replace(negative, shared, "", 1), "-- variant/doubled/about --", "-- variant/doubled/gaps --\ncalc A negative number is valid. Waits on sheets#3.\n-- variant/doubled/about --", 1)
 	g.Write(module(map[string]string{"negative": own}))
 	a := g.Commit("doubled's own line marks its case")
-	g.Write(module(map[string]string{"negative": sharedNegative}))
+	g.Write(module(map[string]string{"negative": negative}))
 	b := g.Commit("the base's variant/* line marks it")
-	g.Write(module(map[string]string{"negative": strings.Replace(sharedNegative, shared, "variant/* calc A negative number is valid. Waits on sheets#4.\n", 1)}))
+	g.Write(module(map[string]string{"negative": strings.Replace(negative, shared, "variant/* calc A negative number is valid. Waits on sheets#4.\n", 1)}))
 	c := g.Commit("the variant/* line's text changes")
 	doubled := func(base, rev string) *view.MemberChange {
 		t.Helper()

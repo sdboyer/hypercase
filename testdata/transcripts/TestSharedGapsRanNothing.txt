@@ -79,6 +79,30 @@ $ go test -run=TestCorpus/script/negative/  # probe
                 --- FAIL: TestCorpus/script/negative/variant/doubled/echo
 FAIL
 [exit 1]
+$ edit testdata/script/negative.txtar  # doubled's probe now panics
+$ go test -run=TestCorpus/script/negative/  # probe
+    script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.
+        echo: Does what the input's do/ tree says.
+        echo's probe panicked: probe boom
+        Fix the probe. An update writes nothing for this case.
+        variant/doubled/out/echo/error.txt differs (-golden +got):
+        - A1: unexpected "-"
+        + probe boom
+        Fix the problems above first. An update writes nothing for this case.
+        variant/doubled/out/echo/b.txt is an output the run no longer produces.
+        If the run should still write it, fix the code. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    stack of the panic: [stack]
+    script/negative: A1 is a negative number, on which echo errs.
+        gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of echo that the variant's own gaps don't mark fails with the base's failure.
+        If no variant shares the base's gap, remove the line.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/negative
+            --- PASS: TestCorpus/script/negative/echo
+            --- FAIL: TestCorpus/script/negative/variant/doubled
+                --- FAIL: TestCorpus/script/negative/variant/doubled/echo
+FAIL
+[exit 1]
 $ edit testdata/script/negative.txtar  # put it back
 $ edit testdata/script/negative.txtar  # doubled's probe now says no with no reason
 $ go test -run=TestCorpus/script/negative/  # probe
