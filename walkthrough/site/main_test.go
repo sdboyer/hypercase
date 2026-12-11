@@ -11,7 +11,9 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -38,7 +40,10 @@ var shared struct {
 	err  error
 }
 
+// TestMain turns off the match timeouts of chroma's lexers, as site's
+// main does, so no test reads a highlighting that depends on the clock.
 func TestMain(m *testing.M) {
+	page.NoMatchTimeouts()
 	code := m.Run()
 	if shared.dir != "" {
 		os.RemoveAll(shared.dir)
@@ -347,6 +352,178 @@ func TestFilePanes(t *testing.T) {
 			}
 		}
 	}
+}
+
+// TestHighlighting: the files pane highlights the code written by hand,
+// as hypercase view highlights a case's files: each line of a Go file, of
+// an archive's hand-written sections, each by the section's name, and of
+// the commands, as shell, shows the tokens page.Lines gives it, in spans
+// of their classes, under an element of class chroma in the line's text
+// that has those spans alone, and no other line is under one. The site's
+// style sheet has the rules of page.CSS, which color them.
+func TestHighlighting(t *testing.T) {
+	_, out := site(t)
+	if css := readFile(t, filepath.Join(out, "site.css")); !bytes.Contains(css, []byte(page.CSS())) {
+		t.Error("the site's style sheet lacks the rules of page.CSS, which color the highlighted code")
+	}
+	type shownLine struct {
+		lit  bool
+		toks []token
+	}
+	// lit returns the lines of a text highlighted as a file of the name
+	// given.
+	lit := func(name, text string) []shownLine {
+		ls, plain, err := page.Lines(name, text)
+		if err != nil || plain != "" {
+			t.Fatalf("%s: %v %s", name, err, plain)
+		}
+		var out []shownLine
+		for _, l := range ls {
+			out = append(out, shownLine{true, tokens(parseHTML(t, []byte("<span>"+l+"</span>")).elements()[0])})
+		}
+		return out
+	}
+	unlit := func(n int) []shownLine { return make([]shownLine, n) }
+	lines, blocks := tutorial(t)
+	// seen counts the highlighted lines with a token of a class, by the
+	// kind of their file: its extension, or shell for the commands.
+	seen := map[string]int{}
+	kindOf := func(rel string) string {
+		if rel == shellFile {
+			return "shell"
+		}
+		return path.Ext(rel)
+	}
+	for k, s := range tutorialSteps(t) {
+		dir := stepDir(k)
+		name := fmt.Sprintf("step%02d.html", k+1)
+		p := parseHTML(t, readFile(t, filepath.Join(out, name)))
+		want := map[string][]shownLine{}
+		for _, rel := range gitFiles(t, dir) {
+			src := dir + "/" + rel
+			data := readFile(t, filepath.Join(root, filepath.FromSlash(src)))
+			switch {
+			case strings.HasSuffix(rel, ".html"):
+			case strings.HasSuffix(rel, ".go"):
+				ls, shown, err := docmark.Shown(src, data, "")
+				if err != nil {
+					t.Fatal(err)
+				}
+				var text strings.Builder
+				for _, j := range shown {
+					text.Write(ls[j].Text)
+				}
+				want[rel] = lit(rel, text.String())
+			case strings.HasSuffix(rel, ".txtar"):
+				a := archive.Parse(data)
+				w := unlit(len(splitLines(string(a.Comment))))
+				for _, sec := range a.Sections {
+					w = append(w, shownLine{})
+					if archive.HandWritten(sec.Name) {
+						w = append(w, lit(sec.Name, string(sec.Data))...)
+					} else {
+						w = append(w, unlit(len(splitLines(string(sec.Data))))...)
+					}
+				}
+				want[rel] = w
+			default:
+				want[rel] = unlit(len(splitLines(string(data))))
+			}
+		}
+		for _, b := range blocks {
+			if b.Marker == nil && b.Line > s.start && b.Line < s.end {
+				want[shellFile] = append(want[shellFile], lit(shellName, strings.Join(lines[b.Open+1:b.Close], "\n")+"\n")...)
+			}
+		}
+		for rel, w := range want {
+			pane := p.panel(rel)
+			if pane == nil {
+				t.Errorf("%s has no pane of %s", name, rel)
+				continue
+			}
+			var got []shownLine
+			for _, ln := range pane.find(func(n *node) bool { return n.hasClass("ln") }) {
+				for _, tx := range ln.elements() {
+					if !tx.hasClass("tx") || ln.hasClass("m-del") && tx.text() == "" {
+						continue
+					}
+					var sl shownLine
+					switch cs := tx.find(func(n *node) bool { return n.hasClass("chroma") }); {
+					case tx.hasClass("chroma"):
+						t.Errorf("%s's pane of %s has its line %d's text of class chroma, which puts the pane's own spans in it under page.CSS's rules", name, rel, len(got)+1)
+					case len(cs) > 1:
+						t.Errorf("%s's pane of %s has %d elements of class chroma in its line %d, want one", name, rel, len(cs), len(got)+1)
+					case len(cs) == 1:
+						sl = shownLine{true, tokens(cs[0])}
+					}
+					got = append(got, sl)
+				}
+			}
+			if len(got) != len(w) {
+				t.Errorf("%s's pane of %s has %d lines, want %d", name, rel, len(got), len(w))
+				continue
+			}
+			for i := range w {
+				switch {
+				case got[i].lit != w[i].lit:
+					t.Errorf("%s's pane of %s highlights its line %d: %v, want %v", name, rel, i+1, got[i].lit, w[i].lit)
+				case w[i].lit && !slices.Equal(got[i].toks, w[i].toks):
+					t.Errorf("%s's pane of %s shows its line %d as %v, want %v", name, rel, i+1, got[i].toks, w[i].toks)
+				case w[i].lit && slices.ContainsFunc(w[i].toks, func(tk token) bool { return tk.class != "" }):
+					seen[kindOf(rel)]++
+				}
+			}
+		}
+	}
+	for _, kind := range []string{".go", ".txtar", "shell"} {
+		if seen[kind] == 0 {
+			t.Errorf("no pane of kind %s has a highlighted line with a token of a class, so the test checks too little of them", kind)
+		}
+	}
+}
+
+// TestLineNumberSelectors: the style sheet styles a line's number as the
+// line's child alone, since a token of the line's text may be of class
+// no, chroma's for the name of a constant, as Rust's const TOTAL is.
+func TestLineNumberSelectors(t *testing.T) {
+	if ls, plain, err := page.Lines("in/sheet/total.rs", "const TOTAL: u32 = 1;\n"); err != nil || plain != "" || len(ls) != 1 || !strings.Contains(ls[0], `<span class="no">TOTAL</span>`) {
+		t.Fatalf("chroma's Rust lexer gives const TOTAL no token of class no, which the test needs: %q, %q, %v", ls, plain, err)
+	}
+	n := 0
+	for _, m := range regexp.MustCompile(`(.?.?)\.no\b`).FindAllStringSubmatch(siteCSS, -1) {
+		n++
+		if m[1] != "> " {
+			t.Errorf("site.css selects .no after %q, not as a line's child", m[1])
+		}
+	}
+	if n == 0 {
+		t.Error("site.css styles no line's number")
+	}
+}
+
+// A token is a run of a highlighted line's text, and the class of the
+// span it is in, or "" for text in none.
+type token struct{ class, text string }
+
+// tokens returns the tokens in n, each span's text by its class. Under an
+// element of class chroma, a span of the pane's own, a prompt or an
+// archive's line, is a token of its class, which no line page.Lines gives
+// has, so the line is shown wrong: page.CSS's dark theme takes every span
+// there back to the text's color.
+func tokens(n *node) []token {
+	var toks []token
+	var walk func(n *node, class string)
+	walk = func(n *node, class string) {
+		for _, c := range n.children {
+			if c.name == "" {
+				toks = append(toks, token{class, c.text_})
+			} else {
+				walk(c, c.attr["class"])
+			}
+		}
+	}
+	walk(n, "")
+	return toks
 }
 
 // TestFocus: a reference to the part of a file a marked block shows, a

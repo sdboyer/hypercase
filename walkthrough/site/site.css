@@ -1,8 +1,10 @@
 /* The tutorial site. Background shading is for deltas alone: a line or
    file added (green), changed (gold) or removed (red) since the previous
    step. Clickable things are in the accent colour; text the update writes
-   is in its own colour, apart from text written by hand. A name to keep is
-   boxed in a rule of its own, as is the alert that introduces it. */
+   is in its own colour, apart from text written by hand, whose code is
+   highlighted in the colours hypercase view gives a case's files. A name
+   to keep is boxed in a rule of its own, as is the alert that introduces
+   it. */
 :root {
   color-scheme: light;
   --bg: #fbfaf7;
@@ -12,9 +14,6 @@
   --rule: #d8d4cc;
   --accent: #1d5fc4;
   --upd: #2c6e66;
-  --kw: #1c1c1e;
-  --str: #7a3e9d;
-  --com: #7d7d84;
   --add: #2a8a43;
   --chg: #b88a0f;
   --del: #cc2f3a;
@@ -35,9 +34,6 @@
     --rule: #3a3936;
     --accent: #8cb4ff;
     --upd: #7fc4b9;
-    --kw: #f2f0eb;
-    --str: #d4a8f0;
-    --com: #8c8a86;
     --add: #4cc26b;
     --chg: #e0b33a;
     --del: #f0626c;
@@ -49,7 +45,7 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
   --bg: #151517; --fg: #e6e4df; --muted: #a2a09b; --faint: #75736f; --rule: #3a3936;
-  --accent: #8cb4ff; --upd: #7fc4b9; --kw: #f2f0eb; --str: #d4a8f0; --com: #8c8a86;
+  --accent: #8cb4ff; --upd: #7fc4b9;
   --add: #4cc26b; --chg: #e0b33a; --del: #f0626c;
   --add-tint: rgba(76, 194, 107, .12); --chg-tint: rgba(224, 179, 58, .13);
   --keep: #8f8b83;
@@ -182,19 +178,15 @@ code.handle { font-weight: 600; padding: 0 .3em; border: 1px solid var(--keep); 
 pre.code { margin: 0; font: 12.5px/1.55 var(--mono); tab-size: 4; }
 pre.code code { font-size: inherit; display: block; }
 .ln { display: grid; grid-template-columns: 3.4em minmax(0, 1fr); column-gap: 1.1em; padding-right: 18px; border-left: 3px solid transparent; min-height: 1.55em; }
-.ln .no { text-align: right; color: var(--faint); user-select: none; }
-.ln .tx { white-space: pre-wrap; overflow-wrap: anywhere; }
+/* A line's number is its child, apart from its text's tokens, one of
+   which may be of class no, chroma's for the name of a constant. */
+.ln > .no { text-align: right; color: var(--faint); user-select: none; }
+.ln > .tx { white-space: pre-wrap; overflow-wrap: anywhere; }
 .ln.m-add { border-left-color: var(--add); background: var(--add-tint); }
 .ln.m-chg { border-left-color: var(--chg); background: var(--chg-tint); }
-.ln.m-del .no { box-shadow: inset 0 2px 0 var(--del); }
-.ln.focus .no { color: var(--accent); font-weight: 700; }
-.ln.focus .no::before { content: "▸ "; }
-
-.g-kw { color: var(--kw); font-weight: 700; }
-.g-pre { color: var(--kw); }
-.g-str { color: var(--str); }
-.g-com { color: var(--com); font-style: italic; }
-.g-num { color: var(--str); }
+.ln.m-del > .no { box-shadow: inset 0 2px 0 var(--del); }
+.ln.focus > .no { color: var(--accent); font-weight: 700; }
+.ln.focus > .no::before { content: "▸ "; }
 
 .kind-txtar .hand { color: var(--fg); }
 .kind-txtar .upd, .kind-text .upd { color: var(--upd); }

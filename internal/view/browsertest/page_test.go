@@ -3,9 +3,11 @@ package browsertest
 import (
 	"context"
 	"encoding/json"
+	"math"
 	"net/url"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -1457,5 +1459,164 @@ func TestSharedGapSince(t *testing.T) {
 	got := eval[string](t, ctx, `(() => { const d = [...document.querySelectorAll('#case .dim')].find(x => x.querySelector('.lab').textContent.startsWith('since')); return d ? d.querySelector('.val').textContent : ''; })()`)
 	if want := "known gap removed A negative number is valid, and evaluates to itself. Waits on sheets#3. the base’s variant/* line"; !strings.HasPrefix(got, want) {
 		t.Errorf("the case's change reads %q, want it to start %q", got, want)
+	}
+}
+
+// legendGroup is a group of the legend, as the page shows it: its title,
+// and each entry's term, where it has one, and words.
+type legendGroup struct {
+	Title   string     `json:"title"`
+	Entries [][]string `json:"entries"`
+}
+
+const legendJS = `[...document.querySelectorAll('#legend .lg')].map(g => ({
+  title: g.querySelector('h4').textContent,
+  entries: [...g.querySelectorAll('li')].map(li => [(li.querySelector('.fw') || {}).textContent || '', (li.querySelector('.what') || {}).textContent || '']),
+}))`
+
+// TestLegendWords: the legend's groups are titled, and its entries say
+// what they mean, in plain words: of one revision, the result of a
+// hypercase and what the matrix shows; of a change, the result after it,
+// what changed, and what the matrix shows. The entry of a known gap's
+// mark is left out, as words of its own. No mark's dot has a title, which
+// would say other words than its entry's.
+func TestLegendWords(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	g.Commit("the toy")
+	const archive = "step11/testdata/csv/prices.txtar"
+	data, err := os.ReadFile(filepath.Join(g.Dir, archive))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const was = "-- out/calc/stdout.txt --\n4,6,10\n"
+	if !strings.Contains(string(data), was) {
+		t.Fatalf("%s has no %q, which the test changes", archive, was)
+	}
+	shows := legendGroup{"what the matrix shows", [][]string{
+		{"cases", "the number of cases"},
+		{"n/a", "skipped by the test’s probe, not counted"},
+		{"unreached", "why no test reaches the input"},
+		{"total", "the total of the entries below it or beside it"},
+	}}
+	one := []legendGroup{
+		{"result", [][]string{{"failed", "a case fails"}, {"passed", "every case passes"}}},
+		shows,
+	}
+	page, _ := serve(t, g, "")
+	ctx := tab(t)
+	do(t, ctx, load(page))
+	if got := gapless(t, eval[[]legendGroup](t, ctx, legendJS)); !reflect.DeepEqual(got, one) {
+		t.Errorf("the legend of one revision reads %q, want %q", got, one)
+	}
+	untitledDots(t, ctx, "one revision")
+
+	g.Write(map[string]string{archive: strings.Replace(string(data), was, "-- out/calc/stdout.txt --\n4,6,11\n", 1)})
+	page, m := serve(t, g, "HEAD")
+	if m.Changes == nil {
+		t.Fatal("the view of the change has no changes")
+	}
+	changed := legendGroup{"what changed", [][]string{
+		{"", "added, or only after"},
+		{"", "removed, or only before"},
+		{"", "changed"},
+	}}
+	for _, k := range view.Kinds {
+		changed.Entries = append(changed.Entries, []string{"", k})
+	}
+	changed.Entries = append(changed.Entries, []string{"", "in 3 variants"})
+	shows.Entries = append(slices.Clone(shows.Entries), []string{"unchanged", "nothing changed"})
+	two := []legendGroup{
+		{"result after the change", [][]string{{"failed", "a case fails"}, {"passed", "no case fails"}}},
+		changed,
+		shows,
+	}
+	do(t, ctx, load(page))
+	if got := gapless(t, eval[[]legendGroup](t, ctx, legendJS)); !reflect.DeepEqual(got, two) {
+		t.Errorf("the legend of a change reads %q, want %q", got, two)
+	}
+	untitledDots(t, ctx, "a change")
+}
+
+// untitledDots fails where the legend of the page loaded in ctx, of what
+// is named, has no mark's dot, or a dot with a title.
+func untitledDots(t *testing.T, ctx context.Context, of string) {
+	t.Helper()
+	n := eval[[]int](t, ctx, `[document.querySelectorAll('#legend .dot').length, document.querySelectorAll('#legend .dot[title]').length]`)
+	if n[0] == 0 || n[1] != 0 {
+		t.Errorf("the legend of %s has %d marks' dots, %d with a title, want some, none with one", of, n[0], n[1])
+	}
+}
+
+// gapless is a legend's groups less the entry of a known gap's mark: in
+// the result's group, the one entry of a term other than failed or
+// passed, which is the second. It fails where there is no such entry, or
+// more, or it is elsewhere.
+func gapless(t *testing.T, groups []legendGroup) []legendGroup {
+	t.Helper()
+	if len(groups) == 0 {
+		t.Fatal("the legend has no groups")
+	}
+	var at []int
+	for i, e := range groups[0].Entries {
+		if e[0] != "failed" && e[0] != "passed" {
+			at = append(at, i)
+		}
+	}
+	if !slices.Equal(at, []int{1}) {
+		t.Fatalf("the legend's result group %q has entries of other terms than failed and passed at %v, want the known gap's alone, second", groups[0].Entries, at)
+	}
+	groups[0].Entries = slices.Delete(groups[0].Entries, 1, 2)
+	return groups
+}
+
+// matrixBox is where the matrix and the legend are in their pane, in CSS
+// pixels: the pane's content box's edges, the matrix's edges, and the
+// space from the matrix's bottom to the legend's top, with the legend's
+// top border's width.
+type matrixBox struct {
+	Left       float64 `json:"left"`
+	Right      float64 `json:"right"`
+	TableLeft  float64 `json:"tableLeft"`
+	TableRight float64 `json:"tableRight"`
+	Gap        float64 `json:"gap"`
+	Rule       string  `json:"rule"`
+}
+
+const matrixBoxJS = `(() => {
+  const pane = document.getElementById('matrix-pane'), t = document.querySelector('#matrix table.hx'), lg = document.getElementById('legend');
+  pane.scrollLeft = 0;
+  const s = getComputedStyle(pane), p = pane.getBoundingClientRect(), r = t.getBoundingClientRect();
+  const left = p.left + pane.clientLeft + parseFloat(s.paddingLeft);
+  return {
+    left, right: p.left + pane.clientLeft + pane.clientWidth - parseFloat(s.paddingRight),
+    tableLeft: r.left, tableRight: r.right,
+    gap: lg.getBoundingClientRect().top - r.bottom, rule: getComputedStyle(lg).borderTopWidth,
+  };
+})()`
+
+// TestMatrixLayout: the matrix is centered in its pane where it is
+// narrower than the pane, and starts at the pane's left edge where it is
+// wider, so the pane scrolls to all of it; the legend is 32px below it at
+// least, under a rule.
+func TestMatrixLayout(t *testing.T) {
+	t.Parallel()
+	page, _ := serve(t, toy(t), "")
+	for _, width := range []int64{2600, 700} {
+		ctx := tabSized(t, width, 900)
+		do(t, ctx, load(page))
+		b := eval[matrixBox](t, ctx, matrixBoxJS)
+		switch wide := b.TableRight-b.TableLeft > b.Right-b.Left; {
+		case wide && math.Abs(b.TableLeft-b.Left) > 0.5:
+			t.Errorf("at %dpx, the matrix is wider than its pane, and starts %.1fpx from the pane's left edge, want 0: %+v", width, b.TableLeft-b.Left, b)
+		case !wide && math.Abs((b.TableLeft-b.Left)-(b.Right-b.TableRight)) > 1:
+			t.Errorf("at %dpx, the matrix is %.1fpx from its pane's left edge and %.1fpx from its right, want it centered: %+v", width, b.TableLeft-b.Left, b.Right-b.TableRight, b)
+		}
+		if width == 2600 && b.TableRight-b.TableLeft > b.Right-b.Left || width == 700 && b.TableRight-b.TableLeft <= b.Right-b.Left {
+			t.Errorf("at %dpx, the matrix is %.0fpx wide, in a pane of %.0fpx, and the test needs it narrower at 2600px and wider at 700px", width, b.TableRight-b.TableLeft, b.Right-b.Left)
+		}
+		if b.Gap < 32 || b.Rule != "1px" {
+			t.Errorf("at %dpx, the legend is %.1fpx below the matrix, under a rule of %s, want 32px at least, under a rule of 1px", width, b.Gap, b.Rule)
+		}
 	}
 }
