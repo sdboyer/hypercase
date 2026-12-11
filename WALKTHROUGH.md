@@ -2571,12 +2571,13 @@ one space, the test's name, one space, then the text.
   base's.
 - A variant's case whose test didn't run, since lifting stopped before it
   or its probe skipped it, failed or panicked, is marked by its committed
-  files, as what reads the archive without running its tests marks it
-  (below). The run fails such a marked case, as it fails any line that
+  files and the base's, as what reads the archive without running its
+  tests marks it (below). The run fails such a marked case, as it fails any line that
   marks a case whose test didn't run (step 6), and keeps its files.
 - The run compares what the variant's test said with what the base's said
-  in the same run. Where the run leaves out the base's case, as a `-run`
-  can, the base's committed `failure` stands in. Such a run marks what the
+  in the same run. Where the base's test didn't run, as where a `-run`
+  leaves its case out, lifting stopped before it, or its probe said no or
+  panicked, the base's committed `failure` stands in. Such a run marks what the
   whole run marks, unless the base's committed files differ from its run,
   which the whole run fails.
 - A `variant/*` line that marks no case fails the run, in every run,

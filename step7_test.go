@@ -279,6 +279,27 @@ b1 is twice a1
 	s.lacks(r, "--- FAIL: TestCorpus/script/negative/variant/doubled/echo")
 	s.write(negative, written, "put it back")
 
+	// Where the base and its one variant each fail and then panic, the
+	// line marks no case, and says the variant's case panicked too.
+	const boom = "testdata/script/boom.txtar"
+	s.write(boom, []byte(`A1 is a negative number, on which echo fails, then panics.
+-- in/do/errorf --
+A1: unexpected "-"
+-- in/do/panic --
+boom
+-- gaps --
+echo A negative number is valid. Waits on sheets#3.
+variant/* echo A negative number is valid. Waits on sheets#3.
+-- variant/doubled/about --
+B1 doubles A1, and echo fails, then panics, as on the base.
+-- variant/doubled/in/do/out/b.txt --
+b1 is twice a1
+`), "a base that fails, then panics, as its variant does")
+	r = s.normal("variants", "-test.run=TestCorpus/script/boom/")
+	s.fails(r, "script/boom: A1 is a negative number, on which echo fails, then panics.\n    gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: each hand-written variant's case of echo that fails with the base's failure panicked too, and the line marks no case that panicked.\n    Fix what panics, or give each such variant a gaps line of its own, and remove this one.")
+	s.lacks(r, "no hand-written variant's case of echo that the variant's own gaps don't mark fails")
+	s.remove(boom, "remove it")
+
 	// The root-package check reads the line's marks from the committed
 	// failure files: it keeps strip from removing doubled's sections of a
 	// test no registry has.
@@ -1252,7 +1273,29 @@ b1 is twice a1
 	s.fails(s.update("probe", only), marked)
 	s.same(negative, before)
 
-	// A base whose probe panics has no failure, and its test didn't panic.
+	// So does a probe that says no with no reason, which the run fails.
+	s.edit(negative, "doubled's probe now says no with no reason", set("variant/doubled/in/do/probe", ""))
+	probeFailed := "script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    echo's probe said the input isn't for it, and gave no reason.\n    Fix the probe: when it says no, it says why.\n"
+	r = s.normal("probe", only)
+	s.fails(r, probeFailed)
+	s.lacks(r, "and it marks none")
+	before = s.read(negative)
+	s.fails(s.update("probe", only), probeFailed)
+	s.same(negative, before)
+
+	// And one whose probe panics: the line marks the case by its
+	// committed files, as it would the case of an own line, so the run
+	// fails the case as a frozen case whose run differs.
+	s.edit(negative, "doubled's probe now panics", seq(drop("variant/doubled/in/do/probe"), insert("variant/doubled/in/do/probe-panic", "probe boom\n", "variant/doubled/in/do/out/")))
+	r = s.normal("probe", only)
+	s.fails(r, "script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    The case is frozen by its known gap, gaps line 2: \"variant/* echo A negative number is valid. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/doubled/out/echo/error.txt differs (-committed +got):")
+	s.lacks(r, "and it marks none", "echo's probe panicked")
+	s.edit(negative, "doubled's own line marks the case", insert("variant/doubled/gaps", "echo A negative number is valid. Waits on sheets#3.\n", "variant/doubled/in/"))
+	r = s.normal("probe", only)
+	s.fails(r, "The case is frozen by its known gap, variant/doubled/gaps line 1: \"echo A negative number is valid. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/doubled/out/echo/error.txt differs (-committed +got):")
+	s.lacks(r, "echo's probe panicked")
+
+	// A base whose probe panics ran nothing, and its test didn't panic.
 	const probed = "testdata/script/probed.txtar"
 	s.write(probed, []byte(`A1 is a negative number, on which echo's probe panics.
 -- in/do/probe-panic --
@@ -1266,7 +1309,61 @@ B1 doubles A1, and echo's probe panics as on the base.
 b1 is twice a1
 `), "a base whose probe panics, as its variant's does")
 	r = s.normal("probe", "-test.run=TestCorpus/script/probed/")
-	s.fails(r, "gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: the base's case of echo has no failure.")
-	s.lacks(r, "panicked without failing")
+	s.fails(r, "gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: the base's case of echo ran nothing, and commits no failure.\n    Fix what keeps the base's case from running, or remove the line.")
+	s.lacks(r, "panicked without failing", "If the gap is closed")
+	s.done()
+}
+
+// TestSharedGapsStopped: where lifting stops before a hand-written
+// variant's case, the base's variant/* line marks it by its committed
+// failure, as everything that reads the archive does, so the update keeps
+// its files and the run fails it as a marked case that ran nothing; and so
+// it does where lifting stops before the base's case too, with no
+// committed failure of the base's lost.
+func TestSharedGapsStopped(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "ladder")
+	const neg = "testdata/script/neg.txtar"
+	s.write(neg, []byte(`A1 is a negative number, on which evaluate fails.
+-- in/evaluate/errorf --
+A1: unexpected "-"
+-- gaps --
+evaluate A negative number is valid. Waits on sheets#3.
+variant/* evaluate A negative number is valid. Waits on sheets#3.
+-- variant/doubled/about --
+B1 doubles A1, and evaluate fails on A1 as on the base.
+-- variant/doubled/in/sheet/B1 --
+=A1*2
+`), "a base whose gap its variant shares")
+	only := "-test.run=TestCorpus/script/neg/"
+	s.update("ladder", only)
+	s.cat(neg)
+	written := s.read(neg)
+	failure := "A1: unexpected \"-\"\n"
+	s.hasSections(neg, map[string]string{"out/evaluate/failure": failure, "variant/doubled/out/evaluate/failure": failure})
+
+	// Lifting stops at parse on doubled alone.
+	s.edit(neg, "parse errs on doubled", seq(
+		insert("variant/doubled/flaws", "malformed\n", "variant/doubled/in/sheet/B1"),
+		insert("variant/doubled/in/parse/error", "B1: bad\n", "variant/doubled/out/")))
+	stopped := "script/neg/variant/doubled: B1 doubles A1, and evaluate fails on A1 as on the base.\n    evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.\n    gaps, line 2, marks the case, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input, so the case runs nothing.\n    Remove the line, or fix the lift or the input."
+	r := s.update("ladder", only)
+	s.fails(r, stopped)
+	s.lacks(r, "and it marks none")
+	s.cat(neg)
+	s.hasSections(neg, map[string]string{"variant/doubled/out/evaluate/failure": failure})
+	s.write(neg, written, "put it back")
+
+	// Lifting stops at parse on the base, and so on doubled, which keeps
+	// the base's input.
+	s.edit(neg, "parse errs on the base", seq(
+		insert("flaws", "malformed\n", "gaps"),
+		insert("in/parse/error", "A1: bad\n", "gaps"),
+		insert("variant/doubled/flaws", "malformed\n", "variant/doubled/in/sheet/B1")))
+	r = s.update("ladder", only)
+	s.fails(r, stopped)
+	s.lacks(r, "and it marks none")
+	s.cat(neg)
+	s.hasSections(neg, map[string]string{"out/evaluate/failure": failure, "variant/doubled/out/evaluate/failure": failure})
 	s.done()
 }

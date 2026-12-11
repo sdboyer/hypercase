@@ -555,6 +555,35 @@ $ go test -run=TestCorpus/script/negative/  # variants
 FAIL
 [exit 1]
 $ edit testdata/script/negative.txtar  # put it back
+$ edit testdata/script/boom.txtar  # a base that fails, then panics, as its variant does
+$ go test -run=TestCorpus/script/boom/  # variants
+    script/boom: A1 is a negative number, on which echo fails, then panics.
+        echo: Does what the input's do/ tree says.
+        out/echo/error.txt has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        out/echo/failure has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        out/echo/inputs has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        out/echo/outcome has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+    script/boom/variant/doubled: B1 doubles A1, and echo fails, then panics, as on the base.
+        echo: Does what the input's do/ tree says.
+        echo panicked: boom
+        Fix the code. An update writes nothing for this case.
+    stack of the panic: [stack]
+    script/boom: A1 is a negative number, on which echo fails, then panics.
+        gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: each hand-written variant's case of echo that fails with the base's failure panicked too, and the line marks no case that panicked.
+        Fix what panics, or give each such variant a gaps line of its own, and remove this one.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/boom
+            --- FAIL: TestCorpus/script/boom/echo
+            --- FAIL: TestCorpus/script/boom/variant/doubled
+                --- FAIL: TestCorpus/script/boom/variant/doubled/echo
+FAIL
+[exit 1]
+$ rm testdata/script/boom.txtar  # remove it
 $ edit testdata/script/negative.txtar  # sections and lines of a test no registry has
 $ go test  # variants
     testdata/script/negative.txtar: gaps, line 3, names shout, and no registry has a test of that name over the corpus script.

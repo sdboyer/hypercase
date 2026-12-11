@@ -507,10 +507,11 @@ type anInput struct {
 	shared map[string]archive.Gap
 	base   *anInput
 	// judged records the tests whose case of the input this run judged,
-	// failures the failure of each whose test failed, panics each whose
-	// test panicked, and byShared each that a variant/* line of the base's
-	// marked, by test.
+	// ran each whose test ran, failures the failure of each whose test
+	// failed, panics each whose test panicked, and byShared each that a
+	// variant/* line of the base's marked, by test.
 	judged   map[string]bool
+	ran      map[string]bool
 	failures map[string][]byte
 	panics   map[string]bool
 	byShared map[string]bool
@@ -545,6 +546,7 @@ func (r *runner) newInput(p *plan, pc plannedArchive, prefix string, about []byt
 		flaws:    flaws,
 		gaps:     gaps,
 		judged:   map[string]bool{},
+		ran:      map[string]bool{},
 		failures: map[string][]byte{},
 		panics:   map[string]bool{},
 		byShared: map[string]bool{},
@@ -586,9 +588,10 @@ func (c *anInput) gap(test string) (archive.Gap, bool) {
 // where the case's test failed with the base's failure, byte for byte,
 // and didn't panic. Where the case's test didn't run, out being nil or
 // holding no T, as where lifting stopped before it or its probe skipped
-// it, failed or panicked, the case's committed files say how it failed,
-// as cases.CommitsFailure reads them, so that the line freezes the case
-// in the run as everything that reads the archive sees it frozen.
+// it, failed or panicked, the case's committed files and the base's say
+// how they failed, as cases.Marks reads them, so that the line freezes
+// the case in the run as everything that reads the archive sees it
+// frozen.
 func (c *anInput) mark(test string, out *called) (archive.Gap, bool) {
 	if g, ok := c.gap(test); ok {
 		return g, true
@@ -597,25 +600,25 @@ func (c *anInput) mark(test string, out *called) (archive.Gap, bool) {
 	if !ok {
 		return archive.Gap{}, false
 	}
+	if out == nil || out.t == nil {
+		want, ok := c.a.Section(c.base.out(test, failureFile))
+		return g, ok && casemarks.CommitsFailure(c.a, c.prefix, test, want)
+	}
 	want, ok := c.base.failure(test)
-	switch {
-	case !ok:
-		return archive.Gap{}, false
-	case out == nil || out.t == nil:
-		return g, casemarks.CommitsFailure(c.a, c.prefix, test, want)
-	case !out.t.failed || out.panicked || !bytes.Equal(out.t.failure(), want):
+	if !ok || !out.t.failed || out.panicked || !bytes.Equal(out.t.failure(), want) {
 		return archive.Gap{}, false
 	}
 	return g, true
 }
 
 // failure returns the input's failure on a test, and reports whether it
-// has one: what the test said where this run judged the input's case and
-// the test failed, or the failure file the input commits for the case
-// where this run didn't judge it, as under a -run that leaves it out. A
+// has one: what the test said where the input's case's test ran in this
+// run and failed, or the failure file the input commits for the case
+// where its test didn't run, as under a -run that leaves the case out,
+// or where lifting stopped before it or its probe said no or panicked. A
 // case whose committed files are its run's commits its run's failure.
 func (c *anInput) failure(test string) ([]byte, bool) {
-	if c.judged[test] {
+	if c.ran[test] {
 		f, ok := c.failures[test]
 		return f, ok
 	}
@@ -725,8 +728,16 @@ func (r *runner) markedNone(t *testing.T, p *plan, pc plannedArchive, base *anIn
 			continue
 		}
 		why, advice := fmt.Sprintf("no hand-written variant's case of %s that the variant's own gaps don't mark fails with the base's failure", g.Test), "If no variant shares the base's gap, remove the line."
-		switch _, failed := base.failure(g.Test); {
+		want, failed := base.failure(g.Test)
+		switch {
+		case failed && slices.ContainsFunc(hand, func(c *anInput) bool {
+			_, own := c.gap(g.Test)
+			return !own && c.panics[g.Test] && bytes.Equal(c.failures[g.Test], want)
+		}):
+			why, advice = fmt.Sprintf("each hand-written variant's case of %s that fails with the base's failure panicked too, and the line marks no case that panicked", g.Test), "Fix what panics, or give each such variant a gaps line of its own, and remove this one."
 		case failed:
+		case !base.ran[g.Test]:
+			why, advice = fmt.Sprintf("the base's case of %s ran nothing, and commits no failure", g.Test), "Fix what keeps the base's case from running, or remove the line."
 		case base.panics[g.Test]:
 			why, advice = fmt.Sprintf("the base's case of %s panicked without failing, and the line matches only a failure", g.Test), "Give each variant that panics as the base does a gaps line of its own, and remove this one."
 		default:
@@ -1146,6 +1157,7 @@ func (r *runner) runCase(t *testing.T, c *anInput, test *aTest, res *caseResult)
 		tt := c.state.newT(t, test.name, false)
 		out = runT(tt, func(*called) { test.run(tt, in) })
 	}
+	c.ran[test.name] = out.t != nil
 	if out.t != nil && out.t.failed {
 		c.failures[test.name] = out.t.failure()
 	}

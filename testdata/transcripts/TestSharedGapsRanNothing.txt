@@ -52,6 +52,93 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/negative/  # probe
                 --- FAIL: TestCorpus/script/negative/variant/doubled/echo
 FAIL
 [exit 1]
+$ edit testdata/script/negative.txtar  # doubled's probe now says no with no reason
+$ go test -run=TestCorpus/script/negative/  # probe
+    script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.
+        echo: Does what the input's do/ tree says.
+        echo's probe said the input isn't for it, and gave no reason.
+        Fix the probe: when it says no, it says why.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/negative
+            --- PASS: TestCorpus/script/negative/echo
+            --- FAIL: TestCorpus/script/negative/variant/doubled
+                --- FAIL: TestCorpus/script/negative/variant/doubled/echo
+FAIL
+[exit 1]
+$ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/negative/  # probe
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.
+        echo: Does what the input's do/ tree says.
+        echo's probe said the input isn't for it, and gave no reason.
+        Fix the probe: when it says no, it says why.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/negative
+            --- PASS: TestCorpus/script/negative/echo
+            --- FAIL: TestCorpus/script/negative/variant/doubled
+                --- FAIL: TestCorpus/script/negative/variant/doubled/echo
+FAIL
+[exit 1]
+$ edit testdata/script/negative.txtar  # doubled's probe now panics
+$ go test -run=TestCorpus/script/negative/  # probe
+    script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.
+        echo: Does what the input's do/ tree says.
+        The case is frozen by its known gap, gaps line 2: "variant/* echo A negative number is valid. Waits on sheets#3."
+        Its committed files record today's behavior, and the run now produces different ones:
+        variant/doubled/out/echo/error.txt differs (-committed +got):
+        - A1: unexpected "-"
+        + probe boom
+        variant/doubled/out/echo/inputs differs (-committed +got):
+        - b.txt
+        -   variant/doubled/in/do/out/b.txt
+          error.txt
+        variant/doubled/out/echo/outcome differs (-committed +got):
+        - failed
+        - reads circular
+        + panicked
+        variant/doubled/out/echo/b.txt is no longer produced
+        variant/doubled/out/echo/failure is no longer produced
+        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/negative
+            --- PASS: TestCorpus/script/negative/echo
+            --- FAIL: TestCorpus/script/negative/variant/doubled
+                --- FAIL: TestCorpus/script/negative/variant/doubled/echo
+FAIL
+[exit 1]
+$ edit testdata/script/negative.txtar  # doubled's own line marks the case
+$ go test -run=TestCorpus/script/negative/  # probe
+    script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.
+        echo: Does what the input's do/ tree says.
+        The case is frozen by its known gap, variant/doubled/gaps line 1: "echo A negative number is valid. Waits on sheets#3."
+        Its committed files record today's behavior, and the run now produces different ones:
+        variant/doubled/out/echo/error.txt differs (-committed +got):
+        - A1: unexpected "-"
+        + probe boom
+        variant/doubled/out/echo/inputs differs (-committed +got):
+        - b.txt
+        -   variant/doubled/in/do/out/b.txt
+          error.txt
+        variant/doubled/out/echo/outcome differs (-committed +got):
+        - failed
+        - reads circular
+        + panicked
+        variant/doubled/out/echo/b.txt is no longer produced
+        variant/doubled/out/echo/failure is no longer produced
+        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
+    script/negative: A1 is a negative number, on which echo errs.
+        gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of echo that the variant's own gaps don't mark fails with the base's failure.
+        If no variant shares the base's gap, remove the line.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/negative
+            --- PASS: TestCorpus/script/negative/echo
+            --- FAIL: TestCorpus/script/negative/variant/doubled
+                --- FAIL: TestCorpus/script/negative/variant/doubled/echo
+FAIL
+[exit 1]
 $ edit testdata/script/probed.txtar  # a base whose probe panics, as its variant's does
 $ go test -run=TestCorpus/script/probed/  # probe
     script/probed: A1 is a negative number, on which echo's probe panics.
@@ -68,8 +155,8 @@ $ go test -run=TestCorpus/script/probed/  # probe
         Fix the probe. An update writes nothing for this case.
     stack of the panic: [stack]
     script/probed: A1 is a negative number, on which echo's probe panics.
-        gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: the base's case of echo has no failure.
-        If the gap is closed, remove the line.
+        gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: the base's case of echo ran nothing, and commits no failure.
+        Fix what keeps the base's case from running, or remove the line.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/probed

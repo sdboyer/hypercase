@@ -1,0 +1,343 @@
+$ edit testdata/script/neg.txtar  # a base whose gap its variant shares
+$ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/neg/  # ladder
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    what ran, in order:
+        calc ran on neg
+        parse ran on neg
+        resolve ran on neg
+        evaluate's probe ran
+        evaluate ran on neg
+        format's probe ran
+        format ran on neg
+        calc ran on neg
+        parse ran on neg
+        resolve ran on neg
+        evaluate's probe ran
+        evaluate ran on neg
+        format's probe ran
+        format ran on neg
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/neg
+            --- PASS: TestCorpus/script/neg/calc
+            --- PASS: TestCorpus/script/neg/evaluate
+            --- PASS: TestCorpus/script/neg/format
+            --- PASS: TestCorpus/script/neg/parse
+            --- PASS: TestCorpus/script/neg/resolve
+            --- PASS: TestCorpus/script/neg/variant/doubled
+                --- PASS: TestCorpus/script/neg/variant/doubled/calc
+                --- PASS: TestCorpus/script/neg/variant/doubled/evaluate
+                --- PASS: TestCorpus/script/neg/variant/doubled/format
+                --- PASS: TestCorpus/script/neg/variant/doubled/parse
+                --- PASS: TestCorpus/script/neg/variant/doubled/resolve
+PASS
+$ cat testdata/script/neg.txtar
+A1 is a negative number, on which evaluate fails.
+-- in/evaluate/errorf --
+A1: unexpected "-"
+-- gaps --
+evaluate A negative number is valid. Waits on sheets#3.
+variant/* evaluate A negative number is valid. Waits on sheets#3.
+-- out/calc/inputs --
+-- out/calc/outcome --
+passed
+reads malformed
+-- out/evaluate/failure --
+A1: unexpected "-"
+-- out/evaluate/inputs --
+-- out/evaluate/outcome --
+failed
+-- out/format/inputs --
+trail.txt
+-- out/format/outcome --
+passed
+-- out/format/trail.txt --
+parse
+-- out/parse/inputs --
+-- out/parse/outcome --
+passed
+reads malformed
+-- out/resolve/inputs --
+-- out/resolve/outcome --
+passed
+reads circular dangling
+-- variant/doubled/about --
+B1 doubles A1, and evaluate fails on A1 as on the base.
+-- variant/doubled/in/sheet/B1 --
+=A1*2
+-- variant/doubled/out/calc/inputs --
+-- variant/doubled/out/calc/outcome --
+passed
+reads malformed
+-- variant/doubled/out/evaluate/failure --
+A1: unexpected "-"
+-- variant/doubled/out/evaluate/inputs --
+-- variant/doubled/out/evaluate/outcome --
+failed
+-- variant/doubled/out/format/inputs --
+trail.txt
+-- variant/doubled/out/format/outcome --
+passed
+-- variant/doubled/out/format/trail.txt --
+parse
+-- variant/doubled/out/parse/inputs --
+-- variant/doubled/out/parse/outcome --
+passed
+reads malformed
+-- variant/doubled/out/resolve/inputs --
+-- variant/doubled/out/resolve/outcome --
+passed
+reads circular dangling
+$ edit testdata/script/neg.txtar  # parse errs on doubled
+$ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/neg/  # ladder
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    script/neg/variant/doubled: B1 doubles A1, and evaluate fails on A1 as on the base.
+        calc: Does what the input's calc/ tree says.
+        calc failed:
+          no error, and the input states one of malformed
+        Fix the code or the test. An update writes nothing for this case.
+    script/neg/variant/doubled: B1 doubles A1, and evaluate fails on A1 as on the base.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
+        gaps, line 2, marks the case, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input, so the case runs nothing.
+        Remove the line, or fix the lift or the input.
+        variant/doubled/out/evaluate/failure is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        variant/doubled/out/evaluate/inputs is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/neg/variant/doubled: B1 doubles A1, and evaluate fails on A1 as on the base.
+        format: Does what the input's format/ tree says, from the stage it consumes.
+        variant/doubled/out/format/inputs is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        variant/doubled/out/format/trail.txt is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/neg/variant/doubled: B1 doubles A1, and evaluate fails on A1 as on the base.
+        resolve: Resolves the parsed script, as its resolve/ tree says.
+        variant/doubled/out/resolve/inputs is recorded, and lifting stopped at parse, on resolve's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    what ran, in order:
+        calc ran on neg
+        parse ran on neg
+        resolve ran on neg
+        evaluate's probe ran
+        evaluate ran on neg
+        format's probe ran
+        format ran on neg
+        calc ran on neg
+        parse ran on neg
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/neg
+            --- PASS: TestCorpus/script/neg/calc
+            --- PASS: TestCorpus/script/neg/evaluate
+            --- PASS: TestCorpus/script/neg/format
+            --- PASS: TestCorpus/script/neg/parse
+            --- PASS: TestCorpus/script/neg/resolve
+            --- FAIL: TestCorpus/script/neg/variant/doubled
+                --- FAIL: TestCorpus/script/neg/variant/doubled/calc
+                --- FAIL: TestCorpus/script/neg/variant/doubled/evaluate
+                --- FAIL: TestCorpus/script/neg/variant/doubled/format
+                --- PASS: TestCorpus/script/neg/variant/doubled/parse
+                --- FAIL: TestCorpus/script/neg/variant/doubled/resolve
+FAIL
+[exit 1]
+$ cat testdata/script/neg.txtar
+A1 is a negative number, on which evaluate fails.
+-- in/evaluate/errorf --
+A1: unexpected "-"
+-- gaps --
+evaluate A negative number is valid. Waits on sheets#3.
+variant/* evaluate A negative number is valid. Waits on sheets#3.
+-- out/calc/inputs --
+-- out/calc/outcome --
+passed
+reads malformed
+-- out/evaluate/failure --
+A1: unexpected "-"
+-- out/evaluate/inputs --
+-- out/evaluate/outcome --
+failed
+-- out/format/inputs --
+trail.txt
+-- out/format/outcome --
+passed
+-- out/format/trail.txt --
+parse
+-- out/parse/inputs --
+-- out/parse/outcome --
+passed
+reads malformed
+-- out/resolve/inputs --
+-- out/resolve/outcome --
+passed
+reads circular dangling
+-- variant/doubled/about --
+B1 doubles A1, and evaluate fails on A1 as on the base.
+-- variant/doubled/flaws --
+malformed
+-- variant/doubled/in/sheet/B1 --
+=A1*2
+-- variant/doubled/in/parse/error --
+B1: bad
+-- variant/doubled/out/calc/inputs --
+-- variant/doubled/out/calc/outcome --
+passed
+reads malformed
+-- variant/doubled/out/evaluate/failure --
+A1: unexpected "-"
+-- variant/doubled/out/evaluate/inputs --
+-- variant/doubled/out/evaluate/outcome --
+failed
+-- variant/doubled/out/format/inputs --
+trail.txt
+-- variant/doubled/out/format/outcome --
+stopped parse
+-- variant/doubled/out/format/trail.txt --
+parse
+-- variant/doubled/out/parse/error.txt --
+B1: bad
+-- variant/doubled/out/parse/inputs --
+error.txt
+-- variant/doubled/out/parse/outcome --
+passed
+reads malformed
+-- variant/doubled/out/resolve/inputs --
+-- variant/doubled/out/resolve/outcome --
+stopped parse
+$ edit testdata/script/neg.txtar  # put it back
+$ edit testdata/script/neg.txtar  # parse errs on the base
+$ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/neg/  # ladder
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    script/neg: A1 is a negative number, on which evaluate fails.
+        calc: Does what the input's calc/ tree says.
+        calc failed:
+          no error, and the input states one of malformed
+        Fix the code or the test. An update writes nothing for this case.
+    script/neg: A1 is a negative number, on which evaluate fails.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
+        gaps, line 1, marks the case, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input, so the case runs nothing.
+        Remove the line, or fix the lift or the input.
+        out/evaluate/failure is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/evaluate/inputs is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/neg: A1 is a negative number, on which evaluate fails.
+        format: Does what the input's format/ tree says, from the stage it consumes.
+        out/format/inputs is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/format/trail.txt is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/neg: A1 is a negative number, on which evaluate fails.
+        resolve: Resolves the parsed script, as its resolve/ tree says.
+        out/resolve/inputs is recorded, and lifting stopped at parse, on resolve's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/neg/variant/doubled: B1 doubles A1, and evaluate fails on A1 as on the base.
+        calc: Does what the input's calc/ tree says.
+        calc failed:
+          no error, and the input states one of malformed
+        Fix the code or the test. An update writes nothing for this case.
+    script/neg/variant/doubled: B1 doubles A1, and evaluate fails on A1 as on the base.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
+        gaps, line 2, marks the case, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input, so the case runs nothing.
+        Remove the line, or fix the lift or the input.
+        variant/doubled/out/evaluate/failure is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        variant/doubled/out/evaluate/inputs is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/neg/variant/doubled: B1 doubles A1, and evaluate fails on A1 as on the base.
+        format: Does what the input's format/ tree says, from the stage it consumes.
+        variant/doubled/out/format/inputs is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        variant/doubled/out/format/trail.txt is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/neg/variant/doubled: B1 doubles A1, and evaluate fails on A1 as on the base.
+        resolve: Resolves the parsed script, as its resolve/ tree says.
+        variant/doubled/out/resolve/inputs is recorded, and lifting stopped at parse, on resolve's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    what ran, in order:
+        calc ran on neg
+        parse ran on neg
+        calc ran on neg
+        parse ran on neg
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/neg
+            --- FAIL: TestCorpus/script/neg/calc
+            --- FAIL: TestCorpus/script/neg/evaluate
+            --- FAIL: TestCorpus/script/neg/format
+            --- PASS: TestCorpus/script/neg/parse
+            --- FAIL: TestCorpus/script/neg/resolve
+            --- FAIL: TestCorpus/script/neg/variant/doubled
+                --- FAIL: TestCorpus/script/neg/variant/doubled/calc
+                --- FAIL: TestCorpus/script/neg/variant/doubled/evaluate
+                --- FAIL: TestCorpus/script/neg/variant/doubled/format
+                --- PASS: TestCorpus/script/neg/variant/doubled/parse
+                --- FAIL: TestCorpus/script/neg/variant/doubled/resolve
+FAIL
+[exit 1]
+$ cat testdata/script/neg.txtar
+A1 is a negative number, on which evaluate fails.
+-- in/evaluate/errorf --
+A1: unexpected "-"
+-- flaws --
+malformed
+-- in/parse/error --
+A1: bad
+-- gaps --
+evaluate A negative number is valid. Waits on sheets#3.
+variant/* evaluate A negative number is valid. Waits on sheets#3.
+-- out/calc/inputs --
+-- out/calc/outcome --
+passed
+reads malformed
+-- out/evaluate/failure --
+A1: unexpected "-"
+-- out/evaluate/inputs --
+-- out/evaluate/outcome --
+failed
+-- out/format/inputs --
+trail.txt
+-- out/format/outcome --
+stopped parse
+-- out/format/trail.txt --
+parse
+-- out/parse/error.txt --
+A1: bad
+-- out/parse/inputs --
+error.txt
+-- out/parse/outcome --
+passed
+reads malformed
+-- out/resolve/inputs --
+-- out/resolve/outcome --
+stopped parse
+-- variant/doubled/about --
+B1 doubles A1, and evaluate fails on A1 as on the base.
+-- variant/doubled/flaws --
+malformed
+-- variant/doubled/in/sheet/B1 --
+=A1*2
+-- variant/doubled/out/calc/inputs --
+-- variant/doubled/out/calc/outcome --
+passed
+reads malformed
+-- variant/doubled/out/evaluate/failure --
+A1: unexpected "-"
+-- variant/doubled/out/evaluate/inputs --
+-- variant/doubled/out/evaluate/outcome --
+failed
+-- variant/doubled/out/format/inputs --
+trail.txt
+-- variant/doubled/out/format/outcome --
+stopped parse
+-- variant/doubled/out/format/trail.txt --
+parse
+-- variant/doubled/out/parse/error.txt --
+A1: bad
+-- variant/doubled/out/parse/inputs --
+error.txt
+-- variant/doubled/out/parse/outcome --
+passed
+reads malformed
+-- variant/doubled/out/resolve/inputs --
+-- variant/doubled/out/resolve/outcome --
+stopped parse
