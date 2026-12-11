@@ -406,15 +406,28 @@ func TestCommandContinuation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	page := stepPage([]step{*s}, 0)
-	// A backslash a backslash escapes continues nothing.
-	for _, l := range []string{`go test \`, `echo a\\`, "go vet"} {
-		if !strings.Contains(page, `<span class="prompt">$ </span>`+l) {
-			t.Errorf("%q has no prompt", l)
+	pane := parseHTML(t, []byte(stepPage([]step{*s}, 0))).panel(shellFile)
+	if pane == nil {
+		t.Fatal("the step has no pane of its commands")
+	}
+	// Each line's text, with its prompt where a span of class prompt
+	// opens it. A backslash a backslash escapes continues nothing.
+	var got []string
+	for _, ln := range pane.find(func(n *node) bool { return n.hasClass("ln") }) {
+		for _, tx := range ln.elements() {
+			if !tx.hasClass("tx") {
+				continue
+			}
+			l := tx.text()
+			if es := tx.elements(); len(es) == 0 || !es[0].hasClass("prompt") || !strings.HasPrefix(l, "$ ") {
+				l = "(no prompt) " + l
+			}
+			got = append(got, l)
 		}
 	}
-	if strings.Contains(page, `<span class="prompt">$ </span>  ./...`) {
-		t.Error("the continuation line has a prompt")
+	want := []string{`$ go test \`, "(no prompt)   ./...", `$ echo a\\`, "$ go vet"}
+	if !slices.Equal(got, want) {
+		t.Errorf("the commands' lines are %q, want %q", got, want)
 	}
 }
 
