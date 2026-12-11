@@ -1693,7 +1693,7 @@
       ['outcome', outcomeWords(kase, ran, test)],
       kase.gap && (kase.misplaced
         ? ['misplaced gaps line', `${prose(text(kase.gap))} <span class="what">The case ran nothing, so no gaps line belongs on it, and the run refuses this one: ${problem}.</span>`, 'd-problem']
-        : [kase.closed ? 'closed gap' : 'known gap', prose(text(kase.gap))]),
+        : [kase.closed ? 'closed gap' : 'known gap', prose(text(kase.gap)) + (kase.shared ? ' <span class="what">the base’s variant/* line, which marks each hand-written variant’s case whose failure is the base’s</span>' : '')]),
       ran && ['reads', kase.reads.length ? kase.reads.map(nm).join(', ') : '<span class="what">no flaw</span>'],
       h.paths && h.paths.length > 1 && ['paths', `${h.paths.map(p => pathText(p.lifts)).join('; ')} <span class="what">the rail shows the first</span>`],
       mc && [{ html: `${fw('since')} ${side('before')}` }, changeWords(mc, true, true)],

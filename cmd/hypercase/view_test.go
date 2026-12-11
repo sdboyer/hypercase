@@ -1031,3 +1031,96 @@ func plainText(t view.Text) string {
 	}
 	return b.String()
 }
+
+// sharedNegative is a base whose gap under calc a variant/* line marks in
+// its hand-written variants: doubled commits the base's failure, and moved
+// another, with no line of its own.
+const sharedNegative = "A1 is a negative number.\n-- in/sheet/A1 --\n=-3\n" +
+	"-- gaps --\ncalc A negative number is valid. Waits on sheets#3.\nvariant/* calc A negative number is valid. Waits on sheets#3.\n" +
+	"-- out/calc/failure --\ncalc failed: A1: unexpected \"-\"\n-- out/calc/inputs --\n-- out/calc/outcome --\nfailed\n" +
+	"-- variant/doubled/about --\nB1 doubles A1.\n-- variant/doubled/in/sheet/B1 --\n=A1*2\n" +
+	"-- variant/doubled/out/calc/failure --\ncalc failed: A1: unexpected \"-\"\n-- variant/doubled/out/calc/inputs --\n-- variant/doubled/out/calc/outcome --\nfailed\n" +
+	"-- variant/moved/about --\nThe number is in B1.\n-- variant/moved/in/sheet/B1 --\n=-3\n-- variant/moved/delete --\nsheet/A1\n" +
+	"-- variant/moved/out/calc/failure --\ncalc failed: B1: unexpected \"-\"\n-- variant/moved/out/calc/inputs --\n-- variant/moved/out/calc/outcome --\nfailed\n"
+
+// TestViewSharedGaps: the model shows a hand-written variant's case that a
+// variant/* line of the base's marks as a known gap, with the line's text,
+// frozen, and the line the base's; one whose failure differs it shows
+// failing, with no gap; and a variant/* line that marks no case, which the
+// run fails, is a problem.
+func TestViewSharedGaps(t *testing.T) {
+	t.Parallel()
+	files := module(map[string]string{
+		"negative": sharedNegative,
+		"lonely":   "A1 is a negative number, with no variant.\n-- in/sheet/A1 --\n=-3\n-- gaps --\ncalc A negative number is valid. Waits on sheets#3.\nvariant/* calc A negative number is valid. Waits on sheets#3.\n-- out/calc/failure --\ncalc failed: A1: unexpected \"-\"\n-- out/calc/inputs --\n-- out/calc/outcome --\nfailed\n",
+	})
+	g := gittest.New(t)
+	g.Write(files)
+	m := model(t, g, "")
+	got := map[string]string{}
+	for _, r := range m.Corpora[0].Rows {
+		for _, c := range r.Cases {
+			if c.Test == "calc" {
+				got[r.Input] = fmt.Sprintf("gap %q frozen %v shared %v fails %v", plainGap(c.Gap), c.Frozen, c.Shared, c.Fails)
+			}
+		}
+	}
+	const text = "A negative number is valid. Waits on sheets#3."
+	want := map[string]string{
+		"sheet/lonely":                   fmt.Sprintf("gap %q frozen true shared false fails false", text),
+		"sheet/negative":                 fmt.Sprintf("gap %q frozen true shared false fails false", text),
+		"sheet/negative/variant/doubled": fmt.Sprintf("gap %q frozen true shared true fails false", text),
+		"sheet/negative/variant/moved":   `gap "" frozen false shared false fails true`,
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("the calc cases are %v, want %v", got, want)
+	}
+	var problems []string
+	for _, p := range m.Problems {
+		problems = append(problems, p.Where+": "+p.Msg)
+	}
+	if want := []string{"testdata/sheet/lonely.txtar, gaps, line 2: the line marks the case of calc in each hand-written variant whose failure is the base's, and no variant commits that failure for calc, but where its own gaps mark the case, so it marks none. The run fails such a line."}; !reflect.DeepEqual(problems, want) {
+		t.Errorf("the problems are %q, want %q", problems, want)
+	}
+}
+
+// plainGap is a gaps line's text, less its links.
+func plainGap(t view.Text) string {
+	var b strings.Builder
+	for _, s := range t {
+		b.WriteString(s.Text)
+	}
+	return b.String()
+}
+
+// TestReportSharedGap: the report shows a changed case of a hand-written
+// variant that a variant/* line of the base's marks as a known gap, by the
+// base's line, in Markdown and on its page.
+func TestReportSharedGap(t *testing.T) {
+	t.Parallel()
+	g := gittest.New(t)
+	without := strings.Replace(sharedNegative, "-- variant/doubled/about --", "-- variant/moved/gaps --\ncalc A negative number in B1 is valid. Waits on sheets#3.\n-- variant/doubled/about --", 1)
+	without = filtered(without, "^variant/doubled/")
+	g.Write(module(map[string]string{"negative": without}))
+	a := g.Commit("a")
+	g.Write(module(map[string]string{"negative": strings.Replace(sharedNegative, "-- variant/doubled/about --", "-- variant/moved/gaps --\ncalc A negative number in B1 is valid. Waits on sheets#3.\n-- variant/doubled/about --", 1)}))
+	b := g.Commit("b")
+	md := ok(t, g, "", "report", "--format", "markdown", a, b)
+	if want := "Known gap (the base's `variant/*` line): A negative number is valid\\. Waits on [sheets\\#3](<" + strings.Replace(sheetsLink, "$1", "3", 1) + ">)\\."; !strings.Contains(md, want) {
+		t.Errorf("the Markdown report lacks %q:\n%s", want, md)
+	}
+	if strings.Count(md, "(the base's `variant/*` line)") != 1 {
+		t.Errorf("the Markdown report labels other than doubled's case by the base's variant/* line:\n%s", md)
+	}
+	page := ok(t, g, "", "report", a, b)
+	if !strings.Contains(page, `<span class="badge">known gap</span> <span class="note">the base's <code>variant/*</code> line:</span> A negative number is valid.`) {
+		i := strings.Index(page, `class="gap"`)
+		t.Errorf("the report's page doesn't label doubled's known gap by the base's variant/* line:\n%s", page[max(i, 0):min(max(i, 0)+400, len(page))])
+	}
+	// The matrix labels doubled's case alone: the base's case is marked
+	// by its own line, and moved's by moved's.
+	if cell := `<div class="gap"><span class="note">the base's <code>variant/*</code> line:</span> A negative number is valid.`; strings.Count(page, cell) != 1 {
+		i := strings.Index(page, `<table`)
+		t.Errorf("the report's matrix labels other than doubled's case by the base's variant/* line, or not doubled's:\n%s", page[max(i, 0):])
+	}
+}

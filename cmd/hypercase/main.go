@@ -31,6 +31,8 @@
 // from, and each case with the gaps line that marks it, labelled a closed
 // gap where its test passed, which the run fails until the line goes, and
 // a misplaced gaps line where the case ran nothing, which the run refuses,
+// and named the base's variant/* line where that line marks a hand-written
+// variant's case, as it does in the matrix too,
 // or, where the change closed a known gap, the line that froze the case at
 // <a>: no line marks it at <b>, and its outcome there says passed; the
 // matrix of each corpus at <b>, each case marked where the run fails it or
@@ -212,7 +214,8 @@
 // --base, where either lists its
 // variants with their changes. Another switch shows one variant,
 // such as a perturbation's, in every input that has it.
-// Selecting a case opens it in a modal, which shows its known gap and its
+// Selecting a case opens it in a modal, which shows its known gap, named
+// the base's variant/* line where that line marks it, and its
 // stages, on a rail: its input, its variant's, each lift's product on its
 // test's path, the first where it has more than one, and its test's
 // outputs. A value lift's stage shows the files its case wrote, as its

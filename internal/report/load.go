@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/sdboyer/hypercase/archive"
+	"github.com/sdboyer/hypercase/internal/cases"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/revmap"
 )
@@ -52,6 +53,9 @@ type snapshot struct {
 	usedLifts map[string]bool
 	gaps      map[caseKey]string // the text of the gaps line that marks a case
 	gapAt     map[caseKey]string // where that line is, as a problem names it
+	// shared holds the hand-written variants' cases that a variant/* line
+	// of the base's marks.
+	shared map[caseKey]bool
 	// sections holds each archive's sections, by their whole names, which
 	// a range names, and archives each archive as parsed, its sections in
 	// their order.
@@ -445,6 +449,7 @@ func load(cmd string, compares bool, rev Rev, tree fs.FS, root string, regs []fo
 		cases:         map[caseKey]*caseAt{},
 		gaps:          map[caseKey]string{},
 		gapAt:         map[caseKey]string{},
+		shared:        map[caseKey]bool{},
 		sections:      map[archiveKey]map[string][]byte{},
 		archives:      map[archiveKey]*archive.Archive{},
 		dropped:       map[archiveKey]map[string]bool{},
@@ -721,6 +726,13 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 			}
 			place(k)
 			for _, g := range gaps {
+				if g.Variants {
+					// The line marks hand-written variants' cases by their
+					// failure files, which sharedGaps reads once every
+					// section is placed. The base's own line for its test
+					// names the test too.
+					continue
+				}
 				where := fmt.Sprintf("%s, %s, line %d", p, sec.Name, g.Line)
 				ck := caseKey{c: k, test: g.Test}
 				if g.Perturbation != "" {
@@ -780,6 +792,7 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 			s.checkInputs(p, ck, c)
 		}
 	}
+	s.sharedGaps(corpus, name, p, a)
 	var baseStates []string
 	for _, st := range s.inputs[baseKey].flaws {
 		baseStates = append(baseStates, st.name)
@@ -807,6 +820,29 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 		}
 	}
 	return nil
+}
+
+// sharedGaps records the cases of an archive's hand-written variants that
+// the base's variant/* lines mark, as cases.Marks reads them from the
+// failure files the archive commits, and a problem for each such line that
+// marks none, which the run fails. p is the archive's path.
+func (s *snapshot) sharedGaps(corpus, name, p string, a *archive.Archive) {
+	marked := map[int]bool{} // the lines of the base's gaps that mark a variant's case
+	for c, m := range cases.Marks(a) {
+		if c.Kind != archive.Variant || m.Gaps != archive.Gaps {
+			continue
+		}
+		marked[m.Line] = true
+		ck := caseKey{c: inputKey{corpus: corpus, archive: name, kind: variant, name: c.Name}, test: c.Test}
+		s.gaps[ck] = m.Text
+		s.gapAt[ck] = fmt.Sprintf("%s, %s, line %d", p, archive.Gaps, m.Line)
+		s.shared[ck] = true
+	}
+	for _, g := range a.Gaps() {
+		if g.Variants && !marked[g.Line] {
+			s.problem(fmt.Sprintf("%s, %s, line %d", p, archive.Gaps, g.Line), fmt.Sprintf("the line marks the case of %s in each hand-written variant whose failure is the base's, and no variant commits that failure for %s, but where its own gaps mark the case, so it marks none. The run fails such a line.", g.Test, g.Test))
+		}
+	}
 }
 
 // checkInputs records a problem for each way a case's inputs file

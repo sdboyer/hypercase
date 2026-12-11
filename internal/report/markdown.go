@@ -41,7 +41,8 @@ type MarkdownOptions struct {
 // ranked changes, each case folded on its own, with its flaws, its gaps
 // line at the revision its change is read at, labelled a closed gap where
 // its test passed there and a misplaced gaps line where the case ran
-// nothing there, the line of a gap it closed, and each of its files that
+// nothing there, and named the base's variant/* line where that line
+// marks it, the line of a gap it closed, and each of its files that
 // changed, with its line diff and what changed in its reverse map, and how
 // its inputs file changed. It leaves out the input lines each file comes
 // from, the matrices and the descriptions, which the HTML page shows.
@@ -350,13 +351,17 @@ func mdChange(ch Change) string {
 		}
 		b.WriteString("Flaws: " + strings.Join(flaws, ", ") + "\n\n")
 	}
+	shared := ""
+	if ch.GapShared {
+		shared = " (the base's `variant/*` line)"
+	}
 	switch {
 	case ch.GapMisplaced:
-		b.WriteString("Misplaced gaps line: " + mdText(ch.Gap) + "\n\n")
+		b.WriteString("Misplaced gaps line" + shared + ": " + mdText(ch.Gap) + "\n\n")
 	case ch.GapClosed:
-		b.WriteString("Closed gap: " + mdText(ch.Gap) + "\n\n")
+		b.WriteString("Closed gap" + shared + ": " + mdText(ch.Gap) + "\n\n")
 	case ch.Gap != nil:
-		b.WriteString("Known gap: " + mdText(ch.Gap) + "\n\n")
+		b.WriteString("Known gap" + shared + ": " + mdText(ch.Gap) + "\n\n")
 	}
 	if ch.Closed != nil {
 		b.WriteString("Known gap closed: " + mdText(ch.Closed) + "\n\n")
