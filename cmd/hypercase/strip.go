@@ -31,9 +31,13 @@ type once struct {
 func (o *once) String() string { return o.value }
 func (o *once) Type() string   { return "string" }
 
+// errGivenTwice is the refusal of a once flag given a second time, which
+// exit words with the flag's name.
+var errGivenTwice = errors.New("is given twice, and each flag may be given once")
+
 func (o *once) Set(v string) error {
 	if o.set {
-		return errors.New("the flag is given twice, and each flag may be given once")
+		return errGivenTwice
 	}
 	o.value, o.set = v, true
 	return nil

@@ -522,11 +522,11 @@ func TestStripUsage(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"--test", "evaluate", "--test", "resolve"}, `hypercase strip: invalid argument "resolve" for "--test" flag: the flag is given twice, and each flag may be given once` + cobraUsage},
-		{[]string{"--perturbation", "looped", "--perturbation", "looped"}, `hypercase strip: invalid argument "looped" for "--perturbation" flag: the flag is given twice, and each flag may be given once` + cobraUsage},
-		{[]string{"--root", ".", "--root", "."}, `hypercase strip: invalid argument "." for "--root" flag: the flag is given twice, and each flag may be given once` + cobraUsage},
-		{[]string{"--frozen", "--frozen"}, `hypercase strip: invalid argument "true" for "--frozen" flag: the flag is given twice, and each flag may be given once` + cobraUsage},
-		{[]string{"--frozen=false", "--frozen"}, `hypercase strip: invalid argument "true" for "--frozen" flag: the flag is given twice, and each flag may be given once` + cobraUsage},
+		{[]string{"--test", "evaluate", "--test", "resolve"}, "hypercase strip: --test is given twice, and each flag may be given once" + cobraUsage},
+		{[]string{"--perturbation", "looped", "--perturbation", "looped"}, "hypercase strip: --perturbation is given twice, and each flag may be given once" + cobraUsage},
+		{[]string{"--root", ".", "--root", "."}, "hypercase strip: --root is given twice, and each flag may be given once" + cobraUsage},
+		{[]string{"--frozen", "--frozen"}, "hypercase strip: --frozen is given twice, and each flag may be given once" + cobraUsage},
+		{[]string{"--frozen=false", "--frozen"}, "hypercase strip: --frozen is given twice, and each flag may be given once" + cobraUsage},
 		{[]string{"--frozen=maybe"}, `hypercase strip: invalid argument "maybe" for "--frozen" flag: strconv.ParseBool: parsing "maybe": invalid syntax` + cobraUsage},
 		{[]string{"--nope"}, "hypercase strip: unknown flag: --nope" + cobraUsage},
 		{[]string{"--test"}, "hypercase strip: flag needs an argument: --test" + cobraUsage},

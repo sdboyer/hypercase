@@ -11,8 +11,9 @@
 // argument. A long flag given with one dash, as -root, is an unknown flag,
 // a usage error, and so is a flag before the command's name, but for
 // help's. --help, -h or the help command writes a command's help on
-// stdout; the help command refuses a topic that names no command, a usage
-// error. With no command, hypercase writes its usage on stderr and exits 2.
+// stdout; the help command refuses a topic that names no command, or has
+// words after the command's name, a usage error. With no command,
+// hypercase writes its usage on stderr and exits 2.
 //
 // report compares two git revisions of a corpus root, read from the
 // repository's object store, never the working tree. A case exists at a
@@ -337,6 +338,7 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"github.com/sdboyer/hypercase/internal/report"
 	"github.com/sdboyer/hypercase/internal/view/page"
@@ -357,18 +359,27 @@ func run(dir string, env []string, args []string, stdout, stderr io.Writer) int 
 	root := newCommands(dir, env)
 	root.SetOut(stdout)
 	root.SetErr(stderr)
-	if len(args) == 0 {
-		fmt.Fprint(stderr, root.UsageString())
-		return 2
-	}
 	// cobra hands a flag given before the command's name to the command.
 	// The root takes no flag but help, so such a flag is refused as the
 	// root's.
 	if err := root.ParseFlags(args); err != nil {
 		return exit(root, err, stderr)
 	}
+	// A word that names no command is refused here, before cobra executes
+	// the line, which adds its hidden __complete when a line names it. A
+	// line that reaches the root without asking for help, as one that is
+	// empty or starts with --, names no command, where cobra would write
+	// the root's help and succeed.
+	cmd, _, err := root.Find(args)
+	if err != nil {
+		return exit(root, err, stderr)
+	}
+	if help, _ := root.Flags().GetBool("help"); cmd == root && !help {
+		fmt.Fprint(stderr, root.UsageString())
+		return 2
+	}
 	root.SetArgs(args)
-	cmd, err := root.ExecuteC()
+	cmd, err = root.ExecuteC()
 	return exit(cmd, err, stderr)
 }
 
@@ -391,7 +402,10 @@ func newCommands(dir string, env []string) *cobra.Command {
 	// refuse it, as a command line that names no command is refused.
 	help, _, _ := root.Find([]string{"help"})
 	help.Args = func(_ *cobra.Command, args []string) error {
-		_, _, err := root.Find(args)
+		cmd, rest, err := root.Find(args)
+		if err == nil && len(rest) > 0 {
+			err = fmt.Errorf("unknown command %q for %q", rest[0], cmd.CommandPath())
+		}
 		return err
 	}
 
@@ -487,6 +501,12 @@ func exit(cmd *cobra.Command, err error, stderr io.Writer) int {
 	case errors.As(err, &r):
 		fmt.Fprintf(stderr, "%s: %v\n", cmd.CommandPath(), r.err)
 		return 1
+	}
+	// pflag quotes the value a flag given twice was given the second time,
+	// which for a bare --frozen is a "true" nobody typed.
+	var invalid *pflag.InvalidValueError
+	if errors.As(err, &invalid) && errors.Is(err, errGivenTwice) {
+		err = fmt.Errorf("--%s %w", invalid.GetFlag().Name, errGivenTwice)
 	}
 	fmt.Fprintf(stderr, "%s: %v\n%s", cmd.CommandPath(), err, cmd.UsageString())
 	return 2

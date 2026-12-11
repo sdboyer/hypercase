@@ -25,14 +25,23 @@ func TestUsage(t *testing.T) {
 	c := revisions(t, g, module(nil), module(nil))
 	const usage = "usage: hypercase report [--root dir] [--format text | --format markdown [--view-url url] [--max-bytes n]] <a> <b>\n"
 	const cobraUsage = "Usage:\n  hypercase report [--root dir] [--format text | --format markdown [--view-url url] [--max-bytes n]] <a> <b>\n"
-	if r := hypercase(t, g, ""); r.code != 2 || r.stdout != "" || r.stderr != usageOf(t, nil) {
-		t.Errorf("hypercase with no command: exit %d, stdout %q, stderr (-want +got):\n%s", r.code, r.stdout, diff.Lines([]byte(usageOf(t, nil)), []byte(r.stderr)))
+	// A line that names no command and asks for no help writes the usage
+	// on stderr, and exits 2.
+	for _, args := range [][]string{nil, {"--"}, {"--", "report"}, {"--help=false"}} {
+		if r := hypercase(t, g, "", args...); r.code != 2 || r.stdout != "" || r.stderr != usageOf(t, nil) {
+			t.Errorf("hypercase %s: exit %d, stdout %q, stderr (-want +got):\n%s", strings.Join(args, " "), r.code, r.stdout, diff.Lines([]byte(usageOf(t, nil)), []byte(r.stderr)))
+		}
 	}
 	fails(t, g, "", 2, []string{"nope"}, "hypercase: unknown command \"nope\" for \"hypercase\"\n"+usageOf(t, nil))
-	// The help command refuses a topic that names no command.
+	// The help command refuses a topic that names no command, and words
+	// after a command's name.
 	fails(t, g, "", 2, []string{"help", "nope"}, "hypercase help: unknown command \"nope\" for \"hypercase\"\n"+usageOf(t, []string{"help"}))
-	// hypercase has no completion command.
+	fails(t, g, "", 2, []string{"help", "report", "extra"}, "hypercase help: unknown command \"extra\" for \"hypercase report\"\n"+usageOf(t, []string{"help"}))
+	// hypercase has no completion command, and no hidden one of cobra's
+	// for a shell's completion script.
 	fails(t, g, "", 2, []string{"completion", "bash"}, "hypercase: unknown command \"completion\" for \"hypercase\"\n"+usageOf(t, nil))
+	fails(t, g, "", 2, []string{"__complete", "strip", "--"}, "hypercase: unknown command \"__complete\" for \"hypercase\"\n"+usageOf(t, nil))
+	fails(t, g, "", 2, []string{"__completeNoDesc", "strip", "--"}, "hypercase: unknown command \"__completeNoDesc\" for \"hypercase\"\n"+usageOf(t, nil))
 	// A flag before the command's name is the root's, which takes none
 	// but help.
 	fails(t, g, "", 2, []string{"--format", "text", "report", c[0], c[1]}, "hypercase: unknown flag: --format\n"+usageOf(t, nil))
