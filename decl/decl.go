@@ -160,8 +160,9 @@ type Perturbation[T ~struct{ fs.FS }] struct {
 // A Flaw is a named fact about an input that the code under test should
 // refuse it for, such as circular: a sheet in which some formula refers
 // back to itself. An input states the flaws it has in its archive's flaws
-// section, or, for a case whose right behavior is undecided, the one it
-// would most likely need, and a test reads them with T.Has.
+// section, or, for a case whose right behavior is undecided, the flaw its
+// pending decision would most likely need, and a test reads them with
+// T.Has.
 type Flaw struct {
 	// Name is the flaw's name, as an input's flaws section states it.
 	Name string

@@ -239,7 +239,7 @@ func TestUndecidedCase(t *testing.T) {
 	const ghost = "testdata/script/ghost.txtar"
 	const comment = "A1 doubles B1, which the sheet doesn't have, and the code reads B1 as 0.\n"
 	const in = "-- in/do/out/values.txt --\nA1 0\n"
-	const line = "-- gaps --\necho Whether a reference to a missing cell is an error waits on sheets#5.\n"
+	const line = "-- gaps --\necho A reference to a missing cell is likely an error. Waits on sheets#5.\n"
 	// The root-package check fails on the fixture's other archives,
 	// whatever -run selects, so each run selects ghost's case and reads its
 	// verdict.
@@ -263,7 +263,7 @@ func TestUndecidedCase(t *testing.T) {
 	// the files from when it passed, which differ from its run.
 	stated := comment + in + "-- flaws --\ndangling\n" + line
 	s.write(ghost, []byte(stated+files), "state the flaw the decision would most likely need")
-	frozen := `The case is frozen by its known gap, gaps line 1: "echo Whether a reference to a missing cell is an error waits on sheets#5."`
+	frozen := `The case is frozen by its known gap, gaps line 1: "echo A reference to a missing cell is likely an error. Waits on sheets#5."`
 	s.fails(s.normal("judged", only), frozen)
 	before := s.read(ghost)
 	s.fails(s.update("judged", only), frozen)

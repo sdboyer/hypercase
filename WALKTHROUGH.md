@@ -623,8 +623,8 @@ decide whether the code's error is right.
 A **flaw** is a named fact about an input that the code under test should
 refuse it for, such as `circular`: a sheet in which some formula refers back
 to itself. The author declares flaws in Go and states on each input the
-flaws it has, or, for a case whose right behavior is undecided, the one it
-would most likely need. The test reads them with `t.Has`, fails with `t.Errorf` where
+flaws it has, or, for a case whose right behavior is undecided, the flaw
+its pending decision would most likely need. The test reads them with `t.Has`, fails with `t.Errorf` where
 the code disagrees with them, and writes the code's error with
 `t.WriteError`.
 
@@ -795,23 +795,24 @@ updates included.
   each message ending in a newline.
 - A case the line marks whose test passes is **closed**: it fails, in every
   run, saying its gap is closed, and no update writes it.
-- A case whose test passes, as the code doesn't err on the input, where
-  whether it should err waits on a decision, can't take a line as it is:
-  the line would be closed. A person states, in the input's `flaws`, the
-  flaw the decision would most likely need, one the case's test reads, so
-  the case fails. They delete the case's files, and give it an ordinary
-  line, whose text says what the flaw guesses is right and names the issue
-  that decides. The next update writes the case, and the line freezes it.
-  Every other case whose test reads the flaw is judged by it too, and each
-  that then fails takes the same: its files deleted, and a line of its
-  own. On a base, a perturbation that neither gives nor keeps the flaw
-  declines it (step 7), so its variant's cases go. Where the decision goes
-  the other way, a person withdraws the flaw, and each case lined for it,
-  now closed, fails in every run until a person removes its line.
-  Trade-off: no second kind of line, at the cost of a flaw that claims
-  more than anyone knows, which everything that reads flaws takes as a
-  fact, and of a person withdrawing it when the decision goes against it,
-  which no run tells.
+- A case of a base or a hand-written variant whose test passes, as the
+  code doesn't err on the input, where whether it should err waits on a
+  decision, can't take a line as it is: the line would be closed. A person
+  states, in the input's `flaws`, the flaw the decision would most likely
+  need, one the case's test reads, so the case fails. They delete the
+  case's files, and give it an ordinary line, whose text says what the
+  flaw guesses is right and names the issue that decides. The next update
+  writes the case, and the line freezes it. Every other case whose test
+  reads the flaw is judged by it too, and each that then fails takes the
+  same steps. On a base, the flaw reaches the perturbations' variants as
+  step 7 says: one that keeps it is judged by it, and one that neither
+  gives nor keeps it declines the base. Where the decision goes the other
+  way, a person withdraws the flaw, and each case lined for it, now
+  closed, fails in every run until a person removes its line. Trade-off:
+  no second kind of line, at the cost of a flaw that claims more than
+  anyone knows, which everything that reads flaws takes as a fact, and of
+  a person withdrawing it when the decision goes against it, which no run
+  tells.
 - A failing test's `failure` file, and from step 8 its outcome `failed` or
   `panicked`, are committed only on a case a `gaps` line marks. A marked
   case with no committed files is written by an update like any other.
