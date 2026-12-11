@@ -7,7 +7,9 @@ import (
 )
 
 // WriteText writes the problems, the changed findings and the ranked
-// changes as plain text. The problems, when there are any, come first,
+// changes as plain text. Where the report read nothing at A
+// (Report.Unread), the first line says so. The problems, when there are
+// any, come next,
 // under the heading problems: under it, a line per revision that has them,
 // in the report's order, and under that, one line per problem, its place,
 // where it has one, then what it is. The changed findings, when there are
@@ -24,6 +26,9 @@ import (
 // lacks, marked -, then each of B's that A's lacks, marked +.
 func (r *Report) WriteText(w io.Writer) error {
 	bw := bufio.NewWriter(w)
+	if r.Unread != "" {
+		bw.WriteString(r.Unread + "\n")
+	}
 	if len(r.Problems) > 0 {
 		bw.WriteString("problems\n")
 	}

@@ -27,9 +27,11 @@ type MarkdownOptions struct {
 // merge request. It opens with the state, on one line: how many cases the
 // run fails at B, how many changed, then, where there are any, how many
 // known gaps the change closed, how many corpus checks' findings changed,
-// how many problems the report found at B, and how many at A, named. The
-// link to opts.ViewURL
-// follows, where it is given, then the revisions and the corpus root.
+// how many problems the report found at B, and how many at A, named.
+// Where the report read nothing at A (Report.Unread), the state says it
+// shows no change, in place of how many cases changed, and the next line
+// says why. The link to opts.ViewURL follows, where it is given, then the
+// revisions and the corpus root.
 // The details come next, each section folded in a details element: the
 // cases the run fails at B, each with its outcome and the gaps line that
 // marks it, labelled a closed gap where its test passed; the known gaps
@@ -146,6 +148,9 @@ func (r *Report) mdHead(viewURL string) string {
 		parts = append(parts, part)
 	}
 	b.WriteString(strings.Join(parts, " · ") + "\n\n")
+	if r.Unread != "" {
+		b.WriteString(mdEscape(r.Unread) + "\n\n")
+	}
 	if viewURL != "" {
 		b.WriteString("[The view of this change](" + mdURL(viewURL) + ")\n\n")
 	}
@@ -154,15 +159,20 @@ func (r *Report) mdHead(viewURL string) string {
 }
 
 // An mdCount is a count the state gives, with its noun phrase for one and
-// for more or none, and whether the state gives it when it is none.
+// for more or none, and whether the state gives it when it is none; or
+// what the state gives in a count's place, where phrase isn't "".
 type mdCount struct {
 	n         int
 	one, many string
 	always    bool
+	phrase    string
 }
 
 // String returns the count with its noun phrase.
 func (c mdCount) String() string {
+	if c.phrase != "" {
+		return c.phrase
+	}
 	if c.n == 1 {
 		return fmt.Sprintf("%d %s", c.n, c.one)
 	}
@@ -172,16 +182,21 @@ func (c mdCount) String() string {
 // mdCounts returns the counts the state gives, in its order. The first
 // is the cases the run fails, which the state marks where there are any.
 // The problems at A are named for their revision, since they are not the
-// state the change leaves.
+// state the change leaves. Where the report read nothing at A, the state
+// says it shows no change, in place of how many cases changed.
 func (r *Report) mdCounts() []mdCount {
 	atA := " at " + mdRev(r.A)
+	changed := mdCount{n: len(r.Changes), one: "case changed", many: "cases changed", always: true}
+	if r.Unread != "" {
+		changed.phrase = "no change shown"
+	}
 	return []mdCount{
-		{len(r.failing()), "case fails", "cases fail", true},
-		{len(r.Changes), "case changed", "cases changed", true},
-		{len(r.closed()), "known gap closed", "known gaps closed", false},
-		{len(r.Findings), "corpus check's findings changed", "corpus checks' findings changed", false},
-		{len(r.problemsAt(true)), "problem", "problems", false},
-		{len(r.problemsAt(false)), "problem" + atA, "problems" + atA, false},
+		{n: len(r.failing()), one: "case fails", many: "cases fail", always: true},
+		changed,
+		{n: len(r.closed()), one: "known gap closed", many: "known gaps closed"},
+		{n: len(r.Findings), one: "corpus check's findings changed", many: "corpus checks' findings changed"},
+		{n: len(r.problemsAt(true)), one: "problem", many: "problems"},
+		{n: len(r.problemsAt(false)), one: "problem" + atA, many: "problems" + atA},
 	}
 }
 
@@ -280,7 +295,7 @@ func (r *Report) mdSections() []mdSection {
 		rev Rev
 	}{{true, r.B}, {false, r.A}} {
 		ps := r.problemsAt(at.b)
-		problems := mdSection{summary: mdCount{len(ps), "problem", "problems", false}.String() + " at " + htmlRev(at.rev)}
+		problems := mdSection{summary: mdCount{n: len(ps), one: "problem", many: "problems"}.String() + " at " + htmlRev(at.rev)}
 		for _, p := range ps {
 			e := "- "
 			if p.Where != "" {
