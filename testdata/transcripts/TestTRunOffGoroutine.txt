@@ -3,3 +3,15 @@ $ go test  # echo
 panic: hypercase: The test called T.Run("sub"), and a case runs no subtests: hypercase expands inputs and tests itself.
 [stack]
 [exit 2]
+$ edit testdata/script/stalled.txtar  # a case whose goroutine lets the run go on past T.Run's panic
+$ go test -run=TestCorpus/script/stalled/  # echo
+    script/stalled: A test that runs a subtest from a goroutine of its own, whose deferred calls let the run go on as the panic unwinds, then stall.
+        echo: Does what the input's do/ tree says.
+        The test called T.Run("sub"), and a case runs no subtests: hypercase expands inputs and tests itself.
+        Fix the test. An update writes nothing for this case.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/stalled
+            --- FAIL: TestCorpus/script/stalled/echo
+FAIL
+[exit 1]
