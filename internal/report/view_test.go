@@ -1,8 +1,11 @@
 package report
 
 import (
+	"encoding/json"
 	"fmt"
 	"maps"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -466,5 +469,81 @@ func TestUnreadableAdvice(t *testing.T) {
 		if _, advice, _ := strings.Cut(err.Error(), "\n"); advice != tt.want {
 			t.Errorf("at %s: the advice is %q, want %q", tt.rev.Name, advice, tt.want)
 		}
+	}
+}
+
+// TestViewWorkTreeLinks: without a revision, the view reads the working
+// tree as it reads a commit's tree, following no symbolic link, so a clean
+// checkout's links read as its commit's do (#123): a registry that is a
+// link fails the view with the same error, and a corpus whose directory
+// is a link has no archive.
+func TestViewWorkTreeLinks(t *testing.T) {
+	reg := registry.Registry{
+		UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: ".", RootPackage: true,
+		Suites: []registry.Suite{{Name: "calc", Description: "Runs calc.", Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}},
+	}
+	const x = "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/inputs --\n-- out/calc/outcome --\npassed\n"
+	const mod = "module example.com/m\n\ngo 1.27\n"
+	for _, c := range []struct {
+		name  string
+		files map[string]string
+		link  [2]string // the link, and its target
+	}{
+		{"registry", map[string]string{"go.mod": mod, "shared/hypercase.json": string(reg.Marshal()), "testdata/sheet/x.txtar": x},
+			[2]string{"testdata/hypercase.json", "../shared/hypercase.json"}},
+		{"corpus", map[string]string{"go.mod": mod, "testdata/hypercase.json": string(reg.Marshal()), "shared/x.txtar": x},
+			[2]string{"testdata/sheet", "../shared"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			g := gittest.New(t)
+			g.Write(c.files)
+			if err := os.Symlink(c.link[1], filepath.Join(g.Dir, filepath.FromSlash(c.link[0]))); err != nil {
+				t.Skipf("no symbolic links here: %v", err)
+			}
+			g.Commit("a link")
+			// read gives the model's JSON, less its revision, or the error,
+			// less the revision's name.
+			read := func(rev, name string) string {
+				m, err := BuildView(ViewOptions{Dir: g.Dir, Env: gittest.Env(), Rev: rev})
+				if err != nil {
+					return strings.ReplaceAll(err.Error(), name, "<rev>")
+				}
+				m.Rev = view.Rev{}
+				data, err := json.Marshal(m)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return string(data)
+			}
+			if work, head := read("", WorkingTree), read("HEAD", "HEAD"); work != head {
+				t.Errorf("the working tree reads\n%s\nand HEAD\n%s", work, head)
+			}
+		})
+	}
+}
+
+// TestViewUnreadableDir records today's: the view of the working tree
+// looks for registries through the whole module, untracked directories
+// included, so one it can't read fails the view, where a commit's tree
+// has none (#123).
+func TestViewUnreadableDir(t *testing.T) {
+	reg := registry.Registry{UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: ".", RootPackage: true}
+	g := gittest.New(t)
+	g.Write(map[string]string{"go.mod": "module example.com/m\n\ngo 1.27\n", "testdata/hypercase.json": string(reg.Marshal())})
+	g.Commit("a module")
+	locked := filepath.Join(g.Dir, "scratch")
+	if err := os.Mkdir(locked, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(locked, 0o755) })
+	if _, err := os.ReadDir(locked); err == nil {
+		t.Skip("a directory with no permissions reads here, as it does for root, so no walk fails on it")
+	}
+	if _, err := BuildView(ViewOptions{Dir: g.Dir, Env: gittest.Env(), Rev: "HEAD"}); err != nil {
+		t.Fatalf("the view of HEAD: %v", err)
+	}
+	_, err := BuildView(ViewOptions{Dir: g.Dir, Env: gittest.Env()})
+	if want := "finding the registries at the working tree: stat scratch/testdata/hypercase.json: permission denied"; err == nil || err.Error() != want {
+		t.Errorf("the view of the working tree: got %v, want today's %q", err, want)
 	}
 }
