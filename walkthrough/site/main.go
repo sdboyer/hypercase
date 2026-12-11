@@ -31,12 +31,16 @@
 // link's title.
 //
 // A link lands where it does on GitHub. One whose destination starts with
-// a URL scheme, as https: and mailto: do, goes there. An anchor, #<id>,
-// goes to the page that shows the heading GitHub gives that id, which the
-// page gives the heading too; the id may be percent-encoded, as a browser
-// reads it. site refuses, with its line, an anchor that names no heading,
-// and an empty one. Any other destination is a path in the repository,
-// and goes to the file on GitHub, with its fragment.
+// a URL scheme GitHub links goes there: http, https, mailto, xmpp,
+// github-windows or github-mac, in any case. So does a network path,
+// //<host>/<path>. An anchor, #<id>, goes to the page that shows the
+// heading GitHub gives that id, which the page gives the heading too; the
+// id may be percent-encoded, as a browser reads it. Any other destination
+// is a path in the repository, from its root whether or not it starts with
+// a slash, and goes to the file on GitHub, with its fragment. site
+// refuses, with its line, a link of any other scheme, which GitHub renders
+// as plain text; an anchor that names no heading, or none; and an empty
+// destination.
 //
 // Each code block of the doc that a marker names, as package docmark reads
 // it, becomes a pointer to what it shows, in the files pane. A code block
@@ -102,6 +106,12 @@ const sourceBase = "https://github.com/sdboyer/hypercase/blob/main/"
 // scheme matches a link destination that starts with a URL scheme, as RFC
 // 3986 has it, and its colon.
 var scheme = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*:`)
+
+// linkedSchemes are the URL schemes, in lower case, whose links GitHub
+// keeps. Of 51 schemes rendered through its Markdown API on 2026-12-11,
+// these are the ones it linked, in any case; it rendered the rest as
+// plain text.
+var linkedSchemes = map[string]bool{"http": true, "https": true, "mailto": true, "xmpp": true, "github-windows": true, "github-mac": true}
 
 // stepsDir is where each step's package is, by slash path from the
 // repository's root.
@@ -377,6 +387,33 @@ func (d *doc) anchor(dest string) (id, page string, ok bool) {
 		}
 	}
 	return "", "", false
+}
+
+// linkHref returns where a link whose destination is dest goes on the
+// site, which is where it goes on GitHub, or the error that refuses it,
+// with dest as its href. A link of a scheme GitHub links goes there, and
+// one of another scheme is refused, since GitHub renders it as plain
+// text. A network path goes there. An anchor goes to its heading's page,
+// at its id, and one that names no heading is refused. An empty
+// destination is refused. Any other is a path in the repository, from its
+// root, which goes to the file on GitHub.
+func (d *doc) linkHref(dest string) (string, error) {
+	escaped := string(util.URLEscape([]byte(dest), false))
+	switch s := scheme.FindString(dest); {
+	case dest == "":
+		return "", errors.New("the link has an empty destination")
+	case s != "" && !linkedSchemes[strings.ToLower(strings.TrimSuffix(s, ":"))]:
+		return escaped, fmt.Errorf("the link to %s has a scheme GitHub renders as plain text, with no link", dest)
+	case s != "", strings.HasPrefix(dest, "//"):
+		return escaped, nil
+	case strings.HasPrefix(dest, "#"):
+		id, page, ok := d.anchor(dest)
+		if !ok {
+			return escaped, fmt.Errorf("the link to %s names no heading by the id GitHub gives it", dest)
+		}
+		return page + "#" + string(util.URLEscape([]byte(id), false)), nil
+	}
+	return sourceBase + strings.TrimPrefix(escaped, "/"), nil
 }
 
 var (
@@ -687,8 +724,8 @@ func (d *doc) unread(n ast.Node) error {
 // prose checks the text of a paragraph, a list item or a heading: text,
 // code spans, bold terms and links, which may have a code span inside, and
 // none of the doc's other inline Markdown: emphasis, an image, an
-// autolink, inline HTML, a hard line break, or a link's title. A link to
-// an anchor names a heading by the id GitHub gives it.
+// autolink, inline HTML, a hard line break, or a link's title. A link
+// goes where it goes on GitHub, as linkHref has it.
 func (d *doc) prose(n ast.Node) error {
 	return ast.Walk(n, func(c ast.Node, entering bool) (ast.WalkStatus, error) {
 		if !entering {
@@ -712,10 +749,8 @@ func (d *doc) prose(n ast.Node) error {
 				what = "a link's title"
 				break
 			}
-			if dest := destination(c); strings.HasPrefix(dest, "#") {
-				if _, _, ok := d.anchor(dest); !ok {
-					return ast.WalkStop, fmt.Errorf("TUTORIAL.md:%d: the link to %s names no heading by the id GitHub gives it", d.line(pos), dest)
-				}
+			if _, err := d.linkHref(destination(c)); err != nil {
+				return ast.WalkStop, fmt.Errorf("TUTORIAL.md:%d: %v", d.line(pos), err)
 			}
 		case *ast.Image:
 			what = "an image"
@@ -814,9 +849,7 @@ func (s *step) ref(d *doc, n *ast.FencedCodeBlock) (block, error) {
 // files is a reference to it, which selects it in the files pane, but in a
 // link's text, where it is code alone; focus gives, by file, the
 // attributes of a part of it the reference shows. A bold term is a term.
-// A link of a URL scheme goes where it says, a link to an anchor goes to
-// the heading's page, at its id, and any other is to a file of the
-// repository.
+// A link goes where linkHref says.
 func proseHTML(d *doc, n ast.Node, files []*file, focus map[string]string) string {
 	var b strings.Builder
 	writeProse(&b, d, n, files, focus, false)
@@ -850,16 +883,7 @@ func writeProse(b *strings.Builder, d *doc, n ast.Node, files []*file, focus map
 			writeProse(b, d, c, files, focus, inLink)
 			b.WriteString("</strong>")
 		case *ast.Link:
-			dest, href := destination(c), string(util.URLEscape(c.Destination, true))
-			switch {
-			case scheme.MatchString(dest):
-			case strings.HasPrefix(dest, "#"):
-				if id, page, ok := d.anchor(dest); ok {
-					href = page + "#" + string(util.URLEscape([]byte(id), false))
-				}
-			default:
-				href = sourceBase + href
-			}
+			href, _ := d.linkHref(destination(c))
 			fmt.Fprintf(b, `<a href="%s">`, html.EscapeString(href))
 			writeProse(b, d, c, files, focus, true)
 			b.WriteString("</a>")

@@ -479,7 +479,7 @@ func TestViews(t *testing.T) {
 // TestLinks: every link and frame of the site's pages leads to a page of
 // the site, at an element of the page where it names one by its id; or,
 // through the repository's tree on GitHub, to a file of the repository; or
-// to a site of its own, by a URL scheme. Every reference, tab and arrow of
+// to a site of its own, by a URL scheme GitHub links or a network path. Every reference, tab and arrow of
 // a page leads to a part of it: a file's pane and lines it has, the view,
 // or a page of the site.
 func TestLinks(t *testing.T) {
@@ -503,9 +503,9 @@ func TestLinks(t *testing.T) {
 					if !exists(t, filepath.Join(root, filepath.FromSlash(strings.TrimPrefix(page, sourceBase)))) {
 						t.Errorf("%s links %s, which is no file of the repository", base, u)
 					}
-				case scheme.MatchString(u):
-				case strings.HasPrefix(u, "/"):
-					t.Errorf("%s links %s, which is neither a page of the site nor a site of its own", base, u)
+				case linkedSchemes[strings.ToLower(strings.TrimSuffix(scheme.FindString(u), ":"))], strings.HasPrefix(u, "//"):
+				case scheme.MatchString(u) || strings.HasPrefix(u, "/"):
+					t.Errorf("%s links %s, which is neither a page of the site nor a site GitHub links", base, u)
 				case !fs.ValidPath(page) || !exists(t, filepath.Join(out, filepath.FromSlash(page))):
 					t.Errorf("%s links %s, which the site doesn't have", base, u)
 				case anchored:

@@ -642,7 +642,8 @@ func TestHeadingWithNoID(t *testing.T) {
 }
 
 // TestPortableLinks: a link lands where it does on GitHub. One of a URL
-// scheme goes where it says. An anchor goes to the page of the heading
+// scheme GitHub links goes where it says, in any case, and so does a
+// network path. An anchor goes to the page of the heading
 // GitHub gives that id, at the id: another step's page, the step's own,
 // or the intro, for the title's and a part's, and a repeated heading's id
 // is told apart as GitHub tells it, from the paragraph under a part to a
@@ -650,13 +651,16 @@ func TestHeadingWithNoID(t *testing.T) {
 // escapes and character references resolved, an escaped & starting one
 // too, as GitHub's Markdown API resolved #1-a\&#45;step to #1-a-step on
 // 2026-12-11; and an anchor names its heading percent-encoded too, as a
-// browser finds it. Any other link is to
-// a path in the repository, its fragment with it.
+// browser finds it. Any other link is to a path in the repository, its
+// fragment with it, from the repository's root where it starts with a
+// slash, as github.com linked /docs/contributing/test.md in moby/moby's
+// hack/README.md to its blob at the root on 2026-12-11.
 func TestPortableLinks(t *testing.T) {
 	doc := "# 2. Another\n\nSee [the step](#2-another-1).\n\n# Part 1: A part\n\nIt leads to [another](#2-another-1).\n\n## 1. A step\n\n" +
-		"[a](mailto:a@b.example) [b](https://example.com/x?y#z) [c](tel:+15550100) [d](README.md) [e](walkthrough/README.md#a-section)\n\n" +
+		"[a](mailto:a@b.example) [b](https://example.com/x?y#z) [c](xmpp:a@b.example) [d](README.md) [e](walkthrough/README.md#a-section)\n\n" +
 		"[f](#2-another-1) [g](#1-a-step) [h](#2-another) [i](#part-1-a-part)\n\n" +
-		"[j](#1-a\\-step) [k](#1-a&#45;step) [l](#1%2Da-step) [m](mailto&#58;a@b.example) [n](#1-a\\&#45;step)\n\n## 2. Another\n\nText.\n"
+		"[j](#1-a\\-step) [k](#1-a&#45;step) [l](#1%2Da-step) [m](mailto&#58;a@b.example) [n](#1-a\\&#45;step)\n\n" +
+		"[o](HTTPS://example.com) [p](github-mac:x) [q](//example.com/x) [r](/README.md) [s](/walkthrough/README.md#a-section)\n\n## 2. Another\n\nText.\n"
 	d, introNodes, steps, err := splitDoc(doc)
 	if err != nil {
 		t.Fatal(err)
@@ -673,12 +677,14 @@ func TestPortableLinks(t *testing.T) {
 	for _, c := range []struct{ got, want string }{
 		{proseHTML(d, intro[0].node, nil, nil), `See <a href="step02.html#2-another-1">the step</a>.`},
 		{proseHTML(d, s.part.text, nil, nil), `It leads to <a href="step02.html#2-another-1">another</a>.`},
-		{proseHTML(d, s.blocks[0].node, nil, nil), `<a href="mailto:a@b.example">a</a> <a href="https://example.com/x?y#z">b</a> <a href="tel:+15550100">c</a> ` +
+		{proseHTML(d, s.blocks[0].node, nil, nil), `<a href="mailto:a@b.example">a</a> <a href="https://example.com/x?y#z">b</a> <a href="xmpp:a@b.example">c</a> ` +
 			`<a href="` + sourceBase + `README.md">d</a> <a href="` + sourceBase + `walkthrough/README.md#a-section">e</a>`},
 		{proseHTML(d, s.blocks[1].node, nil, nil), `<a href="step02.html#2-another-1">f</a> <a href="step01.html#1-a-step">g</a> ` +
 			`<a href="intro.html#2-another">h</a> <a href="intro.html#part-1-a-part">i</a>`},
 		{proseHTML(d, s.blocks[2].node, nil, nil), `<a href="step01.html#1-a-step">j</a> <a href="step01.html#1-a-step">k</a> ` +
 			`<a href="step01.html#1-a-step">l</a> <a href="mailto:a@b.example">m</a> <a href="step01.html#1-a-step">n</a>`},
+		{proseHTML(d, s.blocks[3].node, nil, nil), `<a href="HTTPS://example.com">o</a> <a href="github-mac:x">p</a> <a href="//example.com/x">q</a> ` +
+			`<a href="` + sourceBase + `README.md">r</a> <a href="` + sourceBase + `walkthrough/README.md#a-section">s</a>`},
 	} {
 		if c.got != c.want {
 			t.Errorf("got\n%s\nwant\n%s", c.got, c.want)
@@ -747,25 +753,44 @@ func TestTitleLink(t *testing.T) {
 	}
 }
 
-// TestKnownGaps records what the site does today where reviews found it
-// wrong, or unlike GitHub, each waiting on #119.
+// TestUnlinkedLinks: a link that goes nowhere GitHub's goes is refused,
+// with its line: one of a scheme GitHub renders as plain text, as its
+// Markdown API rendered tel:, javascript:, ftp:, data: and irc: on
+// 2026-12-11, and one with an empty destination.
+func TestUnlinkedLinks(t *testing.T) {
+	plain := func(no int, dest string) string {
+		return fmt.Sprintf("TUTORIAL.md:%d: the link to %s has a scheme GitHub renders as plain text, with no link", no, dest)
+	}
+	empty := func(no int) string { return fmt.Sprintf("TUTORIAL.md:%d: the link has an empty destination", no) }
+	for _, c := range []struct{ name, doc, want string }{
+		{"tel", tutorialDoc("Text.\n", "Call\n[us](tel:+15550100).\n"), plain(10, "tel:+15550100")},
+		{"javascript", tutorialDoc("Text.\n", "[run](javascript:alert(1))\n"), plain(9, "javascript:alert(1)")},
+		{"ftp, in capitals", tutorialDoc("Text.\n", "[get](FTP://example.com/x)\n"), plain(9, "FTP://example.com/x")},
+		{"data, in a list item", tutorialDoc("Text.\n", "- [see](data:text/plain,x)\n"), plain(9, "data:text/plain,x")},
+		{"irc, in the intro", tutorialDoc("[chat](irc://example.com/x)\n", "Text.\n"), plain(3, "irc://example.com/x")},
+		{"an empty destination", tutorialDoc("Text.\n", "[it]()\n"), empty(9)},
+		{"an empty destination in brackets", tutorialDoc("Text.\n", "[it](<>)\n"), empty(9)},
+		{"an empty destination under a part", "# T\n\n# Part 1: P\n\nSee [it]().\n\n## 1. One\n", empty(5)},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			d, intro, steps, err := splitDoc(c.doc)
+			if err == nil {
+				s := &steps[0]
+				s.dir = "step01"
+				if _, err = parseBlocks(s, d, s.body); err == nil {
+					_, err = parseBlocks(&step{}, d, intro)
+				}
+			}
+			if err == nil || err.Error() != c.want {
+				t.Errorf("got %v, want %q", err, c.want)
+			}
+		})
+	}
+}
+
+// TestKnownGaps records what the site does today where the reviews of
+// #145 found it wrong, waiting on #119.
 func TestKnownGaps(t *testing.T) {
-	// A link of a scheme GitHub doesn't link, as tel: and javascript:, is
-	// written as it is, where GitHub renders its text with no link, as its
-	// Markdown API did on 2026-12-11.
-	if got, want := prose(t, "[a](tel:+15550100) [b](javascript:alert(1))", nil),
-		`<a href="tel:+15550100">a</a> <a href="javascript:alert(1)">b</a>`; got != want {
-		t.Errorf("the links render as %s, want today's %s", got, want)
-	}
-	// A path from the repository's root, a network path and an empty
-	// destination are taken for paths in the repository. GitHub links the
-	// network path to its host and the empty one to the page itself, as its
-	// Markdown API did on 2026-12-11; that it takes /README.md for the
-	// repository's README is untested.
-	if got, want := prose(t, "[a](/README.md) [b](//example.com/x) [c]()", nil),
-		`<a href="`+sourceBase+`/README.md">a</a> <a href="`+sourceBase+`//example.com/x">b</a> <a href="`+sourceBase+`">c</a>`; got != want {
-		t.Errorf("the links render as %s, want today's %s", got, want)
-	}
 	// A fence on a list item's line is refused for the item's closing
 	// fence, which docmark, reading no containers, takes for a fence that
 	// never closes, not as a code block in a list item.
