@@ -36,7 +36,8 @@ func TestUsage(t *testing.T) {
 	// The help command refuses a topic that names no command, and words
 	// after a command's name.
 	fails(t, g, "", 2, []string{"help", "nope"}, "hypercase help: unknown command \"nope\" for \"hypercase\"\n"+usageOf(t, []string{"help"}))
-	fails(t, g, "", 2, []string{"help", "report", "extra"}, "hypercase help: unknown command \"extra\" for \"hypercase report\"\n"+usageOf(t, []string{"help"}))
+	fails(t, g, "", 2, []string{"help", "report", "extra"}, "hypercase help: a topic is a command's name alone, and \"extra\" follows \"hypercase report\"\n"+usageOf(t, []string{"help"}))
+	fails(t, g, "", 2, []string{"help", "report", "--", "x"}, "hypercase help: a topic is a command's name alone, and \"--\" follows \"hypercase report\"\n"+usageOf(t, []string{"help"}))
 	// hypercase has no completion command, and no hidden one of cobra's
 	// for a shell's completion script.
 	fails(t, g, "", 2, []string{"completion", "bash"}, "hypercase: unknown command \"completion\" for \"hypercase\"\n"+usageOf(t, nil))
@@ -48,6 +49,8 @@ func TestUsage(t *testing.T) {
 	fails(t, g, "", 2, []string{"--root", ".", "report", c[0], c[1]}, "hypercase: unknown flag: --root\n"+usageOf(t, nil))
 	fails(t, g, "", 2, []string{"-x", "report", c[0], c[1]}, "hypercase: unknown shorthand flag: 'x' in -x\n"+usageOf(t, nil))
 	fails(t, g, "", 2, []string{"report", c[0]}, "hypercase report takes two revisions, and was given 1.\n"+usage)
+	// The flags' values are checked before the number of revisions.
+	fails(t, g, "", 2, []string{"report", "--format", "md", c[0]}, "hypercase report: --format is html, text or markdown, not \"md\".\n"+usage)
 	fails(t, g, "", 2, []string{"report", "--nope", c[0], c[0]}, "hypercase report: unknown flag: --nope\n"+cobraUsage)
 	fails(t, g, "", 2, []string{"report", "-nope", c[0], c[0]}, "hypercase report: unknown shorthand flag: 'n' in -nope\n"+cobraUsage)
 	fails(t, g, "", 2, []string{"report", "--format"}, "hypercase report: flag needs an argument: --format\n"+cobraUsage)
@@ -147,6 +150,40 @@ func TestHelp(t *testing.T) {
 				}
 			}
 		})
+	}
+	// --help and -h among a command's flags write its help whatever else
+	// the line holds, as cobra checks them first: arguments the command
+	// refuses, and the help command's topic, where they write the help
+	// command's own help.
+	for _, tt := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"report", "--help", "x", "y", "z"}, "hypercase report [--root dir]"},
+		{[]string{"strip", "--frozen", "-h", "x"}, "hypercase strip [--root dir]"},
+		{[]string{"help", "--help", "nope"}, "hypercase help [command]"},
+		{[]string{"-h", "help", "nope"}, "hypercase help [command]"},
+	} {
+		var stdout, stderr bytes.Buffer
+		code := run(t.TempDir(), nil, tt.args, &stdout, &stderr)
+		if code != 0 || stderr.Len() > 0 || !strings.Contains(stdout.String(), "Usage:\n  "+tt.want) {
+			t.Errorf("hypercase %s: exit %d, stdout %q, stderr %q", strings.Join(tt.args, " "), code, stdout.String(), stderr.String())
+		}
+	}
+}
+
+// TestRepeatedFlags records today's behaviour, a known gap, #150: report
+// and view take a flag given twice, the last value winning, and an empty
+// --base, as if none were given, where strip refuses both.
+func TestRepeatedFlags(t *testing.T) {
+	t.Parallel()
+	g := gittest.New(t)
+	c := revisions(t, g, module(nil), module(map[string]string{"x": "An input.\n-- out/evaluate/outcome --\npassed\n"}))
+	if got, want := ok(t, g, "", "report", "--format", "html", "--format", "text", c[0], c[1]), ok(t, g, "", "report", "--format", "text", c[0], c[1]); got != want {
+		t.Errorf("report --format html --format text wrote:\n%s\nwant the plain text:\n%s", got, want)
+	}
+	if got, want := ok(t, g, "", "view", "--base=", "--json"), ok(t, g, "", "view", "--json"); got != want {
+		t.Errorf("view --base= --json wrote another model than view --json (-want +got):\n%s", diff.Lines([]byte(want), []byte(got)))
 	}
 }
 

@@ -11,9 +11,11 @@
 // argument. A long flag given with one dash, as -root, is an unknown flag,
 // a usage error, and so is a flag before the command's name, but for
 // help's. --help, -h or the help command writes a command's help on
-// stdout; the help command refuses a topic that names no command, or has
-// words after the command's name, a usage error. With no command,
-// hypercase writes its usage on stderr and exits 2.
+// stdout. --help and -h among a command's flags write it whatever else the
+// command line holds, as cobra checks them first; the help command refuses
+// a topic that names no command, or has words after the command's name, a
+// usage error. With no command, hypercase writes its usage on stderr and
+// exits 2.
 //
 // report compares two git revisions of a corpus root, read from the
 // repository's object store, never the working tree. A case exists at a
@@ -404,7 +406,7 @@ func newCommands(dir string, env []string) *cobra.Command {
 	help.Args = func(_ *cobra.Command, args []string) error {
 		cmd, rest, err := root.Find(args)
 		if err == nil && len(rest) > 0 {
-			err = fmt.Errorf("unknown command %q for %q", rest[0], cmd.CommandPath())
+			err = fmt.Errorf("a topic is a command's name alone, and %q follows %q", rest[0], cmd.CommandPath())
 		}
 		return err
 	}
@@ -542,14 +544,9 @@ func (rc *reportCommand) setup(parent *cobra.Command) {
 	cmd.Flags().IntVar(&rc.maxBytes, "max-bytes", report.DefaultMaxBytes, "with --format markdown, the report's length in bytes, past which its details stop")
 }
 
+// args checks report's command line, its flags' values first, then its
+// number of revisions.
 func (rc *reportCommand) args(cmd *cobra.Command, args []string) error {
-	if len(args) != 2 {
-		return usageError(fmt.Sprintf("%s takes two revisions, and was given %d.", cmd.CommandPath(), len(args)))
-	}
-	return nil
-}
-
-func (rc *reportCommand) run(cmd *cobra.Command, args []string) error {
 	set := cmd.Flags().Changed
 	switch {
 	case rc.format != formatHTML && rc.format != formatText && rc.format != formatMarkdown:
@@ -560,7 +557,13 @@ func (rc *reportCommand) run(cmd *cobra.Command, args []string) error {
 		return usagef(cmd, "--max-bytes is a number of bytes above 0, not %d.", rc.maxBytes)
 	case set("view-url") && !absoluteURL(rc.viewURL):
 		return usagef(cmd, "--view-url %q is not an absolute http or https URL.", rc.viewURL)
+	case len(args) != 2:
+		return usageError(fmt.Sprintf("%s takes two revisions, and was given %d.", cmd.CommandPath(), len(args)))
 	}
+	return nil
+}
+
+func (rc *reportCommand) run(cmd *cobra.Command, args []string) error {
 	r, err := report.Build(report.Options{Dir: rc.dir, Env: rc.env, Root: rc.root, A: args[0], B: args[1]})
 	if err != nil {
 		return err
