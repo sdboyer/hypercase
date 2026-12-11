@@ -41,9 +41,10 @@
 // refuses, with its line, a link of any other scheme, which GitHub renders
 // as plain text; a network path with no host; an anchor that names no
 // heading, or none; a backslash outside a URL, which a browser reads as a
-// slash; a path that is no plain path to a file, with no empty, . or ..
-// element once percent-decoded, as / and ../README.md aren't; and an
-// empty destination.
+// slash; a path that, percent-decoded, is no plain path below the
+// repository's root, as / and ../README.md aren't: one with an empty, .
+// or .. element, a backslash, or an encoded slash; and an empty
+// destination.
 //
 // Each code block of the doc that a marker names, as package docmark reads
 // it, becomes a pointer to what it shows, in the files pane. A code block
@@ -422,13 +423,13 @@ func (d *doc) linkHref(dest string) (string, error) {
 	case strings.Contains(dest, `\`):
 		return escaped, fmt.Errorf("the link to %s has a backslash, which a browser reads as a slash", dest)
 	case strings.HasPrefix(dest, "//"):
-		if len(dest) == 2 || strings.IndexAny(dest[2:], "/?#") == 0 {
+		if len(dest) == 2 || strings.IndexAny(dest[2:], "/?#@:") == 0 {
 			return escaped, fmt.Errorf("the link to %s has no host after its //", dest)
 		}
 		return escaped, nil
 	}
 	if !repoPath(strings.TrimPrefix(dest, "/")) {
-		return escaped, fmt.Errorf("the link to %s is no plain path to a file of the repository, with no empty, . or .. element", dest)
+		return escaped, fmt.Errorf("the link to %s is no plain path in the repository", dest)
 	}
 	return sourceBase + strings.TrimPrefix(escaped, "/"), nil
 }
@@ -437,12 +438,12 @@ func (d *doc) linkHref(dest string) (string, error) {
 // repository's root, is a plain path to something below the root: without
 // its fragment and query, and percent-decoded, as a browser decodes it, it
 // is a path [fs.ValidPath] takes, with no empty, . or .. element, and not
-// the root.
+// the root; and it has no backslash, and no slash that was encoded.
 func repoPath(rel string) bool {
-	p, _, _ := strings.Cut(rel, "#")
-	p, _, _ = strings.Cut(p, "?")
-	p, err := url.PathUnescape(p)
-	return err == nil && p != "." && fs.ValidPath(p)
+	raw, _, _ := strings.Cut(rel, "#")
+	raw, _, _ = strings.Cut(raw, "?")
+	p, err := url.PathUnescape(raw)
+	return err == nil && p != "." && fs.ValidPath(p) && !strings.Contains(p, `\`) && strings.Count(p, "/") == strings.Count(raw, "/")
 }
 
 var (

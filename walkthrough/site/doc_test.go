@@ -758,15 +758,15 @@ func TestTitleLink(t *testing.T) {
 // Markdown API rendered tel:, javascript:, ftp:, data: and irc: on
 // 2026-12-11; one with an empty destination; a network path with no host;
 // a backslash outside a URL; and a path that, without its fragment and
-// query and percent-decoded, isn't a plain path to a file of the
-// repository: the root, a path above it, or one with an empty, . or ..
-// element.
+// query and percent-decoded, isn't a plain path below the repository's
+// root: the root, a path above it, or one with an empty, . or .. element,
+// a backslash, or an encoded slash.
 func TestUnlinkedLinks(t *testing.T) {
 	plain := func(no int, dest string) string {
 		return fmt.Sprintf("TUTORIAL.md:%d: the link to %s has a scheme GitHub renders as plain text, with no link", no, dest)
 	}
 	empty := func(no int) string { return fmt.Sprintf("TUTORIAL.md:%d: the link has an empty destination", no) }
-	const notPlain = " is no plain path to a file of the repository, with no empty, . or .. element"
+	const notPlain = " is no plain path in the repository"
 	for _, c := range []struct{ name, doc, want string }{
 		{"tel", tutorialDoc("Text.\n", "Call\n[us](tel:+15550100).\n"), plain(10, "tel:+15550100")},
 		{"javascript", tutorialDoc("Text.\n", "[run](javascript:alert(1))\n"), plain(9, "javascript:alert(1)")},
@@ -780,6 +780,10 @@ func TestUnlinkedLinks(t *testing.T) {
 		{"a network path of three slashes", tutorialDoc("Text.\n", "[it](///x)\n"), "TUTORIAL.md:9: the link to ///x has no host after its //"},
 		{"a network path of a fragment", tutorialDoc("Text.\n", "[it](//#a)\n"), "TUTORIAL.md:9: the link to //#a has no host after its //"},
 		{"a network path of a query", tutorialDoc("Text.\n", "[it](//?x)\n"), "TUTORIAL.md:9: the link to //?x has no host after its //"},
+		{"a network path of a user", tutorialDoc("Text.\n", "[it](//@example.com)\n"), "TUTORIAL.md:9: the link to //@example.com has no host after its //"},
+		{"a network path of a port", tutorialDoc("Text.\n", "[it](//:80/x)\n"), "TUTORIAL.md:9: the link to //:80/x has no host after its //"},
+		{"an encoded backslash", tutorialDoc("Text.\n", "[it](walkthrough%5CREADME.md)\n"), "TUTORIAL.md:9: the link to walkthrough%5CREADME.md" + notPlain},
+		{"an encoded slash", tutorialDoc("Text.\n", "[it](walkthrough%2FREADME.md)\n"), "TUTORIAL.md:9: the link to walkthrough%2FREADME.md" + notPlain},
 		{"a backslash for a host", tutorialDoc("Text.\n", "[it](/\\example.com)\n"), `TUTORIAL.md:9: the link to /\example.com has a backslash, which a browser reads as a slash`},
 		{"a backslash in a path", tutorialDoc("Text.\n", "[it](walkthrough\\README.md)\n"), `TUTORIAL.md:9: the link to walkthrough\README.md has a backslash, which a browser reads as a slash`},
 		{"the root", tutorialDoc("Text.\n", "[it](/)\n"), "TUTORIAL.md:9: the link to /" + notPlain},
@@ -793,7 +797,7 @@ func TestUnlinkedLinks(t *testing.T) {
 		{"a dot element", tutorialDoc("Text.\n", "[it](./README.md)\n"), "TUTORIAL.md:9: the link to ./README.md" + notPlain},
 		{"a dot-dot element inside", tutorialDoc("Text.\n", "[it](walkthrough/../README.md)\n"), "TUTORIAL.md:9: the link to walkthrough/../README.md" + notPlain},
 		{"an empty element", tutorialDoc("Text.\n", "[it](walkthrough//README.md)\n"), "TUTORIAL.md:9: the link to walkthrough//README.md" + notPlain},
-		{"a directory", tutorialDoc("Text.\n", "[it](walkthrough/)\n"), "TUTORIAL.md:9: the link to walkthrough/" + notPlain},
+		{"a trailing slash", tutorialDoc("Text.\n", "[it](walkthrough/)\n"), "TUTORIAL.md:9: the link to walkthrough/" + notPlain},
 		{"a stray percent", tutorialDoc("Text.\n", "[it](100%.md)\n"), "TUTORIAL.md:9: the link to 100%.md" + notPlain},
 	} {
 		t.Run(c.name, func(t *testing.T) {

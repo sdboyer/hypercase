@@ -502,10 +502,14 @@ func TestLinks(t *testing.T) {
 				case len(page) >= len(sourceBase) && strings.EqualFold(page[:len(sourceBase)], sourceBase):
 					rel, _, _ := strings.Cut(page[len(sourceBase):], "?")
 					rel, err := url.PathUnescape(rel)
-					if err != nil || !fs.ValidPath(rel) || rel == "." || !exists(t, filepath.Join(root, filepath.FromSlash(rel))) {
+					if err != nil || !repoPath(page[len(sourceBase):]) || !exists(t, filepath.Join(root, filepath.FromSlash(rel))) {
 						t.Errorf("%s links %s, which is no file of the repository", base, u)
 					}
-				case linkedSchemes[strings.ToLower(strings.TrimSuffix(scheme.FindString(u), ":"))], strings.HasPrefix(u, "//"):
+				case linkedSchemes[strings.ToLower(strings.TrimSuffix(scheme.FindString(u), ":"))]:
+				case strings.HasPrefix(u, "//"):
+					if len(u) == 2 || strings.IndexAny(u[2:], "/?#@:") == 0 {
+						t.Errorf("%s links %s, which has no host after its //", base, u)
+					}
 				case scheme.MatchString(u) || strings.HasPrefix(u, "/"):
 					t.Errorf("%s links %s, which is neither a page of the site nor a site GitHub links", base, u)
 				case !fs.ValidPath(page) || !exists(t, filepath.Join(out, filepath.FromSlash(page))):
