@@ -238,9 +238,11 @@ var steeredErr error
 // flaw named by its text, which no package registers; late fails
 // with its text from a goroutine the run doesn't wait for, once the run
 // has returned, and prints what that panics with; cleanup fails with its
-// text from a cleanup; and subtest-go calls T.Run from a goroutine of the
-// run's. The other cleanup- instructions register cleanups that write to
-// stderr: cleanup-order three, which number themselves; cleanup-fatal and
+// text from a cleanup; subtest-go calls T.Run from a goroutine of the
+// run's; and subtest-go-stalled does too, from one whose deferred calls
+// let the run go on as T.Run's panic unwinds, and then never return. The
+// other cleanup- instructions register cleanups that write to stderr:
+// cleanup-order three, which number themselves; cleanup-fatal and
 // cleanup-panic one, before the run calls Fatal, or panics, with its text;
 // cleanup-failnow two, the first to run calling Fatal with its text first;
 // and cleanup-context one, which writes whether the run's Context is
@@ -372,8 +374,26 @@ func runSteered(t *hypercase.T, tree string, in fs.FS) {
 		case "tb-errorf":
 			t.TB.Errorf("%s", text)
 		case "subtest-go":
+			// The run waits for a return that T.Run's panic never makes,
+			// so the panic ends the test binary. A deferred close would
+			// run as the panic unwinds, and let the run return, racing
+			// the panic to the test binary's exit, as subtest-go-stalled
+			// shows: sync.WaitGroup.Go calls no Done on a panic for this
+			// reason.
 			done := make(chan struct{})
 			go func() {
+				t.Run(text, func(*hypercase.T) {})
+				close(done)
+			}()
+			<-done
+		case "subtest-go-stalled":
+			// The deferred close runs as T.Run's panic unwinds, and lets
+			// the run return; the deferred stall after it keeps the
+			// runtime from printing the panic, so the test binary exits
+			// through os.Exit, which waits for no panicking goroutine.
+			done := make(chan struct{})
+			go func() {
+				defer func() { select {} }()
 				defer close(done)
 				t.Run(text, func(*hypercase.T) {})
 			}()

@@ -543,12 +543,20 @@ func TestTCleanup(t *testing.T) {
 }
 
 // TestTRunOffGoroutine records what T.Run does on a goroutine the run
-// starts: its panic, as any there, ends the test binary.
+// starts: its panic, as any there, ends the test binary. A deferred call
+// there that lets the run go on races the panic, since the test binary's
+// os.Exit waits for no panicking goroutine: when the panic isn't printed
+// first, the binary exits 1, with the case failed on T's report of the
+// call.
 func TestTRunOffGoroutine(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "basic")
 	s.write("testdata/script/fanned.txtar", []byte("A test that runs a subtest from a goroutine of its own.\n-- in/do/subtest-go --\nsub\n"), "a case whose test calls T.Run from a goroutine")
 	s.fails(s.normal("echo"), `panic: hypercase: The test called T.Run("sub"), and a case runs no subtests: hypercase expands inputs and tests itself.`)
+	s.write("testdata/script/stalled.txtar", []byte("A test that runs a subtest from a goroutine of its own, whose deferred calls let the run go on as the panic unwinds, then stall.\n-- in/do/subtest-go-stalled --\nsub\n"), "a case whose goroutine lets the run go on past T.Run's panic")
+	r := s.normal("echo", "-test.run=TestCorpus/script/stalled/")
+	s.fails(r, "--- FAIL: TestCorpus/script/stalled/echo", "The test called T.Run(\"sub\"), and a case runs no subtests: hypercase expands inputs and tests itself.\nFix the test. An update writes nothing for this case.")
+	s.lacks(r, "panic: ")
 	s.done()
 }
 
