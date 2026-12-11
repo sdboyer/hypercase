@@ -4,9 +4,10 @@
 // hypercase view writes of the step's corpus root, where the step has one.
 // The steps are in parts, each a heading of the first level, "# Part <n>:
 // <title>", with a plain-text title, above its steps, and one paragraph
-// under it at most. A step's page names its part, and a rule divides its
-// row of steps between the parts; the intro lists the steps by part, under
-// each part's heading and paragraph.
+// under it at most. A step's title has no link, since the site writes it
+// inside links of its own to the step. A step's page names its part, and a
+// rule divides its row of steps between the parts; the intro lists the
+// steps by part, under each part's heading and paragraph.
 //
 // site is a module of its own, so that hypercase's doesn't require
 // goldmark, which it reads the doc with. From its directory:
@@ -28,6 +29,22 @@
 // and a code block that never closes; and any other inline Markdown:
 // emphasis, an image, an autolink, inline HTML, a hard line break, and a
 // link's title.
+//
+// A link lands where it does on GitHub. One whose destination starts with
+// a URL scheme GitHub links goes there: http, https, mailto, xmpp,
+// github-windows or github-mac, in any case. So does a network path,
+// //<host>/<path>. An anchor, #<id>, goes to the page that shows the
+// heading GitHub gives that id, which the page gives the heading too; the
+// id may be percent-encoded, as a browser reads it. Any other destination
+// is a path in the repository, from its root whether or not it starts with
+// a slash, and goes to the file on GitHub, with its fragment. site
+// refuses, with its line, a link of any other scheme, which GitHub renders
+// as plain text; a network path with no host; an anchor that names no
+// heading, or none; a backslash outside a URL, which a browser reads as a
+// slash; a path that, percent-decoded, is no plain path below the
+// repository's root, as / and ../README.md aren't: one with an empty, .
+// or .. element, a backslash, or an encoded slash; and an empty
+// destination.
 //
 // Each code block of the doc that a marker names, as package docmark reads
 // it, becomes a pointer to what it shows, in the files pane. A code block
@@ -58,6 +75,7 @@ import (
 	"html"
 	"io/fs"
 	"log"
+	"net/url"
 	"os"
 	"os/exec"
 	"path"
@@ -67,6 +85,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/sdboyer/hypercase/archive"
@@ -87,6 +106,16 @@ var (
 
 // sourceBase is where a link of the doc to a file of the repository goes.
 const sourceBase = "https://github.com/sdboyer/hypercase/blob/main/"
+
+// scheme matches a link destination that starts with a URL scheme, as RFC
+// 3986 has it, and its colon.
+var scheme = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*:`)
+
+// linkedSchemes are the URL schemes, in lower case, whose links GitHub
+// keeps. Of 51 schemes rendered through its Markdown API on 2026-12-11,
+// these are the ones it linked, in any case; it rendered the rest as
+// plain text.
+var linkedSchemes = map[string]bool{"http": true, "https": true, "mailto": true, "xmpp": true, "github-windows": true, "github-mac": true}
 
 // stepsDir is where each step's package is, by slash path from the
 // repository's root.
@@ -155,7 +184,7 @@ func generate(hc, root, out string) error {
 	g := &gen{hc: hc, root: root, sheets: filepath.Join(root, "walkthrough", "sheets"), out: out}
 	for i := range steps {
 		s := &steps[i]
-		s.dir = fmt.Sprintf("step%02d", s.num)
+		s.dir = stepName(s.num)
 		if s.files, err = g.stepFiles(s.dir); err != nil {
 			return err
 		}
@@ -170,7 +199,7 @@ func generate(hc, root, out string) error {
 		}
 	}
 	pages := map[string]string{
-		"intro.html": introPage(introBlocks, steps),
+		"intro.html": introPage(d.title, introBlocks, steps),
 		"index.html": indexPage(steps[0].dir),
 		"site.css":   siteCSS,
 		"site.js":    siteJS,
@@ -224,6 +253,7 @@ type step struct {
 	// titleHTML as the doc's prose renders it.
 	title     string
 	titleHTML string
+	id        string // the id GitHub gives the heading
 	part      *part
 	body      []ast.Node // the section's blocks, after its heading
 	dir       string
@@ -232,13 +262,14 @@ type step struct {
 	blocks    []block
 }
 
-// A part is a run of steps: its heading's number and title, plain text,
-// and the paragraph under its heading, or nil.
+// A part is a run of steps: its heading's number, title, plain text, and
+// id, which GitHub gives it, and the paragraph under its heading, or nil.
 type part struct {
 	num   int
 	title string
+	id    string
 	text  *ast.Paragraph
-	src   []byte // the doc's bytes, which text is of
+	d     *doc // the doc, which text is of
 }
 
 // name returns the part's heading, as HTML.
@@ -246,8 +277,8 @@ func (p *part) name() string {
 	return html.EscapeString(fmt.Sprintf("Part %d: %s", p.num, p.title))
 }
 
-// A doc is TUTORIAL.md: its bytes and its lines, and its code blocks as
-// package docmark scans them.
+// A doc is TUTORIAL.md: its bytes and its lines, its code blocks as
+// package docmark scans them, and its headings' ids.
 type doc struct {
 	src    []byte
 	lines  []string // without their newlines
@@ -256,6 +287,13 @@ type doc struct {
 	// markers the lines of their markers, counted from 0.
 	fences  map[int]docmark.Block
 	markers map[int]bool
+	// ids are the ids GitHub gives the headings, and pages the page of the
+	// site that shows each, by its id: the intro for the title's and each
+	// part's, and its page for a step's. A heading that is none of these
+	// has no page, and the site refuses it.
+	ids   map[*ast.Heading]string
+	pages map[string]string
+	title string // the title's id, or "" where the doc has none
 }
 
 // line returns the line of the doc that the byte at offset pos is on,
@@ -266,6 +304,147 @@ func (d *doc) line(pos int) int {
 
 // markdown parses the doc as CommonMark, with no extension.
 var markdown = goldmark.New()
+
+// slug returns the id GitHub gives a heading whose text is text, unless an
+// earlier heading has it: the text in lower case, with each space a
+// hyphen, and every other character dropped but a hyphen and a letter,
+// letter number, mark, decimal digit, connector or joiner, or a character
+// Unicode calls alphabetic. Go lowers İ to i, where GitHub lowers it to i
+// and a combining dot, as Unicode's full mapping has it.
+func slug(text string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(strings.ReplaceAll(text, "İ", "i\u0307")) {
+		switch {
+		case r == ' ':
+			b.WriteByte('-')
+		case r == '-' || unicode.In(r, unicode.L, unicode.Nl, unicode.Other_Alphabetic, unicode.M, unicode.Nd, unicode.Pc, unicode.Join_Control):
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+// stepName returns the name of step n's package, and of its page but for
+// .html.
+func stepName(n int) string { return fmt.Sprintf("step%02d", n) }
+
+// headings gives each heading of the doc whose tree is root the id GitHub
+// gives it, and the page of the site that shows it. GitHub ids every
+// heading, in order: a heading whose slug an earlier one has takes the
+// first of its slug and -1, -2 and so on that none has. The doc's title,
+// a heading of # on its first line, and a part's, any other at the margin,
+// are on the intro; the nth heading of ## at the margin is step n's, as
+// splitDoc checks.
+func (d *doc) headings(root ast.Node) {
+	d.ids, d.pages = map[*ast.Heading]string{}, map[string]string{}
+	seen := map[string]int{}
+	steps := 0
+	ast.Walk(root, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		h, ok := n.(*ast.Heading)
+		if !ok || !entering {
+			return ast.WalkContinue, nil
+		}
+		base := slug(plain(proseHTML(d, h, nil, nil)))
+		id := base
+		for _, taken := seen[id]; taken; _, taken = seen[id] {
+			seen[base]++
+			id = fmt.Sprintf("%s-%d", base, seen[base])
+		}
+		seen[id] = 0
+		d.ids[h], d.pages[id] = id, ""
+		switch {
+		case h.Parent() != root || !d.atMargin(h):
+		case h.Level == 1:
+			if d.headLine(h) == 1 {
+				d.title = id
+			}
+			d.pages[id] = "intro.html"
+		default:
+			steps++
+			d.pages[id] = stepName(steps) + ".html"
+		}
+		return ast.WalkSkipChildren, nil
+	})
+}
+
+// destination returns the link's destination as CommonMark reads it: its
+// backslash escapes and character references resolved, as
+// [util.URLEscape] resolves them.
+func destination(l *ast.Link) string {
+	return string(util.ResolveEntityNames(util.ResolveNumericReferences(util.UnescapePunctuations(l.Destination))))
+}
+
+// anchor returns the id of the heading that dest, an anchor, names, and
+// the page that shows it. A browser finds the heading by the id as dest
+// writes it, or else percent-decoded. An empty anchor names no heading.
+func (d *doc) anchor(dest string) (id, page string, ok bool) {
+	id = strings.TrimPrefix(dest, "#")
+	if id == "" {
+		return "", "", false
+	}
+	if page, ok = d.pages[id]; ok {
+		return id, page, true
+	}
+	if u, err := url.PathUnescape(id); err == nil {
+		if page, ok = d.pages[u]; ok {
+			return u, page, true
+		}
+	}
+	return "", "", false
+}
+
+// linkHref returns where a link whose destination is dest goes on the
+// site, which is where it goes on GitHub, or the error that refuses it,
+// with dest, escaped, as its href, or "" for an empty dest. A link of a
+// scheme GitHub links goes there, and one of another scheme is refused,
+// since GitHub renders it as plain text. An anchor goes to its heading's
+// page, at its id, and one that names no heading is refused. Past those,
+// a backslash is refused, since a browser reads it as a slash. A network
+// path goes there, and one with no host is refused. Any other is a path
+// in the repository, from its root, which goes to the file on GitHub;
+// without its fragment and query, and percent-decoded, it is a plain
+// path, as [fs.ValidPath] has it, to something below the root. An empty
+// destination is refused.
+func (d *doc) linkHref(dest string) (string, error) {
+	escaped := string(util.URLEscape([]byte(dest), false))
+	switch s := scheme.FindString(dest); {
+	case dest == "":
+		return "", errors.New("the link has an empty destination")
+	case s != "" && !linkedSchemes[strings.ToLower(strings.TrimSuffix(s, ":"))]:
+		return escaped, fmt.Errorf("the link to %s has a scheme GitHub renders as plain text, with no link", dest)
+	case s != "":
+		return escaped, nil
+	case strings.HasPrefix(dest, "#"):
+		id, page, ok := d.anchor(dest)
+		if !ok {
+			return escaped, fmt.Errorf("the link to %s names no heading by the id GitHub gives it", dest)
+		}
+		return page + "#" + string(util.URLEscape([]byte(id), false)), nil
+	case strings.Contains(dest, `\`):
+		return escaped, fmt.Errorf("the link to %s has a backslash, which a browser reads as a slash", dest)
+	case strings.HasPrefix(dest, "//"):
+		if len(dest) == 2 || strings.IndexAny(dest[2:], "/?#@:") == 0 {
+			return escaped, fmt.Errorf("the link to %s has no host after its //", dest)
+		}
+		return escaped, nil
+	}
+	if !repoPath(strings.TrimPrefix(dest, "/")) {
+		return escaped, fmt.Errorf("the link to %s is no plain path in the repository", dest)
+	}
+	return sourceBase + strings.TrimPrefix(escaped, "/"), nil
+}
+
+// repoPath reports whether rel, a link's destination relative to the
+// repository's root, is a plain path to something below the root: without
+// its fragment and query, and percent-decoded, as a browser decodes it, it
+// is a path [fs.ValidPath] takes, with no empty, . or .. element, and not
+// the root; and it has no backslash, and no slash that was encoded.
+func repoPath(rel string) bool {
+	raw, _, _ := strings.Cut(rel, "#")
+	raw, _, _ = strings.Cut(raw, "?")
+	p, err := url.PathUnescape(raw)
+	return err == nil && p != "." && fs.ValidPath(p) && !strings.Contains(p, `\`) && strings.Count(p, "/") == strings.Count(raw, "/")
+}
 
 var (
 	stepHeading = regexp.MustCompile(`^(\d+)\. +(.+)$`)
@@ -303,10 +482,11 @@ func (d *doc) atMargin(h *ast.Heading) bool {
 // first part's heading, but for its title, and each step's. A heading of
 // #, at the margin, is the doc's title on its first line, and a part's
 // anywhere else; every heading of ## at the margin is a step's. The parts
-// and the steps are each numbered from 1, in order, and a part's title is
-// plain text. A step is in the part whose heading is the last above it,
-// and every step is in a part, and every part has a step. Between a part's
-// heading and its first step's is one paragraph at most.
+// and the steps are each numbered from 1, in order, a part's title is
+// plain text, and a step's has no link. A step is in the part whose
+// heading is the last above it, and every step is in a part, and every
+// part has a step. Between a part's heading and its first step's is one
+// paragraph at most.
 func splitDoc(text string) (d *doc, intro []ast.Node, steps []step, err error) {
 	d = &doc{src: []byte(text), lines: strings.Split(strings.TrimSuffix(text, "\n"), "\n"), starts: []int{0},
 		fences: map[int]docmark.Block{}, markers: map[int]bool{}}
@@ -329,6 +509,7 @@ func splitDoc(text string) (d *doc, intro []ast.Node, steps []step, err error) {
 	var under []ast.Node // the blocks under its heading, while it has no step
 	empty := func() bool { return cur != nil && (len(steps) == 0 || steps[len(steps)-1].part != cur) }
 	root := markdown.Parser().Parse(gmtext.NewReader(d.src))
+	d.headings(root)
 	for n := root.FirstChild(); n != nil; n = n.NextSibling() {
 		h, ok := n.(*ast.Heading)
 		if !ok || !d.atMargin(h) {
@@ -347,6 +528,12 @@ func splitDoc(text string) (d *doc, intro []ast.Node, steps []step, err error) {
 		case no == 1 && h.Level == 1 && partHeading.MatchString(head):
 			return nil, nil, nil, errors.New("TUTORIAL.md:1: the doc's first line is its title, and a part's heading comes below it")
 		case no == 1 && h.Level == 1:
+			// The title isn't written, but GitHub ids it by its text, so
+			// it is checked as a step's prose is, whose text the site reads
+			// as GitHub does.
+			if err := d.prose(h); err != nil {
+				return nil, nil, nil, err
+			}
 			continue
 		case h.Level == 1:
 			m := partHeading.FindStringSubmatch(head)
@@ -373,7 +560,7 @@ func splitDoc(text string) (d *doc, intro []ast.Node, steps []step, err error) {
 					return nil, nil, nil, fmt.Errorf("TUTORIAL.md:%d: a part's title is plain text, with no code span, emphasis, link, image or HTML", no)
 				}
 			}
-			cur, curAt, under = &part{num: n, title: plain(proseHTML(d.src, h, nil, nil)), src: d.src}, no, nil
+			cur, curAt, under = &part{num: n, title: plain(proseHTML(d, h, nil, nil)), id: d.ids[h], d: d}, no, nil
 		default:
 			m := stepHeading.FindStringSubmatch(head)
 			if m == nil {
@@ -395,11 +582,22 @@ func splitDoc(text string) (d *doc, intro []ast.Node, steps []step, err error) {
 				}
 			}
 			d.after(h, len(head)-len(m[2]))
+			linked := false
+			ast.Walk(h, func(c ast.Node, entering bool) (ast.WalkStatus, error) {
+				_, linked = c.(*ast.Link)
+				if linked {
+					return ast.WalkStop, nil
+				}
+				return ast.WalkContinue, nil
+			})
+			if linked {
+				return nil, nil, nil, fmt.Errorf("TUTORIAL.md:%d: a step's title has no link, since the site writes it inside links of its own to the step", no)
+			}
 			if err := d.prose(h); err != nil {
 				return nil, nil, nil, err
 			}
-			titleHTML := proseHTML(d.src, h, nil, nil)
-			steps = append(steps, step{num: n, title: plain(titleHTML), titleHTML: titleHTML, part: cur})
+			titleHTML := proseHTML(d, h, nil, nil)
+			steps = append(steps, step{num: n, title: plain(titleHTML), titleHTML: titleHTML, id: d.ids[h], part: cur})
 		}
 	}
 	if len(steps) == 0 {
@@ -450,7 +648,7 @@ func (d *doc) partText(under []ast.Node) (*ast.Paragraph, error) {
 type block struct {
 	kind   string          // "p", "ul", "ref"
 	node   ast.Node        // the paragraph or the list
-	src    []byte          // the doc's bytes, which node is of
+	d      *doc            // the doc, which node is of
 	marker *docmark.Marker // the ref's marker, or nil for the commands
 	file   string          // the ref's file, relative to the step's directory, or shellFile
 	code   []string        // the commands, for a block with no marker
@@ -480,12 +678,12 @@ func parseBlocks(s *step, d *doc, nodes []ast.Node) ([]block, error) {
 			if err := d.prose(n); err != nil {
 				return nil, err
 			}
-			blocks = append(blocks, block{kind: "p", node: n, src: d.src})
+			blocks = append(blocks, block{kind: "p", node: n, d: d})
 		case *ast.List:
 			if err := s.list(d, n); err != nil {
 				return nil, err
 			}
-			blocks = append(blocks, block{kind: "ul", node: n, src: d.src})
+			blocks = append(blocks, block{kind: "ul", node: n, d: d})
 		}
 	}
 	return blocks, nil
@@ -556,7 +754,8 @@ func (d *doc) unread(n ast.Node) error {
 // prose checks the text of a paragraph, a list item or a heading: text,
 // code spans, bold terms and links, which may have a code span inside, and
 // none of the doc's other inline Markdown: emphasis, an image, an
-// autolink, inline HTML, a hard line break, or a link's title.
+// autolink, inline HTML, a hard line break, or a link's title. A link
+// goes where it goes on GitHub, as linkHref has it.
 func (d *doc) prose(n ast.Node) error {
 	return ast.Walk(n, func(c ast.Node, entering bool) (ast.WalkStatus, error) {
 		if !entering {
@@ -578,6 +777,10 @@ func (d *doc) prose(n ast.Node) error {
 		case *ast.Link:
 			if c.Title != nil {
 				what = "a link's title"
+				break
+			}
+			if _, err := d.linkHref(destination(c)); err != nil {
+				return ast.WalkStop, fmt.Errorf("TUTORIAL.md:%d: %v", d.line(pos), err)
 			}
 		case *ast.Image:
 			what = "an image"
@@ -672,21 +875,21 @@ func (s *step) ref(d *doc, n *ast.FencedCodeBlock) (block, error) {
 }
 
 // proseHTML renders the text of a paragraph, a list item or a heading, of
-// the doc whose bytes are src, which prose checked. A code span that names
-// one of the step's files is a reference to it, which selects it in the
-// files pane, but in a link's text, where it is code alone; focus gives,
-// by file, the attributes of a part of it the reference shows. A bold term
-// is a term, and a link to no site of its own is to a file of the
-// repository.
-func proseHTML(src []byte, n ast.Node, files []*file, focus map[string]string) string {
+// the doc d, which prose checked. A code span that names one of the step's
+// files is a reference to it, which selects it in the files pane, but in a
+// link's text, where it is code alone; focus gives, by file, the
+// attributes of a part of it the reference shows. A bold term is a term.
+// A link goes where linkHref says.
+func proseHTML(d *doc, n ast.Node, files []*file, focus map[string]string) string {
 	var b strings.Builder
-	writeProse(&b, src, n, files, focus, false)
+	writeProse(&b, d, n, files, focus, false)
 	return b.String()
 }
 
 // writeProse writes n's text as proseHTML renders it, where inLink says n
 // is in a link's text.
-func writeProse(b *strings.Builder, src []byte, n ast.Node, files []*file, focus map[string]string, inLink bool) {
+func writeProse(b *strings.Builder, d *doc, n ast.Node, files []*file, focus map[string]string, inLink bool) {
+	src := d.src
 	for c := n.FirstChild(); c != nil; c = c.NextSibling() {
 		switch c := c.(type) {
 		case *ast.Text:
@@ -707,15 +910,12 @@ func writeProse(b *strings.Builder, src []byte, n ast.Node, files []*file, focus
 			}
 		case *ast.Emphasis:
 			b.WriteString(`<strong class="term">`)
-			writeProse(b, src, c, files, focus, inLink)
+			writeProse(b, d, c, files, focus, inLink)
 			b.WriteString("</strong>")
 		case *ast.Link:
-			href := string(util.URLEscape(c.Destination, true))
-			if !strings.Contains(href, "://") {
-				href = sourceBase + href
-			}
+			href, _ := d.linkHref(destination(c))
 			fmt.Fprintf(b, `<a href="%s">`, html.EscapeString(href))
-			writeProse(b, src, c, files, focus, true)
+			writeProse(b, d, c, files, focus, true)
 			b.WriteString("</a>")
 		}
 	}
@@ -1214,23 +1414,25 @@ func indexPage(first string) string {
 `
 }
 
-func introPage(intro []block, steps []step) string {
+// introPage returns the intro's page, whose heading has the id title,
+// the doc's title's, where it isn't "".
+func introPage(title string, intro []block, steps []step) string {
 	var b strings.Builder
 	b.WriteString(pageHead("hypercase tutorial"))
 	b.WriteString(`<body class="index">
 <main class="index-main">
 <p class="kicker">hypercase</p>
-<h1>Tutorial</h1>
 `)
+	b.WriteString("<h1" + idAttr(title) + ">Tutorial</h1>\n")
 	writeBlocks(&b, intro, nil)
 	for k, s := range steps {
 		if k == 0 || s.part != steps[k-1].part {
 			if k > 0 {
 				b.WriteString("</ol>\n</section>\n")
 			}
-			fmt.Fprintf(&b, "<section class=\"part\">\n<h2>%s</h2>\n", s.part.name())
+			fmt.Fprintf(&b, "<section class=\"part\">\n<h2%s>%s</h2>\n", idAttr(s.part.id), s.part.name())
 			if s.part.text != nil {
-				fmt.Fprintf(&b, "<p>%s</p>\n", proseHTML(s.part.src, s.part.text, nil, nil))
+				fmt.Fprintf(&b, "<p>%s</p>\n", proseHTML(s.part.d, s.part.text, nil, nil))
 			}
 			b.WriteString("<ol class=\"toc\">\n")
 		}
@@ -1264,7 +1466,7 @@ func writeBlocks(b *strings.Builder, blocks []block, files []*file) {
 		if bl.kind == "p" && k+1 < len(blocks) && blocks[k+1].kind == "ref" && endsInColon(bl) {
 			next := blocks[k+1]
 			if f := fileNamed(files, next.file); f != nil && !f.pseudo() && namesFile(bl, files, f) {
-				fmt.Fprintf(b, "<p>%s</p>\n", proseHTML(bl.src, bl.node, files, map[string]string{f.rel: focusAttr(f, next)}))
+				fmt.Fprintf(b, "<p>%s</p>\n", proseHTML(bl.d, bl.node, files, map[string]string{f.rel: focusAttr(f, next)}))
 				k++
 				continue
 			}
@@ -1277,7 +1479,7 @@ func writeBlocks(b *strings.Builder, blocks []block, files []*file) {
 func endsInColon(bl block) bool {
 	lines := bl.node.Lines()
 	last := lines.At(lines.Len() - 1)
-	return bytes.HasSuffix(bytes.TrimSpace(last.Value(bl.src)), []byte(":"))
+	return bytes.HasSuffix(bytes.TrimSpace(last.Value(bl.d.src)), []byte(":"))
 }
 
 // namesFile reports whether the paragraph bl has a reference to f: a code
@@ -1289,7 +1491,7 @@ func namesFile(bl block, files []*file, f *file) bool {
 		case *ast.Link:
 			return ast.WalkSkipChildren, nil
 		case *ast.CodeSpan:
-			if entering && findFile(files, codeText(bl.src, n)) == f {
+			if entering && findFile(files, codeText(bl.d.src, n)) == f {
 				names = true
 				return ast.WalkStop, nil
 			}
@@ -1317,9 +1519,9 @@ func focusAttr(f *file, bl block) string {
 func writeBlock(b *strings.Builder, bl block, files []*file) {
 	switch bl.kind {
 	case "p":
-		fmt.Fprintf(b, "<p>%s</p>\n", proseHTML(bl.src, bl.node, files, nil))
+		fmt.Fprintf(b, "<p>%s</p>\n", proseHTML(bl.d, bl.node, files, nil))
 	case "ul":
-		writeList(b, bl.src, bl.node.(*ast.List), files)
+		writeList(b, bl.d, bl.node.(*ast.List), files)
 	case "ref":
 		if bl.marker != nil && bl.marker.Kind == docmark.Matrix {
 			b.WriteString(`<p class="goto"><button class="chip" data-pane="view"><span class="arrow">→</span> the matrix, in hypercase view</button></p>` + "\n")
@@ -1342,26 +1544,35 @@ func writeBlock(b *strings.Builder, bl block, files []*file) {
 	}
 }
 
-// writeList writes a list of the doc whose bytes are src, and its nested
-// lists, as CommonMark renders them: a loose list's items as paragraphs.
-func writeList(b *strings.Builder, src []byte, l *ast.List, files []*file) {
+// writeList writes a list of the doc d, and its nested lists, as
+// CommonMark renders them: a loose list's items as paragraphs.
+func writeList(b *strings.Builder, d *doc, l *ast.List, files []*file) {
 	b.WriteString("<ul>\n")
 	for item := l.FirstChild(); item != nil; item = item.NextSibling() {
 		b.WriteString("<li>")
 		for n := item.FirstChild(); n != nil; n = n.NextSibling() {
 			switch n := n.(type) {
 			case *ast.TextBlock:
-				b.WriteString(proseHTML(src, n, files, nil))
+				b.WriteString(proseHTML(d, n, files, nil))
 			case *ast.Paragraph:
-				fmt.Fprintf(b, "<p>%s</p>", proseHTML(src, n, files, nil))
+				fmt.Fprintf(b, "<p>%s</p>", proseHTML(d, n, files, nil))
 			case *ast.List:
 				b.WriteString("\n")
-				writeList(b, src, n, files)
+				writeList(b, d, n, files)
 			}
 		}
 		b.WriteString("</li>\n")
 	}
 	b.WriteString("</ul>\n")
+}
+
+// idAttr returns the attribute that gives an element the id id, or "" for
+// no id.
+func idAttr(id string) string {
+	if id == "" {
+		return ""
+	}
+	return ` id="` + html.EscapeString(id) + `"`
 }
 
 func plural(n int, s string) string {
@@ -1447,7 +1658,7 @@ func stepPage(steps []step, i int) string {
 		fmt.Fprintf(&b, "<li><a href=\"%s.html\"%s title=\"%d. %s\">%d</a></li>\n", o.dir, cur, o.num, html.EscapeString(o.title), o.num)
 	}
 	b.WriteString("</ol>\n</div>\n</nav>\n")
-	fmt.Fprintf(&b, "<header class=\"step-head\"><p class=\"kicker\">%s · Step %d of %d</p><h1>%s</h1></header>\n<div class=\"text\">\n", s.part.name(), s.num, len(steps), s.titleHTML)
+	fmt.Fprintf(&b, "<header class=\"step-head\"><p class=\"kicker\">%s · Step %d of %d</p><h1%s>%s</h1></header>\n<div class=\"text\">\n", s.part.name(), s.num, len(steps), idAttr(s.id), s.titleHTML)
 	writeBlocks(&b, s.blocks, files)
 	b.WriteString("</div>\n")
 	b.WriteString("<nav class=\"pager\">\n")

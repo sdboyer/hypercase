@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -476,9 +477,11 @@ func TestViews(t *testing.T) {
 }
 
 // TestLinks: every link and frame of the site's pages leads to a page of
-// the site, or, through the repository's tree on GitHub, to a file of the
-// repository; and every reference, tab and arrow of a page leads to a part
-// of it: a file's pane and lines it has, the view, or a page of the site.
+// the site, at an element of the page where it names one by its id; or,
+// through the repository's tree on GitHub, to a file of the repository; or
+// to a site of its own, by a URL scheme GitHub links or a network path.
+// Every reference, tab and arrow of a page leads to a part of it: a file's
+// pane and lines it has, the view, or a page of the site.
 func TestLinks(t *testing.T) {
 	_, out := site(t)
 	names, err := filepath.Glob(filepath.Join(out, "*.html"))
@@ -494,16 +497,28 @@ func TestLinks(t *testing.T) {
 				if !ok {
 					continue
 				}
+				page, id, anchored := strings.Cut(u, "#")
 				switch {
-				case strings.HasPrefix(u, sourceBase):
-					if !exists(t, filepath.Join(root, filepath.FromSlash(strings.TrimPrefix(u, sourceBase)))) {
+				case len(page) >= len(sourceBase) && strings.EqualFold(page[:len(sourceBase)], sourceBase):
+					rel, _, _ := strings.Cut(page[len(sourceBase):], "?")
+					rel, err := url.PathUnescape(rel)
+					if err != nil || !repoPath(page[len(sourceBase):]) || !exists(t, filepath.Join(root, filepath.FromSlash(rel))) {
 						t.Errorf("%s links %s, which is no file of the repository", base, u)
 					}
-				case strings.HasPrefix(u, "https://"):
-				case strings.Contains(u, ":") || strings.HasPrefix(u, "/") || strings.Contains(u, "#"):
-					t.Errorf("%s links %s, which is neither a page of the site nor a site of its own", base, u)
-				case !fs.ValidPath(u) || !exists(t, filepath.Join(out, filepath.FromSlash(u))):
+				case linkedSchemes[strings.ToLower(strings.TrimSuffix(scheme.FindString(u), ":"))]:
+				case strings.HasPrefix(u, "//"):
+					if len(u) == 2 || strings.IndexAny(u[2:], "/?#@:") == 0 {
+						t.Errorf("%s links %s, which has no host after its //", base, u)
+					}
+				case scheme.MatchString(u) || strings.HasPrefix(u, "/"):
+					t.Errorf("%s links %s, which is neither a page of the site nor a site GitHub links", base, u)
+				case !fs.ValidPath(page) || !exists(t, filepath.Join(out, filepath.FromSlash(page))):
 					t.Errorf("%s links %s, which the site doesn't have", base, u)
+				case anchored:
+					id, err := url.PathUnescape(id)
+					if err != nil || parseHTML(t, readFile(t, filepath.Join(out, page))).byID(id) == nil {
+						t.Errorf("%s links %s, and %s has no element of that id", base, u, page)
+					}
 				}
 			}
 			if f, ok := n.attr["data-file"]; ok && !n.hasClass("panel") {
