@@ -67,13 +67,14 @@ type Edit struct {
 	Old, New string
 }
 
-// Report runs the report. In a scratch repository, it runs the update on the
-// toy as it is on main and commits it, makes the change on the branch
-// change, runs the update there, commits again, and reports from the merge
-// base to HEAD, in the corpus root. The ranked changes, as plain text, are
-// testdata/report.txt, and the page is testdata/report.html. The update
-// rewrites both. The scratch repository is the test's temp dir, or the one
-// -reporttest.keep names, which the test leaves behind.
+// Report runs the report. In a scratch repository, it runs s.Updates
+// updates on the toy as it is on main and commits it, makes the change on
+// the branch change, runs the updates there, commits again, and reports
+// from the merge base to HEAD, in the corpus root. The ranked changes, as
+// plain text, are testdata/report.txt, and the page is
+// testdata/report.html. The update rewrites both. The scratch repository
+// is the test's temp dir, or the one -reporttest.keep names, which the
+// test leaves behind.
 //
 // The scratch repository's commits contain what the report reads, and
 // nothing else: go.mod, which places the module root, and s.Read. The Go
@@ -82,8 +83,8 @@ type Edit struct {
 //
 // The toy is copied from this module's working tree, which, in the module's
 // update, another package can be writing while the test copies it. Each
-// file is copied as it was before such a write or after it, and the update
-// before each commit rewrites what the toy's code writes, so each revision
+// file is copied as it was before such a write or after it, and the updates
+// before each commit rewrite what the toy's code writes, so each revision
 // contains what the code writes for it either way.
 func (s Step) Report(t *testing.T) {
 	update := s.updating(t)

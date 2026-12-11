@@ -4657,9 +4657,8 @@ committed product. Its error or panic fails the hypothesis. So does:
   nothing;
 - an input whose subtest ran and ended before the predicate, as the
   owner's variant of a perturbation that failed on the base does;
-- in a normal run, a prediction of a test no case under the corpus root
-  is of, and a predicted `stopped <lift>` whose lift is on none of the
-  test's paths.
+- a prediction of a test no case under the corpus root is of, and a
+  predicted `stopped <lift>` whose lift is on none of the test's paths.
 
 A case meets a prediction when its committed outcome has the predicted
 state, detail and codes. A case with no outcome file meets none.
@@ -4668,8 +4667,13 @@ A hypothesis reads the cases as they are committed when it runs, as a
 corpus check does (step 8). Where it predicts another package's test, as
 `circular` predicts `step12/format`'s `format`, its findings can take a
 second update to settle. For the same reason, an update skips a
-hypothesis whose only fault is a prediction of the last bullet: another
-package's update may yet write the registry that settles it.
+hypothesis whose every fault rests on a test the package doesn't
+register: a prediction of the last bullet, of such a test, or
+classifying no input while such a test has no case, since an input
+exists only as cases. Another package's update may yet write the
+registry that settles it, and a normal run fails on it. A fault that
+rests on the package's own tests fails the update, since the package
+wrote its registry before its checks run.
 
 Where an input's subtest doesn't run, as under `-run` or `-skip`, or in a
 package that doesn't own a perturbation that failed on the base, a
