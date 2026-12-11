@@ -492,29 +492,29 @@ Its `.gitignore` names the corpus root's lock, which an update takes
   run again finds it, and every registry while it leaves any `*.txtar`
   file as it was, for a problem of form, a failed write or a place that is
   no archive's, so that strip run again reads them as this run did.
-  `-test <name>` limits it to a test's sections, at every level, and
-  `-perturbation <name>` to those under a perturbation's variant (step 7).
+  `--test <name>` limits it to a test's sections, at every level, and
+  `--perturbation <name>` to those under a perturbation's variant (step 7).
   Either leaves the registries and findings files.
-- `-root <dir>` names the corpus root, relative to the current directory
+- `--root <dir>` names the corpus root, relative to the current directory
   or by an absolute path. Without it, strip takes the root that the
   registry of the package in the current directory records, or, at the
   module root with no registry there, the module-root corpus. Anywhere
-  else it asks for `-root`, unlike the report (step 9), and so it does for
+  else it asks for `--root`, unlike the report (step 9), and so it does for
   a recorded root inside a module nested in the package's. Before it reads
   anything, it fails when the `testdata/` it reads first is a symbolic
-  link: `-root`'s, or else the current directory's. Its line that says to
-  run strip again then gives `-root` where it was given, naming the same
-  directory, and, inside a module, away from its root, with no `-root`,
-  says to name the root with `-root` if the current directory then has
+  link: `--root`'s, or else the current directory's. Its line that says to
+  run strip again then gives `--root` where it was given, naming the same
+  directory, and, inside a module, away from its root, with no `--root`,
+  says to name the root with `--root` if the current directory then has
   no registry. Otherwise, a line that says to run strip again gives the
-  command, with `-root` unless strip ran at the module root on the
+  command, with `--root` unless strip ran at the module root on the
   module-root corpus and the registry there, if there is one, records that
   corpus: a strip may remove the registry that named the root, and one
   that names another root would find that one. A path a shell would read
   as other than itself is quoted.
-- It leaves frozen cases (step 4) in place and lists them, and `-frozen`
+- It leaves frozen cases (step 4) in place and lists them, and `--frozen`
   strips those too. A frozen case's line gives the command that strips
-  it: `-test` with its test, and `-perturbation` for a case of a
+  it: `--test` with its test, and `--perturbation` for a case of a
   perturbation's variant. No flag limits strip to one archive or to a
   hand-written variant, so the command strips the test's other frozen
   cases too. It leaves as it was, and lists with the reason, an
@@ -526,7 +526,7 @@ Its `.gitignore` names the corpus root's lock, which an update takes
   corpus root under `testdata/`, and a symbolic link where it reaches,
   `testdata/` itself included, fails it before it removes anything. It
   reads any other package's `testdata/` through a link in its place, the
-  current directory's under `-root` included, and removes a registry
+  current directory's under `--root` included, and removes a registry
   there that records the root, and the package's findings file, through
   the link (#57). Its last line is the update to run next.
 - Stripping and then updating, repeated until an update changes nothing,
@@ -1324,8 +1324,8 @@ inputs by, stays empty until step 12:
     declare differently, or which a stale registry records, as one edited
     by hand: the update, which rewrites the registries, ends the second;
   - a section no registry claims, such as `out/<suite>/…` after that suite
-    was removed, whose failure names `hypercase strip -root <dir> -test
-    <suite>`, to run at the module root, then the update. `-root` names
+    was removed, whose failure names `hypercase strip --root <dir> --test
+    <suite>`, to run at the module root, then the update. `--root` names
     the corpus root, `.` for the module-root corpus: without it, strip
     takes the root the module root's registry records, which a stale one
     may record otherwise. The failure says the strip reaches the test's
@@ -1333,8 +1333,8 @@ inputs by, stays empty until step 12:
     case a `gaps` line marks, it says to remove first a line that marks
     one of theirs. Where the test's name breaks the naming rule, as in
     `out/Old/…`, no test can have it, and strip refuses it as
-    `-test`, so the failure says to delete the sections by hand, or to
-    run `hypercase strip -root <dir>` with no flags, which removes every
+    `--test`, so the failure says to delete the sections by hand, or to
+    run `hypercase strip --root <dir>` with no flags, which removes every
     section an update writes, then the update;
   - an archive whose name breaks the naming rule, as `Bad.txtar`: none of
     its cases run, and `hypercase strip` refuses it, so the check reports
@@ -2415,8 +2415,8 @@ whether each has a probe, and whether the package owns it.
   run fails on the `declined` section, and its update replaces the section
   with the variant's `in/…` and `delete`.
 - A perturbation nobody registers any more leaves sections nothing claims. The
-  root-package check reports them, and names `hypercase strip -root <dir>
-  -perturbation <name>`, then the update, as it does for a removed suite
+  root-package check reports them, and names `hypercase strip --root <dir>
+  --perturbation <name>`, then the update, as it does for a removed suite
   (step 5).
 - The root-package check fails on a perturbation that a package with tests
   lists in a corpus type and no package owns (step 5's rule for packages
@@ -3062,7 +3062,8 @@ whose verdict changed mixed among those whose bytes did.
 A person runs `hypercase report`. The project supplies the patterns that
 link a known gap's text to the issue it waits on.
 
-The command takes the flags `-root` and `-text`. The patterns are
+The command takes the flags `--root` and `--format`, and with
+`--format markdown`, `--view-url` and `--max-bytes`. The patterns are
 `decl.Project`'s `IssueLinks` field, a list of `decl.IssueLink`, each a
 regular expression and a URL template.
 
@@ -3093,7 +3094,7 @@ corpus root:
 
 ```sh
 hypercase report "$(git merge-base main HEAD)" HEAD > report.html
-hypercase report -text "$(git merge-base main HEAD)" HEAD
+hypercase report --format text "$(git merge-base main HEAD)" HEAD
 ```
 
 ### How the files change
@@ -3235,14 +3236,17 @@ the same outcome.
 
 **Flags.**
 
-- `-root <dir>` names the corpus root, relative to the current directory
+- `--root <dir>` names the corpus root, relative to the current directory
   and inside the repository; the report refuses an absolute path. Without
   it, the report takes the root that the registry of the package in the
   current directory records, at `<b>`, or at `<a>` where `<b>` has no
   module there, or, with no registry there, the module-root corpus, from
   any directory of the module.
-- `-text` writes the problems and the ranked changes as plain text instead
-  of the page.
+- `--format text` writes the problems and the ranked changes as plain text
+  instead of the page.
+- `--format markdown` writes the report as Markdown instead, for a comment
+  on a pull or merge request, which `--view-url` links to a page of the
+  view and `--max-bytes` caps; `go doc ./cmd/hypercase` describes it.
 
 **Link patterns.** Each `decl.IssueLink` is a regular expression and a URL
 template, which may use the expression's groups. The report reads them from
@@ -3831,7 +3835,7 @@ lift.
   products differ, the cases past it fail normal runs, which read the
   committed outcome, `error.txt` and product, until a person resolves the
   frozen case. Deleting the case's files includes deleting its product.
-  `hypercase strip` leaves both in place, and `-frozen` strips both. It
+  `hypercase strip` leaves both in place, and `--frozen` strips both. It
   reads from the registries which tests are file lifts: a `via/<test>/…`
   of a test they say is none is part of no case, so strip removes it even
   when a `gaps` line marks the test's case. A test they don't name keeps
@@ -3859,7 +3863,7 @@ lift.
   that lift's product.
 - The root-package check claims `via/<lift>/…` in a corpus for each file
   lift a package owns over it; any other `via/` section is unclaimed, and
-  its failure names `hypercase strip -root <dir> -test <lift>`, then the
+  its failure names `hypercase strip --root <dir> --test <lift>`, then the
   update, as it does for a removed suite (step 5). Where the lift's name
   breaks the naming rule, as in `via/Old/…`, the failure says to delete
   the sections by hand, or to strip with no flags, as for a test of
@@ -4342,7 +4346,7 @@ of `via/import/sheet/B1` at `<a>`, and line 2 of `via/import/sheet/A1` at
 - An `inputs` beside a skipped or stopped case is an orphan, as any output
   the run no longer produces is (step 3), until a person removes it.
 - `hypercase strip` removes `inputs` with its test, keeps it with a
-  frozen case, and removes it under `-frozen`. Stripping a file lift's
+  frozen case, and removes it under `--frozen`. Stripping a file lift's
   test removes its `via/` sections, which other cases' committed `inputs`
   still name, until the update rewrites both.
 - The registry records, for each output and product declaration,

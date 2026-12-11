@@ -98,7 +98,7 @@ func write(w io.Writer, m *view.Model, bound time.Duration) error {
 </main>
 <dialog id="case" aria-label="A case" tabindex="-1"><div id="case-body"></div></dialog>
 <div id="pop" popover></div>
-<noscript><p>The page renders its model with a script, which this browser doesn't run. hypercase view -json writes the model as JSON.</p></noscript>
+<noscript><p>The page renders its model with a script, which this browser doesn't run. hypercase view --json writes the model as JSON.</p></noscript>
 <script type="application/json" id="` + ModelID + `">`)
 	b.Write(data)
 	b.WriteString(`</script>

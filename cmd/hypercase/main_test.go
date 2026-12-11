@@ -213,7 +213,7 @@ func golden(t *testing.T, name string, got string) {
 func TestText(t *testing.T) {
 	t.Parallel()
 	g, a, b := sheets(t)
-	golden(t, "sheets.txt", ok(t, g, "step09", "report", "-text", a, b))
+	golden(t, "sheets.txt", ok(t, g, "step09", "report", "--format", "text", a, b))
 }
 
 // TestMarkdown: the Markdown report of the sheets fixture, with a link to
@@ -221,7 +221,7 @@ func TestText(t *testing.T) {
 func TestMarkdown(t *testing.T) {
 	t.Parallel()
 	g, a, b := sheets(t)
-	args := []string{"report", "-format", "markdown", "-view-url", "https://example.com/view/sheets.html", a, b}
+	args := []string{"report", "--format", "markdown", "--view-url", "https://example.com/view/sheets.html", a, b}
 	md := ok(t, g, "step09", args...)
 	if again := ok(t, g, "step09", args...); again != md {
 		t.Error("two runs over the same revisions wrote different reports")
@@ -237,7 +237,7 @@ func TestMarkdownCut(t *testing.T) {
 	t.Parallel()
 	g, a, b := sheets(t)
 	const limit = 2000
-	md := ok(t, g, "step09", "report", "-format", "markdown", "-view-url", "https://example.com/view/sheets.html", "-max-bytes", fmt.Sprint(limit), a, b)
+	md := ok(t, g, "step09", "report", "--format", "markdown", "--view-url", "https://example.com/view/sheets.html", "--max-bytes", fmt.Sprint(limit), a, b)
 	if len(md) > limit {
 		t.Errorf("the report is %d bytes, over the cap of %d", len(md), limit)
 	}
@@ -258,7 +258,7 @@ func TestMarkdownNoChange(t *testing.T) {
 	})
 	g := gittest.New(t)
 	c := revisions(t, g, same, same)
-	golden(t, "nochange.md", ok(t, g, "", "report", "-format", "markdown", c[0], c[1]))
+	golden(t, "nochange.md", ok(t, g, "", "report", "--format", "markdown", c[0], c[1]))
 }
 
 // TestMarkdownSameName: where both revisions go by one name, the state
@@ -273,7 +273,7 @@ func TestMarkdownSameName(t *testing.T) {
 		"x": "An input.\n-- in/sheet/A1 --\n1\n-- gaps --\ncalc Waits on sheets#1.\n-- out/calc/outcome --\nskipped no formulas\n",
 	})
 	c := revisions(t, g, same, same)
-	md := ok(t, g, "", "report", "-format", "markdown", c[1], c[1])
+	md := ok(t, g, "", "report", "--format", "markdown", c[1], c[1])
 	holds(t, "the report", md, "0 cases fail · 0 cases changed · 1 problem · 1 problem at `"+c[1][:12]+"`\n")
 }
 
@@ -287,7 +287,7 @@ func TestMarkdownMisplacedGap(t *testing.T) {
 	c := revisions(t, g, module(nil), module(map[string]string{
 		"x": "An input.\n-- in/sheet/A1 --\n1\n-- gaps --\ncalc Waits on sheets#1.\n-- out/calc/outcome --\nskipped no formulas\n",
 	}))
-	md := ok(t, g, "", "report", "-format", "markdown", c[0], c[1])
+	md := ok(t, g, "", "report", "--format", "markdown", c[0], c[1])
 	holds(t, "the report", md, "0 cases fail · 1 case changed · 1 problem\n",
 		"- `testdata/sheet/x.txtar, gaps, line 1`: "+`the line marks sheet\/x under calc\, and calc\'s probe skipped it\: no formulas\, so the case ran nothing\. A gaps line marks a case whose test fails\, so the run refuses this one\.`+"\n")
 }

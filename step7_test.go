@@ -145,7 +145,7 @@ func TestVariantRootCheck(t *testing.T) {
 		"testdata/script/twice.txtar: variant/more/gaps, line 1, names format, and no registry has a test of that name over the corpus script.",
 		"testdata/script/twice.txtar: gaps, line 1, names perturbation/nope, and no corpus type of testdata/script/ lists a perturbation of that name.\nList the perturbation, or remove the line.",
 		"testdata/script/twice.txtar: no registry claims variant/more/out/shout/values.txt: no test named shout runs over the corpus script.",
-		"testdata/script/twice.txtar: no registry claims perturbation/nope/in/do/out/values.txt and perturbation/nope/out/echo/values.txt: no corpus type of testdata/script/ lists a perturbation named nope.\nIf a perturbation should make the variant, list it in its corpus type's Perturbations. If not, remove gaps line 1, which marks a case of theirs, so that strip removes them; then run hypercase strip -root . -perturbation nope at the module root.")
+		"testdata/script/twice.txtar: no registry claims perturbation/nope/in/do/out/values.txt and perturbation/nope/out/echo/values.txt: no corpus type of testdata/script/ lists a perturbation named nope.\nIf a perturbation should make the variant, list it in its corpus type's Perturbations. If not, remove gaps line 1, which marks a case of theirs, so that strip removes them; then run hypercase strip --root . --perturbation nope at the module root.")
 	s.done()
 }
 

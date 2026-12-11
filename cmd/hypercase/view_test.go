@@ -66,11 +66,11 @@ func toy(t *testing.T) *gittest.Repo {
 	return g
 }
 
-// model runs hypercase view -json and decodes the model it writes.
+// model runs hypercase view --json and decodes the model it writes.
 func model(t *testing.T, g *gittest.Repo, dir string, args ...string) *view.Model {
 	t.Helper()
 	var m view.Model
-	if err := json.Unmarshal([]byte(ok(t, g, dir, append([]string{"view", "-json"}, args...)...)), &m); err != nil {
+	if err := json.Unmarshal([]byte(ok(t, g, dir, append([]string{"view", "--json"}, args...)...)), &m); err != nil {
 		t.Fatal(err)
 	}
 	return &m
@@ -82,13 +82,13 @@ func model(t *testing.T, g *gittest.Repo, dir string, args ...string) *view.Mode
 func TestViewModel(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
-	golden(t, "sheets-view.json", ok(t, g, "step11", "view", "-json"))
+	golden(t, "sheets-view.json", ok(t, g, "step11", "view", "--json"))
 	tree := model(t, g, "step11")
 	if tree.Rev != (view.Rev{Name: "the working tree"}) {
 		t.Errorf("the working tree's model names the revision %+v", tree.Rev)
 	}
 	commit := g.Commit("the toy")
-	head := model(t, g, "step11", "-rev", "HEAD")
+	head := model(t, g, "step11", "--rev", "HEAD")
 	if head.Rev != (view.Rev{Name: "HEAD", Commit: commit, Subject: "the toy"}) {
 		t.Errorf("HEAD's model names the revision %+v, want HEAD at %s, with its subject", head.Rev, commit)
 	}
@@ -98,7 +98,7 @@ func TestViewModel(t *testing.T) {
 	}
 }
 
-// TestViewWorkingTree: without -rev, the view reads the working tree, what
+// TestViewWorkingTree: without --rev, the view reads the working tree, what
 // is uncommitted included; with it, the revision, whatever the working
 // tree holds.
 func TestViewWorkingTree(t *testing.T) {
@@ -117,36 +117,36 @@ func TestViewWorkingTree(t *testing.T) {
 	if !has(model(t, g, "step11")) {
 		t.Error("the working tree's model lacks sheet/fresh, which only the working tree holds")
 	}
-	if has(model(t, g, "step11", "-rev", "HEAD")) {
+	if has(model(t, g, "step11", "--rev", "HEAD")) {
 		t.Error("HEAD's model holds sheet/fresh, which HEAD doesn't commit")
 	}
 }
 
-// TestViewBase: with -base, the model holds what changed in each
+// TestViewBase: with --base, the model holds what changed in each
 // hypercase since that revision, naming it: an input only the working tree
 // has gives its hypercase a case that appears, and is its row group's one
-// changed input, first. Without -base, the model
+// changed input, first. Without --base, the model
 // holds no changes, and the page's title names one revision.
 func TestViewBase(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
 	commit := g.Commit("the toy")
 	g.Write(map[string]string{"step11/testdata/sheet/fresh.txtar": "Not committed.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n-- via/nolift/sheet/A1 --\n1\n"})
-	// The view compares the revisions only with -base, and its problems
+	// The view compares the revisions only with --base, and its problems
 	// say so only then.
 	const compares = ", and doesn't compare its case's product."
 	said := func(m *view.Model) bool {
 		return slices.ContainsFunc(m.Problems, func(p view.Problem) bool { return strings.HasSuffix(p.Msg, compares) })
 	}
 	if m := model(t, g, "step11"); m.Changes != nil || said(m) {
-		t.Errorf("without -base, the model has changes %+v, or a problem ends %q: %q", m.Changes, compares, m.Problems)
+		t.Errorf("without --base, the model has changes %+v, or a problem ends %q: %q", m.Changes, compares, m.Problems)
 	}
-	m := model(t, g, "step11", "-base", "HEAD")
+	m := model(t, g, "step11", "--base", "HEAD")
 	if m.Changes == nil {
-		t.Fatal("with -base, the model holds no changes")
+		t.Fatal("with --base, the model holds no changes")
 	}
 	if !said(m) {
-		t.Errorf("with -base, no problem ends %q: %q", compares, m.Problems)
+		t.Errorf("with --base, no problem ends %q: %q", compares, m.Problems)
 	}
 	if want := (view.Rev{Name: "HEAD", Commit: commit, Subject: "the toy"}); m.Changes.Base != want {
 		t.Errorf("the changes' base is %+v, want %+v", m.Changes.Base, want)
@@ -171,7 +171,7 @@ func TestViewBase(t *testing.T) {
 	if in := m.Changes.Rows[0].Inputs; len(in) == 0 || in[0].Archive != "step11/testdata/sheet/fresh.txtar" || m.Changes.Rows[0].Changed != 1 {
 		t.Errorf("the first row group %+v, want fresh, alone changed, first", m.Changes.Rows[0])
 	}
-	if page := ok(t, g, "step11", "view", "-base", "HEAD"); !strings.Contains(page, "<title>hypercase view: HEAD to the working tree</title>") {
+	if page := ok(t, g, "step11", "view", "--base", "HEAD"); !strings.Contains(page, "<title>hypercase view: HEAD to the working tree</title>") {
 		t.Errorf("the page's title doesn't name both revisions:\n%.400s", page)
 	}
 }
@@ -195,7 +195,7 @@ func TestViewOutputUnderVia(t *testing.T) {
 		t.Fatal(err)
 	}
 	g.Write(map[string]string{fresh: arc("b"), prices: strings.Replace(string(data), "-- via/import/sheet/A1 --\n4\n", "-- via/import/sheet/A1 --\n5\n", 1)})
-	m := model(t, g, "step11", "-base", "HEAD")
+	m := model(t, g, "step11", "--base", "HEAD")
 	sections := func(archive, test, c string) map[string]string {
 		got := map[string]string{}
 		for _, h := range m.Changes.Hypercases {
@@ -217,23 +217,23 @@ func TestViewOutputUnderVia(t *testing.T) {
 	}
 }
 
-// TestViewRoot: the view finds the corpus root as the report does: -root,
+// TestViewRoot: the view finds the corpus root as the report does: --root,
 // relative to the current directory, or the one the registry of the
 // package in it records.
 func TestViewRoot(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
-	want := ok(t, g, "step11", "view", "-json")
+	want := ok(t, g, "step11", "view", "--json")
 	for _, tt := range []struct{ dir, root string }{{"", "step11"}, {"step11/cli", ""}, {"step11/format", ".."}} {
-		args := []string{"view", "-json"}
+		args := []string{"view", "--json"}
 		if tt.root != "" {
-			args = append(args, "-root", tt.root)
+			args = append(args, "--root", tt.root)
 		}
 		if got := ok(t, g, tt.dir, args...); got != want {
-			t.Errorf("in %q with -root %q, the model differs from step11's", tt.dir, tt.root)
+			t.Errorf("in %q with --root %q, the model differs from step11's", tt.dir, tt.root)
 		}
 	}
-	fails(t, g, "", 1, []string{"view"}, "hypercase view: no registry records the corpus root . at the working tree.\nName the corpus root with -root")
+	fails(t, g, "", 1, []string{"view"}, "hypercase view: no registry records the corpus root . at the working tree.\nName the corpus root with --root")
 }
 
 // TestViewUsage: a command line view doesn't take exits 2, and a revision
@@ -243,14 +243,16 @@ func TestViewRoot(t *testing.T) {
 func TestViewUsage(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
-	const usage = "usage: hypercase view [-root dir] [-base rev] [-rev rev] [-json]"
-	fails(t, g, "step11", 2, []string{"view", "HEAD"}, "hypercase view takes no arguments, and was given 1; name the revision to compare with -base, or the one to show with -rev.", usage)
-	fails(t, g, "step11", 2, []string{"view", "-nope"}, "flag provided but not defined: -nope", usage)
-	fails(t, g, "step11", 1, []string{"view", "-rev", "nope"}, "hypercase view: nope names no commit in this repository\n")
-	fails(t, g, "step11", 1, []string{"view", "-rev", "--all"}, "hypercase view: --all names no commit in this repository\n")
-	fails(t, g, "step11", 1, []string{"view", "-base", "nope"}, "hypercase view: nope names no commit in this repository\n")
-	if r := hypercase(t, g, "step11", "view", "-h"); r.code != 0 || r.stdout != "" {
-		t.Errorf("view -h: exit %d, stdout %q", r.code, r.stdout)
+	const usage = "usage: hypercase view [--root dir] [--base rev] [--rev rev] [--json]\n"
+	fails(t, g, "step11", 2, []string{"view", "HEAD"}, "hypercase view takes no arguments, and was given 1; name the revision to compare with --base, or the one to show with --rev.\n"+usage)
+	fails(t, g, "step11", 2, []string{"view", "HEAD", "--json"}, "hypercase view takes no arguments, and was given 2; name the revision to compare with --base, or the one to show with --rev.\n"+usage)
+	fails(t, g, "step11", 2, []string{"view", "--nope"}, "hypercase view: unknown flag: --nope\n"+usageOf(t, []string{"view"}))
+	fails(t, g, "step11", 2, []string{"view", "--json=maybe"}, `hypercase view: invalid argument "maybe" for "--json" flag: `)
+	fails(t, g, "step11", 1, []string{"view", "--rev", "nope"}, "hypercase view: nope names no commit in this repository\n")
+	fails(t, g, "step11", 1, []string{"view", "--rev", "--all"}, "hypercase view: --all names no commit in this repository\n")
+	fails(t, g, "step11", 1, []string{"view", "--base", "nope"}, "hypercase view: nope names no commit in this repository\n")
+	if r := hypercase(t, g, "step11", "view", "-h"); r.code != 0 || r.stderr != "" || !strings.Contains(r.stdout, "hypercase view [--root dir] [--base rev] [--rev rev] [--json]") {
+		t.Errorf("view -h: exit %d, stdout %q, stderr %q", r.code, r.stdout, r.stderr)
 	}
 	outside := &gittest.Repo{Dir: t.TempDir()}
 	fails(t, outside, "", 1, []string{"view"}, "hypercase view: git rev-parse: fatal: not a git repository")
@@ -263,7 +265,7 @@ func TestViewUsage(t *testing.T) {
 	bad.Write(module(map[string]string{"bad": "An input whose case's outcome file holds no outcome.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\nbogus\n"}))
 	fails(t, bad, "", 1, []string{"view"}, "hypercase view: testdata/sheet/bad.txtar at the working tree: out/calc/outcome: an outcome starts with its state")
 	g.Commit("a newer registry")
-	fails(t, g, "step11", 1, []string{"view", "-rev", "HEAD"}, "Run the view from HEAD's hypercase, which reads it: in a checkout of HEAD, run the same command")
+	fails(t, g, "step11", 1, []string{"view", "--rev", "HEAD"}, "Run the view from HEAD's hypercase, which reads it: in a checkout of HEAD, run the same command")
 }
 
 // TestViewDeterministic: one revision gives the same model and the same
@@ -280,7 +282,7 @@ func TestViewDeterministic(t *testing.T) {
 		dir   string
 		times int
 	}{{g, "step11", 3}, {odd, "", 10}} {
-		for _, args := range [][]string{{"view", "-json"}, {"view"}} {
+		for _, args := range [][]string{{"view", "--json"}, {"view"}} {
 			first := ok(t, tt.g, tt.dir, args...)
 			for range tt.times - 1 {
 				if ok(t, tt.g, tt.dir, args...) != first {
@@ -474,7 +476,7 @@ func TestViewReferences(t *testing.T) {
 		m    *view.Model
 	}{
 		{"toy", model(t, toy(t), "step11")},
-		{"fixture", model(t, fixture, "step09", "-rev", b)},
+		{"fixture", model(t, fixture, "step09", "--rev", b)},
 		{"odd", model(t, oddModule(t), "")},
 	} {
 		t.Run(tt.name, func(t *testing.T) { checkReferences(t, tt.m) })
@@ -600,7 +602,7 @@ func checkReferences(t *testing.T, m *view.Model) {
 }
 
 // TestViewPage: the page is one HTML document whose elements all close,
-// which holds the model as JSON, decoding to what -json writes, and loads
+// which holds the model as JSON, decoding to what --json writes, and loads
 // nothing: no url() but one of a fragment of the page. Text that would
 // end the element holding the model, or open a comment, is escaped in it.
 func TestViewPage(t *testing.T) {
@@ -633,11 +635,11 @@ func TestViewPage(t *testing.T) {
 			if err := json.Unmarshal([]byte(embedded), &fromPage); err != nil {
 				t.Fatalf("the page's model doesn't decode: %v", err)
 			}
-			if err := json.Unmarshal([]byte(ok(t, tt.g, tt.dir, "view", "-json")), &fromJSON); err != nil {
+			if err := json.Unmarshal([]byte(ok(t, tt.g, tt.dir, "view", "--json")), &fromJSON); err != nil {
 				t.Fatal(err)
 			}
 			if !reflect.DeepEqual(fromPage, fromJSON) {
-				t.Error("the page's model differs from what view -json writes")
+				t.Error("the page's model differs from what view --json writes")
 			}
 			checkElements(t, page)
 		})

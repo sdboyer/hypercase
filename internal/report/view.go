@@ -103,7 +103,7 @@ func BuildView(opts ViewOptions) (*view.Model, error) {
 		}
 	}
 	head := len(revs) - 1
-	const advice = "Name the corpus root with -root, relative to the current directory, or run the view from the directory of a package that registers it"
+	const advice = "Name the corpus root with --root, relative to the current directory, or run the view from the directory of a package that registers it"
 	switch {
 	case len(regs[head]) == 0 && head > 0 && len(regs[0]) > 0:
 		return nil, fmt.Errorf("no registry records the corpus root %s at %s, though some do at %s, and the view shows the corpus at %s.\n%s", root, rev.Name, revs[0].Name, rev.Name, advice)

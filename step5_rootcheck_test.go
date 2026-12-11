@@ -16,7 +16,7 @@ func TestRootCheckRemovedSuite(t *testing.T) {
 	s := newSandbox(t, "shared")
 	before := s.read(twice)
 	s.passes(s.run("b", "pkg-b-gone", true))
-	want := "testdata/script/twice.txtar: no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, run hypercase strip -root . -test shout at the module root. It removes shout's sections from every archive under the module-root corpus, but a frozen case's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports."
+	want := "testdata/script/twice.txtar: no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, run hypercase strip --root . --test shout at the module root. It removes shout's sections from every archive under the module-root corpus, but a frozen case's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports."
 	s.fails(s.normal("pkg-a"), want)
 	s.passes(s.update("pkg-a"))
 	s.same(twice, before)
@@ -24,7 +24,7 @@ func TestRootCheckRemovedSuite(t *testing.T) {
 	s.fails(r, want)
 	// The command the message names, then the update, leave the check
 	// passing.
-	s.passes(s.strip(s.printedStrip(r, "-test", "shout")...))
+	s.passes(s.strip(s.printedStrip(r, "--test", "shout")...))
 	for _, r := range s.settle(childRun{"", "pkg-a", true}, childRun{"b", "pkg-b-gone", true}) {
 		s.passes(r)
 	}
@@ -34,7 +34,7 @@ func TestRootCheckRemovedSuite(t *testing.T) {
 }
 
 // TestRootCheckRemovedSuiteRoot: under a corpus root other than the
-// module root, the message names it with -root, as the module root sees
+// module root, the message names it with --root, as the module root sees
 // it, and the command it names, run there, strips that corpus root alone.
 func TestRootCheckRemovedSuiteRoot(t *testing.T) {
 	t.Parallel()
@@ -43,9 +43,9 @@ func TestRootCheckRemovedSuiteRoot(t *testing.T) {
 	s.write(corp, s.read(twice), "a corpus under the root corp, whose package registers echo alone")
 	s.passes(s.update("corp-a"))
 	r := s.normal("corp-a")
-	s.fails(r, corp+": no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, run hypercase strip -root corp -test shout at the module root.")
+	s.fails(r, corp+": no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, run hypercase strip --root corp --test shout at the module root.")
 	before := s.read(twice)
-	s.passes(s.strip(s.printedStrip(r, "-test", "shout")...))
+	s.passes(s.strip(s.printedStrip(r, "--test", "shout")...))
 	for _, r := range s.settle(childRun{"", "corp-a", true}) {
 		s.passes(r)
 	}
@@ -64,7 +64,7 @@ func TestRootCheckRemovedSuiteSpaced(t *testing.T) {
 	corp := "my corp/testdata/script/twice.txtar"
 	s.write(corp, s.read(twice), "a corpus under the root \"my corp\", whose package registers echo alone")
 	s.passes(s.update("spaced-a"))
-	s.fails(s.normal("spaced-a"), corp+": no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, run hypercase strip -root 'my corp' -test shout at the module root.")
+	s.fails(s.normal("spaced-a"), corp+": no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, run hypercase strip --root 'my corp' --test shout at the module root.")
 	s.done()
 }
 
@@ -79,15 +79,15 @@ func TestRootCheckRemovedSuiteMarked(t *testing.T) {
 	s.passes(s.run("b", "pkg-b-gone", true))
 	s.edit(twice, "a gaps line marks shout's case", insert("gaps", "shout Prints A1 as SIX. Waits on sheets#15.\n", "out/"))
 	const line = "testdata/script/twice.txtar: gaps, line 1, names shout, and no registry has a test of that name over the corpus script.\nRegister the test, or remove the line."
-	const want = "testdata/script/twice.txtar: no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, remove gaps line 1, which marks a case of theirs, so that strip removes them; then run hypercase strip -root . -test shout at the module root. It removes shout's sections from every archive under the module-root corpus, but a frozen case's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports."
+	const want = "testdata/script/twice.txtar: no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, remove gaps line 1, which marks a case of theirs, so that strip removes them; then run hypercase strip --root . --test shout at the module root. It removes shout's sections from every archive under the module-root corpus, but a frozen case's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports."
 	r := s.normal("pkg-a")
 	s.fails(r, line, want)
-	cmd := s.printedStrip(r, "-test", "shout")
+	cmd := s.printedStrip(r, "--test", "shout")
 
 	// Strip, with the line still there, leaves the sections.
 	r = s.strip(cmd...)
 	s.passes(r)
-	s.contains(r, "testdata/script/twice.txtar: left the case shout, frozen by its known gap, gaps line 1; hypercase strip -test shout -frozen strips it, and shout's other frozen cases\n")
+	s.contains(r, "testdata/script/twice.txtar: left the case shout, frozen by its known gap, gaps line 1; hypercase strip --test shout --frozen strips it, and shout's other frozen cases\n")
 	s.fails(s.normal("pkg-a"), line, want)
 
 	s.edit(twice, "remove the line, as the message says", drop("gaps"))
@@ -113,10 +113,10 @@ func TestRootCheckViaMarked(t *testing.T) {
 		insert("via/nobody/script/A1", "3\n", "out/")(a)
 	})
 	const line = "testdata/script/twice.txtar: gaps, line 1, names nobody, and no registry has a test of that name over the corpus script.\nRegister the test, or remove the line."
-	const want = "testdata/script/twice.txtar: no registry claims via/nobody/script/A1: no file lift named nobody runs over the corpus script.\nIf a file lift should write them, register it. If not, remove gaps line 1, which marks a case of theirs, so that strip removes them; then run hypercase strip -root . -test nobody at the module root."
+	const want = "testdata/script/twice.txtar: no registry claims via/nobody/script/A1: no file lift named nobody runs over the corpus script.\nIf a file lift should write them, register it. If not, remove gaps line 1, which marks a case of theirs, so that strip removes them; then run hypercase strip --root . --test nobody at the module root."
 	r := s.normal("pkg-a")
 	s.fails(r, line, want)
-	cmd := s.printedStrip(r, "-test", "nobody")
+	cmd := s.printedStrip(r, "--test", "nobody")
 
 	// Strip, with the line still there, leaves the section.
 	r = s.strip(cmd...)

@@ -76,7 +76,7 @@ func TestPageRows(t *testing.T) {
 	if got := rowNames(t, page, "sheet"); !slices.Equal(got, want) {
 		t.Errorf("the matrix's rows are %q, want %q", got, want)
 	}
-	text := ok(t, g, "", "report", "-text", c[0], c[1])
+	text := ok(t, g, "", "report", "--format", "text", c[0], c[1])
 	var listed []string
 	for _, l := range strings.Split(strings.TrimSpace(text), "\n")[1:] {
 		listed = append(listed, strings.TrimSuffix(strings.TrimSpace(l), " calc: passed"))
@@ -101,7 +101,7 @@ func TestTwoCorpora(t *testing.T) {
 	g := gittest.New(t)
 	c := revisions(t, g, a, b)
 	want := "outcome changed\n  csv/x export: passed -> failed\n  sheet/x calc: passed -> failed\n"
-	if got := ok(t, g, "", "report", "-text", c[0], c[1]); got != want {
+	if got := ok(t, g, "", "report", "--format", "text", c[0], c[1]); got != want {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}
 	page := ok(t, g, "", "report", c[0], c[1])
@@ -113,7 +113,7 @@ func TestTwoCorpora(t *testing.T) {
 }
 
 // TestTwoRoots: two corpus roots in one module. Each root's report merges
-// only the registries that record it, and shows only its own cases. -root
+// only the registries that record it, and shows only its own cases. --root
 // names the second root, relative to the current directory.
 func TestTwoRoots(t *testing.T) {
 	t.Parallel()
@@ -142,10 +142,10 @@ func TestTwoRoots(t *testing.T) {
 	} {
 		args := []string{"report"}
 		if tt.root != "" {
-			args = append(args, "-root", tt.root)
+			args = append(args, "--root", tt.root)
 		}
-		if got := ok(t, g, tt.dir, append(append(args, "-text"), c[0], c[1])...); got != tt.want {
-			t.Errorf("in %q with -root %q, the report is:\n%s\nwant:\n%s", tt.dir, tt.root, got, tt.want)
+		if got := ok(t, g, tt.dir, append(append(args, "--format", "text"), c[0], c[1])...); got != tt.want {
+			t.Errorf("in %q with --root %q, the report is:\n%s\nwant:\n%s", tt.dir, tt.root, got, tt.want)
 		}
 		page := ok(t, g, tt.dir, append(args, c[0], c[1])...)
 		holds(t, "the page", page, "<dt>calc</dt><dd>"+tt.desc+"</dd>")
@@ -163,7 +163,7 @@ func TestCorpusMissing(t *testing.T) {
 		map[string]string{"README": "Before hypercase.\n"},
 		module(map[string]string{"x": "An input.\n-- out/calc/outcome --\npassed\n-- out/evaluate/outcome --\nfailed\n"}))
 	want := "appeared\n  sheet/x calc: passed\n  sheet/x evaluate: failed\n"
-	if got := ok(t, g, "", "report", "-text", c[0], c[1]); got != want {
+	if got := ok(t, g, "", "report", "--format", "text", c[0], c[1]); got != want {
 		t.Errorf("from a revision with no corpus, the report is:\n%s\nwant:\n%s", got, want)
 	}
 	holds(t, "the page", ok(t, g, "", "report", c[0], c[1]), `<h3 class="rank appeared">appeared <span class="count">2</span></h3>`)

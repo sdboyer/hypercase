@@ -46,11 +46,11 @@ are stored, not the point.
 
 - `hypercase report <a> <b>` compares two git revisions of a corpus root,
   and writes what changed, ranked, as one HTML page, or, with
-  `-format markdown`, as a comment for a pull or merge request: the state
+  `--format markdown`, as a comment for a pull or merge request: the state
   first, in one line, then the details, folded.
 - `hypercase strip` removes update-written sections from a corpus root's
   archives, for the next update to write again.
-- `hypercase view -base <a>` writes one HTML page of what changed in a
+- `hypercase view --base <a>` writes one HTML page of what changed in a
   corpus root since revision `<a>`: a matrix of the inputs against the
   tests, grouped by type, that keeps only the inputs and the tests with a
   hypercase that changed, and those only one revision has, most
@@ -67,10 +67,10 @@ are stored, not the point.
   the run fails, the gaps lines to remove or fix, and what an update has
   yet to write; what the loader found; and the known gaps by their issue.
   A case opened from the lists starts at what its test received and what
-  it wrote. Without `-base`, it shows one revision as it is.
+  it wrote. Without `--base`, it shows one revision as it is.
 
 Each one's reference is the command's package documentation,
-`go doc ./cmd/hypercase`.
+`go doc ./cmd/hypercase`, and `hypercase <command> --help` lists its flags.
 
 ## Status
 

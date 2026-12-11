@@ -21,7 +21,7 @@ func TestRanks(t *testing.T) {
 			g := gittest.New(t)
 			c := revisions(t, g, module(tt.a), module(tt.b))
 			want := problemsText(c, tt.text) + tt.want
-			if got := ok(t, g, "", "report", "-text", c[0], c[1]); got != want {
+			if got := ok(t, g, "", "report", "--format", "text", c[0], c[1]); got != want {
 				t.Errorf("got:\n%s\nwant:\n%s", got, want)
 			}
 		})
@@ -34,7 +34,7 @@ type rankCase struct {
 	name string
 	a, b map[string]string
 	want string
-	// text is the problem -text writes at a and at b, if any.
+	// text is the problem --format text writes at a and at b, if any.
 	text [2]string
 }
 
@@ -202,7 +202,7 @@ func productRegistry() registry.Registry {
 // lift's case, each shown as via/<lift>/<path>, after the case's own
 // files. A change to the product alone ranks the lift's case bytes
 // changed, and each case past the lift ranks on its own files.
-// problemsText is the problems section -text writes, where text[i] is
+// problemsText is the problems section --format text writes, where text[i] is
 // the problem at c[i], if any. The report lists b's problems before a's.
 func problemsText(c []string, text [2]string) string {
 	var s string
@@ -237,7 +237,7 @@ func TestProducts(t *testing.T) {
 		want string
 		// problem is what the page lists as b's problem, if anything.
 		problem string
-		// text is the problem -text writes at a and at b, if any.
+		// text is the problem --format text writes at a and at b, if any.
 		text [2]string
 	}{
 		{
@@ -325,7 +325,7 @@ func TestProducts(t *testing.T) {
 			g := gittest.New(t)
 			c := revisions(t, g, productModule(map[string]string{"x": tt.a}), productModule(map[string]string{"x": tt.b}))
 			want := problemsText(c, tt.text) + tt.want
-			if got := ok(t, g, "", "report", "-text", c[0], c[1]); got != want {
+			if got := ok(t, g, "", "report", "--format", "text", c[0], c[1]); got != want {
 				t.Errorf("got:\n%s\nwant:\n%s", got, want)
 			}
 			if tt.problem != "" {
@@ -361,7 +361,7 @@ func TestProductsLeftOut(t *testing.T) {
 			g := gittest.New(t)
 			c := revisions(t, g, mods[0], mods[1])
 			want := "problems\n  at " + c[tt.at] + "\n    testdata/csv/x.txtar, via/import/sheet/A1: the section is a product of import, and no registry declares a file lift of that name over testdata/csv/, so the report leaves it out, and doesn't compare its case's product.\n"
-			if got := ok(t, g, "", "report", "-text", c[0], c[1]); got != want {
+			if got := ok(t, g, "", "report", "--format", "text", c[0], c[1]); got != want {
 				t.Errorf("got:\n%s\nwant the problem, and no change:\n%s", got, want)
 			}
 			ps := section(t, ok(t, g, "", "report", c[0], c[1]), `<section id="problems">`, "</section>")

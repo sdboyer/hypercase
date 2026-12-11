@@ -1,0 +1,11 @@
+Report what changed in a corpus root from one git revision to another
+
+Usage:
+  hypercase report [--root dir] [--format text | --format markdown [--view-url url] [--max-bytes n]] <a> <b>
+
+Flags:
+      --format format   write the report in format: html, the page; text, the problems, the changed findings and the ranked changes as plain text; or markdown, for a comment on a pull or merge request (default "html")
+  -h, --help            help for report
+      --max-bytes n     with --format markdown, stop the report's details past n bytes (default 60000)
+      --root dir        the corpus root, at dir relative to the current directory
+      --view-url url    with --format markdown, link the report to url, a page of hypercase view of the same change

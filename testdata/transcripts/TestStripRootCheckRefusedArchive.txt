@@ -132,16 +132,16 @@ $ go test  # strip-a
         --- FAIL: TestCorpus/checks/cases
 FAIL
 [exit 1]
-$ hypercase strip -root . -test nobody
-hypercase strip: -test nobody matches no section that strip removes under the module-root corpus. Only archives that it leaves as they are hold out/nobody/… or via/nobody/…, at any level, or can't be read:
+$ hypercase strip --root . --test nobody
+hypercase strip: --test nobody matches no section that strip removes under the module-root corpus. Only archives that it leaves as they are hold out/nobody/… or via/nobody/…, at any level, or can't be read:
 testdata/export/Bad.txtar: the archive's name, "Bad", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, so none of its cases run, and no update writes it. Rename the archive.
-Fix them, then run hypercase strip -test nobody again.
+Fix them, then run hypercase strip --test nobody again.
 [exit 1]
 $ edit testdata/export/copy.txtar  # the archive renamed, as the message says
 $ rm testdata/export/Bad.txtar  # 
 $ go test  # strip-a
     testdata/export/copy.txtar: no registry claims out/nobody/outcome: no test named nobody runs over the corpus export.
-        If a test should write them, register the test. If not, run hypercase strip -root . -test nobody at the module root. It removes nobody's sections from every archive under the module-root corpus, but a frozen case's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+        If a test should write them, register the test. If not, run hypercase strip --root . --test nobody at the module root. It removes nobody's sections from every archive under the module-root corpus, but a frozen case's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
     testdata/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):
         + export/copy evaluate: passed; the suite evaluate of ./b; states []; files [inputs outcome values.txt]
         + export/copy import: passed; reads unterminated; the lift import of .; states []; files [inputs outcome]
@@ -222,7 +222,7 @@ $ go test  # strip-a
         --- FAIL: TestCorpus/checks/cases
 FAIL
 [exit 1]
-$ hypercase strip -root . -test nobody
+$ hypercase strip --root . --test nobody
 testdata/export/copy.txtar: removed 1 section
 Next, run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the module root, and again until it changes nothing.
 # the update, run until a pass changes nothing; that pass:
