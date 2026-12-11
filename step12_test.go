@@ -537,6 +537,12 @@ func TestHypothesisUnsettled(t *testing.T) {
 	s.contains(r, "--- SKIP: TestCorpus/checks/first-row-empty", "the hypothesis first-row-empty can't be evaluated yet: "+grid+later)
 	notWritten("first-row-empty")
 	s.fails(s.normal("hyp-unsettled-none"), "the hypothesis first-row-empty fails: "+grid+".\nAn update writes no findings.")
+	// Another corpus of no case, whose archive states nothing, goes
+	// unnamed.
+	s.write("testdata/plain/one.txtar", []byte("An input of another corpus no test runs over.\n-- in/do/a --\nx\n"), "another corpus no test runs over")
+	r = s.update("hyp-unsettled-none")
+	s.passes(r)
+	s.contains(r, "the hypothesis first-row-empty can't be evaluated yet: "+grid+later)
 	s.done()
 }
 
