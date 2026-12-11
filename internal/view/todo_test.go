@@ -88,7 +88,7 @@ func sheetsTodo() *Model {
 		return Text{{Text: words + " Waits on "}, {Text: issue, URL: "https://example.com/" + strings.TrimPrefix(issue, "#")}, {Text: "."}}
 	}
 	prices := &m.Corpora[0].Rows[0]
-	prices.Cases[2].Gap, prices.Cases[2].Fails = link("calc should refuse the empty row.", "#2"), true
+	prices.Cases[2].Gap, prices.Cases[2].Fails, prices.Cases[2].Closed = link("calc should refuse the empty row.", "#2"), true, true
 	broken := &m.Corpora[2].Rows[1]
 	broken.Cases[1].Gap, broken.Cases[1].Misplaced = link("resolve should see the broken cell.", "#5"), true
 	divide := &m.Corpora[2].Rows[0]
@@ -230,7 +230,9 @@ func TestTodoHandles(t *testing.T) {
 		{"sheet/divide/variant/wide", "format", nil, "out/parse", "out/format"},
 		{"sheet/divide", "layout", nil, "out/parse", "out/layout"},
 		{"sheet/divide", "layout", []FileChange{{Path: "error.txt"}}, "out/parse", "out/layout"},
-		{"sheet/divide", "layout", []FileChange{{Path: "via/layout/grid.txt"}, {Path: "error.txt"}}, "out/parse", "via/layout"},
+		{"sheet/divide", "layout", []FileChange{{Path: "via/layout/grid.txt"}}, "out/parse", "via/layout"},
+		// The report gives a case's own files before its product's.
+		{"sheet/divide", "layout", []FileChange{{Path: "error.txt"}, {Path: "via/layout/grid.txt"}}, "out/parse", "out/layout"},
 		{"sheet/divide/variant/wide", "render", nil, "", ""}, // no such case
 	} {
 		l, r := tt.judge(TodoCase{Input: tc.input, Test: tc.test}, tc.files)

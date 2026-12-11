@@ -7,8 +7,9 @@ import (
 )
 
 // A Todo is what a person has to do about the revision, or, given
-// Changes, about the change: the lists a page opens on, in the order a
-// person takes them up, each one only where it has something in it. A case
+// Changes, about the change: the lists a page shows a switch away from its
+// matrix, in the order a person takes them up, each one only where it has
+// something in it. A case
 // is in one list at most, the first of these that takes it:
 //
 //   - TodoFailed, TodoClosed, TodoMisplaced and TodoNoOutcome, which the
@@ -43,8 +44,9 @@ const (
 	// the closed gaps: grouped by their outcome's state, failed, panicked,
 	// or skipped under a test with no probe.
 	TodoFailed = "failed"
-	// TodoClosed is the cases a gaps line marks whose test passed: a gap
-	// that is closed, which the run fails until the line goes.
+	// TodoClosed is the cases a gaps line marks whose test passed
+	// (Case.Closed): a gap that is closed, which the run fails until the
+	// line goes.
 	TodoClosed = "closed"
 	// TodoMisplaced is the cases a gaps line marks that ran nothing
 	// (Case.Misplaced), which the run refuses.
@@ -193,7 +195,7 @@ func (m *Model) AddTodo() {
 						tc.Where, tc.Issue = t.where(kase.Address), issueOf(kase.Gap)
 						t.misplaced[kase.Address] = true
 						t.add(TodoMisplaced, "", nil, nil, tc)
-					case kase.Fails && len(kase.Gap) > 0 && kase.State == "passed":
+					case kase.Closed:
 						tc.Issue = issueOf(kase.Gap)
 						t.add(TodoClosed, "", nil, nil, tc)
 					case kase.Fails:

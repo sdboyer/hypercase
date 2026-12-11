@@ -51,8 +51,8 @@ type Model struct {
 	// for a view asked to compare two, and nil for one that isn't.
 	Changes *Changes `json:"changes,omitempty"`
 	// Todo is what a person has to do about the revision, or about the
-	// change since the base, which a page opens on, derived from the rest
-	// of the model by AddTodo.
+	// change since the base, which a page shows a switch away from its
+	// matrix, derived from the rest of the model by AddTodo.
 	Todo *Todo `json:"todo"`
 }
 
