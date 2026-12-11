@@ -834,6 +834,11 @@ func (s *snapshot) sharedGaps(corpus, name, p string, a *archive.Archive) {
 		}
 		marked[m.Line] = true
 		ck := caseKey{c: inputKey{corpus: corpus, archive: name, kind: variant, name: c.Name}, test: c.Test}
+		if _, ok := s.cases[ck]; !ok {
+			// The report leaves the case out, as one with files and no
+			// outcome, so it shows no gap on it.
+			continue
+		}
 		s.gaps[ck] = m.Text
 		s.gapAt[ck] = fmt.Sprintf("%s, %s, line %d", p, archive.Gaps, m.Line)
 		s.shared[ck] = true

@@ -312,7 +312,7 @@ const pageTemplate = `<!doctype html>
 <p class="gap"><span class="badge">{{if .GapMisplaced}}misplaced gaps line{{else if .GapClosed}}closed gap{{else}}known gap{{end}}</span> {{if .GapShared}}<span class="note">the base's <code>variant/*</code> line:</span> {{end}}{{template "text" .Gap}}</p>
 {{- end}}
 {{- if .Closed}}
-<p class="gap"><span class="badge">known gap closed</span> {{template "text" .Closed}}</p>
+<p class="gap"><span class="badge">known gap closed</span> {{if .ClosedShared}}<span class="note">the base's <code>variant/*</code> line:</span> {{end}}{{template "text" .Closed}}</p>
 {{- end}}
 </li>
 {{- end}}

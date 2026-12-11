@@ -270,7 +270,11 @@ func (r *Report) mdSections() []mdSection {
 
 	closed := mdSection{summary: summary(2)}
 	for _, ch := range r.closed() {
-		closed.entries = append(closed.entries, "- "+mdCode(ch.Input)+" "+mdCode(ch.Test)+": "+mdText(ch.Closed)+"\n")
+		e := "- " + mdCode(ch.Input) + " " + mdCode(ch.Test) + ": "
+		if ch.ClosedShared {
+			e += "the base's `variant/*` line: "
+		}
+		closed.entries = append(closed.entries, e+mdText(ch.Closed)+"\n")
 	}
 	add(closed)
 
@@ -364,7 +368,11 @@ func mdChange(ch Change) string {
 		b.WriteString("Known gap" + shared + ": " + mdText(ch.Gap) + "\n\n")
 	}
 	if ch.Closed != nil {
-		b.WriteString("Known gap closed: " + mdText(ch.Closed) + "\n\n")
+		closedShared := ""
+		if ch.ClosedShared {
+			closedShared = " (the base's `variant/*` line)"
+		}
+		b.WriteString("Known gap closed" + closedShared + ": " + mdText(ch.Closed) + "\n\n")
 	}
 	for _, f := range ch.Files {
 		b.WriteString(mdCode(f.Path) + " " + f.How)
