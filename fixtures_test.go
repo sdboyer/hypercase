@@ -372,10 +372,16 @@ func runSteered(t *hypercase.T, tree string, in fs.FS) {
 		case "tb-errorf":
 			t.TB.Errorf("%s", text)
 		case "subtest-go":
+			// The run waits for a return that T.Run's panic never makes,
+			// so the panic ends the test binary. A deferred close would
+			// run as the panic unwinds, and let the run return and the
+			// test binary exit, through os.Exit, before the runtime
+			// prints the panic: sync.WaitGroup.Go calls no Done on a
+			// panic for this reason.
 			done := make(chan struct{})
 			go func() {
-				defer close(done)
 				t.Run(text, func(*hypercase.T) {})
+				close(done)
 			}()
 			<-done
 		case "has":
