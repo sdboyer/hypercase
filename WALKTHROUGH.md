@@ -2608,11 +2608,13 @@ one space, the test's name, one space, then the text.
   leave out. Removing the line unmarks every variant's case at once.
 - When the base's case passes, the base's own line is closed (step 4), and
   the `variant/*` line marks no variant's case whose test ran, since the
-  base's run gave no `failure` to match, so the run fails both lines until
-  a person removes them. A variant's case that still fails then fails
-  unmarked, unless its own line marks it. One whose test didn't run stays
-  marked by the committed files, as above: the closed line keeps the
-  base's case frozen, with its committed `failure`.
+  base's run gave no `failure` to match. A variant's case that still fails
+  then fails unmarked, unless its own line marks it, though what reads the
+  committed files (below) shows it marked while the closed line keeps the
+  base's committed `failure`. One whose test didn't run stays marked by
+  the committed files, as above, and fails as a marked case that ran
+  nothing. Where every variant's case ran, the `variant/*` line marks no
+  case, and the run fails both lines until a person removes them.
 - It marks no case of a perturbation's variant. A perturbation makes at
   most one variant of a base, so its line (above) is one per test already,
   and `variant/` names the hand-written variants alone.
@@ -2622,6 +2624,9 @@ one space, the test's name, one space, then the text.
   is the base's committed `failure`, and whose committed `outcome` isn't
   `panicked`. The report (step 9) and the view show such a case's known
   gap as the base's `variant/*` line's.
+- A gap that moves between a variant's own line and the base's `variant/*`
+  line, with the same text, is the same gap: the report and the view count
+  no change to the case.
 
 In `negative`, the third and fourth lines of the base's `gaps` above mark
 `parse`'s and `calc`'s cases of two hand-written variants, which keep the

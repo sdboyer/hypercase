@@ -1293,6 +1293,14 @@ b1 is twice a1
 	s.fails(s.update("probe", only), marked)
 	s.same(negative, before)
 
+	// Where its committed outcome says panicked, the line doesn't mark
+	// it, though its failure is the base's, and the line that marks none
+	// says so.
+	s.edit(negative, "doubled's committed outcome says panicked", set("variant/doubled/out/echo/outcome", "panicked\n"))
+	r = s.normal("probe", only)
+	s.fails(r, "gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: each hand-written variant's case of echo that fails with the base's failure panicked too, and the line marks no case that panicked.")
+	s.write(negative, before, "put it back")
+
 	// So does a probe that says no with no reason, which the run fails.
 	s.edit(negative, "doubled's probe now says no with no reason", set("variant/doubled/in/do/probe", ""))
 	probeFailed := "script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    echo's probe said the input isn't for it, and gave no reason.\n    Fix the probe: when it says no, it says why.\n"
@@ -1334,8 +1342,8 @@ b1 is twice a1
 
 	// A -run that leaves the base's case out doesn't say it ran nothing.
 	r = s.normal("probe", "-test.run=TestCorpus/script/probed/variant/")
-	s.fails(r, "gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: the base's case of echo has no failure.\n    If the gap is closed, remove the line.")
-	s.lacks(r, "ran nothing")
+	s.fails(r, "gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: the base's case of echo commits no failure, and this run left it out.\n    Run the base's case too, to learn why.")
+	s.lacks(r, "ran nothing", "If the gap is closed")
 	s.done()
 }
 
@@ -1344,7 +1352,9 @@ b1 is twice a1
 // failure, as everything that reads the archive does, so the update keeps
 // its files and the run fails it as a marked case that ran nothing; and so
 // it does where lifting stops before the base's case too, with no
-// committed failure of the base's lost.
+// committed failure of the base's lost, and where the base's case passes,
+// whose closed line keeps its committed failure, so that a second update
+// changes nothing.
 func TestSharedGapsStopped(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "ladder")

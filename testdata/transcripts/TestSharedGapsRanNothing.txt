@@ -52,6 +52,34 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/negative/  # probe
                 --- FAIL: TestCorpus/script/negative/variant/doubled/echo
 FAIL
 [exit 1]
+$ edit testdata/script/negative.txtar  # doubled's committed outcome says panicked
+$ go test -run=TestCorpus/script/negative/  # probe
+    script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.
+        echo: Does what the input's do/ tree says.
+        variant/doubled/out/echo/outcome differs (-golden +got):
+        - panicked
+        + skipped B1 doubles nothing yet
+        If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
+        variant/doubled/out/echo/b.txt is recorded, and echo's probe says the input isn't for it: B1 doubles nothing yet
+        If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        variant/doubled/out/echo/error.txt is recorded, and echo's probe says the input isn't for it: B1 doubles nothing yet
+        If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        variant/doubled/out/echo/failure records a failure, and echo's probe says the input isn't for it: B1 doubles nothing yet
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which removes it, and read the diff before committing.
+        variant/doubled/out/echo/inputs is recorded, and echo's probe says the input isn't for it: B1 doubles nothing yet
+        If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/negative: A1 is a negative number, on which echo errs.
+        gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: each hand-written variant's case of echo that fails with the base's failure panicked too, and the line marks no case that panicked.
+        Fix what panics, or give each such variant a gaps line of its own, and remove this one.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/negative
+            --- PASS: TestCorpus/script/negative/echo
+            --- FAIL: TestCorpus/script/negative/variant/doubled
+                --- FAIL: TestCorpus/script/negative/variant/doubled/echo
+FAIL
+[exit 1]
+$ edit testdata/script/negative.txtar  # put it back
 $ edit testdata/script/negative.txtar  # doubled's probe now says no with no reason
 $ go test -run=TestCorpus/script/negative/  # probe
     script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.
@@ -172,8 +200,8 @@ $ go test -run=TestCorpus/script/probed/variant/  # probe
         Fix the probe. An update writes nothing for this case.
     stack of the panic: [stack]
     script/probed: A1 is a negative number, on which echo's probe panics.
-        gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: the base's case of echo has no failure.
-        If the gap is closed, remove the line.
+        gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: the base's case of echo commits no failure, and this run left it out.
+        Run the base's case too, to learn why.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/probed
