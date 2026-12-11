@@ -39,8 +39,9 @@
 // is a path in the repository, from its root whether or not it starts with
 // a slash, and goes to the file on GitHub, with its fragment. site
 // refuses, with its line, a link of any other scheme, which GitHub renders
-// as plain text; an anchor that names no heading, or none; and an empty
-// destination.
+// as plain text; a network path with no host; an anchor that names no
+// heading, or none; a path that names no file, as / does, or leaves the
+// repository by ..; and an empty destination.
 //
 // Each code block of the doc that a marker names, as package docmark reads
 // it, becomes a pointer to what it shows, in the files pane. A code block
@@ -391,12 +392,14 @@ func (d *doc) anchor(dest string) (id, page string, ok bool) {
 
 // linkHref returns where a link whose destination is dest goes on the
 // site, which is where it goes on GitHub, or the error that refuses it,
-// with dest as its href. A link of a scheme GitHub links goes there, and
-// one of another scheme is refused, since GitHub renders it as plain
-// text. A network path goes there. An anchor goes to its heading's page,
-// at its id, and one that names no heading is refused. An empty
-// destination is refused. Any other is a path in the repository, from its
-// root, which goes to the file on GitHub.
+// with dest, escaped, as its href, or "" for an empty dest. A link of a
+// scheme GitHub links goes there, and one of another scheme is refused,
+// since GitHub renders it as plain text. A network path goes there, and
+// one with no host is refused. An anchor goes to its heading's page, at
+// its id, and one that names no heading is refused. An empty destination
+// is refused. Any other is a path in the repository, from its root, which
+// goes to the file on GitHub; one that names the root itself, or leaves
+// the repository by .., is refused.
 func (d *doc) linkHref(dest string) (string, error) {
 	escaped := string(util.URLEscape([]byte(dest), false))
 	switch s := scheme.FindString(dest); {
@@ -404,7 +407,12 @@ func (d *doc) linkHref(dest string) (string, error) {
 		return "", errors.New("the link has an empty destination")
 	case s != "" && !linkedSchemes[strings.ToLower(strings.TrimSuffix(s, ":"))]:
 		return escaped, fmt.Errorf("the link to %s has a scheme GitHub renders as plain text, with no link", dest)
-	case s != "", strings.HasPrefix(dest, "//"):
+	case s != "":
+		return escaped, nil
+	case strings.HasPrefix(dest, "//"):
+		if len(dest) == 2 || dest[2] == '/' {
+			return escaped, fmt.Errorf("the link to %s names no host", dest)
+		}
 		return escaped, nil
 	case strings.HasPrefix(dest, "#"):
 		id, page, ok := d.anchor(dest)
@@ -413,7 +421,16 @@ func (d *doc) linkHref(dest string) (string, error) {
 		}
 		return page + "#" + string(util.URLEscape([]byte(id), false)), nil
 	}
-	return sourceBase + strings.TrimPrefix(escaped, "/"), nil
+	rel := strings.TrimPrefix(escaped, "/")
+	p, _, _ := strings.Cut(rel, "#")
+	p, _, _ = strings.Cut(p, "?")
+	switch c := path.Clean(p); {
+	case c == ".":
+		return escaped, fmt.Errorf("the link to %s names no file of the repository", dest)
+	case c == ".." || strings.HasPrefix(c, "../"):
+		return escaped, fmt.Errorf("the link to %s leaves the repository", dest)
+	}
+	return sourceBase + rel, nil
 }
 
 var (

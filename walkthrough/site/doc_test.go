@@ -756,7 +756,9 @@ func TestTitleLink(t *testing.T) {
 // TestUnlinkedLinks: a link that goes nowhere GitHub's goes is refused,
 // with its line: one of a scheme GitHub renders as plain text, as its
 // Markdown API rendered tel:, javascript:, ftp:, data: and irc: on
-// 2026-12-11, and one with an empty destination.
+// 2026-12-11; one with an empty destination; a network path with no host;
+// and a path that names the repository's root, not a file, or leaves the
+// repository, by a .. segment.
 func TestUnlinkedLinks(t *testing.T) {
 	plain := func(no int, dest string) string {
 		return fmt.Sprintf("TUTORIAL.md:%d: the link to %s has a scheme GitHub renders as plain text, with no link", no, dest)
@@ -771,6 +773,14 @@ func TestUnlinkedLinks(t *testing.T) {
 		{"an empty destination", tutorialDoc("Text.\n", "[it]()\n"), empty(9)},
 		{"an empty destination in brackets", tutorialDoc("Text.\n", "[it](<>)\n"), empty(9)},
 		{"an empty destination under a part", "# T\n\n# Part 1: P\n\nSee [it]().\n\n## 1. One\n", empty(5)},
+		{"a network path with no host", tutorialDoc("Text.\n", "[it](//)\n"), "TUTORIAL.md:9: the link to // names no host"},
+		{"a network path of three slashes", tutorialDoc("Text.\n", "[it](///x)\n"), "TUTORIAL.md:9: the link to ///x names no host"},
+		{"the root", tutorialDoc("Text.\n", "[it](/)\n"), "TUTORIAL.md:9: the link to / names no file of the repository"},
+		{"the root with a fragment", tutorialDoc("Text.\n", "[it](/#a)\n"), "TUTORIAL.md:9: the link to /#a names no file of the repository"},
+		{"the root by a dot", tutorialDoc("Text.\n", "[it](./?x)\n"), "TUTORIAL.md:9: the link to ./?x names no file of the repository"},
+		{"above the root", tutorialDoc("Text.\n", "[it](../README.md)\n"), "TUTORIAL.md:9: the link to ../README.md leaves the repository"},
+		{"above the root from a slash", tutorialDoc("Text.\n", "[it](/../README.md)\n"), "TUTORIAL.md:9: the link to /../README.md leaves the repository"},
+		{"above the root by a detour", tutorialDoc("Text.\n", "[it](walkthrough/../../x.md)\n"), "TUTORIAL.md:9: the link to walkthrough/../../x.md leaves the repository"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			d, intro, steps, err := splitDoc(c.doc)
