@@ -48,8 +48,17 @@ func TestParse(t *testing.T) {
 	if trs := got.Types[0].Perturbations; trs[0].Name != "looped" || !slices.Equal(trs[1].Keeps, []string{"circular", "dangling"}) || trs[0].Keeps == nil {
 		t.Errorf("the perturbations are written as %+v", trs)
 	}
-	if want := []Check{{Name: "codes", Description: "Lists the codes."}, {Name: "failed", Description: "Lists the failed cases."}}; !slices.Equal(got.Checks, want) {
-		t.Errorf("the corpus checks are written as %+v, want %+v", got.Checks, want)
+	var names []string
+	for _, c := range got.Checks {
+		names = append(names, c.Name)
+	}
+	if want := []string{"circular", "codes", "failed"}; !slices.Equal(names, want) || got.Checks[1].Hypothesis != nil || got.Checks[2].Hypothesis != nil {
+		t.Errorf("the corpus checks and hypotheses are written as %+v, want %q, the last two with no hypothesis", got.Checks, want)
+	}
+	// Marshal sorts a hypothesis's predictions by test, and its
+	// predicate's corpora and paths by corpus.
+	if h := got.Checks[0].Hypothesis; h == nil || h.Predictions[0].Test != "evaluate" || !slices.Equal(h.Predicate.Corpora, []string{"csv", "sheet"}) || h.Predicate.Paths[0].Corpus != "csv" {
+		t.Errorf("the hypothesis circular is written as %+v", h)
 	}
 	if p, q := got.Suites[0].Probe, got.Suites[1].Probe; p == nil || !*p || q == nil || *q || !bytes.Contains(now.Marshal(), []byte(`"probe": true,`)) || !bytes.Contains(now.Marshal(), []byte(`"probe": false,`)) {
 		t.Errorf("the suites' probes are written as %v and %v, and the registry as\n%s", p, q, now.Marshal())
@@ -150,7 +159,13 @@ func parseNow() Registry {
 			{Name: "import", Corpora: []string{"csv"}, Paths: []Path{{Corpus: "csv"}}, File: true,
 				ProductFiles: []Output{{Pattern: "*", Description: "A file.", Inputs: InputsFunc}}},
 		},
-		Checks: []Check{{Name: "failed", Description: "Lists the failed cases."}, {Name: "codes", Description: "Lists the codes."}},
+		Properties: []Property{{Name: "circular", Description: "A cycle."}},
+		Checks: []Check{{Name: "failed", Description: "Lists the failed cases."}, {Name: "codes", Description: "Lists the codes."}, {Name: "circular", Description: "Cycles stop evaluate.", Hypothesis: &Hypothesis{
+			Property: "circular",
+			Predicate: &Predicate{Description: "Finds a cycle.", Consumes: "*example.com/m.Parsed", Corpora: []string{"sheet", "csv"},
+				Paths: []Path{{Corpus: "sheet", Lifts: []string{"parse"}}, {Corpus: "csv", Lifts: []string{"parse", "import"}}}},
+			Predictions: []Prediction{{Test: "resolve", P: "passed; codes S201", AntiP: "passed"}, {Test: "evaluate", P: "stopped resolve"}},
+		}}},
 	}
 }
 
@@ -186,6 +201,24 @@ var byHand = []struct {
 	{func(r *Registry) { r.Checks = nil }, "the registry gives no list of corpus checks, where a registry lists each corpus check its package registers, and an empty list for none"},
 	{func(r *Registry) { r.Checks = append(r.Checks, Check{Name: "codes", Description: "Lists them again."}) }, "the registry lists the corpus check codes twice, where each corpus check a package registers has a name of its own"},
 	{func(r *Registry) { r.Suites[1].Probe = nil }, "the registry doesn't say whether the suite evaluate has a probe, where a registry records it for each suite"},
+	{func(r *Registry) { r.Properties = append(r.Properties, r.Properties[0]) }, "the registry lists the property circular twice, where a package registers each property once"},
+	{func(r *Registry) { r.Properties = nil }, "the hypothesis circular classifies inputs by the property circular, which the registry doesn't list, where a package registers the property of each hypothesis it registers"},
+	{func(r *Registry) { r.Checks[0].Hypothesis.Predictions = nil }, "the hypothesis circular has no predictions, where registration refuses a hypothesis that predicts nothing"},
+	{func(r *Registry) { r.Checks[0].Hypothesis.Predictions[0].Test = "" }, "the hypothesis circular has a prediction of no test, where each prediction names its test"},
+	{func(r *Registry) { r.Checks[0].Hypothesis.Predictions[0].Test = "resolve" }, "the hypothesis circular has two predictions of resolve, where a hypothesis has one prediction per test"},
+	{func(r *Registry) { r.Checks[0].Hypothesis.Predictions[0].P = "" }, "the hypothesis circular's prediction of evaluate predicts nothing, where registration refuses one that does"},
+	{func(r *Registry) {
+		h := *r.Checks[0].Hypothesis
+		r.Checks = append(r.Checks, Check{Name: "loops", Description: "Loops.", Hypothesis: &h})
+	}, "the hypotheses circular and loops both classify inputs by a predicate for the property circular, where a corpus root has one predicate per property"},
+	{func(r *Registry) {
+		p := r.Checks[0].Hypothesis.Predicate
+		p.Corpora = append(p.Corpora, "sheet")
+		p.Paths = append(p.Paths, p.Paths[1])
+	}, "the predicate of the hypothesis circular runs over testdata/sheet/ twice, where a registry lists each corpus a predicate runs over once"},
+	{func(r *Registry) { r.Checks[0].Hypothesis.Predicate.Paths = nil }, "the predicate of the hypothesis circular runs over testdata/csv/ and testdata/sheet/, and has paths from none, where a registry gives each predicate one path from each corpus it runs over, in the same order"},
+	{func(r *Registry) { r.Checks[0].Hypothesis.Predicate.Paths[1].Lifts = []string{"nosuch"} }, "the predicate of the hypothesis circular's path from testdata/sheet/ names nosuch, and the registry lists no lift of that name, where every lift on a predicate's path is one its package registers"},
+	{func(r *Registry) { r.Checks[0].Hypothesis.Predicate.Paths[1].Lifts = []string{"parse", "parse"} }, "the predicate of the hypothesis circular's path from testdata/sheet/ names parse twice, where a predicate's path names each lift before it once"},
 }
 
 // TestParseAny: a registry of today's format reads in today's form; one
@@ -334,7 +367,7 @@ const keysVar = "HYPERCASE_UPDATE_GOLDEN"
 // holds today's format, a change to its keys is a new format, which only
 // the person changing them knows, so no update rewrites the sum.
 var frozenKeys = map[int]string{
-	13: "a646fec0071c844f23a574f564b789dc22b98ebf7c6da2c7c4abe9517b431176",
+	14: "3b648d6e7e2a93fb10ba9c69ea9181f1a1d08625aa72f3dffa0ce2c38ca9bdc4",
 }
 
 // TestFormatKeys: testdata/keys-<N>.txt holds the key paths of a registry
@@ -409,12 +442,14 @@ func TestFormatKeys(t *testing.T) {
 
 	// A registry that holds every key, and that the update could have
 	// written, so that ParseAny's checks of what it holds pass: its lift is
-	// named apart from its suite, the suite's path passes through the lift,
-	// and each output declaration records one of the statements of Inputs.
+	// named apart from its suite, the suite's path and the hypothesis's
+	// predicate's pass through the lift, and each output declaration
+	// records one of the statements of Inputs.
 	g := registrytest.Populated(t, reflect.TypeFor[Registry]()).Interface().(Registry)
 	g.Lifts[0].Name = "y"
 	g.Lifts[0].Paths[0].Lifts = []string{}
 	g.Suites[0].Paths[0].Lifts = []string{"y"}
+	g.Checks[0].Hypothesis.Predicate.Paths[0].Lifts = []string{"y"}
 	for _, o := range []*Output{&g.Suites[0].Outputs[0], &g.Lifts[0].Outputs[0], &g.Lifts[0].ProductFiles[0]} {
 		o.Inputs = InputsAll
 	}

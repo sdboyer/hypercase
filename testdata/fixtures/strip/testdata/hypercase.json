@@ -1,5 +1,5 @@
 {
-  "format": 13,
+  "format": 14,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -24,6 +24,7 @@
       "description": "The export holds a quoted field it never closes."
     }
   ],
+  "properties": [],
   "types": [
     {
       "dir": "export",
@@ -198,7 +199,8 @@
   "checks": [
     {
       "name": "cases",
-      "description": "Lists every case, with its outcome, its test's entry, its input's flaws and its files."
+      "description": "Lists every case, with its outcome, its test's entry, its input's flaws and its files.",
+      "hypothesis": null
     }
   ]
 }

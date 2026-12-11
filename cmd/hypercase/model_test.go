@@ -184,14 +184,15 @@ func TestProblems(t *testing.T) {
 	t.Parallel()
 	reg := moduleRegistry()
 	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "example.com/m.Sheet"}}
+	reg.Properties = []registry.Property{{Name: "circular", Description: "Some cell refers back to itself."}}
 	other := registry.Registry{UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: ".", Types: reg.Types,
 		Suites: []registry.Suite{{Name: "evaluate", Description: "Evaluates, as another package says.", Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}}}
 	files := module(map[string]string{
-		"x": "An input.\n-- in/sheet/A1 --\n1\n-- flaws --\ncircular\nlooped\n" +
+		"x": "An input.\n-- in/sheet/A1 --\n1\n-- flaws --\ncircular\nlooped\n-- properties --\ncircular\nanti nope\n" +
 			"-- gaps --\nnope Waits on sheets#1.\nperturbation/gone calc Waits on sheets#2.\n" +
 			"-- out/calc/outcome --\npassed\n-- out/old/outcome --\npassed\n-- out/format/stdout.txt --\n1\n" +
 			"-- via/import/sheet/A1 --\n1\n-- delete --\nsheet/A1\n-- out/outcome --\npassed\n" +
-			"-- variant//out/calc/outcome --\npassed\n-- variant/v/in/sheet/A1 --\n2\n-- variant/v/flaws --\nmissing\n" +
+			"-- variant//out/calc/outcome --\npassed\n-- variant/v/in/sheet/A1 --\n2\n-- variant/v/flaws --\nmissing\n-- variant/v/properties --\nmissing\n" +
 			"-- perturbation/t/in/sheet/A1 --\n2\n-- perturbation/t/out/calc/outcome --\npassed\n-- perturbation/t/about --\nNo.\n",
 	})
 	files["testdata/hypercase.json"] = string(reg.Marshal())
@@ -202,10 +203,11 @@ func TestProblems(t *testing.T) {
 	ps := section(t, page, `<section id="problems">`, "</section>")
 	const x = "<code>testdata/sheet/x.txtar"
 	want := []string{
-		`<h2>Problems <span class="count">13</span></h2>`,
+		`<h2>Problems <span class="count">15</span></h2>`,
 		`<h3>At <span class="rev">` + c[1] + `</span></h3>`,
 		"<li>testdata/hypercase.json and pkg/testdata/hypercase.json each claim the test evaluate, and a test&#39;s name is unique per corpus root, so the report shows neither one&#39;s description of it.</li>",
 		x + ", flaws, line 2</code>: the input states looped, and no registry lists a flaw of that name.</li>",
+		x + ", properties, line 2</code>: the input states anti nope, and no registry lists a property of that name.</li>",
 		x + ", gaps, line 1</code>: the line names the test nope, and no registry claims a test of that name over testdata/sheet/.</li>",
 		x + ", gaps, line 2</code>: the line names perturbation/gone, and no corpus type of testdata/sheet/ lists a perturbation of that name.</li>",
 		x + ", via/import/sheet/A1</code>: the section is a product of import, and no registry declares a file lift of that name over testdata/sheet/, so the report leaves it out, and doesn&#39;t compare its case&#39;s product.</li>",
@@ -213,14 +215,15 @@ func TestProblems(t *testing.T) {
 		x + ", out/outcome</code>: the report can&#39;t place the section",
 		x + ", variant//out/calc/outcome</code>: the report can&#39;t place the section",
 		x + ", variant/v/flaws, line 1</code>: the input states missing, and no registry lists a flaw of that name.</li>",
+		x + ", variant/v/properties, line 1</code>: the input states missing, and no registry lists a property of that name.</li>",
 		x + ", perturbation/t/about</code>: the report can&#39;t place the section",
 		x + ", out/format/</code>: the case has files and no outcome file. A case exists where its outcome file does, so the report shows no case here.</li>",
 		x + ", perturbation/t/</code>: no corpus type of testdata/sheet/ lists the perturbation t, so the report can&#39;t say what its variant states.</li>",
 		"<code>testdata/sheet/</code>: the directory holds 1 case of the test old, and no registry claims a test of that name over it.</li>",
 	}
 	holds(t, "the problems", ps, want...)
-	if n := strings.Count(ps, "<li>"); n != 13 {
-		t.Errorf("the page lists %d problems, want 13:\n%s", n, ps)
+	if n := strings.Count(ps, "<li>"); n != 15 {
+		t.Errorf("the page lists %d problems, want 15:\n%s", n, ps)
 	}
 	// The report doesn't pick a description for evaluate, and shows what
 	// it placed.
@@ -245,7 +248,7 @@ func TestProblems(t *testing.T) {
 	c = append(c, revisions(t, g, later)...)
 	both := section(t, ok(t, g, "", "report", c[1], c[2]), `<section id="problems">`, "</section>")
 	atB, atA := `<h3>At <span class="rev">`+c[2]+`</span></h3>`, `<h3>At <span class="rev">`+c[1]+`</span></h3>`
-	holds(t, "the problems at both", both, `<h2>Problems <span class="count">14</span></h2>`, atB, atA, "the input states later")
+	holds(t, "the problems at both", both, `<h2>Problems <span class="count">16</span></h2>`, atB, atA, "the input states later")
 	if strings.Index(both, atB) > strings.Index(both, atA) {
 		t.Errorf("the problems at a come before b's:\n%s", both)
 	}

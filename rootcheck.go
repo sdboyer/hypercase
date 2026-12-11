@@ -77,6 +77,9 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 	typeOrder := map[string][]string{}              // directory → type entries, in the order of the packages
 	flawEntries := map[string]map[string][]string{} // flaw → description → packages
 	flawOrder := map[string][]string{}              // flaw → descriptions, in the order of the packages
+	propEntries := map[string]map[string][]string{} // property → description → packages
+	propOrder := map[string][]string{}              // property → descriptions, in the order of the packages
+	predicates := map[string][]string{}             // property → the hypotheses whose predicates classify it, each as "the hypothesis <name> in <package>"
 	liftEntries := map[string][]liftEntry{}         // lift → the entries of the registries with tests that own or use it, in the order of the packages
 	perturbations := map[string]map[string]bool{}   // directory → the perturbations its corpus types list
 	needOwner := map[string]map[string]bool{}       // directory → the perturbations its corpus types list in packages with tests
@@ -189,6 +192,20 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 			}
 			flawEntries[p.Name][p.Description] = append(flawEntries[p.Name][p.Description], g.pkg)
 		}
+		for _, p := range g.reg.Properties {
+			if propEntries[p.Name] == nil {
+				propEntries[p.Name] = map[string][]string{}
+			}
+			if propEntries[p.Name][p.Description] == nil {
+				propOrder[p.Name] = append(propOrder[p.Name], p.Description)
+			}
+			propEntries[p.Name][p.Description] = append(propEntries[p.Name][p.Description], g.pkg)
+		}
+		for _, c := range g.reg.Checks {
+			if h := c.Hypothesis; h != nil && h.Predicate != nil {
+				predicates[h.Property] = append(predicates[h.Property], fmt.Sprintf("the hypothesis %s in %s", c.Name, g.pkg))
+			}
+		}
 	}
 	if len(rootPkgs) > 1 {
 		t.Errorf("%s register the root-package check for %s. It runs once per corpus root.\nRegister it in one package.", andList(rootPkgs), r.rootName())
@@ -276,6 +293,22 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 		}
 		t.Errorf("the flaw %s has two different entries:\n%s\nDeclare the flaw once, in a package the others import, and register that declaration. %s", name, strings.Join(lines, "\n"), stale)
 	}
+	for _, name := range slices.Sorted(maps.Keys(propEntries)) {
+		entries := propEntries[name]
+		if len(entries) < 2 {
+			continue
+		}
+		var lines []string
+		for _, d := range propOrder[name] {
+			lines = append(lines, fmt.Sprintf("  %s: %q", andList(entries[d]), d))
+		}
+		t.Errorf("the property %s has two different entries:\n%s\nDeclare the property once, in a package the others import, and register that declaration. %s", name, strings.Join(lines, "\n"), stale)
+	}
+	for _, name := range slices.Sorted(maps.Keys(predicates)) {
+		if hs := predicates[name]; len(hs) > 1 {
+			t.Errorf("%s each classify inputs by a predicate for the property %s. A corpus root has one predicate per property, so an input's polarity is one fact.\nGive the predicate to one hypothesis, and let the others classify by statements.", andList(hs), name)
+		}
+	}
 	for _, name := range slices.Sorted(maps.Keys(liftEntries)) {
 		var differ, blocks []string
 		fileLift := false
@@ -348,6 +381,7 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 	}
 
 	flaws := func(name string) bool { _, ok := flawEntries[name]; return ok }
+	properties := func(name string) bool { _, ok := propEntries[name]; return ok }
 	// What the registries say of the file lifts over each corpus, read as
 	// strip reads them, to say which gaps lines keep it from removing a
 	// section. And the lifts whose entries in them, owned or used, in a
@@ -378,7 +412,7 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 	for _, corpus := range slices.Sorted(maps.Keys(archives)) {
 		tests := claimed[corpus]
 		for _, file := range archives[corpus] {
-			r.checkArchive(t, filepath.Join(td, corpus, file), corpus, tests, products[corpus], fileLifts[corpus], disputed, perturbations[corpus], flaws)
+			r.checkArchive(t, filepath.Join(td, corpus, file), corpus, tests, products[corpus], fileLifts[corpus], disputed, perturbations[corpus], flaws, properties)
 		}
 	}
 }
@@ -602,9 +636,10 @@ func typeEntry(ct registry.Type) string {
 // registry owns, in a package with tests or not, fileLifts what the
 // registries say of the tests over it as strip reads them (see
 // [registry.FileLifts]), disputed the lifts whose entries in the
-// registries differ on whether they are file lifts, and perturbations its
-// corpus type's.
-func (r *runner) checkArchive(t *testing.T, p, corpus string, tests, products, fileLifts, disputed, perturbations map[string]bool, flaws func(string) bool) {
+// registries differ on whether they are file lifts, perturbations its
+// corpus type's, and flaws and properties report whether a registry under
+// the corpus root lists a flaw, or a property, of a name.
+func (r *runner) checkArchive(t *testing.T, p, corpus string, tests, products, fileLifts, disputed, perturbations map[string]bool, flaws, properties func(string) bool) {
 	t.Helper()
 	rel := r.rel(p)
 	// An archive hypercase strip refuses by its path runs no case, and
@@ -639,6 +674,13 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, tests, products, f
 			}
 		}
 	}
+	statedProperties := func(section string, stmts []archive.Statement) {
+		for _, st := range stmts {
+			if !properties(st.Property) {
+				t.Errorf("%s: %s states %s, and no registry under %s lists a property of that name.\nDeclare the property, or correct the line.", rel, section, st, r.rootName())
+			}
+		}
+	}
 	marked := func(section string, gaps []archive.Gap) {
 		for _, g := range gaps {
 			switch {
@@ -650,9 +692,11 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, tests, products, f
 		}
 	}
 	stated(archive.Flaws, a.Flaws())
+	statedProperties(archive.Properties, a.Properties())
 	marked(archive.Gaps, a.Gaps())
 	for _, v := range a.Variants() {
 		stated(v.Prefix()+archive.Flaws, v.Flaws)
+		statedProperties(v.Prefix()+archive.Properties, v.Properties)
 		marked(v.Prefix()+archive.Gaps, v.Gaps)
 	}
 

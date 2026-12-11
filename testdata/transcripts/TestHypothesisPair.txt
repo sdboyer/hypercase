@@ -1,0 +1,279 @@
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    cells/interest: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/interest/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/loop/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/missing: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/missing/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/negative: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/negative: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input.
+    cells/negative: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input.
+    cells/negative/perturbation/looped: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/negative/perturbation/looped: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input.
+    cells/negative/perturbation/looped: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input.
+    cells/twice/variant/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/twice/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/cells
+        --- PASS: TestCorpus/cells/interest
+            --- SKIP: TestCorpus/cells/interest/evaluate
+            --- PASS: TestCorpus/cells/interest/format
+            --- PASS: TestCorpus/cells/interest/parse
+            --- PASS: TestCorpus/cells/interest/resolve
+            --- PASS: TestCorpus/cells/interest/perturbation/looped
+                --- SKIP: TestCorpus/cells/interest/perturbation/looped/evaluate
+                --- PASS: TestCorpus/cells/interest/perturbation/looped/format
+                --- PASS: TestCorpus/cells/interest/perturbation/looped/parse
+                --- PASS: TestCorpus/cells/interest/perturbation/looped/resolve
+        --- PASS: TestCorpus/cells/loop
+            --- SKIP: TestCorpus/cells/loop/evaluate
+            --- PASS: TestCorpus/cells/loop/format
+            --- PASS: TestCorpus/cells/loop/parse
+            --- PASS: TestCorpus/cells/loop/resolve
+            --- PASS: TestCorpus/cells/loop/perturbation/looped
+                --- SKIP: TestCorpus/cells/loop/perturbation/looped/evaluate
+                --- PASS: TestCorpus/cells/loop/perturbation/looped/format
+                --- PASS: TestCorpus/cells/loop/perturbation/looped/parse
+                --- PASS: TestCorpus/cells/loop/perturbation/looped/resolve
+        --- PASS: TestCorpus/cells/missing
+            --- SKIP: TestCorpus/cells/missing/evaluate
+            --- PASS: TestCorpus/cells/missing/format
+            --- PASS: TestCorpus/cells/missing/parse
+            --- PASS: TestCorpus/cells/missing/resolve
+            --- PASS: TestCorpus/cells/missing/perturbation/looped
+                --- SKIP: TestCorpus/cells/missing/perturbation/looped/evaluate
+                --- PASS: TestCorpus/cells/missing/perturbation/looped/format
+                --- PASS: TestCorpus/cells/missing/perturbation/looped/parse
+                --- PASS: TestCorpus/cells/missing/perturbation/looped/resolve
+        --- PASS: TestCorpus/cells/negative
+            --- SKIP: TestCorpus/cells/negative/evaluate
+            --- SKIP: TestCorpus/cells/negative/format
+            --- PASS: TestCorpus/cells/negative/parse
+            --- SKIP: TestCorpus/cells/negative/resolve
+            --- PASS: TestCorpus/cells/negative/perturbation/looped
+                --- SKIP: TestCorpus/cells/negative/perturbation/looped/evaluate
+                --- SKIP: TestCorpus/cells/negative/perturbation/looped/format
+                --- PASS: TestCorpus/cells/negative/perturbation/looped/parse
+                --- SKIP: TestCorpus/cells/negative/perturbation/looped/resolve
+        --- PASS: TestCorpus/cells/twice
+            --- PASS: TestCorpus/cells/twice/evaluate
+            --- PASS: TestCorpus/cells/twice/format
+            --- PASS: TestCorpus/cells/twice/parse
+            --- PASS: TestCorpus/cells/twice/resolve
+            --- PASS: TestCorpus/cells/twice/variant/cycle
+                --- SKIP: TestCorpus/cells/twice/variant/cycle/evaluate
+                --- PASS: TestCorpus/cells/twice/variant/cycle/format
+                --- PASS: TestCorpus/cells/twice/variant/cycle/parse
+                --- PASS: TestCorpus/cells/twice/variant/cycle/resolve
+            --- PASS: TestCorpus/cells/twice/perturbation/looped
+                --- SKIP: TestCorpus/cells/twice/perturbation/looped/evaluate
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/format
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/parse
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/resolve
+    --- PASS: TestCorpus/checks
+        --- PASS: TestCorpus/checks/circular
+        --- PASS: TestCorpus/checks/circular-stated
+PASS
+$ git init -q -b main --object-format=sha1
+$ git add -A
+$ git commit -q -m the corpus, with format running on every sheet with a formula
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-format-skips
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    cells/interest: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/interest/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/interest/perturbation/looped: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
+        format: Prints each formula of the sheet.
+        perturbation/looped/out/format/formulas.txt is recorded, and format's probe says the input isn't for it: a cell refers to itself
+        If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/looped/out/format/inputs is recorded, and format's probe says the input isn't for it: a cell refers to itself
+        If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    cells/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/loop/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/loop/perturbation/looped: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
+        format: Prints each formula of the sheet.
+        perturbation/looped/out/format/formulas.txt is recorded, and format's probe says the input isn't for it: a cell refers to itself
+        If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/looped/out/format/inputs is recorded, and format's probe says the input isn't for it: a cell refers to itself
+        If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    cells/missing: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/missing/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/missing/perturbation/looped: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
+        format: Prints each formula of the sheet.
+        perturbation/looped/out/format/formulas.txt is recorded, and format's probe says the input isn't for it: a cell refers to itself
+        If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/looped/out/format/inputs is recorded, and format's probe says the input isn't for it: a cell refers to itself
+        If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    cells/negative: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/negative: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input.
+    cells/negative: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input.
+    cells/negative/perturbation/looped: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/negative/perturbation/looped: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input.
+    cells/negative/perturbation/looped: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input.
+    cells/twice/variant/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/twice/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/twice/perturbation/looped: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
+        format: Prints each formula of the sheet.
+        perturbation/looped/out/format/formulas.txt is recorded, and format's probe says the input isn't for it: a cell refers to itself
+        If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/looped/out/format/inputs is recorded, and format's probe says the input isn't for it: a cell refers to itself
+        If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/cells
+        --- FAIL: TestCorpus/cells/interest
+            --- SKIP: TestCorpus/cells/interest/evaluate
+            --- PASS: TestCorpus/cells/interest/format
+            --- PASS: TestCorpus/cells/interest/parse
+            --- PASS: TestCorpus/cells/interest/resolve
+            --- FAIL: TestCorpus/cells/interest/perturbation/looped
+                --- SKIP: TestCorpus/cells/interest/perturbation/looped/evaluate
+                --- FAIL: TestCorpus/cells/interest/perturbation/looped/format
+                --- PASS: TestCorpus/cells/interest/perturbation/looped/parse
+                --- PASS: TestCorpus/cells/interest/perturbation/looped/resolve
+        --- FAIL: TestCorpus/cells/loop
+            --- SKIP: TestCorpus/cells/loop/evaluate
+            --- PASS: TestCorpus/cells/loop/format
+            --- PASS: TestCorpus/cells/loop/parse
+            --- PASS: TestCorpus/cells/loop/resolve
+            --- FAIL: TestCorpus/cells/loop/perturbation/looped
+                --- SKIP: TestCorpus/cells/loop/perturbation/looped/evaluate
+                --- FAIL: TestCorpus/cells/loop/perturbation/looped/format
+                --- PASS: TestCorpus/cells/loop/perturbation/looped/parse
+                --- PASS: TestCorpus/cells/loop/perturbation/looped/resolve
+        --- FAIL: TestCorpus/cells/missing
+            --- SKIP: TestCorpus/cells/missing/evaluate
+            --- PASS: TestCorpus/cells/missing/format
+            --- PASS: TestCorpus/cells/missing/parse
+            --- PASS: TestCorpus/cells/missing/resolve
+            --- FAIL: TestCorpus/cells/missing/perturbation/looped
+                --- SKIP: TestCorpus/cells/missing/perturbation/looped/evaluate
+                --- FAIL: TestCorpus/cells/missing/perturbation/looped/format
+                --- PASS: TestCorpus/cells/missing/perturbation/looped/parse
+                --- PASS: TestCorpus/cells/missing/perturbation/looped/resolve
+        --- PASS: TestCorpus/cells/negative
+            --- SKIP: TestCorpus/cells/negative/evaluate
+            --- SKIP: TestCorpus/cells/negative/format
+            --- PASS: TestCorpus/cells/negative/parse
+            --- SKIP: TestCorpus/cells/negative/resolve
+            --- PASS: TestCorpus/cells/negative/perturbation/looped
+                --- SKIP: TestCorpus/cells/negative/perturbation/looped/evaluate
+                --- SKIP: TestCorpus/cells/negative/perturbation/looped/format
+                --- PASS: TestCorpus/cells/negative/perturbation/looped/parse
+                --- SKIP: TestCorpus/cells/negative/perturbation/looped/resolve
+        --- FAIL: TestCorpus/cells/twice
+            --- PASS: TestCorpus/cells/twice/evaluate
+            --- PASS: TestCorpus/cells/twice/format
+            --- PASS: TestCorpus/cells/twice/parse
+            --- PASS: TestCorpus/cells/twice/resolve
+            --- PASS: TestCorpus/cells/twice/variant/cycle
+                --- SKIP: TestCorpus/cells/twice/variant/cycle/evaluate
+                --- PASS: TestCorpus/cells/twice/variant/cycle/format
+                --- PASS: TestCorpus/cells/twice/variant/cycle/parse
+                --- PASS: TestCorpus/cells/twice/variant/cycle/resolve
+            --- FAIL: TestCorpus/cells/twice/perturbation/looped
+                --- SKIP: TestCorpus/cells/twice/perturbation/looped/evaluate
+                --- FAIL: TestCorpus/cells/twice/perturbation/looped/format
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/parse
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/resolve
+    --- PASS: TestCorpus/checks
+        --- PASS: TestCorpus/checks/circular
+        --- PASS: TestCorpus/checks/circular-stated
+FAIL
+[exit 1]
+$ edit testdata/cells/loop.txtar  # delete what format no longer writes
+$ edit testdata/cells/interest.txtar  # delete what format no longer writes
+$ edit testdata/cells/missing.txtar  # delete what format no longer writes
+$ edit testdata/cells/twice.txtar  # delete what format no longer writes
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-format-skips
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    cells/interest: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/interest/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/interest/perturbation/looped: format's probe says the input isn't for it: a cell refers to itself
+    cells/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/loop/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/loop/perturbation/looped: format's probe says the input isn't for it: a cell refers to itself
+    cells/missing: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/missing/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/missing/perturbation/looped: format's probe says the input isn't for it: a cell refers to itself
+    cells/negative: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/negative: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input.
+    cells/negative: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input.
+    cells/negative/perturbation/looped: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/negative/perturbation/looped: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input.
+    cells/negative/perturbation/looped: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input.
+    cells/twice/variant/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/twice/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/twice/perturbation/looped: format's probe says the input isn't for it: a cell refers to itself
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/cells
+        --- PASS: TestCorpus/cells/interest
+            --- SKIP: TestCorpus/cells/interest/evaluate
+            --- PASS: TestCorpus/cells/interest/format
+            --- PASS: TestCorpus/cells/interest/parse
+            --- PASS: TestCorpus/cells/interest/resolve
+            --- PASS: TestCorpus/cells/interest/perturbation/looped
+                --- SKIP: TestCorpus/cells/interest/perturbation/looped/evaluate
+                --- SKIP: TestCorpus/cells/interest/perturbation/looped/format
+                --- PASS: TestCorpus/cells/interest/perturbation/looped/parse
+                --- PASS: TestCorpus/cells/interest/perturbation/looped/resolve
+        --- PASS: TestCorpus/cells/loop
+            --- SKIP: TestCorpus/cells/loop/evaluate
+            --- PASS: TestCorpus/cells/loop/format
+            --- PASS: TestCorpus/cells/loop/parse
+            --- PASS: TestCorpus/cells/loop/resolve
+            --- PASS: TestCorpus/cells/loop/perturbation/looped
+                --- SKIP: TestCorpus/cells/loop/perturbation/looped/evaluate
+                --- SKIP: TestCorpus/cells/loop/perturbation/looped/format
+                --- PASS: TestCorpus/cells/loop/perturbation/looped/parse
+                --- PASS: TestCorpus/cells/loop/perturbation/looped/resolve
+        --- PASS: TestCorpus/cells/missing
+            --- SKIP: TestCorpus/cells/missing/evaluate
+            --- PASS: TestCorpus/cells/missing/format
+            --- PASS: TestCorpus/cells/missing/parse
+            --- PASS: TestCorpus/cells/missing/resolve
+            --- PASS: TestCorpus/cells/missing/perturbation/looped
+                --- SKIP: TestCorpus/cells/missing/perturbation/looped/evaluate
+                --- SKIP: TestCorpus/cells/missing/perturbation/looped/format
+                --- PASS: TestCorpus/cells/missing/perturbation/looped/parse
+                --- PASS: TestCorpus/cells/missing/perturbation/looped/resolve
+        --- PASS: TestCorpus/cells/negative
+            --- SKIP: TestCorpus/cells/negative/evaluate
+            --- SKIP: TestCorpus/cells/negative/format
+            --- PASS: TestCorpus/cells/negative/parse
+            --- SKIP: TestCorpus/cells/negative/resolve
+            --- PASS: TestCorpus/cells/negative/perturbation/looped
+                --- SKIP: TestCorpus/cells/negative/perturbation/looped/evaluate
+                --- SKIP: TestCorpus/cells/negative/perturbation/looped/format
+                --- PASS: TestCorpus/cells/negative/perturbation/looped/parse
+                --- SKIP: TestCorpus/cells/negative/perturbation/looped/resolve
+        --- PASS: TestCorpus/cells/twice
+            --- PASS: TestCorpus/cells/twice/evaluate
+            --- PASS: TestCorpus/cells/twice/format
+            --- PASS: TestCorpus/cells/twice/parse
+            --- PASS: TestCorpus/cells/twice/resolve
+            --- PASS: TestCorpus/cells/twice/variant/cycle
+                --- SKIP: TestCorpus/cells/twice/variant/cycle/evaluate
+                --- PASS: TestCorpus/cells/twice/variant/cycle/format
+                --- PASS: TestCorpus/cells/twice/variant/cycle/parse
+                --- PASS: TestCorpus/cells/twice/variant/cycle/resolve
+            --- PASS: TestCorpus/cells/twice/perturbation/looped
+                --- SKIP: TestCorpus/cells/twice/perturbation/looped/evaluate
+                --- SKIP: TestCorpus/cells/twice/perturbation/looped/format
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/parse
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/resolve
+    --- PASS: TestCorpus/checks
+        --- PASS: TestCorpus/checks/circular
+        --- PASS: TestCorpus/checks/circular-stated
+PASS
+$ git add -A
+$ git commit -q -m format skips a sheet whose first formula refers to itself
+$ git diff HEAD~1 HEAD -- testdata/checks
+diff --git a/testdata/checks/circular.txt b/testdata/checks/circular.txt
+index c4dee49..de40490 100644
+--- a/testdata/checks/circular.txt
++++ b/testdata/checks/circular.txt
+@@ -10,3 +10,4 @@ polarity cells/twice/perturbation/looped: P, by the predicate through parse
+ polarity cells/twice/variant/cycle: P, stated and by the predicate through parse
+ polarity cells/twice: anti-P, stated and by the predicate through parse
+ violation cells/negative resolve: predicted "passed" for anti-P, stated; committed "stopped parse" (known gap: cells/negative parse)
++violation cells/twice/perturbation/looped format: predicted the base's outcome over a pair, the base anti-P, stated and by the predicate through parse, and this input P, by the predicate through parse; the base committed "passed", and this input "skipped a cell refers to itself"

@@ -1,5 +1,5 @@
 {
-  "format": 13,
+  "format": 14,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -20,6 +20,7 @@
       "description": "Some cell holds neither a number nor a formula."
     }
   ],
+  "properties": [],
   "types": [
     {
       "dir": "script",
@@ -109,7 +110,8 @@
   "checks": [
     {
       "name": "located",
-      "description": "Every case's error starts with the cell it is about, but a known gap's."
+      "description": "Every case's error starts with the cell it is about, but a known gap's.",
+      "hypothesis": null
     }
   ]
 }

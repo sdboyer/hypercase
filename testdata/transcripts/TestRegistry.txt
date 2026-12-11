@@ -6,7 +6,7 @@ $ go test  # echo
 PASS
 $ cat testdata/hypercase.json
 {
-  "format": 13,
+  "format": 14,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -14,6 +14,7 @@ $ cat testdata/hypercase.json
   "positions": true,
   "issueLinks": [],
   "flaws": [],
+  "properties": [],
   "types": [
     {
       "dir": "script",
@@ -224,11 +225,13 @@ $ go test  # echo-shout-checks
         +   "checks": [
         +     {
         +       "name": "cases",
-        +       "description": "Lists every case, with its outcome, its test's entry, its input's flaws and its files."
+        +       "description": "Lists every case, with its outcome, its test's entry, its input's flaws and its files.",
+        +       "hypothesis": null
         +     },
         +     {
         +       "name": "none",
-        +       "description": "Gives the findings it was declared with."
+        +       "description": "Gives the findings it was declared with.",
+        +       "hypothesis": null
         +     }
         +   ]
           }
@@ -270,7 +273,7 @@ $ go test  # echo-shout-checks
 PASS
 $ cat testdata/hypercase.json
 {
-  "format": 13,
+  "format": 14,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -278,6 +281,7 @@ $ cat testdata/hypercase.json
   "positions": true,
   "issueLinks": [],
   "flaws": [],
+  "properties": [],
   "types": [
     {
       "dir": "script",
@@ -398,11 +402,13 @@ $ cat testdata/hypercase.json
   "checks": [
     {
       "name": "cases",
-      "description": "Lists every case, with its outcome, its test's entry, its input's flaws and its files."
+      "description": "Lists every case, with its outcome, its test's entry, its input's flaws and its files.",
+      "hypothesis": null
     },
     {
       "name": "none",
-      "description": "Gives the findings it was declared with."
+      "description": "Gives the findings it was declared with.",
+      "hypothesis": null
     }
   ]
 }

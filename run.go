@@ -117,6 +117,7 @@ type runner struct {
 	corpusRoot  string
 	rootPackage bool
 	flaws       []decl.Flaw
+	properties  []decl.Property
 	types       []*corpusType
 	lifts       []*lift                    // owned and used
 	tests       []*aTest                   // sorted by name
@@ -126,7 +127,17 @@ type runner struct {
 	stats       map[string]*testStats
 	owned       map[*perturbation]bool // the types' perturbations the package owns
 	products    map[*lift]*corpusType  // each file lift's product's corpus type
-	checks      []Check                // sorted by name
+	checks      []Check                // corpus checks and hypotheses, sorted by name
+	// predicateCorpora and predicatePaths are each hypothesis's
+	// predicate's corpus directories, sorted, and its path from each, by
+	// the hypothesis's name. classified is what each predicate said of each
+	// input whose cases ran, by the hypothesis's name and then the input's.
+	// ran holds the inputs whose subtests ran, by name: -run and -skip keep
+	// the others from running.
+	predicateCorpora map[string][]string
+	predicatePaths   map[string][]registry.Path
+	classified       map[string]map[string]classification
+	ran              map[string]bool
 }
 
 // testStats counts a suite's cases, for the check that it applies to some
@@ -140,7 +151,7 @@ type testStats struct {
 func newRunner(t *testing.T) (*runner, bool) {
 	t.Helper()
 	reg.mu.Lock()
-	project, flaws, tests := reg.project, slices.Clone(reg.flaws), slices.Clone(reg.tests)
+	project, flaws, properties, tests := reg.project, slices.Clone(reg.flaws), slices.Clone(reg.properties), slices.Clone(reg.tests)
 	types, lifts := slices.Clone(reg.types), slices.Clone(reg.lifts)
 	ownedPerturbations, checks := slices.Clone(reg.ownedPerturbations), slices.Clone(reg.checks)
 	rootRel, rootPackage := reg.root, reg.rootPackage
@@ -158,6 +169,7 @@ func newRunner(t *testing.T) (*runner, bool) {
 		rootRel:     rootRel,
 		rootPackage: rootPackage,
 		flaws:       flaws,
+		properties:  properties,
 		types:       types,
 		lifts:       lifts,
 		tests:       tests,
@@ -165,6 +177,11 @@ func newRunner(t *testing.T) (*runner, bool) {
 		corpora:     map[string][]string{},
 		paths:       map[string][]registry.Path{},
 		stats:       map[string]*testStats{},
+
+		predicateCorpora: map[string][]string{},
+		predicatePaths:   map[string][]registry.Path{},
+		classified:       map[string]map[string]classification{},
+		ran:              map[string]bool{},
 	}
 	slices.SortFunc(r.tests, func(a, b *aTest) int { return strings.Compare(a.name, b.name) })
 	slices.SortFunc(r.checks, func(a, b Check) int { return strings.Compare(a.Name, b.Name) })
@@ -196,6 +213,7 @@ func newRunner(t *testing.T) (*runner, bool) {
 		return nil, false
 	}
 	related := r.checkRelations(t, ownedPerturbations)
+	related = r.checkHypothesisRelations(t) && related
 	return r, r.planPaths(t) && related
 }
 
@@ -327,9 +345,21 @@ func (r *runner) checkDescriptions(t *testing.T) {
 			t.Errorf("the suite %s's classifier %s has no description.\nAdd one: it says what the classifier's details mean, in prose.", c.name, cl.name)
 		}
 	}
+	for _, p := range r.properties {
+		if strings.TrimSpace(p.Description) == "" {
+			t.Errorf("the property %s has no description.\nAdd one: it says what the fact about an input is, in prose.", p.Name)
+		}
+	}
 	for _, c := range r.checks {
-		if strings.TrimSpace(c.Description) == "" {
+		switch {
+		case strings.TrimSpace(c.Description) != "":
+		case c.hypothesis != nil:
+			t.Errorf("the hypothesis %s has no description.\nAdd one: it says what the hypothesis claims, in prose.", c.Name)
+		default:
 			t.Errorf("the corpus check %s has no description.\nAdd one: it says what the check asserts, in prose.", c.Name)
+		}
+		if h := c.hypothesis; h != nil && h.predicate != nil && strings.TrimSpace(h.predicate.description) == "" {
+			t.Errorf("the hypothesis %s's predicate has no description.\nAdd one: it says how the predicate classifies an input, in prose.", c.Name)
 		}
 	}
 }
@@ -404,7 +434,7 @@ func (pc plannedArchive) inputs() int {
 func (r *runner) runCorpora(t *testing.T) {
 	t.Helper()
 	for _, p := range r.plans {
-		if len(p.tests) == 0 && !slices.ContainsFunc(p.root.perturbations, func(tr *perturbation) bool { return r.owned[tr] }) {
+		if len(p.tests) == 0 && len(p.predicates) == 0 && !slices.ContainsFunc(p.root.perturbations, func(tr *perturbation) bool { return r.owned[tr] }) {
 			continue
 		}
 		archives := r.planCorpus(t, p)
@@ -569,11 +599,13 @@ func (r *runner) runArchive(t *testing.T, p *plan, pc plannedArchive) {
 		}
 	}
 	base := r.newInput(p, pc, "", pc.a.Comment, archive.Gaps, pc.a.Flaws(), gaps)
+	r.ran[base.name] = true
 	// The view copies the base's files, so it is made here, where the
 	// base's cases read it, and held no longer than they run.
 	base.setView(r, p, baseOrigin(pc.base.View()), t)
 	w := &archiveWrites{set: map[string][]byte{}}
 	r.runCases(t, base, p.tests, w)
+	r.classify(base)
 	for _, v := range pc.variants {
 		t.Run(v.inputName(), func(t *testing.T) { r.runVariant(t, p, pc, v, w) })
 	}

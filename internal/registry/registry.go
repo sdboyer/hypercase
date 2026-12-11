@@ -23,7 +23,7 @@ import (
 
 // Format is the version of what a registry holds. It changes on any change
 // to that.
-const Format = 13
+const Format = 14
 
 // Name is a registry's file name, in its package's testdata/ directory.
 const Name = "hypercase.json"
@@ -51,11 +51,14 @@ type Registry struct {
 	// issue to the issue.
 	IssueLinks []IssueLink `json:"issueLinks"`
 	Flaws      []Flaw      `json:"flaws"`
-	Types      []Type      `json:"types"`
-	Lifts      []Lift      `json:"lifts"`
-	Suites     []Suite     `json:"suites"`
-	// Checks are the corpus checks the package registers, sorted by name:
-	// an empty list for a package that registers none.
+	// Properties are the properties the package registers, which its
+	// hypotheses classify inputs by.
+	Properties []Property `json:"properties"`
+	Types      []Type     `json:"types"`
+	Lifts      []Lift     `json:"lifts"`
+	Suites     []Suite    `json:"suites"`
+	// Checks are the corpus checks and hypotheses the package registers,
+	// sorted by name: an empty list for a package that registers none.
 	Checks []Check `json:"checks"`
 }
 
@@ -68,6 +71,12 @@ type IssueLink struct {
 
 // A Flaw is a registered flaw.
 type Flaw struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+}
+
+// A Property is a registered property.
+type Property struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 }
@@ -182,10 +191,49 @@ type Path struct {
 	Lifts []string `json:"lifts"`
 }
 
-// A Check is a corpus check the package registers.
+// A Check is a corpus check or a hypothesis the package registers. Their
+// findings share testdata/checks/, so their names are one name space.
 type Check struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
+	// Hypothesis is the hypothesis the check evaluates, or nil for a
+	// corpus check.
+	Hypothesis *Hypothesis `json:"hypothesis"`
+}
+
+// A Hypothesis is what a registered hypothesis declares.
+type Hypothesis struct {
+	// Property names the property it classifies inputs by, one the
+	// registry lists.
+	Property string `json:"property"`
+	// Predicate is its predicate, or nil for none.
+	Predicate *Predicate `json:"predicate"`
+	// Predictions are its predictions, sorted by test.
+	Predictions []Prediction `json:"predictions"`
+}
+
+// A Predicate is a hypothesis's predicate, which classifies inputs by
+// their values of the type it consumes.
+type Predicate struct {
+	Description string `json:"description"`
+	// Consumes is the Go type the predicate consumes.
+	Consumes string `json:"consumes"`
+	// Corpora are the directories of the corpus types that reach the type
+	// it consumes, under the corpus root's testdata/.
+	Corpora []string `json:"corpora"`
+	// Paths are the paths of lifts the predicate's input passes through,
+	// one from each of Corpora: the lifts each polarity it gives followed.
+	Paths []Path `json:"paths"`
+}
+
+// A Prediction is what a hypothesis predicts of one test's cases. P and
+// AntiP are outcomes on one line, as an outcome's Line gives them less
+// its reads, or "" for none.
+type Prediction struct {
+	Test        string `json:"test"`
+	P           string `json:"p"`
+	AntiP       string `json:"antiP"`
+	SameOutcome bool   `json:"sameOutcome"`
 }
 
 // A Classifier is a suite's classifier.
@@ -261,6 +309,7 @@ func (r Registry) Marshal() []byte {
 	r.Format = Format
 	r.IssueLinks = sorted(r.IssueLinks, func(l IssueLink) string { return l.Pattern + "\x00" + l.URL })
 	r.Flaws = sorted(r.Flaws, func(p Flaw) string { return p.Name })
+	r.Properties = sorted(r.Properties, func(p Property) string { return p.Name })
 	types := sorted(r.Types, func(t Type) string { return t.Dir })
 	for i, t := range types {
 		trs := sorted(t.Perturbations, func(tr Perturbation) string { return tr.Name })
@@ -290,7 +339,21 @@ func (r Registry) Marshal() []byte {
 		suites[i] = s
 	}
 	r.Suites = suites
-	r.Checks = sorted(r.Checks, func(c Check) string { return c.Name })
+	checks := sorted(r.Checks, func(c Check) string { return c.Name })
+	for i, c := range checks {
+		if h := c.Hypothesis; h != nil {
+			hc := *h
+			hc.Predictions = sorted(h.Predictions, func(p Prediction) string { return p.Test })
+			if p := h.Predicate; p != nil {
+				pc := *p
+				pc.Corpora = sorted(p.Corpora, func(n string) string { return n })
+				pc.Paths = sortedPaths(p.Paths)
+				hc.Predicate = &pc
+			}
+			checks[i].Hypothesis = &hc
+		}
+	}
+	r.Checks = checks
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)
@@ -374,6 +437,8 @@ var parseChecks = []func(*Registry) error{
 	(*Registry).checkChecksListed,
 	(*Registry).checkCheckNames,
 	(*Registry).checkSuiteProbes,
+	(*Registry).checkPropertyNames,
+	(*Registry).checkHypotheses,
 }
 
 // check reports the first of parseChecks that refuses the registry.
@@ -531,6 +596,71 @@ func (r *Registry) checkCheckNames() error {
 	return nil
 }
 
+// checkPropertyNames reports the first property the registry lists
+// twice: registration refuses a second property of one name.
+func (r *Registry) checkPropertyNames() error {
+	for i, p := range r.Properties {
+		if slices.ContainsFunc(r.Properties[:i], func(o Property) bool { return o.Name == p.Name }) {
+			return fmt.Errorf("the registry lists the property %s twice, where a package registers each property once", p.Name)
+		}
+	}
+	return nil
+}
+
+// checkHypotheses reports the first hypothesis the update couldn't have
+// written: one whose property the registry doesn't list, one with no
+// predictions, or with a prediction whose test is empty, or named twice,
+// or that predicts nothing, and one whose predicate runs over a corpus
+// twice, or whose paths are not one from each corpus, naming only lifts
+// the registry lists, each once. It also reports two hypotheses whose
+// predicates classify one property.
+func (r *Registry) checkHypotheses() error {
+	lifts := map[string]bool{}
+	for _, l := range r.Lifts {
+		lifts[l.Name] = true
+	}
+	predicated := map[string]string{} // property → the hypothesis whose predicate classifies it
+	for _, c := range r.Checks {
+		h := c.Hypothesis
+		if h == nil {
+			continue
+		}
+		if !slices.ContainsFunc(r.Properties, func(p Property) bool { return p.Name == h.Property }) {
+			return fmt.Errorf("the hypothesis %s classifies inputs by the property %s, which the registry doesn't list, where a package registers the property of each hypothesis it registers", c.Name, h.Property)
+		}
+		if len(h.Predictions) == 0 {
+			return fmt.Errorf("the hypothesis %s has no predictions, where registration refuses a hypothesis that predicts nothing", c.Name)
+		}
+		for i, p := range h.Predictions {
+			switch {
+			case p.Test == "":
+				return fmt.Errorf("the hypothesis %s has a prediction of no test, where each prediction names its test", c.Name)
+			case slices.ContainsFunc(h.Predictions[:i], func(o Prediction) bool { return o.Test == p.Test }):
+				return fmt.Errorf("the hypothesis %s has two predictions of %s, where a hypothesis has one prediction per test", c.Name, p.Test)
+			case p.P == "" && p.AntiP == "" && !p.SameOutcome:
+				return fmt.Errorf("the hypothesis %s's prediction of %s predicts nothing, where registration refuses one that does", c.Name, p.Test)
+			}
+		}
+		if h.Predicate == nil {
+			continue
+		}
+		if o, ok := predicated[h.Property]; ok {
+			return fmt.Errorf("the hypotheses %s and %s both classify inputs by a predicate for the property %s, where a corpus root has one predicate per property", o, c.Name, h.Property)
+		}
+		predicated[h.Property] = c.Name
+		what := "predicate of the hypothesis"
+		for i, d := range h.Predicate.Corpora {
+			if slices.Contains(h.Predicate.Corpora[:i], d) {
+				return fmt.Errorf("the %s %s runs over testdata/%s/ twice, where a registry lists each corpus a predicate runs over once", what, c.Name, d)
+			}
+		}
+		if err := checkPathsOf(lifts, what, c.Name, false, h.Predicate.Corpora, h.Predicate.Paths); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // checkPaths reports the first test, suite or lift, owned or used,
 // whose paths the update couldn't have written.
 func (r *Registry) checkPaths() error {
@@ -538,39 +668,50 @@ func (r *Registry) checkPaths() error {
 	for _, l := range r.Lifts {
 		lifts[l.Name] = true
 	}
-	check := func(kind, name string, raw bool, corpora []string, paths []Path) error {
-		from := []string{}
-		for _, p := range paths {
-			from = append(from, p.Corpus)
-		}
-		if !slices.Equal(from, corpora) {
-			return fmt.Errorf("the %s %s runs over %s, and has paths from %s, where a registry gives each test one path from each corpus it runs over, in the same order", kind, name, dirList(corpora), dirList(from))
-		}
-		for _, p := range paths {
-			if raw && len(p.Lifts) > 0 {
-				return fmt.Errorf("the %s %s consumes the raw input view, and its path from testdata/%s/ names %s, where a suite over the raw input view passes through no lift", kind, name, p.Corpus, strings.Join(p.Lifts, ", "))
-			}
-			for i, l := range p.Lifts {
-				switch {
-				case l == name:
-					return fmt.Errorf("the %s %s's path from testdata/%s/ names the %s itself, where a test's path names the lifts before it", kind, name, p.Corpus, kind)
-				case !lifts[l]:
-					return fmt.Errorf("the %s %s's path from testdata/%s/ names %s, and the registry lists no lift of that name, where every lift on a test's path is one its package registers", kind, name, p.Corpus, l)
-				case slices.Contains(p.Lifts[:i], l):
-					return fmt.Errorf("the %s %s's path from testdata/%s/ names %s twice, where a test's path names each lift before it once", kind, name, p.Corpus, l)
-				}
-			}
-		}
-		return nil
-	}
 	for _, s := range r.Suites {
-		if err := check("suite", s.Name, s.Consumes == RawInput, s.Corpora, s.Paths); err != nil {
+		if err := checkPathsOf(lifts, "suite", s.Name, s.Consumes == RawInput, s.Corpora, s.Paths); err != nil {
 			return err
 		}
 	}
 	for _, l := range r.Lifts {
-		if err := check("lift", l.Name, false, l.Corpora, l.Paths); err != nil {
+		if err := checkPathsOf(lifts, "lift", l.Name, false, l.Corpora, l.Paths); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// checkPathsOf reports paths the update couldn't have written, of what is
+// named kind and name: paths not one from each of its corpora, in their
+// order, or one that names a lift not in lifts, or one lift twice, or, for
+// a test, the test itself, or that names a lift where raw says it runs over
+// the raw input view.
+func checkPathsOf(lifts map[string]bool, kind, name string, raw bool, corpora []string, paths []Path) error {
+	from := []string{}
+	for _, p := range paths {
+		from = append(from, p.Corpus)
+	}
+	test := kind == "suite" || kind == "lift"
+	noun := "test"
+	if !test {
+		noun = "predicate"
+	}
+	if !slices.Equal(from, corpora) {
+		return fmt.Errorf("the %s %s runs over %s, and has paths from %s, where a registry gives each %s one path from each corpus it runs over, in the same order", kind, name, dirList(corpora), dirList(from), noun)
+	}
+	for _, p := range paths {
+		if raw && len(p.Lifts) > 0 {
+			return fmt.Errorf("the %s %s consumes the raw input view, and its path from testdata/%s/ names %s, where a suite over the raw input view passes through no lift", kind, name, p.Corpus, strings.Join(p.Lifts, ", "))
+		}
+		for i, l := range p.Lifts {
+			switch {
+			case test && l == name:
+				return fmt.Errorf("the %s %s's path from testdata/%s/ names the %s itself, where a test's path names the lifts before it", kind, name, p.Corpus, kind)
+			case !lifts[l]:
+				return fmt.Errorf("the %s %s's path from testdata/%s/ names %s, and the registry lists no lift of that name, where every lift on a %s's path is one its package registers", kind, name, p.Corpus, l, noun)
+			case slices.Contains(p.Lifts[:i], l):
+				return fmt.Errorf("the %s %s's path from testdata/%s/ names %s twice, where a %s's path names each lift before it once", kind, name, p.Corpus, l, noun)
+			}
 		}
 	}
 	return nil
@@ -604,7 +745,7 @@ func decode(data []byte) (*Registry, error) {
 }
 
 // Oldest is the oldest format version [ParseAny] reads.
-const Oldest = 13
+const Oldest = 14
 
 // added is what each format version after Oldest added to the one before
 // it, by its key, which a registry of an older format doesn't have. No

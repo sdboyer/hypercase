@@ -18,9 +18,9 @@ $ go test  # has-unregistered
         -     }
         -   ],
         +   "flaws": [],
+            "properties": [],
             "types": [
               {
-                "dir": "script",
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
     script/loop: A1 and B1 refer to each other.
         echo: Does what the input's do/ tree says.
@@ -84,9 +84,9 @@ $ go test  # has-other-description
         +       "description": "A loop."
         +     }
         +   ],
+            "properties": [],
             "types": [
               {
-                "dir": "script",
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
     testdata/script/loop.txtar: flaws states circular, and no registry under the module-root corpus lists a flaw of that name.
         Declare the flaw, or correct the line.
@@ -134,9 +134,9 @@ $ go test  # has-registered-later
         +       "description": "Some formula refers to a cell the sheet doesn't have."
         +     }
         +   ],
+            "properties": [],
             "types": [
               {
-                "dir": "script",
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
     testdata/script/loop.txtar: flaws states circular, and no registry under the module-root corpus lists a flaw of that name.
         Declare the flaw, or correct the line.

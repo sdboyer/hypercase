@@ -31,6 +31,9 @@ func (r *runner) ownRegistry() registry.Registry {
 	for _, p := range r.flaws {
 		g.Flaws = append(g.Flaws, registry.Flaw{Name: p.Name, Description: p.Description})
 	}
+	for _, p := range r.properties {
+		g.Properties = append(g.Properties, registry.Property{Name: p.Name, Description: p.Description})
+	}
 	for _, ct := range r.types {
 		rt := registry.Type{Dir: ct.dir, Description: ct.description, GoType: goTypeName(ct.goType)}
 		for _, tr := range ct.perturbations {
@@ -82,7 +85,11 @@ func (r *runner) ownRegistry() registry.Registry {
 		g.Suites = append(g.Suites, s)
 	}
 	for _, c := range r.checks {
-		g.Checks = append(g.Checks, registry.Check{Name: c.Name, Description: c.Description})
+		e := registry.Check{Name: c.Name, Description: c.Description}
+		if c.hypothesis != nil {
+			e.Hypothesis = c.hypothesis.entry(r)
+		}
+		g.Checks = append(g.Checks, e)
 	}
 	return g
 }

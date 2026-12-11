@@ -1,5 +1,5 @@
 {
-  "format": 13,
+  "format": 14,
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "corpusRoot": "step03",
   "rootPackage": true,
@@ -7,6 +7,7 @@
   "positions": false,
   "issueLinks": [],
   "flaws": [],
+  "properties": [],
   "types": [],
   "lifts": [],
   "suites": [

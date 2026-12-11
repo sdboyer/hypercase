@@ -69,7 +69,7 @@ codes S1
 reads circular
 $ cat testdata/hypercase.json
 {
-  "format": 13,
+  "format": 14,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -82,6 +82,7 @@ $ cat testdata/hypercase.json
       "description": "Some cell's formula refers back to itself, directly or through other cells."
     }
   ],
+  "properties": [],
   "types": [
     {
       "dir": "script",

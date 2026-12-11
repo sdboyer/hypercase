@@ -1,5 +1,5 @@
 {
-  "format": 13,
+  "format": 14,
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "corpusRoot": "step11",
   "rootPackage": true,
@@ -37,6 +37,7 @@
       "description": "Some quoted field is never closed."
     }
   ],
+  "properties": [],
   "types": [
     {
       "dir": "csv",
@@ -226,7 +227,8 @@
   "checks": [
     {
       "name": "codes",
-      "description": "Every code the formula evaluator and the CSV importer define is the code of some case's error."
+      "description": "Every code the formula evaluator and the CSV importer define is the code of some case's error.",
+      "hypothesis": null
     }
   ]
 }

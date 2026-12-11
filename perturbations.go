@@ -329,6 +329,7 @@ func (v *plannedVariant) inputs(a *archive.Archive) []archive.Section {
 // perturbation, judges the variant's inputs.
 func (r *runner) runVariant(t *testing.T, p *plan, pc plannedArchive, v *plannedVariant, w *archiveWrites) {
 	c := r.newInput(p, pc, v.kind+"/"+v.name+"/", v.about, v.gapsAt, v.flaws, v.gaps)
+	r.ran[c.name] = true
 	c.tr = v.tr
 	owner := v.tr != nil && r.owned[v.tr]
 	// stale is whether a failing case may be one the module's update
@@ -345,6 +346,10 @@ func (r *runner) runVariant(t *testing.T, p *plan, pc plannedArchive, v *planned
 		report(t, c.header(), ns, r.variantStaging(c))
 		return
 	case v.problem != "":
+		// The package that owns the perturbation reports why, and this
+		// one runs none of the variant's cases, as if -run had left them
+		// out.
+		delete(r.ran, c.name)
 		t.Skipf("%s: the perturbation %s failed on the base, and the package that owns it reports why.", c.name, v.name)
 	case v.declined != "":
 		r.declined(t, c, p, pc, v, owner, w)
@@ -383,6 +388,7 @@ func (r *runner) runVariant(t *testing.T, p *plan, pc plannedArchive, v *planned
 		}
 	}
 	r.runCases(t, c, p.tests, w)
+	r.classify(c)
 	if !stale || !t.Failed() {
 		return
 	}

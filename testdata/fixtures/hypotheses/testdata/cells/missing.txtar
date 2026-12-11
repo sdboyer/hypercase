@@ -1,0 +1,5 @@
+B1 refers to C1, which the sheet lacks.
+-- in/c/A1 --
+3
+-- in/c/B1 --
+=C1+A1

@@ -1,5 +1,5 @@
 {
-  "format": 13,
+  "format": 14,
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "corpusRoot": "step08",
   "rootPackage": false,
@@ -16,6 +16,7 @@
       "description": "Some formula refers to a cell the sheet doesn't have."
     }
   ],
+  "properties": [],
   "types": [
     {
       "dir": "sheet",

@@ -1,5 +1,5 @@
 {
-  "format": 13,
+  "format": 14,
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "corpusRoot": "tutorial/step05",
   "rootPackage": true,
@@ -12,6 +12,7 @@
       "description": "Some cell's formula refers back to itself, directly or through other cells."
     }
   ],
+  "properties": [],
   "types": [],
   "lifts": [],
   "suites": [

@@ -1,0 +1,206 @@
+{
+  "format": 14,
+  "updateVar": "FIXTURE_UPDATE_GOLDEN",
+  "corpusRoot": ".",
+  "rootPackage": true,
+  "codes": true,
+  "positions": false,
+  "issueLinks": [],
+  "flaws": [],
+  "properties": [
+    {
+      "name": "circular",
+      "description": "Some cell refers back to itself, directly or through other cells."
+    }
+  ],
+  "types": [
+    {
+      "dir": "cells",
+      "description": "A small sheet: one file per cell under in/c/, holding a number or a formula.",
+      "goType": "github.com/sdboyer/hypercase_test.Cells",
+      "perturbations": [
+        {
+          "name": "looped",
+          "description": "The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.",
+          "gives": [],
+          "keeps": [],
+          "probe": true,
+          "owned": true
+        }
+      ]
+    }
+  ],
+  "lifts": [
+    {
+      "name": "parse",
+      "description": "Reads each cell of the sheet, and the cells each formula refers to.",
+      "input": "github.com/sdboyer/hypercase_test.Cells",
+      "product": "*github.com/sdboyer/hypercase_test.hypParsed",
+      "owned": true,
+      "file": false,
+      "corpora": [
+        "cells"
+      ],
+      "paths": [
+        {
+          "corpus": "cells",
+          "lifts": []
+        }
+      ],
+      "outputs": [
+        {
+          "pattern": "error.txt",
+          "description": "Why some cell can't be read.",
+          "inputs": "all"
+        }
+      ],
+      "productFiles": []
+    },
+    {
+      "name": "resolve",
+      "description": "Refuses a sheet with a cycle, or with a reference to a missing cell.",
+      "input": "*github.com/sdboyer/hypercase_test.hypParsed",
+      "product": "*github.com/sdboyer/hypercase_test.hypResolved",
+      "owned": true,
+      "file": false,
+      "corpora": [
+        "cells"
+      ],
+      "paths": [
+        {
+          "corpus": "cells",
+          "lifts": [
+            "parse"
+          ]
+        }
+      ],
+      "outputs": [
+        {
+          "pattern": "error.txt",
+          "description": "Why the sheet's references can't be resolved.",
+          "inputs": "all"
+        }
+      ],
+      "productFiles": []
+    }
+  ],
+  "suites": [
+    {
+      "name": "evaluate",
+      "description": "Prints each cell of a resolved sheet.",
+      "consumes": "*github.com/sdboyer/hypercase_test.hypResolved",
+      "corpora": [
+        "cells"
+      ],
+      "paths": [
+        {
+          "corpus": "cells",
+          "lifts": [
+            "resolve",
+            "parse"
+          ]
+        }
+      ],
+      "probe": false,
+      "outputs": [
+        {
+          "pattern": "values.txt",
+          "description": "Each cell and its text, one per line.",
+          "inputs": "all"
+        }
+      ],
+      "classifier": null
+    },
+    {
+      "name": "format",
+      "description": "Prints each formula of the sheet.",
+      "consumes": "*github.com/sdboyer/hypercase_test.hypParsed",
+      "corpora": [
+        "cells"
+      ],
+      "paths": [
+        {
+          "corpus": "cells",
+          "lifts": [
+            "parse"
+          ]
+        }
+      ],
+      "probe": true,
+      "outputs": [
+        {
+          "pattern": "formulas.txt",
+          "description": "Each formula cell and its formula, one per line.",
+          "inputs": "all"
+        }
+      ],
+      "classifier": null
+    }
+  ],
+  "checks": [
+    {
+      "name": "circular",
+      "description": "resolve refuses a sheet with a cycle and accepts one without, evaluate is stopped at resolve on a sheet with a cycle, and format's outcome doesn't depend on whether a sheet has one.",
+      "hypothesis": {
+        "property": "circular",
+        "predicate": {
+          "description": "P where the parsed formulas make a cycle; neither where they make none and refer to a missing cell; anti-P otherwise.",
+          "consumes": "*github.com/sdboyer/hypercase_test.hypParsed",
+          "corpora": [
+            "cells"
+          ],
+          "paths": [
+            {
+              "corpus": "cells",
+              "lifts": [
+                "parse"
+              ]
+            }
+          ]
+        },
+        "predictions": [
+          {
+            "test": "evaluate",
+            "p": "stopped resolve",
+            "antiP": "",
+            "sameOutcome": false
+          },
+          {
+            "test": "format",
+            "p": "",
+            "antiP": "",
+            "sameOutcome": true
+          },
+          {
+            "test": "resolve",
+            "p": "passed; codes S201",
+            "antiP": "passed",
+            "sameOutcome": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "circular-stated",
+      "description": "circular's claim about resolve and evaluate, over the inputs that state circular or anti circular.",
+      "hypothesis": {
+        "property": "circular",
+        "predicate": null,
+        "predictions": [
+          {
+            "test": "evaluate",
+            "p": "stopped resolve",
+            "antiP": "",
+            "sameOutcome": false
+          },
+          {
+            "test": "resolve",
+            "p": "passed; codes S201",
+            "antiP": "passed",
+            "sameOutcome": false
+          }
+        ]
+      }
+    }
+  ]
+}

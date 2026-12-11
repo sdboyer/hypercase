@@ -29,7 +29,7 @@ $ go test  # pkg-a
     testdata/script/nameless.txtar: the archive has no description: its comment, the text before the first section, is empty
         Write the input's description, in prose, as the archive's comment, the text before its first section.
     testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes it:
-          ni/do/out/values.txt: ni is not one of the framework's top-level names (flaws, gaps, in, out, perturbation, variant, via)
+          ni/do/out/values.txt: ni is not one of the framework's top-level names (flaws, gaps, in, out, perturbation, properties, variant, via)
         Fix the archive by hand.
     testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes it. The root-package check reports them.
 --- FAIL: TestCorpus

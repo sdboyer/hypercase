@@ -1,5 +1,5 @@
 {
-  "format": 13,
+  "format": 14,
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "corpusRoot": "step09",
   "rootPackage": true,
@@ -25,6 +25,7 @@
       "description": "Some cell holds neither a number nor a formula."
     }
   ],
+  "properties": [],
   "types": [
     {
       "dir": "sheet",
@@ -143,7 +144,8 @@
   "checks": [
     {
       "name": "codes",
-      "description": "Every code the formula evaluator defines is the code of some case's error."
+      "description": "Every code the formula evaluator defines is the code of some case's error.",
+      "hypothesis": null
     }
   ]
 }

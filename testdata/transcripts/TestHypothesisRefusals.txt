@@ -1,0 +1,60 @@
+$ go test  # hyp-property-bad-name
+panic: hypercase: the property name "Circular" breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Rename the property.
+[stack]
+[exit 2]
+$ go test  # hyp-property-twice
+panic: hypercase: two properties are named circular. Register each property once.
+[stack]
+[exit 2]
+$ go test  # hyp-bad-name
+panic: hypercase: the hypothesis name "Circular" breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Rename the hypothesis.
+[stack]
+[exit 2]
+$ go test  # hyp-no-property
+panic: hypercase: the hypothesis circular-stated names no property. Give it the decl.Property it classifies inputs by.
+[stack]
+[exit 2]
+$ go test  # hyp-no-predictions
+panic: hypercase: the hypothesis circular has no predictions, so it predicts nothing. Give it a Prediction for each test it makes a claim about.
+[stack]
+[exit 2]
+$ go test  # hyp-no-classify
+panic: hypercase: the hypothesis circular-stated's predicate has no Classify. Give it the function that gives an input's polarity.
+[stack]
+[exit 2]
+$ go test  # hyp-bad-test
+panic: hypercase: the hypothesis circular has a prediction whose test, "", is no test's name, which is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Name the test.
+[stack]
+[exit 2]
+$ go test  # hyp-test-twice
+panic: hypercase: the hypothesis circular has two predictions of resolve. Give it one Prediction per test, with all it predicts of that test's cases.
+[stack]
+[exit 2]
+$ go test  # hyp-predicts-none
+panic: hypercase: the hypothesis circular's prediction of resolve predicts nothing. Give it the outcome of a P input's case, of an anti-P input's, or SameOutcome.
+[stack]
+[exit 2]
+$ go test  # hyp-no-outcome
+panic: hypercase: the hypothesis circular's prediction of resolve has the P outcome "accepted", which is no outcome: an outcome starts with its state, one of passed, failed, panicked, stopped, skipped, not "accepted". Write it as an outcome file's lines joined by "; ", with no reads line, such as passed; codes S201.
+[stack]
+[exit 2]
+$ go test  # hyp-reads
+panic: hypercase: the hypothesis circular's prediction of resolve has the AntiP outcome "passed; reads circular", which is no outcome: it predicts the flaws the test reads, circular, and a prediction is of the state, detail and codes alone. Write it as an outcome file's lines joined by "; ", with no reads line, such as passed; codes S201.
+[stack]
+[exit 2]
+$ go test  # hyp-contradicts
+panic: hypercase: the hypothesis circular's prediction of format predicts "passed" of a P input's case and "skipped no formulas" of an anti-P input's, and SameOutcome, which contradicts them on every pair. Drop SameOutcome, or predict one outcome of both.
+[stack]
+[exit 2]
+$ go test  # hyp-twice
+panic: hypercase: two hypotheses are named circular-stated. Hypothesis names are unique per package; rename one.
+[stack]
+[exit 2]
+$ go test  # hyp-check-and-hypothesis
+panic: hypercase: a corpus check and a hypothesis are named circular-stated. Their findings share testdata/checks/, so a name is unique among a package's checks and hypotheses; rename one.
+[stack]
+[exit 2]
+$ go test  # hyp-two-predicates
+panic: hypercase: the hypotheses circular and loops both classify inputs by a predicate for the property circular. A corpus root has one predicate per property, so an input's polarity is one fact: give the predicate to one hypothesis, and let the other classify by statements.
+[stack]
+[exit 2]

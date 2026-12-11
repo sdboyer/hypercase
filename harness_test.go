@@ -77,6 +77,9 @@ func init() {
 		register, ok = inputsRegistrations[name]
 	}
 	if !ok {
+		register, ok = hypothesisRegistrations[name]
+	}
+	if !ok {
 		panic("selftest: no registration named " + name)
 	}
 	if p := os.Getenv(hooksEnv); p != "" {
