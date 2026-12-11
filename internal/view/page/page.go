@@ -264,7 +264,7 @@ type File struct {
 func Highlight(name, data string) (File, error) { return highlight(name, data, Bound) }
 
 // highlight is Highlight, with a lexer's time bounded by bound, or by
-// nothing where bound is 0 or less.
+// nothing where bound is 0.
 func highlight(name, data string, bound time.Duration) (File, error) {
 	lexer := lexerFor(name)
 	// The lexer reads the file with each CRLF's carriage return taken out,
@@ -317,7 +317,7 @@ func highlight(name, data string, bound time.Duration) (File, error) {
 		return File{HTML: plain()}, nil
 	}
 	var late <-chan time.Time // nil, so never ready, where there is no bound
-	if bound > 0 {
+	if bound != 0 {
 		timer := time.NewTimer(bound)
 		defer timer.Stop()
 		late = timer.C
