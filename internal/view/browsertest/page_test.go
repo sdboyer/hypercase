@@ -325,6 +325,68 @@ func TestHandles(t *testing.T) {
 	at("a drag of the right handle to the third slot", 1, 2)
 }
 
+// TestNeighboursChanged: given a base, the modal's compass and arrow keys
+// reach only the cases that changed: from a case that didn't change, its
+// buttons go to changed cases alone, and with one case changed, that case
+// has none, each place saying no changed case is there; and the keys say
+// so.
+func TestNeighboursChanged(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	g.Commit("the toy")
+	const archive = "step11/testdata/csv/prices.txtar"
+	data, err := os.ReadFile(filepath.Join(g.Dir, archive))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const was = "-- out/calc/stdout.txt --\n4,6,10\n"
+	if !strings.Contains(string(data), was) {
+		t.Fatalf("%s has no %q, which the test changes", archive, was)
+	}
+	g.Write(map[string]string{archive: strings.Replace(string(data), was, "-- out/calc/stdout.txt --\n4,6,11\n", 1)})
+	page, m := serve(t, g, "HEAD")
+	changed := caseOf(t, rowOf(t, m, "csv/prices"), "calc")
+	type compass struct {
+		Go    []string `json:"go"`
+		None  []string `json:"none"`
+		Label string   `json:"label"`
+		Keys  string   `json:"keys"`
+	}
+	const read = `({ go: [...document.querySelectorAll('#case .compass button.go')].map(b => b.dataset.go), none: [...document.querySelectorAll('#case .compass .go.none')].map(x => x.title), label: (document.querySelector('#case .compass') || {}).ariaLabel || '', keys: (document.querySelector('#case .keys') || {}).textContent || '' })`
+	ctx := tab(t)
+	do(t, ctx, load(link(page, changed.Address, "", "")))
+	got := eval[compass](t, ctx, read)
+	if len(got.Go) != 0 || len(got.None) != 4 || got.Label != "nearest changed cases" || !strings.Contains(got.Keys, "the nearest cases that changed") {
+		t.Errorf("%s, the one case that changed, has the compass %+v; want no buttons, four places with no changed case, and keys that say so", changed.Address, got)
+	}
+	for _, title := range got.None {
+		if !strings.HasPrefix(title, "no changed case ") {
+			t.Errorf("a place of %s's compass says %q, want that no changed case is there", changed.Address, title)
+		}
+	}
+	do(t, ctx, chromedp.Focus(chromedp.CSS(`#case [data-close]`)), chromedp.KeyEvent(kb.ArrowDown))
+	if got := shown(t, ctx); got.Address != changed.Address {
+		t.Errorf("after ↓ from %s, the modal shows %s, want it still on %s", changed.Address, got.Address, changed.Address)
+	}
+
+	// csv/prices × evaluate didn't change, and its neighbours are the one
+	// case that did, wherever the model finds it.
+	other := caseOf(t, rowOf(t, m, "csv/prices"), "evaluate")
+	var want []string
+	for _, i := range []int{0, 2, 3, 1} {
+		if n := other.Neighbours[i]; n != "" {
+			want = append(want, n)
+		}
+	}
+	if len(want) == 0 || slices.ContainsFunc(want, func(n string) bool { return n != changed.Address }) {
+		t.Fatalf("the model gives %s the neighbours %q; the test needs %s among them, and only it", other.Address, other.Neighbours, changed.Address)
+	}
+	do(t, ctx, load(link(page, other.Address, "", "")))
+	if got := eval[compass](t, ctx, read); !slices.Equal(got.Go, want) {
+		t.Errorf("%s's compass goes to %q, want %q", other.Address, got.Go, want)
+	}
+}
+
 // TestNeighbours: outside the panes, each arrow key opens the case the
 // model names the nearest that way, and does nothing where it names
 // none; in a pane, an arrow key opens nothing; and the compass's buttons

@@ -213,7 +213,9 @@
 // else the first they offer. The four nearest cases are buttons in the
 // modal's corner, which the arrow keys outside the panes press too, but
 // for a case of the lists below while the page shows them, and the page's
-// address names the case and its handles' stages. Selecting a
+// address names the case and its handles' stages. With -base, they are
+// the four nearest cases that changed, from any case, and there are none
+// where no case changed. Selecting a
 // variant the probe skipped, or one where lifting stopped whose case a gaps
 // line marks or has files, opens its case too, which ran nothing: it
 // shows the variant's input, the gaps line, and the files an earlier run
