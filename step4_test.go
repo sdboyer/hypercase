@@ -227,6 +227,73 @@ func TestFrozenCaseChanges(t *testing.T) {
 	s.done()
 }
 
+// TestUndecidedCase: a case whose test passes, and whose right behavior
+// waits on a decision, takes a gaps line once its input states a flaw its
+// test reads, and its files are written again; the line then freezes it,
+// and withdrawing the flaw closes the gap. A line alone, or with a flaw no
+// test reads, is closed at once, and one on the case's files from when it
+// passed fails as a frozen case that differs.
+func TestUndecidedCase(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "gaps")
+	const ghost = "testdata/script/ghost.txtar"
+	const comment = "A1 doubles B1, which the sheet doesn't have, and the code reads B1 as 0.\n"
+	const in = "-- in/do/out/values.txt --\nA1 0\n"
+	const line = "-- gaps --\necho A reference to a missing cell is likely an error. Waits on sheets#5.\n"
+	// The root-package check fails on the fixture's other archives,
+	// whatever -run selects, so each run selects ghost's case and reads its
+	// verdict.
+	only := "-test.run=TestCorpus/script/ghost/"
+	s.write(ghost, []byte(comment+in), "a case that passes, whose right behavior is undecided")
+	s.contains(s.update("judged", only), "--- PASS: TestCorpus/script/ghost/echo")
+	s.hasSections(ghost, map[string]string{"out/echo/outcome": "passed\nreads circular dangling\n"}, "out/echo/failure")
+	passed := string(s.read(ghost))
+	if !strings.HasPrefix(passed, comment+in) {
+		t.Fatalf("the update rewrote ghost's comment or input:\n%s", passed)
+	}
+	files := strings.TrimPrefix(passed, comment+in)
+
+	closed := "gaps, line 1, marks the case, and its test passes.\nIf the gap is closed, remove the line."
+	s.write(ghost, []byte(comment+in+line+files), "mark the case with a line alone")
+	s.fails(s.normal("judged", only), closed)
+	s.write(ghost, []byte(comment+in+"-- flaws --\nmalformed\n"+line+files), "state a flaw echo's test doesn't read")
+	s.fails(s.normal("judged", only), closed)
+
+	// A flaw the test reads fails the case, and the line freezes it on
+	// the files from when it passed, which differ from its run.
+	stated := comment + in + "-- flaws --\ndangling\n" + line
+	s.write(ghost, []byte(stated+files), "state the flaw the decision would most likely need")
+	frozen := `The case is frozen by its known gap, gaps line 1: "echo A reference to a missing cell is likely an error. Waits on sheets#5."`
+	s.fails(s.normal("judged", only), frozen)
+	before := s.read(ghost)
+	s.fails(s.update("judged", only), frozen)
+	s.same(ghost, before)
+
+	// With the case's files deleted, the update writes them, and the line
+	// freezes the case.
+	s.write(ghost, []byte(stated), "delete the case's files")
+	s.contains(s.update("judged", only), "--- PASS: TestCorpus/script/ghost/echo")
+	s.hasSections(ghost, map[string]string{
+		"out/echo/failure": "no error, and the input states one of circular, dangling\n",
+		"out/echo/outcome": "failed\nreads circular dangling\n",
+	})
+	s.contains(s.normal("judged", only), "--- PASS: TestCorpus/script/ghost/echo")
+
+	// The decision goes the other way: withdrawing the flaw closes the gap,
+	// and with the line removed, the update writes the case as passed.
+	written := string(s.read(ghost))
+	if !strings.HasPrefix(written, stated) {
+		t.Fatalf("the update rewrote ghost's hand-written sections:\n%s", written)
+	}
+	s.write(ghost, []byte(comment+in+line+strings.TrimPrefix(written, stated)), "withdraw the flaw")
+	s.fails(s.normal("judged", only), closed)
+	s.write(ghost, []byte(comment+in+strings.TrimPrefix(written, stated)), "remove the line")
+	s.contains(s.update("judged", only), "--- PASS: TestCorpus/script/ghost/echo")
+	s.hasSections(ghost, map[string]string{"out/echo/outcome": "passed\nreads circular dangling\n"}, "out/echo/failure")
+	s.contains(s.normal("judged", only), "--- PASS: TestCorpus/script/ghost/echo")
+	s.done()
+}
+
 func TestPanicIsNeverExpected(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "panic-states")
