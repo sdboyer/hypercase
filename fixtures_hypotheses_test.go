@@ -433,9 +433,10 @@ var hypothesisRegistrations = map[string]func(){
 	// count tests.
 	"hyp-unsettled": func() { unsettledHypotheses() },
 	// The same, and first-row-empty, which predicts show and classifies
-	// no input, since no input states first-row-empty.
+	// no input, since no input states first-row-empty, and the corpus
+	// type of testdata/grid/, which no test runs over.
 	"hyp-unsettled-none": func() {
-		unsettledHypotheses(hypFirstRowEmpty, hypercase.Hypothesis{
+		unsettledHypotheses(gridType, hypFirstRowEmpty, hypercase.Hypothesis{
 			Name:        "first-row-empty",
 			Description: "Moving a sheet down doesn't change show's outcome.",
 			Property:    hypFirstRowEmpty,
