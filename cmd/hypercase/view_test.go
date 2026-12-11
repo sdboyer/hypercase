@@ -1047,12 +1047,15 @@ const sharedNegative = "A1 is a negative number.\n-- in/sheet/A1 --\n=-3\n" +
 // variant/* line of the base's marks as a known gap, with the line's text,
 // frozen, and the line the base's; one whose failure differs it shows
 // failing, with no gap; and a variant/* line that marks no case, which the
-// run fails, is a problem.
+// run fails, is a problem, saying why: no variant commits the base's
+// failure, or the base commits none, its case passing.
 func TestViewSharedGaps(t *testing.T) {
 	t.Parallel()
 	files := module(map[string]string{
 		"negative": sharedNegative,
 		"lonely":   "A1 is a negative number, with no variant.\n-- in/sheet/A1 --\n=-3\n-- gaps --\ncalc A negative number is valid. Waits on sheets#3.\nvariant/* calc A negative number is valid. Waits on sheets#3.\n-- out/calc/failure --\ncalc failed: A1: unexpected \"-\"\n-- out/calc/inputs --\n-- out/calc/outcome --\nfailed\n",
+		"fixed": "A1 is a positive number, which calc evaluates.\n-- in/sheet/A1 --\n3\n-- gaps --\ncalc A negative number is valid. Waits on sheets#3.\nvariant/* calc A negative number is valid. Waits on sheets#3.\n-- out/calc/inputs --\n-- out/calc/outcome --\npassed\n" +
+			"-- variant/doubled/about --\nB1 doubles A1.\n-- variant/doubled/in/sheet/B1 --\n=A1*2\n-- variant/doubled/out/calc/inputs --\n-- variant/doubled/out/calc/outcome --\npassed\n",
 	})
 	g := gittest.New(t)
 	g.Write(files)
@@ -1067,6 +1070,8 @@ func TestViewSharedGaps(t *testing.T) {
 	}
 	const text = "A negative number is valid. Waits on sheets#3."
 	want := map[string]string{
+		"sheet/fixed":                    fmt.Sprintf("gap %q frozen false shared false fails true", text),
+		"sheet/fixed/variant/doubled":    `gap "" frozen false shared false fails false`,
 		"sheet/lonely":                   fmt.Sprintf("gap %q frozen true shared false fails false", text),
 		"sheet/negative":                 fmt.Sprintf("gap %q frozen true shared false fails false", text),
 		"sheet/negative/variant/doubled": fmt.Sprintf("gap %q frozen true shared true fails false", text),
@@ -1079,7 +1084,10 @@ func TestViewSharedGaps(t *testing.T) {
 	for _, p := range m.Problems {
 		problems = append(problems, p.Where+": "+p.Msg)
 	}
-	if want := []string{"testdata/sheet/lonely.txtar, gaps, line 2: the line marks the case of calc in each hand-written variant whose failure is the base's, and no variant commits that failure for calc, but where its own gaps mark the case, so it marks none. The run fails such a line."}; !reflect.DeepEqual(problems, want) {
+	if want := []string{
+		"testdata/sheet/fixed.txtar, gaps, line 2: the line marks the case of calc in each hand-written variant whose failure is the base's, and it marks none: the base's case of calc commits no failure. The run fails such a line.",
+		"testdata/sheet/lonely.txtar, gaps, line 2: the line marks the case of calc in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of calc that the variant's own gaps don't mark commits the base's failure. The run fails such a line.",
+	}; !reflect.DeepEqual(problems, want) {
 		t.Errorf("the problems are %q, want %q", problems, want)
 	}
 }

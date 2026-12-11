@@ -839,9 +839,14 @@ func (s *snapshot) sharedGaps(corpus, name, p string, a *archive.Archive) {
 		s.shared[ck] = true
 	}
 	for _, g := range a.Gaps() {
-		if g.Variants && !marked[g.Line] {
-			s.problem(fmt.Sprintf("%s, %s, line %d", p, archive.Gaps, g.Line), fmt.Sprintf("the line marks the case of %s in each hand-written variant whose failure is the base's, and no variant commits that failure for %s, but where its own gaps mark the case, so it marks none. The run fails such a line.", g.Test, g.Test))
+		if !g.Variants || marked[g.Line] {
+			continue
 		}
+		why := fmt.Sprintf("no hand-written variant's case of %s that the variant's own gaps don't mark commits the base's failure", g.Test)
+		if _, ok := a.Section(archive.Out + "/" + g.Test + "/" + archive.FailureFile); !ok {
+			why = fmt.Sprintf("the base's case of %s commits no failure", g.Test)
+		}
+		s.problem(fmt.Sprintf("%s, %s, line %d", p, archive.Gaps, g.Line), fmt.Sprintf("the line marks the case of %s in each hand-written variant whose failure is the base's, and it marks none: %s. The run fails such a line.", g.Test, why))
 	}
 }
 

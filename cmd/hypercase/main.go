@@ -28,13 +28,13 @@
 // appeared, then cases that disappeared, then files that changed under the
 // same outcome, then inputs files that alone changed, each file with its
 // line diff, what changed in its reverse map and the input lines it comes
-// from, and each case with the gaps line that marks it, labelled a closed
-// gap where its test passed, which the run fails until the line goes, and
-// a misplaced gaps line where the case ran nothing, which the run refuses,
-// and named the base's variant/* line where that line marks a hand-written
-// variant's case, as it does in the matrix too,
-// or, where the change closed a known gap, the line that froze the case at
-// <a>: no line marks it at <b>, and its outcome there says passed; the
+// from, and each case with the gaps line that marks it, named the base's
+// variant/* line where that line marks a hand-written variant's case, as
+// the matrix names it too, and labelled a closed gap where its test passed,
+// which the run fails until the line goes, and a misplaced gaps line where
+// the case ran nothing, which the run refuses, or, where the change closed
+// a known gap, the line that froze the case at <a>: no line marks it at
+// <b>, and its outcome there says passed; the
 // matrix of each corpus at <b>, each case marked where the run fails it or
 // a gaps line freezes it; and the descriptions of what the registries and
 // archives declare, from <b>, or from <a> for what <b> lacks. With --format
