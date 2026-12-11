@@ -3187,14 +3187,18 @@ the same outcome.
   several. Only `<a>` may lack them, as a revision from before the project
   used hypercase does; every case at `<b>` then appeared. A corpus root that
   no registry records at `<b>` fails the report: the root is wrong.
-- It reads each registry format from 11, the oldest it reads, to its own,
-  and refuses any other at `<b>`, naming the revision, the registry and its
+- It reads each registry format from the oldest it reads to its own, and
+  refuses any other at `<b>`, naming the revision, the registry and its
   format: for a newer format, saying to run the report from that revision's
   hypercase, and for an older one, giving the oldest format it reads. At
-  `<a>`, it reads nothing else, and says so, giving the registry, its
-  format and those it reads: it shows no change, only the corpus at `<b>`,
-  and succeeds. A change that moves a project to a hypercase that no longer
-  reads its base's format gets a report, not a failure. A
+  `<a>`, a registry of the corpus root of such a format leaves the whole
+  revision unread past its registries, and the report says so, giving the
+  registry, its format and those it reads: it shows no change, only the
+  corpus at `<b>`, and succeeds. A change that moves a project to a
+  hypercase that no longer reads its base's format, or back to one that
+  doesn't read it yet, gets a report, not a failure. Any other registry it
+  refuses at `<a>` fails the report, as at `<b>`, and so does one of a
+  newer format that names no corpus root, which may be another root's. A
   registry of an older format it reads that has what a later format added
   is refused too, and so is one the update couldn't have written, as a
   check refuses one of today's (step 8). A registry without

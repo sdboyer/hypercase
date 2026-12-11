@@ -176,10 +176,12 @@ func TestUnreadBase(t *testing.T) {
 
 // TestUnreadBaseOnlyFormat: only a registry of the corpus root at <a> of a
 // format this hypercase doesn't read leaves <a> unread. One beside others
-// leaves the whole of <a> unread. A registry at <a> that can't be read for
-// another reason fails the report, whichever registry comes first, and so
-// does one of a newer format that names no corpus root, which may be
-// another corpus root's.
+// leaves the whole of <a> unread, so a case whose outcome differs there
+// shows no change. A registry at <a> that can't be read for another
+// reason fails the report, whichever registry comes first, and so does
+// one of a newer format that names no corpus root, which may be another
+// corpus root's, and one of an older format that names none, refused as
+// naming none.
 func TestUnreadBaseOnlyFormat(t *testing.T) {
 	t.Parallel()
 	today := string(moduleRegistry().Marshal())
@@ -208,7 +210,8 @@ func TestUnreadBaseOnlyFormat(t *testing.T) {
 		code int
 		want string // on stdout for 0, stderr for 1
 	}{
-		{"one of several", map[string]string{"z/testdata/hypercase.json": zOlder}, 0, "z/testdata/hypercase.json at %s has registry format %d,"},
+		{"one of several", map[string]string{"z/testdata/hypercase.json": zOlder, "testdata/sheet/x.txtar": "An input about sheets#4.\n-- out/calc/error.txt --\nboom\n-- out/calc/outcome --\nfailed\n"}, 0, "z/testdata/hypercase.json at %s has registry format %d,"},
+		{"older, of no corpus root", map[string]string{"testdata/hypercase.json": fmt.Sprintf(`{"format": %d, "suites": []}`+"\n", registry.Oldest-1)}, 1, "testdata/hypercase.json at %s can't be read: it is not a registry: it names no corpus root"},
 		{"no registry", map[string]string{"testdata/hypercase.json": "not json\n"}, 1, "testdata/hypercase.json at %s can't be read: it is not a registry"},
 		{"no registry after", map[string]string{"testdata/hypercase.json": older, "z/testdata/hypercase.json": "not json\n"}, 1, "z/testdata/hypercase.json at %s can't be read: it is not a registry"},
 		{"no registry before", map[string]string{"testdata/hypercase.json": "not json\n", "z/testdata/hypercase.json": zOlder}, 1, "testdata/hypercase.json at %s can't be read: it is not a registry"},
@@ -236,6 +239,11 @@ func TestUnreadBaseOnlyFormat(t *testing.T) {
 			}
 			if r.code != tt.code || !strings.Contains(got, want) {
 				t.Errorf("exit %d, stdout:\n%s\nstderr:\n%s\nwant exit %d, and %q", r.code, r.stdout, r.stderr, tt.code, want)
+			}
+			// The base's outcome differs from the head's, and the report,
+			// reading nothing at the base, shows no change.
+			if strings.Contains(r.stdout, "outcome changed") {
+				t.Errorf("the report shows a change since a base it left unread:\n%s", r.stdout)
 			}
 		})
 	}

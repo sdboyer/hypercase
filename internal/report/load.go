@@ -358,6 +358,9 @@ func readRegistries(cmd string, rev Rev, tree fs.FS, mod, root string) ([]found,
 				unread = &formatError{path: p, format: fe.Format, err: unreadable(cmd, p, rev, err)}
 			}
 			continue
+		case perr != nil:
+			// What it can't tell of its head is why it is refused.
+			return nil, unreadable(cmd, p, rev, perr)
 		case err != nil:
 			return nil, unreadable(cmd, p, rev, err)
 		}
