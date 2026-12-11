@@ -33,9 +33,10 @@
 // A link lands where it does on GitHub. One whose destination starts with
 // a URL scheme, as https: and mailto: do, goes there. An anchor, #<id>,
 // goes to the page that shows the heading GitHub gives that id, which the
-// page gives the heading too, and site refuses, with its line, an anchor
-// that names no heading. Any other destination is a path in the
-// repository, and goes to the file on GitHub, with its fragment.
+// page gives the heading too; the id may be percent-encoded, as a browser
+// reads it. site refuses, with its line, an anchor that names no heading,
+// and an empty one. Any other destination is a path in the repository,
+// and goes to the file on GitHub, with its fragment.
 //
 // Each code block of the doc that a marker names, as package docmark reads
 // it, becomes a pointer to what it shows, in the files pane. A code block
@@ -66,6 +67,7 @@ import (
 	"html"
 	"io/fs"
 	"log"
+	"net/url"
 	"os"
 	"os/exec"
 	"path"
@@ -351,6 +353,32 @@ func (d *doc) headings(root ast.Node) {
 	})
 }
 
+// destination returns the link's destination as CommonMark reads it: its
+// backslash escapes and character references resolved, as
+// [util.URLEscape] resolves them.
+func destination(l *ast.Link) string {
+	return string(util.ResolveEntityNames(util.ResolveNumericReferences(util.UnescapePunctuations(l.Destination))))
+}
+
+// anchor returns the id of the heading that dest, an anchor, names, and
+// the page that shows it. A browser finds the heading by the id as dest
+// writes it, or else percent-decoded. An empty anchor names no heading.
+func (d *doc) anchor(dest string) (id, page string, ok bool) {
+	id = strings.TrimPrefix(dest, "#")
+	if id == "" {
+		return "", "", false
+	}
+	if page, ok = d.pages[id]; ok {
+		return id, page, true
+	}
+	if u, err := url.PathUnescape(id); err == nil {
+		if page, ok = d.pages[u]; ok {
+			return u, page, true
+		}
+	}
+	return "", "", false
+}
+
 var (
 	stepHeading = regexp.MustCompile(`^(\d+)\. +(.+)$`)
 	partHeading = regexp.MustCompile(`^Part (\d+): +(.+)$`)
@@ -432,6 +460,11 @@ func splitDoc(text string) (d *doc, intro []ast.Node, steps []step, err error) {
 		case no == 1 && h.Level == 1 && partHeading.MatchString(head):
 			return nil, nil, nil, errors.New("TUTORIAL.md:1: the doc's first line is its title, and a part's heading comes below it")
 		case no == 1 && h.Level == 1:
+			// The title isn't written, but GitHub ids it by its text, so
+			// it has only the inline Markdown whose text the site reads.
+			if err := d.prose(h); err != nil {
+				return nil, nil, nil, err
+			}
 			continue
 		case h.Level == 1:
 			m := partHeading.FindStringSubmatch(head)
@@ -677,8 +710,8 @@ func (d *doc) prose(n ast.Node) error {
 				what = "a link's title"
 				break
 			}
-			if dest := string(c.Destination); strings.HasPrefix(dest, "#") {
-				if _, ok := d.pages[dest[1:]]; !ok {
+			if dest := destination(c); strings.HasPrefix(dest, "#") {
+				if _, _, ok := d.anchor(dest); !ok {
 					return ast.WalkStop, fmt.Errorf("TUTORIAL.md:%d: the link to %s names no heading by the id GitHub gives it", d.line(pos), dest)
 				}
 			}
@@ -815,11 +848,12 @@ func writeProse(b *strings.Builder, d *doc, n ast.Node, files []*file, focus map
 			writeProse(b, d, c, files, focus, inLink)
 			b.WriteString("</strong>")
 		case *ast.Link:
-			dest, href := string(c.Destination), string(util.URLEscape(c.Destination, true))
+			dest, href := destination(c), string(util.URLEscape(c.Destination, true))
 			switch {
 			case scheme.MatchString(dest):
 			case strings.HasPrefix(dest, "#"):
-				href = d.pages[dest[1:]] + href
+				id, page, _ := d.anchor(dest)
+				href = page + "#" + string(util.URLEscape([]byte(id), false))
 			default:
 				href = sourceBase + href
 			}

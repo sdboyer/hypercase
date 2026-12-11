@@ -510,8 +510,9 @@ func TestCommonMark(t *testing.T) {
 
 // TestUnreadInline: inline Markdown the site doesn't render is refused,
 // with its line, in a step's prose, a list item, a link's text, a step's
-// title, and the paragraph under a part's heading: emphasis, an image, an
-// autolink, inline HTML, a hard line break, and a link's title.
+// title, the paragraph under a part's heading, and the doc's title, whose
+// text GitHub ids it by: emphasis, an image, an autolink, inline HTML, a
+// hard line break, and a link's title.
 func TestUnreadInline(t *testing.T) {
 	refused := func(no int, what string) string {
 		return fmt.Sprintf("TUTORIAL.md:%d: the line has %s, which the site doesn't render", no, what)
@@ -531,6 +532,8 @@ func TestUnreadInline(t *testing.T) {
 		{"emphasis in the intro", tutorialDoc("*So*.\n", "Text.\n"), refused(3, "emphasis")},
 		{"emphasis in a step's title", "# T\n\n# Part 1: P\n\n## 1. A *step*\n", refused(5, "emphasis")},
 		{"emphasis under a part", "# T\n\n# Part 1: P\n\n*So*.\n\n## 1. One\n", refused(5, "emphasis")},
+		{"an autolink in the title", "# Tutorial <https://example.com>\n\n# Part 1: P\n\n## 1. One\n", refused(1, "an autolink")},
+		{"an image in the title", "# Tutorial ![a sheet](sheet.png)\n\n# Part 1: P\n\n## 1. One\n", refused(1, "an image")},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			d, intro, steps, err := splitDoc(c.doc)
@@ -622,17 +625,36 @@ func TestHeadingIDs(t *testing.T) {
 	}
 }
 
+// TestHeadingWithNoID: a heading whose slug is empty has no id, as GitHub
+// gives it none, but counts toward a repeat's: the next takes -1, as
+// GitHub's Markdown API gave on 2026-12-11.
+func TestHeadingWithNoID(t *testing.T) {
+	d, _, steps, err := splitDoc("# 🎉\n\n# Part 1: P\n\n## 1. One\n\n### 🎉\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := d.pages["-1"]; d.title != "" || !ok {
+		t.Errorf("the title's id is %q, and the pages, by id, are %v; want no id and -1's", d.title, d.pages)
+	}
+	if page := introPage(d.title, nil, steps); !strings.Contains(page, "<h1>Tutorial</h1>") {
+		t.Errorf("the intro's heading has an id, where the title has none")
+	}
+}
+
 // TestPortableLinks: a link lands where it does on GitHub. One of a URL
 // scheme goes where it says. An anchor goes to the page of the heading
 // GitHub gives that id, at the id: another step's page, the step's own,
 // or the intro, for the title's and a part's, and a repeated heading's id
 // is told apart as GitHub tells it, from the paragraph under a part to a
-// step's heading after it, too. Any other is a path in the repository, its
-// fragment with it.
+// step's heading after it, too. A destination is read with its backslash
+// escapes and character references resolved, and an anchor names its
+// heading percent-encoded too, as a browser finds it. Any other link is to
+// a path in the repository, its fragment with it.
 func TestPortableLinks(t *testing.T) {
 	doc := "# 2. Another\n\nSee [the step](#2-another-1).\n\n# Part 1: A part\n\nIt leads to [another](#2-another-1).\n\n## 1. A step\n\n" +
 		"[a](mailto:a@b.example) [b](https://example.com/x?y#z) [c](tel:+15550100) [d](README.md) [e](walkthrough/README.md#a-section)\n\n" +
-		"[f](#2-another-1) [g](#1-a-step) [h](#2-another) [i](#part-1-a-part)\n\n## 2. Another\n\nText.\n"
+		"[f](#2-another-1) [g](#1-a-step) [h](#2-another) [i](#part-1-a-part)\n\n" +
+		"[j](#1-a\\-step) [k](#1-a&#45;step) [l](#1%2Da-step) [m](mailto&#58;a@b.example)\n\n## 2. Another\n\nText.\n"
 	d, introNodes, steps, err := splitDoc(doc)
 	if err != nil {
 		t.Fatal(err)
@@ -653,6 +675,8 @@ func TestPortableLinks(t *testing.T) {
 			`<a href="` + sourceBase + `README.md">d</a> <a href="` + sourceBase + `walkthrough/README.md#a-section">e</a>`},
 		{proseHTML(d, s.blocks[1].node, nil, nil), `<a href="step02.html#2-another-1">f</a> <a href="step01.html#1-a-step">g</a> ` +
 			`<a href="intro.html#2-another">h</a> <a href="intro.html#part-1-a-part">i</a>`},
+		{proseHTML(d, s.blocks[2].node, nil, nil), `<a href="step01.html#1-a-step">j</a> <a href="step01.html#1-a-step">k</a> ` +
+			`<a href="step01.html#1-a-step">l</a> <a href="mailto:a@b.example">m</a>`},
 	} {
 		if c.got != c.want {
 			t.Errorf("got\n%s\nwant\n%s", c.got, c.want)
@@ -662,7 +686,9 @@ func TestPortableLinks(t *testing.T) {
 
 // TestUnknownAnchor: a link to an anchor that names no heading, by the id
 // GitHub gives it, is refused, with its line, wherever the doc has links:
-// in a step's prose, the intro, and the paragraph under a part.
+// in a step's prose, the intro, the paragraph under a part, and the doc's
+// title. An empty anchor names no heading, though GitHub's slug of a
+// heading is empty.
 func TestUnknownAnchor(t *testing.T) {
 	refused := func(no int, anchor string) string {
 		return fmt.Sprintf("TUTORIAL.md:%d: the link to %s names no heading by the id GitHub gives it", no, anchor)
@@ -675,7 +701,9 @@ func TestUnknownAnchor(t *testing.T) {
 		{"under a part", "# T\n\n# Part 1: P\n\nSee [it](#nowhere).\n\n## 1. One\n", refused(5, "#nowhere")},
 		{"in capitals", tutorialDoc("Text.\n", "[it](#Tutorial)\n"), refused(9, "#Tutorial")},
 		{"empty", tutorialDoc("Text.\n", "[it](#)\n"), refused(9, "#")},
-		{"percent-encoded", tutorialDoc("Text.\n", "[it](#1%2Da-step)\n"), refused(9, "#1%2Da-step")},
+		{"empty, though a heading has an empty slug", "# 🎉\n\n# Part 1: P\n\n## 1. One\n\n[it](#)\n", refused(7, "#")},
+		{"in the title", "# See [it](#nowhere)\n\n# Part 1: P\n\n## 1. One\n", refused(1, "#nowhere")},
+		{"escaped", tutorialDoc("Text.\n", "[it](#no\\-where)\n"), refused(9, "#no-where")},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			d, intro, steps, err := splitDoc(c.doc)
@@ -716,9 +744,25 @@ func TestTitleLink(t *testing.T) {
 	}
 }
 
-// TestKnownGaps records what the site does today where the reviews of
-// #145 found it wrong, each waiting on #119.
+// TestKnownGaps records what the site does today where reviews found it
+// wrong, or unlike GitHub, each waiting on #119.
 func TestKnownGaps(t *testing.T) {
+	// A link of a scheme GitHub doesn't link, as tel: and javascript:, is
+	// written as it is, where GitHub renders its text with no link, as its
+	// Markdown API did on 2026-12-11.
+	if got, want := prose(t, "[a](tel:+15550100) [b](javascript:alert(1))", nil),
+		`<a href="tel:+15550100">a</a> <a href="javascript:alert(1)">b</a>`; got != want {
+		t.Errorf("the links render as %s, want today's %s", got, want)
+	}
+	// A path from the repository's root, a network path and an empty
+	// destination are taken for paths in the repository. GitHub links the
+	// network path to its host and the empty one to the page itself, as its
+	// Markdown API did on 2026-12-11; that it takes /README.md for the
+	// repository's README is untested.
+	if got, want := prose(t, "[a](/README.md) [b](//example.com/x) [c]()", nil),
+		`<a href="`+sourceBase+`/README.md">a</a> <a href="`+sourceBase+`//example.com/x">b</a> <a href="`+sourceBase+`">c</a>`; got != want {
+		t.Errorf("the links render as %s, want today's %s", got, want)
+	}
 	// A fence on a list item's line is refused for the item's closing
 	// fence, which docmark, reading no containers, takes for a fence that
 	// never closes, not as a code block in a list item.
