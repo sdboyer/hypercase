@@ -303,6 +303,50 @@ var hypStated = hypercase.Hypothesis{
 	Predictions: hypPredictions[:2],
 }
 
+// hypRowed is a property the inputs of testdata/rows/ state, a corpus
+// only ./b tests, by hypCount.
+var hypRowed = decl.Property{Name: "rowed", Description: "The input lists rows, one file each."}
+
+// hypCount counts the files of an input of testdata/rows/, one per row,
+// under in/rows/.
+var hypCount = hypercase.Suite[fs.FS]{
+	Name:        "count",
+	Description: "Counts the input's rows.",
+	Corpus:      "rows",
+	Outputs:     []decl.Output{{Pattern: "count.txt", Description: "How many rows the input lists.", Inputs: decl.AllInputs}},
+	Run: func(t *hypercase.T, in fs.FS) {
+		rows, err := fs.ReadDir(in, "rows")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.WriteFile("count.txt", fmt.Appendf(nil, "%d\n", len(rows)))
+	},
+}
+
+// hypFirstRowEmpty is a property no input states.
+var hypFirstRowEmpty = decl.Property{Name: "first-row-empty", Description: "No cell is on the first row."}
+
+// unsettledHypotheses registers circular, circular-stated, shown,
+// shown-parsed and rowed, and what else is given.
+func unsettledHypotheses(more ...any) {
+	hypotheses(hypBreaks{}, append([]any{hypCircularHypothesis(hypBreaks{}), hypStated, hypRowed, hypercase.Hypothesis{
+		Name:        "shown",
+		Description: "show's outcome doesn't depend on whether a sheet has a cycle.",
+		Property:    hypCircular,
+		Predictions: []hypercase.Prediction{{Test: "show", SameOutcome: true}},
+	}, hypercase.Hypothesis{
+		Name:        "shown-parsed",
+		Description: "A claim that show is stopped at parse on a sheet with a cycle, which show, passing, violates.",
+		Property:    hypCircular,
+		Predictions: []hypercase.Prediction{{Test: "show", P: "stopped parse"}},
+	}, hypercase.Hypothesis{
+		Name:        "rowed",
+		Description: "count passes on an input that lists rows.",
+		Property:    hypRowed,
+		Predictions: []hypercase.Prediction{{Test: "count", P: "passed"}},
+	}}, more...)...)
+}
+
 // hypotheses registers the sheet's code, as b breaks it, with the
 // hypotheses given, or circular and circular-stated.
 func hypotheses(b hypBreaks, hs ...any) {
@@ -383,13 +427,18 @@ var hypothesisRegistrations = map[string]func(){
 		ty, failing := loopedFails()
 		hypercase.Register(hypProject, rootPkg, hypCircular, ty, own(hypParse(hypBreaks{}), hypResolve(hypBreaks{}), hypEvaluate, hypFormat(hypBreaks{}), failing), hypCircularHypothesis(hypBreaks{}), hypStated)
 	},
-	// circular and circular-stated, and shown, which predicts the outcome
-	// of ./b's show over pairs.
-	"hyp-shown": func() {
-		hypotheses(hypBreaks{}, hypCircularHypothesis(hypBreaks{}), hypStated, hypercase.Hypothesis{
-			Name:        "shown",
-			Description: "show's outcome doesn't depend on whether a sheet has a cycle.",
-			Property:    hypCircular,
+	// circular and circular-stated, and three hypotheses whose faults
+	// can rest on ./b's tests: shown and shown-parsed predict ./b's show,
+	// and rowed classifies inputs of testdata/rows/, which only ./b's
+	// count tests.
+	"hyp-unsettled": func() { unsettledHypotheses() },
+	// The same, and first-row-empty, which predicts show and classifies
+	// no input, since no input states first-row-empty.
+	"hyp-unsettled-none": func() {
+		unsettledHypotheses(hypFirstRowEmpty, hypercase.Hypothesis{
+			Name:        "first-row-empty",
+			Description: "Moving a sheet down doesn't change show's outcome.",
+			Property:    hypFirstRowEmpty,
 			Predictions: []hypercase.Prediction{{Test: "show", SameOutcome: true}},
 		})
 	},
@@ -403,12 +452,11 @@ var hypothesisRegistrations = map[string]func(){
 	// What evaluation refuses.
 	"hyp-unknown-test": func() { hypotheses(hypBreaks{}, withPredictions(hypercase.Prediction{Test: "calc", P: "passed"})) },
 	"hyp-stopped-off-path": func() {
-		hypotheses(hypBreaks{}, withPredictions(hypercase.Prediction{Test: "resolve", P: "stopped format"}))
+		hypotheses(hypBreaks{}, withPredictions(hypercase.Prediction{Test: "resolve", P: "stopped format", AntiP: "stopped format"}))
 	},
 	"hyp-classifies-none": func() {
-		other := decl.Property{Name: "first-row-empty", Description: "No cell is on the first row."}
-		hypercase.Register(hypProject, rootPkg, hypCircular, other, cellsType, own(hypParse(hypBreaks{}), hypResolve(hypBreaks{}), hypEvaluate, hypFormat(hypBreaks{}), hypLooped),
-			hypercase.Hypothesis{Name: "first-row-empty", Description: "Moving a sheet down changes no outcome.", Property: other, Predictions: []hypercase.Prediction{{Test: "format", SameOutcome: true}}})
+		hypercase.Register(hypProject, rootPkg, hypCircular, hypFirstRowEmpty, cellsType, own(hypParse(hypBreaks{}), hypResolve(hypBreaks{}), hypEvaluate, hypFormat(hypBreaks{}), hypLooped),
+			hypercase.Hypothesis{Name: "first-row-empty", Description: "Moving a sheet down changes no outcome.", Property: hypFirstRowEmpty, Predictions: []hypercase.Prediction{{Test: "format", SameOutcome: true}}})
 	},
 	// What the run refuses once registration is over.
 	"hyp-unregistered-property": func() {
@@ -495,5 +543,12 @@ var hypothesisRegistrations = map[string]func(){
 		h.Name = "loops"
 		h.Predicate = nil
 		hypercase.Register(hypProject, hypCircular, cellsType, hypercase.Use(hypParse(hypBreaks{})), own(withName(hypFormat(hypBreaks{}), "show")), h)
+	},
+	// The same, and count, over testdata/rows/.
+	"hyp-b-rows": func() {
+		h := hypCircularHypothesis(hypBreaks{})
+		h.Name = "loops"
+		h.Predicate = nil
+		hypercase.Register(hypProject, hypCircular, cellsType, hypercase.Use(hypParse(hypBreaks{})), own(withName(hypFormat(hypBreaks{}), "show")), hypCount, h)
 	},
 }

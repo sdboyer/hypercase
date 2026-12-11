@@ -183,30 +183,34 @@ func (r *runner) runChecks(t *testing.T, found []registry.Found) {
 					if missing := r.unrunInputs(h, cases); len(missing) > 0 {
 						t.Skipf("the hypothesis %s classifies inputs by its predicate, and the cases of %s didn't run, so the predicate didn't classify them. A run that runs every case evaluates it.", h.name, andList(missing))
 					}
-					findings, err := r.evaluateHypothesis(h, cloneCases(cases))
+					var findings []string
+					var err error
+					p := call(func(*called) { findings, err = r.evaluateHypothesis(h, cloneCases(cases)) })
 					// The module's update runs packages at once, so another
-					// package may rewrite the registry of a predicted test
+					// package may write the registry of a predicted test
 					// after this one reads the registries.
 					var unsettled *unsettledError
-					if r.update && errors.As(err, &unsettled) {
+					if r.update && !p.panicked && errors.As(err, &unsettled) {
 						t.Skipf("the hypothesis %s can't be evaluated yet: %v.\nThe module's update runs packages at once, so another package's update may yet write the registry that settles it, and this update writes no findings for the hypothesis. The next update evaluates it, and a normal run fails on it.", h.name, unsettled)
 					}
-					r.runCheck(t, c, func([]Case) ([]string, error) { return findings, err }, nil)
+					r.judgeCheck(t, c, p, findings, err)
 					return
 				}
-				r.runCheck(t, c, c.Run, cloneCases(cases))
+				var findings []string
+				var err error
+				cases := cloneCases(cases)
+				p := call(func(*called) { findings, err = c.Run(cases) })
+				r.judgeCheck(t, c, p, findings, err)
 			})
 		}
 	})
 }
 
-// runCheck runs one check, a corpus check's run or a hypothesis's
-// evaluation, and compares its findings with their golden, or writes them
-// in an update.
-func (r *runner) runCheck(t *testing.T, c Check, run func(cases []Case) ([]string, error), cases []Case) {
-	var findings []string
-	var err error
-	p := call(func(*called) { findings, err = run(cases) })
+// judgeCheck judges what one check gave, a corpus check's run or a
+// hypothesis's evaluation, as call recovered it: it fails on a panic or an
+// error, and otherwise compares the findings with their golden, or writes
+// them in an update.
+func (r *runner) judgeCheck(t *testing.T, c Check, p *called, findings []string, err error) {
 	switch {
 	case p.panicked:
 		t.Errorf("%s panicked: %v\nFix the check. An update writes no findings.", c.what(), p.panicValue)

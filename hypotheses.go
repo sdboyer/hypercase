@@ -1,6 +1,7 @@
 package hypercase
 
 import (
+	"errors"
 	"fmt"
 	"reflect"
 	"slices"
@@ -323,10 +324,13 @@ type hypothesisInput struct {
 
 // evaluateHypothesis classifies every input under the corpus root, and
 // gives the hypothesis's findings: a line for each input, its polarity and
-// where it came from, and one for each violated prediction. A disagreement
-// between the sources, a predicate's failure, a prediction of a test no
-// registry has, or a hypothesis that classifies no input P or anti-P, is
-// an error.
+// where it came from, and one for each violated prediction. An input whose
+// subtest ended before the predicate, a predicate's failure, a
+// disagreement between the sources, a prediction of a test no case is of
+// or of a stopped lift on none of the test's paths, and a hypothesis that
+// classifies no input P or anti-P, are errors. The error is an
+// *unsettledError when every fault it names is one another package's
+// update can settle.
 func (r *runner) evaluateHypothesis(h *hypothesis, cases []Case) ([]string, error) {
 	var inputs []*hypothesisInput
 	byName := map[string]*hypothesisInput{}
@@ -400,28 +404,61 @@ func (r *runner) evaluateHypothesis(h *hypothesis, cases []Case) ([]string, erro
 		return nil, fmt.Errorf("its predicate can't classify every input:\n  %s", indent(strings.Join(failed, "\n"), "  "))
 	case len(disagree) > 0:
 		return nil, fmt.Errorf("its sources disagree:\n  %s\nA statement and the predicate are two ways of knowing one fact about an input. Fix the code on the predicate's path, the predicate, or the statement", indent(strings.Join(disagree, "\n"), "  "))
-	case !classified:
-		return nil, fmt.Errorf("it classifies no input as P or anti-P for %s, so it predicts nothing. State the property in some input's properties section, or give the hypothesis a predicate", h.property.Name)
 	}
 
-	var unknown, offPath []string
+	// What the registries give can be stale in an update, which runs the
+	// module's packages at once: another package may not have written its
+	// registry yet. So a fault is unsettled where it rests on a test the
+	// package doesn't register, whose cases, paths and inputs another
+	// package's update may write. One that rests on the package's own
+	// tests is final, since the package wrote its registry before its
+	// checks run.
+	var faults []hypothesisFault
+	var unknown []string
+	ownUnknown, otherUnknown := false, false
 	for _, p := range h.predictions {
+		own := r.registers(p.test)
 		cs, ok := tests[p.test]
 		if !ok {
 			unknown = append(unknown, p.test)
+			ownUnknown = ownUnknown || own
+			otherUnknown = otherUnknown || !own
 			continue
 		}
 		for _, o := range []*archive.Outcome{p.p, p.antiP} {
-			if o == nil || o.State != archive.Stopped {
+			if o == nil || o.State != archive.Stopped || slices.ContainsFunc(cs, func(c Case) bool { return slices.Contains(c.Path, o.Detail) }) {
 				continue
 			}
-			if !slices.ContainsFunc(cs, func(c Case) bool { return slices.Contains(c.Path, o.Detail) }) {
-				offPath = append(offPath, fmt.Sprintf("%q of %s, and %s is on none of %s's paths", predicted(*o), p.test, o.Detail, p.test))
+			f := hypothesisFault{fmt.Sprintf("it predicts %q of %s, and %s is on none of %s's paths", predicted(*o), p.test, o.Detail, p.test), !own}
+			if !slices.Contains(faults, f) {
+				faults = append(faults, f)
 			}
 		}
 	}
-	if len(unknown) > 0 || len(offPath) > 0 {
-		return nil, &unsettledError{unknown: unknown, offPath: offPath}
+	switch len(unknown) {
+	case 0:
+	case 1:
+		faults = append([]hypothesisFault{{fmt.Sprintf("it predicts the outcomes of %s, and no case under the corpus root is of a test of that name", unknown[0]), !ownUnknown}}, faults...)
+	default:
+		faults = append([]hypothesisFault{{fmt.Sprintf("it predicts the outcomes of %s, and no case under the corpus root is of a test of those names", andList(unknown)), !ownUnknown}}, faults...)
+	}
+	// An input exists here only as cases, so while a predicted test of
+	// another package has no case, its registry may yet bring the inputs
+	// the hypothesis classifies.
+	if !classified {
+		faults = append(faults, hypothesisFault{fmt.Sprintf("it classifies no input as P or anti-P for %s, so it predicts nothing. State the property in some input's properties section, or give the hypothesis a predicate", h.property.Name), otherUnknown})
+	}
+	if len(faults) > 0 {
+		e := &unsettledError{}
+		settled := false
+		for _, f := range faults {
+			e.clauses = append(e.clauses, f.text)
+			settled = settled || !f.unsettled
+		}
+		if settled {
+			return nil, errors.New(e.Error())
+		}
+		return nil, e
 	}
 
 	var findings []string
@@ -528,27 +565,26 @@ func gapNote(in *hypothesisInput, c Case) string {
 	return ""
 }
 
-// An unsettledError is what a hypothesis's predictions refuse from the
-// registries under the corpus root: unknown, the predicted tests no case
-// is of, and offPath, each predicted stopped lift on none of its test's
-// paths, as a clause. Another package's update can change either.
+// A hypothesisFault is one fault of a hypothesis's evaluation, as a
+// clause of its error, and whether another package's update can settle it.
+type hypothesisFault struct {
+	text      string
+	unsettled bool
+}
+
+// An unsettledError is a hypothesis's evaluation refused only for faults
+// another package's update can settle, each a clause.
 type unsettledError struct {
-	unknown, offPath []string
+	clauses []string
 }
 
 func (e *unsettledError) Error() string {
-	var clauses []string
-	switch len(e.unknown) {
-	case 0:
-	case 1:
-		clauses = append(clauses, fmt.Sprintf("it predicts the outcomes of %s, and no case under the corpus root is of a test of that name", e.unknown[0]))
-	default:
-		clauses = append(clauses, fmt.Sprintf("it predicts the outcomes of %s, and no case under the corpus root is of a test of those names", andList(e.unknown)))
-	}
-	for _, p := range e.offPath {
-		clauses = append(clauses, "it predicts "+p)
-	}
-	return strings.Join(clauses, "; ")
+	return strings.Join(e.clauses, "; ")
+}
+
+// registers reports whether the package registers the test of that name.
+func (r *runner) registers(test string) bool {
+	return slices.ContainsFunc(r.tests, func(t *aTest) bool { return t.name == test })
 }
 
 // unrunInputs names the inputs over the corpora a hypothesis's predicate

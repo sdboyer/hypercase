@@ -753,7 +753,7 @@ var messageSites = map[string][]messageSite{
 		{"pass", "c.state.newT", "the case's Go test, which the test's T embeds: no message"},
 		{"Logf", "stack of the panic: %s", "the stack of a panic, after report gives the panic's note: a log, it fails nothing"},
 	},
-	"runner.runCheck": {
+	"runner.judgeCheck": {
 		{"Errorf", "%s panicked: %v Fix the check. An update writes no findings.", "a corpus check, or a hypothesis's evaluation, that panicked"},
 		{"Errorf", "%s fails: %v. An update writes no findings.", "a hypothesis that can't be evaluated"},
 		{"Errorf", "the corpus check %s fails: %v The cases violate what the check requires. Fix the code or the corpus, or the check. An update writes no findings.", "a corpus check that failed"},
@@ -770,7 +770,7 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "%s can't read its cases: %s can't be read: %v, and %s holds no _test.go file, so no update writes it. No check runs, and an update writes no findings. Delete %s.", "a corpus check or hypothesis that can't read a registry in a package with no tests"},
 		{"Errorf", "%s can't read its cases: %v Fix what the message names. No check runs, and an update writes no findings.", "a corpus check or hypothesis that can't read its cases"},
 		{"Skipf", "the hypothesis %s classifies inputs by its predicate, and the cases of %s didn't run, so the predicate didn't classify them. A run that runs every case evaluates it.", "a hypothesis whose predicate's inputs' subtests didn't run, as under -run or -skip, which it skips: it fails nothing"},
-		{"Skipf", "the hypothesis %s can't be evaluated yet: %v. The module's update runs packages at once, so another package's update may yet write the registry that settles it, and this update writes no findings for the hypothesis. The next update evaluates it, and a normal run fails on it.", "a hypothesis whose predictions the registries don't settle yet, in an update, which it skips: another package may rewrite a registry later in the update"},
+		{"Skipf", "the hypothesis %s can't be evaluated yet: %v. The module's update runs packages at once, so another package's update may yet write the registry that settles it, and this update writes no findings for the hypothesis. The next update evaluates it, and a normal run fails on it.", "a hypothesis whose every fault rests on a test the package doesn't register, in an update, which it skips: another package may write the test's registry later in the update"},
 	},
 	"runner.runVariant": {
 		{"pass", "c.setView", "the variant's Go test, which the variant's state keeps to make each lift's T: no message"},
