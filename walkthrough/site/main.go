@@ -20,15 +20,31 @@
 // which site empties first, unless it has a file of another name than the
 // site's own, which site refuses to remove.
 //
-// site reads the doc as CommonMark. The prose is paragraphs, and lists
-// whose items start "- ", nested or not, with code spans, bold terms and
-// links, which may have a code span inside. site refuses, with its line,
-// any other block: a heading but a step's or a part's, a thematic break, a
-// block quote, a list whose bullet is * or +, a numbered list, an HTML
-// block but a marker, an indented code block, a link reference definition,
-// and a code block that never closes; and any other inline Markdown:
-// emphasis, an image, an autolink, inline HTML, a hard line break, and a
-// link's title.
+// site reads the doc as CommonMark. The prose is paragraphs, lists whose
+// items start "- ", nested or not, and alerts, with code spans, bold terms
+// and links, which may have a code span inside. site refuses, with its
+// line, any other block: a heading but a step's or a part's, a thematic
+// break, a block quote but an alert, a list whose bullet is * or +, a
+// numbered list, an HTML block but a marker, an indented code block, a
+// link reference definition, and a code block that never closes; and any
+// other inline Markdown: emphasis, an image, an autolink, inline HTML, a
+// hard line break, and a link's title.
+//
+// An alert is GitHub's, of the type NOTE alone, which site renders as
+// GitHub does, as a box titled Note. It is a block quote at the margin, in
+// a step or the intro, whose first line is [!NOTE], in any case, alone but
+// for spaces after it, and whose text after that line is paragraphs. site
+// refuses, with its line, any other block quote: one GitHub renders as a
+// block quote, as it does one in a list item or in another block quote; an
+// alert of another type; an alert with no text; and an alert with a block
+// in it but a paragraph.
+//
+// A code span in a step's text that names a name to keep, one the step's
+// registry declares, is boxed: a corpus, by the directory of its archives
+// under testdata/; a test, which is a lift or a suite; or a hypothesis. A
+// span that names one of the step's files is a reference to the file
+// instead, and one in a link's text is code alone. The intro and the
+// steps' titles, which no one step's registry covers, box no name.
 //
 // A link lands where it does on GitHub. One whose destination starts with
 // a URL scheme GitHub links goes there: http, https, mailto, xmpp,
@@ -191,6 +207,10 @@ func generate(hc, root, out string) error {
 		if i > 0 {
 			markChanges(s.files, steps[i-1].files, steps[i-1].dir, s.dir)
 		}
+		if s.reg, err = g.registry(s.dir); err != nil {
+			return err
+		}
+		s.names = namesToKeep(s.reg)
 		if s.view, err = g.renderView(s); err != nil {
 			return err
 		}
@@ -260,6 +280,10 @@ type step struct {
 	files     []*file
 	view      view
 	blocks    []block
+	// reg is the registry of the step's package, or nil where it has none,
+	// and names the names to keep it declares, which the step's text boxes.
+	reg   *registry.Registry
+	names map[string]bool
 }
 
 // A part is a run of steps: its heading's number, title, plain text, and
@@ -344,7 +368,7 @@ func (d *doc) headings(root ast.Node) {
 		if !ok || !entering {
 			return ast.WalkContinue, nil
 		}
-		base := slug(plain(proseHTML(d, h, nil, nil)))
+		base := slug(plain(proseHTML(d, h, nil, nil, nil)))
 		id := base
 		for _, taken := seen[id]; taken; _, taken = seen[id] {
 			seen[base]++
@@ -560,7 +584,7 @@ func splitDoc(text string) (d *doc, intro []ast.Node, steps []step, err error) {
 					return nil, nil, nil, fmt.Errorf("TUTORIAL.md:%d: a part's title is plain text, with no code span, emphasis, link, image or HTML", no)
 				}
 			}
-			cur, curAt, under = &part{num: n, title: plain(proseHTML(d, h, nil, nil)), id: d.ids[h], d: d}, no, nil
+			cur, curAt, under = &part{num: n, title: plain(proseHTML(d, h, nil, nil, nil)), id: d.ids[h], d: d}, no, nil
 		default:
 			m := stepHeading.FindStringSubmatch(head)
 			if m == nil {
@@ -596,7 +620,7 @@ func splitDoc(text string) (d *doc, intro []ast.Node, steps []step, err error) {
 			if err := d.prose(h); err != nil {
 				return nil, nil, nil, err
 			}
-			titleHTML := proseHTML(d, h, nil, nil)
+			titleHTML := proseHTML(d, h, nil, nil, nil)
 			steps = append(steps, step{num: n, title: plain(titleHTML), titleHTML: titleHTML, id: d.ids[h], part: cur})
 		}
 	}
@@ -642,12 +666,12 @@ func (d *doc) partText(under []ast.Node) (*ast.Paragraph, error) {
 	return text, nil
 }
 
-// A block of a section is prose, a list, or a pointer to what a code block
-// showed: a file, a region of one, some of an archive's sections, the
-// matrix, or the commands of a block with no marker.
+// A block of a section is prose, a list, an alert, or a pointer to what a
+// code block showed: a file, a region of one, some of an archive's
+// sections, the matrix, or the commands of a block with no marker.
 type block struct {
-	kind   string          // "p", "ul", "ref"
-	node   ast.Node        // the paragraph or the list
+	kind   string          // "p", "ul", "alert", "ref"
+	node   ast.Node        // the paragraph, the list, or the alert's block quote
 	d      *doc            // the doc, which node is of
 	marker *docmark.Marker // the ref's marker, or nil for the commands
 	file   string          // the ref's file, relative to the step's directory, or shellFile
@@ -662,6 +686,15 @@ const shellFile = "(shell)"
 func parseBlocks(s *step, d *doc, nodes []ast.Node) ([]block, error) {
 	var blocks []block
 	for _, n := range nodes {
+		// A block quote at the margin may be an alert, which alert reads.
+		if q, ok := n.(*ast.Blockquote); ok {
+			b, err := d.alert(q)
+			if err != nil {
+				return nil, err
+			}
+			blocks = append(blocks, b)
+			continue
+		}
 		if err := d.unread(n); err != nil {
 			return nil, err
 		}
@@ -717,9 +750,11 @@ func (s *step) list(d *doc, l *ast.List) error {
 
 // unread returns the error for a block of the doc the site doesn't render,
 // or nil: a heading but a step's or a part's, which splitDoc reads; a
-// thematic break; a block quote; a list whose bullet is * or +; a numbered
-// list; an HTML block but a marker; an indented code block; and a link
-// reference definition. A setext heading's line is its underline's.
+// thematic break; a block quote, which the site renders only as an alert,
+// at the margin of a step or the intro, where alert reads it; a list whose
+// bullet is * or +; a numbered list; an HTML block but a marker; an
+// indented code block; and a link reference definition. A setext heading's
+// line is its underline's.
 func (d *doc) unread(n ast.Node) error {
 	no, what := d.line(n.Pos()), ""
 	switch n := n.(type) {
@@ -728,7 +763,7 @@ func (d *doc) unread(n ast.Node) error {
 	case *ast.ThematicBreak:
 		what = "a thematic break"
 	case *ast.Blockquote:
-		what = "a block quote"
+		return fmt.Errorf("TUTORIAL.md:%d: the line starts a block quote, which the site renders only as an alert, %q, at the margin of a step or the intro", no, "> [!"+siteAlert+"]")
 	case *ast.List:
 		switch {
 		case n.IsOrdered():
@@ -749,6 +784,86 @@ func (d *doc) unread(n ast.Node) error {
 		return nil
 	}
 	return fmt.Errorf("TUTORIAL.md:%d: the line starts %s, which the site doesn't render", no, what)
+}
+
+// alertTypes are the types of GitHub's alerts, by name in upper case, each
+// with the title GitHub gives it. Through its Markdown API, on 2026-12-11,
+// GitHub rendered a block quote as an alert of one of these types where
+// the first line of its first paragraph was [!<type>], in any case, alone
+// but for spaces after it, and the block quote had text after that line;
+// and as a block quote, with that line in its text, where it had none,
+// where the line had more text, and where it was in a list item or in
+// another block quote.
+var alertTypes = map[string]string{"NOTE": "Note", "TIP": "Tip", "IMPORTANT": "Important", "WARNING": "Warning", "CAUTION": "Caution"}
+
+// siteAlert is the one type of alert the site renders.
+const siteAlert = "NOTE"
+
+// alertMarker matches the first line of a block quote's first paragraph,
+// without the spaces around it, where it starts as an alert's marker does:
+// the type, and what follows the marker on the line.
+var alertMarker = regexp.MustCompile(`^\[!([^\]\s]*)\](.*)$`)
+
+// alert returns the block of a block quote at the margin of a step or the
+// intro, which the site renders only as an alert of the type siteAlert, as
+// GitHub renders it: the first line of its first paragraph is the alert's
+// marker, and the rest is the alert's text, which is paragraphs alone. It
+// takes the marker out of the paragraph, and the paragraph out of the block
+// quote where the marker was all it had. It refuses, with its line, any
+// other block quote: one that GitHub renders as a block quote, an alert of
+// another type, and an alert with a block in it but a paragraph.
+func (d *doc) alert(q *ast.Blockquote) (block, error) {
+	at := fmt.Sprintf("TUTORIAL.md:%d: ", d.line(q.Pos()))
+	p, ok := q.FirstChild().(*ast.Paragraph)
+	var m []string
+	if ok {
+		first := p.Lines().At(0)
+		m = alertMarker.FindStringSubmatch(strings.Trim(string(first.Value(d.src)), " \t\n"))
+	}
+	if m == nil {
+		return block{}, d.unread(q)
+	}
+	marker, typ := "[!"+m[1]+"]", strings.ToUpper(m[1])
+	switch {
+	case alertTypes[typ] == "":
+		return block{}, fmt.Errorf("%sGitHub has no alert %s, so it renders a block quote, which the site doesn't render", at, marker)
+	case strings.Trim(m[2], " \t") != "":
+		return block{}, fmt.Errorf("%sthe line has text after %s, so GitHub renders a block quote, not an alert, which the site doesn't render", at, marker)
+	case typ != siteAlert:
+		return block{}, fmt.Errorf("%sthe line starts the alert %s, and the site renders only %s", at, marker, "[!"+siteAlert+"]")
+	}
+	// The marker's line is text alone, as alertMarker matched it, and a
+	// text ends at the end of its line.
+	end := p.Lines().At(0).Stop
+	for c := p.FirstChild(); c != nil; c = p.FirstChild() {
+		if t, ok := c.(*ast.Text); !ok || t.Segment.Start >= end {
+			break
+		}
+		p.RemoveChild(p, c)
+	}
+	if p.FirstChild() == nil {
+		q.RemoveChild(q, p)
+	}
+	if q.FirstChild() == nil {
+		return block{}, fmt.Errorf("%sthe alert has no text, so GitHub renders a block quote, which the site doesn't render", at)
+	}
+	for c := q.FirstChild(); c != nil; c = c.NextSibling() {
+		if err := d.unread(c); err != nil {
+			return block{}, err
+		}
+		p, ok := c.(*ast.Paragraph)
+		if !ok {
+			what := "a list"
+			if _, code := c.(*ast.FencedCodeBlock); code {
+				what = "a code block"
+			}
+			return block{}, fmt.Errorf("TUTORIAL.md:%d: the line starts %s in an alert, which the site renders with paragraphs alone", d.line(c.Pos()), what)
+		}
+		if err := d.prose(p); err != nil {
+			return block{}, err
+		}
+	}
+	return block{kind: "alert", node: q, d: d}, nil
 }
 
 // prose checks the text of a paragraph, a list item or a heading: text,
@@ -876,19 +991,20 @@ func (s *step) ref(d *doc, n *ast.FencedCodeBlock) (block, error) {
 
 // proseHTML renders the text of a paragraph, a list item or a heading, of
 // the doc d, which prose checked. A code span that names one of the step's
-// files is a reference to it, which selects it in the files pane, but in a
-// link's text, where it is code alone; focus gives, by file, the
-// attributes of a part of it the reference shows. A bold term is a term.
-// A link goes where linkHref says.
-func proseHTML(d *doc, n ast.Node, files []*file, focus map[string]string) string {
+// files is a reference to it, which selects it in the files pane; focus
+// gives, by file, the attributes of a part of it the reference shows. A
+// code span that names none, but one of names, the step's names to keep,
+// is boxed as a handle. In a link's text, a code span is code alone. A
+// bold term is a term. A link goes where linkHref says.
+func proseHTML(d *doc, n ast.Node, files []*file, focus map[string]string, names map[string]bool) string {
 	var b strings.Builder
-	writeProse(&b, d, n, files, focus, false)
+	writeProse(&b, d, n, files, focus, names, false)
 	return b.String()
 }
 
 // writeProse writes n's text as proseHTML renders it, where inLink says n
 // is in a link's text.
-func writeProse(b *strings.Builder, d *doc, n ast.Node, files []*file, focus map[string]string, inLink bool) {
+func writeProse(b *strings.Builder, d *doc, n ast.Node, files []*file, focus map[string]string, names map[string]bool, inLink bool) {
 	src := d.src
 	for c := n.FirstChild(); c != nil; c = c.NextSibling() {
 		switch c := c.(type) {
@@ -903,19 +1019,25 @@ func writeProse(b *strings.Builder, d *doc, n ast.Node, files []*file, focus map
 			}
 		case *ast.CodeSpan:
 			code := codeText(src, c)
-			if f := findFile(files, code); f != nil && !inLink {
+			f := findFile(files, code)
+			switch {
+			case inLink:
+				b.WriteString("<code>" + html.EscapeString(code) + "</code>")
+			case f != nil:
 				fmt.Fprintf(b, `<button class="ref" data-file="%s"%s><code>%s</code></button>`, html.EscapeString(f.rel), focus[f.rel], html.EscapeString(code))
-			} else {
+			case names[code]:
+				b.WriteString(`<code class="handle">` + html.EscapeString(code) + "</code>")
+			default:
 				b.WriteString("<code>" + html.EscapeString(code) + "</code>")
 			}
 		case *ast.Emphasis:
 			b.WriteString(`<strong class="term">`)
-			writeProse(b, d, c, files, focus, inLink)
+			writeProse(b, d, c, files, focus, names, inLink)
 			b.WriteString("</strong>")
 		case *ast.Link:
 			href, _ := d.linkHref(destination(c))
 			fmt.Fprintf(b, `<a href="%s">`, html.EscapeString(href))
-			writeProse(b, d, c, files, focus, true)
+			writeProse(b, d, c, files, focus, names, true)
 			b.WriteString("</a>")
 		}
 	}
@@ -1303,22 +1425,62 @@ type view struct {
 // reportHow says where the report's page comes from.
 const reportHow = "the page testdata/report.html, which report_test.go writes from the same two revisions"
 
+// registry returns the registry of the step whose package is dir, or nil
+// where it has none.
+func (g *gen) registry(dir string) (*registry.Registry, error) {
+	data, err := os.ReadFile(filepath.Join(g.sheets, "tutorial", dir, "testdata", registry.Name))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	r, err := registry.Parse(data)
+	if err != nil {
+		return nil, fmt.Errorf("%s/%s/testdata/%s: %v", stepsDir, dir, registry.Name, err)
+	}
+	return r, nil
+}
+
+// namesToKeep returns the names to keep that the registry r declares, or
+// none where r is nil: each corpus, by the directory of its archives under
+// testdata/, as a corpus type or a suite's raw input names it; each test,
+// a lift or a suite; and each hypothesis. A corpus check, a flaw, a
+// property and a perturbation are none.
+func namesToKeep(r *registry.Registry) map[string]bool {
+	names := map[string]bool{}
+	if r == nil {
+		return names
+	}
+	for _, t := range r.Types {
+		names[t.Dir] = true
+	}
+	for _, l := range r.Lifts {
+		names[l.Name] = true
+	}
+	for _, s := range r.Suites {
+		names[s.Name] = true
+		for _, c := range s.Corpora {
+			names[c] = true
+		}
+	}
+	for _, c := range r.Checks {
+		if c.Hypothesis != nil {
+			names[c.Name] = true
+		}
+	}
+	return names
+}
+
 // renderView writes the step's view page, and its report's page where it
 // has one. A step whose directory has no registry has no corpus root, and
 // no view.
 func (g *gen) renderView(s *step) (view, error) {
 	rel := "tutorial/" + s.dir
 	dir := filepath.Join(g.sheets, filepath.FromSlash(rel))
-	reg, err := os.ReadFile(filepath.Join(dir, "testdata", registry.Name))
-	if errors.Is(err, fs.ErrNotExist) {
+	r := s.reg
+	if r == nil {
 		return view{}, nil
-	}
-	if err != nil {
-		return view{}, err
-	}
-	r, err := registry.Parse(reg)
-	if err != nil {
-		return view{}, fmt.Errorf("%s/%s/testdata/%s: %v", stepsDir, s.dir, registry.Name, err)
 	}
 	v := view{pane: true, wide: len(r.Lifts)+len(r.Suites) >= 3, page: "view/" + s.dir + ".html"}
 	var page []byte
@@ -1424,7 +1586,7 @@ func introPage(title string, intro []block, steps []step) string {
 <p class="kicker">hypercase</p>
 `)
 	b.WriteString("<h1" + idAttr(title) + ">Tutorial</h1>\n")
-	writeBlocks(&b, intro, nil)
+	writeBlocks(&b, intro, nil, nil)
 	for k, s := range steps {
 		if k == 0 || s.part != steps[k-1].part {
 			if k > 0 {
@@ -1432,7 +1594,7 @@ func introPage(title string, intro []block, steps []step) string {
 			}
 			fmt.Fprintf(&b, "<section class=\"part\">\n<h2%s>%s</h2>\n", idAttr(s.part.id), s.part.name())
 			if s.part.text != nil {
-				fmt.Fprintf(&b, "<p>%s</p>\n", proseHTML(s.part.d, s.part.text, nil, nil))
+				fmt.Fprintf(&b, "<p>%s</p>\n", proseHTML(s.part.d, s.part.text, nil, nil, nil))
 			}
 			b.WriteString("<ol class=\"toc\">\n")
 		}
@@ -1447,7 +1609,14 @@ func introPage(title string, intro []block, steps []step) string {
 			break
 		}
 	}
-	fmt.Fprintf(&b, "<p class=\"hint\">Each step's page has %s. The arrow keys move between steps.</p>\n", panes)
+	boxed := ""
+	for _, s := range steps {
+		if len(s.names) > 0 {
+			boxed = " In each step's text, the names to keep that its code declares are boxed."
+			break
+		}
+	}
+	fmt.Fprintf(&b, "<p class=\"hint\">Each step's page has %s.%s The arrow keys move between steps.</p>\n", panes, boxed)
 	b.WriteString(`</main>
 <script src="site.js"></script>
 </body>
@@ -1456,22 +1625,23 @@ func introPage(title string, intro []block, steps []step) string {
 	return b.String()
 }
 
-// writeBlocks writes a section's blocks. A paragraph that ends in a colon
-// and names the file the next block showed already points to it, so that
-// block's pointer is left out, and the paragraph's reference shows the
-// part of the file the block did.
-func writeBlocks(b *strings.Builder, blocks []block, files []*file) {
+// writeBlocks writes a section's blocks, whose text boxes names, the
+// section's names to keep. A paragraph that ends in a colon and names the
+// file the next block showed already points to it, so that block's pointer
+// is left out, and the paragraph's reference shows the part of the file the
+// block did.
+func writeBlocks(b *strings.Builder, blocks []block, files []*file, names map[string]bool) {
 	for k := 0; k < len(blocks); k++ {
 		bl := blocks[k]
 		if bl.kind == "p" && k+1 < len(blocks) && blocks[k+1].kind == "ref" && endsInColon(bl) {
 			next := blocks[k+1]
 			if f := fileNamed(files, next.file); f != nil && !f.pseudo() && namesFile(bl, files, f) {
-				fmt.Fprintf(b, "<p>%s</p>\n", proseHTML(bl.d, bl.node, files, map[string]string{f.rel: focusAttr(f, next)}))
+				fmt.Fprintf(b, "<p>%s</p>\n", proseHTML(bl.d, bl.node, files, map[string]string{f.rel: focusAttr(f, next)}, names))
 				k++
 				continue
 			}
 		}
-		writeBlock(b, bl, files)
+		writeBlock(b, bl, files, names)
 	}
 }
 
@@ -1516,12 +1686,20 @@ func focusAttr(f *file, bl block) string {
 	return fmt.Sprintf(` data-focus="%s"`, focus)
 }
 
-func writeBlock(b *strings.Builder, bl block, files []*file) {
+func writeBlock(b *strings.Builder, bl block, files []*file, names map[string]bool) {
 	switch bl.kind {
 	case "p":
-		fmt.Fprintf(b, "<p>%s</p>\n", proseHTML(bl.d, bl.node, files, nil))
+		fmt.Fprintf(b, "<p>%s</p>\n", proseHTML(bl.d, bl.node, files, nil, names))
 	case "ul":
-		writeList(b, bl.d, bl.node.(*ast.List), files)
+		writeList(b, bl.d, bl.node.(*ast.List), files, names)
+	case "alert":
+		// An alert's type is siteAlert's, the one the site renders, and
+		// its text is paragraphs.
+		fmt.Fprintf(b, "<div class=\"alert alert-%s\" role=\"note\">\n<p class=\"alert-title\">%s</p>\n", strings.ToLower(siteAlert), alertTypes[siteAlert])
+		for p := bl.node.FirstChild(); p != nil; p = p.NextSibling() {
+			fmt.Fprintf(b, "<p>%s</p>\n", proseHTML(bl.d, p, files, nil, names))
+		}
+		b.WriteString("</div>\n")
 	case "ref":
 		if bl.marker != nil && bl.marker.Kind == docmark.Matrix {
 			b.WriteString(`<p class="goto"><button class="chip" data-pane="view"><span class="arrow">→</span> the matrix, in hypercase view</button></p>` + "\n")
@@ -1546,19 +1724,19 @@ func writeBlock(b *strings.Builder, bl block, files []*file) {
 
 // writeList writes a list of the doc d, and its nested lists, as
 // CommonMark renders them: a loose list's items as paragraphs.
-func writeList(b *strings.Builder, d *doc, l *ast.List, files []*file) {
+func writeList(b *strings.Builder, d *doc, l *ast.List, files []*file, names map[string]bool) {
 	b.WriteString("<ul>\n")
 	for item := l.FirstChild(); item != nil; item = item.NextSibling() {
 		b.WriteString("<li>")
 		for n := item.FirstChild(); n != nil; n = n.NextSibling() {
 			switch n := n.(type) {
 			case *ast.TextBlock:
-				b.WriteString(proseHTML(d, n, files, nil))
+				b.WriteString(proseHTML(d, n, files, nil, names))
 			case *ast.Paragraph:
-				fmt.Fprintf(b, "<p>%s</p>", proseHTML(d, n, files, nil))
+				fmt.Fprintf(b, "<p>%s</p>", proseHTML(d, n, files, nil, names))
 			case *ast.List:
 				b.WriteString("\n")
-				writeList(b, d, n, files)
+				writeList(b, d, n, files, names)
 			}
 		}
 		b.WriteString("</li>\n")
@@ -1659,7 +1837,7 @@ func stepPage(steps []step, i int) string {
 	}
 	b.WriteString("</ol>\n</div>\n</nav>\n")
 	fmt.Fprintf(&b, "<header class=\"step-head\"><p class=\"kicker\">%s · Step %d of %d</p><h1%s>%s</h1></header>\n<div class=\"text\">\n", s.part.name(), s.num, len(steps), idAttr(s.id), s.titleHTML)
-	writeBlocks(&b, s.blocks, files)
+	writeBlocks(&b, s.blocks, files, s.names)
 	b.WriteString("</div>\n")
 	b.WriteString("<nav class=\"pager\">\n")
 	if i > 0 {

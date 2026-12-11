@@ -5,9 +5,11 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/yuin/goldmark/ast"
 )
 
@@ -45,7 +47,7 @@ func prose(t *testing.T, text string, files []*file) string {
 	if len(s.blocks) != 1 || s.blocks[0].kind != "p" {
 		t.Fatalf("%q is %d blocks, not one paragraph", text, len(s.blocks))
 	}
-	return proseHTML(s.blocks[0].d, s.blocks[0].node, files, nil)
+	return proseHTML(s.blocks[0].d, s.blocks[0].node, files, nil, nil)
 }
 
 // section returns the step's prose, body, as the site renders it.
@@ -56,7 +58,7 @@ func section(t *testing.T, body string) string {
 		t.Fatal(err)
 	}
 	var b strings.Builder
-	writeBlocks(&b, s.blocks, nil)
+	writeBlocks(&b, s.blocks, nil, nil)
 	return b.String()
 }
 
@@ -151,14 +153,14 @@ func TestPartHeadings(t *testing.T) {
 	}
 	if len(intro) != 1 {
 		t.Errorf("the intro is %d blocks, not the paragraph %q", len(intro), "Intro.")
-	} else if p, ok := intro[0].(*ast.Paragraph); !ok || proseHTML(d, p, nil, nil) != "Intro." {
+	} else if p, ok := intro[0].(*ast.Paragraph); !ok || proseHTML(d, p, nil, nil, nil) != "Intro." {
 		t.Errorf("the intro is a %s, not the paragraph %q", intro[0].Kind(), "Intro.")
 	}
 	var got []string
 	for _, s := range steps {
 		text := ""
 		if s.part.text != nil {
-			text = proseHTML(s.part.d, s.part.text, nil, nil)
+			text = proseHTML(s.part.d, s.part.text, nil, nil, nil)
 		}
 		got = append(got, fmt.Sprintf("%d. %s in part %d: %s %q", s.num, s.title, s.part.num, s.part.title, text))
 	}
@@ -292,11 +294,12 @@ func TestUnclosedFence(t *testing.T) {
 // TestUnreadMarkdown: a block of Markdown the site doesn't render is
 // refused, with its line, in a step's prose, a list item, the intro, or
 // the paragraph under a part's heading: a heading other than a step's or a
-// part's, a thematic break, a block quote, a list whose bullet is * or +,
-// a numbered list, an HTML block, and an indented code block. Within a
-// paragraph, each starts one as CommonMark has it: a line of = or - under
-// one makes it a heading, a list item starts one only where it has text,
-// and a numbered one only at 1, and an indented line is the paragraph's.
+// part's, a thematic break, a block quote but an alert at the margin of a
+// step or the intro, a list whose bullet is * or +, a numbered list, an
+// HTML block, and an indented code block. Within a paragraph, each starts
+// one as CommonMark has it: a line of = or - under one makes it a heading,
+// a list item starts one only where it has text, and a numbered one only
+// at 1, and an indented line is the paragraph's.
 func TestUnreadMarkdown(t *testing.T) {
 	for _, c := range []struct {
 		name, intro, body string
@@ -306,10 +309,10 @@ func TestUnreadMarkdown(t *testing.T) {
 		{"intro heading", "### Sub\n", "Text.\n", "TUTORIAL.md:3: the line starts a heading other than a step's or a part's, which the site doesn't render"},
 		{"numbered list", "Text.\n", "1. one\n2. two\n", "TUTORIAL.md:9: the line starts a numbered list, which the site doesn't render"},
 		{"numbered list from 2", "Text.\n", "2) two\n", "TUTORIAL.md:9: the line starts a numbered list, which the site doesn't render"},
-		{"block quote", "Text.\n", "> quoted\n", "TUTORIAL.md:9: the line starts a block quote, which the site doesn't render"},
+		{"block quote", "Text.\n", "> quoted\n", "TUTORIAL.md:9: the line starts a block quote, which the site renders only as an alert, \"> [!NOTE]\", at the margin of a step or the intro"},
 		{"indented code block", "Text:\n\n    indented\n", "Text.\n", "TUTORIAL.md:5: the line starts an indented code block, which the site doesn't render"},
 		{"heading within a paragraph", "Text.\n", "Text\n### Sub\n", "TUTORIAL.md:10: the line starts a heading other than a step's or a part's, which the site doesn't render"},
-		{"block quote within a paragraph", "Text.\n", "Text\n> quoted\n", "TUTORIAL.md:10: the line starts a block quote, which the site doesn't render"},
+		{"block quote within a paragraph", "Text.\n", "Text\n> quoted\n", "TUTORIAL.md:10: the line starts a block quote, which the site renders only as an alert, \"> [!NOTE]\", at the margin of a step or the intro"},
 		{"numbered list within a paragraph", "Text.\n", "Text\n1. one\n", "TUTORIAL.md:10: the line starts a numbered list, which the site doesn't render"},
 		{"setext heading", "Text.\n", "Setup\n---\n", "TUTORIAL.md:10: the line starts a heading other than a step's or a part's, which the site doesn't render"},
 		{"setext heading of =", "Text.\n", "Setup\n===\n", "TUTORIAL.md:10: the line starts a heading other than a step's or a part's, which the site doesn't render"},
@@ -328,7 +331,7 @@ func TestUnreadMarkdown(t *testing.T) {
 		{"code block indented by a tab", "Text:\n\n\tcode\n", "Text.\n", "TUTORIAL.md:5: the line starts an indented code block, which the site doesn't render"},
 		{"numbered list from 01 within a paragraph", "Text.\n", "Text\n01. one\n", "TUTORIAL.md:10: the line starts a numbered list, which the site doesn't render"},
 		{"numbered list in a list item", "Text.\n", "- Outer\n  1. first\n", "TUTORIAL.md:10: the line starts a numbered list, which the site doesn't render"},
-		{"block quote as a list item", "Text.\n", "- > quoted\n", "TUTORIAL.md:9: the line starts a block quote, which the site doesn't render"},
+		{"block quote as a list item", "Text.\n", "- > quoted\n", "TUTORIAL.md:9: the line starts a block quote, which the site renders only as an alert, \"> [!NOTE]\", at the margin of a step or the intro"},
 		{"heading as a list item", "Text.\n", "- ### Sub\n", "TUTORIAL.md:9: the line starts a heading other than a step's or a part's, which the site doesn't render"},
 		{"heading as a nested list item", "Text.\n", "- Outer\n  - ### Sub\n", "TUTORIAL.md:10: the line starts a heading other than a step's or a part's, which the site doesn't render"},
 		{"numbered list as a nested list item", "Text.\n", "- Outer\n  - 2. two\n", "TUTORIAL.md:10: the line starts a numbered list, which the site doesn't render"},
@@ -353,7 +356,7 @@ func TestUnreadMarkdown(t *testing.T) {
 	// The paragraph under a part's heading is refused such lines too.
 	for _, c := range []struct{ name, under, want string }{
 		{"heading under a part", "### Sub\n", "TUTORIAL.md:5: the line starts a heading other than a step's or a part's, which the site doesn't render"},
-		{"block quote under a part", "Text.\n> quoted\n", "TUTORIAL.md:6: the line starts a block quote, which the site doesn't render"},
+		{"block quote under a part", "Text.\n> quoted\n", "TUTORIAL.md:6: the line starts a block quote, which the site renders only as an alert, \"> [!NOTE]\", at the margin of a step or the intro"},
 		{"numbered list under a part", "1. one\n", "TUTORIAL.md:5: the line starts a numbered list, which the site doesn't render"},
 		{"indented line under a part", "Text.\n    more\n", ""},
 	} {
@@ -450,11 +453,144 @@ func TestColonReference(t *testing.T) {
 				t.Fatal(err)
 			}
 			var b strings.Builder
-			writeBlocks(&b, s.blocks, files)
+			writeBlocks(&b, s.blocks, files, nil)
 			if got := strings.Contains(b.String(), chip); got != c.chip {
 				t.Errorf("the block's pointer is there: %v, want %v:\n%s", got, c.chip, b.String())
 			}
 		})
+	}
+}
+
+// TestAlerts: a block quote at the margin of a step or the intro whose
+// first line is [!NOTE], in any case, alone but for spaces after it,
+// renders as GitHub's alert of that type, with its text after that line,
+// which is paragraphs alone, as prose. Any other block quote is refused,
+// with its line: one that GitHub renders as a block quote, an alert of
+// another type GitHub renders, and an alert with a block in it but a
+// paragraph.
+func TestAlerts(t *testing.T) {
+	note := "<div class=\"alert alert-note\" role=\"note\">\n<p class=\"alert-title\">Note</p>\n"
+	quote := func(no int) string {
+		return fmt.Sprintf(`TUTORIAL.md:%d: the line starts a block quote, which the site renders only as an alert, "> [!NOTE]", at the margin of a step or the intro`, no)
+	}
+	noText := "TUTORIAL.md:9: the alert has no text, so GitHub renders a block quote, which the site doesn't render"
+	for _, c := range []struct {
+		name, intro, body string
+		want              string // the error, or the intro and the section as the site renders them
+	}{
+		{"alert", "Text.\n", "> [!NOTE]\n> Names to keep: the test `evaluate`.\n",
+			"<p>Text.</p>\n" + note + "<p>Names to keep: the test <code>evaluate</code>.</p>\n</div>\n"},
+		{"in lower case", "Text.\n", "> [!note]\n> Text.\n", "<p>Text.</p>\n" + note + "<p>Text.</p>\n</div>\n"},
+		// Two spaces after the marker make a hard line break, which goes
+		// with the marker.
+		{"spaces after the marker", "Text.\n", "> [!NOTE]  \n> Text.\n", "<p>Text.</p>\n" + note + "<p>Text.</p>\n</div>\n"},
+		{"text after a blank line", "Text.\n", "> [!NOTE]\n>\n> One.\n>\n> Two.\n",
+			"<p>Text.</p>\n" + note + "<p>One.</p>\n<p>Two.</p>\n</div>\n"},
+		{"a lazy line", "Text.\n", "> [!NOTE]\n> One\ntwo.\n", "<p>Text.</p>\n" + note + "<p>One two.</p>\n</div>\n"},
+		{"prose after", "Text.\n", "> [!NOTE]\n> One.\n\nTwo.\n", "<p>Text.</p>\n" + note + "<p>One.</p>\n</div>\n<p>Two.</p>\n"},
+		{"in the intro", "> [!NOTE]\n> One.\n", "Text.\n", note + "<p>One.</p>\n</div>\n<p>Text.</p>\n"},
+		{"a block quote", "Text.\n", "> quoted\n", quote(9)},
+		{"an empty block quote", "Text.\n", ">\n", quote(9)},
+		{"a type GitHub hasn't", "Text.\n", "> [!FOO]\n> Text.\n",
+			"TUTORIAL.md:9: GitHub has no alert [!FOO], so it renders a block quote, which the site doesn't render"},
+		{"another type", "Text.\n", "> [!TIP]\n> Text.\n", "TUTORIAL.md:9: the line starts the alert [!TIP], and the site renders only [!NOTE]"},
+		{"another type in lower case", "Text.\n", "> [!warning]\n> Text.\n",
+			"TUTORIAL.md:9: the line starts the alert [!warning], and the site renders only [!NOTE]"},
+		{"text after the marker", "Text.\n", "> [!NOTE] Text.\n",
+			"TUTORIAL.md:9: the line has text after [!NOTE], so GitHub renders a block quote, not an alert, which the site doesn't render"},
+		{"no text", "Text.\n", "> [!NOTE]\n", noText},
+		{"no text but a blank line", "Text.\n", "> [!NOTE]\n>\n", noText},
+		{"in a list item", "Text.\n", "- > [!NOTE]\n  > Text.\n", quote(9)},
+		{"in a block quote", "Text.\n", "> > [!NOTE]\n> > Text.\n", quote(9)},
+		{"in the intro, in a block quote", "> > [!NOTE]\n> > Text.\n", "Text.\n", quote(3)},
+		{"a list in it", "Text.\n", "> [!NOTE]\n> One.\n>\n> - item\n",
+			"TUTORIAL.md:12: the line starts a list in an alert, which the site renders with paragraphs alone"},
+		{"a code block in it", "Text.\n", "> [!NOTE]\n> One.\n>\n> ```\n> go test\n> ```\n",
+			"TUTORIAL.md:12: the line starts a code block in an alert, which the site renders with paragraphs alone"},
+		{"a block quote in it", "Text.\n", "> [!NOTE]\n> One.\n>\n> > Two.\n", quote(12)},
+		{"a heading in it", "Text.\n", "> [!NOTE]\n> ### Sub\n",
+			"TUTORIAL.md:10: the line starts a heading other than a step's or a part's, which the site doesn't render"},
+		{"emphasis in it", "Text.\n", "> [!NOTE]\n> *So*.\n", "TUTORIAL.md:10: the line has emphasis, which the site doesn't render"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			intro, s, err := parseDoc(t, tutorialDoc(c.intro, c.body), nil)
+			var got string
+			if err != nil {
+				got = err.Error()
+			} else {
+				var b strings.Builder
+				writeBlocks(&b, intro, nil, nil)
+				writeBlocks(&b, s.blocks, nil, nil)
+				got = b.String()
+			}
+			if got != c.want {
+				t.Errorf("got %q, want %q", got, c.want)
+			}
+		})
+	}
+	// Under a part's heading is one paragraph at most, and an alert is
+	// none.
+	if _, _, _, err := splitDoc("# T\n\n# Part 1: P\n\n> [!NOTE]\n> Text.\n\n## 1. One\n"); err == nil || err.Error() != quote(5) {
+		t.Errorf("an alert under a part's heading: got %v, want %q", err, quote(5))
+	}
+}
+
+// TestHandleSpans: a code span that names one of the step's names to keep
+// is boxed as a handle, in a paragraph, a list item, a bold term and an
+// alert; one that names a file of the step is a reference to the file,
+// even where it names a name to keep too; one in a link's text is code
+// alone; and any other is code.
+func TestHandleSpans(t *testing.T) {
+	files := []*file{stepFile("evaluate_test.go")}
+	names := map[string]bool{"evaluate": true, "sheet": true, "evaluate_test.go": true}
+	handle := func(name string) string { return `<code class="handle">` + name + "</code>" }
+	ref := `<button class="ref" data-file="evaluate_test.go"><code>evaluate_test.go</code></button>`
+	for _, c := range []struct{ body, want string }{
+		{"The test `evaluate` runs on the corpus `sheet`.\n",
+			"<p>The test " + handle("evaluate") + " runs on the corpus " + handle("sheet") + ".</p>\n"},
+		{"`values.txt`, `sheet.Eval` and `Evaluate`.\n", "<p><code>values.txt</code>, <code>sheet.Eval</code> and <code>Evaluate</code>.</p>\n"},
+		{"See `evaluate_test.go`.\n", "<p>See " + ref + ".</p>\n"},
+		{"[`evaluate`](README.md)\n", `<p><a href="` + sourceBase + `README.md"><code>evaluate</code></a></p>` + "\n"},
+		{"**`evaluate`**\n", `<p><strong class="term">` + handle("evaluate") + "</strong></p>\n"},
+		{"- `evaluate`\n  - `sheet`\n", "<ul>\n<li>" + handle("evaluate") + "\n<ul>\n<li>" + handle("sheet") + "</li>\n</ul>\n</li>\n</ul>\n"},
+		{"> [!NOTE]\n> Names to keep: the test `evaluate`.\n",
+			"<div class=\"alert alert-note\" role=\"note\">\n<p class=\"alert-title\">Note</p>\n<p>Names to keep: the test " + handle("evaluate") + ".</p>\n</div>\n"},
+	} {
+		_, s, err := parseDoc(t, tutorialDoc("Text.\n", c.body), files)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var b strings.Builder
+		writeBlocks(&b, s.blocks, files, names)
+		if b.String() != c.want {
+			t.Errorf("%q renders as\n%s\nwant\n%s", c.body, b.String(), c.want)
+		}
+	}
+}
+
+// TestNamesToKeep: a registry's names to keep are its corpora, by the
+// directories of its corpus types and of its suites' raw inputs; its
+// tests, the lifts and the suites; and its hypotheses. A corpus check, a
+// flaw, a property and a perturbation are none, and a step with no
+// registry has none.
+func TestNamesToKeep(t *testing.T) {
+	r := &registry.Registry{
+		Flaws:      []registry.Flaw{{Name: "circular"}},
+		Properties: []registry.Property{{Name: "cyclic"}},
+		Types:      []registry.Type{{Dir: "csv", Perturbations: []registry.Perturbation{{Name: "looped"}}}},
+		Lifts:      []registry.Lift{{Name: "import", Corpora: []string{"csv"}}},
+		Suites:     []registry.Suite{{Name: "evaluate", Corpora: []string{"csv", "sheet"}}},
+		Checks: []registry.Check{
+			{Name: "parse-ignores-cycles", Hypothesis: &registry.Hypothesis{Property: "cyclic"}},
+			{Name: "every-cell-parsed"},
+		},
+	}
+	want := []string{"csv", "evaluate", "import", "parse-ignores-cycles", "sheet"}
+	if got := slices.Sorted(maps.Keys(namesToKeep(r))); !slices.Equal(got, want) {
+		t.Errorf("namesToKeep = %v, want %v", got, want)
+	}
+	if got := namesToKeep(nil); len(got) != 0 {
+		t.Errorf("namesToKeep of no registry = %v, want none", got)
 	}
 }
 
@@ -498,7 +634,7 @@ func TestCommonMark(t *testing.T) {
 				got = err.Error()
 			} else {
 				var b strings.Builder
-				writeBlocks(&b, s.blocks, nil)
+				writeBlocks(&b, s.blocks, nil, nil)
 				got = b.String()
 			}
 			if got != c.want {
@@ -675,15 +811,15 @@ func TestPortableLinks(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, c := range []struct{ got, want string }{
-		{proseHTML(d, intro[0].node, nil, nil), `See <a href="step02.html#2-another-1">the step</a>.`},
-		{proseHTML(d, s.part.text, nil, nil), `It leads to <a href="step02.html#2-another-1">another</a>.`},
-		{proseHTML(d, s.blocks[0].node, nil, nil), `<a href="mailto:a@b.example">a</a> <a href="https://example.com/x?y#z">b</a> <a href="xmpp:a@b.example">c</a> ` +
+		{proseHTML(d, intro[0].node, nil, nil, nil), `See <a href="step02.html#2-another-1">the step</a>.`},
+		{proseHTML(d, s.part.text, nil, nil, nil), `It leads to <a href="step02.html#2-another-1">another</a>.`},
+		{proseHTML(d, s.blocks[0].node, nil, nil, nil), `<a href="mailto:a@b.example">a</a> <a href="https://example.com/x?y#z">b</a> <a href="xmpp:a@b.example">c</a> ` +
 			`<a href="` + sourceBase + `README.md">d</a> <a href="` + sourceBase + `walkthrough/README.md#a-section">e</a>`},
-		{proseHTML(d, s.blocks[1].node, nil, nil), `<a href="step02.html#2-another-1">f</a> <a href="step01.html#1-a-step">g</a> ` +
+		{proseHTML(d, s.blocks[1].node, nil, nil, nil), `<a href="step02.html#2-another-1">f</a> <a href="step01.html#1-a-step">g</a> ` +
 			`<a href="intro.html#2-another">h</a> <a href="intro.html#part-1-a-part">i</a>`},
-		{proseHTML(d, s.blocks[2].node, nil, nil), `<a href="step01.html#1-a-step">j</a> <a href="step01.html#1-a-step">k</a> ` +
+		{proseHTML(d, s.blocks[2].node, nil, nil, nil), `<a href="step01.html#1-a-step">j</a> <a href="step01.html#1-a-step">k</a> ` +
 			`<a href="step01.html#1-a-step">l</a> <a href="mailto:a@b.example">m</a> <a href="step01.html#1-a-step">n</a>`},
-		{proseHTML(d, s.blocks[3].node, nil, nil), `<a href="HTTPS://example.com">o</a> <a href="github-mac:x">p</a> <a href="//example.com/x">q</a> ` +
+		{proseHTML(d, s.blocks[3].node, nil, nil, nil), `<a href="HTTPS://example.com">o</a> <a href="github-mac:x">p</a> <a href="//example.com/x">q</a> ` +
 			`<a href="` + sourceBase + `README.md">r</a> <a href="` + sourceBase + `walkthrough/README.md#a-section">s</a> <a href="` + sourceBase + `README.md?plain=1">t</a>`},
 	} {
 		if c.got != c.want {
@@ -829,7 +965,8 @@ func TestKnownGaps(t *testing.T) {
 }
 
 // TestIntroHint: the intro names the first step that has a view pane, and
-// speaks of two panes where none has one.
+// speaks of two panes where none has one; and it says names to keep are
+// boxed where a step declares one.
 func TestIntroHint(t *testing.T) {
 	p := &part{num: 1, title: "A part"}
 	steps := []step{{num: 1, dir: "step01", title: "A step", part: p}, {num: 2, dir: "step02", title: "Another", part: p, view: view{pane: true}}}
@@ -838,6 +975,15 @@ func TestIntroHint(t *testing.T) {
 	}
 	if page := introPage("", nil, steps[:1]); !strings.Contains(page, "two panes:") || strings.Contains(page, "hypercase view") {
 		t.Errorf("the intro's hint speaks of a view no step has:\n%s", page)
+	}
+	// It says names to keep are boxed only where a step declares one.
+	boxed := "the names to keep that its code declares are boxed"
+	if page := introPage("", nil, steps); strings.Contains(page, boxed) {
+		t.Errorf("the intro's hint speaks of boxed names, which no step declares:\n%s", page)
+	}
+	steps[1].names = map[string]bool{"evaluate": true}
+	if page := introPage("", nil, steps); !strings.Contains(page, boxed) {
+		t.Errorf("the intro's hint doesn't say that names to keep are boxed:\n%s", page)
 	}
 }
 

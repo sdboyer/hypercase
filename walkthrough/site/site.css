@@ -1,7 +1,8 @@
 /* The tutorial site. Background shading is for deltas alone: a line or
    file added (green), changed (gold) or removed (red) since the previous
    step. Clickable things are in the accent colour; text the update writes
-   is in its own colour, apart from text written by hand. */
+   is in its own colour, apart from text written by hand. A name to keep is
+   boxed in a rule of its own, as is the alert that introduces it. */
 :root {
   color-scheme: light;
   --bg: #fbfaf7;
@@ -19,6 +20,7 @@
   --del: #cc2f3a;
   --add-tint: rgba(42, 138, 67, .09);
   --chg-tint: rgba(184, 138, 15, .11);
+  --keep: #8a8478;
   --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -41,6 +43,7 @@
     --del: #f0626c;
     --add-tint: rgba(76, 194, 107, .12);
     --chg-tint: rgba(224, 179, 58, .13);
+    --keep: #8f8b83;
   }
 }
 :root[data-theme="dark"] {
@@ -49,6 +52,7 @@
   --accent: #8cb4ff; --upd: #7fc4b9; --kw: #f2f0eb; --str: #d4a8f0; --com: #8c8a86;
   --add: #4cc26b; --chg: #e0b33a; --del: #f0626c;
   --add-tint: rgba(76, 194, 107, .12); --chg-tint: rgba(224, 179, 58, .13);
+  --keep: #8f8b83;
 }
 
 * { box-sizing: border-box; }
@@ -60,7 +64,7 @@ button { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* Chrome: the site's own labels, in small capitals. */
-.kicker, .group-title, .legend-title, .pager .dir, .index-main .part h2 {
+.kicker, .group-title, .legend-title, .pager .dir, .index-main .part h2, .alert-title {
   font: 600 11px/1.3 var(--sans);
   letter-spacing: .08em;
   text-transform: uppercase;
@@ -109,6 +113,14 @@ body.step.wide-view { grid-template-columns: minmax(17rem, 21rem) minmax(0, .8fr
 .text li { margin: .3em 0; }
 .text code { font-size: .84em; }
 strong.term { font-weight: 700; }
+
+/* A name to keep, and the alert that introduces a step's: boxed in the
+   same rule, without shading, which is for deltas. */
+code.handle { font-weight: 600; padding: 0 .3em; border: 1px solid var(--keep); border-radius: 4px; }
+.alert { margin: 0 0 1.1em; padding: 8px 14px 9px; border: 1px solid var(--keep); border-left-width: 4px; border-radius: 4px; }
+.alert p { margin: 0 0 .6em; }
+.alert .alert-title { margin: 0 0 3px; }
+.alert p:last-child { margin-bottom: 0; }
 
 /* Clickable: references to a file, and the arrows to a pane. */
 .ref {

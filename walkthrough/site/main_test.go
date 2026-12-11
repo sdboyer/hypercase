@@ -20,6 +20,7 @@ import (
 
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/docmark"
+	"github.com/sdboyer/hypercase/internal/registry"
 	viewmodel "github.com/sdboyer/hypercase/internal/view"
 	"github.com/sdboyer/hypercase/internal/view/page"
 	"github.com/yuin/goldmark"
@@ -476,6 +477,55 @@ func TestViews(t *testing.T) {
 	}
 }
 
+// TestHandles: in each step's text, a code span is boxed as a handle
+// exactly where it names a name to keep that the step's registry declares,
+// and is neither a reference to a file nor in a link's text. Nothing else
+// on a step's page is boxed, and nothing on the intro.
+func TestHandles(t *testing.T) {
+	_, out := site(t)
+	boxed, plain := 0, 0
+	for k := range tutorialSteps(t) {
+		names := namesToKeep(stepRegistry(t, k))
+		name := fmt.Sprintf("step%02d.html", k+1)
+		p := parseHTML(t, readFile(t, filepath.Join(out, name)))
+		for _, c := range p.find(func(n *node) bool { return n.name == "code" }) {
+			inText := c.ancestorClass("text") != nil
+			want := inText && names[c.text()] && c.ancestor("a") == nil && c.ancestor("button") == nil
+			if got := c.hasClass("handle"); got != want {
+				t.Errorf("%s boxes %q: %v, want %v", name, c.text(), got, want)
+			}
+			switch {
+			case want:
+				boxed++
+			case inText && !names[c.text()]:
+				plain++
+			}
+		}
+	}
+	if boxed == 0 || plain == 0 {
+		t.Errorf("the steps box %d code spans and leave %d that name no name to keep, so the test checks too little", boxed, plain)
+	}
+	intro := parseHTML(t, readFile(t, filepath.Join(out, "intro.html")))
+	for _, c := range intro.find(func(n *node) bool { return n.hasClass("handle") }) {
+		t.Errorf("the intro boxes %q", c.text())
+	}
+}
+
+// stepRegistry returns the registry of the k'th step's package, counted
+// from 0, or nil where it has none.
+func stepRegistry(t *testing.T, k int) *registry.Registry {
+	t.Helper()
+	name := filepath.Join(root, filepath.FromSlash(stepDir(k)), "testdata", registry.Name)
+	if !exists(t, name) {
+		return nil
+	}
+	r, err := registry.Parse(readFile(t, name))
+	if err != nil {
+		t.Fatalf("%s: %v", name, err)
+	}
+	return r
+}
+
 // TestLinks: every link and frame of the site's pages leads to a page of
 // the site, at an element of the page where it names one by its id; or,
 // through the repository's tree on GitHub, to a file of the repository; or
@@ -794,6 +844,16 @@ func (n *node) panel(rel string) *node {
 
 func (n *node) hasClass(c string) bool {
 	return slices.Contains(strings.Fields(n.attr["class"]), c)
+}
+
+// ancestorClass returns n's nearest ancestor of the class c, or nil.
+func (n *node) ancestorClass(c string) *node {
+	for p := n.parent; p != nil; p = p.parent {
+		if p.hasClass(c) {
+			return p
+		}
+	}
+	return nil
 }
 
 func (n *node) ancestor(name string) *node {
