@@ -454,6 +454,20 @@ var hypothesisRegistrations = map[string]func(){
 	"hyp-stopped-off-path": func() {
 		hypotheses(hypBreaks{}, withPredictions(hypercase.Prediction{Test: "resolve", P: "stopped format", AntiP: "stopped format"}))
 	},
+	// A fault no other package can settle beside one another can.
+	"hyp-mixed": func() {
+		hypotheses(hypBreaks{}, withPredictions(hypercase.Prediction{Test: "calc", P: "passed"}, hypercase.Prediction{Test: "resolve", P: "stopped format"}))
+	},
+	// A test the package registers over a corpus with no archive, so no
+	// case is of it.
+	"hyp-own-unknown": func() {
+		hypotheses(hypBreaks{}, hypercase.Suite[fs.FS]{
+			Name:        "tally",
+			Description: "Tallies an input of testdata/tallies/, which holds none.",
+			Corpus:      "tallies",
+			Run:         func(*hypercase.T, fs.FS) {},
+		}, withPredictions(hypercase.Prediction{Test: "tally", P: "passed"}))
+	},
 	"hyp-classifies-none": func() {
 		hypercase.Register(hypProject, rootPkg, hypCircular, hypFirstRowEmpty, cellsType, own(hypParse(hypBreaks{}), hypResolve(hypBreaks{}), hypEvaluate, hypFormat(hypBreaks{}), hypLooped),
 			hypercase.Hypothesis{Name: "first-row-empty", Description: "Moving a sheet down changes no outcome.", Property: hypFirstRowEmpty, Predictions: []hypercase.Prediction{{Test: "format", SameOutcome: true}}})

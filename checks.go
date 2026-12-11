@@ -15,6 +15,7 @@ import (
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/diff"
 	"github.com/sdboyer/hypercase/internal/registry"
+	"github.com/sdboyer/hypercase/internal/walk"
 )
 
 // A Check is a corpus check: an assertion about a group of cases, read
@@ -185,12 +186,13 @@ func (r *runner) runChecks(t *testing.T, found []registry.Found) {
 					}
 					var findings []string
 					var err error
-					p := call(func(*called) { findings, err = r.evaluateHypothesis(h, cloneCases(cases)) })
+					uncovered := func() ([]string, error) { return r.uncoveredCorpora(found, cases) }
+					p := call(func(*called) { findings, err = r.evaluateHypothesis(h, cloneCases(cases), uncovered) })
 					// The module's update runs packages at once, so another
 					// package may write the registry of a predicted test
 					// after this one reads the registries.
 					var unsettled *unsettledError
-					if r.update && !p.panicked && errors.As(err, &unsettled) {
+					if r.update && errors.As(err, &unsettled) {
 						t.Skipf("the hypothesis %s can't be evaluated yet: %v.\nThe module's update runs packages at once, so another package's update may yet write the registry that settles it, and this update writes no findings for the hypothesis. The next update evaluates it, and a normal run fails on it.", h.name, unsettled)
 					}
 					r.judgeCheck(t, c, p, findings, err)
@@ -288,6 +290,39 @@ func (r *runner) orphanFindings(t *testing.T) {
 			t.Errorf("%s is the findings of no corpus check or hypothesis the package registers.\nIf a check should write it, register the check. If not, delete it by hand; %s leaves it in place.", r.rel(p), r.updateCmd())
 		}
 	}
+}
+
+// uncoveredCorpora names the directories under the corpus root's
+// testdata/ whose archives are inputs of no case, since no registry read
+// names their corpus. An input exists for a hypothesis only as cases, so
+// in an update, another package's registry may yet bring these.
+func (r *runner) uncoveredCorpora(found []registry.Found, cases []Case) ([]string, error) {
+	others := map[string]bool{}
+	for _, f := range found {
+		data, err := os.ReadFile(f.Path)
+		if err != nil {
+			return nil, err
+		}
+		if h, err := registry.Peek(data); err == nil && h.CorpusRoot != r.rootRel {
+			others[filepath.Join(r.moduleRoot, filepath.FromSlash(h.CorpusRoot))] = true
+		}
+	}
+	covered := map[string]bool{}
+	for _, c := range cases {
+		covered[c.Type] = true
+	}
+	td := filepath.Join(r.corpusRoot, "testdata")
+	dirs := map[string]bool{}
+	_, err := walk.Testdata(td, others, func(p string, d fs.DirEntry) {
+		dir := filepath.ToSlash(mustRel(td, filepath.Dir(p)))
+		if strings.HasSuffix(d.Name(), ".txtar") && dir != "." && !covered[dir] {
+			dirs[dir] = true
+		}
+	})
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	return slices.Sorted(maps.Keys(dirs)), nil
 }
 
 // readCases reads every case over the corpus root: each input of each

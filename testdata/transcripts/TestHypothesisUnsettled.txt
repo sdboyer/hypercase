@@ -19,7 +19,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-unsettled
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     cells/twice/variant/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     cells/twice/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    the hypothesis rowed can't be evaluated yet: it predicts the outcomes of count, and no case under the corpus root is of a test of that name; it classifies no input as P or anti-P for rowed, so it predicts nothing. State the property in some input's properties section, or give the hypothesis a predicate.
+    the hypothesis rowed can't be evaluated yet: it predicts the outcomes of count, and no case under the corpus root is of a test of that name; it classifies no input as P or anti-P for rowed, so it predicts nothing, and the archives of testdata/rows/ are inputs of no case, since no registry names their corpus yet.
         The module's update runs packages at once, so another package's update may yet write the registry that settles it, and this update writes no findings for the hypothesis. The next update evaluates it, and a normal run fails on it.
     the hypothesis shown can't be evaluated yet: it predicts the outcomes of show, and no case under the corpus root is of a test of that name.
         The module's update runs packages at once, so another package's update may yet write the registry that settles it, and this update writes no findings for the hypothesis. The next update evaluates it, and a normal run fails on it.
@@ -49,11 +49,13 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-unsettled
         --- SKIP: TestCorpus/checks/shown
         --- SKIP: TestCorpus/checks/shown-parsed
 PASS
-$ edit b/testdata/hypercase.json  # ./b's registry from before show ran through parse
+$ edit b/testdata/hypercase.json  # ./b's registry from before show ran through parse, and count over testdata/rows/
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-unsettled
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     cells/twice/variant/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     cells/twice/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    the hypothesis rowed can't be evaluated yet: it classifies no input as P or anti-P for rowed, so it predicts nothing, and the archives of testdata/rows/ are inputs of no case, since no registry names their corpus yet.
+        The module's update runs packages at once, so another package's update may yet write the registry that settles it, and this update writes no findings for the hypothesis. The next update evaluates it, and a normal run fails on it.
     the hypothesis shown-parsed can't be evaluated yet: it predicts "stopped parse" of show, and parse is on none of show's paths.
         The module's update runs packages at once, so another package's update may yet write the registry that settles it, and this update writes no findings for the hypothesis. The next update evaluates it, and a normal run fails on it.
 --- PASS: TestCorpus
@@ -76,7 +78,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-unsettled
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/circular
         --- PASS: TestCorpus/checks/circular-stated
-        --- PASS: TestCorpus/checks/rowed
+        --- SKIP: TestCorpus/checks/rowed
         --- PASS: TestCorpus/checks/shown
         --- SKIP: TestCorpus/checks/shown-parsed
 PASS
