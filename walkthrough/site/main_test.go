@@ -500,8 +500,9 @@ func TestLinks(t *testing.T) {
 				page, id, anchored := strings.Cut(u, "#")
 				switch {
 				case len(page) >= len(sourceBase) && strings.EqualFold(page[:len(sourceBase)], sourceBase):
-					rel := strings.TrimSuffix(page[len(sourceBase):], "/")
-					if !fs.ValidPath(rel) || rel == "." || !exists(t, filepath.Join(root, filepath.FromSlash(rel))) {
+					rel, _, _ := strings.Cut(page[len(sourceBase):], "?")
+					rel, err := url.PathUnescape(rel)
+					if err != nil || !fs.ValidPath(rel) || rel == "." || !exists(t, filepath.Join(root, filepath.FromSlash(rel))) {
 						t.Errorf("%s links %s, which is no file of the repository", base, u)
 					}
 				case linkedSchemes[strings.ToLower(strings.TrimSuffix(scheme.FindString(u), ":"))], strings.HasPrefix(u, "//"):

@@ -660,7 +660,7 @@ func TestPortableLinks(t *testing.T) {
 		"[a](mailto:a@b.example) [b](https://example.com/x?y#z) [c](xmpp:a@b.example) [d](README.md) [e](walkthrough/README.md#a-section)\n\n" +
 		"[f](#2-another-1) [g](#1-a-step) [h](#2-another) [i](#part-1-a-part)\n\n" +
 		"[j](#1-a\\-step) [k](#1-a&#45;step) [l](#1%2Da-step) [m](mailto&#58;a@b.example) [n](#1-a\\&#45;step)\n\n" +
-		"[o](HTTPS://example.com) [p](github-mac:x) [q](//example.com/x) [r](/README.md) [s](/walkthrough/README.md#a-section)\n\n## 2. Another\n\nText.\n"
+		"[o](HTTPS://example.com) [p](github-mac:x) [q](//example.com/x) [r](/README.md) [s](/walkthrough/README.md#a-section) [t](README.md?plain=1)\n\n## 2. Another\n\nText.\n"
 	d, introNodes, steps, err := splitDoc(doc)
 	if err != nil {
 		t.Fatal(err)
@@ -684,7 +684,7 @@ func TestPortableLinks(t *testing.T) {
 		{proseHTML(d, s.blocks[2].node, nil, nil), `<a href="step01.html#1-a-step">j</a> <a href="step01.html#1-a-step">k</a> ` +
 			`<a href="step01.html#1-a-step">l</a> <a href="mailto:a@b.example">m</a> <a href="step01.html#1-a-step">n</a>`},
 		{proseHTML(d, s.blocks[3].node, nil, nil), `<a href="HTTPS://example.com">o</a> <a href="github-mac:x">p</a> <a href="//example.com/x">q</a> ` +
-			`<a href="` + sourceBase + `README.md">r</a> <a href="` + sourceBase + `walkthrough/README.md#a-section">s</a>`},
+			`<a href="` + sourceBase + `README.md">r</a> <a href="` + sourceBase + `walkthrough/README.md#a-section">s</a> <a href="` + sourceBase + `README.md?plain=1">t</a>`},
 	} {
 		if c.got != c.want {
 			t.Errorf("got\n%s\nwant\n%s", c.got, c.want)
@@ -757,13 +757,16 @@ func TestTitleLink(t *testing.T) {
 // with its line: one of a scheme GitHub renders as plain text, as its
 // Markdown API rendered tel:, javascript:, ftp:, data: and irc: on
 // 2026-12-11; one with an empty destination; a network path with no host;
-// and a path that names the repository's root, not a file, or leaves the
-// repository, by a .. segment.
+// a backslash outside a URL; and a path that, without its fragment and
+// query and percent-decoded, isn't a plain path to a file of the
+// repository: the root, a path above it, or one with an empty, . or ..
+// element.
 func TestUnlinkedLinks(t *testing.T) {
 	plain := func(no int, dest string) string {
 		return fmt.Sprintf("TUTORIAL.md:%d: the link to %s has a scheme GitHub renders as plain text, with no link", no, dest)
 	}
 	empty := func(no int) string { return fmt.Sprintf("TUTORIAL.md:%d: the link has an empty destination", no) }
+	const notPlain = " is no plain path to a file of the repository, with no empty, . or .. element"
 	for _, c := range []struct{ name, doc, want string }{
 		{"tel", tutorialDoc("Text.\n", "Call\n[us](tel:+15550100).\n"), plain(10, "tel:+15550100")},
 		{"javascript", tutorialDoc("Text.\n", "[run](javascript:alert(1))\n"), plain(9, "javascript:alert(1)")},
@@ -773,14 +776,25 @@ func TestUnlinkedLinks(t *testing.T) {
 		{"an empty destination", tutorialDoc("Text.\n", "[it]()\n"), empty(9)},
 		{"an empty destination in brackets", tutorialDoc("Text.\n", "[it](<>)\n"), empty(9)},
 		{"an empty destination under a part", "# T\n\n# Part 1: P\n\nSee [it]().\n\n## 1. One\n", empty(5)},
-		{"a network path with no host", tutorialDoc("Text.\n", "[it](//)\n"), "TUTORIAL.md:9: the link to // names no host"},
-		{"a network path of three slashes", tutorialDoc("Text.\n", "[it](///x)\n"), "TUTORIAL.md:9: the link to ///x names no host"},
-		{"the root", tutorialDoc("Text.\n", "[it](/)\n"), "TUTORIAL.md:9: the link to / names no file of the repository"},
-		{"the root with a fragment", tutorialDoc("Text.\n", "[it](/#a)\n"), "TUTORIAL.md:9: the link to /#a names no file of the repository"},
-		{"the root by a dot", tutorialDoc("Text.\n", "[it](./?x)\n"), "TUTORIAL.md:9: the link to ./?x names no file of the repository"},
-		{"above the root", tutorialDoc("Text.\n", "[it](../README.md)\n"), "TUTORIAL.md:9: the link to ../README.md leaves the repository"},
-		{"above the root from a slash", tutorialDoc("Text.\n", "[it](/../README.md)\n"), "TUTORIAL.md:9: the link to /../README.md leaves the repository"},
-		{"above the root by a detour", tutorialDoc("Text.\n", "[it](walkthrough/../../x.md)\n"), "TUTORIAL.md:9: the link to walkthrough/../../x.md leaves the repository"},
+		{"a network path with no host", tutorialDoc("Text.\n", "[it](//)\n"), "TUTORIAL.md:9: the link to // has no host after its //"},
+		{"a network path of three slashes", tutorialDoc("Text.\n", "[it](///x)\n"), "TUTORIAL.md:9: the link to ///x has no host after its //"},
+		{"a network path of a fragment", tutorialDoc("Text.\n", "[it](//#a)\n"), "TUTORIAL.md:9: the link to //#a has no host after its //"},
+		{"a network path of a query", tutorialDoc("Text.\n", "[it](//?x)\n"), "TUTORIAL.md:9: the link to //?x has no host after its //"},
+		{"a backslash for a host", tutorialDoc("Text.\n", "[it](/\\example.com)\n"), `TUTORIAL.md:9: the link to /\example.com has a backslash, which a browser reads as a slash`},
+		{"a backslash in a path", tutorialDoc("Text.\n", "[it](walkthrough\\README.md)\n"), `TUTORIAL.md:9: the link to walkthrough\README.md has a backslash, which a browser reads as a slash`},
+		{"the root", tutorialDoc("Text.\n", "[it](/)\n"), "TUTORIAL.md:9: the link to /" + notPlain},
+		{"the root with a fragment", tutorialDoc("Text.\n", "[it](/#a)\n"), "TUTORIAL.md:9: the link to /#a" + notPlain},
+		{"the root by a dot", tutorialDoc("Text.\n", "[it](./?x)\n"), "TUTORIAL.md:9: the link to ./?x" + notPlain},
+		{"the root, percent-encoded", tutorialDoc("Text.\n", "[it](%2e)\n"), "TUTORIAL.md:9: the link to %2e" + notPlain},
+		{"above the root", tutorialDoc("Text.\n", "[it](../README.md)\n"), "TUTORIAL.md:9: the link to ../README.md" + notPlain},
+		{"above the root from a slash", tutorialDoc("Text.\n", "[it](/../README.md)\n"), "TUTORIAL.md:9: the link to /../README.md" + notPlain},
+		{"above the root by a detour", tutorialDoc("Text.\n", "[it](walkthrough/../../x.md)\n"), "TUTORIAL.md:9: the link to walkthrough/../../x.md" + notPlain},
+		{"above the root, percent-encoded", tutorialDoc("Text.\n", "[it](%2e%2E/README.md)\n"), "TUTORIAL.md:9: the link to %2e%2E/README.md" + notPlain},
+		{"a dot element", tutorialDoc("Text.\n", "[it](./README.md)\n"), "TUTORIAL.md:9: the link to ./README.md" + notPlain},
+		{"a dot-dot element inside", tutorialDoc("Text.\n", "[it](walkthrough/../README.md)\n"), "TUTORIAL.md:9: the link to walkthrough/../README.md" + notPlain},
+		{"an empty element", tutorialDoc("Text.\n", "[it](walkthrough//README.md)\n"), "TUTORIAL.md:9: the link to walkthrough//README.md" + notPlain},
+		{"a directory", tutorialDoc("Text.\n", "[it](walkthrough/)\n"), "TUTORIAL.md:9: the link to walkthrough/" + notPlain},
+		{"a stray percent", tutorialDoc("Text.\n", "[it](100%.md)\n"), "TUTORIAL.md:9: the link to 100%.md" + notPlain},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			d, intro, steps, err := splitDoc(c.doc)

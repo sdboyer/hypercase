@@ -40,8 +40,10 @@
 // a slash, and goes to the file on GitHub, with its fragment. site
 // refuses, with its line, a link of any other scheme, which GitHub renders
 // as plain text; a network path with no host; an anchor that names no
-// heading, or none; a path that names no file, as / does, or leaves the
-// repository by ..; and an empty destination.
+// heading, or none; a backslash outside a URL, which a browser reads as a
+// slash; a path that is no plain path to a file, with no empty, . or ..
+// element once percent-decoded, as / and ../README.md aren't; and an
+// empty destination.
 //
 // Each code block of the doc that a marker names, as package docmark reads
 // it, becomes a pointer to what it shows, in the files pane. A code block
@@ -394,12 +396,14 @@ func (d *doc) anchor(dest string) (id, page string, ok bool) {
 // site, which is where it goes on GitHub, or the error that refuses it,
 // with dest, escaped, as its href, or "" for an empty dest. A link of a
 // scheme GitHub links goes there, and one of another scheme is refused,
-// since GitHub renders it as plain text. A network path goes there, and
-// one with no host is refused. An anchor goes to its heading's page, at
-// its id, and one that names no heading is refused. An empty destination
-// is refused. Any other is a path in the repository, from its root, which
-// goes to the file on GitHub; one that names the root itself, or leaves
-// the repository by .., is refused.
+// since GitHub renders it as plain text. An anchor goes to its heading's
+// page, at its id, and one that names no heading is refused. Past those,
+// a backslash is refused, since a browser reads it as a slash. A network
+// path goes there, and one with no host is refused. Any other is a path
+// in the repository, from its root, which goes to the file on GitHub;
+// without its fragment and query, and percent-decoded, it is a plain
+// path, as [fs.ValidPath] has it, to something below the root. An empty
+// destination is refused.
 func (d *doc) linkHref(dest string) (string, error) {
 	escaped := string(util.URLEscape([]byte(dest), false))
 	switch s := scheme.FindString(dest); {
@@ -409,28 +413,36 @@ func (d *doc) linkHref(dest string) (string, error) {
 		return escaped, fmt.Errorf("the link to %s has a scheme GitHub renders as plain text, with no link", dest)
 	case s != "":
 		return escaped, nil
-	case strings.HasPrefix(dest, "//"):
-		if len(dest) == 2 || dest[2] == '/' {
-			return escaped, fmt.Errorf("the link to %s names no host", dest)
-		}
-		return escaped, nil
 	case strings.HasPrefix(dest, "#"):
 		id, page, ok := d.anchor(dest)
 		if !ok {
 			return escaped, fmt.Errorf("the link to %s names no heading by the id GitHub gives it", dest)
 		}
 		return page + "#" + string(util.URLEscape([]byte(id), false)), nil
+	case strings.Contains(dest, `\`):
+		return escaped, fmt.Errorf("the link to %s has a backslash, which a browser reads as a slash", dest)
+	case strings.HasPrefix(dest, "//"):
+		if len(dest) == 2 || strings.IndexAny(dest[2:], "/?#") == 0 {
+			return escaped, fmt.Errorf("the link to %s has no host after its //", dest)
+		}
+		return escaped, nil
 	}
-	rel := strings.TrimPrefix(escaped, "/")
+	if !repoPath(strings.TrimPrefix(dest, "/")) {
+		return escaped, fmt.Errorf("the link to %s is no plain path to a file of the repository, with no empty, . or .. element", dest)
+	}
+	return sourceBase + strings.TrimPrefix(escaped, "/"), nil
+}
+
+// repoPath reports whether rel, a link's destination relative to the
+// repository's root, is a plain path to something below the root: without
+// its fragment and query, and percent-decoded, as a browser decodes it, it
+// is a path [fs.ValidPath] takes, with no empty, . or .. element, and not
+// the root.
+func repoPath(rel string) bool {
 	p, _, _ := strings.Cut(rel, "#")
 	p, _, _ = strings.Cut(p, "?")
-	switch c := path.Clean(p); {
-	case c == ".":
-		return escaped, fmt.Errorf("the link to %s names no file of the repository", dest)
-	case c == ".." || strings.HasPrefix(c, "../"):
-		return escaped, fmt.Errorf("the link to %s leaves the repository", dest)
-	}
-	return sourceBase + rel, nil
+	p, err := url.PathUnescape(p)
+	return err == nil && p != "." && fs.ValidPath(p)
 }
 
 var (
