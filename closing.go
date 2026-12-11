@@ -61,6 +61,9 @@ const (
 	// the base, or is written where it makes the variant. Such a note is
 	// about no one case.
 	aboutInputs
+	// aboutVariantsGap is a variant/* line of the base's gaps that marks no
+	// case of a hand-written variant. Such a note is about no one case.
+	aboutVariantsGap
 )
 
 // A note is one problem of a case: body says what is wrong, and def what

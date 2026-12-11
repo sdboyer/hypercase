@@ -85,9 +85,10 @@ type Frozen struct {
 	Input string
 	Test  string
 	// Gaps is the section of the line that marks the case: gaps, for the
-	// base's cases and a perturbation's variant's, or
-	// variant/<name>/gaps, for a hand-written variant's. Line is the
-	// line's number in it.
+	// base's cases, a perturbation's variant's, and a hand-written
+	// variant's that a variant/* line marks, or variant/<name>/gaps, for
+	// a hand-written variant's that its own line marks. Line is the line's
+	// number in it.
 	Gaps string
 	Line int
 	// Sections are the case's sections left, in archive order: its

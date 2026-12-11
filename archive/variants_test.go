@@ -331,6 +331,49 @@ func TestBaseGapsWithPerturbations(t *testing.T) {
 	}
 }
 
+// TestBaseGapsWithVariants: a variant/* line of the base's gaps names a
+// test, whose base's case a line of its own must mark, wherever that line
+// is. It reads apart from a test's name and from a perturbation's line, and
+// a hand-written variant's gaps hold none.
+func TestBaseGapsWithVariants(t *testing.T) {
+	gaps, ps := ParseGaps([]byte("variant/* calc x. Waits on sheets#1.\ncalc x. Waits on sheets#1.\nperturbation/looped calc y.\n"))
+	if len(ps) > 0 {
+		t.Fatal(ps)
+	}
+	var got []string
+	for _, g := range gaps {
+		got = append(got, fmt.Sprintf("%s %v: %s", g.Case(), g.Variants, g.Text))
+	}
+	if want := []string{"variant/* calc true: x. Waits on sheets#1.", "calc false: x. Waits on sheets#1.", "perturbation/looped calc false: y."}; !slices.Equal(got, want) {
+		t.Errorf("the cases are %q, want %q", got, want)
+	}
+	for _, tt := range []struct{ data, want string }{
+		{"variant/* calc x.\n", "gaps, line 1: the line marks the case of calc in each hand-written variant whose failure is the base's, and no line marks the base's case of calc. Add the base's line, or remove this one"},
+		{"perturbation/looped calc y.\nvariant/* calc x.\n", "gaps, line 2: the line marks the case of calc in each hand-written variant whose failure is the base's, and no line marks the base's case of calc"},
+		{"calc x.\nvariant/* calc x.\nvariant/* calc y.\n", "gaps, line 3: lines 2 and 3 are both variant/* calc"},
+		{"calc x.\nvariant/cycle calc x.\n", `gaps, line 2: the line starts with "variant/cycle", which is not variant/*: a hand-written variant's own gaps mark its cases`},
+		{"calc x.\nvariant/* Calc x.\n", `gaps, line 2: the line names variant/*, then "Calc", which is not a test's name`},
+		{"calc x.\nvariant/* calc\n", "gaps, line 2: the line names variant/* calc and has no text"},
+		{"calc x.\nvariant/*  calc x.\n", `gaps, line 2: the line names variant/*, then "", which is not a test's name`},
+	} {
+		_, ps := ParseGaps([]byte(tt.data))
+		if len(ps) != 1 || ps[0].String() != tt.want && !strings.HasPrefix(ps[0].String(), tt.want) {
+			t.Errorf("ParseGaps(%q) = %v, want %q", tt.data, ps, tt.want)
+		}
+	}
+	// Problems come in the order of their lines, the base's line's absence
+	// among them.
+	_, ps = ParseGaps([]byte("variant/* calc x.\nnope\n"))
+	if len(ps) != 2 || ps[0].Line != 1 || ps[1].Line != 2 {
+		t.Errorf("the problems are %v, want one on line 1, then one on line 2", ps)
+	}
+	// A hand-written variant's gaps mark its own cases.
+	_, ps = ParseGapsIn("variant/cycle/gaps", []byte("variant/* calc x.\n"))
+	if want := "variant/cycle/gaps, line 1: the line starts with variant/*, and a hand-written variant's gaps mark its own cases. A gap the base's hand-written variants share is a line of the base's gaps"; len(ps) != 1 || ps[0].String() != want {
+		t.Errorf("a variant's variant/* line: %v, want %q", ps, want)
+	}
+}
+
 func TestVariantDescriptions(t *testing.T) {
 	a := Parse([]byte("An input.\n-- in/sheet/A1 --\n1\n" +
 		"-- variant/a/in/sheet/A1 --\n2\n" +

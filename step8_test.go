@@ -720,6 +720,27 @@ func TestCheckGaps(t *testing.T) {
 	s.done()
 }
 
+// TestCheckSharedGaps: a hand-written variant's case that a variant/* line
+// of the base's marks carries the line's text, as a check sees it, and
+// one the line doesn't mark carries none.
+func TestCheckSharedGaps(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "check-gaps")
+	const negative = "testdata/script/negative.txtar"
+	s.edit(negative, "a variant that keeps the base's gap, which a variant/* line marks", func(a *archive.Archive) {
+		set("gaps", "echo A negative number is valid, and evaluates to itself. Waits on sheets#3.\nvariant/* echo A negative number beside a formula is valid. Waits on sheets#3.\n")(a)
+		insert("variant/doubled/about", "B1 doubles A1, and the code errs on A1 as on the base.\n", "perturbation/")(a)
+		insert("variant/doubled/in/do/out/b.txt", "b1 is twice a1\n", "perturbation/")(a)
+	})
+	s.passes(s.update("check-gaps"))
+	s.passes(s.normal("check-gaps"))
+	s.cat("testdata/checks/located.txt")
+	if got := string(s.read("testdata/checks/located.txt")); !strings.Contains(got, "script/negative/variant/doubled echo is a known gap: A negative number beside a formula is valid. Waits on sheets#3.\n") || strings.Contains(got, "variant/dangling") {
+		t.Errorf("the findings don't give doubled's case the variant/* line's text, and dangling's none:\n%s", got)
+	}
+	s.done()
+}
+
 // testPaths returns the paths a registry records for its test of the
 // given kind, suite or lift, and name.
 func (s *sandbox) testPaths(reg, kind, name string) []registry.Path {

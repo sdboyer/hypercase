@@ -1,11 +1,15 @@
 // Package cases reads an archive's cases from its sections' names, as
 // hypercase strip reads them: the case a section's name gives, whether the
 // section is part of that case, and the cases the archive's gaps lines
-// mark. The root-package check reads them the same way, to say which gaps
-// lines keep strip from removing a section. It doesn't import testing.
+// mark, which for a variant/* line it reads from the failure files the
+// archive commits. The root-package check reads them the same way, to say
+// which gaps lines keep strip from removing a section, and so do the
+// corpus checks and the report, to say which line marks a case. It
+// doesn't import testing.
 package cases
 
 import (
+	"bytes"
 	"strings"
 
 	"github.com/sdboyer/hypercase/archive"
@@ -50,34 +54,70 @@ type Mark struct {
 	// Input is "" for the base, or variant/<name> or perturbation/<name> for
 	// one of its variants.
 	Input string
-	// Gaps is the section that holds the line: gaps, for the base's cases
-	// and a perturbation's variant's, or variant/<name>/gaps, for a
-	// hand-written variant's. Line is the line's number in it.
+	// Gaps is the section that holds the line: gaps, for the base's cases,
+	// a perturbation's variant's, and a hand-written variant's that a
+	// variant/* line marks, or variant/<name>/gaps, for a hand-written
+	// variant's that its own line marks. Line is the line's number in it,
+	// and Text its text: what is right, and the issue it waits on.
 	Gaps string
 	Line int
+	Text string
 }
 
 // Marks returns the cases the archive's gaps lines mark, with the line
 // that marks each: the base's gaps mark the base's cases and, by lines
 // that name a perturbation, its variant's; a hand-written variant's gaps
-// mark its own.
+// mark its own. A variant/* line of the base's marks each hand-written
+// variant's case of its test that the variant's own gaps don't mark, and
+// whose committed failure file is the base's case's, byte for byte, as
+// the run judges it where the case's committed files are its run's. A
+// case with no committed failure file has none to match, and neither has
+// a base without one.
 func Marks(a *archive.Archive) map[Case]Mark {
 	m := map[Case]Mark{}
+	var shared []archive.Gap
 	for _, g := range a.Gaps() {
 		c, cs := Case{Test: g.Test}, ""
-		if g.Perturbation != "" {
+		switch {
+		case g.Variants:
+			shared = append(shared, g)
+			continue
+		case g.Perturbation != "":
 			c.Kind, c.Name = archive.Perturbation, g.Perturbation
 			cs = archive.Perturbation + "/" + g.Perturbation
 		}
-		m[c] = Mark{Input: cs, Gaps: archive.Gaps, Line: g.Line}
+		m[c] = Mark{Input: cs, Gaps: archive.Gaps, Line: g.Line, Text: g.Text}
 	}
 	for _, v := range a.Variants() {
 		if v.Kind != archive.Variant {
 			continue
 		}
 		for _, g := range v.Gaps {
-			m[Case{archive.Variant, v.Name, g.Test}] = Mark{Input: v.Input(), Gaps: v.Prefix() + archive.Gaps, Line: g.Line}
+			m[Case{archive.Variant, v.Name, g.Test}] = Mark{Input: v.Input(), Gaps: v.Prefix() + archive.Gaps, Line: g.Line, Text: g.Text}
+		}
+		for _, g := range shared {
+			c := Case{archive.Variant, v.Name, g.Test}
+			if _, own := m[c]; own {
+				continue
+			}
+			if sharesFailure(a, v.Prefix(), g.Test) {
+				m[c] = Mark{Input: v.Input(), Gaps: archive.Gaps, Line: g.Line, Text: g.Text}
+			}
 		}
 	}
 	return m
+}
+
+// sharesFailure reports whether the input whose sections' names start with
+// prefix commits a failure file for its case of test that is the base's,
+// byte for byte: whether a variant/* line of the base's marks the case, as
+// the archive commits it, where the input's own gaps don't.
+func sharesFailure(a *archive.Archive, prefix, test string) bool {
+	f := archive.Out + "/" + test + "/" + archive.FailureFile
+	base, ok := a.Section(f)
+	if !ok {
+		return false
+	}
+	got, ok := a.Section(prefix + f)
+	return ok && bytes.Equal(got, base)
 }

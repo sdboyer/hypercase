@@ -1,0 +1,55 @@
+$ edit testdata/script/negative.txtar  # a variant that keeps the base's gap, which a variant/* line marks
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # check-gaps
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    script/negative/perturbation/looped: looped declines the base: the base's do/ tree already errs
+    script/negative/perturbation/upper: upper declines the base: the base's do/ tree has no output
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/loop
+            --- PASS: TestCorpus/script/loop/echo
+            --- PASS: TestCorpus/script/loop/variant/neg
+                --- PASS: TestCorpus/script/loop/variant/neg/echo
+            --- PASS: TestCorpus/script/loop/perturbation/looped
+                --- PASS: TestCorpus/script/loop/perturbation/looped/echo
+            --- PASS: TestCorpus/script/loop/perturbation/upper
+                --- PASS: TestCorpus/script/loop/perturbation/upper/echo
+        --- PASS: TestCorpus/script/negative
+            --- PASS: TestCorpus/script/negative/echo
+            --- PASS: TestCorpus/script/negative/variant/dangling
+                --- PASS: TestCorpus/script/negative/variant/dangling/echo
+            --- PASS: TestCorpus/script/negative/variant/doubled
+                --- PASS: TestCorpus/script/negative/variant/doubled/echo
+            --- SKIP: TestCorpus/script/negative/perturbation/looped
+            --- SKIP: TestCorpus/script/negative/perturbation/upper
+    --- PASS: TestCorpus/checks
+        --- PASS: TestCorpus/checks/located
+PASS
+$ go test  # check-gaps
+    script/negative/perturbation/looped: looped declines the base: the base's do/ tree already errs
+    script/negative/perturbation/upper: upper declines the base: the base's do/ tree has no output
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/loop
+            --- PASS: TestCorpus/script/loop/echo
+            --- PASS: TestCorpus/script/loop/variant/neg
+                --- PASS: TestCorpus/script/loop/variant/neg/echo
+            --- PASS: TestCorpus/script/loop/perturbation/looped
+                --- PASS: TestCorpus/script/loop/perturbation/looped/echo
+            --- PASS: TestCorpus/script/loop/perturbation/upper
+                --- PASS: TestCorpus/script/loop/perturbation/upper/echo
+        --- PASS: TestCorpus/script/negative
+            --- PASS: TestCorpus/script/negative/echo
+            --- PASS: TestCorpus/script/negative/variant/dangling
+                --- PASS: TestCorpus/script/negative/variant/dangling/echo
+            --- PASS: TestCorpus/script/negative/variant/doubled
+                --- PASS: TestCorpus/script/negative/variant/doubled/echo
+            --- SKIP: TestCorpus/script/negative/perturbation/looped
+            --- SKIP: TestCorpus/script/negative/perturbation/upper
+    --- PASS: TestCorpus/checks
+        --- PASS: TestCorpus/checks/located
+PASS
+$ cat testdata/checks/located.txt
+script/loop/perturbation/looped echo is a known gap: A cycle's error starts with the cell where it starts. Waits on sheets#4.
+script/loop/variant/neg echo is a known gap: A negative number is valid, and evaluates to itself. Waits on sheets#3.
+script/negative echo is a known gap: A negative number is valid, and evaluates to itself. Waits on sheets#3.
+script/negative/variant/doubled echo is a known gap: A negative number beside a formula is valid. Waits on sheets#3.

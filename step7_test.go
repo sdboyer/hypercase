@@ -122,6 +122,167 @@ func TestVariantGaps(t *testing.T) {
 	s.done()
 }
 
+// negativeShared is an archive whose base's known gap three of its
+// hand-written variants keep, two of which a variant/* line marks: kept
+// has a line of its own, moved fails otherwise, with a line of its own, and
+// fixed passes.
+const negativeShared = `A1 is a negative number, on which echo errs.
+-- in/do/error --
+A1: unexpected "-"
+-- gaps --
+echo A negative number is valid. Waits on sheets#3.
+variant/* echo A negative number is valid. Waits on sheets#3.
+-- variant/doubled/about --
+B1 doubles A1, and echo errs on A1 as on the base.
+-- variant/doubled/in/do/out/b.txt --
+b1 is twice a1
+-- variant/summed/about --
+C1 sums A1 and B1, and echo errs on A1 as on the base.
+-- variant/summed/in/do/out/c.txt --
+c1 is a1 plus b1
+-- variant/kept/about --
+B1 is a number too, and echo errs on A1 as on the base.
+-- variant/kept/gaps --
+echo A negative number beside another is valid. Waits on sheets#4.
+-- variant/kept/in/do/out/b.txt --
+b1 4
+-- variant/moved/about --
+The number is in B1, so echo errs on B1.
+-- variant/moved/gaps --
+echo A negative number in B1 is valid. Waits on sheets#3.
+-- variant/moved/in/do/error --
+B1: unexpected "-"
+-- variant/fixed/about --
+A1 is positive, so echo errs on nothing.
+-- variant/fixed/delete --
+do/error
+-- variant/fixed/in/do/out/values.txt --
+a1 3
+`
+
+// TestSharedGaps: a variant/* line of the base's gaps marks each
+// hand-written variant's case of its test whose failure is the base's,
+// where the variant's own gaps don't mark it, and freezes it. A case that
+// passes, or fails otherwise, it doesn't mark. Removing it unmarks every
+// case it marked, and a line that marks no case fails.
+func TestSharedGaps(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "variants")
+	const negative = "testdata/script/negative.txtar"
+	s.write(negative, []byte(negativeShared), "a base whose gap its variants share")
+	s.passes(s.update("variants"))
+	s.cat(negative)
+	failure := "an error, and the input states none of circular, dangling: A1: unexpected \"-\"\n"
+	s.hasSections(negative, map[string]string{
+		"out/echo/failure":                 failure,
+		"variant/doubled/out/echo/failure": failure,
+		"variant/summed/out/echo/failure":  failure,
+		"variant/kept/out/echo/failure":    failure,
+		"variant/moved/out/echo/failure":   "an error, and the input states none of circular, dangling: B1: unexpected \"-\"\n",
+	}, "variant/fixed/out/echo/failure")
+	written := s.read(negative)
+	s.passes(s.normal("variants"))
+
+	// A case the line marks is frozen.
+	s.edit(negative, "edit what doubled's case of echo records", set("variant/doubled/out/echo/b.txt", "b1 is three times a1\n"))
+	want := "script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    The case is frozen by its known gap, gaps line 2: \"variant/* echo A negative number is valid. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/doubled/out/echo/b.txt differs (-committed +got):"
+	r := s.normal("variants")
+	s.fails(r, want)
+	s.lacks(r, "--- FAIL: TestCorpus/script/negative/echo", "--- FAIL: TestCorpus/script/negative/variant/summed/echo")
+	before := s.read(negative)
+	s.fails(s.update("variants"), want)
+	s.same(negative, before)
+	s.write(negative, written, "put it back")
+
+	// A variant's own line outranks it, whatever the case's failure.
+	s.edit(negative, "edit what kept's case of echo records", set("variant/kept/out/echo/b.txt", "b1 5\n"))
+	s.fails(s.normal("variants"), "The case is frozen by its known gap, variant/kept/gaps line 1: \"echo A negative number beside another is valid. Waits on sheets#4.\"")
+	s.write(negative, written, "put it back")
+
+	// A case that fails otherwise isn't marked, and fails as an unmarked
+	// case does, naming the line and the failure it marks.
+	s.edit(negative, "summed errs otherwise", insert("variant/summed/in/do/error", "A1: bad number\n", "variant/summed/in/"))
+	r = s.normal("variants")
+	s.fails(r, "script/negative/variant/summed: C1 sums A1 and B1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    echo failed:\n      an error, and the input states none of circular, dangling: A1: bad number\n    gaps, line 2, marks the case where it fails with the base's failure, which is:\n      an error, and the input states none of circular, dangling: A1: unexpected \"-\"\n    Fix the code or the test, or give the variant a gaps line of its own.")
+	s.lacks(r, "--- FAIL: TestCorpus/script/negative/variant/doubled/echo")
+	before = s.read(negative)
+	s.fails(s.update("variants"), "Fix the code or the test, or give the variant a gaps line of its own.")
+	s.same(negative, before)
+	s.write(negative, written, "put it back")
+
+	// Removing the line unmarks every case it marked.
+	s.edit(negative, "remove the variant/* line", set("gaps", "echo A negative number is valid. Waits on sheets#3.\n"))
+	r = s.normal("variants")
+	s.fails(r, "--- FAIL: TestCorpus/script/negative/variant/doubled/echo", "--- FAIL: TestCorpus/script/negative/variant/summed/echo",
+		"script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    echo failed:\n      an error, and the input states none of circular, dangling: A1: unexpected \"-\"\n    Fix the code or the test.")
+	s.lacks(r, "--- FAIL: TestCorpus/script/negative/variant/kept/echo", "--- FAIL: TestCorpus/script/negative/variant/moved/echo")
+	s.write(negative, written, "put it back")
+
+	// Where the base's case passes, its own line is closed, and the
+	// variant/* line marks no case, which fails too.
+	s.edit(negative, "the base states circular, so its case passes", insert("flaws", "circular\n", "gaps"))
+	r = s.normal("variants")
+	s.fails(r, "gaps, line 1, marks the case, and its test passes.\n    If the gap is closed, remove the line.",
+		"script/negative: A1 is a negative number, on which echo errs.\n    gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: the base's case of echo has no failure.\n    If the gap is closed, remove the line.",
+		"gaps, line 2, marks the case where it fails with the base's failure, and the base's case has none.")
+	s.write(negative, written, "put it back")
+
+	// A line that marks no case fails, in every run, updates included.
+	s.edit(negative, "drop the variants the line marks", func(a *archive.Archive) {
+		drop("variant/doubled/")(a)
+		drop("variant/summed/")(a)
+	})
+	marksNone := "script/negative: A1 is a negative number, on which echo errs.\n    gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of echo that the variant's own gaps don't mark fails with the base's failure.\n    If no variant shares the base's gap, remove the line."
+	s.fails(s.normal("variants"), marksNone)
+	s.fails(s.update("variants"), marksNone)
+	// A run that leaves a hand-written variant's case out doesn't judge it.
+	s.passes(s.normal("variants", "-test.run=TestCorpus/script/negative/variant/kept/"))
+	s.edit(negative, "remove the line", set("gaps", "echo A negative number is valid. Waits on sheets#3.\n"))
+	s.passes(s.normal("variants"))
+	s.write(negative, written, "put it back")
+
+	// -run can pick a marked case alone: the base's committed failure
+	// stands in for its run's.
+	r = s.normal("variants", "-test.run=TestCorpus/script/negative/variant/doubled/echo")
+	s.passes(r)
+	s.contains(r, "--- PASS: TestCorpus/script/negative/variant/doubled/echo")
+	s.lacks(r, "--- PASS: TestCorpus/script/negative/echo")
+	s.done()
+}
+
+// TestSharedGapsHandWritten: a variant/* line marks no case of a
+// perturbation's variant, even one whose test fails with the base's
+// failure: a line of the base's that names the perturbation marks that.
+func TestSharedGapsHandWritten(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "perturbations")
+	const negative = "testdata/script/negative.txtar"
+	s.write(negative, []byte(`A1 is a negative number, on which echo errs, beside the values it prints.
+-- in/do/error --
+A1: unexpected "-"
+-- in/do/out/values.txt --
+partial
+-- gaps --
+echo A negative number is valid. Waits on sheets#3.
+variant/* echo A negative number is valid. Waits on sheets#3.
+-- variant/doubled/about --
+B1 doubles A1, and echo errs on A1 as on the base.
+-- variant/doubled/in/do/out/b.txt --
+b1 is twice a1
+`), "a base whose gap a hand-written variant and upper's variant share")
+	r := s.update("perturbations")
+	s.fails(r, "script/negative/perturbation/upper: Uppercases every file under do/out/.\n    echo: Does what the input's do/ tree says.\n    echo failed:\n      an error, and the input states none of circular, dangling: A1: unexpected \"-\"\n")
+	s.lacks(r, "--- FAIL: TestCorpus/script/negative/variant/doubled/echo", "--- FAIL: TestCorpus/script/negative/echo")
+	s.edit(negative, "mark upper's case by a line that names upper", set("gaps", "echo A negative number is valid. Waits on sheets#3.\nvariant/* echo A negative number is valid. Waits on sheets#3.\nperturbation/upper echo A negative number is valid. Waits on sheets#3.\n"))
+	s.passes(s.update("perturbations"))
+	s.passes(s.normal("perturbations"))
+	s.hasSections(negative, map[string]string{
+		"variant/doubled/out/echo/failure":    "an error, and the input states none of circular, dangling: A1: unexpected \"-\"\n",
+		"perturbation/upper/out/echo/failure": "an error, and the input states none of circular, dangling: A1: unexpected \"-\"\n",
+	})
+	s.done()
+}
+
 // TestVariantRootCheck: the root-package check reads each variant's
 // description, flaws and gaps, and the sections no registry claims
 // in any input.
