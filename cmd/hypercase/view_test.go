@@ -1059,6 +1059,9 @@ func TestViewSharedGaps(t *testing.T) {
 		"fixed": "A1 is a positive number, which calc evaluates.\n-- in/sheet/A1 --\n3\n-- gaps --\ncalc A negative number is valid. Waits on sheets#3.\nvariant/* calc A negative number is valid. Waits on sheets#3.\n-- out/calc/inputs --\n-- out/calc/outcome --\npassed\n" +
 			"-- variant/doubled/about --\nB1 doubles A1.\n-- variant/doubled/in/sheet/B1 --\n=A1*2\n-- variant/doubled/out/calc/inputs --\n-- variant/doubled/out/calc/outcome --\npassed\n",
 		"dropped": filtered(sharedNegative, "^variant/moved/|^variant/doubled/out/calc/outcome$"),
+		// Today a variant's own line still shows its gap on a case left
+		// out: #161.
+		"owned": strings.Replace(filtered(sharedNegative, "^variant/moved/|^variant/doubled/out/calc/outcome$"), "-- variant/doubled/about --", "-- variant/doubled/gaps --\ncalc A negative number in B1 is valid. Waits on sheets#3.\n-- variant/doubled/about --", 1),
 	})
 	g := gittest.New(t)
 	g.Write(files)
@@ -1080,6 +1083,8 @@ func TestViewSharedGaps(t *testing.T) {
 		"sheet/negative":                 fmt.Sprintf("gap %q frozen true shared false fails false", text),
 		"sheet/negative/variant/doubled": fmt.Sprintf("gap %q frozen true shared true fails false", text),
 		"sheet/negative/variant/moved":   `gap "" frozen false shared false fails true`,
+		"sheet/owned":                    fmt.Sprintf("gap %q frozen true shared false fails false", text),
+		"sheet/owned/variant/doubled":    `gap "A negative number in B1 is valid. Waits on sheets#3." frozen false shared false fails false`,
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("the calc cases are %v, want %v", got, want)
@@ -1092,6 +1097,8 @@ func TestViewSharedGaps(t *testing.T) {
 		"testdata/sheet/dropped.txtar, variant/doubled/out/calc/: the case has files and no outcome file. A case exists where its outcome file does, so the view shows no case here.",
 		"testdata/sheet/fixed.txtar, gaps, line 2: the line marks the case of calc in each hand-written variant whose failure is the base's, and it marks none: the base's case of calc commits no failure. The run fails such a line.",
 		"testdata/sheet/lonely.txtar, gaps, line 2: the line marks the case of calc in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of calc that the variant's own gaps don't mark commits the base's failure. The run fails such a line.",
+		"testdata/sheet/owned.txtar, variant/doubled/out/calc/: the case has files and no outcome file. A case exists where its outcome file does, so the view shows no case here.",
+		"testdata/sheet/owned.txtar, gaps, line 2: the line marks the case of calc in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of calc that the variant's own gaps don't mark commits the base's failure. The run fails such a line.",
 	}; !reflect.DeepEqual(problems, want) {
 		t.Errorf("the problems are %q, want %q", problems, want)
 	}
@@ -1109,7 +1116,8 @@ func plainGap(t view.Text) string {
 // TestReportSharedGap: the report shows a changed case of a hand-written
 // variant that a variant/* line of the base's marks as a known gap, by the
 // base's line, in Markdown and on its page, and the gap's closing by the
-// same line when the case passes.
+// same line when the case passes; and, in Markdown's list of failing
+// cases, a case the line marks whose committed outcome says passed.
 func TestReportSharedGap(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
@@ -1157,5 +1165,14 @@ func TestReportSharedGap(t *testing.T) {
 	if want := `<span class="badge">known gap closed</span> <span class="note">the base's <code>variant/*</code> line:</span> A negative number is valid.`; !strings.Contains(page, want) {
 		i := strings.Index(page, `known gap closed`)
 		t.Errorf("the report's page doesn't label the closed gap by the base's variant/* line:\n%s", page[max(i, 0):min(max(i, 0)+400, len(page))])
+	}
+
+	// At d, doubled's outcome says passed beside the base's failure, so
+	// the line marks a case whose test passed, which fails.
+	g.Write(module(map[string]string{"negative": strings.Replace(marked, "-- variant/doubled/out/calc/outcome --\nfailed\n", "-- variant/doubled/out/calc/outcome --\npassed\n", 1)}))
+	d := g.Commit("d")
+	md = ok(t, g, "", "report", "--format", "markdown", b, d)
+	if want := "- `sheet/negative/variant/doubled` `calc`: `passed`, closed gap (the base's `variant/*` line): A negative number is valid\\."; !strings.Contains(md, want) {
+		t.Errorf("the Markdown report lacks %q:\n%s", want, md)
 	}
 }

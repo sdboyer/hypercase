@@ -908,7 +908,8 @@
     const out = [];
     if (m.from !== m.to) out.push(`${w(standText(m.from))} → ${w(standText(m.to))}`);
     if (m.fromOutcome !== m.toOutcome && m.fromOutcome && m.toOutcome) out.push(`${n(m.fromOutcome)} → ${n(m.toOutcome)}`);
-    if (m.gap) out.push(!plain(m.fromGap) ? `${w(kind(m.toMisplaced, m.toClosed) + ' added')}${problem(m.toMisplaced)}${sep}${gap(m.toGap)}` : !plain(m.toGap) ? `${w(kind(m.fromMisplaced, m.fromClosed) + ' removed')}${sep}${gap(m.fromGap)}` : `${w(kind(m.toMisplaced, m.toClosed) + ' now')}${problem(m.toMisplaced)}${sep}${gap(m.toGap)}`);
+    const shared = s => !s ? '' : html ? ' <span class="what">the base’s variant/* line</span>' : ' (the base’s variant/* line)';
+    if (m.gap) out.push(!plain(m.fromGap) ? `${w(kind(m.toMisplaced, m.toClosed) + ' added')}${problem(m.toMisplaced)}${sep}${gap(m.toGap)}${shared(m.toShared)}` : !plain(m.toGap) ? `${w(kind(m.fromMisplaced, m.fromClosed) + ' removed')}${sep}${gap(m.fromGap)}${shared(m.fromShared)}` : `${w(kind(m.toMisplaced, m.toClosed) + ' now')}${problem(m.toMisplaced)}${sep}${gap(m.toGap)}${shared(m.toShared)}`);
     if (m.declined) out.push(m.fromDeclined === m.toDeclined ? w('the bytes of its declined section') : `${w(html ? 'declined' : 'declined, for')} ${reason(m.fromDeclined)} → ${reason(m.toDeclined)}`);
     if (m.files.length && !bare) out.push(`${w('files')} ${m.files.map(f => html ? `<code class="${DL(f.how)}" title="${esc(f.how)}">${esc(f.path)}</code>` : `${f.path} ${f.how}`).join(', ')}`);
     if (m.inputs) out.push(html ? `<span class="${DL(m.inputs)}" title="${esc(m.inputs)}">${w('its inputs file')}</span>` : `its inputs file ${m.inputs}`);

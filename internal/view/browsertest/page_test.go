@@ -1432,3 +1432,30 @@ func TestSharedGapLabel(t *testing.T) {
 		}
 	}
 }
+
+// TestSharedGapSince: given a base, a hand-written variant's case whose
+// base's variant/* line the head removes says the change removed a known
+// gap, and names the line as the base's.
+func TestSharedGapSince(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	g.Commit("the toy")
+	const archive = "step11/testdata/sheet/negative.txtar"
+	data, err := os.ReadFile(filepath.Join(g.Dir, archive))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const line = "variant/* calc A negative number is valid, and evaluates to itself. Waits on sheets#3.\n"
+	if !strings.Contains(string(data), line) {
+		t.Fatalf("%s lacks the line %q, which the test removes", archive, line)
+	}
+	g.Write(map[string]string{archive: strings.Replace(string(data), line, "", 1)})
+	page, m := serve(t, g, "HEAD")
+	c := caseOf(t, rowOf(t, m, "sheet/negative/variant/doubled"), "calc")
+	ctx := tab(t)
+	do(t, ctx, load(link(page, c.Address, "", "")))
+	got := eval[string](t, ctx, `(() => { const d = [...document.querySelectorAll('#case .dim')].find(x => x.querySelector('.lab').textContent.startsWith('since')); return d ? d.querySelector('.val').textContent : ''; })()`)
+	if want := "known gap removed A negative number is valid, and evaluates to itself. Waits on sheets#3. the base’s variant/* line"; !strings.HasPrefix(got, want) {
+		t.Errorf("the case's change reads %q, want it to start %q", got, want)
+	}
+}

@@ -3317,7 +3317,8 @@ the same outcome.
   nothing. A case of a hand-written variant that the base's `variant/*`
   line marks (step 7) shows the line named as the base's. A changed case
   that a line marks at `<a>`, and none at `<b>`, where its outcome says
-  passed, shows `<a>`'s line as the known gap the change closed.
+  passed, shows `<a>`'s line as the known gap the change closed, named as
+  the base's where it is.
 - What the report can't show as it is, it lists as a problem at its
   revision, and doesn't pick: a test two registries claim, whose
   descriptions it shows neither of; a committed test no registry claims; a

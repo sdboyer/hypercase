@@ -275,11 +275,15 @@ type MemberChange struct {
 	ToGap   Text `json:"toGap"`
 	// FromMisplaced and ToMisplaced record that the gaps line at the base,
 	// and at the head, marks a case that ran nothing (Case.Misplaced);
-	// FromClosed and ToClosed, a case whose test passed (Case.Closed).
+	// FromClosed and ToClosed, a case whose test passed (Case.Closed); and
+	// FromShared and ToShared, that the line is the base's variant/* line
+	// (Case.Shared).
 	FromMisplaced bool `json:"fromMisplaced,omitempty"`
 	ToMisplaced   bool `json:"toMisplaced,omitempty"`
 	FromClosed    bool `json:"fromClosed,omitempty"`
 	ToClosed      bool `json:"toClosed,omitempty"`
+	FromShared    bool `json:"fromShared,omitempty"`
+	ToShared      bool `json:"toShared,omitempty"`
 	// FromDeclined and ToDeclined are, where it is a perturbation that
 	// declined the base, the reason its archive gives there. Declined records that it
 	// declined the base at both and its declined section's bytes differ,
@@ -939,10 +943,10 @@ func memberChange(variant, test string, b, h side, cases map[[2]string]CaseChang
 	// A gaps line can mark a case that doesn't exist, so a case's gap is
 	// compared whether it is present or not.
 	if bcase != nil && bcase.Gap != nil {
-		mc.FromGap, mc.FromMisplaced, mc.FromClosed = bcase.Gap, bcase.Misplaced, bcase.Closed
+		mc.FromGap, mc.FromMisplaced, mc.FromClosed, mc.FromShared = bcase.Gap, bcase.Misplaced, bcase.Closed, bcase.Shared
 	}
 	if hcase != nil && hcase.Gap != nil {
-		mc.ToGap, mc.ToMisplaced, mc.ToClosed = hcase.Gap, hcase.Misplaced, hcase.Closed
+		mc.ToGap, mc.ToMisplaced, mc.ToClosed, mc.ToShared = hcase.Gap, hcase.Misplaced, hcase.Closed, hcase.Shared
 	}
 	if bcase != nil && bcase.Present {
 		mc.FromOutcome = bcase.Outcome
