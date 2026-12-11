@@ -38,6 +38,7 @@ func TestUsage(t *testing.T) {
 	fails(t, g, "", 2, []string{"help", "nope"}, "hypercase help: unknown command \"nope\" for \"hypercase\"\n"+usageOf(t, []string{"help"}))
 	fails(t, g, "", 2, []string{"help", "report", "extra"}, "hypercase help: a topic is a command's name alone, and \"extra\" follows \"hypercase report\"\n"+usageOf(t, []string{"help"}))
 	fails(t, g, "", 2, []string{"help", "report", "--", "x"}, "hypercase help: a topic is a command's name alone, and \"--\" follows \"hypercase report\"\n"+usageOf(t, []string{"help"}))
+	fails(t, g, "", 2, []string{"help", "report", "--help"}, "hypercase help: a topic is a command's name alone, and \"--help\" follows \"hypercase report\"\n"+usageOf(t, []string{"help"}))
 	// hypercase has no completion command, and no hidden one of cobra's
 	// for a shell's completion script.
 	fails(t, g, "", 2, []string{"completion", "bash"}, "hypercase: unknown command \"completion\" for \"hypercase\"\n"+usageOf(t, nil))
@@ -55,6 +56,11 @@ func TestUsage(t *testing.T) {
 	fails(t, g, "", 2, []string{"report", "-nope", c[0], c[0]}, "hypercase report: unknown shorthand flag: 'n' in -nope\n"+cobraUsage)
 	fails(t, g, "", 2, []string{"report", "--format"}, "hypercase report: flag needs an argument: --format\n"+cobraUsage)
 	fails(t, g, "", 2, []string{"report", "--max-bytes", "many", c[0], c[0]}, `hypercase report: invalid argument "many" for "--max-bytes" flag: `)
+	// --help writes the help only if every flag parses, and after a flag
+	// that takes a value, it is that value.
+	fails(t, g, "", 2, []string{"report", "--nope", "--help"}, "hypercase report: unknown flag: --nope\n"+cobraUsage)
+	fails(t, g, "", 2, []string{"report", "--help", "--nope"}, "hypercase report: unknown flag: --nope\n"+cobraUsage)
+	fails(t, g, "", 2, []string{"report", "--format", "--help"}, "hypercase report: --format is html, text or markdown, not \"--help\".\n"+usage)
 	fails(t, g, "", 1, []string{"report", c[0], "nope"}, "hypercase report: nope names no commit in this repository\n")
 	fails(t, g, "", 1, []string{"report", "--", "-x", c[0]}, "hypercase report: -x names no commit in this repository\n")
 	fails(t, g, "", 1, []string{"report", "--", c[0], "--all"}, "hypercase report: --all names no commit in this repository\n")
@@ -151,10 +157,9 @@ func TestHelp(t *testing.T) {
 			}
 		})
 	}
-	// --help and -h among a command's flags write its help whatever else
-	// the line holds, as cobra checks them first: arguments the command
-	// refuses, and the help command's topic, where they write the help
-	// command's own help.
+	// --help and -h among a command's flags write its help whatever
+	// arguments follow: arguments the command refuses, and the help
+	// command's topic, where they write the help command's own help.
 	for _, tt := range []struct {
 		args []string
 		want string

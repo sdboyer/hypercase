@@ -11,11 +11,12 @@
 // argument. A long flag given with one dash, as -root, is an unknown flag,
 // a usage error, and so is a flag before the command's name, but for
 // help's. --help, -h or the help command writes a command's help on
-// stdout. --help and -h among a command's flags write it whatever else the
-// command line holds, as cobra checks them first; the help command refuses
-// a topic that names no command, or has words after the command's name, a
-// usage error. With no command, hypercase writes its usage on stderr and
-// exits 2.
+// stdout. Among a command's flags, --help or -h writes its help whatever
+// arguments follow, as long as every flag parses; after a flag that takes
+// a value, as in --format --help, it is that value. The help command
+// refuses a topic that names no command, or has words after the command's
+// name, --help among them, a usage error. With no command, hypercase
+// writes its usage on stderr and exits 2.
 //
 // report compares two git revisions of a corpus root, read from the
 // repository's object store, never the working tree. A case exists at a
@@ -539,10 +540,10 @@ func (rc *reportCommand) setup(parent *cobra.Command) {
 		RunE:  rc.run,
 	}
 	parent.AddCommand(cmd)
-	cmd.Flags().StringVar(&rc.root, "root", "", "the corpus root `dir`, relative to the current directory")
-	cmd.Flags().StringVar(&rc.format, "format", formatHTML, "the report's `format`: html, the page; text, the ranked changes as plain text; or markdown, for a comment on a pull or merge request")
-	cmd.Flags().StringVar(&rc.viewURL, "view-url", "", "with --format markdown, the `url` of a page of hypercase view of the same change, which the report links to")
-	cmd.Flags().IntVar(&rc.maxBytes, "max-bytes", report.DefaultMaxBytes, "with --format markdown, the report's length in bytes, past which its details stop")
+	cmd.Flags().StringVar(&rc.root, "root", "", "the corpus root, at `dir` relative to the current directory")
+	cmd.Flags().StringVar(&rc.format, "format", formatHTML, "write the report in `format`: html, the page; text, the problems, the changed findings and the ranked changes as plain text; or markdown, for a comment on a pull or merge request")
+	cmd.Flags().StringVar(&rc.viewURL, "view-url", "", "with --format markdown, link the report to `url`, a page of hypercase view of the same change")
+	cmd.Flags().IntVar(&rc.maxBytes, "max-bytes", report.DefaultMaxBytes, "with --format markdown, stop the report's details past `n` bytes")
 }
 
 // args checks report's command line, its flags' values first, then its
@@ -609,9 +610,9 @@ func (vc *viewCommand) setup(parent *cobra.Command) {
 		RunE:  vc.run,
 	}
 	parent.AddCommand(cmd)
-	cmd.Flags().StringVar(&vc.root, "root", "", "the corpus root `dir`, relative to the current directory")
-	cmd.Flags().StringVar(&vc.base, "base", "", "the revision `rev` the page shows what changed since; without it, the page shows one revision as it is")
-	cmd.Flags().StringVar(&vc.rev, "rev", "", "the revision `rev` to compare with --base, or to show, instead of the working tree")
+	cmd.Flags().StringVar(&vc.root, "root", "", "the corpus root, at `dir` relative to the current directory")
+	cmd.Flags().StringVar(&vc.base, "base", "", "show what changed since revision `rev`; without --base, the page shows one revision as it is")
+	cmd.Flags().StringVar(&vc.rev, "rev", "", "compare --base with revision `rev`, or show it, instead of the working tree")
 	cmd.Flags().BoolVar(&vc.asJSON, "json", false, "write the page's model as JSON instead of the page")
 }
 
