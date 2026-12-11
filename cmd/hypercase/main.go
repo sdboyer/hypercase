@@ -6,11 +6,13 @@
 //	hypercase strip [--root dir] [--test name] [--perturbation name] [--frozen]
 //	hypercase view [--root dir] [--base rev] [--rev rev] [--json]
 //
-// Each command takes its flags in their two-dash form, as --root, before
-// its first argument: every word after that is an argument. A long flag
-// given with one dash, as -root, is an unknown flag, a usage error. --help,
-// -h or the help command writes a command's help on stdout, and with no
-// command, hypercase writes its usage on stderr and exits 2.
+// Each command takes its flags in their two-dash form, as --root, after
+// its name and before its first argument: every word after that is an
+// argument. A long flag given with one dash, as -root, is an unknown flag,
+// a usage error, and so is a flag before the command's name, but for
+// help's. --help, -h or the help command writes a command's help on
+// stdout; the help command refuses a topic that names no command, a usage
+// error. With no command, hypercase writes its usage on stderr and exits 2.
 //
 // report compares two git revisions of a corpus root, read from the
 // repository's object store, never the working tree. A case exists at a
@@ -57,8 +59,9 @@
 // where it is given. report fails, writing nothing, where the state and that
 // line alone pass the cap.
 //
-// report exits 2 for a usage error: an unknown flag; --format other than
-// html, text or markdown; --view-url or --max-bytes without --format
+// report exits 2 for a usage error: an unknown flag, a flag without its
+// value, or a value its type refuses; --format other than html, text or
+// markdown; --view-url or --max-bytes without --format
 // markdown; --max-bytes below 1; --view-url that is no absolute http or
 // https URL, or holds a space; or a number of revisions other than two. It
 // exits 1, with the cause on stderr, where it can't build the report or
@@ -119,8 +122,8 @@
 // frozen case's sections, which it leaves. It exits 1 too when it left an
 // archive or a file in place for a problem, a failed write or removal
 // included. It exits 2 for a usage error: a flag given twice, an unknown
-// flag, an argument, an empty --root, or an empty or ill-formed --test or
-// --perturbation.
+// flag, a flag without its value, a value its type refuses, an argument,
+// an empty --root, or an empty or ill-formed --test or --perturbation.
 //
 // strip's --root names the corpus root, relative to the current directory,
 // or by an absolute path. Without --root, the corpus root is the one the
@@ -316,12 +319,13 @@
 //
 // view's --root names the corpus root as report's does, at each revision
 // view reads. view exits 0 when it writes the page or the model, 2 for a
-// usage error: an unknown flag or an argument; and 1, with the cause on
-// stderr, when it can't build the model: when it runs outside a git
-// repository, --rev or --base names no commit, no registry records the corpus
-// root at --rev, or in the working tree without --rev, a registry is of a
-// format this hypercase doesn't read, or a file it reads can't be read or
-// parsed, as an archive whose outcome file has no outcome can't.
+// usage error: an unknown flag, a flag without its value, a value its type
+// refuses, or an argument; and 1, with the cause on stderr, when it can't
+// build the model: when it runs outside a git repository, --rev or --base
+// names no commit, no registry records the corpus root at --rev, or in the
+// working tree without --rev, a registry is of a format this hypercase
+// doesn't read, or a file it reads can't be read or parsed, as an archive
+// whose outcome file has no outcome can't.
 package main
 
 import (
@@ -357,6 +361,12 @@ func run(dir string, env []string, args []string, stdout, stderr io.Writer) int 
 		fmt.Fprint(stderr, root.UsageString())
 		return 2
 	}
+	// cobra hands a flag given before the command's name to the command.
+	// The root takes no flag but help, so such a flag is refused as the
+	// root's.
+	if err := root.ParseFlags(args); err != nil {
+		return exit(root, err, stderr)
+	}
 	root.SetArgs(args)
 	cmd, err := root.ExecuteC()
 	return exit(cmd, err, stderr)
@@ -374,6 +384,16 @@ func newCommands(dir string, env []string) *cobra.Command {
 	(&reportCommand{dir: dir, env: env}).setup(root)
 	(&stripCommand{dir: dir}).setup(root)
 	(&viewCommand{dir: dir, env: env}).setup(root)
+	// cobra adds the help command during Execute, after markRan and the
+	// walk below; add it now so that both reach it too.
+	root.InitDefaultHelpCmd()
+	// cobra's help command takes a topic that names no command as success;
+	// refuse it, as a command line that names no command is refused.
+	help, _, _ := root.Find([]string{"help"})
+	help.Args = func(_ *cobra.Command, args []string) error {
+		_, _, err := root.Find(args)
+		return err
+	}
 
 	walkCommands(root, func(cmd *cobra.Command) {
 		// exit writes errors and usage, and each command's usage line is
@@ -382,7 +402,7 @@ func newCommands(dir string, env []string) *cobra.Command {
 		cmd.SilenceUsage = true
 		cmd.SilenceErrors = true
 		cmd.CompletionOptions = cobra.CompletionOptions{
-			HiddenDefaultCmd: true,
+			DisableDefaultCmd: true,
 		}
 		// cobra adds the help flag during Execute; add it now so that a
 		// usage written before, as run writes the root's with no command,
@@ -392,10 +412,6 @@ func newCommands(dir string, env []string) *cobra.Command {
 		// it is an argument too, one that starts with a dash among them.
 		cmd.Flags().SetInterspersed(false)
 	})
-	// cobra adds these during Execute, after markRan; add them now so that
-	// markRan reaches their hooks too.
-	root.InitDefaultHelpCmd()
-	root.InitDefaultCompletionCmd()
 	markRan(root)
 	return root
 }

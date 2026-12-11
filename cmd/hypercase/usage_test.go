@@ -29,6 +29,15 @@ func TestUsage(t *testing.T) {
 		t.Errorf("hypercase with no command: exit %d, stdout %q, stderr (-want +got):\n%s", r.code, r.stdout, diff.Lines([]byte(usageOf(t, nil)), []byte(r.stderr)))
 	}
 	fails(t, g, "", 2, []string{"nope"}, "hypercase: unknown command \"nope\" for \"hypercase\"\n"+usageOf(t, nil))
+	// The help command refuses a topic that names no command.
+	fails(t, g, "", 2, []string{"help", "nope"}, "hypercase help: unknown command \"nope\" for \"hypercase\"\n"+usageOf(t, []string{"help"}))
+	// hypercase has no completion command.
+	fails(t, g, "", 2, []string{"completion", "bash"}, "hypercase: unknown command \"completion\" for \"hypercase\"\n"+usageOf(t, nil))
+	// A flag before the command's name is the root's, which takes none
+	// but help.
+	fails(t, g, "", 2, []string{"--format", "text", "report", c[0], c[1]}, "hypercase: unknown flag: --format\n"+usageOf(t, nil))
+	fails(t, g, "", 2, []string{"--root", ".", "report", c[0], c[1]}, "hypercase: unknown flag: --root\n"+usageOf(t, nil))
+	fails(t, g, "", 2, []string{"-x", "report", c[0], c[1]}, "hypercase: unknown shorthand flag: 'x' in -x\n"+usageOf(t, nil))
 	fails(t, g, "", 2, []string{"report", c[0]}, "hypercase report takes two revisions, and was given 1.\n"+usage)
 	fails(t, g, "", 2, []string{"report", "--nope", c[0], c[0]}, "hypercase report: unknown flag: --nope\n"+cobraUsage)
 	fails(t, g, "", 2, []string{"report", "-nope", c[0], c[0]}, "hypercase report: unknown shorthand flag: 'n' in -nope\n"+cobraUsage)
@@ -103,8 +112,8 @@ func TestMarkdownUsage(t *testing.T) {
 }
 
 // TestHelp: --help, -h and the help command each write a command's help,
-// cobra's, on stdout, and exit 0, writing nothing on stderr. The goldens
-// record each command's.
+// cobra's, on stdout, and exit 0, writing nothing on stderr, and so does
+// --help before the command's name. The goldens record each command's.
 func TestHelp(t *testing.T) {
 	t.Parallel()
 	for _, words := range [][]string{nil, {"report"}, {"strip"}, {"view"}} {
@@ -115,7 +124,7 @@ func TestHelp(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			var first string
-			for i, args := range [][]string{append(slices.Clone(words), "--help"), append(slices.Clone(words), "-h"), append([]string{"help"}, words...)} {
+			for i, args := range [][]string{append(slices.Clone(words), "--help"), append(slices.Clone(words), "-h"), append([]string{"help"}, words...), append([]string{"--help"}, words...)} {
 				var stdout, stderr bytes.Buffer
 				code := run(t.TempDir(), nil, args, &stdout, &stderr)
 				if code != 0 || stderr.Len() > 0 {
@@ -141,9 +150,6 @@ func TestSingleDash(t *testing.T) {
 	t.Parallel()
 	var n int
 	walkCommands(newCommands(t.TempDir(), nil), func(cmd *cobra.Command) {
-		if cobrasOwn(cmd) {
-			return
-		}
 		words := strings.Fields(cmd.CommandPath())[1:]
 		cmd.Flags().VisitAll(func(f *pflag.Flag) {
 			n++
@@ -173,30 +179,22 @@ func TestSingleDash(t *testing.T) {
 	}
 }
 
-// cobrasOwn reports whether cmd is cobra's help or completion command, or
-// beneath one. cobra adds them itself, and they take none of hypercase's
-// inputs.
+// cobrasOwn reports whether cmd is cobra's help command, which cobra adds
+// itself, and which takes none of hypercase's inputs.
 func cobrasOwn(cmd *cobra.Command) bool {
-	for c := cmd; c.HasParent(); c = c.Parent() {
-		if !c.Parent().HasParent() && (c.Name() == "help" || c.Name() == "completion") {
-			return true
-		}
-	}
-	return false
+	return cmd.HasParent() && !cmd.Parent().HasParent() && cmd.Name() == "help"
 }
 
-// TestCommandSettings: every command leaves its errors and usage to exit,
-// keeps its usage line as its Use writes it, without cobra's [flags], and
-// reads its flags only before its first argument. Each of hypercase's own
-// commands runs with RunE, which returns its error, and has an Args
-// validator, without which cobra takes any arguments.
+// TestCommandSettings: every command, cobra's help among them, leaves its
+// errors and usage to exit, keeps its usage line as its Use writes it,
+// without cobra's [flags], and reads its flags only before its first
+// argument. Each of hypercase's own commands runs with RunE, which returns
+// its error, and every command has an Args validator, without which cobra
+// takes any arguments.
 func TestCommandSettings(t *testing.T) {
 	t.Parallel()
 	var leaves int
 	walkCommands(newCommands(t.TempDir(), nil), func(cmd *cobra.Command) {
-		if cobrasOwn(cmd) {
-			return
-		}
 		if ends := flagsEndAtArgument(cmd); !cmd.SilenceErrors || !cmd.SilenceUsage || !cmd.DisableFlagsInUseLine || !ends {
 			t.Errorf("%s: SilenceErrors %v, SilenceUsage %v, DisableFlagsInUseLine %v, flags end at the first argument %v, want all true",
 				cmd.CommandPath(), cmd.SilenceErrors, cmd.SilenceUsage, cmd.DisableFlagsInUseLine, ends)
@@ -204,12 +202,15 @@ func TestCommandSettings(t *testing.T) {
 		if cmd.HasSubCommands() {
 			return
 		}
+		if cmd.Args == nil {
+			t.Errorf("%s has no Args validator", cmd.CommandPath())
+		}
+		if cobrasOwn(cmd) {
+			return
+		}
 		leaves++
 		if cmd.Run != nil || cmd.RunE == nil {
 			t.Errorf("%s runs with Run, want RunE", cmd.CommandPath())
-		}
-		if cmd.Args == nil {
-			t.Errorf("%s has no Args validator", cmd.CommandPath())
 		}
 	})
 	if leaves != 3 {
