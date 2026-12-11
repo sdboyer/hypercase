@@ -14,9 +14,9 @@ where each step stands beside its files as they are at that step and the
 page `hypercase view` writes of them, or as one document,
 [TUTORIAL.md](TUTORIAL.md).
 
-`walkthrough/site` writes the site from `TUTORIAL.md` and the steps'
-packages, and CI publishes it from main. Its reference is its package
-documentation, `go doc ./walkthrough/site`.
+`walkthrough/site`, a module of its own, writes the site from
+`TUTORIAL.md` and the steps' packages, and CI publishes it from main. Its
+reference is its package documentation, `go doc` in `walkthrough/site`.
 
 ## The name
 

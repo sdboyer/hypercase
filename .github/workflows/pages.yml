@@ -25,12 +25,14 @@ jobs:
           cache-dependency-path: |
             go.sum
             walkthrough/sheets/go.sum
+            walkthrough/site/go.sum
 
       - name: Build hypercase
         run: go build -o "$RUNNER_TEMP/hypercase" ./cmd/hypercase
 
       - name: Build the site
-        run: go run ./walkthrough/site -hc "$RUNNER_TEMP/hypercase" -out "$RUNNER_TEMP/site"
+        working-directory: walkthrough/site
+        run: go run . -hc "$RUNNER_TEMP/hypercase" -out "$RUNNER_TEMP/site"
 
       - uses: actions/upload-pages-artifact@v5
         with:
