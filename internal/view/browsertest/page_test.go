@@ -1404,3 +1404,31 @@ func TestClosedGapSince(t *testing.T) {
 		t.Errorf("the legend's frozen reads %q, want a known gap opened or moved, or a gaps line removed", legend)
 	}
 }
+
+// TestSharedGapLabel: a case of a hand-written variant that the base's
+// variant/* line marks names the line as the base's in its modal, after
+// the line's text, and the base's case, which its own line marks, names
+// no such line.
+func TestSharedGapLabel(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	g.Commit("the toy")
+	page, m := serve(t, g, "")
+	ctx := tab(t)
+	dim := func(label string) string {
+		return eval[string](t, ctx, `(() => { const d = [...document.querySelectorAll('#case .dim')].find(x => x.querySelector('.lab').textContent.startsWith(`+jsString(label)+`)); return d ? d.querySelector('.val').textContent : ''; })()`)
+	}
+	const text = "A negative number is valid, and evaluates to itself. Waits on sheets#3."
+	for _, tt := range []struct {
+		input, want string
+	}{
+		{"sheet/negative/variant/doubled", text + " the base’s variant/* line, which marks each hand-written variant’s case whose failure is the base’s"},
+		{"sheet/negative", text},
+	} {
+		c := caseOf(t, rowOf(t, m, tt.input), "calc")
+		do(t, ctx, load(link(page, c.Address, "", "")))
+		if got := dim("known gap"); got != tt.want {
+			t.Errorf("%s's known gap reads %q, want %q", c.Address, got, tt.want)
+		}
+	}
+}

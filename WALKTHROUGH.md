@@ -772,19 +772,23 @@ updates included.
 **Known gaps.**
 
 - A **known gap** is one case known to be wrong, and found wrong by its
-  test: the test fails, or panics. It is stated by hand, per case, as a
-  line in the input's `gaps` section: the test's name, then what is right
-  and the issue it waits on. That text is required. This is the one way to
-  record a known gap.
+  test: the test fails, or panics. It is stated by hand, as a line in the
+  input's `gaps` section: the test's name, then what is right and the issue
+  it waits on. That text is required. A line marks one case, but for a line
+  of the base's that marks cases of its variants (step 7). This is the one
+  way to record a known gap.
 - The `gaps` format (proposed): each line is the test's name, one space,
   then the text, to the end of the line. Text that is empty or starts with a
   space fails the run, as do a blank line and two lines for one case. The
-  format also covers the line that marks a case of a perturbation's variant
-  (step 7): `perturbation/<name>`, one space, the test's name, one space,
-  then the text. A test's name has no `/`, so the two lines never read
+  format also covers two lines of the base's `gaps` that mark cases of its
+  variants (step 7): `perturbation/<name>`, one space, the test's name, one
+  space, then the text, for a case of a perturbation's variant; and
+  `variant/*` in the same place, for the cases of the hand-written variants
+  that share the base's gap. A test's name has no `/`, so no two shapes read
   alike. Trade-off: one line per case keeps each gap greppable and forces
-  terse text. The perturbation's line sits in the base's `gaps`, where a
-  person writes, at the cost of a second line shape.
+  terse text. The variants' lines sit in the base's `gaps`, where a person
+  writes, at the cost of two more line shapes, and a `variant/*` line marks
+  several cases, at the cost of saying which only by their `failure` files.
 - The line **freezes** the case. While the case has committed files, no
   update writes to it. Its committed files, its `failure` file among them,
   are compared with what the run produces, and any difference fails the
@@ -2285,8 +2289,9 @@ whether each has a probe, and whether the package owns it.
   in the input view (proposed). A line naming a path the base lacks fails, naming the
   path. So does a path that the variant both overlays and deletes.
 - A variant whose input view equals the base's fails.
-- A variant inherits none of the base's flaws or gaps: each input
-  states its own, in `variant/<name>/flaws` and `variant/<name>/gaps`.
+- A variant inherits none of the base's flaws, and none of its gaps but
+  its `variant/*` lines (below): each input states its own, in
+  `variant/<name>/flaws` and `variant/<name>/gaps`.
 
 **Perturbations.**
 
@@ -2436,16 +2441,19 @@ test's name, one space, then the text. In `negative`, whose `renamed`
 variant moves the negative number to A2 and errs the same wrong way as the
 base, the last two lines freeze that variant's `parse` and `calc` cases.
 Its `looped` variant replaces the number with a cycle, on which `resolve`
-and `calc` err, as their tests find right, so no line marks it:
+and `calc` err, as their tests find right, so no line marks it. The base's
+`in/…` and `gaps`, its `calc` and `parse` cases, and the perturbations'
+variants:
 
-<!-- source: walkthrough/sheets/step07/testdata/sheet/negative.txtar -->
+<!-- sections: walkthrough/sheets/step07/testdata/sheet/negative.txtar in/ gaps out/calc/ out/parse/ perturbation/ -->
 ```
-A1 is a negative number.
 -- in/sheet/A1 --
 -3
 -- gaps --
 parse A negative number is valid, and evaluates to itself. Waits on sheets#3.
 calc A negative number is valid, and evaluates to itself. Waits on sheets#3.
+variant/* parse A negative number is valid, and evaluates to itself. Waits on sheets#3.
+variant/* calc A negative number is valid, and evaluates to itself. Waits on sheets#3.
 perturbation/renamed parse A negative number is valid, and evaluates to itself. Waits on sheets#3.
 perturbation/renamed calc A negative number is valid, and evaluates to itself. Waits on sheets#3.
 -- out/calc/error.txt --
@@ -2459,10 +2467,6 @@ error.txt
 -- out/calc/outcome --
 failed
 reads circular dangling malformed
--- out/evaluate/outcome --
-stopped parse
--- out/format/outcome --
-stopped parse
 -- out/parse/error.txt --
 A1: unexpected "-"
   sheet/A1:1: -3
@@ -2474,8 +2478,6 @@ error.txt
 -- out/parse/outcome --
 failed
 reads malformed
--- out/resolve/outcome --
-stopped parse
 -- perturbation/looped/in/sheet/A1 --
 =A1
 -- perturbation/looped/out/calc/error.txt --
@@ -2543,6 +2545,78 @@ reads malformed
 stopped parse
 ```
 
+**Known gaps the hand-written variants share.** A gap that the base's
+hand-written variants share, each failing as the base fails, is one line in
+the base's `gaps` section per test. Its format (proposed) is `variant/*`,
+one space, the test's name, one space, then the text.
+
+- It marks each hand-written variant's case of the test whose `failure` is
+  the base's case's `failure`, byte for byte, unless the variant's own
+  `gaps` mark the case. A case it marks is frozen, as any marked case is
+  (step 4).
+- It needs the base's own line for the test, and the run fails without
+  one. Two `variant/*` lines for one test fail the run, as do a
+  `variant/*` line in a variant's `gaps` and a line that starts with any
+  other `variant/…`.
+- A variant's case that passes isn't marked, and passes. One that fails
+  with another `failure` isn't marked, and fails, and its message shows the
+  base's `failure`, which the line marks. A variant's own line for the test
+  marks its case, whatever the case's `failure`. A case with no `failure`,
+  as one whose test panicked without failing, isn't marked.
+- The run compares what the variant's test said with what the base's said
+  in the same run. Where the run leaves out the base's case, as a `-run`
+  can, the base's committed `failure` stands in. Such a run marks what the
+  whole run marks, unless the base's committed files differ from its run,
+  which the whole run fails.
+- A `variant/*` line that marks no case fails the run, in every run,
+  updates included, as a closed gap does. A run judges the line only where
+  it runs every hand-written variant's case of the test, which a `-run` can
+  leave out. Removing the line unmarks every variant's case at once.
+- When the base's case passes, the base's own line is closed (step 4), and
+  the `variant/*` line marks no case, since the base's case has no
+  `failure`: both fail until a person removes them. A variant's case that
+  still fails then fails unmarked, unless its own line marks it.
+- It marks no case of a perturbation's variant. A perturbation makes at
+  most one variant of a base, so its line (above) is one per test already,
+  and `variant/` names the hand-written variants alone.
+- What reads the archive without running its tests, such as `hypercase
+  strip`, the root-package check and step 8's checks, reads the line from
+  the committed files: it marks a variant's case whose committed `failure`
+  is the base's committed `failure`. The report (step 9) and the view show
+  such a case's known gap as the base's `variant/*` line's.
+
+In `negative`, the third and fourth lines of the base's `gaps` above mark
+`parse`'s and `calc`'s cases of two hand-written variants, which keep the
+negative number in A1 and add cells around it. `doubled`'s `B1` refers to
+it, and `summed` adds a number and a formula, and both fail as the base
+does, on A1. Their `failure` files, and the base's, are:
+
+<!-- sections: walkthrough/sheets/step07/testdata/sheet/negative.txtar out/calc/failure out/parse/failure variant/doubled/about variant/doubled/in/ variant/doubled/out/calc/failure variant/doubled/out/parse/failure variant/summed/about variant/summed/in/ variant/summed/out/calc/failure variant/summed/out/parse/failure -->
+```
+-- out/calc/failure --
+calc failed: A1: unexpected "-"
+-- out/parse/failure --
+can't parse the sheet: A1: unexpected "-"
+-- variant/doubled/about --
+B1 is twice A1, so a formula refers to the negative number.
+-- variant/doubled/in/sheet/B1 --
+=A1*2
+-- variant/doubled/out/calc/failure --
+calc failed: A1: unexpected "-"
+-- variant/doubled/out/parse/failure --
+can't parse the sheet: A1: unexpected "-"
+-- variant/summed/about --
+C1 adds A1 to B1, which is 4.
+-- variant/summed/in/sheet/B1 --
+4
+-- variant/summed/in/sheet/C1 --
+=A1+B1
+-- variant/summed/out/calc/failure --
+calc failed: A1: unexpected "-"
+-- variant/summed/out/parse/failure --
+can't parse the sheet: A1: unexpected "-"
+```
+
 **Section order, whole.**
 
 1. The base: its hand-written sections, in the order written; then its
@@ -2584,6 +2658,10 @@ possible later expansion.
 - What a perturbation claims, checked. Had `renamed` broken a base's cycle,
   `resolve`'s test would fail on its variant, which states `circular`, as
   one that resolved a circular sheet.
+- One gap many variants share, as one line per test. `negative`'s
+  `variant/*` lines mark `doubled`'s and `summed`'s `parse` and `calc`
+  cases, each failing on A1 as the base does, and a variant whose case
+  fails otherwise fails unmarked.
 
 **A variant, a perturbation, or an archive** (proposed): a variant when the
 input is a base with a file or two changed and the change is what the input
@@ -2827,9 +2905,9 @@ there.
 `Codes` adds a `codes` line to the outcome of every case whose error it
 gives a code, frozen ones included; a case whose error it gives none has no
 such line. In archives that already carry outcomes, as step 7's do, the
-committed outcome of `negative`'s four frozen cases has no `codes` line, and
+committed outcome of `negative`'s eight frozen cases has no `codes` line, and
 their run now gives `codes S101`. So they fail, and no update writes them. A
-person deletes those four `outcome` files, and the next update adds them, as
+person deletes those eight `outcome` files, and the next update adds them, as
 step 4's upgrade does for a frozen case whose other files match its run.
 
 `hypercase.json` records each suite's classifier, whether the project
@@ -2983,7 +3061,9 @@ S202
   under its `out/<test>/`; and `Gap`, the text of the `gaps` line that
   marks the case, or empty when none does. A perturbation's variant's `Gap`
   is read from the base's `gaps`, from the line that starts
-  `perturbation/<name>`.
+  `perturbation/<name>`. A hand-written variant's is its own line's, or,
+  where none marks the case, the base's `variant/*` line's for the test,
+  where the case's committed `failure` is the base's (step 7).
 - A case's `Path` is read from the registry of the package that owns its
   test, as its `Entry` is, so a check sees the path of another package's
   cases too, through the lifts that package uses, and plans none itself.
@@ -3220,9 +3300,10 @@ the same outcome.
   linked to its issue through the patterns the project supplies, one per
   issue tracker its `gaps` lines name, and labelled a closed gap where the
   case is closed (step 4), and a misplaced gaps line where the case ran
-  nothing. A changed case that a line marks at
-  `<a>`, and none at `<b>`, where its outcome says passed, shows `<a>`'s
-  line as the known gap the change closed.
+  nothing. A case of a hand-written variant that the base's `variant/*`
+  line marks (step 7) shows the line named as the base's. A changed case
+  that a line marks at `<a>`, and none at `<b>`, where its outcome says
+  passed, shows `<a>`'s line as the known gap the change closed.
 - What the report can't show as it is, it lists as a problem at its
   revision, and doesn't pick: a test two registries claim, whose
   descriptions it shows neither of; a committed test no registry claims; a

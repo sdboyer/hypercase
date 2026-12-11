@@ -4,6 +4,8 @@ A1 is a negative number.
 -- gaps --
 parse A negative number is valid, and evaluates to itself. Waits on sheets#3.
 calc A negative number is valid, and evaluates to itself. Waits on sheets#3.
+variant/* parse A negative number is valid, and evaluates to itself. Waits on sheets#3.
+variant/* calc A negative number is valid, and evaluates to itself. Waits on sheets#3.
 perturbation/renamed parse A negative number is valid, and evaluates to itself. Waits on sheets#3.
 perturbation/renamed calc A negative number is valid, and evaluates to itself. Waits on sheets#3.
 -- out/calc/error.txt --
@@ -35,6 +37,76 @@ failed
 codes S101
 reads malformed
 -- out/resolve/outcome --
+stopped parse
+-- variant/doubled/about --
+B1 is twice A1, so a formula refers to the negative number.
+-- variant/doubled/in/sheet/B1 --
+=A1*2
+-- variant/doubled/out/calc/error.txt --
+A1: unexpected "-"
+  sheet/A1:1: -3
+-- variant/doubled/out/calc/failure --
+calc failed: A1: unexpected "-"
+-- variant/doubled/out/calc/inputs --
+error.txt
+  in/sheet/A1:1-1
+-- variant/doubled/out/calc/outcome --
+failed
+codes S101
+reads circular dangling malformed
+-- variant/doubled/out/evaluate/outcome --
+stopped parse
+-- variant/doubled/out/format/outcome --
+stopped parse
+-- variant/doubled/out/parse/error.txt --
+A1: unexpected "-"
+  sheet/A1:1: -3
+-- variant/doubled/out/parse/failure --
+can't parse the sheet: A1: unexpected "-"
+-- variant/doubled/out/parse/inputs --
+error.txt
+  in/sheet/A1:1-1
+-- variant/doubled/out/parse/outcome --
+failed
+codes S101
+reads malformed
+-- variant/doubled/out/resolve/outcome --
+stopped parse
+-- variant/summed/about --
+C1 adds A1 to B1, which is 4.
+-- variant/summed/in/sheet/B1 --
+4
+-- variant/summed/in/sheet/C1 --
+=A1+B1
+-- variant/summed/out/calc/error.txt --
+A1: unexpected "-"
+  sheet/A1:1: -3
+-- variant/summed/out/calc/failure --
+calc failed: A1: unexpected "-"
+-- variant/summed/out/calc/inputs --
+error.txt
+  in/sheet/A1:1-1
+-- variant/summed/out/calc/outcome --
+failed
+codes S101
+reads circular dangling malformed
+-- variant/summed/out/evaluate/outcome --
+stopped parse
+-- variant/summed/out/format/outcome --
+stopped parse
+-- variant/summed/out/parse/error.txt --
+A1: unexpected "-"
+  sheet/A1:1: -3
+-- variant/summed/out/parse/failure --
+can't parse the sheet: A1: unexpected "-"
+-- variant/summed/out/parse/inputs --
+error.txt
+  in/sheet/A1:1-1
+-- variant/summed/out/parse/outcome --
+failed
+codes S101
+reads malformed
+-- variant/summed/out/resolve/outcome --
 stopped parse
 -- perturbation/looped/in/sheet/A1 --
 =A1
