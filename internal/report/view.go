@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
-	"os"
 	"path"
 	"slices"
 	"strings"
@@ -34,7 +33,8 @@ type ViewOptions struct {
 	// the revision shown.
 	Root string
 	// Rev is the revision to show, which must resolve to a commit, or ""
-	// for the working tree, which the view reads from disk.
+	// for the working tree, which the view reads from disk as it reads a
+	// commit, following no symbolic link ([gitfs.WorkTree]).
 	Rev string
 	// Base is the revision to show what changed since, which must resolve
 	// to a commit, or "" for none. The view finds the corpus root at Rev,
@@ -85,7 +85,7 @@ func BuildView(opts ViewOptions) (*view.Model, error) {
 		if err != nil {
 			return nil, err
 		}
-		tree = os.DirFS(top)
+		tree = gitfs.WorkTree(top)
 	} else if rev, tree, err = commitOf(opts.Rev); err != nil {
 		return nil, err
 	}

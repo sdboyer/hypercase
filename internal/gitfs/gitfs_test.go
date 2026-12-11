@@ -2,6 +2,7 @@ package gitfs_test
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -426,4 +427,80 @@ exec "$GIT" "$@"
 			t.Fatal("Close never returned: git cat-file is blocked writing what no read takes")
 		}
 	})
+}
+
+// TestWorkTreeAgrees: the working tree of a clean checkout reads as its
+// commit's tree does, symbolic links included: a link is a file of its
+// mode, which Open and ReadFile refuse and ReadDir doesn't list into, and
+// no path goes through one, to a file or to a directory.
+func TestWorkTreeAgrees(t *testing.T) {
+	t.Parallel()
+	g := gittest.New(t)
+	g.Write(map[string]string{"go.mod": "module x\n", "dir/a.txt": "a\n", "dir/sub/b.txt": "b\n"})
+	for link, target := range map[string]string{"link.txt": "go.mod", "dirlink": "dir", "dir/up": ".."} {
+		if err := os.Symlink(target, filepath.Join(g.Dir, filepath.FromSlash(link))); err != nil {
+			t.Skipf("no symbolic links here: %v", err)
+		}
+	}
+	commit, err := open(t, g.Dir).Tree(g.Commit("links"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	work := gitfs.WorkTree(g.Dir)
+	// read says what the FS gives for name: a directory's entries, a
+	// file's mode type, bytes and whether it opens, or how each fails.
+	read := func(fsys fs.FS, name string) string {
+		var b strings.Builder
+		fi, err := fs.Stat(fsys, name)
+		switch {
+		case err != nil:
+			fmt.Fprintf(&b, "stat: %s; ", failure(err))
+		case fi.IsDir():
+			entries, err := fs.ReadDir(fsys, name)
+			if err != nil {
+				return "readdir: " + failure(err)
+			}
+			for _, e := range entries {
+				fmt.Fprintf(&b, "%s %v, ", e.Name(), e.Type())
+			}
+			return b.String()
+		default:
+			fmt.Fprintf(&b, "stat: %v; ", fi.Mode().Type())
+		}
+		if data, err := fs.ReadFile(fsys, name); err != nil {
+			fmt.Fprintf(&b, "read: %s; ", failure(err))
+		} else {
+			fmt.Fprintf(&b, "read: %q; ", data)
+		}
+		if f, err := fsys.Open(name); err != nil {
+			fmt.Fprintf(&b, "open: %s; ", failure(err))
+		} else {
+			f.Close()
+			b.WriteString("open: ok; ")
+		}
+		if _, err := fs.ReadDir(fsys, name); err != nil {
+			fmt.Fprintf(&b, "readdir: %s", failure(err))
+		}
+		return b.String()
+	}
+	for _, name := range []string{"go.mod", "dir", "dir/a.txt", "dir/sub", "link.txt", "dirlink", "dirlink/a.txt", "dirlink/sub/b.txt", "dir/up", "dir/up/go.mod", "go.mod/x"} {
+		if got, want := read(work, name), read(commit, name); got != want {
+			t.Errorf("%s: the working tree gives\n%s\nwant the commit's\n%s", name, got, want)
+		}
+	}
+	if got := read(work, "dir"); !strings.Contains(got, "up L---------") {
+		t.Errorf("dir: the working tree gives %s, want the link up listed as a link", got)
+	}
+}
+
+// failure names how an FS failed: with nothing there, as a symbolic link,
+// or otherwise.
+func failure(err error) string {
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return "not there"
+	case strings.Contains(err.Error(), "symbolic link"):
+		return "a symbolic link"
+	}
+	return "failed"
 }

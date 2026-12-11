@@ -1,6 +1,7 @@
 // Package gitfs reads a git repository's revisions from its object store,
-// never from its working tree. A revision's tree is an [fs.FS], so code
-// that reads files on disk reads a revision the same way.
+// never from its working tree, and reads the working tree as it reads a
+// revision. Each is an [fs.FS], so code that reads files on disk reads a
+// revision the same way, and reads a clean checkout as its commit.
 //
 // It runs the git command: git rev-parse to find where it is and to
 // resolve revisions, git ls-tree to list a tree, and one git cat-file
@@ -15,6 +16,7 @@ import (
 	"io"
 	"io/fs"
 	"maps"
+	"os"
 	"os/exec"
 	"path"
 	"path/filepath"
@@ -295,7 +297,7 @@ type entry struct {
 	hash string
 }
 
-var errSymlink = errors.New("is a symbolic link, which a revision's tree doesn't follow")
+var errSymlink = errors.New("is a symbolic link, which hypercase doesn't follow")
 
 func (t *tree) Open(name string) (fs.File, error) {
 	if !fs.ValidPath(name) {
@@ -445,4 +447,91 @@ func (d *dir) ReadDir(n int) ([]fs.DirEntry, error) {
 	n = min(n, len(rest))
 	d.off += n
 	return slices.Clone(rest[:n]), nil
+}
+
+// WorkTree returns the working tree whose top is top as a read-only file
+// system, read as a revision's tree is: a symbolic link is a file of mode
+// [fs.ModeSymlink], which Open and ReadFile refuse, and no path goes
+// through one. So a clean checkout reads as its commit does. Its files are
+// read from disk when they are opened, untracked ones included.
+func WorkTree(top string) fs.FS { return workTree{top} }
+
+type workTree struct{ top string }
+
+// lstat returns what is at name without following a symbolic link: where
+// one of the directories on the way is a link, or no directory, nothing
+// is.
+func (w workTree) lstat(op, name string) (fs.FileInfo, error) {
+	if !fs.ValidPath(name) {
+		return nil, &fs.PathError{Op: op, Path: name, Err: fs.ErrInvalid}
+	}
+	p := w.top
+	if name != "." {
+		elems := strings.Split(name, "/")
+		for _, e := range elems[:len(elems)-1] {
+			p = filepath.Join(p, e)
+			fi, err := os.Lstat(p)
+			if err != nil {
+				return nil, &fs.PathError{Op: op, Path: name, Err: errors.Unwrap(err)}
+			}
+			if !fi.IsDir() {
+				return nil, &fs.PathError{Op: op, Path: name, Err: fs.ErrNotExist}
+			}
+		}
+		p = filepath.Join(p, elems[len(elems)-1])
+	}
+	fi, err := os.Lstat(p)
+	if err != nil {
+		return nil, &fs.PathError{Op: op, Path: name, Err: errors.Unwrap(err)}
+	}
+	return fi, nil
+}
+
+func (w workTree) Open(name string) (fs.File, error) {
+	fi, err := w.lstat("open", name)
+	if err != nil {
+		return nil, err
+	}
+	if fi.Mode()&fs.ModeSymlink != 0 {
+		return nil, &fs.PathError{Op: "open", Path: name, Err: errSymlink}
+	}
+	f, err := os.Open(filepath.Join(w.top, filepath.FromSlash(name)))
+	if err != nil {
+		return nil, &fs.PathError{Op: "open", Path: name, Err: errors.Unwrap(err)}
+	}
+	return f, nil
+}
+
+func (w workTree) Stat(name string) (fs.FileInfo, error) { return w.lstat("stat", name) }
+
+func (w workTree) ReadFile(name string) ([]byte, error) {
+	fi, err := w.lstat("readfile", name)
+	if err != nil {
+		return nil, err
+	}
+	if fi.Mode()&fs.ModeSymlink != 0 {
+		return nil, &fs.PathError{Op: "readfile", Path: name, Err: errSymlink}
+	}
+	data, err := os.ReadFile(filepath.Join(w.top, filepath.FromSlash(name)))
+	if err != nil {
+		return nil, &fs.PathError{Op: "readfile", Path: name, Err: errors.Unwrap(err)}
+	}
+	return data, nil
+}
+
+// ReadDir lists a directory, a symbolic link as a file of its mode. A
+// link is no directory, as in a revision's tree.
+func (w workTree) ReadDir(name string) ([]fs.DirEntry, error) {
+	fi, err := w.lstat("readdir", name)
+	if err != nil {
+		return nil, err
+	}
+	if !fi.IsDir() {
+		return nil, &fs.PathError{Op: "readdir", Path: name, Err: fs.ErrNotExist}
+	}
+	entries, err := os.ReadDir(filepath.Join(w.top, filepath.FromSlash(name)))
+	if err != nil {
+		return nil, &fs.PathError{Op: "readdir", Path: name, Err: errors.Unwrap(err)}
+	}
+	return entries, nil
 }
