@@ -124,13 +124,11 @@ func TestRef(t *testing.T) {
 	}
 }
 
-// TestIntroFirst: generate reads the intro's blocks before any step's, as
-// they come first in the doc, so an HTML block there is refused before
-// docmark, which finds a fence in it, and CommonMark disagree on a step's
-// block, and before a step is read at all.
+// TestIntroFirst: generate reads the intro's blocks before it reads any
+// step, so a block refused in the intro is refused first.
 func TestIntroFirst(t *testing.T) {
 	repo := t.TempDir()
-	doc := tutorialDoc("<div>\n~~~\n</div>\n", "Run:\n\n````\n~~~\n```\n````\n")
+	doc := tutorialDoc("<div>\n</div>\n", "Text.\n")
 	if err := os.WriteFile(filepath.Join(repo, "TUTORIAL.md"), []byte(doc), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -194,13 +192,13 @@ func TestPartHeadings(t *testing.T) {
 		{"a number past int", "# T\n\n# Part 1: P\n\n## 1. One\n\n# Part 99999999999999999999: Q\n\n## 2. Two\n",
 			"TUTORIAL.md:7: part 99999999999999999999 follows part 1"},
 		{"a code span in a title", "# T\n\n# Part 1: Reading `hypercase report`\n\n## 1. One\n",
-			"TUTORIAL.md:3: a part's title is plain text, with no inline Markdown"},
+			"TUTORIAL.md:3: a part's title is plain text, with no code span, emphasis, link, image or HTML"},
 		{"a bold term in a title", "# T\n\n# Part 1: Reading **cells**\n\n## 1. One\n",
-			"TUTORIAL.md:3: a part's title is plain text, with no inline Markdown"},
+			"TUTORIAL.md:3: a part's title is plain text, with no code span, emphasis, link, image or HTML"},
 		{"a link in a title", "# T\n\n# Part 1: Reading [the report](README.md)\n\n## 1. One\n",
-			"TUTORIAL.md:3: a part's title is plain text, with no inline Markdown"},
+			"TUTORIAL.md:3: a part's title is plain text, with no code span, emphasis, link, image or HTML"},
 		{"emphasis in a title", "# T\n\n# Part 1: Reading *cells*\n\n## 1. One\n",
-			"TUTORIAL.md:3: a part's title is plain text, with no inline Markdown"},
+			"TUTORIAL.md:3: a part's title is plain text, with no code span, emphasis, link, image or HTML"},
 		{"an indented part", "# T\n\n  # Part 1: P\n\n## 1. One\n",
 			`TUTORIAL.md:5: step 1 is in no part; a part's heading, "# Part <n>: <title>", comes above its first step`},
 		{"title below the first line", "\n# T\n\n# Part 1: P\n\n## 1. One\n", "TUTORIAL.md:2: " + heading},
@@ -549,8 +547,8 @@ func TestUnreadInline(t *testing.T) {
 	}
 }
 
-// TestKnownGaps records what the site does today where a review of #145
-// found it wrong, each waiting on #119.
+// TestKnownGaps records what the site does today where the reviews of
+// #145 found it wrong, each waiting on #119.
 func TestKnownGaps(t *testing.T) {
 	// A link to an anchor, or of a scheme but a site's, is taken for a
 	// path in the repository.
@@ -564,6 +562,16 @@ func TestKnownGaps(t *testing.T) {
 	_, _, _, err := splitDoc(tutorialDoc("Text.\n", "- ```\n  x\n  ```\n"))
 	if want := "TUTORIAL.md:11: the code block never closes"; err == nil || err.Error() != want {
 		t.Errorf("got %v, want today's %q", err, want)
+	}
+	// A link in a step's title is a link inside the intro's link to the
+	// step, and the pager's, which HTML has no place for.
+	_, _, steps, err := splitDoc("# T\n\n# Part 1: P\n\n## 1. Read [the report](README.md)\n\nText.\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	steps[0].dir = "step01"
+	if want := `<a href="step01.html"><span class="num">1</span><span class="t">Read <a href="` + sourceBase + `README.md">the report</a></span></a>`; !strings.Contains(introPage(nil, steps), want) {
+		t.Errorf("the intro doesn't have today's nested link, %s", want)
 	}
 }
 

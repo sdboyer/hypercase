@@ -140,8 +140,8 @@ func generate(hc, root, out string) error {
 	if err != nil {
 		return err
 	}
-	// The intro's blocks are read first, as they come first in the doc,
-	// so that a block refused there is reported before any of a step's.
+	// The intro's blocks are read before any step's, so that a block
+	// refused there is reported before a step's is read.
 	introBlocks, err := parseBlocks(&step{}, d, intro)
 	if err != nil {
 		return err
@@ -293,10 +293,10 @@ func (d *doc) headLine(h *ast.Heading) int {
 }
 
 // atMargin reports whether the heading h is of #, at the margin: a step's
-// or a part's, by its level.
+// or a part's, by its level. A setext heading's line is its underline,
+// which starts with no #.
 func (d *doc) atMargin(h *ast.Heading) bool {
-	no := d.headLine(h)
-	return h.Level <= 2 && strings.HasPrefix(d.lines[no-1], "#") && d.line(h.Pos()) == no
+	return h.Level <= 2 && strings.HasPrefix(d.lines[d.headLine(h)-1], "#")
 }
 
 // splitDoc parses the doc, and splits its blocks into those before the
@@ -370,7 +370,7 @@ func splitDoc(text string) (d *doc, intro []ast.Node, steps []step, err error) {
 			d.after(h, len(head)-len(m[2]))
 			for c := h.FirstChild(); c != nil; c = c.NextSibling() {
 				if _, ok := c.(*ast.Text); !ok {
-					return nil, nil, nil, fmt.Errorf("TUTORIAL.md:%d: a part's title is plain text, with no inline Markdown", no)
+					return nil, nil, nil, fmt.Errorf("TUTORIAL.md:%d: a part's title is plain text, with no code span, emphasis, link, image or HTML", no)
 				}
 			}
 			cur, curAt, under = &part{num: n, title: plain(proseHTML(d.src, h, nil, nil)), src: d.src}, no, nil
