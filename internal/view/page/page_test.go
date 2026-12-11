@@ -809,7 +809,7 @@ func TestStyleContrast(t *testing.T) {
 			t.Errorf("%s theme: the selection's outline, %s, is %.0f° of hue from the act color, %s, want 60° at least", name, tk["hl"], d, tk["act"])
 		}
 	}
-	acts := regexp.MustCompile(`(^|[\s>])(button|a)\b|summary|td\.act|\.toggle|\.level`)
+	acts := regexp.MustCompile(`(^|[\s>])(button|a)\b|summary|td\.act|\.it\.act|\.toggle|\.level`)
 	for _, m := range regexp.MustCompile(`([^{}]+)\{([^{}]*)\}`).FindAllStringSubmatch(style, -1) {
 		if !strings.Contains(m[2], "var(--act") {
 			continue

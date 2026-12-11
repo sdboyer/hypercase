@@ -442,7 +442,7 @@ func TestTConcurrent(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "expected")
 	const fanout = "testdata/script/fanout.txtar"
-	s.write(fanout, []byte("A test that fans out to goroutines.\n-- gaps --\necho Fails from goroutines of its own, as it should.\n-- in/do/concurrent --\nraced\n"), "a case whose test fails from goroutines")
+	s.write(fanout, []byte("A test that fans out to goroutines.\n-- gaps --\necho Passes, from every goroutine of its own. Waits on sheets#22.\n-- in/do/concurrent --\nraced\n"), "a case whose test fails from goroutines")
 	s.passes(s.update("judged"))
 	s.hasSections(fanout, map[string]string{
 		"out/echo/failure":    strings.Repeat("raced\n", 1024),
@@ -474,12 +474,12 @@ func TestTCleanup(t *testing.T) {
 		{"leaky", "A test whose cleanup finds a leak.", "-- in/do/cleanup --\nleaked\n"},
 		{"ordered", "A test with three cleanups.", "-- in/do/cleanup-order --\nyes\n"},
 		{"timed", "A test whose cleanup reads its context.", "-- in/do/cleanup-context --\nyes\n"},
-		{"fatal", "A test that calls Fatal after it registers a cleanup.\n-- gaps --\necho Fails, as it should.", "-- in/do/cleanup-fatal --\nbroke\n"},
-		{"panicky", "A test that panics after it registers a cleanup.\n-- gaps --\necho Panics, as it should.", "-- in/do/cleanup-panic --\nboom\n"},
-		{"stopper", "A test whose cleanup calls Fatal, before another cleanup.\n-- gaps --\necho Fails, as it should.", "-- in/do/cleanup-failnow --\nbroke in cleanup\n"},
+		{"fatal", "A test that calls Fatal after it registers a cleanup.\n-- gaps --\necho Passes, with no call to Fatal. Waits on sheets#17.", "-- in/do/cleanup-fatal --\nbroke\n"},
+		{"panicky", "A test that panics after it registers a cleanup.\n-- gaps --\necho Passes, with no panic. Waits on sheets#18.", "-- in/do/cleanup-panic --\nboom\n"},
+		{"stopper", "A test whose cleanup calls Fatal, before another cleanup.\n-- gaps --\necho Cleans up with no call to Fatal. Waits on sheets#19.", "-- in/do/cleanup-failnow --\nbroke in cleanup\n"},
 		{"twopanics", "A test whose cleanup panics after the test panicked.", "-- in/do/cleanup-panics --\nboom\n"},
-		{"exitpanic", "A test whose cleanup panics after another called runtime.Goexit.\n-- gaps --\necho Panics, as it should.", "-- in/do/cleanup-goexit-panic --\nboom\n"},
-		{"tbexit", "A test whose cleanup panics after the test called the FailNow of the testing.TB T embeds.\n-- gaps --\necho Panics, as it should.", "-- in/do/cleanup-tb-failnow-panic --\nboom\n"},
+		{"exitpanic", "A test whose cleanup panics after another called runtime.Goexit.\n-- gaps --\necho Cleans up with no panic. Waits on sheets#20.", "-- in/do/cleanup-goexit-panic --\nboom\n"},
+		{"tbexit", "A test whose cleanup panics after the test called the FailNow of the testing.TB T embeds.\n-- gaps --\necho Cleans up with no panic. Waits on sheets#21.", "-- in/do/cleanup-tb-failnow-panic --\nboom\n"},
 		{"misusepanic", "A test whose cleanup panics after the test called T.Parallel.", "-- in/do/cleanup-panic-parallel --\nbang\n"},
 		{"misusexit", "A test whose cleanup panics after the test called T.Parallel, before another cleanup calls runtime.Goexit.", "-- in/do/cleanup-goexit --\nyes\n-- in/do/cleanup-panic-parallel --\ncrash\n"},
 		{"tbleak", "A test whose cleanups find a leak and panic, after the test called the FailNow of the testing.TB T embeds.", "-- in/do/cleanup --\nstale handle\n-- in/do/cleanup-tb-failnow-panic --\nboom\n"},
