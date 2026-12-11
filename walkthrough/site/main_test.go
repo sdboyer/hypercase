@@ -511,6 +511,106 @@ func TestHandles(t *testing.T) {
 	}
 }
 
+// TestCallouts: each step whose registry declares a name to keep that the
+// step before it doesn't opens with an alert, "Names to keep: ...", which
+// names each such name and nothing else, each after the word for its kind:
+// "the corpus", "the test" for a suite, "the value lift", "the file lift"
+// or "the hypothesis". A step that declares no new name has no alert.
+func TestCallouts(t *testing.T) {
+	_, out := site(t)
+	prev := map[string]bool{}
+	callouts := 0
+	for k := range tutorialSteps(t) {
+		r := stepRegistry(t, k)
+		names, kinds := namesToKeep(r), nameKinds(r)
+		var fresh []string
+		for n := range names {
+			if !prev[n] {
+				fresh = append(fresh, n)
+			}
+		}
+		slices.Sort(fresh)
+		prev = names
+		name := fmt.Sprintf("step%02d.html", k+1)
+		p := parseHTML(t, readFile(t, filepath.Join(out, name)))
+		text := p.find(func(n *node) bool { return n.hasClass("text") })
+		if len(text) != 1 {
+			t.Errorf("%s has %d texts", name, len(text))
+			continue
+		}
+		alerts := text[0].find(func(n *node) bool { return n.hasClass("alert") })
+		switch {
+		case len(fresh) == 0 && len(alerts) > 0:
+			t.Errorf("%s has %d alerts, and its registry declares no name the step before it doesn't", name, len(alerts))
+			continue
+		case len(fresh) == 0:
+			continue
+		case len(alerts) != 1 || len(text[0].elements()) == 0 || text[0].elements()[0] != alerts[0]:
+			t.Errorf("%s doesn't open with one alert of the names it declares, %v", name, fresh)
+			continue
+		}
+		callouts++
+		a := alerts[0]
+		if ps := a.find(func(n *node) bool { return n.name == "p" && !n.hasClass("alert-title") }); len(ps) == 0 || !strings.HasPrefix(ps[0].text(), "Names to keep: ") {
+			t.Errorf("%s's alert doesn't start %q", name, "Names to keep: ")
+		}
+		var named []string
+		for _, c := range a.find(func(n *node) bool { return n.name == "code" }) {
+			named = append(named, c.text())
+			before := ""
+			if prev := c.previous(); prev != nil && prev.name == "" {
+				before = prev.text_
+			}
+			if !slices.ContainsFunc(kinds[c.text()], func(kind string) bool { return strings.HasSuffix(before, "the "+kind+" ") }) {
+				t.Errorf("%s's alert names %q after %q, not after the word for its kind, of %q", name, c.text(), before, kinds[c.text()])
+			}
+		}
+		slices.Sort(named)
+		if !slices.Equal(slices.Compact(named), fresh) {
+			t.Errorf("%s's alert names %v, want the names its registry declares that the step before it doesn't, %v", name, named, fresh)
+		}
+	}
+	if callouts == 0 {
+		t.Error("no step has an alert of names to keep, so nothing was checked")
+	}
+}
+
+// nameKinds returns, by name, the words for the kinds of each name to keep
+// the registry r declares, as an alert names them.
+func nameKinds(r *registry.Registry) map[string][]string {
+	kinds := map[string][]string{}
+	add := func(name, kind string) {
+		if !slices.Contains(kinds[name], kind) {
+			kinds[name] = append(kinds[name], kind)
+		}
+	}
+	if r == nil {
+		return kinds
+	}
+	for _, ty := range r.Types {
+		add(ty.Dir, "corpus")
+	}
+	for _, l := range r.Lifts {
+		if l.File {
+			add(l.Name, "file lift")
+		} else {
+			add(l.Name, "value lift")
+		}
+	}
+	for _, s := range r.Suites {
+		add(s.Name, "test")
+		for _, c := range s.Corpora {
+			add(c, "corpus")
+		}
+	}
+	for _, c := range r.Checks {
+		if c.Hypothesis != nil {
+			add(c.Name, "hypothesis")
+		}
+	}
+	return kinds
+}
+
 // stepRegistry returns the registry of the k'th step's package, counted
 // from 0, or nil where it has none.
 func stepRegistry(t *testing.T, k int) *registry.Registry {
@@ -851,6 +951,31 @@ func (n *node) ancestorClass(c string) *node {
 	for p := n.parent; p != nil; p = p.parent {
 		if p.hasClass(c) {
 			return p
+		}
+	}
+	return nil
+}
+
+// elements returns n's children that are elements.
+func (n *node) elements() []*node {
+	var els []*node
+	for _, c := range n.children {
+		if c.name != "" {
+			els = append(els, c)
+		}
+	}
+	return els
+}
+
+// previous returns the child of n's parent before n, element or text, or
+// nil.
+func (n *node) previous() *node {
+	if n.parent == nil {
+		return nil
+	}
+	for i, c := range n.parent.children {
+		if c == n && i > 0 {
+			return n.parent.children[i-1]
 		}
 	}
 	return nil
