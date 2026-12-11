@@ -341,3 +341,115 @@ reads malformed
 -- variant/doubled/out/resolve/inputs --
 -- variant/doubled/out/resolve/outcome --
 stopped parse
+$ edit testdata/script/neg.txtar  # put it back
+$ edit testdata/script/neg.txtar  # the base's case passes, and parse errs on doubled
+$ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/neg/  # ladder
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    script/neg: A1 is a negative number, on which evaluate fails.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
+        gaps, line 1, marks the case, and its test passes.
+        If the gap is closed, remove the line. An update writes nothing for this case, which a gaps line freezes.
+    script/neg/variant/doubled: B1 doubles A1, and evaluate fails on A1 as on the base.
+        calc: Does what the input's calc/ tree says.
+        calc failed:
+          no error, and the input states one of malformed
+        Fix the code or the test. An update writes nothing for this case.
+    script/neg/variant/doubled: B1 doubles A1, and evaluate fails on A1 as on the base.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
+        gaps, line 2, marks the case, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input, so the case runs nothing.
+        Remove the line, or fix the lift or the input.
+        variant/doubled/out/evaluate/failure is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        variant/doubled/out/evaluate/inputs is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/neg/variant/doubled: B1 doubles A1, and evaluate fails on A1 as on the base.
+        format: Does what the input's format/ tree says, from the stage it consumes.
+        variant/doubled/out/format/inputs is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        variant/doubled/out/format/trail.txt is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/neg/variant/doubled: B1 doubles A1, and evaluate fails on A1 as on the base.
+        resolve: Resolves the parsed script, as its resolve/ tree says.
+        variant/doubled/out/resolve/inputs is recorded, and lifting stopped at parse, on resolve's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    what ran, in order:
+        calc ran on neg
+        parse ran on neg
+        resolve ran on neg
+        evaluate's probe ran
+        evaluate ran on neg
+        format's probe ran
+        format ran on neg
+        calc ran on neg
+        parse ran on neg
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/neg
+            --- PASS: TestCorpus/script/neg/calc
+            --- FAIL: TestCorpus/script/neg/evaluate
+            --- PASS: TestCorpus/script/neg/format
+            --- PASS: TestCorpus/script/neg/parse
+            --- PASS: TestCorpus/script/neg/resolve
+            --- FAIL: TestCorpus/script/neg/variant/doubled
+                --- FAIL: TestCorpus/script/neg/variant/doubled/calc
+                --- FAIL: TestCorpus/script/neg/variant/doubled/evaluate
+                --- FAIL: TestCorpus/script/neg/variant/doubled/format
+                --- PASS: TestCorpus/script/neg/variant/doubled/parse
+                --- FAIL: TestCorpus/script/neg/variant/doubled/resolve
+FAIL
+[exit 1]
+$ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/neg/  # ladder
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    script/neg: A1 is a negative number, on which evaluate fails.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
+        gaps, line 1, marks the case, and its test passes.
+        If the gap is closed, remove the line. An update writes nothing for this case, which a gaps line freezes.
+    script/neg/variant/doubled: B1 doubles A1, and evaluate fails on A1 as on the base.
+        calc: Does what the input's calc/ tree says.
+        calc failed:
+          no error, and the input states one of malformed
+        Fix the code or the test. An update writes nothing for this case.
+    script/neg/variant/doubled: B1 doubles A1, and evaluate fails on A1 as on the base.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
+        gaps, line 2, marks the case, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input, so the case runs nothing.
+        Remove the line, or fix the lift or the input.
+        variant/doubled/out/evaluate/failure is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        variant/doubled/out/evaluate/inputs is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/neg/variant/doubled: B1 doubles A1, and evaluate fails on A1 as on the base.
+        format: Does what the input's format/ tree says, from the stage it consumes.
+        variant/doubled/out/format/inputs is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        variant/doubled/out/format/trail.txt is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/neg/variant/doubled: B1 doubles A1, and evaluate fails on A1 as on the base.
+        resolve: Resolves the parsed script, as its resolve/ tree says.
+        variant/doubled/out/resolve/inputs is recorded, and lifting stopped at parse, on resolve's path, where the lift has no product for the input.
+        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    what ran, in order:
+        calc ran on neg
+        parse ran on neg
+        resolve ran on neg
+        evaluate's probe ran
+        evaluate ran on neg
+        format's probe ran
+        format ran on neg
+        calc ran on neg
+        parse ran on neg
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/neg
+            --- PASS: TestCorpus/script/neg/calc
+            --- FAIL: TestCorpus/script/neg/evaluate
+            --- PASS: TestCorpus/script/neg/format
+            --- PASS: TestCorpus/script/neg/parse
+            --- PASS: TestCorpus/script/neg/resolve
+            --- FAIL: TestCorpus/script/neg/variant/doubled
+                --- FAIL: TestCorpus/script/neg/variant/doubled/calc
+                --- FAIL: TestCorpus/script/neg/variant/doubled/evaluate
+                --- FAIL: TestCorpus/script/neg/variant/doubled/format
+                --- PASS: TestCorpus/script/neg/variant/doubled/parse
+                --- FAIL: TestCorpus/script/neg/variant/doubled/resolve
+FAIL
+[exit 1]

@@ -300,6 +300,26 @@ b1 is twice a1
 	s.lacks(r, "no hand-written variant's case of echo that the variant's own gaps don't mark fails")
 	s.remove(boom, "remove it")
 
+	// A variant whose case panics without failing didn't fail with the
+	// base's failure, even where the base's has no text.
+	const mute = "testdata/script/mute.txtar"
+	s.write(mute, []byte(`A1 is a negative number, on which echo fails with no text.
+-- in/do/fail --
+-- gaps --
+echo A negative number is valid. Waits on sheets#3.
+variant/* echo A negative number is valid. Waits on sheets#3.
+-- variant/doubled/about --
+B1 doubles A1, and echo panics without failing.
+-- variant/doubled/in/do/panic --
+boom
+-- variant/doubled/delete --
+do/fail
+`), "a base that fails with no text, and a variant that panics without failing")
+	r = s.normal("variants", "-test.run=TestCorpus/script/mute/")
+	s.fails(r, "gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of echo that the variant's own gaps don't mark fails with the base's failure.")
+	s.lacks(r, "panicked too")
+	s.remove(mute, "remove it")
+
 	// The root-package check reads the line's marks from the committed
 	// failure files: it keeps strip from removing doubled's sections of a
 	// test no registry has.
@@ -1311,6 +1331,11 @@ b1 is twice a1
 	r = s.normal("probe", "-test.run=TestCorpus/script/probed/")
 	s.fails(r, "gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: the base's case of echo ran nothing, and commits no failure.\n    Fix what keeps the base's case from running, or remove the line.")
 	s.lacks(r, "panicked without failing", "If the gap is closed")
+
+	// A -run that leaves the base's case out doesn't say it ran nothing.
+	r = s.normal("probe", "-test.run=TestCorpus/script/probed/variant/")
+	s.fails(r, "gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: the base's case of echo has no failure.\n    If the gap is closed, remove the line.")
+	s.lacks(r, "ran nothing")
 	s.done()
 }
 
@@ -1365,5 +1390,22 @@ B1 doubles A1, and evaluate fails on A1 as on the base.
 	s.lacks(r, "and it marks none")
 	s.cat(neg)
 	s.hasSections(neg, map[string]string{"out/evaluate/failure": failure, "variant/doubled/out/evaluate/failure": failure})
+	s.write(neg, written, "put it back")
+
+	// The base's case passes, while lifting stops before doubled's. The
+	// base's closed line keeps its case frozen, with its failure, so the
+	// variant/* line still marks doubled's case, and a second update
+	// changes nothing.
+	s.edit(neg, "the base's case passes, and parse errs on doubled", seq(
+		drop("in/evaluate/errorf"),
+		insert("variant/doubled/flaws", "malformed\n", "variant/doubled/in/sheet/B1"),
+		insert("variant/doubled/in/parse/error", "B1: bad\n", "variant/doubled/out/")))
+	r = s.update("ladder", only)
+	s.fails(r, stopped)
+	s.lacks(r, "and it marks none")
+	s.hasSections(neg, map[string]string{"out/evaluate/failure": failure, "variant/doubled/out/evaluate/failure": failure})
+	before := s.read(neg)
+	s.fails(s.update("ladder", only), stopped)
+	s.same(neg, before)
 	s.done()
 }

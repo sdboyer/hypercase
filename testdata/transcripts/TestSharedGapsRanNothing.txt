@@ -165,3 +165,19 @@ $ go test -run=TestCorpus/script/probed/  # probe
                 --- FAIL: TestCorpus/script/probed/variant/doubled/echo
 FAIL
 [exit 1]
+$ go test -run=TestCorpus/script/probed/variant/  # probe
+    script/probed/variant/doubled: B1 doubles A1, and echo's probe panics as on the base.
+        echo: Does what the input's do/ tree says.
+        echo's probe panicked: unexpected "-"
+        Fix the probe. An update writes nothing for this case.
+    stack of the panic: [stack]
+    script/probed: A1 is a negative number, on which echo's probe panics.
+        gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: the base's case of echo has no failure.
+        If the gap is closed, remove the line.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/probed
+            --- FAIL: TestCorpus/script/probed/variant/doubled
+                --- FAIL: TestCorpus/script/probed/variant/doubled/echo
+FAIL
+[exit 1]

@@ -584,6 +584,33 @@ $ go test -run=TestCorpus/script/boom/  # variants
 FAIL
 [exit 1]
 $ rm testdata/script/boom.txtar  # remove it
+$ edit testdata/script/mute.txtar  # a base that fails with no text, and a variant that panics without failing
+$ go test -run=TestCorpus/script/mute/  # variants
+    script/mute: A1 is a negative number, on which echo fails with no text.
+        echo: Does what the input's do/ tree says.
+        out/echo/failure has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        out/echo/inputs has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        out/echo/outcome has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+    script/mute/variant/doubled: B1 doubles A1, and echo panics without failing.
+        echo: Does what the input's do/ tree says.
+        echo panicked: boom
+        Fix the code. An update writes nothing for this case.
+    stack of the panic: [stack]
+    script/mute: A1 is a negative number, on which echo fails with no text.
+        gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of echo that the variant's own gaps don't mark fails with the base's failure.
+        If no variant shares the base's gap, remove the line.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/mute
+            --- FAIL: TestCorpus/script/mute/echo
+            --- FAIL: TestCorpus/script/mute/variant/doubled
+                --- FAIL: TestCorpus/script/mute/variant/doubled/echo
+FAIL
+[exit 1]
+$ rm testdata/script/mute.txtar  # remove it
 $ edit testdata/script/negative.txtar  # sections and lines of a test no registry has
 $ go test  # variants
     testdata/script/negative.txtar: gaps, line 3, names shout, and no registry has a test of that name over the corpus script.

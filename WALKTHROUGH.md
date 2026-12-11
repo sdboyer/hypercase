@@ -2572,22 +2572,26 @@ one space, the test's name, one space, then the text.
 - A variant's case whose test didn't run, since lifting stopped before it
   or its probe skipped it, failed or panicked, is marked by its committed
   files and the base's, as what reads the archive without running its
-  tests marks it (below). The run fails such a marked case, as it fails any line that
-  marks a case whose test didn't run (step 6), and keeps its files.
+  tests marks it (below). The run fails such a marked case, as it fails
+  any line that marks a case whose test didn't run (step 6), and keeps its
+  files.
 - The run compares what the variant's test said with what the base's said
   in the same run. Where the base's test didn't run, as where a `-run`
   leaves its case out, lifting stopped before it, or its probe said no or
-  panicked, the base's committed `failure` stands in. Such a run marks what the
-  whole run marks, unless the base's committed files differ from its run,
-  which the whole run fails.
+  panicked, the base's committed `failure` stands in. So a `-run` marks
+  what the whole run marks, unless the base's committed files differ from
+  its run, which the whole run fails.
 - A `variant/*` line that marks no case fails the run, in every run,
   updates included, as a closed gap does. A run judges the line only where
   it runs every hand-written variant's case of the test, which a `-run` can
   leave out. Removing the line unmarks every variant's case at once.
 - When the base's case passes, the base's own line is closed (step 4), and
-  the `variant/*` line marks no case, since the base's case has no
-  `failure`: both fail until a person removes them. A variant's case that
-  still fails then fails unmarked, unless its own line marks it.
+  the `variant/*` line marks no variant's case whose test ran, since the
+  base's run gave no `failure` to match, so the run fails both lines until
+  a person removes them. A variant's case that still fails then fails
+  unmarked, unless its own line marks it. One whose test didn't run stays
+  marked by the committed files, as above: the closed line keeps the
+  base's case frozen, with its committed `failure`.
 - It marks no case of a perturbation's variant. A perturbation makes at
   most one variant of a base, so its line (above) is one per test already,
   and `variant/` names the hand-written variants alone.
@@ -2595,8 +2599,8 @@ one space, the test's name, one space, then the text.
   strip`, the root-package check and step 8's checks, reads the line from
   the committed files: it marks a variant's case whose committed `failure`
   is the base's committed `failure`, and whose committed `outcome` isn't
-  `panicked`. The report (step 9) and the view show
-  such a case's known gap as the base's `variant/*` line's.
+  `panicked`. The report (step 9) and the view show such a case's known
+  gap as the base's `variant/*` line's.
 
 In `negative`, the third and fourth lines of the base's `gaps` above mark
 `parse`'s and `calc`'s cases of two hand-written variants, which keep the
