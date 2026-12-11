@@ -1505,7 +1505,7 @@ func TestLegendWords(t *testing.T) {
 	page, _ := serve(t, g, "")
 	ctx := tab(t)
 	do(t, ctx, load(page))
-	if got := gapless(eval[[]legendGroup](t, ctx, legendJS)); !reflect.DeepEqual(got, one) {
+	if got := gapless(t, eval[[]legendGroup](t, ctx, legendJS)); !reflect.DeepEqual(got, one) {
 		t.Errorf("the legend of one revision reads %q, want %q", got, one)
 	}
 
@@ -1530,17 +1530,30 @@ func TestLegendWords(t *testing.T) {
 		shows,
 	}
 	do(t, ctx, load(page))
-	if got := gapless(eval[[]legendGroup](t, ctx, legendJS)); !reflect.DeepEqual(got, two) {
+	if got := gapless(t, eval[[]legendGroup](t, ctx, legendJS)); !reflect.DeepEqual(got, two) {
 		t.Errorf("the legend of a change reads %q, want %q", got, two)
 	}
 }
 
-// gapless is a legend's groups less the entry of a known gap's mark: the
-// entry of the result's group between failed and passed.
-func gapless(groups []legendGroup) []legendGroup {
-	if len(groups) > 0 && len(groups[0].Entries) == 3 {
-		groups[0].Entries = slices.Delete(groups[0].Entries, 1, 2)
+// gapless is a legend's groups less the entry of a known gap's mark: in
+// the result's group, the one entry of a term other than failed or
+// passed, which is the second. It fails where there is no such entry, or
+// more, or it is elsewhere.
+func gapless(t *testing.T, groups []legendGroup) []legendGroup {
+	t.Helper()
+	if len(groups) == 0 {
+		t.Fatal("the legend has no groups")
 	}
+	var at []int
+	for i, e := range groups[0].Entries {
+		if e[0] != "failed" && e[0] != "passed" {
+			at = append(at, i)
+		}
+	}
+	if !slices.Equal(at, []int{1}) {
+		t.Fatalf("the legend's result group %q has entries of other terms than failed and passed at %v, want the known gap's alone, second", groups[0].Entries, at)
+	}
+	groups[0].Entries = slices.Delete(groups[0].Entries, 1, 2)
 	return groups
 }
 
