@@ -282,6 +282,16 @@ func TestFindFile(t *testing.T) {
 	}
 }
 
+// TestCarriageReturn: a doc with a carriage return is refused, with the
+// line of the first, as package docmark refuses one, since a line of the
+// doc ends at a newline alone.
+func TestCarriageReturn(t *testing.T) {
+	_, _, _, err := splitDoc(tutorialDoc("Text.\n", "> [!NOTE]\r\n> Text.\r\n"))
+	if want := "TUTORIAL.md:9: the line has a carriage return; a line ends with a newline alone, as CommonMark's fences are found here"; err == nil || err.Error() != want {
+		t.Errorf("got %v, want %q", err, want)
+	}
+}
+
 // TestUnclosedFence: a code block that never closes is refused, with its
 // line, and the heading after it is no step's.
 func TestUnclosedFence(t *testing.T) {
@@ -489,6 +499,9 @@ func TestAlerts(t *testing.T) {
 		{"a lazy line", "Text.\n", "> [!NOTE]\n> One\ntwo.\n", "<p>Text.</p>\n" + note + "<p>One two.</p>\n</div>\n"},
 		{"prose after", "Text.\n", "> [!NOTE]\n> One.\n\nTwo.\n", "<p>Text.</p>\n" + note + "<p>One.</p>\n</div>\n<p>Two.</p>\n"},
 		{"in the intro", "> [!NOTE]\n> One.\n", "Text.\n", note + "<p>One.</p>\n</div>\n<p>Text.</p>\n"},
+		// The marker is the first paragraph's first line, after any
+		// blank line of the block quote, as GitHub reads it.
+		{"a blank line before the marker", "Text.\n", ">\n> [!NOTE]\n> Text.\n", "<p>Text.</p>\n" + note + "<p>Text.</p>\n</div>\n"},
 		{"a block quote", "Text.\n", "> quoted\n", quote(9)},
 		{"an empty block quote", "Text.\n", ">\n", quote(9)},
 		{"a type GitHub hasn't", "Text.\n", "> [!FOO]\n> Text.\n",
@@ -537,9 +550,9 @@ func TestAlerts(t *testing.T) {
 
 // TestHandleSpans: a code span that names one of the step's names to keep
 // is boxed as a handle, in a paragraph, a list item, a bold term and an
-// alert; one that names a file of the step is a reference to the file,
-// even where it names a name to keep too; one in a link's text is code
-// alone; and any other is code.
+// alert, whatever the sentence means by it; one that names a file of the
+// step is a reference to the file, even where it names a name to keep too;
+// one in a link's text is code alone; and any other is code.
 func TestHandleSpans(t *testing.T) {
 	files := []*file{stepFile("evaluate_test.go")}
 	names := map[string]bool{"evaluate": true, "sheet": true, "evaluate_test.go": true}
@@ -552,6 +565,9 @@ func TestHandleSpans(t *testing.T) {
 		{"See `evaluate_test.go`.\n", "<p>See " + ref + ".</p>\n"},
 		{"[`evaluate`](README.md)\n", `<p><a href="` + sourceBase + `README.md"><code>evaluate</code></a></p>` + "\n"},
 		{"**`evaluate`**\n", `<p><strong class="term">` + handle("evaluate") + "</strong></p>\n"},
+		// A span is boxed by its text alone, whatever the sentence means by
+		// it, so the doc names the package sheet otherwise.
+		{"The package `sheet` has a bug.\n", "<p>The package " + handle("sheet") + " has a bug.</p>\n"},
 		{"- `evaluate`\n  - `sheet`\n", "<ul>\n<li>" + handle("evaluate") + "\n<ul>\n<li>" + handle("sheet") + "</li>\n</ul>\n</li>\n</ul>\n"},
 		{"> [!NOTE]\n> Names to keep: the test `evaluate`.\n",
 			"<div class=\"alert alert-note\" role=\"note\">\n<p class=\"alert-title\">Note</p>\n<p>Names to keep: the test " + handle("evaluate") + ".</p>\n</div>\n"},

@@ -8,8 +8,8 @@ matrix those steps build. The exact behavior of each mechanism is in
 
 A project grows more tests than anyone reads. A reader keeps hold of what
 they test by a few names, those of its corpora, its tests and its
-hypotheses, and each step that introduces such a name opens with a note
-of the names to keep.
+hypotheses, and each step whose code first declares such a name opens
+with a note of the names to keep.
 
 The code under test is `sheet`, a toy spreadsheet package in
 `walkthrough/sheets/sheet`. A sheet is a directory with one file per

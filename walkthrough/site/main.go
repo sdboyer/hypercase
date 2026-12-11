@@ -20,10 +20,11 @@
 // which site empties first, unless it has a file of another name than the
 // site's own, which site refuses to remove.
 //
-// site reads the doc as CommonMark. The prose is paragraphs, lists whose
-// items start "- ", nested or not, and alerts, with code spans, bold terms
-// and links, which may have a code span inside. site refuses, with its
-// line, any other block: a heading but a step's or a part's, a thematic
+// site reads the doc as CommonMark, with no carriage return, as package
+// docmark reads it. The prose is paragraphs, lists whose items start "- ",
+// nested or not, and alerts, with code spans, bold terms and links, which
+// may have a code span inside. site refuses, with its line, a carriage
+// return, and any other block: a heading but a step's or a part's, a thematic
 // break, a block quote but an alert, a list whose bullet is * or +, a
 // numbered list, an HTML block but a marker, an indented code block, a
 // link reference definition, and a code block that never closes; and any
@@ -32,8 +33,9 @@
 //
 // An alert is GitHub's, of the type NOTE alone, which site renders as
 // GitHub does, as a box titled Note. It is a block quote at the margin, in
-// a step or the intro, whose first line is [!NOTE], in any case, alone but
-// for spaces after it, and whose text after that line is paragraphs. site
+// a step or the intro, whose first paragraph's first line is [!NOTE], in
+// any case, alone but for spaces after it, and whose text after that line
+// is paragraphs. site
 // refuses, with its line, any other block quote: one GitHub renders as a
 // block quote, as it does one in a list item or in another block quote; an
 // alert of another type; an alert with no text; and an alert with a block
@@ -44,7 +46,10 @@
 // under testdata/; a test, which is a lift or a suite; or a hypothesis. A
 // span that names one of the step's files is a reference to the file
 // instead, and one in a link's text is code alone. The intro and the
-// steps' titles, which no one step's registry covers, box no name.
+// steps' titles, which no one step's registry covers, box no name. A span
+// is boxed by its text alone, whatever the sentence means by it, so the
+// doc writes a name to keep as a bare code span only where it means that
+// corpus, test or hypothesis: the package sheet, say, as sheet.Eval.
 //
 // A link lands where it does on GitHub. One whose destination starts with
 // a URL scheme GitHub links goes there: http, https, mailto, xmpp,
@@ -510,8 +515,11 @@ func (d *doc) atMargin(h *ast.Heading) bool {
 // plain text, and a step's has no link. A step is in the part whose
 // heading is the last above it, and every step is in a part, and every
 // part has a step. Between a part's heading and its first step's is one
-// paragraph at most.
+// paragraph at most. The doc has no carriage return.
 func splitDoc(text string) (d *doc, intro []ast.Node, steps []step, err error) {
+	if i := strings.IndexByte(text, '\r'); i >= 0 {
+		return nil, nil, nil, fmt.Errorf("TUTORIAL.md:%d: the line has a carriage return; %s", strings.Count(text[:i], "\n")+1, docmark.CRNote)
+	}
 	d = &doc{src: []byte(text), lines: strings.Split(strings.TrimSuffix(text, "\n"), "\n"), starts: []int{0},
 		fences: map[int]docmark.Block{}, markers: map[int]bool{}}
 	for _, b := range docmark.Scan(d.lines) {
@@ -853,8 +861,11 @@ func (d *doc) alert(q *ast.Blockquote) (block, error) {
 		}
 		p, ok := c.(*ast.Paragraph)
 		if !ok {
-			what := "a list"
-			if _, code := c.(*ast.FencedCodeBlock); code {
+			what := "a block other than a paragraph"
+			switch c.(type) {
+			case *ast.List:
+				what = "a list"
+			case *ast.FencedCodeBlock:
 				what = "a code block"
 			}
 			return block{}, fmt.Errorf("TUTORIAL.md:%d: the line starts %s in an alert, which the site renders with paragraphs alone", d.line(c.Pos()), what)

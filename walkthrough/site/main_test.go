@@ -501,6 +501,9 @@ func TestHandles(t *testing.T) {
 				plain++
 			}
 		}
+		for _, n := range p.find(func(n *node) bool { return n.hasClass("handle") && n.name != "code" }) {
+			t.Errorf("%s boxes a <%s>, %q", name, n.name, n.text())
+		}
 	}
 	if boxed == 0 || plain == 0 {
 		t.Errorf("the steps box %d code spans and leave %d that name no name to keep, so the test checks too little", boxed, plain)
@@ -511,26 +514,22 @@ func TestHandles(t *testing.T) {
 	}
 }
 
-// TestCallouts: each step whose registry declares a name to keep that the
-// step before it doesn't opens with an alert, "Names to keep: ...", which
-// names each such name and nothing else, each after the word for its kind:
-// "the corpus", "the test" for a suite, "the value lift", "the file lift"
-// or "the hypothesis". A step that declares no new name has no alert.
+// TestCallouts: each step whose registry declares a name to keep that no
+// step before it declares opens with an alert of names to keep, "Names to
+// keep: ...", which names each such name and nothing else, each after the
+// word for its kind: "the corpus", "the test" for a suite, "the value
+// lift", "the file lift" or "the hypothesis". A step that declares no new
+// name has no such alert; an alert of anything else is no callout.
 func TestCallouts(t *testing.T) {
 	_, out := site(t)
-	prev := map[string]bool{}
+	steps := tutorialSteps(t)
+	regs := make([]*registry.Registry, len(steps))
+	for k := range steps {
+		regs[k] = stepRegistry(t, k)
+	}
 	callouts := 0
-	for k := range tutorialSteps(t) {
-		r := stepRegistry(t, k)
-		names, kinds := namesToKeep(r), nameKinds(r)
-		var fresh []string
-		for n := range names {
-			if !prev[n] {
-				fresh = append(fresh, n)
-			}
-		}
-		slices.Sort(fresh)
-		prev = names
+	for k, fresh := range freshNames(regs) {
+		kinds := nameKinds(regs[k])
 		name := fmt.Sprintf("step%02d.html", k+1)
 		p := parseHTML(t, readFile(t, filepath.Join(out, name)))
 		text := p.find(func(n *node) bool { return n.hasClass("text") })
@@ -538,28 +537,31 @@ func TestCallouts(t *testing.T) {
 			t.Errorf("%s has %d texts", name, len(text))
 			continue
 		}
-		alerts := text[0].find(func(n *node) bool { return n.hasClass("alert") })
+		alerts := text[0].find(func(n *node) bool {
+			if !n.hasClass("alert") {
+				return false
+			}
+			ps := n.find(func(c *node) bool { return c.name == "p" && !c.hasClass("alert-title") })
+			return len(ps) > 0 && strings.HasPrefix(ps[0].text(), "Names to keep: ")
+		})
+		els := text[0].elements()
 		switch {
 		case len(fresh) == 0 && len(alerts) > 0:
-			t.Errorf("%s has %d alerts, and its registry declares no name the step before it doesn't", name, len(alerts))
+			t.Errorf("%s has %d alerts of names to keep, and its registry declares no name that no step before it does", name, len(alerts))
 			continue
 		case len(fresh) == 0:
 			continue
-		case len(alerts) != 1 || len(text[0].elements()) == 0 || text[0].elements()[0] != alerts[0]:
-			t.Errorf("%s doesn't open with one alert of the names it declares, %v", name, fresh)
+		case len(alerts) != 1 || len(els) == 0 || els[0] != alerts[0]:
+			t.Errorf("%s doesn't open with one alert of names to keep, the names it declares first, %v", name, fresh)
 			continue
 		}
 		callouts++
-		a := alerts[0]
-		if ps := a.find(func(n *node) bool { return n.name == "p" && !n.hasClass("alert-title") }); len(ps) == 0 || !strings.HasPrefix(ps[0].text(), "Names to keep: ") {
-			t.Errorf("%s's alert doesn't start %q", name, "Names to keep: ")
-		}
 		var named []string
-		for _, c := range a.find(func(n *node) bool { return n.name == "code" }) {
+		for _, c := range alerts[0].find(func(n *node) bool { return n.name == "code" }) {
 			named = append(named, c.text())
 			before := ""
-			if prev := c.previous(); prev != nil && prev.name == "" {
-				before = prev.text_
+			if b := c.previous(); b != nil && b.name == "" {
+				before = b.text_
 			}
 			if !slices.ContainsFunc(kinds[c.text()], func(kind string) bool { return strings.HasSuffix(before, "the "+kind+" ") }) {
 				t.Errorf("%s's alert names %q after %q, not after the word for its kind, of %q", name, c.text(), before, kinds[c.text()])
@@ -567,11 +569,46 @@ func TestCallouts(t *testing.T) {
 		}
 		slices.Sort(named)
 		if !slices.Equal(slices.Compact(named), fresh) {
-			t.Errorf("%s's alert names %v, want the names its registry declares that the step before it doesn't, %v", name, named, fresh)
+			t.Errorf("%s's alert names %v, want the names its registry declares that no step before it does, %v", name, named, fresh)
 		}
 	}
 	if callouts == 0 {
 		t.Error("no step has an alert of names to keep, so nothing was checked")
+	}
+}
+
+// freshNames returns, for each step, by the registries of the steps in
+// order, nil for a step with none, the names to keep its registry
+// declares that no step before it declares, sorted.
+func freshNames(regs []*registry.Registry) [][]string {
+	seen := map[string]bool{}
+	fresh := make([][]string, len(regs))
+	for k, r := range regs {
+		for n := range namesToKeep(r) {
+			if !seen[n] {
+				fresh[k] = append(fresh[k], n)
+			}
+		}
+		slices.Sort(fresh[k])
+		for _, n := range fresh[k] {
+			seen[n] = true
+		}
+	}
+	return fresh
+}
+
+// TestFreshNames: a step's new names to keep are those no step before it
+// declares, past a step with no registry, which declares none.
+func TestFreshNames(t *testing.T) {
+	sheet := &registry.Registry{Suites: []registry.Suite{{Name: "evaluate", Corpora: []string{"sheet"}}}}
+	parse := &registry.Registry{
+		Lifts:  []registry.Lift{{Name: "parse"}},
+		Suites: []registry.Suite{{Name: "evaluate", Corpora: []string{"sheet"}}},
+	}
+	got := freshNames([]*registry.Registry{nil, sheet, nil, parse})
+	want := [][]string{nil, {"evaluate", "sheet"}, nil, {"parse"}}
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("freshNames = %v, want %v", got, want)
 	}
 }
 
