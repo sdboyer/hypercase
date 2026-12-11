@@ -1478,7 +1478,8 @@ const legendJS = `[...document.querySelectorAll('#legend .lg')].map(g => ({
 // what they mean, in plain words: of one revision, the result of a
 // hypercase and what the matrix shows; of a change, the result after it,
 // what changed, and what the matrix shows. The entry of a known gap's
-// mark is left out, as words of its own.
+// mark is left out, as words of its own. No mark's dot has a title, which
+// would say other words than its entry's.
 func TestLegendWords(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
@@ -1508,6 +1509,7 @@ func TestLegendWords(t *testing.T) {
 	if got := gapless(t, eval[[]legendGroup](t, ctx, legendJS)); !reflect.DeepEqual(got, one) {
 		t.Errorf("the legend of one revision reads %q, want %q", got, one)
 	}
+	untitledDots(t, ctx, "one revision")
 
 	g.Write(map[string]string{archive: strings.Replace(string(data), was, "-- out/calc/stdout.txt --\n4,6,11\n", 1)})
 	page, m := serve(t, g, "HEAD")
@@ -1532,6 +1534,17 @@ func TestLegendWords(t *testing.T) {
 	do(t, ctx, load(page))
 	if got := gapless(t, eval[[]legendGroup](t, ctx, legendJS)); !reflect.DeepEqual(got, two) {
 		t.Errorf("the legend of a change reads %q, want %q", got, two)
+	}
+	untitledDots(t, ctx, "a change")
+}
+
+// untitledDots fails where the legend of the page loaded in ctx, of what
+// is named, has no mark's dot, or a dot with a title.
+func untitledDots(t *testing.T, ctx context.Context, of string) {
+	t.Helper()
+	n := eval[[]int](t, ctx, `[document.querySelectorAll('#legend .dot').length, document.querySelectorAll('#legend .dot[title]').length]`)
+	if n[0] == 0 || n[1] != 0 {
+		t.Errorf("the legend of %s has %d marks' dots, %d with a title, want some, none with one", of, n[0], n[1])
 	}
 }
 

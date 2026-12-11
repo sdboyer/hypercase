@@ -212,7 +212,7 @@
   const glyphs = (ks, counted, all) => ks.map(k => counted ? glyph(k.kind, k.n, all) : glyph(k)).join('');
   // The marks of a change: how its case stands at the head.
   const MARKS = { failed: 'failed: the run fails the case', frozen: 'a known gap opened or moved, or a gaps line removed', passed: 'passed' };
-  const markDot = mark => `<i class="dot m-${mark}" title="${esc(MARKS[mark] || mark)}"></i>`;
+  const markDot = (mark, titled = true) => `<i class="dot m-${mark}"${titled ? ` title="${esc(MARKS[mark] || mark)}"` : ''}></i>`;
   const KIND = { base: 'base', variant: 'hand-written variant', perturbation: 'perturbation' };
   const KIND_SHORT = { base: 'base', variant: 'hand-written', perturbation: 'perturbation' };
   // variantLabel names a variant by its kind and its name, since a
@@ -1123,9 +1123,12 @@
   function renderLegend() {
     const item = (key, term, what) => `<li><span class="key">${key}</span>${term ? fw(term) : ''}${what ? ` <span class="what">${esc(what)}</span>` : ''}</li>`;
     const group = (title, items) => `<div class="lg"><h4>${esc(title)}</h4><ul>${items.join('')}</ul></div>`;
+    // A mark's dot has no title here: its words are beside it, and its
+    // title, from MARKS, is a change's.
+    const dot = m => markDot(m, false);
     const marks = C
-      ? group('result after the change', ['failed', 'frozen', 'passed'].map(m => item(markDot(m), m, { failed: 'a case fails', frozen: 'a known gap opened or moved, or a gaps line removed', passed: 'no case fails' }[m])))
-      : group('result', [item(markDot('failed'), 'failed', 'a case fails'), item(markDot('frozen'), 'frozen', 'a known gap: a gaps line marks a case whose test fails'), item(markDot('passed'), 'passed', 'every case passes')]);
+      ? group('result after the change', ['failed', 'frozen', 'passed'].map(m => item(dot(m), m, { failed: 'a case fails', frozen: 'a known gap opened or moved, or a gaps line removed', passed: 'no case fails' }[m])))
+      : group('result', [item(dot('failed'), 'failed', 'a case fails'), item(dot('frozen'), 'frozen', 'a known gap: a gaps line marks a case whose test fails'), item(dot('passed'), 'passed', 'every case passes')]);
     const deltas = C ? [group('what changed', [
       item('<span class="kg dl-add">name</span>', '', 'added, or only after'),
       item('<span class="kg dl-del">name</span>', '', 'removed, or only before'),
