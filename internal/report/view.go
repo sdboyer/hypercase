@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
-	"os"
 	"path"
 	"slices"
 	"strings"
@@ -34,7 +33,8 @@ type ViewOptions struct {
 	// the revision shown.
 	Root string
 	// Rev is the revision to show, which must resolve to a commit, or ""
-	// for the working tree, which the view reads from disk.
+	// for the working tree, which the view reads from disk as it reads a
+	// commit, following no symbolic link ([gitfs.WorkTree]).
 	Rev string
 	// Base is the revision to show what changed since, which must resolve
 	// to a commit, or "" for none. The view finds the corpus root at Rev,
@@ -85,7 +85,7 @@ func BuildView(opts ViewOptions) (*view.Model, error) {
 		if err != nil {
 			return nil, err
 		}
-		tree = os.DirFS(top)
+		tree = gitfs.WorkTree(top)
 	} else if rev, tree, err = commitOf(opts.Rev); err != nil {
 		return nil, err
 	}
@@ -103,7 +103,7 @@ func BuildView(opts ViewOptions) (*view.Model, error) {
 		}
 	}
 	head := len(revs) - 1
-	const advice = "Name the corpus root with -root, relative to the current directory, or run the view from the directory of a package that registers it"
+	const advice = "Name the corpus root with --root, relative to the current directory, or run the view from the directory of a package that registers it"
 	switch {
 	case len(regs[head]) == 0 && head > 0 && len(regs[0]) > 0:
 		return nil, fmt.Errorf("no registry records the corpus root %s at %s, though some do at %s, and the view shows the corpus at %s.\n%s", root, rev.Name, revs[0].Name, rev.Name, advice)
@@ -139,6 +139,7 @@ func BuildView(opts ViewOptions) (*view.Model, error) {
 		m.Changes.Base.Subject = subjects[0]
 	}
 	m.Navigate()
+	m.AddTodo()
 	return m, nil
 }
 
@@ -170,7 +171,7 @@ func newModel(s *snapshot, regs []found, links *linker) *view.Model {
 	}))
 	m.Corpora = viewCorpora(s, regs, tests, types, text)
 	for _, p := range misplacedGaps(s) {
-		m.Problems = append(m.Problems, view.Problem{Where: p.Where, Msg: p.Msg})
+		m.Problems = append(m.Problems, view.Problem{Where: p.Where, Msg: p.Msg, Case: p.Case})
 	}
 	m.Archives = viewArchives(s)
 	// Each test's end states, from its cases in every corpus.
@@ -619,7 +620,7 @@ func misplacedGaps(s *snapshot) []Problem {
 		if c.outcome.State == archive.Skipped {
 			why = fmt.Sprintf("%s's probe skipped it: %s", ck.test, c.outcome.Detail)
 		}
-		out = append(out, Problem{At: s.rev.Name, Where: where, Msg: fmt.Sprintf("the line marks %s under %s, and %s, so the case ran nothing. A gaps line marks a case whose test fails, so the run refuses this one.", ck.c, ck.test, why)})
+		out = append(out, Problem{At: s.rev.Name, Where: where, Msg: fmt.Sprintf("the line marks %s under %s, and %s, so the case ran nothing. A gaps line marks a case whose test fails, so the run refuses this one.", ck.c, ck.test, why), Case: ck.c.String() + "#" + ck.test})
 	}
 	slices.SortFunc(out, func(a, b Problem) int { return cmp.Compare(a.Where, b.Where) })
 	return out

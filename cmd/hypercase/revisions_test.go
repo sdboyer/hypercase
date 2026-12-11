@@ -17,7 +17,7 @@ import (
 func TestObjectStore(t *testing.T) {
 	t.Parallel()
 	g, a, b := sheets(t)
-	want := ok(t, g, "step09", "report", "-text", a, b)
+	want := ok(t, g, "step09", "report", "--format", "text", a, b)
 	g.Write(map[string]string{
 		sheetDir + "loop.txtar":              "Rewritten.\n-- out/calc/outcome --\npanicked\n",
 		sheetDir + "new.txtar":               "Uncommitted.\n-- out/calc/outcome --\npassed\n",
@@ -25,23 +25,23 @@ func TestObjectStore(t *testing.T) {
 		"step09/cli/testdata/hypercase.json": "not json",
 	})
 	g.Remove(sheetDir+"div.txtar", "step09/format")
-	if got := ok(t, g, "step09", "report", "-text", a, b); got != want {
+	if got := ok(t, g, "step09", "report", "--format", "text", a, b); got != want {
 		t.Errorf("with the working tree changed, the report is:\n%s\nwant:\n%s", got, want)
 	}
 	// HEAD is b, whatever the working tree holds.
-	if got := ok(t, g, "step09", "report", "-text", a, "HEAD"); got != want {
+	if got := ok(t, g, "step09", "report", "--format", "text", a, "HEAD"); got != want {
 		t.Errorf("to HEAD, the report is:\n%s\nwant:\n%s", got, want)
 	}
 }
 
-// TestRoot: -root names the corpus root relative to the current directory.
+// TestRoot: --root names the corpus root relative to the current directory.
 // Without it, the corpus root is found as a test finds it: the one that
 // the registry of the package in the current directory records, or else
 // the module root.
 func TestRoot(t *testing.T) {
 	t.Parallel()
 	g, a, b := sheets(t)
-	want := ok(t, g, "step09", "report", "-text", a, b)
+	want := ok(t, g, "step09", "report", "--format", "text", a, b)
 	for _, tt := range []struct{ dir, root string }{
 		{"", "step09"},
 		{"step09", ""},
@@ -49,12 +49,12 @@ func TestRoot(t *testing.T) {
 		{"step09/cli", ""},
 		{"step09/format", ".."},
 	} {
-		args := []string{"report", "-text"}
+		args := []string{"report", "--format", "text"}
 		if tt.root != "" {
-			args = append(args, "-root", tt.root)
+			args = append(args, "--root", tt.root)
 		}
 		if got := ok(t, g, tt.dir, append(args, a, b)...); got != want {
-			t.Errorf("in %q with -root %q, the report is:\n%s\nwant:\n%s", tt.dir, tt.root, got, want)
+			t.Errorf("in %q with --root %q, the report is:\n%s\nwant:\n%s", tt.dir, tt.root, got, want)
 		}
 	}
 	// The module root holds no registry over itself.
@@ -64,9 +64,9 @@ func TestRoot(t *testing.T) {
 	for _, dir := range []string{"", "docs"} {
 		fails(t, g, dir, 1, []string{"report", a, b}, "no registry records the corpus root ., at "+a+" or at "+b+".")
 	}
-	fails(t, g, "step09", 1, []string{"report", "-root", "cli", a, b}, "no registry records the corpus root step09/cli,")
-	fails(t, g, "step09", 1, []string{"report", "-root", g.Dir, a, b}, "is an absolute path. Name the corpus root relative to the current directory")
-	fails(t, g, "step09", 1, []string{"report", "-root", "../..", a, b}, "-root ../.. is outside the repository")
+	fails(t, g, "step09", 1, []string{"report", "--root", "cli", a, b}, "no registry records the corpus root step09/cli,")
+	fails(t, g, "step09", 1, []string{"report", "--root", g.Dir, a, b}, "is an absolute path. Name the corpus root relative to the current directory")
+	fails(t, g, "step09", 1, []string{"report", "--root", "../..", a, b}, "--root ../.. is outside the repository")
 }
 
 // TestNestedModule: a module below the top of the repository has its own
@@ -85,12 +85,12 @@ func TestNestedModule(t *testing.T) {
 	c := revisions(t, g, nest(module(nil)), nest(module(arch)))
 	want := "appeared\n  sheet/x calc: passed\n"
 	for _, tt := range []struct{ dir, root string }{{"tools", ""}, {"", "tools"}, {"tools/testdata", ".."}} {
-		args := []string{"report", "-text"}
+		args := []string{"report", "--format", "text"}
 		if tt.root != "" {
-			args = append(args, "-root", tt.root)
+			args = append(args, "--root", tt.root)
 		}
 		if got := ok(t, g, tt.dir, append(args, c[0], c[1])...); got != want {
-			t.Errorf("in %q with -root %q, the report is:\n%s\nwant:\n%s", tt.dir, tt.root, got, want)
+			t.Errorf("in %q with --root %q, the report is:\n%s\nwant:\n%s", tt.dir, tt.root, got, want)
 		}
 	}
 	// From the top, the module root is the top's, and its corpus has no
@@ -132,7 +132,7 @@ func TestFormats(t *testing.T) {
 	c := revisions(t, g,
 		sibling(module(nil), strings.Replace(v1, `"corpusRoot": "."`, `"corpusRoot": "sib"`, 1)),
 		sibling(module(arch), fmt.Sprintf(`{"format": %d, "corpusRoot": "sib", "a field of a later hypercase": {}}`+"\n", later)))
-	if got, want := ok(t, g, "", "report", "-text", c[0], c[1]), "appeared\n  sheet/x calc: passed\n"; got != want {
+	if got, want := ok(t, g, "", "report", "--format", "text", c[0], c[1]), "appeared\n  sheet/x calc: passed\n"; got != want {
 		t.Errorf("beside another corpus root's registries, the report is:\n%s\nwant:\n%s", got, want)
 	}
 
@@ -156,7 +156,7 @@ func TestFormats(t *testing.T) {
 		if other.format < registry.Oldest {
 			want = fmt.Sprintf("hypercase report: testdata/hypercase.json at %s has registry format %d, and the oldest format this hypercase reads is %d.\n", c[1], other.format, registry.Oldest)
 		}
-		for _, args := range [][]string{{"report", c[0], c[1]}, {"report", "-text", c[1], c[0]}} {
+		for _, args := range [][]string{{"report", c[0], c[1]}, {"report", "--format", "text", c[1], c[0]}} {
 			if r := hypercase(t, g, "", args...); r.code != 1 || r.stdout != "" || r.stderr != want {
 				t.Errorf("hypercase %s: exit %d, stdout %q, stderr:\n%s\nwant exit 1, no stdout, and:\n%s", strings.Join(args, " "), r.code, r.stdout, r.stderr, want)
 			}
@@ -204,14 +204,14 @@ func TestDeclinedSection(t *testing.T) {
 	gone := map[string]string{"x": "An input.\n-- out/calc/outcome --\npassed\n-- perturbation/gone/declined --\nthe base is too small\n"}
 	g := gittest.New(t)
 	c := revisions(t, g, at(arch), at(gone))
-	if got := ok(t, g, "", "report", "-text", c[0], c[0]); got != "" {
+	if got := ok(t, g, "", "report", "--format", "text", c[0], c[0]); got != "" {
 		t.Errorf("with a declined section, the report is:\n%s\nwant nothing", got)
 	}
 	page := ok(t, g, "", "report", c[0], c[0])
 	lacks(t, "the matrix", section(t, page, `<section class="matrix" id="corpus-sheet">`, "</section>"), "perturbation/looped")
 	want := "problems\n  at " + c[1] + "\n" +
 		"    testdata/sheet/x.txtar, perturbation/gone/: no corpus type of testdata/sheet/ lists the perturbation gone, and the archive records that it declines the base.\n"
-	if got := ok(t, g, "", "report", "-text", c[0], c[1]); got != want {
+	if got := ok(t, g, "", "report", "--format", "text", c[0], c[1]); got != want {
 		t.Errorf("with a declined section of a perturbation no corpus type lists, the report is:\n%s\nwant:\n%s", got, want)
 	}
 }

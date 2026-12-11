@@ -93,11 +93,12 @@ func write(w io.Writer, m *view.Model, bound time.Duration) error {
 <header id="top"></header>
 <div id="controls"></div>
 <main id="app">
+<section id="todo-pane" aria-label="To do"><div id="todo"></div></section>
 <section id="matrix-pane" aria-label="Hypercases"><div id="matrix"></div><div id="legend"></div></section>
 </main>
 <dialog id="case" aria-label="A case" tabindex="-1"><div id="case-body"></div></dialog>
 <div id="pop" popover></div>
-<noscript><p>The page renders its model with a script, which this browser doesn't run. hypercase view -json writes the model as JSON.</p></noscript>
+<noscript><p>The page renders its model with a script, which this browser doesn't run. hypercase view --json writes the model as JSON.</p></noscript>
 <script type="application/json" id="` + ModelID + `">`)
 	b.Write(data)
 	b.WriteString(`</script>

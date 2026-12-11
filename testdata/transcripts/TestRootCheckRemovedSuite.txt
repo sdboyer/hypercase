@@ -3,7 +3,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # pkg-b-gone
 PASS
 $ go test  # pkg-a
     testdata/script/twice.txtar: no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no test named shout runs over the corpus script.
-        If a test should write them, register the test. If not, run hypercase strip -root . -test shout at the module root. It removes shout's sections from every archive under the module-root corpus, but a frozen case's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+        If a test should write them, register the test. If not, run hypercase strip --root . --test shout at the module root. It removes shout's sections from every archive under the module-root corpus, but a frozen case's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/twice
@@ -19,14 +19,14 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # pkg-a
 PASS
 $ go test  # pkg-a
     testdata/script/twice.txtar: no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no test named shout runs over the corpus script.
-        If a test should write them, register the test. If not, run hypercase strip -root . -test shout at the module root. It removes shout's sections from every archive under the module-root corpus, but a frozen case's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+        If a test should write them, register the test. If not, run hypercase strip --root . --test shout at the module root. It removes shout's sections from every archive under the module-root corpus, but a frozen case's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/twice
             --- PASS: TestCorpus/script/twice/echo
 FAIL
 [exit 1]
-$ hypercase strip -root . -test shout
+$ hypercase strip --root . --test shout
 testdata/script/twice.txtar: removed 3 sections
 Next, run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the module root, and again until it changes nothing.
 # the update, run until a pass changes nothing; that pass:

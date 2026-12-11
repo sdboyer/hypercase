@@ -1530,7 +1530,7 @@ func TestChainRootCheck(t *testing.T) {
 	})
 	r := s.normal("chain")
 	s.fails(r,
-		"testdata/export/prices.txtar: no registry claims via/nobody/quote/A1 and variant/doubled/via/nobody/quote/A1: no file lift named nobody runs over the corpus export.\nIf a file lift should write them, register it. If not, run hypercase strip -root . -test nobody at the module root.",
+		"testdata/export/prices.txtar: no registry claims via/nobody/quote/A1 and variant/doubled/via/nobody/quote/A1: no file lift named nobody runs over the corpus export.\nIf a file lift should write them, register it. If not, run hypercase strip --root . --test nobody at the module root.",
 		"testdata/export/prices.txtar: no registry claims via/parse/quote/A1: no file lift named parse runs over the corpus export.")
 	s.contains(r, "--- PASS: TestCorpus/export/prices/import")
 	s.done()

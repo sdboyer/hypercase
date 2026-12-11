@@ -1,0 +1,15 @@
+Report and view what changed in a corpus root, and strip its update-written sections
+
+Usage:
+  hypercase [command]
+
+Available Commands:
+  help        Help about any command
+  report      Report what changed in a corpus root from one git revision to another
+  strip       Remove update-written sections from a corpus root's archives
+  view        Write a page of what changed in a corpus root, or of one revision of it
+
+Flags:
+  -h, --help   help for hypercase
+
+Use "hypercase [command] --help" for more information about a command.
