@@ -459,11 +459,12 @@ func TestHypothesisRootCheck(t *testing.T) {
 // test the root package doesn't register, and the next update evaluates
 // it. shown predicts show, which no case is of while ./b's registry is
 // missing. rowed classifies the inputs of testdata/rows/, which only
-// ./b's count tests, so it classifies none while no registry names that
-// corpus: ./b's is missing, then stale, from when count ran over cells.
+// ./b's count tests, so it classifies none while no registry declares
+// that corpus: ./b's is missing, then stale, from when count ran over
+// cells.
 // shown-parsed predicts show stopped at parse, which the stale registry
-// has on none of show's paths. Once every corpus is named, a hypothesis
-// that classifies no input fails an update.
+// has on none of show's paths. Where a registry declares a corpus no test
+// runs over, a hypothesis that classifies no input fails an update.
 func TestHypothesisUnsettled(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "hypotheses-shared")
@@ -472,7 +473,7 @@ func TestHypothesisUnsettled(t *testing.T) {
 	reg := s.read("b/testdata/hypercase.json")
 	s.remove("b/testdata/hypercase.json", "./b's update hasn't written its registry yet")
 	later := ".\nThe module's update runs packages at once, so another package's update may yet write the registry that settles it, and this update writes no findings for the hypothesis. The next update evaluates it, and a normal run fails on it."
-	noRows := "it classifies no input as P or anti-P for rowed, so it predicts nothing, and the archives of testdata/rows/ are inputs of no case, since no registry names their corpus yet"
+	noRows := "it classifies no input as P or anti-P for rowed, so it predicts nothing, and the archives of testdata/rows/ are inputs of no case, since no registry has a test over their corpus. State the property in some input's properties section, or give the hypothesis a predicate"
 	r := s.update("hyp-unsettled")
 	s.passes(r)
 	s.contains(r,
@@ -490,12 +491,15 @@ func TestHypothesisUnsettled(t *testing.T) {
 	// ./b's registry from before show ran through parse, and before count
 	// ran over testdata/rows/ rather than testdata/cells/.
 	stale := reg
-	for _, edit := range []struct{ old, new string }{
-		{"\"lifts\": [\n            \"parse\"\n          ]", "\"lifts\": []"},
-		{"\"rows\"", "\"cells\""},
+	for _, edit := range []struct {
+		old, new string
+		n        int
+	}{
+		{"\"lifts\": [\n            \"parse\"\n          ]", "\"lifts\": []", 1}, // show's path
+		{"\"rows\"", "\"cells\"", 2}, // count's corpus, and its path's
 	} {
-		if !bytes.Contains(stale, []byte(edit.old)) {
-			t.Fatalf("./b's registry holds no %s:\n%s", edit.old, reg)
+		if n := bytes.Count(stale, []byte(edit.old)); n != edit.n {
+			t.Fatalf("./b's registry holds %d of %s, not %d:\n%s", n, edit.old, edit.n, reg)
 		}
 		stale = bytes.ReplaceAll(stale, []byte(edit.old), []byte(edit.new))
 	}
@@ -506,15 +510,18 @@ func TestHypothesisUnsettled(t *testing.T) {
 		"--- SKIP: TestCorpus/checks/shown-parsed", "the hypothesis shown-parsed can't be evaluated yet: it predicts \"stopped parse\" of show, and parse is on none of show's paths"+later,
 		"--- SKIP: TestCorpus/checks/rowed", "the hypothesis rowed can't be evaluated yet: "+noRows+later)
 	notWritten("shown-parsed", "rowed")
+	s.fails(s.normal("hyp-unsettled"), "the hypothesis rowed fails: "+noRows+".\nAn update writes no findings.")
 	s.passes(s.run("b", "hyp-b-rows", true))
 	s.passes(s.update("hyp-unsettled"))
 	for _, name := range []string{"shown", "shown-parsed", "rowed"} {
 		s.cat("testdata/checks/" + name + ".txt")
 	}
 	s.passes(s.normal("hyp-unsettled"))
-	// Once every corpus is named, classifying no input rests on no
-	// registry yet to be written, and fails an update.
-	s.fails(s.update("hyp-unsettled-none"), "the hypothesis first-row-empty fails: it classifies no input as P or anti-P for first-row-empty, so it predicts nothing. State the property in some input's properties section, or give the hypothesis a predicate.\nAn update writes no findings.")
+	// Where a registry declares the corpus and no test runs over it, and
+	// every predicted test has cases, no registry yet to be written can
+	// bring the inputs, and classifying no input fails an update.
+	s.write("testdata/grid/one.txtar", []byte("An input of a corpus no test runs over.\n-- in/do/a --\nx\n"), "a corpus no test runs over")
+	s.fails(s.update("hyp-unsettled-none"), "the hypothesis first-row-empty fails: it classifies no input as P or anti-P for first-row-empty, so it predicts nothing, and the archives of testdata/grid/ are inputs of no case, since no registry has a test over their corpus. State the property in some input's properties section, or give the hypothesis a predicate.\nAn update writes no findings.")
 	s.done()
 }
 

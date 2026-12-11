@@ -331,8 +331,9 @@ type hypothesisInput struct {
 // classifies no input P or anti-P, are errors. The error is an
 // *unsettledError when every fault it names is one another package's
 // update can settle. uncovered names the corpus directories whose
-// archives are inputs of no case.
-func (r *runner) evaluateHypothesis(h *hypothesis, cases []Case, uncovered func() ([]string, error)) ([]string, error) {
+// archives are inputs of no case, and reports whether no registry declares
+// some of them, as uncoveredCorpora does.
+func (r *runner) evaluateHypothesis(h *hypothesis, cases []Case, uncovered func() ([]string, bool, error)) ([]string, error) {
 	var inputs []*hypothesisInput
 	byName := map[string]*hypothesisInput{}
 	var ended []string // the inputs whose subtests ran and ended before the predicate
@@ -416,13 +417,14 @@ func (r *runner) evaluateHypothesis(h *hypothesis, cases []Case, uncovered func(
 	// checks run.
 	var faults []hypothesisFault
 	var unknown []string
-	ownUnknown := false
+	ownUnknown, otherUnknown := false, false
 	for _, p := range h.predictions {
 		own := r.registers(p.test)
 		cs, ok := tests[p.test]
 		if !ok {
 			unknown = append(unknown, p.test)
 			ownUnknown = ownUnknown || own
+			otherUnknown = otherUnknown || !own
 			continue
 		}
 		for _, o := range []*archive.Outcome{p.p, p.antiP} {
@@ -442,23 +444,26 @@ func (r *runner) evaluateHypothesis(h *hypothesis, cases []Case, uncovered func(
 	default:
 		faults = append([]hypothesisFault{{fmt.Sprintf("it predicts the outcomes of %s, and no case under the corpus root is of a test of those names", andList(unknown)), !ownUnknown}}, faults...)
 	}
-	// An input exists here only as cases, so while some corpus's archives
+	// An input exists here only as cases. While some corpus's archives
 	// are inputs of no case, another package's registry may yet bring the
-	// inputs the hypothesis classifies.
+	// inputs the hypothesis classifies: where it is stale, no registry
+	// declares the corpus, and where it is missing, a predicted test of
+	// that package has no case.
 	if !classified {
-		dirs, err := uncovered()
+		dirs, undeclared, err := uncovered()
 		if err != nil {
 			return nil, err
 		}
-		f := hypothesisFault{fmt.Sprintf("it classifies no input as P or anti-P for %s, so it predicts nothing. State the property in some input's properties section, or give the hypothesis a predicate", h.property.Name), false}
+		text := fmt.Sprintf("it classifies no input as P or anti-P for %s, so it predicts nothing", h.property.Name)
 		if len(dirs) > 0 {
 			names := make([]string, len(dirs))
 			for i, d := range dirs {
 				names[i] = "testdata/" + d + "/"
 			}
-			f = hypothesisFault{fmt.Sprintf("it classifies no input as P or anti-P for %s, so it predicts nothing, and the archives of %s are inputs of no case, since no registry names their corpus yet", h.property.Name, andList(names)), true}
+			text += ", and the archives of " + andList(names) + " are inputs of no case, since no registry has a test over their corpus"
 		}
-		faults = append(faults, f)
+		text += ". State the property in some input's properties section, or give the hypothesis a predicate"
+		faults = append(faults, hypothesisFault{text, len(dirs) > 0 && (undeclared || otherUnknown)})
 	}
 	if len(faults) > 0 {
 		e := &unsettledError{}

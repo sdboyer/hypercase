@@ -164,7 +164,7 @@ func (r *runner) runChecks(t *testing.T, found []registry.Found) {
 	if len(r.checks) == 0 {
 		return
 	}
-	cases, err := r.readCases(found)
+	cases, dirs, err := r.readCases(found)
 	t.Run(archive.ChecksDir, func(t *testing.T) {
 		for _, c := range r.checks {
 			t.Run(c.Name, func(t *testing.T) {
@@ -186,7 +186,7 @@ func (r *runner) runChecks(t *testing.T, found []registry.Found) {
 					}
 					var findings []string
 					var err error
-					uncovered := func() ([]string, error) { return r.uncoveredCorpora(found, cases) }
+					uncovered := func() ([]string, bool, error) { return r.uncoveredCorpora(dirs, cases) }
 					p := call(func(*called) { findings, err = r.evaluateHypothesis(h, cloneCases(cases), uncovered) })
 					// The module's update runs packages at once, so another
 					// package may write the registry of a predicted test
@@ -292,37 +292,38 @@ func (r *runner) orphanFindings(t *testing.T) {
 	}
 }
 
+// corpusDirs is what the registries readCases reads say of the corpus
+// root's testdata/: the directories they declare as corpora, by a corpus
+// type's Dir or a test's corpora, and the other corpus roots, by path.
+type corpusDirs struct {
+	declared, others map[string]bool
+}
+
 // uncoveredCorpora names the directories under the corpus root's
 // testdata/ whose archives are inputs of no case, since no registry read
-// names their corpus. An input exists for a hypothesis only as cases, so
-// in an update, another package's registry may yet bring these.
-func (r *runner) uncoveredCorpora(found []registry.Found, cases []Case) ([]string, error) {
-	others := map[string]bool{}
-	for _, f := range found {
-		data, err := os.ReadFile(f.Path)
-		if err != nil {
-			return nil, err
-		}
-		if h, err := registry.Peek(data); err == nil && h.CorpusRoot != r.rootRel {
-			others[filepath.Join(r.moduleRoot, filepath.FromSlash(h.CorpusRoot))] = true
-		}
-	}
+// has a test over their corpus, and reports whether some of them no
+// registry read declares. An input exists for a hypothesis only as cases,
+// so in an update, another package's registry may yet bring these.
+func (r *runner) uncoveredCorpora(dirs corpusDirs, cases []Case) (uncovered []string, undeclared bool, err error) {
 	covered := map[string]bool{}
 	for _, c := range cases {
 		covered[c.Type] = true
 	}
 	td := filepath.Join(r.corpusRoot, "testdata")
-	dirs := map[string]bool{}
-	_, err := walk.Testdata(td, others, func(p string, d fs.DirEntry) {
+	found := map[string]bool{}
+	_, err = walk.Testdata(td, dirs.others, func(p string, d fs.DirEntry) {
 		dir := filepath.ToSlash(mustRel(td, filepath.Dir(p)))
 		if strings.HasSuffix(d.Name(), ".txtar") && dir != "." && !covered[dir] {
-			dirs[dir] = true
+			found[dir] = true
 		}
 	})
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return nil, err
+		return nil, false, err
 	}
-	return slices.Sorted(maps.Keys(dirs)), nil
+	for dir := range found {
+		undeclared = undeclared || !dirs.declared[dir]
+	}
+	return slices.Sorted(maps.Keys(found)), undeclared, nil
 }
 
 // readCases reads every case over the corpus root: each input of each
@@ -336,8 +337,9 @@ func (r *runner) uncoveredCorpora(found []registry.Found, cases []Case) ([]strin
 // states, unless the archive records the decline, holding the variant's
 // declined section and none of its inputs. A variant whose decline the
 // archive records has no cases. A registry that registry.Parse refuses is
-// an *unreadableRegistry.
-func (r *runner) readCases(found []registry.Found) ([]Case, error) {
+// an *unreadableRegistry. It gives too what the registries say of
+// testdata/'s directories.
+func (r *runner) readCases(found []registry.Found) ([]Case, corpusDirs, error) {
 	// A corpusTest is a test over one corpus, and its path from the corpus.
 	type corpusTest struct {
 		entry Entry
@@ -346,17 +348,19 @@ func (r *runner) readCases(found []registry.Found) ([]Case, error) {
 	byCorpus := map[string][]corpusTest{}                          // corpus → its tests
 	products := map[string]bool{}                                  // the file lifts, by name
 	perturbations := map[string]map[string]registry.Perturbation{} // corpus → perturbation → its declaration
+	dirs := corpusDirs{declared: map[string]bool{}, others: map[string]bool{}}
 	for _, f := range found {
 		data, err := os.ReadFile(f.Path)
 		if err != nil {
-			return nil, err
+			return nil, corpusDirs{}, err
 		}
 		if h, err := registry.Peek(data); err == nil && h.CorpusRoot != r.rootRel {
+			dirs.others[filepath.Join(r.moduleRoot, filepath.FromSlash(h.CorpusRoot))] = true
 			continue
 		}
 		g, err := registry.Parse(data)
 		if err != nil {
-			return nil, &unreadableRegistry{r.rel(f.Path), r.rel(f.Pkg), registry.HasTestFile(f.Pkg), err}
+			return nil, corpusDirs{}, &unreadableRegistry{r.rel(f.Path), r.rel(f.Pkg), registry.HasTestFile(f.Pkg), err}
 		}
 		pkg := r.pkgName(f.Pkg)
 		// Parse refuses paths that aren't one from each corpus, so each
@@ -364,6 +368,7 @@ func (r *runner) readCases(found []registry.Found) ([]Case, error) {
 		add := func(e Entry, corpora []string, paths []registry.Path) {
 			for i, corpus := range corpora {
 				byCorpus[corpus] = append(byCorpus[corpus], corpusTest{e, paths[i].Lifts})
+				dirs.declared[corpus] = true
 			}
 		}
 		for _, s := range g.Suites {
@@ -374,6 +379,9 @@ func (r *runner) readCases(found []registry.Found) ([]Case, error) {
 			add(e, s.Corpora, s.Paths)
 		}
 		for _, l := range g.Lifts {
+			for _, corpus := range l.Corpora {
+				dirs.declared[corpus] = true
+			}
 			if !l.Owned {
 				continue
 			}
@@ -381,6 +389,7 @@ func (r *runner) readCases(found []registry.Found) ([]Case, error) {
 			add(Entry{Kind: "lift", Name: l.Name, Description: l.Description, Package: pkg}, l.Corpora, l.Paths)
 		}
 		for _, ct := range g.Types {
+			dirs.declared[ct.Dir] = true
 			if perturbations[ct.Dir] == nil {
 				perturbations[ct.Dir] = map[string]registry.Perturbation{}
 			}
@@ -401,7 +410,7 @@ func (r *runner) readCases(found []registry.Found) ([]Case, error) {
 			continue // a declared directory with no archive yet
 		}
 		if err != nil {
-			return nil, err
+			return nil, corpusDirs{}, err
 		}
 		for _, e := range entries {
 			name, ok := strings.CutSuffix(e.Name(), ".txtar")
@@ -410,15 +419,15 @@ func (r *runner) readCases(found []registry.Found) ([]Case, error) {
 			}
 			p := filepath.Join(dir, e.Name())
 			if !validName(name) {
-				return nil, fmt.Errorf("%s: the archive's name breaks the naming rule", r.rel(p))
+				return nil, corpusDirs{}, fmt.Errorf("%s: the archive's name breaks the naming rule", r.rel(p))
 			}
 			data, err := os.ReadFile(p)
 			if err != nil {
-				return nil, err
+				return nil, corpusDirs{}, err
 			}
 			a := archive.Parse(data)
 			if ps := a.Check(); len(ps) > 0 {
-				return nil, fmt.Errorf("%s has problems of form:\n%s", r.rel(p), problemList(ps))
+				return nil, corpusDirs{}, fmt.Errorf("%s has problems of form:\n%s", r.rel(p), problemList(ps))
 			}
 			type checkedInput struct {
 				name, prefix string
@@ -434,7 +443,7 @@ func (r *runner) readCases(found []registry.Found) ([]Case, error) {
 					c.gaps = gapTexts(v.Name, gaps)
 					tr, ok := perturbations[corpus][v.Name]
 					if !ok {
-						return nil, fmt.Errorf("%s holds %s, and no corpus type of testdata/%s/ lists a perturbation named %s", r.rel(p), v.Input(), corpus, v.Name)
+						return nil, corpusDirs{}, fmt.Errorf("%s holds %s, and no corpus type of testdata/%s/ lists a perturbation named %s", r.rel(p), v.Input(), corpus, v.Name)
 					}
 					_, declined := a.Section(v.Prefix() + archive.Declined)
 					if declined && !v.Inputs {
@@ -446,7 +455,7 @@ func (r *runner) readCases(found []registry.Found) ([]Case, error) {
 						if declined {
 							unrecorded = "The archive's declined section sits beside the variant's inputs, so it records no decline"
 						}
-						return nil, fmt.Errorf("%s holds %s, and %s declines the base: the base states %s, which %s neither gives nor keeps. %s: the update of the package that owns %s records it", r.rel(p), v.Input(), v.Name, andList(neither), v.Name, unrecorded, v.Name)
+						return nil, corpusDirs{}, fmt.Errorf("%s holds %s, and %s declines the base: the base states %s, which %s neither gives nor keeps. %s: the update of the package that owns %s records it", r.rel(p), v.Input(), v.Name, andList(neither), v.Name, unrecorded, v.Name)
 					}
 				}
 				inputs = append(inputs, c)
@@ -465,7 +474,7 @@ func (r *runner) readCases(found []registry.Found) ([]Case, error) {
 					}
 					if data, ok := kase.Files[archive.OutcomeFile]; ok {
 						if kase.Outcome, err = archive.ParseOutcome(data); err != nil {
-							return nil, fmt.Errorf("%s, %s%s/%s/%s: %v", r.rel(p), c.prefix, archive.Out, e.Name, archive.OutcomeFile, err)
+							return nil, corpusDirs{}, fmt.Errorf("%s, %s%s/%s/%s: %v", r.rel(p), c.prefix, archive.Out, e.Name, archive.OutcomeFile, err)
 						}
 					}
 					cases = append(cases, kase)
@@ -473,7 +482,7 @@ func (r *runner) readCases(found []registry.Found) ([]Case, error) {
 			}
 		}
 	}
-	return cases, nil
+	return cases, dirs, nil
 }
 
 // gapTexts gives the text of each line of gaps that marks a case of the
