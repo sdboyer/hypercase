@@ -10,6 +10,9 @@
 // the tests with a changed hypercase, most significant first,
 // as the model orders them, and those with none fold into one summary per
 // axis; the side pane shows a changed case's diff.
+// The page opens on the matrix. The other view, a switch away, is the
+// to-do view: the model's lists of what to do about the revision, or the
+// change, a case a line.
 (function () {
   const M = JSON.parse(document.getElementById('model').textContent);
   const F = JSON.parse(document.getElementById('files').textContent);
@@ -19,9 +22,11 @@
   // ---- helpers ----
   const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
   const esc = s => String(s).replace(/[&<>"']/g, c => ESC[c]);
-  const text = t => (t || []).map(seg => /^https?:\/\//i.test(seg.url || '')
+  // linked is a segment of text, a link where its URL is a web page's.
+  const linked = seg => /^https?:\/\//i.test(seg.url || '')
     ? `<a href="${esc(seg.url)}" target="_blank" rel="noopener">${esc(seg.text)}</a>`
-    : esc(seg.text)).join('');
+    : esc(seg.text);
+  const text = t => (t || []).map(linked).join('');
   const plain = t => (t || []).map(seg => seg.text).join('');
   // shortType names a type node: a raw input view by its corpus, and a Go
   // type with each package path in it cut to its last element, but where
@@ -257,14 +262,21 @@
   // for a variant's input view; l and r the stages its handles are at, by
   // ID, null for the path's last two; dm the diff the reader picked for
   // its panes, '' for none yet.
-  const S = { mode: 'expand', click: 'expand', vo: new Set(), po: new Set(), to: new Set(), ho: new Map(), align: '', sel: null, l: null, r: null, dm: '', pop: null, ui: false, ut: false, uv: new Set() };
+  // view is the view the page shows, todo or matrix; tp are the to-do
+  // items whose prose shows, by key, and tw the to-do lists whose
+  // explanation does.
+  const S = { view: 'matrix', mode: 'expand', click: 'expand', vo: new Set(), po: new Set(), to: new Set(), ho: new Map(), align: '', sel: null, l: null, r: null, dm: '', pop: null, ui: false, ut: false, uv: new Set(), tp: new Set(), tw: new Set() };
   let act = null; // a click the hash asks the page to make once, as it loads
-  // The hash is a query: case, the modal's case by its address, l and r its
-  // handles' stages, dm its diff, and m the matrix's state, as JSON. Each
-  // is encoded as a URI component, so an address's # is %23.
+  // The hash is a query: view, matrix where the page shows the matrix;
+  // case, the modal's case by its address, l and r its handles' stages, dm
+  // its diff, and m the matrix's state, as JSON, in the matrix view. Each is encoded as a URI
+  // component, so an address's # is %23.
   const Q = (() => { try { return new URLSearchParams(location.hash.slice(1)); } catch (e) { return new URLSearchParams(); } })();
+  if (Q.get('view') === 'todo') S.view = 'todo';
+  // m is the matrix's state, which the to-do view neither writes nor
+  // reads.
   try {
-    const h = JSON.parse(Q.get('m') || 'null');
+    const h = S.view === 'matrix' ? JSON.parse(Q.get('m') || 'null') : null;
     if (h) {
       if (C) { S.ui = h.ui === true; S.ut = h.ut === true; if (Array.isArray(h.uv)) S.uv = new Set(h.uv.filter(a => inputOrder.has(a))); }
       if (h.mode === 'expand' || h.mode === 'align') S.mode = h.mode;
@@ -305,13 +317,14 @@
     const h = { mode: S.mode, click: S.click, vo: [...S.vo], po: [...S.po], to: [...S.to], ho: [...S.ho].map(([k, o]) => [...k.split('\u0000'), o]), align: S.align, pop: S.pop };
     if (C) Object.assign(h, { ui: S.ui, ut: S.ut, uv: [...S.uv] });
     const q = [];
+    if (S.view === 'todo') q.push('view=todo');
     if (S.sel) {
       q.push('case=' + encodeURIComponent(addressOf(S.sel)));
       if (S.l) q.push('l=' + encodeURIComponent(S.l));
       if (S.r) q.push('r=' + encodeURIComponent(S.r));
       if (S.dm) q.push('dm=' + encodeURIComponent(S.dm));
     }
-    q.push('m=' + encodeURIComponent(JSON.stringify(h)));
+    if (S.view === 'matrix') q.push('m=' + encodeURIComponent(JSON.stringify(h)));
     try { history.replaceState(null, '', '#' + q.join('&')); } catch (e) { /* history this page can't write */ }
   };
 
@@ -382,7 +395,8 @@
     return [...opts.values()].sort((a, b) => order[a.v.kind] - order[b.v.kind] || (a.k < b.k ? -1 : 1));
   }
   function renderControls() {
-    let html = '';
+    let html = `<span class="ctl">${fw('view')} ${seg('view', S.view, [['matrix', 'matrix', 'every input against every test'], ['todo', 'to do', 'what to do, a case a line']])}</span>`;
+    if (S.view !== 'matrix') { document.getElementById('controls').innerHTML = html; return; }
     html += `<span class="ctl">${fw('rows')} ${seg('mode', S.mode, [['expand', 'inputs', 'expand inputs'], ['align', 'align', 'align a variant']])}</span>`;
     if (S.mode === 'align') {
       html += `<label>${fw('variant')} <select data-f="align"><option value="">pick one</option>` + alignOptions().map(o =>
@@ -1128,6 +1142,153 @@
     document.getElementById('legend').innerHTML = marks + deltas.join('') + shows;
   }
 
+  // ---- the to-do view: what to do about the revision, or the change ----
+  // The model's lists, in its order, each a section of its groups, a case
+  // a line. A case's line opens it in the modal at the handles the model
+  // gives it, and a disclosure shows its prose. The page orders, groups
+  // and counts nothing itself: the model's Todo does.
+  const T = M.todo || { lists: [] };
+  const todoBy = new Map(); // a to-do case's address → the case
+  for (const l of T.lists) for (const g of l.groups || []) for (const c of g.cases) if (c.address) todoBy.set(c.address, c);
+  // In the to-do view, a link to a case of the lists that names no handles
+  // opens it at its line's.
+  if (S.view === 'todo' && S.sel && !Q.get('l') && !Q.get('r') && todoBy.has(addressOf(S.sel))) {
+    const c = todoBy.get(addressOf(S.sel));
+    S.l = c.l || null; S.r = c.r || null;
+  }
+  // TODO names each list, in framework words, and says what to do about
+  // it, which shows on demand.
+  const TODO = {
+    approve: ['to approve', 'What changed since before. Each case opens with the left pane on what its test received and the right on its output, to judge the one against the other.'],
+    unplaced: ['changed, in no hypercase', 'Cases the report ranks as changed that no hypercase places: of an input neither revision has, or under a test their corpus doesn’t reach. No case opens; each shows the files that changed.'],
+    findings: ['findings to approve', 'The corpus checks whose committed findings changed since before.'],
+    failed: ['failing', 'The run fails these cases as they are committed. Fix the code, or record a known gap with a gaps line.'],
+    closed: ['closed gaps', 'A gaps line marks each, and its test passed, so the gap is closed. The run fails the case until the line goes.'],
+    misplaced: ['misplaced gaps lines', 'Each case ran nothing, so no gaps line belongs on it, and the run refuses the line.'],
+    nooutcome: ['no outcome', 'An update writes these, unless their test is gone.'],
+    problems: ['problems', 'What the loader found that it can’t show as it is.'],
+    gaps: ['known gaps', 'Each case’s test fails, and a gaps line marks it, by the issue the line names.'],
+  };
+  // openTodo opens a to-do case in the modal at its handles.
+  function openTodo(c) {
+    const sel = byAddress.get(c.address);
+    if (!sel) return;
+    S.sel = sel; S.l = c.l || null; S.r = c.r || null;
+    render();
+  }
+  // changeOf is the member change of an item of the approve list.
+  const changeOf = c => memberChanges.get(hkey(c.archive, c.test || c.tests[0]) + '\u0000' + c.input);
+  const issueHTML = s => s ? linked(s) : '';
+  const shade = (cls, h) => `<span class="sh ${cls}">${h}</span>`;
+  // stateHTML is what a case's line says of it in its list and group:
+  // only what the line's place doesn't say already.
+  function stateHTML(l, g, c) {
+    const kase = c.test ? caseOf(c.input, c.test) : null;
+    const codes = () => kase && kase.codes.length ? kase.codes.map(nm).join(' ') : '';
+    switch (l.kind) {
+      case 'approve': {
+        const mc = changeOf(c);
+        if (!mc) return '';
+        switch (g.kind) {
+          case 'appeared': return mc.toOutcome ? outcomeHTML(mc.toOutcome) : fw(standText(mc.to));
+          case 'disappeared': return mc.fromOutcome ? outcomeHTML(mc.fromOutcome) : fw(standText(mc.from));
+          case 'outcome changed': return `${shade('dl-del', outcomeHTML(mc.fromOutcome))} <span class="arrow">→</span> ${shade('dl-add', outcomeHTML(mc.toOutcome))}`;
+          case 'bytes changed': case 'ranges changed':
+            return mc.files.map(f => `<code class="${DL(f.how)}" title="${esc(f.how)}">${esc(f.path)}</code>`).join(' ') +
+              (mc.inputs ? ` <span class="${DL(mc.inputs)}">${fw('its inputs file')}</span>` : '');
+          case 'gaps line changed': {
+            const was = plain(mc.fromGap), now = plain(mc.toGap);
+            return !was ? fw('line added', 'dl-add') : !now ? fw('line removed', 'dl-del') : fw('line reworded', 'dl-chg');
+          }
+          case 'declined changed': return fw('declined', 'dl-chg');
+          default: return `${shade('dl-del', fw(standText(mc.from)))} <span class="arrow">→</span> ${shade('dl-add', fw(standText(mc.to)))}`;
+        }
+      }
+      case 'failed': case 'gaps': return codes();
+      case 'closed': return issueHTML(c.issue);
+      case 'misplaced': return kase && kase.state === 'stopped' ? `${fw('stopped', 's-stopped')} at ${nm(kase.detail)}` : kase ? fw(kase.state, 's-' + kase.state) : '';
+      default: return '';
+    }
+  }
+  // proseHTML is what a case's disclosure shows: the change in words, its
+  // outcome in words, or its gaps line; or "" where it has nothing to
+  // show.
+  function proseHTML(l, c) {
+    const kase = c.test ? caseOf(c.input, c.test) : null;
+    switch (l.kind) {
+      case 'approve': { const mc = changeOf(c); return mc ? changeWords(mc, true, true) + (c.tests ? ` <span class="what">under ${c.tests.map(nm).join(', ')}</span>` : '') : ''; }
+      case 'failed': return kase ? outcomeWords(kase, c.standing === 'case', c.test) : '';
+      case 'closed': case 'gaps': return kase && kase.gap ? prose(text(kase.gap)) : '';
+      case 'misplaced': return kase ? `${prose(text(kase.gap))}<div class="where">${fw('the line')} ${nm(c.where)}</div>` : '';
+      default: return '';
+    }
+  }
+  // disclosure is a line's button that shows or hides its prose.
+  const disclosure = (key, open) => `<button class="tdisc" data-tp="${esc(key)}" aria-expanded="${open}" title="${open ? 'hide' : 'show'} what it says">${open ? '▾' : '▸'}</button>`;
+  function caseLine(l, g, c) {
+    const key = c.key, p = proseHTML(l, c), open = !!p && S.tp.has(key);
+    const at = S.sel && c.address && addressOf(S.sel) === c.address;
+    const name = c.address ? `<button class="name" data-todo="${esc(c.address)}">${esc(c.name)}</button>` : nm(c.name);
+    const variant = c.kind === 'base' ? fw('base') : `${fw(KIND_SHORT[c.kind] || c.kind)} ${nm(c.variant)}`;
+    const test = c.test ? nm(c.test) : c.tests ? fw(plural(c.tests.length, 'test')) : '';
+    return `<div class="it${c.address ? ' act' : ''}${at ? ' sel' : ''}${open ? ' open' : ''}"${c.address ? ` data-todo="${esc(c.address)}"` : ''}>` +
+      `<span class="c-d">${p ? disclosure(key, open) : ''}</span><span class="c-in">${name}</span><span class="c-v">${variant}</span><span class="c-t">${test}</span><span class="c-s">${stateHTML(l, g, c)}</span></div>` +
+      (open ? `<div class="tprose"><div class="tpi">${p}</div></div>` : '');
+  }
+  // groupHead names a group, where its list has more than one kind of
+  // group: a kind of change, shaded as the delta it is; an outcome's
+  // state; or the issue its gaps lines name.
+  // The failing list's failed group, and the no outcome list's group of
+  // cases with no outcome, which the list's title names, have none.
+  function groupHead(l, g) {
+    if (l.kind === 'failed' && g.kind === 'failed' || l.kind === 'nooutcome' && g.kind === 'nooutcome') return '';
+    const n = ` <span class="tn">${g.cases.length}</span>`;
+    switch (l.kind) {
+      case 'approve': return `<h3 class="tgh">${fw(g.kind, KIND_DL(g.kind))}${n}</h3>`;
+      case 'failed': return `<h3 class="tgh">${fw(g.kind === 'skipped' ? 'skipped with no probe' : g.kind, 's-' + g.kind)}${n}</h3>`;
+      case 'nooutcome': return `<h3 class="tgh">${fw('variant missing')}${n}</h3>`;
+      case 'gaps': return `<h3 class="tgh">${g.issue ? issueHTML(g.issue) : fw('no issue')}${n}</h3>`;
+      default: return '';
+    }
+  }
+  function listHTML(l) {
+    const [title, why] = TODO[l.kind] || [l.kind, ''];
+    const wopen = S.tw.has(l.kind);
+    let body = '';
+    if (l.kind === 'problems') body = `<div class="titems tp">` + l.problems.map((p, i) => {
+      const key = 'problem ' + i, open = S.tp.has(key);
+      return `<div class="it${open ? ' open' : ''}"><span class="c-d">${disclosure(key, open)}</span><span class="c-in">${p.where ? nm(p.where) : fw('the corpus root')}</span><span class="c-s msg">${open ? '' : esc(p.msg)}</span></div>` + (open ? `<div class="tprose"><div class="tpi">${esc(p.msg)}</div></div>` : '');
+    }).join('') + '</div>';
+    else if (l.kind === 'findings') body = `<div class="titems tf">` + l.findings.map(f => {
+      const key = 'findings ' + f.package + ' ' + f.check, open = S.tp.has(key), d = plain(f.description);
+      return `<div class="it${open ? ' open' : ''}"><span class="c-d">${d ? disclosure(key, open) : ''}</span><span class="c-in">${nm(f.check)}</span><span class="c-v">${nm(f.package)}</span><span class="c-s">` +
+        f.appeared.map(x => `<code class="dl-add">${esc(x)}</code>`).join(' ') + ' ' + f.disappeared.map(x => `<code class="dl-del">${esc(x)}</code>`).join(' ') + '</span></div>' +
+        (open ? `<div class="tprose"><div class="tpi">${prose(text(f.description))}</div></div>` : '');
+    }).join('') + '</div>';
+    else if (l.kind === 'unplaced') body = `<div class="titems tf">` + l.unplaced.map(c =>
+      `<div class="it"><span class="c-d"></span><span class="c-in">${nm(c.input)}</span><span class="c-v">${nm(c.test)}</span><span class="c-s">${fw(c.rank, KIND_DL(c.rank))} ` +
+      c.files.map(f => `<code class="${DL(f.how)}" title="${esc(f.how)}">${esc(f.path)}</code>`).join(' ') +
+      (c.inputs ? ` <span class="${DL(c.inputs)}">${fw('its inputs file')}</span>` : '') + '</span></div>').join('') + '</div>';
+    else body = `<div class="titems">${(l.groups || []).map(g => groupHead(l, g) + g.cases.map(c => caseLine(l, g, c)).join('')).join('')}</div>`;
+    return `<section class="tl tl-${esc(l.kind)}" id="tl-${esc(l.kind)}" aria-label="${esc(title)}">` +
+      `<h2 class="th"><span class="tt">${esc(title)}</span> <span class="tn">${l.n}</span> <button class="twhy" data-tw="${esc(l.kind)}" aria-expanded="${wopen}" title="${wopen ? 'hide' : 'show'} what it means">?</button></h2>` +
+      (wopen ? `<p class="tw what">${esc(why)}</p>` : '') + body + '</section>';
+  }
+  // renderTodo draws the lists, and beside them an index of them, each
+  // with its count, and the legend of the shading.
+  function renderTodo() {
+    const el = document.getElementById('todo');
+    if (!T.lists.length) {
+      el.innerHTML = `<p class="tnone">${fw('nothing to do')} <span class="what">${C ? 'Nothing changed since before, and the run fails nothing.' : 'The run fails nothing, and no gaps line marks a case.'}</span></p>`;
+      return;
+    }
+    const legend = `<div class="tlegend"><h4>${fw('shading')}</h4><ul>` +
+      [['dl-add', 'added, or new'], ['dl-del', 'removed'], ['dl-chg', 'changed']].map(([cls, w]) => `<li><span class="sh ${cls}">${nm('name')}</span> <span class="what">${w}</span></li>`).join('') + '</ul></div>';
+    el.innerHTML = `<nav class="tindex" aria-label="the lists">` +
+      T.lists.map(l => `<button class="tj" data-tj="${esc(l.kind)}"><span>${esc((TODO[l.kind] || [l.kind])[0])}</span><span class="tn">${l.n}</span></button>`).join('') + legend + '</nav>' +
+      `<div class="tlists">${T.lists.map(listHTML).join('')}</div>`;
+  }
+
   // ---- popovers: what the headers declare, an entry's cases, problems ----
   const STATEMENT = { func: 'from a function', positions: 'from Positions', all: 'all inputs', none: 'no source of ranges' };
   function inputPop(archive) {
@@ -1360,12 +1521,15 @@
   function goneCaseHTML(archive, inputName, test, mc) {
     const gin = goneInputs.get(archive), f = inputs.get(archive);
     const name = gin ? inputLabel(gin) : f ? inputLabel(f.input) : archive;
-    return `<div class="chead">${CLOSE}` + dims([
+    // A case of the to-do lists steps through them from here too.
+    const sel = [archive, inputName, test], listed = inLists(sel);
+    return `<div class="chead">${CLOSE}${listed ? compassHTML(sel) : ''}` + dims([
       inputLine(name, mc), ['test', nm(test)],
       ['outcome', mc.fromOutcome ? `<s class="was">${outcomeHTML(mc.fromOutcome)}</s> <span class="what">before; after, no case</span>` : `${fw(standText(mc.from))} <span class="what">before; after, no case</span>`],
       [{ html: `${fw('since')} ${side('before')}` }, changeWords(mc, true, true)],
     ]) + '</div><div class="gonebody">' +
-      (mc.files.length ? mc.files.map(diffHTML).join('') : `<p>${fw('no file changed')}</p>`) + '</div>';
+      (mc.files.length ? mc.files.map(diffHTML).join('') : `<p>${fw('no file changed')}</p>`) + '</div>' +
+      (listed ? keysHTML(sel) : '');
   }
 
   const stageIn = (row, id) => row && (row.stages || []).find(s => s.id === id);
@@ -1537,11 +1701,38 @@
   }
   // compassHTML is the four nearest cases the view opens, each a button,
   // which the arrow keys press too.
-  function compassHTML(kase) {
-    const n = (kase && kase.neighbours) || ['', '', '', ''];
+  // In the to-do view, they are the to-do cases before it and after it,
+  // up and down, where the case is one.
+  function compassHTML(sel) {
+    const n = nearest(sel);
+    const todo = inLists(sel);
     const label = a => { const s = byAddress.get(a); if (!s) return a; const f = inputs.get(s[0]); const v = f && f.input.variants.find(x => x.input === s[1]); return `${f ? inputLabel(f.input) : s[0]} · ${v ? variantLabel(v) : s[1]} × ${s[2]}`; };
     const b = (i, glyph, where) => n[i] ? `<button class="go g${i}" data-go="${esc(n[i])}" title="${esc(where + ': ' + label(n[i]))}">${glyph}</button>` : `<span class="go g${i} none" title="no case ${where}">${glyph}</span>`;
+    if (todo) return `<nav class="compass todo" aria-label="the cases before and after in the to-do lists">${b(0, '↑', 'before it to do')}${b(1, '↓', 'after it to do')}</nav>`;
     return `<nav class="compass" aria-label="nearest cases">${b(0, '↑', 'above')}${b(2, '←', 'before')}${b(3, '→', 'after')}${b(1, '↓', 'below')}</nav>`;
+  }
+  // keysHTML says which keys a case's modal answers to.
+  const keysHTML = sel => `<p class="keys">${fw('keys')} ${inLists(sel) ? '↑↓ the cases before and after it to do' : '←↑↓→ the nearest cases'}, outside the panes · a focused handle moves with ← → · Esc closes</p>`;
+  // inLists reports whether a case steps through the to-do lists: in the
+  // to-do view, where it is one of their cases.
+  const inLists = sel => S.view === 'todo' && !!sel && todoBy.has(addressOf(sel));
+  // nearest returns the addresses of the four cases the compass and the
+  // arrow keys open from a case, up, down, left and right, each "" for
+  // none: for a case of the to-do lists, in the to-do view, the to-do
+  // cases before it and after it, as the model orders them; else its
+  // neighbours, as the model finds them.
+  function nearest(sel) {
+    if (inLists(sel)) { const c = todoBy.get(addressOf(sel)); return [c.prev || '', c.next || '', '', '']; }
+    const kase = sel[2] ? caseOf(sel[1], sel[2]) : null;
+    return (kase && kase.neighbours) || ['', '', '', ''];
+  }
+  // goTo opens a case by its address: in the to-do view, a to-do case at
+  // the handles the model gives it.
+  function goTo(address) {
+    const c = S.view === 'todo' ? todoBy.get(address) : null;
+    if (c) { openTodo(c); return; }
+    const sel = byAddress.get(address);
+    if (sel) openCase(sel);
   }
   // caseView is the modal's content for a selection: its head, its rail,
   // and its two panes.
@@ -1554,7 +1745,7 @@
     if ((!row || !v || test && (!kase || !testAt.has(test))) && mc) return goneCaseHTML(archive, inputName, test, mc);
     if (!row || !v || test && (!kase || !testAt.has(test))) return `<div class="chead">${CLOSE}<p>${fw('no such case')}</p></div>`;
     const path = pathOf(row, test);
-    const head = `<div class="chead">${CLOSE}${compassHTML(kase)}${caseHead(archive, row, kase, test, v, f)}</div>`;
+    const head = `<div class="chead">${CLOSE}${compassHTML([archive, inputName, test])}${caseHead(archive, row, kase, test, v, f)}</div>`;
     if (!path.length) return head + `<p class="hint">${fw('no stages', '', 'the model gives this case none')}</p>`;
     const h = handles(path);
     const L = path[h.l], R = path[h.r];
@@ -1569,7 +1760,7 @@
       (one ? '' : `<span class="hint">${pairs.toL.some(x => x.length) ? `${fw('◂', 'pair')} marks a file on the right by the files on the left it comes from; point at one to see its lines` : `no file on the right comes from the left stage’s`}</span>`) + '</div>';
     const panes = one ? `<div class="panes one"><section class="pane" data-pane="l">${paneHTML(row, L, 'l', { mode: dm })}</section></div>`
       : `<div class="panes"><section class="pane" data-pane="l">${paneHTML(row, L, 'l', { mode: dm, pairs, lr })}</section><section class="pane" data-pane="r">${paneHTML(row, R, 'r', { mode: dm, pairs, lr })}</section></div>`;
-    const keys = `<p class="keys">${fw('keys')} ←↑↓→ the nearest cases, outside the panes · a focused handle moves with ← → · Esc closes</p>`;
+    const keys = keysHTML(S.sel);
     // The title block, the rail on a band of its own, and the panes in a
     // frame whose toolbar picks their diff.
     return head + railHTML(row, path, h) + `<div class="frame">${bar}${panes}</div>` + keys;
@@ -1673,6 +1864,19 @@
   // first test's; and the matrix scrolls to it.
   function closeCase() {
     if (!S.sel) return;
+    if (S.view === 'todo') {
+      // In the to-do view, the focus goes to the case's line, where it has
+      // one.
+      const address = addressOf(S.sel);
+      S.sel = null; S.l = S.r = null;
+      render();
+      // Else, as a case a link opened, to the first line, or with none,
+      // to the view's switch.
+      const lines = [...document.querySelectorAll('#todo button[data-todo]')];
+      const back = lines.find(x => x.dataset.todo === address) || lines[0] || document.querySelector('[data-set="view"][data-v="todo"]');
+      if (back) { back.focus({ preventScroll: true }); back.scrollIntoView({ block: 'nearest' }); }
+      return;
+    }
     const key = JSON.stringify(S.sel), input = JSON.stringify(['input', S.sel[0]]);
     const back = [...document.querySelectorAll('#matrix [data-open]')].find(x => x.dataset.open === key) ||
       document.querySelector('#matrix td.sel[tabindex]') ||
@@ -1697,8 +1901,9 @@
     if (S.align && !alignOptions().some(o => o.k === S.align)) S.align = '';
     renderTop();
     renderControls();
-    renderMatrix();
-    renderLegend();
+    document.getElementById('app').dataset.view = S.view;
+    if (S.view === 'todo') renderTodo();
+    else { renderMatrix(); renderLegend(); }
     renderCase();
     remember();
     if (f && !document.getElementById('case').open) refocus(f);
@@ -1706,7 +1911,7 @@
   // focusOf names the focused element by what it stands for, not by the
   // element, which a render replaces: its part of the page, its entry's
   // row and display test, and its data attributes.
-  const ROOTS = '#top, #controls, #matrix, #legend, #case';
+  const ROOTS = '#top, #controls, #todo, #matrix, #legend, #case';
   const rowId = r => JSON.stringify([r.kind, r.g, r.input ? r.input.archive : null, r.v, r.p, r.gone ? r.gone.input : null]);
   const dtestId = c => JSON.stringify([c.test, c.tv]);
   function focusOf(el) {
@@ -1855,6 +2060,17 @@
       render();
       return;
     }
+    // In the to-do view: a disclosure shows or hides an item's prose, or a
+    // list's explanation; an entry of the index scrolls to its list; and a
+    // case's line opens it.
+    const tp = t.closest('[data-tp]');
+    if (tp) { const k = tp.dataset.tp; if (S.tp.has(k)) S.tp.delete(k); else S.tp.add(k); renderTodo(); refocus({ root: 'todo', sel: `button[data-tp="${CSS.escape(k)}"]` }); return; }
+    const tw = t.closest('[data-tw]');
+    if (tw) { const k = tw.dataset.tw; if (S.tw.has(k)) S.tw.delete(k); else S.tw.add(k); renderTodo(); refocus({ root: 'todo', sel: `button[data-tw="${CSS.escape(k)}"]` }); return; }
+    const tj = t.closest('[data-tj]');
+    if (tj) { const el = document.getElementById('tl-' + tj.dataset.tj); if (el) el.scrollIntoView({ block: 'start' }); return; }
+    const td0 = t.closest('#todo [data-todo]');
+    if (td0) { const c = todoBy.get(td0.dataset.todo); if (c) openTodo(c); return; }
     const fo = t.closest('[data-fold]');
     if (fo) {
       if (fo.dataset.fold === 'uv') { const k = JSON.parse(fo.dataset.k); if (S.uv.has(k)) S.uv.delete(k); else S.uv.add(k); } else S[fo.dataset.fold] = !S[fo.dataset.fold];
@@ -1891,7 +2107,7 @@
     // nearer it, the left one where it is before the left handle, the
     // right one where it is after the right.
     const go = t.closest('[data-go]');
-    if (go) { const sel = byAddress.get(go.dataset.go); if (sel) openCase(sel); return; }
+    if (go) { goTo(go.dataset.go); return; }
     if (t.closest('[data-handle]') || dragged) { dragged = false; return; }
     const slot = t.closest('[data-slot]');
     if (slot) { moveHandle(slot.dataset.slot, Number(slot.dataset.i)); return; }
@@ -1957,11 +2173,10 @@
     if (e.target.closest && e.target.closest('select, input, textarea, #case .pane')) return;
     const dir = { ArrowUp: 0, ArrowDown: 1, ArrowLeft: 2, ArrowRight: 3 }[e.key];
     if (dir === undefined || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-    const kase = S.sel[2] ? caseOf(S.sel[1], S.sel[2]) : null;
-    const to = kase && kase.neighbours ? byAddress.get(kase.neighbours[dir]) : null;
-    if (!to) return;
+    const to = nearest(S.sel)[dir];
+    if (!to || !byAddress.has(to)) return;
     e.preventDefault();
-    openCase(to);
+    goTo(to);
   });
   // A handle drags along its track: it follows the pointer from slot to
   // slot, and lands where the pointer lets go.
@@ -2011,7 +2226,7 @@
   const displayTest = test => layout.dtests.find(x => x.test === test && x.tv === null);
   // A link's click is on a hypercase's entry in its input's row, which
   // align mode doesn't show, so there it clicks nothing.
-  if (act && S.mode !== 'align') {
+  if (act && S.mode !== 'align' && S.view === 'matrix') {
     const [archive, test] = act.hypercase;
     // Given a base, a link's click on a hypercase of an input or a test
     // with no change opens its fold first.
