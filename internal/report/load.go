@@ -321,10 +321,13 @@ type found struct {
 // readRegistries reads the registries of a revision's module that record
 // the corpus root, which a snapshot is loaded from. It reads each of a
 // format from registry.Oldest to registry.Format, and refuses another, as
-// unreadable says, for cmd, the command, with a *formatError. Another
-// corpus root's registry it leaves unread, whatever its format. mod is
-// the module root and root the corpus root, as slash paths from the top
-// of the repository.
+// unreadable says, for cmd, the command. It refuses one whose head names
+// the corpus root, and that is of a format it doesn't read, with a
+// *formatError, but only once it has read the rest, so a registry it
+// refuses for any other reason is refused so, whatever their order.
+// Another corpus root's registry it leaves unread, whatever its format.
+// mod is the module root and root the corpus root, as slash paths from
+// the top of the repository.
 func readRegistries(cmd string, rev Rev, tree fs.FS, mod, root string) ([]found, error) {
 	sub, err := fs.Sub(tree, mod)
 	if err != nil {
@@ -336,23 +339,32 @@ func readRegistries(cmd string, rev Rev, tree fs.FS, mod, root string) ([]found,
 	}
 	rel := relTo(mod, root)
 	var out []found
+	var unread *formatError
 	for _, pkg := range pkgs {
 		p := path.Join(mod, pkg, "testdata", registry.Name)
 		data, err := fs.ReadFile(tree, p)
 		if err != nil {
 			return nil, fmt.Errorf("reading %s at %s: %w", p, rev.Name, err)
 		}
-		if h, err := registry.Peek(data); err == nil && h.CorpusRoot != rel {
+		h, perr := registry.Peek(data)
+		if perr == nil && h.CorpusRoot != rel {
 			continue
 		}
 		g, err := registry.ParseAny(data)
-		if fe := (*registry.FormatError)(nil); errors.As(err, &fe) {
-			return nil, &formatError{path: p, format: fe.Format, err: unreadable(cmd, p, rev, err)}
-		}
-		if err != nil {
+		fe := (*registry.FormatError)(nil)
+		switch {
+		case perr == nil && errors.As(err, &fe):
+			if unread == nil {
+				unread = &formatError{path: p, format: fe.Format, err: unreadable(cmd, p, rev, err)}
+			}
+			continue
+		case err != nil:
 			return nil, unreadable(cmd, p, rev, err)
 		}
 		out = append(out, found{path: p, reg: g})
+	}
+	if unread != nil {
+		return nil, unread
 	}
 	return out, nil
 }

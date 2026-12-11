@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"html"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -105,7 +106,8 @@ func TestNestedModule(t *testing.T) {
 // doesn't read, older or newer, report reads nothing else at <a>, so an
 // archive there that it can't read fails nothing. It says so in every
 // format, shows no change, only the corpus at <b>, and exits 0. view
-// --base shows <b> alone, with a problem that says so.
+// --base shows <b> alone, with a problem that says so. What either says of
+// <b> is what it says of a revision it compares with none.
 func TestUnreadBase(t *testing.T) {
 	t.Parallel()
 	today := string(moduleRegistry().Marshal())
@@ -136,17 +138,24 @@ func TestUnreadBase(t *testing.T) {
 			g := gittest.New(t)
 			files := module(broken)
 			files["testdata/hypercase.json"] = base.registry
-			c := revisions(t, g, files, module(arch))
+			// A check with no findings file, of which the report says what it
+			// says at a revision it compares with none.
+			head := module(arch)
+			reg := moduleRegistry()
+			reg.Checks = []registry.Check{{Name: "missing", Description: "Checks nothing it can find."}}
+			head["testdata/hypercase.json"] = string(reg.Marshal())
+			c := revisions(t, g, files, head)
 			says := func(cmd, head string) string {
 				return fmt.Sprintf("testdata/hypercase.json at %s has registry format %d, and this hypercase reads %s, so the %s shows no change since %s, only the corpus at %s.", c[0], base.format, reads, cmd, c[0], head)
 			}
-			if got, want := ok(t, g, "", "report", "--format", "text", c[0], c[1]), says("report", c[1])+"\n"; got != want {
+			missing := "testdata/hypercase.json lists the corpus check missing, and the package has no findings file for it, which an update writes for each check it lists. So the report shows none of its findings here."
+			if got, want := ok(t, g, "", "report", "--format", "text", c[0], c[1]), says("report", c[1])+"\nproblems\n  at "+c[1]+"\n    testdata/checks/missing.txt: "+missing+"\n"; got != want {
 				t.Errorf("the text report is:\n%s\nwant:\n%s", got, want)
 			}
 			md := ok(t, g, "", "report", "--format", "markdown", c[0], c[1])
 			// Markdown prose escapes every ASCII punctuation character.
 			escaped := regexp.MustCompile("[[:punct:]]").ReplaceAllString(says("report", c[1]), `\$0`)
-			holds(t, "the Markdown report", md, "### hypercase report\n\n**1 case fails** · no change shown\n\n"+escaped+"\n\n",
+			holds(t, "the Markdown report", md, "### hypercase report\n\n**1 case fails** · no change shown · 1 problem\n\n"+escaped+"\n\n",
 				"- `sheet/y` `calc`: `failed`\n")
 			page := ok(t, g, "", "report", c[0], c[1])
 			holds(t, "the page", page, `<p class="unread">`+html.EscapeString(says("report", c[1]))+`</p>`, `<td class="case s-failed fails">`)
@@ -161,6 +170,73 @@ func TestUnreadBase(t *testing.T) {
 				t.Errorf("the view's problems are %+v, want first %+v", m.Problems, want)
 			}
 			ok(t, g, "", "view", "--base", c[0], "--rev", c[1])
+		})
+	}
+}
+
+// TestUnreadBaseOnlyFormat: only a registry of the corpus root at <a> of a
+// format this hypercase doesn't read leaves <a> unread. One beside others
+// leaves the whole of <a> unread. A registry at <a> that can't be read for
+// another reason fails the report, whichever registry comes first, and so
+// does one of a newer format that names no corpus root, which may be
+// another corpus root's.
+func TestUnreadBaseOnlyFormat(t *testing.T) {
+	t.Parallel()
+	today := string(moduleRegistry().Marshal())
+	older := strings.Replace(today, fmt.Sprintf(`"format": %d`, registry.Format), fmt.Sprintf(`"format": %d`, registry.Oldest-1), 1)
+	if older == today {
+		t.Fatalf("the registry gives no format %d to replace:\n%s", registry.Format, today)
+	}
+	// A second registry of the corpus root, in package z, of a format this
+	// hypercase doesn't read.
+	z := moduleRegistry()
+	z.RootPackage, z.Suites = false, nil
+	zToday := string(z.Marshal())
+	zOlder := strings.Replace(zToday, fmt.Sprintf(`"format": %d`, registry.Format), fmt.Sprintf(`"format": %d`, registry.Oldest-1), 1)
+	if zOlder == zToday {
+		t.Fatalf("z's registry gives no format %d to replace:\n%s", registry.Format, zToday)
+	}
+	arch := map[string]string{"x": "An input about sheets#4.\n-- out/calc/outcome --\npassed\n"}
+	at := func(registries map[string]string) map[string]string {
+		files := module(arch)
+		maps.Copy(files, registries)
+		return files
+	}
+	for _, tt := range []struct {
+		name string
+		base map[string]string
+		code int
+		want string // on stdout for 0, stderr for 1
+	}{
+		{"one of several", map[string]string{"z/testdata/hypercase.json": zOlder}, 0, "z/testdata/hypercase.json at %s has registry format %d,"},
+		{"no registry", map[string]string{"testdata/hypercase.json": "not json\n"}, 1, "testdata/hypercase.json at %s can't be read: it is not a registry"},
+		{"no registry after", map[string]string{"testdata/hypercase.json": older, "z/testdata/hypercase.json": "not json\n"}, 1, "z/testdata/hypercase.json at %s can't be read: it is not a registry"},
+		{"no registry before", map[string]string{"testdata/hypercase.json": "not json\n", "z/testdata/hypercase.json": zOlder}, 1, "testdata/hypercase.json at %s can't be read: it is not a registry"},
+		{"newer, of no corpus root", map[string]string{"sib/testdata/hypercase.json": fmt.Sprintf(`{"format": %d}`+"\n", registry.Format+1)}, 1, "sib/testdata/hypercase.json at %s has registry format %d, and the newest format this hypercase reads is"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			g := gittest.New(t)
+			c := revisions(t, g, at(tt.base), module(arch))
+			want := tt.want
+			switch strings.Count(want, "%") {
+			case 2:
+				format := registry.Oldest - 1
+				if tt.code == 1 {
+					format = registry.Format + 1
+				}
+				want = fmt.Sprintf(want, c[0], format)
+			case 1:
+				want = fmt.Sprintf(want, c[0])
+			}
+			r := hypercase(t, g, "", "report", "--format", "text", c[0], c[1])
+			got := r.stdout
+			if tt.code == 1 {
+				got = r.stderr
+			}
+			if r.code != tt.code || !strings.Contains(got, want) {
+				t.Errorf("exit %d, stdout:\n%s\nstderr:\n%s\nwant exit %d, and %q", r.code, r.stdout, r.stderr, tt.code, want)
+			}
 		})
 	}
 }

@@ -257,7 +257,7 @@ func Build(opts Options) (*Report, error) {
 	}
 	var snaps [2]*snapshot
 	for i := range revs {
-		if snaps[i], err = load(command, true, revs[i], trees[i], root, regs[i]); err != nil {
+		if snaps[i], err = load(command, unread == nil, revs[i], trees[i], root, regs[i]); err != nil {
 			return nil, err
 		}
 	}
