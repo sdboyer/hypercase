@@ -248,6 +248,27 @@ func TestSharedGaps(t *testing.T) {
 	s.contains(r, "--- PASS: TestCorpus/script/negative/variant/doubled/echo")
 	s.lacks(r, "--- PASS: TestCorpus/script/negative/echo")
 
+	// A base's case that panics without failing has no failure for the
+	// line to match, so the line marks none, and says why.
+	const panics = "testdata/script/panics.txtar"
+	s.write(panics, []byte(`A1 is a negative number, on which echo panics.
+-- in/do/panic --
+unexpected "-"
+-- gaps --
+echo A negative number is valid. Waits on sheets#3.
+variant/* echo A negative number is valid. Waits on sheets#3.
+-- variant/doubled/about --
+B1 doubles A1, and echo panics on A1 as on the base.
+-- variant/doubled/in/do/out/b.txt --
+b1 is twice a1
+`), "a base whose case panics, as its variant's does")
+	panicsNone := "script/panics: A1 is a negative number, on which echo panics.\n    gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: the base's case of echo panicked without failing, and the line matches only a failure.\n    Give each variant that panics as the base does a gaps line of its own, and remove this one."
+	s.fails(s.update("variants", "-test.run=TestCorpus/script/panics/"), panicsNone)
+	r = s.normal("variants", "-test.run=TestCorpus/script/panics/")
+	s.fails(r, panicsNone, "--- FAIL: TestCorpus/script/panics/variant/doubled/echo")
+	s.lacks(r, "--- FAIL: TestCorpus/script/panics/echo")
+	s.remove(panics, "remove it")
+
 	// The root-package check reads the line's marks from the committed
 	// failure files: it keeps strip from removing doubled's sections of a
 	// test no registry has.

@@ -506,10 +506,12 @@ type anInput struct {
 	shared map[string]archive.Gap
 	base   *anInput
 	// judged records the tests whose case of the input this run judged,
-	// failures the failure of each whose test failed, and byShared each
-	// that a variant/* line of the base's marked, by test.
+	// failures the failure of each whose test failed, panics each whose
+	// test panicked, and byShared each that a variant/* line of the base's
+	// marked, by test.
 	judged   map[string]bool
 	failures map[string][]byte
+	panics   map[string]bool
 	byShared map[string]bool
 	state    *inputState
 	tr       *perturbation // the perturbation whose variant the input is, if any
@@ -543,6 +545,7 @@ func (r *runner) newInput(p *plan, pc plannedArchive, prefix string, about []byt
 		gaps:     gaps,
 		judged:   map[string]bool{},
 		failures: map[string][]byte{},
+		panics:   map[string]bool{},
 		byShared: map[string]bool{},
 	}
 }
@@ -665,6 +668,9 @@ func (r *runner) runArchive(t *testing.T, p *plan, pc plannedArchive) {
 	w := &archiveWrites{set: map[string][]byte{}}
 	r.runCases(t, base, p.tests, w)
 	r.classify(base)
+	// The hand-written variants keep the base for its failures, which
+	// need none of its state, so the view goes with it here.
+	base.state = nil
 	var hand []*anInput // the hand-written variants whose subtests ran
 	for _, v := range pc.variants {
 		t.Run(v.inputName(), func(t *testing.T) {
@@ -707,7 +713,11 @@ func (r *runner) markedNone(t *testing.T, p *plan, pc plannedArchive, base *anIn
 			continue
 		}
 		why, advice := fmt.Sprintf("no hand-written variant's case of %s that the variant's own gaps don't mark fails with the base's failure", g.Test), "If no variant shares the base's gap, remove the line."
-		if _, ok := base.failure(g.Test); !ok {
+		switch _, failed := base.failure(g.Test); {
+		case failed:
+		case base.panics[g.Test]:
+			why, advice = fmt.Sprintf("the base's case of %s panicked without failing, and the line matches only a failure", g.Test), "Give each variant that panics as the base does a gaps line of its own, and remove this one."
+		default:
 			why, advice = fmt.Sprintf("the base's case of %s has no failure", g.Test), "If the gap is closed, remove the line."
 		}
 		ns.add(aboutVariantsGap, fmt.Sprintf("%s marks the case of %s in each hand-written variant whose failure is the base's, and it marks none: %s.", base.gapAt(g), g.Test, why), closing{advice: advice})
@@ -1124,6 +1134,7 @@ func (r *runner) runCase(t *testing.T, c *anInput, test *aTest, res *caseResult)
 	if out.t != nil && out.t.failed {
 		c.failures[test.name] = out.t.failure()
 	}
+	c.panics[test.name] = out.panicked
 	// A variant/* line of the base's marks the case by how its test
 	// failed, which only its run tells.
 	gap, marked = c.mark(test.name, out)

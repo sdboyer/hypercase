@@ -490,6 +490,43 @@ $ go test -run=TestCorpus/script/negative/variant/doubled/echo  # variants
             --- PASS: TestCorpus/script/negative/variant/doubled
                 --- PASS: TestCorpus/script/negative/variant/doubled/echo
 PASS
+$ edit testdata/script/panics.txtar  # a base whose case panics, as its variant's does
+$ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/panics/  # variants
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    script/panics/variant/doubled: B1 doubles A1, and echo panics on A1 as on the base.
+        echo: Does what the input's do/ tree says.
+        echo panicked: unexpected "-"
+        Fix the code. An update writes nothing for this case.
+    stack of the panic: [stack]
+    script/panics: A1 is a negative number, on which echo panics.
+        gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: the base's case of echo panicked without failing, and the line matches only a failure.
+        Give each variant that panics as the base does a gaps line of its own, and remove this one.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/panics
+            --- PASS: TestCorpus/script/panics/echo
+            --- FAIL: TestCorpus/script/panics/variant/doubled
+                --- FAIL: TestCorpus/script/panics/variant/doubled/echo
+FAIL
+[exit 1]
+$ go test -run=TestCorpus/script/panics/  # variants
+    script/panics/variant/doubled: B1 doubles A1, and echo panics on A1 as on the base.
+        echo: Does what the input's do/ tree says.
+        echo panicked: unexpected "-"
+        Fix the code. An update writes nothing for this case.
+    stack of the panic: [stack]
+    script/panics: A1 is a negative number, on which echo panics.
+        gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: the base's case of echo panicked without failing, and the line matches only a failure.
+        Give each variant that panics as the base does a gaps line of its own, and remove this one.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/panics
+            --- PASS: TestCorpus/script/panics/echo
+            --- FAIL: TestCorpus/script/panics/variant/doubled
+                --- FAIL: TestCorpus/script/panics/variant/doubled/echo
+FAIL
+[exit 1]
+$ rm testdata/script/panics.txtar  # remove it
 $ edit testdata/script/negative.txtar  # sections and lines of a test no registry has
 $ go test  # variants
     testdata/script/negative.txtar: gaps, line 3, names shout, and no registry has a test of that name over the corpus script.

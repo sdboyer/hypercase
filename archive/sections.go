@@ -187,6 +187,7 @@ func ParseGapsIn(section string, data []byte) ([]Gap, []Problem) {
 	var gaps []Gap
 	var ps []Problem
 	seen := map[string]int{}
+	named := map[string]bool{} // the tests the base's own lines name
 	ls := lines(data)
 	if len(ls) == 0 {
 		return nil, []Problem{{Section: section, Msg: "the section is empty; an input with no known gaps has no gaps section"}}
@@ -204,6 +205,9 @@ func ParseGapsIn(section string, data []byte) ([]Gap, []Problem) {
 			tr = ""
 		}
 		g := Gap{Perturbation: tr, Variants: isVariants, Test: test, Text: text, Line: n, Raw: l}
+		if base && !isPerturbation && !strings.HasPrefix(head, Variant+"/") && ValidName(test) {
+			named[test] = true
+		}
 		switch {
 		case l == "":
 			ps = append(ps, Problem{Section: section, Line: n, Msg: "the line is blank"})
@@ -231,9 +235,10 @@ func ParseGapsIn(section string, data []byte) ([]Gap, []Problem) {
 		}
 	}
 	// A variant/* line matches the base's failure, so it needs the base's
-	// own line for its test, wherever that line is.
+	// own line for its test, wherever that line is, and whatever problems
+	// that line has of its own.
 	for _, g := range gaps {
-		if g.Variants && seen[g.Test] == 0 {
+		if g.Variants && !named[g.Test] {
 			ps = append(ps, Problem{Section: section, Line: g.Line, Msg: fmt.Sprintf("the line marks the case of %s in each hand-written variant whose failure is the base's, and no line marks the base's case of %s. Add the base's line, or remove this one", g.Test, g.Test)})
 		}
 	}

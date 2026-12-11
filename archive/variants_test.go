@@ -355,6 +355,10 @@ func TestBaseGapsWithVariants(t *testing.T) {
 		{"calc x.\nvariant/* Calc x.\n", `gaps, line 2: the line names variant/*, then "Calc", which is not a test's name`},
 		{"calc x.\nvariant/* calc\n", "gaps, line 2: the line names variant/* calc and has no text"},
 		{"calc x.\nvariant/*  calc x.\n", `gaps, line 2: the line names variant/*, then "", which is not a test's name`},
+		// The base's line, with a problem of its own, is still the base's
+		// line for the test.
+		{"calc  x.\nvariant/* calc x.\n", "gaps, line 1: the test's name is followed by more than one space"},
+		{"calc\nvariant/* calc x.\n", "gaps, line 1: the line names calc and has no text"},
 	} {
 		_, ps := ParseGaps([]byte(tt.data))
 		if len(ps) != 1 || ps[0].String() != tt.want && !strings.HasPrefix(ps[0].String(), tt.want) {
