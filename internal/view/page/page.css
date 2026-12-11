@@ -300,7 +300,6 @@ pre.diff .d-skip, pre.diff .d-unaligned { color: var(--muted); }
   #case .pane + .pane { border-left: 0; border-top: 1px solid var(--line); }
   #case .rail { gap: 0 14px; overflow-x: auto; }
 }
-.chroma span.ctl { color: var(--muted) !important; }
 button.link code, button.name code { color: inherit; }
 /* A delta is shaded, and is the only thing that is: added or only after, removed or only before, changed in both directions. */
 .dl-add, table.hx th.dl-add, table.hx td.dl-add { background: var(--d-add); }

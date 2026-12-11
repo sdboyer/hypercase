@@ -577,7 +577,8 @@ var background = regexp.MustCompile(`background-color:[^;]*;?`)
 // CSS returns the style sheet of highlighted files: the light style's
 // rules, and the dark style's under the page's dark theme. Each leaves the
 // background of a file, and of each token, to the page, but for a diff's
-// inserted and deleted lines.
+// inserted and deleted lines. A carriage return's or a NUL's mark is in
+// the page's muted color, var(--muted), in either theme.
 func CSS() string {
 	var b strings.Builder
 	rules := func(name, prefix string) {
@@ -601,6 +602,7 @@ func CSS() string {
 		}
 	}
 	rules(lightStyle, "")
+	b.WriteString(".chroma span." + ControlClass + " { color: var(--muted) !important; }\n")
 	// The dark style leaves some tokens to the text's color and
 	// background, where the light style's rules would color them for a
 	// light background, so the dark theme first takes every token back to

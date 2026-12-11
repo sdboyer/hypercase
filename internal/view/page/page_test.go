@@ -999,7 +999,8 @@ func contrast(t *testing.T, a, b string) float64 {
 // background, so no light rule colors a token the dark style leaves
 // alone, as the light style's color of an error token; neither style
 // gives a file or a token a background, which shades a delta alone, but
-// a diff's inserted and deleted lines.
+// a diff's inserted and deleted lines; and the marks of a carriage return
+// and a NUL are muted.
 func TestCSS(t *testing.T) {
 	css := CSS()
 	light, dark, ok := strings.Cut(css, "@media (prefers-color-scheme: dark) {\n")
@@ -1033,6 +1034,11 @@ func TestCSS(t *testing.T) {
 	}
 	if !strings.Contains(light, ".chroma .k {") || !strings.Contains(dark, scope+".chroma .k {") {
 		t.Errorf("a style's keyword rule is missing:\n%s", css)
+	}
+	// A page that has the style sheet without the view's own, as the
+	// tutorial's site does, shows the marks muted too.
+	if !strings.Contains(light, ".chroma span."+ControlClass+" { color: var(--muted) !important; }\n") {
+		t.Errorf("the style sheet doesn't mute the marks of a carriage return and a NUL:\n%s", css)
 	}
 }
 
