@@ -1061,6 +1061,9 @@ func TestViewSharedGaps(t *testing.T) {
 		"dropped": filtered(sharedNegative, "^variant/moved/|^variant/doubled/out/calc/outcome$"),
 		// Today a variant's own line still shows its gap on a case left
 		// out: #161.
+		// doubled commits the base's failure, and an outcome that says
+		// panicked, which the line doesn't mark.
+		"burst": strings.Replace(filtered(sharedNegative, "^variant/moved/"), "-- variant/doubled/out/calc/outcome --\nfailed\n", "-- variant/doubled/out/calc/outcome --\npanicked\n", 1),
 		"owned": strings.Replace(filtered(sharedNegative, "^variant/moved/|^variant/doubled/out/calc/outcome$"), "-- variant/doubled/about --", "-- variant/doubled/gaps --\ncalc A negative number in B1 is valid. Waits on sheets#3.\n-- variant/doubled/about --", 1),
 	})
 	g := gittest.New(t)
@@ -1076,6 +1079,8 @@ func TestViewSharedGaps(t *testing.T) {
 	}
 	const text = "A negative number is valid. Waits on sheets#3."
 	want := map[string]string{
+		"sheet/burst":                    fmt.Sprintf("gap %q frozen true shared false fails false", text),
+		"sheet/burst/variant/doubled":    `gap "" frozen false shared false fails true`,
 		"sheet/dropped":                  fmt.Sprintf("gap %q frozen true shared false fails false", text),
 		"sheet/fixed":                    fmt.Sprintf("gap %q frozen false shared false fails true", text),
 		"sheet/fixed/variant/doubled":    `gap "" frozen false shared false fails false`,
@@ -1094,6 +1099,7 @@ func TestViewSharedGaps(t *testing.T) {
 		problems = append(problems, p.Where+": "+p.Msg)
 	}
 	if want := []string{
+		"testdata/sheet/burst.txtar, gaps, line 2: the line marks the case of calc in each hand-written variant whose failure is the base's, and it marks none: each hand-written variant's case of calc that commits the base's failure, and that the variant's own gaps don't mark, commits an outcome that says panicked, which the line doesn't mark. The run fails such a line.",
 		"testdata/sheet/dropped.txtar, variant/doubled/out/calc/: the case has files and no outcome file. A case exists where its outcome file does, so the view shows no case here.",
 		"testdata/sheet/fixed.txtar, gaps, line 2: the line marks the case of calc in each hand-written variant whose failure is the base's, and it marks none: the base's case of calc commits no failure. The run fails such a line.",
 		"testdata/sheet/lonely.txtar, gaps, line 2: the line marks the case of calc in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of calc that the variant's own gaps don't mark commits the base's failure. The run fails such a line.",

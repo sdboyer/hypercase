@@ -117,15 +117,17 @@ func Marks(a *archive.Archive) map[Case]Mark {
 // input's own gaps don't and want is the base's failure. The run reads a
 // case whose test didn't run the same way.
 func CommitsFailure(a *archive.Archive, prefix, test string, want []byte) bool {
-	dir := prefix + archive.Out + "/" + test + "/"
-	got, ok := a.Section(dir + archive.FailureFile)
-	if !ok || !bytes.Equal(got, want) {
+	got, ok := a.Section(prefix + archive.Out + "/" + test + "/" + archive.FailureFile)
+	return ok && bytes.Equal(got, want) && !CommitsPanic(a, prefix, test)
+}
+
+// CommitsPanic reports whether the input whose sections' names start with
+// prefix commits, for its case of test, an outcome that says panicked.
+func CommitsPanic(a *archive.Archive, prefix, test string) bool {
+	data, ok := a.Section(prefix + archive.Out + "/" + test + "/" + archive.OutcomeFile)
+	if !ok {
 		return false
 	}
-	if data, ok := a.Section(dir + archive.OutcomeFile); ok {
-		if o, err := archive.ParseOutcome(data); err == nil && o.State == archive.Panicked {
-			return false
-		}
-	}
-	return true
+	o, err := archive.ParseOutcome(data)
+	return err == nil && o.State == archive.Panicked
 }

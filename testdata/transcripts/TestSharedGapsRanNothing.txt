@@ -69,8 +69,8 @@ $ go test -run=TestCorpus/script/negative/  # probe
         variant/doubled/out/echo/inputs is recorded, and echo's probe says the input isn't for it: B1 doubles nothing yet
         If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/negative: A1 is a negative number, on which echo errs.
-        gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: each hand-written variant's case of echo that fails with the base's failure panicked too, and the line marks no case that panicked.
-        Fix what panics, or give each such variant a gaps line of its own, and remove this one.
+        gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of echo that the variant's own gaps don't mark fails with the base's failure.
+        If no variant shares the base's gap, remove the line.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/negative

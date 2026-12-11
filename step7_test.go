@@ -1294,11 +1294,13 @@ b1 is twice a1
 	s.same(negative, before)
 
 	// Where its committed outcome says panicked, the line doesn't mark
-	// it, though its failure is the base's, and the line that marks none
-	// says so.
+	// it, though its failure is the base's. Nothing panicked in this run,
+	// which skipped the case, so the line that marks none gives the run's
+	// reason.
 	s.edit(negative, "doubled's committed outcome says panicked", set("variant/doubled/out/echo/outcome", "panicked\n"))
 	r = s.normal("probe", only)
-	s.fails(r, "gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: each hand-written variant's case of echo that fails with the base's failure panicked too, and the line marks no case that panicked.")
+	s.fails(r, "gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of echo that the variant's own gaps don't mark fails with the base's failure.")
+	s.lacks(r, "panicked too")
 	s.write(negative, before, "put it back")
 
 	// So does a probe that says no with no reason, which the run fails.

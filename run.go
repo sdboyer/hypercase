@@ -510,7 +510,7 @@ type anInput struct {
 	// ran each whose test ran, failures the failure of each whose test
 	// failed, panics each whose test panicked, byShared each that a
 	// variant/* line of the base's marked, and byPanic each it would have
-	// marked but that the case's test panicked, by test.
+	// marked but that the case's test panicked in this run, by test.
 	judged   map[string]bool
 	ran      map[string]bool
 	failures map[string][]byte
@@ -604,11 +604,9 @@ func (c *anInput) mark(test string, out *called) (archive.Gap, bool) {
 		return archive.Gap{}, false
 	}
 	if out == nil || out.t == nil {
+		c.byPanic[test] = false
 		want, ok := c.a.Section(c.base.out(test, failureFile))
-		marked := ok && casemarks.CommitsFailure(c.a, c.prefix, test, want)
-		got, has := c.a.Section(c.out(test, failureFile))
-		c.byPanic[test] = ok && !marked && has && bytes.Equal(got, want)
-		return g, marked
+		return g, ok && casemarks.CommitsFailure(c.a, c.prefix, test, want)
 	}
 	want, ok := c.base.failure(test)
 	shares := ok && out.t.failed && bytes.Equal(out.t.failure(), want)

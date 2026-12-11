@@ -1,6 +1,7 @@
 package report
 
 import (
+	"bytes"
 	"cmp"
 	"errors"
 	"fmt"
@@ -828,7 +829,8 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 // marks none, which the run fails. p is the archive's path.
 func (s *snapshot) sharedGaps(corpus, name, p string, a *archive.Archive) {
 	marked := map[int]bool{} // the lines of the base's gaps that mark a variant's case
-	for c, m := range cases.Marks(a) {
+	marks := cases.Marks(a)
+	for c, m := range marks {
 		if c.Kind != archive.Variant || m.Gaps != archive.Gaps {
 			continue
 		}
@@ -848,8 +850,16 @@ func (s *snapshot) sharedGaps(corpus, name, p string, a *archive.Archive) {
 			continue
 		}
 		why := fmt.Sprintf("no hand-written variant's case of %s that the variant's own gaps don't mark commits the base's failure", g.Test)
-		if _, ok := a.Section(archive.Out + "/" + g.Test + "/" + archive.FailureFile); !ok {
+		base, ok := a.Section(archive.Out + "/" + g.Test + "/" + archive.FailureFile)
+		switch {
+		case !ok:
 			why = fmt.Sprintf("the base's case of %s commits no failure", g.Test)
+		case slices.ContainsFunc(a.Variants(), func(v archive.VariantInput) bool {
+			_, own := marks[cases.Case{Kind: archive.Variant, Name: v.Name, Test: g.Test}]
+			got, has := a.Section(v.Prefix() + archive.Out + "/" + g.Test + "/" + archive.FailureFile)
+			return v.Kind == archive.Variant && !own && has && bytes.Equal(got, base) && cases.CommitsPanic(a, v.Prefix(), g.Test)
+		}):
+			why = fmt.Sprintf("each hand-written variant's case of %s that commits the base's failure, and that the variant's own gaps don't mark, commits an outcome that says panicked, which the line doesn't mark", g.Test)
 		}
 		s.problem(fmt.Sprintf("%s, %s, line %d", p, archive.Gaps, g.Line), fmt.Sprintf("the line marks the case of %s in each hand-written variant whose failure is the base's, and it marks none: %s. The run fails such a line.", g.Test, why))
 	}
