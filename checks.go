@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/sdboyer/hypercase/archive"
+	casemarks "github.com/sdboyer/hypercase/internal/cases"
 	"github.com/sdboyer/hypercase/internal/diff"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/walk"
@@ -96,8 +97,10 @@ type Case struct {
 	// Gap is the text of the gaps line that marks the case, and so
 	// freezes it while it has committed files: what is right, and the
 	// issue it waits on. It is "" when no line marks the case. A
-	// hand-written variant's lines are its own gaps'; a perturbation's
-	// variant's are the base's that start perturbation/<name>. The framework
+	// hand-written variant's lines are its own gaps', and the base's
+	// variant/* lines where its committed failure is the base's; a
+	// perturbation's variant's are the base's that start
+	// perturbation/<name>. The framework
 	// exempts no frozen case from a check: each check decides whether a
 	// known gap excuses a case.
 	Gap string
@@ -437,17 +440,16 @@ func (r *runner) readCases(found []registry.Found) ([]Case, map[string]bool, err
 				return nil, nil, fmt.Errorf("%s has problems of form:\n%s", r.rel(p), problemList(ps))
 			}
 			type checkedInput struct {
-				name, prefix string
-				flaws        []string
-				properties   []archive.Statement
-				gaps         map[string]string // test → the text of the line that marks its case
+				input, prefix string
+				kind, name    string // the variant's kind and name, "" for the base
+				flaws         []string
+				properties    []archive.Statement
 			}
-			stated, gaps := a.Flaws(), a.Gaps()
-			inputs := []checkedInput{{flaws: stated, properties: a.Properties(), gaps: gapTexts("", gaps)}}
+			stated, marks := a.Flaws(), casemarks.Marks(a)
+			inputs := []checkedInput{{flaws: stated, properties: a.Properties()}}
 			for _, v := range a.Variants() {
-				c := checkedInput{name: v.Input(), prefix: v.Prefix(), flaws: v.Flaws, properties: v.Properties, gaps: gapTexts("", v.Gaps)}
+				c := checkedInput{input: v.Input(), prefix: v.Prefix(), kind: v.Kind, name: v.Name, flaws: v.Flaws, properties: v.Properties}
 				if v.Kind == archive.Perturbation {
-					c.gaps = gapTexts(v.Name, gaps)
 					tr, ok := perturbations[corpus][v.Name]
 					if !ok {
 						return nil, nil, fmt.Errorf("%s holds %s, and no corpus type of testdata/%s/ lists a perturbation named %s", r.rel(p), v.Input(), corpus, v.Name)
@@ -470,7 +472,7 @@ func (r *runner) readCases(found []registry.Found) ([]Case, map[string]bool, err
 			for _, c := range inputs {
 				for _, test := range tests {
 					e := test.entry
-					kase := Case{Type: corpus, Archive: name, Input: c.name, Test: e.Name, Entry: e, Path: test.path, Flaws: c.flaws, Files: map[string][]byte{}, Gap: c.gaps[e.Name], stated: c.properties}
+					kase := Case{Type: corpus, Archive: name, Input: c.input, Test: e.Name, Entry: e, Path: test.path, Flaws: c.flaws, Files: map[string][]byte{}, Gap: marks[casemarks.Case{Kind: c.kind, Name: c.name, Test: e.Name}].Text, stated: c.properties}
 					for _, s := range a.Sections {
 						if f, ok := strings.CutPrefix(s.Name, c.prefix+archive.Out+"/"+e.Name+"/"); ok {
 							kase.Files[f] = s.Data
@@ -490,18 +492,6 @@ func (r *runner) readCases(found []registry.Found) ([]Case, map[string]bool, err
 		}
 	}
 	return cases, others, nil
-}
-
-// gapTexts gives the text of each line of gaps that marks a case of the
-// named perturbation's variant, or, for "", of the input's own, by test.
-func gapTexts(perturbation string, gaps []archive.Gap) map[string]string {
-	m := map[string]string{}
-	for _, g := range gaps {
-		if g.Perturbation == perturbation {
-			m[g.Test] = g.Text
-		}
-	}
-	return m
 }
 
 // An unreadableRegistry is a registry readCases can't read, by its path

@@ -37,8 +37,11 @@ type Case struct {
 	// Outcome is its outcome, as the outcome file holds it less its
 	// newline, and State its first word: each "" for a case that isn't.
 	Outcome, State string
-	// Gap is the text of the gaps line that marks the case, or nil.
-	Gap Text
+	// Gap is the text of the gaps line that marks the case, or nil, and
+	// Shared says the line is a variant/* line of the base's, which marks
+	// the case of a hand-written variant whose failure is the base's.
+	Gap    Text
+	Shared bool
 	// Fails, Closed and Frozen are how the run judges the case as
 	// committed (verdict): it fails the case where its outcome says failed
 	// or panicked and no gaps line freezes it, where it says skipped under
@@ -102,7 +105,7 @@ func matrices(b *snapshot, changes []Change, flaws map[string]string, links *lin
 					kase.Present, kase.Outcome, kase.State = true, c.line, c.outcome.State
 				}
 				if text, ok := b.gaps[ck]; ok {
-					kase.Gap = links.text(text)
+					kase.Gap, kase.Shared = links.text(text), b.shared[ck]
 				}
 				v := b.judge(ck)
 				kase.Fails, kase.Closed, kase.Frozen = v.fails, v.closed, v.frozen

@@ -242,6 +242,56 @@ func TestPlanWritesNothing(t *testing.T) {
 	}
 }
 
+// TestPlanShared: a hand-written variant's case that a variant/* line of
+// the base's marks, as its committed failure is the base's, is frozen, and
+// Plan leaves it, naming the base's line. One whose failure differs isn't.
+func TestPlanShared(t *testing.T) {
+	t.Parallel()
+	a := archive.Parse([]byte(`A1 is a negative number.
+-- in/sheet/A1 --
+-3
+-- gaps --
+parse A negative number is valid. Waits on sheets#3.
+variant/* parse A negative number is valid. Waits on sheets#3.
+-- out/parse/failure --
+A1: unexpected "-"
+-- out/parse/outcome --
+failed
+-- variant/doubled/about --
+B1 doubles A1.
+-- variant/doubled/in/sheet/B1 --
+=A1*2
+-- variant/doubled/out/parse/failure --
+A1: unexpected "-"
+-- variant/doubled/out/parse/outcome --
+failed
+-- variant/moved/about --
+The number is in B1.
+-- variant/moved/delete --
+sheet/A1
+-- variant/moved/in/sheet/B1 --
+-3
+-- variant/moved/out/parse/failure --
+B1: unexpected "-"
+-- variant/moved/out/parse/outcome --
+failed
+`))
+	if ps := a.Check(); len(ps) > 0 {
+		t.Fatal(ps)
+	}
+	r := Plan(a, Selection{})
+	want := []Frozen{
+		{Input: "", Test: "parse", Gaps: "gaps", Line: 1, Sections: []string{"out/parse/failure", "out/parse/outcome"}},
+		{Input: "variant/doubled", Test: "parse", Gaps: "gaps", Line: 2, Sections: []string{"variant/doubled/out/parse/failure", "variant/doubled/out/parse/outcome"}},
+	}
+	if fmt.Sprint(r.Frozen) != fmt.Sprint(want) {
+		t.Errorf("Plan leaves %+v, want %+v", r.Frozen, want)
+	}
+	if want := []string{"variant/moved/out/parse/failure", "variant/moved/out/parse/outcome"}; !slices.Equal(r.Removed, want) {
+		t.Errorf("Plan removes %q, want %q", r.Removed, want)
+	}
+}
+
 // TestRemove: Remove removes the named update-written sections and leaves
 // every other byte as it was. It refuses a hand-written name, one the
 // archive lacks, and one named twice, naming each, and writes nothing.

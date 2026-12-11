@@ -355,6 +355,10 @@ type Case struct {
 	Gap       Text `json:"gap"`
 	Frozen    bool `json:"frozen"`
 	Misplaced bool `json:"misplaced,omitempty"`
+	// Shared records that the gaps line is a variant/* line of the
+	// base's, which marks the case of a hand-written variant whose
+	// committed failure file is the base's case's.
+	Shared bool `json:"shared,omitempty"`
 	// Closed records that a gaps line marks a case whose test passed: a
 	// gap that is closed, which the run fails until the line goes.
 	Closed bool `json:"closed,omitempty"`

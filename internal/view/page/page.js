@@ -908,7 +908,8 @@
     const out = [];
     if (m.from !== m.to) out.push(`${w(standText(m.from))} → ${w(standText(m.to))}`);
     if (m.fromOutcome !== m.toOutcome && m.fromOutcome && m.toOutcome) out.push(`${n(m.fromOutcome)} → ${n(m.toOutcome)}`);
-    if (m.gap) out.push(!plain(m.fromGap) ? `${w(kind(m.toMisplaced, m.toClosed) + ' added')}${problem(m.toMisplaced)}${sep}${gap(m.toGap)}` : !plain(m.toGap) ? `${w(kind(m.fromMisplaced, m.fromClosed) + ' removed')}${sep}${gap(m.fromGap)}` : `${w(kind(m.toMisplaced, m.toClosed) + ' now')}${problem(m.toMisplaced)}${sep}${gap(m.toGap)}`);
+    const shared = s => !s ? '' : html ? ' <span class="what">the base’s variant/* line</span>' : ' (the base’s variant/* line)';
+    if (m.gap) out.push(!plain(m.fromGap) ? `${w(kind(m.toMisplaced, m.toClosed) + ' added')}${problem(m.toMisplaced)}${sep}${gap(m.toGap)}${shared(m.toShared)}` : !plain(m.toGap) ? `${w(kind(m.fromMisplaced, m.fromClosed) + ' removed')}${sep}${gap(m.fromGap)}${shared(m.fromShared)}` : `${w(kind(m.toMisplaced, m.toClosed) + ' now')}${problem(m.toMisplaced)}${sep}${gap(m.toGap)}${shared(m.toShared)}`);
     if (m.declined) out.push(m.fromDeclined === m.toDeclined ? w('the bytes of its declined section') : `${w(html ? 'declined' : 'declined, for')} ${reason(m.fromDeclined)} → ${reason(m.toDeclined)}`);
     if (m.files.length && !bare) out.push(`${w('files')} ${m.files.map(f => html ? `<code class="${DL(f.how)}" title="${esc(f.how)}">${esc(f.path)}</code>` : `${f.path} ${f.how}`).join(', ')}`);
     if (m.inputs) out.push(html ? `<span class="${DL(m.inputs)}" title="${esc(m.inputs)}">${w('its inputs file')}</span>` : `its inputs file ${m.inputs}`);
@@ -1693,7 +1694,7 @@
       ['outcome', outcomeWords(kase, ran, test)],
       kase.gap && (kase.misplaced
         ? ['misplaced gaps line', `${prose(text(kase.gap))} <span class="what">The case ran nothing, so no gaps line belongs on it, and the run refuses this one: ${problem}.</span>`, 'd-problem']
-        : [kase.closed ? 'closed gap' : 'known gap', prose(text(kase.gap))]),
+        : [kase.closed ? 'closed gap' : 'known gap', prose(text(kase.gap)) + (kase.shared ? ' <span class="what">the base’s variant/* line, which marks each hand-written variant’s case whose failure is the base’s</span>' : '')]),
       ran && ['reads', kase.reads.length ? kase.reads.map(nm).join(', ') : '<span class="what">no flaw</span>'],
       h.paths && h.paths.length > 1 && ['paths', `${h.paths.map(p => pathText(p.lifts)).join('; ')} <span class="what">the rail shows the first</span>`],
       mc && [{ html: `${fw('since')} ${side('before')}` }, changeWords(mc, true, true)],

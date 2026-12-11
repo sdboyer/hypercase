@@ -234,6 +234,7 @@ func closingPairs(t *testing.T, kinds map[int]string) []closingPair {
 		{"probeFault", []string{"runs-another"}, "a probe's fault is of a case that ran nothing, which the update never runs on another value"},
 		{"productOrphan", []string{"skipped", "panicked", "fault"}, "a file lift's product is a lift's, which has no probe to skip it or fail it"},
 		{"inputs", staged, "a note of a variant's inputs is about no one case, so it closes on its default"},
+		{"variantsGap", staged, "a variant/* line that marks no case is about no one case, so it closes on its default"},
 	}
 	names := slices.Sorted(maps.Values(kinds))
 	out := map[string][]string{}
@@ -2334,6 +2335,14 @@ func closingGrids() []closingGrid {
 		g := chain
 		g.prep = chainGaps[test].prep(prices, nil)
 		add("frozen-outcome-"+test, g, cross([]gridEdit{{"no outcome", drop("out/" + test + "/outcome")}}, editsOf(chainF, "F0", "F9")))
+	}
+	// variants-gap: a variant/* line for import, whose case fails on the
+	// base's b1, marks none: doubled's import passes, and unclosed's errs as
+	// its flaw says.
+	{
+		g := chain
+		g.prep = chainGaps["import"].prep(prices, nil)
+		add("variants-gap", g, []gridScenario{{name: "variant/* import marks none", edits: []gridEdit{{"variant/* import", set("gaps", "import The importer reads quoted fields. Waits on sheets#9.\nvariant/* import The importer reads quoted fields. Waits on sheets#9.\n")}}}})
 	}
 	// chain-render: import errs on quoted, and the project's RenderError
 	// panics on its error, so the update writes nothing for import's case,

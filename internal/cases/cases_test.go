@@ -72,9 +72,93 @@ resolve Says which cell to break the cycle at. Waits on sheets#6.
 =A1
 `))
 	want := map[Case]Mark{
-		{Test: "evaluate"}:                          {Input: "", Gaps: "gaps", Line: 1},
-		{archive.Perturbation, "looped", "resolve"}: {Input: "perturbation/looped", Gaps: "gaps", Line: 2},
-		{archive.Variant, "cycle", "resolve"}:       {Input: "variant/cycle", Gaps: "variant/cycle/gaps", Line: 1},
+		{Test: "evaluate"}:                          {Input: "", Gaps: "gaps", Line: 1, Text: "Evaluates A1 to 6. Waits on sheets#4."},
+		{archive.Perturbation, "looped", "resolve"}: {Input: "perturbation/looped", Gaps: "gaps", Line: 2, Text: "Names the cycle's cells. Waits on sheets#5."},
+		{archive.Variant, "cycle", "resolve"}:       {Input: "variant/cycle", Gaps: "variant/cycle/gaps", Line: 1, Text: "Says which cell to break the cycle at. Waits on sheets#6."},
+	}
+	if got := Marks(a); !maps.Equal(got, want) {
+		t.Errorf("Marks = %v, want %v", got, want)
+	}
+}
+
+// TestMarksShared: a variant/* line of the base's marks each hand-written
+// variant's case of its test whose committed failure file is the base's,
+// byte for byte, and where the variant's own gaps don't mark it. It marks
+// no case with no failure file, or with another, or whose outcome says
+// panicked, nor a perturbation's variant's, and none where the base
+// commits no failure.
+func TestMarksShared(t *testing.T) {
+	a := archive.Parse([]byte(`A1 is a negative number.
+-- in/sheet/A1 --
+-3
+-- gaps --
+parse A negative number is valid. Waits on sheets#3.
+variant/* parse A negative number is valid. Waits on sheets#3.
+resolve Nothing to resolve. Waits on sheets#9.
+variant/* resolve Nothing to resolve. Waits on sheets#9.
+-- out/parse/failure --
+can't parse the sheet: A1: unexpected "-"
+-- out/parse/outcome --
+failed
+-- out/resolve/outcome --
+stopped parse
+-- variant/doubled/about --
+B1 doubles A1.
+-- variant/doubled/in/sheet/B1 --
+=A1*2
+-- variant/doubled/out/parse/failure --
+can't parse the sheet: A1: unexpected "-"
+-- variant/doubled/out/parse/outcome --
+failed
+-- variant/doubled/out/resolve/failure --
+can't parse the sheet: A1: unexpected "-"
+-- variant/moved/about --
+The number is in B1.
+-- variant/moved/delete --
+sheet/A1
+-- variant/moved/in/sheet/B1 --
+-3
+-- variant/moved/out/parse/failure --
+can't parse the sheet: B1: unexpected "-"
+-- variant/moved/out/parse/outcome --
+failed
+-- variant/kept/about --
+B1 is a number too.
+-- variant/kept/gaps --
+parse Its own line. Waits on sheets#8.
+-- variant/kept/in/sheet/B1 --
+4
+-- variant/kept/out/parse/failure --
+can't parse the sheet: A1: unexpected "-"
+-- variant/kept/out/parse/outcome --
+failed
+-- variant/burst/about --
+B1 doubles A1, and parse fails on A1, then panics.
+-- variant/burst/in/sheet/B1 --
+=A1*2
+-- variant/burst/out/parse/failure --
+can't parse the sheet: A1: unexpected "-"
+-- variant/burst/out/parse/outcome --
+panicked
+-- variant/fixed/about --
+A1 is positive.
+-- variant/fixed/in/sheet/A1 --
+3
+-- variant/fixed/out/parse/outcome --
+passed
+-- perturbation/renamed/in/sheet/A1 --
+-3
+-- perturbation/renamed/out/parse/failure --
+can't parse the sheet: A1: unexpected "-"
+`))
+	if ps := a.Check(); len(ps) > 0 {
+		t.Fatal(ps)
+	}
+	want := map[Case]Mark{
+		{Test: "parse"}:                       {Input: "", Gaps: "gaps", Line: 1, Text: "A negative number is valid. Waits on sheets#3."},
+		{Test: "resolve"}:                     {Input: "", Gaps: "gaps", Line: 3, Text: "Nothing to resolve. Waits on sheets#9."},
+		{archive.Variant, "doubled", "parse"}: {Input: "variant/doubled", Gaps: "gaps", Line: 2, Text: "A negative number is valid. Waits on sheets#3."},
+		{archive.Variant, "kept", "parse"}:    {Input: "variant/kept", Gaps: "variant/kept/gaps", Line: 1, Text: "Its own line. Waits on sheets#8."},
 	}
 	if got := Marks(a); !maps.Equal(got, want) {
 		t.Errorf("Marks = %v, want %v", got, want)

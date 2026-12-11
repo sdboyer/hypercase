@@ -18,6 +18,8 @@ polarity sheet/missing/perturbation/renamed: neither, by the predicate through p
 polarity sheet/missing: neither, by the predicate through parse
 polarity sheet/negative/perturbation/looped: P, by the predicate through parse
 polarity sheet/negative/perturbation/renamed: unclassified; lifting stopped at parse before the predicate (known gap: sheet/negative/perturbation/renamed parse)
+polarity sheet/negative/variant/doubled: unclassified; lifting stopped at parse before the predicate (known gap: sheet/negative/variant/doubled parse)
+polarity sheet/negative/variant/summed: unclassified; lifting stopped at parse before the predicate (known gap: sheet/negative/variant/summed parse)
 polarity sheet/negative: unclassified; lifting stopped at parse before the predicate (known gap: sheet/negative parse)
 polarity sheet/notes-directory: unclassified; lifting stopped at parse before the predicate
 polarity sheet/notes: unclassified; lifting stopped at parse before the predicate

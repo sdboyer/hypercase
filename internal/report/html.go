@@ -309,10 +309,10 @@ const pageTemplate = `<!doctype html>
 </ul>
 {{- end}}
 {{- if .Gap}}
-<p class="gap"><span class="badge">{{if .GapMisplaced}}misplaced gaps line{{else if .GapClosed}}closed gap{{else}}known gap{{end}}</span> {{template "text" .Gap}}</p>
+<p class="gap"><span class="badge">{{if .GapMisplaced}}misplaced gaps line{{else if .GapClosed}}closed gap{{else}}known gap{{end}}</span> {{if .GapShared}}<span class="note">the base's <code>variant/*</code> line:</span> {{end}}{{template "text" .Gap}}</p>
 {{- end}}
 {{- if .Closed}}
-<p class="gap"><span class="badge">known gap closed</span> {{template "text" .Closed}}</p>
+<p class="gap"><span class="badge">known gap closed</span> {{if .ClosedShared}}<span class="note">the base's <code>variant/*</code> line:</span> {{end}}{{template "text" .Closed}}</p>
 {{- end}}
 </li>
 {{- end}}
@@ -341,7 +341,7 @@ const pageTemplate = `<!doctype html>
 {{- if .Frozen}} <span class="badge">frozen</span>{{end}}
 {{- if .Fails}} <span class="badge fails">fails</span>{{end}}
 {{- if .Changed}} <span class="badge">{{.Change}}</span>{{end}}
-{{- if .Gap}}<div class="gap">{{template "text" .Gap}}</div>{{end -}}
+{{- if .Gap}}<div class="gap">{{if .Shared}}<span class="note">the base's <code>variant/*</code> line:</span> {{end}}{{template "text" .Gap}}</div>{{end -}}
 </td>
 {{- end}}
 </tr>

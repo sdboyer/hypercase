@@ -563,6 +563,9 @@ var messageSites = map[string][]messageSite{
 	"Lift.lift": {
 		{"pass", "run", "the value lift's Run, given the lift's T, which records what Run reports through it: runLift follows that with the lift's run, whose case's note gives it"},
 	},
+	"anInput.mark": {
+		{"use", "out.t == nil", "whether the case's run, which has a T, ran its test, whose failure a variant/* line of the base's compares with the base's: no message"},
+	},
 	"anInput.setView": {
 		{"compose", "inputState{ r: r, c: c, tb: tb, plan: p, root: p.root.new(from.view), origin: from, runs: map[*lift]*liftRun{}, reads: map[*lift]*liftRead{}, update: r.update, }", "the input's Go test, which the input's state keeps to make each lift's T: no message"},
 	},
@@ -752,6 +755,8 @@ var messageSites = map[string][]messageSite{
 		{"assign", "tt := c.state.newT(t, test.name, false)", "the test's T on the case, which records what it reports: no message"},
 		{"pass", "c.state.newT", "the case's Go test, which the test's T embeds: no message"},
 		{"Logf", "stack of the panic: %s", "the stack of a panic, after report gives the panic's note: a log, it fails nothing"},
+		{"use", "out.t != nil", "whether the case's test ran, without which its failure is the committed one for its variants' variant/* marks: no message"},
+		{"use", "out.t != nil", "whether the test's run, which has a T, failed, whose failure the base's keeps for its variants' variant/* marks: no message"},
 	},
 	"runner.judgeCheck": {
 		{"Errorf", "%s panicked: %v Fix the check. An update writes no findings.", "a corpus check, or a hypothesis's evaluation, that panicked"},

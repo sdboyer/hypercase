@@ -147,16 +147,21 @@ type Change struct {
 	// revision, or nil. GapClosed records that the case's test passed
 	// there, so the gap is closed, and the run fails the case until the
 	// line goes (verdict.closed); GapMisplaced, that the case ran nothing
-	// there, so the run refuses the line (verdict.misplaced).
+	// there, so the run refuses the line (verdict.misplaced); GapShared,
+	// that the line is a variant/* line of the base's, which marks the
+	// case of a hand-written variant whose failure is the base's.
 	Gap          Text
 	GapClosed    bool
 	GapMisplaced bool
+	GapShared    bool
 	// Closed is the text of the gaps line that froze the case at A, where
 	// the change closed the gap: no line marks the case at B, and its
 	// outcome there says passed. It is nil otherwise, as it is for a line
 	// at A that froze nothing: on no case, on a case that ran nothing, or
-	// on one the run failed, as one whose test passed.
-	Closed Text
+	// on one the run failed, as one whose test passed. ClosedShared records
+	// that the line was a variant/* line of the base's.
+	Closed       Text
+	ClosedShared bool
 }
 
 // A FileChange is one file of a case that changed, by its path under the
@@ -420,11 +425,11 @@ func changes(a, b *snapshot, flaws map[string]string, links *linker) []Change {
 		ch.Flaws = at.statedFlaws(k.c, flaws, links)
 		if text, ok := at.gaps[k]; ok {
 			v := at.judge(k)
-			ch.Gap, ch.GapClosed, ch.GapMisplaced = links.text(text), v.closed, v.misplaced
+			ch.Gap, ch.GapClosed, ch.GapMisplaced, ch.GapShared = links.text(text), v.closed, v.misplaced, at.shared[k]
 		}
 		if text, ok := a.gaps[k]; ok && a.judge(k).frozen && cb != nil && cb.outcome.State == archive.Passed {
 			if _, still := b.gaps[k]; !still {
-				ch.Closed = links.text(text)
+				ch.Closed, ch.ClosedShared = links.text(text), a.shared[k]
 			}
 		}
 		out = append(out, ch)

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>hypercase report: 537ef867a8f073641ef7577bce1246f903424a8d to HEAD</title>
+<title>hypercase report: dd2edf17b342fb6cee5960cc04222d422f490dca to HEAD</title>
 <style>
 :root {
   color-scheme: light dark;
@@ -101,7 +101,7 @@ ul.outputs { padding-left: 18px; }
 <body>
 <header>
 <h1>hypercase report</h1>
-<p class="revs"><span class="rev">537ef867a8f073641ef7577bce1246f903424a8d</span> <code>537ef867a8f0</code> to <span class="rev">HEAD</span> <code>edc60346593c</code>, over the corpus root <code>step10</code></p>
+<p class="revs"><span class="rev">dd2edf17b342fb6cee5960cc04222d422f490dca</span> <code>dd2edf17b342</code> to <span class="rev">HEAD</span> <code>0dbd3e54f3b8</code>, over the corpus root <code>step10</code></p>
 </header>
 <main>
 <section id="changes">
@@ -357,6 +357,22 @@ ul.outputs { padding-left: 18px; }
 <td class="case s-stopped"><span class="outcome">stopped parse</span></td>
 </tr>
 <tr>
+<th scope="row"><span class="input">sheet/negative/variant/doubled</span><div class="desc">B1 is twice A1, so a formula refers to the negative number.</div></th>
+<td class="case s-failed frozen"><span class="outcome">failed; codes S101; reads circular dangling malformed</span> <span class="badge">frozen</span><div class="gap"><span class="note">the base's <code>variant/*</code> line:</span> A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
+<td class="case s-stopped"><span class="outcome">stopped parse</span></td>
+<td class="case s-stopped"><span class="outcome">stopped parse</span></td>
+<td class="case s-failed frozen"><span class="outcome">failed; codes S101; reads malformed</span> <span class="badge">frozen</span><div class="gap"><span class="note">the base's <code>variant/*</code> line:</span> A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
+<td class="case s-stopped"><span class="outcome">stopped parse</span></td>
+</tr>
+<tr>
+<th scope="row"><span class="input">sheet/negative/variant/summed</span><div class="desc">C1 adds A1 to B1, which is 4.</div></th>
+<td class="case s-failed frozen"><span class="outcome">failed; codes S101; reads circular dangling malformed</span> <span class="badge">frozen</span><div class="gap"><span class="note">the base's <code>variant/*</code> line:</span> A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
+<td class="case s-stopped"><span class="outcome">stopped parse</span></td>
+<td class="case s-stopped"><span class="outcome">stopped parse</span></td>
+<td class="case s-failed frozen"><span class="outcome">failed; codes S101; reads malformed</span> <span class="badge">frozen</span><div class="gap"><span class="note">the base's <code>variant/*</code> line:</span> A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
+<td class="case s-stopped"><span class="outcome">stopped parse</span></td>
+</tr>
+<tr>
 <th scope="row"><span class="input">sheet/negative/perturbation/looped</span> <span class="stated-flaws"><span class="flaw given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
 <td class="case s-passed"><span class="outcome">passed; codes S201; reads circular dangling malformed</span></td>
 <td class="case s-stopped"><span class="outcome">stopped resolve</span></td>
@@ -487,7 +503,7 @@ ul.outputs { padding-left: 18px; }
 <dt>looped</dt><dd>The first cell in cell order, row by row then column by column, replaced by a reference to itself, so the sheet has a cycle.<p>Gives <span class="flaw">circular</span>.</p></dd>
 <dt>renamed</dt><dd>Every cell moved one row down, A1 to A2, with every reference rewritten to the moved cell.<p>Keeps <span class="flaw">circular</span>, <span class="flaw">dangling</span>.</p></dd>
 </dl>
-<h4>Inputs only at <span class="rev">537ef867a8f073641ef7577bce1246f903424a8d</span></h4>
+<h4>Inputs only at <span class="rev">dd2edf17b342fb6cee5960cc04222d422f490dca</span></h4>
 <dl class="inputs-only">
 <dt><span class="input">sheet/blank</span></dt><dd>A1 is a cell file with nothing in it.</dd>
 </dl>

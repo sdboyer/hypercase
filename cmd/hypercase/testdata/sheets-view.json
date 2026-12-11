@@ -288,7 +288,7 @@
             "S101"
           ],
           "basis": "reached",
-          "cases": 2
+          "cases": 4
         },
         {
           "state": "panicked",
@@ -388,7 +388,7 @@
           "state": "stopped",
           "lift": "parse",
           "basis": "possible",
-          "cases": 8
+          "cases": 10
         },
         {
           "state": "stopped",
@@ -474,7 +474,7 @@
           "state": "stopped",
           "lift": "parse",
           "basis": "possible",
-          "cases": 8
+          "cases": 10
         },
         {
           "state": "skipped",
@@ -663,7 +663,7 @@
             "S101"
           ],
           "basis": "reached",
-          "cases": 2
+          "cases": 4
         },
         {
           "state": "panicked",
@@ -780,7 +780,7 @@
           "state": "stopped",
           "lift": "parse",
           "basis": "possible",
-          "cases": 8
+          "cases": 10
         }
       ]
     }
@@ -8732,7 +8732,7 @@
               ],
               "neighbours": [
                 "sheet/missing/perturbation/renamed#parse",
-                "sheet/negative/perturbation/looped#parse",
+                "sheet/negative/variant/doubled#parse",
                 "sheet/negative#calc",
                 ""
               ]
@@ -8816,7 +8816,7 @@
               ],
               "neighbours": [
                 "sheet/missing/perturbation/renamed#calc",
-                "sheet/negative/perturbation/looped#calc",
+                "sheet/negative/variant/doubled#calc",
                 "",
                 "sheet/negative#parse"
               ]
@@ -8993,6 +8993,822 @@
           ]
         },
         {
+          "input": "sheet/negative/variant/doubled",
+          "archive": "step11/testdata/sheet/negative.txtar",
+          "prefix": "variant/doubled/",
+          "kind": "variant",
+          "name": "doubled",
+          "description": [
+            {
+              "text": "B1 is twice A1, so a formula refers to the negative number."
+            }
+          ],
+          "flaws": [],
+          "cases": [
+            {
+              "test": "parse",
+              "present": true,
+              "outcome": "failed; codes S101; reads malformed",
+              "state": "failed",
+              "codes": [
+                "S101"
+              ],
+              "reads": [
+                "malformed"
+              ],
+              "detail": "",
+              "gap": [
+                {
+                  "text": "A negative number is valid, and evaluates to itself. Waits on "
+                },
+                {
+                  "text": "sheets#3",
+                  "url": "https://example.com/sheets/issues/3"
+                },
+                {
+                  "text": "."
+                }
+              ],
+              "frozen": true,
+              "shared": true,
+              "fails": false,
+              "files": [
+                "error.txt",
+                "failure"
+              ],
+              "product": [],
+              "inputs": [
+                {
+                  "path": "error.txt",
+                  "all": false,
+                  "ranges": [
+                    {
+                      "section": "in/sheet/A1",
+                      "start": 1,
+                      "end": 1
+                    }
+                  ]
+                }
+              ],
+              "address": "sheet/negative/variant/doubled#parse",
+              "paths": [
+                [
+                  "in",
+                  "variant/doubled",
+                  "out/parse"
+                ]
+              ],
+              "neighbours": [
+                "sheet/negative#parse",
+                "sheet/negative/variant/summed#parse",
+                "sheet/negative/variant/doubled#calc",
+                ""
+              ]
+            },
+            {
+              "test": "resolve",
+              "present": true,
+              "outcome": "stopped parse",
+              "state": "stopped",
+              "codes": [],
+              "reads": [],
+              "detail": "parse",
+              "gap": null,
+              "frozen": false,
+              "fails": false,
+              "files": [],
+              "product": [],
+              "inputs": null,
+              "address": "sheet/negative/variant/doubled#resolve",
+              "paths": [
+                [
+                  "in",
+                  "variant/doubled",
+                  "out/parse",
+                  "out/resolve"
+                ]
+              ],
+              "neighbours": null
+            },
+            {
+              "test": "calc",
+              "present": true,
+              "outcome": "failed; codes S101; reads circular dangling malformed",
+              "state": "failed",
+              "codes": [
+                "S101"
+              ],
+              "reads": [
+                "circular",
+                "dangling",
+                "malformed"
+              ],
+              "detail": "",
+              "gap": [
+                {
+                  "text": "A negative number is valid, and evaluates to itself. Waits on "
+                },
+                {
+                  "text": "sheets#3",
+                  "url": "https://example.com/sheets/issues/3"
+                },
+                {
+                  "text": "."
+                }
+              ],
+              "frozen": true,
+              "shared": true,
+              "fails": false,
+              "files": [
+                "error.txt",
+                "failure"
+              ],
+              "product": [],
+              "inputs": [
+                {
+                  "path": "error.txt",
+                  "all": false,
+                  "ranges": [
+                    {
+                      "section": "in/sheet/A1",
+                      "start": 1,
+                      "end": 1
+                    }
+                  ]
+                }
+              ],
+              "address": "sheet/negative/variant/doubled#calc",
+              "paths": [
+                [
+                  "in",
+                  "variant/doubled",
+                  "out/calc"
+                ]
+              ],
+              "neighbours": [
+                "sheet/negative#calc",
+                "sheet/negative/variant/summed#calc",
+                "",
+                "sheet/negative/variant/doubled#parse"
+              ]
+            },
+            {
+              "test": "format",
+              "present": true,
+              "outcome": "stopped parse",
+              "state": "stopped",
+              "codes": [],
+              "reads": [],
+              "detail": "parse",
+              "gap": null,
+              "frozen": false,
+              "fails": false,
+              "files": [],
+              "product": [],
+              "inputs": null,
+              "address": "sheet/negative/variant/doubled#format",
+              "paths": [
+                [
+                  "in",
+                  "variant/doubled",
+                  "out/parse",
+                  "out/format"
+                ]
+              ],
+              "neighbours": null
+            },
+            {
+              "test": "evaluate",
+              "present": true,
+              "outcome": "stopped parse",
+              "state": "stopped",
+              "codes": [],
+              "reads": [],
+              "detail": "parse",
+              "gap": null,
+              "frozen": false,
+              "fails": false,
+              "files": [],
+              "product": [],
+              "inputs": null,
+              "address": "sheet/negative/variant/doubled#evaluate",
+              "paths": [
+                [
+                  "in",
+                  "variant/doubled",
+                  "out/parse",
+                  "out/resolve",
+                  "out/evaluate"
+                ]
+              ],
+              "neighbours": null
+            }
+          ],
+          "stages": [
+            {
+              "id": "in",
+              "kind": "input",
+              "files": [
+                {
+                  "path": "sheet/A1",
+                  "section": "in/sheet/A1",
+                  "from": {}
+                }
+              ],
+              "layout": "input",
+              "same": []
+            },
+            {
+              "id": "variant/doubled",
+              "kind": "variant",
+              "name": "doubled",
+              "files": [
+                {
+                  "path": "sheet/A1",
+                  "section": "in/sheet/A1",
+                  "from": {
+                    "in": [
+                      {
+                        "file": 0
+                      }
+                    ]
+                  }
+                },
+                {
+                  "path": "sheet/B1",
+                  "section": "variant/doubled/in/sheet/B1",
+                  "from": {}
+                }
+              ],
+              "layout": "input",
+              "same": [
+                {
+                  "stage": "in",
+                  "files": [
+                    {
+                      "path": "sheet/B1",
+                      "how": "added",
+                      "diff": {
+                        "added": [
+                          [
+                            1,
+                            1
+                          ]
+                        ],
+                        "removed": []
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "out/parse",
+              "kind": "lift",
+              "name": "parse",
+              "test": "parse",
+              "files": [
+                {
+                  "path": "error.txt",
+                  "section": "variant/doubled/out/parse/error.txt",
+                  "description": [
+                    {
+                      "text": "The cell that is neither a number nor a formula."
+                    }
+                  ],
+                  "from": {
+                    "in": [
+                      {
+                        "file": 0,
+                        "lines": [
+                          [
+                            1,
+                            1
+                          ]
+                        ]
+                      }
+                    ],
+                    "variant/doubled": [
+                      {
+                        "file": 0,
+                        "lines": [
+                          [
+                            1,
+                            1
+                          ]
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "path": "failure",
+                  "section": "variant/doubled/out/parse/failure",
+                  "from": {}
+                }
+              ],
+              "error": "variant/doubled/out/parse/error.txt",
+              "opaque": true,
+              "layout": "files:\nerror.txt\nfailure",
+              "same": []
+            },
+            {
+              "id": "out/resolve",
+              "kind": "lift",
+              "name": "resolve",
+              "test": "resolve",
+              "files": [],
+              "opaque": true,
+              "layout": "files:",
+              "same": []
+            },
+            {
+              "id": "out/calc",
+              "kind": "test",
+              "name": "calc",
+              "test": "calc",
+              "files": [
+                {
+                  "path": "error.txt",
+                  "section": "variant/doubled/out/calc/error.txt",
+                  "description": [
+                    {
+                      "text": "Why calc failed."
+                    }
+                  ],
+                  "from": {
+                    "in": [
+                      {
+                        "file": 0,
+                        "lines": [
+                          [
+                            1,
+                            1
+                          ]
+                        ]
+                      }
+                    ],
+                    "variant/doubled": [
+                      {
+                        "file": 0,
+                        "lines": [
+                          [
+                            1,
+                            1
+                          ]
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "path": "failure",
+                  "section": "variant/doubled/out/calc/failure",
+                  "from": {}
+                }
+              ],
+              "error": "variant/doubled/out/calc/error.txt",
+              "layout": "files:\nerror.txt\nfailure",
+              "same": []
+            },
+            {
+              "id": "out/format",
+              "kind": "test",
+              "name": "format",
+              "test": "format",
+              "files": [],
+              "layout": "files:",
+              "same": []
+            },
+            {
+              "id": "out/evaluate",
+              "kind": "test",
+              "name": "evaluate",
+              "test": "evaluate",
+              "files": [],
+              "layout": "files:",
+              "same": []
+            }
+          ]
+        },
+        {
+          "input": "sheet/negative/variant/summed",
+          "archive": "step11/testdata/sheet/negative.txtar",
+          "prefix": "variant/summed/",
+          "kind": "variant",
+          "name": "summed",
+          "description": [
+            {
+              "text": "C1 adds A1 to B1, which is 4."
+            }
+          ],
+          "flaws": [],
+          "cases": [
+            {
+              "test": "parse",
+              "present": true,
+              "outcome": "failed; codes S101; reads malformed",
+              "state": "failed",
+              "codes": [
+                "S101"
+              ],
+              "reads": [
+                "malformed"
+              ],
+              "detail": "",
+              "gap": [
+                {
+                  "text": "A negative number is valid, and evaluates to itself. Waits on "
+                },
+                {
+                  "text": "sheets#3",
+                  "url": "https://example.com/sheets/issues/3"
+                },
+                {
+                  "text": "."
+                }
+              ],
+              "frozen": true,
+              "shared": true,
+              "fails": false,
+              "files": [
+                "error.txt",
+                "failure"
+              ],
+              "product": [],
+              "inputs": [
+                {
+                  "path": "error.txt",
+                  "all": false,
+                  "ranges": [
+                    {
+                      "section": "in/sheet/A1",
+                      "start": 1,
+                      "end": 1
+                    }
+                  ]
+                }
+              ],
+              "address": "sheet/negative/variant/summed#parse",
+              "paths": [
+                [
+                  "in",
+                  "variant/summed",
+                  "out/parse"
+                ]
+              ],
+              "neighbours": [
+                "sheet/negative/variant/doubled#parse",
+                "sheet/negative/perturbation/looped#parse",
+                "sheet/negative/variant/summed#calc",
+                ""
+              ]
+            },
+            {
+              "test": "resolve",
+              "present": true,
+              "outcome": "stopped parse",
+              "state": "stopped",
+              "codes": [],
+              "reads": [],
+              "detail": "parse",
+              "gap": null,
+              "frozen": false,
+              "fails": false,
+              "files": [],
+              "product": [],
+              "inputs": null,
+              "address": "sheet/negative/variant/summed#resolve",
+              "paths": [
+                [
+                  "in",
+                  "variant/summed",
+                  "out/parse",
+                  "out/resolve"
+                ]
+              ],
+              "neighbours": null
+            },
+            {
+              "test": "calc",
+              "present": true,
+              "outcome": "failed; codes S101; reads circular dangling malformed",
+              "state": "failed",
+              "codes": [
+                "S101"
+              ],
+              "reads": [
+                "circular",
+                "dangling",
+                "malformed"
+              ],
+              "detail": "",
+              "gap": [
+                {
+                  "text": "A negative number is valid, and evaluates to itself. Waits on "
+                },
+                {
+                  "text": "sheets#3",
+                  "url": "https://example.com/sheets/issues/3"
+                },
+                {
+                  "text": "."
+                }
+              ],
+              "frozen": true,
+              "shared": true,
+              "fails": false,
+              "files": [
+                "error.txt",
+                "failure"
+              ],
+              "product": [],
+              "inputs": [
+                {
+                  "path": "error.txt",
+                  "all": false,
+                  "ranges": [
+                    {
+                      "section": "in/sheet/A1",
+                      "start": 1,
+                      "end": 1
+                    }
+                  ]
+                }
+              ],
+              "address": "sheet/negative/variant/summed#calc",
+              "paths": [
+                [
+                  "in",
+                  "variant/summed",
+                  "out/calc"
+                ]
+              ],
+              "neighbours": [
+                "sheet/negative/variant/doubled#calc",
+                "sheet/negative/perturbation/looped#calc",
+                "",
+                "sheet/negative/variant/summed#parse"
+              ]
+            },
+            {
+              "test": "format",
+              "present": true,
+              "outcome": "stopped parse",
+              "state": "stopped",
+              "codes": [],
+              "reads": [],
+              "detail": "parse",
+              "gap": null,
+              "frozen": false,
+              "fails": false,
+              "files": [],
+              "product": [],
+              "inputs": null,
+              "address": "sheet/negative/variant/summed#format",
+              "paths": [
+                [
+                  "in",
+                  "variant/summed",
+                  "out/parse",
+                  "out/format"
+                ]
+              ],
+              "neighbours": null
+            },
+            {
+              "test": "evaluate",
+              "present": true,
+              "outcome": "stopped parse",
+              "state": "stopped",
+              "codes": [],
+              "reads": [],
+              "detail": "parse",
+              "gap": null,
+              "frozen": false,
+              "fails": false,
+              "files": [],
+              "product": [],
+              "inputs": null,
+              "address": "sheet/negative/variant/summed#evaluate",
+              "paths": [
+                [
+                  "in",
+                  "variant/summed",
+                  "out/parse",
+                  "out/resolve",
+                  "out/evaluate"
+                ]
+              ],
+              "neighbours": null
+            }
+          ],
+          "stages": [
+            {
+              "id": "in",
+              "kind": "input",
+              "files": [
+                {
+                  "path": "sheet/A1",
+                  "section": "in/sheet/A1",
+                  "from": {}
+                }
+              ],
+              "layout": "input",
+              "same": []
+            },
+            {
+              "id": "variant/summed",
+              "kind": "variant",
+              "name": "summed",
+              "files": [
+                {
+                  "path": "sheet/A1",
+                  "section": "in/sheet/A1",
+                  "from": {
+                    "in": [
+                      {
+                        "file": 0
+                      }
+                    ]
+                  }
+                },
+                {
+                  "path": "sheet/B1",
+                  "section": "variant/summed/in/sheet/B1",
+                  "from": {}
+                },
+                {
+                  "path": "sheet/C1",
+                  "section": "variant/summed/in/sheet/C1",
+                  "from": {}
+                }
+              ],
+              "layout": "input",
+              "same": [
+                {
+                  "stage": "in",
+                  "files": [
+                    {
+                      "path": "sheet/B1",
+                      "how": "added",
+                      "diff": {
+                        "added": [
+                          [
+                            1,
+                            1
+                          ]
+                        ],
+                        "removed": []
+                      }
+                    },
+                    {
+                      "path": "sheet/C1",
+                      "how": "added",
+                      "diff": {
+                        "added": [
+                          [
+                            1,
+                            1
+                          ]
+                        ],
+                        "removed": []
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "out/parse",
+              "kind": "lift",
+              "name": "parse",
+              "test": "parse",
+              "files": [
+                {
+                  "path": "error.txt",
+                  "section": "variant/summed/out/parse/error.txt",
+                  "description": [
+                    {
+                      "text": "The cell that is neither a number nor a formula."
+                    }
+                  ],
+                  "from": {
+                    "in": [
+                      {
+                        "file": 0,
+                        "lines": [
+                          [
+                            1,
+                            1
+                          ]
+                        ]
+                      }
+                    ],
+                    "variant/summed": [
+                      {
+                        "file": 0,
+                        "lines": [
+                          [
+                            1,
+                            1
+                          ]
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "path": "failure",
+                  "section": "variant/summed/out/parse/failure",
+                  "from": {}
+                }
+              ],
+              "error": "variant/summed/out/parse/error.txt",
+              "opaque": true,
+              "layout": "files:\nerror.txt\nfailure",
+              "same": []
+            },
+            {
+              "id": "out/resolve",
+              "kind": "lift",
+              "name": "resolve",
+              "test": "resolve",
+              "files": [],
+              "opaque": true,
+              "layout": "files:",
+              "same": []
+            },
+            {
+              "id": "out/calc",
+              "kind": "test",
+              "name": "calc",
+              "test": "calc",
+              "files": [
+                {
+                  "path": "error.txt",
+                  "section": "variant/summed/out/calc/error.txt",
+                  "description": [
+                    {
+                      "text": "Why calc failed."
+                    }
+                  ],
+                  "from": {
+                    "in": [
+                      {
+                        "file": 0,
+                        "lines": [
+                          [
+                            1,
+                            1
+                          ]
+                        ]
+                      }
+                    ],
+                    "variant/summed": [
+                      {
+                        "file": 0,
+                        "lines": [
+                          [
+                            1,
+                            1
+                          ]
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "path": "failure",
+                  "section": "variant/summed/out/calc/failure",
+                  "from": {}
+                }
+              ],
+              "error": "variant/summed/out/calc/error.txt",
+              "layout": "files:\nerror.txt\nfailure",
+              "same": []
+            },
+            {
+              "id": "out/format",
+              "kind": "test",
+              "name": "format",
+              "test": "format",
+              "files": [],
+              "layout": "files:",
+              "same": []
+            },
+            {
+              "id": "out/evaluate",
+              "kind": "test",
+              "name": "evaluate",
+              "test": "evaluate",
+              "files": [],
+              "layout": "files:",
+              "same": []
+            }
+          ]
+        },
+        {
           "input": "sheet/negative/perturbation/looped",
           "archive": "step11/testdata/sheet/negative.txtar",
           "prefix": "perturbation/looped/",
@@ -9045,7 +9861,7 @@
                 ]
               ],
               "neighbours": [
-                "sheet/negative#parse",
+                "sheet/negative/variant/summed#parse",
                 "sheet/negative/perturbation/renamed#parse",
                 "sheet/negative/perturbation/looped#calc",
                 "sheet/negative/perturbation/looped#format"
@@ -9143,7 +9959,7 @@
                 ]
               ],
               "neighbours": [
-                "sheet/negative#calc",
+                "sheet/negative/variant/summed#calc",
                 "sheet/negative/perturbation/renamed#calc",
                 "",
                 "sheet/negative/perturbation/looped#parse"
@@ -15917,7 +16733,7 @@
         },
         {
           "name": "gaps",
-          "data": "parse A negative number is valid, and evaluates to itself. Waits on sheets#3.\ncalc A negative number is valid, and evaluates to itself. Waits on sheets#3.\nperturbation/renamed parse A negative number is valid, and evaluates to itself. Waits on sheets#3.\nperturbation/renamed calc A negative number is valid, and evaluates to itself. Waits on sheets#3.\n"
+          "data": "parse A negative number is valid, and evaluates to itself. Waits on sheets#3.\ncalc A negative number is valid, and evaluates to itself. Waits on sheets#3.\nvariant/* parse A negative number is valid, and evaluates to itself. Waits on sheets#3.\nvariant/* calc A negative number is valid, and evaluates to itself. Waits on sheets#3.\nperturbation/renamed parse A negative number is valid, and evaluates to itself. Waits on sheets#3.\nperturbation/renamed calc A negative number is valid, and evaluates to itself. Waits on sheets#3.\n"
         },
         {
           "name": "out/calc/error.txt",
@@ -15961,6 +16777,114 @@
         },
         {
           "name": "out/resolve/outcome",
+          "data": "stopped parse\n"
+        },
+        {
+          "name": "variant/doubled/about",
+          "data": "B1 is twice A1, so a formula refers to the negative number.\n"
+        },
+        {
+          "name": "variant/doubled/in/sheet/B1",
+          "data": "=A1*2\n"
+        },
+        {
+          "name": "variant/doubled/out/calc/error.txt",
+          "data": "A1: unexpected \"-\"\n  sheet/A1:1: -3\n"
+        },
+        {
+          "name": "variant/doubled/out/calc/failure",
+          "data": "calc failed: A1: unexpected \"-\"\n"
+        },
+        {
+          "name": "variant/doubled/out/calc/inputs",
+          "data": "error.txt\n  in/sheet/A1:1-1\n"
+        },
+        {
+          "name": "variant/doubled/out/calc/outcome",
+          "data": "failed\ncodes S101\nreads circular dangling malformed\n"
+        },
+        {
+          "name": "variant/doubled/out/evaluate/outcome",
+          "data": "stopped parse\n"
+        },
+        {
+          "name": "variant/doubled/out/format/outcome",
+          "data": "stopped parse\n"
+        },
+        {
+          "name": "variant/doubled/out/parse/error.txt",
+          "data": "A1: unexpected \"-\"\n  sheet/A1:1: -3\n"
+        },
+        {
+          "name": "variant/doubled/out/parse/failure",
+          "data": "can't parse the sheet: A1: unexpected \"-\"\n"
+        },
+        {
+          "name": "variant/doubled/out/parse/inputs",
+          "data": "error.txt\n  in/sheet/A1:1-1\n"
+        },
+        {
+          "name": "variant/doubled/out/parse/outcome",
+          "data": "failed\ncodes S101\nreads malformed\n"
+        },
+        {
+          "name": "variant/doubled/out/resolve/outcome",
+          "data": "stopped parse\n"
+        },
+        {
+          "name": "variant/summed/about",
+          "data": "C1 adds A1 to B1, which is 4.\n"
+        },
+        {
+          "name": "variant/summed/in/sheet/B1",
+          "data": "4\n"
+        },
+        {
+          "name": "variant/summed/in/sheet/C1",
+          "data": "=A1+B1\n"
+        },
+        {
+          "name": "variant/summed/out/calc/error.txt",
+          "data": "A1: unexpected \"-\"\n  sheet/A1:1: -3\n"
+        },
+        {
+          "name": "variant/summed/out/calc/failure",
+          "data": "calc failed: A1: unexpected \"-\"\n"
+        },
+        {
+          "name": "variant/summed/out/calc/inputs",
+          "data": "error.txt\n  in/sheet/A1:1-1\n"
+        },
+        {
+          "name": "variant/summed/out/calc/outcome",
+          "data": "failed\ncodes S101\nreads circular dangling malformed\n"
+        },
+        {
+          "name": "variant/summed/out/evaluate/outcome",
+          "data": "stopped parse\n"
+        },
+        {
+          "name": "variant/summed/out/format/outcome",
+          "data": "stopped parse\n"
+        },
+        {
+          "name": "variant/summed/out/parse/error.txt",
+          "data": "A1: unexpected \"-\"\n  sheet/A1:1: -3\n"
+        },
+        {
+          "name": "variant/summed/out/parse/failure",
+          "data": "can't parse the sheet: A1: unexpected \"-\"\n"
+        },
+        {
+          "name": "variant/summed/out/parse/inputs",
+          "data": "error.txt\n  in/sheet/A1:1-1\n"
+        },
+        {
+          "name": "variant/summed/out/parse/outcome",
+          "data": "failed\ncodes S101\nreads malformed\n"
+        },
+        {
+          "name": "variant/summed/out/resolve/outcome",
           "data": "stopped parse\n"
         },
         {
@@ -19817,6 +20741,42 @@
                 "deleted": []
               },
               {
+                "input": "sheet/negative/variant/doubled",
+                "kind": "variant",
+                "name": "doubled",
+                "files": [
+                  {
+                    "path": "sheet/A1",
+                    "section": "in/sheet/A1"
+                  },
+                  {
+                    "path": "sheet/B1",
+                    "section": "variant/doubled/in/sheet/B1"
+                  }
+                ],
+                "deleted": []
+              },
+              {
+                "input": "sheet/negative/variant/summed",
+                "kind": "variant",
+                "name": "summed",
+                "files": [
+                  {
+                    "path": "sheet/A1",
+                    "section": "in/sheet/A1"
+                  },
+                  {
+                    "path": "sheet/B1",
+                    "section": "variant/summed/in/sheet/B1"
+                  },
+                  {
+                    "path": "sheet/C1",
+                    "section": "variant/summed/in/sheet/C1"
+                  }
+                ],
+                "deleted": []
+              },
+              {
                 "input": "sheet/negative/perturbation/looped",
                 "kind": "perturbation",
                 "name": "looped",
@@ -19860,6 +20820,14 @@
                   {
                     "standing": "unreached",
                     "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                  },
+                  {
+                    "standing": "unreached",
+                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
+                  },
+                  {
+                    "standing": "unreached",
+                    "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet"
                   }
                 ],
                 "cases": 0,
@@ -19892,13 +20860,21 @@
                   {
                     "standing": "case",
                     "opens": true
+                  },
+                  {
+                    "standing": "case",
+                    "opens": true
+                  },
+                  {
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
-                "cases": 3,
+                "cases": 5,
                 "na": 0,
                 "mark": "frozen",
                 "failed": 0,
-                "frozen": 2,
+                "frozen": 4,
                 "expands": [
                   "variants"
                 ]
@@ -19923,13 +20899,21 @@
                   {
                     "standing": "case",
                     "opens": true
+                  },
+                  {
+                    "standing": "case",
+                    "opens": true
+                  },
+                  {
+                    "standing": "case",
+                    "opens": true
                   }
                 ],
-                "cases": 3,
+                "cases": 5,
                 "na": 0,
                 "mark": "frozen",
                 "failed": 0,
-                "frozen": 2,
+                "frozen": 4,
                 "expands": [
                   "variants"
                 ]
@@ -19945,6 +20929,16 @@
                   }
                 ],
                 "members": [
+                  {
+                    "standing": "stopped",
+                    "reason": "parse",
+                    "key": "stopped\u0000parse\u0000step11/testdata/sheet/negative.txtar"
+                  },
+                  {
+                    "standing": "stopped",
+                    "reason": "parse",
+                    "key": "stopped\u0000parse\u0000step11/testdata/sheet/negative.txtar"
+                  },
                   {
                     "standing": "stopped",
                     "reason": "parse",
@@ -19986,6 +20980,16 @@
                     "key": "stopped\u0000parse\u0000step11/testdata/sheet/negative.txtar"
                   },
                   {
+                    "standing": "stopped",
+                    "reason": "parse",
+                    "key": "stopped\u0000parse\u0000step11/testdata/sheet/negative.txtar"
+                  },
+                  {
+                    "standing": "stopped",
+                    "reason": "parse",
+                    "key": "stopped\u0000parse\u0000step11/testdata/sheet/negative.txtar"
+                  },
+                  {
                     "standing": "case",
                     "opens": true
                   },
@@ -20016,6 +21020,16 @@
                   }
                 ],
                 "members": [
+                  {
+                    "standing": "stopped",
+                    "reason": "parse",
+                    "key": "stopped\u0000parse\u0000step11/testdata/sheet/negative.txtar"
+                  },
+                  {
+                    "standing": "stopped",
+                    "reason": "parse",
+                    "key": "stopped\u0000parse\u0000step11/testdata/sheet/negative.txtar"
+                  },
                   {
                     "standing": "stopped",
                     "reason": "parse",
@@ -21441,7 +22455,7 @@
     "lists": [
       {
         "kind": "gaps",
-        "n": 4,
+        "n": 8,
         "groups": [
           {
             "issue": {
@@ -21473,6 +22487,66 @@
                 "l": "in",
                 "r": "out/parse",
                 "prev": "sheet/negative#calc",
+                "next": "sheet/negative/variant/doubled#calc",
+                "standing": "case"
+              },
+              {
+                "archive": "step11/testdata/sheet/negative.txtar",
+                "name": "sheet/negative",
+                "input": "sheet/negative/variant/doubled",
+                "kind": "variant",
+                "variant": "doubled",
+                "test": "calc",
+                "address": "sheet/negative/variant/doubled#calc",
+                "key": "sheet/negative/variant/doubled#calc",
+                "l": "variant/doubled",
+                "r": "out/calc",
+                "prev": "sheet/negative#parse",
+                "next": "sheet/negative/variant/doubled#parse",
+                "standing": "case"
+              },
+              {
+                "archive": "step11/testdata/sheet/negative.txtar",
+                "name": "sheet/negative",
+                "input": "sheet/negative/variant/doubled",
+                "kind": "variant",
+                "variant": "doubled",
+                "test": "parse",
+                "address": "sheet/negative/variant/doubled#parse",
+                "key": "sheet/negative/variant/doubled#parse",
+                "l": "variant/doubled",
+                "r": "out/parse",
+                "prev": "sheet/negative/variant/doubled#calc",
+                "next": "sheet/negative/variant/summed#calc",
+                "standing": "case"
+              },
+              {
+                "archive": "step11/testdata/sheet/negative.txtar",
+                "name": "sheet/negative",
+                "input": "sheet/negative/variant/summed",
+                "kind": "variant",
+                "variant": "summed",
+                "test": "calc",
+                "address": "sheet/negative/variant/summed#calc",
+                "key": "sheet/negative/variant/summed#calc",
+                "l": "variant/summed",
+                "r": "out/calc",
+                "prev": "sheet/negative/variant/doubled#parse",
+                "next": "sheet/negative/variant/summed#parse",
+                "standing": "case"
+              },
+              {
+                "archive": "step11/testdata/sheet/negative.txtar",
+                "name": "sheet/negative",
+                "input": "sheet/negative/variant/summed",
+                "kind": "variant",
+                "variant": "summed",
+                "test": "parse",
+                "address": "sheet/negative/variant/summed#parse",
+                "key": "sheet/negative/variant/summed#parse",
+                "l": "variant/summed",
+                "r": "out/parse",
+                "prev": "sheet/negative/variant/summed#calc",
                 "next": "sheet/negative/perturbation/renamed#calc",
                 "standing": "case"
               },
@@ -21487,7 +22561,7 @@
                 "key": "sheet/negative/perturbation/renamed#calc",
                 "l": "perturbation/renamed",
                 "r": "out/calc",
-                "prev": "sheet/negative#parse",
+                "prev": "sheet/negative/variant/summed#parse",
                 "next": "sheet/negative/perturbation/renamed#parse",
                 "standing": "case"
               },

@@ -326,11 +326,19 @@ func (v *plannedVariant) inputs(a *archive.Archive) []archive.Section {
 }
 
 // runVariant runs one variant's cases, and, in the package that owns its
-// perturbation, judges the variant's inputs.
-func (r *runner) runVariant(t *testing.T, p *plan, pc plannedArchive, v *plannedVariant, w *archiveWrites) {
+// perturbation, judges the variant's inputs. It returns the variant's
+// input. base is the base's input, and shared the base's variant/* lines,
+// which mark a hand-written variant's cases.
+func (r *runner) runVariant(t *testing.T, p *plan, pc plannedArchive, v *plannedVariant, base *anInput, shared []archive.Gap, w *archiveWrites) *anInput {
 	c := r.newInput(p, pc, v.kind+"/"+v.name+"/", v.about, v.gapsAt, v.flaws, v.gaps)
 	r.ran[c.name] = true
 	c.tr = v.tr
+	if v.tr == nil {
+		c.base, c.shared = base, map[string]archive.Gap{}
+		for _, g := range shared {
+			c.shared[g.Test] = g
+		}
+	}
 	owner := v.tr != nil && r.owned[v.tr]
 	// stale is whether a failing case may be one the module's update
 	// fixes: another package's normal run reads committed inputs that may
@@ -344,7 +352,7 @@ func (r *runner) runVariant(t *testing.T, p *plan, pc plannedArchive, v *planned
 		var ns notes
 		ns.add(aboutFault, v.problem, closing{advice: v.fix})
 		report(t, c.header(), ns, r.variantStaging(c))
-		return
+		return c
 	case v.problem != "":
 		// The package that owns the perturbation reports why, and this
 		// one runs none of the variant's cases, as if -run had left them
@@ -353,7 +361,7 @@ func (r *runner) runVariant(t *testing.T, p *plan, pc plannedArchive, v *planned
 		t.Skipf("%s: the perturbation %s failed on the base, and the package that owns it reports why.", c.name, v.name)
 	case v.declined != "":
 		r.declined(t, c, p, pc, v, owner, w)
-		return
+		return c
 	case r.update || !v.committed.Inputs:
 		// An update runs the cases on what the perturbation makes, in every
 		// package: what it writes depends on the inputs and the code
@@ -371,7 +379,7 @@ func (r *runner) runVariant(t *testing.T, p *plan, pc plannedArchive, v *planned
 			var ns notes
 			ns.add(aboutInputs, fmt.Sprintf("The archive's inputs for %s's variant are invalid, and no case runs on them:\n%s", v.name, problemList(invalid)), closing{claims: r.rewritesInputs(v.tr)})
 			report(t, c.header(), ns, r.variantStaging(c))
-			return
+			return c
 		}
 		if owner {
 			r.judgeInputs(t, c, pc, v, w)
@@ -390,13 +398,14 @@ func (r *runner) runVariant(t *testing.T, p *plan, pc plannedArchive, v *planned
 	r.runCases(t, c, p.tests, w)
 	r.classify(c)
 	if !stale || !t.Failed() {
-		return
+		return c
 	}
 	// However its cases failed, the failures may be the inputs'. Each
 	// case's notes say what the update does with it.
 	var ns notes
 	ns.add(aboutInputs, fmt.Sprintf("A case of the variant failed, and the archive's inputs for %s's variant, which a normal run reads, differ from what %s makes now:\n%s", v.name, v.name, diffs), closing{claims: r.rewritesInputs(v.tr)})
 	report(t, c.header(), ns, r.variantStaging(c))
+	return c
 }
 
 // rewritesInputs is what a package's update does with a variant's inputs

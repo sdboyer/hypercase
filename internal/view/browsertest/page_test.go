@@ -1404,3 +1404,58 @@ func TestClosedGapSince(t *testing.T) {
 		t.Errorf("the legend's frozen reads %q, want a known gap opened or moved, or a gaps line removed", legend)
 	}
 }
+
+// TestSharedGapLabel: a case of a hand-written variant that the base's
+// variant/* line marks names the line as the base's in its modal, after
+// the line's text, and the base's case, which its own line marks, names
+// no such line.
+func TestSharedGapLabel(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	g.Commit("the toy")
+	page, m := serve(t, g, "")
+	ctx := tab(t)
+	dim := func(label string) string {
+		return eval[string](t, ctx, `(() => { const d = [...document.querySelectorAll('#case .dim')].find(x => x.querySelector('.lab').textContent.startsWith(`+jsString(label)+`)); return d ? d.querySelector('.val').textContent : ''; })()`)
+	}
+	const text = "A negative number is valid, and evaluates to itself. Waits on sheets#3."
+	for _, tt := range []struct {
+		input, want string
+	}{
+		{"sheet/negative/variant/doubled", text + " the base’s variant/* line, which marks each hand-written variant’s case whose failure is the base’s"},
+		{"sheet/negative", text},
+	} {
+		c := caseOf(t, rowOf(t, m, tt.input), "calc")
+		do(t, ctx, load(link(page, c.Address, "", "")))
+		if got := dim("known gap"); got != tt.want {
+			t.Errorf("%s's known gap reads %q, want %q", c.Address, got, tt.want)
+		}
+	}
+}
+
+// TestSharedGapSince: given a base, a hand-written variant's case whose
+// base's variant/* line the head removes says the change removed a known
+// gap, and names the line as the base's.
+func TestSharedGapSince(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	g.Commit("the toy")
+	const archive = "step11/testdata/sheet/negative.txtar"
+	data, err := os.ReadFile(filepath.Join(g.Dir, archive))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const line = "variant/* calc A negative number is valid, and evaluates to itself. Waits on sheets#3.\n"
+	if !strings.Contains(string(data), line) {
+		t.Fatalf("%s lacks the line %q, which the test removes", archive, line)
+	}
+	g.Write(map[string]string{archive: strings.Replace(string(data), line, "", 1)})
+	page, m := serve(t, g, "HEAD")
+	c := caseOf(t, rowOf(t, m, "sheet/negative/variant/doubled"), "calc")
+	ctx := tab(t)
+	do(t, ctx, load(link(page, c.Address, "", "")))
+	got := eval[string](t, ctx, `(() => { const d = [...document.querySelectorAll('#case .dim')].find(x => x.querySelector('.lab').textContent.startsWith('since')); return d ? d.querySelector('.val').textContent : ''; })()`)
+	if want := "known gap removed A negative number is valid, and evaluates to itself. Waits on sheets#3. the base’s variant/* line"; !strings.HasPrefix(got, want) {
+		t.Errorf("the case's change reads %q, want it to start %q", got, want)
+	}
+}

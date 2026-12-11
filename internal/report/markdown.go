@@ -35,16 +35,19 @@ type MarkdownOptions struct {
 // The details come next, each section folded in a details element: the
 // cases the run fails at B, each with its outcome and the gaps line that
 // marks it, labelled a closed gap where its test passed; the known gaps
-// closed, each with its case and its line at A; the corpus checks whose
+// closed, each with its case and its line at A, both lists naming the
+// base's variant/* line where it marks the case; the corpus checks whose
 // findings changed, each with its findings only at A, marked -, then
 // those only at B, marked +; the problems at B, then those at A; and the
 // ranked changes, each case folded on its own, with its flaws, its gaps
 // line at the revision its change is read at, labelled a closed gap where
 // its test passed there and a misplaced gaps line where the case ran
-// nothing there, the line of a gap it closed, and each of its files that
-// changed, with its line diff and what changed in its reverse map, and how
-// its inputs file changed. It leaves out the input lines each file comes
-// from, the matrices and the descriptions, which the HTML page shows.
+// nothing there, and named the base's variant/* line where that line
+// marks it, the line of a gap it closed, named so too, and each of its
+// files that changed, with its line diff and what changed in its reverse
+// map, and how its inputs file changed. It leaves out the input lines each
+// file comes from, the matrices and the descriptions, which the HTML page
+// shows.
 //
 // Where the whole report is longer than opts.MaxBytes, the details stop
 // before the first entry that doesn't fit, an entry being a case, a
@@ -257,11 +260,15 @@ func (r *Report) mdSections() []mdSection {
 	fails := mdSection{summary: summary(0) + " at " + htmlRev(r.B)}
 	for _, f := range r.failing() {
 		e := "- " + mdCode(f.input) + " " + mdCode(f.Test) + ": " + mdCode(f.Outcome)
+		shared := ""
+		if f.Shared {
+			shared = " (the base's `variant/*` line)"
+		}
 		switch {
 		case f.Closed:
-			e += ", closed gap: " + mdText(f.Gap)
+			e += ", closed gap" + shared + ": " + mdText(f.Gap)
 		case f.Gap != nil:
-			e += ", known gap: " + mdText(f.Gap)
+			e += ", known gap" + shared + ": " + mdText(f.Gap)
 		}
 		fails.entries = append(fails.entries, e+"\n")
 	}
@@ -269,7 +276,11 @@ func (r *Report) mdSections() []mdSection {
 
 	closed := mdSection{summary: summary(2)}
 	for _, ch := range r.closed() {
-		closed.entries = append(closed.entries, "- "+mdCode(ch.Input)+" "+mdCode(ch.Test)+": "+mdText(ch.Closed)+"\n")
+		e := "- " + mdCode(ch.Input) + " " + mdCode(ch.Test) + ": "
+		if ch.ClosedShared {
+			e += "the base's `variant/*` line: "
+		}
+		closed.entries = append(closed.entries, e+mdText(ch.Closed)+"\n")
 	}
 	add(closed)
 
@@ -350,16 +361,24 @@ func mdChange(ch Change) string {
 		}
 		b.WriteString("Flaws: " + strings.Join(flaws, ", ") + "\n\n")
 	}
+	shared := ""
+	if ch.GapShared {
+		shared = " (the base's `variant/*` line)"
+	}
 	switch {
 	case ch.GapMisplaced:
-		b.WriteString("Misplaced gaps line: " + mdText(ch.Gap) + "\n\n")
+		b.WriteString("Misplaced gaps line" + shared + ": " + mdText(ch.Gap) + "\n\n")
 	case ch.GapClosed:
-		b.WriteString("Closed gap: " + mdText(ch.Gap) + "\n\n")
+		b.WriteString("Closed gap" + shared + ": " + mdText(ch.Gap) + "\n\n")
 	case ch.Gap != nil:
-		b.WriteString("Known gap: " + mdText(ch.Gap) + "\n\n")
+		b.WriteString("Known gap" + shared + ": " + mdText(ch.Gap) + "\n\n")
 	}
 	if ch.Closed != nil {
-		b.WriteString("Known gap closed: " + mdText(ch.Closed) + "\n\n")
+		closedShared := ""
+		if ch.ClosedShared {
+			closedShared = " (the base's `variant/*` line)"
+		}
+		b.WriteString("Known gap closed" + closedShared + ": " + mdText(ch.Closed) + "\n\n")
 	}
 	for _, f := range ch.Files {
 		b.WriteString(mdCode(f.Path) + " " + f.How)
