@@ -140,6 +140,12 @@ func generate(hc, root, out string) error {
 	if err != nil {
 		return err
 	}
+	// The intro's blocks are read first, as they come first in the doc,
+	// so that a block refused there is reported before any of a step's.
+	introBlocks, err := parseBlocks(&step{}, d, intro)
+	if err != nil {
+		return err
+	}
 	if err := clearOut(out); err != nil {
 		return err
 	}
@@ -162,10 +168,6 @@ func generate(hc, root, out string) error {
 		if s.blocks, err = parseBlocks(s, d, s.body); err != nil {
 			return err
 		}
-	}
-	introBlocks, err := parseBlocks(&step{}, d, intro)
-	if err != nil {
-		return err
 	}
 	pages := map[string]string{
 		"intro.html": introPage(introBlocks, steps),
@@ -217,9 +219,10 @@ type gen struct {
 // The doc.
 
 type step struct {
-	num   int
-	title string // the heading's text after its number, as written
-	// titleHTML is the title as the doc's prose renders it.
+	num int
+	// title is the heading's text after its number, as plain text, and
+	// titleHTML as the doc's prose renders it.
+	title     string
 	titleHTML string
 	part      *part
 	body      []ast.Node // the section's blocks, after its heading
@@ -265,15 +268,36 @@ func (d *doc) line(pos int) int {
 var markdown = goldmark.New()
 
 var (
-	stepHeading = regexp.MustCompile(`^(\d+)\. (.+)$`)
-	partHeading = regexp.MustCompile(`^Part (\d+): (.+)$`)
-	// atxStart matches a heading's text from its start where the heading
-	// is of #, not a setext heading's underline.
-	atxStart = regexp.MustCompile(`^#{1,6}(?:[ \t\n]|$)`)
+	stepHeading = regexp.MustCompile(`^(\d+)\. +(.+)$`)
+	partHeading = regexp.MustCompile(`^Part (\d+): +(.+)$`)
+	// tag matches a tag of the HTML the doc's prose renders as, whose
+	// text has no other <.
+	tag = regexp.MustCompile(`<[^>]*>`)
 )
 
-// atx reports whether the heading h is of #.
-func (d *doc) atx(h *ast.Heading) bool { return atxStart.Match(d.src[h.Pos():]) }
+// headLine returns the line of the heading h, counted from 1: the line of
+// its #s, or a setext heading's underline.
+func (d *doc) headLine(h *ast.Heading) int {
+	lines := h.Lines()
+	if lines.Len() == 0 {
+		return d.line(h.Pos()) // a heading of #s alone
+	}
+	text := lines.At(0).Start
+	no := d.line(text)
+	// A heading of # has them before its text, on its line; a setext
+	// heading's text starts its line, after a container's markers.
+	if bytes.IndexByte(d.src[d.starts[no-1]:text], '#') >= 0 {
+		return no
+	}
+	return d.line(lines.At(lines.Len()-1).Start) + 1
+}
+
+// atMargin reports whether the heading h is of #, at the margin: a step's
+// or a part's, by its level.
+func (d *doc) atMargin(h *ast.Heading) bool {
+	no := d.headLine(h)
+	return h.Level <= 2 && strings.HasPrefix(d.lines[no-1], "#") && d.line(h.Pos()) == no
+}
 
 // splitDoc parses the doc, and splits its blocks into those before the
 // first part's heading, but for its title, and each step's. A heading of
@@ -307,7 +331,7 @@ func splitDoc(text string) (d *doc, intro []ast.Node, steps []step, err error) {
 	root := markdown.Parser().Parse(gmtext.NewReader(d.src))
 	for n := root.FirstChild(); n != nil; n = n.NextSibling() {
 		h, ok := n.(*ast.Heading)
-		if !ok || h.Level > 2 || !d.atx(h) {
+		if !ok || !d.atMargin(h) {
 			switch {
 			case empty():
 				under = append(under, n)
@@ -318,7 +342,7 @@ func splitDoc(text string) (d *doc, intro []ast.Node, steps []step, err error) {
 			}
 			continue
 		}
-		no, head := d.line(h.Pos()), string(h.Lines().Value(d.src))
+		no, head := d.headLine(h), string(h.Lines().Value(d.src))
 		switch {
 		case no == 1 && h.Level == 1 && partHeading.MatchString(head):
 			return nil, nil, nil, errors.New("TUTORIAL.md:1: the doc's first line is its title, and a part's heading comes below it")
@@ -346,11 +370,10 @@ func splitDoc(text string) (d *doc, intro []ast.Node, steps []step, err error) {
 			d.after(h, len(head)-len(m[2]))
 			for c := h.FirstChild(); c != nil; c = c.NextSibling() {
 				if _, ok := c.(*ast.Text); !ok {
-					return nil, nil, nil, fmt.Errorf("TUTORIAL.md:%d: a part's title is plain text, with no code span, bold term or link", no)
+					return nil, nil, nil, fmt.Errorf("TUTORIAL.md:%d: a part's title is plain text, with no inline Markdown", no)
 				}
 			}
-			title := html.UnescapeString(proseHTML(d.src, h, nil, nil))
-			cur, curAt, under = &part{num: n, title: title, src: d.src}, no, nil
+			cur, curAt, under = &part{num: n, title: plain(proseHTML(d.src, h, nil, nil)), src: d.src}, no, nil
 		default:
 			m := stepHeading.FindStringSubmatch(head)
 			if m == nil {
@@ -375,7 +398,8 @@ func splitDoc(text string) (d *doc, intro []ast.Node, steps []step, err error) {
 			if err := d.prose(h); err != nil {
 				return nil, nil, nil, err
 			}
-			steps = append(steps, step{num: n, title: m[2], titleHTML: proseHTML(d.src, h, nil, nil), part: cur})
+			titleHTML := proseHTML(d.src, h, nil, nil)
+			steps = append(steps, step{num: n, title: plain(titleHTML), titleHTML: titleHTML, part: cur})
 		}
 	}
 	if len(steps) == 0 {
@@ -386,6 +410,9 @@ func splitDoc(text string) (d *doc, intro []ast.Node, steps []step, err error) {
 	}
 	return d, intro, steps, nil
 }
+
+// plain returns the text of HTML the doc's prose renders as.
+func plain(h string) string { return html.UnescapeString(tag.ReplaceAllString(h, "")) }
 
 // after drops the first n bytes of the heading h's text, its number, from
 // its first node, which is text: none of a number's bytes, a period, a
@@ -499,11 +526,7 @@ func (d *doc) unread(n ast.Node) error {
 	no, what := d.line(n.Pos()), ""
 	switch n := n.(type) {
 	case *ast.Heading:
-		what = "a heading other than a step's or a part's"
-		if !d.atx(n) {
-			lines := n.Lines()
-			no = d.line(lines.At(lines.Len()-1).Start) + 1
-		}
+		no, what = d.headLine(n), "a heading other than a step's or a part's"
 	case *ast.ThematicBreak:
 		what = "a thematic break"
 	case *ast.Blockquote:

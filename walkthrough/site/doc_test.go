@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -25,10 +26,10 @@ func parseDoc(t *testing.T, doc string, files []*file) (intro []block, s *step, 
 	}
 	s = &steps[0]
 	s.dir, s.files = "step01", files
-	if s.blocks, err = parseBlocks(s, d, s.body); err != nil {
+	if intro, err = parseBlocks(&step{}, d, introNodes); err != nil {
 		return nil, s, err
 	}
-	intro, err = parseBlocks(&step{}, d, introNodes)
+	s.blocks, err = parseBlocks(s, d, s.body)
 	return intro, s, err
 }
 
@@ -123,6 +124,22 @@ func TestRef(t *testing.T) {
 	}
 }
 
+// TestIntroFirst: generate reads the intro's blocks before any step's, as
+// they come first in the doc, so an HTML block there is refused before
+// docmark, which finds a fence in it, and CommonMark disagree on a step's
+// block, and before a step is read at all.
+func TestIntroFirst(t *testing.T) {
+	repo := t.TempDir()
+	doc := tutorialDoc("<div>\n~~~\n</div>\n", "Run:\n\n````\n~~~\n```\n````\n")
+	if err := os.WriteFile(filepath.Join(repo, "TUTORIAL.md"), []byte(doc), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	err := generate("hypercase", repo, filepath.Join(repo, "out"))
+	if want := "TUTORIAL.md:3: the line starts an HTML block, which the site doesn't render"; err == nil || err.Error() != want {
+		t.Errorf("got %v, want %q", err, want)
+	}
+}
+
 // TestPartHeadings: a step is in the part whose heading is the last above
 // it, and the paragraph under a part's heading is the part's text; a doc
 // whose parts the site can't show is refused, with its line of the doc.
@@ -133,8 +150,10 @@ func TestPartHeadings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p, ok := intro[0].(*ast.Paragraph); len(intro) != 1 || !ok || proseHTML(d.src, p, nil, nil) != "Intro." {
+	if len(intro) != 1 {
 		t.Errorf("the intro is %d blocks, not the paragraph %q", len(intro), "Intro.")
+	} else if p, ok := intro[0].(*ast.Paragraph); !ok || proseHTML(d.src, p, nil, nil) != "Intro." {
+		t.Errorf("the intro is a %s, not the paragraph %q", intro[0].Kind(), "Intro.")
 	}
 	var got []string
 	for _, s := range steps {
@@ -175,11 +194,15 @@ func TestPartHeadings(t *testing.T) {
 		{"a number past int", "# T\n\n# Part 1: P\n\n## 1. One\n\n# Part 99999999999999999999: Q\n\n## 2. Two\n",
 			"TUTORIAL.md:7: part 99999999999999999999 follows part 1"},
 		{"a code span in a title", "# T\n\n# Part 1: Reading `hypercase report`\n\n## 1. One\n",
-			"TUTORIAL.md:3: a part's title is plain text, with no code span, bold term or link"},
+			"TUTORIAL.md:3: a part's title is plain text, with no inline Markdown"},
 		{"a bold term in a title", "# T\n\n# Part 1: Reading **cells**\n\n## 1. One\n",
-			"TUTORIAL.md:3: a part's title is plain text, with no code span, bold term or link"},
+			"TUTORIAL.md:3: a part's title is plain text, with no inline Markdown"},
 		{"a link in a title", "# T\n\n# Part 1: Reading [the report](README.md)\n\n## 1. One\n",
-			"TUTORIAL.md:3: a part's title is plain text, with no code span, bold term or link"},
+			"TUTORIAL.md:3: a part's title is plain text, with no inline Markdown"},
+		{"emphasis in a title", "# T\n\n# Part 1: Reading *cells*\n\n## 1. One\n",
+			"TUTORIAL.md:3: a part's title is plain text, with no inline Markdown"},
+		{"an indented part", "# T\n\n  # Part 1: P\n\n## 1. One\n",
+			`TUTORIAL.md:5: step 1 is in no part; a part's heading, "# Part <n>: <title>", comes above its first step`},
 		{"title below the first line", "\n# T\n\n# Part 1: P\n\n## 1. One\n", "TUTORIAL.md:2: " + heading},
 		{"first part not 1", "# T\n\n# Part 2: P\n\n## 1. One\n", "TUTORIAL.md:3: part 2 follows part 0"},
 		{"part skipped", "# T\n\n# Part 1: P\n\n## 1. One\n\n# Part 3: Q\n\n## 2. Two\n", "TUTORIAL.md:7: part 3 follows part 1"},
@@ -194,6 +217,35 @@ func TestPartHeadings(t *testing.T) {
 				t.Errorf("got %v, want %q", err, c.want)
 			}
 		})
+	}
+}
+
+// TestTitles: a part's title and a step's are their headings' text after
+// the number and the spaces after it; a step's page names the step, in
+// its title and its row of steps, in plain text, and its heading renders
+// the title as prose.
+func TestTitles(t *testing.T) {
+	d, _, steps, err := splitDoc("# T\n\n# Part 1:  Spaced\n\n## 1.  Run `go test` &amp; read\n\nText.\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &steps[0]
+	if s.part.title != "Spaced" || s.title != "Run go test & read" {
+		t.Errorf("the part's title is %q and the step's %q, want %q and %q", s.part.title, s.title, "Spaced", "Run go test & read")
+	}
+	s.dir = "step01"
+	if s.blocks, err = parseBlocks(s, d, s.body); err != nil {
+		t.Fatal(err)
+	}
+	page := stepPage(steps, 0)
+	for _, want := range []string{
+		"<title>hypercase tutorial: 1. Run go test &amp; read</title>",
+		`title="1. Run go test &amp; read"`,
+		"<h1>Run <code>go test</code> &amp; read</h1>",
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the step's page has no %s", want)
+		}
 	}
 }
 
@@ -268,6 +320,10 @@ func TestUnreadMarkdown(t *testing.T) {
 		{"star bullets", "Text.\n", "* item\n", "TUTORIAL.md:9: the line starts a list whose bullet is * or +, which the site doesn't render"},
 		{"plus bullet within a paragraph", "Text.\n", "Text\n+ item\n", "TUTORIAL.md:10: the line starts a list whose bullet is * or +, which the site doesn't render"},
 		{"HTML block", "Text.\n", "<details>\n", "TUTORIAL.md:9: the line starts an HTML block, which the site doesn't render"},
+		{"indented step heading", "Text.\n", "Text.\n\n   ## 2. Two\n", "TUTORIAL.md:11: the line starts a heading other than a step's or a part's, which the site doesn't render"},
+		{"indented part heading", "Text.\n", "Text.\n\n  # Part 2: Q\n", "TUTORIAL.md:11: the line starts a heading other than a step's or a part's, which the site doesn't render"},
+		{"heading after a tab in a list item", "Text.\n", "- a\n\n\t## x\n", "TUTORIAL.md:11: the line starts a heading other than a step's or a part's, which the site doesn't render"},
+		{"setext heading in a list item", "Text.\n", "- a\n  ---\n", "TUTORIAL.md:10: the line starts a heading other than a step's or a part's, which the site doesn't render"},
 		{"heading after a tab", "Text.\n", "###\tSub\n", "TUTORIAL.md:9: the line starts a heading other than a step's or a part's, which the site doesn't render"},
 		{"numbered list after a tab", "Text.\n", "1.\tone\n", "TUTORIAL.md:9: the line starts a numbered list, which the site doesn't render"},
 		{"code block indented by a tab", "Text:\n\n\tcode\n", "Text.\n", "TUTORIAL.md:5: the line starts an indented code block, which the site doesn't render"},
@@ -490,6 +546,24 @@ func TestUnreadInline(t *testing.T) {
 				t.Errorf("got %v, want %q", err, c.want)
 			}
 		})
+	}
+}
+
+// TestKnownGaps records what the site does today where a review of #145
+// found it wrong, each waiting on #119.
+func TestKnownGaps(t *testing.T) {
+	// A link to an anchor, or of a scheme but a site's, is taken for a
+	// path in the repository.
+	if got, want := prose(t, "[a](#x) [b](mailto:a@b.example)", nil),
+		`<a href="`+sourceBase+`#x">a</a> <a href="`+sourceBase+`mailto:a@b.example">b</a>`; got != want {
+		t.Errorf("the links render as %s, want today's %s", got, want)
+	}
+	// A fence on a list item's line is refused for the item's closing
+	// fence, which docmark, reading no containers, takes for a fence that
+	// never closes, not as a code block in a list item.
+	_, _, _, err := splitDoc(tutorialDoc("Text.\n", "- ```\n  x\n  ```\n"))
+	if want := "TUTORIAL.md:11: the code block never closes"; err == nil || err.Error() != want {
+		t.Errorf("got %v, want today's %q", err, want)
 	}
 }
 
