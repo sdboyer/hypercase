@@ -358,9 +358,9 @@ func TestFilePanes(t *testing.T) {
 // as hypercase view highlights a case's files: each line of a Go file, of
 // an archive's hand-written sections, each by the section's name, and of
 // the commands, as shell, shows the tokens page.Lines gives it, in spans
-// of their classes, under an element of class chroma, and no other line
-// is under one. The site's style sheet has the rules of page.CSS, which
-// color them.
+// of their classes, under an element of class chroma in the line's text
+// that has those spans alone, and no other line is under one. The site's
+// style sheet has the rules of page.CSS, which color them.
 func TestHighlighting(t *testing.T) {
 	_, out := site(t)
 	if css := readFile(t, filepath.Join(out, "site.css")); !bytes.Contains(css, []byte(page.CSS())) {
@@ -444,9 +444,19 @@ func TestHighlighting(t *testing.T) {
 			var got []shownLine
 			for _, ln := range pane.find(func(n *node) bool { return n.hasClass("ln") }) {
 				for _, tx := range ln.elements() {
-					if tx.hasClass("tx") && !(ln.hasClass("m-del") && tx.text() == "") {
-						got = append(got, shownLine{tx.hasClass("chroma"), tokens(tx)})
+					if !tx.hasClass("tx") || ln.hasClass("m-del") && tx.text() == "" {
+						continue
 					}
+					var sl shownLine
+					switch cs := tx.find(func(n *node) bool { return n.hasClass("chroma") }); {
+					case tx.hasClass("chroma"):
+						t.Errorf("%s's pane of %s has its line %d's text of class chroma, which puts the pane's own spans in it under page.CSS's rules", name, rel, len(got)+1)
+					case len(cs) > 1:
+						t.Errorf("%s's pane of %s has %d elements of class chroma in its line %d, want one", name, rel, len(cs), len(got)+1)
+					case len(cs) == 1:
+						sl = shownLine{true, tokens(cs[0])}
+					}
+					got = append(got, sl)
 				}
 			}
 			if len(got) != len(w) {
@@ -474,10 +484,10 @@ func TestHighlighting(t *testing.T) {
 
 // TestLineNumberSelectors: the style sheet styles a line's number as the
 // line's child alone, since a token of the line's text may be of class
-// no, chroma's for the name of a constant, as Rust's const MAX is.
+// no, chroma's for the name of a constant, as Rust's const TOTAL is.
 func TestLineNumberSelectors(t *testing.T) {
-	if ls, plain, err := page.Lines("in/max.rs", "const MAX: u32 = 1;\n"); err != nil || plain != "" || len(ls) != 1 || !strings.Contains(ls[0], `<span class="no">MAX</span>`) {
-		t.Fatalf("chroma's Rust lexer gives const MAX no token of class no, which the test needs: %q, %q, %v", ls, plain, err)
+	if ls, plain, err := page.Lines("in/sheet/total.rs", "const TOTAL: u32 = 1;\n"); err != nil || plain != "" || len(ls) != 1 || !strings.Contains(ls[0], `<span class="no">TOTAL</span>`) {
+		t.Fatalf("chroma's Rust lexer gives const TOTAL no token of class no, which the test needs: %q, %q, %v", ls, plain, err)
 	}
 	n := 0
 	for _, m := range regexp.MustCompile(`(.?.?)\.no\b`).FindAllStringSubmatch(siteCSS, -1) {
@@ -495,21 +505,19 @@ func TestLineNumberSelectors(t *testing.T) {
 // span it is in, or "" for text in none.
 type token struct{ class, text string }
 
-// tokens returns the tokens of a line's text in the files pane, less the
-// spans the pane puts around them: a prompt, and the classes of an
-// archive's lines.
+// tokens returns the tokens in n, each span's text by its class. Under an
+// element of class chroma, a span of the pane's own, a prompt or an
+// archive's line, is a token of its class, which no line page.Lines gives
+// has, so the line is shown wrong: page.CSS's dark theme takes every span
+// there back to the text's color.
 func tokens(n *node) []token {
 	var toks []token
 	var walk func(n *node, class string)
 	walk = func(n *node, class string) {
 		for _, c := range n.children {
-			switch {
-			case c.name == "":
+			if c.name == "" {
 				toks = append(toks, token{class, c.text_})
-			case c.hasClass("prompt"):
-			case c.hasClass("hand") || c.hasClass("upd"):
-				walk(c, class)
-			default:
+			} else {
 				walk(c, c.attr["class"])
 			}
 		}

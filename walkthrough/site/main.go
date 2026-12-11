@@ -81,9 +81,9 @@
 // any other file whole. The pane highlights the code written by hand as
 // hypercase view highlights a case's files, in its colors, by chroma's
 // lexer for a file's name: a Go file, each hand-written section of an
-// archive, by the section's name, and the commands, as shell. A lexer that
-// leaves such code plain text fails the site. The text the update writes
-// is in a color of its own.
+// archive, by the section's name, and the commands, as shell. Where chroma
+// has a lexer for such code but the code shows as plain text, the site
+// fails. The text the update writes is in a color of its own.
 //
 // A step whose package has report_test.go gets a view of a change, between
 // the two revisions that test makes, and its report page, the test's
@@ -1252,8 +1252,8 @@ func (f *file) split() error {
 
 // highlight highlights the file's lines from from to to, to excluded, as
 // a file of the name given, by chroma's lexer for the name's extension, as
-// hypercase view highlights the files of a case. It fails where the lexer
-// leaves them plain text.
+// hypercase view highlights the files of a case. It fails where chroma has
+// a lexer for the name but the lines show as plain text.
 func (f *file) highlight(from, to int, name string) error {
 	var b strings.Builder
 	for _, l := range f.lines[from:to] {
@@ -2032,10 +2032,15 @@ func stepPage(steps []step, i int) string {
 
 // renderFile renders a file's lines, each with its number and its mark.
 func renderFile(f *file) string {
-	// body is a line's text as HTML, highlighted where it is code.
+	// body is a line's text as HTML, highlighted where it is code. A
+	// highlighted line's tokens take their colors under an element of
+	// class chroma, as a case's files do in hypercase view, one around
+	// them alone: page.CSS's dark theme first takes every span under it
+	// back to the text's color, so the pane's own spans around the text, a
+	// prompt and an archive's line, sit outside it.
 	body := func(l line) string {
 		if l.lit {
-			return l.html
+			return `<span class="chroma">` + l.html + `</span>`
 		}
 		return html.EscapeString(l.text)
 	}
@@ -2090,13 +2095,7 @@ func renderFile(f *file) string {
 		if l.del {
 			cls = append(cls, "m-del")
 		}
-		// A highlighted line's tokens take their colors under the class
-		// chroma, as a case's files do in hypercase view.
-		tx := "tx"
-		if l.lit {
-			tx = "tx chroma"
-		}
-		fmt.Fprintf(&b, "<span class=\"%s\"><span class=\"no\">%d</span><span class=\"%s\">%s</span></span>", strings.Join(cls, " "), i+1, tx, lines[i])
+		fmt.Fprintf(&b, "<span class=\"%s\"><span class=\"no\">%d</span><span class=\"tx\">%s</span></span>", strings.Join(cls, " "), i+1, lines[i])
 	}
 	if f.delEnd {
 		b.WriteString("<span class=\"ln m-del\"><span class=\"no\"></span><span class=\"tx\"></span></span>")
