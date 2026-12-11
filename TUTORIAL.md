@@ -6,6 +6,11 @@ to it. Each step's code change is that thing alone. Part 2 reads the
 matrix those steps build. The exact behavior of each mechanism is in
 [WALKTHROUGH.md](WALKTHROUGH.md).
 
+A project grows more tests than anyone reads. A reader keeps hold of what
+they test by a few names, those of its corpora, its tests and its
+hypotheses, and each step whose code first registers such a name with
+hypercase opens with a note of the names to keep.
+
 The code under test is `sheet`, a toy spreadsheet package in
 `walkthrough/sheets/sheet`. A sheet is a directory with one file per
 spreadsheet cell, named for the cell (`A1`, `B1`), containing a number or a
@@ -148,6 +153,11 @@ A change of behavior shows as a diff of the goldens, and accepting it is
 one command.
 
 ## 3. Inputs
+
+> [!NOTE]
+> Names to keep: the corpus `sheet` and the test `evaluate`. Every case
+> is named by its input, under its corpus, and by its test, so a report of
+> a change is read by these names.
 
 A row's cells are in Go and its golden is in a file, tied together by a
 name, and a new row means editing the test. hypercase puts each row in one
@@ -327,11 +337,11 @@ outcome's `reads` line lists the flaws the test read.
 
 ## 5. Known gaps
 
-`sheet` has a bug: a cell containing `-3` is a number, and `sheet.Eval`
-refuses it. An input that shows the bug fails its case, and the update
-writes nothing for a failing case. To commit the input before the bug is
-fixed, its archive marks the case as a **known gap**, with a **gaps line**:
-the test's name, then what is right and the issue it waits on.
+`sheet.Eval` has a bug: it refuses a cell containing `-3`, which is a
+number. An input that shows the bug fails its case, and the update writes
+nothing for a failing case. To commit the input before the bug is fixed,
+its archive marks the case as a **known gap**, with a **gaps line**: the
+test's name, then what is right and the issue it waits on.
 
 The step changes no code. `testdata/sheet/negative.txtar`, after the
 update:
@@ -362,6 +372,11 @@ failure, in `failure`. When its test passes, the case fails, saying to
 remove the line.
 
 ## 6. A value lift
+
+> [!NOTE]
+> Names to keep: the value lift `parse`. A lift's name says where the code
+> splits into stages, and a test stopped at the lift names it in its
+> outcome.
 
 `evaluate` tests two things at once: parsing the sheet, and evaluating it.
 `negative` fails in parsing, but its gap is recorded against `evaluate`.
@@ -615,6 +630,11 @@ sheet/twice/perturbation/looped     passed              passed
 
 ## 8. A file lift
 
+> [!NOTE]
+> Names to keep: the file lift `import` and the corpus `csv`. A file
+> lift's name marks where the inputs of one corpus become another's, and
+> the tests past it run on both.
+
 Sheets also come as CSV exports, and `evaluate` should run on those too,
 with no sheet archive written for each. A **file lift** is a lift whose
 value is files: an input of another corpus type. `import` turns the corpus
@@ -732,10 +752,10 @@ cases whose files changed alone. It writes an HTML page, or with
 `--format text`, plain text, or with `--format markdown`, a comment for a
 pull or merge request.
 
-The change fixes the known gap of step 5. `sheet` parses `-3` as a number,
-and `negative.txtar` loses its gaps line. It loses `parse`'s `error.txt`
-and `failure` too, by hand, since an update deletes no section. On the
-branch, after the update and a commit, from
+The change fixes the known gap of step 5. `sheet.Parse` reads `-3` as a
+number, and `negative.txtar` loses its gaps line. It loses `parse`'s
+`error.txt` and `failure` too, by hand, since an update deletes no
+section. On the branch, after the update and a commit, from
 `walkthrough/sheets/tutorial/step09`:
 
 ```sh
@@ -763,6 +783,11 @@ runs the report, so the text above and the page, `testdata/report.html`,
 come from real revisions.
 
 ## 10. A hypothesis
+
+> [!NOTE]
+> Names to keep: the hypothesis `parse-ignores-cycles`. A hypothesis
+> states a claim about many cases at once, and a change that breaks it
+> shows under its name.
 
 A test checks each case on its own. Some claims are about many cases at
 once: parse accepts a sheet with a cycle as it accepts one without, since

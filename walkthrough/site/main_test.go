@@ -20,6 +20,7 @@ import (
 
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/docmark"
+	"github.com/sdboyer/hypercase/internal/registry"
 	viewmodel "github.com/sdboyer/hypercase/internal/view"
 	"github.com/sdboyer/hypercase/internal/view/page"
 	"github.com/yuin/goldmark"
@@ -476,6 +477,156 @@ func TestViews(t *testing.T) {
 	}
 }
 
+// TestHandles: in each step's text, a code span is boxed as a handle
+// exactly where it names a name to keep that the step's registry declares,
+// and is neither a reference to a file nor in a link's text. Nothing else
+// on a step's page is boxed, and nothing on the intro.
+func TestHandles(t *testing.T) {
+	_, out := site(t)
+	boxed, plain := 0, 0
+	for k := range tutorialSteps(t) {
+		names := namesToKeep(stepRegistry(t, k))
+		name := fmt.Sprintf("step%02d.html", k+1)
+		p := parseHTML(t, readFile(t, filepath.Join(out, name)))
+		for _, c := range p.find(func(n *node) bool { return n.name == "code" }) {
+			inText := c.ancestorClass("text") != nil
+			want := inText && names[c.text()] && c.ancestor("a") == nil && c.ancestor("button") == nil
+			if got := c.hasClass("handle"); got != want {
+				t.Errorf("%s boxes %q: %v, want %v", name, c.text(), got, want)
+			}
+			switch {
+			case want:
+				boxed++
+			case inText && !names[c.text()]:
+				plain++
+			}
+		}
+		for _, n := range p.find(func(n *node) bool { return n.hasClass("handle") && n.name != "code" }) {
+			t.Errorf("%s boxes a <%s>, %q", name, n.name, n.text())
+		}
+	}
+	if boxed == 0 || plain == 0 {
+		t.Errorf("the steps box %d code spans and leave %d that name no name to keep, so the test checks too little", boxed, plain)
+	}
+	intro := parseHTML(t, readFile(t, filepath.Join(out, "intro.html")))
+	for _, c := range intro.find(func(n *node) bool { return n.hasClass("handle") }) {
+		t.Errorf("the intro boxes %q", c.text())
+	}
+}
+
+// TestCallouts: each step whose registry declares a name to keep that no
+// step before it declares opens with an alert of names to keep, "Names to
+// keep: ...", which names each such name and nothing else, each after the
+// word for its kind: "the corpus", "the test" for a suite, "the value
+// lift", "the file lift" or "the hypothesis". A step that declares no new
+// name has no such alert; an alert of anything else is no callout.
+func TestCallouts(t *testing.T) {
+	_, out := site(t)
+	steps := tutorialSteps(t)
+	regs := make([]*registry.Registry, len(steps))
+	for k := range steps {
+		regs[k] = stepRegistry(t, k)
+	}
+	callouts := 0
+	for k, fresh := range freshNames(regs) {
+		kinds := nameKinds(regs[k])
+		name := fmt.Sprintf("step%02d.html", k+1)
+		p := parseHTML(t, readFile(t, filepath.Join(out, name)))
+		text := p.find(func(n *node) bool { return n.hasClass("text") })
+		if len(text) != 1 {
+			t.Errorf("%s has %d texts", name, len(text))
+			continue
+		}
+		alerts := text[0].find(func(n *node) bool {
+			if !n.hasClass("alert") {
+				return false
+			}
+			ps := n.find(func(c *node) bool { return c.name == "p" && !c.hasClass("alert-title") })
+			return len(ps) > 0 && strings.HasPrefix(ps[0].text(), "Names to keep: ")
+		})
+		els := text[0].elements()
+		switch {
+		case len(fresh) == 0 && len(alerts) > 0:
+			t.Errorf("%s has %d alerts of names to keep, and its registry declares no name that no step before it does", name, len(alerts))
+			continue
+		case len(fresh) == 0:
+			continue
+		case len(alerts) != 1 || len(els) == 0 || els[0] != alerts[0]:
+			t.Errorf("%s doesn't open with one alert of names to keep, the names it declares first, %v", name, fresh)
+			continue
+		}
+		callouts++
+		var named []string
+		for _, c := range alerts[0].find(func(n *node) bool { return n.name == "code" }) {
+			named = append(named, c.text())
+			before := ""
+			if b := c.previous(); b != nil && b.name == "" {
+				before = b.text_
+			}
+			if !slices.ContainsFunc(kinds[c.text()], func(kind string) bool { return strings.HasSuffix(before, "the "+kind+" ") }) {
+				t.Errorf("%s's alert names %q after %q, not after the word for its kind, of %q", name, c.text(), before, kinds[c.text()])
+			}
+		}
+		slices.Sort(named)
+		if !slices.Equal(slices.Compact(named), fresh) {
+			t.Errorf("%s's alert names %v, want the names its registry declares that no step before it does, %v", name, named, fresh)
+		}
+	}
+	if callouts == 0 {
+		t.Error("no step has an alert of names to keep, so nothing was checked")
+	}
+}
+
+// freshNames returns, for each step, by the registries of the steps in
+// order, nil for a step with none, the names to keep its registry
+// declares that no step before it declares, sorted.
+func freshNames(regs []*registry.Registry) [][]string {
+	seen := map[string]bool{}
+	fresh := make([][]string, len(regs))
+	for k, r := range regs {
+		for n := range namesToKeep(r) {
+			if !seen[n] {
+				fresh[k] = append(fresh[k], n)
+			}
+		}
+		slices.Sort(fresh[k])
+		for _, n := range fresh[k] {
+			seen[n] = true
+		}
+	}
+	return fresh
+}
+
+// TestFreshNames: a step's new names to keep are those no step before it
+// declares, past a step with no registry, which declares none.
+func TestFreshNames(t *testing.T) {
+	sheet := &registry.Registry{Suites: []registry.Suite{{Name: "evaluate", Corpora: []string{"sheet"}}}}
+	parse := &registry.Registry{
+		Lifts:  []registry.Lift{{Name: "parse"}},
+		Suites: []registry.Suite{{Name: "evaluate", Corpora: []string{"sheet"}}},
+	}
+	got := freshNames([]*registry.Registry{nil, sheet, nil, parse})
+	want := [][]string{nil, {"evaluate", "sheet"}, nil, {"parse"}}
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("freshNames = %v, want %v", got, want)
+	}
+}
+
+// stepRegistry returns the registry of the k'th step's package, counted
+// from 0, or nil where it has none.
+func stepRegistry(t *testing.T, k int) *registry.Registry {
+	t.Helper()
+	name := filepath.Join(root, filepath.FromSlash(stepDir(k)), "testdata", registry.Name)
+	if !exists(t, name) {
+		return nil
+	}
+	r, err := registry.Parse(readFile(t, name))
+	if err != nil {
+		t.Fatalf("%s: %v", name, err)
+	}
+	return r
+}
+
 // TestLinks: every link and frame of the site's pages leads to a page of
 // the site, at an element of the page where it names one by its id; or,
 // through the repository's tree on GitHub, to a file of the repository; or
@@ -794,6 +945,41 @@ func (n *node) panel(rel string) *node {
 
 func (n *node) hasClass(c string) bool {
 	return slices.Contains(strings.Fields(n.attr["class"]), c)
+}
+
+// ancestorClass returns n's nearest ancestor of the class c, or nil.
+func (n *node) ancestorClass(c string) *node {
+	for p := n.parent; p != nil; p = p.parent {
+		if p.hasClass(c) {
+			return p
+		}
+	}
+	return nil
+}
+
+// elements returns n's children that are elements.
+func (n *node) elements() []*node {
+	var els []*node
+	for _, c := range n.children {
+		if c.name != "" {
+			els = append(els, c)
+		}
+	}
+	return els
+}
+
+// previous returns the child of n's parent before n, element or text, or
+// nil.
+func (n *node) previous() *node {
+	if n.parent == nil {
+		return nil
+	}
+	for i, c := range n.parent.children {
+		if c == n && i > 0 {
+			return n.parent.children[i-1]
+		}
+	}
+	return nil
 }
 
 func (n *node) ancestor(name string) *node {
