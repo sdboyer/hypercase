@@ -8,21 +8,26 @@
 // row of steps between the parts; the intro lists the steps by part, under
 // each part's heading and paragraph.
 //
-// From the repository's root:
+// site is a module of its own, so that hypercase's doesn't require
+// goldmark, which it reads the doc with. From its directory:
 //
-//	go run ./walkthrough/site -hc <hypercase binary>
+//	go run . -hc <hypercase binary>
 //
-// The binary renders the view pages. The site is written to
+// The binary renders the view pages. -repo names the hypercase
+// repository's root, ../.. by default. The site is written to
 // walkthrough/site/public under -repo, or to the directory -out names,
 // which site empties first, unless it has a file of another name than the
 // site's own, which site refuses to remove.
 //
-// The prose is paragraphs, and lists whose items start "- ", with code
-// spans, bold terms and links, which may have a code span inside. site
-// refuses, with its line, these other blocks of Markdown: a heading but a
-// step's or a part's, a thematic break, a block quote, a list whose bullet
-// is * or +, a numbered list, an HTML block, an indented code block, and
-// a code block that never closes.
+// site reads the doc as CommonMark. The prose is paragraphs, and lists
+// whose items start "- ", nested or not, with code spans, bold terms and
+// links, which may have a code span inside. site refuses, with its line,
+// any other block: a heading but a step's or a part's, a thematic break, a
+// block quote, a list whose bullet is * or +, a numbered list, an HTML
+// block but a marker, an indented code block, a link reference definition,
+// and a code block that never closes; and any other inline Markdown:
+// emphasis, an image, an autolink, inline HTML, a hard line break, and a
+// link's title.
 //
 // Each code block of the doc that a marker names, as package docmark reads
 // it, becomes a pointer to what it shows, in the files pane. A code block
@@ -44,6 +49,7 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	_ "embed"
 	"errors"
@@ -58,6 +64,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -65,11 +72,16 @@ import (
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/docmark"
 	"github.com/sdboyer/hypercase/internal/registry"
+	"github.com/yuin/goldmark"
+	"github.com/yuin/goldmark/ast"
+	gmhtml "github.com/yuin/goldmark/renderer/html"
+	gmtext "github.com/yuin/goldmark/text"
+	"github.com/yuin/goldmark/util"
 )
 
 var (
 	hcBin  = flag.String("hc", "", "the hypercase binary that renders the view pages")
-	repo   = flag.String("repo", ".", "the hypercase repository's root")
+	repo   = flag.String("repo", "../..", "the hypercase repository's root")
 	outDir = flag.String("out", "", "where the site is written (default walkthrough/site/public under -repo)")
 )
 
@@ -91,7 +103,7 @@ func main() {
 	log.SetFlags(0)
 	flag.Parse()
 	if *hcBin == "" || flag.NArg() > 0 {
-		log.Fatal("usage: go run ./walkthrough/site -hc <hypercase binary> [-repo dir] [-out dir]")
+		log.Fatal("usage: go run . -hc <hypercase binary> [-repo dir] [-out dir]")
 	}
 	if err := generate(*hcBin, *repo, outFor(*repo, *outDir)); err != nil {
 		log.Fatal(err)
@@ -124,7 +136,13 @@ func generate(hc, root, out string) error {
 	if err != nil {
 		return err
 	}
-	intro, steps, err := splitDoc(string(doc))
+	d, intro, steps, err := splitDoc(string(doc))
+	if err != nil {
+		return err
+	}
+	// The intro's blocks are read before any step's, so that a block
+	// refused there is reported before a step's is read.
+	introBlocks, err := parseBlocks(&step{}, d, intro)
 	if err != nil {
 		return err
 	}
@@ -147,13 +165,9 @@ func generate(hc, root, out string) error {
 		if s.view, err = g.renderView(s); err != nil {
 			return err
 		}
-		if s.blocks, err = parseBlocks(s, s.body); err != nil {
+		if s.blocks, err = parseBlocks(s, d, s.body); err != nil {
 			return err
 		}
-	}
-	introBlocks, err := parseBlocks(&step{}, intro)
-	if err != nil {
-		return err
 	}
 	pages := map[string]string{
 		"intro.html": introPage(introBlocks, steps),
@@ -205,31 +219,26 @@ type gen struct {
 // The doc.
 
 type step struct {
-	num    int
-	title  string
-	part   *part
-	body   []docLine // the section's lines, after its heading
-	dir    string
-	files  []*file
-	view   view
-	blocks []block
-}
-
-// A docLine is a line of the doc, and the code block that starts at it:
-// its marker or, where it has none, its opening fence.
-type docLine struct {
-	no    int // counted from 1
-	text  string
-	block *docmark.Block
-	code  []string // the block's lines, between its fences
+	num int
+	// title is the heading's text after its number, as plain text, and
+	// titleHTML as the doc's prose renders it.
+	title     string
+	titleHTML string
+	part      *part
+	body      []ast.Node // the section's blocks, after its heading
+	dir       string
+	files     []*file
+	view      view
+	blocks    []block
 }
 
 // A part is a run of steps: its heading's number and title, plain text,
-// and the lines of the paragraph under its heading, or none.
+// and the paragraph under its heading, or nil.
 type part struct {
 	num   int
 	title string
-	text  []string
+	text  *ast.Paragraph
+	src   []byte // the doc's bytes, which text is of
 }
 
 // name returns the part's heading, as HTML.
@@ -237,56 +246,118 @@ func (p *part) name() string {
 	return html.EscapeString(fmt.Sprintf("Part %d: %s", p.num, p.title))
 }
 
+// A doc is TUTORIAL.md: its bytes and its lines, and its code blocks as
+// package docmark scans them.
+type doc struct {
+	src    []byte
+	lines  []string // without their newlines
+	starts []int    // the offset in src of each line
+	// fences are the code blocks, by the line of their opening fence, and
+	// markers the lines of their markers, counted from 0.
+	fences  map[int]docmark.Block
+	markers map[int]bool
+}
+
+// line returns the line of the doc that the byte at offset pos is on,
+// counted from 1.
+func (d *doc) line(pos int) int {
+	return sort.Search(len(d.starts), func(i int) bool { return d.starts[i] > pos })
+}
+
+// markdown parses the doc as CommonMark, with no extension.
+var markdown = goldmark.New()
+
 var (
-	stepHeading = regexp.MustCompile(`^## (\d+)\. (.+)$`)
-	partHeading = regexp.MustCompile(`^# Part (\d+): (.+)$`)
+	stepHeading = regexp.MustCompile(`^(\d+)\. +(.+)$`)
+	partHeading = regexp.MustCompile(`^Part (\d+): +(.+)$`)
+	// tag matches a tag of the HTML the doc's prose renders as, whose
+	// text has no other <.
+	tag = regexp.MustCompile(`<[^>]*>`)
 )
 
-// splitDoc splits the doc into the lines before the first part's heading,
-// but for its title, and each step. A heading of the first level outside a
-// code block is the doc's title on its first line, and a part's anywhere
-// else; every heading of the second level outside a code block is a
-// step's. The parts and the steps are each numbered from 1, in order, and
-// a part's title is plain text. A step is in the part whose heading is the
-// last above it, and every step is in a part, and every part has a step.
-// Between a part's heading and its first step's is one paragraph at most.
-func splitDoc(doc string) (intro []docLine, steps []step, err error) {
-	lines := strings.Split(strings.TrimSuffix(doc, "\n"), "\n")
-	starts := map[int]*docmark.Block{}
-	inBlock := make([]bool, len(lines))
-	for _, b := range docmark.Scan(lines) {
+// headLine returns the line of the heading h, counted from 1: the line of
+// its #s, or a setext heading's underline.
+func (d *doc) headLine(h *ast.Heading) int {
+	lines := h.Lines()
+	if lines.Len() == 0 {
+		return d.line(h.Pos()) // a heading of #s alone
+	}
+	text := lines.At(0).Start
+	no := d.line(text)
+	// A heading of # has them before its text, on its line; a setext
+	// heading's text starts its line, after a container's markers.
+	if bytes.IndexByte(d.src[d.starts[no-1]:text], '#') >= 0 {
+		return no
+	}
+	return d.line(lines.At(lines.Len()-1).Start) + 1
+}
+
+// atMargin reports whether the heading h is of #, at the margin: a step's
+// or a part's, by its level. A setext heading's line is its underline,
+// which starts with no #.
+func (d *doc) atMargin(h *ast.Heading) bool {
+	return h.Level <= 2 && strings.HasPrefix(d.lines[d.headLine(h)-1], "#")
+}
+
+// splitDoc parses the doc, and splits its blocks into those before the
+// first part's heading, but for its title, and each step's. A heading of
+// #, at the margin, is the doc's title on its first line, and a part's
+// anywhere else; every heading of ## at the margin is a step's. The parts
+// and the steps are each numbered from 1, in order, and a part's title is
+// plain text. A step is in the part whose heading is the last above it,
+// and every step is in a part, and every part has a step. Between a part's
+// heading and its first step's is one paragraph at most.
+func splitDoc(text string) (d *doc, intro []ast.Node, steps []step, err error) {
+	d = &doc{src: []byte(text), lines: strings.Split(strings.TrimSuffix(text, "\n"), "\n"), starts: []int{0},
+		fences: map[int]docmark.Block{}, markers: map[int]bool{}}
+	for _, b := range docmark.Scan(d.lines) {
 		if b.Err != nil {
-			return nil, nil, fmt.Errorf("TUTORIAL.md:%d: %v", b.Line+1, b.Err)
+			return nil, nil, nil, fmt.Errorf("TUTORIAL.md:%d: %v", b.Line+1, b.Err)
 		}
-		starts[b.Line] = &b
-		for j := b.Line; j <= b.Close; j++ {
-			inBlock[j] = true
+		d.fences[b.Open] = b
+		if b.Marker != nil {
+			d.markers[b.Line] = true
 		}
 	}
-	var cur *part   // the part whose heading is the last so far
-	var curAt int   // its heading's line
-	var under []int // the lines under its heading, while it has no step
-	empty := func() bool { return cur != nil && (len(steps) == 0 || steps[len(steps)-1].part != cur) }
-	for i, l := range lines {
-		dl := docLine{no: i + 1, text: l, block: starts[i]}
-		if b := dl.block; b != nil {
-			dl.code = lines[b.Open+1 : b.Close]
+	for i, c := range d.src {
+		if c == '\n' {
+			d.starts = append(d.starts, i+1)
 		}
-		switch {
-		case i == 0 && partHeading.MatchString(l):
-			return nil, nil, errors.New("TUTORIAL.md:1: the doc's first line is its title, and a part's heading comes below it")
-		case i == 0 && strings.HasPrefix(l, "# "):
+	}
+	var cur *part        // the part whose heading is the last so far
+	var curAt int        // its heading's line
+	var under []ast.Node // the blocks under its heading, while it has no step
+	empty := func() bool { return cur != nil && (len(steps) == 0 || steps[len(steps)-1].part != cur) }
+	root := markdown.Parser().Parse(gmtext.NewReader(d.src))
+	for n := root.FirstChild(); n != nil; n = n.NextSibling() {
+		h, ok := n.(*ast.Heading)
+		if !ok || !d.atMargin(h) {
+			switch {
+			case empty():
+				under = append(under, n)
+			case len(steps) > 0:
+				steps[len(steps)-1].body = append(steps[len(steps)-1].body, n)
+			default:
+				intro = append(intro, n)
+			}
 			continue
-		case !inBlock[i] && strings.HasPrefix(l, "# "):
-			m := partHeading.FindStringSubmatch(l)
+		}
+		no, head := d.headLine(h), string(h.Lines().Value(d.src))
+		switch {
+		case no == 1 && h.Level == 1 && partHeading.MatchString(head):
+			return nil, nil, nil, errors.New("TUTORIAL.md:1: the doc's first line is its title, and a part's heading comes below it")
+		case no == 1 && h.Level == 1:
+			continue
+		case h.Level == 1:
+			m := partHeading.FindStringSubmatch(head)
 			if m == nil {
-				return nil, nil, fmt.Errorf("TUTORIAL.md:%d: a heading of the first level, but the doc's title on its first line, is a part's, %q", i+1, "# Part <n>: <title>")
+				return nil, nil, nil, fmt.Errorf("TUTORIAL.md:%d: a heading of the first level, but the doc's title on its first line, is a part's, %q", no, "# Part <n>: <title>")
 			}
 			if m[1][0] == '0' {
-				return nil, nil, fmt.Errorf("TUTORIAL.md:%d: a part's number counts from 1, with no leading zero", i+1)
+				return nil, nil, nil, fmt.Errorf("TUTORIAL.md:%d: a part's number counts from 1, with no leading zero", no)
 			}
 			if empty() {
-				return nil, nil, fmt.Errorf("TUTORIAL.md:%d: part %d has no step", curAt, cur.num)
+				return nil, nil, nil, fmt.Errorf("TUTORIAL.md:%d: part %d has no step", curAt, cur.num)
 			}
 			n, err := strconv.Atoi(m[1])
 			prev := 0
@@ -294,74 +365,81 @@ func splitDoc(doc string) (intro []docLine, steps []step, err error) {
 				prev = cur.num
 			}
 			if err != nil || n != prev+1 {
-				return nil, nil, fmt.Errorf("TUTORIAL.md:%d: part %s follows part %d", i+1, m[1], prev)
+				return nil, nil, nil, fmt.Errorf("TUTORIAL.md:%d: part %s follows part %d", no, m[1], prev)
 			}
-			if inline(m[2], nil, nil) != html.EscapeString(m[2]) {
-				return nil, nil, fmt.Errorf("TUTORIAL.md:%d: a part's title is plain text, with no code span, bold term or link", i+1)
+			d.after(h, len(head)-len(m[2]))
+			for c := h.FirstChild(); c != nil; c = c.NextSibling() {
+				if _, ok := c.(*ast.Text); !ok {
+					return nil, nil, nil, fmt.Errorf("TUTORIAL.md:%d: a part's title is plain text, with no code span, emphasis, link, image or HTML", no)
+				}
 			}
-			cur, curAt, under = &part{num: n, title: m[2]}, i+1, nil
-			continue
-		case !inBlock[i] && strings.HasPrefix(l, "## "):
-			m := stepHeading.FindStringSubmatch(l)
+			cur, curAt, under = &part{num: n, title: plain(proseHTML(d.src, h, nil, nil)), src: d.src}, no, nil
+		default:
+			m := stepHeading.FindStringSubmatch(head)
 			if m == nil {
-				return nil, nil, fmt.Errorf("TUTORIAL.md:%d: a heading of the second level is a step's, %q", i+1, "## <n>. <title>")
+				return nil, nil, nil, fmt.Errorf("TUTORIAL.md:%d: a heading of the second level is a step's, %q", no, "## <n>. <title>")
 			}
 			if m[1][0] == '0' {
-				return nil, nil, fmt.Errorf("TUTORIAL.md:%d: a step's number counts from 1, with no leading zero", i+1)
+				return nil, nil, nil, fmt.Errorf("TUTORIAL.md:%d: a step's number counts from 1, with no leading zero", no)
 			}
 			n, err := strconv.Atoi(m[1])
 			if err != nil || n != len(steps)+1 {
-				return nil, nil, fmt.Errorf("TUTORIAL.md:%d: step %s follows step %d", i+1, m[1], len(steps))
+				return nil, nil, nil, fmt.Errorf("TUTORIAL.md:%d: step %s follows step %d", no, m[1], len(steps))
 			}
 			if cur == nil {
-				return nil, nil, fmt.Errorf("TUTORIAL.md:%d: step %d is in no part; a part's heading, %q, comes above its first step", i+1, n, "# Part <n>: <title>")
+				return nil, nil, nil, fmt.Errorf("TUTORIAL.md:%d: step %d is in no part; a part's heading, %q, comes above its first step", no, n, "# Part <n>: <title>")
 			}
 			if empty() {
-				if cur.text, err = partText(lines, inBlock, under); err != nil {
-					return nil, nil, err
+				if cur.text, err = d.partText(under); err != nil {
+					return nil, nil, nil, err
 				}
 			}
-			steps = append(steps, step{num: n, title: m[2], part: cur})
-			continue
-		}
-		switch {
-		case empty():
-			under = append(under, i)
-		case len(steps) > 0:
-			steps[len(steps)-1].body = append(steps[len(steps)-1].body, dl)
-		default:
-			intro = append(intro, dl)
+			d.after(h, len(head)-len(m[2]))
+			if err := d.prose(h); err != nil {
+				return nil, nil, nil, err
+			}
+			titleHTML := proseHTML(d.src, h, nil, nil)
+			steps = append(steps, step{num: n, title: plain(titleHTML), titleHTML: titleHTML, part: cur})
 		}
 	}
 	if len(steps) == 0 {
-		return nil, nil, errors.New("TUTORIAL.md has no step")
+		return nil, nil, nil, errors.New("TUTORIAL.md has no step")
 	}
 	if empty() {
-		return nil, nil, fmt.Errorf("TUTORIAL.md:%d: part %d has no step", curAt, cur.num)
+		return nil, nil, nil, fmt.Errorf("TUTORIAL.md:%d: part %d has no step", curAt, cur.num)
 	}
-	return intro, steps, nil
+	return d, intro, steps, nil
 }
 
-// partText returns the lines of the paragraph under a part's heading, at
-// the indexes under of the doc's lines, or none where they are blank. They
-// are one paragraph at most: no code block, list or second paragraph, and
-// no other Markdown the site doesn't render, as a step's prose has none.
-func partText(lines []string, inBlock []bool, under []int) ([]string, error) {
-	var text []string
-	ended := false // a blank line follows the paragraph
-	for _, i := range under {
-		l := lines[i]
-		switch {
-		case strings.TrimSpace(l) == "":
-			ended = len(text) > 0
-			continue
-		case ended || inBlock[i] || strings.HasPrefix(l, "- "):
-			return nil, fmt.Errorf("TUTORIAL.md:%d: under a part's heading, above its first step, is one paragraph at most", i+1)
+// plain returns the text of HTML the doc's prose renders as.
+func plain(h string) string { return html.UnescapeString(tag.ReplaceAllString(h, "")) }
+
+// after drops the first n bytes of the heading h's text, its number, from
+// its first node, which is text: none of a number's bytes, a period, a
+// colon or a space starts any other.
+func (d *doc) after(h *ast.Heading, n int) {
+	t := h.FirstChild().(*ast.Text)
+	t.Segment = t.Segment.WithStart(t.Segment.Start + n)
+}
+
+// partText returns the paragraph of the blocks under a part's heading, or
+// nil where there are none. They are one paragraph at most: no code block,
+// list or second paragraph, and no other block the site doesn't render, as
+// a step's prose has none.
+func (d *doc) partText(under []ast.Node) (*ast.Paragraph, error) {
+	var text *ast.Paragraph
+	for _, n := range under {
+		if err := d.unread(n); err != nil {
+			return nil, err
 		}
-		if what := unread(l, len(text) == 0); what != "" {
-			return nil, fmt.Errorf("TUTORIAL.md:%d: the line starts %s, which the site doesn't render", i+1, what)
+		p, ok := n.(*ast.Paragraph)
+		if !ok || text != nil {
+			return nil, fmt.Errorf("TUTORIAL.md:%d: under a part's heading, above its first step, is one paragraph at most", d.line(n.Pos()))
 		}
-		text = append(text, l)
+		if err := d.prose(p); err != nil {
+			return nil, err
+		}
+		text = p
 	}
 	return text, nil
 }
@@ -370,123 +448,149 @@ func partText(lines []string, inBlock []bool, under []int) ([]string, error) {
 // showed: a file, a region of one, some of an archive's sections, the
 // matrix, or the commands of a block with no marker.
 type block struct {
-	kind   string // "p", "ul", "ref"
-	lines  []string
-	items  [][]string
+	kind   string          // "p", "ul", "ref"
+	node   ast.Node        // the paragraph or the list
+	src    []byte          // the doc's bytes, which node is of
 	marker *docmark.Marker // the ref's marker, or nil for the commands
 	file   string          // the ref's file, relative to the step's directory, or shellFile
+	code   []string        // the commands, for a block with no marker
 }
 
 // shellFile is the files pane's name for the step's commands, its code
 // blocks with no marker, which show no file.
 const shellFile = "(shell)"
 
-// parseBlocks parses a step's lines, or the intro's.
-func parseBlocks(s *step, lines []docLine) ([]block, error) {
+// parseBlocks parses the blocks of a step's section, or the intro's.
+func parseBlocks(s *step, d *doc, nodes []ast.Node) ([]block, error) {
 	var blocks []block
-	for i := 0; i < len(lines); i++ {
-		l := lines[i]
-		switch {
-		case strings.TrimSpace(l.text) == "":
-			continue
-		case l.block != nil:
-			b, err := s.ref(l)
+	for _, n := range nodes {
+		if err := d.unread(n); err != nil {
+			return nil, err
+		}
+		// A marker's HTML block is passed over: the code block after it
+		// is its.
+		switch n := n.(type) {
+		case *ast.FencedCodeBlock:
+			b, err := s.ref(d, n)
 			if err != nil {
 				return nil, err
 			}
 			blocks = append(blocks, b)
-			for i+1 < len(lines) && lines[i+1].no <= l.block.Close+1 {
-				i++
+		case *ast.Paragraph:
+			if err := d.prose(n); err != nil {
+				return nil, err
 			}
-			continue
-		case strings.HasPrefix(l.text, "- "):
-			var items [][]string
-			// A code block that docmark finds ends the list, so that ref
-			// sees it, and refuses it when it is indented under an item.
-			for ; i < len(lines) && lines[i].block == nil && (strings.HasPrefix(lines[i].text, "- ") || strings.HasPrefix(lines[i].text, "  ")); i++ {
-				// An item's text, a nested item's too, starts a paragraph
-				// of its own, and a line under it goes on with it. A fence
-				// on an item's line, or indented four spaces or more, as
-				// under a nested item, is no block docmark finds. A nested
-				// item is its outer item's text.
-				top := strings.HasPrefix(lines[i].text, "- ")
-				text, first := strings.TrimLeft(lines[i].text, " \t"), false
-				if item, ok := strings.CutPrefix(text, "- "); ok {
-					text, first = item, true
-				}
-				if _, _, ok := docmark.OpenFence(strings.TrimLeft(text, " \t")); ok {
-					return nil, s.unplaced(lines[i].no, true)
-				}
-				if what := unread(text, first); what != "" {
-					return nil, fmt.Errorf("TUTORIAL.md:%d: the line starts %s, which the site doesn't render", lines[i].no, what)
-				}
-				if top {
-					items = append(items, []string{text})
-				} else {
-					items[len(items)-1] = append(items[len(items)-1], strings.TrimSpace(lines[i].text))
-				}
+			blocks = append(blocks, block{kind: "p", node: n, src: d.src})
+		case *ast.List:
+			if err := s.list(d, n); err != nil {
+				return nil, err
 			}
-			i--
-			blocks = append(blocks, block{kind: "ul", items: items})
-			continue
+			blocks = append(blocks, block{kind: "ul", node: n, src: d.src})
 		}
-		var para []string
-		for ; i < len(lines) && strings.TrimSpace(lines[i].text) != "" && lines[i].block == nil && !strings.HasPrefix(lines[i].text, "- "); i++ {
-			if _, _, ok := docmark.OpenFence(strings.TrimLeft(lines[i].text, " \t")); ok && len(para) == 0 {
-				return nil, s.unplaced(lines[i].no, true)
-			}
-			if what := unread(lines[i].text, len(para) == 0); what != "" {
-				return nil, fmt.Errorf("TUTORIAL.md:%d: the line starts %s, which the site doesn't render", lines[i].no, what)
-			}
-			para = append(para, lines[i].text)
-		}
-		i--
-		blocks = append(blocks, block{kind: "p", lines: para})
 	}
 	return blocks, nil
 }
 
-var (
-	headingStart = regexp.MustCompile(`^ {0,3}#{1,6}(?:[ \t]|$)`)
-	setextLine   = regexp.MustCompile(`^ {0,3}(?:=+|-+)[ \t]*$`)
-	breakLine    = regexp.MustCompile(`^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$`)
-	quoteStart   = regexp.MustCompile(`^ {0,3}>`)
-	// bulletStart and numberStart capture an item's first character, or
-	// nothing for an empty item.
-	bulletStart = regexp.MustCompile(`^ {0,3}[*+](?:[ \t]+(\S)|[ \t]*$)`)
-	numberStart = regexp.MustCompile(`^ {0,3}(\d{1,9})[.)](?:[ \t]+(\S)|[ \t]*$)`)
-	htmlStart   = regexp.MustCompile(`^ {0,3}<[A-Za-z!?/]`)
-)
-
-// unread returns the block of Markdown a line of prose starts that the
-// site doesn't render, or "", as CommonMark starts blocks, where first says
-// the line starts a paragraph: a heading, since only a step's and a part's
-// are read, by splitDoc, and a line of = or - under a paragraph's line
-// makes one; a thematic break; a block quote; a list item whose bullet is
-// * or +, or a numbered one, which starts a line within a paragraph only
-// where it has text, and a numbered one only at 1; and, at a paragraph's
-// start, an HTML block, or an indented code block, by four spaces or a
-// tab.
-func unread(text string, first bool) string {
-	b := bulletStart.FindStringSubmatch(text)
-	n := numberStart.FindStringSubmatch(text)
-	switch {
-	case headingStart.MatchString(text), !first && setextLine.MatchString(text):
-		return "a heading other than a step's or a part's"
-	case breakLine.MatchString(text):
-		return "a thematic break"
-	case quoteStart.MatchString(text):
-		return "a block quote"
-	case b != nil && (first || b[1] != ""):
-		return "a list whose bullet is * or +"
-	case n != nil && (first || n[2] != "" && strings.TrimLeft(n[1], "0") == "1"):
-		return "a numbered list"
-	case first && htmlStart.MatchString(text):
-		return "an HTML block"
-	case first && (strings.HasPrefix(text, "    ") || strings.HasPrefix(strings.TrimLeft(text, " "), "\t")):
-		return "an indented code block"
+// list checks a list's items, and a nested list's: each is paragraphs and
+// lists, with no code block, which the site shows only at the margin, and
+// no other block it doesn't render.
+func (s *step) list(d *doc, l *ast.List) error {
+	for item := l.FirstChild(); item != nil; item = item.NextSibling() {
+		for n := item.FirstChild(); n != nil; n = n.NextSibling() {
+			if err := d.unread(n); err != nil {
+				return err
+			}
+			var err error
+			switch n := n.(type) {
+			case *ast.FencedCodeBlock:
+				err = s.unplaced(d.line(n.Pos()), true)
+			case *ast.TextBlock, *ast.Paragraph:
+				err = d.prose(n)
+			case *ast.List:
+				err = s.list(d, n)
+			}
+			if err != nil {
+				return err
+			}
+		}
 	}
-	return ""
+	return nil
+}
+
+// unread returns the error for a block of the doc the site doesn't render,
+// or nil: a heading but a step's or a part's, which splitDoc reads; a
+// thematic break; a block quote; a list whose bullet is * or +; a numbered
+// list; an HTML block but a marker; an indented code block; and a link
+// reference definition. A setext heading's line is its underline's.
+func (d *doc) unread(n ast.Node) error {
+	no, what := d.line(n.Pos()), ""
+	switch n := n.(type) {
+	case *ast.Heading:
+		no, what = d.headLine(n), "a heading other than a step's or a part's"
+	case *ast.ThematicBreak:
+		what = "a thematic break"
+	case *ast.Blockquote:
+		what = "a block quote"
+	case *ast.List:
+		switch {
+		case n.IsOrdered():
+			what = "a numbered list"
+		case n.Marker != '-':
+			what = "a list whose bullet is * or +"
+		}
+	case *ast.HTMLBlock:
+		if !d.markers[no-1] {
+			what = "an HTML block"
+		}
+	case *ast.CodeBlock:
+		what = "an indented code block"
+	case *ast.LinkReferenceDefinition:
+		what = "a link reference definition"
+	}
+	if what == "" {
+		return nil
+	}
+	return fmt.Errorf("TUTORIAL.md:%d: the line starts %s, which the site doesn't render", no, what)
+}
+
+// prose checks the text of a paragraph, a list item or a heading: text,
+// code spans, bold terms and links, which may have a code span inside, and
+// none of the doc's other inline Markdown: emphasis, an image, an
+// autolink, inline HTML, a hard line break, or a link's title.
+func (d *doc) prose(n ast.Node) error {
+	return ast.Walk(n, func(c ast.Node, entering bool) (ast.WalkStatus, error) {
+		if !entering {
+			return ast.WalkContinue, nil
+		}
+		pos, what := c.Pos(), ""
+		switch c := c.(type) {
+		case *ast.Text:
+			pos = c.Segment.Start
+			if c.HardLineBreak() {
+				what = "a hard line break"
+			}
+		case *ast.CodeSpan:
+			return ast.WalkSkipChildren, nil
+		case *ast.Emphasis:
+			if c.Level != 2 {
+				what = "emphasis"
+			}
+		case *ast.Link:
+			if c.Title != nil {
+				what = "a link's title"
+			}
+		case *ast.Image:
+			what = "an image"
+		case *ast.AutoLink:
+			what = "an autolink"
+		case *ast.RawHTML:
+			what = "inline HTML"
+		}
+		if what == "" {
+			return ast.WalkContinue, nil
+		}
+		return ast.WalkStop, fmt.Errorf("TUTORIAL.md:%d: the line has %s, which the site doesn't render", d.line(pos), what)
+	})
 }
 
 // continues reports whether a command's line goes on to the next line, as
@@ -508,35 +612,42 @@ func (s *step) unplaced(no int, indented bool) error {
 	return nil
 }
 
-// ref returns the pointer to what the code block at l shows. Only a step
-// has code blocks, since the intro has no files pane, and each starts at
-// the margin, not in a list item. A marker names a file of the step's
+// ref returns the pointer to what the code block n shows. Only a step has
+// code blocks, since the intro has no files pane, and each starts at the
+// margin, not in a list item. A marker names a file of the step's
 // directory, and what it shows of the file is some of its lines; or, for
 // the matrix, the step's corpus root, which has a view. A block with no
 // marker is commands, one to each of its lines: its info string is sh or
 // none, and it has at least one line and no blank one.
-func (s *step) ref(l docLine) (block, error) {
-	at := fmt.Sprintf("TUTORIAL.md:%d: ", l.no)
-	m := l.block.Marker
-	if err := s.unplaced(l.no, l.block.Indent != ""); err != nil {
+func (s *step) ref(d *doc, n *ast.FencedCodeBlock) (block, error) {
+	fb, ok := d.fences[d.line(n.Pos())-1]
+	if !ok {
+		// docmark reads fences as CommonMark does at the margin, so it
+		// finds every block there that no earlier block of the doc hides.
+		return block{}, fmt.Errorf("TUTORIAL.md:%d: docmark finds no code block at the line, where CommonMark finds one", d.line(n.Pos()))
+	}
+	at := fmt.Sprintf("TUTORIAL.md:%d: ", fb.Line+1)
+	m := fb.Marker
+	if err := s.unplaced(fb.Line+1, fb.Indent != ""); err != nil {
 		return block{}, err
 	}
-	info := strings.TrimSpace(strings.TrimPrefix(strings.TrimLeft(l.text, " "), l.block.Fence))
+	info := strings.TrimSpace(strings.TrimPrefix(strings.TrimLeft(d.lines[fb.Open], " "), fb.Fence))
+	code := d.lines[fb.Open+1 : fb.Close]
 	switch {
 	case m == nil && info != "" && info != "sh":
 		return block{}, fmt.Errorf("%sthe code block has no marker, so the site shows it as commands, and its info string is %q, not sh", at, info)
-	case m == nil && len(l.code) == 0:
+	case m == nil && len(code) == 0:
 		return block{}, fmt.Errorf("%sthe code block has no command", at)
 	case m == nil:
-		for k, c := range l.code {
+		for k, c := range code {
 			if strings.TrimSpace(c) == "" {
-				return block{}, fmt.Errorf("TUTORIAL.md:%d: the line is blank, and each line of a code block with no marker is a command", l.block.Open+2+k)
+				return block{}, fmt.Errorf("TUTORIAL.md:%d: the line is blank, and each line of a code block with no marker is a command", fb.Open+2+k)
 			}
 		}
-		if continues(l.code[len(l.code)-1]) {
-			return block{}, fmt.Errorf("TUTORIAL.md:%d: the line ends in a backslash, and a command goes on no further than its code block", l.block.Open+1+len(l.code))
+		if continues(code[len(code)-1]) {
+			return block{}, fmt.Errorf("TUTORIAL.md:%d: the line ends in a backslash, and a command goes on no further than its code block", fb.Open+1+len(code))
 		}
-		return block{kind: "ref", file: shellFile}, nil
+		return block{kind: "ref", file: shellFile, code: code}, nil
 	}
 	prefix := stepsDir + "/" + s.dir + "/"
 	if m.Kind == docmark.Matrix {
@@ -560,55 +671,64 @@ func (s *step) ref(l docLine) (block, error) {
 	return block{kind: "ref", marker: m, file: rel}, nil
 }
 
-var (
-	codeSpan = regexp.MustCompile("`([^`]+)`")
-	bold     = regexp.MustCompile(`\*\*([^*]+)\*\*`)
-	link     = regexp.MustCompile(`\[([^\]]+)\]\(([^)]+)\)`)
-	// setAside is where inline set a code span aside, by its index.
-	setAside = regexp.MustCompile("\x00(\\d+)\x00")
-)
+// proseHTML renders the text of a paragraph, a list item or a heading, of
+// the doc whose bytes are src, which prose checked. A code span that names
+// one of the step's files is a reference to it, which selects it in the
+// files pane, but in a link's text, where it is code alone; focus gives,
+// by file, the attributes of a part of it the reference shows. A bold term
+// is a term, and a link to no site of its own is to a file of the
+// repository.
+func proseHTML(src []byte, n ast.Node, files []*file, focus map[string]string) string {
+	var b strings.Builder
+	writeProse(&b, src, n, files, focus, false)
+	return b.String()
+}
 
-// inline renders a line of prose. A code span that names one of the step's
-// files is a reference to it, which selects it in the files pane, but in a
-// link's text, where it is code alone; focus gives, by file, the attributes
-// of a part of it the reference shows. A link or a bold term may have a
-// code span inside it.
-func inline(s string, files []*file, focus map[string]string) string {
-	// A NUL of the doc's renders as the replacement character, as a
-	// browser renders it, so none poses as a code span set aside.
-	s = strings.ReplaceAll(s, "\x00", "\uFFFD")
-	var codes []string
-	s = codeSpan.ReplaceAllStringFunc(s, func(m string) string {
-		codes = append(codes, m[1:len(m)-1])
-		return fmt.Sprintf("\x00%d\x00", len(codes)-1)
-	})
-	code := func(m string) string {
-		n, _ := strconv.Atoi(setAside.FindStringSubmatch(m)[1])
-		return codes[n]
+// writeProse writes n's text as proseHTML renders it, where inLink says n
+// is in a link's text.
+func writeProse(b *strings.Builder, src []byte, n ast.Node, files []*file, focus map[string]string, inLink bool) {
+	for c := n.FirstChild(); c != nil; c = c.NextSibling() {
+		switch c := c.(type) {
+		case *ast.Text:
+			// The writer resolves escapes and entities, and writes a NUL
+			// as the replacement character, as CommonMark has it.
+			w := bufio.NewWriter(b)
+			gmhtml.DefaultWriter.Write(w, c.Segment.Value(src))
+			w.Flush()
+			if c.SoftLineBreak() {
+				b.WriteByte(' ')
+			}
+		case *ast.CodeSpan:
+			code := codeText(src, c)
+			if f := findFile(files, code); f != nil && !inLink {
+				fmt.Fprintf(b, `<button class="ref" data-file="%s"%s><code>%s</code></button>`, html.EscapeString(f.rel), focus[f.rel], html.EscapeString(code))
+			} else {
+				b.WriteString("<code>" + html.EscapeString(code) + "</code>")
+			}
+		case *ast.Emphasis:
+			b.WriteString(`<strong class="term">`)
+			writeProse(b, src, c, files, focus, inLink)
+			b.WriteString("</strong>")
+		case *ast.Link:
+			href := string(util.URLEscape(c.Destination, true))
+			if !strings.Contains(href, "://") {
+				href = sourceBase + href
+			}
+			fmt.Fprintf(b, `<a href="%s">`, html.EscapeString(href))
+			writeProse(b, src, c, files, focus, true)
+			b.WriteString("</a>")
+		}
 	}
-	s = html.EscapeString(s)
-	s = bold.ReplaceAllString(s, `<strong class="term">$1</strong>`)
-	s = link.ReplaceAllStringFunc(s, func(m string) string {
-		sm := link.FindStringSubmatch(m)
-		// CommonMark reads no code span in a link's destination, so a
-		// span set aside there is its text. Code spans are set aside
-		// before links are found, though, so a backtick in a
-		// destination pairs with one past the link, which CommonMark
-		// ends first (#119).
-		href := setAside.ReplaceAllStringFunc(sm[2], func(m string) string { return html.EscapeString("`" + code(m) + "`") })
-		if !strings.Contains(href, "://") {
-			href = sourceBase + href
-		}
-		text := setAside.ReplaceAllStringFunc(sm[1], func(m string) string { return "<code>" + html.EscapeString(code(m)) + "</code>" })
-		return fmt.Sprintf(`<a href="%s">%s</a>`, href, text)
-	})
-	return setAside.ReplaceAllStringFunc(s, func(m string) string {
-		c := code(m)
-		if f := findFile(files, c); f != nil {
-			return fmt.Sprintf(`<button class="ref" data-file="%s"%s><code>%s</code></button>`, html.EscapeString(f.rel), focus[f.rel], html.EscapeString(c))
-		}
-		return "<code>" + html.EscapeString(c) + "</code>"
-	})
+}
+
+// codeText returns a code span's text, with a NUL as the replacement
+// character, as CommonMark has it.
+func codeText(src []byte, c *ast.CodeSpan) string {
+	var b strings.Builder
+	for t := c.FirstChild(); t != nil; t = t.NextSibling() {
+		b.Write(t.(*ast.Text).Segment.Value(src))
+	}
+	return strings.ReplaceAll(strings.ReplaceAll(b.String(), "\n", " "), "\x00", "�")
 }
 
 // findFile returns the one file a code span names, by a trailing part of its
@@ -1110,11 +1230,11 @@ func introPage(intro []block, steps []step) string {
 			}
 			fmt.Fprintf(&b, "<section class=\"part\">\n<h2>%s</h2>\n", s.part.name())
 			if s.part.text != nil {
-				fmt.Fprintf(&b, "<p>%s</p>\n", inline(strings.Join(s.part.text, " "), nil, nil))
+				fmt.Fprintf(&b, "<p>%s</p>\n", proseHTML(s.part.src, s.part.text, nil, nil))
 			}
 			b.WriteString("<ol class=\"toc\">\n")
 		}
-		fmt.Fprintf(&b, "<li><a href=\"%s.html\"><span class=\"num\">%d</span><span class=\"t\">%s</span></a></li>\n", s.dir, s.num, inline(s.title, nil, nil))
+		fmt.Fprintf(&b, "<li><a href=\"%s.html\"><span class=\"num\">%d</span><span class=\"t\">%s</span></a></li>\n", s.dir, s.num, s.titleHTML)
 	}
 	b.WriteString("</ol>\n</section>\n")
 	fmt.Fprintf(&b, "<p class=\"start\"><a rel=\"next\" href=\"%s.html\">Start with step 1 →</a></p>\n", steps[0].dir)
@@ -1141,10 +1261,10 @@ func introPage(intro []block, steps []step) string {
 func writeBlocks(b *strings.Builder, blocks []block, files []*file) {
 	for k := 0; k < len(blocks); k++ {
 		bl := blocks[k]
-		if bl.kind == "p" && k+1 < len(blocks) && blocks[k+1].kind == "ref" && strings.HasSuffix(strings.TrimSpace(bl.lines[len(bl.lines)-1]), ":") {
+		if bl.kind == "p" && k+1 < len(blocks) && blocks[k+1].kind == "ref" && endsInColon(bl) {
 			next := blocks[k+1]
 			if f := fileNamed(files, next.file); f != nil && !f.pseudo() && namesFile(bl, files, f) {
-				fmt.Fprintf(b, "<p>%s</p>\n", inline(strings.Join(bl.lines, " "), files, map[string]string{f.rel: focusAttr(f, next)}))
+				fmt.Fprintf(b, "<p>%s</p>\n", proseHTML(bl.src, bl.node, files, map[string]string{f.rel: focusAttr(f, next)}))
 				k++
 				continue
 			}
@@ -1153,13 +1273,31 @@ func writeBlocks(b *strings.Builder, blocks []block, files []*file) {
 	}
 }
 
+// endsInColon reports whether the paragraph bl's last line ends in a colon.
+func endsInColon(bl block) bool {
+	lines := bl.node.Lines()
+	last := lines.At(lines.Len() - 1)
+	return bytes.HasSuffix(bytes.TrimSpace(last.Value(bl.src)), []byte(":"))
+}
+
+// namesFile reports whether the paragraph bl has a reference to f: a code
+// span naming it outside a link's text.
 func namesFile(bl block, files []*file, f *file) bool {
-	for _, m := range codeSpan.FindAllStringSubmatch(strings.Join(bl.lines, " "), -1) {
-		if findFile(files, m[1]) == f {
-			return true
+	names := false
+	ast.Walk(bl.node, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		switch n := n.(type) {
+		case *ast.Link:
+			return ast.WalkSkipChildren, nil
+		case *ast.CodeSpan:
+			if entering && findFile(files, codeText(bl.src, n)) == f {
+				names = true
+				return ast.WalkStop, nil
+			}
+			return ast.WalkSkipChildren, nil
 		}
-	}
-	return false
+		return ast.WalkContinue, nil
+	})
+	return names
 }
 
 // focusAttr returns the attribute of a reference to f that shows the lines
@@ -1179,13 +1317,9 @@ func focusAttr(f *file, bl block) string {
 func writeBlock(b *strings.Builder, bl block, files []*file) {
 	switch bl.kind {
 	case "p":
-		fmt.Fprintf(b, "<p>%s</p>\n", inline(strings.Join(bl.lines, " "), files, nil))
+		fmt.Fprintf(b, "<p>%s</p>\n", proseHTML(bl.src, bl.node, files, nil))
 	case "ul":
-		b.WriteString("<ul>\n")
-		for _, it := range bl.items {
-			fmt.Fprintf(b, "<li>%s</li>\n", inline(strings.Join(it, " "), files, nil))
-		}
-		b.WriteString("</ul>\n")
+		writeList(b, bl.src, bl.node.(*ast.List), files)
 	case "ref":
 		if bl.marker != nil && bl.marker.Kind == docmark.Matrix {
 			b.WriteString(`<p class="goto"><button class="chip" data-pane="view"><span class="arrow">→</span> the matrix, in hypercase view</button></p>` + "\n")
@@ -1206,6 +1340,28 @@ func writeBlock(b *strings.Builder, bl block, files []*file) {
 		}
 		fmt.Fprintf(b, `<p class="goto"><button class="chip" data-file="%s"%s><span class="arrow">→</span> %s</button></p>`+"\n", html.EscapeString(f.rel), focusAttr(f, bl), html.EscapeString(label))
 	}
+}
+
+// writeList writes a list of the doc whose bytes are src, and its nested
+// lists, as CommonMark renders them: a loose list's items as paragraphs.
+func writeList(b *strings.Builder, src []byte, l *ast.List, files []*file) {
+	b.WriteString("<ul>\n")
+	for item := l.FirstChild(); item != nil; item = item.NextSibling() {
+		b.WriteString("<li>")
+		for n := item.FirstChild(); n != nil; n = n.NextSibling() {
+			switch n := n.(type) {
+			case *ast.TextBlock:
+				b.WriteString(proseHTML(src, n, files, nil))
+			case *ast.Paragraph:
+				fmt.Fprintf(b, "<p>%s</p>", proseHTML(src, n, files, nil))
+			case *ast.List:
+				b.WriteString("\n")
+				writeList(b, src, n, files)
+			}
+		}
+		b.WriteString("</li>\n")
+	}
+	b.WriteString("</ul>\n")
 }
 
 func plural(n int, s string) string {
@@ -1230,11 +1386,9 @@ func stepPage(steps []step, i int) string {
 	s := &steps[i]
 	files := slices.Clone(s.files)
 	var commands []line
-	for _, l := range s.body {
-		if l.block != nil && l.block.Marker == nil {
-			for _, c := range l.code {
-				commands = append(commands, line{text: c, hand: true, sec: -1})
-			}
+	for _, bl := range s.blocks {
+		for _, c := range bl.code {
+			commands = append(commands, line{text: c, hand: true, sec: -1})
 		}
 	}
 	if commands != nil {
@@ -1293,17 +1447,17 @@ func stepPage(steps []step, i int) string {
 		fmt.Fprintf(&b, "<li><a href=\"%s.html\"%s title=\"%d. %s\">%d</a></li>\n", o.dir, cur, o.num, html.EscapeString(o.title), o.num)
 	}
 	b.WriteString("</ol>\n</div>\n</nav>\n")
-	fmt.Fprintf(&b, "<header class=\"step-head\"><p class=\"kicker\">%s · Step %d of %d</p><h1>%s</h1></header>\n<div class=\"text\">\n", s.part.name(), s.num, len(steps), inline(s.title, nil, nil))
+	fmt.Fprintf(&b, "<header class=\"step-head\"><p class=\"kicker\">%s · Step %d of %d</p><h1>%s</h1></header>\n<div class=\"text\">\n", s.part.name(), s.num, len(steps), s.titleHTML)
 	writeBlocks(&b, s.blocks, files)
 	b.WriteString("</div>\n")
 	b.WriteString("<nav class=\"pager\">\n")
 	if i > 0 {
-		fmt.Fprintf(&b, "<a class=\"prev\" rel=\"prev\" href=\"%s.html\"><span class=\"dir\">← previous</span><span class=\"t\">%d. %s</span></a>\n", steps[i-1].dir, steps[i-1].num, inline(steps[i-1].title, nil, nil))
+		fmt.Fprintf(&b, "<a class=\"prev\" rel=\"prev\" href=\"%s.html\"><span class=\"dir\">← previous</span><span class=\"t\">%d. %s</span></a>\n", steps[i-1].dir, steps[i-1].num, steps[i-1].titleHTML)
 	} else {
 		b.WriteString("<a class=\"prev\" rel=\"prev\" href=\"intro.html\"><span class=\"dir\">← previous</span><span class=\"t\">Introduction</span></a>\n")
 	}
 	if i+1 < len(steps) {
-		fmt.Fprintf(&b, "<a class=\"next\" rel=\"next\" href=\"%s.html\"><span class=\"dir\">next →</span><span class=\"t\">%d. %s</span></a>\n", steps[i+1].dir, steps[i+1].num, inline(steps[i+1].title, nil, nil))
+		fmt.Fprintf(&b, "<a class=\"next\" rel=\"next\" href=\"%s.html\"><span class=\"dir\">next →</span><span class=\"t\">%d. %s</span></a>\n", steps[i+1].dir, steps[i+1].num, steps[i+1].titleHTML)
 	}
 	b.WriteString("</nav>\n")
 	if i > 0 {
