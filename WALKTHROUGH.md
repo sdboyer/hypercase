@@ -792,6 +792,14 @@ updates included.
   each message ending in a newline.
 - A case the line marks whose test passes is **closed**: it fails, in every
   run, saying its gap is closed, and no update writes it.
+- A case whose test passes, but whose right behavior waits on a decision,
+  can't take a line as it is: the line would be closed. A person states,
+  in the input's `flaws`, the flaw the decision would most likely need, so
+  the case fails, and gives it an ordinary line naming the issue that
+  decides. Where the decision goes the other way, the flaw is withdrawn,
+  the case passes, and the line, now closed, fails the run until a person
+  removes it. Trade-off: no second kind of line, which no run could tell
+  was stale, at the cost of a flaw that claims more than anyone knows.
 - A failing test's `failure` file, and from step 8 its outcome `failed` or
   `panicked`, are committed only on a case a `gaps` line marks. A marked
   case with no committed files is written by an update like any other.
