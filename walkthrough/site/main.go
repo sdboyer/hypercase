@@ -706,7 +706,7 @@ func parseBlocks(s *step, d *doc, nodes []ast.Node) ([]block, error) {
 	for _, n := range nodes {
 		// A block quote at the margin may be an alert, which alert reads.
 		if q, ok := n.(*ast.Blockquote); ok {
-			b, err := d.alert(q)
+			b, err := s.alert(d, q)
 			if err != nil {
 				return nil, err
 			}
@@ -720,6 +720,24 @@ func parseBlocks(s *step, d *doc, nodes []ast.Node) ([]block, error) {
 		// is its.
 		switch n := n.(type) {
 		case *ast.FencedCodeBlock:
+			if s.dir == "" {
+				fb, ok := d.fences[d.line(n.Pos())-1]
+				if !ok {
+					return nil, fmt.Errorf("TUTORIAL.md:%d: docmark finds no code block at the line, where CommonMark finds one", d.line(n.Pos()))
+				}
+				if fb.Marker != nil {
+					return nil, fmt.Errorf("TUTORIAL.md:%d: the intro has a marked code block, and the site shows file blocks only in a step's files pane", fb.Line+1)
+				}
+				if fb.Indent != "" {
+					return nil, fmt.Errorf("TUTORIAL.md:%d: the code block is indented, and the site shows a code block only at the margin", fb.Line+1)
+				}
+				var ls []line
+				for _, l := range d.lines[fb.Open+1 : fb.Close] {
+					ls = append(ls, line{text: l})
+				}
+				blocks = append(blocks, block{kind: "code", code: ls})
+				break
+			}
 			b, err := s.ref(d, n)
 			if err != nil {
 				return nil, err
@@ -830,7 +848,7 @@ var alertMarker = regexp.MustCompile(`^\[!([^\]\s]*)\](.*)$`)
 // quote where the marker was all it had. It refuses, with its line, any
 // other block quote: one that GitHub renders as a block quote, an alert of
 // another type, and an alert with a block in it but a paragraph.
-func (d *doc) alert(q *ast.Blockquote) (block, error) {
+func (s *step) alert(d *doc, q *ast.Blockquote) (block, error) {
 	p, ok := q.FirstChild().(*ast.Paragraph)
 	var m []string
 	if ok {
@@ -872,12 +890,17 @@ func (d *doc) alert(q *ast.Blockquote) (block, error) {
 		if err := d.unread(c); err != nil {
 			return block{}, err
 		}
-		p, ok := c.(*ast.Paragraph)
-		if !ok {
-			return block{}, fmt.Errorf("TUTORIAL.md:%d: the line starts %s in an alert, which the site renders with paragraphs alone", d.line(c.Pos()), blockName(c))
-		}
-		if err := d.prose(p); err != nil {
-			return block{}, err
+		switch c := c.(type) {
+		case *ast.Paragraph:
+			if err := d.prose(c); err != nil {
+				return block{}, err
+			}
+		case *ast.List:
+			if err := s.list(d, c); err != nil {
+				return block{}, err
+			}
+		default:
+			return block{}, fmt.Errorf("TUTORIAL.md:%d: the line starts %s in an alert, which the site renders with paragraphs and lists alone", d.line(c.Pos()), blockName(c))
 		}
 	}
 	return block{kind: "alert", node: q, d: d}, nil
@@ -1063,7 +1086,7 @@ func writeProse(b *strings.Builder, d *doc, n ast.Node, files []*file, focus map
 			case f != nil:
 				fmt.Fprintf(b, `<button class="ref" data-file="%s"%s><code>%s</code></button>`, html.EscapeString(f.rel), focus[f.rel], html.EscapeString(code))
 			case names[code]:
-				b.WriteString(`<code class="handle">` + html.EscapeString(code) + "</code>")
+				fmt.Fprintf(b, `<button class="handle" data-name="%s"><code>%s</code></button>`, html.EscapeString(code), html.EscapeString(code))
 			default:
 				b.WriteString("<code>" + html.EscapeString(code) + "</code>")
 			}
@@ -1595,6 +1618,7 @@ func (g *gen) renderView(s *step) (view, error) {
 		}
 		v.how = "one revision: the step's files as committed"
 	}
+	page = bytes.Replace(page, []byte("</head>"), []byte("<style>#top, #controls { display: none; } .hc-hl { outline: 2px solid #6b46c1 !important; outline-offset: -2px; background: rgba(107, 70, 193, .16) !important; } :root[data-theme=\"dark\"] .hc-hl { outline-color: #b794f4 !important; background: rgba(183, 148, 244, .22) !important; } @media (prefers-color-scheme: dark) { :root:not([data-theme=\"light\"]) .hc-hl { outline-color: #b794f4 !important; background: rgba(183, 148, 244, .22) !important; } }</style>\n</head>"), 1)
 	return v, os.WriteFile(filepath.Join(g.out, filepath.FromSlash(v.page)), page, 0o644)
 }
 
@@ -1679,36 +1703,7 @@ func introPage(title string, intro []block, steps []step) string {
 `)
 	b.WriteString("<h1" + idAttr(title) + ">Tutorial</h1>\n")
 	writeBlocks(&b, intro, nil, nil)
-	for k, s := range steps {
-		if k == 0 || s.part != steps[k-1].part {
-			if k > 0 {
-				b.WriteString("</ol>\n</section>\n")
-			}
-			fmt.Fprintf(&b, "<section class=\"part\">\n<h2%s>%s</h2>\n", idAttr(s.part.id), s.part.name())
-			if s.part.text != nil {
-				fmt.Fprintf(&b, "<p>%s</p>\n", proseHTML(s.part.d, s.part.text, nil, nil, nil))
-			}
-			b.WriteString("<ol class=\"toc\">\n")
-		}
-		fmt.Fprintf(&b, "<li><a href=\"%s.html\"><span class=\"num\">%d</span><span class=\"t\">%s</span></a></li>\n", s.dir, s.num, s.titleHTML)
-	}
-	b.WriteString("</ol>\n</section>\n")
 	fmt.Fprintf(&b, "<p class=\"start\"><a rel=\"next\" href=\"%s.html\">Start with step 1 →</a></p>\n", steps[0].dir)
-	panes := "two panes: the step's prose, and its files as they are at that step"
-	for _, s := range steps {
-		if s.view.pane {
-			panes = fmt.Sprintf("three panes: the step's prose, its files as they are at that step, and, from step %d on, the page <code>hypercase view</code> writes of its corpus", s.num)
-			break
-		}
-	}
-	boxed := ""
-	for _, s := range steps {
-		if len(s.names) > 0 {
-			boxed = " In each step's text, the names to keep that its code registers with hypercase are boxed."
-			break
-		}
-	}
-	fmt.Fprintf(&b, "<p class=\"hint\">Each step's page has %s.%s The arrow keys move between steps.</p>\n", panes, boxed)
 	b.WriteString(`</main>
 <script src="site.js"></script>
 </body>
@@ -1717,31 +1712,27 @@ func introPage(title string, intro []block, steps []step) string {
 	return b.String()
 }
 
-// writeBlocks writes a section's blocks, whose text boxes names, the
-// section's names to keep. A paragraph that ends in a colon and names the
-// file the next block showed already points to it, so that block's pointer
-// is left out, and the paragraph's reference shows the part of the file the
-// block did.
+// writeBlocks writes a section's blocks, whose text turns names into
+// interactive handles. When a paragraph already names the file the next
+// block showed, that block's chip is omitted and the paragraph's reference
+// focuses the same lines; a trailing colon becomes a period.
 func writeBlocks(b *strings.Builder, blocks []block, files []*file, names map[string]bool) {
 	for k := 0; k < len(blocks); k++ {
 		bl := blocks[k]
-		if bl.kind == "p" && k+1 < len(blocks) && blocks[k+1].kind == "ref" && endsInColon(bl) {
+		if bl.kind == "p" && k+1 < len(blocks) && blocks[k+1].kind == "ref" {
 			next := blocks[k+1]
 			if f := fileNamed(files, next.file); f != nil && !f.pseudo() && namesFile(bl, files, f) {
-				fmt.Fprintf(b, "<p>%s</p>\n", proseHTML(bl.d, bl.node, files, map[string]string{f.rel: focusAttr(f, next)}, names))
+				rendered := proseHTML(bl.d, bl.node, files, map[string]string{f.rel: focusAttr(f, next)}, names)
+				if strings.HasSuffix(rendered, ":") {
+					rendered = strings.TrimSuffix(rendered, ":") + "."
+				}
+				fmt.Fprintf(b, "<p>%s</p>\n", rendered)
 				k++
 				continue
 			}
 		}
 		writeBlock(b, bl, files, names)
 	}
-}
-
-// endsInColon reports whether the paragraph bl's last line ends in a colon.
-func endsInColon(bl block) bool {
-	lines := bl.node.Lines()
-	last := lines.At(lines.Len() - 1)
-	return bytes.HasSuffix(bytes.TrimSpace(last.Value(bl.d.src)), []byte(":"))
 }
 
 // namesFile reports whether the paragraph bl has a reference to f: a code
@@ -1784,12 +1775,23 @@ func writeBlock(b *strings.Builder, bl block, files []*file, names map[string]bo
 		fmt.Fprintf(b, "<p>%s</p>\n", proseHTML(bl.d, bl.node, files, nil, names))
 	case "ul":
 		writeList(b, bl.d, bl.node.(*ast.List), files, names)
+	case "code":
+		b.WriteString("<pre class=\"intro-code\"><code>")
+		for _, l := range bl.code {
+			b.WriteString(html.EscapeString(l.text) + "\n")
+		}
+		b.WriteString("</code></pre>\n")
 	case "alert":
 		// An alert's type is siteAlert's, the one the site renders, and
-		// its text is paragraphs.
+		// its text is paragraphs and lists.
 		fmt.Fprintf(b, "<div class=\"alert alert-%s\" role=\"note\">\n<p class=\"alert-title\">%s</p>\n", strings.ToLower(siteAlert), alertTypes[siteAlert])
-		for p := bl.node.FirstChild(); p != nil; p = p.NextSibling() {
-			fmt.Fprintf(b, "<p>%s</p>\n", proseHTML(bl.d, p, files, nil, names))
+		for c := bl.node.FirstChild(); c != nil; c = c.NextSibling() {
+			switch c := c.(type) {
+			case *ast.Paragraph:
+				fmt.Fprintf(b, "<p>%s</p>\n", proseHTML(bl.d, c, files, nil, names))
+			case *ast.List:
+				writeList(b, bl.d, c, files, names)
+			}
 		}
 		b.WriteString("</div>\n")
 	case "ref":
@@ -1903,29 +1905,8 @@ func stepPage(steps []step, i int) string {
 	}
 	fmt.Fprintf(&b, "<body class=\"%s\">\n", cls)
 
-	// Pane 1: prose. The row of steps has a list of each part's steps, each
-	// as wide as its steps need.
-	b.WriteString("<section class=\"pane prose\">\n<nav class=\"steps\" aria-label=\"Steps\">\n<a class=\"home\" href=\"intro.html\">Tutorial</a>\n<div class=\"parts\">\n")
-	for j, o := range steps {
-		if j == 0 || o.part != steps[j-1].part {
-			if j > 0 {
-				b.WriteString("</ol>\n")
-			}
-			n := 0
-			for _, p := range steps {
-				if p.part == o.part {
-					n++
-				}
-			}
-			fmt.Fprintf(&b, "<ol aria-label=\"%s\" style=\"--steps: %d\">\n", o.part.name(), n)
-		}
-		cur := ""
-		if j == i {
-			cur = ` aria-current="page"`
-		}
-		fmt.Fprintf(&b, "<li><a href=\"%s.html\"%s title=\"%d. %s\">%d</a></li>\n", o.dir, cur, o.num, html.EscapeString(o.title), o.num)
-	}
-	b.WriteString("</ol>\n</div>\n</nav>\n")
+	// Pane 1: prose.
+	b.WriteString("<section class=\"pane prose\">\n<nav class=\"steps\" aria-label=\"Tutorial\"><a class=\"home\" href=\"intro.html\">Tutorial</a></nav>\n")
 	fmt.Fprintf(&b, "<header class=\"step-head\"><p class=\"kicker\">%s · Step %d of %d</p><h1%s>%s</h1></header>\n<div class=\"text\">\n", s.part.name(), s.num, len(steps), idAttr(s.id), s.titleHTML)
 	writeBlocks(&b, s.blocks, files, s.names)
 	b.WriteString("</div>\n")
@@ -2017,12 +1998,12 @@ func stepPage(steps []step, i int) string {
 		b.WriteString("<section class=\"pane view\" id=\"view\">\n<header class=\"view-head\">\n")
 		if s.view.report != "" {
 			b.WriteString("<div class=\"vtabs\" role=\"tablist\">\n")
-			fmt.Fprintf(&b, "<button class=\"vtab\" role=\"tab\" aria-selected=\"true\" data-src=\"%s\" data-how=\"%s\"><code>hypercase view</code></button>\n", s.view.page, html.EscapeString(s.view.how))
-			fmt.Fprintf(&b, "<button class=\"vtab\" role=\"tab\" aria-selected=\"false\" data-src=\"%s\" data-how=\"%s\"><code>hypercase report</code></button>\n</div>\n", s.view.report, html.EscapeString(reportHow))
+			fmt.Fprintf(&b, "<button class=\"vtab\" role=\"tab\" aria-selected=\"true\" data-src=\"%s\"><code>hypercase view</code></button>\n", s.view.page)
+			fmt.Fprintf(&b, "<button class=\"vtab\" role=\"tab\" aria-selected=\"false\" data-src=\"%s\"><code>hypercase report</code></button>\n</div>\n", s.view.report)
 		} else {
 			b.WriteString("<p class=\"view-title\"><code>hypercase view</code></p>\n")
 		}
-		fmt.Fprintf(&b, "<p class=\"view-how\">%s</p>\n<a class=\"open\" href=\"%s\" target=\"_blank\">open in its own tab ↗</a>\n</header>\n", html.EscapeString(s.view.how), s.view.page)
+		b.WriteString("</header>\n")
 		fmt.Fprintf(&b, "<iframe src=\"%s\" title=\"step %d's page\"></iframe>\n", s.view.page, s.num)
 		b.WriteString("</section>\n")
 	}

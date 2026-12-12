@@ -7,17 +7,23 @@ import (
 	"github.com/sdboyer/hypercase"
 	"github.com/sdboyer/hypercase/decl"
 	"github.com/sdboyer/hypercase/walkthrough/sheets/sheet"
+	"github.com/sdboyer/hypercase/walkthrough/sheets/tutorial"
 )
 
-var project = decl.Project{UpdateVar: "SHEETS_UPDATE_GOLDEN"}
-
+// A flaw names a known invalid condition in an input.
 var circular = decl.Flaw{
 	Name:        "circular",
 	Description: "Some cell's formula refers back to itself, directly or through other cells.",
 }
 
 func init() {
-	hypercase.Register(project, hypercase.Root("tutorial/step04"), hypercase.RootPackage(), circular, evaluate)
+	hypercase.Register(
+		tutorial.Project,
+		hypercase.Root("tutorial/step04"),
+		hypercase.RootPackage(),
+		circular,
+		evaluate,
+	)
 }
 
 var evaluate = hypercase.Suite[fs.FS]{
@@ -25,22 +31,24 @@ var evaluate = hypercase.Suite[fs.FS]{
 	Description: "Evaluates every cell of the sheet.",
 	Corpus:      "sheet",
 	Outputs: []decl.Output{
-		{Pattern: "values.txt", Description: "Each cell's value, one per line, in cell order.", Inputs: decl.AllInputs},
+		{Pattern: "table.txt", Description: "The evaluated sheet as a fixed-width ASCII table.", Inputs: decl.AllInputs},
 		{Pattern: "error.txt", Description: "Why the sheet can't be evaluated.", Inputs: decl.AllInputs},
 	},
 	Run: func(t *hypercase.T, in fs.FS) {
-		values, err := sheet.Eval(in)
+		out, err := sheet.EvalTableFS(in)
 		if err != nil {
+			// Only fail if this input did not declare the circular flaw.
 			if !t.Has(circular) {
 				t.Errorf("can't evaluate the sheet: %v", err)
 			}
+			// Records the error message in out/evaluate/error.txt.
 			t.WriteError(err)
 			return
 		}
 		if t.Has(circular) {
 			t.Error("evaluated a circular sheet")
 		}
-		t.WriteFile("values.txt", values.Format())
+		t.WriteFile("table.txt", out)
 	},
 }
 

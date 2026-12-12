@@ -1,7 +1,7 @@
 package step01
 
 import (
-	"maps"
+	"strings"
 	"testing"
 
 	"github.com/sdboyer/hypercase/walkthrough/sheets/sheet"
@@ -9,29 +9,50 @@ import (
 
 func TestEvaluate(t *testing.T) {
 	tests := []struct {
-		name  string
-		cells map[string]string
-		want  sheet.Values
+		name string
+		in   string
+		out  string
 	}{
 		{
-			name:  "twice",
-			cells: map[string]string{"A1": "=B1*2", "B1": "3"},
-			want:  sheet.Values{"A1": 6, "B1": 3},
+			name: "twice",
+			in: `
+  |    A    |    B    |
+--+---------+---------+
+1 | =B1*2   | 3       |
+2 |         |         |
+`,
+			out: `
+  |    A    |    B    |
+--+---------+---------+
+1 | 6       | 3       |
+2 |         |         |
+`,
 		},
 		{
-			name:  "prices",
-			cells: map[string]string{"A1": "4", "B1": "6", "C1": "=A1+B1"},
-			want:  sheet.Values{"A1": 4, "B1": 6, "C1": 10},
+			name: "prices",
+			in: `
+  |    A    |    B    |
+--+---------+---------+
+1 | 4       | 6       |
+2 | =A1+B1  |         |
+`,
+			out: `
+  |    A    |    B    |
+--+---------+---------+
+1 | 4       | 6       |
+2 | 10      |         |
+`,
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := sheet.EvalCells(tt.cells)
+			got, err := sheet.EvalTable(tt.in)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !maps.Equal(got, tt.want) {
-				t.Errorf("got %v, want %v", got, tt.want)
+			want := strings.TrimPrefix(tt.out, "\n")
+			if got != want {
+				t.Errorf("got:\n%s\nwant:\n%s", got, want)
 			}
 		})
 	}

@@ -6,31 +6,36 @@ import (
 	"github.com/sdboyer/hypercase"
 	"github.com/sdboyer/hypercase/decl"
 	"github.com/sdboyer/hypercase/walkthrough/sheets/sheet"
+	"github.com/sdboyer/hypercase/walkthrough/sheets/tutorial"
 )
-
-var project = decl.Project{UpdateVar: "SHEETS_UPDATE_GOLDEN"}
 
 var circular = decl.Flaw{
 	Name:        "circular",
 	Description: "Some cell's formula refers back to itself, directly or through other cells.",
 }
 
-// doc:begin register
 func init() {
-	hypercase.Register(project, hypercase.Root("tutorial/step09"), hypercase.RootPackage(), circular, sheetType, csvType, hypercase.Own(importCSV, parse, looped), evaluate)
+	hypercase.Register(
+		tutorial.Project,
+		hypercase.Root("tutorial/step09"),
+		hypercase.RootPackage(),
+		circular,
+		sheetType,
+		cellsType,
+		hypercase.Own(parse, looped),
+		evaluate,
+	)
 }
 
-// doc:end register
-
-var evaluate = hypercase.Suite[*sheet.Parsed]{
+var evaluate = hypercase.Suite[Cells]{
 	Name:        "evaluate",
 	Description: "Evaluates every cell of the sheet.",
 	Outputs: []decl.Output{
-		{Pattern: "values.txt", Description: "Each cell's value, one per line, in cell order.", Inputs: decl.AllInputs},
+		{Pattern: "table.txt", Description: "The evaluated sheet as a fixed-width ASCII table.", Inputs: decl.AllInputs},
 		{Pattern: "error.txt", Description: "Why the sheet can't be evaluated.", Inputs: decl.AllInputs},
 	},
-	Run: func(t *hypercase.T, in *sheet.Parsed) {
-		g, err := sheet.Resolve(in)
+	Run: func(t *hypercase.T, in Cells) {
+		out, err := sheet.EvalCellsFS(in)
 		if err != nil {
 			if !t.Has(circular) {
 				t.Errorf("can't evaluate the sheet: %v", err)
@@ -41,7 +46,7 @@ var evaluate = hypercase.Suite[*sheet.Parsed]{
 		if t.Has(circular) {
 			t.Error("evaluated a circular sheet")
 		}
-		t.WriteFile("values.txt", g.Evaluate().Format())
+		t.WriteFile("table.txt", out)
 	},
 }
 

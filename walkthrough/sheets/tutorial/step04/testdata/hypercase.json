@@ -37,8 +37,8 @@
           "inputs": "all"
         },
         {
-          "pattern": "values.txt",
-          "description": "Each cell's value, one per line, in cell order.",
+          "pattern": "table.txt",
+          "description": "The evaluated sheet as a fixed-width ASCII table.",
           "inputs": "all"
         }
       ],

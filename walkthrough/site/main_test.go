@@ -25,7 +25,6 @@ import (
 	"github.com/sdboyer/hypercase/internal/registry"
 	viewmodel "github.com/sdboyer/hypercase/internal/view"
 	"github.com/sdboyer/hypercase/internal/view/page"
-	"github.com/yuin/goldmark"
 )
 
 // root is the repository's root, from this package's directory.
@@ -161,15 +160,15 @@ func tutorialOutline(t *testing.T) ([]tutorialStep, []tutorialPart) {
 func stepDir(k int) string { return fmt.Sprintf("%s/step%02d", stepsDir, k+1) }
 
 // TestStepPages: each step of TUTORIAL.md, each heading of the second
-// level, has a page, titled with the heading, in the doc's order, which the
-// intro lists, and there are no others.
+// level, has a page, titled with the heading, in the doc's order, the
+// intro links to step 1, and there are no other step pages.
 func TestStepPages(t *testing.T) {
 	_, out := site(t)
 	steps := tutorialSteps(t)
 	intro := parseHTML(t, readFile(t, filepath.Join(out, "intro.html")))
-	toc := intro.find(func(n *node) bool { return n.name == "a" && n.ancestor("ol") != nil })
-	if len(toc) != len(steps) {
-		t.Errorf("the intro lists %d steps; TUTORIAL.md has %d", len(toc), len(steps))
+	start := intro.find(func(n *node) bool { return n.name == "a" && n.attr["rel"] == "next" })
+	if len(start) != 1 || start[0].attr["href"] != "step01.html" {
+		t.Errorf("the intro doesn't link to step01.html")
 	}
 	for k, s := range steps {
 		name := fmt.Sprintf("step%02d.html", k+1)
@@ -182,9 +181,6 @@ func TestStepPages(t *testing.T) {
 		if got, want := p.first("title").text(), "hypercase tutorial: "+s.heading; got != want {
 			t.Errorf("%s is titled %q, want %q", name, got, want)
 		}
-		if k < len(toc) && toc[k].attr["href"] != name {
-			t.Errorf("the intro's step %d links %s, want %s", k+1, toc[k].attr["href"], name)
-		}
 	}
 	pages, err := filepath.Glob(filepath.Join(out, "step*.html"))
 	if err != nil {
@@ -195,26 +191,14 @@ func TestStepPages(t *testing.T) {
 	}
 }
 
-// TestParts: each step's page names the part of TUTORIAL.md the step is in,
-// and its row of steps has a list of each part's steps, named for it, in
-// the doc's order; the intro lists the steps by part, under each part's
-// heading and the paragraph under it.
+// TestParts: each step's page names the part of TUTORIAL.md the step is in
+// and its step number in the header kicker, and links back to the intro
+// without a numbered step bar.
 func TestParts(t *testing.T) {
 	_, out := site(t)
 	steps, parts := tutorialOutline(t)
 	if len(parts) < 2 {
-		t.Fatalf("TUTORIAL.md has %d parts, so no rule between two is checked", len(parts))
-	}
-	numbers := func(list *node) []int {
-		var ns []int
-		for _, a := range list.find(func(n *node) bool { return n.name == "a" }) {
-			n, err := strconv.Atoi(strings.TrimSuffix(strings.TrimPrefix(a.attr["href"], "step"), ".html"))
-			if err != nil {
-				t.Errorf("a list of steps links %s", a.attr["href"])
-			}
-			ns = append(ns, n)
-		}
-		return ns
+		t.Fatalf("TUTORIAL.md has %d parts, want at least 2", len(parts))
 	}
 	for _, p := range parts {
 		for _, k := range p.steps {
@@ -226,47 +210,16 @@ func TestParts(t *testing.T) {
 			}
 			nav := page.find(func(n *node) bool { return n.hasClass("steps") })
 			if len(nav) != 1 {
-				t.Errorf("%s has %d rows of steps", name, len(nav))
+				t.Errorf("%s has %d top navs", name, len(nav))
 				continue
 			}
-			lists := nav[0].find(func(n *node) bool { return n.name == "ol" })
-			if len(lists) != len(parts) {
-				t.Errorf("%s's row of steps has %d lists; TUTORIAL.md has %d parts", name, len(lists), len(parts))
-				continue
+			if lists := nav[0].find(func(n *node) bool { return n.name == "ol" }); len(lists) != 0 {
+				t.Errorf("%s's top nav has %d step lists, want none", name, len(lists))
 			}
-			for j, l := range lists {
-				if l.attr["aria-label"] != parts[j].heading || !slices.Equal(numbers(l), parts[j].steps) {
-					t.Errorf("%s's row of steps has the list %q of steps %v, want %q of %v", name, l.attr["aria-label"], numbers(l), parts[j].heading, parts[j].steps)
-				}
+			home := nav[0].find(func(n *node) bool { return n.name == "a" && n.hasClass("home") })
+			if len(home) != 1 || home[0].attr["href"] != "intro.html" {
+				t.Errorf("%s's top nav lacks the home link to intro.html", name)
 			}
-		}
-	}
-	intro := parseHTML(t, readFile(t, filepath.Join(out, "intro.html")))
-	sections := intro.find(func(n *node) bool { return n.hasClass("part") })
-	if len(sections) != len(parts) {
-		t.Fatalf("the intro lists %d parts; TUTORIAL.md has %d", len(sections), len(parts))
-	}
-	for j, sec := range sections {
-		p, text, want := parts[j], "", ""
-		if ps := sec.find(func(n *node) bool { return n.name == "p" }); len(ps) == 1 {
-			text = ps[0].text()
-		}
-		if p.text != "" {
-			// The paragraph's text is as CommonMark renders it.
-			var b bytes.Buffer
-			if err := goldmark.Convert([]byte(p.text), &b); err != nil {
-				t.Fatal(err)
-			}
-			want = parseHTML(t, b.Bytes()).first("p").text()
-		}
-		if got := sec.first("h2").text(); got != p.heading {
-			t.Errorf("the intro's part %d is headed %q, want %q", j+1, got, p.heading)
-		}
-		if text != want {
-			t.Errorf("the intro's part %d says %q, want %q", j+1, text, want)
-		}
-		if got := numbers(sec.first("ol")); !slices.Equal(got, p.steps) {
-			t.Errorf("the intro's part %d lists steps %v, want %v", j+1, got, p.steps)
 		}
 	}
 }
@@ -386,8 +339,10 @@ func TestHighlighting(t *testing.T) {
 	unlit := func(n int) []shownLine { return make([]shownLine, n) }
 	lines, blocks := tutorial(t)
 	// seen counts the highlighted lines with a token of a class, by the
-	// kind of their file: its extension, or shell for the commands.
+	// kind of their file; litCount counts highlighted lines regardless of
+	// token classes (for plain-text .txtar sections).
 	seen := map[string]int{}
+	litCount := map[string]int{}
 	kindOf := func(rel string) string {
 		if rel == shellFile {
 			return "shell"
@@ -469,16 +424,22 @@ func TestHighlighting(t *testing.T) {
 					t.Errorf("%s's pane of %s highlights its line %d: %v, want %v", name, rel, i+1, got[i].lit, w[i].lit)
 				case w[i].lit && !slices.Equal(got[i].toks, w[i].toks):
 					t.Errorf("%s's pane of %s shows its line %d as %v, want %v", name, rel, i+1, got[i].toks, w[i].toks)
-				case w[i].lit && slices.ContainsFunc(w[i].toks, func(tk token) bool { return tk.class != "" }):
-					seen[kindOf(rel)]++
+				case w[i].lit:
+					litCount[kindOf(rel)]++
+					if slices.ContainsFunc(w[i].toks, func(tk token) bool { return tk.class != "" }) {
+						seen[kindOf(rel)]++
+					}
 				}
 			}
 		}
 	}
-	for _, kind := range []string{".go", ".txtar", "shell"} {
+	for _, kind := range []string{".go", "shell"} {
 		if seen[kind] == 0 {
 			t.Errorf("no pane of kind %s has a highlighted line with a token of a class, so the test checks too little of them", kind)
 		}
+	}
+	if litCount[".txtar"] == 0 {
+		t.Error("no .txtar pane has a highlighted hand-written section, so the test checks too little of them")
 	}
 }
 
@@ -654,10 +615,11 @@ func TestViews(t *testing.T) {
 	}
 }
 
-// TestHandles: in each step's text, a code span is boxed as a handle
-// exactly where it names a name to keep that the step's registry declares,
-// and is neither a reference to a file nor in a link's text. Nothing else
-// on a step's page is boxed, and nothing on the intro.
+// TestHandles: in each step's text, a code span is wrapped in a handle
+// button (<button class="handle" data-name="...">) exactly where it names
+// a name that the step's registry declares, and is neither a reference to
+// a file nor in a link's text. Nothing else on a step's page is a handle,
+// and nothing on the intro.
 func TestHandles(t *testing.T) {
 	_, out := site(t)
 	boxed, plain := 0, 0
@@ -667,9 +629,11 @@ func TestHandles(t *testing.T) {
 		p := parseHTML(t, readFile(t, filepath.Join(out, name)))
 		for _, c := range p.find(func(n *node) bool { return n.name == "code" }) {
 			inText := c.ancestorClass("text") != nil
-			want := inText && names[c.text()] && c.ancestor("a") == nil && c.ancestor("button") == nil
-			if got := c.hasClass("handle"); got != want {
-				t.Errorf("%s boxes %q: %v, want %v", name, c.text(), got, want)
+			inRef := c.ancestorClass("ref") != nil
+			inHandle := c.ancestorClass("handle") != nil
+			want := inText && names[c.text()] && c.ancestor("a") == nil && !inRef
+			if inHandle != want {
+				t.Errorf("%s wraps %q in a handle button: %v, want %v", name, c.text(), inHandle, want)
 			}
 			switch {
 			case want:
@@ -678,25 +642,25 @@ func TestHandles(t *testing.T) {
 				plain++
 			}
 		}
-		for _, n := range p.find(func(n *node) bool { return n.hasClass("handle") && n.name != "code" }) {
-			t.Errorf("%s boxes a <%s>, %q", name, n.name, n.text())
+		for _, n := range p.find(func(n *node) bool { return n.hasClass("handle") }) {
+			if n.name != "button" || n.attr["data-name"] != n.text() {
+				t.Errorf("%s has handle <%s data-name=%q>%q", name, n.name, n.attr["data-name"], n.text())
+			}
 		}
 	}
 	if boxed == 0 || plain == 0 {
-		t.Errorf("the steps box %d code spans and leave %d that name no name to keep, so the test checks too little", boxed, plain)
+		t.Errorf("the steps wrap %d code spans as handles and leave %d plain, so the test checks too little", boxed, plain)
 	}
 	intro := parseHTML(t, readFile(t, filepath.Join(out, "intro.html")))
 	for _, c := range intro.find(func(n *node) bool { return n.hasClass("handle") }) {
-		t.Errorf("the intro boxes %q", c.text())
+		t.Errorf("the intro has handle %q", c.text())
 	}
 }
 
-// TestCallouts: each step whose registry declares a name to keep that no
-// step before it declares opens with an alert of names to keep, "Names to
-// keep: ...", which names each such name and nothing else, each after the
-// word for its kind: "the corpus", "the test" for a suite, "the value
-// lift", "the file lift" or "the hypothesis". A step that declares no new
-// name has no such alert; an alert of anything else is no callout.
+// TestCallouts: each step whose registry declares a name that no step
+// before it declares opens with a [!NOTE] alert ("Names to remember:" or
+// "New names to remember:") listing each new name and nothing else. A step
+// that declares no new name has no such alert.
 func TestCallouts(t *testing.T) {
 	_, out := site(t)
 	steps := tutorialSteps(t)
@@ -706,7 +670,6 @@ func TestCallouts(t *testing.T) {
 	}
 	callouts := 0
 	for k, fresh := range freshNames(regs) {
-		kinds := nameKinds(regs[k])
 		name := fmt.Sprintf("step%02d.html", k+1)
 		p := parseHTML(t, readFile(t, filepath.Join(out, name)))
 		text := p.find(func(n *node) bool { return n.hasClass("text") })
@@ -719,38 +682,31 @@ func TestCallouts(t *testing.T) {
 				return false
 			}
 			ps := n.find(func(c *node) bool { return c.name == "p" && !c.hasClass("alert-title") })
-			return len(ps) > 0 && strings.HasPrefix(ps[0].text(), "Names to keep: ")
+			return len(ps) > 0 && (ps[0].text() == "Names to remember:" || ps[0].text() == "New names to remember:")
 		})
 		els := text[0].elements()
 		switch {
 		case len(fresh) == 0 && len(alerts) > 0:
-			t.Errorf("%s has %d alerts of names to keep, and its registry declares no name that no step before it does", name, len(alerts))
+			t.Errorf("%s has %d names-to-remember alerts, and its registry declares no new name", name, len(alerts))
 			continue
 		case len(fresh) == 0:
 			continue
 		case len(alerts) != 1 || len(els) == 0 || els[0] != alerts[0]:
-			t.Errorf("%s doesn't open with one alert of names to keep, the names it declares first, %v", name, fresh)
+			t.Errorf("%s doesn't open with one names-to-remember alert for %v", name, fresh)
 			continue
 		}
 		callouts++
 		var named []string
 		for _, c := range alerts[0].find(func(n *node) bool { return n.name == "code" }) {
 			named = append(named, c.text())
-			before := ""
-			if b := c.previous(); b != nil && b.name == "" {
-				before = b.text_
-			}
-			if !slices.ContainsFunc(kinds[c.text()], func(kind string) bool { return strings.HasSuffix(before, "the "+kind+" ") }) {
-				t.Errorf("%s's alert names %q after %q, not after the word for its kind, of %q", name, c.text(), before, kinds[c.text()])
-			}
 		}
 		slices.Sort(named)
 		if !slices.Equal(slices.Compact(named), fresh) {
-			t.Errorf("%s's alert names %v, want the names its registry declares that no step before it does, %v", name, named, fresh)
+			t.Errorf("%s's alert names %v, want %v", name, named, fresh)
 		}
 	}
 	if callouts == 0 {
-		t.Error("no step has an alert of names to keep, so nothing was checked")
+		t.Error("no step has a names-to-remember alert, so nothing was checked")
 	}
 }
 
