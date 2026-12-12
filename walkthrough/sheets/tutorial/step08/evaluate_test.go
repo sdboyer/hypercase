@@ -27,6 +27,7 @@ func init() {
 		evaluate,
 	)
 }
+
 // doc:end register
 
 var evaluate = hypercase.Suite[Cells]{

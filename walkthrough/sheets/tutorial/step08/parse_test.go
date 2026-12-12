@@ -19,6 +19,7 @@ var sheetType = decl.Type[Sheet]{
 	Description:   "A spreadsheet as a fixed-width ASCII table in in/sheet/table.txt.",
 	Perturbations: []decl.Perturbation[Sheet]{looped},
 }
+
 // doc:end type
 
 var cellsType = decl.Type[Cells]{
