@@ -194,9 +194,10 @@ const (
 // The marks of a hypercase, from its own cases alone.
 const (
 	// MarkFailed is a hypercase with a case the run fails as committed
-	// (Case.Fails): its test failed or panicked on it, or its outcome says
-	// skipped under a test with no probe, and no gaps line marks it; or a
-	// gaps line marks it and its test passed, a gap that is closed.
+	// (Case.Fails): its test failed or panicked on it, and no gaps line
+	// marks it; its outcome says skipped under a test with no probe,
+	// whether or not a gaps line marks it; or a gaps line marks it and its
+	// test passed, a gap that is closed.
 	MarkFailed = "failed"
 	// MarkGap is one with no such case and some known gap: a case whose
 	// test fails and that a gaps line marks.

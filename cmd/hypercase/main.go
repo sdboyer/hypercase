@@ -180,39 +180,39 @@
 // corpus reaches is a hypercase: the cases the test ran on the input's
 // variants, its base, its hand-written variants and its perturbations'
 // variants. Each shows how many cases it has, marked failed where the
-// run fails one that no gaps line marks, as its test failed or panicked
-// on it, or its outcome says a probe skipped it under a test with none, as
-// a lift, or where a gaps line marks one whose test passed, a gap that is
-// closed, else gap where one is a known gap, else passed; variants
-// the test's probe skipped are counted apart, as n/a. An input's variants
-// and its paths expand into rows below it, and a test's variants beside
-// it, each axis of more than one member showing how many it has, and the
-// input's and the test's totals stay; an axis of one member, as each
-// test's variants and an input's paths to a test its type has one path
-// to, doesn't expand. A
-// variant that is no case of a hypercase says why: lifting stopped at a
-// lift on the test's path, which points to the lift's entry in its row;
-// skipped by the probe; no outcome, with the known gap that marks the case,
-// if one does; or a perturbation's that made no variant: one that declined
-// the base, with the reason the archive records, or, with neither a
-// variant nor a declined section, missing where a package owns the
-// perturbation, and with no variant where none does, as no archive then
-// records a decline. Under a test that
-// doesn't run over an input's corpus, a case or a gaps line in the input's
-// archive reaches it alone. Entries next to each other that have no case for
-// the same reason show as one, but for those the page opens, below, which
-// show apart: among an input's variants and paths, and, under tests its
-// corpus doesn't reach, across a corpus's inputs, and, where no chain of
-// lifts goes to the tests, across a type's corpora. A switch picks what a
-// click on a hypercase does: expand its axes of more than one member, or
-// list each of its variants, as a case or with why it is none. A click
-// expands its hypercase alone: each other hypercase the rows or tests it
-// opens cross shows as one entry over them. Under the first, a hypercase
-// with no such axis opens its one variant's case, where the page opens it,
-// and under the second, one of whose variants the page opens one alone,
-// whether its test ran on it or the probe skipped it, and whose other
-// variants are each one where lifting stopped or a perturbation's that
-// made no variant, opens that case, unless the hypercase changed since
+// run fails one: its test failed or panicked on it, and no gaps line
+// marks it; its outcome says a probe skipped it under a test with none,
+// as a lift, whether or not a gaps line marks it; or a gaps line marks it
+// and its test passed, a gap that is closed; else gap where one is a
+// known gap, else passed; variants the test's probe skipped are counted
+// apart, as n/a. An input's variants and its paths expand into rows below
+// it, and a test's variants beside it, each axis of more than one member
+// showing how many it has, and the input's and the test's totals stay; an
+// axis of one member, as each test's variants and an input's paths to a
+// test its type has one path to, doesn't expand. A variant that is no case
+// of a hypercase says why: lifting stopped at a lift on the test's path,
+// which points to the lift's entry in its row; skipped by the probe; no
+// outcome, with the known gap that marks the case, if one does; or a
+// perturbation's that made no variant: one that declined the base, with the
+// reason the archive records, or, with neither a variant nor a declined
+// section, missing where a package owns the perturbation, and with no
+// variant where none does, as no archive then records a decline. Under a
+// test that doesn't run over an input's corpus, a case or a gaps line in
+// the input's archive reaches it alone. Entries next to each other that
+// have no case for the same reason show as one, but for those the page
+// opens, below, which show apart: among an input's variants and paths, and,
+// under tests its corpus doesn't reach, across a corpus's inputs, and,
+// where no chain of lifts goes to the tests, across a type's corpora. A
+// switch picks what a click on a hypercase does: expand its axes of more
+// than one member, or list each of its variants, as a case or with why it
+// is none. A click expands its hypercase alone: each other hypercase the
+// rows or tests it opens cross shows as one entry over them. Under the
+// first, a hypercase with no such axis opens its one variant's case, where
+// the page opens it, and under the second, one of whose variants the page
+// opens one alone, whether its test ran on it or the probe skipped it, and
+// whose other variants are each one where lifting stopped or a
+// perturbation's that made no variant, opens that case, unless the
+// hypercase changed since
 // --base, where either lists its
 // variants with their changes. Another switch shows one variant,
 // such as a perturbation's, in every input that has it.

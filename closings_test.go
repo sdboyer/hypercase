@@ -1096,9 +1096,9 @@ var claimChecks = map[string]claimCheck{
 	// fails such a case, and gives it another fate, other files or another
 	// product than the update wrote. A known gap's note of a case with
 	// cases past it, closing on its default, says so just where they do. A
-	// staged closing says what the update does with the case, and to run it and
-	// fix what it reports: the update's own note of the case closes on its
-	// default, and says it.
+	// staged closing says what the update does with the case, and to run
+	// it and fix what it reports: the update's own note of the case closes
+	// on its default, and says it.
 	"PastFresh": {check: func(c *noteCheck, u *updated) string {
 		switch {
 		case !c.kase && c.cl.PastFresh:

@@ -94,9 +94,9 @@ type Case struct {
 	// under via/<Test>/, and empty when the input commits none. It is
 	// nil for every other test.
 	Product map[string][]byte
-	// Gap is the text of the gaps line that marks the case, a known gap
-	// while it has committed files: what is right, and the issue it
-	// waits on. It is "" when no line marks the case. A
+	// Gap is the text of the gaps line that marks the case, which no
+	// update writes while it has committed files: what is right, and the
+	// issue it waits on. It is "" when no line marks the case. A
 	// hand-written variant's lines are its own gaps', and the base's
 	// variant/* lines where its committed failure is the base's; a
 	// perturbation's variant's are the base's that start

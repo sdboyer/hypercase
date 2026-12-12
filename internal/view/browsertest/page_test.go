@@ -1407,6 +1407,35 @@ func TestClosedGapSince(t *testing.T) {
 	}
 }
 
+// TestChangeMarkWords: given a base, the header counts the hypercases
+// that changed by mark, each under the mark's own word, as the legend
+// names it: two whose gaps lines the change removed, on cases whose tests
+// pass, count as 2 gap, which no reader takes for two known gaps.
+func TestChangeMarkWords(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	const archive = "step11/testdata/csv/prices.txtar"
+	data, err := os.ReadFile(filepath.Join(g.Dir, archive))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := txtar.Parse(data)
+	a.Files = append(a.Files, txtar.File{Name: "gaps", Data: []byte("calc calc should fail here\nformat format should fail here\n")})
+	g.Write(map[string]string{archive: string(txtar.Format(a))})
+	g.Commit("the toy, with two closed gaps")
+	g.Write(map[string]string{archive: string(data)})
+	page, m := serve(t, g, "HEAD")
+	if m.Changes == nil || !slices.Contains(m.Changes.Marks, view.MarkCount{Mark: view.MarkGap, N: 2}) {
+		t.Fatalf("the model counts the change's marks as %+v, and the test needs two hypercases marked gap", m.Changes)
+	}
+	ctx := tab(t)
+	do(t, ctx, load(page))
+	stat := eval[string](t, ctx, `[...document.querySelectorAll('.stat')].map(e => e.textContent).find(x => x.includes('changed')) || ''`)
+	if !strings.Contains(stat, "· 2 gap ·") {
+		t.Errorf("the header counts the change's marks as %q, want 2 gap, under the mark's own word", stat)
+	}
+}
+
 // TestSharedGapLabel: a case of a hand-written variant that the base's
 // variant/* line marks names the line as the base's in its modal, after
 // the line's text, and the base's case, which its own line marks, names
