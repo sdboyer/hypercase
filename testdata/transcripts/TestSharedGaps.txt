@@ -618,7 +618,7 @@ $ go test  # variants
     testdata/script/negative.txtar: gaps, line 4, names shout, and no registry has a test of that name over the corpus script.
         Register the test, or remove the line.
     testdata/script/negative.txtar: no registry claims out/shout/failure and variant/doubled/out/shout/failure: no test named shout runs over the corpus script.
-        If a test should write them, register the test. If not, remove gaps line 3 and gaps line 4, which mark cases of theirs, so that strip removes them; then run hypercase strip --root . --test shout at the module root. It removes shout's sections from every archive under the module-root corpus, but a known gap's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+        If a test should write them, register the test. If not, remove gaps line 3 and gaps line 4, which mark cases of theirs, so that strip removes them; then run hypercase strip --root . --test shout at the module root. It removes shout's sections from every archive under the module-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/negative

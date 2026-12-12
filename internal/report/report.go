@@ -158,8 +158,8 @@ type Change struct {
 	// gap at A, where the change closed the gap: no line marks the case at
 	// B, and its outcome there says passed. It is nil otherwise, as it is
 	// for a line at A that marked no known gap: on no case, on a case that
-	// ran nothing, or on one the run failed, as one whose test passed. ClosedShared records
-	// that the line was a variant/* line of the base's.
+	// ran nothing, or on one the run failed, as one whose test passed.
+	// ClosedShared records that the line was a variant/* line of the base's.
 	Closed       Text
 	ClosedShared bool
 }

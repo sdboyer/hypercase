@@ -147,7 +147,7 @@ func TestRecognition(t *testing.T) {
 		t.Errorf("Archive removed %q, not %q", r.Removed, trickyUpdateWritten)
 	}
 	if len(r.Gaps) > 0 {
-		t.Errorf("Archive left known gaps, and no gaps line marks one: %+v", r.Gaps)
+		t.Errorf("Archive left cases as marked, and no gaps line marks one: %+v", r.Gaps)
 	}
 	if err := stripped(before, read(t, p), trickyUpdateWritten); err != nil {
 		t.Error(err)
@@ -244,7 +244,8 @@ func TestPlanWritesNothing(t *testing.T) {
 
 // TestPlanShared: a hand-written variant's case that a variant/* line of
 // the base's marks, as its committed failure is the base's, is a known gap,
-// and Plan leaves it, naming the base's line. One whose failure differs isn't.
+// and Plan leaves it, naming the base's line. One whose failure differs
+// isn't.
 func TestPlanShared(t *testing.T) {
 	t.Parallel()
 	a := archive.Parse([]byte(`A1 is a negative number.
@@ -393,7 +394,7 @@ func TestRefusals(t *testing.T) {
 	}
 }
 
-// TestGapVia: a via/<test>/… section is part of a known gap when
+// TestGapVia: a via/<test>/… section is part of a marked case when
 // FileLifts says the test is a file lift, or doesn't know the test,
 // and of no case when FileLifts says it is no file lift: then the
 // section is removed, and the case's out/<test>/… is left.
@@ -454,8 +455,8 @@ accepted
 }
 
 // TestGapInputs: a case's inputs file is one of its update-written
-// sections: a known gap keeps it with its other sections, and lists it
-// among them, and a selection that strips known gaps removes it, as one
+// sections: a marked case keeps it with its other sections, and lists it
+// among them, and a selection that strips marked cases removes it, as one
 // of a case no gaps line marks is removed.
 func TestGapInputs(t *testing.T) {
 	t.Parallel()

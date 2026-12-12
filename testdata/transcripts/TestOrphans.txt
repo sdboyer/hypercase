@@ -1,6 +1,6 @@
 $ go test  # echo
     testdata/script/gone.txtar: no registry claims out/other/values.txt: no test named other runs over the corpus script.
-        If a test should write them, register the test. If not, run hypercase strip --root . --test other at the module root. It removes other's sections from every archive under the module-root corpus, but a known gap's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+        If a test should write them, register the test. If not, run hypercase strip --root . --test other at the module root. It removes other's sections from every archive under the module-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
     script/gone: The run no longer writes old.txt, and no test named other is registered.
         echo: Does what the input's do/ tree says.
         out/echo/old.txt is an output the run no longer produces.

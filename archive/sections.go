@@ -126,9 +126,9 @@ func ParsePropertiesIn(section string, data []byte) ([]Statement, []Problem) {
 }
 
 // A Gap is one line of a gaps section: a known gap, which marks one case as
-// known to be wrong, so that no update rewrites its files, or, for a line of the base's that
-// starts variant/*, the cases of one test that the base's hand-written
-// variants share the base's gap in.
+// known to be wrong, so that no update rewrites its files, or, for a line
+// of the base's that starts variant/*, the cases of one test that the
+// base's hand-written variants share the base's gap in.
 type Gap struct {
 	// Perturbation names the perturbation whose variant is the input of the
 	// case the line marks, for a line of the base's gaps that starts

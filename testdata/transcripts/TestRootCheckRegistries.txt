@@ -35,7 +35,7 @@ $ go test  # pkg-a
     b/testdata/hypercase.json can't be read: it holds format 15, and this hypercase reads format 14.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
     testdata/script/twice.txtar: no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no test named shout runs over the corpus script.
-        If a test should write them, register the test. If not, run hypercase strip --root . --test shout at the module root. It removes shout's sections from every archive under the module-root corpus, but a known gap's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+        If a test should write them, register the test. If not, run hypercase strip --root . --test shout at the module root. It removes shout's sections from every archive under the module-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/twice

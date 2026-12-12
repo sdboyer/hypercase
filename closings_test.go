@@ -1095,9 +1095,10 @@ var claimChecks = map[string]claimCheck{
 	// which the update leaves in place: a normal run after the update
 	// fails such a case, and gives it another fate, other files or another
 	// product than the update wrote. A known gap's note of a case with
-	// cases past it, closing on its default, says so just where they do. A staged closing says what the
-	// update does with the case, and to run it and fix what it reports: the
-	// update's own note of the case closes on its default, and says it.
+	// cases past it, closing on its default, says so just where they do. A
+	// staged closing says what the update does with the case, and to run it and
+	// fix what it reports: the update's own note of the case closes on its
+	// default, and says it.
 	"PastFresh": {check: func(c *noteCheck, u *updated) string {
 		switch {
 		case !c.kase && c.cl.PastFresh:
@@ -1205,23 +1206,22 @@ var claimChecks = map[string]claimCheck{
 		}
 		return ""
 	}},
-	// A known gap is a case a gaps line marks, as the judge reads the
-	// gaps itself, that has committed files: the update leaves each of
-	// them as it was.
-	"KnownGap": {check: func(c *noteCheck, u *updated) string {
-		if !c.cl.KnownGap {
+	// A case a gaps line marks, as the judge reads the gaps itself, that
+	// has committed files: the update leaves each of them as it was.
+	"MarkedWithFiles": {check: func(c *noteCheck, u *updated) string {
+		if !c.cl.MarkedWithFiles {
 			return ""
 		}
 		was := caseSections(c.before, c.n.Prefix, c.n.Test)
 		switch {
 		case !c.kase:
-			return "a variant's note about no one case says a case is a known gap"
+			return "a variant's note about no one case says a gaps line marks a case"
 		case !marked(c.before, c.n.Prefix, c.n.Test):
-			return "the closing says the case is a known gap, and no gaps line marks it"
+			return "the closing says a gaps line marks the case, and none marks it"
 		case len(was) == 0:
-			return "the closing says the case is a known gap, and the case has no committed files"
+			return "the closing says a gaps line marks the case, which has committed files, and it has none"
 		case !maps.Equal(was, caseSections(u.after, c.n.Prefix, c.n.Test)):
-			return "the closing says the case is a known gap, and the update changed it"
+			return "the closing says a gaps line marks the case, which has committed files, and the update changed them"
 		}
 		return ""
 	}},
@@ -1943,13 +1943,13 @@ func xtestTypes(t *testing.T) typedFiles {
 // framework files it lacks, upgraded, which the normal run says, as the
 // normal run made them.
 func sameCase(n, u hypercase.Observed) bool {
-	if n.Fate != u.Fate || n.KnownGap != u.KnownGap || !maps.Equal(n.Product, u.Product) || n.Via != u.Via || n.Ran != u.Ran {
+	if n.Fate != u.Fate || n.MarkedWithFiles != u.MarkedWithFiles || !maps.Equal(n.Product, u.Product) || n.Via != u.Via || n.Ran != u.Ran {
 		return false
 	}
 	if n.Fate == "runs" && n.OnValue && u.OnValue && !maps.Equal(n.View, u.View) {
 		return false
 	}
-	if u.KnownGap && u.Writable {
+	if u.MarkedWithFiles && u.Writable {
 		for p, data := range u.Files {
 			if made, ok := n.Files[p]; !ok || made != data || !slices.Contains(upgraded, p) {
 				return false
@@ -2078,15 +2078,16 @@ func (j *judge) unowned(ur hypercase.Observed) bool {
 }
 
 // gapOnPath reports whether the last file lift on a case's path, the one
-// whose product the case's ranges name, has a case that is a known gap in
-// the update, in any package: the archive then keeps the lift's committed
-// product, and the case's view is what the lift made.
+// whose product the case's ranges name, has a case that a gaps line marks
+// and that has committed files in the update, in any package: the archive
+// then keeps the lift's committed product, and the case's view is what the
+// lift made.
 func (j *judge) gapOnPath(ur hypercase.Observed) bool {
 	if len(ur.Path) == 0 {
 		return false
 	}
 	for k, o := range j.u.cases {
-		if k.c == ur.Input && k.prefix == ur.Prefix && k.test == ur.Path[0] && o.KnownGap {
+		if k.c == ur.Input && k.prefix == ur.Prefix && k.test == ur.Path[0] && o.MarkedWithFiles {
 			return true
 		}
 	}
@@ -2099,8 +2100,9 @@ func (j *judge) gapOnPath(ur hypercase.Observed) bool {
 // one's product's, <prefix>via/<lift>/; otherwise in/, or the input's own
 // <prefix>in/. The section holds the bytes the view had at its path, and
 // the range's lines are lines of them, unless the update left the section
-// as it was: past a file lift whose case is a known gap, gapPast, or in
-// the own in/ of a perturbation's variant no package owns, unowned.
+// as it was: past a file lift whose case a gaps line marks while it has
+// committed files, gapPast, or in the own in/ of a perturbation's variant
+// no package owns, unowned.
 func inputsHeld(x *indexed, ur hypercase.Observed, gapPast, unowned bool) string {
 	files, err := revmap.Parse([]byte(ur.Files["inputs"]))
 	if err != nil {

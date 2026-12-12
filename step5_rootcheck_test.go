@@ -16,7 +16,7 @@ func TestRootCheckRemovedSuite(t *testing.T) {
 	s := newSandbox(t, "shared")
 	before := s.read(twice)
 	s.passes(s.run("b", "pkg-b-gone", true))
-	want := "testdata/script/twice.txtar: no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, run hypercase strip --root . --test shout at the module root. It removes shout's sections from every archive under the module-root corpus, but a known gap's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports."
+	want := "testdata/script/twice.txtar: no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, run hypercase strip --root . --test shout at the module root. It removes shout's sections from every archive under the module-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports."
 	s.fails(s.normal("pkg-a"), want)
 	s.passes(s.update("pkg-a"))
 	s.same(twice, before)
@@ -79,7 +79,7 @@ func TestRootCheckRemovedSuiteMarked(t *testing.T) {
 	s.passes(s.run("b", "pkg-b-gone", true))
 	s.edit(twice, "a gaps line marks shout's case", insert("gaps", "shout Prints A1 as SIX. Waits on sheets#15.\n", "out/"))
 	const line = "testdata/script/twice.txtar: gaps, line 1, names shout, and no registry has a test of that name over the corpus script.\nRegister the test, or remove the line."
-	const want = "testdata/script/twice.txtar: no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, remove gaps line 1, which marks a case of theirs, so that strip removes them; then run hypercase strip --root . --test shout at the module root. It removes shout's sections from every archive under the module-root corpus, but a known gap's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports."
+	const want = "testdata/script/twice.txtar: no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, remove gaps line 1, which marks a case of theirs, so that strip removes them; then run hypercase strip --root . --test shout at the module root. It removes shout's sections from every archive under the module-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports."
 	r := s.normal("pkg-a")
 	s.fails(r, line, want)
 	cmd := s.printedStrip(r, "--test", "shout")
@@ -87,7 +87,7 @@ func TestRootCheckRemovedSuiteMarked(t *testing.T) {
 	// Strip, with the line still there, leaves the sections.
 	r = s.strip(cmd...)
 	s.passes(r)
-	s.contains(r, "testdata/script/twice.txtar: left the case shout, which gaps line 1 marks as a known gap; hypercase strip --test shout --gaps strips it, and shout's other known gaps\n")
+	s.contains(r, "testdata/script/twice.txtar: left the case shout, which gaps line 1 marks; hypercase strip --test shout --gaps strips it, and shout's other marked cases\n")
 	s.fails(s.normal("pkg-a"), line, want)
 
 	s.edit(twice, "remove the line, as the message says", drop("gaps"))
@@ -121,7 +121,7 @@ func TestRootCheckViaMarked(t *testing.T) {
 	// Strip, with the line still there, leaves the section.
 	r = s.strip(cmd...)
 	s.passes(r)
-	s.contains(r, "testdata/script/twice.txtar: left the case nobody, which gaps line 1 marks as a known gap; ")
+	s.contains(r, "testdata/script/twice.txtar: left the case nobody, which gaps line 1 marks; ")
 	s.fails(s.normal("pkg-a"), line, want)
 
 	s.edit(twice, "remove the line, as the message says", drop("gaps"))

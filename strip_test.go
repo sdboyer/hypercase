@@ -216,7 +216,7 @@ func TestStripGaps(t *testing.T) {
 
 	r := s.strip()
 	s.passes(r)
-	s.contains(r, "testdata/export/prices.txtar: left the case list, which gaps line 1 marks as a known gap; hypercase strip --test list --gaps strips it, and list's other known gaps\n")
+	s.contains(r, "testdata/export/prices.txtar: left the case list, which gaps line 1 marks; hypercase strip --test list --gaps strips it, and list's other marked cases\n")
 	s.settle(stripModule...)
 	s.hasSections(prices, map[string]string{"out/list/files.txt": "2 files\n"})
 	s.fails(s.run("b", "strip-b", false), known)
@@ -279,7 +279,7 @@ func TestStripRootCheckVia(t *testing.T) {
 	s.passes(s.strip(s.printedStrip(r, "--test", "nobody")...))
 	r = s.strip(parse...)
 	s.passes(r)
-	s.contains(r, "testdata/export/prices.txtar: left the case parse, which gaps line 1 marks as a known gap; hypercase strip --test parse --gaps strips it, and parse's other known gaps\n")
+	s.contains(r, "testdata/export/prices.txtar: left the case parse, which gaps line 1 marks; hypercase strip --test parse --gaps strips it, and parse's other marked cases\n")
 	for _, r := range s.settle(stripModule...) {
 		s.passes(r)
 	}
@@ -338,7 +338,7 @@ const (
 	viaGap = "parse Parses every quote. Waits on sheets#2.\n"
 	// viaLeft is strip's line for parse's known gap, which it leaves,
 	// with its via/ while a registry says parse is a file lift.
-	viaLeft = "testdata/export/prices.txtar: left the case parse, which gaps line 1 marks as a known gap; hypercase strip --test parse --gaps strips it, and parse's other known gaps\n"
+	viaLeft = "testdata/export/prices.txtar: left the case parse, which gaps line 1 marks; hypercase strip --test parse --gaps strips it, and parse's other marked cases\n"
 )
 
 // TestStripRootCheckViaFileDisagree: ./b's registry records parse as a
@@ -397,7 +397,7 @@ func TestStripRootCheckViaUntested(t *testing.T) {
 	s.edit(prices, "a product parse doesn't make, in the variant's parse case, which its gaps line marks", insert("variant/doubled/via/parse/quote/A1", "6\n", "variant/doubled/out/"))
 	const (
 		claims      = "testdata/export/prices.txtar: no registry claims via/parse/quote/A1 and variant/doubled/via/parse/quote/A1: no file lift named parse runs over the corpus export.\nIf a file lift should write them, register it. If not, "
-		variantLeft = "testdata/export/prices.txtar: left the case variant/doubled/parse, which variant/doubled/gaps line 1 marks as a known gap; hypercase strip --test parse --gaps strips it, and parse's other known gaps\n"
+		variantLeft = "testdata/export/prices.txtar: left the case variant/doubled/parse, which variant/doubled/gaps line 1 marks; hypercase strip --test parse --gaps strips it, and parse's other marked cases\n"
 	)
 	gaps := map[string]string{"gaps": viaGap + "perturbation/louder " + viaGap, "variant/doubled/gaps": viaGap}
 	r := s.normal("strip-a")
@@ -499,7 +499,7 @@ func TestStripRootCheckRefusedName(t *testing.T) {
 				insert("out/my test/outcome", "passed\n", "out/parse/")(a)
 			})
 			const none = ", and none can, since the name breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter.\n"
-			const advice = "FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves them in place. Delete them by hand, or run hypercase strip --root . at the module root: with no flags, it removes every section an update writes, from every archive under the module-root corpus but a known gap's, and the registries and findings files of the root, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports."
+			const advice = "FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves them in place. Delete them by hand, or run hypercase strip --root . at the module root: with no flags, it removes every section an update writes but those of cases a gaps line marks, from every archive under the module-root corpus, and the registries and findings files of the root, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports."
 			r := s.normal("strip-a")
 			s.fails(r,
 				"testdata/export/prices.txtar: no registry claims out/Old/outcome: no test named Old runs over the corpus export"+none+advice,

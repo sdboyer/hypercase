@@ -169,15 +169,15 @@ $ go test  # strip-a
 FAIL
 [exit 1]
 $ hypercase strip --test parse
-testdata/export/prices.txtar: left the case parse, which gaps line 1 marks as a known gap; hypercase strip --test parse --gaps strips it, and parse's other known gaps
-testdata/export/prices.txtar: left the case variant/doubled/parse, which variant/doubled/gaps line 1 marks as a known gap; hypercase strip --test parse --gaps strips it, and parse's other known gaps
-testdata/export/prices.txtar: left the case perturbation/louder/parse, which gaps line 2 marks as a known gap; hypercase strip --test parse --perturbation louder --gaps strips it, and parse's other known gaps under perturbation/louder/
+testdata/export/prices.txtar: left the case parse, which gaps line 1 marks; hypercase strip --test parse --gaps strips it, and parse's other marked cases
+testdata/export/prices.txtar: left the case variant/doubled/parse, which variant/doubled/gaps line 1 marks; hypercase strip --test parse --gaps strips it, and parse's other marked cases
+testdata/export/prices.txtar: left the case perturbation/louder/parse, which gaps line 2 marks; hypercase strip --test parse --perturbation louder --gaps strips it, and parse's other marked cases under perturbation/louder/
 testdata/script/plain.txtar: removed 4 sections
 Next, run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the module root, and again until it changes nothing.
 $ rm c/testdata/hypercase.json  # delete c's registry, as its failure says
 $ go test  # strip-a
     testdata/export/prices.txtar: no registry claims via/parse/quote/A1 and variant/doubled/via/parse/quote/A1: no file lift named parse runs over the corpus export.
-        If a file lift should write them, register it. If not, run hypercase strip --root . --test parse at the module root. It removes parse's sections from every archive under the module-root corpus, but a known gap's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+        If a file lift should write them, register it. If not, run hypercase strip --root . --test parse at the module root. It removes parse's sections from every archive under the module-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
     script/plain: A script, not an export, which evaluate and list run on directly.
         parse: Parses the script, as its parse/ tree says.
         out/parse/inputs has no golden.
@@ -244,9 +244,9 @@ FAIL
 [exit 1]
 $ hypercase strip --root . --test parse
 testdata/export/prices.txtar: removed 2 sections
-testdata/export/prices.txtar: left the case parse, which gaps line 1 marks as a known gap; hypercase strip --test parse --gaps strips it, and parse's other known gaps
-testdata/export/prices.txtar: left the case variant/doubled/parse, which variant/doubled/gaps line 1 marks as a known gap; hypercase strip --test parse --gaps strips it, and parse's other known gaps
-testdata/export/prices.txtar: left the case perturbation/louder/parse, which gaps line 2 marks as a known gap; hypercase strip --test parse --perturbation louder --gaps strips it, and parse's other known gaps under perturbation/louder/
+testdata/export/prices.txtar: left the case parse, which gaps line 1 marks; hypercase strip --test parse --gaps strips it, and parse's other marked cases
+testdata/export/prices.txtar: left the case variant/doubled/parse, which variant/doubled/gaps line 1 marks; hypercase strip --test parse --gaps strips it, and parse's other marked cases
+testdata/export/prices.txtar: left the case perturbation/louder/parse, which gaps line 2 marks; hypercase strip --test parse --perturbation louder --gaps strips it, and parse's other marked cases under perturbation/louder/
 Next, run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the module root, and again until it changes nothing.
 # the update, run until a pass changes nothing; that pass:
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a

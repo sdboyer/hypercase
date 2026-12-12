@@ -297,10 +297,10 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 			// The command that strips the case: its test's sections,
 			// under its perturbation for a perturbation's variant's case.
 			// No flag limits strip to one archive or to a hand-written
-			// variant, so it strips the test's other known gaps too.
+			// variant, so it strips the test's other marked cases too.
 			name := g.Test
 			gapSel := strip.Selection{Test: g.Test, Gaps: true}
-			reach := g.Test + "'s other known gaps"
+			reach := g.Test + "'s other marked cases"
 			if g.Input != "" {
 				name = g.Input + "/" + g.Test
 				if kind, t, _ := strings.Cut(g.Input, "/"); kind == archive.Perturbation {
@@ -308,7 +308,7 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 					reach += " under " + archive.Perturbation + "/" + t + "/"
 				}
 			}
-			add(p, fmt.Sprintf("left the case %s, which %s line %d marks as a known gap; %s strips it, and %s", name, g.Gaps, g.Line, rerun(dir, corpusRoot, named, gapSel), reach), false)
+			add(p, fmt.Sprintf("left the case %s, which %s line %d marks; %s strips it, and %s", name, g.Gaps, g.Line, rerun(dir, corpusRoot, named, gapSel), reach), false)
 		}
 	}
 	if sel.Test == "" && sel.Perturbation == "" {

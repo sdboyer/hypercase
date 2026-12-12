@@ -1012,9 +1012,9 @@ func memberChange(variant, test string, b, h side, cases map[[2]string]CaseChang
 // more than the line's words: a known gap opened or moved, or a gaps
 // line removed. A gaps line on a case that ran nothing is no known gap
 // but a misplaced line (Case.Misplaced), which neither fails the case nor
-// makes it a known gap, so it counts as none. Otherwise it is MarkPassed. to is the
-// member's standing at the head, bcase and hcase its case at the base
-// and at the head, or nil, and kinds its change's kinds.
+// makes it a known gap, so it counts as none. Otherwise it is MarkPassed.
+// to is the member's standing at the head, bcase and hcase its case at the
+// base and at the head, or nil, and kinds its change's kinds.
 func changeMark(to string, bcase, hcase *Case, kinds []string) string {
 	if to == StandCase && hcase != nil && hcase.Present && hcase.Fails {
 		return MarkFailed

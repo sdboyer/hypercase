@@ -325,8 +325,8 @@ func excerptLines(data []byte, ranges [2][]revmap.Range, marks bool) []ExcerptLi
 // be the ones the case read, where the report can tell from the
 // revision's files, or is "": past a file lift whose case is a known gap,
 // whose product stays as committed while the cases past it run on what
-// the lift makes now; and in the own inputs of a perturbation's variant that no registry
-// owns, which no update writes. c is the case's input.
+// the lift makes now; and in the own inputs of a perturbation's variant
+// that no registry owns, which no update writes. c is the case's input.
 func (s *snapshot) note(c inputKey, section string) string {
 	kind, name, rest := archive.SplitInput(section)
 	top, below, _ := strings.Cut(rest, "/")

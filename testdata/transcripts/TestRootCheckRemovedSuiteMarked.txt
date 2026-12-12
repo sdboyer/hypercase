@@ -6,7 +6,7 @@ $ go test  # pkg-a
     testdata/script/twice.txtar: gaps, line 1, names shout, and no registry has a test of that name over the corpus script.
         Register the test, or remove the line.
     testdata/script/twice.txtar: no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no test named shout runs over the corpus script.
-        If a test should write them, register the test. If not, remove gaps line 1, which marks a case of theirs, so that strip removes them; then run hypercase strip --root . --test shout at the module root. It removes shout's sections from every archive under the module-root corpus, but a known gap's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+        If a test should write them, register the test. If not, remove gaps line 1, which marks a case of theirs, so that strip removes them; then run hypercase strip --root . --test shout at the module root. It removes shout's sections from every archive under the module-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/twice
@@ -14,13 +14,13 @@ $ go test  # pkg-a
 FAIL
 [exit 1]
 $ hypercase strip --root . --test shout
-testdata/script/twice.txtar: left the case shout, which gaps line 1 marks as a known gap; hypercase strip --test shout --gaps strips it, and shout's other known gaps
+testdata/script/twice.txtar: left the case shout, which gaps line 1 marks; hypercase strip --test shout --gaps strips it, and shout's other marked cases
 Next, run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the module root, and again until it changes nothing.
 $ go test  # pkg-a
     testdata/script/twice.txtar: gaps, line 1, names shout, and no registry has a test of that name over the corpus script.
         Register the test, or remove the line.
     testdata/script/twice.txtar: no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no test named shout runs over the corpus script.
-        If a test should write them, register the test. If not, remove gaps line 1, which marks a case of theirs, so that strip removes them; then run hypercase strip --root . --test shout at the module root. It removes shout's sections from every archive under the module-root corpus, but a known gap's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+        If a test should write them, register the test. If not, remove gaps line 1, which marks a case of theirs, so that strip removes them; then run hypercase strip --root . --test shout at the module root. It removes shout's sections from every archive under the module-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/twice

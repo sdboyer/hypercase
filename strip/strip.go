@@ -6,10 +6,10 @@
 //
 // It tells the sections apart by name alone, as [archive.HandWritten]
 // does: it reads no registry and runs no Go. The sections of a case a
-// gaps line marks are left in place unless the selection says to strip
-// them too. Whether a via/<test>/… section is
-// part of a case turns on whether the test is a file lift, which no name
-// tells, so the caller says what it knows in [Selection.FileLifts].
+// gaps line marks are left in place unless the selection says to strip them
+// too. Whether a via/<test>/… section is part of a case turns on whether
+// the test is a file lift, which no name tells, so the caller says what it
+// knows in [Selection.FileLifts].
 //
 // The package doesn't import testing.
 package strip
@@ -146,11 +146,12 @@ func selected(name string, sel Selection) bool {
 
 // Archive removes from the archive at path every update-written section
 // sel selects, under the corpus root's lock, and returns what it removed
-// and the cases a gaps line marks that it left. It takes the lock, reads the archive,
-// writes what is left to a temp file in the archive's directory, through
-// the archive package's read-back check, renames it over the archive, and
-// only then releases the lock. The sections left keep their bytes and
-// their order. An archive with nothing to remove isn't rewritten.
+// and the cases a gaps line marks that it left. It takes the lock, reads
+// the archive, writes what is left to a temp file in the archive's
+// directory, through the archive package's read-back check, renames it over
+// the archive, and only then releases the lock. The sections left keep
+// their bytes and their order. An archive with nothing to remove isn't
+// rewritten.
 //
 // It refuses, and writes nothing to, a path that isn't an archive of the
 // corpus root (see [CheckPath]), and an archive with problems of form,

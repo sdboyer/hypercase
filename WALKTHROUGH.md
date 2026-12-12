@@ -512,12 +512,12 @@ Its `.gitignore` names the corpus root's lock, which an update takes
   that names another root would find that one. A path a shell would read
   as other than itself is quoted.
 - It leaves the cases a `gaps` line marks (step 4) in place and lists
-  them, and `--gaps` strips those too. A known gap's line gives the
-  command that strips it: `--test` with its test, and `--perturbation` for
-  a case of a perturbation's variant. No flag limits strip to one archive
-  or to a hand-written variant, so the command strips the test's other
-  known gaps too. It leaves as it was, and lists with the reason, an
-  archive with a problem of form, and one that isn't
+  them, and `--gaps` strips those too. What it prints for each such case
+  gives the command that strips it: `--test` with its test, and
+  `--perturbation` for a case of a perturbation's variant. No flag limits
+  strip to one archive or to a hand-written variant, so the command strips
+  the test's other marked cases too. It leaves as it was, and lists with
+  the reason, an archive with a problem of form, and one that isn't
   `testdata/<corpus>/<archive>.txtar` with both names under the naming
   rule and `<corpus>` other than `checks`, and then exits non-zero. It
   goes by location alone, so it strips an archive in a directory that no
@@ -819,11 +819,11 @@ updates included.
 - A failing test's `failure` file, and from step 8 its outcome `failed` or
   `panicked`, are committed only on a case a `gaps` line marks. A marked
   case with no committed files is written by an update like any other.
-- The one exception is for upgrades. An update adds to a known gap a
-  framework file the case lacks (`outcome` at step 8,
-  `inputs` at step 11), only when the case's existing files match today's
-  run and nothing else in the run keeps an update from writing the case. It
-  never changes or removes a file the case has.
+- Upgrades are the one exception to the rule that no update writes a
+  known gap. An update adds to a known gap a framework file the case lacks
+  (`outcome` at step 8, `inputs` at step 11), only when the case's existing
+  files match today's run and nothing else in the run keeps an update from
+  writing the case. It never changes or removes a file the case has.
 - A person resolves a failing known gap: remove the line (the gap is
   closed, and the next update writes the case), or delete the case's files
   (the wrong behavior changed shape, and the next update writes them).

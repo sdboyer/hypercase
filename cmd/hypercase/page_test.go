@@ -288,10 +288,9 @@ func TestPagePerturbationFlaws(t *testing.T) {
 // TestPageGaps: each gaps line is shown on the case it marks, linked to
 // its issue, and marks as a known gap a case the run runs and judges
 // failed, but not one whose test passed, a gap that is closed, which the
-// page marks as one the run fails, as it marks one that panicked. A
-// base's line marks
-// the base's case, never a variant's, and a perturbation's line, in its
-// base's gaps, marks the perturbation's variant's case.
+// page marks as one the run fails, as it marks one that panicked. A base's
+// line marks the base's case, never a variant's, and a perturbation's line,
+// in its base's gaps, marks the perturbation's variant's case.
 func TestPageGaps(t *testing.T) {
 	t.Parallel()
 	g, a, b := sheets(t)

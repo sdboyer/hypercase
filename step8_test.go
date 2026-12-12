@@ -210,12 +210,11 @@ func TestClassifierRefusals(t *testing.T) {
 }
 
 // TestKnownGapOutcome: a case a gaps line marked before outcomes were
-// written has none.
-// A normal run fails on it, and says to run the update, which adds the
-// outcome and changes nothing else, when the case's other files match the
-// run. A known gap whose files differ gains nothing, and fails as
-// before, and so does one whose run fails in a way that keeps an update
-// from writing a case.
+// written has none. A normal run fails on it, and says to run the update,
+// which adds the outcome and changes nothing else, when the case's other
+// files match the run. A known gap whose files differ gains nothing, and
+// fails as before, and so does one whose run fails in a way that keeps an
+// update from writing a case.
 func TestKnownGapOutcome(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "gaps")
@@ -364,10 +363,11 @@ func TestKnownGapOutcomeStaleInputs(t *testing.T) {
 	s.done()
 }
 
-// TestKnownGapRanNothing: a skipped or stopped case that a gaps line marks,
-// with committed files, is a known gap like any other: an update leaves
-// its outcome as committed, though the case now runs nothing.
-func TestKnownGapRanNothing(t *testing.T) {
+// TestMarkedRanNothing: no update writes a skipped or stopped case that a
+// gaps line marks, with committed files, as for any marked case with them:
+// an update leaves its outcome as committed, though the case now runs
+// nothing.
+func TestMarkedRanNothing(t *testing.T) {
 	t.Parallel()
 	t.Run("skipped", func(t *testing.T) {
 		t.Parallel()

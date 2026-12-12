@@ -43,10 +43,10 @@ func lines(section string, start, end int) revmap.Range {
 // lift whose case is a known gap, in the base, a variant or a
 // perturbation's variant, and in the own inputs of a perturbation's
 // variant no registry owns. A gaps line that marks a lift's case the
-// revision doesn't have marks no known gap. A
-// range into a section the archive doesn't hold, or past its last line,
-// is a problem at its revision, and the page shows no lines of it. The
-// text list shows no lines.
+// revision doesn't have marks no known gap. A range into a section the
+// archive doesn't hold, or past its last line, is a problem at its
+// revision, and the page shows no lines of it. The text list shows no
+// lines.
 func TestInputLines(t *testing.T) {
 	t.Parallel()
 	reg := productRegistry()

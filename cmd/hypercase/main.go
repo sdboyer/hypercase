@@ -116,14 +116,15 @@
 // files as they are. It leaves the sections of a case a gaps line marks in
 // place, and lists the case; --gaps strips them too. It prints a line for
 // each archive it changed, each such case it left and each file it left
-// with a problem, then the update to run. A known gap's line gives the
-// command that strips it: --test with its test, --perturbation for a case
-// of a perturbation's variant, and --gaps. No flag limits strip to one
-// archive or to a hand-written variant, so that command strips the test's
-// other known gaps too. A line that says to run strip again gives the command,
-// with --root unless strip ran at the module root on the module-root corpus
-// and the registry there, if there is one, records that corpus. A command
-// quotes the root's path where a shell would read it as other than itself.
+// with a problem, then the update to run. The line it prints for each such
+// case gives the command that strips it: --test with its test,
+// --perturbation for a case of a perturbation's variant, and --gaps. No
+// flag limits strip to one archive or to a hand-written variant, so that
+// command strips the test's other marked cases too. A line that says to
+// run strip again gives the command, with --root unless strip ran at the
+// module root on the module-root corpus and the registry there, if there
+// is one, records that corpus. A command quotes the root's path where a
+// shell would read it as other than itself.
 //
 // strip exits 1 having removed nothing when the testdata/ it reads first,
 // --root's or else the current directory's, is a symbolic link; when it
@@ -133,11 +134,12 @@
 // when reading the corpus root's testdata/ fails, or testdata/, or anything
 // strip reaches under it, is a symbolic link; and when no archive that
 // strip strips has a section --test or --perturbation selects, counting
-// the sections of a case a gaps line marks, which it leaves. It exits 1 too when it left an
-// archive or a file in place for a problem, a failed write or removal
-// included. It exits 2 for a usage error: a flag given twice, an unknown
-// flag, a flag without its value, a value its type refuses, an argument,
-// an empty --root, or an empty or ill-formed --test or --perturbation.
+// the sections of a case a gaps line marks, which it leaves. It exits 1 too
+// when it left an archive or a file in place for a problem, a failed write
+// or removal included. It exits 2 for a usage error: a flag given twice, an
+// unknown flag, a flag without its value, a value its type refuses, an
+// argument, an empty --root, or an empty or ill-formed --test or
+// --perturbation.
 //
 // strip's --root names the corpus root, relative to the current directory,
 // or by an absolute path. Without --root, the corpus root is the one the

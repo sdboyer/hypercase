@@ -138,8 +138,8 @@ type claims struct {
 	// it may fail in the update, which then reaches it in no package, so
 	// CantTell says nothing of what the update reruns.
 	CantTell string `json:"cantTell,omitempty"`
-	// PastFresh records, of a file lift's case that is a known gap, that the update
-	// writes the cases past the lift from what it makes now, and leaves
+	// PastFresh records, of a file lift's case that is a known gap, that the
+	// update writes the cases past the lift from what it makes now, and leaves
 	// the case's committed outcome and product in place.
 	PastFresh bool `json:"pastFresh,omitempty"`
 	// RunWrites records that what the update writes for the case, if
@@ -156,9 +156,10 @@ type claims struct {
 	Differs bool   `json:"differs,omitempty"`
 	Panic   bool   `json:"panic,omitempty"`
 	// Nothing records that the update writes nothing for the case, and
-	// KnownGap that it is a known gap, which a gaps line marks.
-	Nothing  bool `json:"nothing,omitempty"`
-	KnownGap bool `json:"knownGap,omitempty"`
+	// MarkedWithFiles that a gaps line marks the case, which has committed
+	// files.
+	Nothing         bool `json:"nothing,omitempty"`
+	MarkedWithFiles bool `json:"markedWithFiles,omitempty"`
 	// Writes is a section the update writes, OnlyAdds the sections of a
 	// known gap's framework files that it adds, changing nothing else of
 	// the case, Leaves a section it leaves in place, and Removes one it
@@ -195,9 +196,9 @@ type staging struct {
 	// only when it runs the case on that value too.
 	this updateFate
 	ran  bool
-	// knownGap records that the case is a known gap, which no update
-	// writes.
-	knownGap bool
+	// markedWithFiles records that a gaps line marks the case, which has
+	// committed files, so no update writes it.
+	markedWithFiles bool
 	// outcome is the case's outcome in this run, as its file holds it, or
 	// nil where it has none.
 	outcome []byte
@@ -221,10 +222,11 @@ type staging struct {
 }
 
 // staging makes a case's staging, untold: this is the case's fate in this
-// run, ran whether this run ran it on a value, knownGap whether it is a
-// known gap, and outcome its outcome in this run, if it has one.
-func (r *runner) staging(c *anInput, test *aTest, this updateFate, ran, knownGap bool, outcome []byte) *staging {
-	return &staging{r: r, c: c, test: test, this: this, ran: ran, knownGap: knownGap, outcome: outcome}
+// run, ran whether this run ran it on a value, markedWithFiles whether a
+// gaps line marks it and it has committed files, and outcome its outcome in
+// this run, if it has one.
+func (r *runner) staging(c *anInput, test *aTest, this updateFate, ran, markedWithFiles bool, outcome []byte) *staging {
+	return &staging{r: r, c: c, test: test, this: this, ran: ran, markedWithFiles: markedWithFiles, outcome: outcome}
 }
 
 // variantStaging is the staging of the notes of a perturbation's variant
@@ -343,8 +345,8 @@ func (st *staging) tail(n note) closing {
 		switch {
 		case f.runs():
 			return closing{claims: claims{RunWrites: true}}
-		case st.knownGap:
-			return closing{claims: claims{Nothing: true, KnownGap: true}}
+		case st.markedWithFiles:
+			return closing{claims: claims{Nothing: true, MarkedWithFiles: true}}
 		case f.fault != "":
 			return closing{claims: st.faultWrites()}
 		}
@@ -472,7 +474,7 @@ func (st *staging) text(n note, c closing) string {
 		if staged {
 			s = said{"It writes nothing for the case", "it writes nothing for the case"}
 		}
-		if cl.KnownGap {
+		if cl.MarkedWithFiles {
 			s = s.then(", as a gaps line marks it")
 		}
 		says = append(says, s.then("."))
