@@ -5,9 +5,9 @@
 // Go source, and works from the cases' committed outcomes alone: a case
 // exists at a revision when its outcome file does. It shows each corpus
 // check whose findings changed, and ranks the changes: changed outcomes
-// first, then cases that appeared, then cases that disappeared, then cases
-// whose files changed under the same outcome, then cases whose inputs file
-// alone changed, each with a line diff of its files, what changed in their
+// first, then cases that disappeared, then cases whose files changed under
+// the same outcome, then cases whose inputs file alone changed, then cases
+// that appeared, each with a line diff of its files, what changed in their
 // reverse maps, and the input lines they come from, and the known gap the
 // change closed, where it closed one. It shows the matrix of each corpus
 // at the second revision, each input with the flaws it states, each known
