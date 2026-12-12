@@ -115,32 +115,6 @@ ul.outputs { padding-left: 18px; }
 <div class="line"><span class="input">sheet/divide/perturbation/renamed</span> <span class="test">calc</span> <span class="outcome s-passed">passed; reads circular dangling malformed</span> <span class="arrow">to</span> <span class="outcome s-passed">passed warned; reads circular dangling malformed</span></div>
 </li>
 </ul>
-<h3 class="rank appeared">appeared <span class="count">5</span></h3>
-<ul class="changes">
-<li class="change appeared">
-<div class="line"><span class="input">sheet/empty</span> <span class="test">calc</span> <span class="outcome s-passed">passed; codes S101; reads circular dangling malformed</span> <span class="stated-flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
-<ul class="files">
-<li class="added"><details><summary><code>error.txt</code> added <span class="stat"><span class="add">+2</span> <span class="del">-0</span></span></summary>
-<pre class="diff"><span class="add">&#43; A1: not a number or a formula: &#34;&#34;</span><span class="add">&#43;   sheet/A1</span></pre></details></li>
-</ul>
-</li>
-<li class="change appeared">
-<div class="line"><span class="input">sheet/empty</span> <span class="test">evaluate</span> <span class="outcome s-stopped">stopped parse</span> <span class="stated-flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
-</li>
-<li class="change appeared">
-<div class="line"><span class="input">sheet/empty</span> <span class="test">format</span> <span class="outcome s-stopped">stopped parse</span> <span class="stated-flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
-</li>
-<li class="change appeared">
-<div class="line"><span class="input">sheet/empty</span> <span class="test">parse</span> <span class="outcome s-passed">passed; codes S101; reads malformed</span> <span class="stated-flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
-<ul class="files">
-<li class="added"><details><summary><code>error.txt</code> added <span class="stat"><span class="add">+2</span> <span class="del">-0</span></span></summary>
-<pre class="diff"><span class="add">&#43; A1: not a number or a formula: &#34;&#34;</span><span class="add">&#43;   sheet/A1</span></pre></details></li>
-</ul>
-</li>
-<li class="change appeared">
-<div class="line"><span class="input">sheet/empty</span> <span class="test">resolve</span> <span class="outcome s-stopped">stopped parse</span> <span class="stated-flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
-</li>
-</ul>
 <h3 class="rank disappeared">disappeared <span class="count">5</span></h3>
 <ul class="changes">
 <li class="change disappeared">
@@ -190,6 +164,32 @@ ul.outputs { padding-left: 18px; }
 <pre class="lines"><span class="ctx">   1  remember the milk</span></pre></div>
 </details></li>
 </ul>
+</li>
+</ul>
+<h3 class="rank appeared">appeared <span class="count">5</span></h3>
+<ul class="changes">
+<li class="change appeared">
+<div class="line"><span class="input">sheet/empty</span> <span class="test">calc</span> <span class="outcome s-passed">passed; codes S101; reads circular dangling malformed</span> <span class="stated-flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
+<ul class="files">
+<li class="added"><details><summary><code>error.txt</code> added <span class="stat"><span class="add">+2</span> <span class="del">-0</span></span></summary>
+<pre class="diff"><span class="add">&#43; A1: not a number or a formula: &#34;&#34;</span><span class="add">&#43;   sheet/A1</span></pre></details></li>
+</ul>
+</li>
+<li class="change appeared">
+<div class="line"><span class="input">sheet/empty</span> <span class="test">evaluate</span> <span class="outcome s-stopped">stopped parse</span> <span class="stated-flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
+</li>
+<li class="change appeared">
+<div class="line"><span class="input">sheet/empty</span> <span class="test">format</span> <span class="outcome s-stopped">stopped parse</span> <span class="stated-flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
+</li>
+<li class="change appeared">
+<div class="line"><span class="input">sheet/empty</span> <span class="test">parse</span> <span class="outcome s-passed">passed; codes S101; reads malformed</span> <span class="stated-flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
+<ul class="files">
+<li class="added"><details><summary><code>error.txt</code> added <span class="stat"><span class="add">+2</span> <span class="del">-0</span></span></summary>
+<pre class="diff"><span class="add">&#43; A1: not a number or a formula: &#34;&#34;</span><span class="add">&#43;   sheet/A1</span></pre></details></li>
+</ul>
+</li>
+<li class="change appeared">
+<div class="line"><span class="input">sheet/empty</span> <span class="test">resolve</span> <span class="outcome s-stopped">stopped parse</span> <span class="stated-flaws"><span class="flaw" title="Some cell holds neither a number nor a formula.">malformed</span></span></div>
 </li>
 </ul>
 </section>

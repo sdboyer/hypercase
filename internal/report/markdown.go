@@ -25,9 +25,10 @@ type MarkdownOptions struct {
 
 // WriteMarkdown writes the report as Markdown, for a comment on a pull or
 // merge request. It opens with the state, on one line: how many cases the
-// run fails at B, how many changed, then, where there are any, how many
-// known gaps the change closed, how many corpus checks' findings changed,
-// how many problems the report found at B, and how many at A, named.
+// run fails at B, how many of the cases at A changed, then, where there
+// are any, how many cases appeared, how many known gaps the change
+// closed, how many corpus checks' findings changed, how many problems the
+// report found at B, and how many at A, named.
 // Where the report read nothing at A (Report.Unread), the state says it
 // shows no change, in place of how many cases changed, and the next line
 // says why. The link to opts.ViewURL follows, where it is given, then the
@@ -38,22 +39,30 @@ type MarkdownOptions struct {
 // closed, each with its case and its line at A, both lists naming the
 // base's variant/* line where it marks the case; the corpus checks whose
 // findings changed, each with its findings only at A, marked -, then
-// those only at B, marked +; the problems at B, then those at A; and the
-// ranked changes, each case folded on its own, with its flaws, its gaps
+// those only at B, marked +; the problems at B, then those at A; the
+// ranked changes to the cases at A, under a heading for each rank, each
+// case a list item with its outcomes, and under it its flaws, its gaps
 // line at the revision its change is read at, labelled a closed gap where
 // its test passed there and a misplaced gaps line where the case ran
 // nothing there, and named the base's variant/* line where that line
-// marks it, the line of a gap it closed, named so too, and each of its
-// files that changed, with its line diff and what changed in its reverse
-// map, and how its inputs file changed. It leaves out the input lines each
-// file comes from, the matrices and the descriptions, which the HTML page
+// marks it, the line of a gap it closed, named so too, each of its files
+// that changed, by path, with how it changed and how many lines it adds
+// and removes, or that it is partly unaligned, or that its reverse map
+// alone changed, and how its inputs file changed; and last, the cases that appeared, a line for each input
+// naming the tests of its cases that no gaps line marks, and a line for
+// each case a gaps line marks, with its outcome and its line, labelled
+// and named as a change's. It shows no line of a case's files or of their
+// reverse maps, since the change commits them, and leaves out the flaws
+// and the files of the cases that appeared, the input lines each file
+// comes from, the matrices and the descriptions, which the HTML page
 // shows.
 //
 // Where the whole report is longer than opts.MaxBytes, the details stop
-// before the first entry that doesn't fit, an entry being a case, a
-// problem, a check's findings or a known gap, and a line says so, pointing
-// to opts.ViewURL where it is given. WriteMarkdown fails, writing
-// nothing, where the state and that line alone are longer than the cap.
+// before the first entry that doesn't fit, an entry being a case, an
+// input's cases that appeared, a problem, a check's findings or a known
+// gap, and a line says so, pointing to opts.ViewURL where it is given.
+// WriteMarkdown fails, writing nothing, where the state and that line
+// alone are longer than the cap.
 func (r *Report) WriteMarkdown(w io.Writer, opts MarkdownOptions) error {
 	head := r.mdHead(opts.ViewURL)
 	sections := r.mdSections()
@@ -184,18 +193,22 @@ func (c mdCount) String() string {
 
 // mdCounts returns the counts the state gives, in its order. The first
 // is the cases the run fails, which the state marks where there are any.
+// The cases changed are those that existed at A; those that appeared are
+// counted apart.
 // The problems at A are named for their revision, since they are not the
 // state the change leaves. Where the report read nothing at A, the state
 // says it shows no change, in place of how many cases changed.
 func (r *Report) mdCounts() []mdCount {
 	atA := " at " + mdRev(r.A)
-	changed := mdCount{n: len(r.Changes), one: "case changed", many: "cases changed", always: true}
+	existing, appeared := r.split()
+	changed := mdCount{n: len(existing), one: "case changed", many: "cases changed", always: true}
 	if r.Unread != "" {
 		changed.phrase = "no change shown"
 	}
 	return []mdCount{
 		{n: len(r.failing()), one: "case fails", many: "cases fail", always: true},
 		changed,
+		{n: len(appeared), one: "case appeared", many: "cases appeared"},
 		{n: len(r.closed()), one: "known gap closed", many: "known gaps closed"},
 		{n: len(r.Findings), one: "corpus check's findings changed", many: "corpus checks' findings changed"},
 		{n: len(r.problemsAt(true)), one: "problem", many: "problems"},
@@ -233,6 +246,19 @@ func (r *Report) failing() []failure {
 		}
 	}
 	return out
+}
+
+// split returns the changes to cases that existed at A, in rank order,
+// and the cases that appeared, in the inputs' order.
+func (r *Report) split() (existing, appeared []Change) {
+	for _, ch := range r.Changes {
+		if ch.Rank == Appeared {
+			appeared = append(appeared, ch)
+		} else {
+			existing = append(existing, ch)
+		}
+	}
+	return existing, appeared
 }
 
 // closed returns the changes that closed a known gap, in rank order.
@@ -274,7 +300,7 @@ func (r *Report) mdSections() []mdSection {
 	}
 	add(fails)
 
-	closed := mdSection{summary: summary(2)}
+	closed := mdSection{summary: summary(3)}
 	for _, ch := range r.closed() {
 		e := "- " + mdCode(ch.Input) + " " + mdCode(ch.Test) + ": "
 		if ch.ClosedShared {
@@ -284,7 +310,7 @@ func (r *Report) mdSections() []mdSection {
 	}
 	add(closed)
 
-	findings := mdSection{summary: summary(3)}
+	findings := mdSection{summary: summary(4)}
 	for _, fc := range r.Findings {
 		e := mdCode(fc.Package) + " " + mdCode(fc.Check)
 		if fc.Description != nil {
@@ -317,39 +343,96 @@ func (r *Report) mdSections() []mdSection {
 		add(problems)
 	}
 
+	existing, appeared := r.split()
 	var ranks []string
-	for _, g := range groups(r.Changes) {
+	for _, g := range groups(existing) {
 		ranks = append(ranks, fmt.Sprintf("%d %s", len(g.Changes), g.Rank))
 	}
 	changes := mdSection{summary: summary(1)}
 	if len(ranks) > 0 {
 		changes.summary += ": " + html.EscapeString(strings.Join(ranks, ", "))
 	}
-	for _, g := range groups(r.Changes) {
+	for gi, g := range groups(existing) {
 		for i, ch := range g.Changes {
 			var e string
 			if i == 0 {
-				e = fmt.Sprintf("**%s: %d**\n\n", g.Rank, len(g.Changes))
+				// A blank line ends the list of the rank before.
+				if gi > 0 {
+					e = "\n"
+				}
+				e += fmt.Sprintf("**%s: %d**\n\n", g.Rank, len(g.Changes))
 			}
 			changes.entries = append(changes.entries, e+mdChange(ch))
 		}
 	}
 	add(changes)
+
+	news := mdSection{summary: summary(2)}
+	for i := 0; i < len(appeared); {
+		j := i + 1
+		for j < len(appeared) && appeared[j].Input == appeared[i].Input {
+			j++
+		}
+		news.entries = append(news.entries, mdAppeared(appeared[i:j]))
+		i = j
+	}
+	add(news)
 	return out
 }
 
-// mdChange returns a change as an entry: a details element whose summary
-// is its case and its outcomes, and which opens to the rest.
+// mdAppeared returns the cases of one input that appeared as an entry: a
+// line naming the input and the tests of its cases that no gaps line
+// marks, where there are any, then a line for each case a gaps line marks,
+// with its outcome and the line, labelled as a change labels it. It leaves
+// out the cases' flaws and files, which the change commits.
+func mdAppeared(chs []Change) string {
+	var b strings.Builder
+	var tests []string
+	for _, ch := range chs {
+		if ch.Gap == nil {
+			tests = append(tests, mdCode(ch.Test))
+		}
+	}
+	if len(tests) > 0 {
+		b.WriteString("- " + mdCode(chs[0].Input) + ": " + strings.Join(tests, ", ") + "\n")
+	}
+	for _, ch := range chs {
+		if ch.Gap == nil {
+			continue
+		}
+		label := "known gap"
+		switch {
+		case ch.GapMisplaced:
+			label = "misplaced gaps line"
+		case ch.GapClosed:
+			label = "closed gap"
+		}
+		if ch.GapShared {
+			label += " (the base's `variant/*` line)"
+		}
+		b.WriteString("- " + mdCode(ch.Input) + " " + mdCode(ch.Test) + ": " + mdCode(ch.After) + ", " + label + ": " + mdText(ch.Gap) + "\n")
+	}
+	return b.String()
+}
+
+// mdChange returns a change as an entry: a list item naming its case and
+// its outcomes, with an item under it for each of its flaws, its gaps
+// line, the line of a gap it closed, each of its files that changed, with
+// how it changed and how many lines it adds and removes, and how its
+// inputs file changed. It shows no file's lines, nor what changed in a
+// file's reverse map, since each is a file the change commits, and the
+// page and the view show them.
 func mdChange(ch Change) string {
 	var b strings.Builder
-	b.WriteString("<details><summary>" + htmlCode(ch.Input) + " " + htmlCode(ch.Test) + ":")
+	b.WriteString("- " + mdCode(ch.Input) + " " + mdCode(ch.Test) + ":")
 	for i, o := range ch.Outcomes() {
 		if i > 0 {
 			b.WriteString(" to")
 		}
-		b.WriteString(" " + htmlCode(o))
+		b.WriteString(" " + mdCode(o))
 	}
-	b.WriteString("</summary>\n\n")
+	b.WriteString("\n")
+	item := func(s string) { b.WriteString("  - " + s + "\n") }
 	if len(ch.Flaws) > 0 {
 		var flaws []string
 		for _, f := range ch.Flaws {
@@ -359,7 +442,7 @@ func mdChange(ch Change) string {
 			}
 			flaws = append(flaws, s)
 		}
-		b.WriteString("Flaws: " + strings.Join(flaws, ", ") + "\n\n")
+		item("Flaws: " + strings.Join(flaws, ", "))
 	}
 	shared := ""
 	if ch.GapShared {
@@ -367,56 +450,35 @@ func mdChange(ch Change) string {
 	}
 	switch {
 	case ch.GapMisplaced:
-		b.WriteString("Misplaced gaps line" + shared + ": " + mdText(ch.Gap) + "\n\n")
+		item("Misplaced gaps line" + shared + ": " + mdText(ch.Gap))
 	case ch.GapClosed:
-		b.WriteString("Closed gap" + shared + ": " + mdText(ch.Gap) + "\n\n")
+		item("Closed gap" + shared + ": " + mdText(ch.Gap))
 	case ch.Gap != nil:
-		b.WriteString("Known gap" + shared + ": " + mdText(ch.Gap) + "\n\n")
+		item("Known gap" + shared + ": " + mdText(ch.Gap))
 	}
 	if ch.Closed != nil {
 		closedShared := ""
 		if ch.ClosedShared {
 			closedShared = " (the base's `variant/*` line)"
 		}
-		b.WriteString("Known gap closed" + closedShared + ": " + mdText(ch.Closed) + "\n\n")
+		item("Known gap closed" + closedShared + ": " + mdText(ch.Closed))
 	}
 	for _, f := range ch.Files {
-		b.WriteString(mdCode(f.Path) + " " + f.How)
-		if f.How != RangesOnly {
-			if f.Unaligned {
-				b.WriteString(", partly unaligned")
-			} else {
-				fmt.Fprintf(&b, ", +%d -%d", f.Added, f.Removed)
-			}
-			var lines []string
-			for _, l := range f.Diff {
-				_, text := diffLine(l)
-				lines = append(lines, text)
-			}
-			b.WriteString("\n\n" + mdBlock(lines))
+		switch {
+		case f.How == RangesOnly:
+			item(mdCode(f.Path) + ": its reverse map changed")
+		case f.Unaligned:
+			item(mdCode(f.Path) + " " + f.How + ", partly unaligned")
+		default:
+			item(fmt.Sprintf("%s %s, +%d -%d", mdCode(f.Path), f.How, f.Added, f.Removed))
 		}
-		if len(f.Ranges) > 0 {
-			if f.How != RangesOnly {
-				b.WriteString("\nWhat changed in its reverse map:")
-			}
-			var lines []string
-			for _, l := range f.Ranges {
-				lines = append(lines, string(l.Kind)+" "+l.Text)
-			}
-			b.WriteString("\n\n" + mdBlock(lines))
-		}
-		b.WriteString("\n")
 	}
 	switch ch.Inputs {
 	case "added", "removed":
-		b.WriteString("Its inputs file was " + ch.Inputs + ".\n\n")
+		item("Its inputs file was " + ch.Inputs)
 	case "changed":
-		b.WriteString("Its inputs file changed.\n\n")
+		item("Its inputs file changed")
 	}
-	if len(ch.Files) == 0 && ch.Inputs == "" {
-		b.WriteString("No file other than its outcome changed.\n\n")
-	}
-	b.WriteString("</details>\n\n")
 	return b.String()
 }
 

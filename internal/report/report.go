@@ -105,19 +105,21 @@ type Problem struct {
 	Case string
 }
 
-// A Rank is a class of change to a case.
+// A Rank is a class of change to a case. The ranks go in the order a
+// report lists them: first the changes to cases that existed at A, then
+// the cases that appeared.
 type Rank int
 
 const (
 	OutcomeChanged Rank = iota // the case's outcome differs
-	Appeared                   // the case is only at B
 	Disappeared                // the case is only at A
 	BytesChanged               // another of its files differs, under the same outcome
 	RangesChanged              // its inputs file alone differs, under the same outcome
+	Appeared                   // the case is only at B
 )
 
 // rankNames are the ranks' names, by rank, one for each.
-var rankNames = [...]string{"outcome changed", "appeared", "disappeared", "bytes changed", "ranges changed"}
+var rankNames = [...]string{"outcome changed", "disappeared", "bytes changed", "ranges changed", "appeared"}
 
 func (r Rank) String() string {
 	return rankNames[r]

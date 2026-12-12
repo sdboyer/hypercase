@@ -2,6 +2,7 @@ package report
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -52,17 +53,18 @@ func mdReport() *Report {
 // to the view and the revisions, a revision named by its hash shown by its
 // commit alone, and follows with the details' sections, each folded: the
 // cases the run fails at B, the known gaps closed, the changed findings,
-// the problems at B, then those at A, which the state names for A, and the
-// ranked changes, each case folded on its own. A gaps line on a case whose
-// test passed is labelled a closed gap, one on a case that ran nothing a
-// misplaced gaps line, and any other a known gap.
+// the problems at B, then those at A, which the state names for A, the
+// ranked changes to the cases at A, each case a list item with its files'
+// paths and line counts, and last the cases that appeared. A gaps line on
+// a case whose test passed is labelled a closed gap, one on a case that
+// ran nothing a misplaced gaps line, and any other a known gap.
 func TestWriteMarkdown(t *testing.T) {
 	var b strings.Builder
 	if err := mdReport().WriteMarkdown(&b, MarkdownOptions{ViewURL: "https://example.com/view.html", MaxBytes: DefaultMaxBytes}); err != nil {
 		t.Fatal(err)
 	}
 	const want = "### hypercase report\n\n" +
-		"**3 cases fail** · 5 cases changed · 1 known gap closed · 1 corpus check's findings changed · 2 problems · 1 problem at `main` (`0123456789ab`)\n\n" +
+		"**3 cases fail** · 4 cases changed · 1 case appeared · 1 known gap closed · 1 corpus check's findings changed · 2 problems · 1 problem at `main` (`0123456789ab`)\n\n" +
 		"[The view of this change](<https://example.com/view.html>)\n\n" +
 		"From `main` (`0123456789ab`) to `fedcba987654`, over the corpus root `step09`.\n\n" +
 		"<details><summary>3 cases fail at <code>fedcba987654</code></summary>\n\n" +
@@ -84,44 +86,28 @@ func TestWriteMarkdown(t *testing.T) {
 		"<details><summary>1 problem at <code>main</code> (<code>0123456789ab</code>)</summary>\n\n" +
 		"- `testdata/sheet/`: the directory holds 1 case of z\\.\n" +
 		"\n</details>\n\n" +
-		"<details><summary>5 cases changed: 1 outcome changed, 1 appeared, 1 disappeared, 1 bytes changed, 1 ranges changed</summary>\n\n" +
+		"<details><summary>4 cases changed: 1 outcome changed, 1 disappeared, 1 bytes changed, 1 ranges changed</summary>\n\n" +
 		"**outcome changed: 1**\n\n" +
-		"<details><summary><code>sheet/negative</code> <code>parse</code>: <code>failed; codes S101</code> to <code>passed</code></summary>\n\n" +
-		"Known gap closed: Waits on [sheets\\#3](<https://example.com/sheets/issues/3>)\\.\n\n" +
-		"`error.txt` removed, +0 -1\n\n" +
-		"```diff\n- A1: unexpected \"-\"\n- \\ no final newline\n```\n\n" +
-		"Its inputs file changed.\n\n" +
-		"</details>\n\n" +
-		"**appeared: 1**\n\n" +
-		"<details><summary><code>sheet/twice/perturbation/looped</code> <code>format</code>: <code>passed</code></summary>\n\n" +
-		"Flaws: `circular` (given)\n\n" +
-		"Closed gap: Waits on [sheets\\#3](<https://example.com/sheets/issues/3>)\\.\n\n" +
-		"`via/import/sheet/A1` added, +1 -0\n\n" +
-		"```diff\n+ =A1\n```\n\n" +
-		"Its inputs file was added.\n\n" +
-		"</details>\n\n" +
-		"**disappeared: 1**\n\n" +
-		"<details><summary><code>sheet/blank</code> <code>format</code>: <code>skipped no formulas</code></summary>\n\n" +
-		"Misplaced gaps line: Waits on sheets\\#5\\.\n\n" +
-		"No file other than its outcome changed.\n\n" +
-		"</details>\n\n" +
-		"**bytes changed: 1**\n\n" +
-		"<details><summary><code>sheet/loop</code> <code>calc</code>: <code>passed; codes S201</code></summary>\n\n" +
-		"Known gap: Waits on sheets\\#4\\.\n\n" +
-		"`error.txt` changed, +1 -1\n\n" +
-		"```diff\n- A1 -> B1\n+ cycle: A1 -> B1\n    sheet/A1:1: =B1\n  ...\n```\n\n" +
-		"What changed in its reverse map:\n\n" +
-		"```diff\n- sheet/A1 1-1\n+ sheet/A1 1-2\n```\n\n" +
-		"`stdout.txt` changed, partly unaligned\n\n" +
-		"```diff\n  ... left out: 10000 lines before and 10000 lines after, which the diff can't align\n```\n\n" +
-		"</details>\n\n" +
-		"**ranges changed: 1**\n\n" +
-		"<details><summary><code>sheet/div</code> <code>calc</code>: <code>passed</code></summary>\n\n" +
-		"`stdout.txt` ranges changed\n\n" +
-		"```diff\n+ sheet/C1 1-1\n```\n\n" +
-		"Its inputs file changed.\n\n" +
-		"</details>\n\n" +
-		"</details>\n"
+		"- `sheet/negative` `parse`: `failed; codes S101` to `passed`\n" +
+		"  - Known gap closed: Waits on [sheets\\#3](<https://example.com/sheets/issues/3>)\\.\n" +
+		"  - `error.txt` removed, +0 -1\n" +
+		"  - Its inputs file changed\n" +
+		"\n**disappeared: 1**\n\n" +
+		"- `sheet/blank` `format`: `skipped no formulas`\n" +
+		"  - Misplaced gaps line: Waits on sheets\\#5\\.\n" +
+		"\n**bytes changed: 1**\n\n" +
+		"- `sheet/loop` `calc`: `passed; codes S201`\n" +
+		"  - Known gap: Waits on sheets\\#4\\.\n" +
+		"  - `error.txt` changed, +1 -1\n" +
+		"  - `stdout.txt` changed, partly unaligned\n" +
+		"\n**ranges changed: 1**\n\n" +
+		"- `sheet/div` `calc`: `passed`\n" +
+		"  - `stdout.txt`: its reverse map changed\n" +
+		"  - Its inputs file changed\n" +
+		"\n</details>\n\n" +
+		"<details><summary>1 case appeared</summary>\n\n" +
+		"- `sheet/twice/perturbation/looped` `format`: `passed`, closed gap: Waits on [sheets\\#3](<https://example.com/sheets/issues/3>)\\.\n" +
+		"\n</details>\n"
 	if got := b.String(); got != want {
 		t.Errorf("the report differs (-want +got):\n%s", diff.Lines([]byte(want), []byte(got)))
 	}
@@ -235,18 +221,22 @@ func TestWriteMarkdownProblemsAtA(t *testing.T) {
 }
 
 // TestWriteMarkdownEscapes: what an archive or a registry holds reads as
-// itself in the Markdown report, never as markup: in a summary, it is
-// escaped as HTML; in a code span or a code block, its fences are longer
-// than its runs of backticks; in prose, each ASCII punctuation character
-// is escaped; and a line break becomes a space wherever one would end a
-// line.
+// itself in the Markdown report, never as markup: in a code span or a code
+// block, its fences are longer than its runs of backticks; in prose, each
+// ASCII punctuation character is escaped; and a line break becomes a space
+// wherever one would end a line.
 func TestWriteMarkdownEscapes(t *testing.T) {
 	const evil = "</details><script>alert(1)</script> *a* `b` ``` $x$ :smile: @me #1\nnext"
 	r := &Report{
 		A: Rev{Name: "a", Commit: "a"}, B: Rev{Name: "b", Commit: "b"}, Root: ".",
 		Problems: []Problem{{At: "b", Where: evil, Msg: evil}},
-		Changes: []Change{{Rank: Appeared, Input: "sheet/x", Test: "calc", After: "passed " + evil, Gap: Text{{Text: evil, URL: "https://example.com/a b<c>(d)\n"}},
-			Files: []FileChange{{Path: "stdout.txt", How: "added", Diff: []diff.Line{{Kind: '+', Text: "```` " + evil}}, Added: 1}}}},
+		Findings: []FindingsChange{{Package: "step09", Check: "codes", Appeared: []string{"```` " + evil}}},
+		Changes: []Change{
+			{Rank: BytesChanged, Input: "sheet/x", Test: "calc", Before: "passed " + evil, After: "passed " + evil, Gap: Text{{Text: evil, URL: "https://example.com/a b<c>(d)\n"}},
+				Files: []FileChange{{Path: "out " + evil, How: "added", Diff: []diff.Line{{Kind: '+', Text: "x"}}, Added: 1}}},
+			{Rank: Appeared, Input: "sheet/" + evil, Test: evil, After: "passed"},
+			{Rank: Appeared, Input: "sheet/" + evil, Test: "calc", After: "passed " + evil, Gap: Text{{Text: evil}}},
+		},
 	}
 	var b strings.Builder
 	if err := r.WriteMarkdown(&b, MarkdownOptions{MaxBytes: DefaultMaxBytes}); err != nil {
@@ -254,17 +244,20 @@ func TestWriteMarkdownEscapes(t *testing.T) {
 	}
 	got := b.String()
 	for _, want := range []string{
-		"<summary><code>sheet/x</code> <code>calc</code>: <code>passed &lt;/details&gt;&lt;script&gt;alert(1)&lt;/script&gt; *a* `b` ``` $x$ :smile: @me #1 next</code></summary>",
+		"- `sheet/x` `calc`: ```` passed </details><script>alert(1)</script> *a* `b` ``` $x$ :smile: @me #1 next ````\n",
+		"  - ```` out </details><script>alert(1)</script> *a* `b` ``` $x$ :smile: @me #1 next ```` added, +1 -0\n",
 		"- ```` </details><script>alert(1)</script> *a* `b` ``` $x$ :smile: @me #1 next ````: \\<\\/details\\>\\<script\\>alert\\(1\\)\\<\\/script\\> \\*a\\* \\`b\\` \\`\\`\\` \\$x\\$ \\:smile\\: \\@me \\#1 next\n",
-		"Known gap: [\\<\\/details\\>", "](<https://example.com/a%20b%3Cc%3E(d)%0A>)",
+		"  - Known gap: [\\<\\/details\\>", "](<https://example.com/a%20b%3Cc%3E(d)%0A>)",
 		"`````diff\n+ ```` </details><script>alert(1)</script> *a* `b` ``` $x$ :smile: @me #1\nnext\n`````\n",
+		"- ```` sheet/</details><script>alert(1)</script> *a* `b` ``` $x$ :smile: @me #1 next ````: ```` </details><script>alert(1)</script> *a* `b` ``` $x$ :smile: @me #1 next ````\n" +
+			"- ```` sheet/</details><script>alert(1)</script> *a* `b` ``` $x$ :smile: @me #1 next ```` `calc`: ```` passed </details><script>alert(1)</script> *a* `b` ``` $x$ :smile: @me #1 next ````, known gap: \\<\\/details\\>",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the report doesn't hold\n%s\nIt is:\n%s", want, got)
 		}
 	}
-	if n := strings.Count(got, "<details>"); n != strings.Count(got, "</details>")-2 {
-		t.Errorf("the report has %d details tags and %d end tags, where the archive's text adds two end tags, each escaped or in code:\n%s", n, strings.Count(got, "</details>"), got)
+	if n := strings.Count(got, "<details>"); n != strings.Count(got, "</details>")-8 {
+		t.Errorf("the report has %d details tags and %d end tags, where the archive's text adds eight end tags, each escaped or in code:\n%s", n, strings.Count(got, "</details>"), got)
 	}
 }
 
@@ -294,5 +287,98 @@ func TestWriteMarkdownZeroCap(t *testing.T) {
 	err := mdReport().WriteMarkdown(&b, MarkdownOptions{ViewURL: "https://example.com/view.html"})
 	if err == nil || b.Len() > 0 {
 		t.Errorf("with no cap, WriteMarkdown wrote %d bytes and returned %v, where today it fails, writing nothing (#130). If #130 is fixed, make this test require what it decides.", b.Len(), err)
+	}
+}
+
+// TestWriteMarkdownAppearedCrowdsNothingOut: a change that adds many
+// cases, each with a long outcome and long files, leaves the report room
+// for the changes to cases that existed. Those come first; the cases that
+// appeared come last, one line per input naming its tests, without their
+// outcomes or files, so 400 of them fit under the cap, and a bytes changed
+// case is shown whole.
+func TestWriteMarkdownAppearedCrowdsNothingOut(t *testing.T) {
+	long := strings.Repeat("A1 =B1 + C1 ", 7)
+	var added []diff.Line
+	for range 60 {
+		added = append(added, diff.Line{Kind: '+', Text: long})
+	}
+	outcome := "passed; reads " + strings.Repeat("circular dangling malformed ", 10)
+	tests := []string{"calc", "evaluate", "format", "parse", "resolve"}
+	r := &Report{A: Rev{Name: "main", Commit: "main"}, B: Rev{Name: "HEAD", Commit: "HEAD"}, Root: "step09"}
+	for i := range 80 {
+		for _, test := range tests {
+			r.Changes = append(r.Changes, Change{Rank: Appeared, Input: fmt.Sprintf("sheet/new%02d", i), Test: test, After: outcome, Inputs: "added",
+				Files: []FileChange{{Path: "stdout.txt", How: "added", Diff: added, Added: len(added)}}})
+		}
+	}
+	r.Changes = append(r.Changes, Change{Rank: BytesChanged, Input: "sheet/loop", Test: "calc", Before: "passed; codes S201", After: "passed; codes S201",
+		Files: []FileChange{{Path: "error.txt", How: "changed", Diff: []diff.Line{{Kind: '-', Text: "A1 -> B1"}, {Kind: '+', Text: "cycle: A1 -> B1"}}, Added: 1, Removed: 1}}})
+	slices.SortStableFunc(r.Changes, func(x, y Change) int { return int(x.Rank) - int(y.Rank) })
+	var b strings.Builder
+	if err := r.WriteMarkdown(&b, MarkdownOptions{ViewURL: "https://example.com/view.html", MaxBytes: DefaultMaxBytes}); err != nil {
+		t.Fatal(err)
+	}
+	got := b.String()
+	wants := []string{
+		"0 cases fail · 1 case changed · 400 cases appeared\n",
+		"<details><summary>1 case changed: 1 bytes changed</summary>\n\n**bytes changed: 1**\n\n- `sheet/loop` `calc`: `passed; codes S201`\n  - `error.txt` changed, +1 -1\n",
+		"<details><summary>400 cases appeared</summary>\n\n",
+	}
+	for i := range 80 {
+		wants = append(wants, fmt.Sprintf("- `sheet/new%02d`: `calc`, `evaluate`, `format`, `parse`, `resolve`\n", i))
+	}
+	for _, want := range wants {
+		if !strings.Contains(got, want) {
+			t.Errorf("the report doesn't hold\n%s", want)
+		}
+	}
+	if strings.Contains(got, "details stop here") || strings.Contains(got, long) || strings.Contains(got, outcome) {
+		t.Errorf("the report is cut, or shows an appeared case's outcome or file, in %d bytes", len(got))
+	}
+	if t.Failed() {
+		t.Logf("the report, %d bytes:\n%s", len(got), got[:min(len(got), 1500)])
+	}
+}
+
+// TestWriteMarkdownNoFileLines: the Markdown report shows no line of a
+// case's files, nor of their reverse maps, under any rank: each file is
+// its path, how it changed and how many lines it adds and removes, or, for
+// a file whose reverse map alone changed, that it did. The change commits
+// every such file, and the page and the view show its lines.
+func TestWriteMarkdownNoFileLines(t *testing.T) {
+	lines := []diff.Line{{Kind: '-', Text: "a file's removed line"}, {Kind: '+', Text: "a file's added line"}, {Kind: ' ', Text: "a file's context line"}, {Kind: diff.Skip}}
+	ranges := []RangeLine{{Kind: '-', Text: "sheet/A1 1-1 a map's removed range"}, {Kind: '+', Text: "sheet/A1 1-2 a map's added range"}}
+	files := func(how string) []FileChange {
+		return []FileChange{
+			{Path: "error.txt", How: how, Diff: lines, Added: 1, Removed: 1, Ranges: ranges},
+			{Path: "via/import/sheet/A1", Product: true, How: how, Diff: lines, Added: 1, Removed: 1},
+			{Path: "stdout.txt", How: RangesOnly, Ranges: ranges},
+		}
+	}
+	r := &Report{A: Rev{Name: "main", Commit: "main"}, B: Rev{Name: "HEAD", Commit: "HEAD"}, Root: "step09"}
+	for _, rank := range []Rank{OutcomeChanged, Disappeared, BytesChanged, RangesChanged, Appeared} {
+		r.Changes = append(r.Changes, Change{Rank: rank, Input: "sheet/" + strings.ReplaceAll(rank.String(), " ", "-"), Test: "calc", Before: "passed", After: "passed warned", Inputs: "changed", Files: files("changed")})
+	}
+	var b strings.Builder
+	if err := r.WriteMarkdown(&b, MarkdownOptions{MaxBytes: DefaultMaxBytes}); err != nil {
+		t.Fatal(err)
+	}
+	got := b.String()
+	for _, never := range []string{"a file's", "a map's", "```"} {
+		if strings.Contains(got, never) {
+			t.Errorf("the report shows %q:\n%s", never, got)
+		}
+	}
+	for _, want := range []string{
+		"- `sheet/bytes-changed` `calc`: `passed warned`\n" +
+			"  - `error.txt` changed, +1 -1\n" +
+			"  - `via/import/sheet/A1` changed, +1 -1\n" +
+			"  - `stdout.txt`: its reverse map changed\n" +
+			"  - Its inputs file changed\n",
+		"- `sheet/appeared`: `calc`\n",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the report doesn't hold\n%s\nIt is:\n%s", want, got)
+		}
 	}
 }
