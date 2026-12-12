@@ -1,25 +1,46 @@
 Two prices and their total.
--- in/sheet/A1 --
+-- in/sheet/table.txt --
+  |    A    |    B    |
+--+---------+---------+
+1 | 4       | 6       |
+2 | =A1+B1  |         |
+-- via/parse/cells/A1 --
 4
--- in/sheet/B1 --
-6
--- in/sheet/C1 --
+-- via/parse/cells/A2 --
 =A1+B1
+-- via/parse/cells/B1 --
+6
 -- out/evaluate/inputs --
-values.txt
+table.txt
   all inputs
 -- out/evaluate/outcome --
 passed
 reads circular
--- out/evaluate/values.txt --
-A1 4
-B1 6
-C1 10
+-- out/evaluate/table.txt --
+  |    A    |    B    |
+--+---------+---------+
+1 | 4       | 6       |
+2 | 10      |         |
 -- out/parse/inputs --
+via/parse/cells/A1
+  all inputs
+via/parse/cells/A2
+  all inputs
+via/parse/cells/B1
+  all inputs
 -- out/parse/outcome --
 passed
--- perturbation/looped/in/sheet/A1 --
+-- perturbation/looped/in/sheet/table.txt --
+  |    A    |    B    |
+--+---------+---------+
+1 | =A1     | 6       |
+2 | =A1+B1  |         |
+-- perturbation/looped/via/parse/cells/A1 --
 =A1
+-- perturbation/looped/via/parse/cells/A2 --
+=A1+B1
+-- perturbation/looped/via/parse/cells/B1 --
+6
 -- perturbation/looped/out/evaluate/error.txt --
 A1 -> A1: cycle
 -- perturbation/looped/out/evaluate/inputs --
@@ -29,5 +50,11 @@ error.txt
 passed
 reads circular
 -- perturbation/looped/out/parse/inputs --
+via/parse/cells/A1
+  all inputs
+via/parse/cells/A2
+  all inputs
+via/parse/cells/B1
+  all inputs
 -- perturbation/looped/out/parse/outcome --
 passed

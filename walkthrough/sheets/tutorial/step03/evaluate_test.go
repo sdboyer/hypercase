@@ -7,12 +7,18 @@ import (
 	"github.com/sdboyer/hypercase"
 	"github.com/sdboyer/hypercase/decl"
 	"github.com/sdboyer/hypercase/walkthrough/sheets/sheet"
+	"github.com/sdboyer/hypercase/walkthrough/sheets/tutorial"
 )
 
-var project = decl.Project{UpdateVar: "SHEETS_UPDATE_GOLDEN"}
-
 func init() {
-	hypercase.Register(project, hypercase.Root("tutorial/step03"), hypercase.RootPackage(), evaluate)
+	hypercase.Register(
+		tutorial.Project,
+		// Root directory that anchors this suite's corpus files.
+		hypercase.Root("tutorial/step03"),
+		// Checks the whole corpus root for unused inputs and stale outputs.
+		hypercase.RootPackage(),
+		evaluate,
+	)
 }
 
 var evaluate = hypercase.Suite[fs.FS]{
@@ -20,15 +26,21 @@ var evaluate = hypercase.Suite[fs.FS]{
 	Description: "Evaluates every cell of the sheet.",
 	Corpus:      "sheet",
 	Outputs: []decl.Output{
-		{Pattern: "values.txt", Description: "Each cell's value, one per line, in cell order.", Inputs: decl.AllInputs},
+		{
+			Pattern:     "table.txt",
+			Description: "The evaluated sheet as a fixed-width ASCII table.",
+			// Which input files this output depends on.
+			Inputs: decl.AllInputs,
+		},
 	},
 	Run: func(t *hypercase.T, in fs.FS) {
-		values, err := sheet.Eval(in)
+		out, err := sheet.EvalTableFS(in)
 		if err != nil {
 			t.Fatal(err)
 		}
-		t.WriteFile("values.txt", values.Format())
+		t.WriteFile("table.txt", out)
 	},
 }
 
+// Runs every case registered in this package.
 func TestCorpus(t *testing.T) { hypercase.Test(t) }

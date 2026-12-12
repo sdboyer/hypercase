@@ -15,14 +15,14 @@
   "properties": [],
   "types": [
     {
-      "dir": "csv",
-      "description": "A sheet exported as CSV: one file, in/csv/sheet.csv, with one record per row of the sheet.",
-      "goType": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step09.CSV",
+      "dir": "cells",
+      "description": "Parsed spreadsheet cells, one file per cell under cells/.",
+      "goType": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step09.Cells",
       "perturbations": []
     },
     {
       "dir": "sheet",
-      "description": "A spreadsheet: one file per cell under in/sheet/, containing a number or a formula.",
+      "description": "A spreadsheet as a fixed-width ASCII table in in/sheet/table.txt.",
       "goType": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step09.Sheet",
       "perturbations": [
         {
@@ -40,54 +40,16 @@
   ],
   "lifts": [
     {
-      "name": "import",
-      "description": "Turns each CSV field into a cell: record 1's field 2 is B1.",
-      "input": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step09.CSV",
-      "product": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step09.Sheet",
+      "name": "parse",
+      "description": "Parses the ASCII table into one file per non-empty cell.",
+      "input": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step09.Sheet",
+      "product": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step09.Cells",
       "owned": true,
       "file": true,
       "corpora": [
-        "csv"
-      ],
-      "paths": [
-        {
-          "corpus": "csv",
-          "lifts": []
-        }
-      ],
-      "outputs": [
-        {
-          "pattern": "error.txt",
-          "description": "Why the CSV can't be imported.",
-          "inputs": "all"
-        }
-      ],
-      "productFiles": [
-        {
-          "pattern": "sheet/*",
-          "description": "One file per cell, as in a sheet's in/sheet/.",
-          "inputs": "all"
-        }
-      ]
-    },
-    {
-      "name": "parse",
-      "description": "Parses every cell.",
-      "input": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step09.Sheet",
-      "product": "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
-      "owned": true,
-      "file": false,
-      "corpora": [
-        "csv",
         "sheet"
       ],
       "paths": [
-        {
-          "corpus": "csv",
-          "lifts": [
-            "import"
-          ]
-        },
         {
           "corpus": "sheet",
           "lifts": []
@@ -96,29 +58,32 @@
       "outputs": [
         {
           "pattern": "error.txt",
-          "description": "Why some cell can't be parsed.",
+          "description": "Why the sheet can't be parsed.",
           "inputs": "all"
         }
       ],
-      "productFiles": []
+      "productFiles": [
+        {
+          "pattern": "cells/*",
+          "description": "One file per non-empty cell.",
+          "inputs": "all"
+        }
+      ]
     }
   ],
   "suites": [
     {
       "name": "evaluate",
       "description": "Evaluates every cell of the sheet.",
-      "consumes": "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
+      "consumes": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step09.Cells",
       "corpora": [
-        "csv",
+        "cells",
         "sheet"
       ],
       "paths": [
         {
-          "corpus": "csv",
-          "lifts": [
-            "parse",
-            "import"
-          ]
+          "corpus": "cells",
+          "lifts": []
         },
         {
           "corpus": "sheet",
@@ -135,8 +100,8 @@
           "inputs": "all"
         },
         {
-          "pattern": "values.txt",
-          "description": "Each cell's value, one per line, in cell order.",
+          "pattern": "table.txt",
+          "description": "The evaluated sheet as a fixed-width ASCII table.",
           "inputs": "all"
         }
       ],

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>hypercase report: 85fb998a5eb210a2d4500f345e8096d58f509abc to HEAD</title>
+<title>hypercase report: b72884a79c38e683f6ac0e46438a04dc37aef3f5 to HEAD</title>
 <style>
 :root {
   color-scheme: light dark;
@@ -101,7 +101,7 @@ ul.outputs { padding-left: 18px; }
 <body>
 <header>
 <h1>hypercase report</h1>
-<p class="revs"><span class="rev">85fb998a5eb210a2d4500f345e8096d58f509abc</span> <code>85fb998a5eb2</code> to <span class="rev">HEAD</span> <code>8ab85d2c67d5</code>, over the corpus root <code>tutorial/step09</code></p>
+<p class="revs"><span class="rev">b72884a79c38e683f6ac0e46438a04dc37aef3f5</span> <code>b72884a79c38</code> to <span class="rev">HEAD</span> <code>b5b39a494b4e</code>, over the corpus root <code>tutorial/step09</code></p>
 </header>
 <main>
 <section id="changes">
@@ -111,8 +111,8 @@ ul.outputs { padding-left: 18px; }
 <li class="change outcome-changed">
 <div class="line"><span class="input">sheet/negative</span> <span class="test">evaluate</span> <span class="outcome s-stopped">stopped parse</span> <span class="arrow">to</span> <span class="outcome s-passed">passed; reads circular</span></div>
 <ul class="files">
-<li class="added"><details><summary><code>values.txt</code> added <span class="stat"><span class="add">+1</span> <span class="del">-0</span></span></summary>
-<pre class="diff"><span class="add">&#43; A1 -3</span></pre></details>
+<li class="added"><details><summary><code>table.txt</code> added <span class="stat"><span class="add">+4</span> <span class="del">-0</span></span></summary>
+<pre class="diff"><span class="add">&#43;   |    A    |    B    |</span><span class="add">&#43; --&#43;---------&#43;---------&#43;</span><span class="add">&#43; 1 | -3      |         |</span><span class="add">&#43; 2 |         |         |</span></pre></details>
 <details class="inputs"><summary>input lines</summary>
 <p class="map">At <span class="rev">HEAD</span>: all inputs.</p>
 </details></li>
@@ -122,49 +122,42 @@ ul.outputs { padding-left: 18px; }
 <div class="line"><span class="input">sheet/negative</span> <span class="test">parse</span> <span class="outcome s-failed">failed</span> <span class="arrow">to</span> <span class="outcome s-passed">passed</span></div>
 <ul class="files">
 <li class="removed"><details><summary><code>error.txt</code> removed <span class="stat"><span class="add">+0</span> <span class="del">-1</span></span></summary>
-<pre class="diff"><span class="del">- A1: unexpected &#34;-&#34;</span></pre></details>
+<pre class="diff"><span class="del">- parse: A1: unexpected &#34;-&#34;</span></pre></details>
 <details class="inputs"><summary>input lines</summary>
-<p class="map">At <span class="rev">85fb998a5eb210a2d4500f345e8096d58f509abc</span>: all inputs.</p>
+<p class="map">At <span class="rev">b72884a79c38e683f6ac0e46438a04dc37aef3f5</span>: all inputs.</p>
 </details></li>
 <li class="removed"><details><summary><code>failure</code> removed <span class="stat"><span class="add">+0</span> <span class="del">-1</span></span></summary>
-<pre class="diff"><span class="del">- can&#39;t parse the sheet: A1: unexpected &#34;-&#34;</span></pre></details></li>
+<pre class="diff"><span class="del">- can&#39;t parse the sheet: parse: A1: unexpected &#34;-&#34;</span></pre></details></li>
+<li class="added"><details><summary><code>via/parse/cells/A1</code> added <span class="stat"><span class="add">+1</span> <span class="del">-0</span></span></summary>
+<pre class="diff"><span class="add">&#43; -3</span></pre></details>
+<details class="inputs"><summary>input lines</summary>
+<p class="map">At <span class="rev">HEAD</span>: all inputs.</p>
+</details></li>
 </ul>
 <p class="gap"><span class="badge">known gap closed</span> A negative number is valid, and parses as a number. Waits on sheets#3.</p>
 </li>
 </ul>
 </section>
-<section class="matrix" id="corpus-csv">
-<h2>csv</h2>
-<p class="desc">A sheet exported as CSV: one file, in/csv/sheet.csv, with one record per row of the sheet.</p>
+<section class="matrix" id="corpus-cells">
+<h2>cells</h2>
+<p class="desc">Parsed spreadsheet cells, one file per cell under cells/.</p>
 <div class="scroll">
 <table>
 <thead>
-<tr><th scope="col">input</th><th scope="col" title="Evaluates every cell of the sheet.">evaluate</th><th scope="col" title="Turns each CSV field into a cell: record 1&#39;s field 2 is B1.">import</th><th scope="col" title="Parses every cell.">parse</th></tr>
+<tr><th scope="col">input</th><th scope="col" title="Evaluates every cell of the sheet.">evaluate</th></tr>
 </thead>
 <tbody>
-<tr>
-<th scope="row"><span class="input">csv/loop</span> <span class="stated-flaws"><span class="flaw" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span></span><div class="desc">A1 and B1 refer to each other, exported as CSV.</div></th>
-<td class="case s-passed"><span class="outcome">passed; reads circular</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-</tr>
-<tr>
-<th scope="row"><span class="input">csv/prices</span><div class="desc">Two prices and their total, exported as CSV.</div></th>
-<td class="case s-passed"><span class="outcome">passed; reads circular</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-<td class="case s-passed"><span class="outcome">passed</span></td>
-</tr>
 </tbody>
 </table>
 </div>
 </section>
 <section class="matrix" id="corpus-sheet">
 <h2>sheet</h2>
-<p class="desc">A spreadsheet: one file per cell under in/sheet/, containing a number or a formula.</p>
+<p class="desc">A spreadsheet as a fixed-width ASCII table in in/sheet/table.txt.</p>
 <div class="scroll">
 <table>
 <thead>
-<tr><th scope="col">input</th><th scope="col" title="Evaluates every cell of the sheet.">evaluate</th><th scope="col" title="Parses every cell.">parse</th></tr>
+<tr><th scope="col">input</th><th scope="col" title="Evaluates every cell of the sheet.">evaluate</th><th scope="col" title="Parses the ASCII table into one file per non-empty cell.">parse</th></tr>
 </thead>
 <tbody>
 <tr>
@@ -218,23 +211,21 @@ ul.outputs { padding-left: 18px; }
 </section>
 <section id="descriptions">
 <h2>Descriptions</h2>
-<section class="corpus" id="describe-csv">
-<h3>csv</h3>
-<p>A sheet exported as CSV: one file, in/csv/sheet.csv, with one record per row of the sheet.</p>
+<section class="corpus" id="describe-cells">
+<h3>cells</h3>
+<p>Parsed spreadsheet cells, one file per cell under cells/.</p>
 <h4>Tests</h4>
 <dl class="tests">
-<dt>evaluate</dt><dd>Evaluates every cell of the sheet.<ul class="outputs"><li><code>error.txt</code>: Why the sheet can&#39;t be evaluated. <span class="statement">It depends on all inputs.</span></li><li><code>values.txt</code>: Each cell&#39;s value, one per line, in cell order. <span class="statement">It depends on all inputs.</span></li></ul></dd>
-<dt>import</dt><dd>Turns each CSV field into a cell: record 1&#39;s field 2 is B1.<ul class="outputs"><li><code>error.txt</code>: Why the CSV can&#39;t be imported. <span class="statement">It depends on all inputs.</span></li><li><code>via/import/sheet/*</code>: One file per cell, as in a sheet&#39;s in/sheet/. <span class="statement">It depends on all inputs.</span></li></ul></dd>
-<dt>parse</dt><dd>Parses every cell.<ul class="outputs"><li><code>error.txt</code>: Why some cell can&#39;t be parsed. <span class="statement">It depends on all inputs.</span></li></ul></dd>
+<dt>evaluate</dt><dd>Evaluates every cell of the sheet.<ul class="outputs"><li><code>error.txt</code>: Why the sheet can&#39;t be evaluated. <span class="statement">It depends on all inputs.</span></li><li><code>table.txt</code>: The evaluated sheet as a fixed-width ASCII table. <span class="statement">It depends on all inputs.</span></li></ul></dd>
 </dl>
 </section>
 <section class="corpus" id="describe-sheet">
 <h3>sheet</h3>
-<p>A spreadsheet: one file per cell under in/sheet/, containing a number or a formula.</p>
+<p>A spreadsheet as a fixed-width ASCII table in in/sheet/table.txt.</p>
 <h4>Tests</h4>
 <dl class="tests">
-<dt>evaluate</dt><dd>Evaluates every cell of the sheet.<ul class="outputs"><li><code>error.txt</code>: Why the sheet can&#39;t be evaluated. <span class="statement">It depends on all inputs.</span></li><li><code>values.txt</code>: Each cell&#39;s value, one per line, in cell order. <span class="statement">It depends on all inputs.</span></li></ul></dd>
-<dt>parse</dt><dd>Parses every cell.<ul class="outputs"><li><code>error.txt</code>: Why some cell can&#39;t be parsed. <span class="statement">It depends on all inputs.</span></li></ul></dd>
+<dt>evaluate</dt><dd>Evaluates every cell of the sheet.<ul class="outputs"><li><code>error.txt</code>: Why the sheet can&#39;t be evaluated. <span class="statement">It depends on all inputs.</span></li><li><code>table.txt</code>: The evaluated sheet as a fixed-width ASCII table. <span class="statement">It depends on all inputs.</span></li></ul></dd>
+<dt>parse</dt><dd>Parses the ASCII table into one file per non-empty cell.<ul class="outputs"><li><code>error.txt</code>: Why the sheet can&#39;t be parsed. <span class="statement">It depends on all inputs.</span></li><li><code>via/parse/cells/*</code>: One file per non-empty cell. <span class="statement">It depends on all inputs.</span></li></ul></dd>
 </dl>
 <h4>Perturbations</h4>
 <dl class="perturbations">

@@ -76,10 +76,9 @@ func TestRef(t *testing.T) {
 		want              string // the error, or "" for none
 	}{
 		{"commands", "Text.\n", "Run it:\n\n```\ngo test\n```\n", ""},
-		{"intro commands", "Run it:\n\n```\ngo test\n```\n", "Text.\n",
-			"TUTORIAL.md:5: the intro has a code block, and the site shows code only in a step's files pane"},
+		{"intro commands", "Run it:\n\n```\ngo test\n```\n", "Text.\n", ""},
 		{"intro source", "The test:\n\n" + marker + "```go\npackage step01\n```\n", "Text.\n",
-			"TUTORIAL.md:5: the intro has a code block, and the site shows code only in a step's files pane"},
+			"TUTORIAL.md:5: the intro has a marked code block, and the site shows file blocks only in a step's files pane"},
 		{"commands in a list", "Text.\n", "- Run:\n  ```\n  go test\n  ```\n  then this.\n- Next.\n",
 			"TUTORIAL.md:10: the code block is indented, and the site shows a code block only at the margin"},
 		{"indented commands", "Text.\n", "Run it:\n\n  ```\n  go test\n  ```\n",
@@ -114,12 +113,16 @@ func TestRef(t *testing.T) {
 		{"a command ending in an escaped backslash", "Text.\n", "Run:\n\n```\necho a\\\\\n```\n", ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			_, s, err := parseDoc(t, tutorialDoc(c.intro, c.body), []*file{stepFile("evaluate_test.go")})
+			intro, s, err := parseDoc(t, tutorialDoc(c.intro, c.body), []*file{stepFile("evaluate_test.go")})
 			switch {
 			case c.want == "" && err != nil:
 				t.Fatalf("got %v, want no error", err)
 			case c.want != "" && (err == nil || err.Error() != c.want):
 				t.Fatalf("got %v, want %q", err, c.want)
+			case c.want == "" && c.name == "intro commands":
+				if intro[len(intro)-1].kind != "code" {
+					t.Errorf("the intro block kind is %q, want code", intro[len(intro)-1].kind)
+				}
 			case c.want == "" && s.blocks[len(s.blocks)-1].file != shellFile:
 				t.Errorf("the block points to %q, want the commands", s.blocks[len(s.blocks)-1].file)
 			}
@@ -241,7 +244,6 @@ func TestTitles(t *testing.T) {
 	page := stepPage(steps, 0)
 	for _, want := range []string{
 		"<title>hypercase tutorial: 1. Run go test &amp; read</title>",
-		`title="1. Run go test &amp; read"`,
 		`<h1 id="1--run-go-test--read">Run <code>go test</code> &amp; read</h1>`,
 	} {
 		if !strings.Contains(page, want) {
@@ -467,8 +469,9 @@ func TestColonReference(t *testing.T) {
 		chip       bool
 	}{
 		{"reference", "The test, `evaluate_test.go`:", false},
+		{"period", "The test, `evaluate_test.go`.", false},
 		{"link", "The test, [`evaluate_test.go`](walkthrough/x.go):", true},
-		{"no colon", "The test, `evaluate_test.go`.", true},
+		{"no reference", "The test.", true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			_, s, err := parseDoc(t, tutorialDoc("Text.\n", c.text+block), files)
@@ -479,6 +482,9 @@ func TestColonReference(t *testing.T) {
 			writeBlocks(&b, s.blocks, files, nil)
 			if got := strings.Contains(b.String(), chip); got != c.chip {
 				t.Errorf("the block's pointer is there: %v, want %v:\n%s", got, c.chip, b.String())
+			}
+			if c.name == "reference" && strings.Contains(b.String(), ":</p>") {
+				t.Errorf("trailing colon was not replaced with period:\n%s", b.String())
 			}
 		})
 	}
@@ -544,9 +550,9 @@ func TestAlerts(t *testing.T) {
 		{"in a block quote", "Text.\n", "> > [!NOTE]\n> > Text.\n", quote(9)},
 		{"in the intro, in a block quote", "> > [!NOTE]\n> > Text.\n", "Text.\n", quote(3)},
 		{"a list in it", "Text.\n", "> [!NOTE]\n> One.\n>\n> - item\n",
-			"TUTORIAL.md:12: the line starts a list in an alert, which the site renders with paragraphs alone"},
+			"<p>Text.</p>\n<div class=\"alert alert-note\" role=\"note\">\n<p class=\"alert-title\">Note</p>\n<p>One.</p>\n<ul>\n<li>item</li>\n</ul>\n</div>\n"},
 		{"a code block in it", "Text.\n", "> [!NOTE]\n> One.\n>\n> ```\n> go test\n> ```\n",
-			"TUTORIAL.md:12: the line starts a code block in an alert, which the site renders with paragraphs alone"},
+			"TUTORIAL.md:12: the line starts a code block in an alert, which the site renders with paragraphs and lists alone"},
 		{"a block quote in it", "Text.\n", "> [!NOTE]\n> One.\n>\n> > Two.\n", quote(12)},
 		{"a heading in it", "Text.\n", "> [!NOTE]\n> ### Sub\n",
 			"TUTORIAL.md:10: the line starts a heading other than a step's or a part's, which the site doesn't render"},
@@ -598,7 +604,9 @@ func TestAlerts(t *testing.T) {
 func TestHandleSpans(t *testing.T) {
 	files := []*file{stepFile("evaluate_test.go")}
 	names := map[string]bool{"evaluate": true, "sheet": true, "evaluate_test.go": true}
-	handle := func(name string) string { return `<code class="handle">` + name + "</code>" }
+	handle := func(name string) string {
+		return `<button class="handle" data-name="` + name + `"><code>` + name + `</code></button>`
+	}
 	ref := `<button class="ref" data-file="evaluate_test.go"><code>evaluate_test.go</code></button>`
 	for _, c := range []struct{ body, want string }{
 		{"The test `evaluate` runs on the corpus `sheet`.\n",
@@ -842,7 +850,6 @@ func TestHeadingIDs(t *testing.T) {
 	steps[0].dir, steps[1].dir = "step01", "step02"
 	for _, c := range []struct{ page, want string }{
 		{introPage(d.title, nil, steps), `<h1 id="2-two">Tutorial</h1>`},
-		{introPage(d.title, nil, steps), `<h2 id="part-1-p">Part 1: P</h2>`},
 		{stepPage(steps, 1), `<h1 id="2-two-2">Two</h1>`},
 	} {
 		if !strings.Contains(c.page, c.want) {
@@ -1054,26 +1061,27 @@ func TestKnownGaps(t *testing.T) {
 	}
 }
 
-// TestIntroHint: the intro names the first step that has a view pane, and
-// speaks of two panes where none has one; and it says names to keep are
-// boxed where a step declares one.
-func TestIntroHint(t *testing.T) {
+// TestIntroPage: the intro renders its prose, any unmarked code block, and
+// a link to step 1, with no table of contents or pane explanation.
+func TestIntroPage(t *testing.T) {
+	intro, _, err := parseDoc(t, tutorialDoc("Welcome.\n\n```\n  | A |\n```\n", "Text.\n"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 	p := &part{num: 1, title: "A part"}
-	steps := []step{{num: 1, dir: "step01", title: "A step", part: p}, {num: 2, dir: "step02", title: "Another", part: p, view: view{pane: true}}}
-	if page := introPage("", nil, steps); !strings.Contains(page, "three panes:") || !strings.Contains(page, "from step 2 on") {
-		t.Errorf("the intro's hint doesn't name step 2's view:\n%s", page)
+	steps := []step{{num: 1, dir: "step01", title: "A step", part: p}}
+	page := introPage("", intro, steps)
+	for _, want := range []string{
+		"<p>Welcome.</p>",
+		`<pre class="intro-code"><code>  | A |`,
+		`<a rel="next" href="step01.html">Start with step 1 →</a>`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the intro page lacks %q:\n%s", want, page)
+		}
 	}
-	if page := introPage("", nil, steps[:1]); !strings.Contains(page, "two panes:") || strings.Contains(page, "hypercase view") {
-		t.Errorf("the intro's hint speaks of a view no step has:\n%s", page)
-	}
-	// It says names to keep are boxed only where a step declares one.
-	boxed := "the names to keep that its code registers with hypercase are boxed"
-	if page := introPage("", nil, steps); strings.Contains(page, boxed) {
-		t.Errorf("the intro's hint speaks of boxed names, which no step declares:\n%s", page)
-	}
-	steps[1].names = map[string]bool{"evaluate": true}
-	if page := introPage("", nil, steps); !strings.Contains(page, boxed) {
-		t.Errorf("the intro's hint doesn't say that names to keep are boxed:\n%s", page)
+	if strings.Contains(page, "<ol") || strings.Contains(page, `class="hint"`) {
+		t.Errorf("the intro page has a ToC or pane hint:\n%s", page)
 	}
 }
 

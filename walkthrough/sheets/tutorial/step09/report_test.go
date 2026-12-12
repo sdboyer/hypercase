@@ -4,16 +4,14 @@ import (
 	"testing"
 
 	"github.com/sdboyer/hypercase/walkthrough/sheets/internal/reporttest"
+	"github.com/sdboyer/hypercase/walkthrough/sheets/tutorial"
 )
 
-// step is this corpus root, and the branch's change, which closes the known
-// gap of negative's parse case: the sheet package parses a negative number,
-// and the gaps line that marks the case goes, with the error.txt and failure
-// the case no longer writes, which no update deletes. One update writes the
-// corpus root, since one package writes it.
+// step is this corpus root and the branch change that closes the gap on
+// negative's parse case.
 var step = reporttest.Step{
 	Dir:       "tutorial/step09",
-	UpdateVar: project.UpdateVar,
+	UpdateVar: tutorial.Project.UpdateVar,
 	Read: []string{
 		"tutorial/step09/testdata/hypercase.json",
 		":(glob)tutorial/step09/testdata/*/*.txtar",
@@ -33,7 +31,7 @@ var step = reporttest.Step{
 		},
 		{
 			Path: "tutorial/step09/testdata/sheet/negative.txtar",
-			Old:  "-- out/parse/error.txt --\nA1: unexpected \"-\"\n-- out/parse/failure --\ncan't parse the sheet: A1: unexpected \"-\"\n",
+			Old:  "-- out/parse/error.txt --\nparse: A1: unexpected \"-\"\n-- out/parse/failure --\ncan't parse the sheet: parse: A1: unexpected \"-\"\n",
 		},
 	},
 }
@@ -49,9 +47,8 @@ func TestCommit(t *testing.T) {
 		"go.mod",
 		"sheet/sheet.go",
 		"tutorial/step09/evaluate_test.go",
-		"tutorial/step09/testdata/csv/prices.txtar",
 		"tutorial/step09/testdata/hypercase.json",
 		"tutorial/step09/testdata/report.txt",
 		"tutorial/step09/testdata/sheet/negative.txtar",
-	}, "go.mod\ntutorial/step09/testdata/csv/prices.txtar\ntutorial/step09/testdata/hypercase.json\ntutorial/step09/testdata/sheet/negative.txtar\n")
+	}, "go.mod\ntutorial/step09/testdata/hypercase.json\ntutorial/step09/testdata/sheet/negative.txtar\n")
 }

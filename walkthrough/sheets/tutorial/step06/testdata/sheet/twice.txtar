@@ -1,17 +1,28 @@
 A1 is twice B1.
--- in/sheet/A1 --
+-- in/sheet/table.txt --
+  |    A    |    B    |
+--+---------+---------+
+1 | =B1*2   | 3       |
+2 |         |         |
+-- via/parse/cells/A1 --
 =B1*2
--- in/sheet/B1 --
+-- via/parse/cells/B1 --
 3
 -- out/evaluate/inputs --
-values.txt
+table.txt
   all inputs
 -- out/evaluate/outcome --
 passed
 reads circular
--- out/evaluate/values.txt --
-A1 6
-B1 3
+-- out/evaluate/table.txt --
+  |    A    |    B    |
+--+---------+---------+
+1 | 6       | 3       |
+2 |         |         |
 -- out/parse/inputs --
+via/parse/cells/A1
+  all inputs
+via/parse/cells/B1
+  all inputs
 -- out/parse/outcome --
 passed

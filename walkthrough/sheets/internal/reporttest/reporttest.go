@@ -296,6 +296,9 @@ func (s Step) scratch(t *testing.T, repo string) (modfile string) {
 	for _, dir := range []string{"sheet", filepath.Join("internal", "reporttest"), filepath.FromSlash(s.Dir)} {
 		copyDir(t, filepath.Join(module, dir), filepath.Join(repo, dir))
 	}
+	if strings.HasPrefix(s.Dir, "tutorial/") {
+		copyFile(t, filepath.Join(module, "tutorial", "project.go"), filepath.Join(repo, "tutorial", "project.go"))
+	}
 	copyFile(t, filepath.Join(module, "go.mod"), filepath.Join(repo, "go.mod"))
 
 	mod, err := os.ReadFile(filepath.Join(module, "go.mod"))

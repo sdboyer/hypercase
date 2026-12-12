@@ -76,7 +76,7 @@
     }
   }
   const shortType = t => {
-    if (!t) return 'no type';
+    if (!t) return 'untyped';
     if (t.startsWith('raw:')) return `raw input of ${t.slice(4)}`;
     let out = '', at = 0;
     for (const n of namedIn(t)) {
@@ -745,7 +745,7 @@
   }
   // unreachedWhy says, as plain text, why a hypercase is unreached.
   function unreachedWhy(c, span) {
-    if (c.h.unreached === 'type') return `no chain of lifts goes from ${shortType(X.rows[span.row.g].type)} to ${[...new Set(span.dtests.map(dtest => shortType(X.testGroups[dtest.g].type)))].join(', ')}`;
+    if (c.h.unreached === 'type') return `no chain of converters goes from ${shortType(X.rows[span.row.g].type)} to ${[...new Set(span.dtests.map(dtest => shortType(X.testGroups[dtest.g].type)))].join(', ')}`;
     return `${new Set(span.dtests.map(dtest => dtest.test)).size === 1 ? 'this test doesn’t' : 'these tests don’t'} run over ${span.row.input.corpus}`;
   }
   function firstMember(c) {
@@ -982,7 +982,7 @@
       const t = tests.find(x => x.t.name === dtest.test).t;
       const c = decls.get(t.name) || {};
       const open = axisShown('t', t.name), shown = open;
-      const tag = c.kind === 'lift' ? ' ' + fw('lift') : '';
+      const tag = c.kind === 'lift' ? ' ' + fw('converter') : '';
       // A test's variants have a handle where they have more than one
       // member.
       const toggle = expandable('t', t.name) ? `<div><button class="ax${open ? ' open' : ''}" data-act="to" ${data('k', t.name)} title="the test’s variants">${open ? '▾' : '▸'} ${plural(t.variants.length, 'variant')}</button></div>` : '';
@@ -1317,7 +1317,7 @@
     const declared = c.kind && !c.conflict;
     const consumers = M.tests.filter(x => (x.paths || []).some(p => p.lifts.includes(name))).map(x => x.name);
     let probe = '';
-    if (c.kind === 'lift') probe = fw('none', '', 'a lift has none');
+    if (c.kind === 'lift') probe = fw('none', '', 'a converter has none');
     else probe = c.probe ? fw('yes', '', 'a case it says isn’t for the test is n/a') : fw('none');
     // The reasons the probe gave, each with how many cases it skipped for
     // it.
@@ -1328,7 +1328,7 @@
     if (reasons.size) probe += `<div>${fw('skipped')} ` + [...reasons].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).map(([d, n]) => `${d ? prose(esc(d)) : fw('with no reason')} (${n})`).join(', ') + '</div>';
     const outs = (os, prefix) => os.length ? `<table><tr><th>${fw('pattern')}</th><th>${fw('description')}</th><th>${fw('inputs')}</th></tr>` + os.map(o =>
       `<tr><td>${nm(prefix + o.pattern)}</td><td>${prose(text(o.description))}</td><td>${fw(STATEMENT[o.inputs] || o.inputs)}</td></tr>`).join('') + '</table>' : `<p>${fw('none')}</p>`;
-    return `<h3>${nm(c.name)} ${c.kind === 'lift' ? fw('lift', '', 'makes the input of later tests') : c.kind ? fw('test') : fw('no registry lists it')}</h3>` +
+    return `<h3>${nm(c.name)} ${c.kind === 'lift' ? fw('converter', '', 'makes the input of later tests') : c.kind ? fw('test') : fw('no registry lists it')}</h3>` +
       (c.conflict ? `<p>${fw('claimed by', '', 'each claims it, so the view shows neither one’s declaration')} ${c.registries.map(nm).join(', ')}</p>` : '') +
       (plain(c.description) ? `<p>${prose(text(c.description))}</p>` : '') +
       dl([
@@ -1561,8 +1561,8 @@
     switch (s.kind) {
       case 'input': return fw('input');
       case 'variant': return fw(KIND_SHORT[row.kind] || row.kind);
-      case 'product': return fw('file lift');
-      case 'lift': return fw((decls.get(s.test) || {}).file ? 'file lift’s own' : 'value lift');
+      case 'product': return fw('converter');
+      case 'lift': return fw((decls.get(s.test) || {}).file ? 'converter’s own' : 'converter');
       default: return fw('test');
     }
   }
@@ -1625,7 +1625,7 @@
       if (sideName === 'l' && pairs) {
         const m = pairs.lMarks[i];
         for (const n of m.lines) markLine(marks, n, 'pl');
-        if (m.whole || m.at) chips += ' ' + fw(m.at ? 'same input' : 'whole file', 'pair', m.at ? 'a file on the right comes from lines of the lift’s input that this file comes from too' : 'a file on the right comes from the whole file');
+        if (m.whole || m.at) chips += ' ' + fw(m.at ? 'same input' : 'whole file', 'pair', m.at ? 'a file on the right comes from lines of the converter’s input that this file comes from too' : 'a file on the right comes from the whole file');
         else if (m.lines.size) chips += ' ' + fw(plural(m.lines.size, 'line'), 'pair', 'lines files on the right come from');
         attrs = ` data-lf="${i}"${m.whole || m.at ? ' data-whole="1"' : ''}`;
       } else if (pairs) {
@@ -1673,11 +1673,11 @@
   function outcomeWords(kase, ran, test) {
     if (!kase.present) return fw('no outcome', '', 'the archive commits no outcome for it');
     const st = fw(kase.state, 's-' + kase.state);
-    let words = kase.state === 'stopped' ? `${st} lifting stopped at ${nm(kase.detail)}, so it ran nothing`
+    let words = kase.state === 'stopped' ? `${st} conversion stopped at ${nm(kase.detail)}, so it ran nothing`
       : kase.state === 'skipped' && !ran ? `${st} by ${nm(test)}’s probe${kase.detail ? `: ${prose(esc(kase.detail))}` : ''}, so it ran nothing`
       : `${st}${kase.detail ? ' ' + prose(esc(kase.detail)) : ''}`;
     if (kase.codes.length) words += ` · ${fw('codes')} ${kase.codes.map(nm).join(' ')}`;
-    if (kase.state === 'skipped' && ran) words += ` · the ${decls.get(test).kind === 'lift' ? 'lift' : 'suite'} has no probe, so the run runs it and fails the outcome`;
+    if (kase.state === 'skipped' && ran) words += ` · the ${decls.get(test).kind === 'lift' ? 'converter' : 'suite'} has no probe, so the run runs it and fails the outcome`;
     else if (kase.closed) words += ' · its test passed, so the gap its gaps line marks is closed, and the run fails it until the line goes';
     else if (kase.fails) words += ' · the run fails it';
     else if (kase.knownGap) words += ` · ${fw('a known gap', 'gap')}`;

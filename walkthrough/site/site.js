@@ -18,6 +18,39 @@
     setTimeout(() => el.classList.remove('pulse'), 700);
   }
 
+  function highlightInView(view, name) {
+    const frame = view && view.querySelector('iframe');
+    let doc;
+    try { doc = frame && frame.contentDocument; } catch { return; }
+    if (!doc) return;
+    doc.querySelectorAll('.hc-hl').forEach(el => el.classList.remove('hc-hl'));
+    const low = name.toLowerCase();
+    const matchesName = text => {
+      const t = text.trim().toLowerCase();
+      return t === low || t.endsWith('.' + low);
+    };
+    const hits = [];
+    doc.querySelectorAll('table.hx th.test').forEach(th => {
+      const n = th.querySelector('button.name, code');
+      if (n && n.textContent.trim() === name) hits.push(th);
+    });
+    doc.querySelectorAll('table.hx th.cgroup').forEach(th => {
+      const codes = [...th.querySelectorAll('code')];
+      if (codes.length ? codes.some(c => matchesName(c.textContent)) : matchesName(th.textContent)) hits.push(th);
+    });
+    doc.querySelectorAll('table.hx th.grp').forEach(th => {
+      const codes = [...th.querySelectorAll('.corpora code, .tname code')];
+      if (codes.some(c => matchesName(c.textContent))) hits.push(th);
+    });
+    doc.querySelectorAll('table.hx td.reach code').forEach(c => {
+      if (c.textContent.trim() === name) hits.push(c.closest('td.reach'));
+    });
+    hits.forEach(el => el.classList.add('hc-hl'));
+    if (hits[0]) hits[0].scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+    if (window.matchMedia('(max-width: 900px)').matches) view.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    pulse(view);
+  }
+
   document.addEventListener('click', e => {
     const tab = e.target.closest('.tab');
     if (tab) { select(tab.dataset.file); return; }
@@ -26,8 +59,22 @@
       const pane = vtab.closest('.view');
       pane.querySelectorAll('.vtab').forEach(t => t.setAttribute('aria-selected', String(t === vtab)));
       pane.querySelector('iframe').src = vtab.dataset.src;
-      pane.querySelector('.open').href = vtab.dataset.src;
-      pane.querySelector('.view-how').textContent = vtab.dataset.how;
+      return;
+    }
+    const handle = e.target.closest('button.handle');
+    if (handle) {
+      const name = handle.dataset.name;
+      const view = document.getElementById('view');
+      if (!view) return;
+      const vtabs = view.querySelectorAll('.vtab');
+      if (vtabs.length > 0 && vtabs[0].getAttribute('aria-selected') !== 'true') {
+        vtabs.forEach((t, idx) => t.setAttribute('aria-selected', String(idx === 0)));
+        const frame = view.querySelector('iframe');
+        frame.addEventListener('load', () => highlightInView(view, name), { once: true });
+        frame.src = vtabs[0].dataset.src;
+        return;
+      }
+      highlightInView(view, name);
       return;
     }
     const ref = e.target.closest('.ref, .chip');

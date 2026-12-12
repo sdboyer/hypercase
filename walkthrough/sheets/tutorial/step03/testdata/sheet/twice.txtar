@@ -1,13 +1,16 @@
 A1 is twice B1.
--- in/sheet/A1 --
-=B1*2
--- in/sheet/B1 --
-3
+-- in/sheet/table.txt --
+  |    A    |    B    |
+--+---------+---------+
+1 | =B1*2   | 3       |
+2 |         |         |
 -- out/evaluate/inputs --
-values.txt
+table.txt
   all inputs
 -- out/evaluate/outcome --
 passed
--- out/evaluate/values.txt --
-A1 6
-B1 3
+-- out/evaluate/table.txt --
+  |    A    |    B    |
+--+---------+---------+
+1 | 6       | 3       |
+2 |         |         |
