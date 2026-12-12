@@ -92,10 +92,10 @@ func sheetsTodo() *Model {
 	broken := &m.Corpora[2].Rows[1]
 	broken.Cases[1].Gap, broken.Cases[1].Misplaced = link("resolve should see the broken cell.", "#5"), true
 	divide := &m.Corpora[2].Rows[0]
-	divide.Cases[4].State, divide.Cases[4].Outcome, divide.Cases[4].Frozen = "failed", "failed", true
+	divide.Cases[4].State, divide.Cases[4].Outcome, divide.Cases[4].KnownGap = "failed", "failed", true
 	divide.Cases[4].Gap = link("evaluate should divide.", "#12")
 	empty := &m.Corpora[2].Rows[4]
-	empty.Cases[2].State, empty.Cases[2].Outcome, empty.Cases[2].Frozen = "failed", "failed", true
+	empty.Cases[2].State, empty.Cases[2].Outcome, empty.Cases[2].KnownGap = "failed", "failed", true
 	empty.Cases[2].Gap = link("calc should sum nothing to 0.", "#3")
 	m.Problems = []Problem{
 		{Where: "testdata/sheet/divide.txtar, gaps, line 1", Msg: "the line marks a case that ran nothing", Case: "sheet/divide/variant/broken#resolve"},

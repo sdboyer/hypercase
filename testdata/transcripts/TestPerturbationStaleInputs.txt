@@ -169,7 +169,7 @@ $ go test ./b  # tr-b
     script/garbled/perturbation/upper: upper declines the base: the base states malformed, which upper neither gives nor keeps
     script/twice/perturbation/upper: Uppercases every file under do/out/.
         copy: Does what the input's do/ tree says.
-        The case is frozen by its known gap, gaps line 1: "perturbation/upper copy Waits on sheets#9."
+        gaps, line 1, marks the case: "perturbation/upper copy Waits on sheets#9."
         Its committed files record today's behavior, and the run now produces different ones:
         perturbation/upper/out/copy/values.txt differs (-committed +got):
         - A1 SIX

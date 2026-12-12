@@ -51,9 +51,9 @@ const (
 	// the input isn't for it with no reason, or with one an outcome can't
 	// hold, so the case has no outcome.
 	aboutProbeFault
-	// aboutFrozen is a frozen case whose run differs from its committed
-	// files, or that lacks an outcome.
-	aboutFrozen
+	// aboutKnownGap is a case a gaps line marks, other than a closed gap,
+	// whose run differs from its committed files, or that lacks an outcome.
+	aboutKnownGap
 	// aboutInputs is the committed inputs of a perturbation's variant, which
 	// differ from what the perturbation makes, are invalid or missing, or are
 	// written where the perturbation declines the base; or its declined
@@ -138,8 +138,8 @@ type claims struct {
 	// it may fail in the update, which then reaches it in no package, so
 	// CantTell says nothing of what the update reruns.
 	CantTell string `json:"cantTell,omitempty"`
-	// PastFresh records, of a frozen file lift's case, that the update
-	// writes the cases past the lift from what it makes now, and leaves
+	// PastFresh records, of a file lift's case that is a known gap, that the
+	// update writes the cases past the lift from what it makes now, and leaves
 	// the case's committed outcome and product in place.
 	PastFresh bool `json:"pastFresh,omitempty"`
 	// RunWrites records that what the update writes for the case, if
@@ -156,11 +156,12 @@ type claims struct {
 	Differs bool   `json:"differs,omitempty"`
 	Panic   bool   `json:"panic,omitempty"`
 	// Nothing records that the update writes nothing for the case, and
-	// Frozen that a gaps line freezes it.
-	Nothing bool `json:"nothing,omitempty"`
-	Frozen  bool `json:"frozen,omitempty"`
+	// MarkedWithFiles that a gaps line marks the case, which has committed
+	// files.
+	Nothing         bool `json:"nothing,omitempty"`
+	MarkedWithFiles bool `json:"markedWithFiles,omitempty"`
 	// Writes is a section the update writes, OnlyAdds the sections of a
-	// frozen case's framework files that it adds, changing nothing else of
+	// known gap's framework files that it adds, changing nothing else of
 	// the case, Leaves a section it leaves in place, and Removes one it
 	// removes.
 	Writes   string   `json:"writes,omitempty"`
@@ -195,9 +196,9 @@ type staging struct {
 	// only when it runs the case on that value too.
 	this updateFate
 	ran  bool
-	// frozen records that a gaps line freezes the case, which no update
-	// writes.
-	frozen bool
+	// markedWithFiles records that a gaps line marks the case, which has
+	// committed files, so no update writes it.
+	markedWithFiles bool
 	// outcome is the case's outcome in this run, as its file holds it, or
 	// nil where it has none.
 	outcome []byte
@@ -221,10 +222,11 @@ type staging struct {
 }
 
 // staging makes a case's staging, untold: this is the case's fate in this
-// run, ran whether this run ran it on a value, frozen whether a gaps line
-// freezes it, and outcome its outcome in this run, if it has one.
-func (r *runner) staging(c *anInput, test *aTest, this updateFate, ran, frozen bool, outcome []byte) *staging {
-	return &staging{r: r, c: c, test: test, this: this, ran: ran, frozen: frozen, outcome: outcome}
+// run, ran whether this run ran it on a value, markedWithFiles whether a
+// gaps line marks it and it has committed files, and outcome its outcome in
+// this run, if it has one.
+func (r *runner) staging(c *anInput, test *aTest, this updateFate, ran, markedWithFiles bool, outcome []byte) *staging {
+	return &staging{r: r, c: c, test: test, this: this, ran: ran, markedWithFiles: markedWithFiles, outcome: outcome}
 }
 
 // variantStaging is the staging of the notes of a perturbation's variant
@@ -343,8 +345,8 @@ func (st *staging) tail(n note) closing {
 		switch {
 		case f.runs():
 			return closing{claims: claims{RunWrites: true}}
-		case st.frozen:
-			return closing{claims: claims{Nothing: true, Frozen: true}}
+		case st.markedWithFiles:
+			return closing{claims: claims{Nothing: true, MarkedWithFiles: true}}
 		case f.fault != "":
 			return closing{claims: st.faultWrites()}
 		}
@@ -436,7 +438,7 @@ func (st *staging) text(n note, c closing) string {
 		}
 	}
 	if cl.PastFresh {
-		lead = append(lead, fmt.Sprintf("The cases past %s fail in normal runs until the frozen case is resolved: an update writes them from what %s makes now, and leaves the case's committed outcome and product in place, which a normal run reads.", st.test.name, st.test.name))
+		lead = append(lead, fmt.Sprintf("The cases past %s fail in normal runs until the known gap is resolved: an update writes them from what %s makes now, and leaves the case's committed outcome and product in place, which a normal run reads.", st.test.name, st.test.name))
 		sep = "\n"
 	}
 	staged := cl.Does != "" || cl.CantTell != ""
@@ -472,8 +474,8 @@ func (st *staging) text(n note, c closing) string {
 		if staged {
 			s = said{"It writes nothing for the case", "it writes nothing for the case"}
 		}
-		if cl.Frozen {
-			s = s.then(", which a gaps line freezes")
+		if cl.MarkedWithFiles {
+			s = s.then(", as a gaps line marks it while it has committed files")
 		}
 		says = append(says, s.then("."))
 	}

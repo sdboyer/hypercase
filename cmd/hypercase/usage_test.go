@@ -165,7 +165,7 @@ func TestHelp(t *testing.T) {
 		want string
 	}{
 		{[]string{"report", "--help", "x", "y", "z"}, "hypercase report [--root dir]"},
-		{[]string{"strip", "--frozen", "-h", "x"}, "hypercase strip [--root dir]"},
+		{[]string{"strip", "--gaps", "-h", "x"}, "hypercase strip [--root dir]"},
 		{[]string{"help", "--help", "nope"}, "hypercase help [command]"},
 		{[]string{"-h", "help", "nope"}, "hypercase help [command]"},
 	} {

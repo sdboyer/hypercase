@@ -271,14 +271,14 @@ const (
 // their entries for a lift of its name over the corpus, owned or used,
 // records a file lift. Every other test they record over the corpus, a
 // suite or a lift, is none. So registries that disagree on a lift make it
-// a file lift, and a frozen case keeps its via/. The root-package check
+// a file lift, and a known gap keeps its via/. The root-package check
 // fails on each registry that makes them disagree: on the lift's entries
 // where the registries of packages with tests differ, and on a registry
 // in a package with none by its own failure, since it compares no such
 // registry's entries. hypercase strip and the root-package check both
-// read the registries through it, so that the check's advice on a frozen
-// case's via/ is what strip does, and while they disagree on a lift, the
-// check's advice on a frozen case's via/ of the lift waits on them.
+// read the registries through it, so that the check's advice on a known
+// gap's via/ is what strip does, and while they disagree on a lift, the
+// check's advice on a known gap's via/ of the lift waits on them.
 func FileLifts(regs []*Registry) map[string]map[string]bool {
 	lifts := map[string]map[string]bool{}
 	test := func(name string, file bool, corpora []string) {

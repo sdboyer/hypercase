@@ -40,7 +40,7 @@ func TestRangesRank(t *testing.T) {
 	passed := func(stdout string) string {
 		return "-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n" + stdout + "\n"
 	}
-	// A frozen case's files, whose failure file no inputs file maps.
+	// A known gap's files, whose failure file no inputs file maps.
 	const failed = "-- out/calc/failure --\nthe sum is wrong\n-- out/calc/outcome --\nfailed\n-- out/calc/stdout.txt --\n1\n"
 	const x = "testdata/sheet/x.txtar, out/calc/"
 	noInputs := func(state string) string {

@@ -12,7 +12,7 @@ import (
 // the report ranks, whose gaps line or declined section changed, or whose
 // standing changed where no case records it. Each member's change has
 // kinds, in Kinds' order, and a mark, which says how its case stands at
-// the head: MarkFailed, MarkFrozen or MarkPassed. Changes are ordered by
+// the head: MarkFailed, MarkGap or MarkPassed. Changes are ordered by
 // significance: by mark, failed first, then by kind, in Kinds' order, ties
 // as the head's matrix orders them.
 //
@@ -93,7 +93,7 @@ const (
 var Kinds = []string{KindOutcome, KindAppeared, KindDisappeared, KindBytes, KindRanges, KindGap, KindDeclined, KindStanding}
 
 // ChangeMarks are the marks of a change, in order of significance.
-var ChangeMarks = []string{MarkFailed, MarkFrozen, MarkPassed}
+var ChangeMarks = []string{MarkFailed, MarkGap, MarkPassed}
 
 // A HypercaseChange is one hypercase's changes.
 type HypercaseChange struct {
@@ -1005,16 +1005,16 @@ func memberChange(variant, test string, b, h side, cases map[[2]string]CaseChang
 // changeMark is the mark of a member's change. It is MarkFailed where the
 // member is a case at the head that the run fails as committed
 // (Case.Fails): its test failed or panicked on it, and no gaps line
-// freezes it, or a gaps line marks it and its test passed, a gap that is
-// closed while its line stays. Otherwise it is MarkFrozen where a gaps
+// marks it, or a gaps line marks it and its test passed, a gap that is
+// closed while its line stays. Otherwise it is MarkGap where a gaps
 // line marks the member's case, whether the case exists or not, at one
 // revision and not the other, or marks it at either and the change is
 // more than the line's words: a known gap opened or moved, or a gaps
 // line removed. A gaps line on a case that ran nothing is no known gap
-// but a misplaced line (Case.Misplaced), which neither fails nor freezes
-// the case, so it counts as none. Otherwise it is MarkPassed. to is the
-// member's standing at the head, bcase and hcase its case at the base
-// and at the head, or nil, and kinds its change's kinds.
+// but a misplaced line (Case.Misplaced), which neither fails the case nor
+// makes it a known gap, so it counts as none. Otherwise it is MarkPassed.
+// to is the member's standing at the head, bcase and hcase its case at the
+// base and at the head, or nil, and kinds its change's kinds.
 func changeMark(to string, bcase, hcase *Case, kinds []string) string {
 	if to == StandCase && hcase != nil && hcase.Present && hcase.Fails {
 		return MarkFailed
@@ -1022,7 +1022,7 @@ func changeMark(to string, bcase, hcase *Case, kinds []string) string {
 	bg := bcase != nil && bcase.Gap != nil && !bcase.Misplaced
 	hg := hcase != nil && hcase.Gap != nil && !hcase.Misplaced
 	if bg != hg || (bg || hg) && slices.ContainsFunc(kinds, func(k string) bool { return k != KindGap }) {
-		return MarkFrozen
+		return MarkGap
 	}
 	return MarkPassed
 }

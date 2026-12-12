@@ -1,14 +1,14 @@
-$ edit testdata/script/frozen.txtar  # both tests now print something else
+$ edit testdata/script/gap.txtar  # both tests now print something else
 $ go test  # echo-shout
-    script/frozen: shout prints A1 wrongly, which its test finds, a known gap in its case alone.
+    script/gap: shout prints A1 wrongly, which its test finds, a known gap in its case alone.
         echo: Does what the input's do/ tree says.
         out/echo/values.txt differs (-golden +got):
         - A1 6
         + A1 7
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
-    script/frozen: shout prints A1 wrongly, which its test finds, a known gap in its case alone.
+    script/gap: shout prints A1 wrongly, which its test finds, a known gap in its case alone.
         shout: Does what the input's shout/ tree says.
-        The case is frozen by its known gap, gaps line 1: "shout A1 is SIX, not SIX!. Waits on sheets#11."
+        gaps, line 1, marks the case: "shout A1 is SIX, not SIX!. Waits on sheets#11."
         Its committed files record today's behavior, and the run now produces different ones:
         out/shout/values.txt differs (-committed +got):
         - A1 SIX!
@@ -16,9 +16,9 @@ $ go test  # echo-shout
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
-        --- FAIL: TestCorpus/script/frozen
-            --- FAIL: TestCorpus/script/frozen/echo
-            --- FAIL: TestCorpus/script/frozen/shout
+        --- FAIL: TestCorpus/script/gap
+            --- FAIL: TestCorpus/script/gap/echo
+            --- FAIL: TestCorpus/script/gap/shout
         --- PASS: TestCorpus/script/twice
             --- PASS: TestCorpus/script/twice/echo
             --- PASS: TestCorpus/script/twice/shout
@@ -26,9 +26,9 @@ FAIL
 [exit 1]
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo-shout
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    script/frozen: shout prints A1 wrongly, which its test finds, a known gap in its case alone.
+    script/gap: shout prints A1 wrongly, which its test finds, a known gap in its case alone.
         shout: Does what the input's shout/ tree says.
-        The case is frozen by its known gap, gaps line 1: "shout A1 is SIX, not SIX!. Waits on sheets#11."
+        gaps, line 1, marks the case: "shout A1 is SIX, not SIX!. Waits on sheets#11."
         Its committed files record today's behavior, and the run now produces different ones:
         out/shout/values.txt differs (-committed +got):
         - A1 SIX!
@@ -36,15 +36,15 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo-shout
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
-        --- FAIL: TestCorpus/script/frozen
-            --- PASS: TestCorpus/script/frozen/echo
-            --- FAIL: TestCorpus/script/frozen/shout
+        --- FAIL: TestCorpus/script/gap
+            --- PASS: TestCorpus/script/gap/echo
+            --- FAIL: TestCorpus/script/gap/shout
         --- PASS: TestCorpus/script/twice
             --- PASS: TestCorpus/script/twice/echo
             --- PASS: TestCorpus/script/twice/shout
 FAIL
 [exit 1]
-$ cat testdata/script/frozen.txtar
+$ cat testdata/script/gap.txtar
 shout prints A1 wrongly, which its test finds, a known gap in its case alone.
 -- in/do/out/values.txt --
 A1 7
@@ -71,9 +71,9 @@ failed
 -- out/shout/values.txt --
 A1 SIX!
 $ go test  # echo-shout
-    script/frozen: shout prints A1 wrongly, which its test finds, a known gap in its case alone.
+    script/gap: shout prints A1 wrongly, which its test finds, a known gap in its case alone.
         shout: Does what the input's shout/ tree says.
-        The case is frozen by its known gap, gaps line 1: "shout A1 is SIX, not SIX!. Waits on sheets#11."
+        gaps, line 1, marks the case: "shout A1 is SIX, not SIX!. Waits on sheets#11."
         Its committed files record today's behavior, and the run now produces different ones:
         out/shout/values.txt differs (-committed +got):
         - A1 SIX!
@@ -81,9 +81,9 @@ $ go test  # echo-shout
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
-        --- FAIL: TestCorpus/script/frozen
-            --- PASS: TestCorpus/script/frozen/echo
-            --- FAIL: TestCorpus/script/frozen/shout
+        --- FAIL: TestCorpus/script/gap
+            --- PASS: TestCorpus/script/gap/echo
+            --- FAIL: TestCorpus/script/gap/shout
         --- PASS: TestCorpus/script/twice
             --- PASS: TestCorpus/script/twice/echo
             --- PASS: TestCorpus/script/twice/shout

@@ -21,7 +21,7 @@
   --s-panicked: #9b1111;
   --shared: #77776f;
   --ok: #2f8f46;
-  --frozen: #9a6a0e;
+  --gap: #9a6a0e;
   --bad: #c42b2b;
   --add: #1d6d34;
   --del: #a12222;
@@ -57,7 +57,7 @@
     --s-panicked: #ff9d9d;
     --shared: #9a9a92;
     --ok: #5cc177;
-    --frozen: #e6ab3c;
+    --gap: #e6ab3c;
     --bad: #ff6b6b;
     --add: #7fd99a;
     --del: #ff9d9d;
@@ -75,7 +75,7 @@ body { margin: 0; background: var(--bg); color: var(--fg); font: 13px/1.4 system
 /* Three layers, each drawn one way everywhere. The framework's own words are outlined chips; an outcome's chip is in its color. */
 .fw { display: inline-block; font: 600 9.5px/13px system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--fw-fg); background: none; border: 1px solid var(--fw-line); border-radius: 3px; padding: 0 4px; vertical-align: 1px; white-space: nowrap; font-style: normal; }
 .fw.bad, .fw.s-panicked { color: var(--s-panicked); border-color: currentColor; }
-.fw.frozen { color: var(--frozen); border-color: currentColor; }
+.fw.gap { color: var(--gap); border-color: currentColor; }
 .fw.s-passed { color: var(--s-passed); border-color: currentColor; }
 .fw.s-failed { color: var(--s-failed); border-color: currentColor; }
 .fw.s-stopped { color: var(--s-stopped); border-style: dashed; }
@@ -167,8 +167,8 @@ table.hx td.act:hover { box-shadow: inset 0 0 0 1px var(--act); }
 .dot { font-style: normal; margin-right: 4px; }
 .dot::before { content: "●"; }
 .m-passed .dot, .dot.m-passed { color: var(--ok); }
-.m-frozen .dot, .dot.m-frozen { color: var(--frozen); }
-.m-frozen .dot::before, .dot.m-frozen::before { content: "◆"; }
+.m-gap .dot, .dot.m-gap { color: var(--gap); }
+.m-gap .dot::before, .dot.m-gap::before { content: "◆"; }
 .m-failed .dot, .dot.m-failed { color: var(--bad); }
 .m-failed .dot::before, .dot.m-failed::before { content: "✕"; font-weight: 700; }
 .m-nocase .dot { display: none; }
@@ -331,7 +331,7 @@ code.dl-add, code.dl-del, code.dl-chg { padding: 0 3px; border-radius: 3px; }
 .tl { margin: 0 0 30px; scroll-margin-top: 8px; }
 .tl .th { font-size: 17px; font-weight: 600; margin: 2px 0 8px; display: flex; align-items: baseline; gap: 8px; }
 .tl-failed .tt, .tl-closed .tt, .tl-misplaced .tt { color: var(--bad); }
-.tl-gaps .tt { color: var(--frozen); }
+.tl-gaps .tt { color: var(--gap); }
 button.twhy { font: 600 10px/14px system-ui, sans-serif; color: var(--act); background: none; border: 1px solid var(--act-line); border-radius: 50%; width: 16px; height: 16px; padding: 0; cursor: pointer; align-self: center; }
 button.twhy:hover { border-color: var(--act); }
 .tl .tw { margin: -4px 0 10px; max-width: 46em; }

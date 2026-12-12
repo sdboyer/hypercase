@@ -39,13 +39,14 @@ func lines(section string, start, end int) revmap.Range {
 // overlay, a perturbation's variant's own inputs, a file lift's product and
 // a variant's product.
 //
-// Lines that may not be the ones the case read carry a note: past a
-// frozen file lift, in the base, a variant or a perturbation's variant, and
-// in the own inputs of a perturbation's variant no registry owns. A gaps line
-// that marks a lift's case the revision doesn't hold freezes nothing. A
-// range into a section the archive doesn't hold, or past its last line,
-// is a problem at its revision, and the page shows no lines of it. The
-// text list shows no lines.
+// Lines that may not be the ones the case read carry a note: past a file
+// lift whose case a gaps line marks while it has committed files, in the
+// base, a variant or a perturbation's variant, and in the own inputs of a
+// perturbation's variant no registry owns. A gaps line that marks a lift's
+// case the revision doesn't have gives no note. A range into a section the
+// archive doesn't hold, or past its last line, is a problem at its
+// revision, and the page shows no lines of it. The text list shows no
+// lines.
 func TestInputLines(t *testing.T) {
 	t.Parallel()
 	reg := productRegistry()
@@ -108,17 +109,17 @@ func TestInputLines(t *testing.T) {
 	const variant = "-- variant/v/about --\nA variant.\n"
 	csvs := map[string][2]string{
 		"via":      both("A CSV.\n" + csv("", "")),
-		"frozen":   both("A CSV.\n" + csv("", "-- gaps --\nimport Waits on sheets#4.\n")),
-		"vfrozen":  both("A CSV.\n" + csv("", "") + variant + csv("variant/v/", "-- variant/v/gaps --\nimport Waits on sheets#4.\n")),
+		"gapped":   both("A CSV.\n" + csv("", "-- gaps --\nimport Waits on sheets#4.\n")),
+		"vgapped":  both("A CSV.\n" + csv("", "") + variant + csv("variant/v/", "-- variant/v/gaps --\nimport Waits on sheets#4.\n")),
 		"vproduct": both("A CSV.\n" + csv("", "") + variant + csv("variant/v/", "")),
-		// A gaps line of the base freezes import in perturbation t's variant.
-		"tfrozen": both("A CSV.\n" + csv("", "-- gaps --\nperturbation/t import Waits on sheets#4.\n") + csv("perturbation/t/", "")),
+		// A gaps line of the base marks import in perturbation t's variant.
+		"tgapped": both("A CSV.\n" + csv("", "-- gaps --\nperturbation/t import Waits on sheets#4.\n") + csv("perturbation/t/", "")),
 		// A gaps line marks import's case, and the archive holds its
 		// product but no outcome, so no such case.
 		"unborn": both("A CSV.\n-- in/csv/data --\na\n-- gaps --\nimport Waits on sheets#4.\n-- via/import/sheet/A1 --\n4\n" +
 			caseOf("", "calc", "passed", out("V\n"), std(lines("via/import/sheet/A1", 0, 0)))),
-		// A gaps line freezes import at B alone, and calc's map changes.
-		"freezing": {
+		// A gaps line marks import at B alone, and calc's map changes.
+		"newgap": {
 			both("A CSV.\n" + csv("", ""))[0],
 			strings.Replace(both("A CSV.\n" + csv("", "-- gaps --\nimport Waits on sheets#4.\n"))[1], "  via/import/sheet/A1\n", "  via/import/sheet/A1:1-1\n", 1),
 		},
@@ -181,29 +182,29 @@ func TestInputLines(t *testing.T) {
 		excerpt("perturbation/u/in/sheet/A1", 1)+`<span class="ctx">   1  =A1</span></pre>`+"\n"+
 			`<p class="note">No registry owns the perturbation u, so no update writes its variant&#39;s own inputs, and these may not be the lines the case read.</p></div>`)
 
-	frozen := func(lift string) string {
-		return `<p class="note">The case of ` + lift + ` that makes these lines is frozen, so they stay as committed while the cases past it run on what ` + lift + ` makes now, and they may not be the lines this case read.</p></div>`
+	gapNote := func(lift string) string {
+		return `<p class="note">The case of ` + lift + ` that makes these lines has committed files, and a gaps line marks it, so they stay as committed while the cases past it run on what ` + lift + ` makes now, and they may not be the lines this case read.</p></div>`
 	}
 	via := change(t, page, "csv/via", "calc")
 	holds(t, "via calc's change", via, excerpt("via/import/sheet/A1", 1)+`<span class="ctx">   1  4</span></pre></div>`)
 	lacks(t, "via calc's change", via, `<p class="note">`)
-	holds(t, "frozen calc's change", change(t, page, "csv/frozen", "calc"),
-		excerpt("via/import/sheet/A1", 1)+`<span class="ctx">   1  4</span></pre>`+"\n"+frozen("import"))
+	holds(t, "gapped calc's change", change(t, page, "csv/gapped", "calc"),
+		excerpt("via/import/sheet/A1", 1)+`<span class="ctx">   1  4</span></pre>`+"\n"+gapNote("import"))
 	vproduct := change(t, page, "csv/vproduct/variant/v", "calc")
 	holds(t, "vproduct's variant's calc's change", vproduct, excerpt("variant/v/via/import/sheet/A1", 1)+`<span class="ctx">   1  4</span></pre></div>`)
 	lacks(t, "vproduct's variant's calc's change", vproduct, `<p class="note">`)
-	holds(t, "vfrozen's variant's calc's change", change(t, page, "csv/vfrozen/variant/v", "calc"),
-		excerpt("variant/v/via/import/sheet/A1", 1)+`<span class="ctx">   1  4</span></pre>`+"\n"+frozen("import"))
-	lacks(t, "vfrozen calc's change", change(t, page, "csv/vfrozen", "calc"), `<p class="note">`)
-	holds(t, "tfrozen's perturbation's calc's change", change(t, page, "csv/tfrozen/perturbation/t", "calc"),
-		excerpt("perturbation/t/via/import/sheet/A1", 1)+`<span class="ctx">   1  4</span></pre>`+"\n"+frozen("import"))
-	lacks(t, "tfrozen calc's change", change(t, page, "csv/tfrozen", "calc"), `<p class="note">`)
+	holds(t, "vgapped's variant's calc's change", change(t, page, "csv/vgapped/variant/v", "calc"),
+		excerpt("variant/v/via/import/sheet/A1", 1)+`<span class="ctx">   1  4</span></pre>`+"\n"+gapNote("import"))
+	lacks(t, "vgapped calc's change", change(t, page, "csv/vgapped", "calc"), `<p class="note">`)
+	holds(t, "tgapped's perturbation's calc's change", change(t, page, "csv/tgapped/perturbation/t", "calc"),
+		excerpt("perturbation/t/via/import/sheet/A1", 1)+`<span class="ctx">   1  4</span></pre>`+"\n"+gapNote("import"))
+	lacks(t, "tgapped calc's change", change(t, page, "csv/tgapped", "calc"), `<p class="note">`)
 	unborn := change(t, page, "csv/unborn", "calc")
 	holds(t, "unborn calc's change", unborn, excerpt("via/import/sheet/A1", 1)+`<span class="ctx">   1  4</span></pre></div>`)
 	lacks(t, "unborn calc's change", unborn, `<p class="note">`)
-	holds(t, "freezing calc's change", change(t, page, "csv/freezing", "calc"),
+	holds(t, "newgap calc's change", change(t, page, "csv/newgap", "calc"),
 		excerpt("via/import/sheet/A1", 0)+`<span class="ctx">   1  4</span></pre></div>`+"\n"+
-			excerpt("via/import/sheet/A1", 1)+`<span class="ctx">   1  4</span></pre>`+"\n"+frozen("import"))
+			excerpt("via/import/sheet/A1", 1)+`<span class="ctx">   1  4</span></pre>`+"\n"+gapNote("import"))
 
 	bad := change(t, page, "sheet/bad", "calc")
 	holds(t, "bad calc's change", bad, excerpt("in/sheet/A1", 0, 1)+`<span class="ctx">     1  w</span></pre></div>`)

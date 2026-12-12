@@ -19,7 +19,7 @@ import (
 // gaps line where the case ran nothing, or the line of the known gap it
 // closed, then the matrix of each corpus at B, each input with the flaws
 // it states, each known gap on the case it marks, and each case marked
-// where the run fails it or a gaps line freezes it, then the descriptions
+// where the run fails it or it is a known gap, then the descriptions
 // of what the registries declare. Where the report read nothing at A
 // (Report.Unread), what it says of A takes the changes' place.
 // Text that names an issue links to it.
@@ -336,9 +336,9 @@ const pageTemplate = `<!doctype html>
 <th scope="row"><span class="input">{{.Input}}</span>{{template "flaws" .Flaws}}
 {{- if .Description}}<div class="desc">{{template "text" .Description}}</div>{{end}}</th>
 {{- range .Cases}}
-<td class="case s-{{if .Present}}{{.State}}{{else}}empty{{end}}{{if .Changed}} {{class .Change}}{{end}}{{if .Frozen}} frozen{{end}}{{if .Fails}} fails{{end}}">
+<td class="case s-{{if .Present}}{{.State}}{{else}}empty{{end}}{{if .Changed}} {{class .Change}}{{end}}{{if .KnownGap}} known-gap{{end}}{{if .Fails}} fails{{end}}">
 {{- if .Present}}<span class="outcome">{{.Outcome}}</span>{{end}}
-{{- if .Frozen}} <span class="badge">frozen</span>{{end}}
+{{- if .KnownGap}} <span class="badge">known gap</span>{{end}}
 {{- if .Fails}} <span class="badge fails">fails</span>{{end}}
 {{- if .Changed}} <span class="badge">{{.Change}}</span>{{end}}
 {{- if .Gap}}<div class="gap">{{if .Shared}}<span class="note">the base's <code>variant/*</code> line:</span> {{end}}{{template "text" .Gap}}</div>{{end -}}
@@ -491,7 +491,7 @@ td.appeared { box-shadow: inset 0 0 0 2px var(--appeared); }
 td.bytes-changed { box-shadow: inset 0 0 0 2px var(--bytes); }
 td.ranges-changed { box-shadow: inset 0 0 0 2px var(--ranges); }
 td.fails .badge.fails { color: var(--changed); border-color: var(--changed); }
-td.frozen { background-image: repeating-linear-gradient(135deg, transparent 0 8px, rgba(127,127,127,0.12) 8px 16px); }
+td.known-gap { background-image: repeating-linear-gradient(135deg, transparent 0 8px, rgba(127,127,127,0.12) 8px 16px); }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 4px 0 0; }
 dt { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 600; }
 dd { margin: 0; color: var(--muted); }

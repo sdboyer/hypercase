@@ -177,7 +177,7 @@ func TestLiftErrors(t *testing.T) {
 		s.lacks(r, "--- FAIL: TestCorpus/script/gapped/", "--- FAIL: TestCorpus/script/panics-gapped/")
 	}
 	// The update writes nothing of the cases that fail or panic, keeps the
-	// frozen ones' files, and leaves the orphan of the case before which
+	// known gaps' files, and leaves the orphan of the case before which
 	// lifting stopped in place.
 	s.same("testdata/script/unstated.txtar", unstatedArchive)
 	s.same("testdata/script/panics.txtar", panicsArchive)
@@ -185,10 +185,10 @@ func TestLiftErrors(t *testing.T) {
 	s.same("testdata/script/panics-gapped.txtar", panicsGapped)
 	s.same("testdata/script/stopped-orphan.txtar", orphan)
 
-	// The frozen case fails once its error text changes.
+	// The known gap fails once its error text changes.
 	s.write("testdata/script/gapped.txtar", bytes.Replace(gapped, []byte("-- in/parse/error --\nA1: wrongly an error\n"), []byte("-- in/parse/error --\nA1: wrongly an error, reworded\n"), 1), "parse's wrong error is reworded")
 	for _, update := range []bool{false, true} {
-		s.fails(s.run("", "ladder", update, "-test.run=TestCorpus/script/gapped/"), "The case is frozen by its known gap, gaps line 1")
+		s.fails(s.run("", "ladder", update, "-test.run=TestCorpus/script/gapped/"), "gaps, line 1, marks the case: \"")
 	}
 	s.done()
 }
@@ -266,7 +266,7 @@ func TestTwoCorpusTypes(t *testing.T) {
 // TestLiftNoProduct: a lift that returns no product and no error fails at
 // its own case, and lifting stops there, before the tests over its
 // product, whose type is an interface: a suite with a probe, and a lift. Its case fails whether or
-// not a gaps line marks it: it has no outcome, so no verdict to freeze.
+// not a gaps line marks it: it has no outcome, so no verdict to mark.
 func TestLiftNoProduct(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "no-product")
@@ -293,13 +293,14 @@ func TestLiftNoProduct(t *testing.T) {
 	s.same("testdata/script/none.txtar", none)
 	s.same("testdata/script/marked.txtar", marked)
 
-	// A committed file freezes the marked case, and it fails the same.
+	// A committed file makes the marked case a known gap, and it fails the
+	// same.
 	s.edit("testdata/script/marked.txtar", "commit an outcome for the marked case", insert("out/pick/outcome", "passed\n", "out/unpick/"))
 	marked = s.read("testdata/script/marked.txtar")
 	for _, update := range []bool{false, true} {
 		r := s.run(".", "picked", update)
 		s.fails(r, "script/marked: pick returns no product, and a gaps line marks its case.\n"+noProduct)
-		s.lacks(r, "The case is frozen", "out/pick/outcome is")
+		s.lacks(r, "marks the case: \"", "out/pick/outcome is")
 	}
 	s.same("testdata/script/marked.txtar", marked)
 	s.done()

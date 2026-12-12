@@ -99,9 +99,9 @@ PASS
 $ edit testdata/export/prices.txtar  # products no file lift makes
 $ go test  # chain
     testdata/export/prices.txtar: no registry claims via/nobody/quote/A1 and variant/doubled/via/nobody/quote/A1: no file lift named nobody runs over the corpus export.
-        If a file lift should write them, register it. If not, run hypercase strip --root . --test nobody at the module root. It removes nobody's sections from every archive under the module-root corpus, but a frozen case's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+        If a file lift should write them, register it. If not, run hypercase strip --root . --test nobody at the module root. It removes nobody's sections from every archive under the module-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
     testdata/export/prices.txtar: no registry claims via/parse/quote/A1: no file lift named parse runs over the corpus export.
-        If a file lift should write them, register it. If not, run hypercase strip --root . --test parse at the module root. It removes parse's sections from every archive under the module-root corpus, but a frozen case's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+        If a file lift should write them, register it. If not, run hypercase strip --root . --test parse at the module root. It removes parse's sections from every archive under the module-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps

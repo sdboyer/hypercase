@@ -34,7 +34,7 @@ type Check struct {
 	Name string
 	// Description says what the check asserts. It is required.
 	Description string
-	// Run reads every case over the corpus root, frozen ones included,
+	// Run reads every case over the corpus root, known gaps included,
 	// and returns the check's findings, each one line, not empty. An error
 	// is a requirement the cases violate: it fails every run, updates
 	// included, and an update then writes no findings. So does a panic.
@@ -94,14 +94,14 @@ type Case struct {
 	// under via/<Test>/, and empty when the input commits none. It is
 	// nil for every other test.
 	Product map[string][]byte
-	// Gap is the text of the gaps line that marks the case, and so
-	// freezes it while it has committed files: what is right, and the
+	// Gap is the text of the gaps line that marks the case, which no
+	// update writes while it has committed files: what is right, and the
 	// issue it waits on. It is "" when no line marks the case. A
 	// hand-written variant's lines are its own gaps', and the base's
 	// variant/* lines where its committed failure is the base's; a
 	// perturbation's variant's are the base's that start
 	// perturbation/<name>. The framework
-	// exempts no frozen case from a check: each check decides whether a
+	// exempts no known gap from a check: each check decides whether a
 	// known gap excuses a case.
 	Gap string
 	// stated is what the input states of properties, which hypotheses

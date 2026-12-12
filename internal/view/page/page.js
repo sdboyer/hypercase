@@ -211,7 +211,7 @@
   const glyph = (k, n, all) => `<span class="kg ${KIND_DL(k)} ${KIND_CLASS(k)}" title="${esc(n ? `${n} ${n === 1 ? 'variant' : 'variants'}: ${k}` : k)}">${KINDS[k] || '?'}${n > 1 || all && n ? n : ''}</span>`;
   const glyphs = (ks, counted, all) => ks.map(k => counted ? glyph(k.kind, k.n, all) : glyph(k)).join('');
   // The marks of a change: how its case stands at the head.
-  const MARKS = { failed: 'failed: the run fails the case', frozen: 'a known gap opened or moved, or a gaps line removed', passed: 'passed' };
+  const MARKS = { failed: 'failed: the run fails the case', gap: 'a known gap opened or moved, or a gaps line removed', passed: 'passed' };
   const markDot = (mark, titled = true) => `<i class="dot m-${mark}"${titled ? ` title="${esc(MARKS[mark] || mark)}"` : ''}></i>`;
   const KIND = { base: 'base', variant: 'hand-written variant', perturbation: 'perturbation' };
   const KIND_SHORT = { base: 'base', variant: 'hand-written', perturbation: 'perturbation' };
@@ -330,21 +330,21 @@
 
   // ---- the page's header: the revision and its overview ----
   function renderTop() {
-    let nInputs = 0, hc = 0, withCases = 0, cases = 0, na = 0, failed = 0, frozen = 0;
+    let nInputs = 0, hc = 0, withCases = 0, cases = 0, na = 0, failed = 0, gaps = 0;
     for (const g of X.rows) for (const i of g.inputs) {
       nInputs++;
       for (const h of i.hypercases) {
         if (h.unreached) continue;
         hc++; cases += h.cases; na += h.na;
         if (h.cases) withCases++;
-        failed += h.failed; frozen += h.frozen;
+        failed += h.failed; gaps += h.gaps;
       }
     }
     if (C) {
       // Given a base, the header says what changed: the hypercases, by
       // mark and by kind, as the model counts them, what folds, the corpus
       // checks' findings, and what the loader found at the base.
-      const byMark = C.marks.map(m => `${markDot(m.mark)}${m.n} ${fw(m.mark, m.mark === 'failed' ? 'bad' : m.mark === 'frozen' ? 'frozen' : '')}`).join(' ');
+      const byMark = C.marks.map(m => `${markDot(m.mark)}${m.n} ${fw(m.mark, m.mark === 'failed' ? 'bad' : m.mark === 'gap' ? 'gap' : '')}`).join(' ');
       const byKind = glyphs(C.kinds, true, true);
       // What folds: the inputs and the tests with no change, those the
       // change reaches, unchanged, then those it doesn't, unreached.
@@ -367,7 +367,7 @@
       `<h1>hypercase view</h1><span class="revs">${revLabel(M.rev)}</span>` +
       `<span>${fw('corpus root')} ${nm(M.root)}</span><span>${fw('registry format')} ${M.format}</span>` +
       `<span class="stat">${count(nInputs, 'input')} × ${count(X.tests.length, 'test')} · ${count(hc, 'hypercase')} · ${withCases} ${fw('with cases')} · ${count(cases, 'case')}${na ? ` · ${na} ${fw('n/a')}` : ''}` +
-      ` · ${failed ? `<b class="bad">${failed}</b> ${fw('failed', 'bad')}` : `0 ${fw('failed')}`} · ${frozen} ${fw('frozen')}</span>` +
+      ` · ${failed ? `<b class="bad">${failed}</b> ${fw('failed', 'bad')}` : `0 ${fw('failed')}`} · ${count(gaps, 'known gap')}</span>` +
       (M.problems.length ? `<button class="link" ${data('pop', ['problems'])}>${plural(M.problems.length, 'problem')}</button>` : '');
   }
 
@@ -764,7 +764,7 @@
   function caseBody(kase, short, ran, nodot) {
     let mark = 'passed';
     if (!ran) mark = 'nocase';
-    else if (kase.frozen) mark = 'frozen';
+    else if (kase.knownGap) mark = 'gap';
     else if (kase.fails) mark = 'failed';
     const codes = (kase.codes || []).join(' ');
     // The detail of an outcome that says stopped is a lift's name; any
@@ -852,10 +852,10 @@
   const STAND = { case: 'case', na: 'n/a', stopped: 'stopped', nooutcome: 'no outcome', declined: 'declined', missing: 'missing', unrecorded: 'no variant', none: 'absent', unreached: 'unreached' };
   const standText = s => STAND[s] || s;
   function totalHTML(h) {
-    return count(h.cases, 'case') + (h.frozen ? ` · ${h.frozen} ${fw('frozen', 'frozen')}` : '') + (h.failed ? ` · ${h.failed} ${fw('failed', 'bad')}` : '') + (h.na ? ` · ${h.na} ${fw('n/a')} ${fw('not counted')}` : '');
+    return count(h.cases, 'case') + (h.gaps ? ` · ${h.gaps} ${fw(h.gaps === 1 ? 'known gap' : 'known gaps', 'gap')}` : '') + (h.failed ? ` · ${h.failed} ${fw('failed', 'bad')}` : '') + (h.na ? ` · ${h.na} ${fw('n/a')} ${fw('not counted')}` : '');
   }
   function totalTitle(h) {
-    return `: ${plural(h.cases, 'case')}` + (h.frozen ? ` · ${h.frozen} frozen` : '') + (h.failed ? ` · ${h.failed} failed` : '') + (h.na ? ` · ${h.na} n/a, not counted` : '');
+    return `: ${plural(h.cases, 'case')}` + (h.gaps ? ` · ${plural(h.gaps, 'known gap')}` : '') + (h.failed ? ` · ${h.failed} failed` : '') + (h.na ? ` · ${h.na} n/a, not counted` : '');
   }
   // totalChange draws a hypercase's change: its mark, and its members'
   // kinds, each with how many members have it; totalWords says it, with
@@ -914,7 +914,7 @@
     if (m.files.length && !bare) out.push(`${w('files')} ${m.files.map(f => html ? `<code class="${DL(f.how)}" title="${esc(f.how)}">${esc(f.path)}</code>` : `${f.path} ${f.how}`).join(', ')}`);
     if (m.inputs) out.push(html ? `<span class="${DL(m.inputs)}" title="${esc(m.inputs)}">${w('its inputs file')}</span>` : `its inputs file ${m.inputs}`);
     if (bare) return out.length ? out.join('; ') : w('its files', '', 'the panes show how');
-    return `${html ? markDot(m.mark) + w(MARKS[m.mark], m.mark === 'failed' ? 'bad' : m.mark === 'frozen' ? 'frozen' : '') : MARKS[m.mark] + ': ' + m.kinds.join(', ')}${out.length ? (html ? ' ' : ' · ') + out.join('; ') : ''}`;
+    return `${html ? markDot(m.mark) + w(MARKS[m.mark], m.mark === 'failed' ? 'bad' : m.mark === 'gap' ? 'gap' : '') : MARKS[m.mark] + ': ' + m.kinds.join(', ')}${out.length ? (html ? ' ' : ' · ') + out.join('; ') : ''}`;
   }
   // fromHTML says what a member was at the base: its standing and its
   // outcome, or the reason it declined the base.
@@ -1127,8 +1127,8 @@
     // title, from MARKS, is a change's.
     const dot = m => markDot(m, false);
     const marks = C
-      ? group('result after the change', ['failed', 'frozen', 'passed'].map(m => item(dot(m), m, { failed: 'a case fails', frozen: 'a known gap opened or moved, or a gaps line removed', passed: 'no case fails' }[m])))
-      : group('result', [item(dot('failed'), 'failed', 'a case fails'), item(dot('frozen'), 'frozen', 'a known gap: a gaps line marks a case whose test fails'), item(dot('passed'), 'passed', 'every case passes')]);
+      ? group('result after the change', ['failed', 'gap', 'passed'].map(m => item(dot(m), m, { failed: 'a case fails', gap: 'a known gap opened or moved, or a gaps line removed', passed: 'no case fails' }[m])))
+      : group('result', [item(dot('failed'), 'failed', 'a case fails'), item(dot('gap'), 'gap', 'a known gap: a gaps line marks a case whose test fails'), item(dot('passed'), 'passed', 'every case passes')]);
     const deltas = C ? [group('what changed', [
       item('<span class="kg dl-add">name</span>', '', 'added, or only after'),
       item('<span class="kg dl-del">name</span>', '', 'removed, or only before'),
@@ -1679,7 +1679,7 @@
     if (kase.state === 'skipped' && ran) words += ` · the ${decls.get(test).kind === 'lift' ? 'lift' : 'suite'} has no probe, so the run runs it and fails the outcome`;
     else if (kase.closed) words += ' · its test passed, so the gap its gaps line marks is closed, and the run fails it until the line goes';
     else if (kase.fails) words += ' · the run fails it';
-    else if (kase.frozen) words += ` · ${fw('frozen', 'frozen')} by its known gap`;
+    else if (kase.knownGap) words += ` · ${fw('a known gap', 'gap')}`;
     return words;
   }
   // caseHead is the case's title block: its input and variant, its test,

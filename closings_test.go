@@ -49,7 +49,7 @@ import (
 // function, and each note's closing and what it claims, in both runs. A
 // packed grid's scenarios, every topology grid's but perturbationGrid's, are
 // variants of one archive, which each run reads at once.
-// Where a note is of a frozen case with cases past it, or its closing
+// Where a note is of a known gap with cases past it, or its closing
 // claims what normal runs after the update do, the scenario runs one.
 // Then every note's closing must hold:
 //
@@ -70,7 +70,7 @@ import (
 //   - Each of its claims, which give every sentence it says of the update,
 //     holds of what the update did (claimChecks): the outcome it writes, a
 //     file it writes, removes or leaves in place, nothing for the case, the
-//     lift it reruns, the cases past a frozen lift that then fail, a
+//     lift it reruns, the cases past a known gap's lift that then fail, a
 //     variant's inputs it writes, rewrites or removes. An update's own
 //     notes close on their defaults, and each claim one of them makes is
 //     checked as a normal run's is.
@@ -228,7 +228,7 @@ func closingPairs(t *testing.T, kinds map[int]string) []closingPair {
 	}{
 		{"fault", []string{"runs"}, "a fault is of a case the normal run ran on a value, which the update doesn't run as a case that ran nothing"},
 		{"file", []string{"runs"}, "a file is one the normal run's run of the case made, so the case ran on a value"},
-		{"frozen", []string{"runs"}, "a frozen case's note is of its run on a value, or its committed files, which a case that ran nothing has none of"},
+		{"knownGap", []string{"runs"}, "a known gap's note is of its run on a value, or its committed files, which a case that ran nothing has none of"},
 		{"closed", []string{"runs"}, "a closed gap's note is of a case whose test ran on a value and passed, which the update doesn't run as a case that ran nothing"},
 		{"gap", []string{"runs-another"}, "a gaps line's note is of a case that ran nothing, which the update never runs on another value"},
 		{"probeFault", []string{"runs-another"}, "a probe's fault is of a case that ran nothing, which the update never runs on another value"},
@@ -316,8 +316,8 @@ func seq(fns ...func(a *archive.Archive)) func(a *archive.Archive) {
 }
 
 // A gap marks a test's case of a grid's base with a gaps line, in the
-// grid's prep, before the first update, which writes the case, frozen:
-// its test fails on the base, through the fail-on instruction at the
+// grid's prep, before the first update, which writes the case, a known
+// gap: its test fails on the base, through the fail-on instruction at the
 // section at, whose text a file the test reads contains. The instruction
 // goes before the first section whose name starts with before. A variant
 // that changes what the text is found in passes the test.
@@ -716,12 +716,12 @@ func liftRuns(obs []hypercase.Observed, asUpdate bool) map[liftKey]bool {
 }
 
 // needsPost reports whether the scenario's claims need a normal run after
-// the update: for a frozen note of a case with cases past it, whose
+// the update: for a known gap's note of a case with cases past it, whose
 // closing says whether they fail in normal runs, or a note that claims
 // they do.
 func (j *judge) needsPost() bool {
 	for _, n := range slices.Concat(j.normal, j.update) {
-		if n.Record == "note" && (n.Claims.PastFresh || j.kinds[n.Kind] == "frozen" && len(past(j.u.cases, n)) > 0) {
+		if n.Record == "note" && (n.Claims.PastFresh || j.kinds[n.Kind] == "knownGap" && len(past(j.u.cases, n)) > 0) {
 			return true
 		}
 	}
@@ -1089,20 +1089,21 @@ var claimChecks = map[string]claimCheck{
 		}
 		return readsCommitted(c.before, c.n.Prefix, want, r, u.kase.Path, "")
 	}},
-	// The cases past a frozen lift fail in normal runs when the update
-	// writes them from what the lift makes now, and a normal run reads the
-	// frozen case's committed outcome and product, which the update leaves
-	// in place: a normal run after the update fails such a case, and gives
-	// it another fate, other files or another product than the update
-	// wrote. A frozen note of a case with cases past it, closing on its
-	// default, says so just where they do. A staged closing says what the
-	// update does with the case, and to run it and fix what it reports: the
-	// update's own note of the case closes on its default, and says it.
+	// The cases past a lift whose case is a known gap fail in normal runs
+	// when the update writes them from what the lift makes now, and a
+	// normal run reads the known gap's committed outcome and product,
+	// which the update leaves in place: a normal run after the update
+	// fails such a case, and gives it another fate, other files or another
+	// product than the update wrote. A known gap's note of a case with
+	// cases past it, closing on its default, says so just where they do. A
+	// staged closing says what the update does with the case, and to run
+	// it and fix what it reports: the update's own note of the case closes
+	// on its default, and says it.
 	"PastFresh": {check: func(c *noteCheck, u *updated) string {
 		switch {
 		case !c.kase && c.cl.PastFresh:
 			return "a variant's note about no one case says the cases past it fail"
-		case !c.kase, !c.cl.PastFresh && (c.kind != "frozen" || c.staged()):
+		case !c.kase, !c.cl.PastFresh && (c.kind != "knownGap" || c.staged()):
 			return ""
 		case c.cl.PastFresh && !maps.Equal(caseSections(c.before, c.n.Prefix, c.n.Test), caseSections(u.after, c.n.Prefix, c.n.Test)):
 			return "the closing says the update leaves the case's committed outcome and product in place, and they changed"
@@ -1205,23 +1206,22 @@ var claimChecks = map[string]claimCheck{
 		}
 		return ""
 	}},
-	// A gaps line freezes a case that it marks, as the judge reads the
-	// gaps itself, and that has committed files: the update leaves each of
-	// them as it was.
-	"Frozen": {check: func(c *noteCheck, u *updated) string {
-		if !c.cl.Frozen {
+	// A case a gaps line marks, as the judge reads the gaps itself, that
+	// has committed files: the update leaves each of them as it was.
+	"MarkedWithFiles": {check: func(c *noteCheck, u *updated) string {
+		if !c.cl.MarkedWithFiles {
 			return ""
 		}
 		was := caseSections(c.before, c.n.Prefix, c.n.Test)
 		switch {
 		case !c.kase:
-			return "a variant's note about no one case says a gaps line freezes a case"
+			return "a variant's note about no one case says a gaps line marks a case"
 		case !marked(c.before, c.n.Prefix, c.n.Test):
-			return "the closing says a gaps line freezes the case, and no gaps line marks it"
+			return "the closing says a gaps line marks the case, and none marks it"
 		case len(was) == 0:
-			return "the closing says a gaps line freezes the case, and the case has no committed files"
+			return "the closing says a gaps line marks the case, which has committed files, and it has none"
 		case !maps.Equal(was, caseSections(u.after, c.n.Prefix, c.n.Test)):
-			return "the closing says a gaps line freezes the case, and the update changed it"
+			return "the closing says a gaps line marks the case, which has committed files, and the update changed them"
 		}
 		return ""
 	}},
@@ -1939,17 +1939,17 @@ func xtestTypes(t *testing.T) typedFiles {
 // sameCase reports whether the update did with a case what the normal run
 // did: the same fate, files and product, written alike, and where both ran
 // it, on the same input view. A probe that fails the case in both, alike,
-// fails it alike on any value. An update writes a frozen case only to add
+// fails it alike on any value. An update writes a known gap only to add
 // framework files it lacks, upgraded, which the normal run says, as the
 // normal run made them.
 func sameCase(n, u hypercase.Observed) bool {
-	if n.Fate != u.Fate || n.Frozen != u.Frozen || !maps.Equal(n.Product, u.Product) || n.Via != u.Via || n.Ran != u.Ran {
+	if n.Fate != u.Fate || n.MarkedWithFiles != u.MarkedWithFiles || !maps.Equal(n.Product, u.Product) || n.Via != u.Via || n.Ran != u.Ran {
 		return false
 	}
 	if n.Fate == "runs" && n.OnValue && u.OnValue && !maps.Equal(n.View, u.View) {
 		return false
 	}
-	if u.Frozen && u.Writable {
+	if u.MarkedWithFiles && u.Writable {
 		for p, data := range u.Files {
 			if made, ok := n.Files[p]; !ok || made != data || !slices.Contains(upgraded, p) {
 				return false
@@ -1960,8 +1960,8 @@ func sameCase(n, u hypercase.Observed) bool {
 	return n.Writable == u.Writable && maps.Equal(n.Files, u.Files)
 }
 
-// upgraded are the framework's files the upgrade adds to a frozen case
-// that lacks them, by path under its test's directory.
+// upgraded are the framework's files the upgrade adds to a known gap that
+// lacks them, by path under its test's directory.
 var upgraded = []string{"outcome", "inputs"}
 
 func compareCases(a, b caseKey) int {
@@ -2061,7 +2061,7 @@ func (j *judge) written() {
 			t.Errorf("%s, %s, in %s: %s", k.c, k.test, k.pkg, msg)
 		}
 		if _, ok := ur.Files["inputs"]; ok {
-			if msg := inputsHeld(j.u.after, ur, j.frozenOnPath(ur), j.unowned(ur)); msg != "" {
+			if msg := inputsHeld(j.u.after, ur, j.gapOnPath(ur), j.unowned(ur)); msg != "" {
 				t.Errorf("%s, %s, in %s: %s", k.c, k.test, k.pkg, msg)
 			}
 		}
@@ -2077,16 +2077,17 @@ func (j *judge) unowned(ur hypercase.Observed) bool {
 	return kind == archive.Perturbation && !j.u.owners[name]
 }
 
-// frozenOnPath reports whether the last file lift on a case's path, the
-// one whose product the case's ranges name, has a frozen case in the
-// update, in any package: the archive then keeps the lift's committed
-// product, and the case's view is what the lift made.
-func (j *judge) frozenOnPath(ur hypercase.Observed) bool {
+// gapOnPath reports whether the last file lift on a case's path, the one
+// whose product the case's ranges name, has a case that a gaps line marks
+// and that has committed files in the update, in any package: the archive
+// then keeps the lift's committed product, and the case's view is what the
+// lift made.
+func (j *judge) gapOnPath(ur hypercase.Observed) bool {
 	if len(ur.Path) == 0 {
 		return false
 	}
 	for k, o := range j.u.cases {
-		if k.c == ur.Input && k.prefix == ur.Prefix && k.test == ur.Path[0] && o.Frozen {
+		if k.c == ur.Input && k.prefix == ur.Prefix && k.test == ur.Path[0] && o.MarkedWithFiles {
 			return true
 		}
 	}
@@ -2099,9 +2100,10 @@ func (j *judge) frozenOnPath(ur hypercase.Observed) bool {
 // one's product's, <prefix>via/<lift>/; otherwise in/, or the input's own
 // <prefix>in/. The section holds the bytes the view had at its path, and
 // the range's lines are lines of them, unless the update left the section
-// as it was: past a file lift whose case is frozen, frozen, or in the
-// own in/ of a perturbation's variant no package owns, unowned.
-func inputsHeld(x *indexed, ur hypercase.Observed, frozen, unowned bool) string {
+// as it was: past a file lift whose case a gaps line marks while it has
+// committed files, gapPast, or in the own in/ of a perturbation's variant
+// no package owns, unowned.
+func inputsHeld(x *indexed, ur hypercase.Observed, gapPast, unowned bool) string {
 	files, err := revmap.Parse([]byte(ur.Files["inputs"]))
 	if err != nil {
 		return fmt.Sprintf("the update wrote an inputs file that doesn't parse: %v", err)
@@ -2122,7 +2124,7 @@ func inputsHeld(x *indexed, ur hypercase.Observed, frozen, unowned bool) string 
 			if !ok {
 				return fmt.Sprintf("the inputs file maps %s to the section %s, under none of %q, which commit the files of the case's view", f.Path, r.Section, dirs)
 			}
-			if frozen || unowned && ur.Prefix != "" && strings.HasPrefix(r.Section, ur.Prefix+"in/") {
+			if gapPast || unowned && ur.Prefix != "" && strings.HasPrefix(r.Section, ur.Prefix+"in/") {
 				continue
 			}
 			view, inView := ur.View[p]
@@ -2316,7 +2318,7 @@ func closingGrids() []closingGrid {
 	// louder: the perturbation's variant past import, which it declines where
 	// evaluate makes no output.
 	add("louder", chain, cross(editsOf(chainF, "F0", "F1", "F5", "F9", "F12", "F14"), louderC))
-	// frozen-<test>: a gaps line freezes a case of import, or past it,
+	// gap-<test>: a gaps line marks a case of import, or past it,
 	// whose test fails on the base's b1, which the doubled variant and
 	// louder's change.
 	chainGaps := map[string]gap{
@@ -2327,14 +2329,14 @@ func closingGrids() []closingGrid {
 	for _, test := range []string{"import", "evaluate", "list"} {
 		g := chain
 		g.prep = chainGaps[test].prep(prices, nil)
-		add("frozen-"+test, g, cross(editsOf(chainF, "F0", "F1", "F2", "F3", "F5", "F8", "F9", "F12"), editsOf(chainC, "C0", "C1", "C4", "C5", "C8", "C10", "C11", "C22", "C23")))
+		add("gap-"+test, g, cross(editsOf(chainF, "F0", "F1", "F2", "F3", "F5", "F8", "F9", "F12"), editsOf(chainC, "C0", "C1", "C4", "C5", "C8", "C10", "C11", "C22", "C23")))
 	}
-	// frozen-outcome-<test>: a gaps line freezes a case that commits no
+	// gap-outcome-<test>: a gaps line marks a case that commits no
 	// outcome.
 	for _, test := range []string{"evaluate", "import"} {
 		g := chain
 		g.prep = chainGaps[test].prep(prices, nil)
-		add("frozen-outcome-"+test, g, cross([]gridEdit{{"no outcome", drop("out/" + test + "/outcome")}}, editsOf(chainF, "F0", "F9")))
+		add("gap-outcome-"+test, g, cross([]gridEdit{{"no outcome", drop("out/" + test + "/outcome")}}, editsOf(chainF, "F0", "F9")))
 	}
 	// variants-gap: a variant/* line for import, whose case fails on the
 	// base's b1, marks none: doubled's import passes, and unclosed's errs as
@@ -2354,7 +2356,7 @@ func closingGrids() []closingGrid {
 	}))
 	// chain-twice: export, then import, two file lifts in sequence.
 	add("chain-twice", twice, cross(twiceF, twiceC))
-	// chain-twice-frozen-<test>: a gaps line freezes a case of export,
+	// chain-twice-gap-<test>: a gaps line marks a case of export,
 	// or past it, whose test fails on the grid's A1, which T7 changes.
 	twiceGaps := map[string]gap{
 		"export": {"export", "in/export/fail-on", "3", "in/export/out/"},
@@ -2364,7 +2366,7 @@ func closingGrids() []closingGrid {
 	for _, test := range []string{"export", "import", "list"} {
 		g := twice
 		g.prep = twiceGaps[test].prep(sheet, nil)
-		add("chain-twice-frozen-"+test, g, cross(editsOf(twiceF, "T0", "T1", "T3", "T7"), editsOf(twiceC, "D0", "D1", "D2", "D5", "D7", "D11")))
+		add("chain-twice-gap-"+test, g, cross(editsOf(twiceF, "T0", "T1", "T3", "T7"), editsOf(twiceC, "D0", "D1", "D2", "D5", "D7", "D11")))
 	}
 	// chain-twice-shared: ./b owns import and list, and only uses export.
 	shared := twice
@@ -2376,7 +2378,7 @@ func closingGrids() []closingGrid {
 	for _, test := range []string{"import", "list"} {
 		g := shared
 		g.prep = twiceGaps[test].prep(sheet, writeB)
-		add("chain-twice-shared-frozen-"+test, g, cross(sharedC))
+		add("chain-twice-shared-gap-"+test, g, cross(sharedC))
 	}
 	// chain-shared: ./b owns evaluate, whose probe runs past import, which
 	// it only uses, and louder, which the root package only uses.
@@ -2387,11 +2389,11 @@ func closingGrids() []closingGrid {
 	}
 	csF, csC := editsOf(chainF, "F0", "F1", "F3", "F5", "F9", "F12"), slices.Concat(editsOf(chainC, "C0", "C1", "C4", "C5", "C10", "C13"), editsOf(louderC, "V1", "V5"))
 	add("chain-shared", cs, cross(csF, csC))
-	// chain-shared-frozen-evaluate: a gaps line freezes evaluate's case,
+	// chain-shared-gap-evaluate: a gaps line marks evaluate's case,
 	// whose test fails on the base's a1.
-	csFrozen := cs
-	csFrozen.prep = gap{"evaluate", "in/import/out/evaluate/fail-on", "a1 3", "in/import/out/evaluate/out/"}.prep(prices, nil)
-	add("chain-shared-frozen-evaluate", csFrozen, cross(csF, csC))
+	csGap := cs
+	csGap.prep = gap{"evaluate", "in/import/out/evaluate/fail-on", "a1 3", "in/import/out/evaluate/out/"}.prep(prices, nil)
+	add("chain-shared-gap-evaluate", csGap, cross(csF, csC))
 	// perturbations: upper's variant, with no file lift on any path.
 	tr := closingGrid{
 		fixture: "perturbations", archive: "testdata/script/twice.txtar",

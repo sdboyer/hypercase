@@ -1,4 +1,4 @@
-$ edit testdata/script/verdict-failed.txtar  # a frozen case, whose classifier reads the verdict
+$ edit testdata/script/verdict-failed.txtar  # a known gap, whose classifier reads the verdict
 $ edit testdata/script/verdict-passed.txtar  # a case whose classifier reads the verdict
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # outcomes
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...

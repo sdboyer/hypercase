@@ -25,7 +25,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-render
         import: Imports the export as a script, as its import/ tree says.
         The project's RenderError panicked on import's error: the renderer panicked
         Fix RenderError. An update writes nothing for this case.
-        The case is frozen by its known gap, gaps line 1: "import The importer reads quoted fields. Waits on sheets#9."
+        gaps, line 1, marks the case: "import The importer reads quoted fields. Waits on sheets#9."
         Its committed files record today's behavior, and the run now produces different ones:
         out/import/failure is new
         out/import/outcome differs (-committed +got):
@@ -34,7 +34,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-render
           reads unterminated
         via/import/quote/text is no longer produced
         via/import/resolve/error is no longer produced
-        Fix the problems above. An update writes nothing for this case, which a gaps line freezes.
+        Fix the problems above. An update writes nothing for this case, as a gaps line marks it while it has committed files.
     export/quoted: import makes a script with a cycle, whose quote/text the renderer of resolve's error quotes.
         parse: Parses the script, as its parse/ tree says.
         The case of the lift import, on parse's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.

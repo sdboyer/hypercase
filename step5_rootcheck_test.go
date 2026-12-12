@@ -16,7 +16,7 @@ func TestRootCheckRemovedSuite(t *testing.T) {
 	s := newSandbox(t, "shared")
 	before := s.read(twice)
 	s.passes(s.run("b", "pkg-b-gone", true))
-	want := "testdata/script/twice.txtar: no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, run hypercase strip --root . --test shout at the module root. It removes shout's sections from every archive under the module-root corpus, but a frozen case's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports."
+	want := "testdata/script/twice.txtar: no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, run hypercase strip --root . --test shout at the module root. It removes shout's sections from every archive under the module-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports."
 	s.fails(s.normal("pkg-a"), want)
 	s.passes(s.update("pkg-a"))
 	s.same(twice, before)
@@ -79,7 +79,7 @@ func TestRootCheckRemovedSuiteMarked(t *testing.T) {
 	s.passes(s.run("b", "pkg-b-gone", true))
 	s.edit(twice, "a gaps line marks shout's case", insert("gaps", "shout Prints A1 as SIX. Waits on sheets#15.\n", "out/"))
 	const line = "testdata/script/twice.txtar: gaps, line 1, names shout, and no registry has a test of that name over the corpus script.\nRegister the test, or remove the line."
-	const want = "testdata/script/twice.txtar: no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, remove gaps line 1, which marks a case of theirs, so that strip removes them; then run hypercase strip --root . --test shout at the module root. It removes shout's sections from every archive under the module-root corpus, but a frozen case's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports."
+	const want = "testdata/script/twice.txtar: no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, remove gaps line 1, which marks a case of theirs, so that strip removes them; then run hypercase strip --root . --test shout at the module root. It removes shout's sections from every archive under the module-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports."
 	r := s.normal("pkg-a")
 	s.fails(r, line, want)
 	cmd := s.printedStrip(r, "--test", "shout")
@@ -87,7 +87,7 @@ func TestRootCheckRemovedSuiteMarked(t *testing.T) {
 	// Strip, with the line still there, leaves the sections.
 	r = s.strip(cmd...)
 	s.passes(r)
-	s.contains(r, "testdata/script/twice.txtar: left the case shout, frozen by its known gap, gaps line 1; hypercase strip --test shout --frozen strips it, and shout's other frozen cases\n")
+	s.contains(r, "testdata/script/twice.txtar: left the case shout, which gaps line 1 marks; hypercase strip --test shout --gaps strips it, and shout's other marked cases\n")
 	s.fails(s.normal("pkg-a"), line, want)
 
 	s.edit(twice, "remove the line, as the message says", drop("gaps"))
@@ -121,7 +121,7 @@ func TestRootCheckViaMarked(t *testing.T) {
 	// Strip, with the line still there, leaves the section.
 	r = s.strip(cmd...)
 	s.passes(r)
-	s.contains(r, "testdata/script/twice.txtar: left the case nobody, frozen by its known gap, gaps line 1; ")
+	s.contains(r, "testdata/script/twice.txtar: left the case nobody, which gaps line 1 marks; ")
 	s.fails(s.normal("pkg-a"), line, want)
 
 	s.edit(twice, "remove the line, as the message says", drop("gaps"))
@@ -216,11 +216,11 @@ func TestStatementsOfAnotherPackage(t *testing.T) {
 	s := newSandbox(t, "shared")
 	s.write("testdata/script/loop.txtar", []byte("A1 refers to itself, and only b's shout reads circular.\n-- in/do/out/values.txt --\nA1 0\n-- in/shout/error --\nA1 -> A1: cycle\n-- flaws --\ncircular\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\npassed\n-- out/echo/values.txt --\nA1 0\n-- out/shout/error.txt --\nA1 -> A1: cycle\n-- out/shout/outcome --\npassed\nreads circular\n"), "an input that states a flaw only b registers")
 	s.write("testdata/script/gapped.txtar", []byte("shout prints A1 wrongly, which its test finds, a known gap in b's case.\n-- in/do/out/values.txt --\nA1 6\n-- in/shout/errorf --\nA1 is not SIX.\n-- in/shout/out/values.txt --\nA1 SEVEN\n-- gaps --\nshout A1 is SIX. Waits on sheets#15.\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\npassed\n-- out/echo/values.txt --\nA1 6\n-- out/shout/failure --\nA1 is not SIX.\n-- out/shout/outcome --\nfailed\nreads circular\n-- out/shout/values.txt --\nA1 SIX\n"), "a gaps line naming b's test, whose case now differs")
-	// b's update writes loop's case, and fails on its frozen one, as committed.
-	s.fails(s.run("b", "pkg-b-circular", true), "The case is frozen by its known gap")
+	// b's update writes loop's case, and fails on its known gap, as committed.
+	s.fails(s.run("b", "pkg-b-circular", true), "marks the case: \"")
 	s.cat("testdata/script/gapped.txtar")
 	s.passes(s.normal("pkg-a"))
-	s.fails(s.run("b", "pkg-b-circular", false), "--- PASS: TestCorpus/script/loop/shout", "--- FAIL: TestCorpus/script/gapped/shout", "The case is frozen by its known gap")
+	s.fails(s.run("b", "pkg-b-circular", false), "--- PASS: TestCorpus/script/loop/shout", "--- FAIL: TestCorpus/script/gapped/shout", "marks the case: \"")
 	s.done()
 }
 

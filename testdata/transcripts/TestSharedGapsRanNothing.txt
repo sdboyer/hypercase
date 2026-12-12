@@ -136,7 +136,7 @@ $ edit testdata/script/negative.txtar  # doubled's probe now panics
 $ go test -run=TestCorpus/script/negative/  # probe
     script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.
         echo: Does what the input's do/ tree says.
-        The case is frozen by its known gap, gaps line 2: "variant/* echo A negative number is valid. Waits on sheets#3."
+        gaps, line 2, marks the case: "variant/* echo A negative number is valid. Waits on sheets#3."
         Its committed files record today's behavior, and the run now produces different ones:
         variant/doubled/out/echo/error.txt differs (-committed +got):
         - A1: unexpected "-"
@@ -164,7 +164,7 @@ $ edit testdata/script/negative.txtar  # doubled's own line marks the case
 $ go test -run=TestCorpus/script/negative/  # probe
     script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.
         echo: Does what the input's do/ tree says.
-        The case is frozen by its known gap, variant/doubled/gaps line 1: "echo A negative number is valid. Waits on sheets#3."
+        variant/doubled/gaps, line 1, marks the case: "echo A negative number is valid. Waits on sheets#3."
         Its committed files record today's behavior, and the run now produces different ones:
         variant/doubled/out/echo/error.txt differs (-committed +got):
         - A1: unexpected "-"

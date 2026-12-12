@@ -147,11 +147,11 @@ func TestKnownGaps(t *testing.T) {
 	s.passes(s.update("judged"))
 	s.same("testdata/script/negative.txtar", negative)
 	s.same("testdata/script/div-zero.txtar", divZero)
-	// The update moves a frozen case's sections into place, and never
+	// The update moves a known gap's sections into place, and never
 	// changes their bytes.
 	s.cat("testdata/script/out-of-place.txtar")
 	if got := s.read("testdata/script/out-of-place.txtar"); bytes.Equal(got, outOfPlace) || !bytes.HasSuffix(got, []byte("-- out/echo/a.txt --\na\n-- out/echo/b.txt --\nb\n-- out/echo/failure --\nb.txt says b, and should say a.\n-- out/echo/inputs --\na.txt\n  in/do/out/a.txt\nb.txt\n  in/do/out/b.txt\n-- out/echo/outcome --\nfailed\nreads circular dangling\n")) {
-		t.Errorf("the update didn't put the frozen case's sections in place, as they were")
+		t.Errorf("the update didn't put the known gap's sections in place, as they were")
 	}
 	// A marked case with no committed files is written by an update, its
 	// test's failure with it.
@@ -163,7 +163,7 @@ func TestKnownGaps(t *testing.T) {
 	s.done()
 }
 
-func TestFrozenCaseChanges(t *testing.T) {
+func TestKnownGapChanges(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "gaps")
 	negative := s.read("testdata/script/negative.txtar")
@@ -184,7 +184,7 @@ func TestFrozenCaseChanges(t *testing.T) {
 		"--- FAIL: TestCorpus/script/negative/echo",
 		"--- FAIL: TestCorpus/script/div-zero/echo",
 		"--- FAIL: TestCorpus/script/missed-loop/echo",
-		`The case is frozen by its known gap, gaps line 1: "echo A negative number is valid, and evaluates to itself. Waits on sheets#3."`,
+		`gaps, line 1, marks the case: "echo A negative number is valid, and evaluates to itself. Waits on sheets#3."`,
 		"out/echo/error.txt differs (-committed +got):",
 		"out/echo/values.txt differs (-committed +got):",
 		"out/echo/c.txt is new",
@@ -217,9 +217,9 @@ func TestFrozenCaseChanges(t *testing.T) {
 	s.note("the orphaned error.txt is a person's to remove")
 
 	// The wrong behavior changed shape: with the files deleted and the line
-	// kept, the next update writes them, and the case is frozen again.
+	// kept, the next update writes them, and the case is a known gap again.
 	divZero := strings.Replace(string(edited["div-zero"]), "-- out/echo/failure --\nA1 is 0, and should be #DIV/0!.\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\nfailed\nreads circular dangling\n-- out/echo/values.txt --\nA1 0\n", "", 1)
-	s.write("testdata/script/div-zero.txtar", []byte(divZero), "delete the frozen case's files")
+	s.write("testdata/script/div-zero.txtar", []byte(divZero), "delete the known gap's files")
 	s.passes(s.update("judged", "-test.run=TestCorpus/script/div-zero/"))
 	s.cat("testdata/script/div-zero.txtar")
 	// The root-package check fails on the fixture's other archives, whatever -run selects.
@@ -229,10 +229,10 @@ func TestFrozenCaseChanges(t *testing.T) {
 
 // TestUndecidedCase: a case whose test passes, and whose right behavior
 // waits on a decision, takes a gaps line once its input states a flaw its
-// test reads, and its files are written again; the line then freezes it,
-// and withdrawing the flaw closes the gap. A line alone, or with a flaw no
-// test reads, is closed at once, and one on the case's files from when it
-// passed fails as a frozen case that differs.
+// test reads, and its files are written again; the line then marks it as
+// a known gap, and withdrawing the flaw closes the gap. A line alone, or
+// with a flaw no test reads, is closed at once, and one on the case's
+// files from when it passed fails as a known gap that differs.
 func TestUndecidedCase(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "gaps")
@@ -259,18 +259,19 @@ func TestUndecidedCase(t *testing.T) {
 	s.write(ghost, []byte(comment+in+"-- flaws --\nmalformed\n"+line+files), "state a flaw echo's test doesn't read")
 	s.fails(s.normal("judged", only), closed)
 
-	// A flaw the test reads fails the case, and the line freezes it on
-	// the files from when it passed, which differ from its run.
+	// A flaw the test reads fails the case, and the line marks it as a
+	// known gap on the files from when it passed, which differ from its
+	// run.
 	stated := comment + in + "-- flaws --\ndangling\n" + line
 	s.write(ghost, []byte(stated+files), "state the flaw the decision would most likely need")
-	frozen := `The case is frozen by its known gap, gaps line 1: "echo A reference to a missing cell is likely an error. Waits on sheets#5."`
-	s.fails(s.normal("judged", only), frozen)
+	known := `gaps, line 1, marks the case: "echo A reference to a missing cell is likely an error. Waits on sheets#5."`
+	s.fails(s.normal("judged", only), known)
 	before := s.read(ghost)
-	s.fails(s.update("judged", only), frozen)
+	s.fails(s.update("judged", only), known)
 	s.same(ghost, before)
 
 	// With the case's files deleted, the update writes them, and the line
-	// freezes the case.
+	// marks the case.
 	s.write(ghost, []byte(stated), "delete the case's files")
 	s.contains(s.update("judged", only), "--- PASS: TestCorpus/script/ghost/echo")
 	s.hasSections(ghost, map[string]string{

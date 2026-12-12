@@ -246,7 +246,7 @@ var pathMutatingCheck = hypercase.Check{
 
 // pageCheck lists what a page made of evaluate's cases that ran shows. It
 // leaves out each case a gaps line marks, and each case built through a
-// lift's case a gaps line marks: the line freezes the lift's case, and the
+// lift's case a gaps line marks: the line marks the lift's case, and the
 // lift's product still reaches the cases past it, which may be built on
 // what the gap says is wrong.
 var pageCheck = hypercase.Check{

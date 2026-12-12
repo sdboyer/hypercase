@@ -808,7 +808,7 @@ func TestFiles(t *testing.T) {
 // TestStyleContrast: in each theme, the page's marks meet WCAG's
 // contrast: the act color, which draws whatever a click acts on, 4.5:1 on
 // the page, the panel and each delta's shade; a chip's text, each
-// outcome's and the frozen mark's too, 4.5:1 on the page and the panel;
+// outcome's and the gap mark's too, 4.5:1 on the page and the panel;
 // the text and the muted text 4.5:1 on each delta's shade, and a diff
 // line's own color on its shade; a mark's glyph and a selected or flashed
 // matrix entry's outline 3:1, the selection's 60° of hue at least from the act
@@ -837,7 +837,7 @@ func TestStyleContrast(t *testing.T) {
 			min    float64
 		}{
 			{"act", "bg", 4.5}, {"act", "panel", 4.5}, {"act", "d-add", 4.5}, {"act", "d-del", 4.5}, {"act", "d-chg", 4.5},
-			{"fw-fg", "bg", 4.5}, {"fw-fg", "panel", 4.5}, {"frozen", "bg", 4.5}, {"frozen", "panel", 4.5},
+			{"fw-fg", "bg", 4.5}, {"fw-fg", "panel", 4.5}, {"gap", "bg", 4.5}, {"gap", "panel", 4.5},
 			{"bad", "bg", 4.5}, {"bad", "panel", 4.5},
 			{"s-passed", "bg", 4.5}, {"s-failed", "bg", 4.5}, {"s-stopped", "bg", 4.5}, {"s-skipped", "bg", 4.5}, {"s-panicked", "bg", 4.5},
 			{"s-passed", "panel", 4.5}, {"s-failed", "panel", 4.5}, {"s-stopped", "panel", 4.5}, {"s-skipped", "panel", 4.5}, {"s-panicked", "panel", 4.5},
@@ -857,7 +857,7 @@ func TestStyleContrast(t *testing.T) {
 		{".toggle button.on {", "box-shadow: inset 0 -2px 0 var(--act)", "background"},
 		{"table.hx td.flash {", "var(--flash)", ""},
 		{".fw {", "text-transform: uppercase", ""},
-		{".fw.frozen {", "color: var(--frozen)", "background"},
+		{".fw.gap {", "color: var(--gap)", "background"},
 		{"table.hx td.act::after {", "var(--act)", ""},
 		{"table.hx td.dim > .cb {", "opacity: .4", ""},
 	} {

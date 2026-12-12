@@ -24,7 +24,7 @@ import (
 // Fail and FailNow, its Failed, its Cleanup and its Context, so the
 // framework decides what a failure means: a case whose test fails is a
 // failed case, which fails its Go test unless a gaps line marks it, and on
-// a frozen case is recorded and compared with what the case commits. Each
+// a known gap is recorded and compared with what the case commits. Each
 // message given to Error, Errorf, Fatal or Fatalf is the failure's text,
 // in order. FailNow, and so Fatal and Fatalf, ends the test's run through
 // runtime.Goexit, as testing.T's does, so no recover in the code under
@@ -43,7 +43,7 @@ import (
 // starts, but FailNow, Fatal, Fatalf and the skips only from the
 // goroutine that runs it: elsewhere, each ends only its own goroutine.
 // Failures and writes from several goroutines are recorded in the order
-// they come, so on a frozen case, whose failure and files are compared,
+// they come, so on a known gap, whose failure and files are compared,
 // the test orders them. The run's goroutines finish before it returns, and
 // a suite's cleanups run then: once they have, a call of T's that writes
 // panics. Cleanup says when a lift's run.

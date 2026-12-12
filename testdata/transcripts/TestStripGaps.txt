@@ -86,11 +86,11 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/products
 PASS
-$ edit testdata/export/prices.txtar  # list's frozen case's committed files record an older behavior
+$ edit testdata/export/prices.txtar  # the committed files of list's known gap record an older behavior
 $ go test ./b  # strip-b
     export/prices: One export of prices: import makes a script whose quote/ tree list shows.
         list: Lists the files of the script's input view, with their bytes.
-        The case is frozen by its known gap, gaps line 1: "list Lists one file too few. Waits on sheets#1."
+        gaps, line 1, marks the case: "list Lists one file too few. Waits on sheets#1."
         Its committed files record today's behavior, and the run now produces different ones:
         out/list/files.txt differs (-committed +got):
         - 2 files
@@ -145,7 +145,7 @@ FAIL
 [exit 1]
 $ hypercase strip
 testdata/export/prices.txtar: removed 45 sections
-testdata/export/prices.txtar: left the case list, frozen by its known gap, gaps line 1; hypercase strip --test list --frozen strips it, and list's other frozen cases
+testdata/export/prices.txtar: left the case list, which gaps line 1 marks; hypercase strip --test list --gaps strips it, and list's other marked cases
 testdata/script/plain.txtar: removed 20 sections
 Next, run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the module root, and again until it changes nothing.
 # the update, run until a pass changes nothing; that pass:
@@ -192,7 +192,7 @@ PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     export/prices: One export of prices: import makes a script whose quote/ tree list shows.
         list: Lists the files of the script's input view, with their bytes.
-        The case is frozen by its known gap, gaps line 1: "list Lists one file too few. Waits on sheets#1."
+        gaps, line 1, marks the case: "list Lists one file too few. Waits on sheets#1."
         Its committed files record today's behavior, and the run now produces different ones:
         out/list/files.txt differs (-committed +got):
         - 2 files
@@ -251,7 +251,7 @@ FAIL
 $ go test ./b  # strip-b
     export/prices: One export of prices: import makes a script whose quote/ tree list shows.
         list: Lists the files of the script's input view, with their bytes.
-        The case is frozen by its known gap, gaps line 1: "list Lists one file too few. Waits on sheets#1."
+        gaps, line 1, marks the case: "list Lists one file too few. Waits on sheets#1."
         Its committed files record today's behavior, and the run now produces different ones:
         out/list/files.txt differs (-committed +got):
         - 2 files
@@ -304,7 +304,7 @@ $ go test ./b  # strip-b
         --- PASS: TestCorpus/checks/products
 FAIL
 [exit 1]
-$ hypercase strip --frozen
+$ hypercase strip --gaps
 testdata/export/prices.txtar: removed 49 sections
 testdata/script/plain.txtar: removed 20 sections
 Next, run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the module root, and again until it changes nothing.

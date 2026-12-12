@@ -42,13 +42,13 @@ type Observed struct {
 	Test   string `json:"test"`   // "" for a note of a variant about no one case
 
 	// A case's.
-	Fate     string            `json:"fate,omitempty"` // as FateString words it
-	Ran      bool              `json:"ran,omitempty"`
-	Writable bool              `json:"writable,omitempty"`
-	Files    map[string]string `json:"files,omitempty"`
-	Via      bool              `json:"via,omitempty"`
-	Product  map[string]string `json:"product,omitempty"`
-	Frozen   bool              `json:"frozen,omitempty"`
+	Fate            string            `json:"fate,omitempty"` // as FateString words it
+	Ran             bool              `json:"ran,omitempty"`
+	Writable        bool              `json:"writable,omitempty"`
+	Files           map[string]string `json:"files,omitempty"`
+	Via             bool              `json:"via,omitempty"`
+	Product         map[string]string `json:"product,omitempty"`
+	MarkedWithFiles bool              `json:"markedWithFiles,omitempty"`
 	// OnValue records that the case ran on a value, View the files of the
 	// input view the value comes from, Root those of the input's view,
 	// and Path the file lifts on the case's path, the last first.
@@ -175,14 +175,14 @@ func observeTo(path string) {
 		write(Observed{
 			Record: "case", Update: r.update, Pkg: r.rel(r.pkgDir), Input: c.name, Prefix: c.prefix, Test: test.name,
 			Fate: FateString(res.fate), Ran: res.ran, Writable: res.writable, Files: strs(res.files),
-			Via: res.via, Product: strs(res.product), Frozen: c.committed(test).frozen(marked),
+			Via: res.via, Product: strs(res.product), MarkedWithFiles: c.committed(test).markedWithFiles(marked),
 			OnValue: res.onValue, View: files(view), Root: files(c.state.origin.view), Path: path, Failed: failed,
 		})
 	}
 	observe.note = func(st *staging, n note, closing string, cl claims) {
 		o := Observed{
 			Record: "note", Update: st.r.update, Pkg: st.r.rel(st.r.pkgDir), Input: st.c.name, Prefix: st.c.prefix,
-			Kind: int(n.kind), File: n.file, Body: n.body, Closing: closing, Default: st.text(n, n.def), Frozen: st.frozen,
+			Kind: int(n.kind), File: n.file, Body: n.body, Closing: closing, Default: st.text(n, n.def), MarkedWithFiles: st.markedWithFiles,
 			Claims: &cl, Declined: st.declined,
 		}
 		if st.test != nil {

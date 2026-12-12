@@ -36,7 +36,7 @@ rules below.
    where no corpus exists yet). A fixed finding gets an input that fails
    without the fix. An unfixed one gets an input whose case a `gaps` line
    marks as a known gap (#5): the line says what is right and names the
-   issue it waits on, and it freezes the case, so the case's committed
+   issue it waits on, and no update rewrites the case, so its committed
    outputs record today's behavior until a person removes the line. Where
    there is no corpus yet, the test records today's behavior and names the
    issue.

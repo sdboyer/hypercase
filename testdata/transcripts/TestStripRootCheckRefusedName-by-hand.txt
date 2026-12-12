@@ -88,11 +88,11 @@ PASS
 $ edit testdata/export/prices.txtar  # outcomes and a product of tests whose names break the naming rule
 $ go test  # strip-a
     testdata/export/prices.txtar: no registry claims out/Old/outcome: no test named Old runs over the corpus export, and none can, since the name breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter.
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves them in place. Delete them by hand, or run hypercase strip --root . at the module root: with no flags, it removes every section an update writes, from every archive under the module-root corpus but a frozen case's, and the registries and findings files of the root, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves them in place. Delete them by hand, or run hypercase strip --root . at the module root: with no flags, it removes every section an update writes but those of cases a gaps line marks, from every archive under the module-root corpus, and the registries and findings files of the root, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
     testdata/export/prices.txtar: no registry claims out/my test/outcome: no test named my test runs over the corpus export, and none can, since the name breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter.
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves them in place. Delete them by hand, or run hypercase strip --root . at the module root: with no flags, it removes every section an update writes, from every archive under the module-root corpus but a frozen case's, and the registries and findings files of the root, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves them in place. Delete them by hand, or run hypercase strip --root . at the module root: with no flags, it removes every section an update writes but those of cases a gaps line marks, from every archive under the module-root corpus, and the registries and findings files of the root, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
     testdata/export/prices.txtar: no registry claims via/Old/quote/A1: no file lift named Old runs over the corpus export, and none can, since the name breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter.
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves them in place. Delete them by hand, or run hypercase strip --root . at the module root: with no flags, it removes every section an update writes, from every archive under the module-root corpus but a frozen case's, and the registries and findings files of the root, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves them in place. Delete them by hand, or run hypercase strip --root . at the module root: with no flags, it removes every section an update writes but those of cases a gaps line marks, from every archive under the module-root corpus, and the registries and findings files of the root, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
     what ran, in order:
         import ran
         parse ran on prices
@@ -134,11 +134,11 @@ FAIL
 [exit 1]
 $ hypercase strip --root . --test Old
 hypercase strip: --test Old is no test's name, which is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter.
-usage: hypercase strip [--root dir] [--test name] [--perturbation name] [--frozen]
+usage: hypercase strip [--root dir] [--test name] [--perturbation name] [--gaps]
 [exit 2]
 $ hypercase strip --root . --test my test
 hypercase strip: --test my test is no test's name, which is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter.
-usage: hypercase strip [--root dir] [--test name] [--perturbation name] [--frozen]
+usage: hypercase strip [--root dir] [--test name] [--perturbation name] [--gaps]
 [exit 2]
 # the update, run until a pass changes nothing; that pass:
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a

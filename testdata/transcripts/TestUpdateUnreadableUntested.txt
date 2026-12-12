@@ -40,7 +40,7 @@ $ go test  # ladder-a-paths
     b/testdata/hypercase.json can't be read: the lift parse runs over testdata/script/, and has paths from none, where a registry gives each test one path from each corpus it runs over, in the same order, and b holds no _test.go file, so no update writes it.
         Delete it.
     testdata/script/x.txtar: no registry claims out/evaluate/inputs, out/evaluate/outcome and out/evaluate/values.txt: no test named evaluate runs over the corpus script.
-        If a test should write them, register the test. If not, run hypercase strip --root . --test evaluate at the module root. It removes evaluate's sections from every archive under the module-root corpus, but a frozen case's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+        If a test should write them, register the test. If not, run hypercase strip --root . --test evaluate at the module root. It removes evaluate's sections from every archive under the module-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
     the corpus check paths can't read its cases: b/testdata/hypercase.json can't be read: the lift parse runs over testdata/script/, and has paths from none, where a registry gives each test one path from each corpus it runs over, in the same order, and b holds no _test.go file, so no update writes it. No check runs, and an update writes no findings.
         Delete b/testdata/hypercase.json.
     what ran, in order:
@@ -103,7 +103,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder-a-paths
 PASS
 $ go test  # ladder-a-paths
     testdata/script/x.txtar: no registry claims out/evaluate/inputs, out/evaluate/outcome and out/evaluate/values.txt: no test named evaluate runs over the corpus script.
-        If a test should write them, register the test. If not, run hypercase strip --root . --test evaluate at the module root. It removes evaluate's sections from every archive under the module-root corpus, but a frozen case's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+        If a test should write them, register the test. If not, run hypercase strip --root . --test evaluate at the module root. It removes evaluate's sections from every archive under the module-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
     what ran, in order:
         parse ran on x
         resolve ran on x

@@ -1,5 +1,5 @@
 $ rm testdata/script/other-test.txtar  # remove the input whose gaps line fails every normal run
-$ edit testdata/script/negative.txtar  # give the frozen case an error that Codes, once supplied, gives the code S1
+$ edit testdata/script/negative.txtar  # give the known gap an error that Codes, once supplied, gives the code S1
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # judged
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
 --- PASS: TestCorpus
@@ -33,7 +33,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # judged-codes
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/negative: A1 is a negative number, on which the code wrongly errs.
         echo: Does what the input's do/ tree says.
-        The case is frozen by its known gap, gaps line 1: "echo A negative number is valid, and evaluates to itself. Waits on sheets#3."
+        gaps, line 1, marks the case: "echo A negative number is valid, and evaluates to itself. Waits on sheets#3."
         Its committed files record today's behavior, and the run now produces different ones:
         out/echo/outcome differs (-committed +got):
           failed
@@ -57,7 +57,7 @@ FAIL
 $ go test  # judged-codes
     script/negative: A1 is a negative number, on which the code wrongly errs.
         echo: Does what the input's do/ tree says.
-        The case is frozen by its known gap, gaps line 1: "echo A negative number is valid, and evaluates to itself. Waits on sheets#3."
+        gaps, line 1, marks the case: "echo A negative number is valid, and evaluates to itself. Waits on sheets#3."
         Its committed files record today's behavior, and the run now produces different ones:
         out/echo/outcome differs (-committed +got):
           failed
@@ -78,7 +78,7 @@ $ go test  # judged-codes
             --- PASS: TestCorpus/script/unwritten/echo
 FAIL
 [exit 1]
-$ edit testdata/script/negative.txtar  # drop the frozen case's outcome
+$ edit testdata/script/negative.txtar  # drop the known gap's outcome
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # judged-codes
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
 --- PASS: TestCorpus
@@ -108,7 +108,7 @@ $ go test  # judged-codes
         --- PASS: TestCorpus/script/unwritten
             --- PASS: TestCorpus/script/unwritten/echo
 PASS
-$ edit testdata/script/negative.txtar  # restore the frozen case, whose error Codes gives no code
+$ edit testdata/script/negative.txtar  # restore the known gap, whose error Codes gives no code
 $ go test  # judged-codes
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script

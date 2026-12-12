@@ -87,7 +87,7 @@ td.appeared { box-shadow: inset 0 0 0 2px var(--appeared); }
 td.bytes-changed { box-shadow: inset 0 0 0 2px var(--bytes); }
 td.ranges-changed { box-shadow: inset 0 0 0 2px var(--ranges); }
 td.fails .badge.fails { color: var(--changed); border-color: var(--changed); }
-td.frozen { background-image: repeating-linear-gradient(135deg, transparent 0 8px, rgba(127,127,127,0.12) 8px 16px); }
+td.known-gap { background-image: repeating-linear-gradient(135deg, transparent 0 8px, rgba(127,127,127,0.12) 8px 16px); }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 4px 0 0; }
 dt { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 600; }
 dd { margin: 0; color: var(--muted); }
@@ -523,26 +523,26 @@ ul.outputs { padding-left: 18px; }
 </tr>
 <tr>
 <th scope="row"><span class="input">sheet/negative</span><div class="desc">A1 is a negative number.</div></th>
-<td class="case s-failed frozen"><span class="outcome">failed; codes S101; reads circular dangling malformed</span> <span class="badge">frozen</span><div class="gap">A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
+<td class="case s-failed known-gap"><span class="outcome">failed; codes S101; reads circular dangling malformed</span> <span class="badge">known gap</span><div class="gap">A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
 <td class="case s-stopped"><span class="outcome">stopped parse</span></td>
 <td class="case s-stopped"><span class="outcome">stopped parse</span></td>
-<td class="case s-failed frozen"><span class="outcome">failed; codes S101; reads malformed</span> <span class="badge">frozen</span><div class="gap">A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
+<td class="case s-failed known-gap"><span class="outcome">failed; codes S101; reads malformed</span> <span class="badge">known gap</span><div class="gap">A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
 <td class="case s-stopped"><span class="outcome">stopped parse</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="input">sheet/negative/variant/doubled</span><div class="desc">B1 is twice A1, so a formula refers to the negative number.</div></th>
-<td class="case s-failed frozen"><span class="outcome">failed; codes S101; reads circular dangling malformed</span> <span class="badge">frozen</span><div class="gap"><span class="note">the base's <code>variant/*</code> line:</span> A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
+<td class="case s-failed known-gap"><span class="outcome">failed; codes S101; reads circular dangling malformed</span> <span class="badge">known gap</span><div class="gap"><span class="note">the base's <code>variant/*</code> line:</span> A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
 <td class="case s-stopped"><span class="outcome">stopped parse</span></td>
 <td class="case s-stopped"><span class="outcome">stopped parse</span></td>
-<td class="case s-failed frozen"><span class="outcome">failed; codes S101; reads malformed</span> <span class="badge">frozen</span><div class="gap"><span class="note">the base's <code>variant/*</code> line:</span> A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
+<td class="case s-failed known-gap"><span class="outcome">failed; codes S101; reads malformed</span> <span class="badge">known gap</span><div class="gap"><span class="note">the base's <code>variant/*</code> line:</span> A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
 <td class="case s-stopped"><span class="outcome">stopped parse</span></td>
 </tr>
 <tr>
 <th scope="row"><span class="input">sheet/negative/variant/summed</span><div class="desc">C1 adds A1 to B1, which is 4.</div></th>
-<td class="case s-failed frozen"><span class="outcome">failed; codes S101; reads circular dangling malformed</span> <span class="badge">frozen</span><div class="gap"><span class="note">the base's <code>variant/*</code> line:</span> A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
+<td class="case s-failed known-gap"><span class="outcome">failed; codes S101; reads circular dangling malformed</span> <span class="badge">known gap</span><div class="gap"><span class="note">the base's <code>variant/*</code> line:</span> A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
 <td class="case s-stopped"><span class="outcome">stopped parse</span></td>
 <td class="case s-stopped"><span class="outcome">stopped parse</span></td>
-<td class="case s-failed frozen"><span class="outcome">failed; codes S101; reads malformed</span> <span class="badge">frozen</span><div class="gap"><span class="note">the base's <code>variant/*</code> line:</span> A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
+<td class="case s-failed known-gap"><span class="outcome">failed; codes S101; reads malformed</span> <span class="badge">known gap</span><div class="gap"><span class="note">the base's <code>variant/*</code> line:</span> A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
 <td class="case s-stopped"><span class="outcome">stopped parse</span></td>
 </tr>
 <tr>
@@ -555,10 +555,10 @@ ul.outputs { padding-left: 18px; }
 </tr>
 <tr>
 <th scope="row"><span class="input">sheet/negative/perturbation/renamed</span></th>
-<td class="case s-failed frozen"><span class="outcome">failed; codes S101; reads circular dangling malformed</span> <span class="badge">frozen</span><div class="gap">A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
+<td class="case s-failed known-gap"><span class="outcome">failed; codes S101; reads circular dangling malformed</span> <span class="badge">known gap</span><div class="gap">A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
 <td class="case s-stopped"><span class="outcome">stopped parse</span></td>
 <td class="case s-stopped"><span class="outcome">stopped parse</span></td>
-<td class="case s-failed frozen"><span class="outcome">failed; codes S101; reads malformed</span> <span class="badge">frozen</span><div class="gap">A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
+<td class="case s-failed known-gap"><span class="outcome">failed; codes S101; reads malformed</span> <span class="badge">known gap</span><div class="gap">A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
 <td class="case s-stopped"><span class="outcome">stopped parse</span></td>
 </tr>
 <tr>

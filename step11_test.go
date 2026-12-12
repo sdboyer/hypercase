@@ -202,27 +202,28 @@ func TestInputsFaults(t *testing.T) {
 	})
 }
 
-// TestFrozenInputs: a frozen case that ran and lacks its inputs file, as
-// a case frozen before inputs files were written does, fails each normal
-// run, which says to run the update; when the case's other files match
-// the run, the update adds it, as the run made it, and changes nothing
-// else. A case that lacks the outcome too gains both in one update. A
-// frozen case whose inputs file differs from the run's, as one does when
-// an edit moves the lines it maps, fails as a frozen case whose files
-// differ does, and gains nothing, until a person deletes its files.
-func TestFrozenInputs(t *testing.T) {
+// TestKnownGapInputs: a known gap that ran and lacks its inputs file, as a
+// case a gaps line marked before inputs files were written does, fails
+// each normal run, which says to run the update; when the case's other
+// files match the run, the update adds it, as the run made it, and
+// changes nothing else. A case that lacks the outcome too gains both in
+// one update. A known gap whose inputs file differs from the run's, as
+// one does when an edit moves the lines it maps, fails as a known gap
+// whose files differ does, and gains nothing, until a person deletes its
+// files.
+func TestKnownGapInputs(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "gaps")
 	const loop = "testdata/script/missed-loop.txtar"
-	const head = "script/missed-loop: A1 and B1 refer to each other, and the code wrongly evaluates the sheet with no error.\n    echo: Does what the input's do/ tree says.\n    The case is frozen by its known gap, gaps line 1: \"echo A cycle is an error. Waits on sheets#4.\"\n    "
+	const head = "script/missed-loop: A1 and B1 refer to each other, and the code wrongly evaluates the sheet with no error.\n    echo: Does what the input's do/ tree says.\n    gaps, line 1, marks the case: \"echo A cycle is an error. Waits on sheets#4.\"\n    "
 	before := s.read(loop)
 
-	s.edit(loop, "drop the frozen case's inputs, as before inputs files were written", drop("out/echo/inputs"))
+	s.edit(loop, "drop the known gap's inputs, as before inputs files were written", drop("out/echo/inputs"))
 	s.fails(s.normal("judged"), head+"Its committed files match the run, and it has no out/echo/inputs, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the inputs file and changes nothing else.")
 	s.passes(s.update("judged"))
 	s.same(loop, before)
 
-	s.edit(loop, "drop the frozen case's outcome and inputs, as before outcomes were written", func(a *archive.Archive) {
+	s.edit(loop, "drop the known gap's outcome and inputs, as before outcomes were written", func(a *archive.Archive) {
 		drop("out/echo/inputs")(a)
 		drop("out/echo/outcome")(a)
 	})
@@ -236,7 +237,7 @@ func TestFrozenInputs(t *testing.T) {
 	s.fails(s.normal("judged"), want)
 	s.fails(s.update("judged"), want)
 	s.same(loop, edited)
-	s.edit(loop, "delete the frozen case's files", drop("out/echo/"))
+	s.edit(loop, "delete the known gap's files", drop("out/echo/"))
 	s.passes(s.update("judged"))
 	s.hasSections(loop, map[string]string{"out/echo/inputs": "values.txt\n  in/do/out/values.txt:1-1\n", "out/echo/outcome": "failed\nreads circular dangling\n"})
 	s.done()

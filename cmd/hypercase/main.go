@@ -3,7 +3,7 @@
 // Usage:
 //
 //	hypercase report [--root dir] [--format text | --format markdown [--view-url url] [--max-bytes n]] <a> <b>
-//	hypercase strip [--root dir] [--test name] [--perturbation name] [--frozen]
+//	hypercase strip [--root dir] [--test name] [--perturbation name] [--gaps]
 //	hypercase view [--root dir] [--base rev] [--rev rev] [--json]
 //
 // Each command takes its flags in their two-dash form, as --root, after
@@ -33,10 +33,10 @@
 // the matrix names it too, and labelled a closed gap where its test passed,
 // which the run fails until the line goes, and a misplaced gaps line where
 // the case ran nothing, which the run refuses, or, where the change closed
-// a known gap, the line that froze the case at <a>, named the same way:
+// a known gap, the line that marked the case at <a>, named the same way:
 // no line marks it at <b>, and its outcome there says passed; the
 // matrix of each corpus at <b>, each case marked where the run fails it or
-// a gaps line freezes it; and the descriptions of what the registries and
+// it is a known gap; and the descriptions of what the registries and
 // archives declare, from <b>, or from <a> for what <b> lacks. With --format
 // text it writes the problems, the changed findings and the ranked changes
 // as plain text instead.
@@ -44,7 +44,7 @@
 // With --format markdown, report writes the report as Markdown instead, for a
 // comment on a pull or merge request, which the caller posts. It opens with
 // the state, on one line: how many cases the run fails at <b>, as its test
-// failed or panicked on one that no gaps line freezes, or a probe skipped
+// failed or panicked on one that no gaps line marks, or a probe skipped
 // one under a test with none, or a gaps line marks one whose test passed, a
 // gap that is closed; how many cases changed; and, where there are any, how
 // many known gaps the change closed, how many corpus checks' findings
@@ -113,17 +113,18 @@
 // --perturbation to those under a perturbation's variant,
 // perturbation/<name>/; given together, they limit it to the test's
 // sections under that variant. Either leaves the registries and findings
-// files as they are. It leaves a frozen case's sections in place, and lists
-// the case; --frozen strips them too. It prints a line for each archive it
-// changed, each frozen case it left and each file it left with a problem,
-// then the update to run. A frozen case's line gives the command that
-// strips it: --test with its test, --perturbation for a case of a
-// perturbation's variant, and --frozen. No flag limits strip to one archive
-// or to a hand-written variant, so that command strips the test's other
-// frozen cases too. A line that says to run strip again gives the command,
-// with --root unless strip ran at the module root on the module-root corpus
-// and the registry there, if there is one, records that corpus. A command
-// quotes the root's path where a shell would read it as other than itself.
+// files as they are. It leaves the sections of a case a gaps line marks in
+// place, and lists the case; --gaps strips them too. It prints a line for
+// each archive it changed, each such case it left and each file it left
+// with a problem, then the update to run. The line it prints for each such
+// case gives the command that strips it: --test with its test,
+// --perturbation for a case of a perturbation's variant, and --gaps. No
+// flag limits strip to one archive or to a hand-written variant, so that
+// command strips the test's other marked cases too. A line that says to
+// run strip again gives the command, with --root unless strip ran at the
+// module root on the module-root corpus and the registry there, if there
+// is one, records that corpus. A command quotes the root's path where a
+// shell would read it as other than itself.
 //
 // strip exits 1 having removed nothing when the testdata/ it reads first,
 // --root's or else the current directory's, is a symbolic link; when it
@@ -132,12 +133,13 @@
 // registries that record the corpus root record different update variables;
 // when reading the corpus root's testdata/ fails, or testdata/, or anything
 // strip reaches under it, is a symbolic link; and when no archive that
-// strip strips has a section --test or --perturbation selects, counting a
-// frozen case's sections, which it leaves. It exits 1 too when it left an
-// archive or a file in place for a problem, a failed write or removal
-// included. It exits 2 for a usage error: a flag given twice, an unknown
-// flag, a flag without its value, a value its type refuses, an argument,
-// an empty --root, or an empty or ill-formed --test or --perturbation.
+// strip strips has a section --test or --perturbation selects, counting
+// the sections of a case a gaps line marks, which it leaves. It exits 1 too
+// when it left an archive or a file in place for a problem, a failed write
+// or removal included. It exits 2 for a usage error: a flag given twice, an
+// unknown flag, a flag without its value, a value its type refuses, an
+// argument, an empty --root, or an empty or ill-formed --test or
+// --perturbation.
 //
 // strip's --root names the corpus root, relative to the current directory,
 // or by an absolute path. Without --root, the corpus root is the one the
@@ -178,39 +180,39 @@
 // corpus reaches is a hypercase: the cases the test ran on the input's
 // variants, its base, its hand-written variants and its perturbations'
 // variants. Each shows how many cases it has, marked failed where the
-// run fails one that no gaps line freezes, as its test failed or panicked
-// on it, or its outcome says a probe skipped it under a test with none, as
-// a lift, or where a gaps line marks one whose test passed, a gap that is
-// closed, else frozen where a gaps line freezes one, else passed; variants
-// the test's probe skipped are counted apart, as n/a. An input's variants
-// and its paths expand into rows below it, and a test's variants beside
-// it, each axis of more than one member showing how many it has, and the
-// input's and the test's totals stay; an axis of one member, as each
-// test's variants and an input's paths to a test its type has one path
-// to, doesn't expand. A
-// variant that is no case of a hypercase says why: lifting stopped at a
-// lift on the test's path, which points to the lift's entry in its row;
-// skipped by the probe; no outcome, with the known gap that marks the case,
-// if one does; or a perturbation's that made no variant: one that declined
-// the base, with the reason the archive records, or, with neither a
-// variant nor a declined section, missing where a package owns the
-// perturbation, and with no variant where none does, as no archive then
-// records a decline. Under a test that
-// doesn't run over an input's corpus, a case or a gaps line in the input's
-// archive reaches it alone. Entries next to each other that have no case for
-// the same reason show as one, but for those the page opens, below, which
-// show apart: among an input's variants and paths, and, under tests its
-// corpus doesn't reach, across a corpus's inputs, and, where no chain of
-// lifts goes to the tests, across a type's corpora. A switch picks what a
-// click on a hypercase does: expand its axes of more than one member, or
-// list each of its variants, as a case or with why it is none. A click
-// expands its hypercase alone: each other hypercase the rows or tests it
-// opens cross shows as one entry over them. Under the first, a hypercase
-// with no such axis opens its one variant's case, where the page opens it,
-// and under the second, one of whose variants the page opens one alone,
-// whether its test ran on it or the probe skipped it, and whose other
-// variants are each one where lifting stopped or a perturbation's that
-// made no variant, opens that case, unless the hypercase changed since
+// run fails one: its test failed or panicked on it, and no gaps line
+// marks it; its outcome says a probe skipped it under a test with none,
+// as a lift, whether or not a gaps line marks it; or a gaps line marks it
+// and its test passed, a gap that is closed; else gap where one is a
+// known gap, else passed; variants the test's probe skipped are counted
+// apart, as n/a. An input's variants and its paths expand into rows below
+// it, and a test's variants beside it, each axis of more than one member
+// showing how many it has, and the input's and the test's totals stay; an
+// axis of one member, as each test's variants and an input's paths to a
+// test its type has one path to, doesn't expand. A variant that is no case
+// of a hypercase says why: lifting stopped at a lift on the test's path,
+// which points to the lift's entry in its row; skipped by the probe; no
+// outcome, with the known gap that marks the case, if one does; or a
+// perturbation's that made no variant: one that declined the base, with the
+// reason the archive records, or, with neither a variant nor a declined
+// section, missing where a package owns the perturbation, and with no
+// variant where none does, as no archive then records a decline. Under a
+// test that doesn't run over an input's corpus, a case or a gaps line in
+// the input's archive reaches it alone. Entries next to each other that
+// have no case for the same reason show as one, but for those the page
+// opens, below, which show apart: among an input's variants and paths, and,
+// under tests its corpus doesn't reach, across a corpus's inputs, and,
+// where no chain of lifts goes to the tests, across a type's corpora. A
+// switch picks what a click on a hypercase does: expand its axes of more
+// than one member, or list each of its variants, as a case or with why it
+// is none. A click expands its hypercase alone: each other hypercase the
+// rows or tests it opens cross shows as one entry over them. Under the
+// first, a hypercase with no such axis opens its one variant's case, where
+// the page opens it, and under the second, one of whose variants the page
+// opens one alone, whether its test ran on it or the probe skipped it, and
+// whose other variants are each one where lifting stopped or a
+// perturbation's that made no variant, opens that case, unless the
+// hypercase changed since
 // --base, where either lists its
 // variants with their changes. Another switch shows one variant,
 // such as a perturbation's, in every input that has it.
@@ -270,13 +272,13 @@
 // has, of an input the other doesn't have or under a test the other doesn't
 // have or doesn't reach the input from, as no change. Its mark is failed
 // where the run fails its case at --rev, or in the working tree without
-// it, frozen where a known gap opened or moved, or a gaps line was
+// it, gap where a known gap opened or moved, or a gaps line was
 // removed, and passed otherwise. Each kind is a glyph and each mark a
 // dot, and a hypercase shows its most significant variant's mark and how
 // many of its variants have each kind. The matrix keeps only the inputs and
 // the tests with a hypercase that changed, and those only one revision has,
 // and within an input, its variants that changed; each comes in order of
-// its most significant change, by mark, failed, frozen, then passed, then by
+// its most significant change, by mark, failed, gap, then passed, then by
 // kind, in the order above, ties in the matrix's order, and an input or a
 // test only one revision has with no change after those with one. The
 // inputs at both revisions with no change fold into one row, the tests with
@@ -523,7 +525,7 @@ func exit(cmd *cobra.Command, err error, stderr io.Writer) int {
 		return 1
 	}
 	// pflag quotes the value a flag given twice was given the second time,
-	// which for a bare --frozen is a "true" nobody typed.
+	// which for a bare --gaps is a "true" nobody typed.
 	var invalid *pflag.InvalidValueError
 	if errors.As(err, &invalid) && errors.Is(err, errGivenTwice) {
 		err = fmt.Errorf("--%s %w", invalid.GetFlag().Name, errGivenTwice)

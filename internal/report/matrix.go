@@ -42,14 +42,14 @@ type Case struct {
 	// the case of a hand-written variant whose failure is the base's.
 	Gap    Text
 	Shared bool
-	// Fails, Closed and Frozen are how the run judges the case as
+	// Fails, Closed and KnownGap are how the run judges the case as
 	// committed (verdict): it fails the case where its outcome says failed
-	// or panicked and no gaps line freezes it, where it says skipped under
+	// or panicked and no gaps line marks it, where it says skipped under
 	// a test that skips nothing, or where a gaps line marks it and it says
-	// passed, a gap that is closed; a gaps line freezes a case the run
-	// runs, and judges failed. A gaps line on a case that ran nothing does
-	// neither.
-	Fails, Closed, Frozen bool
+	// passed, a gap that is closed; a case the run runs, and judges
+	// failed, that a gaps line marks is a known gap. A gaps line on a case
+	// that ran nothing does neither.
+	Fails, Closed, KnownGap bool
 	// Changed says the case changed between A and B, and Change how.
 	Changed bool
 	Change  Rank
@@ -108,7 +108,7 @@ func matrices(b *snapshot, changes []Change, flaws map[string]string, links *lin
 					kase.Gap, kase.Shared = links.text(text), b.shared[ck]
 				}
 				v := b.judge(ck)
-				kase.Fails, kase.Closed, kase.Frozen = v.fails, v.closed, v.frozen
+				kase.Fails, kase.Closed, kase.KnownGap = v.fails, v.closed, v.knownGap
 				if r, ok := changed[[2]string{row.Input, test.Name}]; ok {
 					kase.Changed, kase.Change = true, r
 				}

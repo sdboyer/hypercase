@@ -1367,7 +1367,7 @@ func TestFlawWords(t *testing.T) {
 
 // TestClosedGapSince: given a base, a gaps line added on a case whose
 // test passed is a closed gap: the case's modal labels the line so, and
-// says the change added one; and the legend gives frozen as a known gap
+// says the change added one; and the legend gives gap as a known gap
 // opened or moved, or a gaps line removed, since a gap that closes while
 // its line stays is marked failed.
 func TestClosedGapSince(t *testing.T) {
@@ -1401,9 +1401,38 @@ func TestClosedGapSince(t *testing.T) {
 	if got := dim("since"); !strings.HasPrefix(got, "closed gap added") {
 		t.Errorf("the case's change reads %q, want it to say a closed gap was added", got)
 	}
-	legend := eval[string](t, ctx, `[...document.querySelectorAll('#legend li')].map(l => l.textContent).find(x => x.includes('frozen')) || ''`)
-	if !strings.HasSuffix(legend, "frozen a known gap opened or moved, or a gaps line removed") {
-		t.Errorf("the legend's frozen reads %q, want a known gap opened or moved, or a gaps line removed", legend)
+	legend := eval[string](t, ctx, `[...document.querySelectorAll('#legend li')].map(l => l.textContent).find(x => x.includes('a known gap opened')) || ''`)
+	if !strings.HasSuffix(legend, "gap a known gap opened or moved, or a gaps line removed") {
+		t.Errorf("the legend's gap reads %q, want a known gap opened or moved, or a gaps line removed", legend)
+	}
+}
+
+// TestChangeMarkWords: given a base, the header counts the hypercases
+// that changed by mark, each under the mark's own word, as the legend
+// names it: two whose gaps lines the change removed, on cases whose tests
+// pass, count as 2 gap, which no reader takes for two known gaps.
+func TestChangeMarkWords(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	const archive = "step11/testdata/csv/prices.txtar"
+	data, err := os.ReadFile(filepath.Join(g.Dir, archive))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := txtar.Parse(data)
+	a.Files = append(a.Files, txtar.File{Name: "gaps", Data: []byte("calc calc should fail here\nformat format should fail here\n")})
+	g.Write(map[string]string{archive: string(txtar.Format(a))})
+	g.Commit("the toy, with two closed gaps")
+	g.Write(map[string]string{archive: string(data)})
+	page, m := serve(t, g, "HEAD")
+	if m.Changes == nil || !slices.Contains(m.Changes.Marks, view.MarkCount{Mark: view.MarkGap, N: 2}) {
+		t.Fatalf("the model counts the change's marks as %+v, and the test needs two hypercases marked gap", m.Changes)
+	}
+	ctx := tab(t)
+	do(t, ctx, load(page))
+	stat := eval[string](t, ctx, `[...document.querySelectorAll('.stat')].map(e => e.textContent).find(x => x.includes('changed')) || ''`)
+	if !strings.Contains(stat, "· 2 gap ·") {
+		t.Errorf("the header counts the change's marks as %q, want 2 gap, under the mark's own word", stat)
 	}
 }
 

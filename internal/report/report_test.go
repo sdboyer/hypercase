@@ -51,9 +51,9 @@ func TestChangeClosedGap(t *testing.T) {
 // TestChangeNoClosedGap: a change closes no gap where a line still marks
 // the case at B, even where its test passed there; where its outcome at B
 // says other than passed, as when the line went and the case still fails,
-// or the case is gone; or where A's line froze nothing: on a case that ran
-// nothing, on one whose test passed, a gap already closed, which the run
-// failed, or on no case.
+// or the case is gone; or where A's line marked no known gap: on a case
+// that ran nothing, on one whose test passed, a gap already closed, which
+// the run failed, or on no case.
 func TestChangeNoClosedGap(t *testing.T) {
 	const head = "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n"
 	const failedA = head + "-- gaps --\nparse Waits on sheets#3.\n-- out/parse/error.txt --\nA1: unexpected \"-\"\n-- out/parse/inputs --\nerror.txt\n-- out/parse/outcome --\nfailed\ncodes S101\n"
@@ -108,8 +108,9 @@ func closingAt(t *testing.T, name, negative string) *snapshot {
 // line has the line as its gap, marked closed, as the shared judgement
 // says; one that ran nothing at B has it marked misplaced; and one whose
 // test fails under the line has it as a known gap, marked neither. So does
-// one skipped under parse, which has no probe, though the run fails it and
-// the line freezes nothing: a known gap, #136, which this row records.
+// one skipped under parse, which has no probe, though the run fails it, so
+// it is no known gap: a gap of this package's, #136, which this row
+// records.
 func TestChangeGapClosed(t *testing.T) {
 	const head = "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n"
 	a := closingAt(t, "a", head+"-- gaps --\nparse Waits on sheets#3.\n-- out/parse/error.txt --\nA1: unexpected \"-\"\n-- out/parse/inputs --\nerror.txt\n-- out/parse/outcome --\nfailed\ncodes S101\n")

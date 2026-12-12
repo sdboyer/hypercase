@@ -833,7 +833,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [
@@ -890,7 +890,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "parsed.txt"
@@ -943,7 +943,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "error.txt"
@@ -998,7 +998,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "error.txt"
@@ -1046,7 +1046,7 @@
               "reads": [],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "formulas.txt"
@@ -1095,7 +1095,7 @@
               "reads": [],
               "detail": "resolve",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -1431,7 +1431,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "error.txt"
@@ -1474,7 +1474,7 @@
               "reads": [],
               "detail": "import",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -1498,7 +1498,7 @@
               "reads": [],
               "detail": "import",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -1523,7 +1523,7 @@
               "reads": [],
               "detail": "import",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -1547,7 +1547,7 @@
               "reads": [],
               "detail": "import",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -1572,7 +1572,7 @@
               "reads": [],
               "detail": "import",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -1727,7 +1727,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "error.txt"
@@ -1770,7 +1770,7 @@
               "reads": [],
               "detail": "import",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -1794,7 +1794,7 @@
               "reads": [],
               "detail": "import",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -1819,7 +1819,7 @@
               "reads": [],
               "detail": "import",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -1843,7 +1843,7 @@
               "reads": [],
               "detail": "import",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -1868,7 +1868,7 @@
               "reads": [],
               "detail": "import",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -2017,7 +2017,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [
@@ -2086,7 +2086,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "parsed.txt"
@@ -2142,7 +2142,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "order.txt"
@@ -2200,7 +2200,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "stdout.txt"
@@ -2237,7 +2237,7 @@
               "reads": [],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "formulas.txt"
@@ -2281,7 +2281,7 @@
               "reads": [],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "values.txt"
@@ -2693,7 +2693,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "error.txt"
@@ -2736,7 +2736,7 @@
               "reads": [],
               "detail": "import",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -2760,7 +2760,7 @@
               "reads": [],
               "detail": "import",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -2785,7 +2785,7 @@
               "reads": [],
               "detail": "import",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -2809,7 +2809,7 @@
               "reads": [],
               "detail": "import",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -2834,7 +2834,7 @@
               "reads": [],
               "detail": "import",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -2987,7 +2987,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [
@@ -3046,7 +3046,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "error.txt"
@@ -3089,7 +3089,7 @@
               "reads": [],
               "detail": "parse",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -3120,7 +3120,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "error.txt"
@@ -3163,7 +3163,7 @@
               "reads": [],
               "detail": "parse",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -3188,7 +3188,7 @@
               "reads": [],
               "detail": "parse",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -3480,7 +3480,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "error.txt"
@@ -3522,7 +3522,7 @@
               "reads": [],
               "detail": "parse",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -3552,7 +3552,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "error.txt"
@@ -3594,7 +3594,7 @@
               "reads": [],
               "detail": "parse",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -3618,7 +3618,7 @@
               "reads": [],
               "detail": "parse",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -3768,7 +3768,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "error.txt"
@@ -3815,7 +3815,7 @@
               "reads": [],
               "detail": "parse",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -3845,7 +3845,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "error.txt"
@@ -3892,7 +3892,7 @@
               "reads": [],
               "detail": "parse",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -3916,7 +3916,7 @@
               "reads": [],
               "detail": "parse",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -4071,7 +4071,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "parsed.txt"
@@ -4126,7 +4126,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "order.txt"
@@ -4183,7 +4183,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "stderr.txt",
@@ -4225,7 +4225,7 @@
               "reads": [],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "formulas.txt"
@@ -4268,7 +4268,7 @@
               "reads": [],
               "detail": "div-zero",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "values.txt"
@@ -4565,7 +4565,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "parsed.txt"
@@ -4623,7 +4623,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "error.txt"
@@ -4673,7 +4673,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "error.txt"
@@ -4716,7 +4716,7 @@
               "reads": [],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "formulas.txt"
@@ -4760,7 +4760,7 @@
               "reads": [],
               "detail": "resolve",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -5065,7 +5065,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "parsed.txt"
@@ -5121,7 +5121,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "order.txt"
@@ -5179,7 +5179,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "stderr.txt",
@@ -5222,7 +5222,7 @@
               "reads": [],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "formulas.txt"
@@ -5266,7 +5266,7 @@
               "reads": [],
               "detail": "div-zero",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "values.txt"
@@ -5683,7 +5683,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "parsed.txt"
@@ -5730,7 +5730,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "error.txt"
@@ -5779,7 +5779,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "error.txt"
@@ -5821,7 +5821,7 @@
               "reads": [],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "formulas.txt"
@@ -5864,7 +5864,7 @@
               "reads": [],
               "detail": "resolve",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -6064,7 +6064,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "parsed.txt"
@@ -6111,7 +6111,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "error.txt"
@@ -6160,7 +6160,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "error.txt"
@@ -6202,7 +6202,7 @@
               "reads": [],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "formulas.txt"
@@ -6245,7 +6245,7 @@
               "reads": [],
               "detail": "resolve",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -6445,7 +6445,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "parsed.txt"
@@ -6497,7 +6497,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "error.txt"
@@ -6551,7 +6551,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "error.txt"
@@ -6598,7 +6598,7 @@
               "reads": [],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "formulas.txt"
@@ -6646,7 +6646,7 @@
               "reads": [],
               "detail": "resolve",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -6873,7 +6873,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "parsed.txt"
@@ -6926,7 +6926,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "error.txt"
@@ -6976,7 +6976,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "error.txt"
@@ -7019,7 +7019,7 @@
               "reads": [],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "formulas.txt"
@@ -7068,7 +7068,7 @@
               "reads": [],
               "detail": "resolve",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -7362,7 +7362,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "parsed.txt"
@@ -7415,7 +7415,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "error.txt"
@@ -7470,7 +7470,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "error.txt"
@@ -7518,7 +7518,7 @@
               "reads": [],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "formulas.txt"
@@ -7567,7 +7567,7 @@
               "reads": [],
               "detail": "resolve",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -7880,7 +7880,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "parsed.txt"
@@ -7927,7 +7927,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "error.txt"
@@ -7976,7 +7976,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "error.txt"
@@ -8018,7 +8018,7 @@
               "reads": [],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "formulas.txt"
@@ -8061,7 +8061,7 @@
               "reads": [],
               "detail": "resolve",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -8259,7 +8259,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "parsed.txt"
@@ -8307,7 +8307,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "error.txt"
@@ -8357,7 +8357,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "error.txt"
@@ -8400,7 +8400,7 @@
               "reads": [],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "formulas.txt"
@@ -8444,7 +8444,7 @@
               "reads": [],
               "detail": "resolve",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -8703,7 +8703,7 @@
                   "text": "."
                 }
               ],
-              "frozen": true,
+              "knownGap": true,
               "fails": false,
               "files": [
                 "error.txt",
@@ -8746,7 +8746,7 @@
               "reads": [],
               "detail": "parse",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -8787,7 +8787,7 @@
                   "text": "."
                 }
               ],
-              "frozen": true,
+              "knownGap": true,
               "fails": false,
               "files": [
                 "error.txt",
@@ -8830,7 +8830,7 @@
               "reads": [],
               "detail": "parse",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -8854,7 +8854,7 @@
               "reads": [],
               "detail": "parse",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -9029,7 +9029,7 @@
                   "text": "."
                 }
               ],
-              "frozen": true,
+              "knownGap": true,
               "shared": true,
               "fails": false,
               "files": [
@@ -9074,7 +9074,7 @@
               "reads": [],
               "detail": "parse",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -9116,7 +9116,7 @@
                   "text": "."
                 }
               ],
-              "frozen": true,
+              "knownGap": true,
               "shared": true,
               "fails": false,
               "files": [
@@ -9161,7 +9161,7 @@
               "reads": [],
               "detail": "parse",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -9186,7 +9186,7 @@
               "reads": [],
               "detail": "parse",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -9428,7 +9428,7 @@
                   "text": "."
                 }
               ],
-              "frozen": true,
+              "knownGap": true,
               "shared": true,
               "fails": false,
               "files": [
@@ -9473,7 +9473,7 @@
               "reads": [],
               "detail": "parse",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -9515,7 +9515,7 @@
                   "text": "."
                 }
               ],
-              "frozen": true,
+              "knownGap": true,
               "shared": true,
               "fails": false,
               "files": [
@@ -9560,7 +9560,7 @@
               "reads": [],
               "detail": "parse",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -9585,7 +9585,7 @@
               "reads": [],
               "detail": "parse",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -9833,7 +9833,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "parsed.txt"
@@ -9881,7 +9881,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "error.txt"
@@ -9931,7 +9931,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "error.txt"
@@ -9974,7 +9974,7 @@
               "reads": [],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "formulas.txt"
@@ -10018,7 +10018,7 @@
               "reads": [],
               "detail": "resolve",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -10292,7 +10292,7 @@
                   "text": "."
                 }
               ],
-              "frozen": true,
+              "knownGap": true,
               "fails": false,
               "files": [
                 "error.txt",
@@ -10336,7 +10336,7 @@
               "reads": [],
               "detail": "parse",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -10378,7 +10378,7 @@
                   "text": "."
                 }
               ],
-              "frozen": true,
+              "knownGap": true,
               "fails": false,
               "files": [
                 "error.txt",
@@ -10422,7 +10422,7 @@
               "reads": [],
               "detail": "parse",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -10447,7 +10447,7 @@
               "reads": [],
               "detail": "parse",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -10664,7 +10664,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "error.txt"
@@ -10706,7 +10706,7 @@
               "reads": [],
               "detail": "parse",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -10736,7 +10736,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "error.txt"
@@ -10778,7 +10778,7 @@
               "reads": [],
               "detail": "parse",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -10802,7 +10802,7 @@
               "reads": [],
               "detail": "parse",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -10952,7 +10952,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "error.txt"
@@ -10994,7 +10994,7 @@
               "reads": [],
               "detail": "parse",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -11024,7 +11024,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "error.txt"
@@ -11066,7 +11066,7 @@
               "reads": [],
               "detail": "parse",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -11090,7 +11090,7 @@
               "reads": [],
               "detail": "parse",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -11234,7 +11234,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "parsed.txt"
@@ -11289,7 +11289,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "order.txt"
@@ -11346,7 +11346,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "stdout.txt"
@@ -11382,7 +11382,7 @@
               "reads": [],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "formulas.txt"
@@ -11425,7 +11425,7 @@
               "reads": [],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "values.txt"
@@ -11700,7 +11700,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "parsed.txt"
@@ -11758,7 +11758,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "error.txt"
@@ -11808,7 +11808,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "error.txt"
@@ -11851,7 +11851,7 @@
               "reads": [],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "formulas.txt"
@@ -11900,7 +11900,7 @@
               "reads": [],
               "detail": "resolve",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -12211,7 +12211,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "parsed.txt"
@@ -12267,7 +12267,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "order.txt"
@@ -12325,7 +12325,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "stdout.txt"
@@ -12362,7 +12362,7 @@
               "reads": [],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "formulas.txt"
@@ -12406,7 +12406,7 @@
               "reads": [],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "values.txt"
@@ -12803,7 +12803,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "error.txt"
@@ -12845,7 +12845,7 @@
               "reads": [],
               "detail": "parse",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -12875,7 +12875,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "error.txt"
@@ -12917,7 +12917,7 @@
               "reads": [],
               "detail": "parse",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -12941,7 +12941,7 @@
               "reads": [],
               "detail": "parse",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -13107,7 +13107,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "parsed.txt"
@@ -13157,7 +13157,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "order.txt"
@@ -13209,7 +13209,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "stdout.txt"
@@ -13245,7 +13245,7 @@
               "reads": [],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "formulas.txt"
@@ -13288,7 +13288,7 @@
               "reads": [],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "values.txt"
@@ -13544,7 +13544,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "parsed.txt"
@@ -13597,7 +13597,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "error.txt"
@@ -13652,7 +13652,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "error.txt"
@@ -13700,7 +13700,7 @@
               "reads": [],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "formulas.txt"
@@ -13749,7 +13749,7 @@
               "reads": [],
               "detail": "resolve",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -14082,7 +14082,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "parsed.txt"
@@ -14130,7 +14130,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "error.txt"
@@ -14180,7 +14180,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "error.txt"
@@ -14223,7 +14223,7 @@
               "reads": [],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "formulas.txt"
@@ -14267,7 +14267,7 @@
               "reads": [],
               "detail": "resolve",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -14545,7 +14545,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "parsed.txt"
@@ -14598,7 +14598,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "error.txt"
@@ -14648,7 +14648,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "error.txt"
@@ -14691,7 +14691,7 @@
               "reads": [],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "formulas.txt"
@@ -14735,7 +14735,7 @@
               "reads": [],
               "detail": "resolve",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [],
               "product": [],
@@ -15018,7 +15018,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "parsed.txt"
@@ -15069,7 +15069,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "order.txt"
@@ -15122,7 +15122,7 @@
               ],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "stdout.txt"
@@ -15159,7 +15159,7 @@
               "reads": [],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "formulas.txt"
@@ -15203,7 +15203,7 @@
               "reads": [],
               "detail": "",
               "gap": null,
-              "frozen": false,
+              "knownGap": false,
               "fails": false,
               "files": [
                 "values.txt"
@@ -17894,7 +17894,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": []
               },
               {
@@ -17917,7 +17917,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": []
               },
               {
@@ -17940,7 +17940,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": []
               },
               {
@@ -17964,7 +17964,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": []
               },
               {
@@ -17988,7 +17988,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": []
               },
               {
@@ -18014,7 +18014,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "standing": "stopped",
                 "reason": "resolve",
                 "key": "stopped\u0000resolve\u0000step11/testdata/csv/loop.txtar",
@@ -18059,7 +18059,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": []
               },
               {
@@ -18083,7 +18083,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "standing": "stopped",
                 "reason": "import",
                 "key": "stopped\u0000import\u0000step11/testdata/csv/open-quote.txtar",
@@ -18110,7 +18110,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "standing": "stopped",
                 "reason": "import",
                 "key": "stopped\u0000import\u0000step11/testdata/csv/open-quote.txtar",
@@ -18138,7 +18138,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "standing": "stopped",
                 "reason": "import",
                 "key": "stopped\u0000import\u0000step11/testdata/csv/open-quote.txtar",
@@ -18166,7 +18166,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "standing": "stopped",
                 "reason": "import",
                 "key": "stopped\u0000import\u0000step11/testdata/csv/open-quote.txtar",
@@ -18195,7 +18195,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "standing": "stopped",
                 "reason": "import",
                 "key": "stopped\u0000import\u0000step11/testdata/csv/open-quote.txtar",
@@ -18240,7 +18240,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": []
               },
               {
@@ -18264,7 +18264,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "standing": "stopped",
                 "reason": "import",
                 "key": "stopped\u0000import\u0000step11/testdata/csv/past-xfd.txtar",
@@ -18291,7 +18291,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "standing": "stopped",
                 "reason": "import",
                 "key": "stopped\u0000import\u0000step11/testdata/csv/past-xfd.txtar",
@@ -18319,7 +18319,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "standing": "stopped",
                 "reason": "import",
                 "key": "stopped\u0000import\u0000step11/testdata/csv/past-xfd.txtar",
@@ -18347,7 +18347,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "standing": "stopped",
                 "reason": "import",
                 "key": "stopped\u0000import\u0000step11/testdata/csv/past-xfd.txtar",
@@ -18376,7 +18376,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "standing": "stopped",
                 "reason": "import",
                 "key": "stopped\u0000import\u0000step11/testdata/csv/past-xfd.txtar",
@@ -18421,7 +18421,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": []
               },
               {
@@ -18444,7 +18444,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": []
               },
               {
@@ -18467,7 +18467,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": []
               },
               {
@@ -18491,7 +18491,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": []
               },
               {
@@ -18515,7 +18515,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": []
               },
               {
@@ -18540,7 +18540,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": []
               }
             ],
@@ -18582,7 +18582,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": []
               },
               {
@@ -18606,7 +18606,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "standing": "stopped",
                 "reason": "import",
                 "key": "stopped\u0000import\u0000step11/testdata/csv/stray-quote.txtar",
@@ -18633,7 +18633,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "standing": "stopped",
                 "reason": "import",
                 "key": "stopped\u0000import\u0000step11/testdata/csv/stray-quote.txtar",
@@ -18661,7 +18661,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "standing": "stopped",
                 "reason": "import",
                 "key": "stopped\u0000import\u0000step11/testdata/csv/stray-quote.txtar",
@@ -18689,7 +18689,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "standing": "stopped",
                 "reason": "import",
                 "key": "stopped\u0000import\u0000step11/testdata/csv/stray-quote.txtar",
@@ -18718,7 +18718,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "standing": "stopped",
                 "reason": "import",
                 "key": "stopped\u0000import\u0000step11/testdata/csv/stray-quote.txtar",
@@ -18763,7 +18763,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": []
               },
               {
@@ -18786,7 +18786,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": []
               },
               {
@@ -18809,7 +18809,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": []
               },
               {
@@ -18834,7 +18834,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "standing": "stopped",
                 "reason": "parse",
                 "key": "stopped\u0000parse\u0000step11/testdata/csv/wrapped.txtar",
@@ -18862,7 +18862,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "standing": "stopped",
                 "reason": "parse",
                 "key": "stopped\u0000parse\u0000step11/testdata/csv/wrapped.txtar",
@@ -18891,7 +18891,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "standing": "stopped",
                 "reason": "parse",
                 "key": "stopped\u0000parse\u0000step11/testdata/csv/wrapped.txtar",
@@ -19001,7 +19001,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
                 "expands": [
                   "variants"
@@ -19035,7 +19035,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]
@@ -19068,7 +19068,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]
@@ -19104,7 +19104,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "standing": "stopped",
                 "reason": "parse",
                 "key": "stopped\u0000parse\u0000step11/testdata/sheet/blank.txtar",
@@ -19143,7 +19143,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "standing": "stopped",
                 "reason": "parse",
                 "key": "stopped\u0000parse\u0000step11/testdata/sheet/blank.txtar",
@@ -19183,7 +19183,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "standing": "stopped",
                 "reason": "parse",
                 "key": "stopped\u0000parse\u0000step11/testdata/sheet/blank.txtar",
@@ -19264,7 +19264,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
                 "expands": [
                   "variants"
@@ -19298,7 +19298,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]
@@ -19331,7 +19331,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]
@@ -19367,7 +19367,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "standing": "stopped",
                 "reason": "parse",
                 "key": "stopped\u0000parse\u0000step11/testdata/sheet/directory.txtar",
@@ -19406,7 +19406,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "standing": "stopped",
                 "reason": "parse",
                 "key": "stopped\u0000parse\u0000step11/testdata/sheet/directory.txtar",
@@ -19446,7 +19446,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "standing": "stopped",
                 "reason": "parse",
                 "key": "stopped\u0000parse\u0000step11/testdata/sheet/directory.txtar",
@@ -19551,7 +19551,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
                 "expands": [
                   "variants"
@@ -19583,7 +19583,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]
@@ -19614,7 +19614,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]
@@ -19647,7 +19647,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]
@@ -19680,7 +19680,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]
@@ -19715,7 +19715,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]
@@ -19785,7 +19785,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
                 "expands": [
                   "variants"
@@ -19819,7 +19819,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]
@@ -19852,7 +19852,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]
@@ -19887,7 +19887,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]
@@ -19922,7 +19922,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]
@@ -19959,7 +19959,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "standing": "stopped",
                 "reason": "resolve",
                 "key": "stopped\u0000resolve\u0000step11/testdata/sheet/last-row.txtar",
@@ -20032,7 +20032,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
                 "expands": [
                   "variants"
@@ -20066,7 +20066,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]
@@ -20099,7 +20099,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]
@@ -20134,7 +20134,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]
@@ -20169,7 +20169,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]
@@ -20206,7 +20206,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "standing": "stopped",
                 "reason": "resolve",
                 "key": "stopped\u0000resolve\u0000step11/testdata/sheet/last-row-ref.txtar",
@@ -20298,7 +20298,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
                 "expands": [
                   "variants"
@@ -20330,7 +20330,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]
@@ -20361,7 +20361,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]
@@ -20394,7 +20394,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]
@@ -20427,7 +20427,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]
@@ -20464,7 +20464,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "standing": "stopped",
                 "reason": "resolve",
                 "key": "stopped\u0000resolve\u0000step11/testdata/sheet/loop.txtar",
@@ -20541,7 +20541,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
                 "expands": [
                   "variants"
@@ -20574,7 +20574,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]
@@ -20606,7 +20606,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]
@@ -20640,7 +20640,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]
@@ -20674,7 +20674,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]
@@ -20711,7 +20711,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "standing": "stopped",
                 "reason": "resolve",
                 "key": "stopped\u0000resolve\u0000step11/testdata/sheet/missing.txtar",
@@ -20834,7 +20834,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
                 "expands": [
                   "variants"
@@ -20872,9 +20872,9 @@
                 ],
                 "cases": 5,
                 "na": 0,
-                "mark": "frozen",
+                "mark": "gap",
                 "failed": 0,
-                "frozen": 4,
+                "gaps": 4,
                 "expands": [
                   "variants"
                 ]
@@ -20911,9 +20911,9 @@
                 ],
                 "cases": 5,
                 "na": 0,
-                "mark": "frozen",
+                "mark": "gap",
                 "failed": 0,
-                "frozen": 4,
+                "gaps": 4,
                 "expands": [
                   "variants"
                 ]
@@ -20958,7 +20958,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]
@@ -21003,7 +21003,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]
@@ -21050,7 +21050,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]
@@ -21124,7 +21124,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
                 "expands": [
                   "variants"
@@ -21158,7 +21158,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]
@@ -21191,7 +21191,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]
@@ -21227,7 +21227,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "standing": "stopped",
                 "reason": "parse",
                 "key": "stopped\u0000parse\u0000step11/testdata/sheet/notes.txtar",
@@ -21266,7 +21266,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "standing": "stopped",
                 "reason": "parse",
                 "key": "stopped\u0000parse\u0000step11/testdata/sheet/notes.txtar",
@@ -21306,7 +21306,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "standing": "stopped",
                 "reason": "parse",
                 "key": "stopped\u0000parse\u0000step11/testdata/sheet/notes.txtar",
@@ -21383,7 +21383,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
                 "expands": [
                   "variants"
@@ -21417,7 +21417,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]
@@ -21450,7 +21450,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]
@@ -21486,7 +21486,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "standing": "stopped",
                 "reason": "parse",
                 "key": "stopped\u0000parse\u0000step11/testdata/sheet/notes-directory.txtar",
@@ -21525,7 +21525,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "standing": "stopped",
                 "reason": "parse",
                 "key": "stopped\u0000parse\u0000step11/testdata/sheet/notes-directory.txtar",
@@ -21565,7 +21565,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "standing": "stopped",
                 "reason": "parse",
                 "key": "stopped\u0000parse\u0000step11/testdata/sheet/notes-directory.txtar",
@@ -21670,7 +21670,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
                 "expands": [
                   "variants"
@@ -21702,7 +21702,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]
@@ -21733,7 +21733,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]
@@ -21766,7 +21766,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]
@@ -21799,7 +21799,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]
@@ -21834,7 +21834,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]
@@ -21916,7 +21916,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
                 "expands": [
                   "variants"
@@ -21950,7 +21950,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]
@@ -21983,7 +21983,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]
@@ -22019,7 +22019,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "standing": "stopped",
                 "reason": "parse",
                 "key": "stopped\u0000parse\u0000step11/testdata/sheet/stray.txtar",
@@ -22058,7 +22058,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "standing": "stopped",
                 "reason": "parse",
                 "key": "stopped\u0000parse\u0000step11/testdata/sheet/stray.txtar",
@@ -22098,7 +22098,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "standing": "stopped",
                 "reason": "parse",
                 "key": "stopped\u0000parse\u0000step11/testdata/sheet/stray.txtar",
@@ -22228,7 +22228,7 @@
                 "na": 0,
                 "mark": "",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "key": "unreached\u0000type\u0000github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
                 "expands": [
                   "variants"
@@ -22268,7 +22268,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]
@@ -22307,7 +22307,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]
@@ -22348,7 +22348,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]
@@ -22389,7 +22389,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]
@@ -22434,7 +22434,7 @@
                 "na": 0,
                 "mark": "passed",
                 "failed": 0,
-                "frozen": 0,
+                "gaps": 0,
                 "expands": [
                   "variants"
                 ]

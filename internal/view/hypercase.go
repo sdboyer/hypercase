@@ -194,13 +194,14 @@ const (
 // The marks of a hypercase, from its own cases alone.
 const (
 	// MarkFailed is a hypercase with a case the run fails as committed
-	// (Case.Fails): its test failed or panicked on it, or its outcome says
-	// skipped under a test with no probe, and no gaps line freezes it; or
-	// a gaps line marks it and its test passed, a gap that is closed.
+	// (Case.Fails): its test failed or panicked on it, and no gaps line
+	// marks it; its outcome says skipped under a test with no probe,
+	// whether or not a gaps line marks it; or a gaps line marks it and its
+	// test passed, a gap that is closed.
 	MarkFailed = "failed"
-	// MarkFrozen is one with no such case and some frozen case: a known
-	// gap, a case whose test fails and that a gaps line marks.
-	MarkFrozen = "frozen"
+	// MarkGap is one with no such case and some known gap: a case whose
+	// test fails and that a gaps line marks.
+	MarkGap = "gap"
 	// MarkPassed is one whose every case passed.
 	MarkPassed = "passed"
 )
@@ -255,13 +256,14 @@ type Hypercase struct {
 	// the input's Variants, under the test's one variant.
 	Members []Member `json:"members"`
 	// Cases and NA count the members that are cases and those the probe
-	// skipped. Mark is MarkFailed, MarkFrozen or MarkPassed, from the
-	// cases, or "" when there is none. Failed and Frozen count them.
+	// skipped. Mark is MarkFailed, MarkGap or MarkPassed, from the cases,
+	// or "" when there is none. Failed counts the cases the run fails,
+	// and Gaps the known gaps.
 	Cases  int    `json:"cases"`
 	NA     int    `json:"na"`
 	Mark   string `json:"mark"`
 	Failed int    `json:"failed"`
-	Frozen int    `json:"frozen"`
+	Gaps   int    `json:"gaps"`
 	// Standing and Reason are, where the test reaches the input and the
 	// hypercase holds no case, the standing and the reason every variant
 	// that exists has, when they all have the same ones, which a page
@@ -840,8 +842,8 @@ func newHypercase(g graph, corpus Corpus, in Input, vrows []*Row, test string, d
 			mb = Member{Standing: StandCase, Opens: true}
 			h.Cases++
 			switch {
-			case kase.Frozen:
-				h.Frozen++
+			case kase.KnownGap:
+				h.Gaps++
 			case kase.Fails:
 				h.Failed++
 			}
@@ -864,8 +866,8 @@ func newHypercase(g graph, corpus Corpus, in Input, vrows []*Row, test string, d
 	case h.Cases == 0:
 	case h.Failed > 0:
 		h.Mark = MarkFailed
-	case h.Frozen > 0:
-		h.Mark = MarkFrozen
+	case h.Gaps > 0:
+		h.Mark = MarkGap
 	default:
 		h.Mark = MarkPassed
 	}

@@ -1,10 +1,10 @@
 Remove update-written sections from a corpus root's archives
 
 Usage:
-  hypercase strip [--root dir] [--test name] [--perturbation name] [--frozen]
+  hypercase strip [--root dir] [--test name] [--perturbation name] [--gaps]
 
 Flags:
-      --frozen              strip frozen cases' sections too
+      --gaps                strip the sections of cases a gaps line marks too
   -h, --help                help for strip
       --perturbation name   strip only the sections under the variant of perturbation name
       --root dir            the corpus root, at dir relative to the current directory, or absolute

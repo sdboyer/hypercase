@@ -516,7 +516,7 @@ func TestStripUsage(t *testing.T) {
 	t.Parallel()
 	files := stripModule()
 	top := writeTree(t, files)
-	const usage = "\nusage: hypercase strip [--root dir] [--test name] [--perturbation name] [--frozen]\n"
+	const usage = "\nusage: hypercase strip [--root dir] [--test name] [--perturbation name] [--gaps]\n"
 	cobraUsage := "\n" + usageOf(t, []string{"strip"})
 	for _, tt := range []struct {
 		args []string
@@ -525,9 +525,9 @@ func TestStripUsage(t *testing.T) {
 		{[]string{"--test", "evaluate", "--test", "resolve"}, "hypercase strip: --test is given twice, and each flag may be given once" + cobraUsage},
 		{[]string{"--perturbation", "looped", "--perturbation", "looped"}, "hypercase strip: --perturbation is given twice, and each flag may be given once" + cobraUsage},
 		{[]string{"--root", ".", "--root", "."}, "hypercase strip: --root is given twice, and each flag may be given once" + cobraUsage},
-		{[]string{"--frozen", "--frozen"}, "hypercase strip: --frozen is given twice, and each flag may be given once" + cobraUsage},
-		{[]string{"--frozen=false", "--frozen"}, "hypercase strip: --frozen is given twice, and each flag may be given once" + cobraUsage},
-		{[]string{"--frozen=maybe"}, `hypercase strip: invalid argument "maybe" for "--frozen" flag: strconv.ParseBool: parsing "maybe": invalid syntax` + cobraUsage},
+		{[]string{"--gaps", "--gaps"}, "hypercase strip: --gaps is given twice, and each flag may be given once" + cobraUsage},
+		{[]string{"--gaps=false", "--gaps"}, "hypercase strip: --gaps is given twice, and each flag may be given once" + cobraUsage},
+		{[]string{"--gaps=maybe"}, `hypercase strip: invalid argument "maybe" for "--gaps" flag: strconv.ParseBool: parsing "maybe": invalid syntax` + cobraUsage},
 		{[]string{"--nope"}, "hypercase strip: unknown flag: --nope" + cobraUsage},
 		{[]string{"--test"}, "hypercase strip: flag needs an argument: --test" + cobraUsage},
 		{[]string{"testdata/sheet/twice.txtar"}, "hypercase strip takes no arguments, and was given 1: testdata/sheet/twice.txtar." + usage},
@@ -540,42 +540,43 @@ func TestStripUsage(t *testing.T) {
 	} {
 		stripFails(t, top, "", 2, tt.args, tt.want)
 	}
-	if r := stripIn(t, top, "", "-h"); r.code != 0 || r.stderr != "" || !strings.Contains(r.stdout, "hypercase strip [--root dir] [--test name] [--perturbation name] [--frozen]") || !strings.Contains(r.stdout, "the corpus root, at dir relative to the current directory, or absolute") {
+	if r := stripIn(t, top, "", "-h"); r.code != 0 || r.stderr != "" || !strings.Contains(r.stdout, "hypercase strip [--root dir] [--test name] [--perturbation name] [--gaps]") || !strings.Contains(r.stdout, "the corpus root, at dir relative to the current directory, or absolute") {
 		t.Errorf("strip -h: exit %d, stdout %q, stderr %q", r.code, r.stdout, r.stderr)
 	}
 	sameTree(t, top, files)
 }
 
-// The frozen fixture: the strip fixture with four frozen cases, evaluate's
-// and perturbation/looped/resolve's in twice's gaps, variant/cycle/resolve's
-// in its variant's, and import's in prices's.
+// The gaps fixture: the strip fixture with four cases a gaps line marks,
+// evaluate's and perturbation/looped/resolve's in twice's gaps,
+// variant/cycle/resolve's in its variant's, and import's in prices's.
 const (
 	twiceGaps  = "evaluate Evaluates A1 to 6, and B1 to 3. Waits on sheets#4.\nperturbation/looped resolve Names the cycle's cells. Waits on sheets#5.\n"
 	cycleGaps  = "resolve Says which cell to break the cycle at. Waits on sheets#6.\n"
 	pricesGaps = "import Keeps the price's currency. Waits on sheets#7.\n"
 )
 
-func frozenModule() map[string]string {
+func gapsModule() map[string]string {
 	twice := strings.Replace(twiceFull, "-- out/evaluate/outcome --", "-- gaps --\n"+twiceGaps+"-- out/evaluate/outcome --", 1)
 	twice = strings.Replace(twice, "-- variant/cycle/in/sheet/B1 --", "-- variant/cycle/gaps --\n"+cycleGaps+"-- variant/cycle/in/sheet/B1 --", 1)
 	prices := strings.Replace(pricesFull, "-- via/import/sheet/A1 --", "-- gaps --\n"+pricesGaps+"-- via/import/sheet/A1 --", 1)
 	return with(stripModule(), map[string]string{"testdata/sheet/twice.txtar": twice, "testdata/csv/prices.txtar": prices})
 }
 
-// TestStripFrozen: strip leaves a frozen case's sections in place, a file
-// lift's via/ among them, and lists the case; --frozen strips them too. The
-// freeze is the case's: a perturbation's inputs and the cases the line
-// doesn't mark are stripped. Every gaps section keeps its bytes.
-func TestStripFrozen(t *testing.T) {
+// TestStripGaps: strip leaves the sections of a case a gaps line marks in
+// place, a file lift's via/ among them, and lists the case; --gaps strips
+// them too. Only the marked case's sections are left: a perturbation's
+// inputs and the cases the line doesn't mark are stripped. Every gaps
+// section keeps its bytes.
+func TestStripGaps(t *testing.T) {
 	t.Parallel()
-	files := frozenModule()
+	files := gapsModule()
 	top := writeTree(t, files)
 	stripOK(t, top, "", `testdata/csv/prices.txtar: removed 11 sections
-testdata/csv/prices.txtar: left the case import, frozen by its known gap, gaps line 1; hypercase strip --test import --frozen strips it, and import's other frozen cases
+testdata/csv/prices.txtar: left the case import, which gaps line 1 marks; hypercase strip --test import --gaps strips it, and import's other marked cases
 testdata/sheet/twice.txtar: removed 10 sections
-testdata/sheet/twice.txtar: left the case evaluate, frozen by its known gap, gaps line 1; hypercase strip --test evaluate --frozen strips it, and evaluate's other frozen cases
-testdata/sheet/twice.txtar: left the case variant/cycle/resolve, frozen by its known gap, variant/cycle/gaps line 1; hypercase strip --test resolve --frozen strips it, and resolve's other frozen cases
-testdata/sheet/twice.txtar: left the case perturbation/looped/resolve, frozen by its known gap, gaps line 2; hypercase strip --test resolve --perturbation looped --frozen strips it, and resolve's other frozen cases under perturbation/looped/
+testdata/sheet/twice.txtar: left the case evaluate, which gaps line 1 marks; hypercase strip --test evaluate --gaps strips it, and evaluate's other marked cases
+testdata/sheet/twice.txtar: left the case variant/cycle/resolve, which variant/cycle/gaps line 1 marks; hypercase strip --test resolve --gaps strips it, and resolve's other marked cases
+testdata/sheet/twice.txtar: left the case perturbation/looped/resolve, which gaps line 2 marks; hypercase strip --test resolve --perturbation looped --gaps strips it, and resolve's other marked cases under perturbation/looped/
 `+nextLine)
 	got := tree(t, top)
 	for _, tt := range []struct{ path, want string }{
@@ -625,9 +626,9 @@ A1,6
 		}
 	}
 
-	// --frozen strips the frozen cases too, and leaves every gaps section.
+	// --gaps strips the marked cases too, and leaves every gaps section.
 	stripOK(t, top, "", "testdata/csv/prices.txtar: removed 2 sections\ntestdata/sheet/twice.txtar: removed 6 sections\n"+
-		"Next, run the project's update over the whole module, at its root, and again until it changes nothing: no registry records the module-root corpus, so strip can't name its update variable.\n", "--frozen")
+		"Next, run the project's update over the whole module, at its root, and again until it changes nothing: no registry records the module-root corpus, so strip can't name its update variable.\n", "--gaps")
 	got = tree(t, top)
 	for path, gaps := range map[string][]string{
 		"testdata/sheet/twice.txtar": {"gaps", twiceGaps, "variant/cycle/gaps", cycleGaps},
@@ -645,26 +646,26 @@ A1,6
 	}
 }
 
-// TestStripThaw: the command a frozen case's line gives strips that case
-// and the test's other frozen cases, and no other frozen case. Each, run
-// as its line says after a strip with no flags, leaves the frozen cases of
+// TestStripGapCommand: the command strip prints for a marked case strips
+// that case and the test's other marked cases, and no other. Each, run as
+// its line says after a strip with no flags, leaves the marked cases of
 // the other tests. perturbation/looped/resolve's, with --perturbation, leaves
 // variant/cycle/resolve; variant/cycle/resolve's, which no flag limits to
 // its variant, strips perturbation/looped/resolve too.
-func TestStripThaw(t *testing.T) {
+func TestStripGapCommand(t *testing.T) {
 	t.Parallel()
-	top := writeTree(t, frozenModule())
+	top := writeTree(t, gapsModule())
 	r := stripIn(t, top, "")
 	if r.code != 0 || r.stderr != "" {
 		t.Fatalf("strip exited %d:\n%s", r.code, r.stderr)
 	}
 	stripped := tree(t, top)
 	cmds := map[string][]string{}
-	for _, m := range regexp.MustCompile(`left the case (\S+), frozen by its known gap, [^;]*; hypercase strip (.*) strips it, `).FindAllStringSubmatch(r.stdout, -1) {
+	for _, m := range regexp.MustCompile(`left the case (\S+), which [^;]* marks; hypercase strip (.*) strips it, `).FindAllStringSubmatch(r.stdout, -1) {
 		cmds[m[1]] = strings.Fields(m[2])
 	}
 	if len(cmds) != 4 {
-		t.Fatalf("strip printed the commands %q for four frozen cases:\n%s", cmds, r.stdout)
+		t.Fatalf("strip printed the commands %q for four marked cases:\n%s", cmds, r.stdout)
 	}
 	for _, tt := range []struct {
 		kase, archive string
@@ -706,10 +707,10 @@ func liftsRegistry() string {
 	}}.Marshal())
 }
 
-// TestStripFrozenVia: a via/<test>/… goes with a frozen case only for a
+// TestStripGapsVia: a via/<test>/… goes with a marked case only for a
 // file lift, as the runner reads a case. Where the registries say the
 // test is a lift of no bytes, resolve here, a via/resolve/… is part of
-// no case, and --test resolve removes it while it leaves the frozen
+// no case, and --test resolve removes it while it leaves the marked case's
 // out/resolve/…. Where no registry says, it may be a file lift's, and is
 // left with the case: the registries record no test, or one of them is
 // of another format. Where they disagree, which the root-package check
@@ -717,7 +718,7 @@ func liftsRegistry() string {
 // registry that names the corpus root and can't be read fails strip, and
 // nothing is written: one that isn't a registry, and one whose paths
 // don't follow its corpora.
-func TestStripFrozenVia(t *testing.T) {
+func TestStripGapsVia(t *testing.T) {
 	t.Parallel()
 	twice := resolveViaTwice()
 	lifts := liftsRegistry()
@@ -726,17 +727,17 @@ func TestStripFrozenVia(t *testing.T) {
 		t.Fatalf("the registry holds no format %d", registry.Format)
 	}
 	bytesResolve := string(registry.Registry{UpdateVar: sheetsVar, CorpusRoot: ".", Lifts: []registry.Lift{{Name: "resolve", File: true, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}}}}.Marshal())
-	const frozen = "testdata/sheet/twice.txtar: left the case resolve, frozen by its known gap, gaps line 1; hypercase strip --test resolve --frozen strips it, and resolve's other frozen cases\n"
+	const left = "testdata/sheet/twice.txtar: left the case resolve, which gaps line 1 marks; hypercase strip --test resolve --gaps strips it, and resolve's other marked cases\n"
 	for _, tt := range []struct {
 		name, registry, format string
 		out                    string
 		removed                []string
 	}{
-		{"known", lifts, "", "testdata/sheet/twice.txtar: removed 6 sections\n" + frozen + nextLine, []string{"via/resolve/sheet/A1"}},
-		{"unknown", stripRegistry(".", sheetsVar), "", "testdata/sheet/twice.txtar: removed 5 sections\n" + frozen + nextLine, nil},
-		{"older", older, "", "testdata/sheet/twice.txtar: removed 5 sections\n" + frozen + nextLine, nil},
-		{"disagreeing", lifts, bytesResolve, "testdata/sheet/twice.txtar: removed 5 sections\n" + frozen + nextLine, nil},
-		{"disagreeing the other way", bytesResolve, lifts, "testdata/sheet/twice.txtar: removed 5 sections\n" + frozen + nextLine, nil},
+		{"known", lifts, "", "testdata/sheet/twice.txtar: removed 6 sections\n" + left + nextLine, []string{"via/resolve/sheet/A1"}},
+		{"unknown", stripRegistry(".", sheetsVar), "", "testdata/sheet/twice.txtar: removed 5 sections\n" + left + nextLine, nil},
+		{"older", older, "", "testdata/sheet/twice.txtar: removed 5 sections\n" + left + nextLine, nil},
+		{"disagreeing", lifts, bytesResolve, "testdata/sheet/twice.txtar: removed 5 sections\n" + left + nextLine, nil},
+		{"disagreeing the other way", bytesResolve, lifts, "testdata/sheet/twice.txtar: removed 5 sections\n" + left + nextLine, nil},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -951,11 +952,11 @@ func TestStripRoot(t *testing.T) {
 	stripFails(t, top, "", 1, []string{"--root", out}, "hypercase strip: finding the module root of "+out+" failed: no go.mod in ", ".\nName a corpus root inside a Go module with --root, relative to the current directory or by an absolute path.\n")
 }
 
-// TestStripRerun: a frozen case's line gives the command to strip the
-// case, and that command, run from the same directory, strips the same
-// corpus root, and no other. It names the root with --root unless strip,
-// run there without it, finds the same root whether or not the first run
-// removed the registry there: run from step09, or from a/b/c over the
+// TestStripRerun: strip's line for a marked case gives the command to
+// strip the case, and that command, run from the same directory, strips the
+// same corpus root, and no other. It names the root with --root unless
+// strip, run there without it, finds the same root whether or not the first
+// run removed the registry there: run from step09, or from a/b/c over the
 // module-root corpus, the first run removed the registry that named the
 // root; at the module root, whose registry records step09, --root . named
 // another root than that registry does. Only at the module root on the
@@ -970,20 +971,20 @@ func TestStripRerun(t *testing.T) {
 		changes map[string]string
 		dir     string
 		args    []string
-		cmd     string // the frozen case's command, past hypercase strip
-		archive string // the archive whose frozen case the command strips
+		cmd     string // the marked case's command, past hypercase strip
+		archive string // the archive whose marked case the command strips
 	}{
-		{"from step09", nil, "step09", nil, "--root . --test evaluate --frozen", "step09/testdata/sheet/twice.txtar"},
-		{"from a/b/c", nil, "a/b/c", nil, "--root ../../.. --test evaluate --frozen", "testdata/sheet/twice.txtar"},
-		{"the module root's registry records step09", map[string]string{"testdata/hypercase.json": stripRegistry("step09", sheetsVar)}, "", []string{"--root", "."}, "--root . --test evaluate --frozen", "testdata/sheet/twice.txtar"},
-		{"at the module root", nil, "", nil, "--test evaluate --frozen", "testdata/sheet/twice.txtar"},
+		{"from step09", nil, "step09", nil, "--root . --test evaluate --gaps", "step09/testdata/sheet/twice.txtar"},
+		{"from a/b/c", nil, "a/b/c", nil, "--root ../../.. --test evaluate --gaps", "testdata/sheet/twice.txtar"},
+		{"the module root's registry records step09", map[string]string{"testdata/hypercase.json": stripRegistry("step09", sheetsVar)}, "", []string{"--root", "."}, "--root . --test evaluate --gaps", "testdata/sheet/twice.txtar"},
+		{"at the module root", nil, "", nil, "--test evaluate --gaps", "testdata/sheet/twice.txtar"},
 	} {
 		t.Run(strings.ReplaceAll(tt.name, "/", "_"), func(t *testing.T) {
 			t.Parallel()
 			files := with(stripModule(), map[string]string{"step09/testdata/sheet/twice.txtar": twice, "testdata/sheet/twice.txtar": twice})
 			top := writeTree(t, with(files, tt.changes))
 			r := stripIn(t, top, tt.dir, tt.args...)
-			line := "testdata/sheet/twice.txtar: left the case evaluate, frozen by its known gap, gaps line 1; hypercase strip " + tt.cmd + " strips it, and evaluate's other frozen cases\n"
+			line := "testdata/sheet/twice.txtar: left the case evaluate, which gaps line 1 marks; hypercase strip " + tt.cmd + " strips it, and evaluate's other marked cases\n"
 			if r.code != 0 || r.stderr != "" || !strings.Contains(r.stdout, line) {
 				t.Fatalf("strip %s from %q exited %d, with stderr %q, and printed no line %q:\n%s", strings.Join(tt.args, " "), tt.dir, r.code, r.stderr, line, r.stdout)
 			}
@@ -999,7 +1000,7 @@ func TestStripRerun(t *testing.T) {
 	// From step09, with its registry gone, strip without --root asks for it.
 	files := with(stripModule(), map[string]string{"step09/testdata/hypercase.json": ""})
 	top := writeTree(t, files)
-	stripFails(t, top, "step09", 1, []string{"--frozen"}, "hypercase strip: the current directory holds no registry, testdata/hypercase.json, to say which corpus root its package's tests read, and it isn't the module root, ..,")
+	stripFails(t, top, "step09", 1, []string{"--gaps"}, "hypercase strip: the current directory holds no registry, testdata/hypercase.json, to say which corpus root its package's tests read, and it isn't the module root, ..,")
 	sameTree(t, top, files)
 }
 
@@ -1021,8 +1022,8 @@ func TestStripRerunQuoted(t *testing.T) {
 	})
 	top := writeTree(t, files)
 	r := stripIn(t, top, "", "--root", "my corp")
-	m := regexp.MustCompile(`left the case evaluate, frozen by its known gap, gaps line 1; hypercase strip (.*) strips it, `).FindStringSubmatch(r.stdout)
-	if r.code != 0 || r.stderr != "" || m == nil || m[1] != "--root 'my corp' --test evaluate --frozen" {
+	m := regexp.MustCompile(`left the case evaluate, which gaps line 1 marks; hypercase strip (.*) strips it, `).FindStringSubmatch(r.stdout)
+	if r.code != 0 || r.stderr != "" || m == nil || m[1] != "--root 'my corp' --test evaluate --gaps" {
 		t.Fatalf("strip --root 'my corp' exited %d, printing no command with the root quoted:\n%s%s", r.code, r.stdout, r.stderr)
 	}
 	out, err := exec.Command(sh, "-c", "set -- "+m[1]+`; for a; do printf '%s\n' "$a"; done`).Output()
@@ -1030,7 +1031,7 @@ func TestStripRerunQuoted(t *testing.T) {
 		t.Fatalf("sh reading %s: %v", m[1], err)
 	}
 	args := strings.Split(strings.TrimSuffix(string(out), "\n"), "\n")
-	if want := []string{"--root", "my corp", "--test", "evaluate", "--frozen"}; !slices.Equal(args, want) {
+	if want := []string{"--root", "my corp", "--test", "evaluate", "--gaps"}; !slices.Equal(args, want) {
 		t.Fatalf("sh reads %s as %q, not %q", m[1], args, want)
 	}
 	after := tree(t, top)
@@ -1078,7 +1079,7 @@ func TestStripFailedWrite(t *testing.T) {
 // TestStripFailedWriteRerun: after a failed write, strip run again as its
 // line says ends where one strip that fails nothing does. The registries
 // the first run kept tell the second that resolve makes no bytes, so it
-// removes the via/resolve/… of resolve's frozen case, and it names the
+// removes the via/resolve/… of resolve's marked case, and it names the
 // update by their variable. The test sets a hook, so it doesn't run in
 // parallel.
 func TestStripFailedWriteRerun(t *testing.T) {
@@ -1119,7 +1120,7 @@ func TestStripFailedWriteRerun(t *testing.T) {
 // failed write does. Moved into the corpus's directory, and stripped again
 // as its line says, it ends where one strip of it in place does: the
 // registries the first run kept tell the second that resolve makes no
-// bytes, so it removes the via/resolve/… of resolve's frozen case, and it
+// bytes, so it removes the via/resolve/… of resolve's marked case, and it
 // names the update by their variable.
 func TestStripMisplacedRerun(t *testing.T) {
 	t.Parallel()
@@ -1573,7 +1574,7 @@ func TestStripUnreadFindings(t *testing.T) {
 // of its corpus roots, then running the update over the whole module until
 // it changes nothing, gives back every file as it was. Stale files a person
 // left are gone: a removed suite's sections, in an archive of each root,
-// and a findings file no check writes. The toy's frozen cases keep their
+// and a findings file no check writes. The toy's known gaps keep their
 // committed files.
 func TestStripToys(t *testing.T) {
 	t.Parallel()
@@ -1605,7 +1606,7 @@ func TestStripToys(t *testing.T) {
 		}
 	}
 	if got, w := stripped["step04/testdata/sheet/negative.txtar"], want["step04/testdata/sheet/negative.txtar"]; got != w {
-		t.Errorf("strip changed step04's negative.txtar, whose only update-written case is frozen (-want +got):\n%s", diff.Lines([]byte(w), []byte(got)))
+		t.Errorf("strip changed step04's negative.txtar, whose only update-written case is a known gap (-want +got):\n%s", diff.Lines([]byte(w), []byte(got)))
 	}
 
 	for pass := 1; ; pass++ {

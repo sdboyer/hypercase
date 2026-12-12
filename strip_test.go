@@ -186,14 +186,14 @@ func TestStripRegenerates(t *testing.T) {
 	s.done()
 }
 
-// TestStripFrozen: list's test fails on prices, where a known gap marks
-// its case, which the update writes as frozen. A frozen case whose
+// TestStripGaps: list's test fails on prices, where a gaps line marks its
+// case, which the update writes as a known gap. A known gap whose
 // committed files differ from what the code now produces keeps them
-// through strip and the update, and fails as frozen. With --frozen, strip
-// removes them, and the update writes what the code produces, as in the
-// fresh copy. The gaps line stays, and the case it still marks, whose test
-// still fails, is frozen again, with files that match.
-func TestStripFrozen(t *testing.T) {
+// through strip and the update, and fails as a known gap. With --gaps,
+// strip removes them, and the update writes what the code produces, as in
+// the fresh copy. The gaps line stays, and the case it still marks, whose
+// test still fails, is a known gap again, with files that match.
+func TestStripGaps(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "strip")
 	s.edit(prices, "a known gap marks list's case, whose test fails on prices, and only on prices", func(a *archive.Archive) {
@@ -210,18 +210,18 @@ func TestStripFrozen(t *testing.T) {
 	}
 	s.hasSections(prices, map[string]string{"out/list/outcome": "failed\n", "out/list/failure": "evaluate/out/values.txt contains a1 3\n"})
 	fresh := s.snapshot()
-	s.edit(prices, "list's frozen case's committed files record an older behavior", set("out/list/files.txt", "2 files\n"))
-	const frozen = "The case is frozen by its known gap, gaps line 1: \"list Lists one file too few. Waits on sheets#1.\""
-	s.fails(s.run("b", "strip-b", false), frozen)
+	s.edit(prices, "the committed files of list's known gap record an older behavior", set("out/list/files.txt", "2 files\n"))
+	const known = "gaps, line 1, marks the case: \"list Lists one file too few. Waits on sheets#1.\""
+	s.fails(s.run("b", "strip-b", false), known)
 
 	r := s.strip()
 	s.passes(r)
-	s.contains(r, "testdata/export/prices.txtar: left the case list, frozen by its known gap, gaps line 1; hypercase strip --test list --frozen strips it, and list's other frozen cases\n")
+	s.contains(r, "testdata/export/prices.txtar: left the case list, which gaps line 1 marks; hypercase strip --test list --gaps strips it, and list's other marked cases\n")
 	s.settle(stripModule...)
 	s.hasSections(prices, map[string]string{"out/list/files.txt": "2 files\n"})
-	s.fails(s.run("b", "strip-b", false), frozen)
+	s.fails(s.run("b", "strip-b", false), known)
 
-	s.passes(s.strip("--frozen"))
+	s.passes(s.strip("--gaps"))
 	for _, r := range s.settle(stripModule...) {
 		s.passes(r)
 	}
@@ -259,11 +259,11 @@ func TestStripRootCheck(t *testing.T) {
 // The root-package check's messages name hypercase strip --test nobody
 // and --test parse, then the update. Running them leaves the check
 // passing: via/parse/… is part of no case, so strip removes it, and
-// leaves parse's frozen out/parse/….
+// leaves the out/parse/… of parse's known gap.
 func TestStripRootCheckVia(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "strip")
-	s.edit(prices, "a known gap in parse's case, whose test fails on prices and its louder variant", func(a *archive.Archive) { freezeParse(a, false) })
+	s.edit(prices, "a known gap in parse's case, whose test fails on prices and its louder variant", func(a *archive.Archive) { markParse(a, false) })
 	s.settle(stripModule...)
 	s.edit(prices, "products no file lift makes", func(a *archive.Archive) {
 		insert("via/nobody/quote/A1", "3\n", "out/")(a)
@@ -279,13 +279,13 @@ func TestStripRootCheckVia(t *testing.T) {
 	s.passes(s.strip(s.printedStrip(r, "--test", "nobody")...))
 	r = s.strip(parse...)
 	s.passes(r)
-	s.contains(r, "testdata/export/prices.txtar: left the case parse, frozen by its known gap, gaps line 1; hypercase strip --test parse --frozen strips it, and parse's other frozen cases\n")
+	s.contains(r, "testdata/export/prices.txtar: left the case parse, which gaps line 1 marks; hypercase strip --test parse --gaps strips it, and parse's other marked cases\n")
 	for _, r := range s.settle(stripModule...) {
 		s.passes(r)
 	}
 	s.hasSections(prices, nil, "via/nobody/", "via/parse/", "variant/doubled/via/nobody/")
 	if _, ok := archive.Parse(s.read(prices)).Section("out/parse/outcome"); !ok {
-		t.Errorf("strip removed parse's frozen case:\n%s", s.read(prices))
+		t.Errorf("strip removed parse's known gap:\n%s", s.read(prices))
 	}
 	s.passes(s.normal("strip-a"))
 	s.passes(s.run("b", "strip-b", false))
@@ -298,10 +298,10 @@ func TestStripRootCheckVia(t *testing.T) {
 // copy of ./b's, that records parse, which ./b uses, as a file lift,
 // where the root package, its owner, records none. One registry that says
 // parse is a file lift is enough for strip to read the via/ as part of
-// the frozen case, and leave it.
+// the marked case, and leave it.
 func viaDisputed(t *testing.T, reg string, variant bool) *sandbox {
 	s := newSandbox(t, "strip")
-	s.edit(prices, "a known gap in parse's case, whose test fails on prices and its louder variant", func(a *archive.Archive) { freezeParse(a, variant) })
+	s.edit(prices, "a known gap in parse's case, whose test fails on prices and its louder variant", func(a *archive.Archive) { markParse(a, variant) })
 	s.settle(stripModule...)
 	const b = "b/testdata/hypercase.json"
 	g, err := registry.Parse(s.read(b))
@@ -318,12 +318,12 @@ func viaDisputed(t *testing.T, reg string, variant bool) *sandbox {
 	return s
 }
 
-// freezeParse makes parse's test fail on prices and on louder's variant of
+// markParse makes parse's test fail on prices and on louder's variant of
 // it, through the parse/errorf of import's product, and marks both cases
 // with a known gap. With variant, it marks the hand-written variant
 // doubled's case too, which inherits the instruction; without, doubled
 // deletes it.
-func freezeParse(a *archive.Archive, variant bool) {
+func markParse(a *archive.Archive, variant bool) {
 	insert("gaps", viaGap+"perturbation/louder "+viaGap, "variant/")(a)
 	insert("in/import/out/parse/errorf", "parse misses a quote\n", "in/import/out/quote/")(a)
 	if variant {
@@ -336,9 +336,9 @@ func freezeParse(a *archive.Archive, variant bool) {
 const (
 	// viaGap is the gaps line that marks parse's case.
 	viaGap = "parse Parses every quote. Waits on sheets#2.\n"
-	// viaLeft is strip's line for parse's frozen case, which it leaves,
+	// viaLeft is strip's line for parse's marked case, which it leaves,
 	// with its via/ while a registry says parse is a file lift.
-	viaLeft = "testdata/export/prices.txtar: left the case parse, frozen by its known gap, gaps line 1; hypercase strip --test parse --frozen strips it, and parse's other frozen cases\n"
+	viaLeft = "testdata/export/prices.txtar: left the case parse, which gaps line 1 marks; hypercase strip --test parse --gaps strips it, and parse's other marked cases\n"
 )
 
 // TestStripRootCheckViaFileDisagree: ./b's registry records parse as a
@@ -347,8 +347,8 @@ const (
 // leaves via/parse/…, so the message for it names no strip: it says to
 // settle the registries first. The update does, and then the message says
 // to strip, and no gaps line keeps strip from the section, since parse is
-// no file lift. Strip removes it and leaves parse's frozen case, gaps
-// line and all, and the update then leaves the check passing.
+// no file lift. Strip removes it and leaves parse's known gap, gaps line
+// and all, and the update then leaves the check passing.
 func TestStripRootCheckViaFileDisagree(t *testing.T) {
 	t.Parallel()
 	s := viaDisputed(t, "b/testdata/hypercase.json", false)
@@ -389,15 +389,15 @@ func TestStripRootCheckViaFileDisagree(t *testing.T) {
 // and so does the check, so the message for them names no strip: it says
 // to settle the registries first, naming both lines. With c's registry
 // deleted, the message says to strip, and no gaps line keeps strip from
-// the sections. Strip removes them and leaves both frozen cases, gaps
-// lines and all, and the update then leaves the check passing.
+// the sections. Strip removes them and leaves both known gaps, gaps lines
+// and all, and the update then leaves the check passing.
 func TestStripRootCheckViaUntested(t *testing.T) {
 	t.Parallel()
 	s := viaDisputed(t, "c/testdata/hypercase.json", true)
 	s.edit(prices, "a product parse doesn't make, in the variant's parse case, which its gaps line marks", insert("variant/doubled/via/parse/quote/A1", "6\n", "variant/doubled/out/"))
 	const (
 		claims      = "testdata/export/prices.txtar: no registry claims via/parse/quote/A1 and variant/doubled/via/parse/quote/A1: no file lift named parse runs over the corpus export.\nIf a file lift should write them, register it. If not, "
-		variantLeft = "testdata/export/prices.txtar: left the case variant/doubled/parse, frozen by its known gap, variant/doubled/gaps line 1; hypercase strip --test parse --frozen strips it, and parse's other frozen cases\n"
+		variantLeft = "testdata/export/prices.txtar: left the case variant/doubled/parse, which variant/doubled/gaps line 1 marks; hypercase strip --test parse --gaps strips it, and parse's other marked cases\n"
 	)
 	gaps := map[string]string{"gaps": viaGap + "perturbation/louder " + viaGap, "variant/doubled/gaps": viaGap}
 	r := s.normal("strip-a")
@@ -499,7 +499,7 @@ func TestStripRootCheckRefusedName(t *testing.T) {
 				insert("out/my test/outcome", "passed\n", "out/parse/")(a)
 			})
 			const none = ", and none can, since the name breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter.\n"
-			const advice = "FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves them in place. Delete them by hand, or run hypercase strip --root . at the module root: with no flags, it removes every section an update writes, from every archive under the module-root corpus but a frozen case's, and the registries and findings files of the root, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports."
+			const advice = "FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves them in place. Delete them by hand, or run hypercase strip --root . at the module root: with no flags, it removes every section an update writes but those of cases a gaps line marks, from every archive under the module-root corpus, and the registries and findings files of the root, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports."
 			r := s.normal("strip-a")
 			s.fails(r,
 				"testdata/export/prices.txtar: no registry claims out/Old/outcome: no test named Old runs over the corpus export"+none+advice,
