@@ -273,7 +273,7 @@ func TestTodoApprove(t *testing.T) {
 		"  ranges changed",
 		"    sheet/divide/perturbation/looped#format",
 		"  declined changed",
-		"    sheet/divide/perturbation/renamed (no address) under parse,format,calc,resolve,evaluate",
+		"    sheet/divide/perturbation/renamed (no address) under format,parse,calc,resolve,evaluate",
 		"findings 1",
 		"  sheets codes",
 		"failed 2",

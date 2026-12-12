@@ -80,17 +80,17 @@ type Changes struct {
 // that declined the base where its variant was missing.
 const (
 	KindOutcome     = "outcome changed"
-	KindAppeared    = "appeared"
 	KindDisappeared = "disappeared"
 	KindBytes       = "bytes changed"
 	KindRanges      = "ranges changed"
+	KindAppeared    = "appeared"
 	KindGap         = "gaps line changed"
 	KindDeclined    = "declined changed"
 	KindStanding    = "standing changed"
 )
 
 // Kinds are the kinds of a member's change, in order of significance.
-var Kinds = []string{KindOutcome, KindAppeared, KindDisappeared, KindBytes, KindRanges, KindGap, KindDeclined, KindStanding}
+var Kinds = []string{KindOutcome, KindDisappeared, KindBytes, KindRanges, KindAppeared, KindGap, KindDeclined, KindStanding}
 
 // ChangeMarks are the marks of a change, in order of significance.
 var ChangeMarks = []string{MarkFailed, MarkGap, MarkPassed}

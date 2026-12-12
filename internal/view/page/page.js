@@ -200,9 +200,10 @@
   // The kinds of a change, each drawn as a glyph readable without its
   // word, which its title and the legend give, shaded as a diff shades: a
   // variant that appeared as added, one that disappeared as removed, and
-  // any other change as changed in both directions.
+  // any other change as changed in both directions. The legend lists them
+  // in this order, which is the model's order of significance.
   const KINDS = {
-    'outcome changed': '≠', appeared: '+', disappeared: '−', 'bytes changed': 'Δ', 'ranges changed': '↕',
+    'outcome changed': '≠', disappeared: '−', 'bytes changed': 'Δ', 'ranges changed': '↕', appeared: '+',
     'gaps line changed': '⚑', 'declined changed': '⊘', 'standing changed': '~',
   };
   const KIND_CLASS = k => 'k-' + k.split(' ')[0];

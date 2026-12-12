@@ -184,7 +184,7 @@ func TestCompareSummary(t *testing.T) {
 			continue
 		}
 		// looped's gaps line, which marks its case at the head, is new.
-		if want := []KindCount{{KindOutcome, 1}, {KindAppeared, 2}, {KindDisappeared, 1}, {KindGap, 1}}; !reflect.DeepEqual(h.Kinds, want) {
+		if want := []KindCount{{KindOutcome, 1}, {KindDisappeared, 1}, {KindAppeared, 2}, {KindGap, 1}}; !reflect.DeepEqual(h.Kinds, want) {
 			t.Errorf("divide × resolve's kinds %+v, want %+v", h.Kinds, want)
 		}
 		// divide's base is a case at the base alone, wide and looped at the
