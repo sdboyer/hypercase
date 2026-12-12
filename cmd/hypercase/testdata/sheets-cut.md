@@ -1,6 +1,6 @@
 ### hypercase report
 
-**2 cases fail** · 13 cases changed · 1 corpus check's findings changed
+**2 cases fail** · 8 cases changed · 5 cases appeared · 1 corpus check's findings changed
 
 [The view of this change](<https://example.com/view/sheets.html>)
 
@@ -23,62 +23,31 @@ From `1ec1a4718248` to `06ec63f037ae`, over the corpus root `step09`.
 
 </details>
 
-<details><summary>13 cases changed: 2 outcome changed, 5 appeared, 2 disappeared, 4 bytes changed</summary>
+<details><summary>8 cases changed: 2 outcome changed, 2 disappeared, 4 bytes changed</summary>
 
 **outcome changed: 2**
 
-<details><summary><code>sheet/div</code> <code>calc</code>: <code>passed</code> to <code>passed; codes S202</code></summary>
+- `sheet/div` `calc`: `passed` to `passed; codes S202`
+  - `error.txt` added, +1 -0
+  - `stdout.txt` removed, +0 -1
+  - Its inputs file changed
+- `sheet/div` `evaluate`: `passed` to `passed div-zero`
 
-`error.txt` added, +1 -0
+**disappeared: 2**
 
-```diff
-+ C1: division by zero
-```
+- `sheet/blank` `format`: `skipped no formulas`
+- `sheet/blank` `parse`: `passed`
+  - Its inputs file was removed
 
-`stdout.txt` removed, +0 -1
+**bytes changed: 4**
 
-```diff
-- 1,0,#DIV/0!
-```
-
-Its inputs file changed.
-
-</details>
-
-<details><summary><code>sheet/div</code> <code>evaluate</code>: <code>passed</code> to <code>passed div-zero</code></summary>
-
-No file other than its outcome changed.
-
-</details>
-
-**appeared: 5**
-
-<details><summary><code>sheet/ratio</code> <code>calc</code>: <code>passed</code></summary>
-
-`stdout.txt` added, +1 -0
-
-```diff
-+ 0.25,1,4
-```
-
-Its inputs file was added.
+- `sheet/loop` `calc`: `passed; codes S201`
+  - Flaws: `circular`
+  - `error.txt` changed, +1 -1
+- `sheet/loop` `resolve`: `passed; codes S201`
+  - Flaws: `circular`
+  - `error.txt` changed, +1 -1
 
 </details>
 
-<details><summary><code>sheet/ratio</code> <code>evaluate</code>: <code>passed</code></summary>
-
-`values.txt` added, +3 -0
-
-```diff
-+ A1 0.25
-+ B1 1
-+ C1 4
-```
-
-Its inputs file was added.
-
-</details>
-
-</details>
-
-The details stop here, to keep this comment within 2000 bytes. The rest is in [the view of this change](<https://example.com/view/sheets.html>).
+The details stop here, to keep this comment within 1650 bytes. The rest is in [the view of this change](<https://example.com/view/sheets.html>).

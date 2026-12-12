@@ -1183,7 +1183,7 @@ func TestReportSharedGap(t *testing.T) {
 	g.Write(module(map[string]string{"negative": marked}))
 	b := g.Commit("b")
 	md := ok(t, g, "", "report", "--format", "markdown", a, b)
-	if want := "Known gap (the base's `variant/*` line): A negative number is valid\\. Waits on [sheets\\#3](<" + strings.Replace(sheetsLink, "$1", "3", 1) + ">)\\."; !strings.Contains(md, want) {
+	if want := "- `sheet/negative/variant/doubled` `calc`: `failed`, known gap (the base's `variant/*` line): A negative number is valid\\. Waits on [sheets\\#3](<" + strings.Replace(sheetsLink, "$1", "3", 1) + ">)\\."; !strings.Contains(md, want) {
 		t.Errorf("the Markdown report lacks %q:\n%s", want, md)
 	}
 	if strings.Count(md, "(the base's `variant/*` line)") != 1 {

@@ -1,6 +1,6 @@
 ### hypercase report
 
-**2 cases fail** · 13 cases changed · 1 corpus check's findings changed
+**2 cases fail** · 8 cases changed · 5 cases appeared · 1 corpus check's findings changed
 
 [The view of this change](<https://example.com/view/sheets.html>)
 
@@ -23,160 +23,41 @@ From `1ec1a4718248` to `06ec63f037ae`, over the corpus root `step09`.
 
 </details>
 
-<details><summary>13 cases changed: 2 outcome changed, 5 appeared, 2 disappeared, 4 bytes changed</summary>
+<details><summary>8 cases changed: 2 outcome changed, 2 disappeared, 4 bytes changed</summary>
 
 **outcome changed: 2**
 
-<details><summary><code>sheet/div</code> <code>calc</code>: <code>passed</code> to <code>passed; codes S202</code></summary>
-
-`error.txt` added, +1 -0
-
-```diff
-+ C1: division by zero
-```
-
-`stdout.txt` removed, +0 -1
-
-```diff
-- 1,0,#DIV/0!
-```
-
-Its inputs file changed.
-
-</details>
-
-<details><summary><code>sheet/div</code> <code>evaluate</code>: <code>passed</code> to <code>passed div-zero</code></summary>
-
-No file other than its outcome changed.
-
-</details>
-
-**appeared: 5**
-
-<details><summary><code>sheet/ratio</code> <code>calc</code>: <code>passed</code></summary>
-
-`stdout.txt` added, +1 -0
-
-```diff
-+ 0.25,1,4
-```
-
-Its inputs file was added.
-
-</details>
-
-<details><summary><code>sheet/ratio</code> <code>evaluate</code>: <code>passed</code></summary>
-
-`values.txt` added, +3 -0
-
-```diff
-+ A1 0.25
-+ B1 1
-+ C1 4
-```
-
-Its inputs file was added.
-
-</details>
-
-<details><summary><code>sheet/ratio</code> <code>format</code>: <code>passed</code></summary>
-
-`formulas.txt` added, +1 -0
-
-```diff
-+ A1 =B1 / C1
-```
-
-Its inputs file was added.
-
-</details>
-
-<details><summary><code>sheet/ratio</code> <code>parse</code>: <code>passed</code></summary>
-
-Its inputs file was added.
-
-</details>
-
-<details><summary><code>sheet/ratio</code> <code>resolve</code>: <code>passed</code></summary>
-
-Its inputs file was added.
-
-</details>
+- `sheet/div` `calc`: `passed` to `passed; codes S202`
+  - `error.txt` added, +1 -0
+  - `stdout.txt` removed, +0 -1
+  - Its inputs file changed
+- `sheet/div` `evaluate`: `passed` to `passed div-zero`
 
 **disappeared: 2**
 
-<details><summary><code>sheet/blank</code> <code>format</code>: <code>skipped no formulas</code></summary>
-
-No file other than its outcome changed.
-
-</details>
-
-<details><summary><code>sheet/blank</code> <code>parse</code>: <code>passed</code></summary>
-
-Its inputs file was removed.
-
-</details>
+- `sheet/blank` `format`: `skipped no formulas`
+- `sheet/blank` `parse`: `passed`
+  - Its inputs file was removed
 
 **bytes changed: 4**
 
-<details><summary><code>sheet/loop</code> <code>calc</code>: <code>passed; codes S201</code></summary>
-
-Flaws: `circular`
-
-`error.txt` changed, +1 -1
-
-```diff
-- A1 -> B1 -> A1: cycle
-+ cycle: A1 -> B1 -> A1
-    sheet/A1:1: =B1
-    sheet/B1:1: =A1
-```
-
-</details>
-
-<details><summary><code>sheet/loop</code> <code>resolve</code>: <code>passed; codes S201</code></summary>
-
-Flaws: `circular`
-
-`error.txt` changed, +1 -1
-
-```diff
-- A1 -> B1 -> A1: cycle
-+ cycle: A1 -> B1 -> A1
-    sheet/A1:1: =B1
-    sheet/B1:1: =A1
-```
+- `sheet/loop` `calc`: `passed; codes S201`
+  - Flaws: `circular`
+  - `error.txt` changed, +1 -1
+- `sheet/loop` `resolve`: `passed; codes S201`
+  - Flaws: `circular`
+  - `error.txt` changed, +1 -1
+- `sheet/twice/variant/cycle` `calc`: `passed; codes S201`
+  - Flaws: `circular`
+  - `error.txt` changed, +1 -1
+- `sheet/twice/variant/cycle` `resolve`: `passed; codes S201`
+  - Flaws: `circular`
+  - `error.txt` changed, +1 -1
 
 </details>
 
-<details><summary><code>sheet/twice/variant/cycle</code> <code>calc</code>: <code>passed; codes S201</code></summary>
+<details><summary>5 cases appeared</summary>
 
-Flaws: `circular`
-
-`error.txt` changed, +1 -1
-
-```diff
-- A1 -> B1 -> A1: cycle
-+ cycle: A1 -> B1 -> A1
-    sheet/A1:1: =B1*2
-    sheet/B1:1: =A1
-```
-
-</details>
-
-<details><summary><code>sheet/twice/variant/cycle</code> <code>resolve</code>: <code>passed; codes S201</code></summary>
-
-Flaws: `circular`
-
-`error.txt` changed, +1 -1
-
-```diff
-- A1 -> B1 -> A1: cycle
-+ cycle: A1 -> B1 -> A1
-    sheet/A1:1: =B1*2
-    sheet/B1:1: =A1
-```
-
-</details>
+- `sheet/ratio`: `calc`, `evaluate`, `format`, `parse`, `resolve`
 
 </details>

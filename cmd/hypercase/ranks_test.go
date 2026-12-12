@@ -8,9 +8,9 @@ import (
 	"github.com/sdboyer/hypercase/internal/registry"
 )
 
-// TestRanks: changed outcomes come first, then cases that appeared, then
-// those that disappeared, then cases whose other files changed under the
-// same outcome, then cases whose inputs file alone changed. A case exists
+// TestRanks: changed outcomes come first, then cases that disappeared,
+// then cases whose other files changed under the same outcome, then cases
+// whose inputs file alone changed, then cases that appeared. A case exists
 // where its outcome file does, a case is listed once, at its first rank,
 // and only the cases' files and inputs files are changes.
 func TestRanks(t *testing.T) {
@@ -140,10 +140,10 @@ func rankCases() []rankCase {
 				"z": head + "-- out/evaluate/outcome --\npassed\n-- out/calc/outcome --\npassed\n",
 			},
 			want: "outcome changed\n  sheet/m evaluate: passed -> failed\n" +
-				"appeared\n  sheet/z calc: passed\n  sheet/z evaluate: passed\n" +
 				"disappeared\n  sheet/m calc: passed\n" +
 				"bytes changed\n  sheet/a calc: passed\n    stdout.txt changed\n" +
-				"ranges changed\n  sheet/b calc: passed\n    stdout.txt ranges changed\n      - in/sheet/A1\n      + in/sheet/A1:1-1\n",
+				"ranges changed\n  sheet/b calc: passed\n    stdout.txt ranges changed\n      - in/sheet/A1\n      + in/sheet/A1:1-1\n" +
+				"appeared\n  sheet/z calc: passed\n  sheet/z evaluate: passed\n",
 		},
 		{
 			name: "an archive's inputs sit together",

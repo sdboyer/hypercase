@@ -20,7 +20,7 @@ import (
 // the report gives no case.
 func TestViewRanks(t *testing.T) {
 	t.Parallel()
-	ranks := view.Kinds[:slices.Index(view.Kinds, view.KindRanges)+1]
+	ranks := view.Kinds[:slices.Index(view.Kinds, view.KindAppeared)+1]
 	for _, tt := range rankCases() {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()

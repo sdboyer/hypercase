@@ -236,13 +236,13 @@ func TestMarkdown(t *testing.T) {
 func TestMarkdownCut(t *testing.T) {
 	t.Parallel()
 	g, a, b := sheets(t)
-	const limit = 2000
+	const limit = 1650
 	md := ok(t, g, "step09", "report", "--format", "markdown", "--view-url", "https://example.com/view/sheets.html", "--max-bytes", fmt.Sprint(limit), a, b)
 	if len(md) > limit {
 		t.Errorf("the report is %d bytes, over the cap of %d", len(md), limit)
 	}
 	// The golden records a known gap, #130: a rank's heading gives the
-	// rank's whole count, here appeared: 5, over the two of its cases
+	// rank's whole count, here bytes changed: 4, over the two of its cases
 	// shown before the details stop.
 	golden(t, "sheets-cut.md", md)
 }
@@ -280,7 +280,8 @@ func TestMarkdownSameName(t *testing.T) {
 // TestMarkdownMisplacedGap: a gaps line on a case that ran nothing, here
 // one the probe skipped, which the run refuses, is a problem of the
 // report, which the state counts and the details list, as the view lists
-// it.
+// it; the case, which appeared, is listed with the line, labelled a
+// misplaced gaps line.
 func TestMarkdownMisplacedGap(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
@@ -288,6 +289,7 @@ func TestMarkdownMisplacedGap(t *testing.T) {
 		"x": "An input.\n-- in/sheet/A1 --\n1\n-- gaps --\ncalc Waits on sheets#1.\n-- out/calc/outcome --\nskipped no formulas\n",
 	}))
 	md := ok(t, g, "", "report", "--format", "markdown", c[0], c[1])
-	holds(t, "the report", md, "0 cases fail · 1 case changed · 1 problem\n",
+	holds(t, "the report", md, "0 cases fail · 0 cases changed · 1 case appeared · 1 problem\n",
+		"- `sheet/x` `calc`: `skipped no formulas`, misplaced gaps line: Waits on [sheets\\#1](<https://example.com/sheets/issues/1>)\\.\n",
 		"- `testdata/sheet/x.txtar, gaps, line 1`: "+`the line marks sheet\/x under calc\, and calc\'s probe skipped it\: no formulas\, so the case ran nothing\. A gaps line marks a case whose test fails\, so the run refuses this one\.`+"\n")
 }

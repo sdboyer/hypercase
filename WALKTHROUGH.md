@@ -3330,12 +3330,13 @@ the same outcome.
   check refuses one of today's (step 8). A registry without
   a `corpusRoot` key, or with a null one, is refused, wherever it is.
 - A case exists at a revision when its `outcome` file does. A changed case
-  takes the first of these ranks that applies:
-  outcome changed, at both revisions; appeared, at `<b>` only; disappeared,
-  at `<a>` only; bytes changed, under the same outcome, when another of its
-  files is added, changed or removed. A change to an input's description,
-  inputs, flaws or `gaps` lines alone ranks no case, and neither does
-  a perturbation's `declined` section, which the report doesn't show.
+  takes one of these ranks, listed in rank order, the changes to cases at
+  `<a>` first: outcome changed, at both revisions; disappeared, at `<a>`
+  only; bytes changed, under the same outcome, when another of its files is
+  added, changed or removed; appeared, at `<b>` only. A change to an
+  input's description, inputs, flaws or `gaps` lines alone ranks no case,
+  and neither does a perturbation's `declined` section, which the report
+  doesn't show.
 - Inputs go by corpus type, then archive, then the base, the hand-written
   variants by name, and the perturbations' variants by perturbation name; an
   input's cases by test; names byte by byte. Within a rank, changes go in
@@ -3439,14 +3440,6 @@ change,
 outcome changed
   sheet/divide calc: passed; reads circular dangling malformed -> passed warned; reads circular dangling malformed
   sheet/divide/perturbation/renamed calc: passed; reads circular dangling malformed -> passed warned; reads circular dangling malformed
-appeared
-  sheet/empty calc: passed; codes S101; reads circular dangling malformed
-    error.txt added
-  sheet/empty evaluate: stopped parse
-  sheet/empty format: stopped parse
-  sheet/empty parse: passed; codes S101; reads malformed
-    error.txt added
-  sheet/empty resolve: stopped parse
 disappeared
   sheet/blank calc: passed; codes S101; reads circular dangling malformed
     error.txt removed
@@ -3460,6 +3453,14 @@ bytes changed
     error.txt changed
   sheet/notes parse: passed; codes S101; reads malformed
     error.txt changed
+appeared
+  sheet/empty calc: passed; codes S101; reads circular dangling malformed
+    error.txt added
+  sheet/empty evaluate: stopped parse
+  sheet/empty format: stopped parse
+  sheet/empty parse: passed; codes S101; reads malformed
+    error.txt added
+  sheet/empty resolve: stopped parse
 ```
 
 A renamed archive's cases are new cases: the report knows an input by its
@@ -3469,8 +3470,9 @@ so neither makes a variant of it, and only its base's cases move.
 
 ### What can now be seen
 
-- A change ranked across the whole corpus. Changed verdicts come first, then
-  what appeared or disappeared, then what was only reworded.
+- A change ranked across the whole corpus. The changes to cases that
+  existed come first: changed verdicts, then what disappeared, then what
+  was only reworded. What appeared comes last.
 - The matrix for each corpus type at `<b>`, each case with its state and
   known gaps marked.
 - Each known gap beside its case, linked to the issue it waits on.
@@ -4341,14 +4343,6 @@ outcome changed
   csv/past-xfd import: passed; codes C103; reads out-of-range stray-quote unterminated -> passed; codes C104; reads out-of-range stray-quote unterminated
   sheet/divide calc: passed; reads circular dangling malformed -> passed warned; reads circular dangling malformed
   sheet/divide/perturbation/renamed calc: passed; reads circular dangling malformed -> passed warned; reads circular dangling malformed
-appeared
-  sheet/empty calc: passed; codes S101; reads circular dangling malformed
-    error.txt added
-  sheet/empty evaluate: stopped parse
-  sheet/empty format: stopped parse
-  sheet/empty parse: passed; codes S101; reads malformed
-    error.txt added
-  sheet/empty resolve: stopped parse
 disappeared
   sheet/blank calc: passed; codes S101; reads circular dangling malformed
     error.txt removed
@@ -4398,6 +4392,14 @@ ranges changed
     error.txt ranges changed
       - in/sheet/A1:1-1
       + variant/cycle/in/sheet/A1:1-1
+appeared
+  sheet/empty calc: passed; codes S101; reads circular dangling malformed
+    error.txt added
+  sheet/empty evaluate: stopped parse
+  sheet/empty format: stopped parse
+  sheet/empty parse: passed; codes S101; reads malformed
+    error.txt added
+  sheet/empty resolve: stopped parse
 ```
 
 The findings of `codes` trade `C103` for `C104`, under their own heading
@@ -4495,7 +4497,7 @@ of `via/import/sheet/B1` at `<a>`, and line 2 of `via/import/sheet/A1` at
   ranks no case bytes changed. A case whose files are the same at both
   revisions, and whose `inputs` differs byte for byte, less its maps of a
   product the report leaves out (step 10), ranks ranges changed, a fifth
-  rank, after bytes changed.
+  rank, after bytes changed and before appeared.
 - In the plain text, under a file whose map changed, each range only in
   `<a>`'s map, marked `-`, then each only in `<b>`'s, marked `+`.
   A file whose map alone changed is listed as `ranges changed`.

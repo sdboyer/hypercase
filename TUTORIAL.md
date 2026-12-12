@@ -747,10 +747,10 @@ Each step reads the matrix, or a change to it.
 A change to the code can move many cases at once, across many archives,
 and a diff of the archives lists them by path. `hypercase report` reads
 the corpus at two git revisions, and lists what changed in ranks: cases
-whose outcome changed first, then cases that appeared or disappeared, then
-cases whose files changed alone. It writes an HTML page, or with
-`--format text`, plain text, or with `--format markdown`, a comment for a
-pull or merge request.
+whose outcome changed first, then cases that disappeared, then cases whose
+files changed alone, then cases that appeared. It writes an HTML page, or
+with `--format text`, plain text, or with `--format markdown`, a comment
+for a pull or merge request.
 
 The change fixes the known gap of step 5. `sheet.Parse` reads `-3` as a
 number, and `negative.txtar` loses its gaps line. It loses `parse`'s
