@@ -128,7 +128,8 @@ main > section { padding: 10px 16px; min-width: 0; }
   #matrix-pane { max-height: 75vh; }
 }
 
-table.hx { border-collapse: separate; border-spacing: 0; }
+/* The matrix is centered in its pane; one wider than the pane starts at its left edge, so the pane scrolls to all of it. */
+table.hx { border-collapse: separate; border-spacing: 0; margin: 0 auto; }
 table.hx th, table.hx td { border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); padding: 3px 7px; text-align: left; white-space: nowrap; }
 table.hx thead { position: sticky; top: 0; z-index: 3; }
 table.hx thead th { background: var(--bg); border-top: 1px solid var(--line); font-weight: 600; vertical-align: top; }
@@ -204,8 +205,8 @@ pre.diff .d-skip, pre.diff .d-unaligned { color: var(--muted); }
 .note { color: var(--muted); margin: 4px 0; }
 #case details.fdiff { margin-bottom: 10px; }
 
-/* Legend: its groups side by side, each a list, an entry a line */
-#legend { display: flex; flex-wrap: wrap; gap: 10px 40px; margin: 14px 0 0; align-items: flex-start; }
+/* Legend: below a rule apart from the matrix, its groups side by side, each a list, an entry a line */
+#legend { display: flex; flex-wrap: wrap; gap: 10px 40px; margin: 32px 0 0; padding-top: 16px; border-top: 1px solid var(--line); align-items: flex-start; }
 #legend h4 { margin: 0 0 4px; color: var(--muted); }
 #legend ul { list-style: none; margin: 0; padding: 0; }
 #legend li { display: grid; grid-template-columns: 5.5em max-content minmax(0, 1fr); gap: 0 8px; align-items: baseline; margin: 3px 0; }
@@ -299,7 +300,6 @@ pre.diff .d-skip, pre.diff .d-unaligned { color: var(--muted); }
   #case .pane + .pane { border-left: 0; border-top: 1px solid var(--line); }
   #case .rail { gap: 0 14px; overflow-x: auto; }
 }
-.chroma span.ctl { color: var(--muted) !important; }
 button.link code, button.name code { color: inherit; }
 /* A delta is shaded, and is the only thing that is: added or only after, removed or only before, changed in both directions. */
 .dl-add, table.hx th.dl-add, table.hx td.dl-add { background: var(--d-add); }

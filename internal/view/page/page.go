@@ -56,6 +56,10 @@ const (
 // on each line.
 var formatter = chromahtml.New(chromahtml.WithClasses(true), chromahtml.WithLineNumbers(true))
 
+// lineFormatter writes a line's tokens as HTML, with a class on each
+// token, and nothing around them.
+var lineFormatter = chromahtml.New(chromahtml.WithClasses(true), chromahtml.PreventSurroundingPre(true))
+
 // Write writes the page of a model. The model and the files are JSON with
 // every <, > and & escaped, so no text in them can end the element that
 // holds it.
@@ -87,7 +91,7 @@ func write(w io.Writer, m *view.Model, bound time.Duration) error {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>` + html.EscapeString(title) + `</title>
 <style>
-` + style + chromaCSS() + `</style>
+` + style + CSS() + `</style>
 </head>
 <body>
 <header id="top"></header>
@@ -266,6 +270,57 @@ func Highlight(name, data string) (File, error) { return highlight(name, data, B
 // highlight is Highlight, with a lexer's time bounded by bound, or by
 // nothing where bound is 0.
 func highlight(name, data string, bound time.Duration) (File, error) {
+	return highlightAs(name, data, bound, asFile)
+}
+
+// Lines is Highlight, with the file's HTML as its lines, for a page that
+// numbers and wraps each line itself: each line's tokens, highlighted and
+// marked as Highlight's file shows them, in spans of chroma's classes,
+// without the line's number, its line feed or anything around them. The
+// lines are those Highlight numbers, none for an empty file. plain is
+// File.Plain: why the lines are plain text, though chroma has a lexer for
+// the file's name. CSS colors the tokens, in a line under an element of
+// class chroma. Past Bound it fails, as Highlight does.
+func Lines(name, data string) (lines []string, plain string, err error) {
+	return linesOf(name, data, Bound)
+}
+
+// linesOf is Lines, with a lexer's time bounded by bound, or by nothing
+// where bound is 0.
+func linesOf(name, data string, bound time.Duration) ([]string, string, error) {
+	f, err := highlightAs(name, data, bound, asLines)
+	if err != nil || f.HTML == "" {
+		return nil, f.Plain, err
+	}
+	return strings.Split(strings.TrimSuffix(f.HTML, "\n"), "\n"), f.Plain, nil
+}
+
+// asFile writes a file's tokens as Highlight's HTML.
+func asFile(w io.Writer, toks []chroma.Token) error {
+	return formatter.Format(w, styles.Get(lightStyle), chroma.Literator(toks...))
+}
+
+// asLines writes a file's tokens as Lines' HTML: each line's tokens, but
+// for its line feed, then a line feed. A line's tokens have no other line
+// feed, so the HTML has none but those.
+func asLines(w io.Writer, toks []chroma.Token) error {
+	for _, line := range chroma.SplitTokensIntoLines(toks) {
+		last := &line[len(line)-1]
+		if last.Value = strings.TrimSuffix(last.Value, "\n"); last.Value == "" {
+			line = line[:len(line)-1]
+		}
+		if err := lineFormatter.Format(w, styles.Get(lightStyle), chroma.Literator(line...)); err != nil {
+			return err
+		}
+		if _, err := io.WriteString(w, "\n"); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// highlightAs is highlight, with the tokens written as HTML by format.
+func highlightAs(name, data string, bound time.Duration, format func(io.Writer, []chroma.Token) error) (File, error) {
 	lexer := lexerFor(name)
 	// The lexer reads the file with each CRLF's carriage return taken out,
 	// and each other carriage return and each NUL replaced by a rune the
@@ -296,7 +351,7 @@ func highlight(name, data string, bound time.Duration) (File, error) {
 			return "", err
 		}
 		var b strings.Builder
-		if err := formatter.Format(&b, styles.Get(lightStyle), chroma.Literator(toks...)); err != nil {
+		if err := format(&b, toks); err != nil {
 			return "", err
 		}
 		marks := strings.NewReplacer(cr, `<span class="`+ControlClass+`">␍</span>`, nul, `<span class="`+ControlClass+`">␀</span>`)
@@ -519,11 +574,12 @@ var rule = regexp.MustCompile(`(?m)^(?:/\*[^*]*\*/ )?([^{]+)\{([^}]*)\}$`)
 // background matches a declaration of a background color.
 var background = regexp.MustCompile(`background-color:[^;]*;?`)
 
-// chromaCSS returns the style sheet of highlighted files: the light
-// style's rules, and the dark style's under the page's dark theme. Each
-// leaves the background of a file, and of each token, to the page, but
-// for a diff's inserted and deleted lines.
-func chromaCSS() string {
+// CSS returns the style sheet of highlighted files: the light style's
+// rules, and the dark style's under the page's dark theme. Each leaves the
+// background of a file, and of each token, to the page, but for a diff's
+// inserted and deleted lines. A carriage return's or a NUL's mark is in
+// the page's muted color, var(--muted), in either theme.
+func CSS() string {
 	var b strings.Builder
 	rules := func(name, prefix string) {
 		var css strings.Builder
@@ -546,6 +602,7 @@ func chromaCSS() string {
 		}
 	}
 	rules(lightStyle, "")
+	b.WriteString(".chroma span." + ControlClass + " { color: var(--muted) !important; }\n")
 	// The dark style leaves some tokens to the text's color and
 	// background, where the light style's rules would color them for a
 	// light background, so the dark theme first takes every token back to

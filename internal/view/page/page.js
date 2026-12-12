@@ -212,7 +212,7 @@
   const glyphs = (ks, counted, all) => ks.map(k => counted ? glyph(k.kind, k.n, all) : glyph(k)).join('');
   // The marks of a change: how its case stands at the head.
   const MARKS = { failed: 'failed: the run fails the case', gap: 'a known gap opened or moved, or a gaps line removed', passed: 'passed' };
-  const markDot = mark => `<i class="dot m-${mark}" title="${esc(MARKS[mark] || mark)}"></i>`;
+  const markDot = (mark, titled = true) => `<i class="dot m-${mark}"${titled ? ` title="${esc(MARKS[mark] || mark)}"` : ''}></i>`;
   const KIND = { base: 'base', variant: 'hand-written variant', perturbation: 'perturbation' };
   const KIND_SHORT = { base: 'base', variant: 'hand-written', perturbation: 'perturbation' };
   // variantLabel names a variant by its kind and its name, since a
@@ -1118,27 +1118,30 @@
   }
 
   // renderLegend lists what the matrix draws, one entry a line, in
-  // groups: how a hypercase or a change stands, what changed, and what
-  // the matrix shows.
+  // groups: the result, of a hypercase or after a change; what changed;
+  // and what the matrix shows.
   function renderLegend() {
     const item = (key, term, what) => `<li><span class="key">${key}</span>${term ? fw(term) : ''}${what ? ` <span class="what">${esc(what)}</span>` : ''}</li>`;
     const group = (title, items) => `<div class="lg"><h4>${esc(title)}</h4><ul>${items.join('')}</ul></div>`;
+    // A mark's dot has no title here: its words are beside it, and its
+    // title, from MARKS, is a change's.
+    const dot = m => markDot(m, false);
     const marks = C
-      ? group('how a change stands after', ['failed', 'gap', 'passed'].map(m => item(markDot(m), m, { failed: 'the run fails the case', gap: 'a known gap opened or moved, or a gaps line removed', passed: 'no case fails' }[m])))
-      : group('how a hypercase stands', [item(markDot('failed'), 'failed', 'the run fails a case'), item(markDot('gap'), 'gap', 'a known gap: a gaps line marks a case whose test fails'), item(markDot('passed'), 'passed', 'every case passed')]);
+      ? group('result after the change', ['failed', 'gap', 'passed'].map(m => item(dot(m), m, { failed: 'a case fails', gap: 'a known gap opened or moved, or a gaps line removed', passed: 'no case fails' }[m])))
+      : group('result', [item(dot('failed'), 'failed', 'a case fails'), item(dot('gap'), 'gap', 'a known gap: a gaps line marks a case whose test fails'), item(dot('passed'), 'passed', 'every case passes')]);
     const deltas = C ? [group('what changed', [
-      item('<span class="kg dl-add">name</span>', '', 'only after, or added'),
-      item('<span class="kg dl-del">name</span>', '', 'only before, or removed'),
+      item('<span class="kg dl-add">name</span>', '', 'added, or only after'),
+      item('<span class="kg dl-del">name</span>', '', 'removed, or only before'),
       item('<span class="kg dl-chg">name</span>', '', 'changed'),
       ...Object.keys(KINDS).map(k => item(glyph(k), '', k)),
       item('<span class="kg dl-chg">Δ3</span>', '', 'in 3 variants'),
     ])] : [];
     const shows = group('what the matrix shows', [
-      item('<b>n</b>', 'cases', 'its cases, counted'),
+      item('<b>n</b>', 'cases', 'the number of cases'),
       item('', 'n/a', 'skipped by the test’s probe, not counted'),
-      item('<span class="u-key">why</span>', 'unreached', 'no test reaches the input, and why'),
-      item('<b class="sub-key">n</b>', 'total', 'an input or a test whose members are below it or beside it'),
-      ...(C ? [item('<span class="cb">n</span>', 'unchanged', 'faded')] : []),
+      item('<span class="u-key">why</span>', 'unreached', 'why no test reaches the input'),
+      item('<b class="sub-key">n</b>', 'total', 'the total of the entries below it or beside it'),
+      ...(C ? [item('<span class="cb">n</span>', 'unchanged', 'nothing changed')] : []),
     ]);
     document.getElementById('legend').innerHTML = marks + deltas.join('') + shows;
   }
