@@ -3,7 +3,7 @@ $ edit testdata/script/gapped.txtar  # a gaps line naming b's test, whose case n
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # pkg-b-circular
     script/gapped: shout prints A1 wrongly, which its test finds, a known gap in b's case.
         shout: Does what the input's shout/ tree says.
-        gaps line 1 marks the case as a known gap: "shout A1 is SIX. Waits on sheets#15."
+        gaps, line 1, marks the case: "shout A1 is SIX. Waits on sheets#15."
         Its committed files record today's behavior, and the run now produces different ones:
         out/shout/values.txt differs (-committed +got):
         - A1 SIX
@@ -56,7 +56,7 @@ PASS
 $ go test ./b  # pkg-b-circular
     script/gapped: shout prints A1 wrongly, which its test finds, a known gap in b's case.
         shout: Does what the input's shout/ tree says.
-        gaps line 1 marks the case as a known gap: "shout A1 is SIX. Waits on sheets#15."
+        gaps, line 1, marks the case: "shout A1 is SIX. Waits on sheets#15."
         Its committed files record today's behavior, and the run now produces different ones:
         out/shout/values.txt differs (-committed +got):
         - A1 SIX

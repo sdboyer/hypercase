@@ -215,7 +215,7 @@ func TestKnownGapInputs(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "gaps")
 	const loop = "testdata/script/missed-loop.txtar"
-	const head = "script/missed-loop: A1 and B1 refer to each other, and the code wrongly evaluates the sheet with no error.\n    echo: Does what the input's do/ tree says.\n    gaps line 1 marks the case as a known gap: \"echo A cycle is an error. Waits on sheets#4.\"\n    "
+	const head = "script/missed-loop: A1 and B1 refer to each other, and the code wrongly evaluates the sheet with no error.\n    echo: Does what the input's do/ tree says.\n    gaps, line 1, marks the case: \"echo A cycle is an error. Waits on sheets#4.\"\n    "
 	before := s.read(loop)
 
 	s.edit(loop, "drop the known gap's inputs, as before inputs files were written", drop("out/echo/inputs"))

@@ -184,7 +184,7 @@ func TestKnownGapChanges(t *testing.T) {
 		"--- FAIL: TestCorpus/script/negative/echo",
 		"--- FAIL: TestCorpus/script/div-zero/echo",
 		"--- FAIL: TestCorpus/script/missed-loop/echo",
-		`gaps line 1 marks the case as a known gap: "echo A negative number is valid, and evaluates to itself. Waits on sheets#3."`,
+		`gaps, line 1, marks the case: "echo A negative number is valid, and evaluates to itself. Waits on sheets#3."`,
 		"out/echo/error.txt differs (-committed +got):",
 		"out/echo/values.txt differs (-committed +got):",
 		"out/echo/c.txt is new",
@@ -264,14 +264,14 @@ func TestUndecidedCase(t *testing.T) {
 	// run.
 	stated := comment + in + "-- flaws --\ndangling\n" + line
 	s.write(ghost, []byte(stated+files), "state the flaw the decision would most likely need")
-	known := `gaps line 1 marks the case as a known gap: "echo A reference to a missing cell is likely an error. Waits on sheets#5."`
+	known := `gaps, line 1, marks the case: "echo A reference to a missing cell is likely an error. Waits on sheets#5."`
 	s.fails(s.normal("judged", only), known)
 	before := s.read(ghost)
 	s.fails(s.update("judged", only), known)
 	s.same(ghost, before)
 
 	// With the case's files deleted, the update writes them, and the line
-	// marks the case as a known gap.
+	// marks the case.
 	s.write(ghost, []byte(stated), "delete the case's files")
 	s.contains(s.update("judged", only), "--- PASS: TestCorpus/script/ghost/echo")
 	s.hasSections(ghost, map[string]string{

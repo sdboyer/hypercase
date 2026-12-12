@@ -51,8 +51,8 @@ const (
 	// the input isn't for it with no reason, or with one an outcome can't
 	// hold, so the case has no outcome.
 	aboutProbeFault
-	// aboutKnownGap is a known gap whose run differs from its committed
-	// files, or that lacks an outcome.
+	// aboutKnownGap is a case a gaps line marks, other than a closed gap,
+	// whose run differs from its committed files, or that lacks an outcome.
 	aboutKnownGap
 	// aboutInputs is the committed inputs of a perturbation's variant, which
 	// differ from what the perturbation makes, are invalid or missing, or are
@@ -475,7 +475,7 @@ func (st *staging) text(n note, c closing) string {
 			s = said{"It writes nothing for the case", "it writes nothing for the case"}
 		}
 		if cl.MarkedWithFiles {
-			s = s.then(", as a gaps line marks it")
+			s = s.then(", as a gaps line marks it while it has committed files")
 		}
 		says = append(says, s.then("."))
 	}

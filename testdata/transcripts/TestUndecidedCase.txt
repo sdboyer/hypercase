@@ -15,7 +15,7 @@ $ go test -run=TestCorpus/script/ghost/  # judged
     script/ghost: A1 doubles B1, which the sheet doesn't have, and the code reads B1 as 0.
         echo: Does what the input's do/ tree says.
         gaps, line 1, marks the case, and its test passes.
-        If the gap is closed, remove the line. An update writes nothing for this case, as a gaps line marks it.
+        If the gap is closed, remove the line. An update writes nothing for this case, as a gaps line marks it while it has committed files.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/ghost
@@ -31,7 +31,7 @@ $ go test -run=TestCorpus/script/ghost/  # judged
     script/ghost: A1 doubles B1, which the sheet doesn't have, and the code reads B1 as 0.
         echo: Does what the input's do/ tree says.
         gaps, line 1, marks the case, and its test passes.
-        If the gap is closed, remove the line. An update writes nothing for this case, as a gaps line marks it.
+        If the gap is closed, remove the line. An update writes nothing for this case, as a gaps line marks it while it has committed files.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/ghost
@@ -46,7 +46,7 @@ $ go test -run=TestCorpus/script/ghost/  # judged
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to put them in place.
     script/ghost: A1 doubles B1, which the sheet doesn't have, and the code reads B1 as 0.
         echo: Does what the input's do/ tree says.
-        gaps line 1 marks the case as a known gap: "echo A reference to a missing cell is likely an error. Waits on sheets#5."
+        gaps, line 1, marks the case: "echo A reference to a missing cell is likely an error. Waits on sheets#5."
         Its committed files record today's behavior, and the run now produces different ones:
         out/echo/failure is new
         out/echo/outcome differs (-committed +got):
@@ -64,7 +64,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/ghost/  # judged
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/ghost: A1 doubles B1, which the sheet doesn't have, and the code reads B1 as 0.
         echo: Does what the input's do/ tree says.
-        gaps line 1 marks the case as a known gap: "echo A reference to a missing cell is likely an error. Waits on sheets#5."
+        gaps, line 1, marks the case: "echo A reference to a missing cell is likely an error. Waits on sheets#5."
         Its committed files record today's behavior, and the run now produces different ones:
         out/echo/failure is new
         out/echo/outcome differs (-committed +got):
@@ -106,7 +106,7 @@ $ go test -run=TestCorpus/script/ghost/  # judged
     script/ghost: A1 doubles B1, which the sheet doesn't have, and the code reads B1 as 0.
         echo: Does what the input's do/ tree says.
         gaps, line 1, marks the case, and its test passes.
-        If the gap is closed, remove the line. An update writes nothing for this case, as a gaps line marks it.
+        If the gap is closed, remove the line. An update writes nothing for this case, as a gaps line marks it while it has committed files.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/ghost

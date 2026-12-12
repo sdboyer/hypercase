@@ -4508,10 +4508,11 @@ of `via/import/sheet/B1` at `<a>`, and line 2 of `via/import/sheet/A1` at
 - A range into a section its revision's archive lacks, or past the
   section's last line, is a problem there, and the page shows none of its
   lines. What may not be what the case read carries a note: the lines of a
-  product past a file lift's known gap; the own inputs of a perturbation's
-  variant that no registry owns; and the map of a case with a file whose
-  declaration states nothing, or `FromPositions` in a project with no
-  `Positions`, whose `inputs` no update writes.
+  product past a file lift whose case a gaps line marks while it has
+  committed files; the own inputs of a perturbation's variant that no
+  registry owns; and the map of a case with a file whose declaration
+  states nothing, or `FromPositions` in a project with no `Positions`,
+  whose `inputs` no update writes.
 - A case that ran with no `inputs` is a problem, and so is an `inputs`
   that can't be read, that maps a file the case lacks or doesn't map one it
   has, or that sits beside a case that didn't run.

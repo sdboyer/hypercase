@@ -857,7 +857,7 @@ func TestChainKnownGap(t *testing.T) {
 	s.same(names, marked)
 
 	s.edit(names, "import makes other bytes", set("in/import/out/inputs/x", "another tree named inputs\n"))
-	changed := "gaps line 1 marks the case as a known gap: \"" + gapsLine + "\"\nIts committed files record today's behavior, and the run now produces different ones:\nvia/import/inputs/x differs (-committed +got):\n- a tree named inputs\n+ another tree named inputs\nThe cases past import fail in normal runs until the known gap is resolved: an update writes them from what import makes now, and leaves the case's committed outcome and product in place, which a normal run reads.\nIf the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files and its product, under out/import/ and via/import/."
+	changed := "gaps, line 1, marks the case: \"" + gapsLine + "\"\nIts committed files record today's behavior, and the run now produces different ones:\nvia/import/inputs/x differs (-committed +got):\n- a tree named inputs\n+ another tree named inputs\nThe cases past import fail in normal runs until the known gap is resolved: an update writes them from what import makes now, and leaves the case's committed outcome and product in place, which a normal run reads.\nIf the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files and its product, under out/import/ and via/import/."
 	n := s.normal("chain")
 	s.fails(n, changed)
 	s.contains(n, "--- PASS: TestCorpus/export/names/list")
@@ -1017,7 +1017,7 @@ func TestChainKnownGapUnwritable(t *testing.T) {
 	})
 	before := s.snapshot()
 	u := s.update("chain-render")
-	s.fails(u, "via/import/resolve/error is no longer produced\nFix the problems above. An update writes nothing for this case, as a gaps line marks it.",
+	s.fails(u, "via/import/resolve/error is no longer produced\nFix the problems above. An update writes nothing for this case, as a gaps line marks it while it has committed files.",
 		"The case of the lift import, on parse's path")
 	s.lacks(u, "The cases past import fail in normal runs")
 	s.unchanged(before)

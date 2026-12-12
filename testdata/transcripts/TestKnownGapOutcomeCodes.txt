@@ -33,7 +33,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # judged-codes
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/negative: A1 is a negative number, on which the code wrongly errs.
         echo: Does what the input's do/ tree says.
-        gaps line 1 marks the case as a known gap: "echo A negative number is valid, and evaluates to itself. Waits on sheets#3."
+        gaps, line 1, marks the case: "echo A negative number is valid, and evaluates to itself. Waits on sheets#3."
         Its committed files record today's behavior, and the run now produces different ones:
         out/echo/outcome differs (-committed +got):
           failed
@@ -57,7 +57,7 @@ FAIL
 $ go test  # judged-codes
     script/negative: A1 is a negative number, on which the code wrongly errs.
         echo: Does what the input's do/ tree says.
-        gaps line 1 marks the case as a known gap: "echo A negative number is valid, and evaluates to itself. Waits on sheets#3."
+        gaps, line 1, marks the case: "echo A negative number is valid, and evaluates to itself. Waits on sheets#3."
         Its committed files record today's behavior, and the run now produces different ones:
         out/echo/outcome differs (-committed +got):
           failed

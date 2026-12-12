@@ -199,7 +199,7 @@ $ go test  # chain
     export/empty: lifting stopped at import, on evaluate's path, where testdata/export/empty.txtar, out/import/error.txt, records the lift's error.
     export/empty: import makes no file of this export, so its product is empty, and list reads an empty view.
         import: Imports the export as a script, as its import/ tree says.
-        gaps line 1 marks the case as a known gap: "import The importer misreads quoted fields. Waits on sheets#9."
+        gaps, line 1, marks the case: "import The importer misreads quoted fields. Waits on sheets#9."
         Its committed files record today's behavior, and the run now produces different ones:
         out/import/inputs differs (-committed +got):
         - error.txt
@@ -306,7 +306,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty: import makes no file of this export, so its product is empty, and list reads an empty view.
         import: Imports the export as a script, as its import/ tree says.
-        gaps line 1 marks the case as a known gap: "import The importer misreads quoted fields. Waits on sheets#9."
+        gaps, line 1, marks the case: "import The importer misreads quoted fields. Waits on sheets#9."
         Its committed files record today's behavior, and the run now produces different ones:
         out/import/inputs differs (-committed +got):
         - error.txt
@@ -421,7 +421,7 @@ $ go test  # chain
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: it reruns import, whose outcome and product a normal run reads from the archive. Delete nothing by hand before it has run.
     export/empty: import makes no file of this export, so its product is empty, and list reads an empty view.
         import: Imports the export as a script, as its import/ tree says.
-        gaps line 1 marks the case as a known gap: "import The importer misreads quoted fields. Waits on sheets#9."
+        gaps, line 1, marks the case: "import The importer misreads quoted fields. Waits on sheets#9."
         Its committed files record today's behavior, and the run now produces different ones:
         out/import/inputs differs (-committed +got):
         - error.txt

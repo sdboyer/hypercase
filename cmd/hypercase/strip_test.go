@@ -546,9 +546,9 @@ func TestStripUsage(t *testing.T) {
 	sameTree(t, top, files)
 }
 
-// The gaps fixture: the strip fixture with four known gaps, evaluate's
-// and perturbation/looped/resolve's in twice's gaps, variant/cycle/resolve's
-// in its variant's, and import's in prices's.
+// The gaps fixture: the strip fixture with four cases a gaps line marks,
+// evaluate's and perturbation/looped/resolve's in twice's gaps,
+// variant/cycle/resolve's in its variant's, and import's in prices's.
 const (
 	twiceGaps  = "evaluate Evaluates A1 to 6, and B1 to 3. Waits on sheets#4.\nperturbation/looped resolve Names the cycle's cells. Waits on sheets#5.\n"
 	cycleGaps  = "resolve Says which cell to break the cycle at. Waits on sheets#6.\n"

@@ -344,7 +344,7 @@
       // Given a base, the header says what changed: the hypercases, by
       // mark and by kind, as the model counts them, what folds, the corpus
       // checks' findings, and what the loader found at the base.
-      const byMark = C.marks.map(m => `${markDot(m.mark)}${m.n} ${fw(m.mark === 'gap' && m.n !== 1 ? 'gaps' : m.mark, m.mark === 'failed' ? 'bad' : m.mark === 'gap' ? 'gap' : '')}`).join(' ');
+      const byMark = C.marks.map(m => `${markDot(m.mark)}${m.n} ${fw(m.mark, m.mark === 'failed' ? 'bad' : m.mark === 'gap' ? 'gap' : '')}`).join(' ');
       const byKind = glyphs(C.kinds, true, true);
       // What folds: the inputs and the tests with no change, those the
       // change reaches, unchanged, then those it doesn't, unreached.

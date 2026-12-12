@@ -217,10 +217,10 @@ func TestStatementsOfAnotherPackage(t *testing.T) {
 	s.write("testdata/script/loop.txtar", []byte("A1 refers to itself, and only b's shout reads circular.\n-- in/do/out/values.txt --\nA1 0\n-- in/shout/error --\nA1 -> A1: cycle\n-- flaws --\ncircular\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\npassed\n-- out/echo/values.txt --\nA1 0\n-- out/shout/error.txt --\nA1 -> A1: cycle\n-- out/shout/outcome --\npassed\nreads circular\n"), "an input that states a flaw only b registers")
 	s.write("testdata/script/gapped.txtar", []byte("shout prints A1 wrongly, which its test finds, a known gap in b's case.\n-- in/do/out/values.txt --\nA1 6\n-- in/shout/errorf --\nA1 is not SIX.\n-- in/shout/out/values.txt --\nA1 SEVEN\n-- gaps --\nshout A1 is SIX. Waits on sheets#15.\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\npassed\n-- out/echo/values.txt --\nA1 6\n-- out/shout/failure --\nA1 is not SIX.\n-- out/shout/outcome --\nfailed\nreads circular\n-- out/shout/values.txt --\nA1 SIX\n"), "a gaps line naming b's test, whose case now differs")
 	// b's update writes loop's case, and fails on its known gap, as committed.
-	s.fails(s.run("b", "pkg-b-circular", true), "marks the case as a known gap")
+	s.fails(s.run("b", "pkg-b-circular", true), "marks the case: \"")
 	s.cat("testdata/script/gapped.txtar")
 	s.passes(s.normal("pkg-a"))
-	s.fails(s.run("b", "pkg-b-circular", false), "--- PASS: TestCorpus/script/loop/shout", "--- FAIL: TestCorpus/script/gapped/shout", "marks the case as a known gap")
+	s.fails(s.run("b", "pkg-b-circular", false), "--- PASS: TestCorpus/script/loop/shout", "--- FAIL: TestCorpus/script/gapped/shout", "marks the case: \"")
 	s.done()
 }
 

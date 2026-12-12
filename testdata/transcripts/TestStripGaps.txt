@@ -90,7 +90,7 @@ $ edit testdata/export/prices.txtar  # the committed files of list's known gap r
 $ go test ./b  # strip-b
     export/prices: One export of prices: import makes a script whose quote/ tree list shows.
         list: Lists the files of the script's input view, with their bytes.
-        gaps line 1 marks the case as a known gap: "list Lists one file too few. Waits on sheets#1."
+        gaps, line 1, marks the case: "list Lists one file too few. Waits on sheets#1."
         Its committed files record today's behavior, and the run now produces different ones:
         out/list/files.txt differs (-committed +got):
         - 2 files
@@ -192,7 +192,7 @@ PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     export/prices: One export of prices: import makes a script whose quote/ tree list shows.
         list: Lists the files of the script's input view, with their bytes.
-        gaps line 1 marks the case as a known gap: "list Lists one file too few. Waits on sheets#1."
+        gaps, line 1, marks the case: "list Lists one file too few. Waits on sheets#1."
         Its committed files record today's behavior, and the run now produces different ones:
         out/list/files.txt differs (-committed +got):
         - 2 files
@@ -251,7 +251,7 @@ FAIL
 $ go test ./b  # strip-b
     export/prices: One export of prices: import makes a script whose quote/ tree list shows.
         list: Lists the files of the script's input view, with their bytes.
-        gaps line 1 marks the case as a known gap: "list Lists one file too few. Waits on sheets#1."
+        gaps, line 1, marks the case: "list Lists one file too few. Waits on sheets#1."
         Its committed files record today's behavior, and the run now produces different ones:
         out/list/files.txt differs (-committed +got):
         - 2 files

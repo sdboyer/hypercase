@@ -124,7 +124,7 @@ func TestOutcomeFailures(t *testing.T) {
 	for _, update := range []bool{false, true} {
 		r := s.run(".", "outcomes", update)
 		s.fails(r, want...)
-		s.lacks(r, "has no golden", "marks the case as a known gap", "If the change is intended")
+		s.lacks(r, "has no golden", "marks the case: \"", "If the change is intended")
 	}
 	for _, name := range failing {
 		p := "testdata/script/" + name + ".txtar"
@@ -152,19 +152,19 @@ func TestOutcomeFailures(t *testing.T) {
 	for _, update := range []bool{false, true} {
 		r := s.run(".", "outcomes", update)
 		s.fails(r, clFails)
-		s.lacks(r, "out/echo/outcome is no longer produced", "marks the case as a known gap")
+		s.lacks(r, "out/echo/outcome is no longer produced", "marks the case: \"")
 	}
 	s.same(clError, committed)
 
 	// A known gap no update writes still reports what its run makes that
 	// differs from what it commits, and promises no write: its problems
 	// keep an update from writing it, and so does the line that marks it.
-	known := clFails + "\n    gaps line 1 marks the case as a known gap: \"echo The classifier gives a detail. Waits on sheets#10.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n"
+	known := clFails + "\n    gaps, line 1, marks the case: \"echo The classifier gives a detail. Waits on sheets#10.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n"
 	s.edit(clError, "commit a values.txt the run no longer gives", set("out/echo/values.txt", "A1 7\n"))
 	committed = s.read(clError)
 	for _, update := range []bool{false, true} {
 		r := s.run(".", "outcomes", update)
-		s.fails(r, known+"    out/echo/values.txt differs (-committed +got):\n    - A1 7\n    + A1 6\n    Fix the problems above. An update writes nothing for this case, as a gaps line marks it.")
+		s.fails(r, known+"    out/echo/values.txt differs (-committed +got):\n    - A1 7\n    + A1 6\n    Fix the problems above. An update writes nothing for this case, as a gaps line marks it while it has committed files.")
 		s.lacks(r, "the next update writes")
 	}
 	s.same(clError, committed)
@@ -172,7 +172,7 @@ func TestOutcomeFailures(t *testing.T) {
 	committed = s.read(clError)
 	for _, update := range []bool{false, true} {
 		r := s.run(".", "outcomes", update)
-		s.fails(r, known+"    out/echo/values.txt is new\n    Fix the problems above. An update writes nothing for this case, as a gaps line marks it.")
+		s.fails(r, known+"    out/echo/values.txt is new\n    Fix the problems above. An update writes nothing for this case, as a gaps line marks it while it has committed files.")
 		s.lacks(r, "the next update writes")
 	}
 	s.same(clError, committed)
@@ -183,7 +183,7 @@ func TestOutcomeFailures(t *testing.T) {
 	committed = s.read(clError)
 	for _, update := range []bool{false, true} {
 		r := s.run(".", "outcomes", update)
-		s.fails(r, known+"    out/echo/g.txt is no longer produced\n    Fix the problems above. An update writes nothing for this case, as a gaps line marks it.")
+		s.fails(r, known+"    out/echo/g.txt is no longer produced\n    Fix the problems above. An update writes nothing for this case, as a gaps line marks it while it has committed files.")
 		s.lacks(r, "the next update writes")
 	}
 	s.same(clError, committed)
@@ -221,7 +221,7 @@ func TestKnownGapOutcome(t *testing.T) {
 	const negative = "testdata/script/negative.txtar"
 	before := s.read(negative)
 	s.edit(negative, "drop the known gap's outcome, as before outcomes were written", drop("out/echo/outcome"))
-	s.fails(s.normal("judged"), "script/negative: A1 is a negative number, on which the code wrongly errs.\n    echo: Does what the input's do/ tree says.\n    gaps line 1 marks the case as a known gap: \"echo A negative number is valid, and evaluates to itself. Waits on sheets#3.\"\n    Its committed files match the run, and it has no out/echo/outcome, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the outcome and changes nothing else.")
+	s.fails(s.normal("judged"), "script/negative: A1 is a negative number, on which the code wrongly errs.\n    echo: Does what the input's do/ tree says.\n    gaps, line 1, marks the case: \"echo A negative number is valid, and evaluates to itself. Waits on sheets#3.\"\n    Its committed files match the run, and it has no out/echo/outcome, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the outcome and changes nothing else.")
 	s.passes(s.update("judged"))
 	s.same(negative, before)
 
@@ -311,8 +311,8 @@ func TestKnownGapVariantOutcome(t *testing.T) {
 		drop("perturbation/looped/out/echo/outcome")(a)
 	})
 	s.fails(s.normal("check-gaps"),
-		"script/loop/variant/neg: A1 is a negative number, on which the code wrongly errs.\n    echo: Does what the input's do/ tree says.\n    variant/neg/gaps line 1 marks the case as a known gap: \"echo A negative number is valid, and evaluates to itself. Waits on sheets#3.\"\n    Its committed files match the run, and it has no variant/neg/out/echo/outcome, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the outcome and changes nothing else.",
-		"script/loop/perturbation/looped: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    echo: Does what the input's do/ tree says.\n    gaps line 1 marks the case as a known gap: \"perturbation/looped echo A cycle's error starts with the cell where it starts. Waits on sheets#4.\"\n    Its committed files match the run, and it has no perturbation/looped/out/echo/outcome, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the outcome and changes nothing else.")
+		"script/loop/variant/neg: A1 is a negative number, on which the code wrongly errs.\n    echo: Does what the input's do/ tree says.\n    variant/neg/gaps, line 1, marks the case: \"echo A negative number is valid, and evaluates to itself. Waits on sheets#3.\"\n    Its committed files match the run, and it has no variant/neg/out/echo/outcome, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the outcome and changes nothing else.",
+		"script/loop/perturbation/looped: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    echo: Does what the input's do/ tree says.\n    gaps, line 1, marks the case: \"perturbation/looped echo A cycle's error starts with the cell where it starts. Waits on sheets#4.\"\n    Its committed files match the run, and it has no perturbation/looped/out/echo/outcome, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the outcome and changes nothing else.")
 	s.passes(s.update("check-gaps"))
 	s.same(loop, before)
 	s.passes(s.normal("check-gaps"))
@@ -355,7 +355,7 @@ func TestKnownGapOutcomeStaleInputs(t *testing.T) {
 	// The known gap commits what the old inputs gave.
 	s.write(twice, settled, "restore the settled archive")
 	s.edit(twice, "mark upper's echo case as a known gap as before outcomes were written, with the values the old inputs give", markGap("A1 SIX\n"))
-	s.fails(s.update("tr-jenny"), "gaps line 1 marks the case as a known gap: \"perturbation/upper echo The values are printed once. Waits on sheets#9.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    perturbation/upper/out/echo/values.txt differs (-committed +got):\n      A1 SIX\n    + A1 SIX")
+	s.fails(s.update("tr-jenny"), "gaps, line 1, marks the case: \"perturbation/upper echo The values are printed once. Waits on sheets#9.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    perturbation/upper/out/echo/values.txt differs (-committed +got):\n      A1 SIX\n    + A1 SIX")
 	s.hasSections(twice, map[string]string{
 		"perturbation/upper/in/do/out/values.txt": doubled,
 		"perturbation/upper/out/echo/values.txt":  "A1 SIX\n",
@@ -376,7 +376,7 @@ func TestMarkedRanNothing(t *testing.T) {
 			s.remove("testdata/script/"+a+".txtar", "leave yes, which echo runs on")
 		}
 		const gapped = "testdata/script/gapped.txtar"
-		s.write(gapped, []byte("The probe now says no to a case a gaps line marks.\n-- in/do/probe --\nno formulas\n-- gaps --\necho A1 should be 7. Waits on sheets#13.\n-- out/echo/outcome --\npassed\n"), "a known gap the probe now skips")
+		s.write(gapped, []byte("The probe now says no to a case a gaps line marks.\n-- in/do/probe --\nno formulas\n-- gaps --\necho A1 should be 7. Waits on sheets#13.\n-- out/echo/outcome --\npassed\n"), "a case a gaps line marks, which the probe now skips")
 		before := s.read(gapped)
 		skipped := "gaps, line 1, marks the case, and echo's probe says the input isn't for it: no formulas\n    Remove the line, or fix the probe."
 		s.fails(s.update("probe"), skipped)

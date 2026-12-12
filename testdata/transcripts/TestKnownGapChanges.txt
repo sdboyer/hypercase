@@ -8,7 +8,7 @@ $ go test -run=TestCorpus/script/(negative|div-zero|missed-loop)/  # judged
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to put them in place.
     script/div-zero: A1 divides by zero, and the code prints a number, which its test finds wrong.
         echo: Does what the input's do/ tree says.
-        gaps line 1 marks the case as a known gap: "echo A division by zero evaluates to #DIV/0!. Waits on sheets#5."
+        gaps, line 1, marks the case: "echo A division by zero evaluates to #DIV/0!. Waits on sheets#5."
         Its committed files record today's behavior, and the run now produces different ones:
         out/echo/values.txt differs (-committed +got):
         - A1 0
@@ -16,7 +16,7 @@ $ go test -run=TestCorpus/script/(negative|div-zero|missed-loop)/  # judged
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
     script/missed-loop: A1 and B1 refer to each other, and the code wrongly evaluates the sheet with no error.
         echo: Does what the input's do/ tree says.
-        gaps line 1 marks the case as a known gap: "echo A cycle is an error. Waits on sheets#4."
+        gaps, line 1, marks the case: "echo A cycle is an error. Waits on sheets#4."
         Its committed files record today's behavior, and the run now produces different ones:
         out/echo/c.txt is new
         out/echo/inputs differs (-committed +got):
@@ -27,7 +27,7 @@ $ go test -run=TestCorpus/script/(negative|div-zero|missed-loop)/  # judged
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
     script/negative: A1 is a negative number, on which the code wrongly errs.
         echo: Does what the input's do/ tree says.
-        gaps line 1 marks the case as a known gap: "echo A negative number is valid, and evaluates to itself. Waits on sheets#3."
+        gaps, line 1, marks the case: "echo A negative number is valid, and evaluates to itself. Waits on sheets#3."
         Its committed files record today's behavior, and the run now produces different ones:
         out/echo/error.txt differs (-committed +got):
         - A1: unexpected "-"
@@ -50,7 +50,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/(negative|div-zero|miss
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/div-zero: A1 divides by zero, and the code prints a number, which its test finds wrong.
         echo: Does what the input's do/ tree says.
-        gaps line 1 marks the case as a known gap: "echo A division by zero evaluates to #DIV/0!. Waits on sheets#5."
+        gaps, line 1, marks the case: "echo A division by zero evaluates to #DIV/0!. Waits on sheets#5."
         Its committed files record today's behavior, and the run now produces different ones:
         out/echo/values.txt differs (-committed +got):
         - A1 0
@@ -58,7 +58,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/(negative|div-zero|miss
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
     script/missed-loop: A1 and B1 refer to each other, and the code wrongly evaluates the sheet with no error.
         echo: Does what the input's do/ tree says.
-        gaps line 1 marks the case as a known gap: "echo A cycle is an error. Waits on sheets#4."
+        gaps, line 1, marks the case: "echo A cycle is an error. Waits on sheets#4."
         Its committed files record today's behavior, and the run now produces different ones:
         out/echo/c.txt is new
         out/echo/inputs differs (-committed +got):
@@ -69,7 +69,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/(negative|div-zero|miss
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
     script/negative: A1 is a negative number, on which the code wrongly errs.
         echo: Does what the input's do/ tree says.
-        gaps line 1 marks the case as a known gap: "echo A negative number is valid, and evaluates to itself. Waits on sheets#3."
+        gaps, line 1, marks the case: "echo A negative number is valid, and evaluates to itself. Waits on sheets#3."
         Its committed files record today's behavior, and the run now produces different ones:
         out/echo/error.txt differs (-committed +got):
         - A1: unexpected "-"
@@ -95,7 +95,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/negative/  # judged
     script/negative: A1 is a negative number, on which the code wrongly errs.
         echo: Does what the input's do/ tree says.
         gaps, line 1, marks the case, and its test passes.
-        If the gap is closed, remove the line. An update writes nothing for this case, as a gaps line marks it.
+        If the gap is closed, remove the line. An update writes nothing for this case, as a gaps line marks it while it has committed files.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/negative

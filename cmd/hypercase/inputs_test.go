@@ -40,10 +40,10 @@ func lines(section string, start, end int) revmap.Range {
 // a variant's product.
 //
 // Lines that may not be the ones the case read carry a note: past a file
-// lift whose case is a known gap, in the base, a variant or a
-// perturbation's variant, and in the own inputs of a perturbation's
-// variant no registry owns. A gaps line that marks a lift's case the
-// revision doesn't have marks no known gap. A range into a section the
+// lift whose case a gaps line marks while it has committed files, in the
+// base, a variant or a perturbation's variant, and in the own inputs of a
+// perturbation's variant no registry owns. A gaps line that marks a lift's
+// case the revision doesn't have gives no note. A range into a section the
 // archive doesn't hold, or past its last line, is a problem at its
 // revision, and the page shows no lines of it. The text list shows no
 // lines.
@@ -183,7 +183,7 @@ func TestInputLines(t *testing.T) {
 			`<p class="note">No registry owns the perturbation u, so no update writes its variant&#39;s own inputs, and these may not be the lines the case read.</p></div>`)
 
 	gapNote := func(lift string) string {
-		return `<p class="note">The case of ` + lift + ` that makes these lines is a known gap, so they stay as committed while the cases past it run on what ` + lift + ` makes now, and they may not be the lines this case read.</p></div>`
+		return `<p class="note">The case of ` + lift + ` that makes these lines has committed files, and a gaps line marks it, so they stay as committed while the cases past it run on what ` + lift + ` makes now, and they may not be the lines this case read.</p></div>`
 	}
 	via := change(t, page, "csv/via", "calc")
 	holds(t, "via calc's change", via, excerpt("via/import/sheet/A1", 1)+`<span class="ctx">   1  4</span></pre></div>`)

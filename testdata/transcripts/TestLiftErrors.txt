@@ -221,7 +221,7 @@ $ go test -run=TestCorpus/script/gapped/  # ladder
     script/gapped: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input, and testdata/script/gapped.txtar, out/parse/error.txt, records the error.
     script/gapped: parse errs on a valid script, a known gap.
         parse: Parses the script, as its parse/ tree says.
-        gaps line 1 marks the case as a known gap: "parse errs on a valid script. Waits on sheets#3."
+        gaps, line 1, marks the case: "parse errs on a valid script. Waits on sheets#3."
         Its committed files record today's behavior, and the run now produces different ones:
         out/parse/error.txt differs (-committed +got):
         - A1: wrongly an error
@@ -261,7 +261,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/gapped/  # ladder
     script/gapped: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input.
     script/gapped: parse errs on a valid script, a known gap.
         parse: Parses the script, as its parse/ tree says.
-        gaps line 1 marks the case as a known gap: "parse errs on a valid script. Waits on sheets#3."
+        gaps, line 1, marks the case: "parse errs on a valid script. Waits on sheets#3."
         Its committed files record today's behavior, and the run now produces different ones:
         out/parse/error.txt differs (-committed +got):
         - A1: wrongly an error

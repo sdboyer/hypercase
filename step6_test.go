@@ -188,7 +188,7 @@ func TestLiftErrors(t *testing.T) {
 	// The known gap fails once its error text changes.
 	s.write("testdata/script/gapped.txtar", bytes.Replace(gapped, []byte("-- in/parse/error --\nA1: wrongly an error\n"), []byte("-- in/parse/error --\nA1: wrongly an error, reworded\n"), 1), "parse's wrong error is reworded")
 	for _, update := range []bool{false, true} {
-		s.fails(s.run("", "ladder", update, "-test.run=TestCorpus/script/gapped/"), "gaps line 1 marks the case as a known gap")
+		s.fails(s.run("", "ladder", update, "-test.run=TestCorpus/script/gapped/"), "gaps, line 1, marks the case: \"")
 	}
 	s.done()
 }
@@ -300,7 +300,7 @@ func TestLiftNoProduct(t *testing.T) {
 	for _, update := range []bool{false, true} {
 		r := s.run(".", "picked", update)
 		s.fails(r, "script/marked: pick returns no product, and a gaps line marks its case.\n"+noProduct)
-		s.lacks(r, "marks the case as a known gap", "out/pick/outcome is")
+		s.lacks(r, "marks the case: \"", "out/pick/outcome is")
 	}
 	s.same("testdata/script/marked.txtar", marked)
 	s.done()

@@ -8,7 +8,7 @@ $ go test  # echo-shout
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
     script/gap: shout prints A1 wrongly, which its test finds, a known gap in its case alone.
         shout: Does what the input's shout/ tree says.
-        gaps line 1 marks the case as a known gap: "shout A1 is SIX, not SIX!. Waits on sheets#11."
+        gaps, line 1, marks the case: "shout A1 is SIX, not SIX!. Waits on sheets#11."
         Its committed files record today's behavior, and the run now produces different ones:
         out/shout/values.txt differs (-committed +got):
         - A1 SIX!
@@ -28,7 +28,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo-shout
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/gap: shout prints A1 wrongly, which its test finds, a known gap in its case alone.
         shout: Does what the input's shout/ tree says.
-        gaps line 1 marks the case as a known gap: "shout A1 is SIX, not SIX!. Waits on sheets#11."
+        gaps, line 1, marks the case: "shout A1 is SIX, not SIX!. Waits on sheets#11."
         Its committed files record today's behavior, and the run now produces different ones:
         out/shout/values.txt differs (-committed +got):
         - A1 SIX!
@@ -73,7 +73,7 @@ A1 SIX!
 $ go test  # echo-shout
     script/gap: shout prints A1 wrongly, which its test finds, a known gap in its case alone.
         shout: Does what the input's shout/ tree says.
-        gaps line 1 marks the case as a known gap: "shout A1 is SIX, not SIX!. Waits on sheets#11."
+        gaps, line 1, marks the case: "shout A1 is SIX, not SIX!. Waits on sheets#11."
         Its committed files record today's behavior, and the run now produces different ones:
         out/shout/values.txt differs (-committed +got):
         - A1 SIX!

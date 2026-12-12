@@ -323,10 +323,11 @@ func excerptLines(data []byte, ranges [2][]revmap.Range, marks bool) []ExcerptLi
 
 // note says why lines of a section that a case's ranges point at may not
 // be the ones the case read, where the report can tell from the
-// revision's files, or is "": past a file lift whose case is a known gap,
-// whose product stays as committed while the cases past it run on what
-// the lift makes now; and in the own inputs of a perturbation's variant
-// that no registry owns, which no update writes. c is the case's input.
+// revision's files, or is "": past a file lift whose case a gaps line
+// marks while it has committed files, whose product stays as committed
+// while the cases past it run on what the lift makes now; and in the own
+// inputs of a perturbation's variant that no registry owns, which no update
+// writes. c is the case's input.
 func (s *snapshot) note(c inputKey, section string) string {
 	kind, name, rest := archive.SplitInput(section)
 	top, below, _ := strings.Cut(rest, "/")
@@ -342,7 +343,7 @@ func (s *snapshot) note(c inputKey, section string) string {
 		}
 		ck := caseKey{c: k, test: lift}
 		if _, marked := s.gaps[ck]; marked && s.cases[ck] != nil {
-			return fmt.Sprintf("The case of %s that makes these lines is a known gap, so they stay as committed while the cases past it run on what %s makes now, and they may not be the lines this case read.", lift, lift)
+			return fmt.Sprintf("The case of %s that makes these lines has committed files, and a gaps line marks it, so they stay as committed while the cases past it run on what %s makes now, and they may not be the lines this case read.", lift, lift)
 		}
 	case top == archive.In && kind == archive.Perturbation && !s.owned[c.corpus][name]:
 		return fmt.Sprintf("No registry owns the perturbation %s, so no update writes its variant's own inputs, and these may not be the lines the case read.", name)

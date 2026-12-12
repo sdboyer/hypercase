@@ -113,11 +113,11 @@ func TestVariantGaps(t *testing.T) {
 		insert("variant/more/in/do/fail-on", "3\n", "variant/more/in/do/out/")(a)
 	})
 	r := s.normal("variants")
-	s.fails(r, "script/twice/variant/more: The do/ tree gains a second output.\n    echo: Does what the input's do/ tree says.\n    variant/more/gaps line 1 marks the case as a known gap: \"echo b1 is three, in digits. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/more/out/echo/b.txt differs (-committed +got):")
+	s.fails(r, "script/twice/variant/more: The do/ tree gains a second output.\n    echo: Does what the input's do/ tree says.\n    variant/more/gaps, line 1, marks the case: \"echo b1 is three, in digits. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/more/out/echo/b.txt differs (-committed +got):")
 	s.lacks(r, "--- FAIL: TestCorpus/script/twice/echo")
 	// An update leaves the known gap as it is.
 	before := s.read(twice)
-	s.fails(s.update("variants"), "marks the case as a known gap")
+	s.fails(s.update("variants"), "marks the case: \"")
 	s.same(twice, before)
 	s.done()
 }
@@ -185,7 +185,7 @@ func TestSharedGaps(t *testing.T) {
 
 	// A case the line marks is a known gap.
 	s.edit(negative, "edit what doubled's case of echo records", set("variant/doubled/out/echo/b.txt", "b1 is three times a1\n"))
-	want := "script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    gaps line 2 marks the case as a known gap: \"variant/* echo A negative number is valid. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/doubled/out/echo/b.txt differs (-committed +got):"
+	want := "script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    gaps, line 2, marks the case: \"variant/* echo A negative number is valid. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/doubled/out/echo/b.txt differs (-committed +got):"
 	r := s.normal("variants")
 	s.fails(r, want)
 	s.lacks(r, "--- FAIL: TestCorpus/script/negative/echo", "--- FAIL: TestCorpus/script/negative/variant/summed/echo")
@@ -196,7 +196,7 @@ func TestSharedGaps(t *testing.T) {
 
 	// A variant's own line outranks it, whatever the case's failure.
 	s.edit(negative, "edit what kept's case of echo records", set("variant/kept/out/echo/b.txt", "b1 5\n"))
-	s.fails(s.normal("variants"), "variant/kept/gaps line 1 marks the case as a known gap: \"echo A negative number beside another is valid. Waits on sheets#4.\"")
+	s.fails(s.normal("variants"), "variant/kept/gaps, line 1, marks the case: \"echo A negative number beside another is valid. Waits on sheets#4.\"")
 	s.write(negative, written, "put it back")
 
 	// A case that fails otherwise isn't marked, and fails as an unmarked
@@ -682,7 +682,7 @@ func TestPerturbationGaps(t *testing.T) {
 	// hand fails it, and no other case.
 	s.edit(errs, "edit what upper's case of echo records", set("perturbation/upper/out/echo/values.txt", "partial\n"))
 	r := s.normal("perturbations")
-	s.fails(r, "script/errs/perturbation/upper: Uppercases every file under do/out/.\n    echo: Does what the input's do/ tree says.\n    gaps line 1 marks the case as a known gap: \"perturbation/upper echo partial stays lowercase. Waits on sheets#7.\"")
+	s.fails(r, "script/errs/perturbation/upper: Uppercases every file under do/out/.\n    echo: Does what the input's do/ tree says.\n    gaps, line 1, marks the case: \"perturbation/upper echo partial stays lowercase. Waits on sheets#7.\"")
 	s.lacks(r, "--- FAIL: TestCorpus/script/errs/echo")
 	s.edit(errs, "put it back", set("perturbation/upper/out/echo/values.txt", "PARTIAL\n"))
 
@@ -862,7 +862,7 @@ func TestPerturbationJennyKnownGap(t *testing.T) {
 	// upper's jenny now doubles what it uppercases. b's update fails on
 	// its known gap, and b's normal run, on the old inputs, passes it.
 	known := func(test, line string) string {
-		return "script/twice/perturbation/upper: Uppercases every file under do/out/.\n    " + test + ": Does what the input's do/ tree says.\n    gaps line " + line + " marks the case as a known gap: \"perturbation/upper " + test + " Waits on sheets#"
+		return "script/twice/perturbation/upper: Uppercases every file under do/out/.\n    " + test + ": Does what the input's do/ tree says.\n    gaps, line " + line + ", marks the case: \"perturbation/upper " + test + " Waits on sheets#"
 	}
 	s.fails(s.run("b", "tr-b-jenny", true), known("copy", "2"))
 	r := s.run("b", "tr-b-jenny", false)
@@ -872,7 +872,7 @@ func TestPerturbationJennyKnownGap(t *testing.T) {
 	// gap, and fails on the inputs.
 	r = s.normal("tr-jenny")
 	s.fails(r, "upper's variant of the base differs from its committed inputs:", "--- PASS: TestCorpus/script/twice/perturbation/upper/echo")
-	s.lacks(r, "marks the case as a known gap")
+	s.lacks(r, "marks the case: \"")
 
 	// The owner's update rewrites the inputs, and leaves its known gap.
 	s.fails(s.update("tr-jenny"), known("echo", "1"))
@@ -972,7 +972,7 @@ func TestPerturbationStaleInputs(t *testing.T) {
 	s.edit(twice, "edit upper's input by hand", set("perturbation/upper/in/do/out/values.txt", "A1 SEVEN\n"))
 	const rewrites = "The module's update, FIXTURE_UPDATE_GOLDEN=1 go test ./..., rewrites them, in the package that owns upper. If no package owns upper, no update rewrites the inputs.\n"
 	r := s.run("b", "tr-b", false)
-	s.fails(r, "gaps line 1 marks the case as a known gap: \"perturbation/upper copy Waits on sheets#9.\"\nIts committed files record today's behavior, and the run now produces different ones:\nperturbation/upper/out/copy/values.txt differs (-committed +got):\n- A1 SIX\n+ A1 SEVEN\n"+restaged,
+	s.fails(r, "gaps, line 1, marks the case: \"perturbation/upper copy Waits on sheets#9.\"\nIts committed files record today's behavior, and the run now produces different ones:\nperturbation/upper/out/copy/values.txt differs (-committed +got):\n- A1 SIX\n+ A1 SEVEN\n"+restaged,
 		"A case of the variant failed, and the archive's inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/in/do/out/values.txt differs (-committed +made):\n- A1 SEVEN\n+ A1 SIX\n"+rewrites)
 	s.lacks(r, "known gaps", "copy's")
 
@@ -1325,11 +1325,11 @@ b1 is twice a1
 	// fails the case as a known gap whose run differs.
 	s.edit(negative, "doubled's probe now panics", seq(drop("variant/doubled/in/do/probe"), insert("variant/doubled/in/do/probe-panic", "probe boom\n", "variant/doubled/in/do/out/")))
 	r = s.normal("probe", only)
-	s.fails(r, "script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    gaps line 2 marks the case as a known gap: \"variant/* echo A negative number is valid. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/doubled/out/echo/error.txt differs (-committed +got):")
+	s.fails(r, "script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    gaps, line 2, marks the case: \"variant/* echo A negative number is valid. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/doubled/out/echo/error.txt differs (-committed +got):")
 	s.lacks(r, "and it marks none", "echo's probe panicked")
 	s.edit(negative, "doubled's own line marks the case", insert("variant/doubled/gaps", "echo A negative number is valid. Waits on sheets#3.\n", "variant/doubled/in/"))
 	r = s.normal("probe", only)
-	s.fails(r, "variant/doubled/gaps line 1 marks the case as a known gap: \"echo A negative number is valid. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/doubled/out/echo/error.txt differs (-committed +got):")
+	s.fails(r, "variant/doubled/gaps, line 1, marks the case: \"echo A negative number is valid. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/doubled/out/echo/error.txt differs (-committed +got):")
 	s.lacks(r, "echo's probe panicked")
 
 	// A base whose probe panics ran nothing, and its test didn't panic.

@@ -6,7 +6,7 @@ $ go test  # judged
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to put them in place.
     script/missed-loop: A1 and B1 refer to each other, and the code wrongly evaluates the sheet with no error.
         echo: Does what the input's do/ tree says.
-        gaps line 1 marks the case as a known gap: "echo A cycle is an error. Waits on sheets#4."
+        gaps, line 1, marks the case: "echo A cycle is an error. Waits on sheets#4."
         Its committed files match the run, and it has no out/echo/inputs, which every case that ran has.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the inputs file and changes nothing else.
     script/unwritten: A1 rounds wrongly, which its test finds, and nothing has run the update since the gap was stated.
@@ -58,7 +58,7 @@ $ go test  # judged
         Register the test, or remove the line.
     script/missed-loop: A1 and B1 refer to each other, and the code wrongly evaluates the sheet with no error.
         echo: Does what the input's do/ tree says.
-        gaps line 1 marks the case as a known gap: "echo A cycle is an error. Waits on sheets#4."
+        gaps, line 1, marks the case: "echo A cycle is an error. Waits on sheets#4."
         Its committed files match the run, and it has no out/echo/outcome or out/echo/inputs, which every case that ran has.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add them. The update adds the outcome and the inputs file and changes nothing else.
 --- FAIL: TestCorpus
@@ -100,7 +100,7 @@ $ go test  # judged
         Register the test, or remove the line.
     script/missed-loop: A1 and B1 refer to each other, and the code wrongly evaluates the sheet with no error.
         echo: Does what the input's do/ tree says.
-        gaps line 1 marks the case as a known gap: "echo A cycle is an error. Waits on sheets#4."
+        gaps, line 1, marks the case: "echo A cycle is an error. Waits on sheets#4."
         Its committed files record today's behavior, and the run now produces different ones:
         out/echo/inputs differs (-committed +got):
           values.txt
@@ -127,7 +127,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # judged
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/missed-loop: A1 and B1 refer to each other, and the code wrongly evaluates the sheet with no error.
         echo: Does what the input's do/ tree says.
-        gaps line 1 marks the case as a known gap: "echo A cycle is an error. Waits on sheets#4."
+        gaps, line 1, marks the case: "echo A cycle is an error. Waits on sheets#4."
         Its committed files record today's behavior, and the run now produces different ones:
         out/echo/inputs differs (-committed +got):
           values.txt

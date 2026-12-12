@@ -243,7 +243,7 @@ func TestPlanWritesNothing(t *testing.T) {
 }
 
 // TestPlanShared: a hand-written variant's case that a variant/* line of
-// the base's marks, as its committed failure is the base's, is a known gap,
+// the base's marks, as its committed failure is the base's, is marked,
 // and Plan leaves it, naming the base's line. One whose failure differs
 // isn't.
 func TestPlanShared(t *testing.T) {
@@ -423,7 +423,7 @@ accepted
 		name    string
 		lifts   map[string]bool
 		removed []string
-		resolve []string // the sections of resolve's known gap
+		resolve []string // the sections of resolve's marked case
 	}{
 		{"known", map[string]bool{"import": true, "resolve": false}, []string{"via/resolve/sheet/A1"}, []string{"out/resolve/outcome"}},
 		{"unknown", nil, nil, []string{"via/resolve/sheet/A1", "out/resolve/outcome"}},
@@ -440,14 +440,14 @@ accepted
 					gaps[g.Test] = g.Sections
 				}
 				if !slices.Equal(gaps["resolve"], tt.resolve) {
-					t.Errorf("Plan(%+v) leaves resolve's known gap %q, not %q", sel, gaps["resolve"], tt.resolve)
+					t.Errorf("Plan(%+v) leaves resolve's marked case %q, not %q", sel, gaps["resolve"], tt.resolve)
 				}
 				if want := importCase; sel.Test != "" {
 					if _, ok := gaps["import"]; ok {
 						t.Errorf("Plan(%+v) leaves import's case, which the selection doesn't select", sel)
 					}
 				} else if !slices.Equal(gaps["import"], want) {
-					t.Errorf("Plan(%+v) leaves import's known gap %q, not %q", sel, gaps["import"], want)
+					t.Errorf("Plan(%+v) leaves import's marked case %q, not %q", sel, gaps["import"], want)
 				}
 			}
 		})
@@ -504,7 +504,7 @@ accepted
 			gaps = append(gaps, g.Sections...)
 		}
 		if !slices.Equal(gaps, tt.gaps) {
-			t.Errorf("Plan(%+v) leaves the known gaps' sections %q, not %q", tt.sel, gaps, tt.gaps)
+			t.Errorf("Plan(%+v) leaves the marked cases' sections %q, not %q", tt.sel, gaps, tt.gaps)
 		}
 	}
 }

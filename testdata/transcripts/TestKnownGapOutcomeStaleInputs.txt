@@ -76,7 +76,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-jenny
     script/garbled/perturbation/upper: upper declines the base: the base states malformed, which upper neither gives nor keeps
     script/twice/perturbation/upper: Uppercases every file under do/out/.
         echo: Does what the input's do/ tree says.
-        gaps line 1 marks the case as a known gap: "perturbation/upper echo The values are printed once. Waits on sheets#9."
+        gaps, line 1, marks the case: "perturbation/upper echo The values are printed once. Waits on sheets#9."
         Its committed files record today's behavior, and the run now produces different ones:
         perturbation/upper/out/echo/values.txt differs (-committed +got):
           A1 SIX

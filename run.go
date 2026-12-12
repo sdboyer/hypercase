@@ -1243,7 +1243,7 @@ func (r *runner) runCase(t *testing.T, c *anInput, test *aTest, res *caseResult)
 				cl.claims.PastFresh = was != is || is && len(productDiffs) > 0
 			}
 			ns.add(aboutKnownGap,
-				fmt.Sprintf("%s line %d marks the case as a known gap: %q\nIts committed files record today's behavior, and the run now produces different ones:\n%s", c.gapsOf(gap), gap.Line, gap.Raw, strings.Join(diffs, "\n")),
+				fmt.Sprintf("%s marks the case: %q\nIts committed files record today's behavior, and the run now produces different ones:\n%s", c.gapAt(gap), gap.Raw, strings.Join(diffs, "\n")),
 				cl)
 		case len(adds) == 0 || !couldWrite:
 		case r.update:
@@ -1262,7 +1262,7 @@ func (r *runner) runCase(t *testing.T, c *anInput, test *aTest, res *caseResult)
 				sections = append(sections, c.out(test.name, p))
 			}
 			ns.add(aboutKnownGap,
-				fmt.Sprintf("%s line %d marks the case as a known gap: %q\nIts committed files match the run, and %s.", c.gapsOf(gap), gap.Line, gap.Raw, lacks(sections)),
+				fmt.Sprintf("%s marks the case: %q\nIts committed files match the run, and %s.", c.gapAt(gap), gap.Raw, lacks(sections)),
 				closing{claims: claims{OnlyAdds: sections}})
 		}
 	} else {

@@ -211,7 +211,7 @@ func TestStripGaps(t *testing.T) {
 	s.hasSections(prices, map[string]string{"out/list/outcome": "failed\n", "out/list/failure": "evaluate/out/values.txt contains a1 3\n"})
 	fresh := s.snapshot()
 	s.edit(prices, "the committed files of list's known gap record an older behavior", set("out/list/files.txt", "2 files\n"))
-	const known = "gaps line 1 marks the case as a known gap: \"list Lists one file too few. Waits on sheets#1.\""
+	const known = "gaps, line 1, marks the case: \"list Lists one file too few. Waits on sheets#1.\""
 	s.fails(s.run("b", "strip-b", false), known)
 
 	r := s.strip()
@@ -298,7 +298,7 @@ func TestStripRootCheckVia(t *testing.T) {
 // copy of ./b's, that records parse, which ./b uses, as a file lift,
 // where the root package, its owner, records none. One registry that says
 // parse is a file lift is enough for strip to read the via/ as part of
-// the known gap, and leave it.
+// the marked case, and leave it.
 func viaDisputed(t *testing.T, reg string, variant bool) *sandbox {
 	s := newSandbox(t, "strip")
 	s.edit(prices, "a known gap in parse's case, whose test fails on prices and its louder variant", func(a *archive.Archive) { markParse(a, variant) })
@@ -336,7 +336,7 @@ func markParse(a *archive.Archive, variant bool) {
 const (
 	// viaGap is the gaps line that marks parse's case.
 	viaGap = "parse Parses every quote. Waits on sheets#2.\n"
-	// viaLeft is strip's line for parse's known gap, which it leaves,
+	// viaLeft is strip's line for parse's marked case, which it leaves,
 	// with its via/ while a registry says parse is a file lift.
 	viaLeft = "testdata/export/prices.txtar: left the case parse, which gaps line 1 marks; hypercase strip --test parse --gaps strips it, and parse's other marked cases\n"
 )

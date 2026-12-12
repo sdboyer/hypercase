@@ -30,11 +30,11 @@ func TestGapMarksOneCase(t *testing.T) {
 		"--- FAIL: TestCorpus/script/gap/echo",
 		"out/echo/values.txt differs (-golden +got):",
 		"--- FAIL: TestCorpus/script/gap/shout",
-		`gaps line 1 marks the case as a known gap: "shout A1 is SIX, not SIX!. Waits on sheets#11."`,
+		`gaps, line 1, marks the case: "shout A1 is SIX, not SIX!. Waits on sheets#11."`,
 	}
 	s.fails(s.normal("echo-shout"), want...)
 	// The update writes echo's case, and leaves shout's as committed.
-	s.fails(s.update("echo-shout"), `gaps line 1 marks the case as a known gap: "shout A1 is SIX, not SIX!. Waits on sheets#11."`)
+	s.fails(s.update("echo-shout"), `gaps, line 1, marks the case: "shout A1 is SIX, not SIX!. Waits on sheets#11."`)
 	s.cat("testdata/script/gap.txtar")
 	got := s.read("testdata/script/gap.txtar")
 	if !bytes.Contains(got, []byte("-- out/echo/values.txt --\nA1 7\n")) || !bytes.Contains(got, []byte("-- out/shout/values.txt --\nA1 SIX!\n")) {

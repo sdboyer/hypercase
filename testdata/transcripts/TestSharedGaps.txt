@@ -150,7 +150,7 @@ $ edit testdata/script/negative.txtar  # edit what doubled's case of echo record
 $ go test  # variants
     script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.
         echo: Does what the input's do/ tree says.
-        gaps line 2 marks the case as a known gap: "variant/* echo A negative number is valid. Waits on sheets#3."
+        gaps, line 2, marks the case: "variant/* echo A negative number is valid. Waits on sheets#3."
         Its committed files record today's behavior, and the run now produces different ones:
         variant/doubled/out/echo/b.txt differs (-committed +got):
         - b1 is three times a1
@@ -184,7 +184,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # variants
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.
         echo: Does what the input's do/ tree says.
-        gaps line 2 marks the case as a known gap: "variant/* echo A negative number is valid. Waits on sheets#3."
+        gaps, line 2, marks the case: "variant/* echo A negative number is valid. Waits on sheets#3."
         Its committed files record today's behavior, and the run now produces different ones:
         variant/doubled/out/echo/b.txt differs (-committed +got):
         - b1 is three times a1
@@ -219,7 +219,7 @@ $ edit testdata/script/negative.txtar  # edit what kept's case of echo records
 $ go test  # variants
     script/negative/variant/kept: B1 is a number too, and echo errs on A1 as on the base.
         echo: Does what the input's do/ tree says.
-        variant/kept/gaps line 1 marks the case as a known gap: "echo A negative number beside another is valid. Waits on sheets#4."
+        variant/kept/gaps, line 1, marks the case: "echo A negative number beside another is valid. Waits on sheets#4."
         Its committed files record today's behavior, and the run now produces different ones:
         variant/kept/out/echo/b.txt differs (-committed +got):
         - b1 5
@@ -363,7 +363,7 @@ $ go test  # variants
     script/negative: A1 is a negative number, on which echo errs.
         echo: Does what the input's do/ tree says.
         gaps, line 1, marks the case, and its test passes.
-        If the gap is closed, remove the line. An update writes nothing for this case, as a gaps line marks it.
+        If the gap is closed, remove the line. An update writes nothing for this case, as a gaps line marks it while it has committed files.
     script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.
         echo: Does what the input's do/ tree says.
         echo failed:
