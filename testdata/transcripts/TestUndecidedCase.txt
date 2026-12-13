@@ -15,7 +15,7 @@ $ go test -run=TestCorpus/script/ghost/  # judged
     script/ghost: A1 doubles B1, which the sheet doesn't have, and the code reads B1 as 0.
         echo: Does what the input's do/ tree says.
         gaps, line 1, marks the case, and its test passes.
-        If the gap is closed, remove the line. An update writes nothing for this case, as a gaps line marks it while it has committed files.
+        If the gap is closed, remove the line. An update writes nothing for this case, as a gap marks it while it has committed files.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/ghost
@@ -31,7 +31,7 @@ $ go test -run=TestCorpus/script/ghost/  # judged
     script/ghost: A1 doubles B1, which the sheet doesn't have, and the code reads B1 as 0.
         echo: Does what the input's do/ tree says.
         gaps, line 1, marks the case, and its test passes.
-        If the gap is closed, remove the line. An update writes nothing for this case, as a gaps line marks it while it has committed files.
+        If the gap is closed, remove the line. An update writes nothing for this case, as a gap marks it while it has committed files.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/ghost
@@ -106,7 +106,7 @@ $ go test -run=TestCorpus/script/ghost/  # judged
     script/ghost: A1 doubles B1, which the sheet doesn't have, and the code reads B1 as 0.
         echo: Does what the input's do/ tree says.
         gaps, line 1, marks the case, and its test passes.
-        If the gap is closed, remove the line. An update writes nothing for this case, as a gaps line marks it while it has committed files.
+        If the gap is closed, remove the line. An update writes nothing for this case, as a gap marks it while it has committed files.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/ghost

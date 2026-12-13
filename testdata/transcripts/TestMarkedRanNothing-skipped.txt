@@ -3,10 +3,10 @@ $ rm testdata/script/no.txtar  # leave yes, which echo runs on
 $ rm testdata/script/noreason.txtar  # leave yes, which echo runs on
 $ rm testdata/script/panics.txtar  # leave yes, which echo runs on
 $ rm testdata/script/stale.txtar  # leave yes, which echo runs on
-$ edit testdata/script/gapped.txtar  # a case a gaps line marks, which the probe now skips
+$ edit testdata/script/gapped.txtar  # a case a gap marks, which the probe now skips
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # probe
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    script/gapped: The probe now says no to a case a gaps line marks.
+    script/gapped: The probe now says no to a case a gap marks.
         echo: Does what the input's do/ tree says.
         gaps, line 1, marks the case, and echo's probe says the input isn't for it: no formulas
         Remove the line, or fix the probe.
@@ -19,7 +19,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # probe
 FAIL
 [exit 1]
 $ go test  # probe
-    script/gapped: The probe now says no to a case a gaps line marks.
+    script/gapped: The probe now says no to a case a gap marks.
         echo: Does what the input's do/ tree says.
         gaps, line 1, marks the case, and echo's probe says the input isn't for it: no formulas
         Remove the line, or fix the probe.

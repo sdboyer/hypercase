@@ -257,7 +257,7 @@ func TestPagePerturbationFlaws(t *testing.T) {
 	}
 
 	// A base that states nothing, and one a perturbation declines, whose
-	// variant's sections are left in the archive, or which a gaps line
+	// variant's sections are left in the archive, or which a gap
 	// names.
 	reg := moduleRegistry()
 	reg.Flaws = append(reg.Flaws, registry.Flaw{Name: "dangling", Description: "A reference to nothing."})
@@ -285,11 +285,11 @@ func TestPagePerturbationFlaws(t *testing.T) {
 	}
 }
 
-// TestPageGaps: each gaps line is shown on the case it marks, linked to
+// TestPageGaps: each gap is shown on the case it marks, linked to
 // its issue, and marks as a known gap a case the run runs and judges
 // failed, but not one whose test passed, a gap that is closed, which the
 // page marks as one the run fails, as it marks one that panicked. A base's
-// line marks the base's case, never a variant's, and a perturbation's line,
+// gap marks the base's case, never a variant's, and a perturbation's gap,
 // in its base's gaps, marks the perturbation's variant's case.
 func TestPageGaps(t *testing.T) {
 	t.Parallel()
@@ -315,7 +315,7 @@ func TestPageGaps(t *testing.T) {
 	lacks(t, "twice/variant/cycle's format", cases[2], "known gap", "gap")
 }
 
-// TestPageGapWithoutCase: a gaps line is shown on the case it marks even
+// TestPageGapWithoutCase: a gap is shown on the case it marks even
 // where the case, or its input, has no sections.
 func TestPageGapWithoutCase(t *testing.T) {
 	t.Parallel()
@@ -329,7 +329,7 @@ func TestPageGapWithoutCase(t *testing.T) {
 	lacks(t, "x/perturbation/doubled's evaluate", cases[1], "known gap")
 }
 
-// TestPageLinks: text that matches a link pattern, in a gaps line or a
+// TestPageLinks: text that matches a link pattern, in a gap or a
 // description, links to the URL the pattern's template makes, through the
 // patterns the registries record at b.
 func TestPageLinks(t *testing.T) {
@@ -348,7 +348,7 @@ func TestPageLinks(t *testing.T) {
 }
 
 // TestPageTwoTrackers: with a pattern for each of two issue trackers, text
-// naming an issue in either links to it in its own tracker, in gaps lines
+// naming an issue in either links to it in its own tracker, in gaps
 // and descriptions alike, and text that matches neither pattern links
 // nowhere.
 func TestPageTwoTrackers(t *testing.T) {

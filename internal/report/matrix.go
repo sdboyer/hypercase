@@ -15,7 +15,7 @@ type Matrix struct {
 }
 
 // A Test is one of a corpus's tests: each the registries at B claim
-// over the corpus, and each that some case or gaps line names.
+// over the corpus, and each that some case or gap names.
 type Test struct {
 	Name        string
 	Description Text // nil for a test no registry claims
@@ -37,17 +37,17 @@ type Case struct {
 	// Outcome is its outcome, as the outcome file holds it less its
 	// newline, and State its first word: each "" for a case that isn't.
 	Outcome, State string
-	// Gap is the text of the gaps line that marks the case, or nil, and
-	// Shared says the line is a variant/* line of the base's, which marks
+	// Gap is the text of the gap that marks the case, or nil, and
+	// Shared says the gap is a variant/* gap of the base's, which marks
 	// the case of a hand-written variant whose failure is the base's.
 	Gap    Text
 	Shared bool
 	// Fails, Closed and KnownGap are how the run judges the case as
 	// committed (verdict): it fails the case where its outcome says failed
-	// or panicked and no gaps line marks it, where it says skipped under
-	// a test that skips nothing, or where a gaps line marks it and it says
+	// or panicked and no gap marks it, where it says skipped under
+	// a test that skips nothing, or where a gap marks it and it says
 	// passed, a gap that is closed; a case the run runs, and judges
-	// failed, that a gaps line marks is a known gap. A gaps line on a case
+	// failed, that a gap marks is a known gap. A gap on a case
 	// that ran nothing does neither.
 	Fails, Closed, KnownGap bool
 	// Changed says the case changed between A and B, and Change how.

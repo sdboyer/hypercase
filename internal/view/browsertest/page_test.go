@@ -905,7 +905,7 @@ func TestGoneCase(t *testing.T) {
 	}
 }
 
-// TestClosedGap: a case a gaps line marks whose test passed is a gap
+// TestClosedGap: a case a gap marks whose test passed is a gap
 // that is closed, which the run fails: its matrix entry is marked failed,
 // and its modal says why.
 func TestClosedGap(t *testing.T) {
@@ -934,8 +934,8 @@ func TestClosedGap(t *testing.T) {
 	}
 	do(t, ctx, chromedp.Click(chromedp.CSS(entry(r.Archive, "calc"))))
 	outcome := eval[string](t, ctx, `(() => { const d = [...document.querySelectorAll('#case .dim')].find(x => x.querySelector('.lab').textContent === 'outcome'); return d ? d.querySelector('.val').textContent : ''; })()`)
-	if !strings.HasSuffix(outcome, "the run fails it until the line goes") {
-		t.Errorf("the case's outcome reads %q, want it to say the run fails it until the gaps line goes", outcome)
+	if !strings.HasSuffix(outcome, "its test passed, so its gap is closed, and the run fails it until the gap is removed") {
+		t.Errorf("the case's outcome reads %q, want it to say its test passed, so its gap is closed, and the run fails it until the gap is removed", outcome)
 	}
 }
 
@@ -1137,7 +1137,7 @@ func TestTodoMatrixState(t *testing.T) {
 }
 
 // TestTodoIssueLinks: an issue the to-do view names links only where its
-// URL is a web page's, as the page's other links do, so a gaps line's
+// URL is a web page's, as the page's other links do, so a gap's
 // link to anything else shows as its text.
 func TestTodoIssueLinks(t *testing.T) {
 	t.Parallel()
@@ -1282,7 +1282,7 @@ func TestTodoLinkHandles(t *testing.T) {
 		t.Errorf("a link to %s opens %+v, want its handles at %s and %s, of %v", c.Address, got, c.L, c.R, stages)
 	}
 
-	// csv/prices × calc passed, and no gaps line marks it.
+	// csv/prices × calc passed, and no gap marks it.
 	other := caseOf(t, rowOf(t, m, "csv/prices"), "calc")
 	do(t, ctx, load(todo(page)+"&case="+url.QueryEscape(other.Address)))
 	if got := shown(t, ctx); !got.Open || got.Address != other.Address {
@@ -1365,11 +1365,11 @@ func TestFlawWords(t *testing.T) {
 	}
 }
 
-// TestClosedGapSince: given a base, a gaps line added on a case whose
-// test passed is a closed gap: the case's modal labels the line so, and
+// TestClosedGapSince: given a base, a gap added on a case whose
+// test passed is a closed gap: the case's modal labels it so, and
 // says the change added one; and the legend gives gap as a known gap
-// opened or moved, or a gaps line removed, since a gap that closes while
-// its line stays is marked failed.
+// opened or moved, or a gap removed, since a gap that closes while
+// still in gaps fails the run instead.
 func TestClosedGapSince(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
@@ -1393,23 +1393,23 @@ func TestClosedGapSince(t *testing.T) {
 		return eval[string](t, ctx, `(() => { const d = [...document.querySelectorAll('#case .dim')].find(x => x.querySelector('.lab').textContent.startsWith(`+jsString(label)+`)); return d ? d.querySelector('.val').textContent : ''; })()`)
 	}
 	if got := dim("closed gap"); got != "calc should fail here" {
-		t.Errorf("the case's closed gap line reads %q, want its gaps line's text", got)
+		t.Errorf("the case's closed gap reads %q, want its gap's text", got)
 	}
 	if got := dim("known gap"); got != "" {
-		t.Errorf("the case has a known gap line, %q, though its gap is closed", got)
+		t.Errorf("the case has a known gap, %q, though its gap is closed", got)
 	}
 	if got := dim("since"); !strings.HasPrefix(got, "closed gap added") {
 		t.Errorf("the case's change reads %q, want it to say a closed gap was added", got)
 	}
 	legend := eval[string](t, ctx, `[...document.querySelectorAll('#legend li')].map(l => l.textContent).find(x => x.includes('a known gap opened')) || ''`)
-	if !strings.HasSuffix(legend, "gap a known gap opened or moved, or a gaps line removed") {
-		t.Errorf("the legend's gap reads %q, want a known gap opened or moved, or a gaps line removed", legend)
+	if !strings.HasSuffix(legend, "gap a known gap opened or moved, or a gap removed") {
+		t.Errorf("the legend's gap reads %q, want a known gap opened or moved, or a gap removed", legend)
 	}
 }
 
 // TestChangeMarkWords: given a base, the header counts the hypercases
 // that changed by mark, each under the mark's own word, as the legend
-// names it: two whose gaps lines the change removed, on cases whose tests
+// names it: two whose gaps the change removed, on cases whose tests
 // pass, count as 2 gap, which no reader takes for two known gaps.
 func TestChangeMarkWords(t *testing.T) {
 	t.Parallel()
@@ -1506,8 +1506,7 @@ const legendJS = `[...document.querySelectorAll('#legend .lg')].map(g => ({
 // TestLegendWords: the legend's groups are titled, and its entries say
 // what they mean, in plain words: of one revision, the result of a
 // hypercase and what the matrix shows; of a change, the result after it,
-// what changed, and what the matrix shows. The entry of a known gap's
-// mark is left out, as words of its own. No mark's dot has a title, which
+// what changed, and what the matrix shows. No mark's dot has a title, which
 // would say other words than its entry's.
 func TestLegendWords(t *testing.T) {
 	t.Parallel()
@@ -1529,13 +1528,13 @@ func TestLegendWords(t *testing.T) {
 		{"total", "the total of the entries below it or beside it"},
 	}}
 	one := []legendGroup{
-		{"result", [][]string{{"failed", "a case fails"}, {"passed", "every case passes"}}},
+		{"result", [][]string{{"failed", "a case fails"}, {"gap", "a known gap: a case whose test fails"}, {"passed", "every case passes"}}},
 		shows,
 	}
 	page, _ := serve(t, g, "")
 	ctx := tab(t)
 	do(t, ctx, load(page))
-	if got := gapless(t, eval[[]legendGroup](t, ctx, legendJS)); !reflect.DeepEqual(got, one) {
+	if got := eval[[]legendGroup](t, ctx, legendJS); !reflect.DeepEqual(got, one) {
 		t.Errorf("the legend of one revision reads %q, want %q", got, one)
 	}
 	untitledDots(t, ctx, "one revision")
@@ -1556,12 +1555,12 @@ func TestLegendWords(t *testing.T) {
 	changed.Entries = append(changed.Entries, []string{"", "in 3 variants"})
 	shows.Entries = append(slices.Clone(shows.Entries), []string{"unchanged", "nothing changed"})
 	two := []legendGroup{
-		{"result after the change", [][]string{{"failed", "a case fails"}, {"passed", "no case fails"}}},
+		{"result after the change", [][]string{{"failed", "a case fails"}, {"gap", "a known gap opened or moved, or a gap removed"}, {"passed", "no case fails"}}},
 		changed,
 		shows,
 	}
 	do(t, ctx, load(page))
-	if got := gapless(t, eval[[]legendGroup](t, ctx, legendJS)); !reflect.DeepEqual(got, two) {
+	if got := eval[[]legendGroup](t, ctx, legendJS); !reflect.DeepEqual(got, two) {
 		t.Errorf("the legend of a change reads %q, want %q", got, two)
 	}
 	untitledDots(t, ctx, "a change")
@@ -1575,28 +1574,6 @@ func untitledDots(t *testing.T, ctx context.Context, of string) {
 	if n[0] == 0 || n[1] != 0 {
 		t.Errorf("the legend of %s has %d marks' dots, %d with a title, want some, none with one", of, n[0], n[1])
 	}
-}
-
-// gapless is a legend's groups less the entry of a known gap's mark: in
-// the result's group, the one entry of a term other than failed or
-// passed, which is the second. It fails where there is no such entry, or
-// more, or it is elsewhere.
-func gapless(t *testing.T, groups []legendGroup) []legendGroup {
-	t.Helper()
-	if len(groups) == 0 {
-		t.Fatal("the legend has no groups")
-	}
-	var at []int
-	for i, e := range groups[0].Entries {
-		if e[0] != "failed" && e[0] != "passed" {
-			at = append(at, i)
-		}
-	}
-	if !slices.Equal(at, []int{1}) {
-		t.Fatalf("the legend's result group %q has entries of other terms than failed and passed at %v, want the known gap's alone, second", groups[0].Entries, at)
-	}
-	groups[0].Entries = slices.Delete(groups[0].Entries, 1, 2)
-	return groups
 }
 
 // matrixBox is where the matrix and the legend are in their pane, in CSS

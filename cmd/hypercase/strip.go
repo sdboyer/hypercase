@@ -77,7 +77,7 @@ func (sc *stripCommand) setup(parent *cobra.Command) {
 	cmd.Flags().Var(&sc.root, "root", "the corpus root, at `dir` relative to the current directory, or absolute")
 	cmd.Flags().Var(&sc.test, "test", "strip only the sections of test `name`, at every level")
 	cmd.Flags().Var(&sc.perturbation, "perturbation", "strip only the sections under the variant of perturbation `name`")
-	cmd.Flags().VarPF(&sc.gaps, "gaps", "", "strip the sections of cases a gaps line marks too").NoOptDefVal = "true"
+	cmd.Flags().VarPF(&sc.gaps, "gaps", "", "strip the sections of cases a gap marks too").NoOptDefVal = "true"
 }
 
 func (sc *stripCommand) args(cmd *cobra.Command, args []string) error {
@@ -308,7 +308,7 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 					reach += " under " + archive.Perturbation + "/" + t + "/"
 				}
 			}
-			add(p, fmt.Sprintf("left the case %s, which %s line %d marks; %s strips it, and %s", name, g.Gaps, g.Line, rerun(dir, corpusRoot, named, gapSel), reach), false)
+			add(p, fmt.Sprintf("left the case %s, which the gap on line %d of %s marks; %s strips it, and %s", name, g.Line, g.Gaps, rerun(dir, corpusRoot, named, gapSel), reach), false)
 		}
 	}
 	if sel.Test == "" && sel.Perturbation == "" {

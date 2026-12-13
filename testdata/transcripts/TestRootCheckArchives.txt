@@ -1,5 +1,5 @@
 $ edit testdata/script/nameless.txtar  # an archive with no description
-$ edit testdata/script/loopy.txtar  # an input with a flaw and a gaps line nothing declares
+$ edit testdata/script/loopy.txtar  # an input with a flaw and a gap nothing declares
 $ edit testdata/script/typo.txtar  # an archive with a problem of form
 $ edit testdata/script/old/x.txtar  # an archive in no corpus's directory
 $ edit testdata/renamed/x.txtar  # an archive in a directory no registry declares

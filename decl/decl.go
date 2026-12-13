@@ -40,9 +40,9 @@ type Project struct {
 	// package that registers such a declaration, owned or used, supplies
 	// it. A panic's error.txt has no error to give it, and so no ranges.
 	Positions func(in fs.FS, err error) []Range
-	// IssueLinks link the text that names an issue, in a gaps line or a
+	// IssueLinks link the text that names an issue, in a gap or a
 	// description, to the issue: one per issue tracker the project's gaps
-	// lines name. The registry records them, and hypercase report reads
+	// name. The registry records them, and hypercase report reads
 	// them from there.
 	IssueLinks []IssueLink
 }
@@ -95,7 +95,7 @@ const (
 )
 
 // An IssueLink links text that names an issue to the issue. Each match of
-// Pattern, in a gaps line or a description, links to the URL that the
+// Pattern, in a gap or a description, links to the URL that the
 // template URL makes from it.
 type IssueLink struct {
 	// Pattern is a regular expression, in the syntax of package regexp,

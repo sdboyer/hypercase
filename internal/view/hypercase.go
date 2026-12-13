@@ -185,7 +185,7 @@ const (
 	// a test two registries claim, or whose type the model doesn't know,
 	// as for a test no registry lists or two claim, and that doesn't run
 	// over the corpus. Under a test that doesn't run over the corpus, an
-	// input whose own archive has a case, or a gaps line, of the test is
+	// input whose own archive has a case, or a gap, of the test is
 	// reached, with no outcome where the case doesn't exist, and the
 	// corpus's other inputs aren't.
 	NotRun = "corpus"
@@ -194,13 +194,13 @@ const (
 // The marks of a hypercase, from its own cases alone.
 const (
 	// MarkFailed is a hypercase with a case the run fails as committed
-	// (Case.Fails): its test failed or panicked on it, and no gaps line
+	// (Case.Fails): its test failed or panicked on it, and no gap
 	// marks it; its outcome says skipped under a test with no probe,
-	// whether or not a gaps line marks it; or a gaps line marks it and its
+	// whether or not a gap marks it; or a gap marks it and its
 	// test passed, a gap that is closed.
 	MarkFailed = "failed"
 	// MarkGap is one with no such case and some known gap: a case whose
-	// test fails and that a gaps line marks.
+	// test fails and that a gap marks.
 	MarkGap = "gap"
 	// MarkPassed is one whose every case passed.
 	MarkPassed = "passed"
@@ -220,7 +220,7 @@ const (
 	// StandNoOutcome is one with no outcome under a test the corpus
 	// reaches: an update has yet to write its case, as for a variant or a
 	// test added since or an archive strip stripped; or the test is one
-	// no registry lists, or a gaps line marks a case that doesn't exist.
+	// no registry lists, or a gap marks a case that doesn't exist.
 	StandNoOutcome = "nooutcome"
 	// StandDeclined is a perturbation that declined the base, and so made
 	// no variant.
@@ -291,7 +291,7 @@ type Member struct {
 	// Reason is the lift lifting stopped at, the reason the test's probe
 	// skipped it, the reason the perturbation declined the base, as its
 	// Declined gives it, or, for a variant with no outcome, the text of the
-	// gaps line that marks the case, if one does.
+	// gap that marks the case, if one does.
 	Reason string `json:"reason,omitempty"`
 	// Key is the member's merge key: members a page shows next to each
 	// other that have the same key show as one. A member a page opens has
@@ -304,7 +304,7 @@ type Member struct {
 	Key string `json:"key,omitempty"`
 	// Opens records that a page opens the member's case, to show its
 	// files: a case's, one the test's probe skipped, and a stopped one whose
-	// case a gaps line marks or holds files, which nothing else shows.
+	// case a gap marks or holds files, which nothing else shows.
 	Opens bool `json:"opens,omitempty"`
 }
 
@@ -772,7 +772,7 @@ func newHypercase(g graph, corpus Corpus, in Input, vrows []*Row, test string, d
 	h := Hypercase{Test: test, Members: []Member{}}
 	// A test runs over the corpora its declaration lists. A test no
 	// registry lists runs over none: its corpora are those its cases and
-	// gaps lines name.
+	// gaps name.
 	over := slices.Contains(decl.Corpora, corpus.Name) && decl.Kind != ""
 	if decl.Paths != nil || !over {
 		h.Paths = []Path{}
@@ -786,7 +786,7 @@ func newHypercase(g graph, corpus Corpus, in Input, vrows []*Row, test string, d
 		}
 	}
 	// Under a test that doesn't run over the corpus, only an input whose
-	// own archive has a case or a gaps line of it reaches it.
+	// own archive has a case or a gap of it reaches it.
 	reached := slices.Contains(corpus.Tests, test)
 	if reached && !over {
 		reached = slices.ContainsFunc(vrows, func(r *Row) bool {

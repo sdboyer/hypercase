@@ -22,19 +22,19 @@
 // repository's object store, never the working tree. A case exists at a
 // revision when its outcome file does. The report writes one HTML page on
 // stdout, which runs no script and loads nothing: the problems it found
-// and doesn't pick between, a gaps line on a case that ran nothing, which
+// and doesn't pick between, a gap on a case that ran nothing, which
 // the run refuses, among them; the corpus checks whose findings changed; the
 // cases that changed, ranked, with changed outcomes first, then cases that
 // disappeared, then files that changed under the same outcome, then inputs
 // files that alone changed, then cases that appeared, each file with its
 // line diff, what changed in its reverse map and the input lines it comes
-// from, and each case with the gaps line that marks it, named the base's
+// from, and each case with the gap that marks it, named the base's
 // variant/* line where that line marks a hand-written variant's case, as
 // the matrix names it too, and labelled a closed gap where its test passed,
-// which the run fails until the line goes, and a misplaced gaps line where
+// which the run fails until the gap is removed, and a misplaced gap where
 // the case ran nothing, which the run refuses, or, where the change closed
-// a known gap, the line that marked the case at <a>, named the same way:
-// no line marks it at <b>, and its outcome there says passed; the
+// a known gap, the gap that marked the case at <a>, named the same way:
+// no gap marks it at <b>, and its outcome there says passed; the
 // matrix of each corpus at <b>, each case marked where the run fails it or
 // it is a known gap; and the descriptions of what the registries and
 // archives declare, from <b>, or from <a> for what <b> lacks. With --format
@@ -44,8 +44,8 @@
 // With --format markdown, report writes the report as Markdown instead, for
 // a comment on a pull or merge request, which the caller posts. It opens
 // with the state, on one line: how many cases the run fails at <b>, as its
-// test failed or panicked on one that no gaps line marks, or a probe
-// skipped one under a test with none, or a gaps line marks one whose test
+// test failed or panicked on one that no gap marks, or a probe
+// skipped one under a test with none, or a gap marks one whose test
 // passed, a gap that is closed; how many of the cases at <a> changed; and,
 // where there are any, how many cases appeared, how many known gaps the
 // change closed, how many corpus checks' findings changed, how many
@@ -54,16 +54,16 @@
 // hypercase view of the same change, an absolute http or https URL. Then
 // come the revisions and the details, each section folded in a details
 // element, which GitHub and GitLab render: the cases the run fails at <b>,
-// a gaps line on one whose test passed labelled a closed gap, the known
+// a gap on one whose test passed labelled a closed gap, the known
 // gaps closed, the changed findings, the problems at <b>, then those at
 // <a>, the ranked changes to the cases at <a>, each case a list item with
-// its gaps line, labelled as the HTML labels it, and the paths of its files
+// its gap, labelled as the HTML labels it, and the paths of its files
 // that changed, each with how it changed, how many lines it adds and
 // removes, and whether its reverse map changed too, and last the cases that
 // appeared, a line for each input naming the tests of its cases that no
-// gaps line marks, each with its outcome's state where that isn't passed,
-// and a line for each case a gaps line marks, with its outcome and the
-// line. It shows no line of a case's files or of their reverse maps, since
+// gap marks, each with its outcome's state where that isn't passed,
+// and a line for each case a gap marks, with its outcome and its
+// gap. It shows no line of a case's files or of their reverse maps, since
 // the change commits them, and leaves out the flaws and the files of the
 // cases that appeared, the input lines, the matrices and the descriptions,
 // which the page and the view show. --max-bytes caps its length, at 60000
@@ -122,7 +122,7 @@
 // --perturbation to those under a perturbation's variant,
 // perturbation/<name>/; given together, they limit it to the test's
 // sections under that variant. Either leaves the registries and findings
-// files as they are. It leaves the sections of a case a gaps line marks in
+// files as they are. It leaves the sections of a case a gap marks in
 // place, and lists the case; --gaps strips them too. It prints a line for
 // each archive it changed, each such case it left and each file it left
 // with a problem, then the update to run. The line it prints for each such
@@ -143,7 +143,7 @@
 // when reading the corpus root's testdata/ fails, or testdata/, or anything
 // strip reaches under it, is a symbolic link; and when no archive that
 // strip strips has a section --test or --perturbation selects, counting
-// the sections of a case a gaps line marks, which it leaves. It exits 1 too
+// the sections of a case a gap marks, which it leaves. It exits 1 too
 // when it left an archive or a file in place for a problem, a failed write
 // or removal included. It exits 2 for a usage error: a flag given twice, an
 // unknown flag, a flag without its value, a value its type refuses, an
@@ -189,9 +189,9 @@
 // corpus reaches is a hypercase: the cases the test ran on the input's
 // variants, its base, its hand-written variants and its perturbations'
 // variants. Each shows how many cases it has, marked failed where the
-// run fails one: its test failed or panicked on it, and no gaps line
+// run fails one: its test failed or panicked on it, and no gap
 // marks it; its outcome says a probe skipped it under a test with none,
-// as a lift, whether or not a gaps line marks it; or a gaps line marks it
+// as a lift, whether or not a gap marks it; or a gap marks it
 // and its test passed, a gap that is closed; else gap where one is a
 // known gap, else passed; variants the test's probe skipped are counted
 // apart, as n/a. An input's variants and its paths expand into rows below
@@ -206,7 +206,7 @@
 // reason the archive records, or, with neither a variant nor a declined
 // section, missing where a package owns the perturbation, and with no
 // variant where none does, as no archive then records a decline. Under a
-// test that doesn't run over an input's corpus, a case or a gaps line in
+// test that doesn't run over an input's corpus, a case or a gap in
 // the input's archive reaches it alone. Entries next to each other that
 // have no case for the same reason show as one, but for those the page
 // opens, below, which show apart: among an input's variants and paths, and,
@@ -226,7 +226,7 @@
 // variants with their changes. Another switch shows one variant,
 // such as a perturbation's, in every input that has it.
 // Selecting a case opens it in a modal, which shows its known gap and,
-// with --base, how its gaps line changed, each named the base's variant/*
+// with --base, how its gap changed, each named the base's variant/*
 // line where that line marks it, and its
 // stages, on a rail: its input, its variant's, each lift's product on its
 // test's path, the first where it has more than one, and its test's
@@ -253,12 +253,12 @@
 // address names the case and its handles' stages. With --base, they are
 // the four nearest cases that changed, from any case, and there are none
 // where no case changed. Selecting a
-// variant the probe skipped, or one where lifting stopped whose case a gaps
-// line marks or has files, opens its case too, which ran nothing: it
-// shows the variant's input, the gaps line, and the files an earlier run
+// variant the probe skipped, or one where lifting stopped whose case a gap
+// marks or has files, opens its case too, which ran nothing: it
+// shows the variant's input, the gap, and the files an earlier run
 // left beside it, an inputs file among them, each of which the run fails,
 // but for the product of a file lift where lifting stopped, which it keeps
-// where a gaps line marks the case. Selecting a variant's name shows its
+// where a gap marks the case. Selecting a variant's name shows its
 // input; an input's name, its archive, its corpus and its variants, with
 // each perturbation's description and what it gives and keeps; a test's
 // name, what its registry declares of it: its description, its owner, a
@@ -272,7 +272,7 @@
 // one of its variants did, and each variant's change has kinds and a mark.
 // Its kinds are first the rank report gives its case: its outcome changed,
 // it disappeared, its files' bytes changed, its inputs file alone changed,
-// or it appeared; then what report ranks no case on: its gaps line was
+// or it appeared; then what report ranks no case on: its gap was
 // added, removed or reworded, a perturbation's declined section changed, or its standing
 // changed where no case records it, as a perturbation's that is added or
 // removed where it makes no variant, a perturbation that made no variant at
@@ -281,8 +281,8 @@
 // has, of an input the other doesn't have or under a test the other doesn't
 // have or doesn't reach the input from, as no change. Its mark is failed
 // where the run fails its case at --rev, or in the working tree without
-// it, gap where a known gap opened or moved, or a gaps line was
-// removed, and passed otherwise. Each kind is a glyph and each mark a
+// it, gap where a known gap opened or moved, or a gap was removed,
+// and passed otherwise. Each kind is a glyph and each mark a
 // dot, and a hypercase shows its most significant variant's mark and how
 // many of its variants have each kind. The matrix keeps only the inputs and
 // the tests with a hypercase that changed, and those only one revision has,
@@ -317,20 +317,20 @@
 // those that changed, but those a list after it takes, grouped by their
 // most significant kind, those that appeared first, then those whose
 // outcome, files' bytes or inputs file alone changed, those that
-// disappeared, and those whose gaps line, declined section or standing
+// disappeared, and those whose gap, declined section or standing
 // changed, a perturbation's change where it made no variant at either
 // revision showing once, with the tests it changed under. Then, with
 // --base, the cases report ranks that are in no hypercase, each with its
 // files, which open no case, and the corpus checks whose findings changed.
 // Then, at --rev, or in
-// the working tree without it, the cases the run fails that no gaps line
-// marks, grouped by their outcome's state; the gaps lines that mark a case
-// whose test passed, each a gap that is closed; the gaps lines that mark a
+// the working tree without it, the cases the run fails that no gap
+// marks, grouped by their outcome's state; the gaps that mark a case
+// whose test passed, each a gap that is closed; the gaps that mark a
 // case that ran nothing, which the run refuses, each with where it is; the
 // cases with no outcome under a test their corpus reaches, then the
 // perturbations whose variant is missing, each taking every change of its
-// variant; what the loader found, but those gaps lines; and last, the known gaps no list before takes, grouped by
-// the issue each gaps line first links, in the order of the links' text,
+// variant; what the loader found, but those gaps; and last, the known gaps no list before takes, grouped by
+// the issue each gap first links, in the order of the links' text,
 // numbers by value. A case is in one list at most. Each item is one line
 // of its state, with its prose behind a disclosure, and selecting one
 // opens its case with the rail's handles at its test's immediate input,

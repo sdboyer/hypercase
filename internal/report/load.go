@@ -52,8 +52,8 @@ type snapshot struct {
 	// usedLifts holds the names of the lifts some registry declares that
 	// no registry owns, which skip nothing, as every lift.
 	usedLifts map[string]bool
-	gaps      map[caseKey]string // the text of the gaps line that marks a case
-	gapAt     map[caseKey]string // where that line is, as a problem names it
+	gaps      map[caseKey]string // the text of the gap that marks a case
+	gapAt     map[caseKey]string // where that gap is, as a problem names it
 	// shared holds the hand-written variants' cases that a variant/* line
 	// of the base's marks.
 	shared map[caseKey]bool
@@ -257,21 +257,21 @@ func (s *snapshot) runs(ck caseKey, c *caseAt) bool {
 // the report's matrix and its changes all read it, so they agree.
 type verdict struct {
 	// fails records that the run fails the case: its outcome says failed
-	// or panicked, the test's own verdict, and no gaps line marks it; it
+	// or panicked, the test's own verdict, and no gap marks it; it
 	// says skipped under a test that skips nothing, which the run runs and
-	// which can't keep that outcome, whether or not a gaps line marks it;
+	// which can't keep that outcome, whether or not a gap marks it;
 	// or it is closed.
 	fails bool
-	// closed records that a gaps line marks the case and its test passed,
-	// so the gap is closed, and the run fails the case until the line goes.
+	// closed records that a gap marks the case and its test passed,
+	// so the gap is closed, and the run fails the case until the gap is removed.
 	closed bool
-	// knownGap records that the case is a known gap: a gaps line marks a
+	// knownGap records that the case is a known gap: a gap marks a
 	// case the run runs, and judges failed, its test's failure known to be
 	// wrong.
 	knownGap bool
-	// misplaced records that a gaps line marks a case that ran nothing,
+	// misplaced records that a gap marks a case that ran nothing,
 	// which the run refuses: one the probe skipped, or where lifting
-	// stopped. Such a line neither fails the case nor makes it a known gap.
+	// stopped. Such a gap neither fails the case nor makes it a known gap.
 	misplaced bool
 }
 

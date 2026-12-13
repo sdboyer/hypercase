@@ -1,4 +1,4 @@
-$ edit testdata/export/empty.txtar  # a gaps line marks import's case, whose test fails on empty, on which import errs, as it says
+$ edit testdata/export/empty.txtar  # a gap marks import's case, whose test fails on empty, on which import errs, as it says
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the input.

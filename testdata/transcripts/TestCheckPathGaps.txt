@@ -1,9 +1,9 @@
-$ edit testdata/script/gapped-parse.txtar  # a script whose cases of parse a gaps line marks, and whose tests fail on it
-$ edit testdata/script/gapped-resolve.txtar  # a script whose cases of resolve a gaps line marks, and whose tests fail on it
-$ edit testdata/script/gapped-evaluate.txtar  # a script whose cases of evaluate a gaps line marks, and whose tests fail on it
-$ edit testdata/script/gapped-format.txtar  # a script whose cases of format a gaps line marks, and whose tests fail on it
-$ edit testdata/script/gapped-calc.txtar  # a script whose cases of calc a gaps line marks, and whose tests fail on it
-$ edit testdata/script/gapped-both.txtar  # a script whose cases of parse and resolve a gaps line marks, and whose tests fail on it
+$ edit testdata/script/gapped-parse.txtar  # a script whose cases of parse a gap marks, and whose tests fail on it
+$ edit testdata/script/gapped-resolve.txtar  # a script whose cases of resolve a gap marks, and whose tests fail on it
+$ edit testdata/script/gapped-evaluate.txtar  # a script whose cases of evaluate a gap marks, and whose tests fail on it
+$ edit testdata/script/gapped-format.txtar  # a script whose cases of format a gap marks, and whose tests fail on it
+$ edit testdata/script/gapped-calc.txtar  # a script whose cases of calc a gap marks, and whose tests fail on it
+$ edit testdata/script/gapped-both.txtar  # a script whose cases of parse and resolve a gap marks, and whose tests fail on it
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder-page
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/both: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input.

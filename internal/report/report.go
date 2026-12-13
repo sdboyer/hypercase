@@ -100,7 +100,7 @@ type Problem struct {
 	// the repository, or "" for the corpus root as a whole.
 	Where string
 	Msg   string
-	// Case is, for a gaps line that marks a case that ran nothing, the
+	// Case is, for a gap that marks a case that ran nothing, the
 	// case's address, as the view names it; "" for any other problem.
 	Case string
 }
@@ -145,23 +145,23 @@ type Change struct {
 	// Flaws are what the input states, at B, or at A for a case that
 	// disappeared.
 	Flaws []Flaw
-	// Gap is the text of the gaps line that marks the case, at the same
+	// Gap is the text of the gap that marks the case, at the same
 	// revision, or nil. GapClosed records that the case's test passed
 	// there, so the gap is closed, and the run fails the case until the
-	// line goes (verdict.closed); GapMisplaced, that the case ran nothing
-	// there, so the run refuses the line (verdict.misplaced); GapShared,
-	// that the line is a variant/* line of the base's, which marks the
+	// gap is removed (verdict.closed); GapMisplaced, that the case ran nothing
+	// there, so the run refuses the gap (verdict.misplaced); GapShared,
+	// that the gap is a variant/* gap of the base's, which marks the
 	// case of a hand-written variant whose failure is the base's.
 	Gap          Text
 	GapClosed    bool
 	GapMisplaced bool
 	GapShared    bool
-	// Closed is the text of the gaps line that marked the case as a known
-	// gap at A, where the change closed the gap: no line marks the case at
+	// Closed is the text of the gap that marked the case as a known
+	// gap at A, where the change closed the gap: no gap marks the case at
 	// B, and its outcome there says passed. It is nil otherwise, as it is
-	// for a line at A that marked no known gap: on no case, on a case that
+	// for a gap at A that marked no known gap: on no case, on a case that
 	// ran nothing, or on one the run failed, as one whose test passed.
-	// ClosedShared records that the line was a variant/* line of the base's.
+	// ClosedShared records that the gap was a variant/* gap of the base's.
 	Closed       Text
 	ClosedShared bool
 }

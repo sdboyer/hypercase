@@ -95,14 +95,14 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/negative/  # judged
     script/negative: A1 is a negative number, on which the code wrongly errs.
         echo: Does what the input's do/ tree says.
         gaps, line 1, marks the case, and its test passes.
-        If the gap is closed, remove the line. An update writes nothing for this case, as a gaps line marks it while it has committed files.
+        If the gap is closed, remove the line. An update writes nothing for this case, as a gap marks it while it has committed files.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/negative
             --- FAIL: TestCorpus/script/negative/echo
 FAIL
 [exit 1]
-$ edit testdata/script/negative.txtar  # remove the gaps line
+$ edit testdata/script/negative.txtar  # remove the gap
 $ go test -run=TestCorpus/script/negative/  # judged
     testdata/script/other-test.txtar: gaps, line 1, names format, and no registry has a test of that name over the corpus script.
         Register the test, or remove the line.

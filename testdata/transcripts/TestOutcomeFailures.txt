@@ -321,7 +321,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # outcomes
             --- FAIL: TestCorpus/script/reason/echo
 FAIL
 [exit 1]
-$ edit testdata/script/cl-error.txtar  # mark the case with a gaps line
+$ edit testdata/script/cl-error.txtar  # mark the case with a gap
 $ go test  # outcomes
     script/bad-code: Codes gives a code with a space in it.
         echo: Does what the input's do/ tree says.
@@ -428,7 +428,7 @@ $ go test  # outcomes
         out/echo/values.txt differs (-committed +got):
         - A1 7
         + A1 6
-        Fix the problems above. An update writes nothing for this case, as a gaps line marks it while it has committed files.
+        Fix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.
     script/cl-panic: The classifier panics.
         echo: Does what the input's do/ tree says.
         echo's classifier steered panicked: classifier boom
@@ -478,7 +478,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # outcomes
         out/echo/values.txt differs (-committed +got):
         - A1 7
         + A1 6
-        Fix the problems above. An update writes nothing for this case, as a gaps line marks it while it has committed files.
+        Fix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.
     script/cl-panic: The classifier panics.
         echo: Does what the input's do/ tree says.
         echo's classifier steered panicked: classifier boom
@@ -526,7 +526,7 @@ $ go test  # outcomes
         gaps, line 1, marks the case: "echo The classifier gives a detail. Waits on sheets#10."
         Its committed files record today's behavior, and the run now produces different ones:
         out/echo/values.txt is new
-        Fix the problems above. An update writes nothing for this case, as a gaps line marks it while it has committed files.
+        Fix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.
     script/cl-panic: The classifier panics.
         echo: Does what the input's do/ tree says.
         echo's classifier steered panicked: classifier boom
@@ -574,7 +574,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # outcomes
         gaps, line 1, marks the case: "echo The classifier gives a detail. Waits on sheets#10."
         Its committed files record today's behavior, and the run now produces different ones:
         out/echo/values.txt is new
-        Fix the problems above. An update writes nothing for this case, as a gaps line marks it while it has committed files.
+        Fix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.
     script/cl-panic: The classifier panics.
         echo: Does what the input's do/ tree says.
         echo's classifier steered panicked: classifier boom
@@ -622,7 +622,7 @@ $ go test  # outcomes
         gaps, line 1, marks the case: "echo The classifier gives a detail. Waits on sheets#10."
         Its committed files record today's behavior, and the run now produces different ones:
         out/echo/g.txt is no longer produced
-        Fix the problems above. An update writes nothing for this case, as a gaps line marks it while it has committed files.
+        Fix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.
     script/cl-panic: The classifier panics.
         echo: Does what the input's do/ tree says.
         echo's classifier steered panicked: classifier boom
@@ -670,7 +670,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # outcomes
         gaps, line 1, marks the case: "echo The classifier gives a detail. Waits on sheets#10."
         Its committed files record today's behavior, and the run now produces different ones:
         out/echo/g.txt is no longer produced
-        Fix the problems above. An update writes nothing for this case, as a gaps line marks it while it has committed files.
+        Fix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.
     script/cl-panic: The classifier panics.
         echo: Does what the input's do/ tree says.
         echo's classifier steered panicked: classifier boom

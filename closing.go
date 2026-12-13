@@ -43,15 +43,15 @@ const (
 	// aboutProductOrphan is a file of a file lift's committed product that
 	// this run of the lift doesn't make.
 	aboutProductOrphan
-	// aboutGap is a gaps line that marks a case that ran nothing.
+	// aboutGap is a gap that marks a case that ran nothing.
 	aboutGap
-	// aboutClosed is a gaps line that marks a case whose test passes.
+	// aboutClosed is a gap that marks a case whose test passes.
 	aboutClosed
 	// aboutProbeFault is a probe's fault in a case that ran nothing: it said
 	// the input isn't for it with no reason, or with one an outcome can't
 	// hold, so the case has no outcome.
 	aboutProbeFault
-	// aboutKnownGap is a case a gaps line marks, other than a closed gap,
+	// aboutKnownGap is a case a gap marks, other than a closed gap,
 	// whose run differs from its committed files, or that lacks an outcome.
 	aboutKnownGap
 	// aboutInputs is the committed inputs of a perturbation's variant, which
@@ -156,7 +156,7 @@ type claims struct {
 	Differs bool   `json:"differs,omitempty"`
 	Panic   bool   `json:"panic,omitempty"`
 	// Nothing records that the update writes nothing for the case, and
-	// MarkedWithFiles that a gaps line marks the case, which has committed
+	// MarkedWithFiles that a gap marks the case, which has committed
 	// files.
 	Nothing         bool `json:"nothing,omitempty"`
 	MarkedWithFiles bool `json:"markedWithFiles,omitempty"`
@@ -196,7 +196,7 @@ type staging struct {
 	// only when it runs the case on that value too.
 	this updateFate
 	ran  bool
-	// markedWithFiles records that a gaps line marks the case, which has
+	// markedWithFiles records that a gap marks the case, which has
 	// committed files, so no update writes it.
 	markedWithFiles bool
 	// outcome is the case's outcome in this run, as its file holds it, or
@@ -223,7 +223,7 @@ type staging struct {
 
 // staging makes a case's staging, untold: this is the case's fate in this
 // run, ran whether this run ran it on a value, markedWithFiles whether a
-// gaps line marks it and it has committed files, and outcome its outcome in
+// gap marks it and it has committed files, and outcome its outcome in
 // this run, if it has one.
 func (r *runner) staging(c *anInput, test *aTest, this updateFate, ran, markedWithFiles bool, outcome []byte) *staging {
 	return &staging{r: r, c: c, test: test, this: this, ran: ran, markedWithFiles: markedWithFiles, outcome: outcome}
@@ -385,7 +385,7 @@ func (st *staging) tail(n note) closing {
 }
 
 // faultWrites is what the update writes for a case whose probe fails
-// there: for a panic on a case a gaps line marks, the outcome panicked, and
+// there: for a panic on a case a gap marks, the outcome panicked, and
 // the panic in error.txt; for a panic on any other case, and for any other
 // fault, nothing.
 func (st *staging) faultWrites() claims {
@@ -475,7 +475,7 @@ func (st *staging) text(n note, c closing) string {
 			s = said{"It writes nothing for the case", "it writes nothing for the case"}
 		}
 		if cl.MarkedWithFiles {
-			s = s.then(", as a gaps line marks it while it has committed files")
+			s = s.then(", as a gap marks it while it has committed files")
 		}
 		says = append(says, s.then("."))
 	}

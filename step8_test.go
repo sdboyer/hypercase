@@ -77,7 +77,7 @@ func TestClassifierReadsVerdict(t *testing.T) {
 
 // TestOutcomeFailures: a case whose code, classifier or probe gives what
 // an outcome can't hold fails, naming it, and so does a classifier or a
-// Codes that fails or panics, whether or not a gaps line marks the case.
+// Codes that fails or panics, whether or not a gap marks the case.
 // An update writes nothing for such a case, nor asks for a golden it
 // wouldn't write, and the case's committed outcome, if any, is left, not
 // reported as an orphan.
@@ -112,8 +112,8 @@ func TestOutcomeFailures(t *testing.T) {
 	s.lacks(r, "has no golden", "If the change is intended")
 	s.write("testdata/script/cl-panic.txtar", clPanic, "restore the case")
 
-	// A gaps line excuses none of these: each case fails the same when a
-	// line marks it, and an update writes nothing for it.
+	// A gap excuses none of these: each case fails the same when
+	// one marks it, and an update writes nothing for it.
 	failing := []string{"bad-code", "codes-panic", "cl-error", "cl-panic", "cl-bad", "reason"}
 	unmarked := map[string][]byte{}
 	for _, name := range failing {
@@ -133,7 +133,7 @@ func TestOutcomeFailures(t *testing.T) {
 	}
 
 	// Such a case has no outcome to judge, so a committed one is no orphan,
-	// whether or not a gaps line marks it, and the update leaves it.
+	// whether or not a gap marks it, and the update leaves it.
 	const clError = "testdata/script/cl-error.txtar"
 	s.edit(clError, "commit the case's files, as before the classifier failed", func(a *archive.Archive) {
 		set("out/echo/outcome", "passed\n")(a)
@@ -147,7 +147,7 @@ func TestOutcomeFailures(t *testing.T) {
 		s.lacks(r, "out/echo/outcome is an output the run no longer produces", "has no golden")
 	}
 	s.same(clError, committed)
-	s.edit(clError, "mark the case with a gaps line", insert("gaps", "echo The classifier gives a detail. Waits on sheets#10.\n", "out/"))
+	s.edit(clError, "mark the case with a gap", insert("gaps", "echo The classifier gives a detail. Waits on sheets#10.\n", "out/"))
 	committed = s.read(clError)
 	for _, update := range []bool{false, true} {
 		r := s.run(".", "outcomes", update)
@@ -164,7 +164,7 @@ func TestOutcomeFailures(t *testing.T) {
 	committed = s.read(clError)
 	for _, update := range []bool{false, true} {
 		r := s.run(".", "outcomes", update)
-		s.fails(r, known+"    out/echo/values.txt differs (-committed +got):\n    - A1 7\n    + A1 6\n    Fix the problems above. An update writes nothing for this case, as a gaps line marks it while it has committed files.")
+		s.fails(r, known+"    out/echo/values.txt differs (-committed +got):\n    - A1 7\n    + A1 6\n    Fix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.")
 		s.lacks(r, "the next update writes")
 	}
 	s.same(clError, committed)
@@ -172,7 +172,7 @@ func TestOutcomeFailures(t *testing.T) {
 	committed = s.read(clError)
 	for _, update := range []bool{false, true} {
 		r := s.run(".", "outcomes", update)
-		s.fails(r, known+"    out/echo/values.txt is new\n    Fix the problems above. An update writes nothing for this case, as a gaps line marks it while it has committed files.")
+		s.fails(r, known+"    out/echo/values.txt is new\n    Fix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.")
 		s.lacks(r, "the next update writes")
 	}
 	s.same(clError, committed)
@@ -183,7 +183,7 @@ func TestOutcomeFailures(t *testing.T) {
 	committed = s.read(clError)
 	for _, update := range []bool{false, true} {
 		r := s.run(".", "outcomes", update)
-		s.fails(r, known+"    out/echo/g.txt is no longer produced\n    Fix the problems above. An update writes nothing for this case, as a gaps line marks it while it has committed files.")
+		s.fails(r, known+"    out/echo/g.txt is no longer produced\n    Fix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.")
 		s.lacks(r, "the next update writes")
 	}
 	s.same(clError, committed)
@@ -209,7 +209,7 @@ func TestClassifierRefusals(t *testing.T) {
 	s.done()
 }
 
-// TestKnownGapOutcome: a case a gaps line marked before outcomes were
+// TestKnownGapOutcome: a case a gap marked before outcomes were
 // written has none. A normal run fails on it, and says to run the update,
 // which adds the outcome and changes nothing else, when the case's other
 // files match the run. A known gap whose files differ gains nothing, and
@@ -268,7 +268,7 @@ func TestKnownGapOutcomeCodes(t *testing.T) {
 	s := newSandbox(t, "gaps")
 	const negative = "testdata/script/negative.txtar"
 	original := s.read(negative)
-	s.remove("testdata/script/other-test.txtar", "remove the input whose gaps line fails every normal run")
+	s.remove("testdata/script/other-test.txtar", "remove the input whose gap fails every normal run")
 	s.edit(negative, "give the known gap an error that Codes, once supplied, gives the code S1", func(a *archive.Archive) {
 		set("in/do/error", "codes S1\n")(a)
 		set("out/echo/error.txt", "codes S1\n")(a)
@@ -364,7 +364,7 @@ func TestKnownGapOutcomeStaleInputs(t *testing.T) {
 }
 
 // TestMarkedRanNothing: no update writes a skipped or stopped case that a
-// gaps line marks, with committed files, as for any marked case with them:
+// gap marks, with committed files, as for any marked case with them:
 // an update leaves its outcome as committed, though the case now runs
 // nothing.
 func TestMarkedRanNothing(t *testing.T) {
@@ -376,7 +376,7 @@ func TestMarkedRanNothing(t *testing.T) {
 			s.remove("testdata/script/"+a+".txtar", "leave yes, which echo runs on")
 		}
 		const gapped = "testdata/script/gapped.txtar"
-		s.write(gapped, []byte("The probe now says no to a case a gaps line marks.\n-- in/do/probe --\nno formulas\n-- gaps --\necho A1 should be 7. Waits on sheets#13.\n-- out/echo/outcome --\npassed\n"), "a case a gaps line marks, which the probe now skips")
+		s.write(gapped, []byte("The probe now says no to a case a gap marks.\n-- in/do/probe --\nno formulas\n-- gaps --\necho A1 should be 7. Waits on sheets#13.\n-- out/echo/outcome --\npassed\n"), "a case a gap marks, which the probe now skips")
 		before := s.read(gapped)
 		skipped := "gaps, line 1, marks the case, and echo's probe says the input isn't for it: no formulas\n    Remove the line, or fix the probe."
 		s.fails(s.update("probe"), skipped)
@@ -690,7 +690,7 @@ func TestChecks(t *testing.T) {
 	s.done()
 }
 
-// TestCheckGaps: a case carries the text of the gaps line that marks it:
+// TestCheckGaps: a case carries the text of the gap that marks it:
 // the input's own, or for a perturbation's variant, the base's line that names
 // the perturbation. The check's findings record every case's gap, so no line
 // reaches a case it doesn't mark: not the base's, nor another perturbation's
@@ -822,11 +822,11 @@ func TestCheckPaths(t *testing.T) {
 }
 
 // TestCheckPathGaps: a check that makes a page of evaluate's cases leaves
-// out, by each case's Path, a case built through a lift's case that a gaps
-// line marks, as well as a case a gaps line marks. The line marks the
+// out, by each case's Path, a case built through a lift's case that a gap
+// marks, as well as a case a gap marks. The gap marks the
 // lift's case, whose test fails, and the lift's product still reaches
-// evaluate's case, which runs on it. A line on a test off evaluate's path
-// leaves nothing out, and nor does a line on another case.
+// evaluate's case, which runs on it. A gap on a test off evaluate's path
+// leaves nothing out, and nor does a gap on another case.
 func TestCheckPathGaps(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "ladder")
@@ -836,8 +836,8 @@ func TestCheckPathGaps(t *testing.T) {
 			gaps.WriteString(c + " The script is one " + c + " should treat otherwise. Waits on sheets#5.\n")
 			fails.WriteString("-- in/" + c + "/errorf --\n" + c + " treats the script wrongly\n")
 		}
-		s.write("testdata/script/"+name+".txtar", []byte("A script whose cases of "+strings.Join(tests, " and ")+" a gaps line marks, and whose tests fail on it.\n"+fails.String()+"-- in/evaluate/out/values.txt --\nevaluate 1\n-- gaps --\n"+gaps.String()),
-			"a script whose cases of "+strings.Join(tests, " and ")+" a gaps line marks, and whose tests fail on it")
+		s.write("testdata/script/"+name+".txtar", []byte("A script whose cases of "+strings.Join(tests, " and ")+" a gap marks, and whose tests fail on it.\n"+fails.String()+"-- in/evaluate/out/values.txt --\nevaluate 1\n-- gaps --\n"+gaps.String()),
+			"a script whose cases of "+strings.Join(tests, " and ")+" a gap marks, and whose tests fail on it")
 	}
 	for _, c := range []string{"parse", "resolve", "evaluate", "format", "calc"} {
 		gapped("gapped-"+c, c)

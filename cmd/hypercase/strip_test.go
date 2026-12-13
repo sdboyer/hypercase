@@ -546,7 +546,7 @@ func TestStripUsage(t *testing.T) {
 	sameTree(t, top, files)
 }
 
-// The gaps fixture: the strip fixture with four cases a gaps line marks,
+// The gaps fixture: the strip fixture with four cases a gap marks,
 // evaluate's and perturbation/looped/resolve's in twice's gaps,
 // variant/cycle/resolve's in its variant's, and import's in prices's.
 const (
@@ -562,21 +562,21 @@ func gapsModule() map[string]string {
 	return with(stripModule(), map[string]string{"testdata/sheet/twice.txtar": twice, "testdata/csv/prices.txtar": prices})
 }
 
-// TestStripGaps: strip leaves the sections of a case a gaps line marks in
+// TestStripGaps: strip leaves the sections of a case a gap marks in
 // place, a file lift's via/ among them, and lists the case; --gaps strips
 // them too. Only the marked case's sections are left: a perturbation's
-// inputs and the cases the line doesn't mark are stripped. Every gaps
+// inputs and the cases no gap marks are stripped. Every gaps
 // section keeps its bytes.
 func TestStripGaps(t *testing.T) {
 	t.Parallel()
 	files := gapsModule()
 	top := writeTree(t, files)
 	stripOK(t, top, "", `testdata/csv/prices.txtar: removed 11 sections
-testdata/csv/prices.txtar: left the case import, which gaps line 1 marks; hypercase strip --test import --gaps strips it, and import's other marked cases
+testdata/csv/prices.txtar: left the case import, which the gap on line 1 of gaps marks; hypercase strip --test import --gaps strips it, and import's other marked cases
 testdata/sheet/twice.txtar: removed 10 sections
-testdata/sheet/twice.txtar: left the case evaluate, which gaps line 1 marks; hypercase strip --test evaluate --gaps strips it, and evaluate's other marked cases
-testdata/sheet/twice.txtar: left the case variant/cycle/resolve, which variant/cycle/gaps line 1 marks; hypercase strip --test resolve --gaps strips it, and resolve's other marked cases
-testdata/sheet/twice.txtar: left the case perturbation/looped/resolve, which gaps line 2 marks; hypercase strip --test resolve --perturbation looped --gaps strips it, and resolve's other marked cases under perturbation/looped/
+testdata/sheet/twice.txtar: left the case evaluate, which the gap on line 1 of gaps marks; hypercase strip --test evaluate --gaps strips it, and evaluate's other marked cases
+testdata/sheet/twice.txtar: left the case variant/cycle/resolve, which the gap on line 1 of variant/cycle/gaps marks; hypercase strip --test resolve --gaps strips it, and resolve's other marked cases
+testdata/sheet/twice.txtar: left the case perturbation/looped/resolve, which the gap on line 2 of gaps marks; hypercase strip --test resolve --perturbation looped --gaps strips it, and resolve's other marked cases under perturbation/looped/
 `+nextLine)
 	got := tree(t, top)
 	for _, tt := range []struct{ path, want string }{
@@ -691,7 +691,7 @@ func TestStripGapCommand(t *testing.T) {
 	}
 }
 
-// resolveViaTwice is twice with a via/resolve/… in a case a gaps line
+// resolveViaTwice is twice with a via/resolve/… in a case a gap
 // marks, resolve's, where resolve is a lift.
 func resolveViaTwice() string {
 	return strings.Replace(twiceFull, "-- out/evaluate/outcome --", "-- gaps --\nresolve Names the cycle's cells. Waits on sheets#5.\n-- via/resolve/sheet/A1 --\n6\n-- out/evaluate/outcome --", 1)
@@ -727,7 +727,7 @@ func TestStripGapsVia(t *testing.T) {
 		t.Fatalf("the registry holds no format %d", registry.Format)
 	}
 	bytesResolve := string(registry.Registry{UpdateVar: sheetsVar, CorpusRoot: ".", Lifts: []registry.Lift{{Name: "resolve", File: true, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}}}}.Marshal())
-	const left = "testdata/sheet/twice.txtar: left the case resolve, which gaps line 1 marks; hypercase strip --test resolve --gaps strips it, and resolve's other marked cases\n"
+	const left = "testdata/sheet/twice.txtar: left the case resolve, which the gap on line 1 of gaps marks; hypercase strip --test resolve --gaps strips it, and resolve's other marked cases\n"
 	for _, tt := range []struct {
 		name, registry, format string
 		out                    string
@@ -984,7 +984,7 @@ func TestStripRerun(t *testing.T) {
 			files := with(stripModule(), map[string]string{"step09/testdata/sheet/twice.txtar": twice, "testdata/sheet/twice.txtar": twice})
 			top := writeTree(t, with(files, tt.changes))
 			r := stripIn(t, top, tt.dir, tt.args...)
-			line := "testdata/sheet/twice.txtar: left the case evaluate, which gaps line 1 marks; hypercase strip " + tt.cmd + " strips it, and evaluate's other marked cases\n"
+			line := "testdata/sheet/twice.txtar: left the case evaluate, which the gap on line 1 of gaps marks; hypercase strip " + tt.cmd + " strips it, and evaluate's other marked cases\n"
 			if r.code != 0 || r.stderr != "" || !strings.Contains(r.stdout, line) {
 				t.Fatalf("strip %s from %q exited %d, with stderr %q, and printed no line %q:\n%s", strings.Join(tt.args, " "), tt.dir, r.code, r.stderr, line, r.stdout)
 			}
@@ -1022,7 +1022,7 @@ func TestStripRerunQuoted(t *testing.T) {
 	})
 	top := writeTree(t, files)
 	r := stripIn(t, top, "", "--root", "my corp")
-	m := regexp.MustCompile(`left the case evaluate, which gaps line 1 marks; hypercase strip (.*) strips it, `).FindStringSubmatch(r.stdout)
+	m := regexp.MustCompile(`left the case evaluate, which the gap on line 1 of gaps marks; hypercase strip (.*) strips it, `).FindStringSubmatch(r.stdout)
 	if r.code != 0 || r.stderr != "" || m == nil || m[1] != "--root 'my corp' --test evaluate --gaps" {
 		t.Fatalf("strip --root 'my corp' exited %d, printing no command with the root quoted:\n%s%s", r.code, r.stdout, r.stderr)
 	}

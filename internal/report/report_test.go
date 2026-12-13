@@ -9,17 +9,17 @@ import (
 	"github.com/sdboyer/hypercase/internal/registry"
 )
 
-// TestChangeClosedGap: a changed case that a gaps line marks at A, and
-// that no line marks at B, whose outcome there says passed, shows A's
-// line as the gap the change closed, with its link, and no gap at B. The
-// test compares the whole change, so the line is in Closed and nowhere
+// TestChangeClosedGap: a changed case that a gap marks at A, and
+// that no gap marks at B, whose outcome there says passed, shows A's
+// gap as the gap the change closed, with its link, and no gap at B. The
+// test compares the whole change, so the gap is in Closed and nowhere
 // else.
 func TestChangeClosedGap(t *testing.T) {
 	a := closingAt(t, "a", "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n-- gaps --\nparse A negative number is valid. Waits on sheets#3.\n-- out/parse/error.txt --\nA1: unexpected \"-\"\n-- out/parse/inputs --\nerror.txt\n-- out/parse/outcome --\nfailed\ncodes S101\n")
 	b := closingAt(t, "b", "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n-- out/parse/inputs --\n-- out/parse/outcome --\npassed\n")
 	marked := caseKey{c: inputKey{corpus: "sheet", archive: "negative"}, test: "parse"}
 	if _, ok := a.gaps[marked]; len(a.gaps) != 1 || !ok {
-		t.Fatalf("at a, the gaps lines mark %v, not negative's parse case alone", a.gaps)
+		t.Fatalf("at a, the gaps mark %v, not negative's parse case alone", a.gaps)
 	}
 	links, bad := newLinker(b.links)
 	if bad != nil {
@@ -104,10 +104,10 @@ func closingAt(t *testing.T, name, negative string) *snapshot {
 	return s
 }
 
-// TestChangeGapClosed: a changed case whose test passes at B under a gaps
-// line has the line as its gap, marked closed, as the shared judgement
+// TestChangeGapClosed: a changed case whose test passes at B under a gap
+// has the gap marked closed, as the shared judgement
 // says; one that ran nothing at B has it marked misplaced; and one whose
-// test fails under the line has it as a known gap, marked neither. So does
+// test fails under the gap has it as a known gap, marked neither. So does
 // one skipped under parse, which has no probe, though the run fails it, so
 // it is no known gap: a gap of this package's, #136, which this row
 // records.

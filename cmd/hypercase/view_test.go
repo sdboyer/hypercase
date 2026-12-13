@@ -303,11 +303,11 @@ const (
 
 // oddModule makes a repository whose corpus holds what the registries
 // don't account for, and what the model must hold as it is: a test no
-// registry claims; a gaps line naming a test none has; a section no input
+// registry claims; a gap naming a test none has; a section no input
 // or case has; a section that isn't UTF-8; text that would end a script
 // element, or open an HTML comment, if it weren't escaped; cases whose
-// outcomes contradict what their cases state, both ways, and one a gaps
-// line marks; an inputs file's range past its section's end; a case with
+// outcomes contradict what their cases state, both ways, and one a gap
+// marks; an inputs file's range past its section's end; a case with
 // no outcome file, and one its suite's probe skipped with an inputs file;
 // a suite, calc, that consumes the raw input view of the corpus alone,
 // beside the corpus's type; and a cycle of lifts, ab and ba, which a run
@@ -328,7 +328,7 @@ func oddModule(t *testing.T) *gittest.Repo {
 	reg.Lifts = []registry.Lift{lift("parse", oddSheet, oddA), lift("ab", oddA, oddB, "parse"), lift("ba", oddB, oddA, "ab", "parse")}
 	files := module(map[string]string{
 		"ghost":      "An input with a test nobody claims.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n-- out/ghost/outcome --\nfailed\ncodes X1\n",
-		"gaps":       "An input whose gaps line names no test.\n-- in/sheet/A1 --\n1\n-- gaps --\nnowhere Waits on sheets#9.\n-- out/calc/outcome --\npassed\n-- out/evaluate/outcome --\nskipped no formulas\n",
+		"gaps":       "An input whose gap names no test.\n-- in/sheet/A1 --\n1\n-- gaps --\nnowhere Waits on sheets#9.\n-- out/calc/outcome --\npassed\n-- out/evaluate/outcome --\nskipped no formulas\n",
 		"html":       "</script><script>alert(1)</script> and <!-- in a description.\n-- in/sheet/A1 --\n</script>\n-- nowhere/x --\n</style><!--\n-- out/calc/outcome --\npassed\n",
 		"binary":     "An input that isn't UTF-8.\n-- in/sheet/A1 --\n\xff\xfe\n-- out/calc/outcome --\npassed\n",
 		"loop":       "A loop calc errs on, and passes.\n-- in/sheet/A1 --\n=A1\n-- flaws --\ncircular\n-- out/calc/outcome --\npassed\ncodes X2\nreads circular\n",
@@ -349,7 +349,7 @@ func oddModule(t *testing.T) *gittest.Repo {
 // archives hold, as they hold it. The corpus's type is its corpus type,
 // not the raw input view calc consumes. On the cycle of lifts, a type's
 // depth is what the walk from each type in turn, by ID, gives it. The run
-// fails a case whose test's verdict says failed, but where a gaps line
+// fails a case whose test's verdict says failed, but where a gap
 // marks it, under a test no registry declares as under any other.
 // A section that isn't UTF-8 is its bytes' base64, and those the loader
 // leaves out are dropped: one it can't place, a case's with no outcome
@@ -808,8 +808,8 @@ func TestViewUsedLift(t *testing.T) {
 	}
 }
 
-// TestViewStrayGap: a gaps line naming a test no registry lists, as a
-// mistyped name does, gives its test the corpus the line lies in, and
+// TestViewStrayGap: a gap naming a test no registry lists, as a
+// mistyped name does, gives its test the corpus the gap lies in, and
 // reaches its own input alone; the corpus's other inputs are unreached,
 // as by a test that doesn't run over it.
 func TestViewStrayGap(t *testing.T) {
@@ -822,7 +822,7 @@ func TestViewStrayGap(t *testing.T) {
 	}
 	edited := strings.Replace(string(data), "-- out/calc/inputs --", "-- gaps --\nevalute Waits on sheets#7.\n-- out/calc/inputs --", 1)
 	if edited == string(data) {
-		t.Fatal("divide.txtar has no out/calc/inputs section to put the gaps line before")
+		t.Fatal("divide.txtar has no out/calc/inputs section to put the gap before")
 	}
 	g.Write(map[string]string{divide: edited})
 	m := model(t, g, "step11")
@@ -1114,7 +1114,7 @@ func TestViewSharedGaps(t *testing.T) {
 // line and the base's variant/* line, with the same text, is the same gap,
 // so the view counts no change to the case, either way; a change to the
 // gap's text it counts. The report's list of changes has no notion of a
-// change to a gaps line: it doesn't name the case even where the text
+// change to a gap: it doesn't name the case even where the text
 // changes.
 func TestSharedGapMove(t *testing.T) {
 	t.Parallel()
@@ -1158,7 +1158,7 @@ func TestSharedGapMove(t *testing.T) {
 	}
 }
 
-// plainGap is a gaps line's text, less its links.
+// plainGap is a gap's text, less its links.
 func plainGap(t view.Text) string {
 	var b strings.Builder
 	for _, s := range t {

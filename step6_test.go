@@ -155,7 +155,7 @@ func equalSnapshots(a, b map[string][]byte) bool {
 
 // TestLiftErrors: a lift's test judges its case as a suite's does, and a
 // case before which lifting stopped runs no test. The update writes no
-// case whose test fails or panics, but one a gaps line marks.
+// case whose test fails or panics, but one a gap marks.
 func TestLiftErrors(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "lift-errors")
@@ -266,7 +266,7 @@ func TestTwoCorpusTypes(t *testing.T) {
 // TestLiftNoProduct: a lift that returns no product and no error fails at
 // its own case, and lifting stops there, before the tests over its
 // product, whose type is an interface: a suite with a probe, and a lift. Its case fails whether or
-// not a gaps line marks it: it has no outcome, so no verdict to mark.
+// not a gap marks it: it has no outcome, so no verdict to mark.
 func TestLiftNoProduct(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "no-product")
@@ -275,7 +275,7 @@ func TestLiftNoProduct(t *testing.T) {
 	const noProduct = "pick: Picks the script's view, as its pick/ tree says.\npick returned no product and no error, so the case has no outcome.\nFix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this case."
 	want := []string{
 		"script/none: pick returns no product.\n" + noProduct,
-		"script/marked: pick returns no product, and a gaps line marks its case.\n" + noProduct,
+		"script/marked: pick returns no product, and a gap marks its case.\n" + noProduct,
 		"--- FAIL: TestCorpus/script/marked/pick",
 		"--- SKIP: TestCorpus/script/marked/walk",
 		"script/none: lifting stopped at pick, on walk's path, where the lift has no product for the input: it returned no product and no error.",
@@ -299,7 +299,7 @@ func TestLiftNoProduct(t *testing.T) {
 	marked = s.read("testdata/script/marked.txtar")
 	for _, update := range []bool{false, true} {
 		r := s.run(".", "picked", update)
-		s.fails(r, "script/marked: pick returns no product, and a gaps line marks its case.\n"+noProduct)
+		s.fails(r, "script/marked: pick returns no product, and a gap marks its case.\n"+noProduct)
 		s.lacks(r, "marks the case: \"", "out/pick/outcome is")
 	}
 	s.same("testdata/script/marked.txtar", marked)

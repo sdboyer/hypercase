@@ -76,11 +76,11 @@ func todoCase(t *testing.T, td *Todo, address string) TodoCase {
 }
 
 // sheetsTodo is the sheets model with a case of each list: csv/prices's
-// calc passed, and a gaps line marks it, a closed gap; divide's broken
-// variant's resolve, where lifting stopped, has a gaps line, which is
+// calc passed, and a gap marks it, a closed gap; divide's broken
+// variant's resolve, where lifting stopped, has a gap, which is
 // misplaced; and known gaps on divide's evaluate, of #12, on empty's calc,
 // of #3, and, as the model has it, on divide's looped variant's resolve,
-// which links to no issue. Two problems: the misplaced line's, and one of
+// which links to no issue. Two problems: the misplaced gap's, and one of
 // no case.
 func sheetsTodo() *Model {
 	m := sheets()
@@ -105,13 +105,13 @@ func sheetsTodo() *Model {
 }
 
 // TestTodoLists: without a base, the lists are the cases the run fails,
-// grouped by state; the closed gaps; the misplaced gaps lines, each with
-// where its line is; the cases with no outcome, then the perturbations
+// grouped by state; the closed gaps; the misplaced gaps, each with
+// where its gap is; the cases with no outcome, then the perturbations
 // whose variant is missing, each once; the problems that aren't a
-// misplaced line's; and the known gaps by issue, in natural order, those
+// misplaced gap's; and the known gaps by issue, in natural order, those
 // that link to none last. Each list is in the matrix's order, and a list
 // with nothing in it is left out. A case with no outcome has no address,
-// even where a gaps line marks it, as grid/wide's evaluate, since a page
+// even where a gap marks it, as grid/wide's evaluate, since a page
 // opens no case its member doesn't.
 func TestTodoLists(t *testing.T) {
 	t.Parallel()
@@ -150,7 +150,7 @@ func TestTodoLists(t *testing.T) {
 		t.Errorf("the to-do lists\n got %q\nwant %q", got, want)
 	}
 	if c := todoCase(t, td, "sheet/divide/variant/broken#resolve"); c.Where != "testdata/sheet/divide.txtar, gaps, line 1" || c.Issue == nil || c.Issue.Text != "#5" || c.Standing != StandStopped {
-		t.Errorf("the misplaced line's case %+v, want its line's place, its issue #5 and its standing stopped", c)
+		t.Errorf("the misplaced gap's case %+v, want its gap's place, its issue #5 and its standing stopped", c)
 	}
 	if c := todoCase(t, td, "csv/prices#calc"); c.Issue == nil || c.Issue.URL != "https://example.com/2" || c.Name != "csv/prices" || c.Kind != Base {
 		t.Errorf("the closed gap's case %+v, want its issue #2, its input csv/prices and its base", c)
@@ -291,7 +291,7 @@ func TestTodoApprove(t *testing.T) {
 }
 
 // TestTodoApproveTaken: given a base, a case that changed and that a list
-// before approve takes is only in that list: a gaps line added to a case
+// before approve takes is only in that list: a gap added to a case
 // that passed is a closed gap, and one added to a case that ran nothing
 // is misplaced.
 func TestTodoApproveTaken(t *testing.T) {
@@ -331,7 +331,7 @@ func TestTodoUnplaced(t *testing.T) {
 }
 
 // TestTodoProblemsKept: the problems list leaves out only the problems of
-// the gaps lines the misplaced list takes: a problem that names a case no
+// the gaps the misplaced list takes: a problem that names a case no
 // list takes, as one in no hypercase, stays.
 func TestTodoProblemsKept(t *testing.T) {
 	t.Parallel()

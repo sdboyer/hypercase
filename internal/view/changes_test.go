@@ -22,10 +22,10 @@ func memberOf(ch *Changes, archive, test, variant string) *MemberChange {
 }
 
 // TestCompareMarks: a change is failed where the run fails its case at the
-// head, its test having failed or panicked on it, and no gaps line
-// marks it; gap where a gaps line marks its case at one revision and not
+// head, its test having failed or panicked on it, and no gap
+// marks it; gap where a gap marks its case at one revision and not
 // the other, on a case that exists or one that doesn't, or marks it and
-// the change is more than the line's words, as for a known gap; and
+// the change is more than the gap's words, as for a known gap; and
 // passed otherwise, as for a case that failed at the base
 // and passes at the head, and one that failed and is gone.
 func TestCompareMarks(t *testing.T) {
@@ -55,13 +55,13 @@ func TestCompareMarks(t *testing.T) {
 			archive: divideA, test: "resolve", cases: "sheet/divide/perturbation/looped", mark: MarkGap, kinds: []string{KindBytes}},
 		{name: "a known gap at both, the case changed", changes: ranked(KindOutcome, "sheet/divide/perturbation/looped", "resolve"),
 			archive: divideA, test: "resolve", cases: "sheet/divide/perturbation/looped", mark: MarkGap, kinds: []string{KindOutcome}},
-		{name: "a gaps line reworded alone", head: func(m *Model) { gap(m, 2, 1, "resolve misses the cycle (#10)") },
+		{name: "a gap reworded alone", head: func(m *Model) { gap(m, 2, 1, "resolve misses the cycle (#10)") },
 			archive: divideA, test: "resolve", cases: "sheet/divide/perturbation/looped", mark: MarkPassed, kinds: []string{KindGap}},
-		{name: "a gaps line added", head: func(m *Model) { gap(m, 0, 0, "parse is slow (#11)") },
+		{name: "a gap added", head: func(m *Model) { gap(m, 0, 0, "parse is slow (#11)") },
 			archive: divideA, test: "parse", cases: "sheet/divide", mark: MarkGap, kinds: []string{KindGap}},
-		{name: "a gaps line removed", head: func(m *Model) { gap(m, 2, 1, "") },
+		{name: "a gap removed", head: func(m *Model) { gap(m, 2, 1, "") },
 			archive: divideA, test: "resolve", cases: "sheet/divide/perturbation/looped", mark: MarkGap, kinds: []string{KindGap}},
-		{name: "a gaps line on no case removed", head: func(m *Model) { m.Corpora[1].Rows[0].Cases[2].Gap = nil },
+		{name: "a gap on no case removed", head: func(m *Model) { m.Corpora[1].Rows[0].Cases[2].Gap = nil },
 			archive: wideA, test: "evaluate", cases: "grid/wide", mark: MarkGap, kinds: []string{KindGap}},
 		{name: "passed", changes: ranked(KindBytes, "csv/prices", "calc"),
 			archive: pricesA, test: "calc", cases: "csv/prices", mark: MarkPassed, kinds: []string{KindBytes}},
@@ -146,8 +146,7 @@ func TestCompareOrder(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("hypercases\n got %v\nwant %v", got, want)
 	}
-	// divide × calc's most significant member is its known gap, whose gaps
-	// line is new.
+	// divide × calc's most significant member is its new known gap.
 	changes := slices.Concat(ranked(KindBytes, "sheet/divide", "calc"), ranked(KindBytes, "sheet/divide/perturbation/looped", "calc"))
 	head := sheets()
 	head.Corpora[2].Rows[2].Cases[2].Gap = Text{{Text: "calc misses the cycle (#13)"}}
@@ -183,7 +182,7 @@ func TestCompareSummary(t *testing.T) {
 		if h.Archive != divideA || h.Test != "resolve" {
 			continue
 		}
-		// looped's gaps line, which marks its case at the head, is new.
+		// looped's gap, which marks its case at the head, is new.
 		if want := []KindCount{{KindOutcome, 1}, {KindDisappeared, 1}, {KindAppeared, 2}, {KindGap, 1}}; !reflect.DeepEqual(h.Kinds, want) {
 			t.Errorf("divide × resolve's kinds %+v, want %+v", h.Kinds, want)
 		}
@@ -568,7 +567,7 @@ func TestCompareReportOnly(t *testing.T) {
 }
 
 // TestCompareMarkNotRun: a case that ran nothing is never failed, as a
-// hypercase's mark counts its cases alone. A gaps line added to a case
+// hypercase's mark counts its cases alone. A gap added to a case
 // where lifting stopped is misplaced, a problem with the archive and no
 // known gap, so it is neither failed nor gap, but passed, and the
 // change says it is misplaced; and a case whose lifting now stops, with
@@ -579,7 +578,7 @@ func TestCompareMarkNotRun(t *testing.T) {
 	kase.Gap, kase.Misplaced = Text{{Text: "resolve should run on broken (#12)"}}, true
 	ch := Compare(sheets(), head, nil)
 	if m := memberOf(ch, divideA, "resolve", "sheet/divide/variant/broken"); m == nil || m.Mark != MarkPassed || !slices.Equal(m.Kinds, []string{KindGap}) || !m.ToMisplaced || m.FromMisplaced {
-		t.Errorf("broken × resolve: %+v, want passed, its gaps line changed, and misplaced at the head", m)
+		t.Errorf("broken × resolve: %+v, want passed, its gap changed, and misplaced at the head", m)
 	}
 	head = sheets()
 	kase = &head.Corpora[2].Rows[0].Cases[1] // sheet/divide × resolve, passed at the base
@@ -591,10 +590,10 @@ func TestCompareMarkNotRun(t *testing.T) {
 }
 
 // TestCompareGapBesideDecline: a perturbation with a row is one that
-// made a variant, whatever its declined section says, so a gaps line on
-// its row's case is read at either revision: a gaps line still in the
+// made a variant, whatever its declined section says, so a gap on
+// its row's case is read at either revision: a gap still in the
 // archive never reads as removed. One that made no variant has no row,
-// and no case a gaps line can mark.
+// and no case a gap can mark.
 func TestCompareGapBesideDecline(t *testing.T) {
 	head := sheets()
 	for i := range head.Archives {
@@ -607,7 +606,7 @@ func TestCompareGapBesideDecline(t *testing.T) {
 	ch := Compare(sheets(), head, ranked(KindDisappeared, "sheet/divide/perturbation/looped", "resolve"))
 	m := memberOf(ch, divideA, "resolve", "sheet/divide/perturbation/looped")
 	if m == nil || m.To != StandNoOutcome || slices.Contains(m.Kinds, KindGap) || plainText(m.ToGap) != "resolve misses the cycle (#9)" {
-		t.Errorf("looped × resolve: %+v, want no outcome, its gaps line the same", m)
+		t.Errorf("looped × resolve: %+v, want no outcome, its gap the same", m)
 	}
 }
 

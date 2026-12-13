@@ -55,9 +55,9 @@ func mdReport() *Report {
 // cases the run fails at B, the known gaps closed, the changed findings,
 // the problems at B, then those at A, which the state names for A, the
 // ranked changes to the cases at A, each case a list item with its files'
-// paths and line counts, and last the cases that appeared. A gaps line on
+// paths and line counts, and last the cases that appeared. A gap on
 // a case whose test passed is labelled a closed gap, one on a case that
-// ran nothing a misplaced gaps line, and any other a known gap.
+// ran nothing a misplaced gap, and any other a known gap.
 func TestWriteMarkdown(t *testing.T) {
 	var b strings.Builder
 	if err := mdReport().WriteMarkdown(&b, MarkdownOptions{ViewURL: "https://example.com/view.html", MaxBytes: DefaultMaxBytes}); err != nil {
@@ -94,7 +94,7 @@ func TestWriteMarkdown(t *testing.T) {
 		"  - Its inputs file changed\n" +
 		"\n**disappeared: 1**\n\n" +
 		"- `sheet/blank` `format`: `skipped no formulas`\n" +
-		"  - Misplaced gaps line: Waits on sheets\\#5\\.\n" +
+		"  - Misplaced gap: Waits on sheets\\#5\\.\n" +
 		"\n**bytes changed: 1**\n\n" +
 		"- `sheet/loop` `calc`: `passed; codes S201`\n" +
 		"  - Known gap: Waits on sheets\\#4\\.\n" +
@@ -387,7 +387,7 @@ func TestWriteMarkdownNoFileLines(t *testing.T) {
 	}
 }
 
-// TestWriteMarkdownAppearedStates: an appeared case that no gaps line
+// TestWriteMarkdownAppearedStates: an appeared case that no gap
 // marks is listed by its test, with its outcome's state where that isn't
 // passed, so a new input that stops at a lift reads otherwise than one
 // whose cases all pass, though its outcomes are left out.

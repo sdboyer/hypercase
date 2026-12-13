@@ -1,4 +1,4 @@
-$ rm testdata/script/other-test.txtar  # remove the input whose gaps line fails every normal run
+$ rm testdata/script/other-test.txtar  # remove the input whose gap fails every normal run
 $ edit testdata/script/negative.txtar  # give the known gap an error that Codes, once supplied, gives the code S1
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # judged
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...

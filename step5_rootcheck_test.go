@@ -16,7 +16,7 @@ func TestRootCheckRemovedSuite(t *testing.T) {
 	s := newSandbox(t, "shared")
 	before := s.read(twice)
 	s.passes(s.run("b", "pkg-b-gone", true))
-	want := "testdata/script/twice.txtar: no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, run hypercase strip --root . --test shout at the module root. It removes shout's sections from every archive under the module-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports."
+	want := "testdata/script/twice.txtar: no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, run hypercase strip --root . --test shout at the module root. It removes shout's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports."
 	s.fails(s.normal("pkg-a"), want)
 	s.passes(s.update("pkg-a"))
 	s.same(twice, before)
@@ -69,25 +69,25 @@ func TestRootCheckRemovedSuiteSpaced(t *testing.T) {
 }
 
 // TestRootCheckRemovedSuiteMarked: a removed suite's sections, in a case
-// a gaps line marks. Strip leaves a marked case's sections, so the message
-// says to remove the line before the strip. Strip run with the line still
+// a gap marks. Strip leaves a marked case's sections, so the message
+// says to remove the gap before the strip. Strip run with the gap still
 // there leaves the sections, and the check still fails on them; once the
-// line is gone, strip and the update leave the check passing.
+// gap is gone, strip and the update leave the check passing.
 func TestRootCheckRemovedSuiteMarked(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared")
 	s.passes(s.run("b", "pkg-b-gone", true))
-	s.edit(twice, "a gaps line marks shout's case", insert("gaps", "shout Prints A1 as SIX. Waits on sheets#15.\n", "out/"))
+	s.edit(twice, "a gap marks shout's case", insert("gaps", "shout Prints A1 as SIX. Waits on sheets#15.\n", "out/"))
 	const line = "testdata/script/twice.txtar: gaps, line 1, names shout, and no registry has a test of that name over the corpus script.\nRegister the test, or remove the line."
-	const want = "testdata/script/twice.txtar: no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, remove gaps line 1, which marks a case of theirs, so that strip removes them; then run hypercase strip --root . --test shout at the module root. It removes shout's sections from every archive under the module-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports."
+	const want = "testdata/script/twice.txtar: no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, remove the gap on line 1 of gaps, which marks a case of theirs, so that strip removes them; then run hypercase strip --root . --test shout at the module root. It removes shout's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports."
 	r := s.normal("pkg-a")
 	s.fails(r, line, want)
 	cmd := s.printedStrip(r, "--test", "shout")
 
-	// Strip, with the line still there, leaves the sections.
+	// Strip, with the gap still there, leaves the sections.
 	r = s.strip(cmd...)
 	s.passes(r)
-	s.contains(r, "testdata/script/twice.txtar: left the case shout, which gaps line 1 marks; hypercase strip --test shout --gaps strips it, and shout's other marked cases\n")
+	s.contains(r, "testdata/script/twice.txtar: left the case shout, which the gap on line 1 of gaps marks; hypercase strip --test shout --gaps strips it, and shout's other marked cases\n")
 	s.fails(s.normal("pkg-a"), line, want)
 
 	s.edit(twice, "remove the line, as the message says", drop("gaps"))
@@ -100,28 +100,28 @@ func TestRootCheckRemovedSuiteMarked(t *testing.T) {
 	s.done()
 }
 
-// TestRootCheckViaMarked: a via/ of no test, in a case a gaps line
+// TestRootCheckViaMarked: a via/ of no test, in a case a gap
 // marks. No registry says the test is no file lift, so strip reads the
 // via/ as part of the marked case and leaves it, and the message says to
-// remove the line before the strip, as for a removed suite's sections.
-// Once the line is gone, strip and the update leave the check passing.
+// remove the gap before the strip, as for a removed suite's sections.
+// Once the gap is gone, strip and the update leave the check passing.
 func TestRootCheckViaMarked(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared")
-	s.edit(twice, "a product no file lift makes, in a case a gaps line marks", func(a *archive.Archive) {
+	s.edit(twice, "a product no file lift makes, in a case a gap marks", func(a *archive.Archive) {
 		insert("gaps", "nobody Writes A1's product. Waits on sheets#16.\n", "out/")(a)
 		insert("via/nobody/script/A1", "3\n", "out/")(a)
 	})
 	const line = "testdata/script/twice.txtar: gaps, line 1, names nobody, and no registry has a test of that name over the corpus script.\nRegister the test, or remove the line."
-	const want = "testdata/script/twice.txtar: no registry claims via/nobody/script/A1: no file lift named nobody runs over the corpus script.\nIf a file lift should write them, register it. If not, remove gaps line 1, which marks a case of theirs, so that strip removes them; then run hypercase strip --root . --test nobody at the module root."
+	const want = "testdata/script/twice.txtar: no registry claims via/nobody/script/A1: no file lift named nobody runs over the corpus script.\nIf a file lift should write them, register it. If not, remove the gap on line 1 of gaps, which marks a case of theirs, so that strip removes them; then run hypercase strip --root . --test nobody at the module root."
 	r := s.normal("pkg-a")
 	s.fails(r, line, want)
 	cmd := s.printedStrip(r, "--test", "nobody")
 
-	// Strip, with the line still there, leaves the section.
+	// Strip, with the gap still there, leaves the section.
 	r = s.strip(cmd...)
 	s.passes(r)
-	s.contains(r, "testdata/script/twice.txtar: left the case nobody, which gaps line 1 marks; ")
+	s.contains(r, "testdata/script/twice.txtar: left the case nobody, which the gap on line 1 of gaps marks; ")
 	s.fails(s.normal("pkg-a"), line, want)
 
 	s.edit(twice, "remove the line, as the message says", drop("gaps"))
@@ -209,13 +209,13 @@ func TestRootCheckStaleEntries(t *testing.T) {
 }
 
 // TestStatementsOfAnotherPackage: a package checks its cases against the
-// flaws an input states and the gaps lines naming its own tests, and
+// flaws an input states and the gaps naming its own tests, and
 // leaves the rest to the package that registers them.
 func TestStatementsOfAnotherPackage(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared")
 	s.write("testdata/script/loop.txtar", []byte("A1 refers to itself, and only b's shout reads circular.\n-- in/do/out/values.txt --\nA1 0\n-- in/shout/error --\nA1 -> A1: cycle\n-- flaws --\ncircular\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\npassed\n-- out/echo/values.txt --\nA1 0\n-- out/shout/error.txt --\nA1 -> A1: cycle\n-- out/shout/outcome --\npassed\nreads circular\n"), "an input that states a flaw only b registers")
-	s.write("testdata/script/gapped.txtar", []byte("shout prints A1 wrongly, which its test finds, a known gap in b's case.\n-- in/do/out/values.txt --\nA1 6\n-- in/shout/errorf --\nA1 is not SIX.\n-- in/shout/out/values.txt --\nA1 SEVEN\n-- gaps --\nshout A1 is SIX. Waits on sheets#15.\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\npassed\n-- out/echo/values.txt --\nA1 6\n-- out/shout/failure --\nA1 is not SIX.\n-- out/shout/outcome --\nfailed\nreads circular\n-- out/shout/values.txt --\nA1 SIX\n"), "a gaps line naming b's test, whose case now differs")
+	s.write("testdata/script/gapped.txtar", []byte("shout prints A1 wrongly, which its test finds, a known gap in b's case.\n-- in/do/out/values.txt --\nA1 6\n-- in/shout/errorf --\nA1 is not SIX.\n-- in/shout/out/values.txt --\nA1 SEVEN\n-- gaps --\nshout A1 is SIX. Waits on sheets#15.\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\npassed\n-- out/echo/values.txt --\nA1 6\n-- out/shout/failure --\nA1 is not SIX.\n-- out/shout/outcome --\nfailed\nreads circular\n-- out/shout/values.txt --\nA1 SIX\n"), "a gap naming b's test, whose case now differs")
 	// b's update writes loop's case, and fails on its known gap, as committed.
 	s.fails(s.run("b", "pkg-b-circular", true), "marks the case: \"")
 	s.cat("testdata/script/gapped.txtar")
@@ -231,7 +231,7 @@ func TestRootCheckArchives(t *testing.T) {
 	s := newSandbox(t, "shared")
 	data := string(s.read(twice))
 	s.write("testdata/script/nameless.txtar", []byte(data[strings.Index(data, "-- "):]), "an archive with no description")
-	s.write("testdata/script/loopy.txtar", []byte("An input that states a flaw nothing declares.\n-- in/do/out/values.txt --\nA1 6\n-- flaws --\nloopy\n-- gaps --\nformat A1 prints as =6. Waits on sheets#8.\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\npassed\n-- out/echo/values.txt --\nA1 6\n-- out/shout/inputs --\n-- out/shout/outcome --\npassed\n"), "an input with a flaw and a gaps line nothing declares")
+	s.write("testdata/script/loopy.txtar", []byte("An input that states a flaw nothing declares.\n-- in/do/out/values.txt --\nA1 6\n-- flaws --\nloopy\n-- gaps --\nformat A1 prints as =6. Waits on sheets#8.\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\npassed\n-- out/echo/values.txt --\nA1 6\n-- out/shout/inputs --\n-- out/shout/outcome --\npassed\n"), "an input with a flaw and a gap nothing declares")
 	s.write("testdata/script/typo.txtar", []byte("A section outside the closed set.\n-- ni/do/out/values.txt --\nA1 6\n"), "an archive with a problem of form")
 	s.write("testdata/script/old/x.txtar", []byte("An archive in a directory below a corpus's.\n"), "an archive in no corpus's directory")
 	s.write("testdata/renamed/x.txtar", []byte("An archive of a corpus whose directory was renamed in Go.\n"), "an archive in a directory no registry declares")

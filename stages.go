@@ -405,7 +405,7 @@ type updateFate struct {
 	fault string
 	// panicked records that the fault is the probe's panic, for which the
 	// update writes the outcome panicked, and the panic in error.txt, on a
-	// case a gaps line marks. For the other faults, it writes nothing for
+	// case a gap marks. For the other faults, it writes nothing for
 	// the case.
 	panicked bool
 }

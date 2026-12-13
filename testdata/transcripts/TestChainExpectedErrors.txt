@@ -714,7 +714,7 @@ $ go test  # chain
             --- PASS: TestCorpus/script/plain/resolve
 FAIL
 [exit 1]
-$ edit testdata/export/prices.txtar  # a gaps line marks unclosed's evaluate
+$ edit testdata/export/prices.txtar  # a gap marks unclosed's evaluate
 $ go test  # chain
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.

@@ -394,8 +394,8 @@ func TestRunCantSkip(t *testing.T) {
 // panics, through T, which runs neither; that, and one that writes a nil
 // error, or two, or asks Has of no flaw, misuses T, a fault of its
 // case; and one that fails through Fail fails with no message, which says
-// so. Each fails its case, and the update writes nothing for it. A gaps
-// line excuses no misuse of T. A test that fails and misuses T has its
+// so. Each fails its case, and the update writes nothing for it. A gap
+// excuses no misuse of T. A test that fails and misuses T has its
 // failure reported beside the misuse.
 func TestTMisuse(t *testing.T) {
 	t.Parallel()

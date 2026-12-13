@@ -14,9 +14,9 @@ import (
 // nothing: its style sheet is inline, and it has no scripts. It holds the
 // problems the report found, the corpus checks whose findings changed, the
 // ranked changes with each changed file's line diff, what changed in its
-// reverse map and the input lines it comes from, and each change's gaps
-// line, labelled a closed gap where the case's test passed and a misplaced
-// gaps line where the case ran nothing, or the line of the known gap it
+// reverse map and the input lines it comes from, and each change's gap,
+// labelled a closed gap where the case's test passed and a misplaced
+// gap where the case ran nothing, or the known gap it
 // closed, then the matrix of each corpus at B, each input with the flaws
 // it states, each known gap on the case it marks, and each case marked
 // where the run fails it or it is a known gap, then the descriptions
@@ -309,7 +309,7 @@ const pageTemplate = `<!doctype html>
 </ul>
 {{- end}}
 {{- if .Gap}}
-<p class="gap"><span class="badge">{{if .GapMisplaced}}misplaced gaps line{{else if .GapClosed}}closed gap{{else}}known gap{{end}}</span> {{if .GapShared}}<span class="note">the base's <code>variant/*</code> line:</span> {{end}}{{template "text" .Gap}}</p>
+<p class="gap"><span class="badge">{{if .GapMisplaced}}misplaced gap{{else if .GapClosed}}closed gap{{else}}known gap{{end}}</span> {{if .GapShared}}<span class="note">the base's <code>variant/*</code> line:</span> {{end}}{{template "text" .Gap}}</p>
 {{- end}}
 {{- if .Closed}}
 <p class="gap"><span class="badge">known gap closed</span> {{if .ClosedShared}}<span class="note">the base's <code>variant/*</code> line:</span> {{end}}{{template "text" .Closed}}</p>

@@ -23,7 +23,7 @@ import (
 // T overrides testing.TB's failure methods, Error, Errorf, Fatal, Fatalf,
 // Fail and FailNow, its Failed, its Cleanup and its Context, so the
 // framework decides what a failure means: a case whose test fails is a
-// failed case, which fails its Go test unless a gaps line marks it, and on
+// failed case, which fails its Go test unless a gap marks it, and on
 // a known gap is recorded and compared with what the case commits. Each
 // message given to Error, Errorf, Fatal or Fatalf is the failure's text,
 // in order. FailNow, and so Fatal and Fatalf, ends the test's run through
@@ -33,7 +33,7 @@ import (
 // T's Skip, Skipf and SkipNow fail the case: a probe decides which inputs
 // are for a suite, and a lift has no probe. Each ends the test's run.
 //
-// T.Run and T.Parallel panic, and fail the case whether or not a gaps line
+// T.Run and T.Parallel panic, and fail the case whether or not a gap
 // marks it: hypercase expands inputs and tests itself, so a subtest or a
 // parallel run inside a case has no meaning. Called on a goroutine the run
 // starts, the panic, as any there, ends the test binary. Code that goes
@@ -131,8 +131,8 @@ func (t *T) lock(what string) {
 	}
 }
 
-// fault records a misuse of T, which fails the case whether or not a gaps
-// line marks it: the case has no outcome, and an update writes nothing for
+// fault records a misuse of T, which fails the case whether or not a gap
+// marks it: the case has no outcome, and an update writes nothing for
 // it. Each fault is recorded once. The caller has locked t.mu.
 func (t *T) fault(body, advice string) {
 	if f := (tFault{body, advice}); !slices.Contains(t.faults, f) {
@@ -237,7 +237,7 @@ func (t *T) Has(flaws ...decl.Flaw) bool {
 // Calls records one call a jenny made, as jenny.Jenny.GenerateWith reports
 // it: a file lift's Run passes it to GenerateWith, as the observer of the
 // pipeline that makes its product. A call of kind jenny.Check, a check of
-// jenny's own that failed, fails the case whether or not a gaps line marks
+// jenny's own that failed, fails the case whether or not a gap marks
 // it. A test that observes one call itself wraps Calls:
 //
 //	func(c jenny.Call) { t.Calls(c); ... }

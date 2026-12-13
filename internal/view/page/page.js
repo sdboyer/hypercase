@@ -204,7 +204,7 @@
   // in this order, which is the model's order of significance.
   const KINDS = {
     'outcome changed': '≠', disappeared: '−', 'bytes changed': 'Δ', 'ranges changed': '↕', appeared: '+',
-    'gaps line changed': '⚑', 'declined changed': '⊘', 'standing changed': '~',
+    'gap changed': '⚑', 'declined changed': '⊘', 'standing changed': '~',
   };
   const KIND_CLASS = k => 'k-' + k.split(' ')[0];
   // A count of one shows only where all says so, as the header's totals.
@@ -212,7 +212,7 @@
   const glyph = (k, n, all) => `<span class="kg ${KIND_DL(k)} ${KIND_CLASS(k)}" title="${esc(n ? `${n} ${n === 1 ? 'variant' : 'variants'}: ${k}` : k)}">${KINDS[k] || '?'}${n > 1 || all && n ? n : ''}</span>`;
   const glyphs = (ks, counted, all) => ks.map(k => counted ? glyph(k.kind, k.n, all) : glyph(k)).join('');
   // The marks of a change: how its case stands at the head.
-  const MARKS = { failed: 'failed: the run fails the case', gap: 'a known gap opened or moved, or a gaps line removed', passed: 'passed' };
+  const MARKS = { failed: 'failed: the run fails the case', gap: 'a known gap opened or moved, or a gap removed', passed: 'passed' };
   const markDot = (mark, titled = true) => `<i class="dot m-${mark}"${titled ? ` title="${esc(MARKS[mark] || mark)}"` : ''}></i>`;
   const KIND = { base: 'base', variant: 'hand-written variant', perturbation: 'perturbation' };
   const KIND_SHORT = { base: 'base', variant: 'hand-written', perturbation: 'perturbation' };
@@ -236,7 +236,7 @@
   const made = v => !v.declined && !v.missing && !v.unrecorded;
   // opens reports whether the panel shows a member's case, as the model
   // says: a case's, one the test's probe skipped, or a stopped one's that a
-  // gaps line marks or that holds files.
+  // gap marks or that holds files.
   const opens = m => !!m.opens;
   // declared reports whether one registry alone declares a test.
   const declared = test => { const c = decls.get(test); return !!c && !!c.kind && !c.conflict; };
@@ -890,7 +890,7 @@
     return `${markDot(m.mark)}${glyphs(m.kinds)} ${what}`;
   }
   // changeText says what changed of a member, as plain text; changeHTML
-  // as HTML, with a gaps line's links. A gaps line on a case that ran
+  // as HTML, with a gap's links. A gap on a case that ran
   // nothing isn't a known gap: it is misplaced, a problem with the archive;
   // one on a case whose test passed marks a closed gap.
   const changeText = m => changeWords(m, false);
@@ -904,7 +904,7 @@
     const sep = html ? ' ' : ': ';
     const names = xs => xs.length ? xs.map(n).join(', ') : w('nothing');
     const reason = x => x ? (html ? prose(esc(x)) : x) : w(html ? 'no reason' : 'no reason given');
-    const kind = (misplaced, closed) => misplaced ? 'misplaced gaps line' : closed ? 'closed gap' : 'known gap';
+    const kind = (misplaced, closed) => misplaced ? 'misplaced gap' : closed ? 'closed gap' : 'known gap';
     const problem = misplaced => !misplaced ? '' : html ? `, <button class="link" ${data('pop', ['problems'])}>a problem with the archive</button>` : ', a problem with the archive';
     const out = [];
     if (m.from !== m.to) out.push(`${w(standText(m.from))} → ${w(standText(m.to))}`);
@@ -1128,8 +1128,8 @@
     // title, from MARKS, is a change's.
     const dot = m => markDot(m, false);
     const marks = C
-      ? group('result after the change', ['failed', 'gap', 'passed'].map(m => item(dot(m), m, { failed: 'a case fails', gap: 'a known gap opened or moved, or a gaps line removed', passed: 'no case fails' }[m])))
-      : group('result', [item(dot('failed'), 'failed', 'a case fails'), item(dot('gap'), 'gap', 'a known gap: a gaps line marks a case whose test fails'), item(dot('passed'), 'passed', 'every case passes')]);
+      ? group('result after the change', ['failed', 'gap', 'passed'].map(m => item(dot(m), m, { failed: 'a case fails', gap: 'a known gap opened or moved, or a gap removed', passed: 'no case fails' }[m])))
+      : group('result', [item(dot('failed'), 'failed', 'a case fails'), item(dot('gap'), 'gap', 'a known gap: a case whose test fails'), item(dot('passed'), 'passed', 'every case passes')]);
     const deltas = C ? [group('what changed', [
       item('<span class="kg dl-add">name</span>', '', 'added, or only after'),
       item('<span class="kg dl-del">name</span>', '', 'removed, or only before'),
@@ -1167,12 +1167,12 @@
     approve: ['to approve', 'What changed since before. Each case opens with the left pane on what its test received and the right on its output, to judge the one against the other.'],
     unplaced: ['changed, in no hypercase', 'Cases the report ranks as changed that no hypercase places: of an input neither revision has, or under a test their corpus doesn’t reach. No case opens; each shows the files that changed.'],
     findings: ['findings to approve', 'The corpus checks whose committed findings changed since before.'],
-    failed: ['failing', 'The run fails these cases as they are committed. Fix the code, or record a known gap with a gaps line.'],
-    closed: ['closed gaps', 'A gaps line marks each, and its test passed, so the gap is closed. The run fails the case until the line goes.'],
-    misplaced: ['misplaced gaps lines', 'Each case ran nothing, so no gaps line belongs on it, and the run refuses the line.'],
+    failed: ['failing', 'The run fails these cases as they are committed. Fix the code, or record a known gap.'],
+    closed: ['closed gaps', 'A gap marks each, and its test passed, so the gap is closed. The run fails the case until the gap is removed.'],
+    misplaced: ['misplaced gaps', 'Each case ran nothing, so no gap belongs on it, and the run refuses the gap.'],
     nooutcome: ['no outcome', 'An update writes these, unless their test is gone.'],
     problems: ['problems', 'What the loader found that it can’t show as it is.'],
-    gaps: ['known gaps', 'Each case’s test fails, and a gaps line marks it, by the issue the line names.'],
+    gaps: ['known gaps', 'Each case’s test fails, and a gap marks it, by the issue the gap names.'],
   };
   // openTodo opens a to-do case in the modal at its handles.
   function openTodo(c) {
@@ -1201,9 +1201,9 @@
           case 'bytes changed': case 'ranges changed':
             return mc.files.map(f => `<code class="${DL(f.how)}" title="${esc(f.how)}">${esc(f.path)}</code>`).join(' ') +
               (mc.inputs ? ` <span class="${DL(mc.inputs)}">${fw('its inputs file')}</span>` : '');
-          case 'gaps line changed': {
+          case 'gap changed': {
             const was = plain(mc.fromGap), now = plain(mc.toGap);
-            return !was ? fw('line added', 'dl-add') : !now ? fw('line removed', 'dl-del') : fw('line reworded', 'dl-chg');
+            return !was ? fw('gap added', 'dl-add') : !now ? fw('gap removed', 'dl-del') : fw('gap reworded', 'dl-chg');
           }
           case 'declined changed': return fw('declined', 'dl-chg');
           default: return `${shade('dl-del', fw(standText(mc.from)))} <span class="arrow">→</span> ${shade('dl-add', fw(standText(mc.to)))}`;
@@ -1216,7 +1216,7 @@
     }
   }
   // proseHTML is what a case's disclosure shows: the change in words, its
-  // outcome in words, or its gaps line; or "" where it has nothing to
+  // outcome in words, or its gap; or "" where it has nothing to
   // show.
   function proseHTML(l, c) {
     const kase = c.test ? caseOf(c.input, c.test) : null;
@@ -1224,7 +1224,7 @@
       case 'approve': { const mc = changeOf(c); return mc ? changeWords(mc, true, true) + (c.tests ? ` <span class="what">under ${c.tests.map(nm).join(', ')}</span>` : '') : ''; }
       case 'failed': return kase ? outcomeWords(kase, c.standing === 'case', c.test) : '';
       case 'closed': case 'gaps': return kase && kase.gap ? prose(text(kase.gap)) : '';
-      case 'misplaced': return kase ? `${prose(text(kase.gap))}<div class="where">${fw('the line')} ${nm(c.where)}</div>` : '';
+      case 'misplaced': return kase ? `${prose(text(kase.gap))}<div class="where">${fw('at')} ${nm(c.where)}</div>` : '';
       default: return '';
     }
   }
@@ -1242,7 +1242,7 @@
   }
   // groupHead names a group, where its list has more than one kind of
   // group: a kind of change, shaded as the delta it is; an outcome's
-  // state; or the issue its gaps lines name.
+  // state; or the issue its gaps name.
   // The failing list's failed group, and the no outcome list's group of
   // cases with no outcome, which the list's title names, have none.
   function groupHead(l, g) {
@@ -1284,7 +1284,7 @@
   function renderTodo() {
     const el = document.getElementById('todo');
     if (!T.lists.length) {
-      el.innerHTML = `<p class="tnone">${fw('nothing to do')} <span class="what">${C ? 'Nothing changed since before, and the run fails nothing.' : 'The run fails nothing, and no gaps line marks a case.'}</span></p>`;
+      el.innerHTML = `<p class="tnone">${fw('nothing to do')} <span class="what">${C ? 'Nothing changed since before, and the run fails nothing.' : 'The run fails nothing, and no gap marks a case.'}</span></p>`;
       return;
     }
     const legend = `<div class="tlegend"><h4>${fw('shading')}</h4><ul>` +
@@ -1678,13 +1678,13 @@
       : `${st}${kase.detail ? ' ' + prose(esc(kase.detail)) : ''}`;
     if (kase.codes.length) words += ` · ${fw('codes')} ${kase.codes.map(nm).join(' ')}`;
     if (kase.state === 'skipped' && ran) words += ` · the ${decls.get(test).kind === 'lift' ? 'converter' : 'suite'} has no probe, so the run runs it and fails the outcome`;
-    else if (kase.closed) words += ' · its test passed, so the gap its gaps line marks is closed, and the run fails it until the line goes';
+    else if (kase.closed) words += ' · its test passed, so its gap is closed, and the run fails it until the gap is removed';
     else if (kase.fails) words += ' · the run fails it';
     else if (kase.knownGap) words += ` · ${fw('a known gap', 'gap')}`;
     return words;
   }
   // caseHead is the case's title block: its input and variant, its test,
-  // its outcome, its gaps line, what it read, and how it changed since
+  // its outcome, its gap, what it read, and how it changed since
   // before, each on a line of its own.
   function caseHead(archive, row, kase, test, v, f) {
     const mc = C ? memberChanges.get(hkey(archive, test) + '\u0000' + row.input) : null;
@@ -1697,7 +1697,7 @@
       ['test', nm(test)],
       ['outcome', outcomeWords(kase, ran, test)],
       kase.gap && (kase.misplaced
-        ? ['misplaced gaps line', `${prose(text(kase.gap))} <span class="what">The case ran nothing, so no gaps line belongs on it, and the run refuses this one: ${problem}.</span>`, 'd-problem']
+        ? ['misplaced gap', `${prose(text(kase.gap))} <span class="what">The case ran nothing, so no gap belongs on it, and the run refuses this one: ${problem}.</span>`, 'd-problem']
         : [kase.closed ? 'closed gap' : 'known gap', prose(text(kase.gap)) + (kase.shared ? ' <span class="what">the base’s variant/* line, which marks each hand-written variant’s case whose failure is the base’s</span>' : '')]),
       ran && ['reads', kase.reads.length ? kase.reads.map(nm).join(', ') : '<span class="what">no flaw</span>'],
       h.paths && h.paths.length > 1 && ['paths', `${h.paths.map(p => pathText(p.lifts)).join('; ')} <span class="what">the rail shows the first</span>`],

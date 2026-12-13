@@ -498,7 +498,7 @@ type anInput struct {
 	path    string // the archive's file
 	prefix  string // what the input's sections' names start with: "" for the base, variant/<name>/ or perturbation/<name>/
 	about   []byte // the input's description
-	gapsAt  string // the section that holds the input's gaps lines
+	gapsAt  string // the section that holds the input's gaps
 	a       *archive.Archive
 	flaws   []string
 	gaps    []archive.Gap // the lines that mark the input's cases
@@ -630,8 +630,8 @@ func (c *anInput) failure(test string) ([]byte, bool) {
 	return c.a.Section(c.out(test, failureFile))
 }
 
-// gapsOf names the section that holds a gaps line that marks the input's
-// cases: the base's gaps for a variant/* line, and the input's own
+// gapsOf names the section that holds a gap that marks the input's
+// cases: the base's gaps for a variant/* gap, and the input's own
 // otherwise.
 func (c *anInput) gapsOf(g archive.Gap) string {
 	if g.Variants {
@@ -640,7 +640,7 @@ func (c *anInput) gapsOf(g archive.Gap) string {
 	return c.gapsAt
 }
 
-// gapAt names a gaps line in a message.
+// gapAt names a gap in a message.
 func (c *anInput) gapAt(g archive.Gap) string {
 	return fmt.Sprintf("%s, line %d,", c.gapsOf(g), g.Line)
 }
@@ -736,14 +736,14 @@ func (r *runner) markedNone(t *testing.T, p *plan, pc plannedArchive, base *anIn
 		_, failed := base.failure(g.Test)
 		switch {
 		case failed && slices.ContainsFunc(hand, func(c *anInput) bool { return c.byPanic[g.Test] }):
-			why, advice = fmt.Sprintf("each hand-written variant's case of %s that fails with the base's failure panicked too, and the line marks no case that panicked", g.Test), "Fix what panics, or give each such variant a gaps line of its own, and remove this one."
+			why, advice = fmt.Sprintf("each hand-written variant's case of %s that fails with the base's failure panicked too, and the line marks no case that panicked", g.Test), "Fix what panics, or give each such variant a gap of its own, and remove this one."
 		case failed:
 		case !base.judged[g.Test]:
 			why, advice = fmt.Sprintf("the base's case of %s commits no failure, and this run left it out", g.Test), "Run the base's case too, to learn why."
 		case !base.ran[g.Test]:
 			why, advice = fmt.Sprintf("the base's case of %s ran nothing, and commits no failure", g.Test), "Fix what keeps the base's case from running, or remove the line."
 		case base.panics[g.Test]:
-			why, advice = fmt.Sprintf("the base's case of %s panicked without failing, and the line matches only a failure", g.Test), "Give each variant that panics as the base does a gaps line of its own, and remove this one."
+			why, advice = fmt.Sprintf("the base's case of %s panicked without failing, and the line matches only a failure", g.Test), "Give each variant that panics as the base does a gap of its own, and remove this one."
 		default:
 			why, advice = fmt.Sprintf("the base's case of %s has no failure", g.Test), "If the gap is closed, remove the line."
 		}
@@ -1197,11 +1197,11 @@ func (r *runner) runCase(t *testing.T, c *anInput, test *aTest, res *caseResult)
 		product, held = lr.product, len(lr.problems) == 0
 	}
 
-	// A gaps line on a case whose test passes is closed, which its note
+	// A gap on a case whose test passes is closed, which its note
 	// says, and no update writes the case.
 	closed := marked && outcomeState(files) == archive.Passed
 	if markedWithFiles {
-		// A gaps line marks the case, which has committed files: they
+		// A gap marks the case, which has committed files: they
 		// record today's behavior, and no update writes to the case, but
 		// to add the framework's files of a case marked before they were
 		// written, when nothing else keeps an update from writing it.
@@ -1280,7 +1280,7 @@ func (r *runner) runCase(t *testing.T, c *anInput, test *aTest, res *caseResult)
 	}
 	res.writable = writable
 	res.files = files
-	// An update writes a case a gaps line marks while it has committed
+	// An update writes a case a gap marks while it has committed
 	// files only to add the framework's files it lacks.
 	res.via = fileLift && !markedWithFiles
 	res.product = product
@@ -1288,7 +1288,7 @@ func (r *runner) runCase(t *testing.T, c *anInput, test *aTest, res *caseResult)
 
 // verdict is a case's files, what it made and what the framework writes
 // for it, with its outcome and its inputs file, the files left unjudged,
-// and whether an update may write the case, its gaps line aside. It adds what
+// and whether an update may write the case, its gap aside. It adds what
 // is wrong to ns. from is the case's input view, and lr the run of a file
 // lift's case, nil for any other test.
 func (r *runner) verdict(ns *notes, c *anInput, test *aTest, in any, from *origin, out *called, lr *liftRun) (files map[string][]byte, unjudged map[string]bool, writable bool) {
@@ -1378,7 +1378,7 @@ func (c *anInput) committed(test *aTest) caseFiles {
 	return cf
 }
 
-// markedWithFiles reports whether a gaps line marks the case, as marked
+// markedWithFiles reports whether a gap marks the case, as marked
 // says, and the case has committed files, a file lift's product included.
 func (cf caseFiles) markedWithFiles(marked bool) bool {
 	return marked && (len(cf.goldens) > 0 || len(cf.product) > 0)
@@ -1403,7 +1403,7 @@ func committedUnder(a *archive.Archive, dir string) map[string][]byte {
 
 // judge judges a case by its outcome, the test's verdict: a case whose
 // test failed or panicked fails its Go test, and no update writes it,
-// unless a gaps line marks it, and a case a gaps line marks whose test
+// unless a gap marks it, and a case a gap marks whose test
 // passes says its gap is closed, and no update writes it either. It
 // reports whether an update may write the case. A case that fails leaves
 // its outcome and failure unjudged: its note says what they hold.
@@ -1445,7 +1445,7 @@ func (r *runner) judge(ns *notes, c *anInput, test *aTest, o archive.Outcome, ou
 			} else {
 				msg += fmt.Sprintf("\n%s marks the case where it fails with the base's failure, and the base's case has none.", c.gapAt(g))
 			}
-			advice = "Fix the code or the test, or give the variant a gaps line of its own."
+			advice = "Fix the code or the test, or give the variant a gap of its own."
 		}
 		ns.add(aboutFault, msg, closing{advice, claims{Nothing: true}})
 	default:
@@ -1678,8 +1678,8 @@ func (b *stoppage) why(test *aTest) string {
 
 // ranNothing records the outcome of a case that ran nothing, its one file:
 // a normal run compares it with its golden, and an update writes it. A
-// case a gaps line marks that has committed files keeps them as they are:
-// its line fails it already, and since the run made none of its files but
+// case a gap marks that has committed files keeps them as they are:
+// its gap fails it already, and since the run made none of its files but
 // the outcome, the upgrade that adds a missing outcome to a known gap whose
 // files match the run's doesn't apply.
 func (r *runner) ranNothing(ns *notes, c *anInput, test *aTest, o archive.Outcome, markedWithFiles bool, goldens map[string][]byte, res *caseResult) {
@@ -1708,7 +1708,7 @@ func (r *runner) ranNothing(ns *notes, c *anInput, test *aTest, o archive.Outcom
 // lift whose run ended through FailNow or a runtime.Goexit that T didn't
 // make, and a lift that returned neither a product nor an error; the case
 // then has no outcome, and an update writes nothing for it. Each fails the
-// case whether or not a gaps line marks it: the line marks the test's
+// case whether or not a gap marks it: the gap marks the test's
 // verdict as known to be wrong, and such a case has none. The test's panic
 // and its failure, if it panicked or failed, are then reported too, which
 // no other note shows.

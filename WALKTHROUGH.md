@@ -402,7 +402,7 @@ Its `.gitignore` names the corpus root's lock, which an update takes
   run wrote to its stream. The process's `os.Stdout` is never replaced.
 - A test that fails fails its case, in every run, updates included, and an
   update writes nothing for the case. The outputs it did write are still
-  compared. Step 4 lets a `gaps` line mark such a case as a known gap.
+  compared. Step 4 lets a gap in `gaps` mark such a case as a known gap.
 - A case an update writes nothing for fails on its problems first. A normal
   run doesn't ask for the golden a file of it lacks, which no update would
   write, and a file that differs from its golden says the update writes
@@ -511,7 +511,7 @@ Its `.gitignore` names the corpus root's lock, which an update takes
   corpus: a strip may remove the registry that named the root, and one
   that names another root would find that one. A path a shell would read
   as other than itself is quoted.
-- It leaves the cases a `gaps` line marks (step 4) in place and lists
+- It leaves the cases a gap marks (step 4) in place and lists
   them, and `--gaps` strips those too. What it prints for each such case
   gives the command that strips it: `--test` with its test, and
   `--perturbation` for a case of a perturbation's variant. No flag limits
@@ -558,7 +558,7 @@ Its `.gitignore` names the corpus root's lock, which an update takes
   names (step 4), variant and perturbation names (step 7) and check names
   (step 8). Such a name never collides with another on a case-insensitive
   filesystem, never needs quoting in `-run`, and never contains the space that
-  ends a test's name in a `gaps` line (step 4).
+  ends a test's name in `gaps` (step 4).
 - A project can't narrow the rule. A parameter derived from an archive's
   name (step 6) follows a convention that accepts every name the rule
   admits.
@@ -752,7 +752,7 @@ updates included.
 - `t.Has` reports whether the input states any of the flaws given, and
   records that the test read each. Each is a flaw the package
   registers, as it registers it. Any other is a misuse of `T`, which fails
-  the case whether or not a `gaps` line marks it.
+  the case whether or not a gap marks it.
 - The test fails with `t.Error` or `t.Errorf` where the code disagrees with
   what the input states: an error on a sheet that isn't circular, or values
   for one that is.
@@ -761,13 +761,13 @@ updates included.
   error fails nothing. A test writes at most one error, and never a nil one.
   A suite whose test writes one declares `error.txt`.
 - A case whose test fails fails its Go test, and an update writes nothing
-  for it, unless a `gaps` line marks it (below). Its message quotes what the
+  for it, unless a gap marks it (below). Its message quotes what the
   test said. No update makes a failing test pass.
 
 **Panics.**
 
 - A recovered panic fails its case in every run, updates included, whatever
-  the input states, unless a `gaps` line marks the case. Its `error.txt` is
+  the input states, unless a gap marks the case. Its `error.txt` is
   the panic value only, never a stack, so it reads the same on every
   machine. From step 8 its outcome is `panicked`.
 
@@ -817,7 +817,7 @@ updates included.
   a person withdrawing it when the decision goes against it, which no run
   tells.
 - A failing test's `failure` file, and from step 8 its outcome `failed` or
-  `panicked`, are committed only on a case a `gaps` line marks. A marked
+  `panicked`, are committed only on a case a gap marks. A marked
   case with no committed files is written by an update like any other.
 - Upgrades are the one exception to the rule that no update writes a
   known gap. An update adds to a known gap a framework file the case lacks
@@ -839,7 +839,7 @@ updates included.
 - An update may move a known gap's sections into their place; it never
   changes their bytes.
 
-**Descriptions.** Flaws, and the text of each `gaps` line, are required
+**Descriptions.** Flaws, and the text of each gap in `gaps`, are required
 under step 3's rule.
 
 ### What can now be seen
@@ -1269,7 +1269,7 @@ inputs by, stays empty until step 12:
 **Per case.**
 
 - The test's verdict, the panic rule and known gaps apply per case. A
-  `gaps` line names one test and marks that case alone.
+  gap names one test and marks that case alone.
 - A skipped case is not judged, because it did not run.
 - A panic in a probe is recovered and fails its case like one in a run.
 - Orphans are judged per case, skipped cases included, so a suite that
@@ -1357,7 +1357,7 @@ inputs by, stays empty until step 12:
     takes the root the module root's registry records, which a stale one
     may record otherwise. The failure says the strip reaches the test's
     sections in every archive under the root, and, since strip leaves a
-    case a `gaps` line marks, it says to remove first a line that marks
+    case a gap marks, it says to remove first a gap that marks
     one of theirs. Where the test's name breaks the naming rule, as in
     `out/Old/…`, no test can have it, and strip refuses it as
     `--test`, so the failure says to delete the sections by hand, or to
@@ -1370,7 +1370,7 @@ inputs by, stays empty until step 12:
     name outside the closed set, hand-written sections that don't sit
     together, a `flaws`
     line naming a flaw nothing declares, a `properties` line naming a
-    property no registry lists (step 12), a `gaps` line naming a test
+    property no registry lists (step 12), a gap naming a test
     no registry has;
   - a registry file whose directory has no `_test.go` file;
   - a registry it can't read, as one of another format version, whose
@@ -1444,11 +1444,11 @@ nothing to test: a sheet with no formulas gives `format` nothing to print.
 Never skip an input the suite will cover later, or one the code should
 refuse. If the code under test should err on the input, the input states a
 flaw, and the test reads it (step 4). If the suite gets the input wrong
-today, it is a known gap (step 4): a `gaps` line marks the case and names
+today, it is a known gap (step 4): a gap marks the case and names
 the issue it waits on. Every run judges both: the first fails when the code
 stops erring, and the second when its files change. A skipped case runs
 nothing, so nothing checks the code on its input. Trade-off: a skip always
-means there is nothing to test, at the cost of a `gaps` line, and the issue
+means there is nothing to test, at the cost of a gap, and the issue
 it names, for each input a suite gets wrong today, where one probe could
 skip them all.
 
@@ -1640,7 +1640,7 @@ its run as in step 5.
   orphans until a person removes them: `stray`'s `out/evaluate/error.txt`
   and `out/format/error.txt`, and the `inputs` beside each.
 - A known gap moves with its error. `parse` now errs on `negative`'s `-3`,
-  so lifting stops there, before `evaluate`, and a `gaps` line naming a
+  so lifting stops there, before `evaluate`, and a gap naming a
   test that didn't run fails. A person changes `negative`'s `evaluate`
   line to name `parse`, and removes `out/evaluate/error.txt` and
   `out/evaluate/inputs`, orphans like `stray`'s; the update removes
@@ -1775,7 +1775,7 @@ stopped parse
   `t.WriteError`.
 - A `t.Fatal` in `Run`, or any other end of it but a return, is a fault:
   the input has no product, and the lift's case fails whether or not a
-  `gaps` line marks it. A panic leaves no product either.
+  gap marks it. A panic leaves no product either.
 - A lift has no probe. Its `t.Skip` fails its case, as a suite's does.
 - A lift's `t.Cleanup` functions run when its input's Go test ends, after
   every case of the input, since the cases past the lift read its product,
@@ -2386,7 +2386,7 @@ whether each has a probe, and whether the package owns it.
   the case reads the old inputs, and that package's run of the known gap
   passes, while the perturbation owner's normal run fails on the inputs, which
   differ from what the perturbation makes. It fails until a person deletes its
-  files or removes its `gaps` line, and then the package that owns its
+  files or removes its gap, and then the package that owns its
   test runs its update, which writes the case. Until then, that
   package's normal run still fails on it, since no other package's update
   writes it.
@@ -2424,8 +2424,8 @@ whether each has a probe, and whether the package owns it.
     fix the probe, or the lift or the perturbation's jenny, or to delete the
     section by hand, which the update leaves in place; where its probe
     fails, to fix the probe;
-  - a `gaps` line on a case that runs nothing: where the update skips it or
-    lifting stops before it, to remove the line, or fix the probe, or the
+  - a gap on a case that runs nothing: where the update skips it or
+    lifting stops before it, to remove the gap, or fix the probe, or the
     lift or the perturbation's jenny; otherwise, to run the update, fix what it
     reports, and read the diff before committing.
 
@@ -2985,12 +2985,12 @@ lists `codes`.
   test ran and returned, passed or failed. An error or a panic in a
   classifier fails the case, and the update then writes nothing for that
   case: an update is atomic per case.
-- A `failed` or `panicked` outcome is committed only on a case a `gaps`
-  line marks (step 4). An update writes nothing for any other case whose
+- A `failed` or `panicked` outcome is committed only on a case a gap
+  marks (step 4). An update writes nothing for any other case whose
   test fails or panics.
 - Skipped and stopped cases write an outcome, and their other committed
   files are orphans, but for a `failure` file, which the update removes. A
-  known gap keeps the files it has, outcome included: its `gaps` line
+  known gap keeps the files it has, outcome included: its gap
   fails it already.
 - A test that misuses `T` gives its case no outcome, and so does a lift
   that ends its run through `FailNow`, as `t.Fatal` does, or returns neither
@@ -2998,12 +2998,12 @@ lists `codes`.
   update writes nothing for it. What the test failed with, if it failed, is
   reported beside the reason. Such a lift has no product, so lifting stops
   there, and the cases past it are `stopped`.
-- A case with no outcome fails whether or not a `gaps` line marks it: the
-  line marks the test's verdict as known to be wrong, and such a case has
+- A case with no outcome fails whether or not a gap marks it: the
+  gap marks the test's verdict as known to be wrong, and such a case has
   none. That applies to the cases above, and to a case whose classifier or
   `Codes` fails, or whose code, reason or detail an outcome can't store
   (below).
-- A known gap's `outcome` is one of its files. A case a line marked
+- A known gap's `outcome` is one of its files. A case a gap marked
   before this step has none: a normal run fails on the missing file and
   says to run the update, and the update adds it when the case's other
   files match the run. A case whose files differ gains nothing and fails
@@ -3104,7 +3104,7 @@ S202
   `Entry`; `Path`, the lifts the test's input passes through from the
   input's corpus type, nearest the test first, as its `paths` in the
   registry give them; `Flaws`; `Files`, the case's committed files
-  under its `out/<test>/`; and `Gap`, the text of the `gaps` line that
+  under its `out/<test>/`; and `Gap`, the text of the gap that
   marks the case, or empty when none does. A perturbation's variant's `Gap`
   is read from the base's `gaps`, from the line that starts
   `perturbation/<name>`. A hand-written variant's is its own line's, or,
@@ -3117,14 +3117,14 @@ S202
   built through, where the root-package check passes: a package that uses
   a lift reaches it by the path its owner records (step 6). A rule over
   what a case is built on reads those cases: a check that excuses a case a
-  `gaps` line marks can also excuse each case built through a lift's case
-  a line marks, since the cases past it are still built on the lift's
+  gap marks can also excuse each case built through a lift's case
+  a gap marks, since the cases past it are still built on the lift's
   product.
 - A check sees every case, known gaps included: the framework exempts
   none, and each check decides. One that states a requirement over cases
   can excuse a case with a `Gap`, so that a known gap and the requirement
   coexist: it passes while every case that violates it is a known gap,
-  and fails once a line is removed. One that counts what the corpus
+  and fails once the gap is removed. One that counts what the corpus
   reaches, such as `codes`, counts known gaps too.
 - A check reads only committed files, and never runs a suite, a lift or a
   perturbation. An archive that can't be read fails every check of the
@@ -3194,7 +3194,7 @@ The command takes the flags `--root` and `--format`, and with
 regular expression and a URL template.
 
 `walkthrough/sheets/step09/sheetcorpus/project.go` gives the project its
-`IssueLinks`, for the tracker that `negative`'s `gaps` lines name:
+`IssueLinks`, for the tracker that `negative`'s gaps name:
 
 <!-- source: walkthrough/sheets/step09/sheetcorpus/project.go#project -->
 ```go
@@ -3334,7 +3334,7 @@ the same outcome.
   `<a>` first: outcome changed, at both revisions; disappeared, at `<a>`
   only; bytes changed, under the same outcome, when another of its files is
   added, changed or removed; appeared, at `<b>` only. A change to an
-  input's description, inputs, flaws or `gaps` lines alone ranks no case,
+  input's description, inputs, flaws or gaps alone ranks no case,
   and neither does a perturbation's `declined` section, which the report
   doesn't show.
 - Inputs go by corpus type, then archive, then the base, the hand-written
@@ -3343,24 +3343,24 @@ the same outcome.
   that order.
 - Each input's stated flaws are shown beside it: for a perturbation's
   variant, its perturbation's `Gives`, and each of its `Keeps` that the base
-  states, marked given or kept. Each `gaps` line shows on the case it marks,
+  states, marked given or kept. Each gap shows on the case it marks,
   linked to its issue through the patterns the project supplies, one per
-  issue tracker its `gaps` lines name, and labelled a closed gap where the
-  case is closed (step 4), and a misplaced gaps line where the case ran
+  issue tracker its gaps name, and labelled a closed gap where the
+  case is closed (step 4), and a misplaced gap where the case ran
   nothing. A case of a hand-written variant that the base's `variant/*`
-  line marks (step 7) shows the line named as the base's. A changed case
-  that a line marks at `<a>`, and none at `<b>`, where its outcome says
-  passed, shows `<a>`'s line as the known gap the change closed, named as
+  line marks (step 7) shows the gap named as the base's. A changed case
+  that a gap marks at `<a>`, and none at `<b>`, where its outcome says
+  passed, shows `<a>`'s gap as the known gap the change closed, named as
   the base's where it is.
 - What the report can't show as it is, it lists as a problem at its
   revision, and doesn't pick: a test two registries claim, whose
   descriptions it shows neither of; a committed test no registry claims; a
-  stated flaw no registry lists; a `gaps` line naming a test, or a
+  stated flaw no registry lists; a gap naming a test, or a
   perturbation, no registry has; a section it can't place in an input or a
   case; a case with files and no `outcome`, whose files it leaves out; a
   perturbation's variant whose perturbation no corpus type lists; a link
   pattern at `<b>` that is not a regular expression, which links nothing;
-  and a `gaps` line on a case that ran nothing, which the run refuses. A `flaws`, `gaps` or `outcome` section it can't parse, and
+  and a gap on a case that ran nothing, which the run refuses. A `flaws`, `gaps` or `outcome` section it can't parse, and
   a section an archive has twice, each fail the report.
 - hypercase's own CI runs the report over the toy on each pull request, from
   its merge base to its head, once per corpus root, and keeps the pages.
@@ -3383,7 +3383,7 @@ the same outcome.
 
 **Link patterns.** Each `decl.IssueLink` is a regular expression and a URL
 template, which may use the expression's groups. The report reads them from
-the registries at `<b>`. Text that matches a pattern, in a `gaps` line or a
+the registries at `<b>`. Text that matches a pattern, in a gap or a
 description, links to the URL it makes.
 
 **The page.** One HTML file, which runs no script and loads nothing: its
@@ -3394,7 +3394,7 @@ styles are inline, and every archive's text is escaped. In order:
   adds and removes, and its line diff, folded;
 - a matrix per corpus type at `<b>`: its inputs by each test that
   runs on the type's archives. Each case shows its state and detail, its
-  rank if it changed, and the `gaps` line that marks it; a marked case the
+  rank if it changed, and the gap that marks it; a marked case the
   run runs and judges failed is marked a known gap, and a case the run
   fails, as a marked one whose test passed, is marked so;
 - the descriptions of each corpus type, test, output declaration,
@@ -3853,7 +3853,7 @@ lift.
   the pipeline makes. A `Run` that returns a product with no call
   recorded, an empty one included, fails its case. A check of jenny's own that fails, such as two files
   whose paths are equal ignoring case, reaches `t.Calls` as a call of kind
-  `jenny.Check`, and fails the case whether or not a `gaps` line marks it.
+  `jenny.Check`, and fails the case whether or not a gap marks it.
 - The error `Run` returns means only that the input has no product, as a
   value lift's does, and whether erring was right is the lift's call, made
   through `t`. A jenny's error starts with the jenny's name and wraps the
@@ -3871,7 +3871,7 @@ lift.
   archive can't store a file with no final newline, or one whose name
   doesn't read back as written, such as a name with a newline in it or a
   space at its end.
-- In an update, when anything but a `gaps` line keeps a file lift's case
+- In an update, when anything but a gap keeps a file lift's case
   from being written, such as a check of jenny's own that fails, a product
   an archive can't store or a `RenderError` that panics, every case past the
   lift fails, runs nothing, and is not written either: a normal run reads
@@ -3972,7 +3972,7 @@ lift.
   `hypercase strip` leaves both in place, and `--gaps` strips both. It
   reads from the registries which tests are file lifts: a `via/<test>/…`
   of a test they say is none is part of no case, so strip removes it even
-  when a `gaps` line marks the test's case. A test they don't name keeps
+  when a gap marks the test's case. A test they don't name keeps
   its `via/` with its known gap, and so does one that any of them says is
   a file lift, where they disagree. The root-package check fails on each
   registry that makes them disagree: on the lift, where registries of
@@ -4001,7 +4001,7 @@ lift.
   update, as it does for a removed suite (step 5). Where the lift's name
   breaks the naming rule, as in `via/Old/…`, the failure says to delete
   the sections by hand, or to strip with no flags, as for a test of
-  such a name. When a `gaps` line marks a case of those sections and the
+  such a name. When a gap marks a case of those sections and the
   registries disagree on whether the lift is a file lift, whether strip
   leaves them turns on that, so the failure names no strip: it says to
   settle the registries first, then run the check again.
@@ -4510,7 +4510,7 @@ of `via/import/sheet/B1` at `<a>`, and line 2 of `via/import/sheet/A1` at
 - A range into a section its revision's archive lacks, or past the
   section's last line, is a problem there, and the page shows none of its
   lines. What may not be what the case read carries a note: the lines of a
-  product past a file lift whose case a gaps line marks while it has
+  product past a file lift whose case a gap marks while it has
   committed files; the own inputs of a perturbation's variant that no
   registry owns; and the map of a case with a file whose declaration
   states nothing, or `FromPositions` in a project with no `Positions`,

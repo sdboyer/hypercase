@@ -14,7 +14,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-render
             --- PASS: TestCorpus/export/quoted/resolve
     --- PASS: TestCorpus/script
 PASS
-$ edit testdata/export/quoted.txtar  # a gaps line marks import's case, import now errs on quoted, and the renderer panics on its error
+$ edit testdata/export/quoted.txtar  # a gap marks import's case, import now errs on quoted, and the renderer panics on its error
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-render
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/quoted: import makes a script with a cycle, whose quote/text the renderer of resolve's error quotes.
@@ -34,7 +34,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-render
           reads unterminated
         via/import/quote/text is no longer produced
         via/import/resolve/error is no longer produced
-        Fix the problems above. An update writes nothing for this case, as a gaps line marks it while it has committed files.
+        Fix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.
     export/quoted: import makes a script with a cycle, whose quote/text the renderer of resolve's error quotes.
         parse: Parses the script, as its parse/ tree says.
         The case of the lift import, on parse's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.

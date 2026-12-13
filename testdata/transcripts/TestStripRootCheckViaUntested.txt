@@ -87,13 +87,13 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
         --- PASS: TestCorpus/checks/products
 PASS
 $ edit c/testdata/hypercase.json  # a copy of b's registry, recording parse as a file lift
-$ edit testdata/export/prices.txtar  # a product parse doesn't make, in parse's case, which a gaps line marks
-$ edit testdata/export/prices.txtar  # a product parse doesn't make, in the variant's parse case, which its gaps line marks
+$ edit testdata/export/prices.txtar  # a product parse doesn't make, in parse's case, which a gap marks
+$ edit testdata/export/prices.txtar  # a product parse doesn't make, in the variant's parse case, which its gap marks
 $ go test  # strip-a
     c/testdata/hypercase.json is a registry, and c holds no _test.go file, so no test compares it, and it still claims sections.
         Delete it, or restore the package's tests.
     testdata/export/prices.txtar: no registry claims via/parse/quote/A1 and variant/doubled/via/parse/quote/A1: no file lift named parse runs over the corpus export.
-        If a file lift should write them, register it. If not, first settle whether parse is a file lift, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether gaps line 1 and variant/doubled/gaps line 1, which mark cases of theirs, keep strip from removing them.
+        If a file lift should write them, register it. If not, first settle whether parse is a file lift, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether the gap on line 1 of gaps and the gap on line 1 of variant/doubled/gaps, which mark cases of theirs, keep strip from removing them.
     testdata/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):
           export/prices evaluate: passed; the suite evaluate of ./b; states []; files [inputs outcome values.txt]
         + export/prices evaluate: passed; the suite evaluate of ./c; states []; files [inputs outcome values.txt]
@@ -169,15 +169,15 @@ $ go test  # strip-a
 FAIL
 [exit 1]
 $ hypercase strip --test parse
-testdata/export/prices.txtar: left the case parse, which gaps line 1 marks; hypercase strip --test parse --gaps strips it, and parse's other marked cases
-testdata/export/prices.txtar: left the case variant/doubled/parse, which variant/doubled/gaps line 1 marks; hypercase strip --test parse --gaps strips it, and parse's other marked cases
-testdata/export/prices.txtar: left the case perturbation/louder/parse, which gaps line 2 marks; hypercase strip --test parse --perturbation louder --gaps strips it, and parse's other marked cases under perturbation/louder/
+testdata/export/prices.txtar: left the case parse, which the gap on line 1 of gaps marks; hypercase strip --test parse --gaps strips it, and parse's other marked cases
+testdata/export/prices.txtar: left the case variant/doubled/parse, which the gap on line 1 of variant/doubled/gaps marks; hypercase strip --test parse --gaps strips it, and parse's other marked cases
+testdata/export/prices.txtar: left the case perturbation/louder/parse, which the gap on line 2 of gaps marks; hypercase strip --test parse --perturbation louder --gaps strips it, and parse's other marked cases under perturbation/louder/
 testdata/script/plain.txtar: removed 4 sections
 Next, run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the module root, and again until it changes nothing.
 $ rm c/testdata/hypercase.json  # delete c's registry, as its failure says
 $ go test  # strip-a
     testdata/export/prices.txtar: no registry claims via/parse/quote/A1 and variant/doubled/via/parse/quote/A1: no file lift named parse runs over the corpus export.
-        If a file lift should write them, register it. If not, run hypercase strip --root . --test parse at the module root. It removes parse's sections from every archive under the module-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+        If a file lift should write them, register it. If not, run hypercase strip --root . --test parse at the module root. It removes parse's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
     script/plain: A script, not an export, which evaluate and list run on directly.
         parse: Parses the script, as its parse/ tree says.
         out/parse/inputs has no golden.
@@ -244,9 +244,9 @@ FAIL
 [exit 1]
 $ hypercase strip --root . --test parse
 testdata/export/prices.txtar: removed 2 sections
-testdata/export/prices.txtar: left the case parse, which gaps line 1 marks; hypercase strip --test parse --gaps strips it, and parse's other marked cases
-testdata/export/prices.txtar: left the case variant/doubled/parse, which variant/doubled/gaps line 1 marks; hypercase strip --test parse --gaps strips it, and parse's other marked cases
-testdata/export/prices.txtar: left the case perturbation/louder/parse, which gaps line 2 marks; hypercase strip --test parse --perturbation louder --gaps strips it, and parse's other marked cases under perturbation/louder/
+testdata/export/prices.txtar: left the case parse, which the gap on line 1 of gaps marks; hypercase strip --test parse --gaps strips it, and parse's other marked cases
+testdata/export/prices.txtar: left the case variant/doubled/parse, which the gap on line 1 of variant/doubled/gaps marks; hypercase strip --test parse --gaps strips it, and parse's other marked cases
+testdata/export/prices.txtar: left the case perturbation/louder/parse, which the gap on line 2 of gaps marks; hypercase strip --test parse --perturbation louder --gaps strips it, and parse's other marked cases under perturbation/louder/
 Next, run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the module root, and again until it changes nothing.
 # the update, run until a pass changes nothing; that pass:
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a

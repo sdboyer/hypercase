@@ -258,7 +258,7 @@ $ go test  # variants
           an error, and the input states none of circular, dangling: A1: bad number
         gaps, line 2, marks the case where it fails with the base's failure, which is:
           an error, and the input states none of circular, dangling: A1: unexpected "-"
-        Fix the code or the test, or give the variant a gaps line of its own. An update writes nothing for this case.
+        Fix the code or the test, or give the variant a gap of its own. An update writes nothing for this case.
         variant/summed/out/echo/error.txt differs (-golden +got):
         - A1: unexpected "-"
         + A1: bad number
@@ -295,7 +295,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # variants
           an error, and the input states none of circular, dangling: A1: bad number
         gaps, line 2, marks the case where it fails with the base's failure, which is:
           an error, and the input states none of circular, dangling: A1: unexpected "-"
-        Fix the code or the test, or give the variant a gaps line of its own. An update writes nothing for this case.
+        Fix the code or the test, or give the variant a gap of its own. An update writes nothing for this case.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/negative
@@ -363,19 +363,19 @@ $ go test  # variants
     script/negative: A1 is a negative number, on which echo errs.
         echo: Does what the input's do/ tree says.
         gaps, line 1, marks the case, and its test passes.
-        If the gap is closed, remove the line. An update writes nothing for this case, as a gaps line marks it while it has committed files.
+        If the gap is closed, remove the line. An update writes nothing for this case, as a gap marks it while it has committed files.
     script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.
         echo: Does what the input's do/ tree says.
         echo failed:
           an error, and the input states none of circular, dangling: A1: unexpected "-"
         gaps, line 2, marks the case where it fails with the base's failure, and the base's case has none.
-        Fix the code or the test, or give the variant a gaps line of its own. An update writes nothing for this case.
+        Fix the code or the test, or give the variant a gap of its own. An update writes nothing for this case.
     script/negative/variant/summed: C1 sums A1 and B1, and echo errs on A1 as on the base.
         echo: Does what the input's do/ tree says.
         echo failed:
           an error, and the input states none of circular, dangling: A1: unexpected "-"
         gaps, line 2, marks the case where it fails with the base's failure, and the base's case has none.
-        Fix the code or the test, or give the variant a gaps line of its own. An update writes nothing for this case.
+        Fix the code or the test, or give the variant a gap of its own. An update writes nothing for this case.
     script/negative: A1 is a negative number, on which echo errs.
         gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: the base's case of echo has no failure.
         If the gap is closed, remove the line.
@@ -500,7 +500,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/panics/  # variants
     stack of the panic: [stack]
     script/panics: A1 is a negative number, on which echo panics.
         gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: the base's case of echo panicked without failing, and the line matches only a failure.
-        Give each variant that panics as the base does a gaps line of its own, and remove this one.
+        Give each variant that panics as the base does a gap of its own, and remove this one.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/panics
@@ -517,7 +517,7 @@ $ go test -run=TestCorpus/script/panics/  # variants
     stack of the panic: [stack]
     script/panics: A1 is a negative number, on which echo panics.
         gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: the base's case of echo panicked without failing, and the line matches only a failure.
-        Give each variant that panics as the base does a gaps line of its own, and remove this one.
+        Give each variant that panics as the base does a gap of its own, and remove this one.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/panics
@@ -574,7 +574,7 @@ $ go test -run=TestCorpus/script/boom/  # variants
     stack of the panic: [stack]
     script/boom: A1 is a negative number, on which echo fails, then panics.
         gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: each hand-written variant's case of echo that fails with the base's failure panicked too, and the line marks no case that panicked.
-        Fix what panics, or give each such variant a gaps line of its own, and remove this one.
+        Fix what panics, or give each such variant a gap of its own, and remove this one.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/boom
@@ -618,7 +618,7 @@ $ go test  # variants
     testdata/script/negative.txtar: gaps, line 4, names shout, and no registry has a test of that name over the corpus script.
         Register the test, or remove the line.
     testdata/script/negative.txtar: no registry claims out/shout/failure and variant/doubled/out/shout/failure: no test named shout runs over the corpus script.
-        If a test should write them, register the test. If not, remove gaps line 3 and gaps line 4, which mark cases of theirs, so that strip removes them; then run hypercase strip --root . --test shout at the module root. It removes shout's sections from every archive under the module-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+        If a test should write them, register the test. If not, remove the gap on line 3 of gaps and the gap on line 4 of gaps, which mark cases of theirs, so that strip removes them; then run hypercase strip --root . --test shout at the module root. It removes shout's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/negative

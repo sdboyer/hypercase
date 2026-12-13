@@ -44,11 +44,11 @@ const (
 	// the closed gaps: grouped by their outcome's state, failed, panicked,
 	// or skipped under a test with no probe.
 	TodoFailed = "failed"
-	// TodoClosed is the cases a gaps line marks whose test passed
+	// TodoClosed is the cases a gap marks whose test passed
 	// (Case.Closed): a gap that is closed, which the run fails until the
-	// line goes.
+	// gap is removed.
 	TodoClosed = "closed"
-	// TodoMisplaced is the cases a gaps line marks that ran nothing
+	// TodoMisplaced is the cases a gap marks that ran nothing
 	// (Case.Misplaced), which the run refuses.
 	TodoMisplaced = "misplaced"
 	// TodoNoOutcome is what an update has yet to write: the cases with no
@@ -57,10 +57,10 @@ const (
 	// each once, with no test.
 	TodoNoOutcome = "nooutcome"
 	// TodoProblems is what the loader found that it can't show as it is,
-	// at the head, but for the misplaced gaps lines TodoMisplaced shows.
+	// at the head, but for the misplaced gaps TodoMisplaced shows.
 	TodoProblems = "problems"
 	// TodoGaps is the known gaps no list before it takes, grouped by the
-	// issue each gaps line names.
+	// issue each gap names.
 	TodoGaps = "gaps"
 )
 
@@ -97,8 +97,8 @@ type TodoGroup struct {
 	// TodoFailed, their outcome's state; in TodoNoOutcome,
 	// TodoGroupNoOutcome or TodoGroupMissing; and "" in any other list.
 	Kind string `json:"kind,omitempty"`
-	// Issue is, in TodoGaps, the issue the group's gaps lines name: the
-	// first link of each line's text. It is nil for the group of lines
+	// Issue is, in TodoGaps, the issue the group's gaps name: the
+	// first link of each gap's text. It is nil for the group of gaps
 	// that link to none, which comes last, and in any other list.
 	Issue *Segment   `json:"issue,omitempty"`
 	Cases []TodoCase `json:"cases"`
@@ -151,10 +151,10 @@ type TodoCase struct {
 	// Member.Standing gives it, or StandNone where the head lacks the
 	// case's variant or its hypercase.
 	Standing string `json:"standing"`
-	// Where is, in TodoMisplaced, where its gaps line is, as the loader's
+	// Where is, in TodoMisplaced, where its gap is, as the loader's
 	// problem names it.
 	Where string `json:"where,omitempty"`
-	// Issue is, in TodoClosed and TodoMisplaced, the issue its gaps line
+	// Issue is, in TodoClosed and TodoMisplaced, the issue its gap
 	// names, the first link of its text, or nil where it links to none.
 	Issue *Segment `json:"issue,omitempty"`
 }
@@ -335,7 +335,7 @@ func ofVariant(mc MemberChange) bool {
 	return none(mc.From) && none(mc.To)
 }
 
-// where returns where the gaps line that marks a case is, as the problem
+// where returns where the gap that marks a case is, as the problem
 // the loader found with it names it, or "".
 func (t *todoer) where(address string) string {
 	for _, p := range t.m.Problems {
@@ -434,7 +434,7 @@ func issueURL(s *Segment) string {
 	return s.URL
 }
 
-// issueOf returns the first link of a gaps line's text, or nil where it
+// issueOf returns the first link of a gap's text, or nil where it
 // has none.
 func issueOf(gap Text) *Segment {
 	for _, s := range gap {
@@ -446,7 +446,7 @@ func issueOf(gap Text) *Segment {
 }
 
 // sortIssues sorts the groups of known gaps by their issue's text in
-// natural order, numbers by value, then by URL, the group of gaps lines
+// natural order, numbers by value, then by URL, the group of gaps
 // that link to none last.
 func sortIssues(groups []TodoGroup) {
 	slices.SortStableFunc(groups, func(a, b TodoGroup) int {

@@ -139,7 +139,7 @@ var (
 )
 
 // locatedCheck requires every error.txt to start with the cell it is
-// about, as "A1: ". A case a gaps line marks is excused.
+// about, as "A1: ". A case a gap marks is excused.
 // Each such case is a finding, with its gap, whatever its outcome, so the
 // findings record every case's Gap.
 var locatedCheck = hypercase.Check{
@@ -245,8 +245,8 @@ var pathMutatingCheck = hypercase.Check{
 }
 
 // pageCheck lists what a page made of evaluate's cases that ran shows. It
-// leaves out each case a gaps line marks, and each case built through a
-// lift's case a gaps line marks: the line marks the lift's case, and the
+// leaves out each case a gap marks, and each case built through a
+// lift's case a gap marks: the gap marks the lift's case, and the
 // lift's product still reaches the cases past it, which may be built on
 // what the gap says is wrong.
 var pageCheck = hypercase.Check{

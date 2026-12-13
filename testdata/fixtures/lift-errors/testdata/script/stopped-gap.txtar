@@ -1,4 +1,4 @@
-resolve errs on the script, and a gaps line names evaluate, before which lifting stops at resolve.
+resolve errs on the script, and a gap names evaluate, before which lifting stops at resolve.
 -- in/resolve/error --
 A1 -> A1: cycle
 -- flaws --
