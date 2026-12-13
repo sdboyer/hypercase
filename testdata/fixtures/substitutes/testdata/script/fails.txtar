@@ -1,0 +1,7 @@
+echo passes, where the test of its substitute fails.
+-- in/do/out/values.txt --
+A1 6
+-- in/sub/errorf --
+A1 is 6, and should be 7.
+-- in/sub/out/values.txt --
+A1 6

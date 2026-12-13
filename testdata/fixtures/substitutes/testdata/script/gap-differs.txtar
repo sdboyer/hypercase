@@ -1,0 +1,9 @@
+A1 divides by zero, where echo prints a number, which its test finds wrong, and its substitute the fault.
+-- in/do/errorf --
+A1 is 0, and should be #DIV/0!.
+-- in/do/out/values.txt --
+A1 0
+-- in/sub/out/values.txt --
+A1 #DIV/0!
+-- gaps --
+echo A division by zero evaluates to #DIV/0!. Waits on sheets#5.

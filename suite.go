@@ -50,6 +50,31 @@ type Suite[In any] struct {
 	// Classifier refines the outcomes of the suite's cases that ran and
 	// returned. A suite with none leaves them unrefined.
 	Classifier Classifier[In]
+	// Substitutes are other implementations of what Run tests. Each case
+	// of the suite runs every one of them on its input too, and fails
+	// where one gives other files than Run. A suite with none has one
+	// implementation, the one Run tests.
+	Substitutes []Substitute[In]
+}
+
+// A Substitute is a second implementation of what a suite tests: a port
+// of the code, or the code with one part of it replaced. Its Run is a
+// test as the suite's is, written against the substitute, and each case
+// of the suite runs both on its input. The case's files are those the
+// suite's Run gives, and a substitute's run gives the same ones, byte
+// for byte: what the test wrote, its error, its failure and its outcome.
+// A case fails where a substitute's files differ, and no update writes
+// it.
+type Substitute[In any] struct {
+	// Name names the substitute, under the naming rule. No two of a
+	// suite's substitutes have one name.
+	Name string
+	// Description says what the substitute replaces, and with what. It is
+	// required.
+	Description string
+	// Run runs the test on one input against the substitute, as the
+	// suite's Run runs it against the code.
+	Run func(t *T, in In)
 }
 
 // aTest is a test with its type erased: a suite's, or a lift's.
@@ -63,6 +88,14 @@ type aTest struct {
 	run         func(t *T, in any)
 	classifier  *classifier // a suite's, or nil
 	lift        *lift       // the test's lift, for a lift's test
+	substitutes []*substitute
+}
+
+// substitute is a suite's substitute, with its type erased.
+type substitute struct {
+	name        string
+	description string
+	run         func(t *T, in any)
 }
 
 // kind names what the test is, in a message.
@@ -117,6 +150,14 @@ func (s Suite[In]) test() *aTest {
 	if s.Run != nil {
 		run := s.Run
 		c.run = func(t *T, in any) { run(t, in.(In)) }
+	}
+	for _, sub := range s.Substitutes {
+		e := &substitute{name: sub.Name, description: sub.Description}
+		if sub.Run != nil {
+			run := sub.Run
+			e.run = func(t *T, in any) { run(t, in.(In)) }
+		}
+		c.substitutes = append(c.substitutes, e)
 	}
 	return c
 }

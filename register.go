@@ -6,6 +6,7 @@ import (
 	"path"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 
@@ -264,6 +265,16 @@ func (r *registrations) addTest(c *aTest) {
 			refuse(fmt.Sprintf("the suite %s's classifier name %q breaks the naming rule: %s. Rename the classifier.", c.name, cl.name, nameRule))
 		case cl.classify == nil:
 			refuse(fmt.Sprintf("the suite %s's classifier %s has no Classify. Give it the function that gives a case's detail.", c.name, cl.name))
+		}
+	}
+	for i, s := range c.substitutes {
+		switch {
+		case !validName(s.name):
+			refuse(fmt.Sprintf("the suite %s's substitute name %q breaks the naming rule: %s. Rename the substitute.", c.name, s.name, nameRule))
+		case s.run == nil:
+			refuse(fmt.Sprintf("the suite %s's substitute %s has no Run. Give it the function that runs a case against the substitute.", c.name, s.name))
+		case slices.ContainsFunc(c.substitutes[:i], func(o *substitute) bool { return o.name == s.name }):
+			refuse(fmt.Sprintf("two of the suite %s's substitutes are named %s. Give each its own name.", c.name, s.name))
 		}
 	}
 	checkPatterns("suite", c.name, c.outputs)

@@ -1,0 +1,5 @@
+echo prints a value, where its substitute returns an error.
+-- in/do/out/values.txt --
+A1 6
+-- in/sub/error --
+A1: no value

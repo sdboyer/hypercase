@@ -1,0 +1,7 @@
+echo prints a value, where its substitute prints it too and then starts a subtest, which no test may.
+-- in/do/out/values.txt --
+A1 6
+-- in/sub/out/values.txt --
+A1 6
+-- in/sub/subtest --
+inner

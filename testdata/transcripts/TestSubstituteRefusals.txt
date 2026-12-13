@@ -1,0 +1,28 @@
+$ go test  # sub-bad-name
+panic: hypercase: the suite echo's substitute name "Second" breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Rename the substitute.
+[stack]
+[exit 2]
+$ go test  # sub-no-run
+panic: hypercase: the suite echo's substitute second has no Run. Give it the function that runs a case against the substitute.
+[stack]
+[exit 2]
+$ go test  # sub-twice
+panic: hypercase: two of the suite echo's substitutes are named same. Give each its own name.
+[stack]
+[exit 2]
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # substitutes
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/sheet
+            --- PASS: TestCorpus/script/sheet/echo
+PASS
+$ go test  # sub-no-description
+    the suite echo's substitute second has no description.
+        Add one: it says what the substitute replaces, and with what, in prose.
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/sheet
+            --- PASS: TestCorpus/script/sheet/echo
+FAIL
+[exit 1]

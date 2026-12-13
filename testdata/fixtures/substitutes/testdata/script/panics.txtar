@@ -1,0 +1,5 @@
+echo prints a value, where its substitute panics.
+-- in/do/out/values.txt --
+A1 6
+-- in/sub/panic --
+substitute boom

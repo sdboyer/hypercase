@@ -1,0 +1,7 @@
+echo prints 6 for A1, and its substitute 7.
+-- in/do/out/values.txt --
+A1 6
+B1 3
+-- in/sub/out/values.txt --
+A1 7
+B1 3

@@ -1,0 +1,5 @@
+echo and its substitute print the same value.
+-- in/do/out/values.txt --
+A1 6
+-- in/sub/out/values.txt --
+A1 6
