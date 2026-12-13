@@ -1,25 +1,33 @@
 # Prior art, by dimension
 
 A running record of how other test systems handle what each of hypercase's
-dimensions handles. It is the source for "see also" sections in the
-tutorial, one per dimension. It grows as comparisons are made; a dimension
-with none says so.
+dimensions handles. It is written for "see also" sections the tutorial is
+to gain, one per dimension; the tutorial has none yet. It grows as
+comparisons are made.
+
+A dimension here is one of three things, and each is listed below, with
+"None collected" where no comparison has been made:
+
+- a step of `TUTORIAL.md`;
+- something `WALKTHROUGH.md` has that the tutorial doesn't cover;
+- something proposed that neither has.
 
 Each entry is marked:
 
 - **checked**: read in the system's source or official documentation on
-  the date given, at the place cited. Line numbers are left out, since they
-  move.
-- **cited**: taken from another note here, which gives its own source, and
-  not read again.
+  the date given, at the place cited, or in a mirror of it where the
+  source list says so. Line numbers are left out, since they move.
+- **cited**: taken from another document here, which gives its own source,
+  and not read again.
 
 Nothing here comes from memory alone.
 
-Sources, all read on 2026-12-13 unless an entry says otherwise:
+Sources, all read on 2026-12-13:
 
 - **CUE**: `cuelang.org/go`, packages `internal/cuetxtar`,
   `internal/cuetdtest` and `internal/cuetest`, at v0.12.1 and at
-  v0.19.0-0.dev.0.20261114170814-a0091b4a6b6a. Sample archive:
+  v0.19.0-0.dev.0.20261114170814-a0091b4a6b6a, called v0.19 below. The two
+  differ, and an entry says which it was read at. Sample archive:
   `cue/testdata/eval/issue2550.txtar` at v0.12.1.
 - **compiletest** (rustc's test runner): the rustc dev guide's
   [UI tests](https://rustc-dev-guide.rust-lang.org/tests/ui.html) and
@@ -32,7 +40,8 @@ Sources, all read on 2026-12-13 unless an entry says otherwise:
   Interop's scoring:
   [`interop-scoring/main.js`](https://github.com/web-platform-tests/results-analysis/blob/main/interop-scoring/main.js).
 - **Chromium web tests**:
-  [web tests](https://chromium.googlesource.com/chromium/src/+/HEAD/docs/testing/web_tests.md)
+  [web tests](https://chromium.googlesource.com/chromium/src/+/HEAD/docs/testing/web_tests.md),
+  [expectations and baselines](https://chromium.googlesource.com/chromium/src/+/HEAD/docs/testing/web_test_expectations.md)
   and
   [baseline fallback](https://chromium.googlesource.com/chromium/src/+/HEAD/docs/testing/web_test_baseline_fallback.md).
 - **protobuf conformance**:
@@ -40,7 +49,8 @@ Sources, all read on 2026-12-13 unless an entry says otherwise:
   `conformance_test_runner.cc` and `conformance.proto` beside it.
 - **sqllogictest**: a mirror of its
   [about page](https://github.com/gregrahn/sqllogictest/blob/master/about.wiki).
-  sqlite.org's own copy could not be fetched.
+  sqlite.org's own copy could not be fetched, so every sqllogictest entry
+  is checked against the mirror.
 - **Bowtie** (JSON Schema implementations):
   [`run.json`](https://github.com/bowtie-json-schema/bowtie/blob/main/bowtie/schemas/io/commands/run.json)
   and its
@@ -53,6 +63,9 @@ Sources, all read on 2026-12-13 unless an entry says otherwise:
   [configuration](https://stryker-mutator.io/docs/stryker-js/configuration/).
   **Google**:
   [State of Mutation Testing at Google](https://research.google/pubs/state-of-mutation-testing-at-google/).
+- **web-features**: its
+  [Baseline](https://github.com/web-platform-dx/web-features/blob/main/docs/baseline.md)
+  page.
 
 ## Dimensions the tutorial introduces
 
@@ -76,8 +89,9 @@ hypercase keeps an input and the outputs of every test that runs on it in
 one txtar archive.
 
 - **CUE** does the same, and is the nearest relative. One archive has the
-  input files, then one `out/<Name>` section per test function that reads
-  it: the sample has `in.cue`, `out/compile` and `out/eval`. Checked.
+  input files, then an `out/<Name>` section for each test function that
+  reads it: among the sample's sections are `in.cue`, `out/compile` and
+  `out/eval`. Checked, at v0.12.1.
 - **sqllogictest** keeps each query and its result in one script. Checked.
 - **compiletest** keeps outputs in files beside the input. Checked.
 
@@ -101,15 +115,17 @@ when the case passes.
 |---|---|---|
 | protobuf conformance | a line in `failure_list_<lang>.txt`: the test's name, and the start of its failure message | the suite fails: "is in the failure list, but test succeeded. Remove its match from the failure list." A different message fails too. |
 | wptrunner | `expected: FAIL` in a metadata file for the test, optionally for one product | the run fails, unless `--no-fail-on-unexpected-pass` is given |
-| compiletest | `//@ known-bug: #N` in the test | the test fails: "a sentinel that will fail if the bug is incidentally fixed" |
-| Chromium web tests | a `TestExpectations` line: a bug, a platform, the test, `[ Failure ]` | not counted as a regression; the test still runs |
-| CUE | for a second implementation's difference, hand-written `diff/todo/pN` and `diff/explanation` sections; inline, `@test(todo)` | v0.12.1 fails: "todo file … exists without changes". The inline form logs a warning. |
+| compiletest | `//@ known-bug: #N` in the test, which "should still include other normal directives and stdout/stderr files" | the test fails: "a sentinel that will fail if the bug is incidentally fixed" |
+| Chromium web tests | by preference a new baseline, checked in "even though that file may be codifying errors"; for a test that can't be rebaselined, a `TestExpectations` line: a bug, modifiers, the test, an expectation such as `[ Crash ]` | under a baseline, the output is compared as any is. Under a `TestExpectations` line, a pass isn't counted as a regression; the test "will still be run, so that we can notice if it doesn't actually crash". |
+| CUE | for a second implementation's difference, hand-written `diff/todo/pN` and `diff/explanation` sections; at v0.19 also `@test(todo)`, inline | v0.12.1 fails: "todo file … exists without changes". v0.19's harness has no such check: a separate program, `gc.go`, removes the `out/` and `diff/` sections no test writes, and the inline form logs a warning. |
 | Bowtie | the implementation's harness answers `skipped`, with a message and an issue's URL | nothing notices |
 | sqllogictest | `skipif <db>` or `onlyif <db>` on a record | nothing notices |
 | Scientist | for a second implementation's difference, an `ignore` block | nothing notices |
 
-All checked. The protobuf failure list is the nearest to a gap: it is the
-only other one that compares the failure's text.
+All checked. compiletest and Chromium commit the failing output, as a gap
+does, so a change to it fails. The protobuf list also stores the start of
+the failure's message, which is the nearest thing to a gap's `failure`
+file.
 
 ### Converters (step 6)
 
@@ -121,7 +137,7 @@ None collected.
 
 ### Perturbations (step 8)
 
-- **QuickCheck**: the tutorial's own comparison, in step 8.
+- **QuickCheck**. Cited from `TUTORIAL.md`, step 8.
 - **Metamorphic testing** (Chen et al., 1998) and **CheckList**'s
   invariance and directional tests (Ribeiro et al., 2020). Cited from
   `00-corpora-and-categories.md`.
@@ -130,12 +146,32 @@ None collected.
 
 None collected.
 
-## Dimensions the tutorial doesn't reach
+## What `WALKTHROUGH.md` has beyond the tutorial
 
-### Hypotheses
+### Codes, classifiers and corpus checks (step 8)
+
+None collected.
+
+### Reverse maps (step 11)
+
+- **Data attribution** in machine learning: influence functions and
+  datamodels estimate which training examples shaped an output, where a
+  reverse map is declared. Cited from `00-corpora-and-categories.md`.
+
+### Properties and hypotheses (step 12)
 
 - **CheckList**, weak supervision's labeling functions (**Snorkel**), and
   preregistration. Cited from `00-corpora-and-categories.md`.
+
+### Parameters (step 6)
+
+A test's parameters are fixed in Go.
+
+- **Hyperparameters**, fixed for one evaluation; varying them is a sweep.
+  Cited from `00-corpora-and-categories.md`.
+- See also "Another test over the same input, sharing code" below.
+
+## Proposed, in neither
 
 ### One behaviour implemented twice
 
@@ -144,7 +180,8 @@ to give the same result for every case. hypercase has no name or support
 for this yet. The working word for the second implementation is a
 **substitute**; it isn't settled.
 
-**Where each side's results are kept.** All checked.
+**Where each side's results are kept.** All checked; CUE's at both
+versions.
 
 | System | The first's results | The second's, where it agrees | The second's, where it differs |
 |---|---|---|---|
@@ -189,10 +226,12 @@ its **reach**; it isn't settled. All checked.
   coverage ("coverage targeting"), and reports a mutant no test covers as
   "No coverage". StrykerJS does the same with `coverageAnalysis: perTest`.
   Google generates no mutant on a line without statement coverage.
-- **Declared** by CUE (`#skip-<name>` in an archive, and the matrix each
-  test function picks), compiletest (`ignore-compare-mode-*` and
-  `only-compare-mode-*`), and Chromium (`VirtualTestSuites` lists each
-  suite's `bases`).
+- **Declared** by:
+  - CUE: at both versions, the matrix each test function picks. At v0.19,
+    also `#skip-<name>` in an archive, read by the harness. At v0.12.1,
+    also a tag a test function reads itself, such as `#brokenInV2`.
+  - compiletest: `ignore-compare-mode-*` and `only-compare-mode-*`.
+  - Chromium: `VirtualTestSuites` lists each suite's `bases`.
 - **Answered at run time by the implementation itself** in protobuf
   conformance and Bowtie: it replies `skipped`.
 - **Not known** for CockroachDB's constants, which apply to the whole
@@ -203,6 +242,12 @@ its **reach**; it isn't settled. All checked.
 - **compiletest revisions**: `//@ revisions: a b` runs one test file once
   per revision. Each revision has its own expected-output file,
   `test.a.stderr`, and none falls back to an unrevisioned file. Checked.
+- **Compare modes, virtual test suites and metamorphic constants**, filed
+  above, vary a flag or a setting too: the rustc guide says compare modes
+  "run all tests with different flags from what they are normally compiled
+  with". They are filed under "One behaviour implemented twice" because
+  each expects the base's output unless told otherwise. A revision expects
+  nothing of the kind. Checked.
 
 ### Mutants
 
@@ -210,19 +255,22 @@ its **reach**; it isn't settled. All checked.
   "Survived" or has "No coverage"; "equivalent mutations". Checked.
 - **StrykerJS**: "mutator"; Killed, Survived, NoCoverage, Ignored.
   Checked.
-- `01-perturbing-the-code.md`, on the draft PR #81, covers mutation
-  testing at Google, SQLite and CockroachDB at length.
+- Mutation testing at Google, SQLite and CockroachDB. Cited from
+  `01-perturbing-the-code.md`, which is on the draft PR #81 and not on
+  main.
 
 ## Checked and found otherwise
 
 Each of these is easy to assume, and wrong. All checked.
 
-- CUE has no `#todo` tag for an archive. Its tags are `#skip` and
+- CUE's harness reads no `#todo` tag from an archive. At v0.12.1 it reads
+  `#skip` and `#noformat`; at v0.19, among others, `#skip` and
   `#skip-<name>`.
 - CUE's diff section is named `diff/-out/evalalpha<==>+out/eval`, but its
   `-` lines are `out/eval`'s.
-- At CUE's v0.19 development version the older evaluator is out of the
-  matrix, and 8 archives have `diff/` sections, against 155 at v0.12.1.
+- CUE's older evaluator is out of the matrix at v0.19. Archives in the
+  module with a `diff/-out/evalalpha<==>+out/eval` section number 155 at
+  v0.12.1, and 7 at v0.19.
 - compiletest doesn't delete a compare mode's file that has become equal
   to the plain one, and its guide says no compare mode is checked in CI
   for UI tests.
