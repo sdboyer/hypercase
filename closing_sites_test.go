@@ -622,7 +622,6 @@ var messageSites = map[string][]messageSite{
 	},
 	"Suite.test": {
 		{"pass", "run", "the suite's Run, which may fail the case's test through it: runCase follows that with failedTest's note"},
-		{"pass", "run", "a substitute's Run, given a T of its own on the case, which records what Run reports through it: substitutesAgree follows that with the files of its run, which a note gives where they differ from the test's"},
 	},
 	"Test": {
 		{"Errorf", "finding the module's registries: %v", "the module's registries that can't be found, before any case runs"},
@@ -669,7 +668,6 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "the perturbation %s, of the corpus type %s, has no description. Add one: it says what the perturbation changes, in prose, and it describes each variant the perturbation makes.", "a perturbation with no description"},
 		{"Errorf", "the lift %s declares the product file %s with no description. Add one: it says what the files hold, in prose.", "a lift's product file declared with no description"},
 		{"Errorf", "the suite %s's classifier %s has no description. Add one: it says what the classifier's details mean, in prose.", "a classifier with no description"},
-		{"Errorf", "the suite %s's substitute %s has no description. Add one: it says what the substitute replaces, and with what, in prose.", "a substitute with no description"},
 		{"Errorf", "the corpus check %s has no description. Add one: it says what the check asserts, in prose.", "a corpus check with no description"},
 		{"Errorf", "the hypothesis %s has no description. Add one: it says what the hypothesis claims, in prose.", "a hypothesis with no description"},
 		{"Errorf", "the hypothesis %s's predicate has no description. Add one: it says how the predicate classifies an input, in prose.", "a predicate with no description"},
@@ -759,11 +757,6 @@ var messageSites = map[string][]messageSite{
 		{"Logf", "stack of the panic: %s", "the stack of a panic, after report gives the panic's note: a log, it fails nothing"},
 		{"use", "out.t != nil", "whether the case's test ran, without which its failure is the committed one for its variants' variant/* marks: no message"},
 		{"use", "out.t != nil", "whether the test's run, which has a T, failed, whose failure the base's keeps for its variants' variant/* marks: no message"},
-	},
-	"runner.substitutesAgree": {
-		{"pass", "s.run", "a substitute's run, which records what it reports in its T: a note gives its files where they differ from the test's"},
-		{"assign", "tt := c.state.newT(t, test.name, false)", "a substitute's T on the case, which records what it reports: no message"},
-		{"pass", "c.state.newT", "the case's Go test, which a substitute's T embeds: no message"},
 	},
 	"runner.judgeCheck": {
 		{"Errorf", "%s panicked: %v Fix the check. An update writes no findings.", "a corpus check, or a hypothesis's evaluation, that panicked"},

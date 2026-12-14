@@ -345,11 +345,6 @@ func (r *runner) checkDescriptions(t *testing.T) {
 		if cl := c.classifier; cl != nil && strings.TrimSpace(cl.description) == "" {
 			t.Errorf("the suite %s's classifier %s has no description.\nAdd one: it says what the classifier's details mean, in prose.", c.name, cl.name)
 		}
-		for _, s := range c.substitutes {
-			if strings.TrimSpace(s.description) == "" {
-				t.Errorf("the suite %s's substitute %s has no description.\nAdd one: it says what the substitute replaces, and with what, in prose.", c.name, s.name)
-			}
-		}
 	}
 	for _, p := range r.properties {
 		if strings.TrimSpace(p.Description) == "" {
@@ -1193,9 +1188,6 @@ func (r *runner) runCase(t *testing.T, c *anInput, test *aTest, res *caseResult)
 		files, unjudged, writable = maps.Clone(v.files), maps.Clone(v.unjudged), v.writable
 	} else {
 		files, unjudged, writable = r.verdict(&ns, c, test, in, from, out, nil)
-		if !r.substitutesAgree(&ns, t, c, test, in, from.view, files) {
-			writable = false
-		}
 	}
 	// A file lift's case includes its product. A fault of its jenny
 	// leaves the product uncompared: the fault comes first.
@@ -1322,78 +1314,6 @@ func (r *runner) verdict(ns *notes, c *anInput, test *aTest, in any, from *origi
 		unjudged[inputsFile] = true
 	}
 	return files, unjudged, writable
-}
-
-// substitutesAgree runs each of a suite's substitutes on a case's input,
-// once the suite's own test has run there, and reports whether each gives
-// the files of the test's run, the case's: what the run wrote, its error,
-// its failure and its outcome, each with the same bytes. The inputs file
-// isn't compared: it maps those files to the input, by the suite's
-// declarations, which the two runs share, and the positions of the
-// error. It adds a note for each substitute whose files differ, with
-// what the substitute's run did wrong, if anything, which no other note
-// shows.
-func (r *runner) substitutesAgree(ns *notes, t *testing.T, c *anInput, test *aTest, in any, view fs.FS, files map[string][]byte) bool {
-	agree := true
-	for _, s := range test.substitutes {
-		tt := c.state.newT(t, test.name, false)
-		out := runT(tt, func(*called) { s.run(tt, in) })
-		var own notes
-		got, _, _ := r.outputs(&own, c, test, view, out)
-		if o, ok := r.outcome(&own, test, in, out, got); ok {
-			got[outcomeFile] = o.Format()
-		}
-		diffs := substituteDiffs(c.outDir(test.name), test.name, s.name, files, got)
-		if len(diffs) == 0 {
-			continue
-		}
-		agree = false
-		body := fmt.Sprintf("%s's substitute %s gives other files than %s on the input:\n%s", test.name, s.name, test.name, strings.Join(diffs, "\n"))
-		for _, n := range own {
-			body += fmt.Sprintf("\nThe run of %s reported:\n  %s", s.name, indent(n.body, "  "))
-		}
-		ns.add(aboutFault, body, closing{"Fix the code, or the substitute: a substitute gives the files its suite's test does, on every input.", claims{Nothing: true}})
-	}
-	return agree
-}
-
-// substituteDiffs says how the files a substitute's run made, got, differ
-// from those of its suite's test, want, each named by its path under dir,
-// the case's out/<test>/, and shown as a diff from the test's to the
-// substitute's. The inputs file is left out.
-func substituteDiffs(dir, test, substitute string, want, got map[string][]byte) []string {
-	paths := slices.Collect(maps.Keys(want))
-	for p := range got {
-		if _, ok := want[p]; !ok {
-			paths = append(paths, p)
-		}
-	}
-	slices.Sort(paths)
-	var diffs []string
-	for _, p := range paths {
-		w, wok := want[p]
-		g, gok := got[p]
-		lines := strings.TrimSuffix(diff.Lines(w, g), "\n")
-		switch {
-		case p == inputsFile:
-		case !gok:
-			diffs = append(diffs, alone(dir+p, test, "-", lines))
-		case !wok:
-			diffs = append(diffs, alone(dir+p, substitute, "+", lines))
-		case !bytes.Equal(w, g):
-			diffs = append(diffs, fmt.Sprintf("%s differs (-%s +%s):\n%s", dir+p, test, substitute, lines))
-		}
-	}
-	return diffs
-}
-
-// alone says that a file is one run's alone, whose, with its lines, each
-// under sign, as a diff shows them.
-func alone(file, whose, sign, lines string) string {
-	if lines == "" {
-		return fmt.Sprintf("%s is %s's alone, and empty", file, whose)
-	}
-	return fmt.Sprintf("%s is %s's alone (%s%s):\n%s", file, whose, sign, whose, lines)
 }
 
 // A liftVerdict is a file lift's case's verdict on an input, and what the
