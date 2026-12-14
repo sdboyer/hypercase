@@ -352,6 +352,43 @@ func TestNewMatrixExpands(t *testing.T) {
 	}
 }
 
+// TestNewMatrixSubstitutes: a test's variants are its base, the test itself,
+// then its substitutes in the model's order, so the test, its hypercases
+// and the matrix expand the test's variants; a test with no substitute has
+// its base alone, and expands nothing.
+func TestNewMatrixSubstitutes(t *testing.T) {
+	model := sheets()
+	for i := range model.Tests {
+		if c := &model.Tests[i]; c.Name == "calc" {
+			c.Substitutes = []Substitute{{Name: "by-passes", Description: Text{{Text: "Evaluates in passes."}}}, {Name: "ported", Description: Text{{Text: "The port."}}}}
+		}
+	}
+	m := NewMatrix(model)
+	variants := map[string][]string{}
+	for _, g := range m.TestGroups {
+		for _, tt := range g.Tests {
+			variants[tt.Name] = tt.Variants
+		}
+	}
+	if want := []string{"calc", "by-passes", "ported"}; !reflect.DeepEqual(variants["calc"], want) {
+		t.Errorf("calc's variants %q, want its base and its substitutes, %q", variants["calc"], want)
+	}
+	if want := []string{"format"}; !reflect.DeepEqual(variants["format"], want) {
+		t.Errorf("format's variants %q, want its base alone, %q", variants["format"], want)
+	}
+	got, none := expandsOf(m), []string{}
+	want := map[string][]string{
+		"": {AxisVariants, AxisTestVariants}, "calc": {AxisTestVariants}, "format": none,
+		"prices × calc": {AxisTestVariants}, "prices × parse": none,
+		"divide × calc": {AxisVariants, AxisTestVariants}, "divide × format": {AxisVariants},
+	}
+	for _, k := range slices.Sorted(maps.Keys(want)) {
+		if g, ok := got[k]; !ok || !reflect.DeepEqual(g, want[k]) {
+			t.Errorf("%q expands %q, want %q", k, g, want[k])
+		}
+	}
+}
+
 // TestNewMatrixNoPaths: where no test records paths, as a test no registry
 // alone declares doesn't, no reach of a test group whose tests run over
 // the row group's corpora has paths, nor any hypercase; a reach of a group

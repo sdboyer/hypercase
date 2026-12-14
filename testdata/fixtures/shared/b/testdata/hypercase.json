@@ -1,5 +1,5 @@
 {
-  "format": 14,
+  "format": 15,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": false,
@@ -69,7 +69,8 @@
           "inputs": "func"
         }
       ],
-      "classifier": null
+      "classifier": null,
+      "substitutes": []
     }
   ],
   "checks": []

@@ -4,9 +4,9 @@
 
 [The view of this change](<https://example.com/view/sheets.html>)
 
-From `1ec1a4718248` to `06ec63f037ae`, over the corpus root `step09`.
+From `5a5c1145906c` to `0e23fe0c55ac`, over the corpus root `step09`.
 
-<details><summary>2 cases fail at <code>06ec63f037ae</code></summary>
+<details><summary>2 cases fail at <code>0e23fe0c55ac</code></summary>
 
 - `sheet/negative/variant/positive` `calc`: `panicked`
 - `sheet/twice/perturbation/looped` `format`: `passed`, closed gap: Prints the reference to itself as \=A1\. Waits on [sheets\#7](<https://example.com/sheets/issues/7>)\.

@@ -1152,9 +1152,9 @@ FAIL
 [exit 1]
 $ go test  # hyp-own-unknown
     testdata/hypercase.json differs from what the package registers (-committed +registered):
-                  }
                 ],
-                "classifier": null
+                "classifier": null,
+                "substitutes": []
         +     },
         +     {
         +       "name": "tally",
@@ -1171,7 +1171,8 @@ $ go test  # hyp-own-unknown
         +       ],
         +       "probe": false,
         +       "outputs": [],
-        +       "classifier": null
+        +       "classifier": null,
+        +       "substitutes": []
               }
             ],
             "checks": [
@@ -1355,9 +1356,9 @@ FAIL
 [exit 1]
 $ go test  # hyp-mixed
     testdata/hypercase.json differs from what the package registers (-committed +registered):
-                  }
                 ],
-                "classifier": null
+                "classifier": null,
+                "substitutes": []
         -     },
         -     {
         -       "name": "tally",
@@ -1374,7 +1375,8 @@ $ go test  # hyp-mixed
         -       ],
         -       "probe": false,
         -       "outputs": [],
-        -       "classifier": null
+        -       "classifier": null,
+        -       "substitutes": []
               }
             ],
             "checks": [

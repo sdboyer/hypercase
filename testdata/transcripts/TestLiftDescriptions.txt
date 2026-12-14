@@ -101,7 +101,8 @@ $ go test  # lift-nodesc
         -           "inputs": "func"
         -         }
         -       ],
-        -       "classifier": null
+        -       "classifier": null,
+        -       "substitutes": []
         -     },
         -     {
         -       "name": "evaluate",
@@ -157,7 +158,8 @@ $ go test  # lift-nodesc
         -           "inputs": "func"
         -         }
         -       ],
-        -       "classifier": null
+        -       "classifier": null,
+        -       "substitutes": []
         -     },
         -     {
         -       "name": "format",
@@ -208,9 +210,7 @@ $ go test  # lift-nodesc
         -         },
         -         {
         -           "pattern": "trail.txt",
-        -           "description": "The trail of the parsed script, as the suite received it.",
-                    "inputs": "func"
-          ... (2 more lines of diff)
+          ... (4 more lines of diff)
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
     script/both: The script is malformed and circular. parse errs on it, so lifting stops before resolve's case, and resolve's test never runs on it.
         calc: Does what the input's calc/ tree says.

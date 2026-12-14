@@ -1,5 +1,5 @@
 {
-  "format": 14,
+  "format": 15,
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "corpusRoot": "step08",
   "rootPackage": true,
@@ -133,7 +133,8 @@
       "classifier": {
         "name": "div-zero",
         "description": "Adds div-zero when some cell divides by zero."
-      }
+      },
+      "substitutes": []
     }
   ],
   "checks": [

@@ -203,6 +203,10 @@ type Test struct {
 	Outputs      []Output    `json:"outputs"`
 	ProductFiles []Output    `json:"productFiles"`
 	Classifier   *Classifier `json:"classifier"`
+	// Substitutes are a suite's substitutes, the other implementations of
+	// what it tests, which each of its cases runs too, by name. Each is a
+	// variant of the test, beside its base, the test itself.
+	Substitutes []Substitute `json:"substitutes"`
 	// EndStates are every outcome the test's cases could reach, and
 	// every one they do reach, each with how many cases reach it.
 	EndStates []EndState `json:"endStates"`
@@ -234,6 +238,12 @@ type Output struct {
 
 // A Classifier is a suite's classifier.
 type Classifier struct {
+	Name        string `json:"name"`
+	Description Text   `json:"description"`
+}
+
+// A Substitute is one of a suite's substitutes.
+type Substitute struct {
 	Name        string `json:"name"`
 	Description Text   `json:"description"`
 }

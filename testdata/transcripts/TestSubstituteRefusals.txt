@@ -20,6 +20,16 @@ PASS
 $ go test  # sub-no-description
     the suite echo's substitute second has no description.
         Add one: it says what the substitute replaces, and with what, in prose.
+    testdata/hypercase.json differs from what the package registers (-committed +registered):
+                "substitutes": [
+                  {
+                    "name": "second",
+        -           "description": "Does what the input's sub/ tree says."
+        +           "description": " "
+                  }
+                ]
+              }
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/sheet

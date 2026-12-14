@@ -1649,3 +1649,59 @@ func TestMatrixLayout(t *testing.T) {
 		}
 	}
 }
+
+// TestSubstituteVariants: a test with a substitute has, under its name, a
+// handle of its two variants, which opens them as headers under the
+// test's: a total, the base, and the substitute by its name. The test's
+// popover lists the base, then the substitute by its name, as a
+// substitute, with its description. A test with no substitute has no
+// handle, and its popover lists the base alone.
+func TestSubstituteVariants(t *testing.T) {
+	t.Parallel()
+	_, m := serve(t, toy(t), "")
+	const with, without, name, description = "evaluate", "calc", "by-passes", "Evaluates the cells in passes."
+	for i := range m.Tests {
+		if c := &m.Tests[i]; c.Name == with {
+			c.Substitutes = []view.Substitute{{Name: name, Description: view.Text{{Text: description}}}}
+		}
+	}
+	m.Matrix = view.NewMatrix(m)
+	ctx := tab(t)
+	do(t, ctx, load(servePage(t, m)))
+	header := func(test string) string {
+		pop, _ := json.Marshal([]string{"test", test})
+		return `#matrix th.test:has(button.name[data-pop='` + string(pop) + `'])`
+	}
+	handle := func(test string) string {
+		return eval[string](t, ctx, `(() => { const b = document.querySelector(`+jsString(header(test)+` button[data-act="to"]`)+`); return b ? b.textContent : ''; })()`)
+	}
+	headers := func() []string {
+		return eval[[]string](t, ctx, `[...document.querySelectorAll('#matrix th.tv')].map(x => x.textContent)`)
+	}
+	variants := func(test string) []string {
+		do(t, ctx, chromedp.Click(header(test)+` button.name`))
+		return eval[[]string](t, ctx, `(() => { const dt = [...document.querySelectorAll('#pop dt')].find(x => x.textContent === 'variants'); return dt ? [...dt.nextElementSibling.children].map(x => x.textContent) : []; })()`)
+	}
+	if got := handle(with); got != "▸ 2 variants" {
+		t.Errorf("%s's handle reads %q, want its two variants, closed", with, got)
+	}
+	if got := handle(without); got != "" {
+		t.Errorf("%s, which has no substitute, has the handle %q, want none", without, got)
+	}
+	if got := headers(); len(got) != 0 {
+		t.Errorf("before a click, the matrix has the test variants' headers %q, want none", got)
+	}
+	do(t, ctx, chromedp.Click(header(with)+` button[data-act="to"]`))
+	if got, want := headers(), []string{"total", "base", name}; !slices.Equal(got, want) {
+		t.Errorf("%s's variants, opened, have the headers %q, want %q", with, got, want)
+	}
+	if got := handle(with); got != "▾ 2 variants" {
+		t.Errorf("%s's handle, opened, reads %q, want its two variants, open", with, got)
+	}
+	if got, want := variants(with), []string{"base", name + " substitute " + description}; !slices.Equal(got, want) {
+		t.Errorf("%s's popover lists the variants %q, want %q", with, got, want)
+	}
+	if got, want := variants(without), []string{"base"}; !slices.Equal(got, want) {
+		t.Errorf("%s's popover lists the variants %q, want %q", without, got, want)
+	}
+}

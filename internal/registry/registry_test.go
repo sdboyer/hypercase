@@ -368,6 +368,7 @@ const keysVar = "HYPERCASE_UPDATE_GOLDEN"
 // the person changing them knows, so no update rewrites the sum.
 var keySums = map[int]string{
 	14: "3b648d6e7e2a93fb10ba9c69ea9181f1a1d08625aa72f3dffa0ce2c38ca9bdc4",
+	15: "a63281503105df5644da3aa03031cac48ff68632750be1e881516332d325ca6c",
 }
 
 // TestFormatKeys: testdata/keys-<N>.txt holds the key paths of a registry
@@ -378,8 +379,7 @@ var keySums = map[int]string{
 // it holds, is in added, at that format. A registry of each format, holding
 // every key its format holds, reads, and with any key a later format
 // added, null or not, is refused as no registry, by that key and the
-// format that added it. Oldest is Format, so added is empty and that last
-// refusal runs for no key, until a format after Oldest adds one.
+// format that added it.
 // HYPERCASE_UPDATE_GOLDEN=1 writes today's format's keys.
 func TestFormatKeys(t *testing.T) {
 	now := []byte(strings.Join(registrytest.KeyPaths(t, reflect.TypeFor[Registry]()), "\n") + "\n")

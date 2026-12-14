@@ -68,7 +68,7 @@ panic: hypercase: hypercase.Own was given a decl.Flaw. It takes the tests the pa
 [exit 2]
 $ go test  # lift-txt
     testdata/hypercase.json differs from what the package registers (-committed +registered):
-            "format": 14,
+            "format": 15,
             "updateVar": "FIXTURE_UPDATE_GOLDEN",
             "corpusRoot": ".",
         -   "rootPackage": true,
@@ -192,7 +192,8 @@ $ go test  # lift-txt
         -           "inputs": "func"
         -         }
         -       ],
-        -       "classifier": null
+        -       "classifier": null,
+        -       "substitutes": []
         -     },
         -     {
         -       "name": "evaluate",
@@ -248,7 +249,8 @@ $ go test  # lift-txt
         -           "inputs": "func"
         -         }
         -       ],
-        -       "classifier": null
+        -       "classifier": null,
+        -       "substitutes": []
         -     },
         -     {
         -       "name": "format",
@@ -268,9 +270,7 @@ $ go test  # lift-txt
         -       "probe": true,
         -       "outputs": [
         -         {
-        -           "pattern": "?.txt",
-        -           "description": "A file the input's instructions name with one letter.",
-          ... (44 more lines of diff)
+          ... (47 more lines of diff)
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
     script/both: The script is malformed and circular. parse errs on it, so lifting stops before resolve's case, and resolve's test never runs on it.
         parse: Parses the script, as its parse/ tree says.

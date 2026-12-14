@@ -37,7 +37,7 @@ $ go test  # two-types
 PASS
 $ cat testdata/hypercase.json
 {
-  "format": 14,
+  "format": 15,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -193,7 +193,8 @@ $ cat testdata/hypercase.json
           "inputs": "func"
         }
       ],
-      "classifier": null
+      "classifier": null,
+      "substitutes": []
     }
   ],
   "checks": []

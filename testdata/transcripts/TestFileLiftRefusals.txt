@@ -235,7 +235,7 @@ $ go test  # file-product-nodesc
         -         },
         -         {
         -           "pattern": "dir.txt",
-          ... (60 more lines of diff)
+          ... (62 more lines of diff)
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
     export/empty: import makes no file of this export, so its product is empty, and list reads an empty view.
         import: Imports the export as a script, as its import/ tree says.

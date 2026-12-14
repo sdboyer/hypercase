@@ -82,6 +82,9 @@ func (r *runner) ownRegistry() registry.Registry {
 		if cl := c.classifier; cl != nil {
 			s.Classifier = &registry.Classifier{Name: cl.name, Description: cl.description}
 		}
+		for _, sub := range c.substitutes {
+			s.Substitutes = append(s.Substitutes, registry.Substitute{Name: sub.name, Description: sub.description})
+		}
 		g.Suites = append(g.Suites, s)
 	}
 	for _, c := range r.checks {
