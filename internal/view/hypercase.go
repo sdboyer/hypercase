@@ -72,13 +72,13 @@ type TestGroup struct {
 // A MatrixTest is one test of the matrix, with its variant axis.
 type MatrixTest struct {
 	Name string `json:"name"`
-	// Variants are the test's variants, by name: its base, the test
-	// itself, named as the test is, then each of a suite's substitutes.
-	// Every case of the test is each variant's, since a case whose
-	// substitute gives other files fails, and commits none.
+	// Variants are the test's variants, by name. No registry or archive
+	// records a mutant, so each test has one: its base, the test itself,
+	// named as the test is.
 	Variants []string `json:"variants"`
 	// Expands is AxisTestVariants where some hypercase of the test expands
-	// its variants, and empty otherwise, as for a test with one variant.
+	// its variants, and empty otherwise, as for every test while each has
+	// one variant.
 	Expands []string `json:"expands"`
 }
 
@@ -342,11 +342,7 @@ func NewMatrix(m *Model) *Matrix {
 		})
 		cg := TestGroup{Type: id, Tests: []MatrixTest{}}
 		for _, c := range cs {
-			mt := MatrixTest{Name: c.Name, Variants: []string{c.Name}}
-			for _, s := range c.Substitutes {
-				mt.Variants = append(mt.Variants, s.Name)
-			}
-			cg.Tests = append(cg.Tests, mt)
+			cg.Tests = append(cg.Tests, MatrixTest{Name: c.Name, Variants: []string{c.Name}})
 			mx.Tests = append(mx.Tests, c.Name)
 		}
 		mx.TestGroups = append(mx.TestGroups, cg)

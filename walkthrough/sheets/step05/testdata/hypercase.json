@@ -1,5 +1,5 @@
 {
-  "format": 15,
+  "format": 14,
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "corpusRoot": "step05",
   "rootPackage": true,
@@ -50,8 +50,7 @@
           "inputs": "func"
         }
       ],
-      "classifier": null,
-      "substitutes": []
+      "classifier": null
     }
   ],
   "checks": []

@@ -1342,8 +1342,7 @@
         declared && ['probe', probe],
         c.classifier && ['classifier', `${nm(c.classifier.name)} ${prose(text(c.classifier.description))}`],
         consumers.length && ['input for', consumers.map(nm).join(', ')],
-        ['variants', `<div>${fw('base', '', 'the test itself')}</div>` + (c.substitutes || []).map(s =>
-          `<div>${nm(s.name)} ${fw('substitute', '', 'another implementation of what the test tests: each case runs it too, and fails where its files differ from the test’s')} ${prose(text(s.description))}</div>`).join('')],
+        ['variants', `1 ${fw('base', '', 'the test itself: no format records a mutant')}`],
       ]) +
       (declared ? `<h4>${fw('outputs')}</h4>${outs(c.outputs, '')}` : '') +
       (c.file ? `<h4>${fw('product')}</h4>${outs(c.productFiles, 'via/' + c.name + '/')}` : '');

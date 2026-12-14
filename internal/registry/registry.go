@@ -23,7 +23,7 @@ import (
 
 // Format is the version of what a registry holds. It changes on any change
 // to that.
-const Format = 15
+const Format = 14
 
 // Name is a registry's file name, in its package's testdata/ directory.
 const Name = "hypercase.json"
@@ -175,16 +175,6 @@ type Suite struct {
 	// Classifier is the suite's classifier, which refines its cases'
 	// outcomes, or nil.
 	Classifier *Classifier `json:"classifier"`
-	// Substitutes are the suite's substitutes, the other implementations
-	// of what it tests that each of its cases runs too, sorted by name.
-	// A registry of a format before 15 records none.
-	Substitutes []Substitute `json:"substitutes"`
-}
-
-// A Substitute is one of a suite's substitutes.
-type Substitute struct {
-	Name        string `json:"name"`
-	Description string `json:"description"`
 }
 
 // A Path is the path of lifts a test's input passes through from one
@@ -346,7 +336,6 @@ func (r Registry) Marshal() []byte {
 		s.Corpora = sorted(s.Corpora, func(n string) string { return n })
 		s.Paths = sortedPaths(s.Paths)
 		s.Outputs = sorted(s.Outputs, func(o Output) string { return o.Pattern })
-		s.Substitutes = sorted(s.Substitutes, func(x Substitute) string { return x.Name })
 		suites[i] = s
 	}
 	r.Suites = suites
@@ -759,28 +748,18 @@ func decode(data []byte) (*Registry, error) {
 const Oldest = 14
 
 // added is what each format version after Oldest added to the one before
-// it, by its key, which a registry of an older format doesn't have. Each
-// format's keys are in testdata/keys-<N>.txt, which TestFormatKeys checks
-// the table against.
+// it, by its key, which a registry of an older format doesn't have. No
+// format after Oldest adds a key yet. Each format's keys are in
+// testdata/keys-<N>.txt, which TestFormatKeys checks the table against.
 var added = []struct {
 	format int
 	key    string
 	holds  func(presence) bool
-}{
-	{15, "suites[].substitutes", func(p presence) bool {
-		return slices.ContainsFunc(p.Suites, func(s suitePresence) bool { return s.Substitutes != nil })
-	}},
-}
+}{}
 
 // presence records which of added's keys a registry has, a key given as
 // null included. It has a field for each key in added.
-type presence struct {
-	Suites []suitePresence `json:"suites"`
-}
-
-type suitePresence struct {
-	Substitutes json.RawMessage `json:"substitutes"`
-}
+type presence struct{}
 
 // ParseAny parses a registry of any format version from [Oldest] to
 // [Format], as a tool reads the registries that other revisions committed.

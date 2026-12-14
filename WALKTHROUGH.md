@@ -1177,7 +1177,7 @@ inputs by, stays empty until step 12:
 <!-- source: walkthrough/sheets/step05/testdata/hypercase.json -->
 ```json
 {
-  "format": 15,
+  "format": 14,
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "corpusRoot": "step05",
   "rootPackage": true,
@@ -1228,8 +1228,7 @@ inputs by, stays empty until step 12:
           "inputs": "func"
         }
       ],
-      "classifier": null,
-      "substitutes": []
+      "classifier": null
     }
   ],
   "checks": []

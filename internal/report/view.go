@@ -364,7 +364,7 @@ func viewTests(s *snapshot, regs []found, text func(string) view.Text) (map[stri
 	for n := range tests {
 		c := &view.Test{
 			Name: n, Users: []string{}, Registries: []string{}, Corpora: []string{},
-			Outputs: []view.Output{}, ProductFiles: []view.Output{}, Substitutes: []view.Substitute{},
+			Outputs: []view.Output{}, ProductFiles: []view.Output{},
 		}
 		tests[n] = c
 		ds := decls[n]
@@ -428,9 +428,6 @@ func viewTests(s *snapshot, regs []found, text func(string) view.Text) (map[stri
 			c.Outputs = outputs(su.Outputs)
 			if cl := su.Classifier; cl != nil {
 				c.Classifier = &view.Classifier{Name: cl.Name, Description: text(cl.Description)}
-			}
-			for _, sub := range su.Substitutes {
-				c.Substitutes = append(c.Substitutes, view.Substitute{Name: sub.Name, Description: text(sub.Description)})
 			}
 			continue
 		}

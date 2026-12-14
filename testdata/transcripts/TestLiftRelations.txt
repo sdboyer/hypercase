@@ -12,7 +12,7 @@ FAIL
 [exit 1]
 $ cat testdata/hypercase.json
 {
-  "format": 15,
+  "format": 14,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -87,8 +87,7 @@ $ cat testdata/hypercase.json
           "inputs": "func"
         }
       ],
-      "classifier": null,
-      "substitutes": []
+      "classifier": null
     }
   ],
   "checks": []

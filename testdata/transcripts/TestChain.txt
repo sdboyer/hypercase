@@ -347,7 +347,7 @@ reads circular dangling
 the export makes no output of evaluate
 $ cat testdata/hypercase.json
 {
-  "format": 15,
+  "format": 14,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -607,8 +607,7 @@ $ cat testdata/hypercase.json
           "inputs": "func"
         }
       ],
-      "classifier": null,
-      "substitutes": []
+      "classifier": null
     },
     {
       "name": "list",
@@ -638,8 +637,7 @@ $ cat testdata/hypercase.json
           "inputs": "func"
         }
       ],
-      "classifier": null,
-      "substitutes": []
+      "classifier": null
     }
   ],
   "checks": []

@@ -6,7 +6,6 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -256,42 +255,6 @@ func TestViewMisplacedGaps(t *testing.T) {
 		if strings.Contains(p.Where, "line 3") {
 			t.Errorf("a problem of the line on a case that ran: %+v", p)
 		}
-	}
-}
-
-// TestViewSubstitutes: the model's test has the substitutes its suite's
-// registry records, each by its name and description, in the registry's
-// order; a suite that records none, and a lift, have none, and not null.
-func TestViewSubstitutes(t *testing.T) {
-	sheet := []string{"sheet"}
-	reg := &registry.Registry{
-		Format: registry.Format,
-		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "a.Sheet"}},
-		Lifts:  []registry.Lift{{Name: "parse", Description: "Parses.", Input: "a.Sheet", Product: "a.Parsed", Owned: true, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet"}}}},
-		Suites: []registry.Suite{
-			{Name: "evaluate", Description: "Evaluates.", Consumes: "a.Sheet", Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet"}}, Substitutes: []registry.Substitute{
-				{Name: "by-passes", Description: "Evaluates in passes."},
-				{Name: "ported", Description: "The port."},
-			}},
-			{Name: "format", Description: "Formats.", Consumes: "a.Sheet", Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet"}}},
-		},
-	}
-	regs := []found{{path: "testdata/hypercase.json", reg: reg}}
-	s, err := load(viewCommand, false, Rev{Name: "a"}, fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n")}}, ".", regs)
-	if err != nil {
-		t.Fatal(err)
-	}
-	got := map[string][]view.Substitute{}
-	for _, c := range newModel(s, regs, s.linker()).Tests {
-		got[c.Name] = c.Substitutes
-	}
-	want := map[string][]view.Substitute{
-		"evaluate": {{Name: "by-passes", Description: view.Text{{Text: "Evaluates in passes."}}}, {Name: "ported", Description: view.Text{{Text: "The port."}}}},
-		"format":   {},
-		"parse":    {},
-	}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("the tests' substitutes\n got %+v\nwant %+v", got, want)
 	}
 }
 

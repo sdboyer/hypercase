@@ -6,7 +6,7 @@ $ go test  # echo
 PASS
 $ cat testdata/hypercase.json
 {
-  "format": 15,
+  "format": 14,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -76,17 +76,16 @@ $ cat testdata/hypercase.json
           "inputs": "func"
         }
       ],
-      "classifier": null,
-      "substitutes": []
+      "classifier": null
     }
   ],
   "checks": []
 }
 $ go test  # echo-shout
     testdata/hypercase.json differs from what the package registers (-committed +registered):
+                  }
                 ],
-                "classifier": null,
-                "substitutes": []
+                "classifier": null
         +     },
         +     {
         +       "name": "shout",
@@ -139,8 +138,7 @@ $ go test  # echo-shout
         +           "inputs": "func"
         +         }
         +       ],
-        +       "classifier": null,
-        +       "substitutes": []
+        +       "classifier": null
               }
             ],
             "checks": []
@@ -220,7 +218,7 @@ FAIL
 $ rm testdata/.hypercase-tmp-hypercase.json-99  # the temp file is deleted
 $ go test  # echo-shout-checks
     testdata/hypercase.json differs from what the package registers (-committed +registered):
-                "substitutes": []
+                "classifier": null
               }
             ],
         -   "checks": []
@@ -275,7 +273,7 @@ $ go test  # echo-shout-checks
 PASS
 $ cat testdata/hypercase.json
 {
-  "format": 15,
+  "format": 14,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -345,8 +343,7 @@ $ cat testdata/hypercase.json
           "inputs": "func"
         }
       ],
-      "classifier": null,
-      "substitutes": []
+      "classifier": null
     },
     {
       "name": "shout",
@@ -399,8 +396,7 @@ $ cat testdata/hypercase.json
           "inputs": "func"
         }
       ],
-      "classifier": null,
-      "substitutes": []
+      "classifier": null
     }
   ],
   "checks": [

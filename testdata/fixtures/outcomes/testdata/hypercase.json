@@ -1,5 +1,5 @@
 {
-  "format": 15,
+  "format": 14,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -77,8 +77,7 @@
       "classifier": {
         "name": "steered",
         "description": "Gives the detail the input's cl/ tree says."
-      },
-      "substitutes": []
+      }
     }
   ],
   "checks": []
