@@ -335,10 +335,10 @@ func TestViewClaims(t *testing.T) {
 			t.Errorf("the claim's input %s is no row of the model", in.Input)
 		}
 	}
-	// The matrix keeps the tests of a claim next to each other, in the
-	// order of the first claim that names both, which here is not the
-	// order of their names.
-	if got, want := m.Matrix.Tests, []string{"evaluate-iterative", "evaluate", "format"}; !slices.Equal(got, want) {
+	// A claim moves no test of the matrix: its tests stand where they
+	// would with no claim, by their names here, which is not the order
+	// the first claim names them in.
+	if got, want := m.Matrix.Tests, []string{"evaluate", "evaluate-iterative", "format"}; !slices.Equal(got, want) {
 		t.Errorf("the matrix's tests are %q, want %q", got, want)
 	}
 }

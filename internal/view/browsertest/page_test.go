@@ -1650,20 +1650,29 @@ func TestMatrixLayout(t *testing.T) {
 	}
 }
 
-// TestClaimLinks: the tests of a claim stand next to each other under one
-// header, which names the claim and counts the inputs of each standing.
-// In an input's row, between the entries of the claim's two tests, a sign
-// shows the claim's standing for the input: = where the tests commit the
-// same files, ≠ where a file differs, and ? where only one has a case.
-// An input's row shows the standing of its variants together, and each
-// variant's row its own. A row the claim covers nothing of has no sign,
-// and neither has one whose entries under the two tests show as one
-// entry, as where lifting stopped before both.
+// TestClaimSigns: a claim moves no test of the matrix. Each test a claim
+// names has the claim under its name, with how many inputs have each
+// standing, and a test two claims name has both. In an input's row, the
+// entry of each of a claim's tests carries the claim's sign for the
+// input: = where the tests commit the same files, ≠ where a file differs,
+// and ? where only some of them have a case. So the signs show for tests
+// in different test groups with other tests between them, for a claim of
+// three tests, and in an entry that stands for several tests as one. An
+// entry under a test of two claims carries a sign for each that covers
+// its row. An input's row shows the standing of its variants together,
+// and each variant's row its own. A row a claim covers nothing of has no
+// sign of it.
+// Under the pointer, or with the keyboard's focus, an entry outlines the
+// entries of its claims' tests in its row and those tests' headers, one
+// of its signs those of its claim alone, and a claim's line in a header
+// the claim's tests and every entry with its sign.
 // The claim's name opens a popover that lists the inputs that differ,
 // with the files, and those that are unpaired, with the test that has no
-// case; and the legend names the signs. A page with no claim has no such
-// header, sign or legend group.
-func TestClaimLinks(t *testing.T) {
+// case. A case's panel has a line for each claim of its test that covers
+// its input, where each other test of the claim opens its own case of
+// the input. The legend names the signs. A page with no claim has none
+// of these.
+func TestClaimSigns(t *testing.T) {
 	t.Parallel()
 	_, m := serve(t, toy(t), "")
 	const (
@@ -1671,60 +1680,90 @@ func TestClaimLinks(t *testing.T) {
 		loop   = "step11/testdata/sheet/loop.txtar"
 		prices = "step11/testdata/sheet/prices.txtar"
 		blank  = "step11/testdata/sheet/blank.txtar"
+		stray  = "step11/testdata/sheet/stray.txtar"
 	)
 	ctx := tab(t)
 	count := func(sel string) int {
 		return eval[int](t, ctx, `document.querySelectorAll(`+jsString(sel)+`).length`)
 	}
 	legend := func() bool {
-		return eval[bool](t, ctx, `[...document.querySelectorAll('#legend h4')].some(x => x.textContent === 'between the tests of a claim')`)
+		return eval[bool](t, ctx, `[...document.querySelectorAll('#legend h4')].some(x => x.textContent === 'in the entries of a claim’s tests')`)
 	}
 	do(t, ctx, load(servePage(t, m)))
-	if n := count(`#matrix th.claim`) + count(`#matrix .lk`); n != 0 || legend() {
-		t.Errorf("a page with no claim has %d claim headers and signs, and a legend group of them: %v; want none", n, legend())
+	if n := count(`#matrix .clm`) + count(`#matrix .lk`) + count(`#matrix [data-lk]`); n != 0 || legend() {
+		t.Errorf("a page with no claim has %d claim lines, signs and entries of a claim, and a legend group of the signs: %v; want none", n, legend())
 	}
 
-	m.Claims = []view.Claim{{
-		Name: "same", Description: view.Text{{Text: "resolve and format commit the same files."}}, Package: "step11",
-		Tests: []string{"resolve", "format"}, Files: []string{},
-		Inputs: []view.ClaimInput{
-			{Input: "sheet/blank", Standing: "agrees", Detail: []string{}},
-			{Input: "sheet/divide", Standing: "agrees", Detail: []string{}},
-			{Input: "sheet/divide/perturbation/looped", Standing: "differs", Detail: []string{"values.txt"}},
-			{Input: "sheet/loop", Standing: "unpaired", Detail: []string{"format"}},
+	// same is over two tests of different test groups, with three tests
+	// between them. also is over three tests, one of which same names.
+	tests := slices.Clone(m.Matrix.Tests)
+	if want := []string{"import", "calc", "parse", "format", "resolve", "evaluate"}; !slices.Equal(tests, want) {
+		t.Fatalf("the matrix's tests are %q, want %q", tests, want)
+	}
+	m.Claims = []view.Claim{
+		{
+			Name: "same", Description: view.Text{{Text: "calc and evaluate commit the same files."}}, Package: "step11",
+			Tests: []string{"evaluate", "calc"}, Files: []string{},
+			Inputs: []view.ClaimInput{
+				{Input: "sheet/blank", Standing: "agrees", Detail: []string{}},
+				{Input: "sheet/divide", Standing: "agrees", Detail: []string{}},
+				{Input: "sheet/divide/perturbation/looped", Standing: "differs", Detail: []string{"values.txt"}},
+				{Input: "sheet/loop", Standing: "unpaired", Detail: []string{"evaluate"}},
+			},
 		},
-	}}
+		{
+			Name: "also", Description: view.Text{{Text: "calc, format and resolve print the same values."}}, Package: "step11",
+			Tests: []string{"calc", "format", "resolve"}, Files: []string{"values.txt"},
+			Inputs: []view.ClaimInput{
+				{Input: "sheet/divide", Standing: "differs", Detail: []string{"values.txt"}},
+				{Input: "sheet/prices", Standing: "agrees", Detail: []string{}},
+			},
+		},
+	}
 	m.Matrix = view.NewMatrix(m)
-	at := slices.Index(m.Matrix.Tests, "format")
-	if at < 1 || m.Matrix.Tests[at-1] != "resolve" {
-		t.Fatalf("the matrix's tests are %q, want format just after resolve", m.Matrix.Tests)
+	if !slices.Equal(m.Matrix.Tests, tests) {
+		t.Fatalf("with the claims, the matrix's tests are %q, want them as they were, %q", m.Matrix.Tests, tests)
 	}
 	do(t, ctx, load(servePage(t, m)))
 
-	// The header spans the two tests, in the claim's order.
-	if got, want := eval[string](t, ctx, `(() => { const th = document.querySelector('#matrix th.claim'); return th ? th.colSpan + ' ' + th.textContent : ''; })()`), "2 claim same = 2 ≠ 1 ? 1"; got != want {
-		t.Errorf("the claim's header is %q, want %q", got, want)
-	}
-	if got, want := eval[[]string](t, ctx, `[...document.querySelectorAll('#matrix th.test.claimed button.name')].map(x => x.textContent)`), []string{"resolve", "format"}; !slices.Equal(got, want) {
-		t.Errorf("the tests under the claim's header are %q, want %q", got, want)
+	// Each test's header has its claims, and no other's.
+	lines := eval[map[string][]string](t, ctx, `Object.fromEntries([...document.querySelectorAll('#matrix th.test')].map(th => [th.querySelector('button.name').textContent, [...th.querySelectorAll('.clm')].map(x => x.textContent)]))`)
+	const same, also = "claim same = 2 ≠ 1 ? 1", "claim also = 1 ≠ 1"
+	for test, want := range map[string][]string{"import": {}, "calc": {same, also}, "parse": {}, "format": {also}, "resolve": {also}, "evaluate": {same}} {
+		if got := lines[test]; !slices.Equal(got, want) {
+			t.Errorf("under %s's name, the claims are %q, want %q", test, got, want)
+		}
 	}
 	if !legend() {
 		t.Error("the legend has no group of a claim's signs")
 	}
 
-	// sign is the sign at the start of format's entry, in the row of an
-	// input, or in the nth row after it: its class and its text, and
-	// "joined" where resolve's entry gives up the line between them.
-	sign := func(archive string, n int) string {
+	// rowJS finds the row of an input, or the nth row after it, and
+	// under finds the row's entry that stands under a test, which may
+	// stand under the tests beside it too.
+	rowJS := func(archive string, n int) string {
 		pop, _ := json.Marshal([]string{"input", archive})
+		return `(() => {
+			let tr = document.querySelector(` + jsString(`#matrix tr:has(th.rh button.name[data-pop='`+string(pop)+`'])`) + `);
+			for (let n = 0; tr && n < ` + strconv.Itoa(n) + `; n++) tr = tr.nextElementSibling;
+			return tr;
+		})()`
+	}
+	const under = `((tr, j) => [...tr.querySelectorAll('td.c')].find(td => { const c = Number(td.dataset.rc.split(',')[1]); return c <= j && j < c + td.colSpan; }))`
+	at := func(test string) string { return strconv.Itoa(slices.Index(tests, test)) }
+	// signs is the signs of each test's entry in a row, in the matrix's
+	// order, the tests of one entry joined by a +. It leaves out import,
+	// which reaches no input of these rows, so its entry stands for all
+	// of them and starts in the first.
+	signs := func(archive string, n int) string {
 		return eval[string](t, ctx, `(() => {
-			let tr = document.querySelector(`+jsString(`#matrix tr:has(th.rh button.name[data-pop='`+string(pop)+`'])`)+`);
-			for (let n = 0; tr && n < `+strconv.Itoa(n)+`; n++) tr = tr.nextElementSibling;
+			const tr = `+rowJS(archive, n)+`;
 			if (!tr) return 'no row';
-			const under = j => [...tr.querySelectorAll('td.c')].find(td => td.dataset.rc.split(',')[1] === String(j));
-			const td = under(`+strconv.Itoa(at)+`), prev = under(`+strconv.Itoa(at-1)+`);
-			const lk = td && td.querySelector(':scope > .lk');
-			return lk ? lk.className + ' ' + lk.textContent + (prev && prev.classList.contains('lk-next') ? ' joined' : '') : '';
+			const names = `+jsString(strings.Join(tests, " "))+`.split(' ');
+			return [...tr.querySelectorAll('td.c')].filter(td => td.dataset.rc.split(',')[1] !== '0').map(td => {
+				const c = Number(td.dataset.rc.split(',')[1]);
+				return names.slice(c, c + td.colSpan).join('+') + ':' + [...td.querySelectorAll('.lks > .lk')].map(x => x.textContent).join('');
+			}).join(' ');
 		})()`)
 	}
 	open := func(archive string) {
@@ -1736,13 +1775,14 @@ func TestClaimLinks(t *testing.T) {
 		row           int
 		want          string
 	}{
-		{"an input with a variant that differs", divide, 0, "lk lk-differs ≠ joined"},
-		{"an input that is unpaired", loop, 0, "lk lk-unpaired ? joined"},
-		{"an input the claim covers nothing of", prices, 0, ""},
-		{"an input whose entries under the two tests show as one", blank, 0, ""},
+		{"an input with a variant that differs under one claim, and that differs under the other", divide, 0, "calc:≠≠ parse: format:≠ resolve:≠ evaluate:≠"},
+		{"an input that is unpaired", loop, 0, "calc:? parse: format: resolve: evaluate:?"},
+		{"an input that one claim covers", prices, 0, "calc:= parse: format:= resolve:= evaluate:"},
+		{"an input whose entries under three tests show as one", blank, 0, "calc:= parse: format+resolve+evaluate:="},
+		{"an input no claim covers", stray, 0, "calc: parse: format+resolve+evaluate:"},
 	} {
-		if got := sign(tt.archive, tt.row); got != tt.want {
-			t.Errorf("%s: the sign is %q, want %q", tt.what, got, tt.want)
+		if got := signs(tt.archive, tt.row); got != tt.want {
+			t.Errorf("%s: the signs are %q, want %q", tt.what, got, tt.want)
 		}
 	}
 	open(divide)
@@ -1751,21 +1791,74 @@ func TestClaimLinks(t *testing.T) {
 		row  int
 		want string
 	}{
-		{"the input's row, over its variants", 0, "lk lk-differs ≠ joined"},
-		{"the base, which agrees", 1, "lk lk-agrees = joined"},
-		{"the variant that differs", 2, "lk lk-differs ≠ joined"},
-		{"a variant the claim covers nothing of", 3, ""},
+		{"the input's row, over its variants", 0, "calc:≠≠ parse: format:≠ resolve:≠ evaluate:≠"},
+		{"the base, which agrees under one claim and differs under the other", 1, "calc:=≠ parse: format:≠ resolve:≠ evaluate:="},
+		{"the variant that differs", 2, "calc:≠ parse: format: resolve: evaluate:≠"},
+		{"a variant no claim covers", 3, "calc: parse: format: resolve: evaluate:"},
 	} {
-		if got := sign(divide, tt.row); got != tt.want {
-			t.Errorf("%s: the sign is %q, want %q", tt.what, got, tt.want)
+		if got := signs(divide, tt.row); got != tt.want {
+			t.Errorf("%s: the signs are %q, want %q", tt.what, got, tt.want)
 		}
 	}
 
+	// outlined is what the page outlines: each test's header, and each
+	// entry by its row and the first test it stands under.
+	outlined := func() []string {
+		return eval[[]string](t, ctx, `(() => {
+			const names = `+jsString(strings.Join(tests, " "))+`.split(' ');
+			return [...document.querySelectorAll('#matrix .lk-on')].map(x => x.tagName === 'TH' ? 'test ' + x.querySelector('button.name').textContent
+				: x.parentElement.querySelector('th.rh button.name').textContent + ' × ' + names[Number(x.dataset.rc.split(',')[1])]);
+		})()`)
+	}
+	point := func(what, js string, want []string) {
+		t.Helper()
+		eval[bool](t, ctx, `(`+js+`).dispatchEvent(new MouseEvent('mouseover', {bubbles: true}))`)
+		if got := outlined(); !slices.Equal(got, want) {
+			t.Errorf("with the pointer over %s, the page outlines %q, want %q", what, got, want)
+		}
+	}
+	entry := func(archive string, n int, test string) string {
+		return under + `(` + rowJS(archive, n) + `, ` + at(test) + `)`
+	}
+	point("calc's entry of loop, which one claim covers", entry(loop, 0, "calc"),
+		[]string{"test calc", "test evaluate", "loop × calc", "loop × evaluate"})
+	point("the corner, which is of no claim", `document.querySelector('#matrix th.corner')`, []string{})
+	point("calc's entry of divide, which both claims cover", entry(divide, 0, "calc"),
+		[]string{"test calc", "test format", "test resolve", "test evaluate", "divide × calc", "divide × format", "divide × resolve", "divide × evaluate"})
+	point("the second sign of calc's entry of divide", entry(divide, 0, "calc")+`.querySelectorAll('.lk')[1]`,
+		[]string{"test calc", "test format", "test resolve", "divide × calc", "divide × format", "divide × resolve"})
+	point("the entry of blank under three tests", entry(blank, 0, "evaluate"),
+		[]string{"test calc", "test evaluate", "blank × calc", "blank × format"})
+	point("the corner", `document.querySelector('#matrix th.corner')`, []string{})
+	eval[bool](t, ctx, `(`+entry(loop, 0, "evaluate")+`.focus(), true)`)
+	if got, want := outlined(), []string{"test calc", "test evaluate", "loop × calc", "loop × evaluate"}; !slices.Equal(got, want) {
+		t.Errorf("with the keyboard's focus on evaluate's entry of loop, the page outlines %q, want %q", got, want)
+	}
+	eval[bool](t, ctx, `document.querySelector('#matrix th.test[data-lk="0"] .clm').dispatchEvent(new MouseEvent('mouseover', {bubbles: true}))`)
+	if got, want := eval[[]int](t, ctx, `[document.querySelectorAll('#matrix th.lk-on').length, document.querySelectorAll('#matrix td.lk-on').length, document.querySelectorAll('#matrix td[data-lk~="0"]').length, document.querySelectorAll('#matrix td[data-lk="1"].lk-on').length]`), []int{2, 0, 0, 0}; got[0] != want[0] || got[1] == 0 || got[1] != got[2] || got[3] != 0 {
+		t.Errorf("with the pointer over the claim under evaluate's name, the page outlines %d headers and %d entries, %d of them of the other claim alone, of %d entries with the claim's sign; want its two tests' headers and every entry with its sign", got[0], got[1], got[3], got[2])
+	}
+
 	// The claim's name opens its popover.
-	do(t, ctx, chromedp.Click(`#matrix th.claim button.name`))
+	do(t, ctx, chromedp.Click(`#matrix th.test[data-lk="0"] .clm button.name`))
 	got := eval[[]string](t, ctx, `[...document.querySelectorAll('#pop h3, #pop ul.drill li')].map(x => x.textContent)`)
-	want := []string{"same claim", "≠ sheet/divide/perturbation/looped in values.txtresolve format", "? sheet/loop no case under format"}
+	want := []string{"same claim", "≠ sheet/divide/perturbation/looped in values.txtevaluate calc", "? sheet/loop no case under evaluate"}
 	if !slices.Equal(got, want) {
 		t.Errorf("the claim's popover lists %q, want %q", got, want)
+	}
+	eval[bool](t, ctx, `(document.getElementById('pop').hidePopover(), true)`)
+
+	// The base's case under calc has a line for each claim, and evaluate's
+	// name in the first opens evaluate's case of the base.
+	claimLines := func() []string {
+		return eval[[]string](t, ctx, `[...document.querySelectorAll('#case .chead .dim')].filter(x => x.querySelector('.lab').textContent === 'claim').map(x => x.querySelector('.val').textContent)`)
+	}
+	eval[bool](t, ctx, `(`+entry(divide, 1, "calc")+`.click(), true)`)
+	if got, want := claimLines(), []string{"= same the same files as evaluate", "≠ also values.txt differs among this test and format, resolve"}; !slices.Equal(got, want) {
+		t.Errorf("the panel of calc's case of the base has the claim lines %q, want %q", got, want)
+	}
+	do(t, ctx, chromedp.Click(`#case .chead .dim .val button.link[data-open]`))
+	if got, want := claimLines(), []string{"= same the same files as calc"}; !slices.Equal(got, want) {
+		t.Errorf("after a click on evaluate in the claim's line, the panel has the claim lines %q, want those of evaluate's case, %q", got, want)
 	}
 }

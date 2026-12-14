@@ -163,16 +163,17 @@ table.hx td.c { min-width: 76px; font-variant-numeric: tabular-nums; vertical-al
 table.hx td.act { cursor: pointer; position: relative; }
 table.hx td.act::after { content: ""; position: absolute; top: 0; right: 0; border-style: solid; border-width: 0 6px 6px 0; border-color: transparent var(--act) transparent transparent; }
 table.hx td.act:hover { box-shadow: inset 0 0 0 1px var(--act); }
-/* A claim: its header spans its tests, and its sign stands on the line between two of their entries, in the standing's color. */
-table.hx th.claim { font-weight: normal; text-align: center; border-bottom-style: dashed; }
-table.hx th.claim .lkn { margin-left: 6px; }
-table.hx td.linked { position: relative; padding-left: 16px; }
-table.hx td.lk-next { border-right-color: transparent; padding-right: 16px; }
+/* A claim: each of its tests names it under the test's name, and each of their entries carries its sign at the entry's right, in the standing's color. */
+table.hx th.test .clm { font-weight: normal; margin-top: 3px; }
+table.hx th.test .clm .lkn { margin-left: 4px; }
 .lk { font: 700 16px/1 var(--mono); font-style: normal; }
-table.hx td.linked > .lk { position: absolute; left: 0; top: 50%; transform: translate(-50%, -50%); }
+table.hx td .lks { float: right; margin-left: 8px; }
+table.hx td .lks .lk + .lk { margin-left: 4px; }
 .lk-agrees { color: var(--ok); }
 .lk-differs { color: var(--bad); }
 .lk-unpaired { color: var(--gap); }
+/* What a claim relates to the entry or the test under the pointer is outlined with dashes, apart from the selection and the act color. */
+table.hx td.lk-on, table.hx th.lk-on { outline: 2px dashed var(--fg); outline-offset: -2px; }
 /* A mark is a glyph in its color. */
 .dot { font-style: normal; margin-right: 4px; }
 .dot::before { content: "●"; }

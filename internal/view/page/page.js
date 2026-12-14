@@ -117,32 +117,43 @@
   // ---- claims ----
   // A claim says its tests' cases of each input commit the same files.
   // claimAt is each claim's standing for each input it covers, by the
-  // input, and claimBetween the first claim that names two tests.
+  // input, and claimsOf the claims that name a test, by the test.
   const claimAt = M.claims.map(cl => new Map(cl.inputs.map(x => [x.input, x])));
-  const claimBetween = (a, b) => M.claims.findIndex(cl => cl.tests.includes(a) && cl.tests.includes(b));
-  // LINK is the sign the matrix draws between two hypercases a claim
-  // relates, by the claim's standing there.
+  const claimsOf = new Map();
+  M.claims.forEach((cl, ci) => cl.tests.forEach(t => claimsOf.set(t, [...(claimsOf.get(t) || []), ci])));
+  // LINK is the sign of a claim's standing. The matrix draws it in the
+  // entry of each of the claim's tests, wherever the test stands.
   const LINK = { agrees: '=', differs: '≠', unpaired: '?' };
   const LINK_WORDS = { agrees: 'the tests commit the same files', differs: 'some file differs', unpaired: 'only some of the tests have a case' };
-  const linkMark = (standing, title) => `<span class="lk lk-${standing}"${title ? ` title="${esc(title)}"` : ''}>${LINK[standing]}</span>`;
+  const linkMark = (standing, title, ci) => `<span class="lk lk-${standing}"${ci === undefined ? '' : ` data-ci="${ci}"`}${title ? ` title="${esc(title)}"` : ''}>${LINK[standing]}</span>`;
   const andList = xs => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];
-  // claimStanding is a claim's standing in a row: a variant's own, or,
-  // for an input's row, that of its variants together, which differs
-  // where one differs, is unpaired where one is and none differs, and
-  // otherwise agrees. It is null where the claim covers nothing of the row.
-  function claimStanding(r, ci) {
+  // claimStanding is a claim's standing over rows: a variant's row gives
+  // its variant, and an input's row every variant of the input. Over one
+  // variant, it is the variant's own. Over more, it is theirs together,
+  // which differs where one differs, is unpaired where one is and none
+  // differs, and otherwise agrees. It is null where the claim covers
+  // none of them.
+  function claimStanding(rs, ci) {
     const at = claimAt[ci], cl = M.claims[ci];
-    const ins = r.kind === 'variant' ? [r.input.variants[r.v].input] : r.input.variants.map(v => v.input);
-    const got = ins.map(i => at.get(i)).filter(Boolean);
+    const ins = new Set(rs.flatMap(r => r.kind === 'variant' ? [r.input.variants[r.v].input] : r.kind === 'input' ? r.input.variants.map(v => v.input) : []));
+    const got = [...ins].map(i => at.get(i)).filter(Boolean);
     if (!got.length) return null;
     const n = st => got.filter(x => x.standing === st).length;
     const standing = n('differs') ? 'differs' : n('unpaired') ? 'unpaired' : 'agrees';
     let title;
-    if (r.kind !== 'variant') title = `of ${plural(got.length, 'variant')}: ${[n('agrees') && `${n('agrees')} agree`, n('differs') && `${n('differs')} differ`, n('unpaired') && `${n('unpaired')} unpaired`].filter(Boolean).join(', ')}`;
+    if (got.length > 1) title = `of ${plural(got.length, 'variant')}: ${[n('agrees') && `${n('agrees')} agree`, n('differs') && `${n('differs')} differ`, n('unpaired') && `${n('unpaired')} unpaired`].filter(Boolean).join(', ')}`;
     else if (standing === 'agrees') title = `${andList(cl.tests)} commit the same files for ${got[0].input}`;
     else if (standing === 'differs') title = `${andList(cl.tests)} differ for ${got[0].input}: ${got[0].detail.join(', ')}`;
     else title = `${andList(got[0].detail)} ${got[0].detail.length === 1 ? 'has' : 'have'} no case of ${got[0].input}`;
     return { standing, title: `claim ${cl.name}: ${title}` };
+  }
+  // claimMarks is the signs an entry carries: for each claim that names a
+  // test the entry is under, the test itself and not a variant of it, the
+  // claim's standing over the entry's rows. cis is those claims.
+  function claimMarks(sp) {
+    const cis = [...new Set(sp.dtests.filter(d => d.tv === null && !d.fold && !d.gone).flatMap(d => claimsOf.get(d.test) || []))].sort((a, b) => a - b);
+    const marks = cis.map(ci => ({ ci, st: claimStanding(sp.rows, ci) })).filter(x => x.st);
+    return { cis: marks.map(x => x.ci), html: marks.length ? `<span class="lks">${marks.map(x => linkMark(x.st.standing, x.st.title, x.ci)).join('')}</span>` : '' };
   }
   const changes = new Map();
   const memberChanges = new Map(); // archive, test, input → member change
@@ -991,23 +1002,8 @@
     }
     layout = { dtests, drows, grid, span, tgroups };
 
-    // The tests the matrix shows, each once, in its order.
-    const shownTests = [...new Map(dtests.filter(c => !c.fold).map(c => [c.test, c])).values()];
-    // The tests of a claim that the matrix shows next to each other are a
-    // run, under one header that names the claim. Between the entries of
-    // a run's tests, a row draws the claim's standing for its input.
-    const runOf = new Map(); // test → its run
-    let run0 = null;
-    shownTests.forEach((d, n) => {
-      const prev = shownTests[n - 1];
-      const ci = prev && !d.gone && !prev.gone && d.tg === prev.tg ? claimBetween(prev.test, d.test) : -1;
-      if (ci >= 0 && run0 && run0.ci === ci) { run0.tests.push(d.test); runOf.set(d.test, run0); }
-      else if (ci >= 0 && !runOf.has(prev.test)) { run0 = { ci, tests: [prev.test, d.test] }; runOf.set(prev.test, run0); runOf.set(d.test, run0); }
-      else run0 = null;
-    });
-    layout.runOf = runOf;
     let html = '<table class="hx"><thead><tr>';
-    const hrows = (anyTV ? 3 : 2) + (runOf.size ? 1 : 0);
+    const hrows = anyTV ? 3 : 2;
     html += `<th class="corner" rowspan="${hrows}">${fw('inputs')} ╲ ${fw('tests')}</th>`;
     tgroups.forEach((g, ci) => {
       if (g.fold) { html += `<th class="cgroup fold" rowspan="${hrows}">${foldHandle('ut', C.unchanged.tests, C.unreached.tests, 'test')}</th>`; return; }
@@ -1015,13 +1011,15 @@
       html += `<th class="cgroup${g.g < 0 ? only('before').cls : ''}" colspan="${n}" title="${esc(g.type)}${g.g < 0 ? ': only before has it' : ''}"><span class="tname">${typeHTML(g.type)}</span></th>`;
     });
     html += '</tr><tr>';
-    const below = []; // the headers of the tests in a run, a row below the run's
-    const testHead = (dtest, inRun) => {
-      // A test in no run takes the run's row too, where there is one.
-      const more = runOf.size && !inRun ? 1 : 0;
+    // The tests the matrix shows, each once, in its order.
+    const shownTests = [...new Map(dtests.filter(c => !c.fold).map(c => [c.test, c])).values()];
+    for (const dtest of shownTests) {
       const to = C && testOrder.get(dtest.test);
       const dot = to && to.mark ? markDot(to.mark) : '';
-      if (dtest.gone) return `<th class="test gone${only('before').cls}"${only('before').title} rowspan="${(anyTV ? 2 : 1) + more}">${dot}${nm(dtest.test)}</th>`;
+      if (dtest.gone) {
+        html += `<th class="test gone${only('before').cls}"${only('before').title} rowspan="${anyTV ? 2 : 1}">${dot}${nm(dtest.test)}</th>`;
+        continue;
+      }
       const t = tests.find(x => x.t.name === dtest.test).t;
       const c = decls.get(t.name) || {};
       const open = axisShown('t', t.name), shown = open;
@@ -1030,20 +1028,20 @@
       // member.
       const toggle = expandable('t', t.name) ? `<div><button class="ax${open ? ' open' : ''}" data-act="to" ${data('k', t.name)} title="the test’s variants">${open ? '▾' : '▸'} ${plural(t.variants.length, 'variant')}</button></div>` : '';
       const added = to && to.new ? only('after') : { cls: '', title: '' };
-      const rs = (shown ? 1 : anyTV ? 2 : 1) + more;
-      return `<th class="test${added.cls}${inRun ? ' claimed' : ''}"${added.title}${shown ? ` colspan="${1 + t.variants.length}"` : ''}${rs > 1 ? ` rowspan="${rs}"` : ''}>${dot}<button class="name" ${data('pop', ['test', t.name])}>${esc(t.name)}</button>${tag}${toggle}</th>`;
-    };
-    for (const dtest of shownTests) {
-      const run = runOf.get(dtest.test);
-      if (!run) { html += testHead(dtest, false); continue; }
-      below.push(testHead(dtest, true));
-      if (run.tests[0] !== dtest.test) continue;
-      const cl = M.claims[run.ci];
-      const n = st => cl.inputs.filter(x => x.standing === st).length;
-      const counts = ['agrees', 'differs', 'unpaired'].filter(st => n(st)).map(st => `${linkMark(st, LINK_WORDS[st])} ${n(st)}`).join(' ');
-      html += `<th class="claim" colspan="${dtests.filter(c => run.tests.includes(c.test)).length}" title="${esc(`claim ${cl.name}: ${andList(run.tests)} commit the same files for each input`)}">${fw('claim')} <button class="name" ${data('pop', ['claim', run.ci])}>${esc(cl.name)}</button> <span class="lkn">${counts}</span></th>`;
+      // Each claim that names the test is under its name, with how many
+      // inputs have each standing. The claim's name opens the claim.
+      const cis = claimsOf.get(t.name) || [];
+      const claimed = cis.map(ci => {
+        const cl = M.claims[ci];
+        const n = st => cl.inputs.filter(x => x.standing === st).length;
+        const counts = ['agrees', 'differs', 'unpaired'].filter(st => n(st)).map(st => `${linkMark(st, LINK_WORDS[st])} ${n(st)}`).join(' ');
+        return `<div class="clm" data-ci="${ci}" title="${esc(`claim ${cl.name}: ${andList(cl.tests)} commit the same files for each input`)}">${fw('claim')} <button class="name" ${data('pop', ['claim', ci])}>${esc(cl.name)}</button> <span class="lkn">${counts}</span></div>`;
+      }).join('');
+      const lk = cis.length ? ` data-lk="${cis.join(' ')}"` : '';
+      html += shown
+        ? `<th class="test${added.cls}"${added.title}${lk} colspan="${1 + t.variants.length}">${dot}<button class="name" ${data('pop', ['test', t.name])}>${esc(t.name)}</button>${tag}${toggle}${claimed}</th>`
+        : `<th class="test${added.cls}"${added.title}${lk} rowspan="${anyTV ? 2 : 1}">${dot}<button class="name" ${data('pop', ['test', t.name])}>${esc(t.name)}</button>${tag}${toggle}${claimed}</th>`;
     }
-    if (below.length) html += '</tr><tr>' + below.join('');
     html += '</tr>';
     if (anyTV) {
       html += '<tr>';
@@ -1076,12 +1074,10 @@
         const acts = !!clickAction(r, dtest, c, sp.dtests);
         // A total's tint gives way to an unreached or absent entry's look.
         const sub = c.sub && !/^(u|abs)\b/.test(cls) ? ' sub' : '';
-        // The sign of a claim stands on the line between the entries of
-        // two of its tests, at the start of the later one's. The entry
-        // before it gives up that line where it is one entry of its own.
-        const lk = linkAt(i, j), next = linkAt(i, j + 1);
-        const joins = next && sp.cs === 1 && sp.rs === 1 ? ' lk-next' : '';
-        html += `<td class="c ${cls}${sub}${sel}${acts ? ' act' : ''}${lk ? ' linked' : ''}${joins}"${sp.rs > 1 ? ` rowspan="${sp.rs}"` : ''}${sp.cs > 1 ? ` colspan="${sp.cs}"` : ''} data-rc="${i},${j}"${acts ? ' tabindex="0"' : ''} title="${esc(title)}">${lk ? linkMark(lk.standing, lk.title) : ''}${body}</td>`;
+        // An entry under a test of a claim carries the claim's sign for
+        // its rows, whatever stands beside it.
+        const lk = claimMarks(sp);
+        html += `<td class="c ${cls}${sub}${sel}${acts ? ' act' : ''}"${sp.rs > 1 ? ` rowspan="${sp.rs}"` : ''}${sp.cs > 1 ? ` colspan="${sp.cs}"` : ''} data-rc="${i},${j}"${lk.cis.length ? ` data-lk="${lk.cis.join(' ')}"` : ''}${acts ? ' tabindex="0"' : ''} title="${esc(title)}">${body}${lk.html}</td>`;
       });
       html += '</tr>';
     });
@@ -1089,23 +1085,6 @@
     if (C && !C.hypercases.length) html = `<p class="hint">No hypercase changed from ${side('before')} to ${side('after')}. The inputs and the tests fold below; each fold opens.</p>` + html;
     if (S.mode === 'align' && !S.align) html = '<p class="hint">Pick a variant above: its row in every input that has it shows, aligned.</p>' + html;
     document.getElementById('matrix').innerHTML = html;
-  }
-
-  // linkAt is the claim's standing that the matrix draws at the start of
-  // an entry, between it and the entry before it in its row: where the
-  // two entries are under tests of one run, each the test itself and not
-  // a variant of it, the row is an input's or a variant's, the entry
-  // starts in the row and under the test, and the claim covers the row.
-  // It is null anywhere else.
-  function linkAt(i, j) {
-    const { dtests, drows, span, runOf } = layout;
-    const r = drows[i], d = dtests[j], p = dtests[j - 1];
-    if (!d || !p || !runOf.size || !span[i] || !span[i][j]) return null;
-    if (r.kind !== 'input' && r.kind !== 'variant') return null;
-    if (d.tv !== null || p.tv !== null || d.total || p.total || d.test === p.test) return null;
-    const run = runOf.get(d.test);
-    if (!run || run !== runOf.get(p.test)) return null;
-    return claimStanding(r, run.ci);
   }
 
   // groupRow is a row group's header: its type, its corpora and how many
@@ -1220,7 +1199,7 @@
       ...(C ? [item('<span class="cb">n</span>', 'unchanged', 'nothing changed')] : []),
     ]);
     // The signs of a claim show where the revision has one.
-    const links = M.claims.length ? group('between the tests of a claim', ['agrees', 'differs', 'unpaired'].map(st => item(linkMark(st), st, LINK_WORDS[st] + ' for the input'))) : '';
+    const links = M.claims.length ? group('in the entries of a claim’s tests', ['agrees', 'differs', 'unpaired'].map(st => item(linkMark(st), st, LINK_WORDS[st] + ' for the input'))) : '';
     document.getElementById('legend').innerHTML = marks + deltas.join('') + shows + links;
   }
 
@@ -1794,6 +1773,7 @@
       inputLine(inputLabel(f.input), v),
       ['test', nm(test)],
       ['outcome', outcomeWords(kase, ran, test)],
+      ...claimLines(archive, row.input, test),
       kase.gap && (kase.misplaced
         ? ['misplaced gaps line', `${prose(text(kase.gap))} <span class="what">The case ran nothing, so no gaps line belongs on it, and the run refuses this one: ${problem}.</span>`, 'd-problem']
         : [kase.closed ? 'closed gap' : 'known gap', prose(text(kase.gap)) + (kase.shared ? ' <span class="what">the base’s variant/* line, which marks each hand-written variant’s case whose failure is the base’s</span>' : '')]),
@@ -1801,6 +1781,23 @@
       h.paths && h.paths.length > 1 && ['paths', `${h.paths.map(p => pathText(p.lifts)).join('; ')} <span class="what">the rail shows the first</span>`],
       mc && [{ html: `${fw('since')} ${side('before')}` }, changeWords(mc, true, true)],
     ]);
+  }
+  // claimLines is a case's claims: each claim that names its test and
+  // covers its input, with the claim's standing for the input and the
+  // claim's other tests. Each of those that has a case of the input
+  // opens it.
+  function claimLines(archive, input, test) {
+    return (claimsOf.get(test) || []).map(ci => {
+      const cl = M.claims[ci], x = claimAt[ci].get(input);
+      if (!x) return null;
+      const link = t => caseOf(input, t) ? `<button class="link" ${data('open', [archive, input, t])}>${esc(t)}</button>` : nm(t);
+      const others = cl.tests.filter(t => t !== test);
+      const has = others.filter(t => !x.detail.includes(t));
+      const says = x.standing === 'agrees' ? `${fw('the same files as')} ${others.map(link).join(', ')}`
+        : x.standing === 'differs' ? `${x.detail.map(nm).join(', ')} ${fw(others.length === 1 ? 'differs from' : 'differs among this test and')} ${others.map(link).join(', ')}`
+        : `${fw('no case under')} ${x.detail.map(nm).join(', ')}` + (has.length ? ` ${fw('a case under')} ${has.map(link).join(', ')}` : '');
+      return ['claim', `${linkMark(x.standing, LINK_WORDS[x.standing], ci)} <button class="name" ${data('pop', ['claim', ci])}>${esc(cl.name)}</button> ${says}`];
+    });
   }
   // compassHTML is the four nearest cases the view opens, each a button,
   // which the arrow keys press too.
@@ -2323,6 +2320,32 @@
   };
   document.addEventListener('mouseover', e => point(e.target));
   document.addEventListener('focusin', e => { if (dlg.contains(e.target)) point(e.target); });
+  // relate outlines what a claim relates to the matrix's entry or test
+  // under the pointer, or with the keyboard's focus. From an entry, that
+  // is the entries of the claim's tests in the entry's rows; from a
+  // test's header, the claim's tests and every entry that carries the
+  // claim's sign. A sign, or a claim's line in a header, relates its own
+  // claim alone, and anything else in the entry or header every claim of
+  // it.
+  let relAt = null, relOne = null;
+  const relate = el => {
+    const at = el && el.closest ? el.closest('#matrix [data-lk]') : null;
+    const one = at ? el.closest('[data-ci]') : null;
+    if (at === relAt && one === relOne) return;
+    relAt = at; relOne = one;
+    document.querySelectorAll('#matrix .lk-on').forEach(x => x.classList.remove('lk-on'));
+    if (!at) return;
+    const cis = one && at.contains(one) ? [one.dataset.ci] : at.dataset.lk.split(' ');
+    const rowsOf = td => { const i = Number(td.dataset.rc.split(',')[0]); return [i, i + td.rowSpan]; };
+    const mine = at.tagName === 'TD' ? rowsOf(at) : null;
+    for (const x of document.querySelectorAll('#matrix [data-lk]')) {
+      if (!x.dataset.lk.split(' ').some(ci => cis.includes(ci))) continue;
+      if (mine && x.tagName === 'TD') { const [a, b] = rowsOf(x); if (a >= mine[1] || b <= mine[0]) continue; }
+      x.classList.add('lk-on');
+    }
+  };
+  document.addEventListener('mouseover', e => relate(e.target));
+  document.addEventListener('focusin', e => relate(e.target));
 
   render();
   // inputRow and displayTest are an input's row and a test's display test, an input

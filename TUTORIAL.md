@@ -885,9 +885,9 @@ sheet/twice/perturbation/looped
 sheet/twice/variant/cycle
 ```
 
-In the matrix, `evaluate` and `evaluate-iterative` now sit side by side under
-the claim's name. An `=` between the two tests' results for an input means
-that they committed the same files for it.
+In the matrix, `evaluate` and `evaluate-iterative` each show the claim's name
+under their own name. Where the two tests committed the same files for an
+input, each test's result for that input ends with an `=`.
 
 ## 12. When the implementations disagree
 
@@ -936,5 +936,5 @@ the claim evaluators-agree fails: evaluate and evaluate-iterative don't give the
 
 Each test's committed outputs catch a change in that test's own behavior.
 The claim catches an update that would commit different outputs for the two
-tests. In the matrix, a `≠` between the two tests' results marks an input
-where they differ.
+tests. In the matrix, where the two tests differ for an input, each test's
+result for that input ends with a `≠`.

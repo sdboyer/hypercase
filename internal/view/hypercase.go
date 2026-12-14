@@ -63,9 +63,7 @@ const (
 
 // A TestGroup is the tests that consume one type: its suites, by name,
 // then the lifts from it, by where the type each makes is in lift order,
-// then by name. The tests of a claim that are in one group are next to
-// each other, in the claim's order, where the first of them would be, so
-// that a page can draw what the claim says between their hypercases.
+// then by name.
 type TestGroup struct {
 	Type  string       `json:"type"`
 	Tests []MatrixTest `json:"tests"`
@@ -342,7 +340,6 @@ func NewMatrix(m *Model) *Matrix {
 			}
 			return strings.Compare(a.Name, b.Name)
 		})
-		cs = together(cs, m.Claims)
 		cg := TestGroup{Type: id, Tests: []MatrixTest{}}
 		for _, c := range cs {
 			cg.Tests = append(cg.Tests, MatrixTest{Name: c.Name, Variants: []string{c.Name}})
@@ -379,38 +376,6 @@ func NewMatrix(m *Model) *Matrix {
 	}
 	mx.expand()
 	return mx
-}
-
-// together returns a test group's tests with each claim's tests next to
-// each other: where two or more of a claim's tests are in the group, they
-// stand in the claim's order where the first of them stood. Where two
-// claims share a test, the tests of the earlier claim are the ones that
-// end up next to each other.
-func together(cs []Test, claims []Claim) []Test {
-	for _, cl := range slices.Backward(claims) {
-		at := -1
-		var of, rest []Test
-		for _, name := range cl.Tests {
-			if i := slices.IndexFunc(cs, func(c Test) bool { return c.Name == name }); i >= 0 {
-				of = append(of, cs[i])
-				if at < 0 || i < at {
-					at = i
-				}
-			}
-		}
-		if len(of) < 2 {
-			continue
-		}
-		// at counts the tests before the first of the claim's, none of
-		// which is the claim's.
-		for _, c := range cs {
-			if !slices.Contains(cl.Tests, c.Name) {
-				rest = append(rest, c)
-			}
-		}
-		cs = slices.Concat(rest[:at], of, rest[at:])
-	}
-	return cs
 }
 
 // axes are the axes of a hypercase, in their order.
