@@ -250,3 +250,40 @@ func TestScratchRepo(t *testing.T) {
 		t.Errorf("keeping in a relative path: got %v, want it refused", err)
 	}
 }
+
+// TestNotes: notes returns each message a test logged, its first line
+// without its indent and the file and line that logged it, its further
+// lines indented four spaces, whatever the depth of the test that logged
+// it; and none of the result lines, of a test or of the package, nor a line
+// that follows a message at its test's indent or less.
+func TestNotes(t *testing.T) {
+	const out = "--- FAIL: TestCorpus (0.02s)\n" +
+		"    evaluate_test.go:66: the registry differs:\n" +
+		"          {\n" +
+		"        -   \"format\": 14,\n" +
+		"        Run the update.\n" +
+		"    --- FAIL: TestCorpus/sheet (0.00s)\n" +
+		"        --- FAIL: TestCorpus/sheet/loop (0.00s)\n" +
+		"            run.go:1284: sheet/loop: A loop.\n" +
+		"                evaluate: Evaluates.\n" +
+		"                - A1 -> A1: cycle\n" +
+		"            run.go:1290: a second message\n" +
+		"            not a message's line\n" +
+		"FAIL\n" +
+		"FAIL\texample.com/sheets/step\t0.024s\n" +
+		"FAIL\n"
+	const want = "the registry differs:\n" +
+		"      {\n" +
+		"    -   \"format\": 14,\n" +
+		"    Run the update.\n" +
+		"sheet/loop: A loop.\n" +
+		"    evaluate: Evaluates.\n" +
+		"    - A1 -> A1: cycle\n" +
+		"a second message\n"
+	if got := string(notes([]byte(out))); got != want {
+		t.Errorf("the notes:\n%s\nwant:\n%s", got, want)
+	}
+	if got := notes([]byte("ok  \texample.com/sheets/step\t0.024s\n")); len(got) != 0 {
+		t.Errorf("the notes of a run that passes: %q, want none", got)
+	}
+}

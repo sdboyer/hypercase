@@ -1,8 +1,9 @@
 # Tutorial
 
-This tutorial takes one Go test from a table test to hypercase in nine steps.
+This tutorial takes one Go test from a table test to hypercase in ten steps.
 Part 1 builds the test matrix. Part 2 inspects changes, as a developer might
-when reviewing a PR.
+when reviewing a PR. Part 3 tests a second implementation with the same
+matrix.
 
 Test suites written with AI quickly outgrow what a person can read test by
 test. hypercase adds structure so you can see the whole suite at once. To do
@@ -752,3 +753,104 @@ outcome changed
 Pass `--format markdown` for a pull-request comment, or open the HTML
 `hypercase view` and `hypercase report` tabs on the right to inspect the same
 change interactively—including the closed gap under `parse`.
+
+# Part 3: More than one implementation
+
+One behavior, implemented twice, tested once.
+
+## 10. Substitutes
+
+Sooner or later some part of the code gets a second implementation: a rewrite
+for speed, one library swapped for another, a port to another language. The
+two must behave the same. A second set of tests for the second implementation
+would have to be kept equal to the first by hand. A **substitute** is a second
+implementation that a test declares beside its own. hypercase runs both on
+every input, and fails each case where they differ.
+
+`sheet.EvalCellsByPassesFS` is a second evaluator. `sheet.EvalCellsFS` first
+orders the sheet so that each formula comes after the ones it refers to. The
+second evaluator orders nothing: each pass computes the formulas whose
+references already have values, until a pass computes none.
+
+In `evaluate_test.go`, the body of `evaluate`'s `Run` moves into
+`evaluateWith`, which takes the evaluator to test, and `evaluate` declares the
+second evaluator as a substitute.
+
+<!-- source: walkthrough/sheets/tutorial/step10/evaluate_test.go#substitute -->
+```go
+var evaluate = hypercase.Suite[Cells]{
+	Name:        "evaluate",
+	Description: "Evaluates every cell of the sheet.",
+	Outputs: []decl.Output{
+		{Pattern: "table.txt", Description: "The evaluated sheet as a fixed-width ASCII table.", Inputs: decl.AllInputs},
+		{Pattern: "error.txt", Description: "Why the sheet can't be evaluated.", Inputs: decl.AllInputs},
+	},
+	Run: evaluateWith(sheet.EvalCellsFS),
+	// Other implementations of what Run tests. Every case runs each of
+	// them too, and fails where one gives other files than Run.
+	Substitutes: []hypercase.Substitute[Cells]{{
+		Name:        "by-passes",
+		Description: "Evaluates the cells in passes, each computing the cells whose references have values, where evaluate orders them first.",
+		Run:         evaluateWith(sheet.EvalCellsByPassesFS),
+	}},
+}
+
+// evaluateWith is evaluate's test, of one evaluator.
+func evaluateWith(eval func(fs.FS) ([]byte, error)) func(t *hypercase.T, in Cells) {
+	return func(t *hypercase.T, in Cells) {
+		out, err := eval(in)
+		if err != nil {
+			if !t.Has(circular) {
+				t.Errorf("can't evaluate the sheet: %v", err)
+			}
+			t.WriteError(err)
+			return
+		}
+		if t.Has(circular) {
+			t.Error("evaluated a circular sheet")
+		}
+		t.WriteFile("table.txt", out)
+	}
+}
+```
+
+Each case of `evaluate` now runs once per implementation, and passes only where
+the second run gives what the first did: the same files, the same error, the
+same outcome. The archives don't change. A case still commits one set of
+outputs, which is now what both implementations give.
+
+A difference fails the case, and shows both sides. Suppose the second
+evaluator reported every cell it couldn't compute as the cycle, where the
+first reports only the cells on it. `TestDiffers`, in `differs_test.go`, makes
+that change in a scratch copy of the toy, and records what the run reports in
+`testdata/differs.txt`:
+
+<!-- source: walkthrough/sheets/tutorial/step10/testdata/differs.txt -->
+```
+sheet/loop/perturbation/looped: The first cell, in cell order, replaced by a reference to itself, so the sheet has a cycle.
+    evaluate: Evaluates every cell of the sheet.
+    evaluate's substitute by-passes gives other files than evaluate on the input:
+    perturbation/looped/out/evaluate/error.txt differs (-evaluate +by-passes):
+    - A1 -> A1: cycle
+    + A1 -> B1 -> A1: cycle
+    Fix the code, or the substitute: a substitute gives the files its suite's test does, on every input. An update writes nothing for this case.
+sheet/prices/perturbation/looped: The first cell, in cell order, replaced by a reference to itself, so the sheet has a cycle.
+    evaluate: Evaluates every cell of the sheet.
+    evaluate's substitute by-passes gives other files than evaluate on the input:
+    perturbation/looped/out/evaluate/error.txt differs (-evaluate +by-passes):
+    - A1 -> A1: cycle
+    + A1 -> A2 -> A1: cycle
+    Fix the code, or the substitute: a substitute gives the files its suite's test does, on every input. An update writes nothing for this case.
+```
+
+No hand-written input caught it. The `looped` perturbation from step 8 made
+both inputs that did. In `prices`, `A2` adds `A1` and `B1`, so once `A1` refers
+to itself `A2` can't be computed either, though it is on no cycle.
+
+While the two differ, an update writes nothing for the case. A case's committed
+outputs are always what every implementation gives.
+
+In the matrix, `evaluate` now has two variants: its base, the test itself, and
+`by-passes`. The handle under the test's name opens them side by side, and the
+test's popover gives each substitute's description. Both show the same cases,
+since a case's committed outputs are what both implementations give.

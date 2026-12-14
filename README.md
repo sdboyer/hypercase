@@ -8,7 +8,7 @@ them say together.
 
 ## The tutorial
 
-The tutorial follows one Go test from a table test to a matrix, in nine steps,
+The tutorial follows one Go test from a table test to a matrix, in ten steps,
 on the API as built. Read it
 at <https://sdboyer.github.io/hypercase/>, where each step stands beside
 its files as they are at that step and the page `hypercase view` writes of
