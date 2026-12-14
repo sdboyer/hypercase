@@ -231,7 +231,7 @@ func (r *registrations) addHypothesis(h Hypothesis) {
 		}
 		e.predictions = append(e.predictions, ep)
 	}
-	r.checkCheckName(h.Name, true)
+	r.checkCheckName(h.Name, "hypothesis")
 	if e.predicate != nil {
 		for _, o := range r.checks {
 			if o.hypothesis != nil && o.hypothesis.predicate != nil && o.hypothesis.property.Name == e.property.Name {

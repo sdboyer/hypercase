@@ -1,14 +1,7 @@
 package step10
 
 import (
-	"bytes"
-	"errors"
-	"fmt"
 	"io/fs"
-	"maps"
-	"path"
-	"slices"
-	"strings"
 	"testing"
 
 	"github.com/sdboyer/hypercase"
@@ -32,8 +25,7 @@ func init() {
 		cellsType,
 		hypercase.Own(parse, looped),
 		evaluate,
-		byPasses,
-		hypercase.Own(evaluatorsAgree),
+		evaluateIterative,
 	)
 }
 
@@ -48,15 +40,15 @@ var evaluate = hypercase.Suite[Cells]{
 	Run: evaluateWith(sheet.EvalCellsFS),
 }
 
-var byPasses = hypercase.Suite[Cells]{
-	Name:        "by-passes",
-	Description: "Evaluates every cell of the sheet with the second evaluator, which works in repeated passes.",
+var evaluateIterative = hypercase.Suite[Cells]{
+	Name:        "evaluate-iterative",
+	Description: "Evaluates every cell of the sheet with the second evaluator, which goes over the cells repeatedly.",
 	Outputs:     evaluate.Outputs,
-	Run:         evaluateWith(sheet.EvalCellsByPassesFS),
+	Run:         evaluateWith(sheet.EvalCellsIterativeFS),
 }
 
-// evaluateWith returns the test body that evaluate and by-passes share. The
-// body calls the given evaluator on the input.
+// evaluateWith returns the test body that evaluate and evaluate-iterative
+// share. The body calls the given evaluator on the input.
 func evaluateWith(eval func(fs.FS) ([]byte, error)) func(t *hypercase.T, in Cells) {
 	return func(t *hypercase.T, in Cells) {
 		out, err := eval(in)
@@ -75,69 +67,5 @@ func evaluateWith(eval func(fs.FS) ([]byte, error)) func(t *hypercase.T, in Cell
 }
 
 // doc:end suites
-
-// doc:begin check
-var evaluatorsAgree = hypercase.Check{
-	Name:        "evaluators-agree",
-	Description: "evaluate and by-passes produce the same output files for every input.",
-	Run: func(cases []hypercase.Case) ([]string, error) {
-		// Collect the output files of the two tests, grouped by input.
-		byInput := map[string]map[string]map[string][]byte{}
-		for _, c := range cases {
-			if c.Test != evaluate.Name && c.Test != byPasses.Name {
-				continue
-			}
-			input := path.Join(c.Type, c.Archive, c.Input)
-			if byInput[input] == nil {
-				byInput[input] = map[string]map[string][]byte{}
-			}
-			byInput[input][c.Test] = c.Files
-		}
-
-		// Compare the two tests' files for each input.
-		var same, problems []string
-		for _, input := range slices.Sorted(maps.Keys(byInput)) {
-			first, hasFirst := byInput[input][evaluate.Name]
-			second, hasSecond := byInput[input][byPasses.Name]
-			if !hasFirst || !hasSecond {
-				problems = append(problems, input+": only one of evaluate and by-passes has a case for this input")
-				continue
-			}
-			names := map[string]bool{}
-			for name := range first {
-				names[name] = true
-			}
-			for name := range second {
-				names[name] = true
-			}
-			differs := false
-			for _, name := range slices.Sorted(maps.Keys(names)) {
-				a, inFirst := first[name]
-				b, inSecond := second[name]
-				switch {
-				case inFirst && inSecond && bytes.Equal(a, b):
-				case inFirst && inSecond:
-					problems = append(problems, fmt.Sprintf("%s: %s differs: evaluate has %q, by-passes has %q", input, name, a, b))
-					differs = true
-				case inFirst:
-					problems = append(problems, fmt.Sprintf("%s: evaluate has %s, by-passes does not", input, name))
-					differs = true
-				default:
-					problems = append(problems, fmt.Sprintf("%s: by-passes has %s, evaluate does not", input, name))
-					differs = true
-				}
-			}
-			if !differs {
-				same = append(same, input)
-			}
-		}
-		if len(problems) > 0 {
-			return nil, errors.New(strings.Join(problems, "\n"))
-		}
-		return same, nil
-	},
-}
-
-// doc:end check
 
 func TestCorpus(t *testing.T) { hypercase.Test(t) }

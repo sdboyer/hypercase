@@ -2,9 +2,9 @@
 
 **1 case fails** · 0 cases changed
 
-From `5bea76d3e1aa` to `7980581bc07b`, over the corpus root `.`.
+From `844f9edc6d78` to `c19619fba042`, over the corpus root `.`.
 
-<details><summary>1 case fails at <code>7980581bc07b</code></summary>
+<details><summary>1 case fails at <code>c19619fba042</code></summary>
 
 - `sheet/y` `evaluate`: `failed`
 

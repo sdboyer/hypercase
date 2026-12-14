@@ -52,7 +52,8 @@ $ go test  # hyp-no-descriptions
         -             "sameOutcome": false
         -           }
         -         ]
-        -       }
+        -       },
+        -       "claim": null
         -     },
         -     {
         -       "name": "circular-stated",

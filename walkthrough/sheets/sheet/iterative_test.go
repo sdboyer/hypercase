@@ -10,8 +10,8 @@ import (
 
 // The two evaluators give the same table for every sheet, and the same
 // error: EvalCellsFS orders the cells and then computes them, and
-// EvalCellsByPassesFS computes them in passes.
-func TestEvalCellsByPasses(t *testing.T) {
+// EvalCellsIterativeFS computes them in passes.
+func TestEvalCellsIterative(t *testing.T) {
 	table := func(a1, b1, a2, b2 string) string {
 		row := func(name, a, b string) string {
 			return name + " | " + a + strings.Repeat(" ", 7-len(a)) + " | " + b + strings.Repeat(" ", 7-len(b)) + " |\n"
@@ -60,7 +60,7 @@ func TestEvalCellsByPasses(t *testing.T) {
 		eval func(fsys fstest.MapFS) ([]byte, error)
 	}{
 		{"EvalCellsFS", func(fsys fstest.MapFS) ([]byte, error) { return sheet.EvalCellsFS(fsys) }},
-		{"EvalCellsByPassesFS", func(fsys fstest.MapFS) ([]byte, error) { return sheet.EvalCellsByPassesFS(fsys) }},
+		{"EvalCellsIterativeFS", func(fsys fstest.MapFS) ([]byte, error) { return sheet.EvalCellsIterativeFS(fsys) }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

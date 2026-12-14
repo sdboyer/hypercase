@@ -1,0 +1,10 @@
+The root-package check for the corpus root tutorial/step12 runs in normal runs, so it runs after the update: go test ./...
+the claim evaluators-agree fails: evaluate and evaluate-iterative don't give the same files for 2 of the 9 inputs they have cases of.
+    sheet/loop/perturbation/looped: error.txt differs (-evaluate +evaluate-iterative):
+    - A1 -> A1: cycle
+    + A1 -> B1 -> A1: cycle
+    sheet/prices/perturbation/looped: error.txt differs (-evaluate +evaluate-iterative):
+    - A1 -> A1: cycle
+    + A1 -> A2 -> A1: cycle
+    Fix the code so that the tests agree, or change the claim.
+    An update writes no findings.

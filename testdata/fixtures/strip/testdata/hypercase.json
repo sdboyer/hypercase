@@ -1,5 +1,5 @@
 {
-  "format": 14,
+  "format": 15,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -200,7 +200,8 @@
     {
       "name": "cases",
       "description": "Lists every case, with its outcome, its test's entry, its input's flaws and its files.",
-      "hypothesis": null
+      "hypothesis": null,
+      "claim": null
     }
   ]
 }

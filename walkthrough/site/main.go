@@ -1540,7 +1540,7 @@ func (g *gen) registry(dir string) (*registry.Registry, error) {
 // registry r declares, or none where r is nil, each as the doc names a
 // name of its kind: "corpus", for the directory of a corpus type's
 // archives or a suite's raw input under testdata/; "test", for a suite;
-// "value lift" or "file lift", for a lift; and "hypothesis". A lift's
+// "value lift" or "file lift", for a lift; "hypothesis"; and "claim". A lift's
 // corpora are corpus types', since only a suite runs on raw input. A
 // corpus check, a flaw, a property and a perturbation are none.
 func nameKinds(r *registry.Registry) map[string][]string {
@@ -1572,6 +1572,9 @@ func nameKinds(r *registry.Registry) map[string][]string {
 	for _, c := range r.Checks {
 		if c.Hypothesis != nil {
 			add(c.Name, "hypothesis")
+		}
+		if c.Claim != nil {
+			add(c.Name, "claim")
 		}
 	}
 	return kinds

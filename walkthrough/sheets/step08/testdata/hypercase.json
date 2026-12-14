@@ -1,5 +1,5 @@
 {
-  "format": 14,
+  "format": 15,
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "corpusRoot": "step08",
   "rootPackage": true,
@@ -140,7 +140,8 @@
     {
       "name": "codes",
       "description": "Every code the formula evaluator defines is the code of some case's error.",
-      "hypothesis": null
+      "hypothesis": null,
+      "claim": null
     }
   ]
 }

@@ -23,7 +23,7 @@ import (
 
 // Format is the version of what a registry holds. It changes on any change
 // to that.
-const Format = 14
+const Format = 15
 
 // Name is a registry's file name, in its package's testdata/ directory.
 const Name = "hypercase.json"
@@ -191,14 +191,30 @@ type Path struct {
 	Lifts []string `json:"lifts"`
 }
 
-// A Check is a corpus check or a hypothesis the package registers. Their
-// findings share testdata/checks/, so their names are one name space.
+// A Check is a corpus check, a hypothesis or a claim the package
+// registers. Their findings share testdata/checks/, so their names are one
+// name space.
 type Check struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	// Hypothesis is the hypothesis the check evaluates, or nil for a
-	// corpus check.
+	// corpus check or a claim.
 	Hypothesis *Hypothesis `json:"hypothesis"`
+	// Claim is the claim the check evaluates, or nil for a corpus check
+	// or a hypothesis. A registry of a format before 15 records none.
+	Claim *Claim `json:"claim"`
+}
+
+// A Claim is what a registered claim declares: that its tests' cases
+// commit the same files for every input.
+type Claim struct {
+	// Tests names the tests the claim relates, two or more, in the order
+	// the claim gives them.
+	Tests []string `json:"tests"`
+	// Files lists the files the claim compares, by path under
+	// out/<test>/, sorted. When it is empty, the claim compares every
+	// file.
+	Files []string `json:"files"`
 }
 
 // A Hypothesis is what a registered hypothesis declares.
@@ -352,6 +368,12 @@ func (r Registry) Marshal() []byte {
 			}
 			checks[i].Hypothesis = &hc
 		}
+		if cl := c.Claim; cl != nil {
+			checks[i].Claim = &Claim{
+				Tests: append(make([]string, 0, len(cl.Tests)), cl.Tests...),
+				Files: sorted(cl.Files, func(n string) string { return n }),
+			}
+		}
 	}
 	r.Checks = checks
 	var buf bytes.Buffer
@@ -439,6 +461,7 @@ var parseChecks = []func(*Registry) error{
 	(*Registry).checkSuiteProbes,
 	(*Registry).checkPropertyNames,
 	(*Registry).checkHypotheses,
+	(*Registry).checkClaims,
 }
 
 // check reports the first of parseChecks that refuses the registry.
@@ -744,22 +767,68 @@ func decode(data []byte) (*Registry, error) {
 	return &r, nil
 }
 
+// checkClaims reports the first claim the update couldn't have written:
+// one that is also a hypothesis, one that names fewer than two tests, an
+// empty test name or a test twice, and one that lists an empty file name or
+// a file twice.
+func (r *Registry) checkClaims() error {
+	for _, c := range r.Checks {
+		cl := c.Claim
+		if cl == nil {
+			continue
+		}
+		if c.Hypothesis != nil {
+			return fmt.Errorf("the check %s is both a hypothesis and a claim, where a check is one or the other, or neither", c.Name)
+		}
+		if len(cl.Tests) < 2 {
+			return fmt.Errorf("the claim %s names fewer than two tests, where a claim relates two tests or more", c.Name)
+		}
+		for i, t := range cl.Tests {
+			switch {
+			case t == "":
+				return fmt.Errorf("the claim %s names a test with no name, where each of a claim's tests has a name", c.Name)
+			case slices.Contains(cl.Tests[:i], t):
+				return fmt.Errorf("the claim %s names the test %s twice, where a claim names each of its tests once", c.Name, t)
+			}
+		}
+		for i, f := range cl.Files {
+			switch {
+			case f == "":
+				return fmt.Errorf("the claim %s lists a file with no name, where each file a claim compares has a path", c.Name)
+			case slices.Contains(cl.Files[:i], f):
+				return fmt.Errorf("the claim %s lists the file %s twice, where a claim lists each file it compares once", c.Name, f)
+			}
+		}
+	}
+	return nil
+}
+
 // Oldest is the oldest format version [ParseAny] reads.
 const Oldest = 14
 
 // added is what each format version after Oldest added to the one before
-// it, by its key, which a registry of an older format doesn't have. No
-// format after Oldest adds a key yet. Each format's keys are in
-// testdata/keys-<N>.txt, which TestFormatKeys checks the table against.
+// it, by its key, which a registry of an older format doesn't have. Each
+// format's keys are in testdata/keys-<N>.txt, which TestFormatKeys checks
+// the table against.
 var added = []struct {
 	format int
 	key    string
 	holds  func(presence) bool
-}{}
+}{
+	{15, "checks[].claim", func(p presence) bool {
+		return slices.ContainsFunc(p.Checks, func(c checkPresence) bool { return c.Claim != nil })
+	}},
+}
 
 // presence records which of added's keys a registry has, a key given as
 // null included. It has a field for each key in added.
-type presence struct{}
+type presence struct {
+	Checks []checkPresence `json:"checks"`
+}
+
+type checkPresence struct {
+	Claim json.RawMessage `json:"claim"`
+}
 
 // ParseAny parses a registry of any format version from [Oldest] to
 // [Format], as a tool reads the registries that other revisions committed.

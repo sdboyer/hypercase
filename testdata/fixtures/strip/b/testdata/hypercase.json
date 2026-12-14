@@ -1,5 +1,5 @@
 {
-  "format": 14,
+  "format": 15,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": false,
@@ -296,7 +296,8 @@
     {
       "name": "products",
       "description": "Lists each file of import's committed product.",
-      "hypothesis": null
+      "hypothesis": null,
+      "claim": null
     }
   ]
 }

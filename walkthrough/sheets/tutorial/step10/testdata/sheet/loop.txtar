@@ -10,12 +10,12 @@ circular
 =B1
 -- via/parse/cells/B1 --
 =A1
--- out/by-passes/error.txt --
+-- out/evaluate-iterative/error.txt --
 A1 -> B1 -> A1: cycle
--- out/by-passes/inputs --
+-- out/evaluate-iterative/inputs --
 error.txt
   all inputs
--- out/by-passes/outcome --
+-- out/evaluate-iterative/outcome --
 passed
 reads circular
 -- out/evaluate/error.txt --
@@ -42,12 +42,12 @@ passed
 =A1
 -- perturbation/looped/via/parse/cells/B1 --
 =A1
--- perturbation/looped/out/by-passes/error.txt --
+-- perturbation/looped/out/evaluate-iterative/error.txt --
 A1 -> A1: cycle
--- perturbation/looped/out/by-passes/inputs --
+-- perturbation/looped/out/evaluate-iterative/inputs --
 error.txt
   all inputs
--- perturbation/looped/out/by-passes/outcome --
+-- perturbation/looped/out/evaluate-iterative/outcome --
 passed
 reads circular
 -- perturbation/looped/out/evaluate/error.txt --

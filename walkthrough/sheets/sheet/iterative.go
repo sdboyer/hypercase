@@ -5,20 +5,21 @@ import (
 	"slices"
 )
 
-// EvalCellsByPassesFS reads discrete cell files under cells/ in fsys,
-// evaluates them, and returns the evaluated ASCII table, as EvalCellsFS does.
-// It differs in how it evaluates: it orders nothing, and computes the cells
-// in passes.
-func EvalCellsByPassesFS(fsys fs.FS) ([]byte, error) {
-	return evalCellsFS(fsys, evalByPasses)
+// EvalCellsIterativeFS reads the cell files under cells/ in fsys, evaluates
+// them, and returns the evaluated ASCII table. It returns the same results
+// as EvalCellsFS, but uses a different algorithm: instead of sorting the
+// cells first, it goes over them repeatedly.
+func EvalCellsIterativeFS(fsys fs.FS) ([]byte, error) {
+	return evalCellsFS(fsys, evalIterative)
 }
 
-// evalByPasses computes the value of every cell of p without ordering the
-// cells first. Each pass computes every cell whose references all have a
-// value, and the passes end with the first that computes none. A cell with no
-// value by then is on a cycle, or refers to a cell that is. Its values and
-// its errors are those of Resolve and Graph.Evaluate.
-func evalByPasses(p *Parsed) (Values, error) {
+// evalIterative computes the value of every cell of p without sorting the
+// cells first. It goes over the cells repeatedly. On each pass it computes
+// every cell whose references all have values already, and it stops after a
+// pass that computes no new cell. Any cell that still has no value is on a
+// cycle, or refers to a cell that is. Its values and errors are the same as
+// those of Resolve and Graph.Evaluate.
+func evalIterative(p *Parsed) (Values, error) {
 	byName := make(map[string]*cell, len(p.cells))
 	for _, c := range p.cells {
 		byName[c.name] = c

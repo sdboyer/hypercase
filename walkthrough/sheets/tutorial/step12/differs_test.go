@@ -1,4 +1,4 @@
-package step10
+package step12
 
 import (
 	"testing"
@@ -9,9 +9,9 @@ import (
 
 // step describes this step's corpus root to reporttest.
 var step = reporttest.Step{
-	Dir:       "tutorial/step10",
+	Dir:       "tutorial/step12",
 	UpdateVar: tutorial.Project.UpdateVar,
-	Packages:  "./tutorial/step10",
+	Packages:  "./tutorial/step12",
 }
 
 // TestDiffers shows what happens when the two evaluators disagree. It
@@ -20,13 +20,14 @@ var step = reporttest.Step{
 // could not evaluate instead of only the cells on the cycle. It then
 // records the output of two test runs in that copy:
 //
-//   - a normal run, where two by-passes cases fail because their error.txt
-//     no longer matches the committed one (testdata/differs-run.txt);
-//   - an update, which rewrites those files and then fails on the
-//     evaluators-agree check (testdata/differs-update.txt).
+//   - a normal run, where two evaluate-iterative cases fail because their
+//     error.txt no longer matches the committed one
+//     (testdata/differs-run.txt);
+//   - an update, which rewrites those files and then fails on the claim
+//     evaluators-agree (testdata/differs-update.txt).
 func TestDiffers(t *testing.T) {
 	step.Fails(t, "testdata/differs-run.txt", "testdata/differs-update.txt", []reporttest.Edit{{
-		Path: "sheet/passes.go",
+		Path: "sheet/iterative.go",
 		Old:  "\treturn nil, cycleError(walk[slices.Index(walk, c):])\n",
 		New:  "\treturn nil, cycleError(slices.DeleteFunc(slices.Clone(p.cells), func(c *cell) bool { return valued(c.name) }))\n",
 	}})

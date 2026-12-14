@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/sdboyer/hypercase/archive"
+	"github.com/sdboyer/hypercase/internal/claims"
 	"github.com/sdboyer/hypercase/internal/gitfs"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/revmap"
@@ -176,6 +177,7 @@ func newModel(s *snapshot, regs []found, links *linker) *view.Model {
 		m.Problems = append(m.Problems, view.Problem{Where: p.Where, Msg: p.Msg})
 	}
 	m.Packages = viewPackages(s, regs, text)
+	m.Claims = viewClaims(s, regs, text)
 	m.Flaws = viewFlaws(s, regs, text)
 	tests, codes := viewTests(s, regs, text)
 	types := viewTypes(s, regs, tests, text)
@@ -274,6 +276,49 @@ func viewPackages(s *snapshot, regs []found, text func(string) view.Text) []view
 		out = append(out, p)
 	}
 	slices.SortFunc(out, func(a, b view.Package) int { return cmp.Compare(a.Dir, b.Dir) })
+	return out
+}
+
+// viewClaims returns each claim the registries list, by package, then by
+// name, with the standing of each input that some test of the claim has a
+// case of. A case's files are those it commits under out/<test>/, its
+// outcome and its inputs file among them, as the run compares them.
+func viewClaims(s *snapshot, regs []found, text func(string) view.Text) []view.Claim {
+	out := []view.Claim{}
+	for _, f := range regs {
+		for _, c := range f.reg.Checks {
+			if c.Claim == nil {
+				continue
+			}
+			cl := view.Claim{Name: c.Name, Description: text(c.Description), Package: pkgOf(f), Tests: list(slices.Clone(c.Claim.Tests)), Files: list(slices.Clone(c.Claim.Files)), Inputs: []view.ClaimInput{}}
+			byInput := map[inputKey]map[string]map[string][]byte{}
+			for k, kase := range s.cases {
+				if !slices.Contains(cl.Tests, k.test) {
+					continue
+				}
+				files := maps.Clone(kase.files)
+				if files == nil {
+					files = map[string][]byte{}
+				}
+				files[archive.OutcomeFile] = []byte(kase.line)
+				if kase.inputs != nil {
+					files[revmap.Name] = kase.inputs.data
+				}
+				if byInput[k.c] == nil {
+					byInput[k.c] = map[string]map[string][]byte{}
+				}
+				byInput[k.c][k.test] = files
+			}
+			for _, in := range slices.SortedFunc(maps.Keys(byInput), inputKey.compare) {
+				standing, detail := claims.Compare(cl.Tests, byInput[in], cl.Files)
+				cl.Inputs = append(cl.Inputs, view.ClaimInput{Input: in.String(), Standing: standing, Detail: list(detail)})
+			}
+			out = append(out, cl)
+		}
+	}
+	slices.SortFunc(out, func(a, b view.Claim) int {
+		return cmp.Or(cmp.Compare(a.Package, b.Package), cmp.Compare(a.Name, b.Name))
+	})
 	return out
 }
 

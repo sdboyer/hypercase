@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -255,6 +256,90 @@ func TestViewMisplacedGaps(t *testing.T) {
 		if strings.Contains(p.Where, "line 3") {
 			t.Errorf("a problem of the line on a case that ran: %+v", p)
 		}
+	}
+}
+
+// TestViewClaims: the model has each claim a registry lists, with its
+// tests in the order declared and the files it compares, and the standing
+// of each input that some test of the claim has a case of, from the
+// committed files: agrees where the cases commit the same files, the
+// outcome and the inputs file among them; differs, with the files that
+// differ; and unpaired, with the tests that have no case. A claim that
+// lists files compares those alone. An input no test of the claim has a
+// case of is none of the claim's.
+func TestViewClaims(t *testing.T) {
+	sheet := []string{"sheet"}
+	suite := func(name string) registry.Suite {
+		return registry.Suite{Name: name, Description: "Runs.", Consumes: "a.Sheet", Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}
+	}
+	reg := &registry.Registry{
+		Format: registry.Format,
+		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "a.Sheet"}},
+		Suites: []registry.Suite{suite("evaluate"), suite("evaluate-iterative"), suite("format")},
+		Checks: []registry.Check{
+			{Name: "same-values", Description: "The evaluators print the same values.", Claim: &registry.Claim{Tests: []string{"evaluate", "evaluate-iterative"}, Files: []string{"values.txt"}}},
+			{Name: "same-files", Description: "The evaluators commit the same files.", Claim: &registry.Claim{Tests: []string{"evaluate-iterative", "evaluate"}, Files: []string{}}},
+			{Name: "failed", Description: "Lists the failed cases."},
+		},
+	}
+	regs := []found{{path: "testdata/hypercase.json", reg: reg}}
+	kase := func(prefix, test, outcome, values string) string {
+		return "-- " + prefix + "out/" + test + "/outcome --\n" + outcome + "\n-- " + prefix + "out/" + test + "/values.txt --\n" + values + "\n"
+	}
+	files := fstest.MapFS{
+		// The base's cases commit the same files. The variant's differ in
+		// values.txt alone.
+		"testdata/sheet/a.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" +
+			kase("", "evaluate", "passed", "A1 1") + kase("", "evaluate-iterative", "passed", "A1 1") +
+			"-- variant/two/about --\nA1 is 2.\n-- variant/two/in/sheet/A1 --\n2\n" +
+			kase("variant/two/", "evaluate", "passed", "A1 2") + kase("variant/two/", "evaluate-iterative", "passed", "A1 3"))},
+		// The cases print the same values, and their outcomes differ.
+		"testdata/sheet/b.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" +
+			kase("", "evaluate", "passed", "A1 1") + kase("", "evaluate-iterative", "passed\ncodes S1", "A1 1"))},
+		// Only evaluate has a case.
+		"testdata/sheet/c.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" + kase("", "evaluate", "passed", "A1 1"))},
+		// Only format has a case, which is no test of a claim.
+		"testdata/sheet/d.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" + kase("", "format", "passed", "A1 1"))},
+	}
+	s, err := load(viewCommand, false, Rev{Name: "a"}, files, ".", regs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := newModel(s, regs, s.linker())
+	want := []view.Claim{
+		{Name: "same-files", Description: view.Text{{Text: "The evaluators commit the same files."}}, Package: ".", Tests: []string{"evaluate-iterative", "evaluate"}, Files: []string{}, Inputs: []view.ClaimInput{
+			{Input: "sheet/a", Standing: "agrees", Detail: []string{}},
+			{Input: "sheet/a/variant/two", Standing: "differs", Detail: []string{"values.txt"}},
+			{Input: "sheet/b", Standing: "differs", Detail: []string{"outcome"}},
+			{Input: "sheet/c", Standing: "unpaired", Detail: []string{"evaluate-iterative"}},
+		}},
+		{Name: "same-values", Description: view.Text{{Text: "The evaluators print the same values."}}, Package: ".", Tests: []string{"evaluate", "evaluate-iterative"}, Files: []string{"values.txt"}, Inputs: []view.ClaimInput{
+			{Input: "sheet/a", Standing: "agrees", Detail: []string{}},
+			{Input: "sheet/a/variant/two", Standing: "differs", Detail: []string{"values.txt"}},
+			{Input: "sheet/b", Standing: "agrees", Detail: []string{}},
+			{Input: "sheet/c", Standing: "unpaired", Detail: []string{"evaluate-iterative"}},
+		}},
+	}
+	if !reflect.DeepEqual(m.Claims, want) {
+		t.Errorf("the model's claims\n got %+v\nwant %+v", m.Claims, want)
+	}
+	// Each input a claim names is a row of the model, by the same name.
+	rows := map[string]bool{}
+	for _, c := range m.Corpora {
+		for _, r := range c.Rows {
+			rows[r.Input] = true
+		}
+	}
+	for _, in := range m.Claims[0].Inputs {
+		if !rows[in.Input] {
+			t.Errorf("the claim's input %s is no row of the model", in.Input)
+		}
+	}
+	// The matrix keeps the tests of a claim next to each other, in the
+	// order of the first claim that names both, which here is not the
+	// order of their names.
+	if got, want := m.Matrix.Tests, []string{"evaluate-iterative", "evaluate", "format"}; !slices.Equal(got, want) {
+		t.Errorf("the matrix's tests are %q, want %q", got, want)
 	}
 }
 

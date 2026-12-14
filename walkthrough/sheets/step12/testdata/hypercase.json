@@ -1,5 +1,5 @@
 {
-  "format": 14,
+  "format": 15,
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "corpusRoot": "step12",
   "rootPackage": true,
@@ -278,12 +278,14 @@
             "sameOutcome": false
           }
         ]
-      }
+      },
+      "claim": null
     },
     {
       "name": "codes",
       "description": "Every code the formula evaluator and the CSV importer define is the code of some case's error.",
-      "hypothesis": null
+      "hypothesis": null,
+      "claim": null
     }
   ]
 }

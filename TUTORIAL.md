@@ -1,9 +1,9 @@
 # Tutorial
 
-This tutorial takes one Go test from a table test to hypercase in ten steps.
-Part 1 builds the test matrix. Part 2 inspects changes, as a developer might
-when reviewing a PR. Part 3 adds a second implementation of the code under
-test and checks that both implementations give the same results.
+This tutorial takes one Go test from a table test to hypercase in twelve
+steps. Part 1 builds the test matrix. Part 2 inspects changes, as a developer
+might when reviewing a PR. Part 3 adds a second implementation of the code
+under test and checks that both implementations give the same results.
 
 Test suites written with AI quickly outgrow what a person can read test by
 test. hypercase adds structure so you can see the whole suite at once. To do
@@ -763,26 +763,21 @@ Testing two implementations of the same behavior.
 > [!NOTE]
 > New names to remember:
 >
-> - `by-passes`, a test
+> - `evaluate-iterative`, a test
 
 Code often ends up with two implementations of the same behavior: a faster
 rewrite next to the original, one library swapped for another, or a port to
-another language. Both are supposed to give the same results, but when each
-one has its own tests, the two can drift apart without anyone noticing. In
-this step we give the second implementation its own test, and then add a
-check that compares the two tests' outputs for every input.
+another language. In this step we give a second implementation its own test.
 
-The `sheet` package has a second evaluator, `sheet.EvalCellsByPassesFS`. The
-original evaluator, `sheet.EvalCellsFS`, sorts the cells first, so that it
-evaluates every formula after the cells that formula refers to. The second
-evaluator does not sort. Instead, it goes over the cells repeatedly, and on
-each pass it evaluates the formulas whose references already have values. It
-stops when a pass evaluates nothing new.
+The `sheet` package has a second evaluator, `sheet.EvalCellsIterativeFS`. The
+original evaluator sorts the cells first, so that it evaluates each formula
+after the cells that formula refers to. The second evaluator does not sort.
+It goes over the cells repeatedly, and stops after a pass that evaluates no
+new cell.
 
 In `evaluate_test.go`, we move the body of `evaluate` into a helper function,
 `evaluateWith`, which takes the evaluator to call. We then add a second test,
-`by-passes`, which uses the same helper with the second evaluator and declares
-the same outputs as `evaluate`.
+`evaluate-iterative`, which uses the same helper with the second evaluator.
 
 <!-- source: walkthrough/sheets/tutorial/step10/evaluate_test.go#suites -->
 ```go
@@ -796,15 +791,15 @@ var evaluate = hypercase.Suite[Cells]{
 	Run: evaluateWith(sheet.EvalCellsFS),
 }
 
-var byPasses = hypercase.Suite[Cells]{
-	Name:        "by-passes",
-	Description: "Evaluates every cell of the sheet with the second evaluator, which works in repeated passes.",
+var evaluateIterative = hypercase.Suite[Cells]{
+	Name:        "evaluate-iterative",
+	Description: "Evaluates every cell of the sheet with the second evaluator, which goes over the cells repeatedly.",
 	Outputs:     evaluate.Outputs,
-	Run:         evaluateWith(sheet.EvalCellsByPassesFS),
+	Run:         evaluateWith(sheet.EvalCellsIterativeFS),
 }
 
-// evaluateWith returns the test body that evaluate and by-passes share. The
-// body calls the given evaluator on the input.
+// evaluateWith returns the test body that evaluate and evaluate-iterative
+// share. The body calls the given evaluator on the input.
 func evaluateWith(eval func(fs.FS) ([]byte, error)) func(t *hypercase.T, in Cells) {
 	return func(t *hypercase.T, in Cells) {
 		out, err := eval(in)
@@ -823,18 +818,18 @@ func evaluateWith(eval func(fs.FS) ([]byte, error)) func(t *hypercase.T, in Cell
 }
 ```
 
-hypercase now runs both tests on every input, and each test writes its own
-outputs. In `loop.txtar`, the outputs of `by-passes` are under
-`out/by-passes/`, next to the outputs of `evaluate`:
+hypercase runs both tests on every input, and each test writes its own
+outputs. In `loop.txtar`, the outputs of `evaluate-iterative` are under
+`out/evaluate-iterative/`, next to the outputs of `evaluate`.
 
-<!-- sections: walkthrough/sheets/tutorial/step10/testdata/sheet/loop.txtar out/evaluate/ out/by-passes/ -->
+<!-- sections: walkthrough/sheets/tutorial/step10/testdata/sheet/loop.txtar out/evaluate/ out/evaluate-iterative/ -->
 ```
--- out/by-passes/error.txt --
+-- out/evaluate-iterative/error.txt --
 A1 -> B1 -> A1: cycle
--- out/by-passes/inputs --
+-- out/evaluate-iterative/inputs --
 error.txt
   all inputs
--- out/by-passes/outcome --
+-- out/evaluate-iterative/outcome --
 passed
 reads circular
 -- out/evaluate/error.txt --
@@ -847,84 +842,37 @@ passed
 reads circular
 ```
 
-At this point the two tests are independent: nothing tells hypercase that
-their outputs are supposed to match. To state that, we add a **corpus check**
-(`hypercase.Check`). A corpus check is a function that receives every
-committed case in the corpus and can fail the test run based on what it
-finds. Our check, `evaluators-agree`, looks up the `evaluate` case and the
-`by-passes` case for each input and compares their output files. It fails if
-any file differs, or if an input has a case for only one of the two tests.
+The two tests are independent. Nothing tells hypercase that their outputs
+should match.
 
-<!-- source: walkthrough/sheets/tutorial/step10/evaluate_test.go#check -->
+## 11. Claims
+
+> [!NOTE]
+> New names to remember:
+>
+> - `evaluators-agree`, a claim
+
+Two implementations of the same behavior should give the same outputs. A
+**claim** (`hypercase.Claim`) lets you say so. It names two or more tests,
+and hypercase checks that those tests commit the same files for every input.
+
+In `evaluate_test.go`, we add the claim `evaluators-agree`, and `init`
+registers it.
+
+<!-- source: walkthrough/sheets/tutorial/step11/evaluate_test.go#claim -->
 ```go
-var evaluatorsAgree = hypercase.Check{
+var evaluatorsAgree = hypercase.Claim{
 	Name:        "evaluators-agree",
-	Description: "evaluate and by-passes produce the same output files for every input.",
-	Run: func(cases []hypercase.Case) ([]string, error) {
-		// Collect the output files of the two tests, grouped by input.
-		byInput := map[string]map[string]map[string][]byte{}
-		for _, c := range cases {
-			if c.Test != evaluate.Name && c.Test != byPasses.Name {
-				continue
-			}
-			input := path.Join(c.Type, c.Archive, c.Input)
-			if byInput[input] == nil {
-				byInput[input] = map[string]map[string][]byte{}
-			}
-			byInput[input][c.Test] = c.Files
-		}
-
-		// Compare the two tests' files for each input.
-		var same, problems []string
-		for _, input := range slices.Sorted(maps.Keys(byInput)) {
-			first, hasFirst := byInput[input][evaluate.Name]
-			second, hasSecond := byInput[input][byPasses.Name]
-			if !hasFirst || !hasSecond {
-				problems = append(problems, input+": only one of evaluate and by-passes has a case for this input")
-				continue
-			}
-			names := map[string]bool{}
-			for name := range first {
-				names[name] = true
-			}
-			for name := range second {
-				names[name] = true
-			}
-			differs := false
-			for _, name := range slices.Sorted(maps.Keys(names)) {
-				a, inFirst := first[name]
-				b, inSecond := second[name]
-				switch {
-				case inFirst && inSecond && bytes.Equal(a, b):
-				case inFirst && inSecond:
-					problems = append(problems, fmt.Sprintf("%s: %s differs: evaluate has %q, by-passes has %q", input, name, a, b))
-					differs = true
-				case inFirst:
-					problems = append(problems, fmt.Sprintf("%s: evaluate has %s, by-passes does not", input, name))
-					differs = true
-				default:
-					problems = append(problems, fmt.Sprintf("%s: by-passes has %s, evaluate does not", input, name))
-					differs = true
-				}
-			}
-			if !differs {
-				same = append(same, input)
-			}
-		}
-		if len(problems) > 0 {
-			return nil, errors.New(strings.Join(problems, "\n"))
-		}
-		return same, nil
-	},
+	Description: "evaluate and evaluate-iterative commit the same files for every input.",
+	Tests:       []string{"evaluate", "evaluate-iterative"},
 }
 ```
 
-A corpus check also returns a list of findings. hypercase commits them to
-`testdata/checks/<name>.txt` and compares them on later runs, the same way it
-does with a case's outputs. `evaluators-agree` returns the inputs where the
-two tests agree:
+hypercase checks a claim after the cases have run. For each input, it
+compares the files that the claim's tests committed. It records the inputs
+where the tests agree in `testdata/checks/evaluators-agree.txt`.
 
-<!-- source: walkthrough/sheets/tutorial/step10/testdata/checks/evaluators-agree.txt -->
+<!-- source: walkthrough/sheets/tutorial/step11/testdata/checks/evaluators-agree.txt -->
 ```
 sheet/loop
 sheet/loop/perturbation/looped
@@ -937,54 +885,56 @@ sheet/twice/perturbation/looped
 sheet/twice/variant/cycle
 ```
 
-To see what happens when the two evaluators disagree, `differs_test.go` copies
-the toy into a temporary directory and introduces a bug in the second
-evaluator. With the bug, when a sheet has a cycle, the second evaluator
-reports every cell it could not evaluate as part of the cycle, instead of only
-the cells that are on it.
+In the matrix, `evaluate` and `evaluate-iterative` now sit side by side under
+the claim's name. An `=` between the two tests' results for an input means
+that they committed the same files for it.
 
-A normal test run in that copy fails two `by-passes` cases, because the error
-the test gets no longer matches its committed `error.txt`:
+## 12. When the implementations disagree
 
-<!-- source: walkthrough/sheets/tutorial/step10/testdata/differs-run.txt -->
+A claim fails when its tests commit different files for some input. To show
+this, `differs_test.go` copies the toy into a temporary directory and adds a
+bug to the second evaluator: for a sheet with a cycle, it reports every cell
+it could not evaluate, instead of only the cells on the cycle.
+
+A normal run in the copy fails two `evaluate-iterative` cases, because the
+error each one gets no longer matches its committed `error.txt`.
+
+<!-- source: walkthrough/sheets/tutorial/step12/testdata/differs-run.txt -->
 ```
 sheet/loop/perturbation/looped: The first cell, in cell order, replaced by a reference to itself, so the sheet has a cycle.
-    by-passes: Evaluates every cell of the sheet with the second evaluator, which works in repeated passes.
-    perturbation/looped/out/by-passes/error.txt differs (-golden +got):
+    evaluate-iterative: Evaluates every cell of the sheet with the second evaluator, which goes over the cells repeatedly.
+    perturbation/looped/out/evaluate-iterative/error.txt differs (-golden +got):
     - A1 -> A1: cycle
     + A1 -> B1 -> A1: cycle
     If the change is intended, run SHEETS_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
 sheet/prices/perturbation/looped: The first cell, in cell order, replaced by a reference to itself, so the sheet has a cycle.
-    by-passes: Evaluates every cell of the sheet with the second evaluator, which works in repeated passes.
-    perturbation/looped/out/by-passes/error.txt differs (-golden +got):
+    evaluate-iterative: Evaluates every cell of the sheet with the second evaluator, which goes over the cells repeatedly.
+    perturbation/looped/out/evaluate-iterative/error.txt differs (-golden +got):
     - A1 -> A1: cycle
     + A1 -> A2 -> A1: cycle
     If the change is intended, run SHEETS_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
 ```
 
-Both failing cases come from the `looped` perturbation in step 8; none of the
-hand-written inputs triggers the bug. In `prices`, for example, `A2` is
-`=A1+B1`. When `looped` makes `A1` refer to itself, `A2` cannot be evaluated
-either, even though `A2` is not part of the cycle.
+An update rewrites those two files to match the buggy evaluator. The claim
+then fails the update, and its message shows each file that differs between
+the two tests. (The first line is a note that hypercase prints during every
+update.)
 
-Normally you accept an intended change by running an update, which rewrites
-the committed outputs. An update in the copy rewrites the two `error.txt`
-files under `out/by-passes/` to match the buggy evaluator. Here the check
-catches the problem: the update fails, and the message lists each input where
-the two tests' files now differ. (The first line is a note that hypercase
-prints during every update.)
-
-<!-- source: walkthrough/sheets/tutorial/step10/testdata/differs-update.txt -->
+<!-- source: walkthrough/sheets/tutorial/step12/testdata/differs-update.txt -->
 ```
-The root-package check for the corpus root tutorial/step10 runs in normal runs, so it runs after the update: go test ./...
-the corpus check evaluators-agree fails: sheet/loop/perturbation/looped: error.txt differs: evaluate has "A1 -> A1: cycle\n", by-passes has "A1 -> B1 -> A1: cycle\n"
-    sheet/prices/perturbation/looped: error.txt differs: evaluate has "A1 -> A1: cycle\n", by-passes has "A1 -> A2 -> A1: cycle\n"
-    The cases violate what the check requires. Fix the code or the corpus, or the check. An update writes no findings.
+The root-package check for the corpus root tutorial/step12 runs in normal runs, so it runs after the update: go test ./...
+the claim evaluators-agree fails: evaluate and evaluate-iterative don't give the same files for 2 of the 9 inputs they have cases of.
+    sheet/loop/perturbation/looped: error.txt differs (-evaluate +evaluate-iterative):
+    - A1 -> A1: cycle
+    + A1 -> B1 -> A1: cycle
+    sheet/prices/perturbation/looped: error.txt differs (-evaluate +evaluate-iterative):
+    - A1 -> A1: cycle
+    + A1 -> A2 -> A1: cycle
+    Fix the code so that the tests agree, or change the claim.
+    An update writes no findings.
 ```
 
-So the two parts do different jobs. Each test's committed outputs detect a
-change in that test's own behavior during a normal run. The corpus check
-detects an update that would leave the two tests with different outputs.
-
-In the matrix, `by-passes` appears as a new test next to `evaluate`, with the
-same number of cases for each input.
+Each test's committed outputs catch a change in that test's own behavior.
+The claim catches an update that would commit different outputs for the two
+tests. In the matrix, a `≠` between the two tests' results marks an input
+where they differ.

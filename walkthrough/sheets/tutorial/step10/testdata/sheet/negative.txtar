@@ -6,7 +6,7 @@ A1 is a negative number.
 2 |         |         |
 -- gaps --
 parse A negative number is valid, and parses as a number. Waits on sheets#3.
--- out/by-passes/outcome --
+-- out/evaluate-iterative/outcome --
 stopped parse
 -- out/evaluate/outcome --
 stopped parse
@@ -26,12 +26,12 @@ failed
 2 |         |         |
 -- perturbation/looped/via/parse/cells/A1 --
 =A1
--- perturbation/looped/out/by-passes/error.txt --
+-- perturbation/looped/out/evaluate-iterative/error.txt --
 A1 -> A1: cycle
--- perturbation/looped/out/by-passes/inputs --
+-- perturbation/looped/out/evaluate-iterative/inputs --
 error.txt
   all inputs
--- perturbation/looped/out/by-passes/outcome --
+-- perturbation/looped/out/evaluate-iterative/outcome --
 passed
 reads circular
 -- perturbation/looped/out/evaluate/error.txt --

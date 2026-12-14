@@ -165,6 +165,40 @@ func hypercase(t *testing.T, m *Matrix, archive, test string) Hypercase {
 	return in.Hypercases[i]
 }
 
+// TestTogether: the tests of a claim that are in one test group stand next
+// to each other, in the claim's order, where the first of them stood, and
+// the other tests keep their order. A claim with one test in the group, or
+// none, moves nothing. Where two claims share a test, the earlier claim's
+// tests are the ones next to each other.
+func TestTogether(t *testing.T) {
+	group := func(names ...string) []Test {
+		var cs []Test
+		for _, n := range names {
+			cs = append(cs, Test{Name: n})
+		}
+		return cs
+	}
+	for _, tt := range []struct {
+		tests  []string
+		claims []Claim
+		want   []string
+	}{
+		{[]string{"a", "b", "c", "d"}, nil, []string{"a", "b", "c", "d"}},
+		{[]string{"a", "b", "c", "d"}, []Claim{{Tests: []string{"d", "b"}}}, []string{"a", "d", "b", "c"}},
+		{[]string{"a", "b", "c", "d"}, []Claim{{Tests: []string{"b", "elsewhere"}}}, []string{"a", "b", "c", "d"}},
+		{[]string{"a", "b", "c", "d", "e"}, []Claim{{Tests: []string{"a", "c", "e"}}}, []string{"a", "c", "e", "b", "d"}},
+		{[]string{"a", "b", "c", "d"}, []Claim{{Tests: []string{"a", "c"}}, {Tests: []string{"d", "c"}}}, []string{"a", "c", "b", "d"}},
+	} {
+		var got []string
+		for _, c := range together(group(tt.tests...), tt.claims) {
+			got = append(got, c.Name)
+		}
+		if !slices.Equal(got, tt.want) {
+			t.Errorf("%q with the claims %+v: got %q, want %q", tt.tests, tt.claims, got, tt.want)
+		}
+	}
+}
+
 // TestNewMatrixOrder: rows grouped by corpus type and tests by the type
 // each test consumes, both in lift order, a staircase: depth first from
 // each type no lift reaches, by ID, so the chain CSV, Sheet, Parsed stays

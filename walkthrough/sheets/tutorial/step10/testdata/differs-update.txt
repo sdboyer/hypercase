@@ -1,4 +1,0 @@
-The root-package check for the corpus root tutorial/step10 runs in normal runs, so it runs after the update: go test ./...
-the corpus check evaluators-agree fails: sheet/loop/perturbation/looped: error.txt differs: evaluate has "A1 -> A1: cycle\n", by-passes has "A1 -> B1 -> A1: cycle\n"
-    sheet/prices/perturbation/looped: error.txt differs: evaluate has "A1 -> A1: cycle\n", by-passes has "A1 -> A2 -> A1: cycle\n"
-    The cases violate what the check requires. Fix the code or the corpus, or the check. An update writes no findings.

@@ -636,8 +636,8 @@ func TestHandleSpans(t *testing.T) {
 
 // TestNamesToKeep: a registry's names to keep are its corpora, by the
 // directories of its corpus types and of its suites' raw inputs; its
-// tests, the lifts and the suites; and its hypotheses; each with the word
-// for its kind, as the doc names it. A corpus check, a flaw, a property
+// tests, the lifts and the suites; and its hypotheses and its claims; each
+// with the word for its kind, as the doc names it. A corpus check, a flaw, a property
 // and a perturbation are none, and a step with no registry has none. A
 // lift's corpora are corpus types', as every step's registry shows, so
 // the names to keep have them.
@@ -654,11 +654,13 @@ func TestNamesToKeep(t *testing.T) {
 		Checks: []registry.Check{
 			{Name: "parse-ignores-cycles", Hypothesis: &registry.Hypothesis{Property: "cyclic"}},
 			{Name: "every-cell-parsed"},
+			{Name: "evaluators-agree", Claim: &registry.Claim{Tests: []string{"evaluate", "evaluate-iterative"}}},
 		},
 	}
 	want := map[string][]string{
 		"csv":                  {"corpus"},
 		"evaluate":             {"test"},
+		"evaluators-agree":     {"claim"},
 		"import":               {"file lift"},
 		"parse":                {"value lift"},
 		"parse-ignores-cycles": {"hypothesis"},

@@ -1,0 +1,66 @@
+$ go test  # claim-bad-name
+panic: hypercase: the claim name "Same" breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Rename the claim.
+[stack]
+[exit 2]
+$ go test  # claim-one-test
+panic: hypercase: the claim same-values names fewer than two tests, so it has nothing to compare. Give it the name of each test whose cases commit the same files.
+[stack]
+[exit 2]
+$ go test  # claim-bad-test
+panic: hypercase: the claim same-values names the test "Shout", which is no test's name, which is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Name the test.
+[stack]
+[exit 2]
+$ go test  # claim-test-twice
+panic: hypercase: the claim same-values names the test echo twice. Name each test once.
+[stack]
+[exit 2]
+$ go test  # claim-empty-file
+panic: hypercase: the claim same-values lists a file with no name. Give each file it compares by its path under out/<test>/.
+[stack]
+[exit 2]
+$ go test  # claim-file-twice
+panic: hypercase: the claim same-values lists the file values.txt twice. List each file it compares once.
+[stack]
+[exit 2]
+$ go test  # claim-twice
+panic: hypercase: two claims are named same-files. Claim names are unique per package; rename one.
+[stack]
+[exit 2]
+$ go test  # claim-and-check
+panic: hypercase: a corpus check and a claim are named same-values. Their findings share testdata/checks/, so a name is unique among a package's corpus checks, hypotheses and claims; rename one.
+[stack]
+[exit 2]
+$ go test  # check-and-claim
+panic: hypercase: a corpus check and a claim are named same-values. Their findings share testdata/checks/, so a name is unique among a package's corpus checks, hypotheses and claims; rename one.
+[stack]
+[exit 2]
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # claim-no-description
+    the claim same-values has no description.
+        Add one: it says what the claim's tests have in common, in prose.
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    the claim same-values fails: echo and shout don't give the same files for 2 of the 3 inputs they have cases of.
+        script/differs: values.txt differs (-echo +shout):
+        - A1 6
+        + A1 7
+        script/lacks: echo has values.txt, and shout has none.
+        Fix the code so that the tests agree, or change the claim.
+        An update writes no findings.
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/agrees
+            --- PASS: TestCorpus/script/agrees/again
+            --- PASS: TestCorpus/script/agrees/echo
+            --- PASS: TestCorpus/script/agrees/shout
+        --- PASS: TestCorpus/script/differs
+            --- PASS: TestCorpus/script/differs/again
+            --- PASS: TestCorpus/script/differs/echo
+            --- PASS: TestCorpus/script/differs/shout
+        --- PASS: TestCorpus/script/lacks
+            --- PASS: TestCorpus/script/lacks/again
+            --- PASS: TestCorpus/script/lacks/echo
+            --- PASS: TestCorpus/script/lacks/shout
+    --- FAIL: TestCorpus/checks
+        --- PASS: TestCorpus/checks/same-files
+        --- FAIL: TestCorpus/checks/same-values
+FAIL
+[exit 1]

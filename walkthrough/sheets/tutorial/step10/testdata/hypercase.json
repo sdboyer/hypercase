@@ -73,42 +73,6 @@
   ],
   "suites": [
     {
-      "name": "by-passes",
-      "description": "Evaluates every cell of the sheet with the second evaluator, which works in repeated passes.",
-      "consumes": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step10.Cells",
-      "corpora": [
-        "cells",
-        "sheet"
-      ],
-      "paths": [
-        {
-          "corpus": "cells",
-          "lifts": []
-        },
-        {
-          "corpus": "sheet",
-          "lifts": [
-            "parse"
-          ]
-        }
-      ],
-      "probe": false,
-      "outputs": [
-        {
-          "pattern": "error.txt",
-          "description": "Why the sheet can't be evaluated.",
-          "inputs": "all"
-        },
-        {
-          "pattern": "table.txt",
-          "description": "The evaluated sheet as a fixed-width ASCII table.",
-          "inputs": "all"
-        }
-      ],
-      "classifier": null,
-      "substitutes": []
-    },
-    {
       "name": "evaluate",
       "description": "Evaluates every cell of the sheet.",
       "consumes": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step10.Cells",
@@ -141,15 +105,43 @@
           "inputs": "all"
         }
       ],
-      "classifier": null,
-      "substitutes": []
+      "classifier": null
+    },
+    {
+      "name": "evaluate-iterative",
+      "description": "Evaluates every cell of the sheet with the second evaluator, which goes over the cells repeatedly.",
+      "consumes": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step10.Cells",
+      "corpora": [
+        "cells",
+        "sheet"
+      ],
+      "paths": [
+        {
+          "corpus": "cells",
+          "lifts": []
+        },
+        {
+          "corpus": "sheet",
+          "lifts": [
+            "parse"
+          ]
+        }
+      ],
+      "probe": false,
+      "outputs": [
+        {
+          "pattern": "error.txt",
+          "description": "Why the sheet can't be evaluated.",
+          "inputs": "all"
+        },
+        {
+          "pattern": "table.txt",
+          "description": "The evaluated sheet as a fixed-width ASCII table.",
+          "inputs": "all"
+        }
+      ],
+      "classifier": null
     }
   ],
-  "checks": [
-    {
-      "name": "evaluators-agree",
-      "description": "evaluate and by-passes produce the same output files for every input.",
-      "hypothesis": null
-    }
-  ]
+  "checks": []
 }

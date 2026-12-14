@@ -1,12 +1,12 @@
 sheet/loop/perturbation/looped: The first cell, in cell order, replaced by a reference to itself, so the sheet has a cycle.
-    by-passes: Evaluates every cell of the sheet with the second evaluator, which works in repeated passes.
-    perturbation/looped/out/by-passes/error.txt differs (-golden +got):
+    evaluate-iterative: Evaluates every cell of the sheet with the second evaluator, which goes over the cells repeatedly.
+    perturbation/looped/out/evaluate-iterative/error.txt differs (-golden +got):
     - A1 -> A1: cycle
     + A1 -> B1 -> A1: cycle
     If the change is intended, run SHEETS_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
 sheet/prices/perturbation/looped: The first cell, in cell order, replaced by a reference to itself, so the sheet has a cycle.
-    by-passes: Evaluates every cell of the sheet with the second evaluator, which works in repeated passes.
-    perturbation/looped/out/by-passes/error.txt differs (-golden +got):
+    evaluate-iterative: Evaluates every cell of the sheet with the second evaluator, which goes over the cells repeatedly.
+    perturbation/looped/out/evaluate-iterative/error.txt differs (-golden +got):
     - A1 -> A1: cycle
     + A1 -> A2 -> A1: cycle
     If the change is intended, run SHEETS_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
