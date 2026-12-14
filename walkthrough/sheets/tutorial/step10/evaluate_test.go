@@ -33,7 +33,7 @@ func init() {
 		hypercase.Own(parse, looped),
 		evaluate,
 		byPasses,
-		hypercase.Own(agree),
+		hypercase.Own(evaluatorsAgree),
 	)
 }
 
@@ -50,12 +50,13 @@ var evaluate = hypercase.Suite[Cells]{
 
 var byPasses = hypercase.Suite[Cells]{
 	Name:        "by-passes",
-	Description: "Evaluates every cell of the sheet in passes, each computing the cells whose references have values.",
+	Description: "Evaluates every cell of the sheet with the second evaluator, which works in repeated passes.",
 	Outputs:     evaluate.Outputs,
 	Run:         evaluateWith(sheet.EvalCellsByPassesFS),
 }
 
-// evaluateWith is the test of one evaluator.
+// evaluateWith returns the test body that evaluate and by-passes share. The
+// body calls the given evaluator on the input.
 func evaluateWith(eval func(fs.FS) ([]byte, error)) func(t *hypercase.T, in Cells) {
 	return func(t *hypercase.T, in Cells) {
 		out, err := eval(in)
@@ -75,52 +76,68 @@ func evaluateWith(eval func(fs.FS) ([]byte, error)) func(t *hypercase.T, in Cell
 
 // doc:end suites
 
-// doc:begin claim
-var agree = hypercase.Check{
+// doc:begin check
+var evaluatorsAgree = hypercase.Check{
 	Name:        "evaluators-agree",
-	Description: "evaluate and by-passes commit the same files for every input.",
+	Description: "evaluate and by-passes produce the same output files for every input.",
 	Run: func(cases []hypercase.Case) ([]string, error) {
-		// Each input's committed files, under each of the two tests.
-		files := map[string]map[string]map[string][]byte{}
+		// Collect the output files of the two tests, grouped by input.
+		byInput := map[string]map[string]map[string][]byte{}
 		for _, c := range cases {
 			if c.Test != evaluate.Name && c.Test != byPasses.Name {
 				continue
 			}
 			input := path.Join(c.Type, c.Archive, c.Input)
-			if files[input] == nil {
-				files[input] = map[string]map[string][]byte{}
+			if byInput[input] == nil {
+				byInput[input] = map[string]map[string][]byte{}
 			}
-			files[input][c.Test] = c.Files
+			byInput[input][c.Test] = c.Files
 		}
-		var agree, differ []string
-		for _, input := range slices.Sorted(maps.Keys(files)) {
-			a, ok := files[input][evaluate.Name]
-			b, also := files[input][byPasses.Name]
-			switch {
-			case !ok || !also:
-				differ = append(differ, input+": one of the two has no case")
-			case maps.EqualFunc(a, b, bytes.Equal):
-				agree = append(agree, input)
-			default:
-				for _, name := range slices.Sorted(maps.Keys(a)) {
-					if !bytes.Equal(a[name], b[name]) {
-						differ = append(differ, fmt.Sprintf("%s: %s is %q under evaluate, and %q under by-passes", input, name, a[name], b[name]))
-					}
-				}
-				for _, name := range slices.Sorted(maps.Keys(b)) {
-					if _, ok := a[name]; !ok {
-						differ = append(differ, fmt.Sprintf("%s: %s is %q under by-passes, and evaluate has none", input, name, b[name]))
-					}
+
+		// Compare the two tests' files for each input.
+		var same, problems []string
+		for _, input := range slices.Sorted(maps.Keys(byInput)) {
+			first, hasFirst := byInput[input][evaluate.Name]
+			second, hasSecond := byInput[input][byPasses.Name]
+			if !hasFirst || !hasSecond {
+				problems = append(problems, input+": only one of evaluate and by-passes has a case for this input")
+				continue
+			}
+			names := map[string]bool{}
+			for name := range first {
+				names[name] = true
+			}
+			for name := range second {
+				names[name] = true
+			}
+			differs := false
+			for _, name := range slices.Sorted(maps.Keys(names)) {
+				a, inFirst := first[name]
+				b, inSecond := second[name]
+				switch {
+				case inFirst && inSecond && bytes.Equal(a, b):
+				case inFirst && inSecond:
+					problems = append(problems, fmt.Sprintf("%s: %s differs: evaluate has %q, by-passes has %q", input, name, a, b))
+					differs = true
+				case inFirst:
+					problems = append(problems, fmt.Sprintf("%s: evaluate has %s, by-passes does not", input, name))
+					differs = true
+				default:
+					problems = append(problems, fmt.Sprintf("%s: by-passes has %s, evaluate does not", input, name))
+					differs = true
 				}
 			}
+			if !differs {
+				same = append(same, input)
+			}
 		}
-		if len(differ) > 0 {
-			return nil, errors.New(strings.Join(differ, "\n"))
+		if len(problems) > 0 {
+			return nil, errors.New(strings.Join(problems, "\n"))
 		}
-		return agree, nil
+		return same, nil
 	},
 }
 
-// doc:end claim
+// doc:end check
 
 func TestCorpus(t *testing.T) { hypercase.Test(t) }

@@ -74,7 +74,7 @@
   "suites": [
     {
       "name": "by-passes",
-      "description": "Evaluates every cell of the sheet in passes, each computing the cells whose references have values.",
+      "description": "Evaluates every cell of the sheet with the second evaluator, which works in repeated passes.",
       "consumes": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step10.Cells",
       "corpora": [
         "cells",
@@ -148,7 +148,7 @@
   "checks": [
     {
       "name": "evaluators-agree",
-      "description": "evaluate and by-passes commit the same files for every input.",
+      "description": "evaluate and by-passes produce the same output files for every input.",
       "hypothesis": null
     }
   ]

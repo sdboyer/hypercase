@@ -7,21 +7,23 @@ import (
 	"github.com/sdboyer/hypercase/walkthrough/sheets/tutorial"
 )
 
-// step is this corpus root.
+// step describes this step's corpus root to reporttest.
 var step = reporttest.Step{
 	Dir:       "tutorial/step10",
 	UpdateVar: tutorial.Project.UpdateVar,
 	Packages:  "./tutorial/step10",
 }
 
-// TestDiffers: with the second evaluator reporting every cell it can't
-// compute as the cycle, where the first reports the cells on the cycle, a
-// normal run fails the cases of by-passes whose sheets have a cell off the
-// cycle that refers to one on it, each on its own committed error.txt; and
-// an update, which rewrites those files, fails on evaluators-agree, which
-// names each input the two tests then differ on. testdata/differs-run.txt
-// is what the normal run reports, and testdata/differs-update.txt the
-// update.
+// TestDiffers shows what happens when the two evaluators disagree. It
+// copies the toy into a temporary directory and changes the second
+// evaluator so that, for a sheet with a cycle, it reports every cell it
+// could not evaluate instead of only the cells on the cycle. It then
+// records the output of two test runs in that copy:
+//
+//   - a normal run, where two by-passes cases fail because their error.txt
+//     no longer matches the committed one (testdata/differs-run.txt);
+//   - an update, which rewrites those files and then fails on the
+//     evaluators-agree check (testdata/differs-update.txt).
 func TestDiffers(t *testing.T) {
 	step.Fails(t, "testdata/differs-run.txt", "testdata/differs-update.txt", []reporttest.Edit{{
 		Path: "sheet/passes.go",

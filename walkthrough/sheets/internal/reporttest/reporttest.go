@@ -115,12 +115,14 @@ func (s Step) Report(t *testing.T) {
 	s.golden(t, update, "testdata/report.html", report(t, hypercase, dir, base, "HEAD"))
 }
 
-// Fails runs the corpus root's tests on a change they fail on. In a scratch
-// copy of the toy, it runs s.Updates updates on the toy as it is, makes the
-// change, and runs s.Packages' normal run, then their update, each of which
-// must fail. What each reports, as notes returns it, is a golden, by path
-// from the corpus root: run for the normal run, and update for the update.
-// The module's update rewrites both.
+// Fails records what the corpus root's tests report when a change makes
+// them fail. It copies the toy into a scratch directory and brings the
+// copy's outputs up to date with s.Updates updates. It then applies the
+// change and runs s.Packages twice: first as a normal run, then as an
+// update. Both runs must fail. The messages each run logs, as notes
+// returns them, are compared with a golden file: run for the normal run,
+// and update for the update, both by path from the corpus root. The
+// module's own update rewrites both goldens.
 func (s Step) Fails(t *testing.T, run, update string, change []Edit) {
 	updating := s.updating(t)
 	repo := t.TempDir()
