@@ -1665,7 +1665,9 @@ func TestMatrixLayout(t *testing.T) {
 // Under the pointer, or with the keyboard's focus, an entry outlines the
 // entries of its claims' tests in its row and those tests' headers, one
 // of its signs those of its claim alone, and a claim's line in a header
-// the claim's tests and every entry with its sign.
+// the claim's tests and every entry with its sign. An entry's outline is
+// in the color of its sign. Where the entry under the pointer is of two
+// claims, the second claim's entries and headers have a dashed line.
 // The claim's name opens a popover that lists the inputs that differ,
 // with the files, and those that are unpaired, with the test that has no
 // case. A case's panel has a line for each claim of its test that covers
@@ -1802,12 +1804,16 @@ func TestClaimSigns(t *testing.T) {
 	}
 
 	// outlined is what the page outlines: each test's header, and each
-	// entry by its row and the first test it stands under.
+	// entry by its row and the first test it stands under, with the
+	// standing whose color it is outlined in. A dashed line is said.
 	outlined := func() []string {
 		return eval[[]string](t, ctx, `(() => {
 			const names = `+jsString(strings.Join(tests, " "))+`.split(' ');
-			return [...document.querySelectorAll('#matrix .lk-on')].map(x => x.tagName === 'TH' ? 'test ' + x.querySelector('button.name').textContent
-				: x.parentElement.querySelector('th.rh button.name').textContent + ' × ' + names[Number(x.dataset.rc.split(',')[1])]);
+			const line = x => x.classList.contains('lk-n1') ? ' dashed' : x.classList.contains('lk-n2') ? ' dotted' : '';
+			const standing = x => ['agrees', 'differs', 'unpaired'].filter(st => x.classList.contains('lk-on-' + st)).join('+');
+			const row = tr => (tr.querySelector('th.rh button.name') || tr.querySelector('th.rh')).textContent.trim().replace(/\s+/g, ' ');
+			return [...document.querySelectorAll('#matrix .lk-on')].map(x => x.tagName === 'TH' ? 'test ' + x.querySelector('button.name').textContent + line(x)
+				: row(x.parentElement) + ' × ' + names[Number(x.dataset.rc.split(',')[1])] + ' ' + standing(x) + line(x));
 		})()`)
 	}
 	point := func(what, js string, want []string) {
@@ -1821,17 +1827,29 @@ func TestClaimSigns(t *testing.T) {
 		return under + `(` + rowJS(archive, n) + `, ` + at(test) + `)`
 	}
 	point("calc's entry of loop, which one claim covers", entry(loop, 0, "calc"),
-		[]string{"test calc", "test evaluate", "loop × calc", "loop × evaluate"})
+		[]string{"test calc", "test evaluate", "loop × calc unpaired", "loop × evaluate unpaired"})
 	point("the corner, which is of no claim", `document.querySelector('#matrix th.corner')`, []string{})
 	point("calc's entry of divide, which both claims cover", entry(divide, 0, "calc"),
-		[]string{"test calc", "test format", "test resolve", "test evaluate", "divide × calc", "divide × format", "divide × resolve", "divide × evaluate"})
+		[]string{"test calc", "test format dashed", "test resolve dashed", "test evaluate", "divide × calc differs", "divide × format differs dashed", "divide × resolve differs dashed", "divide × evaluate differs"})
 	point("the second sign of calc's entry of divide", entry(divide, 0, "calc")+`.querySelectorAll('.lk')[1]`,
-		[]string{"test calc", "test format", "test resolve", "divide × calc", "divide × format", "divide × resolve"})
+		[]string{"test calc dashed", "test format dashed", "test resolve dashed", "divide × calc differs dashed", "divide × format differs dashed", "divide × resolve differs dashed"})
+	point("calc's entry of divide's base, which agrees under one claim and differs under the other", entry(divide, 1, "calc"),
+		[]string{"test calc", "test format dashed", "test resolve dashed", "test evaluate", "base × calc agrees", "base × format differs dashed", "base × resolve differs dashed", "base × evaluate agrees"})
+	// The outline is drawn as its classes say: in the color of the
+	// entry's sign, and dashed for the second claim.
+	if got, want := eval[[]bool](t, ctx, `(() => {
+		const css = (x, p) => getComputedStyle(x)[p];
+		const calc = `+entry(divide, 1, "calc")+`, format = `+entry(divide, 1, "format")+`;
+		return [css(calc, 'outlineColor') === css(calc.querySelector('.lk-agrees'), 'color'), css(calc, 'outlineStyle') === 'solid',
+			css(format, 'outlineColor') === css(format.querySelector('.lk-differs'), 'color'), css(format, 'outlineStyle') === 'dashed'];
+	})()`), []bool{true, true, true, true}; !slices.Equal(got, want) {
+		t.Errorf("calc's entry of the base is outlined in its sign's color with a solid line, and format's in its sign's color with a dashed line: %v, want %v", got, want)
+	}
 	point("the entry of blank under three tests", entry(blank, 0, "evaluate"),
-		[]string{"test calc", "test evaluate", "blank × calc", "blank × format"})
+		[]string{"test calc", "test evaluate", "blank × calc agrees", "blank × format agrees"})
 	point("the corner", `document.querySelector('#matrix th.corner')`, []string{})
 	eval[bool](t, ctx, `(`+entry(loop, 0, "evaluate")+`.focus(), true)`)
-	if got, want := outlined(), []string{"test calc", "test evaluate", "loop × calc", "loop × evaluate"}; !slices.Equal(got, want) {
+	if got, want := outlined(), []string{"test calc", "test evaluate", "loop × calc unpaired", "loop × evaluate unpaired"}; !slices.Equal(got, want) {
 		t.Errorf("with the keyboard's focus on evaluate's entry of loop, the page outlines %q, want %q", got, want)
 	}
 	eval[bool](t, ctx, `document.querySelector('#matrix th.test[data-lk="0"] .clm').dispatchEvent(new MouseEvent('mouseover', {bubbles: true}))`)

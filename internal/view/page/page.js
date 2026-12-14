@@ -116,8 +116,10 @@
   const hkey = (archive, test) => archive + '\u0000' + test;
   // ---- claims ----
   // A claim says its tests' cases of each input commit the same files.
-  // claimAt is each claim's standing for each input it covers, by the
-  // input, and claimsOf the claims that name a test, by the test.
+  // So it states one relation for each input it covers, between the
+  // hypercases of its tests, with a standing. claimAt is the list of
+  // those relations, each claim's by the input, and claimsOf the claims
+  // that name a test, by the test.
   const claimAt = M.claims.map(cl => new Map(cl.inputs.map(x => [x.input, x])));
   const claimsOf = new Map();
   M.claims.forEach((cl, ci) => cl.tests.forEach(t => claimsOf.set(t, [...(claimsOf.get(t) || []), ci])));
@@ -147,13 +149,14 @@
     else title = `${andList(got[0].detail)} ${got[0].detail.length === 1 ? 'has' : 'have'} no case of ${got[0].input}`;
     return { standing, title: `claim ${cl.name}: ${title}` };
   }
-  // claimMarks is the signs an entry carries: for each claim that names a
-  // test the entry is under, the test itself and not a variant of it, the
-  // claim's standing over the entry's rows. cis is those claims.
+  // claimMarks is the relations an entry is in, and their signs: for each
+  // claim that names a test the entry is under, the test itself and not a
+  // variant of it, the claim's standing over the entry's rows. rel is
+  // those relations, each a claim and its standing.
   function claimMarks(sp) {
     const cis = [...new Set(sp.dtests.filter(d => d.tv === null && !d.fold && !d.gone).flatMap(d => claimsOf.get(d.test) || []))].sort((a, b) => a - b);
     const marks = cis.map(ci => ({ ci, st: claimStanding(sp.rows, ci) })).filter(x => x.st);
-    return { cis: marks.map(x => x.ci), html: marks.length ? `<span class="lks">${marks.map(x => linkMark(x.st.standing, x.st.title, x.ci)).join('')}</span>` : '' };
+    return { rel: marks.map(x => ({ ci: x.ci, standing: x.st.standing })), html: marks.length ? `<span class="lks">${marks.map(x => linkMark(x.st.standing, x.st.title, x.ci)).join('')}</span>` : '' };
   }
   const changes = new Map();
   const memberChanges = new Map(); // archive, test, input → member change
@@ -1000,7 +1003,9 @@
         span[i][j] = { rs: hgt, cs: w, row: drows[i], rows: drows.slice(i, i + hgt), dtests: dtests.slice(j, j + w) };
       }
     }
-    layout = { dtests, drows, grid, span, tgroups };
+    // rel is the relations each entry is in, by the entry's row and
+    // display test, for the pointer to find.
+    layout = { dtests, drows, grid, span, tgroups, rel: new Map() };
 
     let html = '<table class="hx"><thead><tr>';
     const hrows = anyTV ? 3 : 2;
@@ -1077,7 +1082,8 @@
         // An entry under a test of a claim carries the claim's sign for
         // its rows, whatever stands beside it.
         const lk = claimMarks(sp);
-        html += `<td class="c ${cls}${sub}${sel}${acts ? ' act' : ''}"${sp.rs > 1 ? ` rowspan="${sp.rs}"` : ''}${sp.cs > 1 ? ` colspan="${sp.cs}"` : ''} data-rc="${i},${j}"${lk.cis.length ? ` data-lk="${lk.cis.join(' ')}"` : ''}${acts ? ' tabindex="0"' : ''} title="${esc(title)}">${body}${lk.html}</td>`;
+        if (lk.rel.length) layout.rel.set(`${i},${j}`, lk.rel);
+        html += `<td class="c ${cls}${sub}${sel}${acts ? ' act' : ''}"${sp.rs > 1 ? ` rowspan="${sp.rs}"` : ''}${sp.cs > 1 ? ` colspan="${sp.cs}"` : ''} data-rc="${i},${j}"${lk.rel.length ? ` data-lk="${lk.rel.map(x => x.ci).join(' ')}"` : ''}${acts ? ' tabindex="0"' : ''} title="${esc(title)}">${body}${lk.html}</td>`;
       });
       html += '</tr>';
     });
@@ -1199,7 +1205,10 @@
       ...(C ? [item('<span class="cb">n</span>', 'unchanged', 'nothing changed')] : []),
     ]);
     // The signs of a claim show where the revision has one.
-    const links = M.claims.length ? group('in the entries of a claim’s tests', ['agrees', 'differs', 'unpaired'].map(st => item(linkMark(st), st, LINK_WORDS[st] + ' for the input'))) : '';
+    const links = M.claims.length ? group('in the entries of a claim’s tests', [
+      ...['agrees', 'differs', 'unpaired'].map(st => item(linkMark(st), st, LINK_WORDS[st] + ' for the input')),
+      item('<span class="lk-key"></span>', 'outlined', 'with the pointer on an entry, the entries the claim relates to it, in the sign’s color'),
+    ]) : '';
     document.getElementById('legend').innerHTML = marks + deltas.join('') + shows + links;
   }
 
@@ -2320,28 +2329,38 @@
   };
   document.addEventListener('mouseover', e => point(e.target));
   document.addEventListener('focusin', e => { if (dlg.contains(e.target)) point(e.target); });
-  // relate outlines what a claim relates to the matrix's entry or test
-  // under the pointer, or with the keyboard's focus. From an entry, that
-  // is the entries of the claim's tests in the entry's rows; from a
-  // test's header, the claim's tests and every entry that carries the
-  // claim's sign. A sign, or a claim's line in a header, relates its own
-  // claim alone, and anything else in the entry or header every claim of
-  // it.
+  // relate outlines the relations of the matrix's entry or test under
+  // the pointer, or with the keyboard's focus. From an entry, that is the
+  // entries of its claims' tests in the entry's rows, and those tests'
+  // headers; from a test's header, the claim's tests and every entry in
+  // a relation of the claim. A sign, or a claim's line in a header,
+  // gives its own claim alone, and anything else in the entry or header
+  // every claim of it. An entry is outlined in the color of its
+  // relation's standing, as its sign is. The line tells the claims of
+  // the entry or header apart: solid for the first, dashed for the
+  // second, dotted for the third, and so on around.
+  const RELATED = ['lk-on', 'lk-on-agrees', 'lk-on-differs', 'lk-on-unpaired', 'lk-n1', 'lk-n2'];
   let relAt = null, relOne = null;
   const relate = el => {
     const at = el && el.closest ? el.closest('#matrix [data-lk]') : null;
     const one = at ? el.closest('[data-ci]') : null;
     if (at === relAt && one === relOne) return;
     relAt = at; relOne = one;
-    document.querySelectorAll('#matrix .lk-on').forEach(x => x.classList.remove('lk-on'));
+    document.querySelectorAll('#matrix .lk-on').forEach(x => x.classList.remove(...RELATED));
     if (!at) return;
-    const cis = one && at.contains(one) ? [one.dataset.ci] : at.dataset.lk.split(' ');
+    const mine = at.dataset.lk.split(' ');
+    const cis = one && at.contains(one) ? [one.dataset.ci] : mine;
     const rowsOf = td => { const i = Number(td.dataset.rc.split(',')[0]); return [i, i + td.rowSpan]; };
-    const mine = at.tagName === 'TD' ? rowsOf(at) : null;
+    const rows = at.tagName === 'TD' ? rowsOf(at) : null;
     for (const x of document.querySelectorAll('#matrix [data-lk]')) {
-      if (!x.dataset.lk.split(' ').some(ci => cis.includes(ci))) continue;
-      if (mine && x.tagName === 'TD') { const [a, b] = rowsOf(x); if (a >= mine[1] || b <= mine[0]) continue; }
-      x.classList.add('lk-on');
+      const of = x.dataset.lk.split(' ');
+      const ci = cis.find(c => of.includes(c));
+      if (ci === undefined) continue;
+      const entry = x.tagName === 'TD';
+      if (rows && entry) { const [a, b] = rowsOf(x); if (a >= rows[1] || b <= rows[0]) continue; }
+      const n = mine.indexOf(ci) % 3;
+      x.classList.add('lk-on', ...(n ? ['lk-n' + n] : []));
+      if (entry) x.classList.add('lk-on-' + layout.rel.get(x.dataset.rc).find(r => String(r.ci) === ci).standing);
     }
   };
   document.addEventListener('mouseover', e => relate(e.target));

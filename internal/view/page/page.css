@@ -172,8 +172,14 @@ table.hx td .lks .lk + .lk { margin-left: 4px; }
 .lk-agrees { color: var(--ok); }
 .lk-differs { color: var(--bad); }
 .lk-unpaired { color: var(--gap); }
-/* What a claim relates to the entry or the test under the pointer is outlined with dashes, apart from the selection and the act color. */
-table.hx td.lk-on, table.hx th.lk-on { outline: 2px dashed var(--fg); outline-offset: -2px; }
+/* The relations of the entry or the test under the pointer are outlined: an entry in the color of its relation's standing, and, where the entry or test under the pointer is of several claims, the first claim's with a solid line, the second's dashed and the third's dotted. The selection and the keyboard's focus, below, draw over it. */
+table.hx td.lk-on, table.hx th.lk-on { outline: 2px solid var(--fg); outline-offset: -2px; }
+table.hx td.lk-n1, table.hx th.lk-n1 { outline-style: dashed; }
+table.hx td.lk-n2, table.hx th.lk-n2 { outline-style: dotted; }
+table.hx td.lk-on-agrees, #legend .lk-key { outline-color: var(--ok); }
+table.hx td.lk-on-differs { outline-color: var(--bad); }
+table.hx td.lk-on-unpaired { outline-color: var(--gap); }
+#legend .lk-key { display: inline-block; width: 14px; height: 10px; outline-width: 2px; outline-style: solid; outline-offset: -2px; vertical-align: -1px; }
 /* A mark is a glyph in its color. */
 .dot { font-style: normal; margin-right: 4px; }
 .dot::before { content: "●"; }
