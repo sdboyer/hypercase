@@ -756,27 +756,30 @@ change interactively—including the closed gap under `parse`.
 
 # Part 3: More than one implementation
 
-One behavior, implemented twice, tested once.
+One behavior, implemented twice.
 
-## 10. Substitutes
+## 10. A second implementation
+
+> [!NOTE]
+> New names to remember:
+>
+> - `by-passes`, a test
 
 Sooner or later some part of the code gets a second implementation: a rewrite
 for speed, one library swapped for another, a port to another language. The
-two must behave the same. A second set of tests for the second implementation
-would have to be kept equal to the first by hand. A **substitute** is a second
-implementation that a test declares beside its own. hypercase runs both on
-every input, and fails each case where they differ.
+two must behave the same.
 
 `sheet.EvalCellsByPassesFS` is a second evaluator. `sheet.EvalCellsFS` first
 orders the sheet so that each formula comes after the ones it refers to. The
 second evaluator orders nothing: each pass computes the formulas whose
 references already have values, until a pass computes none.
 
-In `evaluate_test.go`, the body of `evaluate`'s `Run` moves into
-`evaluateWith`, which takes the evaluator to test, and `evaluate` declares the
-second evaluator as a substitute.
+The second evaluator gets a test of its own, `by-passes`. In
+`evaluate_test.go`, the body of `evaluate`'s `Run` moves into `evaluateWith`,
+which takes the evaluator to test, and `by-passes` shares it, along with
+`evaluate`'s output declarations.
 
-<!-- source: walkthrough/sheets/tutorial/step10/evaluate_test.go#substitute -->
+<!-- source: walkthrough/sheets/tutorial/step10/evaluate_test.go#suites -->
 ```go
 var evaluate = hypercase.Suite[Cells]{
 	Name:        "evaluate",
@@ -786,16 +789,16 @@ var evaluate = hypercase.Suite[Cells]{
 		{Pattern: "error.txt", Description: "Why the sheet can't be evaluated.", Inputs: decl.AllInputs},
 	},
 	Run: evaluateWith(sheet.EvalCellsFS),
-	// Other implementations of what Run tests. Every case runs each of
-	// them too, and fails where one gives other files than Run.
-	Substitutes: []hypercase.Substitute[Cells]{{
-		Name:        "by-passes",
-		Description: "Evaluates the cells in passes, each computing the cells whose references have values, where evaluate orders them first.",
-		Run:         evaluateWith(sheet.EvalCellsByPassesFS),
-	}},
 }
 
-// evaluateWith is evaluate's test, of one evaluator.
+var byPasses = hypercase.Suite[Cells]{
+	Name:        "by-passes",
+	Description: "Evaluates every cell of the sheet in passes, each computing the cells whose references have values.",
+	Outputs:     evaluate.Outputs,
+	Run:         evaluateWith(sheet.EvalCellsByPassesFS),
+}
+
+// evaluateWith is the test of one evaluator.
 func evaluateWith(eval func(fs.FS) ([]byte, error)) func(t *hypercase.T, in Cells) {
 	return func(t *hypercase.T, in Cells) {
 		out, err := eval(in)
@@ -814,43 +817,136 @@ func evaluateWith(eval func(fs.FS) ([]byte, error)) func(t *hypercase.T, in Cell
 }
 ```
 
-Each case of `evaluate` now runs once per implementation, and passes only where
-the second run gives what the first did: the same files, the same error, the
-same outcome. The archives don't change. A case still commits one set of
-outputs, which is now what both implementations give.
+Every input now has a case under each test, and each test commits its own
+outputs, side by side in the input's archive.
 
-A difference fails the case, and shows both sides. Suppose the second
-evaluator reported every cell it couldn't compute as the cycle, where the
-first reports only the cells on it. `TestDiffers`, in `differs_test.go`, makes
-that change in a scratch copy of the toy, and records what the run reports in
-`testdata/differs.txt`:
+<!-- sections: walkthrough/sheets/tutorial/step10/testdata/sheet/loop.txtar out/evaluate/ out/by-passes/ -->
+```
+-- out/by-passes/error.txt --
+A1 -> B1 -> A1: cycle
+-- out/by-passes/inputs --
+error.txt
+  all inputs
+-- out/by-passes/outcome --
+passed
+reads circular
+-- out/evaluate/error.txt --
+A1 -> B1 -> A1: cycle
+-- out/evaluate/inputs --
+error.txt
+  all inputs
+-- out/evaluate/outcome --
+passed
+reads circular
+```
 
-<!-- source: walkthrough/sheets/tutorial/step10/testdata/differs.txt -->
+So far nothing says the two must agree. A **corpus check** reads every
+committed case, and asserts something about them together. `evaluators-agree`
+pairs the two tests' cases by input, and fails where a pair's files differ, or
+where an input has a case under only one of the two.
+
+<!-- source: walkthrough/sheets/tutorial/step10/evaluate_test.go#claim -->
+```go
+var agree = hypercase.Check{
+	Name:        "evaluators-agree",
+	Description: "evaluate and by-passes commit the same files for every input.",
+	Run: func(cases []hypercase.Case) ([]string, error) {
+		// Each input's committed files, under each of the two tests.
+		files := map[string]map[string]map[string][]byte{}
+		for _, c := range cases {
+			if c.Test != evaluate.Name && c.Test != byPasses.Name {
+				continue
+			}
+			input := path.Join(c.Type, c.Archive, c.Input)
+			if files[input] == nil {
+				files[input] = map[string]map[string][]byte{}
+			}
+			files[input][c.Test] = c.Files
+		}
+		var agree, differ []string
+		for _, input := range slices.Sorted(maps.Keys(files)) {
+			a, ok := files[input][evaluate.Name]
+			b, also := files[input][byPasses.Name]
+			switch {
+			case !ok || !also:
+				differ = append(differ, input+": one of the two has no case")
+			case maps.EqualFunc(a, b, bytes.Equal):
+				agree = append(agree, input)
+			default:
+				for _, name := range slices.Sorted(maps.Keys(a)) {
+					if !bytes.Equal(a[name], b[name]) {
+						differ = append(differ, fmt.Sprintf("%s: %s is %q under evaluate, and %q under by-passes", input, name, a[name], b[name]))
+					}
+				}
+				for _, name := range slices.Sorted(maps.Keys(b)) {
+					if _, ok := a[name]; !ok {
+						differ = append(differ, fmt.Sprintf("%s: %s is %q under by-passes, and evaluate has none", input, name, b[name]))
+					}
+				}
+			}
+		}
+		if len(differ) > 0 {
+			return nil, errors.New(strings.Join(differ, "\n"))
+		}
+		return agree, nil
+	},
+}
+```
+
+The check's findings are the inputs the two agree on. Like a case's outputs,
+they are committed, in `testdata/checks/evaluators-agree.txt`, and a run
+compares them.
+
+<!-- source: walkthrough/sheets/tutorial/step10/testdata/checks/evaluators-agree.txt -->
+```
+sheet/loop
+sheet/loop/perturbation/looped
+sheet/negative
+sheet/negative/perturbation/looped
+sheet/prices
+sheet/prices/perturbation/looped
+sheet/twice
+sheet/twice/perturbation/looped
+sheet/twice/variant/cycle
+```
+
+Suppose the second evaluator reported every cell it couldn't compute as the
+cycle, where the first reports only the cells on it. `TestDiffers`, in
+`differs_test.go`, makes that change in a scratch copy of the toy. A normal run
+fails two of `by-passes`'s own cases, whose `error.txt` is no longer what the
+test committed:
+
+<!-- source: walkthrough/sheets/tutorial/step10/testdata/differs-run.txt -->
 ```
 sheet/loop/perturbation/looped: The first cell, in cell order, replaced by a reference to itself, so the sheet has a cycle.
-    evaluate: Evaluates every cell of the sheet.
-    evaluate's substitute by-passes gives other files than evaluate on the input:
-    perturbation/looped/out/evaluate/error.txt differs (-evaluate +by-passes):
+    by-passes: Evaluates every cell of the sheet in passes, each computing the cells whose references have values.
+    perturbation/looped/out/by-passes/error.txt differs (-golden +got):
     - A1 -> A1: cycle
     + A1 -> B1 -> A1: cycle
-    Fix the code, or the substitute: a substitute gives the files its suite's test does, on every input. An update writes nothing for this case.
+    If the change is intended, run SHEETS_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
 sheet/prices/perturbation/looped: The first cell, in cell order, replaced by a reference to itself, so the sheet has a cycle.
-    evaluate: Evaluates every cell of the sheet.
-    evaluate's substitute by-passes gives other files than evaluate on the input:
-    perturbation/looped/out/evaluate/error.txt differs (-evaluate +by-passes):
+    by-passes: Evaluates every cell of the sheet in passes, each computing the cells whose references have values.
+    perturbation/looped/out/by-passes/error.txt differs (-golden +got):
     - A1 -> A1: cycle
     + A1 -> A2 -> A1: cycle
-    Fix the code, or the substitute: a substitute gives the files its suite's test does, on every input. An update writes nothing for this case.
+    If the change is intended, run SHEETS_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
 ```
 
 No hand-written input caught it. The `looped` perturbation from step 8 made
 both inputs that did. In `prices`, `A2` adds `A1` and `B1`, so once `A1` refers
 to itself `A2` can't be computed either, though it is on no cycle.
 
-While the two differ, an update writes nothing for the case. A case's committed
-outputs are always what every implementation gives.
+An update would rewrite those two files, and each test's own cases would pass
+again. The check is what stops that: the update fails, and names each input
+the two tests now differ on.
 
-In the matrix, `evaluate` now has two variants: its base, the test itself, and
-`by-passes`. The handle under the test's name opens them side by side, and the
-test's popover gives each substitute's description. Both show the same cases,
-since a case's committed outputs are what both implementations give.
+<!-- source: walkthrough/sheets/tutorial/step10/testdata/differs-update.txt -->
+```
+The root-package check for the corpus root tutorial/step10 runs in normal runs, so it runs after the update: go test ./...
+the corpus check evaluators-agree fails: sheet/loop/perturbation/looped: error.txt is "A1 -> A1: cycle\n" under evaluate, and "A1 -> B1 -> A1: cycle\n" under by-passes
+    sheet/prices/perturbation/looped: error.txt is "A1 -> A1: cycle\n" under evaluate, and "A1 -> A2 -> A1: cycle\n" under by-passes
+    The cases violate what the check requires. Fix the code or the corpus, or the check. An update writes no findings.
+```
+
+Each test's committed files catch a change in its own behavior. The check
+catches the two drifting apart, whichever of them moved.

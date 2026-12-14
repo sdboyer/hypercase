@@ -15,12 +15,15 @@ var step = reporttest.Step{
 }
 
 // TestDiffers: with the second evaluator reporting every cell it can't
-// compute as the cycle, where the first reports the cells on the cycle, the
-// cases of evaluate fail whose sheets have a cell off the cycle that refers
-// to one on it, each with both evaluators' error.txt. testdata/differs.txt
-// is what the run reports.
+// compute as the cycle, where the first reports the cells on the cycle, a
+// normal run fails the cases of by-passes whose sheets have a cell off the
+// cycle that refers to one on it, each on its own committed error.txt; and
+// an update, which rewrites those files, fails on evaluators-agree, which
+// names each input the two tests then differ on. testdata/differs-run.txt
+// is what the normal run reports, and testdata/differs-update.txt the
+// update.
 func TestDiffers(t *testing.T) {
-	step.Fails(t, "testdata/differs.txt", []reporttest.Edit{{
+	step.Fails(t, "testdata/differs-run.txt", "testdata/differs-update.txt", []reporttest.Edit{{
 		Path: "sheet/passes.go",
 		Old:  "\treturn nil, cycleError(walk[slices.Index(walk, c):])\n",
 		New:  "\treturn nil, cycleError(slices.DeleteFunc(slices.Clone(p.cells), func(c *cell) bool { return valued(c.name) }))\n",

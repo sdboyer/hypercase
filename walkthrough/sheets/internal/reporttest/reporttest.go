@@ -117,38 +117,44 @@ func (s Step) Report(t *testing.T) {
 
 // Fails runs the corpus root's tests on a change they fail on. In a scratch
 // copy of the toy, it runs s.Updates updates on the toy as it is, makes the
-// change, and runs s.Packages' normal run, which must fail. What that run
-// reports, as notes returns it, is the golden at name, by path from the
-// corpus root, which the update rewrites.
-func (s Step) Fails(t *testing.T, name string, change []Edit) {
-	update := s.updating(t)
+// change, and runs s.Packages' normal run, then their update, each of which
+// must fail. What each reports, as notes returns it, is a golden, by path
+// from the corpus root: run for the normal run, and update for the update.
+// The module's update rewrites both.
+func (s Step) Fails(t *testing.T, run, update string, change []Edit) {
+	updating := s.updating(t)
 	repo := t.TempDir()
 	modfile := s.scratch(t, repo)
 	s.runUpdate(t, repo, modfile)
 	for _, e := range change {
 		e.apply(t, repo)
 	}
-	cmd := exec.Command("go", "test", "-modfile="+modfile, "-trimpath", "-count=1", "-run=^TestCorpus$", s.Packages)
-	cmd.Dir = repo
-	cmd.Env = s.goEnv("")
-	out, err := cmd.CombinedOutput()
-	got := notes(out)
-	if err == nil || len(got) == 0 {
-		t.Fatalf("the run on the change: %v, and it reports %d bytes of notes; want a run that fails, and reports why\n%s", err, len(got), out)
-	}
-	if update {
-		if err := os.WriteFile(name, got, 0o644); err != nil {
-			t.Fatal(err)
+	for _, r := range []struct{ what, name, updateVar string }{
+		{"the normal run", run, ""},
+		{"the update", update, s.UpdateVar + "=1"},
+	} {
+		cmd := exec.Command("go", "test", "-modfile="+modfile, "-trimpath", "-count=1", "-run=^TestCorpus$", s.Packages)
+		cmd.Dir = repo
+		cmd.Env = s.goEnv(r.updateVar)
+		out, err := cmd.CombinedOutput()
+		got := notes(out)
+		if err == nil || len(got) == 0 {
+			t.Fatalf("%s on the change: %v, and it reports %d bytes of notes; want one that fails, and reports why\n%s", r.what, err, len(got), out)
 		}
-		return
-	}
-	want, err := os.ReadFile(name)
-	if err != nil {
-		t.Fatalf("%v\nRun %s=1 go test -count=1 ./... in walkthrough/sheets to write it, and read it.", err, s.UpdateVar)
-	}
-	if !bytes.Equal(got, want) {
-		n, g, w := firstDiff(got, want)
-		t.Errorf("%s differs from what the run reports, first at line %d:\n\trun: %s\n\tgolden: %s\nIf the change is intended, run %s=1 go test -count=1 ./... in walkthrough/sheets and read the diff.", name, n, g, w, s.UpdateVar)
+		if updating {
+			if err := os.WriteFile(r.name, got, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			continue
+		}
+		want, err := os.ReadFile(r.name)
+		if err != nil {
+			t.Fatalf("%v\nRun %s=1 go test -count=1 ./... in walkthrough/sheets to write it, and read it.", err, s.UpdateVar)
+		}
+		if !bytes.Equal(got, want) {
+			n, g, w := firstDiff(got, want)
+			t.Errorf("%s differs from what %s reports, first at line %d:\n\trun: %s\n\tgolden: %s\nIf the change is intended, run %s=1 go test -count=1 ./... in walkthrough/sheets and read the diff.", r.name, r.what, n, g, w, s.UpdateVar)
+		}
 	}
 }
 

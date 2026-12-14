@@ -73,6 +73,42 @@
   ],
   "suites": [
     {
+      "name": "by-passes",
+      "description": "Evaluates every cell of the sheet in passes, each computing the cells whose references have values.",
+      "consumes": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step10.Cells",
+      "corpora": [
+        "cells",
+        "sheet"
+      ],
+      "paths": [
+        {
+          "corpus": "cells",
+          "lifts": []
+        },
+        {
+          "corpus": "sheet",
+          "lifts": [
+            "parse"
+          ]
+        }
+      ],
+      "probe": false,
+      "outputs": [
+        {
+          "pattern": "error.txt",
+          "description": "Why the sheet can't be evaluated.",
+          "inputs": "all"
+        },
+        {
+          "pattern": "table.txt",
+          "description": "The evaluated sheet as a fixed-width ASCII table.",
+          "inputs": "all"
+        }
+      ],
+      "classifier": null,
+      "substitutes": []
+    },
+    {
       "name": "evaluate",
       "description": "Evaluates every cell of the sheet.",
       "consumes": "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step10.Cells",
@@ -106,13 +142,14 @@
         }
       ],
       "classifier": null,
-      "substitutes": [
-        {
-          "name": "by-passes",
-          "description": "Evaluates the cells in passes, each computing the cells whose references have values, where evaluate orders them first."
-        }
-      ]
+      "substitutes": []
     }
   ],
-  "checks": []
+  "checks": [
+    {
+      "name": "evaluators-agree",
+      "description": "evaluate and by-passes commit the same files for every input.",
+      "hypothesis": null
+    }
+  ]
 }
