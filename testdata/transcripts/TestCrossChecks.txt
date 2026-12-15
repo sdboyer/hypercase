@@ -1,0 +1,300 @@
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # cross-checks
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    the cross-check same-values fails: echo and shout don't give the same files for 2 of the 3 inputs they have cases of.
+        script/differs: values.txt differs (-echo +shout):
+        - A1 6
+        + A1 7
+        script/lacks: echo has values.txt, and shout has none.
+        Fix the code so that the tests agree, or change the cross-check.
+        An update writes no findings.
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/agrees
+            --- PASS: TestCorpus/script/agrees/again
+            --- PASS: TestCorpus/script/agrees/echo
+            --- PASS: TestCorpus/script/agrees/shout
+        --- PASS: TestCorpus/script/differs
+            --- PASS: TestCorpus/script/differs/again
+            --- PASS: TestCorpus/script/differs/echo
+            --- PASS: TestCorpus/script/differs/shout
+        --- PASS: TestCorpus/script/lacks
+            --- PASS: TestCorpus/script/lacks/again
+            --- PASS: TestCorpus/script/lacks/echo
+            --- PASS: TestCorpus/script/lacks/shout
+    --- FAIL: TestCorpus/checks
+        --- PASS: TestCorpus/checks/same-files
+        --- FAIL: TestCorpus/checks/same-values
+FAIL
+[exit 1]
+$ cat testdata/checks/same-files.txt
+script/agrees#echo
+script/differs#echo
+script/lacks#echo
+$ go test  # cross-checks
+    the cross-check same-values fails: echo and shout don't give the same files for 2 of the 3 inputs they have cases of.
+        script/differs: values.txt differs (-echo +shout):
+        - A1 6
+        + A1 7
+        script/lacks: echo has values.txt, and shout has none.
+        Fix the code so that the tests agree, or change the cross-check.
+        An update writes no findings.
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/agrees
+            --- PASS: TestCorpus/script/agrees/again
+            --- PASS: TestCorpus/script/agrees/echo
+            --- PASS: TestCorpus/script/agrees/shout
+        --- PASS: TestCorpus/script/differs
+            --- PASS: TestCorpus/script/differs/again
+            --- PASS: TestCorpus/script/differs/echo
+            --- PASS: TestCorpus/script/differs/shout
+        --- PASS: TestCorpus/script/lacks
+            --- PASS: TestCorpus/script/lacks/again
+            --- PASS: TestCorpus/script/lacks/echo
+            --- PASS: TestCorpus/script/lacks/shout
+    --- FAIL: TestCorpus/checks
+        --- PASS: TestCorpus/checks/same-files
+        --- FAIL: TestCorpus/checks/same-values
+FAIL
+[exit 1]
+# a normal run gives the same note, and writes nothing
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # cross-check-every-file
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    the cross-check same-values fails: echo and shout don't give the same files for 3 of the 3 inputs they have cases of.
+        script/agrees: inputs differs (-echo +shout):
+          values.txt
+        -   in/do/out/values.txt
+        +   in/shout/out/values.txt
+        script/differs: inputs differs (-echo +shout):
+          values.txt
+        -   in/do/out/values.txt
+        +   in/shout/out/values.txt
+        script/differs: values.txt differs (-echo +shout):
+        - A1 6
+        + A1 7
+        script/lacks: shout has b.txt, and echo has none.
+        script/lacks: inputs differs (-echo +shout):
+        - values.txt
+        -   in/do/out/values.txt
+        + b.txt
+        +   in/shout/out/b.txt
+        script/lacks: echo has values.txt, and shout has none.
+        Fix the code so that the tests agree, or change the cross-check.
+        An update writes no findings.
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/agrees
+            --- PASS: TestCorpus/script/agrees/again
+            --- PASS: TestCorpus/script/agrees/echo
+            --- PASS: TestCorpus/script/agrees/shout
+        --- PASS: TestCorpus/script/differs
+            --- PASS: TestCorpus/script/differs/again
+            --- PASS: TestCorpus/script/differs/echo
+            --- PASS: TestCorpus/script/differs/shout
+        --- PASS: TestCorpus/script/lacks
+            --- PASS: TestCorpus/script/lacks/again
+            --- PASS: TestCorpus/script/lacks/echo
+            --- PASS: TestCorpus/script/lacks/shout
+    --- FAIL: TestCorpus/checks
+        --- PASS: TestCorpus/checks/same-files
+        --- FAIL: TestCorpus/checks/same-values
+FAIL
+[exit 1]
+$ edit testdata/script/differs.txtar  # shout now prints 6 for A1
+$ edit testdata/script/lacks.txtar  # shout now prints a value for A1
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # cross-checks
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/agrees
+            --- PASS: TestCorpus/script/agrees/again
+            --- PASS: TestCorpus/script/agrees/echo
+            --- PASS: TestCorpus/script/agrees/shout
+        --- PASS: TestCorpus/script/differs
+            --- PASS: TestCorpus/script/differs/again
+            --- PASS: TestCorpus/script/differs/echo
+            --- PASS: TestCorpus/script/differs/shout
+        --- PASS: TestCorpus/script/lacks
+            --- PASS: TestCorpus/script/lacks/again
+            --- PASS: TestCorpus/script/lacks/echo
+            --- PASS: TestCorpus/script/lacks/shout
+    --- PASS: TestCorpus/checks
+        --- PASS: TestCorpus/checks/same-files
+        --- PASS: TestCorpus/checks/same-values
+PASS
+$ cat testdata/checks/same-values.txt
+script/agrees#echo
+script/differs#echo
+script/lacks#echo
+$ go test  # cross-checks
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/agrees
+            --- PASS: TestCorpus/script/agrees/again
+            --- PASS: TestCorpus/script/agrees/echo
+            --- PASS: TestCorpus/script/agrees/shout
+        --- PASS: TestCorpus/script/differs
+            --- PASS: TestCorpus/script/differs/again
+            --- PASS: TestCorpus/script/differs/echo
+            --- PASS: TestCorpus/script/differs/shout
+        --- PASS: TestCorpus/script/lacks
+            --- PASS: TestCorpus/script/lacks/again
+            --- PASS: TestCorpus/script/lacks/echo
+            --- PASS: TestCorpus/script/lacks/shout
+    --- PASS: TestCorpus/checks
+        --- PASS: TestCorpus/checks/same-files
+        --- PASS: TestCorpus/checks/same-values
+PASS
+$ edit testdata/script/agrees.txtar  # shout's case of the input is not committed
+$ go test  # cross-checks
+    script/agrees: echo and shout print the same value for A1.
+        shout: Does what the input's shout/ tree says.
+        out/shout/inputs has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        out/shout/outcome has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        out/shout/values.txt has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+    the cross-check same-values fails: echo and shout don't give the same files for 1 of the 3 inputs they have cases of.
+        script/agrees: echo has a case, and shout has none.
+        Fix the code so that the tests agree, or change the cross-check.
+        An update writes no findings.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/agrees
+            --- PASS: TestCorpus/script/agrees/again
+            --- PASS: TestCorpus/script/agrees/echo
+            --- FAIL: TestCorpus/script/agrees/shout
+        --- PASS: TestCorpus/script/differs
+            --- PASS: TestCorpus/script/differs/again
+            --- PASS: TestCorpus/script/differs/echo
+            --- PASS: TestCorpus/script/differs/shout
+        --- PASS: TestCorpus/script/lacks
+            --- PASS: TestCorpus/script/lacks/again
+            --- PASS: TestCorpus/script/lacks/echo
+            --- PASS: TestCorpus/script/lacks/shout
+    --- FAIL: TestCorpus/checks
+        --- PASS: TestCorpus/checks/same-files
+        --- FAIL: TestCorpus/checks/same-values
+FAIL
+[exit 1]
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # cross-checks
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/agrees
+            --- PASS: TestCorpus/script/agrees/again
+            --- PASS: TestCorpus/script/agrees/echo
+            --- PASS: TestCorpus/script/agrees/shout
+        --- PASS: TestCorpus/script/differs
+            --- PASS: TestCorpus/script/differs/again
+            --- PASS: TestCorpus/script/differs/echo
+            --- PASS: TestCorpus/script/differs/shout
+        --- PASS: TestCorpus/script/lacks
+            --- PASS: TestCorpus/script/lacks/again
+            --- PASS: TestCorpus/script/lacks/echo
+            --- PASS: TestCorpus/script/lacks/shout
+    --- PASS: TestCorpus/checks
+        --- PASS: TestCorpus/checks/same-files
+        --- PASS: TestCorpus/checks/same-values
+PASS
+$ go test  # cross-checks
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/agrees
+            --- PASS: TestCorpus/script/agrees/again
+            --- PASS: TestCorpus/script/agrees/echo
+            --- PASS: TestCorpus/script/agrees/shout
+        --- PASS: TestCorpus/script/differs
+            --- PASS: TestCorpus/script/differs/again
+            --- PASS: TestCorpus/script/differs/echo
+            --- PASS: TestCorpus/script/differs/shout
+        --- PASS: TestCorpus/script/lacks
+            --- PASS: TestCorpus/script/lacks/again
+            --- PASS: TestCorpus/script/lacks/echo
+            --- PASS: TestCorpus/script/lacks/shout
+    --- PASS: TestCorpus/checks
+        --- PASS: TestCorpus/checks/same-files
+        --- PASS: TestCorpus/checks/same-values
+PASS
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # cross-check-unknown-test
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    the cross-check same-values can't be checked yet: it names the test nosuch, and no test of that name has a case of an input under the corpus root.
+        Name a test that a package under the corpus root registers.
+        The module's update runs packages at once, so another package's update may yet write the files it compares, and this update writes no findings for the cross-check. An update checks it once those files settle, and until then a normal run fails on it.
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/agrees
+            --- PASS: TestCorpus/script/agrees/again
+            --- PASS: TestCorpus/script/agrees/echo
+            --- PASS: TestCorpus/script/agrees/shout
+        --- PASS: TestCorpus/script/differs
+            --- PASS: TestCorpus/script/differs/again
+            --- PASS: TestCorpus/script/differs/echo
+            --- PASS: TestCorpus/script/differs/shout
+        --- PASS: TestCorpus/script/lacks
+            --- PASS: TestCorpus/script/lacks/again
+            --- PASS: TestCorpus/script/lacks/echo
+            --- PASS: TestCorpus/script/lacks/shout
+    --- PASS: TestCorpus/checks
+        --- PASS: TestCorpus/checks/same-files
+        --- SKIP: TestCorpus/checks/same-values
+PASS
+$ go test  # cross-check-unknown-test
+    the cross-check same-values fails: it names the test nosuch, and no test of that name has a case of an input under the corpus root.
+        Name a test that a package under the corpus root registers.
+        An update writes no findings.
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/agrees
+            --- PASS: TestCorpus/script/agrees/again
+            --- PASS: TestCorpus/script/agrees/echo
+            --- PASS: TestCorpus/script/agrees/shout
+        --- PASS: TestCorpus/script/differs
+            --- PASS: TestCorpus/script/differs/again
+            --- PASS: TestCorpus/script/differs/echo
+            --- PASS: TestCorpus/script/differs/shout
+        --- PASS: TestCorpus/script/lacks
+            --- PASS: TestCorpus/script/lacks/again
+            --- PASS: TestCorpus/script/lacks/echo
+            --- PASS: TestCorpus/script/lacks/shout
+    --- FAIL: TestCorpus/checks
+        --- PASS: TestCorpus/checks/same-files
+        --- FAIL: TestCorpus/checks/same-values
+FAIL
+[exit 1]
+$ go test  # cross-check-no-cases
+    testdata/hypercase.json differs from what the package registers (-committed +registered):
+                "hypothesis": null,
+                "crossCheck": {
+                  "tests": [
+        -           "echo",
+        -           "nosuch"
+        +           "nosuch",
+        +           "nothing"
+                  ],
+                  "files": [
+                    "values.txt"
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
+    the cross-check same-values fails: it names the tests nosuch and nothing, and no test of those names has a case of an input under the corpus root.
+        Name tests that a package under the corpus root registers.
+        An update writes no findings.
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/agrees
+            --- PASS: TestCorpus/script/agrees/again
+            --- PASS: TestCorpus/script/agrees/echo
+            --- PASS: TestCorpus/script/agrees/shout
+        --- PASS: TestCorpus/script/differs
+            --- PASS: TestCorpus/script/differs/again
+            --- PASS: TestCorpus/script/differs/echo
+            --- PASS: TestCorpus/script/differs/shout
+        --- PASS: TestCorpus/script/lacks
+            --- PASS: TestCorpus/script/lacks/again
+            --- PASS: TestCorpus/script/lacks/echo
+            --- PASS: TestCorpus/script/lacks/shout
+    --- FAIL: TestCorpus/checks
+        --- PASS: TestCorpus/checks/same-files
+        --- FAIL: TestCorpus/checks/same-values
+FAIL
+[exit 1]

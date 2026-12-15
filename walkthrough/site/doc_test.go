@@ -438,7 +438,7 @@ func TestCommandContinuation(t *testing.T) {
 // link's text, it is code alone, since a link holds no button.
 func TestInlineCodeSpans(t *testing.T) {
 	files := []*file{stepFile("evaluate_test.go")}
-	ref := `<button class="ref" data-file="evaluate_test.go"><code>evaluate_test.go</code></button>`
+	ref := `<span class="ref" role="button" tabindex="0" data-file="evaluate_test.go"><code>evaluate_test.go</code></span>`
 	for _, c := range []struct{ in, want string }{
 		{"[`sheet.Eval`](https://pkg.go.dev/x)", `<a href="https://pkg.go.dev/x"><code>sheet.Eval</code></a>`},
 		{"[the `Eval` func](https://pkg.go.dev/x)", `<a href="https://pkg.go.dev/x">the <code>Eval</code> func</a>`},
@@ -607,7 +607,7 @@ func TestHandleSpans(t *testing.T) {
 	handle := func(name string) string {
 		return `<button class="handle" data-name="` + name + `"><code>` + name + `</code></button>`
 	}
-	ref := `<button class="ref" data-file="evaluate_test.go"><code>evaluate_test.go</code></button>`
+	ref := `<span class="ref" role="button" tabindex="0" data-file="evaluate_test.go"><code>evaluate_test.go</code></span>`
 	for _, c := range []struct{ body, want string }{
 		{"The test `evaluate` runs on the corpus `sheet`.\n",
 			"<p>The test " + handle("evaluate") + " runs on the corpus " + handle("sheet") + ".</p>\n"},
@@ -636,8 +636,8 @@ func TestHandleSpans(t *testing.T) {
 
 // TestNamesToKeep: a registry's names to keep are its corpora, by the
 // directories of its corpus types and of its suites' raw inputs; its
-// tests, the lifts and the suites; and its hypotheses; each with the word
-// for its kind, as the doc names it. A corpus check, a flaw, a property
+// tests, the lifts and the suites; and its hypotheses and its cross-checks; each
+// with the word for its kind, as the doc names it. A corpus check, a flaw, a property
 // and a perturbation are none, and a step with no registry has none. A
 // lift's corpora are corpus types', as every step's registry shows, so
 // the names to keep have them.
@@ -654,11 +654,13 @@ func TestNamesToKeep(t *testing.T) {
 		Checks: []registry.Check{
 			{Name: "parse-ignores-cycles", Hypothesis: &registry.Hypothesis{Property: "cyclic"}},
 			{Name: "every-cell-parsed"},
+			{Name: "evaluators-agree", CrossCheck: &registry.CrossCheck{Tests: []string{"evaluate", "evaluate-iterative"}}},
 		},
 	}
 	want := map[string][]string{
 		"csv":                  {"corpus"},
 		"evaluate":             {"test"},
+		"evaluators-agree":     {"cross-check"},
 		"import":               {"file lift"},
 		"parse":                {"value lift"},
 		"parse-ignores-cycles": {"hypothesis"},

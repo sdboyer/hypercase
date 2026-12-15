@@ -307,7 +307,7 @@ func TestHypothesisRefusals(t *testing.T) {
 		{"hyp-reads", `panic: hypercase: the hypothesis circular's prediction of resolve has the AntiP outcome "passed; reads circular", which is no outcome: it predicts the flaws the test reads, circular, and a prediction is of the state, detail and codes alone.`},
 		{"hyp-contradicts", `panic: hypercase: the hypothesis circular's prediction of format predicts "passed" of a P input's case and "skipped no formulas" of an anti-P input's, and SameOutcome, which contradicts them on every pair. Drop SameOutcome, or predict one outcome of both.`},
 		{"hyp-twice", "panic: hypercase: two hypotheses are named circular-stated. Hypothesis names are unique per package; rename one."},
-		{"hyp-check-and-hypothesis", "panic: hypercase: a corpus check and a hypothesis are named circular-stated. Their findings share testdata/checks/, so a name is unique among a package's checks and hypotheses; rename one."},
+		{"hyp-check-and-hypothesis", "panic: hypercase: a corpus check and a hypothesis are named circular-stated. Their findings share testdata/checks/, so a name is unique among a package's corpus checks, hypotheses and cross-checks; rename one."},
 		{"hyp-two-predicates", "panic: hypercase: the hypotheses circular and loops both classify inputs by a predicate for the property circular. A corpus root has one predicate per property, so an input's polarity is one fact: give the predicate to one hypothesis, and let the other classify by statements."},
 	} {
 		r := s.normal(tt.reg)

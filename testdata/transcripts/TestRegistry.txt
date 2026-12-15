@@ -6,7 +6,7 @@ $ go test  # echo
 PASS
 $ cat testdata/hypercase.json
 {
-  "format": 14,
+  "format": 15,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -226,12 +226,14 @@ $ go test  # echo-shout-checks
         +     {
         +       "name": "cases",
         +       "description": "Lists every case, with its outcome, its test's entry, its input's flaws and its files.",
-        +       "hypothesis": null
+        +       "hypothesis": null,
+        +       "crossCheck": null
         +     },
         +     {
         +       "name": "none",
         +       "description": "Gives the findings it was declared with.",
-        +       "hypothesis": null
+        +       "hypothesis": null,
+        +       "crossCheck": null
         +     }
         +   ]
           }
@@ -273,7 +275,7 @@ $ go test  # echo-shout-checks
 PASS
 $ cat testdata/hypercase.json
 {
-  "format": 14,
+  "format": 15,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -403,12 +405,14 @@ $ cat testdata/hypercase.json
     {
       "name": "cases",
       "description": "Lists every case, with its outcome, its test's entry, its input's flaws and its files.",
-      "hypothesis": null
+      "hypothesis": null,
+      "crossCheck": null
     },
     {
       "name": "none",
       "description": "Gives the findings it was declared with.",
-      "hypothesis": null
+      "hypothesis": null,
+      "crossCheck": null
     }
   ]
 }

@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -255,6 +256,105 @@ func TestViewMisplacedGaps(t *testing.T) {
 		if strings.Contains(p.Where, "line 3") {
 			t.Errorf("a problem of the line on a case that ran: %+v", p)
 		}
+	}
+}
+
+// TestViewCrossChecks: the model has each cross-check a registry lists, with its
+// tests in the order declared, by name or by pattern, the files it
+// compares, and the groups of tests it pairs: one, for a cross-check that
+// names its tests, and one for each test the first pattern matches, for a
+// cross-check by pattern. Each group has the standing of each input that
+// some test of the group has a case of, from the committed files: agrees
+// where the cases commit the same files, the outcome and the inputs file
+// among them; differs, with the files that differ; and unpaired, with the
+// tests that have no case. A cross-check that lists files compares those
+// alone. An input no test of a group has a case of is none of the group's.
+func TestViewCrossChecks(t *testing.T) {
+	sheet := []string{"sheet"}
+	suite := func(name string) registry.Suite {
+		return registry.Suite{Name: name, Description: "Runs.", Consumes: "a.Sheet", Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}
+	}
+	reg := &registry.Registry{
+		Format: registry.Format,
+		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "a.Sheet"}},
+		Suites: []registry.Suite{suite("evaluate"), suite("evaluate-iterative"), suite("format"), suite("format-iterative")},
+		Checks: []registry.Check{
+			{Name: "same-values", Description: "The evaluators print the same values.", CrossCheck: &registry.CrossCheck{Tests: []string{"evaluate", "evaluate-iterative"}, Files: []string{"values.txt"}}},
+			{Name: "same-files", Description: "The evaluators commit the same files.", CrossCheck: &registry.CrossCheck{Tests: []string{"evaluate-iterative", "evaluate"}, Files: []string{}}},
+			{Name: "twins", Description: "Each iterative test commits its twin's files.", CrossCheck: &registry.CrossCheck{Tests: []string{"*-iterative", "*"}, Files: []string{}}},
+			{Name: "failed", Description: "Lists the failed cases."},
+		},
+	}
+	regs := []found{{path: "testdata/hypercase.json", reg: reg}}
+	kase := func(prefix, test, outcome, values string) string {
+		return "-- " + prefix + "out/" + test + "/outcome --\n" + outcome + "\n-- " + prefix + "out/" + test + "/values.txt --\n" + values + "\n"
+	}
+	files := fstest.MapFS{
+		// The base's cases commit the same files. The variant's differ in
+		// values.txt alone.
+		"testdata/sheet/a.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" +
+			kase("", "evaluate", "passed", "A1 1") + kase("", "evaluate-iterative", "passed", "A1 1") +
+			"-- variant/two/about --\nA1 is 2.\n-- variant/two/in/sheet/A1 --\n2\n" +
+			kase("variant/two/", "evaluate", "passed", "A1 2") + kase("variant/two/", "evaluate-iterative", "passed", "A1 3"))},
+		// The cases print the same values, and their outcomes differ.
+		"testdata/sheet/b.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" +
+			kase("", "evaluate", "passed", "A1 1") + kase("", "evaluate-iterative", "passed\ncodes S1", "A1 1"))},
+		// Only evaluate has a case.
+		"testdata/sheet/c.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" + kase("", "evaluate", "passed", "A1 1"))},
+		// Only format and format-iterative have cases, which no cross-check
+		// names, and twins pairs.
+		"testdata/sheet/d.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" + kase("", "format", "passed", "A1 1") + kase("", "format-iterative", "passed", "A1 1"))},
+	}
+	s, err := load(viewCommand, false, Rev{Name: "a"}, files, ".", regs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := newModel(s, regs, s.linker())
+	evaluators := []view.CrossCheckInput{
+		{Input: "sheet/a", Standing: "agrees", Detail: []string{}},
+		{Input: "sheet/a/variant/two", Standing: "differs", Detail: []string{"values.txt"}},
+		{Input: "sheet/b", Standing: "differs", Detail: []string{"outcome"}},
+		{Input: "sheet/c", Standing: "unpaired", Detail: []string{"evaluate-iterative"}},
+	}
+	want := []view.CrossCheck{
+		{Name: "same-files", Description: view.Text{{Text: "The evaluators commit the same files."}}, Package: ".", Tests: []string{"evaluate-iterative", "evaluate"}, Files: []string{}, Groups: []view.CrossCheckGroup{
+			{Tests: []string{"evaluate-iterative", "evaluate"}, Inputs: evaluators},
+		}},
+		{Name: "same-values", Description: view.Text{{Text: "The evaluators print the same values."}}, Package: ".", Tests: []string{"evaluate", "evaluate-iterative"}, Files: []string{"values.txt"}, Groups: []view.CrossCheckGroup{
+			{Tests: []string{"evaluate", "evaluate-iterative"}, Inputs: []view.CrossCheckInput{
+				{Input: "sheet/a", Standing: "agrees", Detail: []string{}},
+				{Input: "sheet/a/variant/two", Standing: "differs", Detail: []string{"values.txt"}},
+				{Input: "sheet/b", Standing: "agrees", Detail: []string{}},
+				{Input: "sheet/c", Standing: "unpaired", Detail: []string{"evaluate-iterative"}},
+			}},
+		}},
+		{Name: "twins", Description: view.Text{{Text: "Each iterative test commits its twin's files."}}, Package: ".", Tests: []string{"*-iterative", "*"}, Files: []string{}, Groups: []view.CrossCheckGroup{
+			{Tests: []string{"evaluate-iterative", "evaluate"}, Inputs: evaluators},
+			{Tests: []string{"format-iterative", "format"}, Inputs: []view.CrossCheckInput{
+				{Input: "sheet/d", Standing: "agrees", Detail: []string{}},
+			}},
+		}},
+	}
+	if !reflect.DeepEqual(m.CrossChecks, want) {
+		t.Errorf("the model's cross-checks\n got %+v\nwant %+v", m.CrossChecks, want)
+	}
+	// Each input a cross-check names is a row of the model, by the same name.
+	rows := map[string]bool{}
+	for _, c := range m.Corpora {
+		for _, r := range c.Rows {
+			rows[r.Input] = true
+		}
+	}
+	for _, in := range m.CrossChecks[0].Groups[0].Inputs {
+		if !rows[in.Input] {
+			t.Errorf("the cross-check's input %s is no row of the model", in.Input)
+		}
+	}
+	// A cross-check moves no test of the matrix: its tests stand where they
+	// would with no cross-check, by their names here, which is not the order
+	// the first cross-check names them in.
+	if got, want := m.Matrix.Tests, []string{"evaluate", "evaluate-iterative", "format", "format-iterative"}; !slices.Equal(got, want) {
+		t.Errorf("the matrix's tests are %q, want %q", got, want)
 	}
 }
 

@@ -1,8 +1,9 @@
 # Tutorial
 
-This tutorial takes one Go test from a table test to hypercase in nine steps.
-Part 1 builds the test matrix. Part 2 inspects changes, as a developer might
-when reviewing a PR.
+This tutorial takes one Go test from a table test to hypercase in eleven
+steps. Part 1 builds the test matrix. Part 2 inspects changes, as a developer
+might when reviewing a PR. Part 3 adds a second implementation of the code
+under test and checks that both implementations give the same results.
 
 Test suites written with AI quickly outgrow what a person can read test by
 test. hypercase adds structure so you can see the whole suite at once. To do
@@ -752,3 +753,119 @@ outcome changed
 Pass `--format markdown` for a pull-request comment, or open the HTML
 `hypercase view` and `hypercase report` tabs on the right to inspect the same
 change interactively—including the closed gap under `parse`.
+
+# Part 3: More than one implementation
+
+Testing two implementations of the same behavior.
+
+## 10. Cross-checks
+
+> [!NOTE]
+> New names to remember:
+>
+> - `evaluate-iterative`, a test
+> - `evaluators-agree`, a cross-check
+
+Code often ends up with two implementations of the same behavior: a faster
+rewrite next to the original, one library swapped for another, or a port to
+another language.
+
+`sheet.EvalCellsFS` sorts the cells first, so that it evaluates each formula
+after the cells that formula refers to. There is now a second evaluator,
+`sheet.EvalCellsIterativeFS`, which does not sort. It goes over the cells
+repeatedly, and stops after a pass that evaluates no new cell. It has a test
+of its own, `evaluate-iterative`.
+
+The two evaluators should give the same outputs. A **cross-check**
+(`hypercase.CrossCheck`) lets you say so: hypercase checks that the tests it
+pairs commit the same files for every input.
+
+A cross-check gives its tests by name, or by pattern, so that one cross-check
+covers every pair of tests named the same way. In a pattern, `*` stands for
+one or more words of a test's name. The first pattern picks the tests, and
+pairs each with the test the other pattern names with the same words.
+
+In `evaluate_test.go`, we add the cross-check `evaluators-agree`, and `init`
+registers it. Its patterns pair `evaluate-iterative` with `evaluate`, and would
+pair any other test whose name ends in `-iterative` with its twin.
+
+<!-- source: walkthrough/sheets/tutorial/step10/evaluate_test.go#cross-check -->
+```go
+var evaluatorsAgree = hypercase.CrossCheck{
+	Name:        "evaluators-agree",
+	Description: "Each test whose name ends in -iterative commits the same files as the test without it, for every input.",
+	Tests:       []string{"*-iterative", "*"},
+}
+```
+
+hypercase checks a cross-check after the cases have run. For each input, it
+compares the files that the paired tests committed. It records each case of
+`evaluate-iterative` that agrees with its twin in
+`testdata/checks/evaluators-agree.txt`.
+
+<!-- source: walkthrough/sheets/tutorial/step10/testdata/checks/evaluators-agree.txt -->
+```
+sheet/loop#evaluate-iterative
+sheet/loop/perturbation/looped#evaluate-iterative
+sheet/negative#evaluate-iterative
+sheet/negative/perturbation/looped#evaluate-iterative
+sheet/prices#evaluate-iterative
+sheet/prices/perturbation/looped#evaluate-iterative
+sheet/twice#evaluate-iterative
+sheet/twice/perturbation/looped#evaluate-iterative
+sheet/twice/variant/cycle#evaluate-iterative
+```
+
+In the matrix, `evaluate` and `evaluate-iterative` each show the cross-check's
+name under their own name. Where the two tests committed the same files for an
+input, each test's result for that input ends with an `=`.
+
+## 11. When the implementations disagree
+
+A cross-check fails when its tests commit different files for some input. To
+show this, `differs_test.go` copies the toy into a temporary directory and
+adds a bug to the second evaluator: for a sheet with a cycle, it reports every
+cell it could not evaluate, instead of only the cells on the cycle.
+
+A normal run in the copy fails two `evaluate-iterative` cases, because the
+error each one gets no longer matches its committed `error.txt`.
+
+<!-- source: walkthrough/sheets/tutorial/step11/testdata/differs-run.txt -->
+```
+sheet/loop/perturbation/looped: The first cell, in cell order, replaced by a reference to itself, so the sheet has a cycle.
+    evaluate-iterative: Evaluates every cell of the sheet with the second evaluator, which goes over the cells repeatedly.
+    perturbation/looped/out/evaluate-iterative/error.txt differs (-golden +got):
+    - A1 -> A1: cycle
+    + A1 -> B1 -> A1: cycle
+    If the change is intended, run SHEETS_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
+sheet/prices/perturbation/looped: The first cell, in cell order, replaced by a reference to itself, so the sheet has a cycle.
+    evaluate-iterative: Evaluates every cell of the sheet with the second evaluator, which goes over the cells repeatedly.
+    perturbation/looped/out/evaluate-iterative/error.txt differs (-golden +got):
+    - A1 -> A1: cycle
+    + A1 -> A2 -> A1: cycle
+    If the change is intended, run SHEETS_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
+```
+
+An update rewrites those two files to match the buggy evaluator. The
+cross-check then fails the update, and its message shows each file that
+differs between the two tests. (The first line is a note that hypercase prints
+during every update.)
+
+<!-- source: walkthrough/sheets/tutorial/step11/testdata/differs-update.txt -->
+```
+The root-package check for the corpus root tutorial/step11 runs in normal runs, so it runs after the update: go test ./...
+the cross-check evaluators-agree fails: evaluate-iterative and evaluate don't give the same files for 2 of the 9 inputs they have cases of.
+    sheet/loop/perturbation/looped: error.txt differs (-evaluate-iterative +evaluate):
+    - A1 -> B1 -> A1: cycle
+    + A1 -> A1: cycle
+    sheet/prices/perturbation/looped: error.txt differs (-evaluate-iterative +evaluate):
+    - A1 -> A2 -> A1: cycle
+    + A1 -> A1: cycle
+    Fix the code so that the tests agree, or change the cross-check.
+    An update writes no findings.
+```
+
+Each test's committed outputs catch a change in that test's own behavior. The
+cross-check catches an update that would commit different outputs for the two
+tests. In the matrix, where the two tests differ for an input, each test's
+result for that input ends with a `≠`.

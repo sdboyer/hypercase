@@ -337,7 +337,8 @@ $ go test  # hyp-predicate-panics
         -             "sameOutcome": false
         -           }
         -         ]
-        -       }
+        -       },
+        -       "crossCheck": null
         -     },
         -     {
         -       "name": "circular-stated",
@@ -777,7 +778,7 @@ $ go test  # hyp-classifies-none
         -             "sameOutcome": false
                     }
                   ]
-                }
+                },
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
     cells/interest: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/interest.txtar, out/resolve/error.txt, records the error.
     cells/interest/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/interest.txtar, perturbation/looped/out/resolve/error.txt, records the error.
@@ -990,7 +991,7 @@ $ go test  # hyp-stopped-off-path
         +             "sameOutcome": false
                     }
                   ]
-                }
+                },
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
     cells/interest: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/interest.txtar, out/resolve/error.txt, records the error.
     cells/interest/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/interest.txtar, perturbation/looped/out/resolve/error.txt, records the error.
@@ -1566,7 +1567,7 @@ $ go test  # hyp-unknown-test
         -             "sameOutcome": false
                     }
                   ]
-                }
+                },
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
     cells/interest: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/interest.txtar, out/resolve/error.txt, records the error.
     cells/interest/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/interest.txtar, perturbation/looped/out/resolve/error.txt, records the error.
@@ -1848,7 +1849,8 @@ $ go test  # hyp
         +             "sameOutcome": false
         +           }
         +         ]
-        +       }
+        +       },
+        +       "crossCheck": null
         +     },
         +     {
         +       "name": "circular-stated",

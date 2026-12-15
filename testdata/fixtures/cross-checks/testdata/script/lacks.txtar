@@ -1,0 +1,5 @@
+echo prints a value for A1, and shout prints none: it writes another file.
+-- in/do/out/values.txt --
+A1 6
+-- in/shout/out/b.txt --
+no values

@@ -77,6 +77,12 @@ func ParseTableFS(fsys fs.FS) (fs.FS, error) {
 // EvalCellsFS reads discrete cell files under cells/ in fsys, evaluates them,
 // and returns the evaluated ASCII table.
 func EvalCellsFS(fsys fs.FS) ([]byte, error) {
+	return evalCellsFS(fsys, evalParsed)
+}
+
+// evalCellsFS reads and parses the cell files under cells/ in fsys, computes
+// their values with eval, and returns the evaluated ASCII table.
+func evalCellsFS(fsys fs.FS, eval func(*Parsed) (Values, error)) ([]byte, error) {
 	entries, err := fs.ReadDir(fsys, "cells")
 	if errors.Is(err, fs.ErrNotExist) {
 		return Values{}.FormatTable(), nil
@@ -102,7 +108,7 @@ func EvalCellsFS(fsys fs.FS) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	vals, err := evalParsed(p)
+	vals, err := eval(p)
 	if err != nil {
 		return nil, err
 	}

@@ -42,15 +42,27 @@ type Check struct {
 	// hypothesis is the hypothesis a check of the framework's evaluates,
 	// whose findings it computes in place of Run.
 	hypothesis *hypothesis
+	// crossCheck is the cross-check a check of the framework's evaluates, whose
+	// findings it computes in place of Run.
+	crossCheck *crossCheck
 }
 
-// what names the check in a message: the corpus check, or the
-// hypothesis, and its name.
-func (c Check) what() string {
-	if c.hypothesis != nil {
-		return "the hypothesis " + c.Name
+// kind says what the check is, in a message: a corpus check, a hypothesis
+// or a cross-check.
+func (c Check) kind() string {
+	switch {
+	case c.hypothesis != nil:
+		return "hypothesis"
+	case c.crossCheck != nil:
+		return "cross-check"
 	}
-	return "the corpus check " + c.Name
+	return "corpus check"
+}
+
+// what names the check in a message: the corpus check, the hypothesis or
+// the cross-check, and its name.
+func (c Check) what() string {
+	return "the " + c.kind() + " " + c.Name
 }
 
 // A Case is a case as a corpus check sees it, one input through one test:
@@ -130,25 +142,34 @@ func (r *registrations) addCheck(c Check) {
 	case c.Run == nil:
 		refuse(fmt.Sprintf("the corpus check %s has no Run. Give it the function that reads the cases and gives its findings.", c.Name))
 	}
-	r.checkCheckName(c.Name, false)
+	r.checkCheckName(c.Name, "corpus check")
 	r.checks = append(r.checks, c)
 }
 
-// checkCheckName refuses a second corpus check or hypothesis of one name
-// in the package, whose findings share testdata/checks/: isHypothesis
-// says which the new one is.
-func (r *registrations) checkCheckName(name string, isHypothesis bool) {
+// checkCheckName refuses a second corpus check, hypothesis or cross-check of
+// one name in the package, whose findings share testdata/checks/: kind
+// says which the new one is, as Check.kind does.
+func (r *registrations) checkCheckName(name, kind string) {
 	for _, o := range r.checks {
 		if o.Name != name {
 			continue
 		}
+		was := o.kind()
 		switch {
-		case o.hypothesis == nil && !isHypothesis:
+		case was == kind && kind == "corpus check":
 			refuse(fmt.Sprintf("two corpus checks are named %s. Check names are unique per package; rename one.", name))
-		case o.hypothesis != nil && isHypothesis:
+		case was == kind && kind == "hypothesis":
 			refuse(fmt.Sprintf("two hypotheses are named %s. Hypothesis names are unique per package; rename one.", name))
+		case was == kind:
+			refuse(fmt.Sprintf("two cross-checks are named %s. Cross-check names are unique per package; rename one.", name))
+		case was != "cross-check" && kind != "cross-check":
+			refuse(fmt.Sprintf("a corpus check and a hypothesis are named %s. Their findings share testdata/checks/, so a name is unique among a package's corpus checks, hypotheses and cross-checks; rename one.", name))
 		default:
-			refuse(fmt.Sprintf("a corpus check and a hypothesis are named %s. Their findings share testdata/checks/, so a name is unique among a package's checks and hypotheses; rename one.", name))
+			other := was
+			if was == "cross-check" {
+				other = kind
+			}
+			refuse(fmt.Sprintf("a %s and a cross-check are named %s. Their findings share testdata/checks/, so a name is unique among a package's corpus checks, hypotheses and cross-checks; rename one.", other, name))
 		}
 	}
 }
@@ -201,6 +222,24 @@ func (r *runner) runChecks(t *testing.T, found []registry.Found) {
 					r.judgeCheck(t, c, p, findings, err)
 					return
 				}
+				if cl := c.crossCheck; cl != nil {
+					var own []string
+					for _, t := range r.tests {
+						own = append(own, t.name)
+					}
+					var findings []string
+					var err error
+					p := call(func(*called) { findings, err = evaluateCrossCheck(cl, cases, own) })
+					// The module's update runs packages at once, so another
+					// package may write the files the cross-check compares
+					// after this one reads them.
+					var unsettled *unsettledError
+					if r.update && errors.As(err, &unsettled) {
+						t.Skipf("the cross-check %s can't be checked yet: %v\nThe module's update runs packages at once, so another package's update may yet write the files it compares, and this update writes no findings for the cross-check. An update checks it once those files settle, and until then a normal run fails on it.", c.Name, unsettled)
+					}
+					r.judgeCheck(t, c, p, findings, err)
+					return
+				}
 				var findings []string
 				var err error
 				cases := cloneCases(cases)
@@ -212,7 +251,7 @@ func (r *runner) runChecks(t *testing.T, found []registry.Found) {
 }
 
 // judgeCheck judges what one check gave, a corpus check's run or a
-// hypothesis's evaluation, as call recovered it: it fails on a panic or an
+// hypothesis's or a cross-check's evaluation, as call recovered it: it fails on a panic or an
 // error, and otherwise compares the findings with their golden, or writes
 // them in an update.
 func (r *runner) judgeCheck(t *testing.T, c Check, p *called, findings []string, err error) {
@@ -222,6 +261,9 @@ func (r *runner) judgeCheck(t *testing.T, c Check, p *called, findings []string,
 		return
 	case err != nil && c.hypothesis != nil:
 		t.Errorf("%s fails: %v.\nAn update writes no findings.", c.what(), err)
+		return
+	case err != nil && c.crossCheck != nil:
+		t.Errorf("%s fails: %v\nAn update writes no findings.", c.what(), err)
 		return
 	case err != nil:
 		t.Errorf("the corpus check %s fails: %v\nThe cases violate what the check requires. Fix the code or the corpus, or the check. An update writes no findings.", c.Name, err)
