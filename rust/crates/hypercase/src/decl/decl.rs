@@ -269,7 +269,7 @@ pub struct Type<T: CorpusType> {
 /// ```
 /// # use hypercase::archive::{Name, View};
 /// # use hypercase::decl::{CorpusType, CorpusView, Perturbation};
-/// # /// # struct Sheet(CorpusView);
+/// # struct Sheet(CorpusView);
 /// # impl CorpusType for Sheet {
 /// #     fn from_view(v: CorpusView) -> Sheet { Sheet(v) }
 /// #     fn view(&self) -> &View { self.0.view() }
