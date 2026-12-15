@@ -1,0 +1,36 @@
+A1 refers to B1, which the sheet lacks.
+-- in/sheet/A1 --
+=B1+1
+-- properties --
+dangling
+-- out/calc/error.txt --
+A1: B1 doesn't exist
+  sheet/A1:1: =B1+1
+-- out/calc/inputs --
+error.txt
+  in/sheet/A1:1-1
+-- out/calc/outcome --
+passed
+reads circular dangling malformed
+-- out/evaluate/outcome --
+stopped resolve
+-- out/format/formulas.txt --
+A1 =B1 + 1
+-- out/format/inputs --
+formulas.txt
+  in/sheet/A1
+-- out/format/outcome --
+passed
+-- out/parse/inputs --
+-- out/parse/outcome --
+passed
+reads malformed
+-- out/resolve/error.txt --
+A1: B1 doesn't exist
+  sheet/A1:1: =B1+1
+-- out/resolve/inputs --
+error.txt
+  in/sheet/A1:1-1
+-- out/resolve/outcome --
+passed
+reads circular dangling

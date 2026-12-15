@@ -1,0 +1,539 @@
+// Ported from github.com/sdboyer/hypercase/cmd/hypercase/ranks_test.go (38d7609).
+// Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
+
+use std::collections::BTreeMap;
+
+use hypercase::internal::gittest::Repo;
+use hypercase::internal::registry::{INPUTS_ALL, INPUTS_FUNC, Lift, Output, Path, Registry, Suite};
+use hypercase::toolchain::MANIFEST;
+
+use crate::fixture_test::strings;
+use crate::main_test::{WORKSPACE_MANIFEST, cases, mapped, marshal, module, ok, revisions};
+use crate::page_test::{corpus_type, holds, lacks, section};
+
+const HEAD: &str = "A case.\n-- in/sheet/A1 --\n1\n";
+const NO_CELL: &str = "testdata/sheet/x.txtar, out/calc/: the cell has files and no outcome file. A cell exists where its outcome file does, so the report shows no cell here.";
+
+/// Go: TestRanks. Changed outcomes come first, then cells that appeared,
+/// then those that disappeared, then cells whose other files changed under
+/// the same outcome, then cells whose inputs file alone changed. A cell
+/// exists where its outcome file does, a cell is listed once, at its first
+/// rank, and only the cells' files and inputs files are changes.
+#[test]
+fn test_ranks() {
+    struct Case {
+        name: &'static str,
+        a: Vec<(&'static str, String)>,
+        b: Vec<(&'static str, String)>,
+        want: String,
+        // The problem -text writes at a and at b, if any.
+        text: [String; 2],
+    }
+    let h = |rest: &str| format!("{HEAD}{rest}");
+    let none = || [String::new(), String::new()];
+    let table = vec![
+        Case {
+            name: "unchanged",
+            a: vec![("x", h("-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n1\n"))],
+            b: vec![("x", h("-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n1\n"))],
+            want: String::new(),
+            text: none(),
+        },
+        Case {
+            name: "the outcome alone",
+            a: vec![("x", h("-- out/calc/outcome --\npassed\n"))],
+            b: vec![("x", h("-- out/calc/outcome --\nfailed\n"))],
+            want: "outcome changed\n  sheet/x calc: passed -> failed\n".to_owned(),
+            text: none(),
+        },
+        Case {
+            name: "the outcome's detail",
+            a: vec![("x", h("-- out/calc/outcome --\npassed\ncodes S101\n"))],
+            b: vec![("x", h("-- out/calc/outcome --\npassed\ncodes S101 S102\n"))],
+            want: "outcome changed\n  sheet/x calc: passed; codes S101 -> passed; codes S101 S102\n".to_owned(),
+            text: none(),
+        },
+        Case {
+            name: "the outcome and files, ranked once",
+            a: vec![("x", h("-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n1\n"))],
+            b: vec![("x", h("-- out/calc/error.txt --\nno\n-- out/calc/outcome --\nfailed\n"))],
+            want: "outcome changed\n  sheet/x calc: passed -> failed\n    error.txt added\n    stdout.txt removed\n".to_owned(),
+            text: none(),
+        },
+        Case {
+            name: "files alone",
+            a: vec![(
+                "x",
+                h(concat!(
+                    "-- out/calc/outcome --\npassed\n-- out/calc/stderr.txt --\nwarn\n",
+                    "-- out/calc/stdout.txt --\n1\n-- out/calc/tables/a.csv --\n1\n"
+                )),
+            )],
+            b: vec![(
+                "x",
+                h(concat!(
+                    "-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n1\n",
+                    "-- out/calc/tables/a.csv --\n2\n-- out/calc/values.txt --\nA1 1\n"
+                )),
+            )],
+            want: "bytes changed\n  sheet/x calc: passed\n    stderr.txt removed\n    tables/a.csv changed\n    values.txt added\n".to_owned(),
+            text: none(),
+        },
+        // A cell exists where its outcome file does, so one that gains its
+        // outcome appears, with every file it has.
+        Case {
+            name: "an outcome file added",
+            a: vec![("x", h("-- out/calc/stdout.txt --\n1\n"))],
+            b: vec![("x", h("-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n1\n"))],
+            want: "appeared\n  sheet/x calc: passed\n    stdout.txt added\n".to_owned(),
+            text: [NO_CELL.to_owned(), String::new()],
+        },
+        Case {
+            name: "an outcome file removed",
+            a: vec![("x", h("-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n1\n"))],
+            b: vec![("x", h("-- out/calc/stdout.txt --\n2\n"))],
+            want: "disappeared\n  sheet/x calc: passed\n    stdout.txt removed\n".to_owned(),
+            text: [String::new(), NO_CELL.to_owned()],
+        },
+        Case {
+            name: "files with no outcome file are no cell's",
+            a: vec![("x", h("-- out/calc/stdout.txt --\n1\n"))],
+            b: vec![("x", h("-- out/calc/stdout.txt --\n2\n"))],
+            want: String::new(),
+            text: [NO_CELL.to_owned(), NO_CELL.to_owned()],
+        },
+        Case {
+            name: "a perturbation's inputs are no cell's files",
+            a: vec![(
+                "x",
+                h("-- perturbation/doubled/in/sheet/A1 --\n2\n-- perturbation/doubled/out/calc/outcome --\npassed\n"),
+            )],
+            b: vec![(
+                "x",
+                h("-- perturbation/doubled/delete --\nsheet/B1\n-- perturbation/doubled/in/sheet/A1 --\n3\n-- perturbation/doubled/out/calc/outcome --\npassed\n"),
+            )],
+            want: String::new(),
+            text: [unlisted("sheet", "doubled"), unlisted("sheet", "doubled")],
+        },
+        Case {
+            name: "a column's cell appears in a case",
+            a: vec![("x", h("-- out/calc/outcome --\npassed\n"))],
+            b: vec![(
+                "x",
+                h("-- out/calc/outcome --\npassed\n-- out/evaluate/outcome --\npassed\n-- out/evaluate/values.txt --\nA1 1\n"),
+            )],
+            want: "appeared\n  sheet/x evaluate: passed\n    values.txt added\n".to_owned(),
+            text: none(),
+        },
+        Case {
+            name: "a variant's cell disappears",
+            a: vec![(
+                "x",
+                h(concat!(
+                    "-- out/calc/outcome --\npassed\n",
+                    "-- variant/two/about --\nA1 is 2.\n-- variant/two/in/sheet/A1 --\n2\n",
+                    "-- variant/two/out/calc/outcome --\npassed\n-- variant/two/out/calc/stdout.txt --\n2\n"
+                )),
+            )],
+            b: vec![("x", h("-- out/calc/outcome --\npassed\n"))],
+            want: "disappeared\n  sheet/x/variant/two calc: passed\n    stdout.txt removed\n".to_owned(),
+            text: none(),
+        },
+        Case {
+            name: "a perturbation's cell changes",
+            a: vec![(
+                "x",
+                h("-- perturbation/doubled/in/sheet/A1 --\n2\n-- perturbation/doubled/out/calc/outcome --\npassed\n"),
+            )],
+            b: vec![(
+                "x",
+                h("-- perturbation/doubled/in/sheet/A1 --\n2\n-- perturbation/doubled/out/calc/outcome --\nskipped no formulas\n"),
+            )],
+            want: "outcome changed\n  sheet/x/perturbation/doubled calc: passed -> skipped no formulas\n".to_owned(),
+            text: [unlisted("sheet", "doubled"), unlisted("sheet", "doubled")],
+        },
+        Case {
+            name: "by rank, then case, then column",
+            a: vec![
+                ("a", h("-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n1\n")),
+                (
+                    "b",
+                    h("-- out/calc/inputs --\nstdout.txt\n  in/sheet/A1\n-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n1\n"),
+                ),
+                ("m", h("-- out/calc/outcome --\npassed\n-- out/evaluate/outcome --\npassed\n")),
+            ],
+            b: vec![
+                ("a", h("-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n2\n")),
+                (
+                    "b",
+                    h("-- out/calc/inputs --\nstdout.txt\n  in/sheet/A1:1-1\n-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n1\n"),
+                ),
+                ("m", h("-- out/evaluate/outcome --\nfailed\n")),
+                ("z", h("-- out/evaluate/outcome --\npassed\n-- out/calc/outcome --\npassed\n")),
+            ],
+            want: concat!(
+                "outcome changed\n  sheet/m evaluate: passed -> failed\n",
+                "appeared\n  sheet/z calc: passed\n  sheet/z evaluate: passed\n",
+                "disappeared\n  sheet/m calc: passed\n",
+                "bytes changed\n  sheet/a calc: passed\n    stdout.txt changed\n",
+                "ranges changed\n  sheet/b calc: passed\n    stdout.txt ranges changed\n      - in/sheet/A1\n      + in/sheet/A1:1-1\n"
+            )
+            .to_owned(),
+            text: none(),
+        },
+        Case {
+            name: "an archive's cases sit together",
+            a: vec![],
+            b: vec![
+                (
+                    "x",
+                    h("-- out/calc/outcome --\npassed\n-- perturbation/t/in/sheet/A1 --\n2\n-- perturbation/t/out/calc/outcome --\npassed\n-- variant/v/in/sheet/A1 --\n3\n-- variant/v/out/calc/outcome --\npassed\n"),
+                ),
+                ("x-and", h("-- out/calc/outcome --\npassed\n")),
+            ],
+            want: "appeared\n  sheet/x calc: passed\n  sheet/x/variant/v calc: passed\n  sheet/x/perturbation/t calc: passed\n  sheet/x-and calc: passed\n".to_owned(),
+            text: [String::new(), unlisted("sheet", "t")],
+        },
+        Case {
+            name: "a case's description, inputs, properties and gaps are no cell's files",
+            a: vec![("x", h("-- out/calc/outcome --\npassed\n"))],
+            b: vec![(
+                "x",
+                concat!(
+                    "Another description.\n-- in/sheet/A1 --\n2\n-- properties --\ncircular\n",
+                    "-- gaps --\ncalc Waits on sheets#1.\n-- out/calc/outcome --\npassed\n"
+                )
+                .to_owned(),
+            )],
+            want: String::new(),
+            text: none(),
+        },
+    ];
+    cases(table.into_iter().map(|tt| {
+        let name = tt.name.to_owned();
+        let f: Box<dyn FnOnce()> = Box::new(move || {
+            let a: Vec<(&str, &str)> = tt.a.iter().map(|(n, d)| (*n, d.as_str())).collect();
+            let b: Vec<(&str, &str)> = tt.b.iter().map(|(n, d)| (*n, d.as_str())).collect();
+            let g = Repo::new();
+            let c = revisions(&g, &[module(&a), module(&b)]);
+            let want = problems_text(&c, &tt.text) + &tt.want;
+            let got = ok(&g, "", &["report", "-text", &c[0], &c[1]]);
+            assert!(got == want, "got:\n{got}\nwant:\n{want}");
+        });
+        (name, f)
+    }));
+}
+
+/// A workspace whose corpus root is its root, with the registry
+/// [`product_registry`], and the archives of the corpus csv given by name,
+/// each with the inputs files of [`mapped`]. Go: productModule.
+pub(crate) fn product_module(archives: &[(&str, &str)]) -> BTreeMap<String, String> {
+    let mut files = BTreeMap::from([
+        (MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned()),
+        (
+            "testdata/hypercase.json".to_owned(),
+            marshal(&product_registry()),
+        ),
+    ]);
+    for (name, data) in archives {
+        files.insert(format!("testdata/csv/{name}.txtar"), mapped(data));
+    }
+    files
+}
+
+/// Declares the file lift import, which makes a sheet of a CSV, and the
+/// suite calc, which runs on sheets, the CSVs' among them. Go:
+/// productRegistry.
+pub(crate) fn product_registry() -> Registry {
+    let csv = corpus_type("csv", "A CSV export.", "example.com/m.CSV", Vec::new());
+    let sheet = corpus_type("sheet", "A sheet.", "example.com/m.Sheet", Vec::new());
+    let output = |pattern: &str, description: &str, inputs: &str| Output {
+        pattern: pattern.to_owned(),
+        description: description.to_owned(),
+        inputs: inputs.to_owned(),
+    };
+    let path = |corpus: &str, lifts: &[&str]| Path {
+        corpus: corpus.to_owned(),
+        lifts: strings(lifts),
+    };
+    Registry {
+        update_var: "M_UPDATE_GOLDEN".to_owned(),
+        corpus_root: ".".to_owned(),
+        root_package: true,
+        codes: true,
+        lifts: vec![Lift {
+            name: "import".to_owned(),
+            description: "Imports the CSV as a sheet.".to_owned(),
+            input: csv.go_type.clone(),
+            product: sheet.go_type.clone(),
+            owned: true,
+            file: true,
+            corpora: strings(&["csv"]),
+            paths: vec![path("csv", &[])],
+            outputs: vec![output(
+                "error.txt",
+                "Why the importer rejects the CSV.",
+                INPUTS_ALL,
+            )],
+            product_files: vec![output(
+                "sheet/*",
+                "One file per cell, as a sheet's in/sheet/ holds them.",
+                INPUTS_FUNC,
+            )],
+        }],
+        suites: vec![Suite {
+            name: "calc".to_owned(),
+            description: "Runs calc.".to_owned(),
+            consumes: sheet.go_type.clone(),
+            corpora: strings(&["csv", "sheet"]),
+            paths: vec![path("csv", &["import"]), path("sheet", &[])],
+            probe: Some(false),
+            ..Suite::default()
+        }],
+        types: vec![csv, sheet],
+        ..Registry::default()
+    }
+}
+
+/// The problems section -text writes, where `text[i]` is the problem at
+/// `c[i]`, if any. The report lists b's problems before a's. Go:
+/// problemsText.
+pub(crate) fn problems_text(c: &[String], text: &[String; 2]) -> String {
+    let mut s = String::new();
+    for i in [1, 0] {
+        if !text[i].is_empty() {
+            s += &format!("  at {}\n    {}\n", c[i], text[i]);
+        }
+    }
+    if s.is_empty() {
+        return s;
+    }
+    format!("problems\n{s}")
+}
+
+/// The problem of a perturbation's variant in testdata/<typ>/x.txtar whose
+/// perturbation no corpus type lists. Go: unlisted.
+pub(crate) fn unlisted(typ: &str, perturbation: &str) -> String {
+    format!(
+        "testdata/{typ}/x.txtar, perturbation/{perturbation}/: no corpus type of testdata/{typ}/ lists the perturbation {perturbation}, so the report can't say what its variant states."
+    )
+}
+
+/// Go: TestProducts. A file lift's product, under via/<lift>/, is files of
+/// the lift's cell, each shown as via/<lift>/<path>, after the cell's own
+/// files. A change to the product alone ranks the lift's cell bytes
+/// changed, and each cell past the lift ranks on its own files.
+#[test]
+fn test_products() {
+    const HEAD: &str = "A CSV.\n-- in/csv/x.csv --\n4\n";
+    const NO_CELL_PRODUCT: &str = "testdata/csv/x.txtar, via/import/: the cell has its product and no outcome file. A cell exists where its outcome file does, so the report shows no cell here.";
+    const NO_CELL_FILES_PRODUCT: &str = "testdata/csv/x.txtar, out/import/ and via/import/: the cell has files and its product, and no outcome file. A cell exists where its outcome file does, so the report shows no cell here.";
+    let passed = |product: &str| {
+        format!("{HEAD}-- via/import/sheet/A1 --\n{product}\n-- out/import/outcome --\npassed\n")
+    };
+    struct Case {
+        name: &'static str,
+        a: String,
+        b: String,
+        want: &'static str,
+        // What the page lists as b's problem, if anything.
+        problem: &'static str,
+        // The problem -text writes at a and at b, if any.
+        text: [String; 2],
+    }
+    let none = || [String::new(), String::new()];
+    let calc4 = "-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n4\n";
+    let table = vec![
+        Case {
+            name: "the product alone",
+            a: passed("4") + calc4,
+            b: passed("=2*2") + calc4,
+            want: "bytes changed\n  csv/x import: passed\n    via/import/sheet/A1 changed\n",
+            problem: "",
+            text: none(),
+        },
+        Case {
+            name: "the product and a cell past the lift, each its own cell's",
+            a: passed("4") + calc4,
+            b: passed("5") + "-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n5\n",
+            want: "bytes changed\n  csv/x calc: passed\n    stdout.txt changed\n  csv/x import: passed\n    via/import/sheet/A1 changed\n",
+            problem: "",
+            text: none(),
+        },
+        Case {
+            name: "a product's files added and removed",
+            a: passed("4"),
+            b: format!("{HEAD}-- via/import/sheet/B1 --\n4\n-- out/import/outcome --\npassed\n"),
+            want: "bytes changed\n  csv/x import: passed\n    via/import/sheet/A1 removed\n    via/import/sheet/B1 added\n",
+            problem: "",
+            text: none(),
+        },
+        Case {
+            name: "the outcome and the product, ranked once",
+            a: passed("4") + calc4,
+            b: format!(
+                "{HEAD}-- out/calc/outcome --\nstopped import\n-- out/import/error.txt --\nline 1: no\n-- out/import/outcome --\npassed\ncodes C101\n"
+            ),
+            want: concat!(
+                "outcome changed\n  csv/x calc: passed -> stopped import\n    stdout.txt removed\n",
+                "  csv/x import: passed -> passed; codes C101\n    error.txt added\n    via/import/sheet/A1 removed\n"
+            ),
+            problem: "",
+            text: none(),
+        },
+        Case {
+            name: "the cell's own files, then its product's",
+            a: passed("4"),
+            b: passed("5") + "-- out/import/zz.txt --\nz\n",
+            want: "bytes changed\n  csv/x import: passed\n    zz.txt added\n    via/import/sheet/A1 changed\n",
+            problem: "",
+            text: none(),
+        },
+        Case {
+            name: "a variant's product and a perturbation's",
+            a: passed("4")
+                + "-- variant/v/in/csv/x.csv --\n5\n-- variant/v/via/import/sheet/A1 --\n5\n-- variant/v/out/import/outcome --\npassed\n"
+                + "-- perturbation/t/in/csv/x.csv --\n6\n-- perturbation/t/via/import/sheet/A1 --\n6\n-- perturbation/t/out/import/outcome --\npassed\n",
+            b: passed("4")
+                + "-- variant/v/in/csv/x.csv --\n5\n-- variant/v/via/import/sheet/A1 --\n=2+3\n-- variant/v/out/import/outcome --\npassed\n"
+                + "-- perturbation/t/in/csv/x.csv --\n6\n-- perturbation/t/via/import/sheet/A1 --\n=3+3\n-- perturbation/t/out/import/outcome --\npassed\n",
+            want: "bytes changed\n  csv/x/variant/v import: passed\n    via/import/sheet/A1 changed\n  csv/x/perturbation/t import: passed\n    via/import/sheet/A1 changed\n",
+            problem: "",
+            text: [unlisted("csv", "t"), unlisted("csv", "t")],
+        },
+        Case {
+            name: "a lift's cell appears with its product",
+            a: HEAD.to_owned(),
+            b: passed("4"),
+            want: "appeared\n  csv/x import: passed\n    via/import/sheet/A1 added\n",
+            problem: "",
+            text: none(),
+        },
+        // A product's file is mapped as via/<lift>/<path>.
+        Case {
+            name: "a product file's ranges alone",
+            a: passed("4") + "-- out/import/inputs --\nvia/import/sheet/A1\n  in/csv/x.csv\n",
+            b: passed("4") + "-- out/import/inputs --\nvia/import/sheet/A1\n  in/csv/x.csv:1-1\n",
+            want: "ranges changed\n  csv/x import: passed\n    via/import/sheet/A1 ranges changed\n      - in/csv/x.csv\n      + in/csv/x.csv:1-1\n",
+            problem: "",
+            text: none(),
+        },
+        Case {
+            name: "a product file the map doesn't name",
+            a: passed("4") + "-- out/import/inputs --\nvia/import/sheet/A1\n",
+            b: passed("4") + "-- out/import/inputs --\n",
+            want: "ranges changed\n  csv/x import: passed\n",
+            problem: "",
+            text: [
+                String::new(),
+                "testdata/csv/x.txtar, out/import/inputs: the inputs file doesn't map via/import/sheet/A1, a file of the cell, so the report shows no ranges for it.".to_owned(),
+            ],
+        },
+        // A cell exists where its outcome file does, its product's files
+        // included.
+        Case {
+            name: "a product with no outcome file is no cell's",
+            a: format!("{HEAD}-- via/import/sheet/A1 --\n4\n"),
+            b: format!("{HEAD}-- via/import/sheet/A1 --\n5\n"),
+            want: "",
+            problem: "<code>testdata/csv/x.txtar, via/import/</code>: the cell has its product and no outcome file.",
+            text: [NO_CELL_PRODUCT.to_owned(), NO_CELL_PRODUCT.to_owned()],
+        },
+        Case {
+            name: "nor are files and a product",
+            a: format!("{HEAD}-- out/import/error.txt --\nno\n-- via/import/sheet/A1 --\n4\n"),
+            b: format!("{HEAD}-- out/import/error.txt --\nno\n-- via/import/sheet/A1 --\n5\n"),
+            want: "",
+            problem: "<code>testdata/csv/x.txtar, out/import/ and via/import/</code>: the cell has files and its product, and no outcome file.",
+            text: [
+                NO_CELL_FILES_PRODUCT.to_owned(),
+                NO_CELL_FILES_PRODUCT.to_owned(),
+            ],
+        },
+    ];
+    cases(table.into_iter().map(|tt| {
+        let name = tt.name.to_owned();
+        let f: Box<dyn FnOnce()> = Box::new(move || {
+            let g = Repo::new();
+            let c = revisions(
+                &g,
+                &[
+                    product_module(&[("x", &tt.a)]),
+                    product_module(&[("x", &tt.b)]),
+                ],
+            );
+            let want = problems_text(&c, &tt.text) + tt.want;
+            let got = ok(&g, "", &["report", "-text", &c[0], &c[1]]);
+            assert!(got == want, "got:\n{got}\nwant:\n{want}");
+            if !tt.problem.is_empty() {
+                let page = ok(&g, "", &["report", &c[0], &c[1]]);
+                let ps = section(&page, r#"<section id="problems">"#, "</section>");
+                holds(
+                    "the problems",
+                    ps,
+                    &[
+                        &format!(r#"<h3>At <span class="rev">{}</span></h3>"#, c[1]),
+                        tt.problem,
+                    ],
+                );
+            }
+        });
+        (name, f)
+    }));
+}
+
+/// Go: TestProductsLeftOut. A revision whose registries declare no file
+/// lift of a via/<lift>/ section's name leaves the section out, and the
+/// report compares no product of its cell with the other revision's, either
+/// way round, so a product only one revision places is no change of its
+/// cell. The report says so, as a problem at that revision, on the page and
+/// in the plain text.
+#[test]
+fn test_products_left_out() {
+    const X: &str = "A CSV.\n-- in/csv/x.csv --\n4\n-- via/import/sheet/A1 --\nV\n-- out/import/outcome --\npassed\n";
+    let mut plain = product_registry();
+    plain.lifts[0].file = false;
+    plain.lifts[0].product_files = Vec::new();
+    // The revision that leaves the product out.
+    let table: &[(&str, usize)] = &[("at a", 0), ("at b", 1)];
+    cases(table.iter().map(|&(name, at)| {
+        let plain = plain.clone();
+        let f: Box<dyn FnOnce()> = Box::new(move || {
+            let mut mods = [
+                product_module(&[("x", &X.replace('V', "4"))]),
+                product_module(&[("x", &X.replace('V', "5"))]),
+            ];
+            mods[at].insert("testdata/hypercase.json".to_owned(), marshal(&plain));
+            let g = Repo::new();
+            let c = revisions(&g, &mods);
+            let want = format!(
+                "problems\n  at {}\n    testdata/csv/x.txtar, via/import/sheet/A1: the section is a product of import, and no registry declares a file lift of that name over testdata/csv/, so the report leaves it out, and doesn't compare its cell's product.\n",
+                c[at]
+            );
+            let got = ok(&g, "", &["report", "-text", &c[0], &c[1]]);
+            assert!(
+                got == want,
+                "got:\n{got}\nwant the problem, and no change:\n{want}"
+            );
+            let page = ok(&g, "", &["report", &c[0], &c[1]]);
+            let ps = section(&page, r#"<section id="problems">"#, "</section>");
+            holds(
+                "the problems",
+                ps,
+                &[
+                    &format!(r#"<h3>At <span class="rev">{}</span></h3>"#, c[at]),
+                    "<code>testdata/csv/x.txtar, via/import/sheet/A1</code>: the section is a product of import, and no registry declares a file lift of that name over testdata/csv/, so the report leaves it out, and doesn&#39;t compare its cell&#39;s product.</li>",
+                ],
+            );
+            lacks(
+                "the problems",
+                ps,
+                &[&format!(
+                    r#"<h3>At <span class="rev">{}</span></h3>"#,
+                    c[1 - at]
+                )],
+            );
+        });
+        (name.to_owned(), f)
+    }));
+}

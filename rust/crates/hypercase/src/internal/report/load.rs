@@ -1,0 +1,1245 @@
+// Ported from github.com/sdboyer/hypercase/internal/report/load.go (38d7609).
+// Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use jenny::fs::{DirEntry, FileInfo, FileMode, Fs, Invalid, PathError, valid_path};
+
+use super::findings::CheckKey;
+use super::{Problem, Rev};
+use crate::archive::{
+    self, CaseKind, DECLINED, DELETE, GAPS, IN, OUT, OUTCOME_FILE, Outcome, PERTURBATION,
+    PROPERTIES, SKIPPED, STOPPED, VARIANT, VIA,
+};
+use crate::internal::gitfs::{Tree, trim_space};
+use crate::internal::registry::{self, FormatError, IssueLink, Registry};
+use crate::internal::{bytepath, revmap, utf8};
+use crate::toolchain::RUN_HYPERCASE;
+
+/// A corpus root as one revision commits it: its registries, and the cases
+/// and cells of the archives in the corpora they declare. Go: snapshot.
+///
+/// Go's maps that only ever hold true are sets here, and every map is
+/// ordered, so that a walk over one is in the sorted order Go walks it in
+/// wherever the order shows.
+pub(super) struct Snapshot {
+    pub(super) rev: Rev,
+    /// The corpus root, as a slash path from the top of the repository. It
+    /// is bytes, as git gives the names of the directories it is under.
+    pub(super) root: Vec<u8>,
+    pub(super) links: Vec<IssueLink>,
+    /// The registries that give each link pattern, by path.
+    pub(super) link_regs: BTreeMap<String, Vec<String>>,
+    /// The description of each corpus type, by its directory.
+    pub(super) types: BTreeMap<String, String>,
+    /// Each column the registries claim, by name, which is unique per
+    /// corpus root.
+    pub(super) columns: BTreeMap<String, ClaimedColumn>,
+    /// Each property's description, by name.
+    pub(super) props: BTreeMap<String, String>,
+    /// Each corpus's perturbations, by name: corpus, then perturbation, to its
+    /// declaration.
+    pub(super) perturbations: BTreeMap<String, BTreeMap<String, registry::Perturbation>>,
+    /// The perturbations over each corpus that some registry owns, whose
+    /// package writes their variants' own inputs.
+    pub(super) owned: BTreeMap<String, BTreeMap<String, bool>>,
+    /// The names of the file lifts any registry declares over each
+    /// corpus, whose cells commit a product under `via/<lift>/`.
+    pub(super) file_lifts: BTreeMap<String, BTreeSet<String>>,
+    pub(super) cases: BTreeMap<CaseKey, CaseAt>,
+    pub(super) cells: BTreeMap<CellKey, CellAt>,
+    /// The text of the gaps line that marks a cell.
+    pub(super) gaps: BTreeMap<CellKey, Vec<u8>>,
+    /// Each archive's sections, by their whole names, which a range names.
+    /// The names are the bytes of the archive's section names, as a range
+    /// names a section by its bytes.
+    pub(super) sections: BTreeMap<ArchiveKey, BTreeMap<Vec<u8>, Vec<u8>>>,
+    pub(super) problems: Vec<Problem>,
+    /// The cells whose product the report leaves out: those with a
+    /// `via/<lift>/` section whose lift no registry declares as a file lift
+    /// over the corpus.
+    pub(super) left_out: BTreeSet<CellKey>,
+    /// The description of each corpus check a registry lists; `findings`
+    /// each check's findings, as its findings file holds them; and `unread`
+    /// the checks whose findings the report can't read: a listed check with
+    /// no findings file, or one whose file isn't as an update writes it.
+    pub(super) checks: BTreeMap<CheckKey, String>,
+    pub(super) findings: BTreeMap<CheckKey, Vec<Vec<u8>>>,
+    pub(super) unread: BTreeSet<CheckKey>,
+}
+
+/// Names an archive: its corpus, and its name. Go: archiveKey.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) struct ArchiveKey {
+    pub(super) corpus: String,
+    pub(super) archive: String,
+}
+
+/// A column that the registries claim: a suite, or a lift its package
+/// owns. Go: column.
+pub(super) struct ClaimedColumn {
+    pub(super) description: String,
+    /// Its output declarations, and a file lift's product declarations,
+    /// each as `via/<lift>/<pattern>`.
+    pub(super) outputs: Vec<registry::Output>,
+    pub(super) classifier: Option<registry::Classifier>,
+    pub(super) corpora: BTreeSet<String>,
+    /// The registry that claims the column records that the project
+    /// supplies Positions.
+    pub(super) positions: bool,
+    /// The registries that claim the column, by path. When two do, the
+    /// column is in conflict, and the report shows neither one's
+    /// description, outputs or classifier.
+    pub(super) registries: Vec<String>,
+    pub(super) conflict: bool,
+}
+
+impl Snapshot {
+    /// The column of the name that the registries claim over the corpus, if
+    /// they do. Go: snapshot.column.
+    pub(super) fn column(&self, corpus: &str, name: &str) -> Option<&ClaimedColumn> {
+        self.columns
+            .get(name)
+            .filter(|c| c.corpora.contains(corpus))
+    }
+}
+
+/// The kinds of case: the base, which an archive's in/ holds, and its
+/// variants, hand-written or a perturbation's, in the order the cases of an
+/// archive sort in. Go: the constants base, variant and perturbation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum Kind {
+    Base,
+    Variant,
+    Perturbation,
+}
+
+/// Names a case: `<corpus>/<archive>`, then `variant/<name>` or
+/// `perturbation/<name>` for a variant. Go: caseKey.
+///
+/// Cases order by corpus, then archive, then the base before its
+/// hand-written variants and those before its perturbations' variants, each by
+/// name, so an archive's cases sit together: the fields' order, which the
+/// derived Ord compares in. Go: caseKey.compare.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) struct CaseKey {
+    pub(super) corpus: String,
+    pub(super) archive: String,
+    pub(super) kind: Kind,
+    pub(super) name: String,
+}
+
+impl CaseKey {
+    /// The base of an archive.
+    fn base(corpus: &str, archive: &str) -> CaseKey {
+        CaseKey {
+            corpus: corpus.to_owned(),
+            archive: archive.to_owned(),
+            kind: Kind::Base,
+            name: String::new(),
+        }
+    }
+
+    /// Go: caseKey.String.
+    pub(super) fn string(&self) -> String {
+        let suffix = format!("/{}", self.prefix());
+        format!(
+            "{}/{}{}",
+            self.corpus,
+            self.archive,
+            suffix.strip_suffix('/').unwrap_or(&suffix)
+        )
+    }
+
+    /// The prefix of the case's sections in its archive: `variant/<name>/`
+    /// or `perturbation/<name>/`, and empty for the base. Go: caseKey.prefix.
+    pub(super) fn prefix(&self) -> String {
+        match self.kind {
+            Kind::Variant => format!("{VARIANT}/{}/", self.name),
+            Kind::Perturbation => format!("{PERTURBATION}/{}/", self.name),
+            Kind::Base => String::new(),
+        }
+    }
+}
+
+/// Names a cell: its case, then its column, in the order cells sort in.
+/// Go: cellKey, and cellKey.compare.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) struct CellKey {
+    pub(super) c: CaseKey,
+    pub(super) column: String,
+}
+
+/// Go: caseAt.
+pub(super) struct CaseAt {
+    /// The archive, from the top of the repository. Go records it, and
+    /// reads it nowhere.
+    #[allow(dead_code)]
+    pub(super) path: String,
+    pub(super) description: Vec<u8>,
+    pub(super) properties: Vec<Stated>,
+}
+
+/// A property a case states. `how` is empty for one its own section
+/// states, and [`GIVEN`] or [`KEPT`] for a perturbation's variant's. Go:
+/// stated.
+pub(super) struct Stated {
+    pub(super) name: String,
+    pub(super) how: &'static str,
+}
+
+/// How a perturbation's variant states a property the perturbation gives
+/// it. Go: Given.
+pub const GIVEN: &str = "given";
+
+/// How a perturbation's variant states a property the perturbation keeps, and
+/// the base states. Go: Kept.
+pub const KEPT: &str = "kept";
+
+/// A cell's committed files: its outcome, its inputs file, the rest of its
+/// files under `out/<column>/`, and, for a file lift's cell, its product
+/// under `via/<column>/`. A cell exists at a revision when its outcome file
+/// does. Go: cellAt.
+pub(super) struct CellAt {
+    /// Its outcome, where its outcome file is read. add_archive leaves no
+    /// cell without one in the snapshot. Go: known and outcome.
+    pub(super) outcome: Option<Outcome>,
+    /// The outcome file, less its newline.
+    pub(super) line: Vec<u8>,
+    /// By path under `out/<column>/`, less outcome and inputs.
+    pub(super) files: BTreeMap<String, Vec<u8>>,
+    /// By path under `via/<column>/`.
+    pub(super) product: BTreeMap<String, Vec<u8>>,
+    /// The cell's inputs file, or `None` where it has none.
+    pub(super) inputs: Option<InputsAt>,
+}
+
+/// A cell's inputs file: its bytes, and the reverse maps it holds, by the
+/// file each maps, a product's file as `via/<column>/<path>`. `maps` is
+/// `None` where the report shows none of them: where the file doesn't
+/// parse, or the cell didn't run. Go: inputsAt.
+pub(super) struct InputsAt {
+    pub(super) data: Vec<u8>,
+    pub(super) maps: Option<BTreeMap<Vec<u8>, revmap::File>>,
+}
+
+impl InputsAt {
+    /// The inputs file's bytes less its maps of the files under `prefix`,
+    /// as [`revmap::format`] writes what is left, or its bytes where
+    /// `prefix` is empty or the report reads no maps from it. Go:
+    /// inputsAt.less.
+    pub(super) fn less(&self, prefix: &str) -> Vec<u8> {
+        let Some(maps) = self.maps.as_ref().filter(|_| !prefix.is_empty()) else {
+            return self.data.clone();
+        };
+        let files: Vec<revmap::File> = maps
+            .iter()
+            .filter(|(p, _)| !p.starts_with(prefix.as_bytes()))
+            .map(|(_, f)| f.clone())
+            .collect();
+        revmap::format(&files)
+    }
+}
+
+impl CellAt {
+    /// A cell with no files, before its outcome file is read.
+    fn empty() -> CellAt {
+        CellAt {
+            outcome: None,
+            line: Vec::new(),
+            files: BTreeMap::new(),
+            product: BTreeMap::new(),
+            inputs: None,
+        }
+    }
+
+    /// Whether its outcome file is read: whether it has an outcome. Go:
+    /// cellAt.known.
+    pub(super) fn known(&self) -> bool {
+        self.outcome.is_some()
+    }
+
+    /// Its outcome's state, or empty where it has no outcome. Go:
+    /// cellAt.outcome.State, of the zero Outcome where it has none.
+    pub(super) fn state(&self) -> &'static str {
+        self.outcome.as_ref().map_or("", Outcome::state)
+    }
+
+    /// Whether the cell ran: whether it is passed, failed or panicked,
+    /// and so has an inputs file. Go: cellAt.ran.
+    pub(super) fn ran(&self) -> bool {
+        self.state() != SKIPPED && self.state() != STOPPED
+    }
+
+    /// The reverse map of one of the cell's files, by its path under
+    /// `out/<column>/`, or as `via/<column>/<path>` for its product's, or
+    /// `None` where the cell's inputs file gives none: where the cell has
+    /// none, the report shows none of its maps, or it doesn't map the file.
+    /// Go: cellAt.mapOf, whose nil cell is `cell_map_of`'s `None`.
+    pub(super) fn map_of(&self, path: &str) -> Option<&revmap::File> {
+        self.inputs.as_ref()?.maps.as_ref()?.get(path.as_bytes())
+    }
+}
+
+/// [`CellAt::map_of`] of a cell that may not be. Go: cellAt.mapOf, of a
+/// nil cell.
+pub(super) fn cell_map_of<'a>(c: Option<&'a CellAt>, path: &str) -> Option<&'a revmap::File> {
+    c?.map_of(path)
+}
+
+/// One of the corpus root's registries, as a revision commits it. Go:
+/// found.
+pub(super) struct Found {
+    /// From the top of the repository.
+    pub(super) path: String,
+    pub(super) reg: Registry,
+}
+
+/// What [`load`] reads of a revision's tree: Go's fs.FS, through
+/// fs.ReadDir and fs.ReadFile. Go's ReadDir gives entries whose Info is
+/// read only when asked, and load reads none of it, so a tree lists its
+/// entries without reading their blobs.
+pub(super) trait Revision {
+    /// Go: fs.ReadFile.
+    fn read_file(&self, name: &str) -> Result<Vec<u8>, jenny::Error>;
+    /// The entries of a directory, sorted. Go: fs.ReadDir, of whose entries
+    /// load reads the name, IsDir and Type.
+    fn read_dir(&self, name: &str) -> Result<Vec<Entry>, jenny::Error>;
+}
+
+/// An entry of a directory, as [`Revision::read_dir`] lists it. Its name is
+/// bytes, as git records it.
+pub(super) struct Entry {
+    pub(super) name: Vec<u8>,
+    pub(super) is_dir: bool,
+    pub(super) r#type: FileMode,
+}
+
+impl Revision for Tree {
+    fn read_file(&self, name: &str) -> Result<Vec<u8>, jenny::Error> {
+        Fs::read_file(self, name)
+    }
+
+    fn read_dir(&self, name: &str) -> Result<Vec<Entry>, jenny::Error> {
+        Ok(self
+            .read_dir_entries(name)?
+            .into_iter()
+            .map(|e| Entry {
+                name: e.name().to_vec(),
+                is_dir: e.is_dir(),
+                r#type: e.r#type(),
+            })
+            .collect())
+    }
+}
+
+/// The tests' trees, which Go's tests make with fstest.MapFS.
+#[cfg(test)]
+impl Revision for crate::archive::View {
+    fn read_file(&self, name: &str) -> Result<Vec<u8>, jenny::Error> {
+        Fs::read_file(self, name)
+    }
+
+    fn read_dir(&self, name: &str) -> Result<Vec<Entry>, jenny::Error> {
+        Ok(Fs::read_dir(self, name)?
+            .into_iter()
+            .map(|e| Entry {
+                name: e.name().as_bytes().to_vec(),
+                is_dir: e.is_dir(),
+                r#type: e.type_bits(),
+            })
+            .collect())
+    }
+}
+
+/// A name for a file system's method, from a path's bytes: Go's
+/// fs.ValidPath refuses a name that isn't UTF-8, as a tree's methods do
+/// with `op`, so such a name is that refusal here.
+pub(super) fn fs_name<'a>(op: &str, name: &'a [u8]) -> Result<&'a str, jenny::Error> {
+    std::str::from_utf8(name).map_err(|_| {
+        PathError::new(
+            op,
+            &String::from_utf8_lossy(name),
+            jenny::Error::from(Invalid),
+        )
+        .into()
+    })
+}
+
+/// The subtree of a revision's tree under the directory `dir`. Go:
+/// fs.Sub(tree, dir), which gives the tree itself for `.`; for another
+/// directory it gives Go's subFS, since a tree has no Sub method of its
+/// own.
+/// A directory that isn't UTF-8 is no valid path, as Go's fs.ValidPath
+/// says.
+pub(super) fn sub<'a>(tree: &'a Tree, dir: &[u8]) -> Result<SubTree<'a>, jenny::Error> {
+    let dir = fs_name("sub", dir)?;
+    if !valid_path(dir) {
+        return Err(PathError::new("sub", dir, jenny::Error::from(Invalid)).into());
+    }
+    if dir == "." {
+        return Ok(SubTree::Whole(tree));
+    }
+    Ok(SubTree::Sub {
+        fsys: tree,
+        dir: dir.to_owned(),
+    })
+}
+
+/// A subtree of a revision's tree, as [`sub`] gives it. Go: the tree, or
+/// the subFS that fs.Sub wraps it in.
+///
+/// Go's subFS has no Stat method, so fs.Stat of a name in it opens the
+/// name in the tree and states what it opened: it inherits the refusals of
+/// the tree's Open, which reads a file's blob, and refuses a symbolic link
+/// with the op `open`. [`jenny::fs::sub`] states the name through the
+/// tree's own stat, which refuses neither, so this one is the tree's
+/// own. Its directories are listed by the tree's [`Fs::read_dir`], which
+/// reads every file's blob as it lists them, as Go's entries' Info would;
+/// Go's subFS lists them without.
+pub(super) enum SubTree<'a> {
+    /// Go: fs.Sub of `.`, the tree itself.
+    Whole(&'a Tree),
+    /// Go: subFS.
+    Sub { fsys: &'a Tree, dir: String },
+}
+
+impl SubTree<'_> {
+    /// The subtree as a file system.
+    pub(super) fn as_fs(&self) -> &dyn Fs {
+        match self {
+            SubTree::Whole(tree) => *tree,
+            SubTree::Sub { .. } => self,
+        }
+    }
+
+    fn parts(&self) -> (&Tree, &str) {
+        match self {
+            SubTree::Whole(tree) => (tree, "."),
+            SubTree::Sub { fsys, dir } => (fsys, dir),
+        }
+    }
+
+    /// Maps `name` to the fully-qualified name `dir/name`. Go:
+    /// subFS.fullName.
+    fn full_name(&self, op: &str, name: &str) -> Result<String, jenny::Error> {
+        if !valid_path(name) {
+            return Err(PathError::new(op, name, jenny::Error::from(Invalid)).into());
+        }
+        let (_, dir) = self.parts();
+        Ok(jenny::fs::join(&[dir, name]))
+    }
+
+    /// Maps `name`, which should start with dir, back to the suffix after
+    /// dir. Go: subFS.shorten.
+    fn shorten<'n>(&self, name: &'n str) -> Option<&'n str> {
+        let (_, dir) = self.parts();
+        if name == dir {
+            return Some(".");
+        }
+        let (n, d) = (name.as_bytes(), dir.as_bytes());
+        if n.len() >= d.len() + 2 && n[d.len()] == b'/' && &n[..d.len()] == d {
+            return Some(&name[d.len() + 1..]);
+        }
+        None
+    }
+
+    /// Shortens any error's path name to remove the leading dir. Go:
+    /// subFS.fixErr, whose type assertion this downcast is.
+    fn fix_err(&self, err: jenny::Error) -> jenny::Error {
+        if let Some(e) = err.downcast_ref::<PathError>()
+            && let Some(short) = self.shorten(&e.path)
+        {
+            return PathError::new(&e.op, short, e.err.clone()).into();
+        }
+        err
+    }
+}
+
+impl Fs for SubTree<'_> {
+    /// Go: subFS.ReadFile.
+    fn read_file(&self, name: &str) -> Result<Vec<u8>, jenny::Error> {
+        let full = self.full_name("read", name)?;
+        Fs::read_file(self.parts().0, &full).map_err(|err| self.fix_err(err))
+    }
+
+    /// Go: subFS.ReadDir.
+    fn read_dir(&self, name: &str) -> Result<Vec<DirEntry>, jenny::Error> {
+        let full = self.full_name("read", name)?;
+        Fs::read_dir(self.parts().0, &full).map_err(|err| self.fix_err(err))
+    }
+
+    /// Go: fs.Stat of a subFS, which has no Stat method: subFS.Open, then
+    /// the opened file's Stat, which can't fail.
+    fn stat(&self, name: &str) -> Result<FileInfo, jenny::Error> {
+        let full = self.full_name("open", name)?;
+        let f = self
+            .parts()
+            .0
+            .open(&full)
+            .map_err(|err| self.fix_err(err))?;
+        f.stat()
+    }
+
+    /// A subFS does not implement OSRootFS.
+    fn os_root(&self) -> Option<&str> {
+        None
+    }
+}
+
+/// Reads the registries of a revision's module that record the corpus
+/// root, which a snapshot is loaded from. It reads each of a format from
+/// [`registry::OLDEST`] to [`registry::FORMAT`], and refuses another, as
+/// [`unreadable`] says. Another corpus root's registry it
+/// leaves unread, whatever its format. `module` is the workspace root and
+/// `root` the corpus root, as slash paths from the top of the repository.
+/// Go: readRegistries, whose module is a Go module.
+pub(super) fn read_registries(
+    rev: &Rev,
+    tree: &Tree,
+    module: &[u8],
+    root: &[u8],
+) -> Result<Vec<Found>, jenny::Error> {
+    let sub = sub(tree, module)?;
+    let module = std::str::from_utf8(module).expect("a subtree's directory is UTF-8");
+    let (pkgs, err) = registry::find_fs(sub.as_fs());
+    if let Some(err) = err {
+        return Err(jenny::Error::wrap(
+            format!("finding the registries at {}: {err}", rev.name),
+            err,
+        ));
+    }
+    let rel = rel_to(module.as_bytes(), root);
+    let mut out = Vec::new();
+    for pkg in pkgs {
+        let p = path_join(&[module, &pkg, "testdata", registry::NAME]);
+        let data = Fs::read_file(tree, &p).map_err(|err| {
+            jenny::Error::wrap(format!("reading {p} at {}: {err}", rev.name), err)
+        })?;
+        if let Ok(h) = registry::peek(&data)
+            && h.corpus_root.as_bytes() != rel
+        {
+            continue;
+        }
+        let g = registry::parse_any(&data).map_err(|err| unreadable(&p, rev, err))?;
+        out.push(Found { path: p, reg: g });
+    }
+    Ok(out)
+}
+
+/// Go: path.Join, of slash paths that are UTF-8.
+pub(super) fn path_join(elem: &[&str]) -> String {
+    jenny::fs::join(elem)
+}
+
+/// The error of a registry that can't be read. One of a format older than
+/// [`registry::OLDEST`] gives its format and the oldest this hypercase
+/// reads, and one of a newer format than [`registry::FORMAT`] says which
+/// hypercase reads it. Go: unreadable.
+pub(super) fn unreadable(p: &str, rev: &Rev, err: jenny::Error) -> jenny::Error {
+    if let Some(fe) = err.find::<FormatError>() {
+        if fe.format < registry::OLDEST {
+            return jenny::Error::new(format!(
+                "{p} at {} has registry format {}, and the oldest format this hypercase reads is {}.",
+                rev.name,
+                fe.format,
+                registry::OLDEST
+            ));
+        }
+        return jenny::Error::new(format!(
+            "{p} at {} has registry format {}, and the newest format this hypercase reads is {}.\n\
+             Run the report from {}'s hypercase, which reads it: in a checkout of {}, run the same command as {}.",
+            rev.name,
+            fe.format,
+            registry::FORMAT,
+            rev.name,
+            rev.name,
+            RUN_HYPERCASE.rust
+        ));
+    }
+    jenny::Error::wrap(format!("{p} at {} can't be read: {err}", rev.name), err)
+}
+
+/// Reads the corpus root at a revision, from the registries that record
+/// it: every archive in the corpora they declare, and each of their
+/// packages' findings files. `root` is the corpus root, as a slash path
+/// from the top of the repository. Go: load.
+pub(super) fn load(
+    rev: &Rev,
+    tree: &dyn Revision,
+    root: &[u8],
+    regs: &[Found],
+) -> Result<Snapshot, jenny::Error> {
+    let mut s = Snapshot {
+        rev: rev.clone(),
+        root: root.to_vec(),
+        links: Vec::new(),
+        link_regs: BTreeMap::new(),
+        types: BTreeMap::new(),
+        columns: BTreeMap::new(),
+        props: BTreeMap::new(),
+        perturbations: BTreeMap::new(),
+        owned: BTreeMap::new(),
+        file_lifts: BTreeMap::new(),
+        cases: BTreeMap::new(),
+        cells: BTreeMap::new(),
+        gaps: BTreeMap::new(),
+        sections: BTreeMap::new(),
+        problems: Vec::new(),
+        left_out: BTreeSet::new(),
+        checks: BTreeMap::new(),
+        findings: BTreeMap::new(),
+        unread: BTreeSet::new(),
+    };
+    let mut declared = BTreeSet::new(); // the corpora's directories
+    for f in regs {
+        let g = &f.reg;
+        s.links.extend(g.issue_links.iter().cloned());
+        for l in &g.issue_links {
+            let regs = s.link_regs.entry(l.pattern.clone()).or_default();
+            if !regs.contains(&f.path) {
+                regs.push(f.path.clone());
+            }
+        }
+        for p in &g.properties {
+            s.props
+                .entry(p.name.clone())
+                .or_insert_with(|| p.description.clone());
+        }
+        for ty in &g.types {
+            declared.insert(ty.dir.clone());
+            s.types
+                .entry(ty.dir.clone())
+                .or_insert_with(|| ty.description.clone());
+            let perturbations = s.perturbations.entry(ty.dir.clone()).or_default();
+            let owned = s.owned.entry(ty.dir.clone()).or_default();
+            for tr in &ty.perturbations {
+                perturbations
+                    .entry(tr.name.clone())
+                    .or_insert_with(|| tr.clone());
+                let o = owned.entry(tr.name.clone()).or_default();
+                *o = *o || tr.owned;
+            }
+        }
+        let mut claim = |name: &str,
+                         description: &str,
+                         outputs: Vec<registry::Output>,
+                         classifier: Option<registry::Classifier>,
+                         corpora: &[String]| {
+            let c = s
+                .columns
+                .entry(name.to_owned())
+                .or_insert_with(|| ClaimedColumn {
+                    description: description.to_owned(),
+                    outputs,
+                    classifier,
+                    corpora: BTreeSet::new(),
+                    positions: g.positions,
+                    registries: Vec::new(),
+                    conflict: false,
+                });
+            if !c.registries.contains(&f.path) {
+                c.registries.push(f.path.clone());
+            }
+            for corpus in corpora {
+                declared.insert(corpus.clone());
+                c.corpora.insert(corpus.clone());
+            }
+        };
+        for suite in &g.suites {
+            claim(
+                &suite.name,
+                &suite.description,
+                suite.outputs.clone(),
+                suite.classifier.clone(),
+                &suite.corpora,
+            );
+        }
+        for l in &g.lifts {
+            if l.file {
+                for corpus in &l.corpora {
+                    s.file_lifts
+                        .entry(corpus.clone())
+                        .or_default()
+                        .insert(l.name.clone());
+                }
+            }
+            if l.owned {
+                // A file lift's product declarations are described with
+                // its outputs, each named via/<lift>/<pattern>, as its
+                // product's files are shown, and its map names them.
+                let mut outputs = l.outputs.clone();
+                for o in &l.product_files {
+                    outputs.push(registry::Output {
+                        pattern: format!("{VIA}/{}/{}", l.name, o.pattern),
+                        description: o.description.clone(),
+                        inputs: o.inputs.clone(),
+                    });
+                }
+                claim(&l.name, &l.description, outputs, None, &l.corpora);
+            }
+        }
+    }
+    let mut conflicts = Vec::new();
+    for (name, c) in &mut s.columns {
+        if c.registries.len() > 1 {
+            conflicts.push(format!(
+                "{} each claim the column {name}, and a column's name is unique per corpus root, so the report shows neither one's description of it.",
+                and_list(&c.registries)
+            ));
+            c.description = String::new();
+            c.outputs = Vec::new();
+            c.classifier = None;
+            c.conflict = true;
+        }
+    }
+    for msg in conflicts {
+        s.problem("", msg);
+    }
+    for corpus in &declared {
+        let dir = bytepath::join(&[root, b"testdata", corpus.as_bytes()]);
+        let entries = match fs_name("readdir", &dir).and_then(|d| tree.read_dir(d)) {
+            Err(err) if err.is_not_exist() => continue, // a declared directory that doesn't exist yet
+            Err(err) => {
+                return Err(jenny::Error::wrap(
+                    format!("reading {} at {}: {err}", utf8::to_string(&dir), rev.name),
+                    err,
+                ));
+            }
+            Ok(entries) => entries,
+        };
+        for e in entries {
+            let Some(name) = e.name.strip_suffix(b".txtar") else {
+                continue;
+            };
+            if e.is_dir {
+                continue;
+            }
+            let p = bytepath::join(&[&dir, &e.name]);
+            if !e.r#type.is_regular() {
+                return Err(jenny::Error::new(format!(
+                    "{} at {} is not a regular file, and an archive is one",
+                    String::from_utf8_lossy(&p),
+                    rev.name
+                )));
+            }
+            let data = fs_name("readfile", &p)
+                .and_then(|p| tree.read_file(p))
+                .map_err(|err| {
+                    jenny::Error::wrap(
+                        format!("reading {} at {}: {err}", utf8::to_string(&p), rev.name),
+                        err,
+                    )
+                })?;
+            // A tree reads no file whose name isn't UTF-8.
+            let p = String::from_utf8(p).expect("a path the tree read is UTF-8");
+            let name =
+                std::str::from_utf8(name).expect("the name of a file the tree read is UTF-8");
+            s.add_archive(corpus, name, &p, &data)
+                .map_err(|err| jenny::Error::wrap(format!("{p} at {}: {err}", rev.name), err))?;
+        }
+    }
+    s.unclaimed_columns();
+    s.read_findings(tree, regs)?;
+    Ok(s)
+}
+
+/// What [`Snapshot::add_archive`] gathers of one archive as it reads its
+/// sections. Go: the locals of addArchive that its closures share.
+#[derive(Default)]
+struct ArchiveState {
+    /// The archive's perturbations' variants.
+    perturbations: Vec<CaseKey>,
+    /// The variants whose declined section the archive holds.
+    declined: Vec<CaseKey>,
+    /// The cases a section is placed in.
+    with_sections: BTreeSet<CaseKey>,
+    /// The archive's cells, in the order found.
+    cells: Vec<CellKey>,
+}
+
+impl Snapshot {
+    /// The case of the key, made where the archive has none yet. Go:
+    /// addArchive's caseOf.
+    fn case_of(&mut self, st: &mut ArchiveState, p: &str, k: &CaseKey) -> &mut CaseAt {
+        if !self.cases.contains_key(k) && k.kind == Kind::Perturbation {
+            st.perturbations.push(k.clone());
+        }
+        self.cases.entry(k.clone()).or_insert_with(|| CaseAt {
+            path: p.to_owned(),
+            description: Vec::new(),
+            properties: Vec::new(),
+        })
+    }
+
+    /// The case of the key, which a section is placed in. Go: addArchive's
+    /// place.
+    fn place(&mut self, st: &mut ArchiveState, p: &str, k: &CaseKey) -> &mut CaseAt {
+        st.with_sections.insert(k.clone());
+        self.case_of(st, p, k)
+    }
+
+    /// Go: addArchive's cantPlace.
+    fn cant_place(&mut self, p: &str, section: &str) {
+        self.problem(
+            &format!("{p}, {section}"),
+            "the report can't place the section in a case or a cell, and leaves it out.".to_owned(),
+        );
+    }
+
+    /// The cell of the key, made where the archive has none yet. Go:
+    /// addArchive's cellOf.
+    fn cell_of(&mut self, st: &mut ArchiveState, ck: &CellKey) -> &mut CellAt {
+        if !self.cells.contains_key(ck) {
+            st.cells.push(ck.clone());
+        }
+        self.cells.entry(ck.clone()).or_insert_with(CellAt::empty)
+    }
+
+    /// Reads the cases and cells of the archive at `p`. It places each
+    /// section by its name: a case's inputs and its other hand-written
+    /// sections, and a perturbation's in/ and delete, belong to the case, its
+    /// `out/<column>/` sections to its cells, and its `via/<lift>/`
+    /// sections, a file lift's product, to the lift's cell. A perturbation's
+    /// declined section says why the perturbation declines the base, and it
+    /// places it in no case: the report doesn't show it, and the section is
+    /// a problem only where no corpus type lists the perturbation and the
+    /// archive holds no other section of its variant. A section it can't
+    /// place is a problem, and so is a cell with no outcome file, which
+    /// doesn't exist. It reads what a case states and what a cell's outcome
+    /// is with the archive module's parsers, and fails on a section of
+    /// those it can't read. Go: snapshot.addArchive.
+    fn add_archive(
+        &mut self,
+        corpus: &str,
+        name: &str,
+        p: &str,
+        data: &[u8],
+    ) -> Result<(), jenny::Error> {
+        let a = archive::parse(data);
+        let base_key = CaseKey::base(corpus, name);
+        self.cases.insert(
+            base_key.clone(),
+            CaseAt {
+                path: p.to_owned(),
+                description: trim_space(&a.comment).to_vec(),
+                properties: Vec::new(),
+            },
+        );
+        let mut st = ArchiveState::default();
+        let mut sections: BTreeMap<Vec<u8>, Vec<u8>> = BTreeMap::new();
+        for sec in &a.sections {
+            if sections.contains_key(sec.name.as_bytes()) {
+                return Err(problem(&sec.name, 0, "the section appears twice"));
+            }
+            sections.insert(sec.name.as_bytes().to_vec(), sec.data.clone());
+            let (case, rest) = archive::split_case(&sec.name);
+            let mut k = base_key.clone();
+            if let Some((kind, vname)) = case {
+                if vname.is_empty() || rest.is_empty() {
+                    self.cant_place(p, &sec.name);
+                    continue;
+                }
+                k = CaseKey {
+                    corpus: corpus.to_owned(),
+                    archive: name.to_owned(),
+                    kind: match kind {
+                        CaseKind::Variant => Kind::Variant,
+                        CaseKind::Perturbation => Kind::Perturbation,
+                    },
+                    name: vname.to_owned(),
+                };
+            }
+            let kind = case.map(|(kind, _)| kind);
+            let (top, below) = cut(rest, "/");
+            if top == OUT {
+                let (col, file) = cut(below, "/");
+                if col.is_empty() || file.is_empty() || !valid_path(below) {
+                    self.cant_place(p, &sec.name);
+                    continue;
+                }
+                self.place(&mut st, p, &k);
+                let ck = CellKey {
+                    c: k.clone(),
+                    column: col.to_owned(),
+                };
+                if file == revmap::NAME {
+                    let parsed = revmap::parse(&sec.data);
+                    let c = self.cell_of(&mut st, &ck);
+                    c.inputs = Some(InputsAt {
+                        data: sec.data.clone(),
+                        maps: None,
+                    });
+                    match parsed {
+                        Err(err) => {
+                            let msg = format!(
+                                "the inputs file can't be read: {}. So the report shows no ranges for the cell's files.",
+                                err
+                            );
+                            self.problem(&format!("{p}, {}", sec.name), msg);
+                        }
+                        Ok(parsed) => {
+                            let maps = parsed.into_iter().map(|f| (f.path.clone(), f)).collect();
+                            c.inputs.as_mut().expect("set above").maps = Some(maps);
+                        }
+                    }
+                    continue;
+                }
+                if file != OUTCOME_FILE {
+                    let c = self.cell_of(&mut st, &ck);
+                    c.files.insert(file.to_owned(), sec.data.clone());
+                    continue;
+                }
+                let c = self.cell_of(&mut st, &ck);
+                let o = archive::parse_outcome(&sec.data)
+                    .map_err(|err| problem(&sec.name, 0, &err.to_string()))?;
+                c.line = o.line();
+                c.outcome = Some(o);
+            } else if top == VIA {
+                // A file of a file lift's product, which belongs to the
+                // lift's cell.
+                let (lift, file) = cut(below, "/");
+                if lift.is_empty() || file.is_empty() || !valid_path(below) {
+                    self.cant_place(p, &sec.name);
+                    continue;
+                }
+                let ck = CellKey {
+                    c: k.clone(),
+                    column: lift.to_owned(),
+                };
+                if !self
+                    .file_lifts
+                    .get(corpus)
+                    .is_some_and(|l| l.contains(lift))
+                {
+                    let msg = format!(
+                        "the section is a product of {lift}, and no registry declares a file lift of that name over testdata/{corpus}/, so the report leaves it out, and doesn't compare its cell's product."
+                    );
+                    self.problem(&format!("{p}, {}", sec.name), msg);
+                    self.left_out.insert(ck);
+                    continue;
+                }
+                self.place(&mut st, p, &k);
+                self.cell_of(&mut st, &ck)
+                    .product
+                    .insert(file.to_owned(), sec.data.clone());
+            } else if (top == IN && !below.is_empty()) || (kind.is_some() && rest == DELETE) {
+                // An input, or a variant's deleted inputs.
+                self.place(&mut st, p, &k);
+            } else if kind == Some(CaseKind::Perturbation) && rest == DECLINED {
+                st.declined.push(k);
+            } else if kind == Some(CaseKind::Variant) && rest == archive::ABOUT {
+                self.place(&mut st, p, &k).description = trim_space(&sec.data).to_vec();
+            } else if kind != Some(CaseKind::Perturbation) && rest == PROPERTIES {
+                let (names, ps) = archive::parse_properties_in(&sec.name, &sec.data);
+                if let Some(first) = ps.first() {
+                    return Err(jenny::Error::new(first.to_string()));
+                }
+                self.place(&mut st, p, &k);
+                for (i, n) in names.iter().enumerate() {
+                    if !self.props.contains_key(n) {
+                        let msg = format!(
+                            "the case states {n}, and no registry lists a property of that name."
+                        );
+                        self.problem(&format!("{p}, {}, line {}", sec.name, i + 1), msg);
+                    }
+                }
+                let c = self.cases.get_mut(&k).expect("placed above");
+                for n in names {
+                    c.properties.push(Stated { name: n, how: "" });
+                }
+            } else if kind != Some(CaseKind::Perturbation) && rest == GAPS {
+                let (gaps, ps) = archive::parse_gaps_in(&sec.name, &sec.data);
+                if let Some(first) = ps.first() {
+                    return Err(jenny::Error::new(first.to_string()));
+                }
+                self.place(&mut st, p, &k);
+                for g in gaps {
+                    let r#where = format!("{p}, {}, line {}", sec.name, g.line);
+                    let mut ck = CellKey {
+                        c: k.clone(),
+                        column: g.column.clone(),
+                    };
+                    if !g.perturbation.is_empty() {
+                        // The line is the base's, and marks a cell of the
+                        // perturbation's variant, which is shown even where
+                        // the variant has no sections.
+                        ck.c = CaseKey {
+                            corpus: corpus.to_owned(),
+                            archive: name.to_owned(),
+                            kind: Kind::Perturbation,
+                            name: g.perturbation.clone(),
+                        };
+                        self.case_of(&mut st, p, &ck.c);
+                        if !self
+                            .perturbations
+                            .get(corpus)
+                            .is_some_and(|t| t.contains_key(&g.perturbation))
+                        {
+                            let msg = format!(
+                                "the line names perturbation/{}, and no corpus type of testdata/{corpus}/ lists a perturbation of that name.",
+                                g.perturbation
+                            );
+                            self.problem(&r#where, msg);
+                        }
+                    }
+                    if self.column(corpus, &g.column).is_none() {
+                        let msg = format!(
+                            "the line names the column {}, and no registry claims a column of that name over testdata/{corpus}/.",
+                            g.column
+                        );
+                        self.problem(&r#where, msg);
+                    }
+                    self.gaps.insert(ck, g.text);
+                }
+            } else {
+                self.cant_place(p, &sec.name);
+            }
+        }
+        self.sections.insert(
+            ArchiveKey {
+                corpus: corpus.to_owned(),
+                archive: name.to_owned(),
+            },
+            sections,
+        );
+        for ck in &st.cells {
+            let c = &self.cells[ck];
+            if c.known() {
+                continue;
+            }
+            // The cell's files are under out/<column>/, and a file lift's
+            // product under via/<column>/.
+            let mut dirs = Vec::new();
+            let mut has = "files";
+            if !c.files.is_empty() || c.inputs.is_some() {
+                dirs.push(format!("{}{OUT}/{}/", ck.c.prefix(), ck.column));
+            }
+            if !c.product.is_empty() {
+                dirs.push(format!("{}{VIA}/{}/", ck.c.prefix(), ck.column));
+                has = "files and its product,";
+                if c.files.is_empty() && c.inputs.is_none() {
+                    has = "its product";
+                }
+            }
+            let msg = format!(
+                "the cell has {has} and no outcome file. A cell exists where its outcome file does, so the report shows no cell here."
+            );
+            self.problem(&format!("{p}, {}", dirs.join(" and ")), msg);
+            self.cells.remove(ck);
+        }
+        for ck in &st.cells {
+            if self.cells.contains_key(ck) {
+                self.check_inputs(p, ck);
+            }
+        }
+        let base_states: Vec<String> = self.cases[&base_key]
+            .properties
+            .iter()
+            .map(|st| st.name.clone())
+            .collect();
+        for k in &st.declined {
+            let listed = self
+                .perturbations
+                .get(corpus)
+                .is_some_and(|t| t.contains_key(&k.name));
+            if !listed && !st.with_sections.contains(k) {
+                let msg = format!(
+                    "no corpus type of testdata/{corpus}/ lists the perturbation {}, and the archive records that it declines the base.",
+                    k.name
+                );
+                self.problem(&format!("{p}, {}", k.prefix()), msg);
+            }
+        }
+        for k in &st.perturbations {
+            let Some(tr) = self.perturbations.get(corpus).and_then(|t| t.get(&k.name)) else {
+                if st.with_sections.contains(k) {
+                    let msg = format!(
+                        "no corpus type of testdata/{corpus}/ lists the perturbation {}, so the report can't say what its variant states.",
+                        k.name
+                    );
+                    self.problem(&format!("{p}, {}", k.prefix()), msg);
+                }
+                continue;
+            };
+            let (names, _) = registry::variant_properties(&tr.gives, &tr.keeps, &base_states);
+            let stated: Vec<Stated> = names
+                .into_iter()
+                .map(|n| {
+                    let how = if tr.gives.contains(&n) { GIVEN } else { KEPT };
+                    Stated { name: n, how }
+                })
+                .collect();
+            self.cases
+                .get_mut(k)
+                .expect("a perturbation's variant the archive met")
+                .properties
+                .extend(stated);
+        }
+        Ok(())
+    }
+
+    /// Records a problem for each way a cell's inputs file disagrees with
+    /// the cell: a cell that ran and has none; one beside a cell that
+    /// didn't run, whose maps the report shows none of; and, in one the
+    /// report reads, each file it maps that the cell lacks, each of the
+    /// cell's files it doesn't map but its failure file, which no inputs
+    /// file maps, and each range that names a section the archive doesn't
+    /// hold, or lines past its last. A product's files are mapped as
+    /// `via/<column>/<path>`, except where the report leaves the product
+    /// out, whose files it doesn't compare. `p` is the archive's path. Go:
+    /// snapshot.checkInputs.
+    fn check_inputs(&mut self, p: &str, ck: &CellKey) {
+        let dir = format!("{p}, {}{OUT}/{}/", ck.c.prefix(), ck.column);
+        let inputs_path = format!("{dir}{}", revmap::NAME);
+        let c = &self.cells[ck];
+        let state = c.state();
+        let ran = c.ran();
+        let Some(inputs) = &c.inputs else {
+            if ran {
+                let msg = format!(
+                    "the cell is {state}, and has no inputs file, which every cell that ran has. So the report shows no ranges for its files."
+                );
+                self.problem(&dir, msg);
+            }
+            return;
+        };
+        if !ran {
+            let msg = format!(
+                "the cell is {state}, and a cell that didn't run has no inputs file, so the report shows no ranges from it."
+            );
+            self.problem(&inputs_path, msg);
+            self.cells
+                .get_mut(ck)
+                .expect("the cell checked")
+                .inputs
+                .as_mut()
+                .expect("its inputs file")
+                .maps = None;
+            return;
+        }
+        let Some(maps) = &inputs.maps else {
+            return; // it doesn't parse, which is a problem already
+        };
+        let via = format!("{VIA}/{}/", ck.column);
+        let mut files: BTreeSet<Vec<u8>> = BTreeSet::new();
+        for f in c.files.keys() {
+            if f != archive::FAILURE_FILE {
+                files.insert(f.as_bytes().to_vec());
+            }
+        }
+        for f in c.product.keys() {
+            files.insert(format!("{via}{f}").into_bytes());
+        }
+        let sections = &self.sections[&ArchiveKey {
+            corpus: ck.c.corpus.clone(),
+            archive: ck.c.archive.clone(),
+        }];
+        let mut msgs = Vec::new();
+        for (f, m) in maps {
+            let name = String::from_utf8_lossy(f);
+            if !files.contains(f) && !(self.left_out.contains(ck) && f.starts_with(via.as_bytes()))
+            {
+                msgs.push(format!(
+                    "the inputs file maps {name}, and the cell has no such file."
+                ));
+            }
+            for r in &m.ranges {
+                let why = bad_range(r, sections);
+                if !why.is_empty() {
+                    msgs.push(format!(
+                        "the inputs file maps {name} to {r}, and {why}, so the report shows no lines of the range."
+                    ));
+                }
+            }
+        }
+        for f in &files {
+            if !maps.contains_key(f) {
+                msgs.push(format!(
+                    "the inputs file doesn't map {}, a file of the cell, so the report shows no ranges for it.",
+                    String::from_utf8_lossy(f)
+                ));
+            }
+        }
+        for msg in msgs {
+            self.problem(&inputs_path, msg);
+        }
+    }
+
+    /// Records a problem for each column that has committed cells over a
+    /// corpus, and that no registry claims over it. Go:
+    /// snapshot.unclaimedColumns.
+    fn unclaimed_columns(&mut self) {
+        let mut count: BTreeMap<(String, String), usize> = BTreeMap::new(); // corpus, column → cells
+        for k in self.cells.keys() {
+            if self.column(&k.c.corpus, &k.column).is_none() {
+                *count
+                    .entry((k.c.corpus.clone(), k.column.clone()))
+                    .or_default() += 1;
+            }
+        }
+        for ((corpus, column), n) in count {
+            let cells = if n > 1 {
+                format!("{n} cells")
+            } else {
+                "1 cell".to_owned()
+            };
+            let dir = bytepath::join(&[&self.root, b"testdata", corpus.as_bytes()]);
+            let msg = format!(
+                "the directory holds {cells} of the column {column}, and no registry claims a column of that name over it."
+            );
+            self.problem(&format!("{}/", String::from_utf8_lossy(&dir)), msg);
+        }
+    }
+
+    /// Go: snapshot.problem.
+    pub(super) fn problem(&mut self, r#where: &str, msg: String) {
+        self.problems.push(Problem {
+            at: self.rev.name.clone(),
+            r#where: r#where.to_owned(),
+            msg,
+        });
+    }
+}
+
+/// The error of a problem in an archive's section. Go: problem.
+fn problem(section: &str, line: usize, msg: &str) -> jenny::Error {
+    jenny::Error::new(
+        archive::Problem {
+            section: section.to_owned(),
+            line,
+            msg: msg.to_owned(),
+        }
+        .to_string(),
+    )
+}
+
+/// Joins names as a list in prose: a, b and c. Go: andList.
+pub(super) fn and_list(names: &[String]) -> String {
+    match names {
+        [] => String::new(),
+        [one] => one.clone(),
+        [head @ .., last] => format!("{} and {last}", head.join(", ")),
+    }
+}
+
+/// `p` relative to `dir`, an ancestor of `p` or `p` itself. Go: relTo.
+pub(super) fn rel_to(dir: &[u8], p: &[u8]) -> Vec<u8> {
+    if dir == p {
+        return b".".to_vec();
+    }
+    if dir == b"." {
+        return p.to_vec();
+    }
+    let mut prefix = dir.to_vec();
+    prefix.push(b'/');
+    p.strip_prefix(prefix.as_slice()).unwrap_or(p).to_vec()
+}
+
+/// Go: strings.Cut, of which the found flag is dropped.
+pub(super) fn cut<'a>(s: &'a str, sep: &str) -> (&'a str, &'a str) {
+    s.split_once(sep).unwrap_or((s, ""))
+}
+
+/// The bad range, as [`super::inputs`] reads it.
+use super::inputs::bad_range;

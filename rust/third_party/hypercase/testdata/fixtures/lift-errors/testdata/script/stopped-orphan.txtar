@@ -1,0 +1,30 @@
+resolve now errs on the script, so evaluate's committed values are orphans.
+-- in/resolve/error --
+A1 -> A1: cycle
+-- properties --
+circular
+-- out/calc/inputs --
+-- out/calc/outcome --
+passed
+reads malformed
+-- out/evaluate/outcome --
+stopped resolve
+-- out/evaluate/values.txt --
+evaluate 1
+-- out/format/inputs --
+trail.txt
+-- out/format/outcome --
+passed
+-- out/format/trail.txt --
+parse
+-- out/parse/inputs --
+-- out/parse/outcome --
+passed
+reads malformed
+-- out/resolve/error.txt --
+A1 -> A1: cycle
+-- out/resolve/inputs --
+error.txt
+-- out/resolve/outcome --
+passed
+reads circular dangling

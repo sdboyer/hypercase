@@ -1,0 +1,137 @@
+// Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
+
+//! Compile-fail checks of the registrations Go refuses by their shape, as
+//! the package initializes, and that don't compile here. The doctests of
+//! [`Registration`](crate::Registration), [`Used`](crate::Used),
+//! [`Suite`](crate::Suite), [`RawSuite`](crate::RawSuite),
+//! [`Classifier`](crate::Classifier), [`Name`](crate::archive::Name),
+//! [`Lift`](crate::Lift), [`FileLift`](crate::FileLift) and [`T`](crate::T)
+//! show the others. Each snippet fails for that one reason.
+//!
+//! Go's Register refuses a perturbation, "Register was given the perturbation
+//! t":
+//!
+//! ```compile_fail,E0277
+//! # use hypercase::archive::{Name, View};
+//! # use hypercase::decl::{CorpusType, CorpusView, Perturbation};
+//! # use hypercase::Registration;
+//! # struct Sheet(CorpusView);
+//! # impl CorpusType for Sheet {
+//! #     fn from_view(view: CorpusView) -> Sheet { Sheet(view) }
+//! #     fn view(&self) -> &View { self.0.view() }
+//! # }
+//! let t: Perturbation<Sheet> = Perturbation {
+//!     name: Name::new("t"),
+//!     description: "Changes it.".to_owned(),
+//!     gives: Vec::new(),
+//!     keeps: Vec::new(),
+//!     probe: None,
+//!     jenny: Default::default(),
+//! };
+//! Registration::new().register([t.into()]);
+//! ```
+//!
+//! a lift, "Register was given the lift parse. Pass it to hypercase.Own,
+//! in the package that owns its test, or to hypercase.Use, in a package
+//! that only reads its product.":
+//!
+//! ```compile_fail,E0277
+//! # use std::rc::Rc;
+//! # use hypercase::archive::Name;
+//! # use hypercase::{Lift, Registration};
+//! let parse: Lift<String, usize> = Lift {
+//!     name: Name::new("parse"),
+//!     description: "Counts.".to_owned(),
+//!     outputs: Vec::new(),
+//!     run: Rc::new(|_, input: &String| Ok(input.len())),
+//! };
+//! Registration::new().register([parse.into()]);
+//! ```
+//!
+//! and anything else, "Register was given a string, which is nothing
+//! hypercase registers":
+//!
+//! ```compile_fail,E0277
+//! # use hypercase::Registration;
+//! Registration::new().register(["echo".to_owned().into()]);
+//! ```
+//!
+//! Go's Own refuses anything but a test, a perturbation or a check:
+//!
+//! ```compile_fail,E0277
+//! # use hypercase::own;
+//! own(["echo".to_owned().into()]);
+//! ```
+//!
+//! Go's Use refuses a perturbation, "hypercase.Use was given the perturbation
+//! t", and anything but a lift:
+//!
+//! ```compile_fail,E0277
+//! # use hypercase::archive::{Name, View};
+//! # use hypercase::decl::{CorpusType, CorpusView, Perturbation};
+//! # use hypercase::r#use;
+//! # struct Sheet(CorpusView);
+//! # impl CorpusType for Sheet {
+//! #     fn from_view(view: CorpusView) -> Sheet { Sheet(view) }
+//! #     fn view(&self) -> &View { self.0.view() }
+//! # }
+//! let t: Perturbation<Sheet> = Perturbation {
+//!     name: Name::new("t"),
+//!     description: "Changes it.".to_owned(),
+//!     gives: Vec::new(),
+//!     keeps: Vec::new(),
+//!     probe: None,
+//!     jenny: Default::default(),
+//! };
+//! r#use([t.into()]);
+//! ```
+//!
+//! ```compile_fail,E0277
+//! # use hypercase::r#use;
+//! r#use(["echo".to_owned().into()]);
+//! ```
+//!
+//! Go's Register refuses a corpus check with no Run, "the corpus check
+//! tidy has no Run":
+//!
+//! ```compile_fail,E0063
+//! # use hypercase::archive::Name;
+//! # use hypercase::Check;
+//! let tidy = Check {
+//!     name: Name::new("tidy"),
+//!     description: "Asserts.".to_owned(),
+//! };
+//! ```
+//!
+//! and an output declaration whose Inputs is none of the three Go names,
+//! as arithmetic on them makes, "with an Inputs that is none of
+//! decl.InputsFunc, decl.AllInputs and decl.FromPositions":
+//!
+//! ```compile_fail,E0369
+//! # use hypercase::decl::Inputs;
+//! let other = Inputs::All + 2;
+//! ```
+//!
+//! A lift that returns neither a product nor an error, which Go fails at
+//! run time, "returned no product and no error", has no way to: its run
+//! returns its product, or an error:
+//!
+//! ```compile_fail,E0308
+//! # use std::rc::Rc;
+//! # use hypercase::archive::Name;
+//! # use hypercase::Lift;
+//! let parse: Lift<String, Vec<String>> = Lift {
+//!     name: Name::new("parse"),
+//!     description: "Splits.".to_owned(),
+//!     outputs: Vec::new(),
+//!     run: Rc::new(|_, _| Ok(None)),
+//! };
+//! ```
+//!
+//! A range of a cell's input view has no negative line, which Go fails at
+//! run time, "its Start, -1, or its End, 2, is negative":
+//!
+//! ```compile_fail,E0600
+//! # use hypercase::decl::Range;
+//! let r = Range { path: "sheet/A1".to_owned(), start: -1, end: 2 };
+//! ```

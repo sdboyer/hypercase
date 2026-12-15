@@ -1,0 +1,13 @@
+A1 is a negative number, on which the code errs though nothing says it should.
+-- in/do/error --
+A1: unexpected "-"
+-- in/do/out/values.txt --
+A1 -3
+-- out/echo/inputs --
+error.txt
+values.txt
+  in/do/out/values.txt
+-- out/echo/outcome --
+passed
+-- out/echo/values.txt --
+A1 3

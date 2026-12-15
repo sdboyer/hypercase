@@ -1,0 +1,3185 @@
+// Ported from github.com/sdboyer/hypercase/run.go (38d7609).
+// Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
+
+use std::any::Any;
+use std::backtrace::Backtrace;
+use std::cell::{Cell, RefCell};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::panic::{self, AssertUnwindSafe};
+use std::rc::Rc;
+use std::sync::Once;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use jenny::fs::valid_path;
+use jenny::quote::{quote, quote_bytes};
+
+use crate::archive::{
+    self, Archive, Base, CaseKind, CheckedArchive, Code, DECLINED, DELETE, Detail, GAPS, Gap, IN,
+    OUT, Outcome, Section, parse_outcome, split_case, valid_name,
+};
+use crate::closing::{
+    Claims, Closing, NoteKind, Notes, OBSERVE, report, skipped as skipped_outcome,
+    stopped as stopped_outcome,
+};
+use crate::decl::{CodesFn, IssueLink, PositionsFn, Property, Range, RenderErrorFn};
+use crate::harness::{self, CellRun, NodeRun, Plan, Selection};
+use crate::inputs::{Origin, base_origin};
+use crate::internal::{diff, osfs, registry, root as introot, shell, walk};
+use crate::perturbations::{Perturbation, PlannedVariant, emit_variant, trim_newline};
+use crate::register::Registrations;
+use crate::stages::{
+    CaseState, CorpusPlan, LiftKey, LiftRun, Stoppage, UpdateFate, key, nothing, probe_fault,
+    probe_panics,
+};
+use crate::suite::{Column, RegisteredLift, RegisteredType};
+use crate::t::{Cleanup, Goexit, T};
+use crate::toolchain::{
+    REGISTRATION_SITE, ROOT, ROOT_MODIFIER, ROOT_POSSESSIVE, TEST_COMMAND, TEST_FILE,
+};
+use crate::{Check, Registration, RunResult, records};
+
+/// Runs every case through every column the registration declares, as the
+/// test harness of a corpus test target, `harness = false` in its
+/// manifest, whose `main` is `hypercase::main(registration)`, with
+/// `registration` the function that builds what the package registers.
+///
+/// It builds the registration first. A refusal, a panic whose text starts
+/// `hypercase: `, from the registration or from a declaration's
+/// constructor, such as [`UpdateVar::new`](crate::decl::UpdateVar::new),
+/// is recorded in the record stream ([`records`](crate::records)), and the
+/// process panics with it; no cell runs.
+///
+/// It parses the harness's arguments as Rust's own test harness does
+/// ([`libtest_mimic::Arguments`]), plans the whole matrix, and runs one
+/// test per cell, in order, on the main thread: one per corpus, archive
+/// and column, named `<corpus>/<archive>/<column>`, so `recipe/pancakes/scale`
+/// is the cell of the case recipe/pancakes in the column scale. A variant's
+/// cells are under `<corpus>/<archive>/variant/<name>/` and
+/// `<corpus>/<archive>/perturbation/<name>/`, and a corpus check is the test
+/// `checks/<name>`. The harness's filter, `--exact` and `--skip` select
+/// tests, as Go's `-run` selects subtests. When the registration registers
+/// [`root_package`](crate::root_package), the root-package check runs
+/// first.
+///
+/// What concerns no one cell, such as an archive's writes in an update,
+/// happens in its place among the cells: an archive's once its cells have
+/// run. Its messages print as the run gives them, and its failure fails
+/// the run. A failing cell's messages are its test's failure, and a
+/// skipped cell's its test's reason. When the environment variable
+/// [`records::ENV`](crate::records::ENV) names a file, the run appends to
+/// it a record of each message and each result ([`records`](crate::records)).
+///
+/// Without the project's update variable, it only reads: each output is
+/// compared with its golden, and the package's registry with its own. With
+/// it set to 1, it writes them. It exits the process with the harness's
+/// status. Go: Test, which runs the cells as subtests of a testing.T, of
+/// what the package's init functions registered.
+pub fn main(registration: impl FnOnce() -> Registration) -> ! {
+    #[cfg(feature = "testkit")]
+    crate::testkit::init();
+    let registration = build(registration);
+    harness::main(move |run, sel| plan(registration, run, sel))
+}
+
+/// Runs as [`main`] does, and logs `then`'s messages about the run once the
+/// rest of it has run: what hypercase's self-tests' child does, as Go's
+/// TestCorpus logs what ran once hypercase.Test returns.
+#[cfg(feature = "testkit")]
+pub fn main_then(
+    registration: impl FnOnce() -> Registration,
+    then: impl FnOnce() -> Vec<String> + 'static,
+) -> ! {
+    crate::testkit::init();
+    let registration = build(registration);
+    harness::main(move |run, sel| {
+        let mut p = plan(registration, run, sel);
+        p.work(move |_, root| {
+            for m in then() {
+                root.log(format_args!("{m}"));
+            }
+        });
+        p
+    })
+}
+
+/// Runs as [`main`] does, with `args` in place of the process's arguments,
+/// and returns the status [`main`] exits the process with:
+/// [`testkit::run`](crate::testkit::run).
+#[cfg(feature = "testkit")]
+pub(crate) fn run_args(registration: impl FnOnce() -> Registration, args: &[&str]) -> i32 {
+    crate::testkit::init();
+    let registration = build(registration);
+    harness::run(args, move |run, sel| plan(registration, run, sel))
+}
+
+/// Builds the registration, recording a refusal, a panic whose text starts
+/// `hypercase: `, before the panic goes on. Go's refuse panics in an init
+/// function, before any test, and records nothing; here the record stream
+/// records it, as the run's only record.
+fn build(registration: impl FnOnce() -> Registration) -> Registration {
+    match panic::catch_unwind(AssertUnwindSafe(registration)) {
+        Ok(r) => r,
+        Err(payload) => {
+            let text = payload
+                .downcast_ref::<String>()
+                .map(String::as_str)
+                .or_else(|| payload.downcast_ref::<&str>().copied());
+            if let Some(text) = text
+                && text.starts_with("hypercase: ")
+            {
+                records::refusal(text);
+            }
+            panic::resume_unwind(payload)
+        }
+    }
+}
+
+/// The framework's files of a cell, under `out/<column>/`. Go: errorFile,
+/// stdoutFile, stderrFile, outcomeFile, inputsFile and failureFile.
+pub(crate) const ERROR_FILE: &str = "error.txt";
+pub(crate) const STDOUT_FILE: &str = "stdout.txt";
+pub(crate) const STDERR_FILE: &str = "stderr.txt";
+pub(crate) const OUTCOME_FILE: &str = crate::archive::OUTCOME_FILE;
+pub(crate) const INPUTS_FILE: &str = "inputs";
+pub(crate) const FAILURE_FILE: &str = crate::archive::FAILURE_FILE;
+
+/// The names the framework owns directly under a column's directory. Go:
+/// frameworkFiles.
+const FRAMEWORK_FILES: [&str; 6] = [
+    ERROR_FILE,
+    STDOUT_FILE,
+    STDERR_FILE,
+    OUTCOME_FILE,
+    INPUTS_FILE,
+    FAILURE_FILE,
+];
+
+/// The framework's files every cell that ran has: those the upgrade adds
+/// to a frozen cell that lacks them, when its committed files match its
+/// run. Go: ranFiles.
+pub(crate) const RAN_FILES: [&str; 2] = [OUTCOME_FILE, INPUTS_FILE];
+
+/// Whether each case's cells run in reverse column-name order. Only
+/// hypercase's own tests set it, through [`testkit`](crate::testkit), to
+/// show that no cell's bytes depend on the cells before it. Go:
+/// reverseCells.
+pub(crate) static REVERSE_CELLS: AtomicBool = AtomicBool::new(false);
+
+/// A project's hooks into a cell's verdict. Go: the runner's renderError,
+/// codes and positions.
+#[derive(Clone, Default)]
+pub(crate) struct Hooks {
+    pub(crate) render_error: Option<RenderErrorFn>,
+    pub(crate) codes: Option<CodesFn>,
+    pub(crate) positions: Option<PositionsFn>,
+}
+
+impl Hooks {
+    /// The hooks of a bare Project: one whose RenderError renders every
+    /// error as an empty line, which gives no Codes, and whose Positions
+    /// finds no range, so none of them fails a cell. What keeps an update
+    /// from writing a cell under the bare Project keeps it from writing the
+    /// cell, as the same declaration gives it, under any Project. Go:
+    /// runner.bare, which copies the runner with these hooks.
+    pub(crate) fn bare() -> Hooks {
+        Hooks {
+            render_error: Some(Rc::new(|_, _| b"\n".to_vec())),
+            codes: None,
+            positions: Some(Rc::new(|_, _| Vec::<Range>::new())),
+        }
+    }
+}
+
+/// One run of [`main`]: what it found of the registration, and the state
+/// its cells share. Go: runner.
+#[derive(Default)]
+pub(crate) struct Runner {
+    pub(crate) update: bool,
+    pub(crate) update_var: String,
+    pub(crate) hooks: Hooks,
+    pub(crate) issue_links: Vec<IssueLink>,
+    /// The workspace root. Go: moduleRoot.
+    pub(crate) workspace_root: String,
+    pub(crate) pkg_dir: String,
+    /// The corpus root, relative to the workspace root.
+    pub(crate) root_rel: String,
+    pub(crate) corpus_root: String,
+    pub(crate) root_package: bool,
+    pub(crate) properties: Vec<Property>,
+    pub(crate) types: Vec<Rc<RegisteredType>>,
+    /// The lifts, owned and used.
+    pub(crate) lifts: Vec<Rc<RegisteredLift>>,
+    /// The owned suites and lifts, sorted by name.
+    pub(crate) columns: Vec<Rc<Column>>,
+    /// One per corpus type and per suite's Corpus, by directory.
+    pub(crate) plans: Vec<Rc<CorpusPlan>>,
+    /// Each lift's and suite's corpus directories, sorted.
+    pub(crate) corpora: HashMap<String, Vec<String>>,
+    /// Each lift's and suite's path from each of its corpora, in their
+    /// order.
+    pub(crate) paths: HashMap<String, Vec<registry::Path>>,
+    pub(crate) stats: RefCell<HashMap<String, ColStats>>,
+    /// The types' perturbations the package owns.
+    pub(crate) owned: HashSet<*const Perturbation>,
+    /// Each file lift's product's corpus type.
+    pub(crate) products: HashMap<LiftKey, Rc<RegisteredType>>,
+    /// Sorted by name.
+    pub(crate) checks: Vec<Check>,
+}
+
+/// A suite's cells, counted for the check that it applies to some case.
+/// Go: colStats.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct ColStats {
+    /// The cells the suite has: its corpora's archives whose cells run.
+    pub(crate) total: usize,
+    /// Those that ran, which the harness's filter can make fewer.
+    pub(crate) ran: usize,
+    /// Those the suite's probe said were for it.
+    pub(crate) applied: usize,
+}
+
+/// A message a plan gives the run's root, in its place among the cells:
+/// planCorpus's, which Go gives as each corpus's archives are read, after
+/// the corpora before it have run. It holds the call that gives the
+/// message, made where planCorpus makes it, so the message's words are a
+/// literal there.
+struct RootMsg(Box<dyn FnOnce(&mut NodeRun<'_>)>);
+
+impl RootMsg {
+    fn new(give: impl FnOnce(&mut NodeRun<'_>) + 'static) -> RootMsg {
+        RootMsg(Box::new(give))
+    }
+
+    fn give(self, t: &mut NodeRun<'_>) {
+        (self.0)(t)
+    }
+}
+
+/// Plans the run: Go's Test up to the subtests it runs. It reports on the
+/// run's root what it finds before any cell runs, newRunner's and the
+/// root-package check's findings among them, and returns the plan of the
+/// rest, each cell, each variant's and each archive's work, and each check
+/// in its place, and the work of the root between them: planCorpus's
+/// messages, appliesToNoCase and runChecks'. The selection tells which
+/// cells the harness runs; a cell it leaves out runs nothing, so it lowers
+/// colStats.ran just as Go's -run does, and appliesToNoCase gives no
+/// verdict on a suite whose cells it leaves out.
+fn plan(registration: Registration, t: &mut NodeRun<'_>, _sel: &Selection) -> Plan<Runner> {
+    let Some(r) = new_runner(t, registration.into_registrations()) else {
+        return Plan::new(Runner::default());
+    };
+    r.check_descriptions(t);
+    r.check_statements(t);
+    if r.update && r.refuse_links(t) {
+        return Plan::new(r);
+    }
+    r.check_registry(t);
+    let (found, err) = registry::find(&r.workspace_root);
+    if let Some(err) = err {
+        t.error(format_args!(
+            "finding the {} registries: {}",
+            ROOT_POSSESSIVE.rust, err
+        ));
+    }
+    if !r.update {
+        r.require_root_check(t, &found);
+    }
+    if r.root_package {
+        if r.update {
+            t.log(format_args!(
+                "The root-package check for {} runs in normal runs, so it runs after the update: {}",
+                r.root_name(),
+                TEST_COMMAND.rust
+            ));
+        } else {
+            r.root_check(t, &found);
+        }
+    }
+    let corpora = r.plan_corpora();
+    let mut plan = Plan::new(r);
+    for (p, msgs, cases) in corpora {
+        if !msgs.is_empty() {
+            plan.work(move |_, t| {
+                for m in msgs {
+                    m.give(t);
+                }
+            });
+        }
+        plan.corpus(&p.root.dir);
+        for pc in &cases {
+            emit_case(&mut plan, &p, pc);
+        }
+        plan.end();
+    }
+    plan.work(|r, t| r.applies_to_no_case(t));
+    crate::checks::run_checks(&mut plan, found);
+    plan
+}
+
+impl Runner {
+    /// Refuses to run an update, failing it, when a walk of the corpus
+    /// root's testdata/, as the root-package check walks it but into other
+    /// corpus roots too, finds a symbolic link there, testdata/ itself
+    /// included, or can't finish. Every write the update makes there, the
+    /// lock's included, would go through such a link, and the check runs
+    /// in normal runs alone, so the update walks before it writes anything.
+    /// A link made while the update runs is left to the next normal run's
+    /// check.
+    ///
+    /// The check leaves another corpus root to that root's check. A
+    /// registry that records one, in a package no test runs as well, would
+    /// hide its directory from a walk that skipped it, while the update
+    /// writes there. So the update refuses every link under this root's
+    /// testdata/ but in a nested workspace, some that no check reports
+    /// among them: one in another corpus root's directory, outside that
+    /// root's own testdata/. Go: refuseLinks.
+    fn refuse_links(&self, t: &mut NodeRun<'_>) -> bool {
+        let td = jenny::fs::join(&[self.corpus_root.as_str(), "testdata"]);
+        if osfs::lstat(&td).is_err_and(|err| err.is_not_exist()) {
+            return false;
+        }
+        let (links, err) = walk::testdata(&td, &BTreeSet::new(), &mut |_, _| {});
+        if let Some(err) = err {
+            t.error(format_args!(
+                "reading {}: {}, so the update wrote nothing.\nFix what failed, then run {} again.",
+                self.rel(&td),
+                err,
+                self.update_cmd()
+            ));
+            return true;
+        }
+        if !links.is_empty() {
+            let (reason, it) = walk::link_reason(&td, &links, &|p| self.rel(p));
+            t.error(format_args!(
+                "{reason}, so the update wrote nothing.\n{}, then run {} again.",
+                walk::LINK_FIX.replacen("%s", it, 1),
+                self.update_cmd()
+            ));
+            return true;
+        }
+        false
+    }
+}
+
+/// The runner of a registration, or none, once it has failed the run:
+/// Go's newRunner. A runner whose registrations disagree, or whose paths
+/// don't plan, is none.
+fn new_runner(t: &mut NodeRun<'_>, reg: Registrations) -> Option<Runner> {
+    let Registrations {
+        project,
+        properties,
+        types,
+        lifts,
+        columns,
+        owned_perturbations,
+        checks,
+        root,
+        root_package,
+        ..
+    } = reg;
+    let Some(project) = project else {
+        t.error(format_args!(
+            "the package registered no decl.Project.\nRegister the project, with its UpdateVar, {}.",
+            REGISTRATION_SITE.rust
+        ));
+        return None;
+    };
+    let mut r = Runner {
+        update_var: project.update_var.as_str().to_owned(),
+        hooks: Hooks {
+            render_error: project.render_error,
+            codes: project.codes,
+            positions: project.positions,
+        },
+        issue_links: project.issue_links,
+        root_rel: root,
+        root_package,
+        properties,
+        types,
+        lifts,
+        columns,
+        checks,
+        ..Runner::default()
+    };
+    r.columns.sort_by(|a, b| a.name.cmp(&b.name));
+    r.checks
+        .sort_by(|a, b| a.name.as_str().cmp(b.name.as_str()));
+    for c in &r.columns {
+        r.stats
+            .get_mut()
+            .insert(c.name.clone(), ColStats::default());
+    }
+    match osfs::getenv(&r.update_var).as_str() {
+        "" => {}
+        "1" => r.update = true,
+        v => {
+            t.error(format_args!(
+                "{} is set to {}.\nSet it to 1 to run an update, or unset it.",
+                r.update_var,
+                quote(v)
+            ));
+            return None;
+        }
+    }
+    match osfs::getwd() {
+        Ok(wd) => r.pkg_dir = wd,
+        Err(err) => {
+            t.error(format_args!("finding the package's directory: {}", err));
+            return None;
+        }
+    }
+    let corpus = match crate::root::find(&r.pkg_dir, &r.root_rel) {
+        Ok(c) => c,
+        Err(err) => {
+            t.error(format_args!("finding the {}: {}", ROOT.rust, err));
+            return None;
+        }
+    };
+    r.workspace_root = corpus.workspace().to_owned();
+    r.corpus_root = corpus.dir();
+    if r.root_package && r.root_rel == "." && r.pkg_dir != r.workspace_root {
+        t.error(format_args!(
+            "the package registers the root-package check for the {} corpus, and is not the {} root package, {}.\nRegister hypercase.RootPackage() in the {} root package, or pass this package's corpus root with hypercase.Root.",
+            ROOT_MODIFIER.rust, ROOT_POSSESSIVE.rust, r.workspace_root, ROOT_POSSESSIVE.rust
+        ));
+        return None;
+    }
+    let related = r.check_relations(t, &owned_perturbations);
+    let planned = r.plan_paths(t);
+    (planned && related).then_some(r)
+}
+
+impl Runner {
+    /// Checks what relates two registrations, once the registration is
+    /// complete: each property a perturbation gives or keeps is
+    /// registered, each perturbation the package owns is one a corpus type
+    /// it registers lists, and each file lift's product is a corpus type it
+    /// registers. Go: checkRelations.
+    fn check_relations(
+        &mut self,
+        t: &mut NodeRun<'_>,
+        owned_perturbations: &[Rc<Perturbation>],
+    ) -> bool {
+        let mut ok = self.check_perturbation_relations(t, owned_perturbations);
+        self.products.clear();
+        for l in &self.lifts {
+            if !l.file {
+                continue;
+            }
+            match self.types.iter().find(|ct| ct.go_type == l.output) {
+                None => {
+                    t.error(format_args!(
+                        "the file lift {}'s product, {}, is a corpus type the package doesn't register.\nRegister the corpus type, whose input view the lift's product is.",
+                        l.name, l.output
+                    ));
+                    ok = false;
+                }
+                Some(ct) => {
+                    self.products.insert(key(l), ct.clone());
+                }
+            }
+        }
+        if !ok {
+            t.log(format_args!("No case runs until the registrations agree."));
+        }
+        ok
+    }
+}
+
+/// Checks that each property of one of a registration's lists is one the
+/// package registers, as it registers it: `what` names the registration,
+/// as "the perturbation circle", `verb` says what it does with the list's
+/// properties, as "gives", and `list` names the list, as "circle's
+/// Gives". Go: checkRegistered, which looks the property up in the
+/// package's registrations, as `registered` holds them.
+pub(crate) fn check_registered(
+    registered: &[Property],
+    t: &mut NodeRun<'_>,
+    what: &str,
+    verb: &str,
+    list: &str,
+    ps: &[Property],
+) -> bool {
+    let mut ok = true;
+    for p in ps {
+        match registered.iter().find(|q| q.name == p.name) {
+            None => {
+                t.error(format_args!(
+                    "{what} {verb} {}, and the package registers no property of that name.\nRegister the property, or remove it from {list}.",
+                    p.name
+                ));
+                ok = false;
+            }
+            Some(q) if q != p => {
+                t.error(format_args!(
+                    "{what} {verb} a property named {}, which the package registers with another description.\nKeep one declaration of {}, with one description: register it, and list it in {list}.",
+                    p.name, p.name
+                ));
+                ok = false;
+            }
+            Some(_) => {}
+        }
+    }
+    ok
+}
+
+impl Runner {
+    /// The command that runs an update. Go: updateCmd.
+    pub(crate) fn update_cmd(&self) -> String {
+        format!("{}=1 {}", self.update_var, TEST_COMMAND.rust)
+    }
+
+    /// The hypercase strip command, run at the workspace root, that removes
+    /// the sections the flag given selects under the corpus root, or, with
+    /// no flag, every section an update writes there. It names the root
+    /// with -root, the workspace-root corpus too: without it, strip takes
+    /// the root the workspace root's registry records, which a stale one
+    /// may record otherwise. It quotes the root's path for a shell where
+    /// the path needs it. Go: stripCmd.
+    pub(crate) fn strip_cmd(&self, flag: &str) -> String {
+        let mut cmd = format!("hypercase strip -root {}", shell::quote(&self.root_rel));
+        if !flag.is_empty() {
+            cmd += " ";
+            cmd += flag;
+        }
+        cmd
+    }
+
+    /// A path relative to the workspace root, with slashes, so a message
+    /// reads the same wherever the tests ran. Go: rel.
+    pub(crate) fn rel(&self, p: &str) -> String {
+        introot::rel(&self.workspace_root, p)
+    }
+
+    /// The corpus root, in a message. Go: rootName.
+    pub(crate) fn root_name(&self) -> String {
+        if self.root_rel == "." {
+            return format!("the {} corpus", ROOT_MODIFIER.rust);
+        }
+        format!("the corpus root {}", self.root_rel)
+    }
+
+    pub(crate) fn lock_path(&self) -> String {
+        jenny::fs::join(&[self.corpus_root.as_str(), "testdata", archive::LOCK_FILE])
+    }
+
+    fn check_descriptions(&self, t: &mut NodeRun<'_>) {
+        for p in &self.properties {
+            if p.description.trim().is_empty() {
+                t.error(format_args!(
+                    "the property {} has no description.\nAdd one: it says what the fact about a case is, in prose.",
+                    p.name
+                ));
+            }
+        }
+        for ct in &self.types {
+            if ct.description.trim().is_empty() {
+                t.error(format_args!(
+                    "the corpus type {}, of testdata/{}/, has no description.\nAdd one: it says what the type's inputs are, in prose.",
+                    ct.go_type, ct.dir
+                ));
+            }
+            for tr in &ct.perturbations {
+                if tr.description.trim().is_empty() {
+                    t.error(format_args!(
+                        "the perturbation {}, of the corpus type {}, has no description.\nAdd one: it says what the perturbation changes, in prose, and it describes each variant the perturbation makes.",
+                        tr.name, ct.go_type
+                    ));
+                }
+            }
+        }
+        for l in &self.lifts {
+            if !l.owned {
+                check_column_descriptions(t, "lift", &l.name, &l.description, &l.outputs);
+            }
+            for o in &l.product {
+                if o.description.trim().is_empty() {
+                    t.error(format_args!(
+                        "the lift {} declares the product file {} with no description.\nAdd one: it says what the files hold, in prose.",
+                        l.name, o.pattern
+                    ));
+                }
+            }
+        }
+        for c in &self.columns {
+            check_column_descriptions(t, c.kind(), &c.name, &c.description, &c.outputs);
+            if let Some(cl) = &c.classifier
+                && cl.description.trim().is_empty()
+            {
+                t.error(format_args!(
+                    "the suite {}'s classifier {} has no description.\nAdd one: it says what the classifier's details mean, in prose.",
+                    c.name, cl.name
+                ));
+            }
+        }
+        for c in &self.checks {
+            if c.description.trim().is_empty() {
+                t.error(format_args!(
+                    "the corpus check {} has no description.\nAdd one: it says what the check asserts, in prose.",
+                    c.name
+                ));
+            }
+        }
+    }
+}
+
+fn check_column_descriptions(
+    t: &mut NodeRun<'_>,
+    kind: &str,
+    name: &str,
+    description: &str,
+    outputs: &[crate::decl::Output],
+) {
+    if description.trim().is_empty() {
+        t.error(format_args!(
+            "the {kind} {name} has no description.\nAdd one: it says what the {kind} does, in prose."
+        ));
+    }
+    for o in outputs {
+        if o.description.trim().is_empty() {
+            t.error(format_args!(
+                "the {kind} {name} declares the output {} with no description.\nAdd one: it says what the files hold, in prose.",
+                o.pattern
+            ));
+        }
+    }
+}
+
+impl Runner {
+    /// Fails unless the registry of some package with tests records the
+    /// root-package check for the package's corpus root, since nothing else
+    /// reports what no column owns. A registry in a package with no tests
+    /// records a check no test runs, as the root-package check itself
+    /// holds. Updates write registries, so only a normal run checks. Go:
+    /// requireRootCheck.
+    fn require_root_check(&self, t: &mut NodeRun<'_>, found: &[registry::Found]) {
+        let mut stale = Vec::new();
+        for f in found {
+            let Ok(data) = osfs::read_file(&f.path) else {
+                continue;
+            };
+            if let Ok(h) = registry::peek(&data)
+                && h.corpus_root == self.root_rel
+                && h.root_package
+            {
+                if registry::has_test_file(&f.pkg) {
+                    return;
+                }
+                stale.push(f);
+            }
+        }
+        if stale.is_empty() {
+            t.error(format_args!(
+                "no registry records a root-package check for {}, so nothing reports what no column there owns.\nRegister hypercase.RootPackage() in one package over it, then run {} to record it in the package's registry.",
+                self.root_name(),
+                self.update_cmd()
+            ));
+            return;
+        }
+        for f in stale {
+            t.error(format_args!(
+                "{} records the root-package check for {}, and {} holds no {}, so no test runs the check, and nothing reports what no column there owns.\nRestore the package's tests, or register hypercase.RootPackage() in another package over it, then run {} to record it in that package's registry.",
+                self.rel(&f.path),
+                self.root_name(),
+                self.rel(&f.pkg),
+                TEST_FILE.rust,
+                self.update_cmd()
+            ));
+        }
+    }
+}
+
+/// An archive whose cells run, with its variants. Go: plannedCase.
+pub(crate) struct PlannedCase {
+    /// The archive's name.
+    pub(crate) name: String,
+    pub(crate) path: String,
+    pub(crate) data: Vec<u8>,
+    pub(crate) a: Rc<CheckedArchive>,
+    /// Read once, for the base's cells and the variants'.
+    pub(crate) base: Base,
+    pub(crate) variants: Vec<PlannedVariant>,
+}
+
+impl PlannedCase {
+    /// The archive's cases whose cells run: its base, and each variant a
+    /// perturbation doesn't decline or fail on.
+    fn cases(&self) -> usize {
+        1 + self.variants.iter().filter(|v| v.runs()).count()
+    }
+}
+
+/// A corpus as the plan runs it: its plan, the messages its archives'
+/// reading gives the run's root, and its archives whose cells run.
+type PlannedCorpus = (Rc<CorpusPlan>, Vec<RootMsg>, Vec<Rc<PlannedCase>>);
+
+impl Runner {
+    /// Plans the cases of each corpus type the package's columns run over,
+    /// or whose perturbations it owns. It reads every archive first, as the
+    /// run is planned, and makes each perturbation's variants, so the count of
+    /// each suite's cells doesn't depend on the harness's filter. Go: the
+    /// part of runCorpora before its subtests.
+    fn plan_corpora(&self) -> Vec<PlannedCorpus> {
+        let mut out = Vec::new();
+        for p in &self.plans {
+            if p.cols.is_empty() && !p.root.perturbations.iter().any(|tr| self.owns(tr)) {
+                continue;
+            }
+            let mut msgs = Vec::new();
+            let cases = self.plan_corpus(&mut msgs, p);
+            for col in &p.cols {
+                if col.lift.is_none() {
+                    for pc in &cases {
+                        self.stat(&col.name, |st| st.total += pc.cases());
+                    }
+                }
+            }
+            out.push((p.clone(), msgs, cases.into_iter().map(Rc::new).collect()));
+        }
+        out
+    }
+
+    /// Reads a corpus's archives. One the package can't run is left out,
+    /// with a line in the log: the root-package check reports it. Go:
+    /// planCorpus, whose messages go to the run's root as it reads.
+    fn plan_corpus(&self, msgs: &mut Vec<RootMsg>, p: &CorpusPlan) -> Vec<PlannedCase> {
+        let dir = jenny::fs::join(&[self.corpus_root.as_str(), "testdata", &p.root.dir]);
+        let entries = match osfs::read_dir(&dir) {
+            Ok(entries) => entries,
+            Err(err) if err.is_not_exist() => Vec::new(),
+            Err(err) => {
+                let (dir, err) = (self.rel(&dir), err.to_string());
+                msgs.push(RootMsg::new(move |t| {
+                    t.error(format_args!("reading {}: {}", dir, err))
+                }));
+                return Vec::new();
+            }
+        };
+        let mut cases = Vec::new();
+        for e in entries {
+            let Some(name) = e.name().strip_suffix(".txtar") else {
+                continue;
+            };
+            if e.is_dir() {
+                continue;
+            }
+            let path = jenny::fs::join(&[dir.as_str(), e.name()]);
+            if !valid_name(name) {
+                let rel = self.rel(&path);
+                msgs.push(RootMsg::new(move |t| {
+                    t.log(format_args!(
+                        "{}: the archive's name breaks the naming rule, so none of its cells run. The root-package check reports it.",
+                        rel
+                    ))
+                }));
+                continue;
+            }
+            let data = match osfs::read_file(&path) {
+                Ok(data) => data,
+                Err(err) => {
+                    let (rel, err) = (self.rel(&path), err.to_string());
+                    msgs.push(RootMsg::new(move |t| {
+                        t.error(format_args!("reading {}: {}", rel, err))
+                    }));
+                    continue;
+                }
+            };
+            let Ok(a) = archive::parse(&data).check() else {
+                let rel = self.rel(&path);
+                msgs.push(RootMsg::new(move |t| {
+                    t.log(format_args!(
+                        "{} has problems of form, so none of its cells run, and no update writes it. The root-package check reports them.",
+                        rel
+                    ))
+                }));
+                continue;
+            };
+            let base = a.archive().base();
+            let variants = self.plan_variants(p, &a, &base);
+            cases.push(PlannedCase {
+                name: name.to_owned(),
+                path,
+                data,
+                a: Rc::new(a),
+                base,
+                variants,
+            });
+        }
+        cases
+    }
+
+    /// Changes a column's counts of cells.
+    fn stat(&self, col: &str, f: impl FnOnce(&mut ColStats)) {
+        f(self
+            .stats
+            .borrow_mut()
+            .get_mut(col)
+            .expect("a column's counts"));
+    }
+}
+
+/// One case: an archive's base, or one of its variants. Go: aCase.
+pub(crate) struct ACase {
+    /// `<corpus>/<archive>`, then `/variant/<name>` or `/perturbation/<name>`
+    /// for a variant.
+    pub(crate) name: String,
+    /// The archive's name.
+    pub(crate) archive: String,
+    /// The archive's file.
+    pub(crate) path: String,
+    /// What the case's sections' names start with: "" for the base,
+    /// `variant/<name>/` or `perturbation/<name>/`.
+    pub(crate) prefix: String,
+    /// The case's description.
+    pub(crate) about: Vec<u8>,
+    /// The section that holds the case's gaps lines.
+    pub(crate) gaps_at: String,
+    pub(crate) a: Rc<CheckedArchive>,
+    pub(crate) properties: Vec<String>,
+    /// The lines that mark the case's cells.
+    pub(crate) gaps: Vec<Gap>,
+    /// What the case's cells read, once the case has its input view.
+    pub(crate) state: RefCell<Option<Rc<CaseState>>>,
+    /// The perturbation whose variant the case is, if any.
+    pub(crate) tr: Option<Rc<Perturbation>>,
+    /// The cleanups the lifts' runs on the case registered, with each
+    /// lift's T, in the order the lifts ran, which run once every cell of
+    /// the case has. Go: the cleanups of the input's Go test, which a
+    /// lift's T registers its own with.
+    pub(crate) lift_cleanups: RefCell<Vec<(Rc<T>, Vec<Cleanup>)>>,
+}
+
+/// A case of an archive, with no input view yet. Go: runner.newCase.
+pub(crate) fn new_case(
+    p: &CorpusPlan,
+    pc: &PlannedCase,
+    prefix: &str,
+    about: Vec<u8>,
+    gaps_at: &str,
+    properties: Vec<String>,
+    gaps: Vec<Gap>,
+) -> ACase {
+    let mut name = format!("{}/{}", p.root.dir, pc.name);
+    if !prefix.is_empty() {
+        name += "/";
+        name += prefix.strip_suffix('/').unwrap_or(prefix);
+    }
+    ACase {
+        name,
+        archive: pc.name.clone(),
+        path: pc.path.clone(),
+        prefix: prefix.to_owned(),
+        about,
+        gaps_at: gaps_at.to_owned(),
+        a: pc.a.clone(),
+        properties,
+        gaps,
+        state: RefCell::new(None),
+        tr: None,
+        lift_cleanups: RefCell::new(Vec::new()),
+    }
+}
+
+impl ACase {
+    /// What to fix for the case's inputs to change: the case, or, for a
+    /// perturbation's variant, which an update rewrites, the jenny that makes
+    /// it.
+    pub(crate) fn inputs_at(&self) -> String {
+        if let Some(tr) = &self.tr {
+            return format!("{}'s jenny, which makes the variant", tr.name);
+        }
+        "the case".to_owned()
+    }
+
+    /// The T of a test's run on the case: a suite's, or a lift's. `own`
+    /// says whether the package owns the test, whose Has it then checks
+    /// against the properties the package registers. Go: caseState.newT,
+    /// whose testing.TB has no counterpart.
+    pub(crate) fn new_t(&self, r: &Runner, test: &str, is_lift: bool, own: bool) -> T {
+        T::new(
+            &self.archive,
+            test,
+            is_lift,
+            self.properties.clone(),
+            own.then(|| r.properties.clone()),
+        )
+    }
+
+    /// Takes the cleanups a lift's run registered with its T, to run once
+    /// every cell of the case has run.
+    pub(crate) fn add_lift_cleanups(&self, t: &Rc<T>) {
+        let fs = t.take_cleanups();
+        if !fs.is_empty() {
+            self.lift_cleanups.borrow_mut().push((t.clone(), fs));
+        }
+    }
+
+    /// Runs the cleanups the lifts' runs on the case registered, last
+    /// registered first, once every cell of the case has run. They come
+    /// after the lifts' verdicts, so a call of T's that writes panics. A
+    /// panic in one fails `t`, the case's node, which reports it, and the
+    /// rest run. Go: the input's Go test's cleanups, each of which T.Cleanup
+    /// wraps in a recover.
+    pub(crate) fn run_lift_cleanups(&self, t: &mut NodeRun<'_>) {
+        let lifts = std::mem::take(&mut *self.lift_cleanups.borrow_mut());
+        let mut all: Vec<(Rc<T>, Cleanup)> = Vec::new();
+        for (lt, fs) in lifts {
+            for f in fs {
+                all.push((lt.clone(), f));
+            }
+        }
+        while let Some((lt, f)) = all.pop() {
+            let e = go_run(|| f(&lt));
+            if e.panicked {
+                t.error(format_args!(
+                    "A cleanup of the lift {} on {} panicked: {}",
+                    lt.test(),
+                    self.archive,
+                    e.value
+                ));
+                t.log(format_args!("stack of the panic:\n{}", e.stack));
+            }
+        }
+    }
+
+    /// What the case's cells read: the case has its input view.
+    pub(crate) fn state(&self) -> Rc<CaseState> {
+        self.state.borrow().clone().expect("the case's input view")
+    }
+
+    /// Gives the case its input view, and the values its cells read. Go:
+    /// setView.
+    pub(crate) fn set_view(&self, r: &Runner, p: &Rc<CorpusPlan>, from: Origin) {
+        *self.state.borrow_mut() = Some(Rc::new(CaseState {
+            plan: p.clone(),
+            root: (p.root.new)(from.view.clone()),
+            origin: Rc::new(from),
+            runs: Default::default(),
+            reads: RefCell::new(HashMap::new()),
+            update: r.update,
+            made: None,
+            as_update: RefCell::new(None),
+            normal: None,
+        }));
+    }
+
+    /// Records the input view a perturbation makes, where a normal run stages
+    /// its variant on the committed inputs, which differ from it. No cell
+    /// has read the case yet. Go: c.state.made = ...
+    pub(crate) fn set_made(&self, made: Origin) {
+        let mut state = self.state.borrow_mut();
+        let state = Rc::get_mut(state.as_mut().expect("the case's input view"))
+            .expect("a case no cell has read");
+        state.made = Some(Rc::new(made));
+    }
+
+    /// The known gap that marks a column's cell, if any.
+    pub(crate) fn gap(&self, col: &str) -> Option<&Gap> {
+        self.gaps.iter().find(|g| g.column == col)
+    }
+
+    /// A gaps line, in a message.
+    pub(crate) fn gap_at(&self, g: &Gap) -> String {
+        format!("{}, line {},", self.gaps_at, g.line)
+    }
+
+    /// The prefix of a column's files in the case.
+    pub(crate) fn out_dir(&self, col: &str) -> String {
+        format!("{}{OUT}/{col}/", self.prefix)
+    }
+
+    /// One of a column's files in the case.
+    pub(crate) fn out(&self, col: &str, p: &str) -> String {
+        format!("{}{p}", self.out_dir(col))
+    }
+
+    /// A column's committed files, by path under its directory.
+    pub(crate) fn goldens(&self, col: &str) -> BTreeMap<String, Vec<u8>> {
+        committed_under(self.a.archive(), &self.out_dir(col))
+    }
+
+    /// The case's name and description, which head each of its cells'
+    /// failures. The description's bytes are read as UTF-8, each invalid
+    /// sequence as U+FFFD, where Go's string holds them as they are.
+    pub(crate) fn header(&self) -> String {
+        let about = String::from_utf8_lossy(&self.about);
+        format!("{}: {}", self.name, indent(about.trim(), "  "))
+    }
+
+    /// What the case commits for a column's cell.
+    pub(crate) fn committed(&self, col: &Column) -> CellFiles {
+        CellFiles {
+            goldens: self.goldens(&col.name),
+            product: match &col.lift {
+                Some(l) if l.file => self.product(l),
+                _ => BTreeMap::new(),
+            },
+        }
+    }
+
+    /// A file lift's committed product in the case, by path in it.
+    pub(crate) fn product(&self, l: &RegisteredLift) -> BTreeMap<String, Vec<u8>> {
+        committed_under(self.a.archive(), &l.via_dir(&self.prefix))
+    }
+}
+
+/// Plans an archive's cases: its base's cells, then each variant's, as a
+/// node named for the variant, and, in an update, the archive's writes, at
+/// once. Go: runCase, as the archive's subtest runs it.
+fn emit_case(plan: &mut Plan<Runner>, p: &Rc<CorpusPlan>, pc: &Rc<PlannedCase>) {
+    plan.archive(&pc.name);
+    let gaps =
+        pc.a.gaps()
+            .into_iter()
+            .filter(|g| g.perturbation.is_empty())
+            .collect();
+    let base = Rc::new(new_case(
+        p,
+        pc,
+        "",
+        pc.a.archive().comment.clone(),
+        GAPS,
+        pc.a.properties(),
+        gaps,
+    ));
+    let w = Rc::new(RefCell::new(CaseWrites::default()));
+    {
+        // The view copies the base's files, so it is made here, where the
+        // base's cells read it.
+        let (base, p, pc) = (base.clone(), p.clone(), pc.clone());
+        plan.work(move |r, _| base.set_view(r, &p, base_origin(pc.base.view())));
+    }
+    emit_cells(plan, &base, &p.cols, &w);
+    for vi in 0..pc.variants.len() {
+        emit_variant(plan, p, pc, vi, &w);
+    }
+    let pc = pc.clone();
+    plan.work(move |r, t| {
+        if r.update {
+            r.write(t, &pc, &w.borrow());
+        }
+        base.run_lift_cleanups(t);
+    });
+    plan.end();
+}
+
+/// Plans a case's cells, one test each, named for its column, and, once
+/// they have run, the work that adds what an update writes for them to
+/// `w`. Go: runCells.
+pub(crate) fn emit_cells(
+    plan: &mut Plan<Runner>,
+    c: &Rc<ACase>,
+    cols: &[Rc<Column>],
+    w: &Rc<RefCell<CaseWrites>>,
+) {
+    let results: Rc<RefCell<Vec<CellResult>>> = Rc::new(RefCell::new(
+        cols.iter().map(|_| CellResult::default()).collect(),
+    ));
+    let mut order: Vec<usize> = (0..cols.len()).collect();
+    if REVERSE_CELLS.load(Ordering::Relaxed) {
+        order.reverse();
+    }
+    for i in order {
+        let (c, col, results) = (c.clone(), cols[i].clone(), results.clone());
+        plan.cell(&cols[i].name, move |r, t| {
+            let mut res = CellResult::default();
+            r.run_cell(t, &c, &col, &mut res);
+            res.failed = t.failed();
+            results.borrow_mut()[i] = res;
+        });
+    }
+    let (c, cols, w) = (c.clone(), cols.to_vec(), w.clone());
+    plan.work(move |r, _| collect_cells(r, &c, &cols, &results.borrow(), &mut w.borrow_mut()));
+}
+
+/// Adds what an update writes for a case's cells to `w`, once they have
+/// run, in the order of `cols`. Go: the end of runCells.
+fn collect_cells(
+    r: &Runner,
+    c: &ACase,
+    cols: &[Rc<Column>],
+    results: &[CellResult],
+    w: &mut CaseWrites,
+) {
+    let hook = OBSERVE.with(|o| o.borrow().cell.clone());
+    for (col, res) in cols.iter().zip(results) {
+        if let Some(hook) = &hook {
+            hook(r, c, col, res, res.failed);
+        }
+        if res.ran && res.writable {
+            for (p, data) in &res.files {
+                w.set.insert(c.out(&col.name, p), data.clone());
+            }
+            if !res.files.contains_key(FAILURE_FILE) && !res.upgrade {
+                w.verdicts.push(c.out(&col.name, FAILURE_FILE));
+            }
+            if res.via {
+                let l = col.lift.as_ref().expect("a lift's column");
+                w.replace_product(&l.via_dir(&c.prefix), &res.product);
+            }
+        }
+    }
+}
+
+/// What an update writes to one archive: the sections it sets, the
+/// perturbations whose inputs it replaces whole, the file lifts' products
+/// it replaces whole, and the failure files of the cases it writes with
+/// none, which it removes. Go: caseWrites.
+#[derive(Default)]
+pub(crate) struct CaseWrites {
+    set: BTreeMap<String, Vec<u8>>,
+    /// Perturbations' names.
+    replace: Vec<String>,
+    /// The prefixes of the products' sections, `via/<lift>/` after a
+    /// case's prefix.
+    products: Vec<String>,
+    /// Failure files' sections.
+    verdicts: Vec<String>,
+}
+
+impl CaseWrites {
+    /// Replaces a perturbation's inputs, its in/ and delete, and its declined
+    /// section, with the given sections: a file it no longer makes is
+    /// removed, and so is the declined section of a perturbation that makes
+    /// its variant, or the inputs of one that declines the base.
+    pub(crate) fn replace_inputs(&mut self, name: &str, sections: &[Section]) {
+        self.replace.push(name.to_owned());
+        for s in sections {
+            self.set.insert(s.name.clone(), s.data.clone());
+        }
+    }
+
+    /// Replaces a file lift's product in one case, the sections under
+    /// `dir`, with the given files, by their paths in the product: a file
+    /// it no longer makes is removed, and so is every file, for a lift with
+    /// no product.
+    pub(crate) fn replace_product(&mut self, dir: &str, files: &BTreeMap<String, Vec<u8>>) {
+        self.products.push(dir.to_owned());
+        for (p, data) in files {
+            self.set.insert(format!("{dir}{p}"), data.clone());
+        }
+    }
+
+    /// Whether a section is one of the inputs, products or failure files
+    /// this replaces.
+    fn replaced(&self, section: &str) -> bool {
+        if self.verdicts.iter().any(|v| v == section) {
+            return true;
+        }
+        if self
+            .products
+            .iter()
+            .any(|dir| section.starts_with(dir.as_str()))
+        {
+            return true;
+        }
+        let (case, rest) = split_case(section);
+        let Some((CaseKind::Perturbation, name)) = case else {
+            return false;
+        };
+        if !self.replace.iter().any(|n| n == name) {
+            return false;
+        }
+        rest.starts_with(&format!("{IN}/")) || rest == DELETE || rest == DECLINED
+    }
+}
+
+impl Runner {
+    /// Writes the package's own sections of one archive: a
+    /// read-modify-write under the corpus root's lock. The bytes of every
+    /// section the package doesn't own come back as they were, though a
+    /// section may move to its place. Go: write.
+    fn write(&self, t: &mut NodeRun<'_>, pc: &PlannedCase, w: &CaseWrites) {
+        let apply = |a: &Archive| -> Archive {
+            let mut next = Archive {
+                comment: a.comment.clone(),
+                sections: a
+                    .sections
+                    .iter()
+                    .filter(|s| !w.replaced(&s.name))
+                    .cloned()
+                    .collect(),
+            };
+            for (name, data) in &w.set {
+                set_section(&mut next, name, data.clone());
+            }
+            next.place()
+        };
+        if apply(pc.a.archive()).format() == pc.data {
+            return;
+        }
+        let rel = self.rel(&pc.path);
+        // Go: errChanged, which modify returns as f returned it.
+        let mut changed = false;
+        let err = archive::modify(&self.lock_path(), &pc.path, |current, _| {
+            // The cells ran on the hand-written sections first read.
+            // Outputs written beside other inputs would make an update that
+            // passed and a normal run that fails.
+            if !archive::hand_written_equal(pc.a.archive(), current) {
+                changed = true;
+                return Err(jenny::Error::new(
+                    "the archive's hand-written sections changed",
+                ));
+            }
+            if let Err(ps) = current.check() {
+                return Err(jenny::Error::new(format!(
+                    "it gained problems of form while the update ran:\n{}",
+                    problem_list(&ps)
+                )));
+            }
+            Ok(Some(apply(current)))
+        });
+        match err {
+            Err(_) if changed => t.error(format_args!(
+                "{rel} changed while the update ran: its comment or hand-written sections differ from those its cells ran on, so the update wrote nothing to it.\nRun {} again.",
+                self.update_cmd()
+            )),
+            Err(err) => t.error(format_args!("writing {rel}: {}", err)),
+            Ok(()) => {}
+        }
+    }
+}
+
+fn set_section(a: &mut Archive, name: &str, data: Vec<u8>) {
+    if let Some(s) = a.sections.iter_mut().find(|s| s.name == name) {
+        s.data = data;
+        return;
+    }
+    a.sections.push(Section {
+        name: name.to_owned(),
+        data,
+    });
+}
+
+/// What a cell leaves for its case's update. Go: cellResult.
+#[derive(Default)]
+pub(crate) struct CellResult {
+    /// The cell's fate in this run, as fate_words words the update's:
+    /// stopped, skipped, failed by its probe, or run.
+    pub(crate) fate: UpdateFate,
+    pub(crate) ran: bool,
+    /// Whether an update writes the cell's files.
+    pub(crate) writable: bool,
+    /// The cell's outputs, by path under out/<column>/.
+    pub(crate) files: BTreeMap<String, Vec<u8>>,
+    /// The cell ran on a value: its run, or its lift's, past its probe, if
+    /// it has one. `origin` is the input view the value comes from, or
+    /// none where lifting stops on the cell's path.
+    pub(crate) on_value: bool,
+    pub(crate) origin: Option<Rc<Origin>>,
+    /// An update that writes the cell replaces its file lift's product,
+    /// under via/<column>/, with `product`: the files of the product, by
+    /// path in it, or none, for a lift with no product.
+    pub(crate) via: bool,
+    pub(crate) product: BTreeMap<String, Vec<u8>>,
+    /// The files are only the framework's files a frozen cell lacks, which
+    /// an update adds, changing nothing the cell has.
+    pub(crate) upgrade: bool,
+    /// The cell's test failed. Go: what runCells' t.Run returns.
+    pub(crate) failed: bool,
+}
+
+/// An error a column's function returned, as the cell's verdict shares it
+/// among its readers: error.txt, the project's hooks and the classifier.
+pub(crate) type SharedError = Rc<dyn std::error::Error + Send + Sync>;
+
+/// What one call of a column's function left: a test's run, a probe's or
+/// a classifier's. Go: called, whose noProduct, a lift that returned
+/// neither a product nor an error, has no counterpart: a lift returns one
+/// or the other.
+#[derive(Default)]
+pub(crate) struct Called {
+    /// The T of a test's run, `None` for any other call.
+    pub(crate) t: Option<Rc<T>>,
+    /// The error the test wrote, or a lift returned.
+    pub(crate) err: Option<SharedError>,
+    pub(crate) panicked: bool,
+    /// The panic's value, as Go's %v gives it: a string payload's text, an
+    /// error's, or Rust's words for any other payload.
+    pub(crate) panic_value: String,
+    /// The backtrace of the panic.
+    pub(crate) stack: String,
+    /// The panic was the probe's.
+    pub(crate) in_probe: bool,
+    /// The test's run ended through T's fail_now. Go: fatal, whose
+    /// skipped, misused and goexit have no counterpart: T has no skip, no
+    /// Run or Parallel to misuse, and no embedded testing.TB to end a run
+    /// through.
+    pub(crate) fatal: bool,
+}
+
+impl Called {
+    /// Whether a lift's run left no product: it panicked, returned an
+    /// error, or ended through fail_now. Go: none.
+    pub(crate) fn none(&self) -> bool {
+        self.panicked || self.err.is_some() || self.fatal
+    }
+}
+
+thread_local! {
+    /// How many calls of [`catching`] are running on the thread.
+    static IN_CALL: Cell<usize> = const { Cell::new(0) };
+    /// The backtrace of the last panic a call caught.
+    static STACK: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+/// Runs `f`, catching a panic. A panic it catches prints nothing, as Go's
+/// recover leaves nothing printed, and leaves its backtrace in [`STACK`];
+/// any other goes to the panic hook that was in place.
+fn catching<R>(f: impl FnOnce() -> R) -> std::thread::Result<R> {
+    static HOOK: Once = Once::new();
+    HOOK.call_once(|| {
+        let prev = panic::take_hook();
+        panic::set_hook(Box::new(move |info| {
+            if IN_CALL.with(Cell::get) > 0 {
+                let stack = Backtrace::force_capture().to_string();
+                STACK.with(|s| *s.borrow_mut() = Some(stack));
+                return;
+            }
+            prev(info);
+        }));
+    });
+    IN_CALL.with(|n| n.set(n.get() + 1));
+    let ran = panic::catch_unwind(AssertUnwindSafe(f));
+    IN_CALL.with(|n| n.set(n.get() - 1));
+    ran
+}
+
+/// Runs `f`, catching a panic, whose value and backtrace it records. Go:
+/// call.
+pub(crate) fn call(f: impl FnOnce(&mut Called)) -> Called {
+    let mut c = Called::default();
+    if let Err(payload) = catching(|| f(&mut c)) {
+        c.panicked = true;
+        c.panic_value = panic_text(&*payload);
+        c.stack = STACK.with(|s| s.borrow_mut().take()).unwrap_or_default();
+    }
+    c
+}
+
+/// Calls a test's run `f` with its T, and records the T. T's fail_now ends
+/// the run by unwinding with a payload of its own, which no code under
+/// test's panic hook sees; called on the run's thread, it ends the run even
+/// if the code under test catches the unwind, as no recover stops Go's
+/// runtime.Goexit. A panic is caught as [`call`] catches one. Once
+/// the run has ended, however it ended, run_t runs a suite's cleanups, last
+/// registered first, each caught as the run is. A lift's it leaves
+/// registered, for the runner to run once every case of the input has run.
+/// The first panic, the run's or a cleanup's, is the case's; a later one, a
+/// fault. Go: runT, which runs the run and each cleanup on a goroutine of
+/// its own, as testing runs a test, cancels the T's Context, and handles a
+/// runtime.Goexit that T didn't make and the panics of T.Run and
+/// T.Parallel, none of which this T has.
+pub(crate) fn run_t(t: &Rc<T>, f: impl FnOnce(&T, &mut Called)) -> Called {
+    let mut c = Called {
+        t: Some(t.clone()),
+        ..Called::default()
+    };
+    t.st().run_thread = Some(std::thread::current().id());
+    let mut e = go_run(|| f(t, &mut c));
+    let (ended, ended_run) = {
+        let st = t.st();
+        (st.ended, st.ended_run)
+    };
+    if t.is_lift() {
+        t.set_returned();
+    } else {
+        while let Some(f) = t.pop_cleanup() {
+            let ce = go_run(|| f(t));
+            if ce.panicked && e.panicked {
+                t.add_fault(
+                    format!(
+                        "A cleanup of {}'s run panicked, after an earlier panic: {}",
+                        t.test(),
+                        ce.value
+                    ),
+                    "Fix the code.",
+                );
+            }
+            if ce.panicked && !e.panicked {
+                e.panicked = true;
+                e.value = ce.value;
+                e.stack = ce.stack;
+            }
+        }
+    }
+    c.panicked = e.panicked;
+    c.panic_value = e.value;
+    c.stack = e.stack;
+    c.fatal = (e.exited && ended) || ended_run;
+    if c.err.is_none() {
+        c.err = t.st().err.take().map(SharedError::from);
+    }
+    c
+}
+
+/// How a function [`go_run`] ran ended, if not by returning. Go: runEnd,
+/// whose misused has no counterpart.
+#[derive(Default)]
+struct RunEnd {
+    /// Through T's fail_now. Go: exited, through runtime.Goexit.
+    exited: bool,
+    /// Through a panic, caught.
+    panicked: bool,
+    value: String,
+    stack: String,
+}
+
+/// Runs `f`, and reports how it ended. Go: goRun, which runs fn on a
+/// goroutine of its own.
+fn go_run(f: impl FnOnce()) -> RunEnd {
+    match catching(f) {
+        Ok(()) => RunEnd::default(),
+        Err(payload) if payload.is::<Goexit>() => RunEnd {
+            exited: true,
+            ..RunEnd::default()
+        },
+        Err(payload) => RunEnd {
+            panicked: true,
+            value: panic_text(&*payload),
+            stack: STACK.with(|s| s.borrow_mut().take()).unwrap_or_default(),
+            ..RunEnd::default()
+        },
+    }
+}
+
+/// A panic's value, as Go's %v gives a recovered value.
+fn panic_text(payload: &(dyn Any + Send)) -> String {
+    if let Some(s) = payload.downcast_ref::<&str>() {
+        return (*s).to_owned();
+    }
+    if let Some(s) = payload.downcast_ref::<String>() {
+        return s.clone();
+    }
+    if let Some(err) = payload.downcast_ref::<jenny::Error>() {
+        return err.to_string();
+    }
+    "Box<dyn Any>".to_owned()
+}
+
+impl Runner {
+    /// Runs one cell. Go: runCell.
+    fn run_cell(&self, t: &mut CellRun<'_>, c: &ACase, col: &Column, res: &mut CellResult) {
+        self.stat(&col.name, |st| st.ran += 1);
+        let header = format!("{}\n{}: {}", c.header(), col.name, col.description);
+        let gap = c.gap(&col.name);
+        let marked = gap.is_some();
+        let cf = c.committed(col);
+        let state = c.state();
+
+        let (input, from) = match state.stage(self, c, col.consumes) {
+            Ok(staged) => staged,
+            Err(by) => {
+                self.stat(&col.name, |st| st.applied += 1);
+                res.fate = UpdateFate::Stopped(by.clone());
+                if by.broken {
+                    // Only an update runs a file lift past which it finds
+                    // this.
+                    let mut ns = Notes::default();
+                    ns.add(
+                        NoteKind::Fault,
+                        format!(
+                            "The cell of the lift {}, on {}'s path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for {}, so this cell runs nothing.",
+                            by.lift.name, col.name, by.lift.name
+                        ),
+                        Closing::new(
+                            format!("Fix what {}'s cell reports.", by.lift.name),
+                            Claims {
+                                unwritten: by.lift.name.clone(),
+                                ..Claims::default()
+                            },
+                        ),
+                    );
+                    let mut stg =
+                        self.staging(c, col, res.fate.clone(), false, cf.frozen(marked), None);
+                    t.fail(report(&header, ns, &mut stg));
+                    return;
+                }
+                self.stopped(t, c, &header, col, &by, gap, marked, &cf, res);
+                return;
+            }
+        };
+        res.origin = Some(from.clone());
+
+        let mut out = None;
+        let mut lr = None;
+        if let Some(l) = &col.lift {
+            // A lift's cell records its function's one run on the case,
+            // which an earlier cell may have made.
+            let run = state.run_lift(self, c, l, &input);
+            out = Some(run.borrow().out.clone());
+            lr = Some(run);
+        } else if let Some(probe) = &col.probe {
+            let mut said = Ok(());
+            let mut p = call(|_| said = probe(&*input));
+            if p.panicked {
+                p.in_probe = true;
+                res.fate = UpdateFate::Fault {
+                    fault: probe_panics(col, &p.panic_value),
+                    panicked: true,
+                };
+                out = Some(Rc::new(p));
+            } else if let Err(why) = said {
+                let fault = probe_fault(col, &why);
+                if !fault.is_empty() {
+                    self.stat(&col.name, |st| st.applied += 1);
+                    res.fate = UpdateFate::Fault {
+                        fault,
+                        panicked: false,
+                    };
+                    self.probe_failed(t, c, &header, col, &why, marked, &cf, res);
+                    return;
+                }
+                res.fate = UpdateFate::Skipped(why.clone());
+                self.skipped(t, c, &header, col, &why, gap, marked, &cf.goldens, res);
+                return;
+            }
+        }
+        self.stat(&col.name, |st| st.applied += 1);
+        res.ran = true;
+        res.on_value = true;
+        let frozen = cf.frozen(marked);
+        // What the update does with the cell, which a normal run tells
+        // once, when a closing first needs it.
+        let mut stg = self.staging(c, col, res.fate.clone(), true, frozen, None);
+
+        let out = match out {
+            Some(out) => out,
+            None => {
+                let run = col.run.clone().expect("a suite's run");
+                let tt = Rc::new(c.new_t(self, &col.name, false, true));
+                Rc::new(run_t(&tt, |tt, _| run(tt, &*input)))
+            }
+        };
+
+        let mut ns = Notes::default();
+        let lift = col.lift.as_ref().filter(|l| l.file);
+        let (mut files, unjudged, mut writable) = match (lift, &lr) {
+            (Some(l), Some(lr)) => {
+                // In an update, the cells past the lift may have asked for
+                // the verdict first, to learn whether the update writes
+                // this cell.
+                let v = state.lift_verdict(self, c, l, lr, &input, &from);
+                ns.append(&v.notes);
+                (v.files.clone(), v.unjudged.clone(), v.writable)
+            }
+            _ => self.verdict(&self.hooks, &mut ns, c, col, &input, &from, &out, None),
+        };
+        // A file lift's cell includes its product. A fault of its jenny
+        // leaves the product uncompared: the fault comes first.
+        let (product, held) = match &lr {
+            Some(lr) if lift.is_some() => {
+                let lr = lr.borrow();
+                (lr.product.clone(), lr.problems.is_empty())
+            }
+            _ => (BTreeMap::new(), true),
+        };
+
+        // A gaps line on a case whose test passes is closed, which its note
+        // says, and no update writes the case.
+        let closed = marked && outcome_state(&files) == Some(archive::PASSED);
+        if frozen {
+            // The known gap freezes the cell: its committed files record
+            // today's behavior, and no update writes to it, but to add the
+            // framework's files of a cell frozen before they were written,
+            // when nothing else keeps an update from writing the cell.
+            // could_write is true when nothing else does.
+            let gap = gap.expect("a gaps line that freezes the cell");
+            let could_write = writable;
+            writable = false;
+            let goldens = &cf.goldens;
+            let missing = lacking(goldens);
+            let mut diffs = frozen_diffs(&c.out_dir(&col.name), goldens, &files, &unjudged);
+            let mut product_diffs = Vec::new();
+            if let Some(l) = lift
+                && held
+            {
+                product_diffs = frozen_diffs(
+                    &l.via_dir(&c.prefix),
+                    &cf.product,
+                    &product,
+                    &BTreeSet::new(),
+                );
+                diffs.extend(product_diffs.iter().cloned());
+            }
+            // The upgrade adds the missing files the run made.
+            let adds: Vec<&str> = missing
+                .into_iter()
+                .filter(|p| files.contains_key(*p) && !unjudged.contains(*p))
+                .collect();
+            if closed {
+            } else if !diffs.is_empty() {
+                let mut cl = Closing::advice(
+                    "If the gap is closed, remove the line. If the wrong behavior changed shape, delete the cell's files.",
+                );
+                if let Some(l) = lift {
+                    cl.advice = format!(
+                        "If the gap is closed, remove the line. If the wrong behavior changed shape, delete the cell's files and its product, under {} and {}.",
+                        c.out_dir(&col.name),
+                        l.via_dir(&c.prefix)
+                    );
+                }
+                if !could_write {
+                    cl = Closing::new(
+                        "Fix the problems above.",
+                        Claims {
+                            nothing: true,
+                            frozen: true,
+                            ..Claims::default()
+                        },
+                    );
+                }
+                // A normal run gives the cells past a file lift what its
+                // cell commits, and an update, which writes them unless it
+                // writes nothing for the lift's cell, what the lift makes
+                // now. They part when one outcome accepts and the other
+                // doesn't, or when both accept and the products differ.
+                if lift.is_some() && could_write {
+                    let (was, is) = (gives_product(goldens), gives_product(&files));
+                    cl.claims.past_fresh = was != is || is && !product_diffs.is_empty();
+                }
+                ns.add(
+                    NoteKind::Frozen,
+                    format!(
+                        "The cell is frozen by its known gap, {} line {}: {}\nIts committed files record today's behavior, and the run now produces different ones:\n{}",
+                        c.gaps_at,
+                        gap.line,
+                        quote_bytes(&gap.raw),
+                        diffs.join("\n")
+                    ),
+                    cl,
+                );
+            } else if adds.is_empty() || !could_write {
+            } else if self.update {
+                // The upgrade, the one write an update makes to a frozen
+                // cell: it adds the framework's files the cell lacks, and
+                // changes nothing the cell has.
+                writable = true;
+                res.upgrade = true;
+                let upgrade = adds
+                    .iter()
+                    .map(|p| ((*p).to_owned(), files[*p].clone()))
+                    .collect();
+                files = upgrade;
+            } else {
+                let sections: Vec<String> = adds.iter().map(|p| c.out(&col.name, p)).collect();
+                ns.add(
+                    NoteKind::Frozen,
+                    format!(
+                        "The cell is frozen by its known gap, {} line {}: {}\nIts committed files match the run, and {}.",
+                        c.gaps_at,
+                        gap.line,
+                        quote_bytes(&gap.raw),
+                        lacks(&sections)
+                    ),
+                    Closing::claims(Claims {
+                        only_adds: sections,
+                        ..Claims::default()
+                    }),
+                );
+            }
+        } else {
+            self.compare(&mut ns, c, col, &files, &cf.goldens, &unjudged, writable);
+            if let Some(l) = lift
+                && held
+            {
+                self.compare_product(&mut ns, c, l, &out, &product, &cf.product, writable);
+            }
+        }
+        if !ns.is_empty() {
+            stg.outcome = files.get(OUTCOME_FILE).cloned();
+            t.fail(report(&header, ns, &mut stg));
+            if out.panicked && !marked {
+                t.log(format_args!("stack of the panic:\n{}", out.stack));
+            }
+        }
+        res.writable = writable;
+        res.files = files;
+        // An update writes a frozen cell only to add the framework's files
+        // it lacks.
+        res.via = lift.is_some() && !frozen;
+        res.product = product;
+    }
+
+    /// A cell's files, what it made and what the framework writes for it,
+    /// with its outcome and its inputs file, the files left unjudged, and
+    /// whether an update may write the cell, its freeze aside. It adds what
+    /// is wrong to `ns`. `from` is the cell's input view, `lr` the run of a
+    /// file lift's cell, none for any other column, and `hooks` the
+    /// project's, or a bare Project's. Go: verdict, of the runner or of its
+    /// bare copy.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn verdict(
+        &self,
+        hooks: &Hooks,
+        ns: &mut Notes,
+        c: &ACase,
+        col: &Column,
+        input: &Rc<dyn Any>,
+        from: &Origin,
+        out: &Called,
+        lr: Option<&LiftRun>,
+    ) -> (BTreeMap<String, Vec<u8>>, BTreeSet<String>, bool) {
+        let (mut files, mut unjudged, mut writable) =
+            self.outputs(hooks, ns, c, col, &from.view, out);
+        match self.outcome(hooks, ns, col, input, out, &files) {
+            Some(o) => {
+                files.insert(OUTCOME_FILE.to_owned(), o.format());
+                if !self.judge(ns, c, col, &o, out, &mut unjudged) {
+                    writable = false;
+                }
+            }
+            None => {
+                // The cell has no outcome, so a committed one is no orphan.
+                writable = false;
+                unjudged.insert(OUTCOME_FILE.to_owned());
+            }
+        }
+        let (data, ok, fault) =
+            self.map_inputs(hooks, ns, c, col, from, &files, &unjudged, out, lr);
+        if ok {
+            files.insert(INPUTS_FILE.to_owned(), data);
+        } else {
+            if fault {
+                writable = false;
+            }
+            unjudged.insert(INPUTS_FILE.to_owned());
+        }
+        (files, unjudged, writable)
+    }
+
+    /// Judges a cell by its outcome, the test's verdict: a cell whose test
+    /// failed or panicked fails, and no update writes it, unless a gaps
+    /// line marks it, and a cell a gaps line marks whose test passes says
+    /// its gap is closed, and no update writes it either. It returns
+    /// whether an update may write the cell. A cell that fails leaves its
+    /// outcome and failure unjudged: its note says what they hold. Go:
+    /// judge.
+    fn judge(
+        &self,
+        ns: &mut Notes,
+        c: &ACase,
+        col: &Column,
+        o: &Outcome,
+        out: &Called,
+        unjudged: &mut BTreeSet<String>,
+    ) -> bool {
+        let gap = c.gap(&col.name);
+        let state = o.state();
+        let failures = out.t.as_ref().map(|t| t.st().failures.clone()).unwrap_or_default();
+        match gap {
+            Some(gap) if state == archive::PASSED => {
+                let mut cl = Closing::new("If the gap is closed, remove the line.", nothing());
+                if c.committed(col).frozen(true) {
+                    cl.claims.frozen = true;
+                }
+                ns.add(
+                    NoteKind::Closed,
+                    format!("{} marks the cell, and its test passes.", c.gap_at(gap)),
+                    cl,
+                );
+                return false;
+            }
+            Some(_) => return true,
+            None => {}
+        }
+        if state == archive::PANICKED && out.in_probe {
+            ns.add(
+                NoteKind::Fault,
+                format!("{}'s probe panicked: {}", col.name, out.panic_value),
+                Closing::new("Fix the probe.", nothing()),
+            );
+        } else if state == archive::PANICKED {
+            ns.add(
+                NoteKind::Fault,
+                format!("{} panicked: {}", col.name, out.panic_value),
+                Closing::new("Fix the code.", nothing()),
+            );
+        } else if state == archive::FAILED && failures.is_empty() {
+            ns.add(
+                NoteKind::Fault,
+                format!("{} failed, with no message.", col.name),
+                Closing::new("Fix the code or the test.", nothing()),
+            );
+        } else if state == archive::FAILED {
+            let t = out.t.as_ref().expect("a failed test's T");
+            let (failure, read) = {
+                let st = t.st();
+                (st.failure(), st.read_any())
+            };
+            let mut msg = format!(
+                "{} failed:\n  {}",
+                col.name,
+                indent(trim_newline(&String::from_utf8_lossy(&failure)), "  ")
+            );
+            let mut advice = "Fix the code or the test.".to_owned();
+            if let Some(tr) = &c.tr
+                && read
+            {
+                // The test read what the variant states, which the
+                // perturbation gives and keeps, not the archive.
+                let stated = if c.properties.is_empty() {
+                    "nothing".to_owned()
+                } else {
+                    and_list(&c.properties)
+                };
+                msg.push_str(&format!("\n{} Here, that is {stated}.", tr.states()));
+                advice = format!(
+                    "Fix the code or the test, or {}'s jenny, Gives or Keeps.",
+                    tr.name
+                );
+            }
+            ns.add(NoteKind::Fault, msg, Closing::new(advice, nothing()));
+        } else {
+            return true;
+        }
+        unjudged.insert(OUTCOME_FILE.to_owned());
+        unjudged.insert(FAILURE_FILE.to_owned());
+        false
+    }
+}
+
+/// A file lift's cell's verdict on a case, and what the cell reports of
+/// it. Go: liftVerdict.
+pub(crate) struct LiftVerdict {
+    pub(crate) files: BTreeMap<String, Vec<u8>>,
+    pub(crate) unjudged: BTreeSet<String>,
+    pub(crate) writable: bool,
+    pub(crate) notes: Notes,
+}
+
+/// What a case commits for a column's cell: its files, by path under
+/// out/<column>/, and a file lift's product, by path under via/<column>/,
+/// which is empty for any other column. Go: cellFiles.
+pub(crate) struct CellFiles {
+    pub(crate) goldens: BTreeMap<String, Vec<u8>>,
+    pub(crate) product: BTreeMap<String, Vec<u8>>,
+}
+
+impl CellFiles {
+    /// Whether a gaps line freezes the cell: `marked` says whether one
+    /// marks it, and the cell has committed files, a file lift's product
+    /// included.
+    pub(crate) fn frozen(&self, marked: bool) -> bool {
+        marked && (!self.goldens.is_empty() || !self.product.is_empty())
+    }
+}
+
+/// An archive's sections under `dir`, by path under it. Go:
+/// committedUnder.
+pub(crate) fn committed_under(a: &Archive, dir: &str) -> BTreeMap<String, Vec<u8>> {
+    let mut files = BTreeMap::new();
+    for s in &a.sections {
+        if let Some(p) = s.name.strip_prefix(dir) {
+            files.insert(p.to_owned(), s.data.clone());
+        }
+    }
+    files
+}
+
+/// The state of the outcome among a cell's files, or none where they have
+/// none, or one that isn't an outcome. Go: outcomeState, whose "" is none.
+pub(crate) fn outcome_state(files: &BTreeMap<String, Vec<u8>>) -> Option<&'static str> {
+    let o = parse_outcome(files.get(OUTCOME_FILE)?).ok()?;
+    Some(o.state())
+}
+
+/// Whether a file lift's cell's files give the cases past it its product:
+/// its test ran and returned, passed or failed, with no error. No outcome,
+/// or data that isn't one, gives none. Go: givesProduct.
+pub(crate) fn gives_product(files: &BTreeMap<String, Vec<u8>>) -> bool {
+    let erred = files.contains_key(ERROR_FILE);
+    match outcome_state(files) {
+        Some(archive::PASSED | archive::FAILED) => !erred,
+        _ => false,
+    }
+}
+
+/// The files of [`RAN_FILES`] that a cell's committed files lack, in its
+/// order.
+fn lacking(committed: &BTreeMap<String, Vec<u8>>) -> Vec<&'static str> {
+    RAN_FILES
+        .into_iter()
+        .filter(|p| !committed.contains_key(*p))
+        .collect()
+}
+
+/// Says, in a frozen cell's note, that the cell has none of the sections,
+/// the framework's files it lacks, and which cells have them.
+fn lacks(sections: &[String]) -> String {
+    format!(
+        "it has no {}, which every cell that ran has",
+        sections.join(" or ")
+    )
+}
+
+/// How the files a frozen cell's run made, `got`, differ from its
+/// committed ones, each named by its path under `dir`: its files under
+/// out/<column>/, or a file lift's product under via/<lift>/. A path that
+/// `unjudged` holds is left out, and so is a framework file every cell that
+/// ran has, which the upgrade adds when the cell lacks it. No product file
+/// is one: each is in a tree.
+fn frozen_diffs(
+    dir: &str,
+    committed: &BTreeMap<String, Vec<u8>>,
+    got: &BTreeMap<String, Vec<u8>>,
+    unjudged: &BTreeSet<String>,
+) -> Vec<String> {
+    let mut diffs = Vec::new();
+    for (p, data) in got {
+        match committed.get(p) {
+            _ if unjudged.contains(p) => {}
+            None if RAN_FILES.contains(&p.as_str()) => {}
+            None => diffs.push(format!("{dir}{p} is new")),
+            Some(g) if g != data => diffs.push(format!(
+                "{dir}{p} differs (-committed +got):\n{}",
+                trim_newline(&diff::lines(g, data))
+            )),
+            Some(_) => {}
+        }
+    }
+    for p in committed.keys() {
+        if !got.contains_key(p) && !unjudged.contains(p) {
+            diffs.push(format!("{dir}{p} is no longer produced"));
+        }
+    }
+    diffs
+}
+
+impl Runner {
+    /// Finishes a cell whose probe said the case isn't for its column. The
+    /// cell runs nothing: its outcome is its one file, and its other
+    /// committed files are orphans, which an update leaves in place, but for
+    /// a failure file, which an update that writes the outcome removes. Go:
+    /// skipped.
+    #[allow(clippy::too_many_arguments)]
+    fn skipped(
+        &self,
+        t: &mut CellRun<'_>,
+        c: &ACase,
+        header: &str,
+        col: &Column,
+        why: &str,
+        gap: Option<&Gap>,
+        marked: bool,
+        goldens: &BTreeMap<String, Vec<u8>>,
+        res: &mut CellResult,
+    ) {
+        let mut ns = Notes::default();
+        let frozen = marked && !goldens.is_empty();
+        if let Some(g) = gap {
+            ns.add(
+                NoteKind::Gap,
+                format!(
+                    "{} marks the cell, and {}'s probe says the case isn't for it: {why}",
+                    c.gap_at(g),
+                    col.name
+                ),
+                Closing::advice("Remove the line, or fix the probe."),
+            );
+        }
+        let o = skipped_outcome(why);
+        self.ran_nothing(&mut ns, c, col, &o, frozen, goldens, res);
+        for p in goldens.keys() {
+            if p == FAILURE_FILE && !frozen {
+                if !self.update {
+                    let out = c.out(&col.name, p);
+                    ns.add_file(
+                        NoteKind::Orphan,
+                        out.clone(),
+                        format!(
+                            "{out} records a failure, and {}'s probe says the case isn't for it: {why}",
+                            col.name
+                        ),
+                        Closing::claims(Claims {
+                            removes: out,
+                            ..Claims::default()
+                        }),
+                    );
+                }
+            } else if p != OUTCOME_FILE {
+                let out = c.out(&col.name, p);
+                ns.add_file(
+                    NoteKind::Orphan,
+                    out.clone(),
+                    format!(
+                        "{out} is recorded, and {}'s probe says the case isn't for it: {why}",
+                        col.name
+                    ),
+                    Closing::new(
+                        "If the suite should run on the case, fix the probe. If not, delete the section by hand;",
+                        Claims {
+                            leaves: out,
+                            ..Claims::default()
+                        },
+                    ),
+                );
+            }
+        }
+        if !ns.is_empty() {
+            let mut stg = self.staging(c, col, res.fate.clone(), false, frozen, Some(o.format()));
+            t.fail(report(header, ns, &mut stg));
+            return;
+        }
+        t.skip(format_args!(
+            "{}: {}'s probe says the case isn't for it: {why}",
+            c.name, col.name
+        ));
+    }
+
+    /// Finishes a cell whose probe said the case isn't for its column with
+    /// no reason, or with one an outcome can't hold. The cell has no
+    /// outcome, and an update writes nothing for it. When the update does
+    /// otherwise with the cell, as it may past a file lift, or on a
+    /// perturbation's variant whose committed inputs give another input view
+    /// than the one the perturbation makes, where the probe reads another
+    /// value, a normal run says so of the cell's committed files too. Go:
+    /// probeFailed.
+    #[allow(clippy::too_many_arguments)]
+    fn probe_failed(
+        &self,
+        t: &mut CellRun<'_>,
+        c: &ACase,
+        header: &str,
+        col: &Column,
+        why: &str,
+        marked: bool,
+        cf: &CellFiles,
+        res: &CellResult,
+    ) {
+        let mut stg = self.staging(c, col, res.fate.clone(), false, cf.frozen(marked), None);
+        let mut ns = Notes::default();
+        if why.trim().is_empty() {
+            ns.add(
+                NoteKind::ProbeFault,
+                format!(
+                    "{}'s probe said the case isn't for it, and gave no reason.",
+                    col.name
+                ),
+                Closing::advice("Fix the probe: when it says no, it says why."),
+            );
+        } else {
+            let err = Detail::parse(why).expect_err("a reason probe_fault refused");
+            ns.add(
+                NoteKind::ProbeFault,
+                format!(
+                    "{}'s probe said the case isn't for it, with a reason an outcome can't hold: {}.",
+                    col.name,
+                    err
+                ),
+                Closing::new("Fix the probe.", nothing()),
+            );
+        }
+        if !self.update && stg.differs() {
+            for p in cf.goldens.keys() {
+                if p != OUTCOME_FILE {
+                    let out = c.out(&col.name, p);
+                    ns.add_file(
+                        NoteKind::Orphan,
+                        out.clone(),
+                        format!("{out} is recorded, and {}.", res.fate.fault()),
+                        Closing::claims(Claims {
+                            nothing: true,
+                            leaves: out,
+                            ..Claims::default()
+                        }),
+                    );
+                }
+            }
+        }
+        t.fail(report(header, ns, &mut stg));
+    }
+
+    /// Finishes a cell before which lifting stopped, at a lift on its path
+    /// that has no product for the case, in this run or as the archive
+    /// commits it.
+    /// The cell runs nothing: its outcome is its one file, and its other
+    /// committed files are orphans, which an update leaves in place, but for
+    /// a failure file, which an update that writes the outcome removes. A
+    /// file lift before which lifting stopped has no product, so its
+    /// owner's update removes the committed one, which other cells read.
+    /// Go: stopped, whose cases of a lift that returned neither a product
+    /// nor an error, skipped, misused T or ended through a runtime.Goexit
+    /// that T didn't make have no counterpart.
+    #[allow(clippy::too_many_arguments)]
+    fn stopped(
+        &self,
+        t: &mut CellRun<'_>,
+        c: &ACase,
+        header: &str,
+        col: &Column,
+        b: &Stoppage,
+        gap: Option<&Gap>,
+        marked: bool,
+        cf: &CellFiles,
+        res: &mut CellResult,
+    ) {
+        let mut ns = Notes::default();
+        let why = b.why(col);
+        let goldens = &cf.goldens;
+        if let Some(g) = gap {
+            ns.add(
+                NoteKind::Gap,
+                format!(
+                    "{} marks the cell, and {why}, so the cell runs nothing.",
+                    c.gap_at(g)
+                ),
+                Closing::advice(format!(
+                    "Remove the line, or fix the lift or {}.",
+                    c.inputs_at()
+                )),
+            );
+        }
+        let frozen = cf.frozen(marked);
+        let o = stopped_outcome(&b.failed);
+        self.ran_nothing(&mut ns, c, col, &o, frozen, goldens, res);
+        for p in goldens.keys() {
+            if p == FAILURE_FILE && !frozen {
+                if !self.update {
+                    let out = c.out(&col.name, p);
+                    ns.add_file(
+                        NoteKind::Orphan,
+                        out.clone(),
+                        format!("{out} records a failure, and {why}."),
+                        Closing::claims(Claims {
+                            removes: out,
+                            ..Claims::default()
+                        }),
+                    );
+                }
+            } else if p != OUTCOME_FILE {
+                let out = c.out(&col.name, p);
+                ns.add_file(
+                    NoteKind::Orphan,
+                    out.clone(),
+                    format!("{out} is recorded, and {why}."),
+                    Closing::new(
+                        format!(
+                            "If the cell should run, fix the lift or {}. If not, delete the section by hand;",
+                            c.inputs_at()
+                        ),
+                        Claims {
+                            leaves: out,
+                            ..Claims::default()
+                        },
+                    ),
+                );
+            }
+        }
+        if let Some(l) = col.lift.as_ref().filter(|l| l.file)
+            && !frozen
+        {
+            res.via = true;
+            if !self.update {
+                let dir = l.via_dir(&c.prefix);
+                for p in cf.product.keys() {
+                    ns.add_file(
+                        NoteKind::ProductOrphan,
+                        format!("{dir}{p}"),
+                        format!(
+                            "{dir}{p} is recorded, and {why}, so {} has no product in this run.",
+                            col.name
+                        ),
+                        Closing::claims(Claims {
+                            removes: format!("{dir}{p}"),
+                            ..Claims::default()
+                        }),
+                    );
+                }
+            }
+        }
+        if !ns.is_empty() {
+            let mut stg = self.staging(c, col, res.fate.clone(), false, frozen, Some(o.format()));
+            t.fail(report(header, ns, &mut stg));
+            return;
+        }
+        if b.missing {
+            t.skip(format_args!(
+                "{}: lifting stopped at {}, on {}'s path, where {} holds no {}, the lift's outcome, which the cells past it read in a normal run.",
+                c.name,
+                b.lift.name,
+                col.name,
+                self.rel(&c.path),
+                b.outcome
+            ));
+        } else if !b.outcome.is_empty() && b.failed != b.lift.name {
+            t.skip(format_args!(
+                "{}: the lift {}, on {}'s path, has the committed outcome {}, in {}, {}, which records that lifting stopped at {}.",
+                c.name,
+                b.lift.name,
+                col.name,
+                quote_bytes(&b.committed),
+                self.rel(&c.path),
+                b.outcome,
+                b.failed
+            ));
+        } else if !b.erred.is_empty() {
+            t.skip(format_args!(
+                "{}: lifting stopped at {}, on {}'s path, where {}, {}, records the lift's error.",
+                c.name,
+                b.lift.name,
+                col.name,
+                self.rel(&c.path),
+                b.erred
+            ));
+        } else if !b.outcome.is_empty() {
+            t.skip(format_args!(
+                "{}: lifting stopped at {}, on {}'s path, where {}, {}, records the lift's outcome as {}.",
+                c.name,
+                b.lift.name,
+                col.name,
+                self.rel(&c.path),
+                b.outcome,
+                quote_bytes(&b.committed)
+            ));
+        } else if let Some(out) = self.stopped_run(c, b)
+            && out.fatal
+        {
+            t.skip(format_args!(
+                "{}: lifting stopped at {}, on {}'s path, where the lift has no product for the case: its run ended before it returned.",
+                c.name, b.failed, col.name
+            ));
+        } else if let Some(out) = self.stopped_run(c, b)
+            && out.panicked
+        {
+            t.skip(format_args!(
+                "{}: lifting stopped at {}, on {}'s path, where the lift panicked on the case.",
+                c.name, b.failed, col.name
+            ));
+        } else if !self.update
+            && c.a.archive().section(&c.out(&b.failed, ERROR_FILE)).is_some()
+        {
+            // An update's archive may be another package's to write, in its
+            // own update, which the workspace's test command runs at once:
+            // only a normal run reads what it commits.
+            t.skip(format_args!(
+                "{}: lifting stopped at {}, on {}'s path, where the lift returned an error, so it has no product for the case, and {}, {}, records the error.",
+                c.name,
+                b.failed,
+                col.name,
+                self.rel(&c.path),
+                c.out(&b.failed, ERROR_FILE)
+            ));
+        } else {
+            t.skip(format_args!(
+                "{}: lifting stopped at {}, on {}'s path, where the lift returned an error, so it has no product for the case.",
+                c.name, b.failed, col.name
+            ));
+        }
+    }
+
+    /// The run of the lift where lifting stopped before a cell, in the
+    /// case's staging. Go: c.state.runs[b.lift].out.
+    fn stopped_run(&self, c: &ACase, b: &Stoppage) -> Option<Rc<Called>> {
+        let state = c.state();
+        let runs = state.runs.borrow();
+        let out = runs.get(&key(&b.lift))?.borrow().out.clone();
+        Some(out)
+    }
+}
+
+impl Stoppage {
+    /// Says, in a message about a cell, where lifting stopped before it,
+    /// and why. Where a file lift's committed outcome says lifting stopped
+    /// at another lift, it says that the outcome records so, naming the
+    /// lift the cell's outcome names, which nothing checks against the path
+    /// (#100).
+    pub(crate) fn why(&self, col: &Column) -> String {
+        if self.missing {
+            return format!(
+                "lifting stopped at {}, on {}'s path, where the lift has no committed outcome, {}, which a normal run reads",
+                self.lift.name, col.name, self.outcome
+            );
+        }
+        if !self.outcome.is_empty() && self.failed != self.lift.name {
+            return format!(
+                "the lift {}, on {}'s path, has the committed outcome {}, in {}, which records that lifting stopped at {}",
+                self.lift.name,
+                col.name,
+                quote_bytes(&self.committed),
+                self.outcome,
+                self.failed
+            );
+        }
+        if !self.erred.is_empty() {
+            return format!(
+                "lifting stopped at {}, on {}'s path, where the lift has a committed error, {}, which a normal run reads",
+                self.lift.name, col.name, self.erred
+            );
+        }
+        if !self.outcome.is_empty() {
+            return format!(
+                "lifting stopped at {}, on {}'s path, where the lift has the committed outcome {}, in {}",
+                self.lift.name,
+                col.name,
+                quote_bytes(&self.committed),
+                self.outcome
+            );
+        }
+        format!(
+            "lifting stopped at {}, on {}'s path, where the lift has no product for the case",
+            self.failed, col.name
+        )
+    }
+}
+
+impl Runner {
+    /// Records the outcome of a cell that ran nothing, its one file: a
+    /// normal run compares it with its golden, and an update writes it. A
+    /// frozen cell, one a gaps line marks that has committed files, keeps
+    /// them as they are: its line fails it already, and since the run made
+    /// none of its files but the outcome, the upgrade that adds a missing
+    /// outcome to a frozen cell whose files match the run's doesn't apply.
+    /// Go: ranNothing.
+    #[allow(clippy::too_many_arguments)]
+    fn ran_nothing(
+        &self,
+        ns: &mut Notes,
+        c: &ACase,
+        col: &Column,
+        o: &Outcome,
+        frozen: bool,
+        goldens: &BTreeMap<String, Vec<u8>>,
+        res: &mut CellResult,
+    ) {
+        let data = o.format();
+        res.ran = true;
+        res.writable = true;
+        res.files = BTreeMap::from([(OUTCOME_FILE.to_owned(), data.clone())]);
+        if frozen {
+            res.writable = false;
+            return;
+        }
+        if self.update {
+            return;
+        }
+        let out = c.out(&col.name, OUTCOME_FILE);
+        match goldens.get(OUTCOME_FILE) {
+            None => ns.add_file(
+                NoteKind::Outcome,
+                out.clone(),
+                format!("{out} has no golden."),
+                Closing::claims(Claims {
+                    writes: out,
+                    ..Claims::default()
+                }),
+            ),
+            Some(g) if *g != data => ns.add_file(
+                NoteKind::Outcome,
+                out.clone(),
+                format!(
+                    "{out} differs (-golden +got):\n{}",
+                    trim_newline(&diff::lines(g, &data))
+                ),
+                Closing::advice(format!(
+                    "If the change is intended, run {} and read the diff before committing.",
+                    self.update_cmd()
+                )),
+            ),
+            Some(_) => {}
+        }
+    }
+
+    /// A case's outcome, from what its run did, which its test's
+    /// classifier, if any, refines: panicked, or the test's verdict, passed
+    /// or failed, with the codes of the error it wrote and the properties it
+    /// read. It reports a misuse of T, a code, a classifier or a detail that
+    /// fails, and a lift whose run ended through fail_now; the case then has
+    /// no outcome, and an update writes nothing for it. Each fails the case
+    /// whether or not a gaps line marks it: the line freezes the test's
+    /// verdict, and such a case has none. The test's panic and its failure,
+    /// if it panicked or failed, are then reported too, which no other note
+    /// shows. Go: outcome, whose report of a lift that returned neither a
+    /// product nor an error, and of a runtime.Goexit that T didn't make,
+    /// have no counterpart.
+    fn outcome(
+        &self,
+        hooks: &Hooks,
+        ns: &mut Notes,
+        col: &Column,
+        input: &Rc<dyn Any>,
+        out: &Called,
+        files: &BTreeMap<String, Vec<u8>>,
+    ) -> Option<Outcome> {
+        // A note covers the test's failure.
+        let mut quoted = false;
+        let o = self.outcome_of(hooks, ns, col, input, out, files, &mut quoted);
+        if let Some(t) = &out.t
+            && o.is_none()
+            && !quoted
+        {
+            let st = t.st();
+            if st.failed && st.failures.is_empty() {
+                ns.add(
+                    NoteKind::Fault,
+                    format!("{} failed too, with no message.", col.name),
+                    Closing::new("Fix the code or the test.", nothing()),
+                );
+            } else if st.failed {
+                ns.add(
+                    NoteKind::Fault,
+                    format!(
+                        "{} failed too:\n  {}",
+                        col.name,
+                        indent(trim_newline(&String::from_utf8_lossy(&st.failure())), "  ")
+                    ),
+                    Closing::new("Fix the code or the test.", nothing()),
+                );
+            }
+        }
+        o
+    }
+
+    /// The outcome itself, with what [`Runner::outcome`] reports but the
+    /// test's failure, unless `quoted` comes back set: a note covers it.
+    #[allow(clippy::too_many_arguments)]
+    fn outcome_of(
+        &self,
+        hooks: &Hooks,
+        ns: &mut Notes,
+        col: &Column,
+        input: &Rc<dyn Any>,
+        out: &Called,
+        files: &BTreeMap<String, Vec<u8>>,
+        quoted: &mut bool,
+    ) -> Option<Outcome> {
+        let mut reads = BTreeSet::new();
+        let mut failed = false;
+        if let Some(t) = &out.t {
+            let st = t.st();
+            for f in &st.faults {
+                ns.add(
+                    NoteKind::Fault,
+                    f.body.clone(),
+                    Closing::new(f.advice.clone(), nothing()),
+                );
+            }
+            if !st.faults.is_empty() {
+                if out.panicked {
+                    ns.add(
+                        NoteKind::Fault,
+                        format!("{} panicked too: {}", col.name, out.panic_value),
+                        Closing::new("Fix the code.", nothing()),
+                    );
+                }
+                return None;
+            }
+            reads = st.read();
+            failed = st.failed;
+        }
+        if out.panicked {
+            return Some(Outcome::Panicked { reads });
+        }
+        if out.fatal {
+            // Only a lift's: a suite's test that ends through fail_now
+            // failed.
+            if col.lift.is_some() {
+                let mut msg = format!(
+                    "{} ended its run through FailNow, as t.Fatal does, so it returned no product and no error.",
+                    col.name
+                );
+                if let Some(t) = &out.t {
+                    let st = t.st();
+                    if !st.failures.is_empty() {
+                        msg.push_str(&format!(
+                            " It failed:\n  {}",
+                            indent(trim_newline(&String::from_utf8_lossy(&st.failure())), "  ")
+                        ));
+                    }
+                }
+                *quoted = true;
+                ns.add(
+                    NoteKind::Fault,
+                    msg,
+                    Closing::new(
+                        "Fix the lift: it returns its product, or an error that says why the input has none.",
+                        nothing(),
+                    ),
+                );
+                return None;
+            }
+        }
+        let codes = match &out.err {
+            Some(err) => self.error_codes(hooks, ns, col, &**err)?,
+            None => BTreeSet::new(),
+        };
+        let outcome = |detail| {
+            if failed {
+                Outcome::Failed {
+                    detail,
+                    codes: codes.clone(),
+                    reads: reads.clone(),
+                }
+            } else {
+                Outcome::Passed {
+                    detail,
+                    codes: codes.clone(),
+                    reads: reads.clone(),
+                }
+            }
+        };
+        let Some(cl) = &col.classifier else {
+            return Some(outcome(None));
+        };
+        let mut got = Ok(None);
+        let p = call(|_| {
+            got = (cl.classify)(&**input, &RunResult::new(files, out.err.clone(), failed))
+        });
+        if p.panicked {
+            ns.add(
+                NoteKind::Fault,
+                format!(
+                    "{}'s classifier {} panicked: {}",
+                    col.name, cl.name, p.panic_value
+                ),
+                Closing::new("Fix the classifier.", nothing()),
+            );
+            return None;
+        }
+        let detail = match got {
+            Err(err) => {
+                ns.add(
+                    NoteKind::Fault,
+                    format!("{}'s classifier {} failed: {err}", col.name, cl.name),
+                    Closing::new("Fix the classifier.", nothing()),
+                );
+                return None;
+            }
+            Ok(None) => None,
+            Ok(Some(d)) if d.is_empty() => None,
+            Ok(Some(d)) => match Detail::parse(&d) {
+                Ok(d) => Some(d),
+                Err(err) => {
+                    ns.add(
+                        NoteKind::Fault,
+                        format!(
+                            "{}'s classifier {} gave a detail an outcome can't hold: {}.",
+                            col.name, cl.name, err
+                        ),
+                        Closing::new("Fix the classifier.", nothing()),
+                    );
+                    return None;
+                }
+            },
+        };
+        Some(outcome(detail))
+    }
+
+    /// An error's codes, through the project's Codes: sorted, each once. It
+    /// reports a Codes that panics, or gives a code an outcome can't hold.
+    /// Go: errorCodes.
+    fn error_codes(
+        &self,
+        hooks: &Hooks,
+        ns: &mut Notes,
+        col: &Column,
+        err: &(dyn std::error::Error + 'static),
+    ) -> Option<BTreeSet<Code>> {
+        let Some(codes_of) = &hooks.codes else {
+            return Some(BTreeSet::new());
+        };
+        let mut codes = Vec::new();
+        let p = call(|_| codes = codes_of(err));
+        if p.panicked {
+            ns.add(
+                NoteKind::Fault,
+                format!(
+                    "The project's Codes panicked on {}'s error: {}",
+                    col.name, p.panic_value
+                ),
+                Closing::new("Fix Codes.", nothing()),
+            );
+            return None;
+        }
+        let mut set = BTreeSet::new();
+        for code in &codes {
+            match Code::parse(code) {
+                Ok(code) => {
+                    set.insert(code);
+                }
+                Err(err) => {
+                    ns.add(
+                        NoteKind::Fault,
+                        format!(
+                            "The project's Codes gave {}'s error a code an outcome can't hold: {}.",
+                            col.name, err
+                        ),
+                        Closing::new("Fix Codes.", nothing()),
+                    );
+                    return None;
+                }
+            }
+        }
+        Some(set)
+    }
+
+    /// Collects a cell's files: what its function returned, and what the
+    /// framework writes for it. It reports outputs whose shape is wrong or
+    /// that no declaration matches, which are left unjudged, and whether an
+    /// update may write the cell. `view` is the cell's input view, which a
+    /// renderer of the error reads. Go: outputs.
+    fn outputs(
+        &self,
+        hooks: &Hooks,
+        ns: &mut Notes,
+        c: &ACase,
+        col: &Column,
+        view: &crate::archive::View,
+        out: &Called,
+    ) -> (BTreeMap<String, Vec<u8>>, BTreeSet<String>, bool) {
+        let mut files = BTreeMap::new();
+        let mut unjudged = BTreeSet::new();
+        let mut writable = true;
+        if let Some(t) = &out.t {
+            let st = t.st();
+            for f in &st.files {
+                if !valid_path(&f.path) || f.path == "." {
+                    ns.add(
+                        NoteKind::Fault,
+                        format!(
+                            "The test wrote a file at {}, which is not a valid slash path under {}.",
+                            quote(&f.path),
+                            c.out_dir(&col.name)
+                        ),
+                        Closing::new("Fix the test.", nothing()),
+                    );
+                    writable = false;
+                } else if FRAMEWORK_FILES.contains(&f.path.as_str()) {
+                    ns.add(
+                        NoteKind::Fault,
+                        format!(
+                            "The test wrote a file at {}, a name the framework owns under {}.",
+                            f.path,
+                            c.out_dir(&col.name)
+                        ),
+                        Closing::new("Rename the file.", nothing()),
+                    );
+                    writable = false;
+                } else if files.contains_key(&f.path) {
+                    ns.add(
+                        NoteKind::Fault,
+                        format!("The test wrote two files at {}.", f.path),
+                        Closing::new("Fix the test.", nothing()),
+                    );
+                    writable = false;
+                } else {
+                    files.insert(f.path.clone(), f.data.clone());
+                }
+            }
+            if !st.stdout.is_empty() {
+                files.insert(STDOUT_FILE.to_owned(), st.stdout.clone());
+            }
+            if !st.stderr.is_empty() {
+                files.insert(STDERR_FILE.to_owned(), st.stderr.clone());
+            }
+            if st.failed {
+                files.insert(FAILURE_FILE.to_owned(), st.failure());
+            }
+        }
+        if out.panicked {
+            files.insert(
+                ERROR_FILE.to_owned(),
+                format!("{}\n", out.panic_value).into_bytes(),
+            );
+        } else if let Some(err) = &out.err {
+            let (data, ok) = self.render(hooks, ns, col, view, &**err);
+            files.insert(ERROR_FILE.to_owned(), data);
+            if !ok {
+                writable = false;
+                unjudged.insert(ERROR_FILE.to_owned());
+            }
+        }
+        // Every cell that ran has the files of RAN_FILES, and a failed one
+        // its failure.
+        let mut names: Vec<String> = RAN_FILES
+            .iter()
+            .chain([&FAILURE_FILE])
+            .map(|p| c.out(&col.name, p))
+            .collect();
+        names.extend(files.keys().map(|p| c.out(&col.name, p)));
+        for p in archive::conflicts(&names) {
+            ns.add(
+                NoteKind::Fault,
+                format!("{} can't be held in an archive: {}.", p.section, p.msg),
+                Closing::new("Fix the code.", nothing()),
+            );
+            writable = false;
+        }
+        for p in files.keys() {
+            if unjudged.contains(p) || p == FAILURE_FILE {
+                continue;
+            }
+            let hit = col.declared(p);
+            match hit.len() {
+                0 => {
+                    ns.add(
+                        NoteKind::Fault,
+                        format!("{}{} is not declared.", c.out(&col.name, p), holds_words(p)),
+                        Closing::new(
+                            format!(
+                                "Declare it in {}'s Outputs, with a description, or fix the code.",
+                                col.name
+                            ),
+                            nothing(),
+                        ),
+                    );
+                    writable = false;
+                    unjudged.insert(p.clone());
+                }
+                1 => {}
+                _ => {
+                    ns.add(
+                        NoteKind::Fault,
+                        format!(
+                            "{} matches two of {}'s output declarations, {} and {}.",
+                            c.out(&col.name, p),
+                            col.name,
+                            hit[0],
+                            hit[1]
+                        ),
+                        Closing::new(
+                            "Change the patterns so that one declaration matches each file.",
+                            nothing(),
+                        ),
+                    );
+                    writable = false;
+                    unjudged.insert(p.clone());
+                }
+            }
+        }
+        for (p, data) in &files {
+            if let Err(err) = archive::holds(data)
+                && !unjudged.contains(p)
+            {
+                ns.add(
+                    NoteKind::Fault,
+                    format!(
+                        "{} can't be held in an archive: {}.",
+                        c.out(&col.name, p),
+                        err
+                    ),
+                    Closing::new("Fix the code so the output can be held.", nothing()),
+                );
+                writable = false;
+                unjudged.insert(p.clone());
+            }
+        }
+        (files, unjudged, writable)
+    }
+
+    /// Renders an error a column's function returned, for error.txt:
+    /// through the project's RenderError, which receives the cell's input
+    /// view, or as the error's text. It reports a RenderError that panics,
+    /// or whose bytes don't end with a newline. Go: render.
+    fn render(
+        &self,
+        hooks: &Hooks,
+        ns: &mut Notes,
+        col: &Column,
+        view: &crate::archive::View,
+        err: &(dyn std::error::Error + 'static),
+    ) -> (Vec<u8>, bool) {
+        let Some(render) = &hooks.render_error else {
+            return (format!("{err}\n").into_bytes(), true);
+        };
+        let mut data = Vec::new();
+        let p = call(|_| data = render(view, err));
+        if p.panicked {
+            ns.add(
+                NoteKind::Fault,
+                format!(
+                    "The project's RenderError panicked on {}'s error: {}",
+                    col.name, p.panic_value
+                ),
+                Closing::new("Fix RenderError.", nothing()),
+            );
+            return (Vec::new(), false);
+        }
+        if !data.ends_with(b"\n") {
+            ns.add(
+                NoteKind::Fault,
+                format!(
+                    "The project's RenderError returned {} for {}'s error, which doesn't end with a newline.",
+                    quote_bytes(&data),
+                    col.name
+                ),
+                Closing::new(
+                    "Its output must end with a newline: fix RenderError.",
+                    nothing(),
+                ),
+            );
+            return (Vec::new(), false);
+        }
+        (data, true)
+    }
+}
+
+/// What a file the framework writes holds. Go: holds.
+fn holds_words(p: &str) -> &'static str {
+    match p {
+        ERROR_FILE => ", which holds the error the test wrote,",
+        STDOUT_FILE => ", which holds what the run wrote to stdout,",
+        STDERR_FILE => ", which holds what the run wrote to stderr,",
+        _ => "",
+    }
+}
+
+impl Runner {
+    /// Compares a cell's files with its goldens, and reports orphans. In a
+    /// cell no update writes, a file with no golden isn't reported, and one
+    /// that differs says the cell's problems come first. Go: compare.
+    #[allow(clippy::too_many_arguments)]
+    fn compare(
+        &self,
+        ns: &mut Notes,
+        c: &ACase,
+        col: &Column,
+        files: &BTreeMap<String, Vec<u8>>,
+        goldens: &BTreeMap<String, Vec<u8>>,
+        unjudged: &BTreeSet<String>,
+        writable: bool,
+    ) {
+        if !self.update {
+            for (p, data) in files {
+                if !unjudged.contains(p) {
+                    let kind = if p == OUTCOME_FILE {
+                        NoteKind::Outcome
+                    } else {
+                        NoteKind::File
+                    };
+                    self.compare_file(
+                        ns,
+                        kind,
+                        &c.out(&col.name, p),
+                        goldens.get(p).map(Vec::as_slice),
+                        data,
+                        writable,
+                    );
+                }
+            }
+        }
+        for p in goldens.keys() {
+            if files.contains_key(p) || unjudged.contains(p) {
+                continue;
+            }
+            let what = match p.as_str() {
+                ERROR_FILE => "records an error, but the run has none",
+                STDOUT_FILE => "records output, but the run wrote nothing to stdout",
+                STDERR_FILE => "records output, but the run wrote nothing to stderr",
+                FAILURE_FILE => {
+                    // A failure file is the verdict's, as the outcome is, so
+                    // an update that writes the case removes it.
+                    if self.update {
+                        continue;
+                    }
+                    let out = c.out(&col.name, p);
+                    let mut cl = Closing::claims(Claims {
+                        removes: out.clone(),
+                        ..Claims::default()
+                    });
+                    if !writable {
+                        cl = Closing::new("Fix the problems above first.", nothing());
+                    }
+                    ns.add_file(
+                        NoteKind::Orphan,
+                        out.clone(),
+                        format!("{out} records a failure, and the test reported none."),
+                        cl,
+                    );
+                    continue;
+                }
+                _ => "is an output the run no longer produces",
+            };
+            let out = c.out(&col.name, p);
+            ns.add_file(
+                NoteKind::Orphan,
+                out.clone(),
+                format!("{out} {what}."),
+                Closing::new(
+                    "If the run should still write it, fix the code. If not, delete the section by hand;",
+                    Claims {
+                        leaves: out,
+                        ..Claims::default()
+                    },
+                ),
+            );
+        }
+    }
+
+    /// Compares one file a cell made with its golden, in a normal run, as a
+    /// note of the given kind: `name` is its section, and `golden` what the
+    /// case commits, if it commits it. In a cell no update writes, a file
+    /// with no golden isn't one to write, so it isn't reported, and one
+    /// that differs says the cell's problems come first. Go: compareFile.
+    fn compare_file(
+        &self,
+        ns: &mut Notes,
+        kind: NoteKind,
+        name: &str,
+        golden: Option<&[u8]>,
+        got: &[u8],
+        writable: bool,
+    ) {
+        match golden {
+            None if !writable => {}
+            None => ns.add_file(
+                kind,
+                name,
+                format!("{name} has no golden."),
+                Closing::claims(Claims {
+                    writes: name.to_owned(),
+                    ..Claims::default()
+                }),
+            ),
+            Some(g) if g != got && !writable => ns.add_file(
+                kind,
+                name,
+                format!(
+                    "{name} differs (-golden +got):\n{}",
+                    trim_newline(&diff::lines(g, got))
+                ),
+                Closing::new("Fix the problems above first.", nothing()),
+            ),
+            Some(g) if g != got => ns.add_file(
+                kind,
+                name,
+                format!(
+                    "{name} differs (-golden +got):\n{}",
+                    trim_newline(&diff::lines(g, got))
+                ),
+                Closing::advice(format!(
+                    "If the change is intended, run {} and read the diff before committing.",
+                    self.update_cmd()
+                )),
+            ),
+            Some(_) => {}
+        }
+    }
+
+    /// Compares a file lift's product with the one the case commits, under
+    /// via/<lift>/, in a normal run, as compare does a cell's files with its
+    /// goldens. An update that writes the lift's cell replaces the
+    /// committed product whole, so a committed file the lift doesn't make
+    /// is no orphan: the update removes it. Go: compareProduct.
+    #[allow(clippy::too_many_arguments)]
+    fn compare_product(
+        &self,
+        ns: &mut Notes,
+        c: &ACase,
+        l: &RegisteredLift,
+        out: &Called,
+        product: &BTreeMap<String, Vec<u8>>,
+        committed: &BTreeMap<String, Vec<u8>>,
+        writable: bool,
+    ) {
+        if self.update {
+            return;
+        }
+        let dir = l.via_dir(&c.prefix);
+        for (p, data) in product {
+            self.compare_file(
+                ns,
+                NoteKind::File,
+                &format!("{dir}{p}"),
+                committed.get(p).map(Vec::as_slice),
+                data,
+                writable,
+            );
+        }
+        let failed = out.none();
+        for p in committed.keys() {
+            if product.contains_key(p) {
+                continue;
+            }
+            let mut should = format!("If it should, fix {}'s jenny.", l.name);
+            if failed {
+                should = format!(
+                    "If it should make one, fix {} or {}.",
+                    l.name,
+                    c.inputs_at()
+                );
+            }
+            let mut cl = Closing::new(
+                format!("{should} If not,"),
+                Claims {
+                    removes: format!("{dir}{p}"),
+                    ..Claims::default()
+                },
+            );
+            if !writable {
+                cl = Closing::new(
+                    format!("{should} If not, fix the problems above first."),
+                    nothing(),
+                );
+            }
+            if failed {
+                ns.add_file(
+                    NoteKind::ProductOrphan,
+                    format!("{dir}{p}"),
+                    format!(
+                        "{dir}{p} is recorded, and {} has no product for the case in this run.",
+                        l.name
+                    ),
+                    cl,
+                );
+                continue;
+            }
+            ns.add_file(
+                NoteKind::ProductOrphan,
+                format!("{dir}{p}"),
+                format!(
+                    "{dir}{p} is a file of {}'s committed product, which this run of {} doesn't make.",
+                    l.name, l.name
+                ),
+                cl,
+            );
+        }
+    }
+
+    /// Fails each suite that applies to no case: one whose corpora hold no
+    /// archive whose cells run, or whose probe said no to every case. The
+    /// verdict needs every one of the suite's cells to have run, so under a
+    /// filter that leaves some out, it isn't given. A lift's column that no
+    /// archive reaches is no failure: a lift is declared with its type,
+    /// often before the type's first archive. Go: appliesToNoCase.
+    fn applies_to_no_case(&self, t: &mut NodeRun<'_>) {
+        let stats = self.stats.borrow();
+        for c in &self.columns {
+            if c.lift.is_some() {
+                continue;
+            }
+            let st = stats[&c.name];
+            let corpora = self
+                .corpora
+                .get(&c.name)
+                .map(Vec::as_slice)
+                .unwrap_or_default();
+            if st.ran < st.total || st.applied > 0 {
+            } else if st.total == 0 {
+                let dirs: Vec<String> = corpora
+                    .iter()
+                    .map(|d| {
+                        let dir = jenny::fs::join(&[self.corpus_root.as_str(), "testdata", d]);
+                        format!("{}/", self.rel(&dir))
+                    })
+                    .collect();
+                let what = if dirs.len() > 1 {
+                    format!("its corpora, {}, hold", and_list(&dirs))
+                } else {
+                    format!("its corpus, {}, holds", and_list(&dirs))
+                };
+                t.error(format_args!(
+                    "the suite {} applies to no case: {what} no archive whose cells run.\nA suite that applies to no case checks nothing. Add a case it applies to.",
+                    c.name
+                ));
+            } else {
+                t.error(format_args!(
+                    "the suite {} applies to no case: its probe says no to every case of {}.\nA suite that applies to no case checks nothing. Add a case it applies to, or fix the probe.",
+                    c.name,
+                    and_list(corpora)
+                ));
+            }
+        }
+    }
+}
+
+/// Items, as a list in prose: "a", "a and b", "a, b and c". Go: andList.
+pub(crate) fn and_list(items: &[String]) -> String {
+    match items {
+        [] => String::new(),
+        [one] => one.clone(),
+        [init @ .., last] => format!("{} and {last}", init.join(", ")),
+    }
+}
+
+/// `s` with `prefix` after each newline. Go: indent.
+pub(crate) fn indent(s: &str, prefix: &str) -> String {
+    s.replace('\n', &format!("\n{prefix}"))
+}
+
+/// An archive's problems, one to an indented line. Go: problemList.
+pub(crate) fn problem_list(ps: &[archive::Problem]) -> String {
+    ps.iter()
+        .map(|p| format!("  {p}"))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// An archive's problems, one to a line. Go: problemLines.
+pub(crate) fn problem_lines(ps: &[archive::Problem]) -> String {
+    ps.iter()
+        .map(ToString::to_string)
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fmt;
+
+    use super::*;
+    use crate::archive::{Name, View};
+    use crate::suite::Suite;
+
+    /// An error whose text leaves out the error it wraps, as a Rust error's
+    /// `Display` does by convention, and which `source` gives.
+    #[derive(Debug)]
+    struct Reading(std::io::Error);
+
+    impl fmt::Display for Reading {
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            f.write_str("reading sheet/A1")
+        }
+    }
+
+    impl std::error::Error for Reading {
+        fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+            Some(&self.0)
+        }
+    }
+
+    /// With no RenderError, error.txt holds the error's text and a newline:
+    /// a Go error's, wrapped or joined, as Go's fmt.Errorf and errors.Join
+    /// make its Error method give it, and a Rust error's `Display`, without
+    /// its source, which only RenderError may add.
+    #[test]
+    fn error_txt_holds_the_errors_text() {
+        let col = Suite::<String> {
+            name: Name::new("echo"),
+            description: "Echoes.".to_owned(),
+            probe: None,
+            outputs: Vec::new(),
+            run: Rc::new(|_, _| {}),
+            classifier: None,
+        }
+        .column();
+        let joined = jenny::Error::join([
+            jenny::Error::new("A1: unexpected \"-\""),
+            jenny::Error::new("B1: no such cell"),
+        ])
+        .expect("two errors");
+        let wrapped = jenny::Error::wrap(format!("evaluate: {joined}"), joined.clone());
+        let cases: Vec<(crate::Error, &str)> = vec![
+            (joined.into(), "A1: unexpected \"-\"\nB1: no such cell\n"),
+            (
+                wrapped.into(),
+                "evaluate: A1: unexpected \"-\"\nB1: no such cell\n",
+            ),
+            (
+                Box::new(Reading(std::io::Error::other("permission denied"))),
+                "reading sheet/A1\n",
+            ),
+            ("A1: cycle".into(), "A1: cycle\n"),
+        ];
+        let view = View::new(BTreeMap::new());
+        for (err, want) in cases {
+            let mut ns = Notes::default();
+            let err = SharedError::from(err);
+            let (data, ok) =
+                Runner::default().render(&Hooks::default(), &mut ns, &col, &view, &*err);
+            assert!(ok && ns.is_empty(), "{err}: no RenderError fails no cell");
+            assert_eq!(String::from_utf8(data).unwrap(), want);
+        }
+    }
+}

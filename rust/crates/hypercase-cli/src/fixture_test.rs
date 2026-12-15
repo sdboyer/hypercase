@@ -1,0 +1,530 @@
+// Ported from github.com/sdboyer/hypercase/cmd/hypercase/fixture_test.go (38d7609).
+// Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
+
+use std::collections::BTreeMap;
+
+use hypercase::internal::gittest::Repo;
+use hypercase::internal::registry::{
+    Check, Classifier, INPUTS_ALL, INPUTS_FUNC, INPUTS_POSITIONS, IssueLink, Lift, Output, Path,
+    Perturbation, Property, Registry, Suite, Type,
+};
+use hypercase::toolchain::MANIFEST;
+
+use crate::main_test::mapped;
+
+// The sheets fixture: a workspace whose corpus root is step09, with three
+// packages over it, as the walkthrough's sheets toy has, and the change of
+// the walkthrough's report: the archive ratio added, and a cycle worded
+// cycle: A1 -> B1 -> A1. It adds what the walkthrough's sample leaves out:
+// a cell whose outcome changes alone, one whose outcome and files change
+// together, an archive removed, and a hand-written variant whose cells
+// panicked and were skipped, so the matrix shows every state; and the
+// toy's corpus check codes, whose findings gain the code the changed
+// division reaches. It holds no source: the report reads registries,
+// archives and findings files only.
+
+pub(crate) const SHEETS_LINK: &str = "https://example.com/sheets/issues/$1";
+
+pub(crate) fn strings(s: &[&str]) -> Vec<String> {
+    s.iter().map(|s| (*s).to_owned()).collect()
+}
+
+/// The fixture's manifest and registries, with `link` as its issue link
+/// pattern's URL, and the findings of its corpus check codes. Go:
+/// sheetsRegistries, whose module's go.mod is the workspace's manifest.
+fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
+    let links = vec![IssueLink {
+        pattern: r"sheets#(\d+)".to_owned(),
+        url: link.to_owned(),
+    }];
+    let prop = |name: &str, description: &str| Property {
+        name: name.to_owned(),
+        description: description.to_owned(),
+    };
+    let props = vec![
+        prop(
+            "circular",
+            "Some cell's formula refers back to itself, directly or through other cells.",
+        ),
+        prop(
+            "dangling",
+            "Some formula refers to a cell the sheet doesn't have.",
+        ),
+        prop(
+            "malformed",
+            "Some cell holds neither a number nor a formula.",
+        ),
+    ];
+    let mut sheet = Type {
+        dir: "sheet".to_owned(),
+        description: "A sheet: one file per cell, under sheet/, named for the cell.".to_owned(),
+        go_type: "example.com/sheets/sheetcorpus.Sheet".to_owned(),
+        perturbations: Vec::new(),
+    };
+    let mut looped = Perturbation {
+        name: "looped".to_owned(),
+        description: "Makes A1 refer to itself, so the sheet has a cycle.".to_owned(),
+        gives: strings(&["circular"]),
+        ..Perturbation::default()
+    };
+    sheet.perturbations = vec![looped.clone()];
+    let mut owner = sheet.clone();
+    looped.owned = true;
+    owner.perturbations = vec![looped];
+    let (parsed, graph) = (
+        "*example.com/sheets/sheet.Parsed",
+        "*example.com/sheets/sheet.Graph",
+    );
+    let corpora = strings(&["sheet"]);
+    // A column's path from the sheet, through lifts.
+    let path = |lifts: &[&str]| {
+        vec![Path {
+            corpus: "sheet".to_owned(),
+            lifts: strings(lifts),
+        }]
+    };
+    let output = |pattern: &str, description: &str, inputs: &str| Output {
+        pattern: pattern.to_owned(),
+        description: description.to_owned(),
+        inputs: inputs.to_owned(),
+    };
+    let error_txt = vec![output(
+        "error.txt",
+        "The error, and each line it points at.",
+        INPUTS_POSITIONS,
+    )];
+    let parse = Lift {
+        name: "parse".to_owned(),
+        description: "Parses every cell.".to_owned(),
+        input: sheet.go_type.clone(),
+        product: parsed.to_owned(),
+        owned: true,
+        corpora: corpora.clone(),
+        paths: path(&[]),
+        outputs: error_txt.clone(),
+        ..Lift::default()
+    };
+    let resolve = Lift {
+        name: "resolve".to_owned(),
+        description: "Orders the cells so that each comes after the cells it refers to.".to_owned(),
+        input: parsed.to_owned(),
+        product: graph.to_owned(),
+        owned: true,
+        corpora: corpora.clone(),
+        paths: path(&["parse"]),
+        outputs: error_txt,
+        ..Lift::default()
+    };
+    let mut used = parse.clone();
+    used.owned = false;
+    let suite = |name: &str, desc: &str, consumes: &str, paths: Vec<Path>, output: Output| Suite {
+        name: name.to_owned(),
+        description: desc.to_owned(),
+        consumes: consumes.to_owned(),
+        corpora: corpora.clone(),
+        paths,
+        probe: Some(false),
+        outputs: vec![output],
+        ..Suite::default()
+    };
+    let mut evaluate = suite(
+        "evaluate",
+        "Evaluates every cell of the sheet.",
+        graph,
+        path(&["resolve", "parse"]),
+        output(
+            "values.txt",
+            "Each cell's value, one per line, in cell order.",
+            INPUTS_FUNC,
+        ),
+    );
+    evaluate.classifier = Some(Classifier {
+        name: "div-zero".to_owned(),
+        description: "Adds div-zero when some cell divides by zero.".to_owned(),
+    });
+    let registry = |r: Registry| String::from_utf8(r.marshal()).expect("a registry is UTF-8");
+    BTreeMap::from([
+        (MANIFEST.rust.to_owned(), "[workspace]\n".to_owned()),
+        (
+            "step09/testdata/hypercase.json".to_owned(),
+            registry(Registry {
+                update_var: "SHEETS_UPDATE_GOLDEN".to_owned(),
+                corpus_root: "step09".to_owned(),
+                root_package: true,
+                codes: true,
+                positions: true,
+                issue_links: links.clone(),
+                properties: props.clone(),
+                types: vec![owner],
+                lifts: vec![parse, resolve],
+                suites: vec![evaluate],
+                checks: Some(vec![Check {
+                    name: "codes".to_owned(),
+                    description:
+                        "Every code the formula evaluator defines is the code of some case's error."
+                            .to_owned(),
+                }]),
+                ..Registry::default()
+            }),
+        ),
+        (
+            "step09/testdata/checks/codes.txt".to_owned(),
+            codes.to_owned(),
+        ),
+        (
+            "step09/format/testdata/hypercase.json".to_owned(),
+            registry(Registry {
+                update_var: "SHEETS_UPDATE_GOLDEN".to_owned(),
+                corpus_root: "step09".to_owned(),
+                codes: true,
+                positions: true,
+                issue_links: links.clone(),
+                properties: props.clone(),
+                types: vec![sheet.clone()],
+                lifts: vec![used],
+                suites: vec![suite(
+                    "format",
+                    "Prints each formula back in canonical form.",
+                    parsed,
+                    path(&["parse"]),
+                    output(
+                        "formulas.txt",
+                        "Each formula, in canonical form, one per line.",
+                        INPUTS_FUNC,
+                    ),
+                )],
+                ..Registry::default()
+            }),
+        ),
+        (
+            "step09/cli/testdata/hypercase.json".to_owned(),
+            registry(Registry {
+                update_var: "SHEETS_UPDATE_GOLDEN".to_owned(),
+                corpus_root: "step09".to_owned(),
+                codes: true,
+                positions: true,
+                issue_links: links,
+                properties: props,
+                types: vec![sheet.clone()],
+                suites: vec![suite(
+                    "calc",
+                    "Runs the calc command on the sheet; see sheets#12.",
+                    &sheet.go_type,
+                    path(&[]),
+                    output(
+                        "stdout.txt",
+                        "What calc prints: each cell's value, as one CSV line.",
+                        INPUTS_ALL,
+                    ),
+                )],
+                ..Registry::default()
+            }),
+        ),
+    ])
+}
+
+pub(crate) const SHEET_DIR: &str = "step09/testdata/sheet/";
+
+/// Makes the fixture, each archive with the inputs files of [`mapped`],
+/// and returns the repository and its two commits. Go: sheets.
+pub(crate) fn sheets() -> (Repo, String, String) {
+    let g = Repo::new();
+    let mut files = sheets_registries("https://old.example.com/$1", "S101\nS201\n");
+    for (name, data) in [
+        ("loop.txtar", LOOP_A.to_owned()),
+        ("twice.txtar", twice_a()),
+        ("negative.txtar", NEGATIVE.to_owned()),
+        ("div.txtar", DIV_A.to_owned()),
+        ("blank.txtar", BLANK.to_owned()),
+    ] {
+        files.insert(format!("{SHEET_DIR}{name}"), mapped(&data));
+    }
+    g.write(&files);
+    let a = g.commit("a");
+
+    let mut files = sheets_registries(SHEETS_LINK, "S101\nS201\nS202\n");
+    for (name, data) in [
+        ("loop.txtar", LOOP_B.to_owned()),
+        ("twice.txtar", twice_b()),
+        ("div.txtar", DIV_B.to_owned()),
+        ("ratio.txtar", RATIO.to_owned()),
+    ] {
+        files.insert(format!("{SHEET_DIR}{name}"), mapped(&data));
+    }
+    g.write(&files);
+    g.remove(&[&format!("{SHEET_DIR}blank.txtar")]);
+    let b = g.commit("b");
+    (g, a, b)
+}
+
+const LOOP_A: &str = r#"A1 and B1 refer to each other.
+-- in/sheet/A1 --
+=B1
+-- in/sheet/B1 --
+=A1
+-- properties --
+circular
+-- out/calc/error.txt --
+A1 -> B1 -> A1: cycle
+  sheet/A1:1: =B1
+  sheet/B1:1: =A1
+-- out/calc/outcome --
+passed
+codes S201
+-- out/evaluate/outcome --
+stopped resolve
+-- out/format/formulas.txt --
+A1 =B1
+B1 =A1
+-- out/format/outcome --
+passed
+-- out/parse/outcome --
+passed
+-- out/resolve/error.txt --
+A1 -> B1 -> A1: cycle
+  sheet/A1:1: =B1
+  sheet/B1:1: =A1
+-- out/resolve/outcome --
+passed
+codes S201
+"#;
+
+const LOOP_B: &str = r#"A1 and B1 refer to each other.
+-- in/sheet/A1 --
+=B1
+-- in/sheet/B1 --
+=A1
+-- properties --
+circular
+-- out/calc/error.txt --
+cycle: A1 -> B1 -> A1
+  sheet/A1:1: =B1
+  sheet/B1:1: =A1
+-- out/calc/outcome --
+passed
+codes S201
+-- out/evaluate/outcome --
+stopped resolve
+-- out/format/formulas.txt --
+A1 =B1
+B1 =A1
+-- out/format/outcome --
+passed
+-- out/parse/outcome --
+passed
+-- out/resolve/error.txt --
+cycle: A1 -> B1 -> A1
+  sheet/A1:1: =B1
+  sheet/B1:1: =A1
+-- out/resolve/outcome --
+passed
+codes S201
+"#;
+
+const TWICE_HEAD: &str = r#"A1 is twice B1.
+-- in/sheet/A1 --
+=B1*2
+-- in/sheet/B1 --
+3
+-- gaps --
+perturbation/looped format Prints the reference to itself as =A1. Waits on sheets#7.
+-- out/calc/outcome --
+passed
+-- out/calc/stdout.txt --
+6,3
+-- out/evaluate/outcome --
+passed
+-- out/evaluate/values.txt --
+A1 6
+B1 3
+-- out/format/formulas.txt --
+A1 =B1 * 2
+-- out/format/outcome --
+passed
+-- out/parse/outcome --
+passed
+-- out/resolve/outcome --
+passed
+-- variant/cycle/about --
+B1 refers back to A1, so the sheet has a cycle.
+-- variant/cycle/properties --
+circular
+-- variant/cycle/in/sheet/B1 --
+=A1
+"#;
+
+const TWICE_TAIL: &str = r#"-- variant/cycle/out/evaluate/outcome --
+stopped resolve
+-- variant/cycle/out/format/formulas.txt --
+A1 =B1 * 2
+B1 =A1
+-- variant/cycle/out/format/outcome --
+passed
+-- variant/cycle/out/parse/outcome --
+passed
+-- perturbation/looped/in/sheet/A1 --
+=A1
+-- perturbation/looped/out/format/formulas.txt --
+A1 = A1
+-- perturbation/looped/out/format/outcome --
+passed
+-- perturbation/looped/out/resolve/outcome --
+passed
+codes S201
+-- perturbation/looped/out/resolve/error.txt --
+A1 -> A1: cycle
+  sheet/A1:1: =A1
+"#;
+
+/// Go: twiceA.
+fn twice_a() -> String {
+    [
+        TWICE_HEAD,
+        r#"-- variant/cycle/out/calc/error.txt --
+A1 -> B1 -> A1: cycle
+  sheet/A1:1: =B1*2
+  sheet/B1:1: =A1
+-- variant/cycle/out/calc/outcome --
+passed
+codes S201
+"#,
+        TWICE_TAIL,
+        r#"-- variant/cycle/out/resolve/error.txt --
+A1 -> B1 -> A1: cycle
+  sheet/A1:1: =B1*2
+  sheet/B1:1: =A1
+-- variant/cycle/out/resolve/outcome --
+passed
+codes S201
+"#,
+    ]
+    .concat()
+}
+
+/// Go: twiceB.
+fn twice_b() -> String {
+    [
+        TWICE_HEAD,
+        r#"-- variant/cycle/out/calc/error.txt --
+cycle: A1 -> B1 -> A1
+  sheet/A1:1: =B1*2
+  sheet/B1:1: =A1
+-- variant/cycle/out/calc/outcome --
+passed
+codes S201
+"#,
+        TWICE_TAIL,
+        r#"-- variant/cycle/out/resolve/error.txt --
+cycle: A1 -> B1 -> A1
+  sheet/A1:1: =B1*2
+  sheet/B1:1: =A1
+-- variant/cycle/out/resolve/outcome --
+passed
+codes S201
+"#,
+    ]
+    .concat()
+}
+
+// negative's evaluate is a known gap, frozen; its calc gap marks a cell
+// with no files.
+const NEGATIVE: &str = r#"A1 is a negative number, which sheets#3 is about.
+-- in/sheet/A1 --
+-3
+-- gaps --
+evaluate A negative number is valid, and evaluates to itself. Waits on sheets#3.
+calc A negative number is valid. Waits on sheets#3.
+-- out/evaluate/error.txt --
+A1: unexpected "-"
+-- out/evaluate/outcome --
+failed
+codes S101
+-- variant/positive/about --
+A1 is 3, which every column reads.
+-- variant/positive/in/sheet/A1 --
+3
+-- variant/positive/out/calc/error.txt --
+runtime error: index out of range [1] with length 1
+-- variant/positive/out/calc/outcome --
+panicked
+-- variant/positive/out/evaluate/outcome --
+passed
+-- variant/positive/out/evaluate/values.txt --
+A1 3
+-- variant/positive/out/format/outcome --
+skipped no formulas
+"#;
+
+const DIV_A: &str = r#"C1 divides A1 by B1, which is zero.
+-- in/sheet/A1 --
+1
+-- in/sheet/B1 --
+0
+-- in/sheet/C1 --
+=A1/B1
+-- out/calc/outcome --
+passed
+-- out/calc/stdout.txt --
+1,0,#DIV/0!
+-- out/evaluate/outcome --
+passed
+-- out/evaluate/values.txt --
+A1 1
+B1 0
+C1 #DIV/0!
+"#;
+
+const DIV_B: &str = r#"C1 divides A1 by B1, which is zero.
+-- in/sheet/A1 --
+1
+-- in/sheet/B1 --
+0
+-- in/sheet/C1 --
+=A1/B1
+-- out/calc/error.txt --
+C1: division by zero
+-- out/calc/outcome --
+passed
+codes S202
+-- out/evaluate/outcome --
+passed div-zero
+-- out/evaluate/values.txt --
+A1 1
+B1 0
+C1 #DIV/0!
+"#;
+
+const BLANK: &str = r#"A1 is empty.
+-- in/sheet/A1 --
+-- out/format/outcome --
+skipped no formulas
+-- out/parse/outcome --
+passed
+"#;
+
+const RATIO: &str = r#"A1 over B1, a ratio <1.
+-- in/sheet/A1 --
+=B1/C1
+-- in/sheet/B1 --
+1
+-- in/sheet/C1 --
+4
+-- out/calc/outcome --
+passed
+-- out/calc/stdout.txt --
+0.25,1,4
+-- out/evaluate/outcome --
+passed
+-- out/evaluate/values.txt --
+A1 0.25
+B1 1
+C1 4
+-- out/format/formulas.txt --
+A1 =B1 / C1
+-- out/format/outcome --
+passed
+-- out/parse/outcome --
+passed
+-- out/resolve/outcome --
+passed
+"#;

@@ -1,0 +1,679 @@
+// Ported from github.com/sdboyer/hypercase/strip/strip_test.go (38d7609).
+// Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
+
+use std::collections::BTreeMap;
+
+use super::{Selection, archive, plan, remove, without};
+use crate::archive::{Archive, Section, parse};
+use crate::internal::testutil::{TempDir, write};
+
+/// An archive built to trick a strip that reads names loosely: a tree named
+/// out, a path through a directory named via, hand-written variants named
+/// out, perturbation and via, and a perturbation named in, beside ordinary
+/// update-written sections at every level.
+const TRICKY: &str = "A1 is twice B1, with names that read like an update's.
+-- in/out/A1 --
+=B1*2
+-- in/sheet/via/B1 --
+3
+-- properties --
+circular
+-- out/evaluate/outcome --
+accepted
+-- out/evaluate/values.txt --
+A1 6
+-- variant/out/about --
+A variant named out, whose A1 is three times B1.
+-- variant/out/in/out/A1 --
+=B1*3
+-- variant/out/out/evaluate/outcome --
+accepted
+-- variant/perturbation/about --
+A variant named perturbation, with no A1.
+-- variant/perturbation/delete --
+out/A1
+-- variant/perturbation/out/evaluate/outcome --
+accepted
+-- variant/via/about --
+A variant named via, whose B1 is four.
+-- variant/via/properties --
+circular
+-- variant/via/in/sheet/via/B1 --
+4
+-- variant/via/via/import/sheet/A1 --
+4
+-- variant/via/out/import/outcome --
+accepted
+-- perturbation/in/in/sheet/A1 --
+=A1
+-- perturbation/in/delete --
+out/A1
+-- perturbation/in/via/import/sheet/A1 --
+=A1
+-- perturbation/in/out/evaluate/outcome --
+stopped resolve
+";
+
+/// TRICKY's update-written sections, listed by hand, so the test doesn't
+/// read them as strip does.
+const TRICKY_UPDATE_WRITTEN: &[&str] = &[
+    "out/evaluate/outcome",
+    "out/evaluate/values.txt",
+    "variant/out/out/evaluate/outcome",
+    "variant/perturbation/out/evaluate/outcome",
+    "variant/via/via/import/sheet/A1",
+    "variant/via/out/import/outcome",
+    "perturbation/in/in/sheet/A1",
+    "perturbation/in/delete",
+    "perturbation/in/via/import/sheet/A1",
+    "perturbation/in/out/evaluate/outcome",
+];
+
+/// The names, owned.
+fn owned(names: &[&str]) -> Vec<String> {
+    names.iter().map(|&n| n.to_owned()).collect()
+}
+
+/// How `after` differs from `before` less exactly the named sections:
+/// every other section byte for byte, in its order, and the comment. Go:
+/// stripped.
+fn stripped(before: &Archive, after: &Archive, removed: &[&str]) -> Result<(), String> {
+    if before.comment != after.comment {
+        return Err(format!(
+            "the comment changed: {:?}, then {:?}",
+            String::from_utf8_lossy(&before.comment),
+            String::from_utf8_lossy(&after.comment)
+        ));
+    }
+    let want: Vec<Section> = before
+        .sections
+        .iter()
+        .filter(|s| !removed.contains(&s.name.as_str()))
+        .cloned()
+        .collect();
+    if want != after.sections {
+        return Err(format!(
+            "the sections are {}, not {}",
+            names(&after.sections),
+            names(&want)
+        ));
+    }
+    Ok(())
+}
+
+/// Go: names.
+fn names(ss: &[Section]) -> String {
+    let ns: Vec<&str> = ss.iter().map(|s| s.name.as_str()).collect();
+    format!("[{}]", ns.join(" "))
+}
+
+/// Writes the archives, by path under testdata/, in a temp dir, and
+/// returns it. Go: corpusRoot.
+pub(super) fn corpus_root(archives: &[(&str, &str)]) -> TempDir {
+    let root = TempDir::new();
+    for &(p, data) in archives {
+        write(&root.join(&format!("testdata/{p}")), data.as_bytes());
+    }
+    root
+}
+
+/// Go: read.
+#[track_caller]
+pub(super) fn read(p: &str) -> Archive {
+    parse(&std::fs::read(p).unwrap_or_else(|err| panic!("read {p}: {err}")))
+}
+
+/// Go: os.ReadFile, whose error the tests drop.
+pub(super) fn read_file(p: &str) -> Vec<u8> {
+    std::fs::read(p).unwrap_or_default()
+}
+
+/// strip removes exactly the update-written sections of an archive built
+/// to trick it, by name alone, and leaves every other section byte for
+/// byte, in its order. A strip that reads /out/ anywhere in a name as an
+/// output fails the same comparison. Go: TestRecognition.
+#[test]
+fn test_recognition() {
+    let before = parse(TRICKY.as_bytes());
+    if let Err(ps) = before.check() {
+        panic!("the tricky archive has problems of form: {ps:?}");
+    }
+    let root = corpus_root(&[("sheet/tricky.txtar", TRICKY)]);
+    let p = root.join("testdata/sheet/tricky.txtar");
+    let r = archive(root.path(), &p, &Selection::default()).unwrap_or_else(|err| panic!("{err}"));
+    let mut problems = Vec::new();
+    if r.removed != TRICKY_UPDATE_WRITTEN {
+        problems.push(format!(
+            "archive removed {:?}, not {TRICKY_UPDATE_WRITTEN:?}",
+            r.removed
+        ));
+    }
+    if !r.frozen.is_empty() {
+        problems.push(format!(
+            "archive left frozen cells, and no gaps line marks one: {:?}",
+            r.frozen
+        ));
+    }
+    if let Err(err) = stripped(&before, &read(&p), TRICKY_UPDATE_WRITTEN) {
+        problems.push(err);
+    }
+
+    // The same comparison fails a strip that matches out/, via/ and
+    // perturbation/ anywhere in a name.
+    let loose: Vec<String> = before
+        .sections
+        .iter()
+        .filter(|s| {
+            let n = format!("/{}", s.name);
+            n.contains("/out/") || n.contains("/via/") || n.contains("/perturbation/")
+        })
+        .map(|s| s.name.clone())
+        .collect();
+    if stripped(&before, &without(&before, &loose), TRICKY_UPDATE_WRITTEN).is_ok() {
+        problems.push(format!(
+            "a strip that matches /out/ anywhere in a name passes the comparison, removing {loose:?}"
+        ));
+    }
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+/// A perturbation's declined section is update-written, so strip removes it
+/// with no selection and with its perturbation's, and leaves it for a
+/// column's. Go: TestDeclined.
+#[test]
+fn test_declined() {
+    const DATA: &str = "A1 refers to B1048576, on the sheet's last row.
+-- in/sheet/A1 --
+=B1048576
+-- out/evaluate/outcome --
+passed
+-- perturbation/looped/declined --
+the base states dangling, which looped neither gives nor keeps
+-- perturbation/renamed/declined --
+A1: B1048576 is on the last row, so it can't move down
+";
+    let cases: [(Selection, &[&str]); 3] = [
+        (
+            Selection::default(),
+            &[
+                "out/evaluate/outcome",
+                "perturbation/looped/declined",
+                "perturbation/renamed/declined",
+            ],
+        ),
+        (
+            Selection {
+                perturbation: "looped".to_owned(),
+                ..Selection::default()
+            },
+            &["perturbation/looped/declined"],
+        ),
+        (
+            Selection {
+                column: "evaluate".to_owned(),
+                ..Selection::default()
+            },
+            &["out/evaluate/outcome"],
+        ),
+    ];
+    let mut problems = Vec::new();
+    for (sel, want) in &cases {
+        let root = corpus_root(&[("sheet/last-row-ref.txtar", DATA)]);
+        let p = root.join("testdata/sheet/last-row-ref.txtar");
+        let r = archive(root.path(), &p, sel).unwrap_or_else(|err| panic!("{err}"));
+        if r.removed != *want {
+            problems.push(format!(
+                "archive with {sel:?} removed {:?}, not {want:?}",
+                r.removed
+            ));
+        }
+        if let Err(err) = stripped(&parse(DATA.as_bytes()), &read(&p), want) {
+            problems.push(format!("archive with {sel:?}: {err}"));
+        }
+    }
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+/// An archive whose last section has no final newline reads as though it
+/// had one, as txtar reads every archive. Stripping it leaves that
+/// section's bytes as they read, and writes the archive in txtar's form,
+/// which has the newline, as an update writes it. Go: TestFinalNewline.
+#[test]
+fn test_final_newline() {
+    const UNENDED: &str = "A1 is 3.\n-- out/evaluate/outcome --\naccepted\n-- in/sheet/A1 --\n3";
+    let root = corpus_root(&[("sheet/unended.txtar", UNENDED)]);
+    let p = root.join("testdata/sheet/unended.txtar");
+    let a = parse(UNENDED.as_bytes());
+    let data = a.section("in/sheet/A1");
+    assert!(
+        data == Some(b"3\n".as_slice()),
+        "in/sheet/A1 reads as {:?}, not {:?}",
+        data.map(String::from_utf8_lossy),
+        "3\n"
+    );
+    archive(root.path(), &p, &Selection::default()).unwrap_or_else(|err| panic!("{err}"));
+    let got = read_file(&p);
+    assert!(
+        got == b"A1 is 3.\n-- in/sheet/A1 --\n3\n",
+        "strip left:\n{:?}",
+        String::from_utf8_lossy(&got)
+    );
+}
+
+/// plan says what archive removes, and an archive with nothing to remove
+/// gives an empty StripResult. Go: TestPlanWritesNothing, whose Plan takes
+/// the archive unchecked.
+#[test]
+fn test_plan_writes_nothing() {
+    let a = parse(TRICKY.as_bytes());
+    let checked = a.check().unwrap_or_else(|ps| panic!("{ps:?}"));
+    let mut problems = Vec::new();
+    let r = plan(&checked, &Selection::default());
+    if r.removed != TRICKY_UPDATE_WRITTEN {
+        problems.push(format!(
+            "plan removes {:?}, not {TRICKY_UPDATE_WRITTEN:?}",
+            r.removed
+        ));
+    }
+    let got = checked.archive().format();
+    if got != TRICKY.as_bytes() {
+        problems.push(format!(
+            "plan changed the archive:\n{}",
+            String::from_utf8_lossy(&got)
+        ));
+    }
+    let hand = without(&a, &owned(TRICKY_UPDATE_WRITTEN));
+    let hand = hand.check().unwrap_or_else(|ps| panic!("{ps:?}"));
+    let r = plan(&hand, &Selection::default());
+    if !r.removed.is_empty() || !r.frozen.is_empty() {
+        problems.push(format!(
+            "plan of an archive with only hand-written sections = {r:?}"
+        ));
+    }
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+/// remove removes the named update-written sections and leaves every other
+/// byte as it was. It refuses a hand-written name, one the archive lacks,
+/// and one named twice, naming each, and writes nothing. Go: TestRemove.
+#[test]
+fn test_remove() {
+    let root = corpus_root(&[("sheet/tricky.txtar", TRICKY)]);
+    let p = root.join("testdata/sheet/tricky.txtar");
+    let ns = owned(&[
+        "variant/out/out/evaluate/outcome",
+        "perturbation/in/in/sheet/A1",
+    ]);
+    remove(root.path(), &p, &ns).unwrap_or_else(|err| panic!("{err}"));
+    let data = std::fs::read(&p).unwrap_or_else(|err| panic!("{err}"));
+    let want = TRICKY
+        .replace("-- variant/out/out/evaluate/outcome --\naccepted\n", "")
+        .replace("-- perturbation/in/in/sheet/A1 --\n=A1\n", "");
+    let mut problems = Vec::new();
+    if data != want.as_bytes() {
+        problems.push(format!(
+            "remove left:\n{}\nwant:\n{want}",
+            String::from_utf8_lossy(&data)
+        ));
+    }
+
+    let cases: [(&[&str], &str); 5] = [
+        (
+            &["variant/out/in/out/A1"],
+            "variant/out/in/out/A1 is hand-written, and only update-written sections are removed",
+        ),
+        (
+            &["in/sheet/via/B1", "properties"],
+            "in/sheet/via/B1 is hand-written, and only update-written sections are removed; properties is hand-written",
+        ),
+        (
+            &["out/evaluate/stdout.txt"],
+            "the archive has no section out/evaluate/stdout.txt",
+        ),
+        (
+            &["out/evaluate/outcome", "out/evaluate/outcome"],
+            "out/evaluate/outcome is named twice",
+        ),
+        (
+            &[
+                "out/evaluate/outcome",
+                "variant/out/about",
+                "perturbation/in/out/gone",
+            ],
+            "variant/out/about is hand-written, and only update-written sections are removed; the archive has no section perturbation/in/out/gone. Nothing was removed",
+        ),
+    ];
+    for (ns, want) in cases {
+        let r = remove(root.path(), &p, &owned(ns));
+        if !r.as_ref().is_err_and(|err| err.to_string().contains(want)) {
+            problems.push(format!(
+                "remove({ns:?}) = {r:?}, want it refused with {want:?}"
+            ));
+        }
+        let got = read_file(&p);
+        if got != data {
+            problems.push(format!(
+                "a refused remove({ns:?}) wrote the archive:\n{}",
+                String::from_utf8_lossy(&got)
+            ));
+        }
+    }
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+/// archive and remove refuse an archive with problems of form, and a path
+/// that is no archive of the corpus root, naming why, and write nothing. A
+/// selection that names no column or perturbation by the naming rule is
+/// refused too. Go: TestRefusals.
+#[test]
+fn test_refusals() {
+    const NOTES: &str = "A1 is twice B1.\n-- in/sheet/A1 --\n=B1*2\n-- out/evaluate/outcome --\naccepted\n-- variant/cycle/about --\nA cycle.\n-- variant/cycle/notes --\nA note.\n";
+    const TWICE: &str = "A1 is twice B1.\n-- in/sheet/A1 --\n=B1*2\n-- out/evaluate/outcome --\naccepted\n-- out/evaluate/outcome --\naccepted\n";
+    let archives: BTreeMap<&str, &str> = [
+        ("sheet/notes.txtar", NOTES),
+        ("sheet/twice.txtar", TWICE),
+        ("x.txtar", NOTES),
+        ("sheet/old/y.txtar", NOTES),
+        ("checks/z.txtar", NOTES),
+        ("Sheet/a.txtar", NOTES),
+        ("sheet/Bad.txtar", NOTES),
+        ("sheet/notes.golden", NOTES),
+    ]
+    .into_iter()
+    .collect();
+    let root = corpus_root(&archives.iter().map(|(&p, &d)| (p, d)).collect::<Vec<_>>());
+    let mut problems = Vec::new();
+    for (path, want) in [
+        (
+            "sheet/notes.txtar",
+            "the archive has problems of form, so no update writes it: variant/cycle/notes: notes is not one of a hand-written variant's sections: about, in, delete, properties, gaps, via and out. Fix the archive by hand",
+        ),
+        (
+            "sheet/twice.txtar",
+            "the archive has problems of form, so no update writes it: out/evaluate/outcome: the section appears twice.",
+        ),
+        (
+            "x.txtar",
+            "an archive belongs in a corpus's directory, testdata/<corpus>/, and this one is directly in testdata/. Move it into one, or delete it",
+        ),
+        (
+            "sheet/old/y.txtar",
+            "an archive belongs directly in a corpus's directory, testdata/<corpus>/, and this one is below testdata/sheet/, so it is no case.",
+        ),
+        (
+            "checks/z.txtar",
+            "testdata/checks/ holds corpus checks' findings, so no corpus has the directory.",
+        ),
+        (
+            "Sheet/a.txtar",
+            r#"the directory's name, "Sheet", breaks the naming rule"#,
+        ),
+        (
+            "sheet/Bad.txtar",
+            r#"the archive's name, "Bad", breaks the naming rule"#,
+        ),
+        (
+            "sheet/notes.golden",
+            "an archive's file name ends in .txtar, and notes.golden doesn't.",
+        ),
+    ] {
+        let p = root.join(&format!("testdata/{path}"));
+        let r = archive(root.path(), &p, &Selection::default());
+        if !r.as_ref().is_err_and(|err| err.to_string().contains(want)) {
+            problems.push(format!(
+                "archive({path}) = {r:?}, want it refused with {want:?}"
+            ));
+        }
+        let r = remove(root.path(), &p, &owned(&["out/evaluate/outcome"]));
+        if !r.as_ref().is_err_and(|err| err.to_string().contains(want)) {
+            problems.push(format!(
+                "remove({path}) = {r:?}, want it refused with {want:?}"
+            ));
+        }
+        let got = read_file(&p);
+        if got != archives[path].as_bytes() {
+            problems.push(format!(
+                "a refused strip of {path} wrote it:\n{}",
+                String::from_utf8_lossy(&got)
+            ));
+        }
+    }
+    let elsewhere = TempDir::new();
+    let outside = elsewhere.join("testdata/sheet/x.txtar");
+    let r = archive(root.path(), &outside, &Selection::default());
+    if !r.as_ref().is_err_and(|err| {
+        err.to_string()
+            .contains("it is not under the corpus root's testdata/")
+    }) {
+        problems.push(format!("archive of a path outside the corpus root = {r:?}"));
+    }
+    let p = root.join("testdata/sheet/notes.txtar");
+    for (sel, want) in [
+        (
+            Selection {
+                column: "out/evaluate".to_owned(),
+                ..Selection::default()
+            },
+            r#"the column "out/evaluate" is no column's name, which is lowercase ASCII letters"#,
+        ),
+        (
+            Selection {
+                perturbation: "Looped".to_owned(),
+                ..Selection::default()
+            },
+            r#"the perturbation "Looped" is no perturbation's name, which is lowercase ASCII letters"#,
+        ),
+    ] {
+        let r = archive(root.path(), &p, &sel);
+        if !r.as_ref().is_err_and(|err| err.to_string().contains(want)) {
+            problems.push(format!(
+                "archive with {sel:?} = {r:?}, want it refused with {want:?}"
+            ));
+        }
+    }
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+/// The file lifts, by column, from pairs.
+fn lifts(ls: &[(&str, bool)]) -> Option<BTreeMap<String, bool>> {
+    Some(ls.iter().map(|&(c, b)| (c.to_owned(), b)).collect())
+}
+
+/// A case of test_frozen_via.
+struct ViaCase {
+    name: &'static str,
+    lifts: Option<BTreeMap<String, bool>>,
+    /// The sections plan removes.
+    removed: &'static [&'static str],
+    /// resolve's frozen cell's sections.
+    resolve: &'static [&'static str],
+}
+
+/// A via/<column>/… section is part of a frozen cell when file_lifts says
+/// the column is a file lift, or doesn't know the column, and of no cell
+/// when file_lifts says it is no file lift: then the section is removed,
+/// and the cell's out/<column>/… is left. Go: TestFrozenVia, whose cases
+/// are subtests, named here in each failure.
+#[test]
+fn test_frozen_via() {
+    let a = parse(
+        b"A CSV that import makes a sheet of, with a via/ for resolve too.
+-- in/csv/prices.csv --
+A1,3
+-- gaps --
+import Keeps the price's currency. Waits on sheets#7.
+resolve Names the cycle's cells. Waits on sheets#5.
+-- via/import/sheet/A1 --
+3
+-- via/resolve/sheet/A1 --
+3
+-- out/import/outcome --
+accepted
+-- out/resolve/outcome --
+accepted
+",
+    );
+    let a = a
+        .check()
+        .unwrap_or_else(|ps| panic!("the archive has problems of form: {ps:?}"));
+    let import_cell = owned(&["via/import/sheet/A1", "out/import/outcome"]);
+    let cases = [
+        ViaCase {
+            name: "known",
+            lifts: lifts(&[("import", true), ("resolve", false)]),
+            removed: &["via/resolve/sheet/A1"],
+            resolve: &["out/resolve/outcome"],
+        },
+        ViaCase {
+            name: "unknown",
+            lifts: None,
+            removed: &[],
+            resolve: &["via/resolve/sheet/A1", "out/resolve/outcome"],
+        },
+        ViaCase {
+            name: "import alone",
+            lifts: lifts(&[("import", true)]),
+            removed: &[],
+            resolve: &["via/resolve/sheet/A1", "out/resolve/outcome"],
+        },
+    ];
+    let mut problems = Vec::new();
+    for ViaCase {
+        name,
+        lifts,
+        removed,
+        resolve,
+    } in cases
+    {
+        for sel in [
+            Selection {
+                file_lifts: lifts.clone(),
+                ..Selection::default()
+            },
+            Selection {
+                column: "resolve".to_owned(),
+                file_lifts: lifts.clone(),
+                ..Selection::default()
+            },
+        ] {
+            let r = plan(&a, &sel);
+            if r.removed != removed {
+                problems.push(format!(
+                    "{name}: plan({sel:?}) removes {:?}, not {removed:?}",
+                    r.removed
+                ));
+            }
+            let frozen: BTreeMap<String, Vec<String>> = r
+                .frozen
+                .iter()
+                .map(|f| (f.column.clone(), f.sections.clone()))
+                .collect();
+            let got = frozen.get("resolve").cloned().unwrap_or_default();
+            if got != resolve {
+                problems.push(format!(
+                    "{name}: plan({sel:?}) leaves resolve's frozen cell {got:?}, not {resolve:?}"
+                ));
+            }
+            if !sel.column.is_empty() {
+                if frozen.contains_key("import") {
+                    problems.push(format!(
+                        "{name}: plan({sel:?}) leaves import's cell, which the selection doesn't select"
+                    ));
+                }
+            } else {
+                let got = frozen.get("import").cloned().unwrap_or_default();
+                if got != import_cell {
+                    problems.push(format!(
+                        "{name}: plan({sel:?}) leaves import's frozen cell {got:?}, not {import_cell:?}"
+                    ));
+                }
+            }
+        }
+    }
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+/// A cell's inputs file is one of its update-written sections: a frozen
+/// cell keeps it with its other sections, and lists it among them, and a
+/// selection that strips frozen cells removes it, as one of a cell that
+/// isn't frozen is removed. Go: TestFrozenInputs.
+#[test]
+fn test_frozen_inputs() {
+    let a = parse(
+        b"A sheet whose evaluate cell a gaps line freezes.
+-- in/sheet/A1 --
+3
+-- gaps --
+evaluate Prints A1 wrongly. Waits on sheets#3.
+-- out/evaluate/inputs --
+values.txt
+  in/sheet/A1
+-- out/evaluate/outcome --
+accepted
+-- out/evaluate/values.txt --
+A1 3
+-- out/list/files.txt --
+1 file
+-- out/list/inputs --
+files.txt
+  all inputs
+-- out/list/outcome --
+accepted
+",
+    );
+    let a = a
+        .check()
+        .unwrap_or_else(|ps| panic!("the archive has problems of form: {ps:?}"));
+    let evaluate = owned(&[
+        "out/evaluate/inputs",
+        "out/evaluate/outcome",
+        "out/evaluate/values.txt",
+    ]);
+    let list = owned(&["out/list/files.txt", "out/list/inputs", "out/list/outcome"]);
+    let both: Vec<String> = evaluate.iter().chain(&list).cloned().collect();
+    let cases: [(Selection, &[String], &[String]); 4] = [
+        (Selection::default(), &list, &evaluate),
+        (
+            Selection {
+                column: "evaluate".to_owned(),
+                ..Selection::default()
+            },
+            &[],
+            &evaluate,
+        ),
+        (
+            Selection {
+                column: "evaluate".to_owned(),
+                frozen: true,
+                ..Selection::default()
+            },
+            &evaluate,
+            &[],
+        ),
+        (
+            Selection {
+                frozen: true,
+                ..Selection::default()
+            },
+            &both,
+            &[],
+        ),
+    ];
+    let mut problems = Vec::new();
+    for (sel, removed, frozen) in &cases {
+        let r = plan(&a, sel);
+        if r.removed != *removed {
+            problems.push(format!(
+                "plan({sel:?}) removes {:?}, not {removed:?}",
+                r.removed
+            ));
+        }
+        let got: Vec<String> = r.frozen.iter().flat_map(|f| f.sections.clone()).collect();
+        if got != *frozen {
+            problems.push(format!(
+                "plan({sel:?}) leaves the frozen sections {got:?}, not {frozen:?}"
+            ));
+        }
+    }
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}

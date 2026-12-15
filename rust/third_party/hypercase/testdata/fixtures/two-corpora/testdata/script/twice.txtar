@@ -1,0 +1,10 @@
+A1 is twice B1, in the corpus script.
+-- in/do/out/values.txt --
+A1 6
+-- out/echo/inputs --
+values.txt
+  in/do/out/values.txt
+-- out/echo/outcome --
+passed
+-- out/echo/values.txt --
+A1 6

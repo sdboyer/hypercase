@@ -1,0 +1,14 @@
+parse warns on stderr, and goes on.
+-- in/parse/stderr --
+parse: a warning
+-- out/calc/inputs --
+-- out/calc/outcome --
+passed
+reads malformed
+-- out/evaluate/inputs --
+-- out/evaluate/outcome --
+passed
+-- out/resolve/inputs --
+-- out/resolve/outcome --
+passed
+reads circular dangling

@@ -1,0 +1,1456 @@
+// Ported from github.com/sdboyer/hypercase/step8_test.go (38d7609).
+// Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
+
+//! Step 8: outcomes, Codes, classifiers and corpus checks.
+
+mod common;
+
+use std::collections::BTreeMap;
+
+use common::*;
+use hypercase::archive;
+use hypercase::internal::registry;
+use hypercase_selftest::sandbox::{drop_sections, insert, set};
+
+const TWICE: &str = "testdata/script/twice.txtar";
+
+fn text(data: Vec<u8>) -> String {
+    String::from_utf8(data).expect("a UTF-8 file")
+}
+
+/// Every case has an outcome, its test's verdict, whatever its state:
+/// passed or failed, with the codes the project's Codes gives the error the
+/// test wrote, sorted and each once, and the properties the test read;
+/// panicked; and skipped with the probe's reason. A classifier adds a detail
+/// to a case that ran and returned, from what it consumed and what the run
+/// produced.
+#[test]
+fn test_outcomes() {
+    let mut s = sandbox("TestOutcomes", "outcomes");
+    let r = s.update("outcomes", &[]);
+    s.passes(&r);
+    for (name, outcome) in [
+        ("passed", "passed\nreads circular\n"),
+        ("codes", "passed\ncodes S1 S2\nreads circular\n"),
+        ("no-codes", "passed\nreads circular\n"),
+        ("panicked", "panicked\n"),
+        ("skipped", "skipped the case is for no one\n"),
+        ("detail", "passed div-zero\nreads circular\n"),
+        ("file-detail", "passed big\nreads circular\n"),
+        (
+            "error-detail",
+            "passed saw-error\ncodes S1\nreads circular\n",
+        ),
+    ] {
+        s.has_sections(
+            &format!("testdata/script/{name}.txtar"),
+            &[("out/echo/outcome", outcome)],
+            &[],
+        );
+    }
+    s.has_sections("testdata/script/skipped.txtar", &[], &["out/echo/"]);
+    for name in ["passed", "codes", "skipped", "error-detail"] {
+        s.cat(&format!("testdata/script/{name}.txtar"));
+    }
+    // The registry records the classifier, and that the project gives
+    // Codes.
+    s.cat("testdata/hypercase.json");
+    let reg = text(s.read("testdata/hypercase.json"));
+    for want in [
+        r#""codes": true"#,
+        r#""classifier": {"#,
+        r#""name": "steered""#,
+    ] {
+        if !reg.contains(want) {
+            s.error(format!("the registry doesn't hold {want}:\n{reg}"));
+        }
+    }
+    let r = s.normal("outcomes", &[]);
+    s.passes(&r);
+
+    // The outcome is a golden.
+    s.edit(
+        "testdata/script/codes.txtar",
+        "record another code",
+        set("out/echo/outcome", "passed\ncodes S1\nreads circular\n"),
+    );
+    let r = s.normal("outcomes", &[]);
+    s.fails(
+        &r,
+        &["script/codes: echo errs with two codes, one of them twice.\n    echo: Does what the case's do/ tree says.\n    out/echo/outcome differs (-golden +got):\n      passed\n    - codes S1\n    + codes S1 S2\n      reads circular"],
+    );
+    s.edit(
+        "testdata/script/skipped.txtar",
+        "record another reason",
+        set("out/echo/outcome", "skipped no reason\n"),
+    );
+    let r = s.normal("outcomes", &[]);
+    s.fails(
+        &r,
+        &["out/echo/outcome differs (-golden +got):\n    - skipped no reason\n    + skipped the case is for no one"],
+    );
+    s.done();
+}
+
+/// A classifier reads whether the case's test failed, as it reads the error
+/// and the files: here, on a frozen case, whose test fails, and on one whose
+/// test passes.
+#[test]
+fn test_classifier_reads_verdict() {
+    let mut s = sandbox("TestClassifierReadsVerdict", "outcomes");
+    let (failed, passed) = (
+        "testdata/script/verdict-failed.txtar",
+        "testdata/script/verdict-passed.txtar",
+    );
+    s.write(
+        failed,
+        b"echo's test fails, where a known gap marks the case.\n-- in/cl/failed --\nyes\n-- in/do/errorf --\nthe values are wrong\n-- gaps --\necho The values are wrong. Waits on sheets#9.\n",
+        "a frozen case, whose classifier reads the verdict",
+    );
+    s.write(
+        passed,
+        b"echo's test passes.\n-- in/cl/failed --\nyes\n",
+        "a case whose classifier reads the verdict",
+    );
+    let r = s.update("outcomes", &[]);
+    s.passes(&r);
+    s.has_sections(
+        failed,
+        &[("out/echo/outcome", "failed saw-failure\nreads circular\n")],
+        &[],
+    );
+    s.has_sections(
+        passed,
+        &[("out/echo/outcome", "passed saw-pass\nreads circular\n")],
+        &[],
+    );
+    let r = s.normal("outcomes", &[]);
+    s.passes(&r);
+    s.done();
+}
+
+/// A cell whose code, classifier or probe gives what an outcome can't hold
+/// fails, naming it, and so does a classifier or a Codes that fails or
+/// panics, whether or not a gaps line marks the cell. An update writes
+/// nothing for such a cell, nor asks for a golden it wouldn't write, and
+/// the cell's committed outcome, if any, is left, not reported as an
+/// orphan.
+#[test]
+fn test_outcome_failures() {
+    let mut s = sandbox("TestOutcomeFailures", "outcome-failures");
+    let want = [
+        "script/bad-code: Codes gives a code with a space in it.\n    echo: Does what the case's do/ tree says.\n    The project's Codes gave echo's error a code an outcome can't hold: the code \"a b\" can't be held in an outcome: a code is not empty, and holds no space, semicolon, carriage return or newline.\n    Fix Codes. An update writes nothing for this cell.",
+        "script/codes-panic: Codes panics on echo's error.\n    echo: Does what the case's do/ tree says.\n    The project's Codes panicked on echo's error: codes boom\n    Fix Codes. An update writes nothing for this cell.",
+        "script/cl-error: The classifier fails.\n    echo: Does what the case's do/ tree says.\n    echo's classifier steered failed: no detail today\n    Fix the classifier. An update writes nothing for this cell.",
+        "script/cl-panic: The classifier panics.\n    echo: Does what the case's do/ tree says.\n    echo's classifier steered panicked: classifier boom\n    Fix the classifier. An update writes nothing for this cell.",
+        "script/cl-bad: The classifier gives a detail with a space at its start.\n    echo: Does what the case's do/ tree says.\n    echo's classifier steered gave a detail an outcome can't hold: \" padded\" can't be held in an outcome: it is one line, not empty, with no space at either end.\n    Fix the classifier. An update writes nothing for this cell.",
+        "script/reason: echo's probe says no with a reason of two lines.\n    echo: Does what the case's do/ tree says.\n    echo's probe said the case isn't for it, with a reason an outcome can't hold: \"two\\nlines\" can't be held in an outcome: it is one line, not empty, with no space at either end.\n    Fix the probe. An update writes nothing for this cell.",
+    ];
+    let failing = [
+        "bad-code",
+        "codes-panic",
+        "cl-error",
+        "cl-panic",
+        "cl-bad",
+        "reason",
+    ];
+    let r = s.update("outcomes", &[]);
+    s.fails(&r, &want);
+    for name in failing {
+        let p = format!("testdata/script/{name}.txtar");
+        s.has_sections(&p, &[], &["out/"]);
+        if s.exists(&p) && holds(&s.read(&p), "-- out/") {
+            s.error(format!("the update wrote to {name}, whose cell failed"));
+        }
+    }
+    s.has_sections(
+        "testdata/script/fine.txtar",
+        &[("out/echo/outcome", "passed\n")],
+        &[],
+    );
+    let r = s.normal("outcomes", &[]);
+    s.fails(&r, &want);
+    // No update writes these cells, so no file of theirs is one to write,
+    // and a file that differs from its golden says so.
+    s.lacks(&r, &["has no golden"]);
+    let cl_panic = s.read("testdata/script/cl-panic.txtar");
+    s.edit(
+        "testdata/script/cl-panic.txtar",
+        "commit a values.txt the run no longer gives",
+        set("out/echo/values.txt", "A1 7\n"),
+    );
+    let r = s.normal("outcomes", &[]);
+    s.fails(
+        &r,
+        &["script/cl-panic: The classifier panics.\n    echo: Does what the case's do/ tree says.\n    echo's classifier steered panicked: classifier boom\n    Fix the classifier. An update writes nothing for this cell.\n    out/echo/values.txt differs (-golden +got):\n    - A1 7\n    + A1 6\n    Fix the problems above first. An update writes nothing for this cell."],
+    );
+    s.lacks(&r, &["has no golden", "If the change is intended"]);
+    s.write(
+        "testdata/script/cl-panic.txtar",
+        &cl_panic,
+        "restore the cell",
+    );
+
+    // A gaps line excuses none of these: each cell fails the same when a
+    // line marks it, and an update writes nothing for it.
+    let mut unmarked = BTreeMap::new();
+    for name in failing {
+        let p = format!("testdata/script/{name}.txtar");
+        unmarked.insert(name, s.read(&p));
+        s.edit(
+            &p,
+            "mark the cell",
+            insert(
+                "gaps",
+                "echo The cell has an outcome. Waits on sheets#10.\n",
+                "out/",
+            ),
+        );
+    }
+    for update in [false, true] {
+        let r = s.run(".", "outcomes", update, &[]);
+        s.fails(&r, &want);
+        s.lacks(
+            &r,
+            &[
+                "has no golden",
+                "The cell is frozen",
+                "If the change is intended",
+            ],
+        );
+    }
+    for name in failing {
+        let p = format!("testdata/script/{name}.txtar");
+        s.has_sections(&p, &[], &["out/"]);
+        s.write(&p, &unmarked[name], "remove the line");
+    }
+
+    // Such a cell has no outcome to judge, so a committed one is no orphan,
+    // frozen or not, and the update leaves it.
+    let cl_error = "testdata/script/cl-error.txtar";
+    s.edit(
+        cl_error,
+        "commit the cell's files, as before the classifier failed",
+        |a| {
+            set("out/echo/outcome", "passed\n")(a);
+            set("out/echo/values.txt", "A1 6\n")(a);
+        },
+    );
+    let committed = s.read(cl_error);
+    let cl_fails = "script/cl-error: The classifier fails.\n    echo: Does what the case's do/ tree says.\n    echo's classifier steered failed: no detail today\n    Fix the classifier. An update writes nothing for this cell.";
+    for update in [false, true] {
+        let r = s.run(".", "outcomes", update, &[]);
+        s.fails(&r, &[cl_fails]);
+        s.lacks(
+            &r,
+            &[
+                "out/echo/outcome is an output the run no longer produces",
+                "has no golden",
+            ],
+        );
+    }
+    s.same(cl_error, &committed);
+    s.edit(
+        cl_error,
+        "freeze the cell",
+        insert(
+            "gaps",
+            "echo The classifier gives a detail. Waits on sheets#10.\n",
+            "out/",
+        ),
+    );
+    let committed = s.read(cl_error);
+    for update in [false, true] {
+        let r = s.run(".", "outcomes", update, &[]);
+        s.fails(&r, &[cl_fails]);
+        s.lacks(
+            &r,
+            &[
+                "out/echo/outcome is no longer produced",
+                "The cell is frozen",
+            ],
+        );
+    }
+    s.same(cl_error, &committed);
+
+    // A frozen cell no update writes still reports what its run makes that
+    // differs from what it holds, and promises no write: its problems keep
+    // an update from writing it, and so does the line while it freezes it.
+    let frozen = format!(
+        "{cl_fails}\n    The cell is frozen by its known gap, gaps line 1: \"echo The classifier gives a detail. Waits on sheets#10.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n"
+    );
+    s.edit(
+        cl_error,
+        "commit a values.txt the run no longer gives",
+        set("out/echo/values.txt", "A1 7\n"),
+    );
+    let committed = s.read(cl_error);
+    for update in [false, true] {
+        let r = s.run(".", "outcomes", update, &[]);
+        s.fails(
+            &r,
+            &[&format!("{frozen}    out/echo/values.txt differs (-committed +got):\n    - A1 7\n    + A1 6\n    Fix the problems above. An update writes nothing for this cell, which a gaps line freezes.")],
+        );
+        s.lacks(&r, &["the next update writes"]);
+    }
+    s.same(cl_error, &committed);
+    s.edit(
+        cl_error,
+        "commit only the frozen cell's outcome",
+        drop_sections("out/echo/values.txt"),
+    );
+    let committed = s.read(cl_error);
+    for update in [false, true] {
+        let r = s.run(".", "outcomes", update, &[]);
+        s.fails(
+            &r,
+            &[&format!("{frozen}    out/echo/values.txt is new\n    Fix the problems above. An update writes nothing for this cell, which a gaps line freezes.")],
+        );
+        s.lacks(&r, &["the next update writes"]);
+    }
+    s.same(cl_error, &committed);
+    s.edit(
+        cl_error,
+        "commit a file the run doesn't give, and the values.txt it does",
+        |a| {
+            insert("out/echo/g.txt", "x\n", "out/echo/outcome")(a);
+            set("out/echo/values.txt", "A1 6\n")(a);
+        },
+    );
+    let committed = s.read(cl_error);
+    for update in [false, true] {
+        let r = s.run(".", "outcomes", update, &[]);
+        s.fails(
+            &r,
+            &[&format!("{frozen}    out/echo/g.txt is no longer produced\n    Fix the problems above. An update writes nothing for this cell, which a gaps line freezes.")],
+        );
+        s.lacks(&r, &["the next update writes"]);
+    }
+    s.same(cl_error, &committed);
+    s.done();
+}
+
+/// A classifier's name follows the naming rule, and it has a description.
+///
+/// Go's cl-no-classify gives a classifier no Classify, which doesn't
+/// compile here, as hypercase's Classifier doctest shows, and a rule of
+/// the rewrite table drops its run from the transcript.
+#[test]
+fn test_classifier_refusals() {
+    let mut s = sandbox("TestClassifierRefusals", "outcomes");
+    let r = s.normal("cl-bad-name", &[]);
+    s.fails(&r, &["hypercase: the name breaks the naming rule"]);
+    s.no_results(&r);
+    // The cells are written, so the run fails on the description alone.
+    let r = s.update("outcomes", &[]);
+    s.passes(&r);
+    let r = s.normal("cl-no-description", &[]);
+    s.fails(
+        &r,
+        &["the suite echo's classifier steered has no description.\nAdd one: it says what the classifier's details mean, in prose."],
+    );
+    s.done();
+}
+
+/// A cell frozen before outcomes were written has none. A normal run fails
+/// on it, and says to run the update, which adds the outcome and changes
+/// nothing else, when the cell's other files match the run. A frozen cell
+/// whose files differ gains nothing, and fails as before, and so does one
+/// whose run fails in a way that keeps an update from writing a cell.
+#[test]
+fn test_frozen_outcome() {
+    run("TestFrozenOutcome", || {
+        let mut s = sandbox("TestFrozenOutcome", "gaps");
+        let negative = "testdata/script/negative.txtar";
+        let before = s.read(negative);
+        s.edit(
+            negative,
+            "drop the frozen cell's outcome, as before outcomes were written",
+            drop_sections("out/echo/outcome"),
+        );
+        let r = s.normal("judged", &[]);
+        s.fails(
+        &r,
+        &["script/negative: A1 is a negative number, on which the code wrongly errs.\n    echo: Does what the case's do/ tree says.\n    The cell is frozen by its known gap, gaps line 1: \"echo A negative number is valid, and evaluates to itself. Waits on sheets#3.\"\n    Its committed files match the run, and it has no out/echo/outcome, which every cell that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to add it. The update adds the outcome and changes nothing else."],
+    );
+        let r = s.update("judged", &[]);
+        s.passes(&r);
+        s.same(negative, &before);
+
+        s.edit(
+            negative,
+            "drop the outcome, and change the recorded error",
+            |a| {
+                drop_sections("out/echo/outcome")(a);
+                set("out/echo/error.txt", "A1: bad number\n")(a);
+            },
+        );
+        let edited = s.read(negative);
+        let want = "Its committed files record today's behavior, and the run now produces different ones:\n    out/echo/error.txt differs (-committed +got):";
+        let r = s.normal("judged", &[]);
+        s.fails(&r, &[want]);
+        s.lacks(&r, &["which every cell that ran has"]);
+        let r = s.update("judged", &[]);
+        s.fails(&r, &[want]);
+        s.same(negative, &edited);
+
+        // A frozen cell whose run fails otherwise gains no outcome: an update
+        // writes nothing for it, and no run says to add one.
+        s.write(negative, &before, "restore the frozen cell");
+        s.edit(
+            negative,
+            "drop the outcome, and give the run an undeclared output, committed too",
+            |a| {
+                drop_sections("out/echo/outcome")(a);
+                insert("in/do/out/zz.undeclared", "z\n", "gaps")(a);
+                set("out/echo/zz.undeclared", "z\n")(a);
+            },
+        );
+        let edited = s.read(negative);
+        let undeclared = "out/echo/zz.undeclared is not declared.\n    Declare it in echo's Outputs, with a description, or fix the code. An update writes nothing for this cell.";
+        let r = s.update("judged", &[]);
+        s.fails(&r, &[undeclared]);
+        s.lacks(&r, &["which every cell that ran has"]);
+        s.same(negative, &edited);
+        let r = s.normal("judged", &[]);
+        s.fails(&r, &[undeclared]);
+        s.lacks(&r, &["which every cell that ran has"]);
+        s.done();
+    });
+}
+
+/// A project that starts supplying Codes changes the outcome of each case
+/// whose error Codes gives a code, a frozen one included. The frozen case
+/// fails, and the update writes nothing for it, until a person deletes its
+/// outcome: the next update adds it, and changes nothing else. A frozen case
+/// whose error Codes gives no code keeps its outcome.
+#[test]
+fn test_frozen_outcome_codes() {
+    let mut s = sandbox("TestFrozenOutcomeCodes", "gaps");
+    let negative = "testdata/script/negative.txtar";
+    let original = s.read(negative);
+    s.remove(
+        "testdata/script/other-column.txtar",
+        "remove the case whose gaps line fails every normal run",
+    );
+    s.edit(
+        negative,
+        "give the frozen cell an error that Codes, once supplied, gives the code S1",
+        |a| {
+            set("in/do/error", "codes S1\n")(a);
+            set("out/echo/error.txt", "codes S1\n")(a);
+            set(
+                "out/echo/failure",
+                "an error, and the input states none of circular, dangling: codes S1\n",
+            )(a);
+        },
+    );
+    let edited = s.read(negative);
+    let r = s.update("judged", &[]);
+    s.passes(&r);
+    s.same(negative, &edited);
+    let r = s.normal("judged", &[]);
+    s.passes(&r);
+
+    let want = "Its committed files record today's behavior, and the run now produces different ones:\n    out/echo/outcome differs (-committed +got):";
+    let r = s.update("judged-codes", &[]);
+    s.fails(&r, &[want]);
+    s.same(negative, &edited);
+    let r = s.normal("judged-codes", &[]);
+    s.fails(&r, &[want]);
+
+    s.edit(
+        negative,
+        "drop the frozen cell's outcome",
+        drop_sections("out/echo/outcome"),
+    );
+    let mut files = s.snapshot();
+    let mut a = archive::parse(&edited);
+    set(
+        "out/echo/outcome",
+        "failed\ncodes S1\nreads circular dangling\n",
+    )(&mut a);
+    files.insert(negative.to_owned(), a.format());
+    let r = s.update("judged-codes", &[]);
+    s.passes(&r);
+    s.unchanged(&files);
+    let r = s.normal("judged-codes", &[]);
+    s.passes(&r);
+
+    s.write(
+        negative,
+        &original,
+        "restore the frozen cell, whose error Codes gives no code",
+    );
+    let r = s.normal("judged-codes", &[]);
+    s.passes(&r);
+    s.done();
+}
+
+/// The upgrade adds a missing outcome to a frozen cell of a hand-written
+/// variant, and of a perturbation's variant, as it does to a base's, and
+/// changes nothing else.
+#[test]
+fn test_frozen_variant_outcome() {
+    run("TestFrozenVariantOutcome", || {
+        let mut s = sandbox("TestFrozenVariantOutcome", "check-gaps");
+        let lp = "testdata/script/loop.txtar";
+        let before = s.read(lp);
+        s.edit(
+            lp,
+            "drop the frozen variants' outcomes, as before outcomes were written",
+            |a| {
+                drop_sections("variant/neg/out/echo/outcome")(a);
+                drop_sections("perturbation/looped/out/echo/outcome")(a);
+            },
+        );
+        let r = s.normal("check-gaps", &[]);
+        s.fails(
+        &r,
+        &[
+            "script/loop/variant/neg: A1 is a negative number, on which the code wrongly errs.\n    echo: Does what the case's do/ tree says.\n    The cell is frozen by its known gap, variant/neg/gaps line 1: \"echo A negative number is valid, and evaluates to itself. Waits on sheets#3.\"\n    Its committed files match the run, and it has no variant/neg/out/echo/outcome, which every cell that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to add it. The update adds the outcome and changes nothing else.",
+            "script/loop/perturbation/looped: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    echo: Does what the case's do/ tree says.\n    The cell is frozen by its known gap, gaps line 1: \"perturbation/looped echo A cycle's error starts with the cell where it starts. Waits on sheets#4.\"\n    Its committed files match the run, and it has no perturbation/looped/out/echo/outcome, which every cell that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to add it. The update adds the outcome and changes nothing else.",
+        ],
+    );
+        let r = s.update("check-gaps", &[]);
+        s.passes(&r);
+        s.same(lp, &before);
+        let r = s.normal("check-gaps", &[]);
+        s.passes(&r);
+        s.done();
+    });
+}
+
+/// An update that rewrites a perturbation's stale inputs runs the variant's
+/// frozen cell on what the perturbation makes now, and adds its missing
+/// outcome when its files match that run. A cell whose files match only the
+/// old inputs gains nothing, and fails.
+#[test]
+fn test_frozen_outcome_stale_inputs() {
+    let mut s = sandbox("TestFrozenOutcomeStaleInputs", "perturbations");
+    let r = s.update("perturbations", &[]);
+    s.passes(&r);
+    let settled = s.read(TWICE);
+    // The frozen case's test fails on what upper makes, which is in upper
+    // case, as a person who marked it would have found.
+    let freeze = |values: &'static str| {
+        move |a: &mut archive::Archive| {
+            insert("in/do/fail-on/echo", "SIX\n", "in/do/out/")(a);
+            insert(
+                "gaps",
+                "perturbation/upper echo The values are printed once. Waits on sheets#9.\n",
+                "out/",
+            )(a);
+            drop_sections("perturbation/upper/out/echo/outcome")(a);
+            set("perturbation/upper/out/echo/values.txt", values)(a);
+            insert(
+                "perturbation/upper/out/echo/failure",
+                "values.txt contains SIX\n",
+                "perturbation/upper/out/echo/inputs",
+            )(a);
+        }
+    };
+    let doubled = "A1 SIX\nA1 SIX\n";
+
+    // upper's jenny now doubles what it uppercases, and the frozen cell
+    // holds what the variant's cell gives on the doubled inputs.
+    s.edit(
+        TWICE,
+        "freeze upper's echo cell as before outcomes were written, with the values the changed jenny's variant gives",
+        freeze(doubled),
+    );
+    let r = s.update("tr-jenny", &[]);
+    s.passes(&r);
+    s.has_sections(
+        TWICE,
+        &[
+            ("perturbation/upper/in/do/out/values.txt", doubled),
+            (
+                "perturbation/upper/out/echo/outcome",
+                "failed\nreads circular dangling\n",
+            ),
+            ("perturbation/upper/out/echo/values.txt", doubled),
+        ],
+        &[],
+    );
+    let r = s.normal("tr-jenny", &[]);
+    s.passes(&r);
+
+    // The frozen cell holds what the old inputs gave.
+    s.write(TWICE, &settled, "restore the settled archive");
+    s.edit(
+        TWICE,
+        "freeze upper's echo cell as before outcomes were written, with the values the old inputs give",
+        freeze("A1 SIX\n"),
+    );
+    let r = s.update("tr-jenny", &[]);
+    s.fails(
+        &r,
+        &["The cell is frozen by its known gap, gaps line 1: \"perturbation/upper echo The values are printed once. Waits on sheets#9.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    perturbation/upper/out/echo/values.txt differs (-committed +got):\n      A1 SIX\n    + A1 SIX"],
+    );
+    s.has_sections(
+        TWICE,
+        &[
+            ("perturbation/upper/in/do/out/values.txt", doubled),
+            ("perturbation/upper/out/echo/values.txt", "A1 SIX\n"),
+        ],
+        &["perturbation/upper/out/echo/outcome"],
+    );
+    s.done();
+}
+
+/// A skipped or stopped cell that a gaps line marks, with committed files,
+/// is frozen like any other: an update leaves its outcome as committed,
+/// though the cell now runs nothing.
+#[test]
+fn test_frozen_ran_nothing() {
+    // skipped.
+    let mut s = sandbox("TestFrozenRanNothing/skipped", "probes");
+    for a in ["marked", "no", "noreason", "panics", "stale"] {
+        s.remove(
+            &format!("testdata/script/{a}.txtar"),
+            "leave yes, which echo runs on",
+        );
+    }
+    let frozen = "testdata/script/frozen.txtar";
+    s.write(
+        frozen,
+        b"The probe now says no to a cell a gaps line freezes.\n-- in/do/probe --\nno formulas\n-- gaps --\necho A1 should be 7. Waits on sheets#13.\n-- out/echo/outcome --\npassed\n",
+        "a frozen cell the probe now skips",
+    );
+    let before = s.read(frozen);
+    let skipped = "gaps, line 1, marks the cell, and echo's probe says the case isn't for it: no formulas\n    Remove the line, or fix the probe.";
+    let r = s.update("probe", &[]);
+    s.fails(&r, &[skipped]);
+    s.same(frozen, &before);
+    let r = s.normal("probe", &[]);
+    s.fails(&r, &[skipped]);
+    s.lacks(&r, &["out/echo/outcome differs"]);
+    s.done();
+
+    // stopped.
+    let mut s = sandbox("TestFrozenRanNothing/stopped", "perturbations");
+    s.remove(
+        "testdata/script/errs.txtar",
+        "leave twice, whose cases the lifts run on as they should",
+    );
+    s.remove(
+        "testdata/script/garbled.txtar",
+        "leave twice, whose cases the lifts run on as they should",
+    );
+    let r = s.update("tr-ladder-eval", &[]);
+    s.passes(&r);
+    s.edit(
+        TWICE,
+        "mark looped's stopped cell, and record another outcome for it",
+        |a| {
+            insert(
+                "gaps",
+                "perturbation/looped evaluate Waits on sheets#9.\n",
+                "out/",
+            )(a);
+            set("perturbation/looped/out/evaluate/outcome", "passed\n")(a);
+        },
+    );
+    let before = s.read(TWICE);
+    let stopped = "gaps, line 1, marks the cell, and lifting stopped at resolve, on evaluate's path, where the lift has no product for the case, so the cell runs nothing.";
+    let r = s.update("tr-ladder-eval", &[]);
+    s.fails(&r, &[stopped]);
+    s.same(TWICE, &before);
+    let r = s.normal("tr-ladder-eval", &[]);
+    s.fails(&r, &[stopped]);
+    s.lacks(&r, &["perturbation/looped/out/evaluate/outcome differs"]);
+    s.done();
+}
+
+/// A column's output under outcome/ is one no archive can hold beside the
+/// cell's outcome.
+#[test]
+fn test_outcome_clash() {
+    let mut s = sandbox("TestOutcomeClash", "file-dir");
+    let clash = "testdata/script/clash.txtar";
+    s.write(
+        clash,
+        b"echo writes a file under outcome/.\n-- in/do/out/outcome/x --\nx\n",
+        "a case whose output is outcome/x",
+    );
+    let r = s.update("nested", &[]);
+    s.fails(
+        &r,
+        &["script/clash: echo writes a file under outcome/.\n    echo: Does what the case's do/ tree says.\n    out/echo/outcome can't be held in an archive: the section is also the directory of out/echo/outcome/x.\n    Fix the code. An update writes nothing for this cell."],
+    );
+    s.has_sections(clash, &[], &["out/"]);
+    s.done();
+}
+
+/// A variant's cases have outcomes too, under its prefix, and an error.txt
+/// where the code erred. A perturbation's variant the perturbation declines
+/// has no cases, so no outcome: the archive has its declined section alone.
+#[test]
+fn test_variant_outcomes() {
+    let mut s = sandbox("TestVariantOutcomes", "perturbations");
+    let r = s.update("perturbations", &[]);
+    s.passes(&r);
+    s.has_sections(
+        TWICE,
+        &[
+            ("out/echo/outcome", "passed\nreads circular dangling\n"),
+            (
+                "perturbation/looped/out/echo/error.txt",
+                "A1 -> A1: cycle\n",
+            ),
+            (
+                "perturbation/looped/out/echo/outcome",
+                "passed\nreads circular dangling\n",
+            ),
+            (
+                "perturbation/upper/out/echo/outcome",
+                "passed\nreads circular dangling\n",
+            ),
+        ],
+        &[],
+    );
+    s.has_sections(
+        "testdata/script/errs.txtar",
+        &[
+            ("perturbation/upper/out/echo/error.txt", "A1 -> A1: cycle\n"),
+            (
+                "perturbation/upper/out/echo/outcome",
+                "passed\nreads circular dangling\n",
+            ),
+            (
+                "perturbation/looped/declined",
+                "the base's do/ tree already errs\n",
+            ),
+        ],
+        &["perturbation/looped/"],
+    );
+    s.done();
+}
+
+/// Removes errs and garbled from the fixture perturbations, leaving twice,
+/// whose cases the lifts run on as they should.
+fn twice_only(s: &mut Sandbox) {
+    for a in ["errs", "garbled"] {
+        s.remove(
+            &format!("testdata/script/{a}.txtar"),
+            "leave twice, whose cases the lifts run on as they should",
+        );
+    }
+}
+
+/// A stopped cell of a perturbation's variant says to fix the lift or the
+/// perturbation's jenny, which makes the variant's inputs, where a case's says
+/// to fix the case.
+#[test]
+fn test_stopped_perturbation_variant() {
+    let mut s = sandbox("TestStoppedPerturbationVariant", "perturbations");
+    twice_only(&mut s);
+    let r = s.update("tr-ladder-eval", &[]);
+    s.passes(&r);
+    s.has_sections(
+        TWICE,
+        &[(
+            "perturbation/looped/out/evaluate/outcome",
+            "stopped resolve\n",
+        )],
+        &[],
+    );
+    s.edit(
+        TWICE,
+        "mark looped's stopped cell, and record a file for it",
+        |a| {
+            insert(
+                "gaps",
+                "perturbation/looped evaluate Waits on sheets#9.\n",
+                "out/",
+            )(a);
+            insert(
+                "perturbation/looped/out/evaluate/a.txt",
+                "a\n",
+                "perturbation/looped/out/evaluate/outcome",
+            )(a);
+        },
+    );
+    let r = s.normal("tr-ladder-eval", &[]);
+    s.fails(
+        &r,
+        &[
+            "gaps, line 1, marks the cell, and lifting stopped at resolve, on evaluate's path, where the lift has no product for the case, so the cell runs nothing.\n    Remove the line, or fix the lift or looped's jenny, which makes the variant.",
+            "perturbation/looped/out/evaluate/a.txt is recorded, and lifting stopped at resolve, on evaluate's path, where the lift has no product for the case.\n    If the cell should run, fix the lift or looped's jenny, which makes the variant. If not, delete the section by hand;",
+        ],
+    );
+    s.lacks(&r, &["fix the lift or the case", "out of their place"]);
+    s.done();
+}
+
+/// A normal run reads a perturbation's variant's committed inputs, and an
+/// update what the perturbation makes. When they differ, a cell before which
+/// lifting stops on the committed inputs may be one the update runs: the
+/// normal run stages the variant as the update does, and when the update
+/// runs the cell, says so, of its outcome and its files (#44). Here upper's
+/// committed inputs hold a resolve/error that upper doesn't make.
+#[test]
+fn test_stopped_stale_perturbation_variant() {
+    let mut s = sandbox("TestStoppedStalePerturbationVariant", "perturbations");
+    twice_only(&mut s);
+    s.edit(
+        TWICE,
+        "evaluate writes a file",
+        set("in/evaluate/out/values.txt", "a1 six\n"),
+    );
+    let r = s.update("tr-ladder-eval", &[]);
+    s.passes(&r);
+    let clean = s.read(TWICE);
+    s.edit(
+        TWICE,
+        "upper's committed inputs hold a resolve/error upper doesn't make",
+        insert(
+            "perturbation/upper/in/resolve/error",
+            "A1 -> A1: cycle\n",
+            "perturbation/upper/out/",
+        ),
+    );
+    let why = "it runs the variant on what upper makes now, where a normal run reads the inputs the archive holds";
+    let r = s.normal("tr-ladder-eval", &[]);
+    s.fails(
+        &r,
+        &[
+            "upper's variant of the base differs from its committed inputs:\nperturbation/upper/in/resolve/error is no longer made",
+            &format!("perturbation/upper/out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped resolve\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs evaluate: {why}. What it writes for the cell, if anything, is its run's."),
+            &format!("perturbation/upper/out/evaluate/values.txt is recorded, and lifting stopped at resolve, on evaluate's path, where the lift has no product for the case.\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs evaluate: {why}. Delete nothing by hand before it has run."),
+        ],
+    );
+    s.lacks(&r, &["delete the section by hand"]);
+    let r = s.update("tr-ladder-eval", &[]);
+    s.passes(&r);
+    s.same(TWICE, &clean);
+    s.done();
+}
+
+/// As TestStoppedStalePerturbationVariant, for a cell that runs on the
+/// committed inputs, and no longer produces a file it commits, which its
+/// run on what the perturbation makes, in the update, still writes. Here a
+/// stale delete hides the evaluate/out/values.txt that upper's variant
+/// keeps from the base.
+#[test]
+fn test_orphan_stale_perturbation_variant() {
+    let mut s = sandbox("TestOrphanStalePerturbationVariant", "perturbations");
+    twice_only(&mut s);
+    s.edit(
+        TWICE,
+        "evaluate writes a file",
+        set("in/evaluate/out/values.txt", "a1 six\n"),
+    );
+    let r = s.update("tr-ladder-eval", &[]);
+    s.passes(&r);
+    let clean = s.read(TWICE);
+    s.edit(
+        TWICE,
+        "a stale delete hides evaluate/out/values.txt from upper's variant",
+        insert(
+            "perturbation/upper/delete",
+            "evaluate/out/values.txt\n",
+            "perturbation/upper/out/",
+        ),
+    );
+    let r = s.normal("tr-ladder-eval", &[]);
+    s.fails(
+        &r,
+        &[
+            "upper's variant of the base differs from its committed inputs:\nperturbation/upper/delete is no longer made",
+            "perturbation/upper/out/evaluate/values.txt is an output the run no longer produces.\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs evaluate on another value than this run: it runs the variant on what upper makes now, where a normal run reads the inputs the archive holds. Its run may still write the file: delete nothing by hand before it has run.",
+        ],
+    );
+    s.lacks(&r, &["delete the section by hand"]);
+    let r = s.update("tr-ladder-eval", &[]);
+    s.passes(&r);
+    s.same(TWICE, &clean);
+    s.done();
+}
+
+/// Committed inputs that differ from what the perturbation makes only in a
+/// delete line naming a path the base lacks give the input view the
+/// perturbation makes, so the update runs each cell on the value the normal
+/// run does, and a file the cell no longer produces is its orphan in both.
+/// Here such a delete line sits beside a stray file in evaluate's cell of
+/// upper's variant.
+#[test]
+fn test_orphan_same_view_perturbation_variant() {
+    let mut s = sandbox("TestOrphanSameViewPerturbationVariant", "perturbations");
+    twice_only(&mut s);
+    s.edit(
+        TWICE,
+        "evaluate writes a file",
+        set("in/evaluate/out/values.txt", "a1 six\n"),
+    );
+    let r = s.update("tr-ladder-eval", &[]);
+    s.passes(&r);
+    s.edit(
+        TWICE,
+        "upper's committed inputs delete a path the base lacks, and evaluate's cell of upper's variant commits a stray file",
+        |a| {
+            insert("perturbation/upper/delete", "nothing/here\n", "perturbation/upper/out/")(a);
+            insert(
+                "perturbation/upper/out/evaluate/stray.txt",
+                "a stray\n",
+                "perturbation/upper/out/evaluate/values.txt",
+            )(a);
+        },
+    );
+    let orphan = "perturbation/upper/out/evaluate/stray.txt is an output the run no longer produces.\nIf the run should still write it, fix the code. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.";
+    let r = s.normal("tr-ladder-eval", &[]);
+    s.fails(
+        &r,
+        &[
+            "upper's variant of the base differs from its committed inputs:\nperturbation/upper/delete is no longer made",
+            orphan,
+        ],
+    );
+    s.lacks(&r, &["on another value"]);
+    let r = s.update("tr-ladder-eval", &[]);
+    s.fails(&r, &[orphan]);
+    s.has_sections(
+        TWICE,
+        &[("perturbation/upper/out/evaluate/stray.txt", "a stray\n")],
+        &["perturbation/upper/delete"],
+    );
+    s.done();
+}
+
+/// As TestStoppedStalePerturbationVariant, for a cell whose probe says no on
+/// the committed inputs, where the update's probe reads what the perturbation
+/// makes. Here upper's committed inputs hold an evaluate/probe that upper
+/// doesn't make, so the normal run's probe says the case isn't for
+/// evaluate, and the update runs evaluate.
+#[test]
+fn test_skipped_stale_perturbation_variant() {
+    let mut s = sandbox("TestSkippedStalePerturbationVariant", "perturbations");
+    twice_only(&mut s);
+    s.edit(
+        TWICE,
+        "evaluate writes a file",
+        set("in/evaluate/out/values.txt", "a1 six\n"),
+    );
+    let r = s.update("tr-ladder-eval", &[]);
+    s.passes(&r);
+    let clean = s.read(TWICE);
+    s.edit(
+        TWICE,
+        "upper's committed inputs hold an evaluate/probe upper doesn't make",
+        insert(
+            "perturbation/upper/in/evaluate/probe",
+            "a stale reason\n",
+            "perturbation/upper/out/",
+        ),
+    );
+    let runs = "FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs evaluate: it runs the variant on what upper makes now, where a normal run reads the inputs the archive holds.";
+    let r = s.normal("tr-ladder-eval", &[]);
+    s.fails(
+        &r,
+        &[
+            "upper's variant of the base differs from its committed inputs:\nperturbation/upper/in/evaluate/probe is no longer made",
+            &format!("perturbation/upper/out/evaluate/outcome differs (-golden +got):\n- passed\n+ skipped a stale reason\n{runs} What it writes for the cell, if anything, is its run's."),
+            &format!("perturbation/upper/out/evaluate/values.txt is recorded, and evaluate's probe says the case isn't for it: a stale reason\n{runs} Delete nothing by hand before it has run."),
+        ],
+    );
+    s.lacks(&r, &["delete the section by hand"]);
+    let r = s.update("tr-ladder-eval", &[]);
+    s.passes(&r);
+    s.same(TWICE, &clean);
+    s.done();
+}
+
+/// A corpus check reads every cell over the corpus root, from the
+/// committed files, whichever package owns the column, and its findings
+/// are a golden: sorted, each once, written by an update and compared by a
+/// normal run. No check sees what another changed.
+#[test]
+fn test_checks() {
+    run("TestChecks", || {
+        let mut s = sandbox("TestChecks", "perturbations");
+        s.write_package_tests("b", "a package b over the corpus");
+        let r = s.update("tr-checks", &[]);
+        s.passes(&r);
+        let r = s.run("b", "tr-b-checks", true, &[]);
+        s.passes(&r);
+        // A check reads what is committed when it runs: the root's ran before
+        // b wrote its cells, and the next update settles it.
+        let r = s.normal("tr-checks", &[]);
+        s.fails(
+        &r,
+        &["testdata/checks/cells.txt, the corpus check cells's findings, differs (-golden +got):"],
+    );
+        let r = s.update("tr-checks", &[]);
+        s.passes(&r);
+        let r = s.normal("tr-checks", &[]);
+        s.passes(&r);
+        let r = s.run("b", "tr-b-checks", false, &[]);
+        s.passes(&r);
+        s.cat("testdata/checks/cells.txt");
+        let (root, b) = (
+            s.read("testdata/checks/cells.txt"),
+            s.read("b/testdata/checks/cells.txt"),
+        );
+        if root != b {
+            s.error(format!(
+                "two packages' cells checks found different cells:\n{}\n{}",
+                String::from_utf8_lossy(&root),
+                String::from_utf8_lossy(&b)
+            ));
+        }
+        for (name, want) in [("unsorted", "a\nb\n"), ("alters", "")] {
+            let got = text(s.read(&format!("testdata/checks/{name}.txt")));
+            if got != want {
+                s.error(format!("{name}'s findings are {got:?}, want {want:?}"));
+            }
+        }
+
+        // The findings are a golden.
+        let cells = s.read("testdata/checks/cells.txt");
+        let mut by_hand = b"a finding by hand\n".to_vec();
+        by_hand.extend_from_slice(&cells);
+        s.write(
+            "testdata/checks/cells.txt",
+            &by_hand,
+            "add a finding by hand",
+        );
+        let r = s.normal("tr-checks", &[]);
+        s.fails(
+        &r,
+        &["testdata/checks/cells.txt, the corpus check cells's findings, differs (-golden +got):\n    - a finding by hand"],
+    );
+        let r = s.update("tr-checks", &[]);
+        s.passes(&r);
+        s.same("testdata/checks/cells.txt", &cells);
+        s.remove("testdata/checks/unsorted.txt", "remove a check's findings");
+        let r = s.normal("tr-checks", &[]);
+        s.fails(
+        &r,
+        &["testdata/checks/unsorted.txt, the corpus check unsorted's findings, has no golden.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it, and read it before committing."],
+    );
+        let r = s.update("tr-checks", &[]);
+        s.passes(&r);
+        let r = s.normal("tr-checks", &[]);
+        s.passes(&r);
+
+        // A findings file no check writes fails a normal run, and an update
+        // leaves it.
+        s.write(
+            "testdata/checks/gone.txt",
+            b"x\n",
+            "leave the findings of a check that is gone",
+        );
+        let r = s.normal("tr-checks", &[]);
+        s.fails(
+        &r,
+        &["testdata/checks/gone.txt is the findings of no corpus check the package registers.\n    If a check should write it, register the check. If not, delete it by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place."],
+    );
+        let r = s.update("tr-checks", &[]);
+        s.passes(&r);
+        if !s.exists("testdata/checks/gone.txt") {
+            s.error("the update removed testdata/checks/gone.txt");
+        }
+        s.remove("testdata/checks/gone.txt", "delete it by hand");
+
+        // A check reads committed files: a hand edit to an outcome moves the
+        // findings, as well as failing the cell.
+        s.edit(
+            TWICE,
+            "record another outcome by hand",
+            set("out/echo/outcome", "passed\n"),
+        );
+        let r = s.normal("tr-checks", &[]);
+        s.fails(
+        &r,
+        &[
+            "out/echo/outcome differs (-golden +got):",
+            "testdata/checks/cells.txt, the corpus check cells's findings, differs (-golden +got):",
+            "- script/twice echo: passed; reads circular dangling; the suite echo of .",
+            "+ script/twice echo: passed; the suite echo of .",
+        ],
+    );
+        let r = s.update("tr-checks", &[]);
+        s.passes(&r);
+        let r = s.normal("tr-checks", &[]);
+        s.passes(&r);
+
+        // An archive no check can read fails every check, and an update writes
+        // no findings.
+        let findings = s.read("testdata/checks/cells.txt");
+        s.write(
+            "testdata/script/broken.txtar",
+            b"A section twice.\n-- in/do/out/values.txt --\nx\n-- in/do/out/values.txt --\ny\n",
+            "an archive with a problem of form",
+        );
+        let unreadable = "can't read its cells: testdata/script/broken.txtar has problems of form:\n      in/do/out/values.txt: the section appears twice\n    Fix what the message names. No check runs, and an update writes no findings.";
+        let every = |why: &str| {
+            ["alters", "cells", "unsorted"].map(|c| format!("the corpus check {c} {why}"))
+        };
+        let r = s.update("tr-checks", &[]);
+        let want = every(unreadable);
+        s.fails(&r, &want.each_ref().map(String::as_str));
+        s.same("testdata/checks/cells.txt", &findings);
+        s.remove("testdata/script/broken.txtar", "remove the broken archive");
+
+        // A declined section beside the variant's inputs records no decline:
+        // the checks read the variant's cells as committed, and the owner's
+        // run fails on the section.
+        let settled = s.read(TWICE);
+        s.edit(
+            TWICE,
+            "write a declined section beside looped's inputs",
+            insert(
+                "perturbation/looped/declined",
+                "x\n",
+                "perturbation/looped/out/",
+            ),
+        );
+        let r = s.normal("tr-checks", &[]);
+        s.fails(
+        &r,
+        &["perturbation/looped/declined is written, and looped doesn't decline the base: it makes its variant."],
+    );
+        s.lacks(&r, &["the corpus check cells's findings, differs"]);
+        s.same("testdata/checks/cells.txt", &findings);
+        s.write(TWICE, &settled, "remove the section");
+
+        // So does a perturbation's variant whose properties can't be known: one
+        // no corpus type lists, or one its perturbation declines for the
+        // properties the base states, where the archive records no decline.
+        let before = s.read(TWICE);
+        s.edit(
+            TWICE,
+            "leave the cells of a perturbation no corpus type lists",
+            insert(
+                "perturbation/gone/out/echo/outcome",
+                "passed\n",
+                "perturbation/looped/",
+            ),
+        );
+        let gone = "can't read its cells: testdata/script/twice.txtar holds perturbation/gone, and no corpus type of testdata/script/ lists a perturbation named gone\n    Fix what the message names. No check runs, and an update writes no findings.";
+        for update in [false, true] {
+            let r = s.run(".", "tr-checks", update, &[]);
+            let want = every(gone);
+            s.fails(&r, &want.each_ref().map(String::as_str));
+            s.same("testdata/checks/cells.txt", &findings);
+        }
+        s.write(TWICE, &before, "remove the perturbation's cells");
+        s.edit(
+            TWICE,
+            "state a property each perturbation declines",
+            insert("properties", "malformed\n", "out/"),
+        );
+        let declined = "can't read its cells: testdata/script/twice.txtar holds perturbation/looped, and looped declines the base: the base states malformed, which looped neither gives nor keeps. The archive doesn't record the decline: the update of the package that owns looped records it\n    Fix what the message names. No check runs, and an update writes no findings.";
+        let r = s.normal("tr-checks", &[]);
+        let want = every(declined);
+        s.fails(&r, &want.each_ref().map(String::as_str));
+        s.same("testdata/checks/cells.txt", &findings);
+        // A declined section beside the variant's inputs records no decline
+        // either, and the failure says so.
+        let unrecorded = s.read(TWICE);
+        s.edit(
+            TWICE,
+            "write a declined section beside looped's inputs",
+            insert(
+                "perturbation/looped/declined",
+                "the base states malformed, which looped neither gives nor keeps\n",
+                "perturbation/looped/out/",
+            ),
+        );
+        let beside = "can't read its cells: testdata/script/twice.txtar holds perturbation/looped, and looped declines the base: the base states malformed, which looped neither gives nor keeps. The archive's declined section sits beside the variant's inputs, so it records no decline: the update of the package that owns looped records it\n    Fix what the message names. No check runs, and an update writes no findings.";
+        let r = s.normal("tr-checks", &[]);
+        let want = every(beside);
+        s.fails(&r, &want.each_ref().map(String::as_str));
+        s.same("testdata/checks/cells.txt", &findings);
+        s.write(TWICE, &unrecorded, "remove the section");
+        // The update records each decline, so the checks read the cells, and
+        // a variant whose decline the archive records has none: its cells'
+        // sections are orphans, which the run fails on until a person deletes
+        // them.
+        let r = s.update("tr-checks", &[]);
+        s.fails(
+        &r,
+        &["perturbation/looped/out/echo/outcome is recorded, and looped declines the base: the base states malformed, which looped neither gives nor keeps"],
+    );
+        s.lacks(&r, &["can't read its cells"]);
+        s.has_sections(
+            TWICE,
+            &[
+                (
+                    "perturbation/looped/declined",
+                    "the base states malformed, which looped neither gives nor keeps\n",
+                ),
+                (
+                    "perturbation/upper/declined",
+                    "the base states malformed, which upper neither gives nor keeps\n",
+                ),
+            ],
+            &[],
+        );
+        let cells = text(s.read("testdata/checks/cells.txt"));
+        if cells.contains("script/twice/perturbation/") || !cells.contains("script/twice echo:") {
+            s.error(format!("the cells check should list twice's base cell, and none of its declined variants:\n{cells}"));
+        }
+        s.done();
+    });
+}
+
+/// A cell carries the text of the gaps line that marks it: the case's own,
+/// or for a perturbation's variant, the base's line that names the
+/// perturbation. The check's findings record every cell's gap, so no line
+/// reaches a cell it doesn't mark: not the base's, nor another
+/// perturbation's variant's. The framework exempts no frozen cell from a
+/// check, and a check that excuses a known gap passes while each cell that
+/// violates it is frozen, and fails once a line is removed.
+#[test]
+fn test_check_gaps() {
+    run("TestCheckGaps", || {
+        let mut s = sandbox("TestCheckGaps", "check-gaps");
+        let r = s.normal("check-gaps", &[]);
+        s.passes(&r);
+        s.cat("testdata/checks/located.txt");
+        for (archive, why, prefix, cell) in [
+            (
+                "negative",
+                "remove the line that marks the base's cell",
+                "gaps",
+                "script/negative echo",
+            ),
+            (
+                "loop",
+                "remove the line that marks the hand-written variant's cell",
+                "variant/neg/gaps",
+                "script/loop/variant/neg echo",
+            ),
+            (
+                "loop",
+                "remove the base's line that marks looped's cell",
+                "gaps",
+                "script/loop/perturbation/looped echo",
+            ),
+        ] {
+            let p = format!("testdata/script/{archive}.txtar");
+            let before = s.read(&p);
+            s.edit(&p, why, drop_sections(prefix));
+            let r = s.normal("check-gaps", &[]);
+            s.fails(
+            &r,
+            &[&format!("the corpus check located fails: the error.txt of {cell} starts with no cell\n    The cells violate what the check requires.")],
+        );
+            s.write(&p, &before, "restore the line");
+        }
+        let r = s.normal("check-gaps", &[]);
+        s.passes(&r);
+        s.done();
+    });
+}
+
+fn path(corpus: &str, lifts: &[&str]) -> registry::Path {
+    registry::Path {
+        corpus: corpus.to_owned(),
+        lifts: lifts.iter().map(|l| l.to_string()).collect(),
+    }
+}
+
+/// A cell carries the path of lifts its column's input passes through from
+/// the cell's corpus type, nearest the column first, and none for a column
+/// that consumes its corpus type. The update records a column's path from
+/// each of its corpora in its registry entry, which a normal run compares
+/// like a golden, and a check reads the path there, as the registry commits
+/// it. So a column over two corpus types has a path from each, and each of
+/// its cells the one from the cell's corpus type. No check sees a path
+/// another changed.
+#[test]
+fn test_check_paths() {
+    let mut s = sandbox("TestCheckPaths", "two-types");
+    let r = s.update("two-types-paths", &[]);
+    s.passes(&r);
+    let r = s.normal("two-types-paths", &[]);
+    s.passes(&r);
+    let (reg, findings) = ("testdata/hypercase.json", "testdata/checks/paths.txt");
+    s.cat(findings);
+    let want = "grid format: through grid-parse\ngrid grid-parse: through no lift\nscript format: through parse\nscript parse: through no lift\n";
+    let got = text(s.read(findings));
+    if got != want {
+        s.error(format!("the cells' paths are\n{got}\nwant\n{want}"));
+    }
+    let got = text(s.read("testdata/checks/alters-paths.txt"));
+    if !got.is_empty() {
+        s.error(format!("alters-paths found {got:?}, want nothing"));
+    }
+    s.want_paths(
+        reg,
+        &[
+            (
+                "suite format",
+                vec![path("grid", &["grid-parse"]), path("script", &["parse"])],
+            ),
+            ("lift grid-parse", vec![path("grid", &[])]),
+            ("lift parse", vec![path("script", &[])]),
+        ],
+    );
+
+    // A path the registry records by hand fails a normal run, which
+    // compares the registry like a golden, and the check reads it:
+    // format's cells of a script are built through grid-parse, which has
+    // none.
+    let clean = s.read(reg);
+    let mut g = registry::parse(&clean).unwrap_or_else(|e| panic!("{reg}: {e}"));
+    let format = g
+        .suites
+        .iter_mut()
+        .find(|c| c.name == "format")
+        .expect("the suite format");
+    format.paths[1].lifts = vec!["grid-parse".to_owned()];
+    s.write(
+        reg,
+        &g.marshal(),
+        "record format's path from script as grid-parse's, by hand",
+    );
+    let r = s.normal("two-types-paths", &[]);
+    s.fails(
+        &r,
+        &[
+            "testdata/hypercase.json differs from what the package registers (-committed +registered):",
+            "-             \"grid-parse\"\n+             \"parse\"",
+            "testdata/checks/paths.txt, the corpus check paths's findings, differs (-golden +got):",
+            "- script format: through parse\n+ script format: grid-parse has no cell of script/a\n+ script format: through grid-parse",
+        ],
+    );
+    s.write(reg, &clean, "restore it");
+    let r = s.normal("two-types-paths", &[]);
+    s.passes(&r);
+    s.done();
+}
+
+/// A check that makes a page of evaluate's cases leaves out, by each case's
+/// Path, a case built through a lift's case that a gaps line marks, as well
+/// as a case a gaps line marks. The line freezes the lift's case, whose test
+/// fails, and the lift's product still reaches evaluate's case, which runs
+/// on it. A line on a test off evaluate's path leaves nothing out, and nor
+/// does a line on another case.
+#[test]
+fn test_check_path_gaps() {
+    let mut s = sandbox("TestCheckPathGaps", "ladder");
+    let gapped = |s: &mut Sandbox, name: &str, cols: &[&str]| {
+        let gaps: String = cols
+            .iter()
+            .map(|c| {
+                format!("{c} The script is one {c} should treat otherwise. Waits on sheets#5.\n")
+            })
+            .collect();
+        let fails: String = cols
+            .iter()
+            .map(|c| format!("-- in/{c}/errorf --\n{c} treats the script wrongly\n"))
+            .collect();
+        let both = cols.join(" and ");
+        s.write(
+            &format!("testdata/script/{name}.txtar"),
+            format!("A script whose cases of {both} a gaps line marks, and whose tests fail on it.\n{fails}-- in/evaluate/out/values.txt --\nevaluate 1\n-- gaps --\n{gaps}").as_bytes(),
+            &format!("a script whose cells of {both} a gaps line marks, and whose tests fail on it"),
+        );
+    };
+    for c in ["parse", "resolve", "evaluate", "format", "calc"] {
+        gapped(&mut s, &format!("gapped-{c}"), &[c]);
+    }
+    gapped(&mut s, "gapped-both", &["parse", "resolve"]);
+    let r = s.update("ladder-page", &[]);
+    s.passes(&r);
+    let r = s.normal("ladder-page", &[]);
+    s.passes(&r);
+    let findings = "testdata/checks/page.txt";
+    s.cat(findings);
+    let want = "script/fine: shown\n\
+        script/gapped-both: left out, built through the known gaps of resolve, parse\n\
+        script/gapped-calc: shown\n\
+        script/gapped-evaluate: left out, a known gap\n\
+        script/gapped-format: shown\n\
+        script/gapped-parse: left out, built through the known gaps of parse\n\
+        script/gapped-resolve: left out, built through the known gaps of resolve\n\
+        script/noisy: shown\n";
+    let got = text(s.read(findings));
+    if got != want {
+        s.error(format!("the page is\n{got}\nwant\n{want}"));
+    }
+    s.done();
+}
+
+/// A check that errs or panics, or gives a finding that is empty or holds a
+/// newline, fails every run, and an update writes no findings for it. A
+/// check that finds nothing writes an empty file.
+#[test]
+fn test_check_failures() {
+    let mut s = sandbox("TestCheckFailures", "basic");
+    for (reg, check, want) in [
+        (
+            "check-error",
+            "fails",
+            "the corpus check fails fails: no case failed\n    The cells violate what the check requires. Fix the code or the corpus, or the check. An update writes no findings.",
+        ),
+        (
+            "check-panic",
+            "boom",
+            "the corpus check boom panicked: check boom\n    Fix the check. An update writes no findings.",
+        ),
+        (
+            "check-newline",
+            "lines",
+            "the corpus check lines gave a finding that holds a newline: \"one\\ntwo\".\n    Fix the check: a finding is one line. An update writes no findings.",
+        ),
+        (
+            "check-empty",
+            "empty",
+            "the corpus check empty gave an empty finding.\n    Fix the check: a finding says something, on one line. An update writes no findings.",
+        ),
+    ] {
+        let r = s.update(reg, &[]);
+        s.fails(&r, &[want]);
+        s.result(&r, &format!("checks/{check}"), Status::Fail);
+        if s.exists(&format!("testdata/checks/{check}.txt")) {
+            s.error(format!("{reg}'s update wrote findings"));
+        }
+        let r = s.normal(reg, &[]);
+        s.fails(&r, &[want]);
+    }
+    let r = s.update("check-none", &[]);
+    s.passes(&r);
+    let got = text(s.read("testdata/checks/none.txt"));
+    if !got.is_empty() {
+        s.error(format!("none's findings are {got:?}, want an empty file"));
+    }
+    let r = s.normal("check-none", &[]);
+    s.passes(&r);
+    s.done();
+}
+
+/// A check's name follows the naming rule, and is the only one of its name
+/// in the package; it has a description.
+///
+/// Go's check-no-run gives a check no Run, which doesn't compile here, as a
+/// compile_fail doctest of hypercase's shapes shows, and a rule of the
+/// rewrite table drops its run from the transcript.
+#[test]
+fn test_check_refusals() {
+    let mut s = sandbox("TestCheckRefusals", "basic");
+    for (reg, want) in [
+        (
+            "check-bad-name",
+            "hypercase: the name breaks the naming rule",
+        ),
+        (
+            "check-twice",
+            "hypercase: two corpus checks are named none. Check names are unique per package; rename one.",
+        ),
+    ] {
+        let r = s.normal(reg, &[]);
+        s.fails(&r, &[want]);
+        s.no_results(&r);
+    }
+    let r = s.normal("check-no-description", &[]);
+    s.fails(
+        &r,
+        &["the corpus check none has no description.\nAdd one: it says what the check asserts, in prose."],
+    );
+    s.done();
+}

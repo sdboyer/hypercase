@@ -1,0 +1,462 @@
+// Ported from github.com/sdboyer/hypercase/internal/revmap/revmap_test.go (8359db6).
+// Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
+
+use std::panic::{AssertUnwindSafe, catch_unwind};
+
+use super::{File, Range, canonical, format, parse, plain};
+use crate::archive::{holds, holds_name};
+
+fn file(path: &str) -> File {
+    File {
+        path: path.as_bytes().to_vec(),
+        ..File::default()
+    }
+}
+
+fn all(path: &str) -> File {
+    File {
+        all: true,
+        ..file(path)
+    }
+}
+
+fn ranges(path: &str, ranges: &[Range]) -> File {
+    File {
+        ranges: ranges.to_vec(),
+        ..file(path)
+    }
+}
+
+fn whole(section: &str) -> Range {
+    Range {
+        section: section.as_bytes().to_vec(),
+        ..Range::default()
+    }
+}
+
+fn lines(section: &str, start: usize, end: usize) -> Range {
+    Range {
+        section: section.as_bytes().to_vec(),
+        start,
+        end,
+    }
+}
+
+/// One case per rule of the format. Files are in path order, bytewise, and
+/// each file's ranges by section, then first line, then last. A repeated
+/// range appears once, overlapping and adjacent line ranges of one section
+/// merge, a whole section absorbs its line ranges, and a range of a
+/// section's first lines stays one. A file with no ranges is its path line
+/// alone, a cell with no files an empty file, and a file that depends on
+/// all inputs reads "all inputs". A name that isn't plain is quoted. Go:
+/// TestFormat.
+#[test]
+fn test_format() {
+    let x = |s, e| lines("in/x", s, e);
+    for (name, files, want) in [
+        ("no files", vec![], ""),
+        (
+            "a file with no ranges",
+            vec![file("error.txt")],
+            "error.txt\n",
+        ),
+        (
+            "files by path",
+            vec![
+                file("values.txt"),
+                file("error.txt"),
+                file("via/import/sheet/A1"),
+            ],
+            "error.txt\nvalues.txt\nvia/import/sheet/A1\n",
+        ),
+        (
+            "bytewise",
+            vec![file("b"), file("B"), file("a")],
+            "B\na\nb\n",
+        ),
+        (
+            "all inputs",
+            vec![all("stdout.txt")],
+            "stdout.txt\n  all inputs\n",
+        ),
+        (
+            "all inputs absorbs ranges",
+            vec![File {
+                ranges: vec![whole("in/x")],
+                ..all("stdout.txt")
+            }],
+            "stdout.txt\n  all inputs\n",
+        ),
+        (
+            "ranges by section",
+            vec![ranges("v", &[whole("in/sheet/B1"), whole("in/sheet/A1")])],
+            "v\n  in/sheet/A1\n  in/sheet/B1\n",
+        ),
+        (
+            "ranges by first line",
+            vec![ranges("v", &[x(5, 5), x(2, 3)])],
+            "v\n  in/x:2-3\n  in/x:5-5\n",
+        ),
+        (
+            "a repeat appears once",
+            vec![ranges("v", &[x(2, 3), x(2, 3)])],
+            "v\n  in/x:2-3\n",
+        ),
+        (
+            "a whole repeat appears once",
+            vec![ranges("v", &[whole("in/x"), whole("in/x")])],
+            "v\n  in/x\n",
+        ),
+        (
+            "overlapping merge",
+            vec![ranges("v", &[x(2, 4), x(3, 6)])],
+            "v\n  in/x:2-6\n",
+        ),
+        (
+            "contained merge",
+            vec![ranges("v", &[x(2, 9), x(3, 4)])],
+            "v\n  in/x:2-9\n",
+        ),
+        (
+            "adjacent merge",
+            vec![ranges("v", &[x(4, 5), x(2, 3)])],
+            "v\n  in/x:2-5\n",
+        ),
+        (
+            "a gap keeps two",
+            vec![ranges("v", &[x(1, 2), x(4, 5)])],
+            "v\n  in/x:1-2\n  in/x:4-5\n",
+        ),
+        (
+            "other sections don't merge",
+            vec![ranges("v", &[x(1, 2), lines("in/y", 3, 4)])],
+            "v\n  in/x:1-2\n  in/y:3-4\n",
+        ),
+        (
+            "a whole section absorbs its lines",
+            vec![ranges("v", &[x(2, 3), whole("in/x"), lines("in/y", 1, 1)])],
+            "v\n  in/x\n  in/y:1-1\n",
+        ),
+        (
+            "a section's first lines stay lines",
+            vec![ranges("v", &[x(1, 3)])],
+            "v\n  in/x:1-3\n",
+        ),
+        (
+            "a section that reads as a range is quoted",
+            vec![ranges(
+                "v",
+                &[whole("in/sheet/A1:1-1"), lines("in/sheet/A1", 1, 1)],
+            )],
+            "v\n  in/sheet/A1:1-1\n  \"in/sheet/A1:1-1\"\n",
+        ),
+        (
+            "a quoted section's lines",
+            vec![ranges("v", &[lines("in/a b ", 1, 2)])],
+            "v\n  \"in/a b \":1-2\n",
+        ),
+        (
+            "a path that reads as a range is quoted",
+            vec![file("  x")],
+            "\"  x\"\n",
+        ),
+        (
+            "a path shaped as a marker is quoted",
+            vec![file("-- x --")],
+            "\"-- x --\"\n",
+        ),
+        (
+            "a path reading all inputs is quoted",
+            vec![ranges("x", &[whole("all inputs")])],
+            "x\n  \"all inputs\"\n",
+        ),
+        (
+            "a name holding a quote is quoted",
+            vec![file(r#"a"b"#)],
+            "\"a\\\"b\"\n",
+        ),
+        ("non-ASCII is quoted", vec![file("café")], "\"café\"\n"),
+        (
+            "a space inside is plain",
+            vec![file("a b.txt")],
+            "a b.txt\n",
+        ),
+    ] {
+        let got = format(&files);
+        assert_eq!(
+            String::from_utf8_lossy(&got),
+            want,
+            "{name}: format gives other bytes"
+        );
+        let back = parse(&got).unwrap_or_else(|err| panic!("{name}: parse({want:?}): {err}"));
+        assert_eq!(back, canonical(&files), "{name}: parse(format)");
+    }
+}
+
+/// canonical, and so format, refuses what the framework never gives it:
+/// two maps of one file, an empty path or section, and a range that is
+/// neither a whole section nor lines from 1, last at or after first. Go:
+/// TestFormatPanics, whose range from -1 no `usize` holds.
+#[test]
+fn test_format_panics() {
+    for files in [
+        vec![file("a"), file("a")],
+        vec![file("")],
+        vec![ranges("a", &[whole("")])],
+        vec![ranges("a", &[lines("in/x", 0, 1)])],
+        vec![ranges("a", &[lines("in/x", 2, 1)])],
+    ] {
+        let r = catch_unwind(AssertUnwindSafe(|| format(&files)));
+        assert!(r.is_err(), "format({files:?}) didn't panic");
+    }
+}
+
+/// parse refuses every bytes format doesn't write. Go: TestParseRefuses.
+#[test]
+fn test_parse_refuses() {
+    for data in [
+        "v",                           // no final newline
+        "  in/x\n",                    // a range before any path
+        "v\n  in/x:\n",                // no lines after the colon
+        "v\n  in/x:1\n",               // no last line
+        "v\n  in/x:2-1\n",             // last before first
+        "v\n  in/x:0-1\n",             // no line 0
+        "v\n  in/x:01-1\n",            // a leading zero
+        "v\n  in/x:+1-1\n",            // a sign
+        "v\n  in/x:1-1x\n",            // trailing text
+        "v\n  in/x\n  in/x\n",         // a repeat
+        "v\n  in/x:1-2\n  in/x:3-4\n", // adjacent, unmerged
+        "v\n  in/y\n  in/x\n",         // out of order
+        "w\nv\n",                      // files out of order
+        "v\nv\n",                      // one file twice
+        "v\n  all inputs\n  in/x\n",   // all inputs, and a range
+        "\"v\"\n",                     // a plain name quoted
+        "\"v\n",                       // an unclosed quote
+        "v w:x\n",                     // a colon in a plain path
+        " v\n",                        // a leading space
+        "v \n",                        // a trailing space
+        "\n",                          // an empty path
+        "\"\"\n",                      // an empty path, quoted
+        "v\n  \"\"\n",                 // an empty section, quoted
+        "v\n  \"\":1-1\n",             // an empty section's lines
+        "v\n   in/x\n",                // three spaces
+        "v\n  \"in/x\" \n",            // text after a quoted section
+    ] {
+        if let Ok(files) = parse(data.as_bytes()) {
+            panic!("parse({data:?}) = {files:?}, and should refuse it");
+        }
+    }
+}
+
+/// A quoted name reads as its bytes, UTF-8 or not, and is written again
+/// as it was read. Go has no case of it: its names are strings, which hold
+/// any bytes.
+#[test]
+fn test_parse_quoted_bytes() {
+    let data = b"\"\\xff\"\n  \"in/\\xfe\":1-2\n";
+    let got = parse(data).unwrap_or_else(|err| panic!("parse({data:?}): {err}"));
+    let want = vec![File {
+        path: vec![0xff],
+        ranges: vec![Range {
+            section: b"in/\xfe".to_vec(),
+            start: 1,
+            end: 2,
+        }],
+        ..File::default()
+    }];
+    assert_eq!(got, want);
+    assert_eq!(format(&got), data, "format(parse)");
+}
+
+/// The bytes don't depend on the order of the files or of their ranges:
+/// every permutation of a set of ranges, and of a set of files, gives the
+/// bytes of one. Go: TestPermutations.
+#[test]
+fn test_permutations() {
+    let rs = [
+        lines("in/x", 1, 2),
+        lines("in/x", 3, 3),
+        lines("in/x", 5, 7),
+        whole("in/y"),
+        lines("in/y", 2, 2),
+        lines("via/l/y", 6, 9),
+    ];
+    let want = format(&[ranges("v", &rs)]);
+    let mut n = 0;
+    permute(rs.len(), &mut |order| {
+        let ordered: Vec<Range> = order.iter().map(|&j| rs[j].clone()).collect();
+        n += 1;
+        let got = format(&[ranges("v", &ordered)]);
+        assert!(
+            got == want,
+            "the ranges in the order {order:?} give\n{}\nwant\n{}",
+            String::from_utf8_lossy(&got),
+            String::from_utf8_lossy(&want)
+        );
+    });
+    assert_eq!(n, 720, "permutations of {} ranges", rs.len());
+    let files = [
+        file("error.txt"),
+        ranges("values.txt", &rs[..2]),
+        all("stdout.txt"),
+        file("via/l/a"),
+    ];
+    let want = format(&files);
+    permute(files.len(), &mut |order| {
+        let ordered: Vec<File> = order.iter().map(|&j| files[j].clone()).collect();
+        let got = format(&ordered);
+        assert!(
+            got == want,
+            "the files in the order {order:?} give\n{}\nwant\n{}",
+            String::from_utf8_lossy(&got),
+            String::from_utf8_lossy(&want)
+        );
+    });
+}
+
+/// Calls f with each permutation of 0 to n-1.
+fn permute(n: usize, f: &mut dyn FnMut(&[usize])) {
+    fn walk(i: usize, order: &mut [usize], used: &mut [bool], f: &mut dyn FnMut(&[usize])) {
+        if i == order.len() {
+            f(order);
+            return;
+        }
+        for j in 0..order.len() {
+            if !used[j] {
+                used[j] = true;
+                order[i] = j;
+                walk(i + 1, order, used, f);
+                used[j] = false;
+            }
+        }
+    }
+    walk(0, &mut vec![0; n], &mut vec![false; n], f);
+}
+
+/// What the generated names are made of: plain words and path separators,
+/// and each kind of byte that makes a name not plain. Go: nameAtoms.
+const NAME_ATOMS: &[&str] = &[
+    "a",
+    "in/sheet/A1",
+    "/",
+    " ",
+    ":",
+    "1-1",
+    "\"",
+    "\\",
+    "-",
+    "-- x --",
+    "all inputs",
+    "é",
+    "\u{200b}",
+    "\t",
+    "\n",
+];
+
+/// Every name of one to three atoms, the empty one first.
+fn names() -> Vec<String> {
+    fn walk(prefix: &str, depth: usize, out: &mut Vec<String>) {
+        if depth == 3 {
+            return;
+        }
+        for a in NAME_ATOMS {
+            let n = format!("{prefix}{a}");
+            out.push(n.clone());
+            walk(&n, depth + 1, out);
+        }
+    }
+    let mut out = vec![String::new()];
+    walk("", 0, &mut out);
+    out
+}
+
+/// Over generated names holding colons, leading and trailing spaces,
+/// quotes, a marker's shape, "all inputs" and bytes that aren't printable
+/// ASCII, every name as a file's path and as a range's section reads back
+/// from format's bytes as written, so no name reads as another, or as a
+/// range. Every file format writes for names an archive holds is one an
+/// archive holds, and the plain names are just those that need no quotes.
+/// Go: TestRoundTrip.
+#[test]
+fn test_round_trip() {
+    let ns = names();
+    let mut held = 0;
+    for (i, n) in ns.iter().enumerate() {
+        if n.is_empty() {
+            continue;
+        }
+        let mut other = ns[(i * 7 + 3) % ns.len()].as_str();
+        if other.is_empty() || other == n {
+            other = "in/x";
+        }
+        let files = [
+            ranges(n, &[whole(n), lines(other, 1, 2)]),
+            ranges(&format!("{n}/b"), &[lines(n, 2, 3)]),
+            all(&format!("{n}/c")),
+            file(&format!("{n}/d")),
+        ];
+        let data = format(&files);
+        let back = parse(&data).unwrap_or_else(|err| {
+            panic!("{n:?}: parse({:?}): {err}", String::from_utf8_lossy(&data))
+        });
+        assert_eq!(back, canonical(&files), "{n:?}: parse(format)");
+        if holdable(n) && holdable(other) {
+            held += 1;
+            if let Err(err) = holds(&data) {
+                panic!(
+                    "{n:?}: an archive can't hold the inputs file\n{}\n{err}",
+                    String::from_utf8_lossy(&data)
+                );
+            }
+        }
+        let got = !format(&[file(n)]).starts_with(b"\"");
+        assert_eq!(
+            got,
+            plain(n.as_bytes()),
+            "{n:?}: written unquoted, or plain"
+        );
+    }
+    assert!(
+        held >= 100,
+        "only {held} of {} names are ones an archive holds",
+        ns.len()
+    );
+}
+
+/// Whether an archive holds a section of the name, as an output's or an
+/// input's.
+fn holdable(n: &str) -> bool {
+    holds_name(&format!("out/c/{n}")).is_ok() && holds_name(n).is_ok()
+}
+
+/// The walkthrough's names, and the framework's sections, are written as
+/// they are. Go: TestPlainNames.
+#[test]
+fn test_plain_names() {
+    for n in [
+        "values.txt",
+        "error.txt",
+        "stdout.txt",
+        "in/sheet/A1",
+        "variant/cycle/in/sheet/B1",
+        "perturbation/looped/in/sheet/A1",
+        "via/import/sheet/A1",
+        "in/csv/prices.csv",
+        "tables/a b.csv",
+    ] {
+        assert!(plain(n.as_bytes()), "{n:?} isn't plain");
+    }
+    for n in [
+        &format!("{}:{}-{}", "in/x", 1, 1),
+        " x",
+        "x ",
+        "-x",
+        r#"a"b"#,
+        r"a\b",
+        "all inputs",
+        "é",
+        "",
+    ] {
+        assert!(!plain(n.as_bytes()), "{n:?} is plain");
+    }
+}

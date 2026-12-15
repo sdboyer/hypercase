@@ -1,0 +1,469 @@
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-a
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    what ran, in order:
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        import ran
+        parse ran on prices
+        resolve ran on prices
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/export
+        --- PASS: TestCorpus/export/prices
+            --- PASS: TestCorpus/export/prices/import
+            --- PASS: TestCorpus/export/prices/parse
+            --- PASS: TestCorpus/export/prices/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
+    --- PASS: TestCorpus/script
+PASS
+$ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # chain-b
+    what ran, in order:
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        evaluate's probe ran
+        evaluate ran on prices
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        evaluate's probe ran
+        evaluate ran on prices
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/export
+        --- PASS: TestCorpus/export/prices
+            --- PASS: TestCorpus/export/prices/evaluate
+            --- PASS: TestCorpus/export/prices/list
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/list
+    --- PASS: TestCorpus/script
+PASS
+$ cat testdata/export/prices.txtar
+One export of prices: import makes a script whose quote/ tree list shows.
+-- in/import/out/evaluate/out/values.txt --
+a1 3
+-- in/import/out/quote/A1 --
+3
+-- in/import/out/quote/B1 --
+=A1*2
+-- via/import/evaluate/out/values.txt --
+a1 3
+-- via/import/quote/A1 --
+3
+-- via/import/quote/B1 --
+=A1*2
+-- out/evaluate/inputs --
+values.txt
+  via/import/evaluate/out/values.txt
+-- out/evaluate/outcome --
+passed
+-- out/evaluate/values.txt --
+a1 3
+-- out/import/inputs --
+via/import/evaluate/out/values.txt
+  in/import/out/evaluate/out/values.txt
+via/import/quote/A1
+  in/import/out/quote/A1
+via/import/quote/B1
+  in/import/out/quote/B1
+-- out/import/outcome --
+passed
+reads unterminated
+-- out/list/files.txt --
+3 files
+evaluate/out/values.txt "a1 3\n"
+quote/A1 "3\n"
+quote/B1 "=A1*2\n"
+-- out/list/inputs --
+files.txt
+  via/import/evaluate/out/values.txt
+  via/import/quote/A1
+  via/import/quote/B1
+-- out/list/outcome --
+passed
+-- out/parse/inputs --
+-- out/parse/outcome --
+passed
+reads malformed
+-- out/resolve/inputs --
+-- out/resolve/outcome --
+passed
+reads circular dangling
+-- perturbation/louder/in/import/out/evaluate/out/values.txt --
+A1 3
+-- perturbation/louder/via/import/evaluate/out/values.txt --
+A1 3
+-- perturbation/louder/via/import/quote/A1 --
+3
+-- perturbation/louder/via/import/quote/B1 --
+=A1*2
+-- perturbation/louder/out/evaluate/inputs --
+values.txt
+  perturbation/louder/via/import/evaluate/out/values.txt
+-- perturbation/louder/out/evaluate/outcome --
+passed
+-- perturbation/louder/out/evaluate/values.txt --
+A1 3
+-- perturbation/louder/out/import/inputs --
+via/import/evaluate/out/values.txt
+  perturbation/louder/in/import/out/evaluate/out/values.txt
+via/import/quote/A1
+  in/import/out/quote/A1
+via/import/quote/B1
+  in/import/out/quote/B1
+-- perturbation/louder/out/import/outcome --
+passed
+reads unterminated
+-- perturbation/louder/out/list/files.txt --
+3 files
+evaluate/out/values.txt "A1 3\n"
+quote/A1 "3\n"
+quote/B1 "=A1*2\n"
+-- perturbation/louder/out/list/inputs --
+files.txt
+  perturbation/louder/via/import/evaluate/out/values.txt
+  perturbation/louder/via/import/quote/A1
+  perturbation/louder/via/import/quote/B1
+-- perturbation/louder/out/list/outcome --
+passed
+-- perturbation/louder/out/parse/inputs --
+-- perturbation/louder/out/parse/outcome --
+passed
+reads malformed
+-- perturbation/louder/out/resolve/inputs --
+-- perturbation/louder/out/resolve/outcome --
+passed
+reads circular dangling
+$ go test  # chain-a
+    what ran, in order:
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        import ran
+        parse ran on prices
+        resolve ran on prices
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/export
+        --- PASS: TestCorpus/export/prices
+            --- PASS: TestCorpus/export/prices/import
+            --- PASS: TestCorpus/export/prices/parse
+            --- PASS: TestCorpus/export/prices/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
+    --- PASS: TestCorpus/script
+PASS
+$ go test ./b  # chain-b
+    what ran, in order:
+        parse ran on prices
+        resolve ran on prices
+        evaluate's probe ran
+        evaluate ran on prices
+        parse ran on prices
+        resolve ran on prices
+        evaluate's probe ran
+        evaluate ran on prices
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/export
+        --- PASS: TestCorpus/export/prices
+            --- PASS: TestCorpus/export/prices/evaluate
+            --- PASS: TestCorpus/export/prices/list
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/list
+    --- PASS: TestCorpus/script
+PASS
+$ edit testdata/export/prices.txtar  # the committed product differs
+$ go test  # chain-a
+    export/prices: One export of prices: import makes a script whose quote/ tree list shows.
+        import: Imports the export as a script, as its import/ tree says.
+        via/import/quote/B1 differs (-golden +got):
+        - =A1*3
+        + =A1*2
+        If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
+    what ran, in order:
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        import ran
+        parse ran on prices
+        resolve ran on prices
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/export
+        --- FAIL: TestCorpus/export/prices
+            --- FAIL: TestCorpus/export/prices/import
+            --- PASS: TestCorpus/export/prices/parse
+            --- PASS: TestCorpus/export/prices/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
+    --- PASS: TestCorpus/script
+FAIL
+[exit 1]
+$ go test ./b  # chain-b
+    export/prices: One export of prices: import makes a script whose quote/ tree list shows.
+        list: Lists the files of the script's input view, with their bytes.
+        out/list/files.txt differs (-golden +got):
+          3 files
+          evaluate/out/values.txt "a1 3\n"
+          quote/A1 "3\n"
+        - quote/B1 "=A1*2\n"
+        + quote/B1 "=A1*3\n"
+        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's outcome and product from the archive. Run it, fix what it reports, and read the diff before committing.
+    what ran, in order:
+        parse ran on prices
+        resolve ran on prices
+        evaluate's probe ran
+        evaluate ran on prices
+        parse ran on prices
+        resolve ran on prices
+        evaluate's probe ran
+        evaluate ran on prices
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/export
+        --- FAIL: TestCorpus/export/prices
+            --- PASS: TestCorpus/export/prices/evaluate
+            --- FAIL: TestCorpus/export/prices/list
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/list
+    --- PASS: TestCorpus/script
+FAIL
+[exit 1]
+$ edit testdata/export/prices.txtar  # restore it
+$ edit testdata/export/prices.txtar  # import's cell has no committed outcome
+$ go test ./b  # chain-b
+    export/prices: One export of prices: import makes a script whose quote/ tree list shows.
+        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
+        out/evaluate/outcome differs (-golden +got):
+        - passed
+        + stopped import
+        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with evaluate: a normal run reads import's outcome and product from the archive. Run it, fix what it reports, and read the diff before committing.
+        out/evaluate/inputs is recorded, and lifting stopped at import, on evaluate's path, where the lift has no committed outcome, out/import/outcome, which a normal run reads.
+        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with evaluate: a normal run reads import's outcome and product from the archive. Delete nothing by hand before it has run.
+        out/evaluate/values.txt is recorded, and lifting stopped at import, on evaluate's path, where the lift has no committed outcome, out/import/outcome, which a normal run reads.
+        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with evaluate: a normal run reads import's outcome and product from the archive. Delete nothing by hand before it has run.
+    export/prices: One export of prices: import makes a script whose quote/ tree list shows.
+        list: Lists the files of the script's input view, with their bytes.
+        out/list/outcome differs (-golden +got):
+        - passed
+        + stopped import
+        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's outcome and product from the archive. Run it, fix what it reports, and read the diff before committing.
+        out/list/files.txt is recorded, and lifting stopped at import, on list's path, where the lift has no committed outcome, out/import/outcome, which a normal run reads.
+        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's outcome and product from the archive. Delete nothing by hand before it has run.
+        out/list/inputs is recorded, and lifting stopped at import, on list's path, where the lift has no committed outcome, out/import/outcome, which a normal run reads.
+        Only the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's outcome and product from the archive. Delete nothing by hand before it has run.
+    what ran, in order:
+        parse ran on prices
+        resolve ran on prices
+        evaluate's probe ran
+        evaluate ran on prices
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/export
+        --- FAIL: TestCorpus/export/prices
+            --- FAIL: TestCorpus/export/prices/evaluate
+            --- FAIL: TestCorpus/export/prices/list
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/list
+    --- PASS: TestCorpus/script
+FAIL
+[exit 1]
+$ edit testdata/export/prices.txtar  # restore it
+$ edit testdata/export/prices.txtar  # import no longer makes quote/B1
+$ go test  # chain-a
+    export/prices: One export of prices: import makes a script whose quote/ tree list shows.
+        import: Imports the export as a script, as its import/ tree says.
+        out/import/inputs differs (-golden +got):
+            in/import/out/evaluate/out/values.txt
+          via/import/quote/A1
+            in/import/out/quote/A1
+        - via/import/quote/B1
+        -   in/import/out/quote/B1
+        If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
+        via/import/quote/B1 is a file of import's committed product, which this run of import doesn't make.
+        If it should, fix import's jenny. If not, run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which removes it, and read the diff before committing.
+    export/prices/perturbation/louder: Uppercases every file under import/out/evaluate/out/.
+        import: Imports the export as a script, as its import/ tree says.
+        perturbation/louder/out/import/inputs differs (-golden +got):
+            perturbation/louder/in/import/out/evaluate/out/values.txt
+          via/import/quote/A1
+            in/import/out/quote/A1
+        - via/import/quote/B1
+        -   in/import/out/quote/B1
+        If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
+        perturbation/louder/via/import/quote/B1 is a file of import's committed product, which this run of import doesn't make.
+        If it should, fix import's jenny. If not, run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which removes it, and read the diff before committing.
+    what ran, in order:
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        import ran
+        parse ran on prices
+        resolve ran on prices
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/export
+        --- FAIL: TestCorpus/export/prices
+            --- FAIL: TestCorpus/export/prices/import
+            --- PASS: TestCorpus/export/prices/parse
+            --- PASS: TestCorpus/export/prices/resolve
+            --- FAIL: TestCorpus/export/prices/perturbation/louder
+                --- FAIL: TestCorpus/export/prices/perturbation/louder/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
+    --- PASS: TestCorpus/script
+FAIL
+[exit 1]
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-a
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    what ran, in order:
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        import ran
+        parse ran on prices
+        resolve ran on prices
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/export
+        --- PASS: TestCorpus/export/prices
+            --- PASS: TestCorpus/export/prices/import
+            --- PASS: TestCorpus/export/prices/parse
+            --- PASS: TestCorpus/export/prices/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
+    --- PASS: TestCorpus/script
+PASS
+$ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # chain-b
+    what ran, in order:
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        evaluate's probe ran
+        evaluate ran on prices
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        evaluate's probe ran
+        evaluate ran on prices
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/export
+        --- PASS: TestCorpus/export/prices
+            --- PASS: TestCorpus/export/prices/evaluate
+            --- PASS: TestCorpus/export/prices/list
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/list
+    --- PASS: TestCorpus/script
+PASS
+# the update's diff:
+  a1 3
+  -- via/import/quote/A1 --
+  3
+- -- via/import/quote/B1 --
+- =A1*2
+  -- out/evaluate/inputs --
+  values.txt
+    via/import/evaluate/out/values.txt
+  ...
+    in/import/out/evaluate/out/values.txt
+  via/import/quote/A1
+    in/import/out/quote/A1
+- via/import/quote/B1
+-   in/import/out/quote/B1
+  -- out/import/outcome --
+  passed
+  reads unterminated
+  -- out/list/files.txt --
+- 3 files
++ 2 files
+  evaluate/out/values.txt "a1 3\n"
+  quote/A1 "3\n"
+- quote/B1 "=A1*2\n"
+  -- out/list/inputs --
+  files.txt
+    via/import/evaluate/out/values.txt
+    via/import/quote/A1
+-   via/import/quote/B1
+  -- out/list/outcome --
+  passed
+  -- out/parse/inputs --
+  ...
+  A1 3
+  -- perturbation/louder/via/import/quote/A1 --
+  3
+- -- perturbation/louder/via/import/quote/B1 --
+- =A1*2
+  -- perturbation/louder/out/evaluate/inputs --
+  values.txt
+    perturbation/louder/via/import/evaluate/out/values.txt
+  ...
+    perturbation/louder/in/import/out/evaluate/out/values.txt
+  via/import/quote/A1
+    in/import/out/quote/A1
+- via/import/quote/B1
+-   in/import/out/quote/B1
+  -- perturbation/louder/out/import/outcome --
+  passed
+  reads unterminated
+  -- perturbation/louder/out/list/files.txt --
+- 3 files
++ 2 files
+  evaluate/out/values.txt "A1 3\n"
+  quote/A1 "3\n"
+- quote/B1 "=A1*2\n"
+  -- perturbation/louder/out/list/inputs --
+  files.txt
+    perturbation/louder/via/import/evaluate/out/values.txt
+    perturbation/louder/via/import/quote/A1
+-   perturbation/louder/via/import/quote/B1
+  -- perturbation/louder/out/list/outcome --
+  passed
+  -- perturbation/louder/out/parse/inputs --
+
+$ go test  # chain-a
+    what ran, in order:
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        import ran
+        parse ran on prices
+        resolve ran on prices
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/export
+        --- PASS: TestCorpus/export/prices
+            --- PASS: TestCorpus/export/prices/import
+            --- PASS: TestCorpus/export/prices/parse
+            --- PASS: TestCorpus/export/prices/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
+    --- PASS: TestCorpus/script
+PASS
+$ go test ./b  # chain-b
+    what ran, in order:
+        parse ran on prices
+        resolve ran on prices
+        evaluate's probe ran
+        evaluate ran on prices
+        parse ran on prices
+        resolve ran on prices
+        evaluate's probe ran
+        evaluate ran on prices
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/export
+        --- PASS: TestCorpus/export/prices
+            --- PASS: TestCorpus/export/prices/evaluate
+            --- PASS: TestCorpus/export/prices/list
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/list
+    --- PASS: TestCorpus/script
+PASS

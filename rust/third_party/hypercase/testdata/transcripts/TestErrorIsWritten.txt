@@ -1,0 +1,44 @@
+$ go test  # echo
+    script/negative: A1 is a negative number, on which the code errs.
+        echo: Does what the case's do/ tree says.
+        out/echo/error.txt has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        out/echo/values.txt differs (-golden +got):
+        - A1 3
+        + A1 -3
+        If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/negative
+            --- FAIL: TestCorpus/script/negative/echo
+FAIL
+[exit 1]
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/negative
+            --- PASS: TestCorpus/script/negative/echo
+PASS
+$ cat testdata/script/negative.txtar
+A1 is a negative number, on which the code errs.
+-- in/do/error --
+A1: unexpected "-"
+-- in/do/out/values.txt --
+A1 -3
+-- out/echo/error.txt --
+A1: unexpected "-"
+-- out/echo/inputs --
+error.txt
+values.txt
+  in/do/out/values.txt
+-- out/echo/outcome --
+passed
+-- out/echo/values.txt --
+A1 -3
+$ go test  # echo
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/negative
+            --- PASS: TestCorpus/script/negative/echo
+PASS

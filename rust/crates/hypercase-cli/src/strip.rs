@@ -1,0 +1,776 @@
+// Ported from github.com/sdboyer/hypercase/cmd/hypercase/strip.go (38d7609).
+// Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::io::Write;
+
+use hypercase::archive::{self, CHECKS_DIR, LOCK_FILE, NAME_RULE, PERTURBATION, valid_name};
+use hypercase::internal::registry::{self, FormatError};
+use hypercase::internal::{osfs, root, shell, walk};
+use hypercase::strip::{self, Selection};
+use hypercase::toolchain::{
+    NAMED_WORKSPACE, ROOT, ROOT_MODIFIER, ROOT_POSSESSIVE, TEST_COMMAND, WORKSPACE,
+};
+use jenny::Error;
+use jenny::fs::{FileMode, is_abs, join, valid_path};
+use jenny::quote::quote;
+
+use crate::STRIP_USAGE;
+use crate::flag::{self, Flags, Stop, Value};
+
+/// A flag that may be given once. Go: once.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Once {
+    pub(crate) value: String,
+    pub(crate) set: bool,
+}
+
+impl Value for Once {
+    /// Sets the flag, and refuses a second setting. Go: once.Set.
+    fn set(&mut self, v: &str) -> Result<(), Error> {
+        if self.set {
+            return Err(Error::new(
+                "the flag is given twice, and each flag may be given once",
+            ));
+        }
+        self.value = v.to_owned();
+        self.set = true;
+        Ok(())
+    }
+}
+
+/// A boolean flag that may be given once. Go: onceBool, which embeds once.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct OnceBool(pub(crate) Once);
+
+impl Value for OnceBool {
+    /// Sets the flag from a value [`flag::parse_bool`] reads, once. Go:
+    /// onceBool.Set.
+    fn set(&mut self, v: &str) -> Result<(), Error> {
+        flag::parse_bool(v)?;
+        self.0.set(v)
+    }
+
+    /// It is a boolean flag, which takes no value after it. Go:
+    /// onceBool.IsBoolFlag.
+    fn is_bool_flag(&self) -> bool {
+        true
+    }
+}
+
+impl OnceBool {
+    /// Whether the flag is on. Go: onceBool.on.
+    pub(crate) fn on(&self) -> bool {
+        flag::parse_bool(&self.0.value).unwrap_or(false)
+    }
+}
+
+/// Runs `hypercase strip` in `dir` with the arguments after the command's
+/// name, and returns its exit code. Go: runStrip.
+pub(crate) fn run_strip(
+    dir: &str,
+    args: &[String],
+    stdout: &mut dyn Write,
+    stderr: &mut dyn Write,
+) -> i32 {
+    let mut root_flag = Once::default();
+    let mut column = Once::default();
+    let mut perturbation = Once::default();
+    let mut frozen = OnceBool::default();
+    // The flag set holds the flags' values until it is done.
+    let rest = {
+        let mut set = Flags::new(STRIP_USAGE);
+        set.var(
+            &mut root_flag,
+            "root",
+            "the corpus root `dir`, relative to the current directory or by an absolute path",
+        );
+        set.var(
+            &mut column,
+            "column",
+            "strip only the sections of the column `name`, at every level",
+        );
+        set.var(
+            &mut perturbation,
+            "perturbation",
+            "strip only the sections under the variant of the perturbation `name`",
+        );
+        set.var(&mut frozen, "frozen", "strip frozen cells' sections too");
+        match set.parse(args, &mut *stderr) {
+            Ok(rest) => rest,
+            Err(Stop::Help) => return 0,
+            Err(Stop::Invalid(_)) => return 2,
+        }
+    };
+    if !rest.is_empty() {
+        let _ = write!(
+            stderr,
+            "hypercase strip takes no arguments, and was given {}: {}.\nusage: {STRIP_USAGE}\n",
+            rest.len(),
+            rest.join(" ")
+        );
+        return 2;
+    }
+    for (name, what, o) in [
+        ("root", "the corpus root", &root_flag),
+        ("column", "a column", &column),
+        ("perturbation", "a perturbation", &perturbation),
+    ] {
+        if o.set && o.value.is_empty() {
+            let _ = write!(
+                stderr,
+                "hypercase strip: -{name} names {what}, and was given an empty name.\nusage: {STRIP_USAGE}\n"
+            );
+            return 2;
+        }
+        if name != "root" && !o.value.is_empty() && !valid_name(&o.value) {
+            let _ = write!(
+                stderr,
+                "hypercase strip: -{name} {} is no {name}'s name, which is {NAME_RULE}.\nusage: {STRIP_USAGE}\n",
+                o.value
+            );
+            return 2;
+        }
+    }
+    let sel = Selection {
+        column: column.value,
+        perturbation: perturbation.value,
+        frozen: frozen.on(),
+        file_lifts: None,
+    };
+    strip_root(dir, &root_flag.value, &sel, stdout, stderr)
+}
+
+/// What strip did to one file: a line of its output, which names the file
+/// by its path relative to the corpus root. Go: stripped.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Stripped {
+    pub(crate) path: String,
+    pub(crate) text: String,
+    pub(crate) problem: bool,
+}
+
+/// A registry that records the corpus root being stripped. Go:
+/// ownRegistry.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct OwnRegistry {
+    pub(crate) path: String,
+    pub(crate) pkg: String,
+}
+
+/// Writes strip's failure to stderr, and returns its exit code, 1. Go: the
+/// fail closure of stripRoot.
+fn fail(stderr: &mut dyn Write, msg: String) -> i32 {
+    let _ = writeln!(stderr, "hypercase strip: {msg}");
+    1
+}
+
+/// Whether a file mode is a symbolic link's.
+fn is_link(mode: FileMode) -> bool {
+    (mode & FileMode::SYMLINK).0 != 0
+}
+
+/// [`walk::LINK_FIX`] with the word `it` that [`walk::link_reason`] gave.
+fn link_fix(it: &str) -> String {
+    walk::LINK_FIX.replacen("%s", it, 1)
+}
+
+/// Strips the corpus root `given`, relative to `dir`, or else the one found
+/// from `dir`, and returns the exit code. Go: stripRoot.
+pub(crate) fn strip_root(
+    dir: &str,
+    given: &str,
+    sel: &Selection,
+    stdout: &mut dyn Write,
+    stderr: &mut dyn Write,
+) -> i32 {
+    let dir = match osfs::abs(dir) {
+        Ok(dir) => dir,
+        Err(err) => {
+            return fail(
+                stderr,
+                format!(
+                    "finding the current directory failed: {err}.\nRun strip from a directory that exists."
+                ),
+            );
+        }
+    };
+    // The testdata/ strip reads first, -root's or else the current
+    // directory's, where it finds the registry that records the corpus
+    // root: a symbolic link there fails strip before it reads anything
+    // through it. With -root, the current directory's is a package's
+    // testdata/ like any other, which strip reads for its registry, through
+    // a link too.
+    let mut first = dir.clone();
+    if !given.is_empty() {
+        first = given.to_owned();
+        if !is_abs(&first) {
+            first = join(&[dir.as_str(), &first]);
+        }
+    }
+    let link = join(&[first.as_str(), "testdata"]);
+    if osfs::lstat(&link).is_ok_and(|fi| is_link(fi.mode())) {
+        let (reason, it) = walk::link_reason(&link, std::slice::from_ref(&link), &|p| {
+            root::rel(&first, p)
+        });
+        // Run again with no -root inside a workspace, away from its root,
+        // strip finds the corpus root only by a registry in testdata/,
+        // which the fix may leave out. Outside a workspace, a registry is
+        // no help, and strip run again says what is.
+        let mut more = String::new();
+        if given.is_empty() && root::workspace(&dir).is_ok_and(|m| m != dir) {
+            more = format!(
+                " If the current directory then holds no registry, testdata/{}, name the corpus root with -root, relative to the current directory or by an absolute path.",
+                registry::NAME
+            );
+        }
+        return fail(
+            stderr,
+            format!(
+                "{reason}. Nothing was removed.\n{}, then run {} again.{more}",
+                link_fix(it),
+                rerun(&dir, &first, !given.is_empty(), sel)
+            ),
+        );
+    }
+    let corpus_root = match find_corpus_root(&dir, given) {
+        Ok(c) => c,
+        Err(err) => return fail(stderr, err.to_string()),
+    };
+    // A symbolic link in place of the corpus root's testdata/, which the
+    // registry read first may name, is refused below, whatever it names.
+    let td = join(&[corpus_root.as_str(), "testdata"]);
+    let td_info = match osfs::lstat(&td) {
+        Ok(fi) if fi.is_dir() || is_link(fi.mode()) => fi,
+        _ => {
+            return fail(
+                stderr,
+                format!(
+                    "{corpus_root} holds no testdata/ directory, so it is no corpus root.\nName the corpus root with -root, relative to the current directory or by an absolute path."
+                ),
+            );
+        }
+    };
+    let module = match root::workspace(&corpus_root) {
+        Ok(m) => m,
+        Err(err) => {
+            return fail(
+                stderr,
+                format!(
+                    "finding the {} of {corpus_root} failed: {err}.\nName a corpus root inside a {} with -root, relative to the current directory or by an absolute path.",
+                    ROOT.rust, NAMED_WORKSPACE.rust
+                ),
+            );
+        }
+    };
+    let root_rel = root::rel(&module, &corpus_root);
+    let root_name = if root_rel == "." {
+        format!("the {} corpus", ROOT_MODIFIER.rust)
+    } else {
+        format!("the corpus root {root_rel}")
+    };
+    let rel = |p: &str| root::rel(&corpus_root, p);
+    // A line that says to run strip again names the root with -root,
+    // unless strip run again from dir with no -root finds the same root
+    // whether or not this run removes the registry there: dir is the
+    // workspace root, the corpus root the workspace-root corpus, and the
+    // registry there, if any, records it.
+    let bare = find_corpus_root(&dir, "");
+    let named = dir != module || corpus_root != module || !bare.is_ok_and(|b| b == corpus_root);
+    let again = rerun(&dir, &corpus_root, named, sel);
+    if is_link(td_info.mode()) {
+        let (reason, it) = walk::link_reason(&td, std::slice::from_ref(&td), &rel);
+        return fail(
+            stderr,
+            format!(
+                "{reason}. Nothing was removed.\n{}, then run {again} again.",
+                link_fix(it)
+            ),
+        );
+    }
+
+    // The registries, read before anything is removed: those that record
+    // the corpus root, and the corpus roots the others record.
+    let (found, err) = registry::find(&module);
+    if let Some(err) = err {
+        return fail(
+            stderr,
+            format!(
+                "finding the {} registries failed: {err}. Nothing was removed.\nFix what failed, then run {again} again.",
+                ROOT_POSSESSIVE.rust
+            ),
+        );
+    }
+    let mut own: Vec<OwnRegistry> = Vec::new();
+    let mut others: BTreeSet<String> = BTreeSet::new();
+    // update variable → the registries that record it
+    let mut vars: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    // those that record the corpus root, read whole
+    let mut regs: Vec<registry::Registry> = Vec::new();
+    for f in &found {
+        let data = match osfs::read_file(&f.path) {
+            Ok(data) => data,
+            Err(err) => {
+                return fail(
+                    stderr,
+                    format!(
+                        "reading {} failed: {err}. Nothing was removed.\nFix what failed, then run {again} again.",
+                        rel(&f.path)
+                    ),
+                );
+            }
+        };
+        let h = match registry::peek(&data) {
+            Ok(h) => h,
+            Err(err) => {
+                return fail(
+                    stderr,
+                    format!(
+                        "{} can't be read as a registry: {err}. So strip can't tell which corpus root it records, or the update to run. Nothing was removed.\nFix the file or delete it, then run {again} again.",
+                        rel(&f.path)
+                    ),
+                );
+            }
+        };
+        if h.corpus_root != root_rel {
+            others.insert(join(&[module.as_str(), &h.corpus_root]));
+            continue;
+        }
+        own.push(OwnRegistry {
+            path: f.path.clone(),
+            pkg: f.pkg.clone(),
+        });
+        if !h.update_var.is_empty() {
+            vars.entry(h.update_var).or_default().push(rel(&f.path));
+        }
+        // The columns it registers over each corpus, so that strip can
+        // tell a file lift's via/ from a section of no cell. A registry
+        // of another format holds them in a form this strip doesn't read,
+        // and tells it of no column.
+        match registry::parse(&data) {
+            Ok(reg) => regs.push(reg),
+            Err(err) if err.find::<FormatError>().is_some() => continue,
+            Err(err) => {
+                return fail(
+                    stderr,
+                    format!(
+                        "{} can't be read as a registry: {err}. So strip can't tell which of the columns it registers are file lifts. Nothing was removed.\nFix the file or delete it, then run {again} again.",
+                        rel(&f.path)
+                    ),
+                );
+            }
+        }
+    }
+    let lifts = registry::file_lifts(&regs); // corpus → column → whether it is a file lift
+    if vars.len() > 1 {
+        let each: Vec<String> = vars
+            .iter()
+            .map(|(v, paths)| format!("{v}, in {}", paths.join(" and ")))
+            .collect();
+        return fail(
+            stderr,
+            format!(
+                "the registries that record {root_name} record different update variables: {}. Nothing was removed.\nOne project's registries record its one update variable: give every package over the corpus root the same decl.Project, run its update, then run {again} again.",
+                each.join("; ")
+            ),
+        );
+    }
+
+    // The archives: every *.txtar under the root's testdata/, as the
+    // root-package check walks it, past nested workspaces and other corpus
+    // roots. A symbolic link under testdata/ fails strip.
+    let mut paths: Vec<String> = Vec::new();
+    let (links, err) = walk::testdata(&td, &others, &mut |p, d| {
+        if d.name().ends_with(".txtar") {
+            paths.push(p.to_owned());
+        }
+    });
+    if let Some(err) = err {
+        return fail(
+            stderr,
+            format!(
+                "reading {} failed: {err}. Nothing was removed.\nFix what failed, then run {again} again.",
+                rel(&td)
+            ),
+        );
+    }
+    if !links.is_empty() {
+        let (reason, it) = walk::link_reason(&td, &links, &rel);
+        return fail(
+            stderr,
+            format!(
+                "{reason}. Nothing was removed.\n{}, then run {again} again.",
+                link_fix(it)
+            ),
+        );
+    }
+    if !sel.column.is_empty() || !sel.perturbation.is_empty() {
+        let (ok, left) = matches(&corpus_root, &paths, sel);
+        if !ok && left.is_empty() {
+            return fail(
+                stderr,
+                format!(
+                    "{} matches no section under {root_name}: no archive holds {}.\nName a column or perturbation whose sections an archive holds.",
+                    flags(sel),
+                    what(sel)
+                ),
+            );
+        } else if !ok {
+            let each: Vec<String> = left
+                .iter()
+                .map(|l| format!("{}: {}", l.path, l.text))
+                .collect();
+            return fail(
+                stderr,
+                format!(
+                    "{} matches no section that strip removes under {root_name}. Only archives that it leaves as they are hold {}, or can't be read:\n{}\nFix them, then run {again} again.",
+                    flags(sel),
+                    what(sel),
+                    each.join("\n")
+                ),
+            );
+        }
+    }
+
+    let mut lines: Vec<Stripped> = Vec::new();
+    let mut add = |p: &str, text: String, problem: bool| {
+        lines.push(Stripped {
+            path: rel(p),
+            text,
+            problem,
+        });
+    };
+    // Whether a *.txtar file was left as it was, so that strip must run
+    // again: one that Archive refuses, as no archive of the corpus root by
+    // its path or for problems of form, or one whose write failed.
+    let mut left_archive = false;
+    for p in &paths {
+        // What the registries say of the file lifts over the corpus.
+        let mut each = sel.clone();
+        let in_td = root::rel(&td, p);
+        let corpus = in_td.split_once('/').map_or(in_td.as_str(), |(c, _)| c);
+        each.file_lifts = lifts.get(corpus).cloned();
+        let r = match strip::archive(&corpus_root, p, &each) {
+            Ok(r) => r,
+            Err(err) => {
+                add(
+                    p,
+                    format!("left as it was: {err}, then run {again} again."),
+                    true,
+                );
+                left_archive = true;
+                continue;
+            }
+        };
+        match r.removed.len() {
+            0 => {}
+            1 => add(p, "removed 1 section".to_owned(), false),
+            n => add(p, format!("removed {n} sections"), false),
+        }
+        for f in &r.frozen {
+            // The command that strips the cell: its column's sections,
+            // under its perturbation for a perturbation's variant's cell.
+            // No flag limits strip to one archive or to a hand-written
+            // variant, so it strips the column's other frozen cells too.
+            let mut name = f.column.clone();
+            let mut thaw = Selection {
+                column: f.column.clone(),
+                frozen: true,
+                ..Selection::default()
+            };
+            let mut reach = format!("{}'s other frozen cells", f.column);
+            if !f.case.is_empty() {
+                name = format!("{}/{}", f.case, f.column);
+                let (kind, t) = f.case.split_once('/').unwrap_or((&f.case, ""));
+                if kind == PERTURBATION {
+                    thaw.perturbation = t.to_owned();
+                    reach.push_str(&format!(" under {PERTURBATION}/{t}/"));
+                }
+            }
+            add(
+                p,
+                format!(
+                    "left the cell {name}, frozen by its known gap, {} line {}; {} strips it, and {reach}",
+                    f.gaps,
+                    f.line,
+                    rerun(&dir, &corpus_root, named, &thaw)
+                ),
+                false,
+            );
+        }
+    }
+    if sel.column.is_empty() && sel.perturbation.is_empty() {
+        // A registry goes only once its package's findings files have, so
+        // that a strip run again finds those left, and only once no
+        // *.txtar file is left as it was, so that a strip run again, once
+        // it is fixed, moved into a corpus's directory or deleted, reads
+        // the registries as this one did.
+        let lock = join(&[td.as_str(), LOCK_FILE]);
+        for g in &own {
+            let mut left = false;
+            let ps = match findings(&g.pkg) {
+                Ok(ps) => ps,
+                Err(err) => {
+                    add(
+                        &join(&[g.pkg.as_str(), "testdata", CHECKS_DIR]),
+                        format!(
+                            "left as it was: reading it failed: {err}. Fix what failed, then run {again} again."
+                        ),
+                        true,
+                    );
+                    left = true;
+                    Vec::new()
+                }
+            };
+            for p in &ps {
+                if let Err(err) = archive::remove_file(&lock, p) {
+                    add(
+                        p,
+                        format!(
+                            "left in place: removing it failed: {err}. Fix what failed, then run {again} again."
+                        ),
+                        true,
+                    );
+                    left = true;
+                }
+            }
+            if left {
+                add(
+                    &g.path,
+                    "left in place, so that strip run again finds the findings files of its package that this run left.".to_owned(),
+                    false,
+                );
+                continue;
+            }
+            if left_archive {
+                add(
+                    &g.path,
+                    "left in place, since this run left a *.txtar file as it was, so that strip, run again as that file's line says, reads the registry as this run did.".to_owned(),
+                    false,
+                );
+                continue;
+            }
+            if let Err(err) = archive::remove_file(&lock, &g.path) {
+                add(
+                    &g.path,
+                    format!(
+                        "left in place: removing it failed: {err}. Fix what failed, then run {again} again."
+                    ),
+                    true,
+                );
+            }
+        }
+    }
+
+    // A stable sort by the paths' bytes, as Go's SortStableFunc with
+    // strings.Compare.
+    lines.sort_by(|a, b| a.path.cmp(&b.path));
+    let mut code = 0;
+    for l in &lines {
+        let _ = writeln!(stdout, "{}: {}", l.path, l.text);
+        if l.problem {
+            code = 1;
+        }
+    }
+    if vars.len() == 1 {
+        for v in vars.keys() {
+            let _ = writeln!(
+                stdout,
+                "Next, run {v}=1 {} at the {}, and again until it changes nothing.",
+                TEST_COMMAND.rust, ROOT.rust
+            );
+        }
+    } else {
+        let _ = writeln!(
+            stdout,
+            "Next, run the project's update over the whole {}, at its root, and again until it changes nothing: no registry records {root_name}, so strip can't name its update variable.",
+            WORKSPACE.rust
+        );
+    }
+    code
+}
+
+/// The command that strips `sel` from the corpus root again, run from
+/// `dir`, naming the root with `-root` when `named` says to. It quotes the
+/// root's path for a shell where the path needs it. Go: rerun.
+pub(crate) fn rerun(dir: &str, corpus_root: &str, named: bool, sel: &Selection) -> String {
+    let mut cmd = vec!["hypercase".to_owned(), "strip".to_owned()];
+    if named {
+        cmd.push("-root".to_owned());
+        cmd.push(shell::quote(&root::rel(dir, corpus_root)));
+    }
+    let f = flags(sel);
+    if !f.is_empty() {
+        cmd.push(f);
+    }
+    if sel.frozen {
+        cmd.push("-frozen".to_owned());
+    }
+    cmd.join(" ")
+}
+
+/// The corpus root, from `dir`, an absolute path: `given`, relative to `dir`;
+/// or else the one that the registry of the package in `dir` records; or else,
+/// when `dir` is the workspace root, the workspace root. Anywhere else with no
+/// registry, strip can't tell the package's corpus root, and asks for `-root`.
+/// A registry's corpus root inside another workspace, one nested in the
+/// package's, is refused: strip reads a corpus root's registries in its own
+/// workspace, and the package's is another. Go: findCorpusRoot.
+pub(crate) fn find_corpus_root(dir: &str, given: &str) -> Result<String, Error> {
+    if !given.is_empty() {
+        let mut p = given.to_owned();
+        if !is_abs(&p) {
+            p = join(&[dir, &p]);
+        }
+        if !osfs::stat(&p).is_ok_and(|fi| fi.is_dir()) {
+            return Err(Error::new(format!(
+                "-root {given} names no directory.\nName the corpus root relative to the current directory or by an absolute path."
+            )));
+        }
+        return Ok(p);
+    }
+    let module = root::workspace(dir).map_err(|err| {
+        Error::new(format!(
+            "finding the {} failed: {err}.\nRun strip inside a {}, or name the corpus root with -root, relative to the current directory or by an absolute path.",
+            ROOT.rust, NAMED_WORKSPACE.rust
+        ))
+    })?;
+    let p = join(&[dir, "testdata", registry::NAME]);
+    let data = match osfs::read_file(&p) {
+        Ok(data) => data,
+        Err(err) if err.is_not_exist() && dir == module => return Ok(module),
+        Err(err) if err.is_not_exist() => {
+            return Err(Error::new(format!(
+                "the current directory holds no registry, testdata/{}, to say which corpus root its package's tests read, and it isn't the {}, {}, where strip finds the {} corpus.\nName the corpus root with -root, relative to the current directory or by an absolute path, or run strip at the {}.",
+                registry::NAME,
+                ROOT.rust,
+                root::rel(dir, &module),
+                ROOT_MODIFIER.rust,
+                ROOT.rust
+            )));
+        }
+        Err(err) => {
+            return Err(Error::new(format!(
+                "reading {} failed: {err}, so strip can't tell which corpus root it records.\nFix what failed, or name the corpus root with -root, relative to the current directory or by an absolute path.",
+                root::rel(dir, &p)
+            )));
+        }
+    };
+    let h = registry::peek(&data).map_err(|err| {
+        Error::new(format!(
+            "{} can't be read as a registry: {err}, so strip can't tell which corpus root it records.\nName the corpus root with -root, relative to the current directory or by an absolute path.",
+            root::rel(dir, &p)
+        ))
+    })?;
+    if !valid_path(&h.corpus_root) {
+        return Err(Error::new(format!(
+            "{} records the corpus root {}, which isn't a slash path relative to the {}.\nName the corpus root with -root, relative to the current directory or by an absolute path.",
+            root::rel(dir, &p),
+            quote(&h.corpus_root),
+            ROOT.rust
+        )));
+    }
+    let corpus_root = join(&[module.as_str(), &h.corpus_root]);
+    if let Ok(m) = root::workspace(&corpus_root)
+        && m != module
+    {
+        let w = WORKSPACE.rust;
+        return Err(Error::new(format!(
+            "{} records the corpus root {}, which lies inside the {w} at {}, and not in the {w} at {}, the package's.\nMove the corpus root out of the {w} at {}, or name it with -root, relative to the current directory or by an absolute path, to strip it as a corpus root of that {w}.",
+            root::rel(dir, &p),
+            h.corpus_root,
+            root::rel(dir, &m),
+            root::rel(dir, &module),
+            root::rel(dir, &m)
+        )));
+    }
+    Ok(corpus_root)
+}
+
+/// Whether `sel` selects a section of an archive of the corpus root that
+/// strip strips. When it selects none, also each archive that strip leaves
+/// as it is and that holds a section `sel` selects, or that it can't read,
+/// with why. Go: matches.
+pub(crate) fn matches(
+    corpus_root: &str,
+    paths: &[String],
+    sel: &Selection,
+) -> (bool, Vec<Stripped>) {
+    let mut left = Vec::new();
+    for p in paths {
+        let rel = root::rel(corpus_root, p);
+        let data = match osfs::read_file(p) {
+            Ok(data) => data,
+            Err(err) => {
+                left.push(Stripped {
+                    path: rel,
+                    text: format!("reading it failed: {err}."),
+                    problem: false,
+                });
+                continue;
+            }
+        };
+        let a = archive::parse(&data);
+        if !a.sections.iter().any(|s| sel.selects(&s.name)) {
+            continue;
+        }
+        match strip::check_path(corpus_root, p).and_then(|()| strip::check_form(&a)) {
+            Ok(()) => return (true, Vec::new()),
+            Err(why) => left.push(Stripped {
+                path: rel,
+                text: format!("{why}."),
+                problem: false,
+            }),
+        }
+    }
+    (false, left)
+}
+
+/// A selection as the flags that limit it. Go: flags.
+pub(crate) fn flags(sel: &Selection) -> String {
+    let mut given = Vec::new();
+    if !sel.column.is_empty() {
+        given.push(format!("-column {}", sel.column));
+    }
+    if !sel.perturbation.is_empty() {
+        given.push(format!("-perturbation {}", sel.perturbation));
+    }
+    given.join(" ")
+}
+
+/// Which sections a limited selection selects. Go: what.
+pub(crate) fn what(sel: &Selection) -> String {
+    let (c, t) = (&sel.column, &sel.perturbation);
+    if t.is_empty() {
+        return format!("out/{c}/… or via/{c}/…, at any level");
+    }
+    if c.is_empty() {
+        return format!("perturbation/{t}/…");
+    }
+    format!("perturbation/{t}/out/{c}/… or perturbation/{t}/via/{c}/…")
+}
+
+/// The findings files in a package's `testdata/checks/`: each regular file
+/// whose name is a check's, under the naming rule, then `.txt`. A package
+/// with no `testdata/checks/` has none. Go: findings, which returns the
+/// files of the entries read before an error with the error;
+/// [`osfs::read_dir`] returns no entries with its error, so this returns the
+/// error alone.
+pub(crate) fn findings(pkg: &str) -> Result<Vec<String>, Error> {
+    let dir = join(&[pkg, "testdata", CHECKS_DIR]);
+    let entries = match osfs::read_dir(&dir) {
+        Ok(entries) => entries,
+        Err(err) if err.is_not_exist() => return Ok(Vec::new()),
+        Err(err) => return Err(err),
+    };
+    let mut ps = Vec::new();
+    for e in &entries {
+        if let Some(name) = e.name().strip_suffix(".txt")
+            && e.type_bits().is_regular()
+            && valid_name(name)
+        {
+            ps.push(join(&[dir.as_str(), e.name()]));
+        }
+    }
+    Ok(ps)
+}

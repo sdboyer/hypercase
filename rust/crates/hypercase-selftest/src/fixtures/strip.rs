@@ -1,0 +1,85 @@
+// Ported from github.com/sdboyer/hypercase/strip_test.go (8359db6).
+// Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
+
+//! The strip self-tests' declarations, over the fixture strip: a workspace
+//! of two packages over one corpus root. The root package owns import,
+//! parse and resolve, and the check cells; ./b uses them, and owns
+//! evaluate, list, the perturbation louder and the check products. Its
+//! archives hold only hand-written sections: an export, prices, with the
+//! hand-written variant doubled, which import makes a script of, and a
+//! script, plain, with the hand-written variant more.
+
+use hypercase::decl::Type;
+use hypercase::{Item, Owned, RegisterOption, Registration, Used, root, root_package, r#use};
+
+use super::chain::{
+    Export, chain, chain_props, export_check, export_type, import_lift, list, louder,
+    plain_export_type,
+};
+use super::lifts::{evaluate, parse, resolve};
+use super::outcomes::cells_check;
+use super::{Registered, echo, project, script_type};
+
+/// The strip self-tests' declaration sets, by name. Go:
+/// stripRegistrations.
+pub const REGISTRATIONS: &[(&str, Registered)] = &[
+    ("strip-a", || {
+        chain(project(), [export_type().into(), owned_a().into()])
+    }),
+    ("strip-b", || {
+        strip_b(
+            export_type(),
+            crate::own![evaluate(), list(), louder(), export_check()],
+        )
+    }),
+    // louder dropped from the export type, as both packages register it.
+    ("strip-a-plain", || {
+        chain(project(), [plain_export_type().into(), owned_a().into()])
+    }),
+    ("strip-b-plain", || {
+        strip_b(
+            plain_export_type(),
+            crate::own![evaluate(), list(), export_check()],
+        )
+    }),
+    // A corpus root inside the workspace-root corpus's testdata/, with its
+    // own root-package check.
+    ("strip-inner", || {
+        crate::register![
+            project(),
+            root("testdata/inner"),
+            root_package(),
+            script_type(),
+            crate::own![echo()],
+        ]
+    }),
+];
+
+/// What the root package owns: import, parse, resolve and the check
+/// cells. Go: strip-a's own(importLift, parse, resolve, cellsCheck).
+fn owned_a() -> RegisterOption {
+    hypercase::own([
+        Owned::from(import_lift()),
+        parse().into(),
+        resolve().into(),
+        cells_check().into(),
+    ])
+}
+
+/// Registers ./b of the fixture strip, with the export type `export` and
+/// the columns it owns. Go: stripB.
+fn strip_b(export: Type<Export>, owned: RegisterOption) -> Registration {
+    let mut r = Registration::new();
+    r.register(
+        [
+            Item::from(project()),
+            script_type().into(),
+            export.into(),
+            r#use([Used::from(import_lift()), parse().into(), resolve().into()]).into(),
+            owned.into(),
+        ]
+        .into_iter()
+        .chain(chain_props().into_iter().map(Item::from)),
+    );
+    r
+}

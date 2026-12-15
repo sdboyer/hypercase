@@ -1,0 +1,397 @@
+// Ported from github.com/sdboyer/hypercase/archive/archive_test.go (8359db6).
+// Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
+
+use std::cell::RefCell;
+use std::os::unix::fs::PermissionsExt;
+use std::rc::Rc;
+
+use jenny::fs::Fs;
+
+use super::{Section, holds, holds_name, parse, placed};
+use crate::archive::{is_temp, paths, write, write_file};
+use crate::internal::hooks;
+use crate::internal::testutil::{TempDir, test_fs};
+
+const WELL_FORMED: &str = "Pancakes for two.
+-- in/recipe/pancakes.txt --
+serves: 2
+flour: 100 g
+-- out/scale/card.txt --
+serves: 4
+flour: 200 g
+-- out/scale/empty --
+";
+
+/// Go: TestRoundTrip.
+#[test]
+fn test_round_trip() {
+    let a = parse(WELL_FORMED.as_bytes());
+    let got = a.format();
+    assert!(
+        got == WELL_FORMED.as_bytes(),
+        "formatting a parsed archive changed it:\n{}",
+        String::from_utf8_lossy(&got)
+    );
+    if let Err(ps) = a.check() {
+        panic!("a well-formed archive has problems: {ps:?}");
+    }
+    assert!(
+        placed(WELL_FORMED.as_bytes()),
+        "a well-formed archive isn't placed"
+    );
+}
+
+/// An append to the comment, or to a section, leaves every other section
+/// as it was. Go: TestParseDoesNotAlias, of Go's slices, which share their
+/// arrays; each Vec owns its own.
+#[test]
+fn test_parse_does_not_alias() {
+    let mut a = parse(WELL_FORMED.as_bytes());
+    a.comment
+        .extend_from_slice(b"A longer comment, long enough to run over the next section.\n");
+    assert_eq!(
+        a.sections[0].data, b"serves: 2\nflour: 100 g\n",
+        "an append to the comment changed the first section"
+    );
+    a.sections[0]
+        .data
+        .extend_from_slice(b"A longer line, long enough to run over the next section.\n");
+    assert_eq!(
+        a.sections[1].data, b"serves: 4\nflour: 200 g\n",
+        "an append to the first section changed the second"
+    );
+}
+
+/// Go: TestHolds.
+#[test]
+fn test_holds() {
+    for (data, want) in [
+        ("", ""),
+        ("a\n", ""),
+        ("a\n\n", ""),
+        ("a\r\n", ""),
+        ("a", "it has no final newline"),
+        ("a\n-- b --\n", "its line 2 is shaped like a section marker"),
+        ("-- b --\n", "its line 1 is shaped like a section marker"),
+        (
+            "a\n-- b --\r\n",
+            "its line 2 is shaped like a section marker",
+        ),
+        // An empty name is no marker,
+        ("a\n--  --\n", ""),
+        // nor is a line without the closing --,
+        ("a\n-- b -\n", ""),
+        // nor one that doesn't start the line.
+        ("a\n -- b --\n", ""),
+    ] {
+        check_holds("holds", data, holds(data.as_bytes()), want);
+    }
+}
+
+/// Fails unless `err` is none, for an empty `want`, or holds `want`.
+fn check_holds(f: &str, arg: &str, err: Result<(), jenny::Error>, want: &str) {
+    match err {
+        Ok(()) if want.is_empty() => {}
+        Err(err) if !want.is_empty() && err.to_string().contains(want) => {}
+        Ok(()) => panic!("{f}({arg:?}) = nil, want {want:?}"),
+        Err(err) if want.is_empty() => panic!("{f}({arg:?}) = {err}, want nil"),
+        Err(err) => panic!("{f}({arg:?}) = {err}, want {want:?}"),
+    }
+}
+
+/// Go: TestHoldsName.
+#[test]
+fn test_holds_name() {
+    for (name, want) in [
+        ("via/import/sheet/A1", ""),
+        ("via/import/sheet/A 1", ""),
+        (
+            "via/import/sheet/A1 ",
+            r#"its name reads back as "via/import/sheet/A1", since an archive trims the spaces around a section's name"#,
+        ),
+        (
+            " via/import/sheet/A1",
+            r#"its name reads back as "via/import/sheet/A1""#,
+        ),
+        (
+            "via/import/sheet/A1\t",
+            r#"its name reads back as "via/import/sheet/A1""#,
+        ),
+        (
+            "via/import/sheet/A1\nB1",
+            "its name holds a newline, which ends a section's marker line",
+        ),
+        ("via/import/sheet/A1\n", "its name holds a newline"),
+    ] {
+        check_holds("holds_name", name, holds_name(name), want);
+    }
+}
+
+/// The names of the entries of `dir`. Go: os.ReadDir, of which the tests
+/// print the entries.
+fn entries(dir: &str) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(dir)
+        .expect("read the directory")
+        .map(|e| {
+            e.expect("an entry")
+                .file_name()
+                .to_str()
+                .expect("a UTF-8 name")
+                .to_owned()
+        })
+        .collect();
+    names.sort();
+    names
+}
+
+/// Go: TestWriteRefusesWhatReadsBackDifferently.
+#[test]
+fn test_write_refuses_what_reads_back_differently() {
+    let dir = TempDir::new();
+    let name = dir.join("x.txtar");
+    std::fs::write(&name, WELL_FORMED).expect("write the archive");
+    for data in ["no newline", "a\n-- b --\n"] {
+        let mut a = parse(WELL_FORMED.as_bytes());
+        a.sections.push(Section {
+            name: "out/scale/x".to_owned(),
+            data: data.as_bytes().to_vec(),
+        });
+        assert!(write(&name, &a).is_err(), "write of {data:?} succeeded");
+        let got = std::fs::read(&name).expect("read the archive");
+        assert!(
+            got == WELL_FORMED.as_bytes(),
+            "a refused write changed the file:\n{}",
+            String::from_utf8_lossy(&got)
+        );
+    }
+    let left = entries(dir.path());
+    assert_eq!(left.len(), 1, "a refused write left files: {left:?}");
+}
+
+/// Go: TestFailedWriteLeavesTheFile.
+#[test]
+fn test_failed_write_leaves_the_file() {
+    let dir = TempDir::new();
+    let name = dir.join("x.txtar");
+    std::fs::write(&name, WELL_FORMED).expect("write the archive");
+    let mut a = parse(WELL_FORMED.as_bytes());
+    a.sections[1].data = b"serves: 8\n".to_vec();
+    let saw_temp = Rc::new(RefCell::new(String::new()));
+    let saw = saw_temp.clone();
+    hooks::AFTER_TEMP.set(Some(Rc::new(move |tmp: &str| {
+        *saw.borrow_mut() = tmp.to_owned();
+        Err(jenny::Error::new("disk full"))
+    })));
+    let err = write(&name, &a);
+    hooks::AFTER_TEMP.set(None);
+    let saw_temp = saw_temp.borrow().clone();
+    assert!(
+        err.is_err() && !saw_temp.is_empty(),
+        "write = {err:?}, and the hook saw {saw_temp:?}"
+    );
+    assert!(
+        is_temp(&saw_temp) && !saw_temp.ends_with(".txtar"),
+        "the temp file {saw_temp} isn't named as a temp file"
+    );
+    let got = std::fs::read(&name).expect("read the archive");
+    assert!(
+        got == WELL_FORMED.as_bytes(),
+        "a failed write changed the file:\n{}",
+        String::from_utf8_lossy(&got)
+    );
+    let left = entries(dir.path());
+    assert_eq!(left.len(), 1, "a failed write left its temp file: {left:?}");
+    write(&name, &a).expect("the next write");
+    let got = std::fs::read(&name).expect("read the archive");
+    assert!(
+        got.windows(10).any(|w| w == b"serves: 8\n"),
+        "the next write didn't land:\n{}",
+        String::from_utf8_lossy(&got)
+    );
+}
+
+/// A write replaces a file's bytes and keeps its mode, and a new file is
+/// 0644. Go: TestWriteFileKeepsMode.
+#[test]
+fn test_write_file_keeps_mode() {
+    let dir = TempDir::new();
+    let mode_of = |name: &str| {
+        std::fs::metadata(name)
+            .expect("stat the file")
+            .permissions()
+            .mode()
+            & 0o7777
+    };
+    for mode in [0o600, 0o664, 0o755] {
+        let name = dir.join(&format!("{mode:o}.txtar"));
+        std::fs::write(&name, WELL_FORMED).expect("write the archive");
+        std::fs::set_permissions(&name, std::fs::Permissions::from_mode(mode))
+            .expect("chmod the archive");
+        write_file(&name, b"A case.\n").expect("write the file");
+        assert_eq!(
+            mode_of(&name),
+            mode,
+            "a write over a file of mode {mode:o} left it {:o}",
+            mode_of(&name)
+        );
+    }
+    let name = dir.join("new.txtar");
+    write_file(&name, b"A case.\n").expect("write the file");
+    assert_eq!(mode_of(&name), 0o644, "a new file's mode");
+}
+
+/// Go: TestView.
+#[test]
+fn test_view() {
+    let a = parse(
+        b"A sheet.
+-- in/sheet/A1 --
+=B1*2
+-- in/sheet/B1 --
+3
+-- in/recipe/pancakes.txt --
+serves: 2
+-- in/deep/a/b/c --
+c
+-- out/evaluate/values.txt --
+A1 6
+",
+    );
+    let v = a.view();
+    test_fs(
+        &v,
+        &["sheet/A1", "sheet/B1", "recipe/pancakes.txt", "deep/a/b/c"],
+    )
+    .unwrap_or_else(|err| panic!("{err}"));
+    let ps = paths(&v).expect("the view's paths");
+    assert_eq!(
+        ps.join(" "),
+        "deep/a/b/c recipe/pancakes.txt sheet/A1 sheet/B1",
+        "paths"
+    );
+    match v.stat("out") {
+        Err(err) if err.is_not_exist() => {}
+        got => panic!("the view holds out/: {got:?}"),
+    }
+    // A reader that changes what it read changes nothing for the next.
+    let mut data = v.read_file("sheet/B1").expect("read sheet/B1");
+    data[0] = b'9';
+    let again = v.read_file("sheet/B1").expect("read sheet/B1");
+    assert_eq!(again, b"3\n", "the view changed under its reader");
+}
+
+/// Go: TestEmptyView.
+#[test]
+fn test_empty_view() {
+    test_fs(&parse(b"Nothing.\n").view(), &[]).unwrap_or_else(|err| panic!("{err}"));
+}
+
+/// Go: TestPlace.
+#[test]
+fn test_place() {
+    let a = parse(
+        b"Out of place.
+-- out/b/x --
+b
+-- in/t/1 --
+1
+-- out/a/y --
+a
+-- in/t/2 --
+2
+",
+    );
+    let want = "Out of place.
+-- in/t/1 --
+1
+-- in/t/2 --
+2
+-- out/a/y --
+a
+-- out/b/x --
+b
+";
+    assert_eq!(String::from_utf8_lossy(&a.place().format()), want, "place");
+    assert!(
+        !placed(&a.format()),
+        "an archive out of place reads as placed"
+    );
+}
+
+/// A case's via/ sections sit between its inputs and its outputs, sorted
+/// by name: in the base and in a hand-written variant after the
+/// hand-written sections, and in a perturbation's variant after its in/,
+/// delete and declined. Go: TestPlaceVia.
+#[test]
+fn test_place_via() {
+    let a = parse(
+        b"Products out of place.
+-- via/import/sheet/B1 --
+b
+-- in/csv/x.csv --
+1
+-- out/import/outcome --
+accepted
+-- via/import/sheet/A1 --
+a
+-- variant/v/about --
+A variant.
+-- variant/v/out/import/outcome --
+accepted
+-- variant/v/via/import/sheet/A1 --
+va
+-- variant/v/in/csv/x.csv --
+2
+-- perturbation/t/via/import/sheet/A1 --
+ta
+-- perturbation/t/out/import/outcome --
+accepted
+-- perturbation/t/declined --
+it doesn't apply
+-- perturbation/t/delete --
+csv/y.csv
+-- perturbation/t/in/csv/x.csv --
+3
+",
+    );
+    let want = "Products out of place.
+-- in/csv/x.csv --
+1
+-- via/import/sheet/A1 --
+a
+-- via/import/sheet/B1 --
+b
+-- out/import/outcome --
+accepted
+-- variant/v/about --
+A variant.
+-- variant/v/in/csv/x.csv --
+2
+-- variant/v/via/import/sheet/A1 --
+va
+-- variant/v/out/import/outcome --
+accepted
+-- perturbation/t/in/csv/x.csv --
+3
+-- perturbation/t/delete --
+csv/y.csv
+-- perturbation/t/declined --
+it doesn't apply
+-- perturbation/t/via/import/sheet/A1 --
+ta
+-- perturbation/t/out/import/outcome --
+accepted
+";
+    assert_eq!(String::from_utf8_lossy(&a.place().format()), want, "place");
+    assert!(
+        !placed(&a.format()),
+        "an archive out of place reads as placed"
+    );
+    assert!(
+        placed(want.as_bytes()),
+        "the placed archive doesn't read as placed"
+    );
+}
+
+// Go: TestNoTesting, that archive and decl don't import testing, is
+// tests/deps_test.rs's source check.

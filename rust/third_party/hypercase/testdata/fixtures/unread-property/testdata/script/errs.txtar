@@ -1,0 +1,11 @@
+D1 holds a word, and the case states malformed, which echo's test doesn't read. echo errs on it.
+-- in/do/error --
+D1: not a number
+-- properties --
+malformed
+-- out/echo/error.txt --
+D1: not a number
+-- out/echo/inputs --
+error.txt
+-- out/echo/outcome --
+passed

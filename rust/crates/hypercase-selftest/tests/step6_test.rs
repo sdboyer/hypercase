@@ -1,0 +1,807 @@
+// Ported from github.com/sdboyer/hypercase/step6_test.go (38d7609).
+// Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
+
+//! Step 6: corpus types and lifts, over the ladder of the fixtures' lifts.
+
+mod common;
+
+use common::*;
+use hypercase::testkit::REVERSE_ENV;
+use hypercase_selftest::fixtures::{self, FIXTURE_UPDATE};
+use hypercase_selftest::sandbox::{drop_sections, insert, set};
+
+#[test]
+fn test_ladder() {
+    let mut s = sandbox("TestLadder", "ladder");
+    let r = s.update("ladder", &[]);
+    s.passes(&r);
+    for a in ["fine", "stray", "loop", "both", "noisy"] {
+        s.cat(&format!("testdata/script/{a}.txtar"));
+    }
+    // A lift's cell records its function's error once, and its stderr.
+    s.has_sections(
+        "testdata/script/stray.txtar",
+        &[
+            (
+                "out/parse/error.txt",
+                "D1: not a number or a formula: \"total\"\n",
+            ),
+            ("out/parse/outcome", "passed\nreads malformed\n"),
+            (
+                "out/calc/error.txt",
+                "D1: not a number or a formula: \"total\"\n",
+            ),
+            ("out/evaluate/outcome", "stopped parse\n"),
+            ("out/format/outcome", "stopped parse\n"),
+            ("out/resolve/outcome", "stopped parse\n"),
+        ],
+        &["out/evaluate/", "out/format/", "out/resolve/"],
+    );
+    s.has_sections(
+        "testdata/script/loop.txtar",
+        &[
+            ("out/resolve/error.txt", "A1 -> A1: cycle\n"),
+            ("out/format/trail.txt", "parse\n"),
+            ("out/evaluate/outcome", "stopped resolve\n"),
+            ("out/parse/inputs", ""),
+            ("out/parse/outcome", "passed\nreads malformed\n"),
+        ],
+        &["out/evaluate/", "out/parse/"],
+    );
+    s.has_sections(
+        "testdata/script/both.txtar",
+        &[
+            ("out/parse/error.txt", "D1: not a number\n"),
+            ("out/resolve/outcome", "stopped parse\n"),
+        ],
+        &["out/resolve/"],
+    );
+    s.has_sections(
+        "testdata/script/noisy.txtar",
+        &[("out/parse/stderr.txt", "parse: a warning\n")],
+        &["out/parse/error.txt"],
+    );
+    // A lift and a suite's run receive the archive's name.
+    s.has_sections(
+        "testdata/script/fine.txtar",
+        &[
+            ("out/parse/stderr.txt", "archive: fine\n"),
+            ("out/evaluate/archive.txt", "fine\n"),
+            ("out/format/trail.txt", "parse\n"),
+        ],
+        &[],
+    );
+
+    let r = s.normal("ladder", &[]);
+    s.passes(&r);
+    s.result(&r, "script/stray/calc", Status::Pass);
+    s.result(&r, "script/stray/parse", Status::Pass);
+    s.result(&r, "script/stray/evaluate", Status::Skip);
+    s.contains(
+        &r,
+        &[
+            "script/stray: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/script/stray.txtar, out/parse/error.txt, records the error.",
+            "script/stray: lifting stopped at parse, on format's path, where the lift returned an error",
+            "script/stray: lifting stopped at parse, on resolve's path, where the lift returned an error",
+            "script/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.",
+            // Lifting stopped before it, so resolve's cell isn't checked for
+            // the error both states.
+            "script/both: lifting stopped at parse, on resolve's path, where the lift returned an error",
+        ],
+    );
+    s.result(&r, "script/loop/format", Status::Pass);
+    s.result(&r, "script/loop/resolve", Status::Pass);
+    // The probe of a suite before which lifting stopped isn't called.
+    s.lacks(&r, &["evaluate's probe says no"]);
+    s.done();
+}
+
+/// The columns of script/fine whose cells the run reached, in the order
+/// they ran, with their statuses.
+fn fine_cells(r: &Run) -> Vec<(String, Status)> {
+    r.records
+        .results
+        .iter()
+        .filter(|n| n.path.len() == 3 && n.path[..2] == ["script", "fine"])
+        .map(|n| (n.path[2].clone(), n.status))
+        .collect()
+}
+
+/// Checks the run reached the cells of script/fine in the order of
+/// `columns`, each passing.
+fn ran_in_order(s: &mut Sandbox, r: &Run, columns: &[&str]) {
+    let want: Vec<(String, Status)> = columns
+        .iter()
+        .map(|c| (c.to_string(), Status::Pass))
+        .collect();
+    let got = fine_cells(r);
+    if got != want {
+        s.error(format!(
+            "the cells of script/fine ran as {got:?}, and should run as {want:?}"
+        ));
+    }
+}
+
+/// A case's cells run in column-name order, whatever order they were
+/// registered in, and each lift's function runs once per case, when the
+/// first cell that needs its product runs.
+#[test]
+fn test_cell_order() {
+    let mut s = sandbox("TestCellOrder", "ladder");
+    let r = s.update("ladder", &[]);
+    s.passes(&r);
+    let cells = ["calc", "evaluate", "format", "parse", "resolve"];
+    let ran = "what ran, in order:\ncalc ran on fine\nparse ran on fine\nresolve ran on fine\nevaluate's probe ran\nevaluate ran on fine\nformat's probe ran\nformat ran on fine";
+    for reg in ["ladder", "ladder-shuffled"] {
+        let r = s.normal(reg, &["script/fine/"]);
+        s.passes(&r);
+        s.contains(&r, &[ran]);
+        ran_in_order(&mut s, &r, &cells);
+    }
+    // The internal switch runs them in reverse.
+    let reverse = format!("{REVERSE_ENV}=1");
+    let r = s.run_env("", "ladder", &[&reverse], &["script/fine/"]);
+    s.passes(&r);
+    s.contains(
+        &r,
+        &["what ran, in order:\nparse ran on fine\nresolve ran on fine\nformat's probe ran\nformat ran on fine\nevaluate's probe ran\nevaluate ran on fine\ncalc ran on fine"],
+    );
+    ran_in_order(
+        &mut s,
+        &r,
+        &["resolve", "parse", "format", "evaluate", "calc"],
+    );
+    s.done();
+}
+
+/// The self-test corpus, updated in column-name order and in reverse,
+/// gives every cell the same bytes. A suite that changes the product it
+/// shares makes them differ.
+#[test]
+fn test_two_orders() {
+    run("TestTwoOrders", || {
+        let test = "TestTwoOrders";
+        let update = format!("{FIXTURE_UPDATE}=1");
+        let reverse_update = [update.as_str(), &format!("{REVERSE_ENV}=1")].map(str::to_owned);
+        let reverse_update: Vec<&str> = reverse_update.iter().map(String::as_str).collect();
+        let mut errors = Vec::new();
+        for (fixture, reg) in [
+            ("ladder", "ladder"),
+            ("lift-errors", "ladder"),
+            ("render", "ladder-render"),
+            ("chain", "chain"),
+            ("chain-past", "chain-past"),
+        ] {
+            // A run of a registration the fixtures lack is refused, and
+            // leaves both sandboxes as they were, which would pass.
+            if fixtures::registration(reg).is_none() {
+                errors.push(format!(
+                    "{fixture}: the fixtures have no registration {reg}"
+                ));
+                continue;
+            }
+            let (mut forward, mut reverse) = (sandbox(test, fixture), sandbox(test, fixture));
+            forward.update(reg, &[]);
+            reverse.run_env("", reg, &reverse_update, &[]);
+            if reverse.snapshot() != forward.snapshot() {
+                errors.push(format!(
+                    "{fixture}: the update in reverse order wrote other bytes than in column-name order"
+                ));
+            }
+            forward.finish();
+            reverse.finish();
+        }
+        let (mut forward, mut reverse) = (sandbox(test, "ladder"), sandbox(test, "ladder"));
+        forward.update("ladder-mutate", &[]);
+        reverse.run_env("", "ladder-mutate", &reverse_update, &[]);
+        if reverse.snapshot() == forward.snapshot() {
+            errors.push(
+                "a suite that appends to the shared Parsed should make the two orders differ"
+                    .to_owned(),
+            );
+        }
+        let got = String::from_utf8_lossy(&reverse.read("testdata/script/fine.txtar")).into_owned();
+        if !got.contains("-- out/format/trail.txt --\nparse mutate\n") {
+            errors.push(format!(
+                "in reverse, format should see mutate's change:\n{got}"
+            ));
+        }
+        forward.finish();
+        reverse.finish();
+        assert!(errors.is_empty(), "{}", errors.join("\n"));
+    });
+}
+
+/// A lift's test judges its case as a suite's does, and a case before which
+/// lifting stopped runs no test. The update writes no case whose test
+/// fails or panics, but one a gaps line marks.
+#[test]
+fn test_lift_errors() {
+    let mut s = sandbox("TestLiftErrors", "lift-errors");
+    let gapped = s.read("testdata/script/gapped.txtar");
+    let panics_gapped = s.read("testdata/script/panics-gapped.txtar");
+    let orphan = s.read("testdata/script/stopped-orphan.txtar");
+    let unstated_archive = s.read("testdata/script/unstated.txtar");
+    let panics_archive = s.read("testdata/script/panics.txtar");
+    let unstated = "script/unstated: parse errs on a script that states nothing.\nparse: Parses the script, as its parse/ tree says.\nparse failed:\n  an error, and the input states none of malformed: A1: not a number\nFix the code or the test. An update writes nothing for this cell.";
+    let quiet = "parse failed:\n  no error, and the input states one of malformed\nFix the code or the test. An update writes nothing for this cell.";
+    let stopped_gap = "gaps, line 1, marks the cell, and lifting stopped at resolve, on evaluate's path, where the lift has no product for the case, so the cell runs nothing.\nRemove the line, or fix the lift or the case.";
+    let stopped_orphan = "out/evaluate/values.txt is recorded, and lifting stopped at resolve, on evaluate's path, where the lift has no product for the case.\nIf the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.";
+    let panics =
+        "parse panicked: parse: boom\nFix the code. An update writes nothing for this cell.";
+    for update in [false, true] {
+        let r = s.run("", "ladder", update, &[]);
+        s.fails(
+            &r,
+            &[
+                unstated,
+                quiet,
+                stopped_gap,
+                stopped_orphan,
+                panics,
+                "script/panics: lifting stopped at parse, on evaluate's path, where the lift panicked on the case.",
+            ],
+        );
+        s.result(&r, "script/gapped/parse", Status::Pass);
+        s.result(&r, "script/panics-gapped/parse", Status::Pass);
+        s.none_below(&r, "script/gapped", Status::Fail);
+        s.none_below(&r, "script/panics-gapped", Status::Fail);
+    }
+    // The update writes nothing of the cases that fail or panic, keeps the
+    // frozen ones' files, and leaves the orphan of the case before which
+    // lifting stopped in place.
+    s.same("testdata/script/unstated.txtar", &unstated_archive);
+    s.same("testdata/script/panics.txtar", &panics_archive);
+    s.same("testdata/script/gapped.txtar", &gapped);
+    s.same("testdata/script/panics-gapped.txtar", &panics_gapped);
+    s.same("testdata/script/stopped-orphan.txtar", &orphan);
+
+    // The frozen cell fails once its error text changes.
+    let reworded = String::from_utf8(gapped)
+        .expect("a UTF-8 archive")
+        .replacen(
+            "-- in/parse/error --\nA1: wrongly an error\n",
+            "-- in/parse/error --\nA1: wrongly an error, reworded\n",
+            1,
+        );
+    s.write(
+        "testdata/script/gapped.txtar",
+        reworded.as_bytes(),
+        "parse's wrong error is reworded",
+    );
+    for update in [false, true] {
+        let r = s.run("", "ladder", update, &["gapped/"]);
+        s.fails(&r, &["The cell is frozen by its known gap, gaps line 1"]);
+    }
+    s.done();
+}
+
+#[test]
+fn test_render_error() {
+    let mut s = sandbox("TestRenderError", "render");
+    let before: Vec<(&str, Vec<u8>)> = ["render-panic", "render-nonl"]
+        .into_iter()
+        .map(|a| (a, s.read(&format!("testdata/script/{a}.txtar"))))
+        .collect();
+    for update in [true, false] {
+        let r = s.run("", "ladder-render", update, &[]);
+        s.fails(
+            &r,
+            &[
+                "The project's RenderError panicked on parse's error: render: boom\nFix RenderError. An update writes nothing for this cell.",
+                "The project's RenderError returned \"rendered: A1: not a number\" for parse's error, which doesn't end with a newline.\nIts output must end with a newline: fix RenderError. An update writes nothing for this cell.",
+            ],
+        );
+        s.result(&r, "script/quoted/parse", Status::Pass);
+        s.result(&r, "script/quoted-other/parse", Status::Pass);
+        s.result(&r, "script/suite-error/calc", Status::Pass);
+    }
+    // RenderError gets each case's own view, renders suites' errors too,
+    // and never a panic's.
+    s.has_sections(
+        "testdata/script/quoted.txtar",
+        &[(
+            "out/parse/error.txt",
+            "rendered: A1: not a number\n  quote: A1 holds one\n",
+        )],
+        &[],
+    );
+    s.has_sections(
+        "testdata/script/quoted-other.txtar",
+        &[(
+            "out/parse/error.txt",
+            "rendered: A1: not a number\n  quote: A1 holds two\n",
+        )],
+        &[],
+    );
+    s.has_sections(
+        "testdata/script/suite-error.txtar",
+        &[
+            ("out/calc/error.txt", "rendered: D1: not a number\n"),
+            ("out/parse/error.txt", "parse: boom\n"),
+        ],
+        &[],
+    );
+    for (a, data) in &before {
+        s.same(&format!("testdata/script/{a}.txtar"), data);
+    }
+    s.done();
+}
+
+/// There is exactly one path to each type a column consumes, or the run
+/// fails before any case runs.
+#[test]
+fn test_paths() {
+    let mut s = sandbox("TestPaths", "ladder");
+    let two_paths = "from the corpus type hypercase_selftest::fixtures::Script, of testdata/script/, hypercase_selftest::fixtures::lifts::Graph, which the suite evaluate consumes, is reached by 2 paths:\n  hypercase_selftest::fixtures::Script → direct → hypercase_selftest::fixtures::lifts::Graph\n  hypercase_selftest::fixtures::Script → parse → hypercase_selftest::fixtures::lifts::Parsed → resolve → hypercase_selftest::fixtures::lifts::Graph\nThere must be exactly one path to each type a column consumes. Remove a lift, or give the paths distinct product types.";
+    for reg in ["two-paths", "split"] {
+        let r = s.normal(reg, &[]);
+        s.fails(
+            &r,
+            &[
+                two_paths,
+                "No case runs until each type a column consumes is reached by one path.",
+            ],
+        );
+        s.none_below(&r, "", Status::Pass);
+    }
+    let r = s.update("split-second", &[]);
+    s.passes(&r);
+    // Under ladder, lifting stops before the cells of evaluate that direct
+    // let run, so their inputs files are orphans, for a person to delete.
+    for a in ["both", "loop"] {
+        s.edit(
+            &format!("testdata/script/{a}.txtar"),
+            "delete the inputs of evaluate's cell, before which lifting stops under ladder",
+            drop_sections("out/evaluate/inputs"),
+        );
+    }
+    let r = s.update("ladder", &[]);
+    s.passes(&r);
+    let r = s.normal("cycle", &[]);
+    s.fails(
+        &r,
+        &["hypercase_selftest::fixtures::lifts::Graph, which the lift back and the suite evaluate consume, is reached through the cycle resolve, back, so by more than one path:\n  hypercase_selftest::fixtures::Script → parse → hypercase_selftest::fixtures::lifts::Parsed → resolve → hypercase_selftest::fixtures::lifts::Graph"],
+    );
+    s.none_below(&r, "", Status::Pass);
+    let r = s.normal("unreached", &[]);
+    s.fails(
+        &r,
+        &["the suite evaluate consumes hypercase_selftest::fixtures::lifts::Graph, which no registered corpus type reaches.\nRegister the lift that produces it, or the corpus type."],
+    );
+    let r = s.normal("fs-lift", &[]);
+    s.fails(
+        &r,
+        &["the lift parse-raw consumes fs.FS, which no corpus type is. A lift consumes a corpus type, for the raw trees, or a stage another lift reaches; only a suite runs over the raw input view, by naming a Corpus.\nDeclare a decl.Type for the archives' directory, and consume it."],
+    );
+    s.done();
+}
+
+/// Two corpus types may each reach one type by a path of their own, and a
+/// suite over it runs over both directories.
+#[test]
+fn test_two_corpus_types() {
+    let mut s = sandbox("TestTwoCorpusTypes", "two-types");
+    let r = s.update("two-types", &[]);
+    s.passes(&r);
+    let r = s.normal("two-types", &[]);
+    s.passes(&r);
+    for cell in [
+        "grid/b/format",
+        "grid/b/grid-parse",
+        "script/a/format",
+        "script/a/parse",
+    ] {
+        s.result(&r, cell, Status::Pass);
+    }
+    s.has_sections(
+        "testdata/grid/b.txtar",
+        &[("out/format/trail.txt", "grid-parse\n")],
+        &[],
+    );
+    s.cat("testdata/hypercase.json");
+    s.done();
+}
+
+/// A lift that returns no product and no error fails at its own cell, and
+/// lifting stops there, before the columns over its product, whose type is
+/// an interface: a suite with a probe, and a lift. Its cell fails whether
+/// or not a gaps line marks it: it has no outcome, so no verdict to freeze.
+///
+/// A lift's run here returns its product or an error, so it can't return
+/// neither, and pick returns its product: pending.txt lists the test, by
+/// the reason form.
+#[test]
+fn test_lift_no_product() {
+    run("TestLiftNoProduct", || {
+        let mut s = sandbox("TestLiftNoProduct", "no-product");
+        let none = s.read("testdata/script/none.txtar");
+        let marked = s.read("testdata/script/marked.txtar");
+        let no_product = "pick: Picks the script's view, as its pick/ tree says.\npick returned no product and no error, so the cell has no outcome.\nFix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this cell.";
+        let none_msg = format!("script/none: pick returns no product.\n{no_product}");
+        let marked_msg = format!(
+            "script/marked: pick returns no product, and a gaps line marks its cell.\n{no_product}"
+        );
+        let want = [
+            none_msg.as_str(),
+            marked_msg.as_str(),
+            "script/none: lifting stopped at pick, on walk's path, where the lift has no product for the case: it returned no product and no error.",
+            "script/none: lifting stopped at pick, on unpick's path, where the lift has no product for the case: it returned no product and no error.",
+            "script/none: lifting stopped at pick, on format's path, where the lift has no product for the case: it returned no product and no error.",
+        ];
+        let cells = |s: &mut Sandbox, r: &Run| {
+            s.result(r, "script/marked/pick", Status::Fail);
+            s.result(r, "script/marked/walk", Status::Skip);
+            s.result(r, "script/none/pick", Status::Fail);
+            s.result(r, "script/none/walk", Status::Skip);
+            s.result(r, "script/none/unpick", Status::Skip);
+            s.result(r, "script/none/format", Status::Skip);
+            s.result(r, "script/some/walk", Status::Pass);
+            s.result(r, "script/some/format", Status::Pass);
+        };
+        let r = s.normal("picked", &[]);
+        s.fails(&r, &want);
+        cells(&mut s, &r);
+        let r = s.update("picked", &[]);
+        s.fails(&r, &want);
+        cells(&mut s, &r);
+        s.same("testdata/script/none.txtar", &none);
+        s.same("testdata/script/marked.txtar", &marked);
+
+        // A committed file freezes the marked cell, and it fails the same.
+        s.edit(
+            "testdata/script/marked.txtar",
+            "commit an outcome for the marked cell",
+            insert("out/pick/outcome", "passed\n", "out/unpick/"),
+        );
+        let marked = s.read("testdata/script/marked.txtar");
+        for update in [false, true] {
+            let r = s.run(".", "picked", update, &[]);
+            s.fails(&r, &[&marked_msg]);
+            s.lacks(&r, &["The cell is frozen", "out/pick/outcome is"]);
+        }
+        s.same("testdata/script/marked.txtar", &marked);
+        s.done();
+    });
+}
+
+/// A value lift writes files with t.write_file, a rendering of its product
+/// among them, as a suite's test does: they are its case's, under
+/// out/<lift>/, its outputs declare them, and a normal run compares each
+/// with its golden, apart from the product the tests past it read.
+#[test]
+fn test_lift_write_file() {
+    let mut s = sandbox("TestLiftWriteFile", "ladder");
+    let fine = "testdata/script/fine.txtar";
+    let r = s.update("ladder", &[]);
+    s.passes(&r);
+    s.edit(
+        fine,
+        "parse writes a rendering",
+        insert("in/parse/write/render/trail", "parsed\n", "out/"),
+    );
+    let r = s.normal("ladder", &[]);
+    s.fails(
+        &r,
+        &["out/parse/render/trail is not declared.\nDeclare it in parse's Outputs, with a description, or fix the code."],
+    );
+    let r = s.update("ladder-writes", &[]);
+    s.passes(&r);
+    s.has_sections(
+        fine,
+        &[
+            ("out/parse/render/trail", "parsed\n"),
+            (
+                "out/parse/inputs",
+                "render/trail\n  in/parse/write/render/trail\n",
+            ),
+            ("out/parse/outcome", "passed\n"),
+        ],
+        &[],
+    );
+    let r = s.normal("ladder-writes", &[]);
+    s.passes(&r);
+    s.edit(
+        fine,
+        "parse writes another rendering",
+        set("in/parse/write/render/trail", "reparsed\n"),
+    );
+    let r = s.normal("ladder-writes", &[]);
+    s.fails(
+        &r,
+        &["out/parse/render/trail differs (-golden +got):\n- parsed\n+ reparsed"],
+    );
+    s.result(&r, "script/fine/parse", Status::Fail);
+    s.result(&r, "script/fine/format", Status::Pass);
+    s.result(&r, "script/fine/evaluate", Status::Pass);
+    s.done();
+}
+
+/// A lift whose run ends through t.fatal returns no product and no error,
+/// a fault of its case, whose message quotes what the lift said. An update
+/// writes nothing for the case, and lifting stops at the lift for the cases
+/// past it. t.fatal ends the run whether or not the code under test catches
+/// its unwind.
+///
+/// Go's step that calls a runtime.Goexit T didn't make has no counterpart:
+/// hypercase's T models no Go testing package, so the rewrite table drops
+/// it.
+#[test]
+fn test_lift_fatal() {
+    let mut s = sandbox("TestLiftFatal", "ladder");
+    let fine = "testdata/script/fine.txtar";
+    let r = s.update("ladder", &[]);
+    s.passes(&r);
+    s.edit(
+        fine,
+        "parse ends its run through t.Fatal",
+        insert("in/parse/fatal", "can't read the script\n", "out/"),
+    );
+    let fault = "parse ended its run through FailNow, as t.Fatal does, so it returned no product and no error. It failed:\n  can't read the script\nFix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this cell.";
+    let r = s.update("ladder", &[]);
+    s.fails(&r, &[fault]);
+    s.result(&r, "script/fine/parse", Status::Fail);
+    s.has_sections(
+        fine,
+        &[
+            ("out/parse/outcome", "passed\nreads malformed\n"),
+            ("out/format/outcome", "stopped parse\n"),
+            ("out/resolve/outcome", "stopped parse\n"),
+        ],
+        &[],
+    );
+    let r = s.normal("ladder", &[]);
+    s.fails(&r, &[fault]);
+    s.result(&r, "script/fine/parse", Status::Fail);
+    s.edit(fine, "parse calls t.Fatal under a recover", |a| {
+        drop_sections("in/parse/fatal")(a);
+        insert("in/parse/recover-fatal", "can't read the script\n", "out/")(a);
+    });
+    let r = s.normal("ladder", &[]);
+    s.fails(&r, &[fault]);
+    s.result(&r, "script/fine/parse", Status::Fail);
+    // FailNow with no message is one fault: the failure it records is the
+    // fault's.
+    s.edit(fine, "parse calls t.FailNow", |a| {
+        drop_sections("in/parse/recover-fatal")(a);
+        insert("in/parse/failnow", "yes\n", "out/")(a);
+    });
+    let r = s.normal("ladder", &[]);
+    s.fails(
+        &r,
+        &["parse ended its run through FailNow, as t.Fatal does, so it returned no product and no error.\nFix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this cell."],
+    );
+    s.result(&r, "script/fine/parse", Status::Fail);
+    s.lacks(&r, &["parse failed too"]);
+    s.done();
+}
+
+/// A lift's cleanups run once every case of its input has run, past the
+/// lift's product. They come after the lift's verdict, so a failure from
+/// one panics, and says so. The panic fails the input's archive, which
+/// reports it, and the other inputs run on.
+///
+/// Go's cleanup also logs whether the lift's Context is canceled, in its
+/// run and in the cleanup: hypercase's T has no Context, so the fixture
+/// logs neither, as rules of the rewrite table say.
+#[test]
+fn test_lift_cleanup() {
+    let mut s = sandbox("TestLiftCleanup", "ladder");
+    let fine = "testdata/script/fine.txtar";
+    s.edit(
+        fine,
+        "parse registers a cleanup",
+        insert("in/parse/cleanup", "yes\n", "out/"),
+    );
+    let r = s.update("ladder", &[]);
+    s.fails(
+        &r,
+        &["A cleanup of the lift parse on fine panicked: hypercase: a failure came on the T of parse on fine after its run returned. Wait for the goroutines the run starts before it returns. A lift's cleanups run once every case of its input has run, after the lift's verdict, so they call nothing of T's that writes."],
+    );
+    s.result(&r, "script/fine", Status::Fail);
+    s.result(&r, "script/fine/format", Status::Pass);
+    s.result(&r, "script/noisy/parse", Status::Pass);
+    s.contains(
+        &r,
+        &["calc ran on fine\nparse ran on fine\nresolve ran on fine\nevaluate's probe ran\nevaluate ran on fine\nformat's probe ran\nformat ran on fine\nparse's cleanup ran on fine\ncalc ran on loop\n"],
+    );
+    s.done();
+}
+
+/// A lift's error is the one its run returns, and a lift writes no
+/// stdout.txt, so a lift that calls t.write_error or t.stdout misuses T, a
+/// fault of its case. The update writes nothing for the case, and lifting
+/// stops at the lift for the cases past it.
+#[test]
+fn test_lift_t_misuse() {
+    let mut s = sandbox("TestLiftTMisuse", "ladder");
+    let misuses = [
+        (
+            "write-error",
+            "-- in/parse/write-error --\nA1: unexpected \"-\"\n",
+            "The lift parse called WriteError, and a lift's error is the one its Run returns.\nFix the lift. An update writes nothing for this cell.",
+        ),
+        (
+            "stdout",
+            "-- in/parse/stdout --\nparsed\n",
+            "The lift parse called Stdout, and a lift writes no stdout.txt.\nFix the lift: what it writes to Stderr is its stderr.txt. An update writes nothing for this cell.",
+        ),
+    ];
+    for (name, instruction, _) in misuses {
+        s.write(
+            &format!("testdata/script/{name}.txtar"),
+            format!("A lift that misuses T: {name}.\n{instruction}").as_bytes(),
+            "a case whose lift misuses T",
+        );
+    }
+    let want: Vec<&str> = misuses.iter().map(|m| m.2).collect();
+    let check = |s: &mut Sandbox, r: &Run| {
+        for (name, _, _) in misuses {
+            s.result(r, &format!("script/{name}/parse"), Status::Fail);
+        }
+    };
+    let r = s.update("ladder", &[]);
+    s.fails(&r, &want);
+    check(&mut s, &r);
+    for (name, _, _) in misuses {
+        let rel = format!("testdata/script/{name}.txtar");
+        s.has_sections(&rel, &[], &["out/parse/"]);
+        if hypercase::archive::parse(&s.read(&rel))
+            .section("out/parse/outcome")
+            .is_some()
+        {
+            s.error(format!(
+                "the update wrote parse's outcome for {name}, whose lift misuses T"
+            ));
+        }
+    }
+    let r = s.normal("ladder", &[]);
+    s.fails(&r, &want);
+    check(&mut s, &r);
+    s.done();
+}
+
+/// Go's lift-no-run, bare-lift, use-suite and own-other are
+/// refusals of misuses that don't compile here, as hypercase's compile_fail
+/// doctests show, and rules of the rewrite table drop their runs from the
+/// transcript.
+#[test]
+fn test_lift_refusals() {
+    let mut s = sandbox("TestLiftRefusals", "ladder");
+    for (reg, want) in [
+        (
+            "fs-product",
+            "hypercase: the lift copy is a hypercase.Lift, and its product, hypercase_selftest::fixtures::Other, is shaped as a corpus type, whose input view is files. Declare it as a hypercase.FileLift, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper.",
+        ),
+        (
+            "lift-stdout",
+            "hypercase: the lift parse declares the output stdout.txt, which a lift never writes: what it writes to t.Stderr is its stderr.txt. Remove the declaration.",
+        ),
+        (
+            "lift-bad-name",
+            "hypercase: the name breaks the naming rule",
+        ),
+        (
+            "checks-dir",
+            "hypercase: the corpus type hypercase_selftest::fixtures::Script declares the directory checks, a name reserved for the findings of corpus checks. Name another directory.",
+        ),
+        (
+            "type-twice",
+            "hypercase: the corpus type hypercase_selftest::fixtures::Script is registered twice. Register it once.",
+        ),
+        (
+            "type-two-dirs",
+            "hypercase: the corpus type hypercase_selftest::fixtures::Script is declared twice, with the directories script and grid. A corpus type has one directory; register one declaration.",
+        ),
+        (
+            "dir-twice",
+            "hypercase: two corpus types declare the directory script: hypercase_selftest::fixtures::Script and hypercase_selftest::fixtures::lifts::Grid. An archive's directory gives its type; declare another directory for one of them.",
+        ),
+        (
+            "dir-twice-calls",
+            "hypercase: two corpus types declare the directory script: hypercase_selftest::fixtures::Script and hypercase_selftest::fixtures::lifts::Grid.",
+        ),
+        (
+            "lift-suite-name",
+            "hypercase: two columns are named parse: the lift parse, from hypercase_selftest::fixtures::Script to hypercase_selftest::fixtures::lifts::Parsed, and the suite parse, over hypercase_selftest::fixtures::Script. Column names are unique; rename one.",
+        ),
+        (
+            "lift-suite-name-calls",
+            "hypercase: two columns are named parse: the suite parse, over hypercase_selftest::fixtures::Script, and the lift parse, from hypercase_selftest::fixtures::Script to hypercase_selftest::fixtures::lifts::Parsed. Column names are unique; rename one.",
+        ),
+        (
+            "two-lifts-name",
+            "hypercase: two columns are named parse: the lift parse, from hypercase_selftest::fixtures::Script to hypercase_selftest::fixtures::lifts::Parsed, and the lift parse, from hypercase_selftest::fixtures::lifts::Grid to hypercase_selftest::fixtures::lifts::Parsed. Column names are unique; rename one.",
+        ),
+        (
+            "own-and-use",
+            "hypercase: the lift parse is given to both hypercase.Own and hypercase.Use. A package owns a lift, or only uses it: pass it to one.",
+        ),
+        (
+            "own-and-use-calls",
+            "hypercase: the lift parse is given to both hypercase.Own and hypercase.Use.",
+        ),
+    ] {
+        let r = s.normal(reg, &[]);
+        s.fails(&r, &[want]);
+        s.no_results(&r);
+    }
+    // A pattern that matches stdout.txt among others, as one for the
+    // lift's renderings does, is accepted.
+    let r = s.normal("lift-txt", &[]);
+    if let Some(refusal) = &r.records.refusal {
+        s.error(format!("lift-txt is refused, and shouldn't be: {refusal}"));
+    }
+    s.done();
+}
+
+/// A lift's test that no archive reaches is no failure; a suite's is. A
+/// lift's test that asks has of a property the package doesn't register
+/// fails each case it runs on, and one registered in a later register call
+/// is found.
+#[test]
+fn test_lift_relations() {
+    let mut s = sandbox("TestLiftRelations", "no-archive");
+    let r = s.normal("lift-only", &[]);
+    s.passes(&r);
+    let r = s.update("calc-only", &[]);
+    s.fails(
+        &r,
+        &["the suite calc applies to no case: its corpus, testdata/script/, holds no archive whose cells run."],
+    );
+    s.cat("testdata/hypercase.json");
+    s.write(
+        "testdata/script/fine.txtar",
+        b"A script parse reads.\n",
+        "an archive parse runs on",
+    );
+    let r = s.update("lift-only", &[]);
+    s.passes(&r);
+    let r = s.normal("lift-reads-unregistered", &[]);
+    s.fails(
+        &r,
+        &["The test called Has with the property malformed, and the package registers no property of that name.\nRegister the property, or fix the test."],
+    );
+    s.result(&r, "script/fine/parse", Status::Fail);
+    let r = s.normal("lift-reads-later", &[]);
+    s.passes(&r);
+    s.done();
+}
+
+#[test]
+fn test_lift_descriptions() {
+    let mut s = sandbox("TestLiftDescriptions", "ladder");
+    let want = [
+        "the corpus type hypercase_selftest::fixtures::Script, of testdata/script/, has no description.\nAdd one: it says what the type's inputs are, in prose.",
+        "the lift parse has no description.\nAdd one: it says what the lift does, in prose.",
+        "the lift parse declares the output error.txt with no description.\nAdd one: it says what the files hold, in prose.",
+    ];
+    let r = s.normal("lift-nodesc", &[]);
+    s.fails(&r, &want);
+    // An update fails too, and still writes the outputs.
+    let r = s.update("lift-nodesc", &[]);
+    s.fails(&r, &want);
+    s.has_sections(
+        "testdata/script/stray.txtar",
+        &[(
+            "out/parse/error.txt",
+            "D1: not a number or a formula: \"total\"\n",
+        )],
+        &[],
+    );
+    s.done();
+}
+
+/// An archive with an in/params/ tree is a problem of the archive itself.
+#[test]
+fn test_params_reserved() {
+    let mut s = sandbox("TestParamsReserved", "params");
+    let r = s.normal("calc-only", &[]);
+    s.fails(
+        &r,
+        &["testdata/script/params.txtar has problems of form, so none of its cells run, and no update writes it:\n  in/params/x: the tree name params is reserved: a column's parameters are fixed in Go, or derived from the archive's name, and an archive carries none\nFix the archive by hand."],
+    );
+    s.result(&r, "script/fine/calc", Status::Pass);
+    s.no_result(&r, "script/params");
+    s.done();
+}

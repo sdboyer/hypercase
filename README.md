@@ -72,6 +72,12 @@ are stored, not the point.
 Each one's reference is the command's package documentation,
 `go doc ./cmd/hypercase`, and `hypercase <command> --help` lists its flags.
 
+## The Rust implementation
+
+`rust/` holds a Rust implementation of hypercase, ported from an earlier
+revision of this one. Its [README](rust/README.md) says how far it has come
+and how to run its tests.
+
 ## Status
 
 In design. The spec is a walkthrough, [WALKTHROUGH.md](WALKTHROUGH.md),

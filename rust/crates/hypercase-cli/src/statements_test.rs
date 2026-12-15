@@ -1,0 +1,438 @@
+// Ported from github.com/sdboyer/hypercase/cmd/hypercase/statements_test.go (38d7609).
+// Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
+
+use std::collections::BTreeMap;
+
+use hypercase::internal::gittest::Repo;
+use hypercase::internal::registry::{
+    INPUTS_ALL, INPUTS_FUNC, INPUTS_NONE, INPUTS_POSITIONS, Lift, Output, Path, Registry, Suite,
+};
+use hypercase::internal::revmap::File;
+use hypercase::toolchain::MANIFEST;
+
+use crate::fixture_test::strings;
+use crate::inputs_test::{cell_of, file_map, lines};
+use crate::main_test::{WORKSPACE_MANIFEST, marshal, module, module_registry, ok, revisions};
+use crate::page_test::{change, corpus_type, holds, lacks, section};
+use crate::ranks_test::product_registry;
+
+/// What the page says of an output declaration's statement, as a reader is
+/// meant to read it: where its ranges come from, and, for one that takes
+/// them from Positions, whether the project supplies it. Go:
+/// statementSentence.
+fn statement_sentence(inputs: &str, positions: bool) -> &'static str {
+    match inputs {
+        INPUTS_FUNC => "Its ranges come from a function.",
+        INPUTS_POSITIONS if positions => {
+            "Its ranges come from Positions, which the project supplies."
+        }
+        INPUTS_POSITIONS => "Its ranges come from Positions, which the project doesn't supply.",
+        INPUTS_ALL => "It depends on all inputs.",
+        INPUTS_NONE => "It states no source of ranges.",
+        _ => "",
+    }
+}
+
+/// An output declaration, by pattern, description and inputs statement.
+fn output(pattern: &str, description: &str, inputs: &str) -> Output {
+    Output {
+        pattern: pattern.to_owned(),
+        description: description.to_owned(),
+        inputs: inputs.to_owned(),
+    }
+}
+
+/// A suite over the corpus sheet that consumes sheets.
+fn sheet_suite(name: &str, description: &str, consumes: &str, outputs: Vec<Output>) -> Suite {
+    Suite {
+        name: name.to_owned(),
+        description: description.to_owned(),
+        consumes: consumes.to_owned(),
+        corpora: strings(&["sheet"]),
+        paths: vec![Path {
+            corpus: "sheet".to_owned(),
+            ..Path::default()
+        }],
+        probe: Some(false),
+        outputs,
+        ..Suite::default()
+    }
+}
+
+/// Go: TestPageStatements. The descriptions show what each output
+/// declaration states its ranges come from, and for one that takes them
+/// from Positions, whether its column's registry records that the project
+/// supplies it. A file lift's product declarations show theirs too.
+///
+/// The declarations are generated: each statement a registry records for an
+/// output, each one it records for a product file, and each in a registry
+/// that records Positions supplied and one that doesn't. An output only A
+/// declares shows its statement at A, with whether A's registry records
+/// Positions supplied.
+#[test]
+fn test_page_statements() {
+    let csv = corpus_type("csv", "A CSV export.", "example.com/m.CSV", Vec::new());
+    let sheet = corpus_type("sheet", "A sheet.", "example.com/m.Sheet", Vec::new());
+    struct Want {
+        corpus: &'static str,
+        column: String,
+        pattern: String,
+        sentence: &'static str,
+    }
+    let mut wants = Vec::new();
+    let mut files = BTreeMap::from([(MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned())]);
+    for supplied in [true, false] {
+        let suffix = if supplied { "supplied" } else { "unsupplied" };
+        let mut suite = sheet_suite(
+            &format!("calc-{suffix}"),
+            "Runs calc.",
+            &sheet.go_type,
+            Vec::new(),
+        );
+        let mut lift = Lift {
+            name: format!("import-{suffix}"),
+            description: "Imports the CSV as a sheet.".to_owned(),
+            input: csv.go_type.clone(),
+            product: sheet.go_type.clone(),
+            owned: true,
+            file: true,
+            corpora: strings(&["csv"]),
+            paths: vec![Path {
+                corpus: "csv".to_owned(),
+                ..Path::default()
+            }],
+            ..Lift::default()
+        };
+        for s in [INPUTS_FUNC, INPUTS_POSITIONS, INPUTS_ALL, INPUTS_NONE] {
+            let mut pattern = format!("{s}.txt");
+            if s == INPUTS_POSITIONS {
+                pattern = "error.txt".to_owned();
+            }
+            suite.outputs.push(output(&pattern, "An output.", s));
+            wants.push(Want {
+                corpus: "sheet",
+                column: suite.name.clone(),
+                pattern,
+                sentence: statement_sentence(s, supplied),
+            });
+            if s == INPUTS_POSITIONS {
+                continue; // a product file never takes its ranges from Positions
+            }
+            lift.product_files
+                .push(output(&format!("sheet/{s}-*"), "A product file.", s));
+            wants.push(Want {
+                corpus: "csv",
+                column: lift.name.clone(),
+                pattern: format!("via/{}/sheet/{s}-*", lift.name),
+                sentence: statement_sentence(s, supplied),
+            });
+        }
+        let reg = Registry {
+            update_var: "M_UPDATE_GOLDEN".to_owned(),
+            corpus_root: ".".to_owned(),
+            root_package: supplied,
+            positions: supplied,
+            types: vec![csv.clone(), sheet.clone()],
+            lifts: vec![lift],
+            suites: vec![suite],
+            ..Registry::default()
+        };
+        let dir = if supplied { "" } else { "unsupplied/" };
+        files.insert(format!("{dir}testdata/hypercase.json"), marshal(&reg));
+    }
+    // A column whose error.txt only A declares, where only A's registry
+    // records Positions supplied.
+    let moved = |positions: bool, outputs: Vec<Output>| {
+        marshal(&Registry {
+            update_var: "M_UPDATE_GOLDEN".to_owned(),
+            corpus_root: ".".to_owned(),
+            positions,
+            types: vec![sheet.clone()],
+            suites: vec![sheet_suite(
+                "moved",
+                "Runs a moved suite.",
+                &sheet.go_type,
+                outputs,
+            )],
+            ..Registry::default()
+        })
+    };
+    let stay = output("stay.txt", "An output.", INPUTS_FUNC);
+    let mut at_a = module(&[]);
+    at_a.insert(
+        "moved/testdata/hypercase.json".to_owned(),
+        moved(
+            true,
+            vec![
+                output("error.txt", "An output.", INPUTS_POSITIONS),
+                stay.clone(),
+            ],
+        ),
+    );
+    files.insert(
+        "moved/testdata/hypercase.json".to_owned(),
+        moved(false, vec![stay]),
+    );
+    wants.push(Want {
+        corpus: "sheet",
+        column: "moved".to_owned(),
+        pattern: "error.txt".to_owned(),
+        sentence: statement_sentence(INPUTS_POSITIONS, true),
+    });
+    wants.push(Want {
+        corpus: "sheet",
+        column: "moved".to_owned(),
+        pattern: "stay.txt".to_owned(),
+        sentence: statement_sentence(INPUTS_FUNC, false),
+    });
+
+    let g = Repo::new();
+    let c = revisions(&g, &[at_a, files]);
+    let page = ok(&g, "", &["report", &c[0], &c[1]]);
+    for w in &wants {
+        let desc = section(
+            &page,
+            &format!(r#"<section class="corpus" id="describe-{}">"#, w.corpus),
+            "</section>",
+        );
+        let item = section(
+            section(desc, &format!("<dt>{}</dt>", w.column), "</dd>"),
+            &format!("<li><code>{}</code>", w.pattern),
+            "</li>",
+        );
+        holds(
+            &format!("{}'s description", w.pattern),
+            item,
+            &[&format!(
+                r#"<span class="statement">{}</span>"#,
+                w.sentence.replace('\'', "&#39;")
+            )],
+        );
+    }
+}
+
+/// Go: TestInputLinesKept. A cell's map at a revision carries a note where
+/// its column's declarations there say no update writes the cell's inputs
+/// file, so its ranges may not be what the cell read: the cell has a file
+/// of a declaration that states no source of ranges, or one that takes its
+/// ranges from Positions where the project doesn't supply it. The note is
+/// shown with the map's statement, all inputs or no ranges among them, and
+/// where the map's ranges show no lines. A file lift's product file is a
+/// file of its cell. A cell with neither, an error.txt whose project
+/// supplies Positions, and a file two declarations match, carry none.
+#[test]
+fn test_input_lines_kept() {
+    let out = |pattern: &str, inputs: &str| output(pattern, "An output.", inputs);
+    let mut supplied = module_registry();
+    supplied.positions = true;
+    supplied.suites.truncate(1); // calc
+    supplied.suites[0].outputs = vec![
+        out("kept.txt", INPUTS_NONE),
+        out("error.txt", INPUTS_POSITIONS),
+        out("stdout.txt", INPUTS_FUNC),
+        out("dup*", INPUTS_NONE),
+        out("dup.txt", INPUTS_NONE),
+    ];
+    let mut unsupplied = module_registry();
+    unsupplied.root_package = false;
+    unsupplied.suites.remove(0); // evaluate
+    unsupplied.suites[0].outputs = vec![
+        out("error.txt", INPUTS_POSITIONS),
+        out("stdout.txt", INPUTS_FUNC),
+    ];
+    // A file lift whose product files state no source of ranges.
+    let mut lift = product_registry();
+    lift.root_package = false;
+    lift.codes = false;
+    lift.suites = Vec::new();
+    lift.lifts[0].product_files[0].inputs = INPUTS_NONE.to_owned();
+
+    const A1: &str = "-- in/sheet/A1 --\n1\n";
+    let whole = || lines("in/sheet/A1", 0, 0);
+    let std = |rs: Vec<_>| file_map("stdout.txt", rs);
+    let archives = |v: &str| -> Vec<(&'static str, String)> {
+        vec![
+            (
+                "kept",
+                format!(
+                    "A case.\n{A1}{}",
+                    cell_of(
+                        "",
+                        "calc",
+                        "passed",
+                        &[("kept.txt", "k\n"), ("stdout.txt", v)],
+                        &[file_map("kept.txt", vec![]), std(vec![whole()])]
+                    )
+                ),
+            ),
+            (
+                "unsupplied",
+                format!(
+                    "A case.\n{A1}{}",
+                    cell_of(
+                        "",
+                        "evaluate",
+                        "failed",
+                        &[("error.txt", v)],
+                        &[file_map("error.txt", vec![lines("in/sheet/A1", 1, 1)])]
+                    )
+                ),
+            ),
+            (
+                "all-kept",
+                format!(
+                    "A case.\n{A1}{}",
+                    cell_of(
+                        "",
+                        "evaluate",
+                        "failed",
+                        &[("error.txt", v)],
+                        &[File {
+                            path: b"error.txt".to_vec(),
+                            all: true,
+                            ..File::default()
+                        }]
+                    )
+                ),
+            ),
+            (
+                "supplied",
+                format!(
+                    "A case.\n{A1}{}",
+                    cell_of(
+                        "",
+                        "calc",
+                        "failed",
+                        &[("error.txt", v)],
+                        &[file_map("error.txt", vec![lines("in/sheet/A1", 1, 1)])]
+                    )
+                ),
+            ),
+            (
+                "plain",
+                format!(
+                    "A case.\n{A1}{}",
+                    cell_of(
+                        "",
+                        "evaluate",
+                        "passed",
+                        &[("stdout.txt", v)],
+                        &[std(vec![whole()])]
+                    )
+                ),
+            ),
+            (
+                "dup",
+                format!(
+                    "A case.\n{A1}{}",
+                    cell_of(
+                        "",
+                        "calc",
+                        "passed",
+                        &[("dup.txt", v)],
+                        &[file_map("dup.txt", vec![whole()])]
+                    )
+                ),
+            ),
+            // kept.txt's one range is into a section the archive lacks.
+            (
+                "kept-bad",
+                format!(
+                    "A case.\n{A1}{}",
+                    cell_of(
+                        "",
+                        "calc",
+                        "passed",
+                        &[("kept.txt", v)],
+                        &[file_map("kept.txt", vec![lines("in/sheet/Z9", 0, 0)])]
+                    )
+                ),
+            ),
+        ]
+    };
+    let mut revs: [BTreeMap<String, String>; 2] = Default::default();
+    for (rev, v) in revs.iter_mut().zip(["1\n", "2\n"]) {
+        rev.extend([
+            (MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned()),
+            ("testdata/hypercase.json".to_owned(), marshal(&supplied)),
+            ("p/testdata/hypercase.json".to_owned(), marshal(&unsupplied)),
+            ("q/testdata/hypercase.json".to_owned(), marshal(&lift)),
+            (
+                "testdata/csv/product.txtar".to_owned(),
+                format!(
+                    "A CSV.\n-- in/csv/data --\na\n{}-- via/import/sheet/A1 --\n{v}",
+                    cell_of(
+                        "",
+                        "import",
+                        "passed",
+                        &[],
+                        &[file_map("via/import/sheet/A1", vec![])]
+                    )
+                ),
+            ),
+        ]);
+        for (name, data) in archives(v) {
+            rev.insert(format!("testdata/sheet/{name}.txtar"), data);
+        }
+    }
+    let g = Repo::new();
+    let c = revisions(&g, &revs);
+    let page = ok(&g, "", &["report", &c[0], &c[1]]);
+    let at = format!(r#"<p class="note">At <span class="rev">{}</span>: "#, c[1]);
+    const TAIL: &str = ", so no update writes the cell&#39;s inputs file, and its ranges may not be what the cell read.</p>";
+
+    holds(
+        "kept calc's change",
+        change(&page, "sheet/kept", "calc"),
+        &[&format!(
+            "<details class=\"inputs\"><summary>input lines</summary>\n{at}kept.txt&#39;s declaration states no source of ranges{TAIL}\n<div class=\"excerpt\"><code>in/sheet/A1</code>"
+        )],
+    );
+    holds(
+        "unsupplied evaluate's change",
+        change(&page, "sheet/unsupplied", "evaluate"),
+        &[&format!(
+            "{at}error.txt takes its ranges from Positions, which the project doesn&#39;t supply{TAIL}"
+        )],
+    );
+    holds(
+        "all-kept evaluate's change",
+        change(&page, "sheet/all-kept", "evaluate"),
+        &[&format!(
+            "<p class=\"map\">At <span class=\"rev\">{}</span>: all inputs.</p>\n{at}error.txt takes its ranges from Positions",
+            c[1]
+        )],
+    );
+    holds(
+        "product import's change",
+        change(&page, "csv/product", "import"),
+        &[&format!(
+            "<p class=\"map\">At <span class=\"rev\">{}</span>: no ranges.</p>\n{at}via/import/sheet/A1&#39;s declaration states no source of ranges{TAIL}",
+            c[1]
+        )],
+    );
+    holds(
+        "kept-bad calc's change",
+        change(&page, "sheet/kept-bad", "calc"),
+        &[&format!(
+            "<details class=\"inputs\"><summary>input lines</summary>\n{at}kept.txt&#39;s declaration states no source of ranges{TAIL}\n</details>"
+        )],
+    );
+    for (name, column) in [
+        ("sheet/supplied", "calc"),
+        ("sheet/plain", "evaluate"),
+        ("sheet/dup", "calc"),
+    ] {
+        let entry = change(&page, name, column);
+        holds(
+            &format!("{name} {column}'s change"),
+            entry,
+            &[r#"<div class="excerpt"><code>in/sheet/A1</code>"#],
+        );
+        lacks(
+            &format!("{name} {column}'s change"),
+            entry,
+            &[r#"<p class="note">"#],
+        );
+    }
+}

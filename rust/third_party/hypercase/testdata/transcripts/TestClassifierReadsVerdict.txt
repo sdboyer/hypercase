@@ -1,0 +1,53 @@
+$ edit testdata/script/verdict-failed.txtar  # a frozen case, whose classifier reads the verdict
+$ edit testdata/script/verdict-passed.txtar  # a case whose classifier reads the verdict
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # outcomes
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    script/skipped: echo's probe says the case isn't for it: the case is for no one
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/codes
+            --- PASS: TestCorpus/script/codes/echo
+        --- PASS: TestCorpus/script/detail
+            --- PASS: TestCorpus/script/detail/echo
+        --- PASS: TestCorpus/script/error-detail
+            --- PASS: TestCorpus/script/error-detail/echo
+        --- PASS: TestCorpus/script/file-detail
+            --- PASS: TestCorpus/script/file-detail/echo
+        --- PASS: TestCorpus/script/no-codes
+            --- PASS: TestCorpus/script/no-codes/echo
+        --- PASS: TestCorpus/script/panicked
+            --- PASS: TestCorpus/script/panicked/echo
+        --- PASS: TestCorpus/script/passed
+            --- PASS: TestCorpus/script/passed/echo
+        --- PASS: TestCorpus/script/skipped
+            --- SKIP: TestCorpus/script/skipped/echo
+        --- PASS: TestCorpus/script/verdict-failed
+            --- PASS: TestCorpus/script/verdict-failed/echo
+        --- PASS: TestCorpus/script/verdict-passed
+            --- PASS: TestCorpus/script/verdict-passed/echo
+PASS
+$ go test  # outcomes
+    script/skipped: echo's probe says the case isn't for it: the case is for no one
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/codes
+            --- PASS: TestCorpus/script/codes/echo
+        --- PASS: TestCorpus/script/detail
+            --- PASS: TestCorpus/script/detail/echo
+        --- PASS: TestCorpus/script/error-detail
+            --- PASS: TestCorpus/script/error-detail/echo
+        --- PASS: TestCorpus/script/file-detail
+            --- PASS: TestCorpus/script/file-detail/echo
+        --- PASS: TestCorpus/script/no-codes
+            --- PASS: TestCorpus/script/no-codes/echo
+        --- PASS: TestCorpus/script/panicked
+            --- PASS: TestCorpus/script/panicked/echo
+        --- PASS: TestCorpus/script/passed
+            --- PASS: TestCorpus/script/passed/echo
+        --- PASS: TestCorpus/script/skipped
+            --- SKIP: TestCorpus/script/skipped/echo
+        --- PASS: TestCorpus/script/verdict-failed
+            --- PASS: TestCorpus/script/verdict-failed/echo
+        --- PASS: TestCorpus/script/verdict-passed
+            --- PASS: TestCorpus/script/verdict-passed/echo
+PASS

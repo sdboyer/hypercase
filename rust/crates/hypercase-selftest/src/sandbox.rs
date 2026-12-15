@@ -1,0 +1,1356 @@
+// Ported from github.com/sdboyer/hypercase/harness_test.go (8359db6).
+// Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
+
+//! The sandbox a self-test runs hypercase in: a copy of its fixture, small
+//! archives under `testdata/fixtures/<fixture>/` that fail on purpose, in a
+//! temp dir, as a Cargo workspace whose root is a package with tests. Each
+//! run is a process of the child, `src/bin/child.rs`, started in one of
+//! the sandbox's packages with a registration named by [`FIXTURE_ENV`]. So
+//! a refusal at registration is observed as the child's refusal, and a
+//! failure as the child's records.
+//!
+//! Each test records what it ran and saw, its steps, and [`Sandbox::done`]
+//! compares them with the transcript of Go's test,
+//! `testdata/transcripts/<test>.txt`: each run's records with those of
+//! Go's run, as [`crate::records`] reads them; each edit, removal, file
+//! and note as it is. Go's tests compare `go test -v`'s text, and rewrite
+//! the transcripts when asked; here the vendored transcripts are never
+//! rewritten.
+//!
+//! A run's records are normalized as Go's output was: the sandbox's path,
+//! as given and with its links resolved, reads `$SANDBOX`.
+//!
+//! Each run of the child is bounded in time: the child ends itself, with
+//! the status [`PAST_BOUND`], once it has run for [`CHILD_BOUND`], ten
+//! minutes, or for the bound [`Sandbox::set_bound`] gives, which
+//! [`BOUND_ENV`] passes it. It ends so whether or not the test that started
+//! it still waits for it, so a child outlives no test by more than its
+//! bound, however the test ended. A run that ends so fails its test with a
+//! message that names the test, the registration and the package. Go's
+//! child has no bound: it is the test binary, run without `-test.timeout`,
+//! whose default of 0 disables the timeout.
+//!
+//! Go's sandbox also holds the helpers that other self-test files define on
+//! it: step 6's `has_sections`, step 7's `edit` with its `drop`, `set` and
+//! `insert`, step 8's `column_paths` and `want_paths`, step 10's `under`
+//! and `move`, and strip's `strip`, `settle`, `printed_strip`, `link` and
+//! `unlink`.
+
+use std::collections::BTreeMap;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::OnceLock;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
+
+use hypercase::archive::{self, Archive, Section};
+use hypercase::internal::{diff, osfs, registry};
+use hypercase::records::{self, Record, Status};
+use hypercase::testkit::{OBSERVE_ENV, REVERSE_ENV};
+use hypercase::toolchain;
+
+use crate::fixtures::FIXTURE_UPDATE;
+use crate::records::RunRecords;
+use crate::rewrite::{self, RULES};
+use crate::transcript::{self, GoRun, Step as GoStep};
+
+/// The environment variable that names the registration the child runs.
+/// Go: fixtureEnv.
+pub const FIXTURE_ENV: &str = "HYPERCASE_SELFTEST";
+
+/// The environment variable that, set to a file's path, has the child
+/// record the views its project's positions receive. Go: hooksEnv.
+pub const HOOKS_ENV: &str = "HYPERCASE_SELFTEST_HOOKS";
+
+/// How long one run of the child may take, unless its sandbox sets another
+/// bound: ten minutes, the timeout `go test` gives a test binary by
+/// default, and far more than any run of the self-tests takes.
+pub const CHILD_BOUND: Duration = Duration::from_secs(600);
+
+/// The environment variable that gives the child its bound, in
+/// milliseconds. The sandbox always sets it, and the child requires it.
+pub const BOUND_ENV: &str = "HYPERCASE_SELFTEST_BOUND_MS";
+
+/// The status the child exits with once it has run past its bound. A run
+/// of hypercase exits 0 or 101, as does a child that panics.
+pub const PAST_BOUND: i32 = 124;
+
+/// Has the child end itself, with [`PAST_BOUND`], once it has run for the
+/// bound [`BOUND_ENV`] gives, by a thread of its own, so it ends however
+/// its run is stuck, and whether or not its parent still waits for it. The
+/// child calls it before anything else.
+pub fn end_at_bound() {
+    let ms = std::env::var(BOUND_ENV).unwrap_or_default();
+    let Ok(ms) = ms.parse::<u64>() else {
+        panic!("selftest: {BOUND_ENV} is {ms:?}, which is no bound in milliseconds");
+    };
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(ms));
+        // Its parent words the failure: the child says why it ends, and
+        // ends even when no one reads what it says.
+        let _ = writeln!(
+            std::io::stderr(),
+            "selftest: the child ran past its bound of {ms}ms, so it ends itself"
+        );
+        std::process::exit(PAST_BOUND);
+    });
+}
+
+/// The directory, under third_party/, of hypercase's vendored files.
+fn vendored() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../third_party/hypercase")
+}
+
+/// The manifest of the sandbox's root: the workspace's, and the root
+/// package's. Go: the go.mod newSandbox writes.
+const ROOT_MANIFEST: &str =
+    "[workspace]\n\n[package]\nname = \"fixture\"\nversion = \"0.0.0\"\nedition = \"2024\"\n";
+
+/// The file that marks a fixture's directory as a package with tests,
+/// beside its manifest. The child runs the package's registration, so the
+/// file is never compiled. Go: packageTestFile, at corpus_test.go.
+pub const PACKAGE_TEST_FILE: &str = "// The fixture's corpus test target.\n";
+
+/// Where a package's [`PACKAGE_TEST_FILE`] is, under its directory.
+pub const PACKAGE_TEST_PATH: &str = "tests/corpus.rs";
+
+/// The name of the file that marks a directory of Go's fixtures as a
+/// package with tests, and what it holds: Go's packageTestFile. The
+/// sandbox writes [`PACKAGE_TEST_PATH`] and a manifest in its place.
+const GO_TEST_FILE: (&str, &str) = ("corpus_test.go", "package fixture\n");
+
+/// A package's manifest, for a package of the workspace below its root.
+fn package_manifest(dir: &str) -> String {
+    let name: String = dir
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .collect();
+    format!("[package]\nname = \"fixture-{name}\"\nversion = \"0.0.0\"\nedition = \"2024\"\n")
+}
+
+/// One self-test's copy of its fixture, and what the test ran and saw.
+pub struct Sandbox {
+    /// The child's binary.
+    child: PathBuf,
+    /// The test's name, which names its transcript.
+    test: String,
+    /// The temp dir that holds the sandbox and the runs' record streams,
+    /// removed when the sandbox is dropped.
+    base: PathBuf,
+    dir: PathBuf,
+    /// The sandbox's paths, as given and with symlinks resolved, longest
+    /// first.
+    dirs: Vec<String>,
+    runs: AtomicUsize,
+    /// How long each run of the child may take.
+    bound: Duration,
+    steps: Vec<Step>,
+    errors: Vec<String>,
+    reported: bool,
+}
+
+/// One step of a self-test, as the Rust run took it.
+#[derive(Clone, Debug)]
+pub enum Step {
+    /// A run of the child, and what it left.
+    Run(Run),
+    /// A run of the hypercase command: its command line, its output,
+    /// normalized, and whether it exited 0.
+    Command {
+        line: String,
+        output: String,
+        ok: bool,
+    },
+    /// A person's edit of a file of the sandbox, and why.
+    Edit { path: String, why: String },
+    /// A person's removal of a file, and why.
+    Remove { path: String, why: String },
+    /// A file of the sandbox, and its text.
+    Cat { path: String, text: String },
+    /// A note.
+    Note { text: String },
+}
+
+/// What one run of the child left: how it was run, its records, as Go's
+/// transcript shows a run's, its exit code, and its output, for a failure's
+/// message. Go: result.
+#[derive(Clone, Debug)]
+pub struct Run {
+    pub env: Vec<String>,
+    pub pkg: String,
+    pub args: Vec<String>,
+    pub registration: String,
+    pub records: RunRecords,
+    /// The run's record stream, normalized, each message with the node it
+    /// is about: what Go's tests read of go test -v's output by the test
+    /// each line follows.
+    pub stream: Vec<Record>,
+    pub code: i32,
+    pub output: String,
+}
+
+impl Run {
+    /// Whether the run passed: it exited 0.
+    pub fn ok(&self) -> bool {
+        self.code == 0
+    }
+
+    /// How many times the run's text holds `s`, its lines compared with
+    /// their leading spaces removed. Go: strings.Count of flat output.
+    pub fn count(&self, s: &str) -> usize {
+        self.text().matches(&flat(s)).count()
+    }
+
+    /// The run's messages, then its refusal, as one text whose lines have
+    /// no leading spaces: what [`Sandbox::contains`] searches. Go: the
+    /// child's output, as flat leaves it.
+    pub fn text(&self) -> String {
+        let mut parts = self.records.messages.clone();
+        parts.extend(self.records.refusal.clone());
+        flat(&parts.join("\n"))
+    }
+
+    /// The run's result for the node at `path`, slash-separated from the
+    /// run's root, if the run reached the node.
+    pub fn status(&self, path: &str) -> Option<Status> {
+        let segs = segments(path);
+        self.records
+            .results
+            .iter()
+            .find(|r| r.path == segs)
+            .map(|r| r.status)
+    }
+}
+
+/// The segments of a node's path, as a run's records name the node: a
+/// variant's segment, `variant/<name>` or `perturbation/<name>`, is one.
+fn segments(path: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let parts: Vec<&str> = if path.is_empty() {
+        Vec::new()
+    } else {
+        path.split('/').collect()
+    };
+    let mut i = 0;
+    while i < parts.len() {
+        if (parts[i] == archive::VARIANT || parts[i] == archive::PERTURBATION)
+            && i + 1 < parts.len()
+        {
+            out.push(format!("{}/{}", parts[i], parts[i + 1]));
+            i += 2;
+        } else {
+            out.push(parts[i].to_owned());
+            i += 1;
+        }
+    }
+    out
+}
+
+/// One child of a parallel run. Go: childRun.
+#[derive(Clone, Copy, Debug)]
+pub struct ChildRun<'a> {
+    pub pkg: &'a str,
+    pub registration: &'a str,
+    pub update: bool,
+}
+
+impl ChildRun<'_> {
+    fn env(&self) -> Vec<String> {
+        if self.update {
+            vec![format!("{FIXTURE_UPDATE}=1")]
+        } else {
+            Vec::new()
+        }
+    }
+}
+
+/// Each line of `s` without its leading spaces. Go: flat.
+fn flat(s: &str) -> String {
+    s.split('\n')
+        .map(|l| l.trim_start_matches(' '))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+impl Sandbox {
+    /// The sandbox of the test named `test`, as Go's testing names it, a
+    /// copy of the fixture `fixture`, or empty for "", run by the child
+    /// `child`. Go: newSandbox.
+    pub fn new(child: &str, test: &str, fixture: &str) -> Sandbox {
+        static N: AtomicUsize = AtomicUsize::new(0);
+        let base = std::env::temp_dir().join(format!(
+            "hypercase-selftest-{}-{}-{}",
+            test.replace('/', "-"),
+            std::process::id(),
+            N.fetch_add(1, Ordering::Relaxed)
+        ));
+        let _ = std::fs::remove_dir_all(&base);
+        let dir = base.join("sandbox");
+        mkdir_all(&dir);
+        mkdir_all(&base.join("records"));
+        // A message may name the sandbox by its path with symlinks
+        // resolved, as on macOS, whose temp dirs are under /var, a link to
+        // /private/var. The longer path is replaced first, so no part of it
+        // is left behind.
+        let given = utf8(&dir).to_owned();
+        let real = std::fs::canonicalize(&dir).unwrap_or_else(|e| panic!("resolving {given}: {e}"));
+        let mut dirs = vec![given.clone()];
+        if utf8(&real) != given {
+            dirs.push(utf8(&real).to_owned());
+        }
+        dirs.sort_by_key(|d| std::cmp::Reverse(d.len()));
+        let s = Sandbox {
+            child: PathBuf::from(child),
+            test: test.to_owned(),
+            base,
+            dir,
+            dirs,
+            runs: AtomicUsize::new(0),
+            bound: CHILD_BOUND,
+            steps: Vec::new(),
+            errors: Vec::new(),
+            reported: false,
+        };
+        if !fixture.is_empty() {
+            s.copy_fixture(fixture);
+        }
+        s.put(".", "Cargo.toml", ROOT_MANIFEST.as_bytes());
+        // The root package's test file: the root-package check requires
+        // one beside every registry. A fixture's other packages commit
+        // their own.
+        s.put(".", PACKAGE_TEST_PATH, PACKAGE_TEST_FILE.as_bytes());
+        s
+    }
+
+    /// Copies the vendored fixture into the sandbox, the rewrite table
+    /// applied to each file's text, and each of Go's package test files
+    /// written as a package's manifest and test file.
+    fn copy_fixture(&self, fixture: &str) {
+        let rel = format!("testdata/fixtures/{fixture}");
+        let src = vendored().join(&rel);
+        let mut files = Vec::new();
+        walk(&src, "", &mut files);
+        assert!(!files.is_empty(), "the fixture {fixture} holds no file");
+        let mut fired = vec![0; RULES.len()];
+        for f in files {
+            let data = std::fs::read(src.join(&f)).unwrap_or_else(|e| panic!("{rel}/{f}: {e}"));
+            let (dir, name) = f.rsplit_once('/').unwrap_or(("", &f));
+            if name == GO_TEST_FILE.0 {
+                assert_eq!(
+                    data,
+                    GO_TEST_FILE.1.as_bytes(),
+                    "{rel}/{f} is no package test file"
+                );
+                let dir = if dir.is_empty() { "." } else { dir };
+                self.put(dir, "Cargo.toml", package_manifest(dir).as_bytes());
+                self.put(dir, PACKAGE_TEST_PATH, PACKAGE_TEST_FILE.as_bytes());
+                continue;
+            }
+            let data = match String::from_utf8(data) {
+                Ok(text) => {
+                    rewrite::apply(RULES, &format!("{rel}/{f}"), &text, &mut fired).into_bytes()
+                }
+                Err(e) => e.into_bytes(),
+            };
+            self.put(".", &f, &data);
+        }
+    }
+
+    /// Writes a file of the sandbox, at `rel` under the directory `dir`,
+    /// noting nothing.
+    fn put(&self, dir: &str, rel: &str, data: &[u8]) {
+        let p = self.path(dir).join(rel);
+        mkdir_all(p.parent().expect("a file's directory"));
+        std::fs::write(&p, data).unwrap_or_else(|e| panic!("writing {}: {e}", p.display()));
+    }
+
+    /// The sandbox's directory.
+    pub fn dir(&self) -> &Path {
+        &self.dir
+    }
+
+    /// Bounds each later run of the child by `bound` in place of
+    /// [`CHILD_BOUND`], for a test of the bound itself.
+    pub fn set_bound(&mut self, bound: Duration) {
+        self.bound = bound;
+    }
+
+    /// A directory of the test's own, beside the sandbox, which goes with
+    /// it: Go's t.TempDir.
+    pub fn temp_dir(&self) -> PathBuf {
+        let d = self.base.join("tmp");
+        mkdir_all(&d);
+        d
+    }
+
+    /// The path of a file of the sandbox, by its slash path. Go: path.
+    pub fn path(&self, rel: &str) -> PathBuf {
+        if rel.is_empty() || rel == "." {
+            return self.dir.clone();
+        }
+        self.dir.join(rel)
+    }
+
+    /// Fails the test, saying why, once it is done: Go's t.Errorf.
+    pub fn error(&mut self, msg: impl Into<String>) {
+        self.errors.push(msg.into());
+    }
+
+    /// Runs the child in the package directory `pkg`, relative to the
+    /// sandbox, with the named registration, as a normal run or an
+    /// update, and records it. `args` are the harness's. Go: run.
+    pub fn run(&mut self, pkg: &str, registration: &str, update: bool, args: &[&str]) -> Run {
+        let env = ChildRun {
+            pkg,
+            registration,
+            update,
+        }
+        .env();
+        let env: Vec<&str> = env.iter().map(String::as_str).collect();
+        self.run_env(pkg, registration, &env, args)
+    }
+
+    /// Runs the child with extra environment variables, each `VAR=value`,
+    /// and records it. Go: runEnv.
+    pub fn run_env(&mut self, pkg: &str, registration: &str, env: &[&str], args: &[&str]) -> Run {
+        let r = self.exec(pkg, registration, env, args);
+        self.steps.push(Step::Run(r.clone()));
+        r
+    }
+
+    /// A normal run in the root package. Go: normal.
+    pub fn normal(&mut self, registration: &str, args: &[&str]) -> Run {
+        self.run("", registration, false, args)
+    }
+
+    /// An update in the root package. Go: update.
+    pub fn update(&mut self, registration: &str, args: &[&str]) -> Run {
+        self.run("", registration, true, args)
+    }
+
+    /// Runs several children at once, as `cargo test --workspace` runs
+    /// packages, and records them in the order given. Go: parallel.
+    pub fn parallel(&mut self, runs: &[ChildRun<'_>]) -> Vec<Run> {
+        let results = self.exec_parallel(runs);
+        self.steps.extend(results.iter().cloned().map(Step::Run));
+        results
+    }
+
+    /// Runs several children at once, and records nothing. Go:
+    /// execParallel.
+    pub fn exec_parallel(&self, runs: &[ChildRun<'_>]) -> Vec<Run> {
+        std::thread::scope(|scope| {
+            let handles: Vec<_> = runs
+                .iter()
+                .map(|c| {
+                    scope.spawn(move || {
+                        let env = c.env();
+                        let env: Vec<&str> = env.iter().map(String::as_str).collect();
+                        self.exec(c.pkg, c.registration, &env, &[])
+                    })
+                })
+                .collect();
+            handles
+                .into_iter()
+                .map(|h| h.join().expect("a child's run"))
+                .collect()
+        })
+    }
+
+    /// Records the children of a parallel run, in the order given. Go:
+    /// recordAll.
+    pub fn record_all(&mut self, results: &[Run]) {
+        self.steps.extend(results.iter().cloned().map(Step::Run));
+    }
+
+    /// Runs the child, and returns what it left, its records normalized.
+    /// It records nothing, so it can run on any thread. A child that runs
+    /// past its bound panics the thread, naming the test, the registration
+    /// and the package. Go: exec.
+    pub fn exec(&self, pkg: &str, registration: &str, env: &[&str], args: &[&str]) -> Run {
+        let n = self.runs.fetch_add(1, Ordering::Relaxed);
+        let stream = self.base.join("records").join(format!("{n}.jsonl"));
+        let mut cmd = Command::new(&self.child);
+        cmd.args(args)
+            .current_dir(self.path(pkg))
+            .stdin(Stdio::null());
+        // What would steer the child: the self-tests' and the updates'
+        // variables, and PWD. Go's childEnv drops GOFLAGS too.
+        for k in [
+            FIXTURE_ENV,
+            REVERSE_ENV,
+            OBSERVE_ENV,
+            HOOKS_ENV,
+            FIXTURE_UPDATE,
+            records::ENV,
+            "PWD",
+        ] {
+            cmd.env_remove(k);
+        }
+        cmd.env(FIXTURE_ENV, registration)
+            .env(records::ENV, &stream)
+            .env(BOUND_ENV, self.bound.as_millis().to_string());
+        for kv in env {
+            let (k, v) = kv.split_once('=').expect("a VAR=value");
+            cmd.env(k, v);
+        }
+        let out = cmd
+            .output()
+            .unwrap_or_else(|e| panic!("running the child {}: {e}", self.child.display()));
+        let mut output = String::from_utf8_lossy(&out.stdout).into_owned();
+        output.push_str(&String::from_utf8_lossy(&out.stderr));
+        // Before its records, which a child that ended itself may have left
+        // cut short.
+        if out.status.code() == Some(PAST_BOUND) {
+            let at = if pkg.is_empty() || pkg == "." {
+                ".".to_owned()
+            } else {
+                format!("./{pkg}")
+            };
+            panic!(
+                "{}: the child's run of the registration {registration}, in the package {at}, went past its bound of {:?}, so the child ended itself. Its output:\n{output}",
+                self.test, self.bound
+            );
+        }
+        let data = std::fs::read_to_string(&stream).unwrap_or_default();
+        let stream = match records::parse(&data) {
+            Ok(rs) => rs,
+            Err(e) => panic!("the child's records: {e}\n{data}"),
+        };
+        let stream: Vec<Record> = stream.into_iter().map(|r| self.normalize(r)).collect();
+        let records =
+            RunRecords::from_stream(&stream).unwrap_or_else(|e| panic!("the child's records: {e}"));
+        Run {
+            env: env.iter().map(|s| s.to_string()).collect(),
+            pkg: pkg.to_owned(),
+            args: args.iter().map(|s| s.to_string()).collect(),
+            registration: registration.to_owned(),
+            records,
+            stream,
+            code: out.status.code().unwrap_or(-1),
+            output,
+        }
+    }
+
+    /// A record with the sandbox's paths in its text as `$SANDBOX`. Go:
+    /// normalize, whose other rules, for go test's own lines, timings and
+    /// locations, and for a stack, have no counterpart in the records or
+    /// are [`RunRecords::from_stream`]'s.
+    fn normalize(&self, r: Record) -> Record {
+        match r {
+            Record::Message { path, text } => Record::Message {
+                path,
+                text: self.sandboxed(&text),
+            },
+            Record::Refusal { text } => Record::Refusal {
+                text: self.sandboxed(&text),
+            },
+            r => r,
+        }
+    }
+
+    /// A text with each of the sandbox's paths as `$SANDBOX`.
+    pub fn sandboxed(&self, text: &str) -> String {
+        let mut text = text.to_owned();
+        for d in &self.dirs {
+            text = text.replace(d.as_str(), "$SANDBOX");
+        }
+        text
+    }
+
+    /// Returns a file in the sandbox. Go: read.
+    pub fn read(&self, rel: &str) -> Vec<u8> {
+        std::fs::read(self.path(rel)).unwrap_or_else(|e| panic!("{rel}: {e}"))
+    }
+
+    /// Writes a file in the sandbox, as a person's edit, and notes it. Go:
+    /// write.
+    pub fn write(&mut self, rel: &str, data: &[u8], why: &str) {
+        self.put(".", rel, data);
+        self.steps.push(Step::Edit {
+            path: rel.to_owned(),
+            why: why.to_owned(),
+        });
+    }
+
+    /// Makes the directory `dir` a package with tests, as a person's edit,
+    /// and notes it: it writes the package's manifest, when the directory
+    /// has none, and its test file. Go writes the one file that does both,
+    /// a _test.go file, packageTestFile.
+    pub fn write_package_tests(&mut self, dir: &str, why: &str) {
+        if !self.exists(&format!("{dir}/Cargo.toml")) {
+            self.put(dir, "Cargo.toml", package_manifest(dir).as_bytes());
+        }
+        self.write(
+            &format!("{dir}/{PACKAGE_TEST_PATH}"),
+            PACKAGE_TEST_FILE.as_bytes(),
+            why,
+        );
+    }
+
+    /// Records a file in the transcript. Go: cat.
+    pub fn cat(&mut self, rel: &str) {
+        let text = String::from_utf8_lossy(&self.read(rel)).into_owned();
+        self.steps.push(Step::Cat {
+            path: rel.to_owned(),
+            text,
+        });
+    }
+
+    /// Removes a file in the sandbox, as a person's edit, and notes it. Go:
+    /// remove.
+    pub fn remove(&mut self, rel: &str, why: &str) {
+        std::fs::remove_file(self.path(rel)).unwrap_or_else(|e| panic!("removing {rel}: {e}"));
+        self.steps.push(Step::Remove {
+            path: rel.to_owned(),
+            why: why.to_owned(),
+        });
+    }
+
+    /// Whether a file is in the sandbox. Go: exists.
+    pub fn exists(&self, rel: &str) -> bool {
+        std::fs::metadata(self.path(rel)).is_ok()
+    }
+
+    /// Every file in the sandbox, by slash path. Go: snapshot.
+    pub fn snapshot(&self) -> BTreeMap<String, Vec<u8>> {
+        let mut files = Vec::new();
+        walk(&self.dir, "", &mut files);
+        files
+            .into_iter()
+            .map(|f| {
+                let data = self.read(&f);
+                (f, data)
+            })
+            .collect()
+    }
+
+    /// Checks the sandbox holds the files of a snapshot, and no others. Go:
+    /// unchanged.
+    pub fn unchanged(&mut self, before: &BTreeMap<String, Vec<u8>>) {
+        let after = self.snapshot();
+        for (p, data) in before {
+            match after.get(p) {
+                None => self.error(format!("{p} was removed")),
+                Some(got) if got != data => self.error(format!(
+                    "{p} changed (-before +after):\n{}",
+                    diff::lines(data, got)
+                )),
+                Some(_) => {}
+            }
+        }
+        for p in after.keys() {
+            if !before.contains_key(p) {
+                self.error(format!("{p} was created"));
+            }
+        }
+    }
+
+    /// Records a note in the transcript. Go: note.
+    pub fn note(&mut self, text: &str) {
+        self.steps.push(Step::Note {
+            text: text.to_owned(),
+        });
+    }
+
+    /// Forgets the steps so far: Go's s.transcript.Reset.
+    pub fn reset(&mut self) {
+        self.steps.clear();
+    }
+
+    /// Takes another sandbox's steps after this one's, and its errors: Go's
+    /// s.transcript.WriteString of the other's transcript, where the other
+    /// sandbox's t is the same test's.
+    pub fn take_steps(&mut self, mut other: Sandbox) {
+        self.steps.append(&mut other.steps);
+        self.errors.append(&mut other.errors);
+        other.reported = true;
+    }
+
+    /// Checks a run passed. Go: passes.
+    pub fn passes(&mut self, r: &Run) {
+        if !r.ok() {
+            self.error(format!("the run failed, and should pass:\n{}", show(r)));
+        }
+    }
+
+    /// Checks a run failed, and its messages hold each string. Go: fails.
+    pub fn fails(&mut self, r: &Run, want: &[&str]) {
+        if r.ok() {
+            self.error(format!("the run passed, and should fail:\n{}", show(r)));
+        }
+        self.contains(r, want);
+    }
+
+    /// Checks a run's messages, or its refusal, hold each string. Lines are
+    /// compared with their leading spaces removed, as a message's lines
+    /// after the first may be indented. Go: contains.
+    pub fn contains(&mut self, r: &Run, want: &[&str]) {
+        let text = r.text();
+        for w in want {
+            if !text.contains(&flat(w)) {
+                self.error(format!("the output doesn't hold {w:?}:\n{}", show(r)));
+            }
+        }
+    }
+
+    /// Checks no message of a run, nor its refusal, holds any of the
+    /// strings. Go: lacks.
+    pub fn lacks(&mut self, r: &Run, unwanted: &[&str]) {
+        let text = r.text();
+        for w in unwanted {
+            if text.contains(&flat(w)) {
+                self.error(format!(
+                    "the output holds {w:?}, and shouldn't:\n{}",
+                    show(r)
+                ));
+            }
+        }
+    }
+
+    /// Checks a run's result for the node at `path`, as Go's tests check
+    /// for its `--- PASS`, `--- FAIL` or `--- SKIP` line.
+    pub fn result(&mut self, r: &Run, path: &str, status: Status) {
+        let got = r.status(path);
+        if got != Some(status) {
+            self.error(format!(
+                "{path} is {got:?}, and should be {status:?}:\n{}",
+                show(r)
+            ));
+        }
+    }
+
+    /// Checks a run reached no node at `path`, nor below it, as Go's tests
+    /// check that its output lacks the test's name.
+    pub fn no_result(&mut self, r: &Run, path: &str) {
+        let segs = segments(path);
+        if let Some(n) = r.records.results.iter().find(|n| n.path.starts_with(&segs)) {
+            self.error(format!(
+                "the run reached {:?}, and shouldn't:\n{}",
+                n.path,
+                show(r)
+            ));
+        }
+    }
+
+    /// Checks no node strictly below `path` has the status, as Go's tests
+    /// check that the output lacks `--- PASS: TestCorpus/<path>/`, or
+    /// `--- PASS: TestCorpus/` for the run's root, "".
+    pub fn none_below(&mut self, r: &Run, path: &str, status: Status) {
+        let segs = segments(path);
+        if let Some(n) =
+            r.records.results.iter().find(|n| {
+                n.path.len() > segs.len() && n.path.starts_with(&segs) && n.status == status
+            })
+        {
+            self.error(format!(
+                "{} is {status:?}, and nothing below {path:?} should be:\n{}",
+                n.path.join("/"),
+                show(r)
+            ));
+        }
+    }
+
+    /// Checks a run gave no result, as Go's tests check its output holds no
+    /// `--- ` line: it was refused before any test ran.
+    pub fn no_results(&mut self, r: &Run) {
+        if !r.records.results.is_empty() {
+            self.error(format!("the run gave results, and shouldn't:\n{}", show(r)));
+        }
+    }
+
+    /// Checks a file's bytes are what they were. Go: same.
+    pub fn same(&mut self, rel: &str, before: &[u8]) {
+        let got = self.read(rel);
+        if got != before {
+            self.error(format!(
+                "{rel} changed (-before +after):\n{}",
+                diff::lines(before, &got)
+            ));
+        }
+    }
+
+    /// Rewrites an archive in the sandbox, as a person's edit: `f` changes
+    /// its parsed form. Go: step7_test.go's edit.
+    pub fn edit(&mut self, rel: &str, why: &str, f: impl FnOnce(&mut Archive)) {
+        let mut a = archive::parse(&self.read(rel));
+        f(&mut a);
+        let data = a.format();
+        self.write(rel, &data, why);
+    }
+
+    /// Checks an archive holds each section, with its bytes, and lacks each
+    /// section whose name starts with one in `lacking`, but a cell's
+    /// outcome, which every cell has, and the sections `want` names. Go:
+    /// step6_test.go's hasSections.
+    pub fn has_sections(&mut self, rel: &str, want: &[(&str, &str)], lacking: &[&str]) {
+        let data = self.read(rel);
+        let text = String::from_utf8_lossy(&data).into_owned();
+        for (name, body) in want {
+            if !text.contains(&format!("-- {name} --\n{body}")) {
+                self.error(format!(
+                    "{rel} lacks the section {name} holding {body:?}:\n{text}"
+                ));
+            }
+        }
+        for name in lacking {
+            let a = archive::parse(&data);
+            if a.sections.iter().any(|sec| {
+                sec.name.starts_with(name)
+                    && !is_outcome(&sec.name)
+                    && !want.iter().any(|(w, _)| *w == sec.name)
+            }) {
+                self.error(format!("{rel} holds {name}, and shouldn't:\n{text}"));
+            }
+        }
+    }
+
+    /// Runs the hypercase command's strip at the sandbox's workspace root,
+    /// as a person does, and records it. The command is the hypercase-cli
+    /// crate's binary, `hypercase`, beside this test's in the target
+    /// directory. Go: strip_test.go's strip, which builds the command once.
+    pub fn strip(&mut self, args: &[&str]) -> Run {
+        let bin = hypercase_bin();
+        let out = Command::new(bin)
+            .arg("strip")
+            .args(args)
+            .current_dir(&self.dir)
+            .stdin(Stdio::null())
+            .output()
+            .unwrap_or_else(|e| panic!("running hypercase strip, {}: {e}", bin.display()));
+        let mut output = String::from_utf8_lossy(&out.stdout).into_owned();
+        output.push_str(&String::from_utf8_lossy(&out.stderr));
+        let output = self.sandboxed(&output);
+        let code = out.status.code().unwrap_or(-1);
+        let mut line = vec!["hypercase", "strip"];
+        line.extend(args);
+        self.steps.push(Step::Command {
+            line: line.join(" "),
+            output: output.clone(),
+            ok: code == 0,
+        });
+        Run {
+            env: Vec::new(),
+            pkg: String::new(),
+            args: args.iter().map(|s| s.to_string()).collect(),
+            registration: String::new(),
+            records: RunRecords {
+                messages: vec![output.clone()],
+                ..RunRecords::default()
+            },
+            stream: Vec::new(),
+            code,
+            output,
+        }
+    }
+
+    /// Runs the update, its packages at once, until a pass changes nothing,
+    /// and returns that pass's results. How many passes write depends on
+    /// how the packages' runs interleave, so only the last pass, which
+    /// changes nothing, is recorded. Go: strip_test.go's settle.
+    pub fn settle(&mut self, runs: &[ChildRun<'_>]) -> Vec<Run> {
+        for pass in 1.. {
+            let before = self.snapshot();
+            let rs = self.exec_parallel(runs);
+            if before == self.snapshot() {
+                self.note("the update, run until a pass changes nothing; that pass:");
+                self.record_all(&rs);
+                return rs;
+            }
+            if pass == 5 {
+                self.error(format!(
+                    "the update still changes files after {pass} passes"
+                ));
+                return rs;
+            }
+        }
+        unreachable!()
+    }
+
+    /// The arguments of the hypercase strip command that a root-package
+    /// check's message in `r` says to run at the workspace root, for the
+    /// sections the flag given selects, as a person pastes it. The tests
+    /// that read it name roots no shell quotes. Go: strip_test.go's
+    /// printedStrip.
+    pub fn printed_strip(&mut self, r: &Run, flag: &[&str]) -> Vec<String> {
+        let start = "run hypercase strip -";
+        let end = format!(" at the {}", toolchain::ROOT.rust);
+        for m in &r.records.messages {
+            for line in m.split('\n') {
+                let mut rest = line;
+                while let Some(i) = rest.find(start) {
+                    let after = &rest[i + start.len() - 1..];
+                    let Some(j) = after.find(&end) else {
+                        break;
+                    };
+                    let args: Vec<String> =
+                        after[..j].split_whitespace().map(str::to_owned).collect();
+                    if args.len() >= flag.len() && args[args.len() - flag.len()..] == *flag {
+                        return args;
+                    }
+                    rest = &after[j..];
+                }
+            }
+        }
+        self.error(format!(
+            "no message says to run hypercase strip {} at the {}:\n{}",
+            flag.join(" "),
+            toolchain::ROOT.rust,
+            show(r)
+        ));
+        Vec::new()
+    }
+
+    /// Puts a symbolic link in place of `rel`, a file or directory it moves
+    /// into shared/, as `<name>.d`, where no run reads it. The link names
+    /// the moved `rel`, or, given one, `target`. It returns false, having
+    /// noted nothing, when the link can't be made, as Go's skips the test.
+    /// Go: strip_test.go's link.
+    #[must_use]
+    pub fn link(&mut self, rel: &str, target: &str) -> bool {
+        let p = self.path(rel);
+        let to = self.path(&moved(rel));
+        mkdir_all(to.parent().expect("shared/"));
+        std::fs::rename(&p, &to).unwrap_or_else(|e| panic!("moving {rel}: {e}"));
+        let target = if target.is_empty() {
+            osfs::rel(&jenny::fs::dir(utf8(&p)), utf8(&to)).unwrap_or_else(|e| panic!("{e}"))
+        } else {
+            target.to_owned()
+        };
+        if let Err(e) = std::os::unix::fs::symlink(&target, &p) {
+            eprintln!("making a symbolic link failed: {e}");
+            return false;
+        }
+        self.note(&format!(
+            "{rel} moves to shared/, and a symbolic link to {target} takes its place"
+        ));
+        true
+    }
+
+    /// Moves `rel` back from shared/, in place of the link
+    /// [`Sandbox::link`] made. Go: strip_test.go's unlink.
+    pub fn unlink(&mut self, rel: &str) {
+        let p = self.path(rel);
+        std::fs::remove_file(&p).unwrap_or_else(|e| panic!("removing the link {rel}: {e}"));
+        std::fs::rename(self.path(&moved(rel)), &p)
+            .unwrap_or_else(|e| panic!("moving {rel} back: {e}"));
+        self.note(&format!("{rel} moves back, in place of the link"));
+    }
+
+    /// The paths a registry records for its column of the given kind, suite
+    /// or lift, and name. Go: step8_test.go's columnPaths.
+    pub fn column_paths(&self, reg: &str, kind: &str, name: &str) -> Vec<registry::Path> {
+        let g = registry::parse(&self.read(reg)).unwrap_or_else(|e| panic!("{reg}: {e}"));
+        let found = if kind == "lift" {
+            g.lifts
+                .iter()
+                .find(|l| l.name == name)
+                .map(|l| l.paths.clone())
+        } else {
+            g.suites
+                .iter()
+                .find(|c| c.name == name)
+                .map(|c| c.paths.clone())
+        };
+        found.unwrap_or_else(|| panic!("{reg} records no {kind} {name}"))
+    }
+
+    /// Checks the paths a registry records for each column, by its kind and
+    /// name, as `<kind> <name>`. Go: step8_test.go's wantPaths.
+    pub fn want_paths(&mut self, reg: &str, want: &[(&str, Vec<registry::Path>)]) {
+        let mut want = want.to_vec();
+        want.sort_by(|a, b| a.0.cmp(b.0));
+        for (col, paths) in want {
+            let (kind, name) = col.split_once(' ').unwrap_or((col, ""));
+            let got = self.column_paths(reg, kind, name);
+            if got != paths {
+                self.error(format!(
+                    "{reg} records the paths of the {col} as {got:?}, want {paths:?}"
+                ));
+            }
+        }
+    }
+
+    /// The names of an archive's sections that start with `prefix`. Go:
+    /// step10_test.go's under.
+    pub fn under(&self, rel: &str, prefix: &str) -> Vec<String> {
+        archive::parse(&self.read(rel))
+            .sections
+            .into_iter()
+            .filter(|sec| sec.name.starts_with(prefix))
+            .map(|sec| sec.name)
+            .collect()
+    }
+
+    /// Compares the test's steps with its transcript, Go's, and fails the
+    /// test on any difference, or on any error it noted. The transcript is
+    /// named from the test, and is read with the rewrite table applied.
+    /// Go: done, which rewrites the transcript when asked.
+    pub fn done(mut self) {
+        let rel = format!("testdata/transcripts/{}.txt", self.test.replace('/', "-"));
+        let raw =
+            std::fs::read_to_string(vendored().join(&rel)).unwrap_or_else(|e| panic!("{rel}: {e}"));
+        let mut fired = vec![0; RULES.len()];
+        let want = transcript::read(&rel, &raw, RULES, &mut fired)
+            .unwrap_or_else(|e| panic!("{rel}: {e}"));
+        let diffs = compare_steps(&want.steps, &self.steps);
+        if !diffs.is_empty() {
+            self.errors.push(format!(
+                "the run differs from {rel}:\n\n{}",
+                diffs.join("\n\n")
+            ));
+        }
+        self.finish();
+    }
+
+    /// Fails the test on any error it noted, comparing no transcript: for
+    /// a test that has none, or a sandbox whose steps no transcript holds.
+    pub fn finish(mut self) {
+        self.reported = true;
+        if !self.errors.is_empty() {
+            panic!("{}: {}", self.test, self.errors.join("\n\n"));
+        }
+    }
+}
+
+impl Drop for Sandbox {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.base);
+        if !self.reported && !self.errors.is_empty() && !std::thread::panicking() {
+            panic!("{}: {}", self.test, self.errors.join("\n\n"));
+        }
+    }
+}
+
+/// Where [`Sandbox::link`] moves `rel`: shared/<name>.d, where no run
+/// reads it.
+fn moved(rel: &str) -> String {
+    format!("shared/{}.d", jenny::fs::base(rel))
+}
+
+/// Whether a section is a cell's outcome: `out/<column>/outcome`, under a
+/// case's prefix. Go: step6_test.go's isOutcome.
+pub fn is_outcome(section: &str) -> bool {
+    let (_, rest) = archive::split_case(section);
+    let Some(under) = rest.strip_prefix(&format!("{}/", archive::OUT)) else {
+        return false;
+    };
+    let (col, file) = under.split_once('/').unwrap_or((under, ""));
+    !col.is_empty() && file == archive::OUTCOME_FILE
+}
+
+/// Removes the sections whose names start with `prefix`. Go:
+/// step7_test.go's drop.
+pub fn drop_sections(prefix: &str) -> impl FnOnce(&mut Archive) + '_ {
+    move |a| a.sections.retain(|s| !s.name.starts_with(prefix))
+}
+
+/// Sets a section, adding it at the end when the archive lacks it. Go:
+/// step7_test.go's set.
+pub fn set<'a>(name: &'a str, data: &'a str) -> impl FnOnce(&mut Archive) + 'a {
+    move |a| {
+        if let Some(s) = a.sections.iter_mut().find(|s| s.name == name) {
+            s.data = data.as_bytes().to_vec();
+            return;
+        }
+        a.sections.push(Section {
+            name: name.to_owned(),
+            data: data.as_bytes().to_vec(),
+        });
+    }
+}
+
+/// Adds a section before the first whose name starts with `before`. Go:
+/// step7_test.go's insert.
+pub fn insert<'a>(name: &'a str, data: &'a str, before: &'a str) -> impl FnOnce(&mut Archive) + 'a {
+    move |a| {
+        let s = Section {
+            name: name.to_owned(),
+            data: data.as_bytes().to_vec(),
+        };
+        match a.sections.iter().position(|s| s.name.starts_with(before)) {
+            Some(i) => a.sections.insert(i, s),
+            None => a.sections.push(s),
+        }
+    }
+}
+
+/// Moves the section `name` before the first whose name starts with
+/// `before`. Go: step10_test.go's move.
+pub fn r#move<'a>(name: &'a str, before: &'a str) -> impl FnOnce(&mut Archive) + 'a {
+    move |a| {
+        let i = a
+            .sections
+            .iter()
+            .position(|s| s.name == name)
+            .unwrap_or_else(|| panic!("the archive has no section {name}"));
+        let sec = a.sections.remove(i);
+        // Go's insert of the section's name and data, which keeps its
+        // bytes.
+        match a.sections.iter().position(|s| s.name.starts_with(before)) {
+            Some(j) => a.sections.insert(j, sec),
+            None => a.sections.push(sec),
+        }
+    }
+}
+
+/// The hypercase command's binary, built once per test process from the
+/// workspace's hypercase-cli crate, in the target directory and the
+/// profile this test's binary was built in: `<target>/<profile>/hypercase`,
+/// beside the deps/ this test's binary is in. Go: strip_test.go's
+/// hypercaseBinary, which builds ./cmd/hypercase once.
+fn hypercase_bin() -> &'static Path {
+    static BIN: OnceLock<Result<PathBuf, String>> = OnceLock::new();
+    let bin = BIN.get_or_init(|| {
+        let exe = std::env::current_exe().map_err(|e| format!("the test's binary: {e}"))?;
+        let dir = exe
+            .parent()
+            .and_then(Path::parent)
+            .ok_or("the test's binary is in no target directory's deps/")?;
+        let target = dir
+            .parent()
+            .ok_or("the profile's directory is in no target directory")?;
+        let profile = match dir.file_name().and_then(|n| n.to_str()) {
+            Some("debug") => "dev",
+            Some(p) => p,
+            None => return Err(format!("{} names no profile", dir.display())),
+        };
+        let out = Command::new(env!("CARGO"))
+            .args([
+                "build",
+                "-q",
+                "-p",
+                "hypercase-cli",
+                "--bin",
+                "hypercase",
+                "--profile",
+                profile,
+                "--target-dir",
+            ])
+            .arg(target)
+            .current_dir(env!("CARGO_MANIFEST_DIR"))
+            .stdin(Stdio::null())
+            .output()
+            .map_err(|e| format!("cargo build -p hypercase-cli: {e}"))?;
+        if !out.status.success() {
+            return Err(format!(
+                "cargo build -p hypercase-cli: {}\n{}",
+                out.status,
+                String::from_utf8_lossy(&out.stderr)
+            ));
+        }
+        Ok(dir.join("hypercase"))
+    });
+    match bin {
+        Ok(bin) => bin,
+        Err(e) => panic!("{e}"),
+    }
+}
+
+/// A run's records and output, for a failure's message. Go: shown.
+pub fn show(r: &Run) -> String {
+    let mut s = format!(
+        "messages: {:#?}\nresults: {:?}\nrefusal: {:?}\nexit {}",
+        r.records.messages,
+        r.records
+            .results
+            .iter()
+            .map(|n| format!("{} {}", n.status.as_str(), n.path.join("/")))
+            .collect::<Vec<_>>(),
+        r.records.refusal,
+        r.code
+    );
+    let lines: Vec<&str> = r.output.lines().collect();
+    if lines.len() > 60 {
+        s.push_str(&format!(
+            "\noutput, its last 60 lines:\n{}",
+            lines[lines.len() - 60..].join("\n")
+        ));
+    } else {
+        s.push_str(&format!("\noutput:\n{}", r.output));
+    }
+    s
+}
+
+/// How the steps `got` differ from Go's, `want`: each difference a
+/// paragraph, up to the first step whose kind differs, after which the
+/// steps no longer line up.
+pub fn compare_steps(want: &[GoStep], got: &[Step]) -> Vec<String> {
+    let mut diffs = Vec::new();
+    for i in 0..want.len().max(got.len()) {
+        let at = format!("step {} of {} wanted, {} got", i + 1, want.len(), got.len());
+        let (w, g) = match (want.get(i), got.get(i)) {
+            (Some(w), Some(g)) => (w, g),
+            (w, g) => {
+                diffs.push(format!(
+                    "{at}:\n  want {}\n  got  {}",
+                    w.map_or_else(|| "none".to_owned(), go_summary),
+                    g.map_or_else(|| "none".to_owned(), summary)
+                ));
+                break;
+            }
+        };
+        match (w, g) {
+            (GoStep::Run(w), Step::Run(g)) => {
+                let mut d = compare_run(w, g);
+                if !d.is_empty() {
+                    d.insert(
+                        0,
+                        format!("{at}, {}, differs:", summary(&Step::Run(g.clone()))),
+                    );
+                    d.push(format!("the Rust run's output:\n{}", tail(&g.output)));
+                    diffs.push(d.join("\n"));
+                }
+            }
+            (
+                GoStep::Command { line, output, exit },
+                Step::Command {
+                    line: gl,
+                    output: go,
+                    ok,
+                },
+            ) => {
+                if line != gl || output != go || (*exit == 0) != *ok {
+                    diffs.push(format!(
+                        "{at}: the command differs:\n  want {line:?} exit {exit}\n{output}\n  got  {gl:?} ok {ok}\n{go}"
+                    ));
+                }
+            }
+            (GoStep::Edit { path, why }, Step::Edit { path: p, why: y })
+            | (GoStep::Remove { path, why }, Step::Remove { path: p, why: y }) => {
+                if path != p || why != y {
+                    diffs.push(format!(
+                        "{at} differs:\n  want {}\n  got  {}",
+                        go_summary(w),
+                        summary(g)
+                    ));
+                }
+            }
+            (GoStep::Cat { path, text }, Step::Cat { path: p, text: t }) => {
+                if path != p || text != t {
+                    diffs.push(format!(
+                        "{at}: cat {path} differs (-want +got):\n{}",
+                        diff::lines(text.as_bytes(), t.as_bytes())
+                    ));
+                }
+            }
+            (GoStep::Note { text }, Step::Note { text: t }) => {
+                if text != t {
+                    diffs.push(format!(
+                        "{at}: the note differs:\n  want {text:?}\n  got  {t:?}"
+                    ));
+                }
+            }
+            _ => {
+                diffs.push(format!(
+                    "{at}, of another kind:\n  want {}\n  got  {}",
+                    go_summary(w),
+                    summary(g)
+                ));
+                break;
+            }
+        }
+    }
+    diffs
+}
+
+/// How a Rust run differs from Go's: how each was run, and what each did.
+fn compare_run(want: &GoRun, got: &Run) -> Vec<String> {
+    let mut d = Vec::new();
+    let pkg = (!got.pkg.is_empty() && got.pkg != ".").then(|| got.pkg.clone());
+    if want.pkg != pkg {
+        d.push(format!("  the package: want {:?}, got {:?}", want.pkg, pkg));
+    }
+    if want.registration != got.registration {
+        d.push(format!(
+            "  the registration: want {}, got {}",
+            want.registration, got.registration
+        ));
+    }
+    if want.env != got.env {
+        d.push(format!("  the env: want {:?}, got {:?}", want.env, got.env));
+    }
+    match rewrite::selection(&want.args) {
+        Ok(args) if args == got.args => {}
+        Ok(args) => d.push(format!(
+            "  the arguments: Go's {:?} select as {:?}, and the run's are {:?}",
+            want.args, args, got.args
+        )),
+        Err(e) => d.push(format!("  the arguments: {e}")),
+    }
+    if (want.exit == 0) != got.ok() {
+        d.push(format!(
+            "  Go's run exits {}, and the Rust run {}",
+            want.exit, got.code
+        ));
+    }
+    for p in crate::records::compare(&want.records, &got.records) {
+        d.push(format!("  {}", p.replace('\n', "\n  ")));
+    }
+    d
+}
+
+fn tail(output: &str) -> String {
+    let lines: Vec<&str> = output.lines().collect();
+    lines[lines.len().saturating_sub(40)..].join("\n")
+}
+
+fn go_summary(s: &GoStep) -> String {
+    match s {
+        GoStep::Run(r) => format!(
+            "run {} {:?} {:?} {:?}",
+            r.registration, r.pkg, r.env, r.args
+        ),
+        GoStep::Command { line, .. } => format!("$ {line}"),
+        GoStep::Edit { path, why } => format!("edit {path}  # {why}"),
+        GoStep::Remove { path, why } => format!("rm {path}  # {why}"),
+        GoStep::Cat { path, .. } => format!("cat {path}"),
+        GoStep::Note { text } => format!("# {text}"),
+    }
+}
+
+fn summary(s: &Step) -> String {
+    match s {
+        Step::Run(r) => format!(
+            "run {} {:?} {:?} {:?}",
+            r.registration, r.pkg, r.env, r.args
+        ),
+        Step::Command { line, .. } => format!("$ {line}"),
+        Step::Edit { path, why } => format!("edit {path}  # {why}"),
+        Step::Remove { path, why } => format!("rm {path}  # {why}"),
+        Step::Cat { path, .. } => format!("cat {path}"),
+        Step::Note { text } => format!("# {text}"),
+    }
+}
+
+fn mkdir_all(p: &Path) {
+    std::fs::create_dir_all(p).unwrap_or_else(|e| panic!("making {}: {e}", p.display()));
+}
+
+fn utf8(p: &Path) -> &str {
+    p.to_str().expect("a UTF-8 path")
+}
+
+/// The slash paths of the files under `dir`, below `prefix`, sorted.
+fn walk(dir: &Path, prefix: &str, out: &mut Vec<String>) {
+    let mut entries: Vec<_> = std::fs::read_dir(dir)
+        .unwrap_or_else(|e| panic!("{}: {e}", dir.display()))
+        .map(|e| e.expect("a directory entry"))
+        .collect();
+    entries.sort_by_key(|e| e.file_name());
+    for e in entries {
+        let name = e.file_name().into_string().expect("a UTF-8 name");
+        let rel = if prefix.is_empty() {
+            name
+        } else {
+            format!("{prefix}/{name}")
+        };
+        let ty = e.file_type().expect("a file type");
+        if ty.is_dir() {
+            walk(&e.path(), &rel, out);
+        } else {
+            out.push(rel);
+        }
+    }
+}

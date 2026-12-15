@@ -1,0 +1,36 @@
+[package]
+name = "hypercase"
+description = "A port of github.com/sdboyer/hypercase: tests organized as a matrix of inputs and tests, from a table test up to claims about groups of cases."
+version.workspace = true
+edition.workspace = true
+# The archive lock is std::fs::File::lock, which is stable from Rust 1.89.
+rust-version = "1.89"
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+jenny.workspace = true
+libtest-mimic.workspace = true
+# The regular expressions of a project's issue link patterns: regex
+# matches them, and regex-syntax's parser gives the errors and the classes
+# that internal::pattern reads as Go's regexp reads them.
+regex.workspace = true
+regex-syntax.workspace = true
+# A registry's JSON, and the records a run writes: serde's derives say what
+# each type's JSON holds, serde_json reads and writes it, and
+# internal::json lays it out as Go's encoding/json does.
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+proc-macro2 = { workspace = true, features = ["span-locations"] }
+sha2.workspace = true
+syn = { workspace = true, features = ["full", "visit"] }
+
+[features]
+# The test support of Go's export_test.go, internal/gittest and
+# internal/registrytest, for the self-tests in hypercase-selftest.
+testkit = []

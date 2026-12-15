@@ -1,0 +1,9 @@
+jenny
+Copyright Sam Boyer
+
+This product includes software derived from github.com/grafana/codejen,
+Copyright Grafana Labs, licensed under the Apache License, Version 2.0.
+
+It also includes software derived from Go's io/fs and path packages, in
+src/iofs.rs, src/fs/fsys.rs and src/fs/path.rs, Copyright The Go Authors,
+licensed under the BSD 3-Clause License; see LICENSE-GO.

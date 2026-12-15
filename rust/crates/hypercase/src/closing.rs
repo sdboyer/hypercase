@@ -1,0 +1,1063 @@
+// Ported from github.com/sdboyer/hypercase/closing.go (38d7609).
+// Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
+
+// A cell's failure is a list of notes, each one problem of the cell: its
+// body says what is wrong, and its last line, its closing, what to do. One
+// function, close, gives every closing, from what the package's update
+// does with the cell, as the staging tells: the note's own default where
+// the update does with the cell what this run does, what the update does
+// where it does otherwise, and that the package can't tell where it
+// doesn't own every file lift on the cell's path. A note's default is all
+// a message site gives of its closing, and report, which takes the notes
+// and the staging, is the one way a cell's notes fail its test. The notes
+// of a perturbation's variant that are about no one cell close on their
+// defaults, and fail the variant's test through report too.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use jenny::quote::quote;
+use serde::{Deserialize, Serialize};
+
+use crate::archive::{Name, Outcome};
+use crate::internal::json;
+use crate::run::{ACase, CellResult, ERROR_FILE, INPUTS_FILE, OUTCOME_FILE, Runner, and_list};
+use crate::stages::UpdateFate;
+use crate::suite::{Column, RegisteredLift};
+use crate::toolchain::ROOT_POSSESSIVE;
+
+pub use choke::CellFailure;
+pub(crate) use choke::report;
+
+/// What a note is about, which decides what its closing says when the
+/// update does otherwise with the cell than this run. Go: noteKind, ten
+/// iota constants, whose values the discriminants keep.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum NoteKind {
+    /// What the cell's run, its code, its test, its probe or the project's
+    /// hooks did wrong on the case, a failure of its test among them. Go:
+    /// aboutFault.
+    Fault = 0,
+    /// A file the cell made, or a file lift's product file, that differs
+    /// from its golden or has none. Go: aboutFile.
+    File = 1,
+    /// The cell's outcome, which differs from its golden or has none. Go:
+    /// aboutOutcome.
+    Outcome = 2,
+    /// A file the cell commits under out/<column>/ that this run doesn't
+    /// produce. Go: aboutOrphan.
+    Orphan = 3,
+    /// A file of a file lift's committed product that this run of the lift
+    /// doesn't make. Go: aboutProductOrphan.
+    ProductOrphan = 4,
+    /// A gaps line that marks a cell that ran nothing. Go: aboutGap.
+    Gap = 5,
+    /// A gaps line that marks a cell whose test passes. Go: aboutClosed.
+    Closed = 6,
+    /// A probe's fault in a cell that ran nothing: it said the case isn't
+    /// for it with no reason, or with one an outcome can't hold, so the
+    /// cell has no outcome. Go: aboutProbeFault.
+    ProbeFault = 7,
+    /// A frozen cell whose run differs from its committed files, or that
+    /// lacks an outcome. Go: aboutFrozen.
+    Frozen = 8,
+    /// The committed inputs of a perturbation's variant, which differ from
+    /// what the perturbation makes, are invalid or missing, or are written
+    /// where the perturbation declines the base; or its declined section,
+    /// which is missing or differs where the perturbation declines the base,
+    /// or is written where it makes the variant. Such a note is about no
+    /// one cell. Go: aboutInputs.
+    Inputs = 9,
+}
+
+/// A note's kind's name, as Go's NoteKinds names each: its constant's
+/// name less "about", first letter lowered, by the kind's value.
+#[cfg_attr(not(feature = "testkit"), allow(dead_code))]
+pub(crate) const NOTE_KINDS: [&str; 10] = [
+    "fault",
+    "file",
+    "outcome",
+    "orphan",
+    "productOrphan",
+    "gap",
+    "closed",
+    "probeFault",
+    "frozen",
+    "inputs",
+];
+
+/// One problem of a cell: `body` says what is wrong, and `def` what to do
+/// when the update does with the cell what this run does. `file` is the
+/// section a note about one file is about, which a closing may say the
+/// update leaves, removes or may still write.
+#[derive(Clone)]
+pub(crate) struct Note {
+    pub(crate) kind: NoteKind,
+    pub(crate) file: String,
+    pub(crate) body: String,
+    pub(crate) def: Closing,
+}
+
+/// A cell's notes, in the order its message gives them.
+#[derive(Clone, Default)]
+pub(crate) struct Notes(pub(crate) Vec<Note>);
+
+impl Notes {
+    /// Adds a note of the given kind, with its body and its default
+    /// closing.
+    pub(crate) fn add(&mut self, kind: NoteKind, body: impl Into<String>, def: Closing) {
+        self.0.push(Note {
+            kind,
+            file: String::new(),
+            body: body.into(),
+            def,
+        });
+    }
+
+    /// Adds a note about one section, `file`.
+    pub(crate) fn add_file(
+        &mut self,
+        kind: NoteKind,
+        file: impl Into<String>,
+        body: impl Into<String>,
+        def: Closing,
+    ) {
+        self.0.push(Note {
+            kind,
+            file: file.into(),
+            body: body.into(),
+            def,
+        });
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    pub(crate) fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    /// Adds `other`'s notes after these.
+    pub(crate) fn append(&mut self, other: &Notes) {
+        self.0.extend(other.0.iter().cloned());
+    }
+}
+
+/// What to do, its advice, which says nothing of what an update does, and
+/// what it claims the update does, writes and leaves. Every sentence of a
+/// closing that says what an update does comes from its claims, which
+/// render their own words.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Closing {
+    pub(crate) advice: String,
+    pub(crate) claims: Claims,
+}
+
+impl Closing {
+    /// A closing with advice and claims. Go: closing{advice, claims}.
+    pub(crate) fn new(advice: impl Into<String>, claims: Claims) -> Closing {
+        Closing {
+            advice: advice.into(),
+            claims,
+        }
+    }
+
+    /// A closing with advice alone. Go: closing{advice: advice}.
+    pub(crate) fn advice(advice: impl Into<String>) -> Closing {
+        Closing::new(advice, Claims::default())
+    }
+
+    /// A closing with claims alone. Go: closing{claims: claims}.
+    pub(crate) fn claims(claims: Claims) -> Closing {
+        Closing::new(String::new(), claims)
+    }
+}
+
+/// What a closing says the update does with a cell, and writes or leaves.
+/// The self-tests check each field against what the update did. A section
+/// is named whole, as the archive holds it. Its JSON is Go's, which the
+/// record of [`testkit`](crate::testkit) keeps: each field under its name
+/// in camelCase, left out where it is empty. Go: claims.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Claims {
+    /// What the update does with the cell, as its fate there is worded,
+    /// where it does otherwise than this run. It is "" in the note's
+    /// default, which the update does where it does what this run does,
+    /// and where the package can't tell.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub does: String,
+    /// The update runs the cell on another value than this run, which ran
+    /// it.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub another: bool,
+    /// The perturbation on whose output the update stages the case, a variant
+    /// of it, where this run reads its committed inputs.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub variant: String,
+    /// The file lift the update reruns, whose outcome and product this run
+    /// reads from the archive: the last on the cell's path that the update
+    /// reaches.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub reruns: String,
+    /// The last file lift on the cell's path, whose outcome and product
+    /// this run reads from the archive, where, in the update, lifting stops
+    /// at a lift before every file lift there, so it reaches none of them,
+    /// and stages no variant.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub reads: String,
+    /// The file lift on the cell's path whose cell the update writes
+    /// nothing for, as a problem of the cell keeps it from being written,
+    /// so the update writes nothing for the cell either.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub unwritten: String,
+    /// The file lift on the cell's path that the package doesn't own, so
+    /// it can't tell what the update does with the cell: a normal run of
+    /// the package reads the lift's outcome and product from the archive,
+    /// and only the package that owns it runs it.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub cant_tell: String,
+    /// Of a frozen file lift's cell: the update writes the cells past the
+    /// lift from what it makes now, and leaves the cell's committed outcome
+    /// and product in place.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub past_fresh: bool,
+    /// What the update writes for the cell, if anything, is its run's.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub run_writes: bool,
+    /// A section the update's run of the cell, on another value, may still
+    /// write.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub may_write: String,
+    /// The outcome the update writes for the cell, as its file holds it,
+    /// less its newline.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub outcome: String,
+    /// This run's outcome differs from what the update writes.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub differs: bool,
+    /// The update writes the probe's panic in error.txt.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub panic: bool,
+    /// The update writes nothing for the cell.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub nothing: bool,
+    /// A gaps line freezes the cell.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub frozen: bool,
+    /// A section the update writes.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub writes: String,
+    /// The sections of a frozen cell's framework files that the update
+    /// adds, changing nothing else of the cell.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub only_adds: Vec<String>,
+    /// A section the update leaves in place.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub leaves: String,
+    /// A section the update removes.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub removes: String,
+    /// The perturbation whose variant's inputs the update removes.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub removes_inputs: String,
+    /// The perturbation whose variant's inputs, which the archive lacks, the
+    /// update writes.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub writes_inputs: String,
+    /// A perturbation this package owns, whose variant's inputs its update
+    /// rewrites.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub rewrites_inputs: String,
+    /// A perturbation this package doesn't own, whose variant's inputs the
+    /// update of the package that owns it rewrites, if a package does.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub owner_rewrites_inputs: String,
+}
+
+/// What a normal run tells of what the package's update does with one
+/// cell, which the cell's closings say. The update may stage the case
+/// otherwise than this run: on what a perturbation makes, where this run
+/// reads a variant's committed inputs, and rerunning each file lift on the
+/// cell's path, where this run reads what the archive commits for it. It is
+/// told once, when a closing first needs it, since telling may run lifts
+/// again. Go: staging.
+pub(crate) struct Staging<'a> {
+    pub(crate) r: &'a Runner,
+    pub(crate) c: &'a ACase,
+    /// The cell's column; none for a variant's staging.
+    pub(crate) col: Option<&'a Column>,
+    /// The cell's fate in this run.
+    pub(crate) this: UpdateFate,
+    /// This run ran the cell on a value, so that the update does what this
+    /// run does only when it runs the cell on that value too.
+    pub(crate) ran: bool,
+    /// A gaps line freezes the cell, which no update writes.
+    pub(crate) frozen: bool,
+    /// The cell's outcome in this run, as its file holds it, or none.
+    pub(crate) outcome: Option<Vec<u8>>,
+    /// The staging of a variant its perturbation declines, which the update
+    /// declines too.
+    #[cfg_attr(not(feature = "testkit"), allow(dead_code))]
+    pub(crate) declined: bool,
+
+    told: bool,
+    /// The last file lift on the cell's path, and the last there that the
+    /// package doesn't own, which keeps it from telling: only the package
+    /// that owns a file lift runs it in a normal run.
+    last: Option<Rc<RegisteredLift>>,
+    unowned: Option<Rc<RegisteredLift>>,
+    /// The cell's fate in the update, and whether the update does otherwise
+    /// with the cell than this run. reran is the last file lift on the
+    /// cell's path that the update runs.
+    f: UpdateFate,
+    otherwise: bool,
+    reran: Option<Rc<RegisteredLift>>,
+}
+
+impl<'a> Staging<'a> {
+    fn new(r: &'a Runner, c: &'a ACase, col: Option<&'a Column>) -> Staging<'a> {
+        Staging {
+            r,
+            c,
+            col,
+            this: UpdateFate::default(),
+            ran: false,
+            frozen: false,
+            outcome: None,
+            declined: false,
+            told: false,
+            last: None,
+            unowned: None,
+            f: UpdateFate::default(),
+            otherwise: false,
+            reran: None,
+        }
+    }
+
+    /// The column's name, which a cell's staging has.
+    fn col_name(&self) -> &str {
+        &self.col.expect("a cell's staging").name
+    }
+}
+
+impl Runner {
+    /// A cell's staging, untold: `this` is the cell's fate in this run,
+    /// `ran` whether this run ran it on a value, `frozen` whether a gaps
+    /// line freezes it, and `outcome` its outcome in this run, if it has
+    /// one.
+    pub(crate) fn staging<'a>(
+        &'a self,
+        c: &'a ACase,
+        col: &'a Column,
+        this: UpdateFate,
+        ran: bool,
+        frozen: bool,
+        outcome: Option<Vec<u8>>,
+    ) -> Staging<'a> {
+        Staging {
+            this,
+            ran,
+            frozen,
+            outcome,
+            ..Staging::new(self, c, Some(col))
+        }
+    }
+
+    /// The staging of the notes of a perturbation's variant that are about no
+    /// one cell, which close on their defaults.
+    pub(crate) fn variant_staging<'a>(&'a self, c: &'a ACase) -> Staging<'a> {
+        Staging {
+            told: true,
+            ..Staging::new(self, c, None)
+        }
+    }
+
+    /// The staging of the notes of a perturbation's variant that the
+    /// perturbation declines: the update stages the variant from the same
+    /// base, and declines it too.
+    pub(crate) fn declined_staging<'a>(&'a self, c: &'a ACase) -> Staging<'a> {
+        Staging {
+            told: true,
+            declined: true,
+            ..Staging::new(self, c, None)
+        }
+    }
+}
+
+impl Staging<'_> {
+    /// Tells, once, what the update does with the cell. An update, and a
+    /// normal run that stages the case as its update does, tell nothing.
+    fn tell(&mut self) {
+        if self.told {
+            return;
+        }
+        self.told = true;
+        if self.r.update {
+            return;
+        }
+        let s = self.c.state();
+        let col = self.col.expect("a cell's staging");
+        let (last, unowned) = s.plan.file_lifts_on_path(col.consumes);
+        self.last = last.clone();
+        if last.is_none() && s.made.is_none() {
+            return;
+        }
+        if unowned.is_some() {
+            self.unowned = unowned;
+            return;
+        }
+        self.f = s.update_fate(self.r, self.c, col);
+        if self.f.same(&self.this) && !(self.ran && self.this.runs() && s.restages(self.c, col)) {
+            return;
+        }
+        self.otherwise = true;
+        self.reran = s.plan.reran(col.consumes, &self.f);
+    }
+
+    /// Whether the update does otherwise with the cell than this run, or
+    /// the package can't tell.
+    pub(crate) fn differs(&mut self) -> bool {
+        self.tell();
+        self.otherwise || self.unowned.is_some()
+    }
+
+    /// A note's closing, and its claims.
+    fn close(&mut self, n: &Note) -> (String, Claims) {
+        self.tell();
+        let mut c;
+        if let Some(u) = &self.unowned {
+            c = Closing::new(
+                "Run it, fix what it reports, and read the diff before committing.",
+                Claims {
+                    cant_tell: u.name.clone(),
+                    ..Claims::default()
+                },
+            );
+            if n.kind == NoteKind::Orphan || n.kind == NoteKind::ProductOrphan {
+                c.advice = "Delete nothing by hand before it has run.".to_owned();
+            }
+        } else if self.otherwise {
+            c = self.tail(n);
+            c.claims.does = fate_words(&self.f);
+            c.claims.another = self.f.runs() && self.ran;
+            if let Some(b) = self.f.stop()
+                && b.broken
+            {
+                c.claims.unwritten = b.lift.name.clone();
+            }
+            if let Some(l) = &self.reran {
+                c.claims.reruns = l.name.clone();
+            } else if self.c.state().made.is_none() {
+                c.claims.reads = self.last.as_ref().expect("a file lift").name.clone();
+            }
+        } else {
+            return (self.text(n, &n.def), n.def.claims.clone());
+        }
+        if self.c.state().made.is_some() {
+            c.claims.variant = self
+                .c
+                .tr
+                .as_ref()
+                .expect("a variant's perturbation")
+                .name
+                .clone();
+        }
+        (self.text(n, &c), c.claims)
+    }
+
+    /// What to do where the update does otherwise with the cell than this
+    /// run, less what close adds of every such closing.
+    fn tail(&self, n: &Note) -> Closing {
+        let u = self.r.update_cmd();
+        let f = &self.f;
+        if let Some(b) = f.stop()
+            && b.broken
+        {
+            if n.kind == NoteKind::Orphan || n.kind == NoteKind::ProductOrphan {
+                return Closing::advice(format!(
+                    "Fix what {}'s cell reports, and delete nothing by hand before {u} has run.",
+                    b.lift.name
+                ));
+            }
+            return Closing::advice(format!("Fix what {}'s cell reports.", b.lift.name));
+        }
+        match n.kind {
+            NoteKind::Outcome => {
+                if f.runs() {
+                    return Closing::claims(Claims {
+                        run_writes: true,
+                        ..Claims::default()
+                    });
+                }
+                if !f.fault().is_empty() {
+                    return Closing::new("Fix the probe.", self.fault_writes());
+                }
+                return Closing::claims(self.writes_outcome());
+            }
+            NoteKind::ProbeFault => {
+                if f.runs() {
+                    return Closing::claims(Claims {
+                        run_writes: true,
+                        ..Claims::default()
+                    });
+                }
+                if self.frozen {
+                    return Closing::claims(Claims {
+                        nothing: true,
+                        frozen: true,
+                        ..Claims::default()
+                    });
+                }
+                if !f.fault().is_empty() {
+                    return Closing::claims(self.fault_writes());
+                }
+                return Closing::claims(self.writes_outcome());
+            }
+            NoteKind::Orphan => {
+                if f.runs() && self.ran {
+                    return Closing::claims(Claims {
+                        may_write: n.file.clone(),
+                        ..Claims::default()
+                    });
+                }
+                if f.runs() {
+                    return Closing::advice("Delete nothing by hand before it has run.");
+                }
+                if !f.fault().is_empty() {
+                    return Closing::advice("Fix the probe.");
+                }
+                if !f.skip().is_empty() {
+                    return Closing::new(
+                        "If the suite should run on the case, fix the probe. If not, delete the section by hand;",
+                        Claims {
+                            leaves: n.file.clone(),
+                            ..Claims::default()
+                        },
+                    );
+                }
+                return Closing::new(
+                    format!(
+                        "If the cell should run, fix the lift or {}. If not, delete the section by hand;",
+                        self.c.inputs_at()
+                    ),
+                    Claims {
+                        leaves: n.file.clone(),
+                        ..Claims::default()
+                    },
+                );
+            }
+            NoteKind::ProductOrphan => {
+                if f.runs() && self.ran {
+                    return Closing::claims(Claims {
+                        may_write: n.file.clone(),
+                        ..Claims::default()
+                    });
+                }
+                if f.runs() {
+                    return Closing::advice("Delete nothing by hand before it has run.");
+                }
+                return Closing::claims(Claims {
+                    removes: n.file.clone(),
+                    ..Claims::default()
+                });
+            }
+            NoteKind::Gap => {
+                if !f.skip().is_empty() {
+                    return Closing::advice("Remove the line, or fix the probe.");
+                }
+                if f.stop().is_some() {
+                    return Closing::advice(format!(
+                        "Remove the line, or fix the lift or {}.",
+                        self.c.inputs_at()
+                    ));
+                }
+            }
+            NoteKind::Fault
+            | NoteKind::File
+            | NoteKind::Closed
+            | NoteKind::Frozen
+            | NoteKind::Inputs => {}
+        }
+        Closing::advice("Run it, fix what it reports, and read the diff before committing.")
+    }
+
+    /// What the update writes for a cell whose probe has a fault there: for
+    /// a panic on a cell a gaps line marks, the outcome panicked, and the
+    /// panic in error.txt; for a panic on any other cell, and for any other
+    /// fault, nothing.
+    fn fault_writes(&self) -> Claims {
+        let marked = self.col.is_some_and(|col| self.c.gap(&col.name).is_some());
+        if !self.f.panicked() || !marked {
+            return Claims {
+                nothing: true,
+                ..Claims::default()
+            };
+        }
+        let mut cl = self.writes(&Outcome::Panicked {
+            reads: Default::default(),
+        });
+        cl.panic = true;
+        cl
+    }
+
+    /// The outcome the update writes for a cell it skips or stops before.
+    fn writes_outcome(&self) -> Claims {
+        if !self.f.skip().is_empty() {
+            return self.writes(&skipped(self.f.skip()));
+        }
+        let b = self.f.stop().expect("a stopped fate");
+        self.writes(&stopped(&b.failed))
+    }
+
+    /// The claims that the update writes the outcome `o`.
+    fn writes(&self, o: &Outcome) -> Claims {
+        Claims {
+            outcome: outcome_line(o),
+            differs: self
+                .outcome
+                .as_ref()
+                .is_some_and(|this| *this != o.format()),
+            ..Claims::default()
+        }
+    }
+
+    /// A closing's text: what its claims say the update does, then its
+    /// advice, then the rest of what its claims say.
+    pub(crate) fn text(&self, n: &Note, c: &Closing) -> String {
+        let u = self.r.update_cmd();
+        let cl = &c.claims;
+        let mut lead = Vec::new();
+        let mut sep = " ";
+        if !cl.cant_tell.is_empty() {
+            let mut how = format!(
+                "a normal run reads {}'s outcome and product from the archive",
+                cl.cant_tell
+            );
+            let s = staged(cl);
+            if !s.is_empty() {
+                how = format!("{s}, and {how}");
+            }
+            lead.push(format!(
+                "Only the package that owns {} runs it in a normal run, so this one can't tell what {u} does with {}: {how}.",
+                cl.cant_tell,
+                self.col_name()
+            ));
+        } else if !cl.does.is_empty() {
+            lead.push(self.does(cl));
+            if cl.does.starts_with(&format!("{FATE_SKIPPED} ")) {
+                sep = "\n";
+            }
+        }
+        if cl.past_fresh {
+            let col = self.col_name();
+            lead.push(format!(
+                "The cells past {col} fail in normal runs until the frozen cell is resolved: an update writes them from what {col} makes now, and leaves the cell's committed outcome and product in place, which a normal run reads."
+            ));
+            sep = "\n";
+        }
+        let staged = !cl.does.is_empty() || !cl.cant_tell.is_empty();
+        let mut says = Vec::new();
+        if cl.run_writes {
+            says.push(Said::new(
+                "What it writes for the cell, if anything, is its run's.",
+                "what it writes for the cell, if anything, is its run's.",
+            ));
+        }
+        if !cl.may_write.is_empty() {
+            let made = if n.kind == NoteKind::ProductOrphan {
+                "make"
+            } else {
+                "write"
+            };
+            says.push(Said::new(
+                format!(
+                    "Its run may still {made} the file: delete nothing by hand before it has run."
+                ),
+                format!(
+                    "its run may still {made} the file: delete nothing by hand before it has run."
+                ),
+            ));
+        }
+        if !cl.outcome.is_empty() {
+            let mut s = Said::new(
+                format!("It writes the outcome {}", quote(&cl.outcome)),
+                format!("it writes the outcome {}", quote(&cl.outcome)),
+            );
+            if cl.differs {
+                s = s.then(", not this one");
+            }
+            if cl.panic {
+                s = s.then(&format!(", and the panic in {ERROR_FILE}"));
+            }
+            says.push(s.then("."));
+        }
+        if !cl.unwritten.is_empty() && !staged {
+            let (l, col) = (&cl.unwritten, self.col_name());
+            says.push(Said::new(
+                format!(
+                    "An update writes nothing for the cell of the lift {l}, on {col}'s path, nor for this cell."
+                ),
+                format!(
+                    "an update writes nothing for the cell of the lift {l}, on {col}'s path, nor for this cell."
+                ),
+            ));
+        }
+        if cl.nothing {
+            let mut s = Said::new(
+                "An update writes nothing for this cell",
+                "an update writes nothing for this cell",
+            );
+            if staged {
+                s = Said::new(
+                    "It writes nothing for the cell",
+                    "it writes nothing for the cell",
+                );
+            }
+            if cl.frozen {
+                s = s.then(", which a gaps line freezes");
+            }
+            says.push(s.then("."));
+        }
+        if !cl.writes.is_empty() {
+            says.push(Said::new(
+                format!("Run {u} to write it, and read it before committing."),
+                format!("run {u} to write it, and read it before committing."),
+            ));
+        }
+        if !cl.only_adds.is_empty() {
+            let them = if cl.only_adds.len() > 1 { "them" } else { "it" };
+            let adds = format!(
+                "to add {them}. The update adds {} and changes nothing else.",
+                framework_words(&cl.only_adds)
+            );
+            says.push(Said::new(
+                format!("Run {u} {adds}"),
+                format!("run {u} {adds}"),
+            ));
+        }
+        if !cl.leaves.is_empty() {
+            let s = format!("{u} leaves it in place.");
+            says.push(Said::new(s.clone(), s));
+        }
+        if !cl.removes.is_empty() && staged {
+            says.push(Said::new(
+                "It removes the file: read the diff before committing.",
+                "it removes the file: read the diff before committing.",
+            ));
+        } else if !cl.removes.is_empty() {
+            says.push(Said::new(
+                format!("Run {u}, which removes it, and read the diff before committing."),
+                format!("run {u}, which removes it, and read the diff before committing."),
+            ));
+        }
+        if !cl.removes_inputs.is_empty() {
+            says.push(Said::new(
+                format!("Run {u} to remove them."),
+                format!("run {u} to remove them."),
+            ));
+        }
+        if !cl.writes_inputs.is_empty() {
+            says.push(Said::new(
+                format!("Run {u} to write them, and read them before committing."),
+                format!("run {u} to write them, and read them before committing."),
+            ));
+        }
+        let possessive = ROOT_POSSESSIVE.rust;
+        if !cl.rewrites_inputs.is_empty() {
+            let tr = &cl.rewrites_inputs;
+            says.push(Said::new(
+                format!(
+                    "The {possessive} update, {u}, rewrites them, in the package that owns {tr}."
+                ),
+                format!(
+                    "the {possessive} update, {u}, rewrites them, in the package that owns {tr}."
+                ),
+            ));
+        }
+        if !cl.owner_rewrites_inputs.is_empty() {
+            let tr = &cl.owner_rewrites_inputs;
+            says.push(Said::new(
+                format!(
+                    "The {possessive} update, {u}, rewrites them, in the package that owns {tr}. If no package owns {tr}, no update rewrites the inputs."
+                ),
+                format!(
+                    "the {possessive} update, {u}, rewrites them, in the package that owns {tr}. If no package owns {tr}, no update rewrites the inputs."
+                ),
+            ));
+        }
+        let mut rest = Vec::new();
+        if !c.advice.is_empty() {
+            rest.push(c.advice.clone());
+        }
+        for (i, s) in says.into_iter().enumerate() {
+            if i == 0 && c.advice.ends_with(',') {
+                rest.push(s.joined);
+                continue;
+            }
+            rest.push(s.own);
+        }
+        let all = lead.join("\n");
+        if all.is_empty() {
+            return rest.join(" ");
+        }
+        if rest.is_empty() {
+            return all;
+        }
+        format!("{all}{sep}{}", rest.join(" "))
+    }
+
+    /// What the update does with the cell, as its claims' Does words it.
+    /// It panics on claims whose lifts disagree, which are the package's
+    /// bug.
+    pub(crate) fn does(&self, cl: &Claims) -> String {
+        let u = self.r.update_cmd();
+        let col = self.col_name();
+        let how = staged(cl);
+        let (verb, detail) = cl.does.split_once(' ').unwrap_or((cl.does.as_str(), ""));
+        match verb {
+            FATE_RUNS => {
+                if cl.another {
+                    return format!("{u} runs {col} on another value than this run: {how}.");
+                }
+                return format!("{u} runs {col}: {how}.");
+            }
+            FATE_FAULT | FATE_PANICKED => {
+                return format!("{u} fails {col}: {how}, and {detail}.");
+            }
+            FATE_SKIPPED => {
+                return format!(
+                    "{u} skips {col}: {how}, and {col}'s probe says the case isn't for it: {detail}"
+                );
+            }
+            FATE_BROKEN => {
+                if cl.reruns != detail || cl.unwritten != detail {
+                    panic!(
+                        "hypercase: an update that writes nothing for a cell past the lift {detail}, whose claims say it reruns {}, and writes nothing for the cell of {}",
+                        quote(&cl.reruns),
+                        quote(&cl.unwritten)
+                    );
+                }
+                return format!(
+                    "{u} writes nothing for {col}: {how}, and it writes nothing for the cell of the lift {detail}, on {col}'s path."
+                );
+            }
+            FATE_STOPPED => {
+                if !cl.reads.is_empty() {
+                    return format!(
+                        "{u} doesn't run {col}: lifting stopped at {detail}, on {col}'s path, where the lift has no product for the case, before {}, whose outcome and product a normal run reads from the archive.",
+                        cl.reads
+                    );
+                }
+                return format!(
+                    "{u} doesn't run {col}: {how}, and lifting stopped at {detail}, on {col}'s path, where the lift has no product for the case."
+                );
+            }
+            _ => {}
+        }
+        panic!(
+            "hypercase: no words for what an update does with a cell, {}",
+            quote(&cl.does)
+        )
+    }
+}
+
+/// The words of the framework's files a frozen cell's update adds.
+fn framework_words(sections: &[String]) -> String {
+    let mut words = Vec::new();
+    for s in sections {
+        let base = s.rsplit('/').next().unwrap_or(s);
+        if base == OUTCOME_FILE {
+            words.push("the outcome".to_owned());
+        } else if base == INPUTS_FILE {
+            words.push("the inputs file".to_owned());
+        } else {
+            panic!("hypercase: no words for the framework's file {s}");
+        }
+    }
+    and_list(&words)
+}
+
+/// A claim's sentence on its own, and as it goes on from advice that ends
+/// with a comma, which keeps the update command and every name as written.
+struct Said {
+    own: String,
+    joined: String,
+}
+
+impl Said {
+    fn new(own: impl Into<String>, joined: impl Into<String>) -> Said {
+        Said {
+            own: own.into(),
+            joined: joined.into(),
+        }
+    }
+
+    fn then(self, more: &str) -> Said {
+        Said {
+            own: self.own + more,
+            joined: self.joined + more,
+        }
+    }
+}
+
+/// How the update stages the case otherwise than this run.
+fn staged(cl: &Claims) -> String {
+    let mut how = Vec::new();
+    if !cl.variant.is_empty() {
+        how.push(format!(
+            "it runs the variant on what {} makes now, where a normal run reads the inputs the archive holds",
+            cl.variant
+        ));
+    }
+    if !cl.reruns.is_empty() {
+        how.push(format!(
+            "it reruns {}, whose outcome and product a normal run reads from the archive",
+            cl.reruns
+        ));
+    }
+    how.join(", and ")
+}
+
+/// The words of each kind of fate, the first of fateWords'.
+pub(crate) const FATE_RUNS: &str = "runs";
+pub(crate) const FATE_STOPPED: &str = "stopped";
+pub(crate) const FATE_BROKEN: &str = "broken";
+pub(crate) const FATE_SKIPPED: &str = "skipped";
+pub(crate) const FATE_PANICKED: &str = "panicked";
+pub(crate) const FATE_FAULT: &str = "fault";
+
+/// The verbs of each kind of fate, in the order fate_words first uses
+/// them. Go: FateVerbs, which reads them from fateWords' source.
+#[cfg_attr(not(feature = "testkit"), allow(dead_code))]
+pub(crate) const FATE_VERBS: [&str; 6] = [
+    FATE_BROKEN,
+    FATE_STOPPED,
+    FATE_SKIPPED,
+    FATE_PANICKED,
+    FATE_FAULT,
+    FATE_RUNS,
+];
+
+/// Words a fate: its kind's verb, then what it stopped at, its reason or
+/// its fault. Go: fateWords, which panics on a fate whose fields no one
+/// kind gives, which UpdateFate has no value for.
+pub(crate) fn fate_words(f: &UpdateFate) -> String {
+    match f {
+        UpdateFate::Stopped(b) if b.broken => format!("{FATE_BROKEN} {}", b.lift.name),
+        UpdateFate::Stopped(b) => format!("{FATE_STOPPED} {}", b.failed),
+        UpdateFate::Skipped(why) => format!("{FATE_SKIPPED} {why}"),
+        UpdateFate::Fault {
+            fault,
+            panicked: true,
+        } => format!("{FATE_PANICKED} {fault}"),
+        UpdateFate::Fault {
+            fault,
+            panicked: false,
+        } => format!("{FATE_FAULT} {fault}"),
+        UpdateFate::Runs => FATE_RUNS.to_owned(),
+    }
+}
+
+/// The outcome a probe's reason gives a cell it skips. The reason is one
+/// probe_fault passed.
+pub(crate) fn skipped(why: &str) -> Outcome {
+    Outcome::Skipped {
+        reason: crate::archive::Detail::parse(why).expect("a reason probe_fault passed"),
+    }
+}
+
+/// The outcome of a cell before which lifting stopped at the lift
+/// `failed`.
+pub(crate) fn stopped(failed: &str) -> Outcome {
+    Outcome::Stopped {
+        lift: Name::parse(failed).expect("a lift's name"),
+    }
+}
+
+/// The one way a cell's notes fail it: [`report`] is the only function that
+/// makes a [`CellFailure`], and a cell fails only by returning one.
+mod choke {
+    use super::{Notes, Staging, observe_note};
+
+    /// A cell's failure, as `report` words it: the header, then each
+    /// note's body and closing. A cell's trial fails with its text. Its
+    /// field is private to this module, so no code outside it makes one.
+    pub struct CellFailure {
+        text: String,
+    }
+
+    impl CellFailure {
+        pub(crate) fn text(&self) -> &str {
+            &self.text
+        }
+
+        /// A failure with the text `text`, for the harness's tests, which
+        /// fail a cell with no notes to word.
+        #[cfg(test)]
+        pub(crate) fn of_text(text: &str) -> CellFailure {
+            CellFailure {
+                text: text.to_string(),
+            }
+        }
+    }
+
+    /// Fails a cell with notes, under the header: each note's body, then
+    /// its closing. Go: report, through the cell's t.Errorf.
+    pub(crate) fn report(header: &str, ns: Notes, st: &mut Staging<'_>) -> CellFailure {
+        let mut parts = Vec::with_capacity(ns.len());
+        for n in &ns.0 {
+            let (closing, cl) = st.close(n);
+            observe_note(st, n, &closing, &cl);
+            parts.push(format!("{}\n{closing}", n.body));
+        }
+        CellFailure {
+            text: format!("{header}\n{}", parts.join("\n")),
+        }
+    }
+}
+
+/// A hook on a cell's result, once its case's cells have run: the runner,
+/// the case, the column, the result, and whether the cell failed.
+pub(crate) type CellHook = Rc<dyn Fn(&Runner, &ACase, &Column, &CellResult, bool)>;
+
+/// A hook on a note as report closes it: the staging, the note, its
+/// closing and its claims.
+pub(crate) type NoteHook = Rc<dyn Fn(&Staging<'_>, &Note, &str, &Claims)>;
+
+/// A hook on a lift's run: the runner, the case, whether the case's
+/// staging is an update's, and the lift.
+pub(crate) type LiftHook = Rc<dyn Fn(&Runner, &ACase, bool, &RegisteredLift)>;
+
+/// The self-tests' hooks into a run, which [`testkit`](crate::testkit)
+/// sets. Go: observe.
+#[derive(Default)]
+pub(crate) struct Observe {
+    pub(crate) cell: Option<CellHook>,
+    pub(crate) note: Option<NoteHook>,
+    pub(crate) lift: Option<LiftHook>,
+}
+
+thread_local! {
+    pub(crate) static OBSERVE: RefCell<Observe> = RefCell::new(Observe::default());
+}
+
+fn observe_note(st: &Staging<'_>, n: &Note, closing: &str, cl: &Claims) {
+    let hook = OBSERVE.with(|o| o.borrow().note.clone());
+    if let Some(hook) = hook {
+        hook(st, n, closing, cl);
+    }
+}
+
+/// An outcome as its file holds it, less its newline.
+pub(crate) fn outcome_line(o: &Outcome) -> String {
+    let data = o.format();
+    let data = data.strip_suffix(b"\n").unwrap_or(&data);
+    String::from_utf8_lossy(data).into_owned()
+}
+
+#[cfg(test)]
+mod closing_text_test;
+#[cfg(test)]
+mod fate_test;
