@@ -422,13 +422,13 @@ pub const RULES: &[Rule] = &[
         "testdata/transcripts/",
         toolchain::TEST_COMMAND,
         "cargo test --workspace runs every test of a workspace, as go test ./... runs every package's of a module",
-        1458,
+        1500,
     ),
     Rule::fact(
         "testdata/transcripts/",
         toolchain::ROOT_MODIFIER,
         "the root a test runs under is a Cargo workspace's, not a Go module's",
-        475,
+        503,
     ),
     Rule::fact(
         "testdata/transcripts/",
@@ -541,7 +541,7 @@ pub const RULES: &[Rule] = &[
         from: "github.com/sdboyer/hypercase_test.Script",
         to: fixtures::SCRIPT_TYPE,
         why: TYPE_NAME,
-        fires: 31,
+        fires: 32,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -555,7 +555,7 @@ pub const RULES: &[Rule] = &[
         from: "hypercase_test.Script",
         to: fixtures::SCRIPT_TYPE,
         why: TYPE_NAME,
-        fires: 45,
+        fires: 43,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -577,14 +577,14 @@ pub const RULES: &[Rule] = &[
         from: "*github.com/sdboyer/hypercase_test.Parsed",
         to: fixtures::lifts::PARSED_TYPE,
         why: STAGE_TYPE_NAME,
-        fires: 11,
+        fires: 13,
     },
     Rule {
         scope: "testdata/transcripts/",
         from: "*github.com/sdboyer/hypercase_test.Graph",
         to: fixtures::lifts::GRAPH_TYPE,
         why: STAGE_TYPE_NAME,
-        fires: 6,
+        fires: 8,
     },
     Rule {
         scope: "testdata/transcripts/",
