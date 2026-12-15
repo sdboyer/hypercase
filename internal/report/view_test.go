@@ -259,6 +259,46 @@ func TestViewMisplacedGaps(t *testing.T) {
 	}
 }
 
+// TestMisplacedSharedGapsOrder: a variant/* line that marks the cases of
+// many hand-written variants, each where lifting stopped, gives a problem
+// of each case at the one line, and the problems come by the case's
+// address, whatever order the archive holds the variants in.
+func TestMisplacedSharedGapsOrder(t *testing.T) {
+	sheet := []string{"sheet"}
+	reg := &registry.Registry{
+		Format: registry.Format,
+		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "a.Sheet"}},
+		Lifts:  []registry.Lift{{Name: "parse", Description: "Parses.", Input: "a.Sheet", Product: "a.Parsed", Owned: true, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet"}}}},
+		Suites: []registry.Suite{{Name: "format", Description: "Formats.", Consumes: "a.Parsed", Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet", Lifts: []string{"parse"}}}, Probe: new(true)}},
+	}
+	x := "A sheet.\n-- in/sheet/A1 --\n1\n" +
+		"-- gaps --\nformat format should take a sheet of one cell\nvariant/* format format should take a sheet of one cell\n" +
+		"-- out/format/failure --\nwrong\n-- out/format/inputs --\n-- out/format/outcome --\nfailed\n"
+	var want []string
+	for i := 20; i >= 1; i-- {
+		v := fmt.Sprintf("v%02d", i)
+		x += "-- variant/" + v + "/about --\nA1 is another number.\n-- variant/" + v + "/in/sheet/A1 --\n2\n" +
+			"-- variant/" + v + "/out/format/failure --\nwrong\n-- variant/" + v + "/out/format/outcome --\nstopped parse\n"
+		want = append(want, "sheet/x/variant/"+v+"#format")
+	}
+	slices.Sort(want)
+	regs := []found{{path: "testdata/hypercase.json", reg: reg}}
+	s, err := load(viewCommand, false, Rev{Name: "a"}, fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte(x)}}, ".", regs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, p := range misplacedGaps(s) {
+		if p.Where != "testdata/sheet/x.txtar, gaps, line 2" {
+			t.Errorf("a problem at %s, not at the variant/* line: %+v", p.Where, p)
+		}
+		got = append(got, p.Case)
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("the problems are of\n\t%v\nwant\n\t%v", got, want)
+	}
+}
+
 // TestViewCrossChecks: the model has each cross-check a registry lists, with its
 // tests in the order declared, by name or by pattern, the files it
 // compares, and the groups of tests it pairs: one, for a cross-check that
