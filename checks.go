@@ -223,9 +223,20 @@ func (r *runner) runChecks(t *testing.T, found []registry.Found) {
 					return
 				}
 				if cl := c.crossCheck; cl != nil {
+					var own []string
+					for _, t := range r.tests {
+						own = append(own, t.name)
+					}
 					var findings []string
 					var err error
-					p := call(func(*called) { findings, err = evaluateCrossCheck(cl, cases) })
+					p := call(func(*called) { findings, err = evaluateCrossCheck(cl, cases, own) })
+					// The module's update runs packages at once, so another
+					// package may write the files the cross-check compares
+					// after this one reads them.
+					var unsettled *unsettledError
+					if r.update && errors.As(err, &unsettled) {
+						t.Skipf("the cross-check %s can't be checked yet: %v\nThe module's update runs packages at once, so another package's update may yet write the files it compares, and this update writes no findings for the cross-check. An update checks it once those files settle, and until then a normal run fails on it.", c.Name, unsettled)
+					}
 					r.judgeCheck(t, c, p, findings, err)
 					return
 				}

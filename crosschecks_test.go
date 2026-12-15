@@ -17,7 +17,9 @@ const crossCheckClosing = "Fix the code so that the tests agree, or change the c
 // cases and no findings. A cross-check that lists files compares those alone; one
 // that lists none compares every file, the inputs file among them. An
 // input that only some of the cross-check's tests have a case of fails it too,
-// and so does a test that has no case at all.
+// and so does a test that has no case at all, or two: where no package
+// registers it, an update skips the cross-check, and a normal run fails on
+// it.
 func TestCrossChecks(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "cross-checks")
@@ -68,8 +70,72 @@ func TestCrossChecks(t *testing.T) {
 	s.passes(s.update("cross-checks"))
 	s.passes(s.normal("cross-checks"))
 
-	// A test that has no case at all fails the cross-check by its name.
-	s.fails(s.update("cross-check-unknown-test"), "the cross-check same-values fails: it names the test nosuch, and no test of that name has a case of an input under the corpus root.\nName a test that a package under the corpus root registers.\nAn update writes no findings.")
+	// A test that has no case at all fails the cross-check by its name. No
+	// package registers it, so another package's update may yet write its
+	// cases: the update skips the cross-check, and a normal run fails on
+	// it.
+	unknown := "it names the test nosuch, and no test of that name has a case of an input under the corpus root.\nName a test that a package under the corpus root registers."
+	r = s.update("cross-check-unknown-test")
+	s.passes(r)
+	s.contains(r, "--- SKIP: TestCorpus/checks/same-values", "the cross-check same-values can't be checked yet: "+unknown+crossCheckLater)
+	s.fails(s.normal("cross-check-unknown-test"), "the cross-check same-values fails: "+unknown+"\nAn update writes no findings.")
+
+	// So does a cross-check none of whose tests has a case, which compares
+	// nothing.
+	s.fails(s.normal("cross-check-no-cases"), "the cross-check same-values fails: it names the tests nosuch and nothing, and no test of those names has a case of an input under the corpus root.\nName tests that a package under the corpus root registers.\nAn update writes no findings.")
+	s.done()
+}
+
+// crossCheckLater ends the note of a cross-check an update skips.
+const crossCheckLater = "\nThe module's update runs packages at once, so another package's update may yet write the files it compares, and this update writes no findings for the cross-check. An update checks it once those files settle, and until then a normal run fails on it."
+
+// TestCrossCheckUnsettled: the module's update runs packages at once, so
+// a cross-check over a test another package registers may read that
+// test's files before that package's update writes them. Where such a
+// cross-check fails in an update, the update skips it and writes no
+// findings for it; a normal run fails on it, and an update checks it once
+// the other package has written its files. Here . registers echo and the
+// cross-check same-values, and ./b registers shout.
+func TestCrossCheckUnsettled(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "cross-checks-shared")
+	const findings = "testdata/checks/same-values.txt"
+	notWritten := func() {
+		t.Helper()
+		if s.exists(findings) {
+			t.Errorf("the update wrote %s, though it skipped the cross-check", findings)
+		}
+	}
+
+	// ./b's update hasn't written shout's cases yet.
+	noShout := "it names the test shout, and no test of that name has a case of an input under the corpus root.\nName a test that a package under the corpus root registers."
+	r := s.update("cross-checks-a")
+	s.passes(r)
+	s.contains(r, "--- SKIP: TestCorpus/checks/same-values", "the cross-check same-values can't be checked yet: "+noShout+crossCheckLater)
+	notWritten()
+	s.fails(s.normal("cross-checks-a"), "the cross-check same-values fails: "+noShout+"\nAn update writes no findings.")
+	s.passes(s.run("b", "cross-checks-b", true))
+	s.passes(s.update("cross-checks-a"))
+	s.cat(findings)
+	s.passes(s.normal("cross-checks-a"))
+
+	// A change moves both tests' values. .'s update has written echo's,
+	// and ./b's hasn't yet written shout's, so the cross-check compares
+	// echo's new values with shout's old ones.
+	s.edit("testdata/script/agrees.txtar", "echo now prints 7 for A1", set("in/do/out/values.txt", "A1 7\n"))
+	s.edit("testdata/script/agrees.txtar", "shout now prints 7 for A1", set("in/shout/out/values.txt", "A1 7\n"))
+	differs := "echo and shout don't give the same files for 1 of the 1 inputs they have cases of.\nscript/agrees: values.txt differs (-echo +shout):\n- A1 7\n+ A1 6\nFix the code so that the tests agree, or change the cross-check."
+	before := s.read(findings)
+	r = s.update("cross-checks-a")
+	s.passes(r)
+	s.contains(r, "--- SKIP: TestCorpus/checks/same-values", "the cross-check same-values can't be checked yet: "+differs+crossCheckLater)
+	if got := s.read(findings); string(got) != string(before) {
+		t.Errorf("the update rewrote %s, though it skipped the cross-check:\n%s", findings, got)
+	}
+	s.fails(s.normal("cross-checks-a"), "the cross-check same-values fails: "+differs+"\nAn update writes no findings.")
+	s.passes(s.run("b", "cross-checks-b", true))
+	s.passes(s.update("cross-checks-a"))
+	s.passes(s.normal("cross-checks-a"))
 	s.done()
 }
 
@@ -80,7 +146,8 @@ func TestCrossChecks(t *testing.T) {
 // again. Its findings are the case of each group's first test of each
 // input the group agrees on. A test the patterns name that has no case
 // fails the cross-check by the pair, and so does a first pattern that
-// matches no test.
+// matches no test; where no package registers those tests, an update
+// skips the cross-check, and a normal run fails on it.
 func TestCrossCheckPatterns(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "cross-checks")
@@ -90,8 +157,18 @@ func TestCrossCheckPatterns(t *testing.T) {
 	s.cat("testdata/checks/twins.txt")
 	s.passes(s.normal("cross-check-patterns"))
 
-	s.fails(s.update("cross-check-pattern-no-partner"), "the cross-check twins fails: it pairs lone-again with lone, and no test of that name has a case of an input under the corpus root.\nGive patterns that name tests a package under the corpus root registers.\nAn update writes no findings.")
-	s.fails(s.update("cross-check-pattern-no-match"), "the cross-check twins fails: no test whose name *-twice matches has a case of an input under the corpus root.\nGive a pattern that matches a test a package under the corpus root registers.\nAn update writes no findings.")
+	// No package registers lone, nor a test *-twice matches, so another
+	// package's update may yet write their cases: an update skips the
+	// cross-check, and a normal run fails on it.
+	for _, tt := range []struct{ reg, why string }{
+		{"cross-check-pattern-no-partner", "it pairs lone-again with lone, and no test of that name has a case of an input under the corpus root.\nGive patterns that name tests a package under the corpus root registers."},
+		{"cross-check-pattern-no-match", "no test whose name *-twice matches has a case of an input under the corpus root.\nGive a pattern that matches a test a package under the corpus root registers."},
+	} {
+		r := s.update(tt.reg)
+		s.passes(r)
+		s.contains(r, "--- SKIP: TestCorpus/checks/twins", "the cross-check twins can't be checked yet: "+tt.why+crossCheckLater)
+		s.fails(s.normal(tt.reg), "the cross-check twins fails: "+tt.why+"\nAn update writes no findings.")
+	}
 	s.done()
 }
 

@@ -1,6 +1,7 @@
 package hypercase
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"path"
@@ -34,7 +35,12 @@ import (
 // at least one of the group's tests has a case of, which is a case with
 // committed files. It fails where the cases of such an input differ, and
 // where some of the group's tests have a case of the input and others have
-// none. A failing cross-check fails every run, updates included.
+// none, and where one of its tests has no case at all. A failing
+// cross-check fails every run, updates included, but for a failure in the
+// module's update that rests on a test another package registers: the
+// update runs packages at once, so that package's update may yet write the
+// files the cross-check compares, and the cross-check is skipped, with no
+// findings written, until they settle.
 //
 // Its findings are a golden, testdata/checks/<Name>.txt in the package's
 // directory, as a corpus check's are: for each group, the address of the
@@ -101,9 +107,16 @@ func (r *registrations) addCrossCheck(c CrossCheck) {
 // agrees on, or an error that lists each input a group doesn't: one whose
 // cases differ, with each file that differs, and one that only some of the
 // group's tests have a case of. A test the cross-check pairs that has no
-// case of any input, where another has one, is an error of its own, and so
-// is a first pattern that matches no test.
-func evaluateCrossCheck(cl *crossCheck, cases []Case) ([]string, error) {
+// case of any input is an error of its own, and so is a first pattern that
+// matches no test.
+//
+// own names the tests the package registers. The error is an
+// *unsettledError where another package's update may yet settle every
+// fault it names: each rests on a test the package doesn't register, whose
+// registry and committed files that update may yet write. A fault that
+// rests on the package's own tests alone is final, since the package wrote
+// its cases before its checks run.
+func evaluateCrossCheck(cl *crossCheck, cases []Case, own []string) ([]string, error) {
 	files := map[string]map[string]map[string][]byte{} // input → test → the case's files
 	var inputs []string                                // in the cases' order
 	known := map[string]bool{}                         // the tests that have a case
@@ -119,28 +132,37 @@ func evaluateCrossCheck(cl *crossCheck, cases []Case) ([]string, error) {
 		files[in][c.Test] = c.Files
 		known[c.Test] = true
 	}
+	foreign := func(t string) bool { return !slices.Contains(own, t) }
 	groups := crosscheck.Pairs(cl.tests, slices.Sorted(maps.Keys(known)))
 	if len(groups) == 0 {
-		return nil, fmt.Errorf("no test whose name %s matches has a case of an input under the corpus root.\nGive a pattern that matches a test a package under the corpus root registers.", cl.tests[0])
+		msg := fmt.Sprintf("no test whose name %s matches has a case of an input under the corpus root.\nGive a pattern that matches a test a package under the corpus root registers.", cl.tests[0])
+		return nil, crossCheckError(msg, len(crosscheck.Pairs(cl.tests, own)) == 0)
 	}
-	var findings, blocks []string
+	var findings, missing, blocks []string
+	unsettled := true // whether every fault rests on a test of another package
 	for _, g := range groups {
+		var none []string // the group's tests that have no case
+		for _, t := range g {
+			if !known[t] {
+				none = append(none, t)
+			}
+		}
+		if len(none) > 0 {
+			unsettled = unsettled && !slices.ContainsFunc(none, func(t string) bool { return !foreign(t) })
+			switch {
+			case crosscheck.IsPattern(cl.tests[0]):
+				missing = append(missing, fmt.Sprintf("it pairs %s with %s, and no test of %s has a case of an input under the corpus root.\nGive patterns that name tests a package under the corpus root registers.", g[0], andList(none), thatThose(none)))
+			case len(none) == 1:
+				missing = append(missing, fmt.Sprintf("it names the test %s, and no test of that name has a case of an input under the corpus root.\nName a test that a package under the corpus root registers.", none[0]))
+			default:
+				missing = append(missing, fmt.Sprintf("it names the tests %s, and no test of those names has a case of an input under the corpus root.\nName tests that a package under the corpus root registers.", andList(none)))
+			}
+			continue
+		}
 		var ins []string // the inputs that some test of the group has a case of
 		for _, in := range inputs {
 			if slices.ContainsFunc(g, func(t string) bool { _, ok := files[in][t]; return ok }) {
 				ins = append(ins, in)
-			}
-		}
-		if len(ins) == 0 {
-			continue
-		}
-		for _, t := range g {
-			switch {
-			case known[t]:
-			case crosscheck.IsPattern(cl.tests[0]):
-				return nil, fmt.Errorf("it pairs %s with %s, and no test of that name has a case of an input under the corpus root.\nGive patterns that name tests a package under the corpus root registers.", g[0], t)
-			default:
-				return nil, fmt.Errorf("it names the test %s, and no test of that name has a case of an input under the corpus root.\nName a test that a package under the corpus root registers.", t)
 			}
 		}
 		var problems []string
@@ -178,13 +200,35 @@ func evaluateCrossCheck(cl *crossCheck, cases []Case) ([]string, error) {
 			}
 		}
 		if len(problems) > 0 {
+			unsettled = unsettled && slices.ContainsFunc(g, foreign)
 			blocks = append(blocks, fmt.Sprintf("%s don't give the same files for %d of the %d inputs they have cases of.\n%s", andList(g), len(ins)-agree, len(ins), strings.Join(problems, "\n")))
 		}
 	}
 	if len(blocks) > 0 {
-		return nil, fmt.Errorf("%s\nFix the code so that the tests agree, or change the cross-check.", strings.Join(blocks, "\n"))
+		missing = append(missing, strings.Join(blocks, "\n")+"\nFix the code so that the tests agree, or change the cross-check.")
+	}
+	if len(missing) > 0 {
+		return nil, crossCheckError(strings.Join(missing, "\n"), unsettled)
 	}
 	return findings, nil
+}
+
+// crossCheckError is a cross-check's failure, msg: an *unsettledError
+// where another package's update may yet settle it.
+func crossCheckError(msg string, unsettled bool) error {
+	if unsettled {
+		return &unsettledError{clauses: []string{msg}}
+	}
+	return errors.New(msg)
+}
+
+// thatThose is how a message refers to the names of the tests named: that
+// name for one, those names for more.
+func thatThose(names []string) string {
+	if len(names) == 1 {
+		return "that name"
+	}
+	return "those names"
 }
 
 // hasHave is the verb for the tests named: has for one, have for more.

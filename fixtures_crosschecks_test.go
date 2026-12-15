@@ -54,6 +54,13 @@ var crossCheckRegistrations = map[string]func(){
 	"cross-check-every-file": func() { crossChecked(changed(func(c *hypercase.CrossCheck) { c.Files = nil })) },
 	// same-values over a test no package registers.
 	"cross-check-unknown-test": func() { crossChecked(changed(func(c *hypercase.CrossCheck) { c.Tests = []string{"echo", "nosuch"} })) },
+	// same-values over two tests no package registers.
+	"cross-check-no-cases": func() {
+		crossChecked(changed(func(c *hypercase.CrossCheck) { c.Tests = []string{"nosuch", "nothing"} }))
+	},
+	// same-values in ., which registers echo, where ./b registers shout.
+	"cross-checks-a": func() { hypercase.Register(project, rootPkg, scriptType, own(echo), sameValues) },
+	"cross-checks-b": func() { hypercase.Register(project, scriptType, own(shout)) },
 
 	// twins, over echo-again and echo, and shout-again and shout; again
 	// is no test *-again matches.

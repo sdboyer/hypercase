@@ -56,6 +56,45 @@ $ go test  # cross-check-patterns
 PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # cross-check-pattern-no-partner
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    the cross-check twins can't be checked yet: it pairs lone-again with lone, and no test of that name has a case of an input under the corpus root.
+        Give patterns that name tests a package under the corpus root registers.
+        The module's update runs packages at once, so another package's update may yet write the files it compares, and this update writes no findings for the cross-check. An update checks it once those files settle, and until then a normal run fails on it.
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/agrees
+            --- PASS: TestCorpus/script/agrees/echo
+            --- PASS: TestCorpus/script/agrees/echo-again
+            --- PASS: TestCorpus/script/agrees/lone-again
+        --- PASS: TestCorpus/script/differs
+            --- PASS: TestCorpus/script/differs/echo
+            --- PASS: TestCorpus/script/differs/echo-again
+            --- PASS: TestCorpus/script/differs/lone-again
+        --- PASS: TestCorpus/script/lacks
+            --- PASS: TestCorpus/script/lacks/echo
+            --- PASS: TestCorpus/script/lacks/echo-again
+            --- PASS: TestCorpus/script/lacks/lone-again
+    --- PASS: TestCorpus/checks
+        --- SKIP: TestCorpus/checks/twins
+PASS
+$ go test  # cross-check-pattern-no-partner
+    testdata/script/agrees.txtar: no registry claims out/again/inputs, out/again/outcome and out/again/values.txt: no test named again runs over the corpus script.
+        If a test should write them, register the test. If not, run hypercase strip --root . --test again at the module root. It removes again's sections from every archive under the module-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    testdata/script/agrees.txtar: no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no test named shout runs over the corpus script.
+        If a test should write them, register the test. If not, run hypercase strip --root . --test shout at the module root. It removes shout's sections from every archive under the module-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    testdata/script/agrees.txtar: no registry claims out/shout-again/inputs, out/shout-again/outcome and out/shout-again/values.txt: no test named shout-again runs over the corpus script.
+        If a test should write them, register the test. If not, run hypercase strip --root . --test shout-again at the module root. It removes shout-again's sections from every archive under the module-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    testdata/script/differs.txtar: no registry claims out/again/inputs, out/again/outcome and out/again/values.txt: no test named again runs over the corpus script.
+        If a test should write them, register the test. If not, run hypercase strip --root . --test again at the module root. It removes again's sections from every archive under the module-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    testdata/script/differs.txtar: no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no test named shout runs over the corpus script.
+        If a test should write them, register the test. If not, run hypercase strip --root . --test shout at the module root. It removes shout's sections from every archive under the module-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    testdata/script/differs.txtar: no registry claims out/shout-again/inputs, out/shout-again/outcome and out/shout-again/values.txt: no test named shout-again runs over the corpus script.
+        If a test should write them, register the test. If not, run hypercase strip --root . --test shout-again at the module root. It removes shout-again's sections from every archive under the module-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    testdata/script/lacks.txtar: no registry claims out/again/inputs, out/again/outcome and out/again/values.txt: no test named again runs over the corpus script.
+        If a test should write them, register the test. If not, run hypercase strip --root . --test again at the module root. It removes again's sections from every archive under the module-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    testdata/script/lacks.txtar: no registry claims out/shout/b.txt, out/shout/inputs and out/shout/outcome: no test named shout runs over the corpus script.
+        If a test should write them, register the test. If not, run hypercase strip --root . --test shout at the module root. It removes shout's sections from every archive under the module-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    testdata/script/lacks.txtar: no registry claims out/shout-again/b.txt, out/shout-again/inputs and out/shout-again/outcome: no test named shout-again runs over the corpus script.
+        If a test should write them, register the test. If not, run hypercase strip --root . --test shout-again at the module root. It removes shout-again's sections from every archive under the module-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
     the cross-check twins fails: it pairs lone-again with lone, and no test of that name has a case of an input under the corpus root.
         Give patterns that name tests a package under the corpus root registers.
         An update writes no findings.
@@ -79,6 +118,48 @@ FAIL
 [exit 1]
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # cross-check-pattern-no-match
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    the cross-check twins can't be checked yet: no test whose name *-twice matches has a case of an input under the corpus root.
+        Give a pattern that matches a test a package under the corpus root registers.
+        The module's update runs packages at once, so another package's update may yet write the files it compares, and this update writes no findings for the cross-check. An update checks it once those files settle, and until then a normal run fails on it.
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/agrees
+            --- PASS: TestCorpus/script/agrees/echo
+            --- PASS: TestCorpus/script/agrees/shout
+        --- PASS: TestCorpus/script/differs
+            --- PASS: TestCorpus/script/differs/echo
+            --- PASS: TestCorpus/script/differs/shout
+        --- PASS: TestCorpus/script/lacks
+            --- PASS: TestCorpus/script/lacks/echo
+            --- PASS: TestCorpus/script/lacks/shout
+    --- PASS: TestCorpus/checks
+        --- SKIP: TestCorpus/checks/twins
+PASS
+$ go test  # cross-check-pattern-no-match
+    testdata/script/agrees.txtar: no registry claims out/again/inputs, out/again/outcome and out/again/values.txt: no test named again runs over the corpus script.
+        If a test should write them, register the test. If not, run hypercase strip --root . --test again at the module root. It removes again's sections from every archive under the module-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    testdata/script/agrees.txtar: no registry claims out/echo-again/inputs, out/echo-again/outcome and out/echo-again/values.txt: no test named echo-again runs over the corpus script.
+        If a test should write them, register the test. If not, run hypercase strip --root . --test echo-again at the module root. It removes echo-again's sections from every archive under the module-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    testdata/script/agrees.txtar: no registry claims out/lone-again/inputs, out/lone-again/outcome and out/lone-again/values.txt: no test named lone-again runs over the corpus script.
+        If a test should write them, register the test. If not, run hypercase strip --root . --test lone-again at the module root. It removes lone-again's sections from every archive under the module-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    testdata/script/agrees.txtar: no registry claims out/shout-again/inputs, out/shout-again/outcome and out/shout-again/values.txt: no test named shout-again runs over the corpus script.
+        If a test should write them, register the test. If not, run hypercase strip --root . --test shout-again at the module root. It removes shout-again's sections from every archive under the module-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    testdata/script/differs.txtar: no registry claims out/again/inputs, out/again/outcome and out/again/values.txt: no test named again runs over the corpus script.
+        If a test should write them, register the test. If not, run hypercase strip --root . --test again at the module root. It removes again's sections from every archive under the module-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    testdata/script/differs.txtar: no registry claims out/echo-again/inputs, out/echo-again/outcome and out/echo-again/values.txt: no test named echo-again runs over the corpus script.
+        If a test should write them, register the test. If not, run hypercase strip --root . --test echo-again at the module root. It removes echo-again's sections from every archive under the module-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    testdata/script/differs.txtar: no registry claims out/lone-again/inputs, out/lone-again/outcome and out/lone-again/values.txt: no test named lone-again runs over the corpus script.
+        If a test should write them, register the test. If not, run hypercase strip --root . --test lone-again at the module root. It removes lone-again's sections from every archive under the module-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    testdata/script/differs.txtar: no registry claims out/shout-again/inputs, out/shout-again/outcome and out/shout-again/values.txt: no test named shout-again runs over the corpus script.
+        If a test should write them, register the test. If not, run hypercase strip --root . --test shout-again at the module root. It removes shout-again's sections from every archive under the module-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    testdata/script/lacks.txtar: no registry claims out/again/inputs, out/again/outcome and out/again/values.txt: no test named again runs over the corpus script.
+        If a test should write them, register the test. If not, run hypercase strip --root . --test again at the module root. It removes again's sections from every archive under the module-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    testdata/script/lacks.txtar: no registry claims out/echo-again/inputs, out/echo-again/outcome and out/echo-again/values.txt: no test named echo-again runs over the corpus script.
+        If a test should write them, register the test. If not, run hypercase strip --root . --test echo-again at the module root. It removes echo-again's sections from every archive under the module-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    testdata/script/lacks.txtar: no registry claims out/lone-again/inputs, out/lone-again/outcome and out/lone-again/values.txt: no test named lone-again runs over the corpus script.
+        If a test should write them, register the test. If not, run hypercase strip --root . --test lone-again at the module root. It removes lone-again's sections from every archive under the module-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    testdata/script/lacks.txtar: no registry claims out/shout-again/b.txt, out/shout-again/inputs and out/shout-again/outcome: no test named shout-again runs over the corpus script.
+        If a test should write them, register the test. If not, run hypercase strip --root . --test shout-again at the module root. It removes shout-again's sections from every archive under the module-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
     the cross-check twins fails: no test whose name *-twice matches has a case of an input under the corpus root.
         Give a pattern that matches a test a package under the corpus root registers.
         An update writes no findings.
