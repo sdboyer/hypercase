@@ -85,4 +85,10 @@ func TestPairs(t *testing.T) {
 			t.Errorf("%s: Pairs(%q) = %q, want %q", tt.name, tt.given, got, tt.want)
 		}
 	}
+	// a-* and *-a name a-a twice, so a-a has no group: it would be
+	// compared with itself.
+	swapped := []string{"a-a", "a-b", "b-a"}
+	if got, want := Pairs([]string{"a-*", "*-a"}, swapped), [][]string{{"a-b", "b-a"}}; !slices.EqualFunc(got, want, slices.Equal) {
+		t.Errorf("Pairs(%q, %q) = %q, want %q", []string{"a-*", "*-a"}, swapped, got, want)
+	}
 }

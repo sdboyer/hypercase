@@ -49,8 +49,10 @@ func match(pattern, name string) (string, bool) {
 // its pattern matches makes a group, with the test each other pattern
 // names when its * stands for the same words, in the order given. So
 // *-iterative and * pair evaluate-iterative with evaluate. A test the
-// other patterns name is in its group whether or not tests has it. The
-// groups are in the order of tests.
+// other patterns name is in its group whether or not tests has it. A group
+// in which two patterns name the same test is left out, since it would
+// compare a test with itself: a-* and *-a name a-a twice. The groups are
+// in the order of tests.
 func Pairs(given, tests []string) [][]string {
 	if !IsPattern(given[0]) {
 		return [][]string{slices.Clone(given)}
@@ -64,6 +66,9 @@ func Pairs(given, tests []string) [][]string {
 		g := []string{t}
 		for _, p := range given[1:] {
 			g = append(g, strings.Replace(p, Star, words, 1))
+		}
+		if len(slices.Compact(slices.Sorted(slices.Values(g)))) < len(g) {
+			continue
 		}
 		out = append(out, g)
 	}
