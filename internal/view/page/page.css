@@ -159,10 +159,13 @@ table.hx tr.total > th.rh, table.hx td.c.sub, #legend .sub-key { font-style: ita
 
 /* Cells */
 table.hx td.c { min-width: 76px; font-variant-numeric: tabular-nums; vertical-align: middle; }
-/* An entry a click acts on carries the act color in its corner, and outlines in it under the pointer. */
-table.hx td.act { cursor: pointer; position: relative; }
-table.hx td.act::after { content: ""; position: absolute; top: 0; right: 0; border-style: solid; border-width: 0 6px 6px 0; border-color: transparent var(--act) transparent transparent; }
+/* An entry a click acts on has no mark of it at rest, and outlines in the act color under the pointer. */
+table.hx td.act { cursor: pointer; }
 table.hx td.act:hover { box-shadow: inset 0 0 0 1px var(--act); }
+/* An input's row and the rows open under it are one group: the lines inside it are dotted, and an entry in a row under the input is indented as that row's header is. */
+table.hx tr.within > th.rh, table.hx td.within { border-bottom-style: dotted; }
+table.hx td.child1 { padding-left: 22px; }
+table.hx td.child2 { padding-left: 40px; }
 /* A cross-check: each of its tests names it under the test's name, and each of their entries carries its sign at the entry's right, in the standing's color. */
 table.hx th.test .crosscheck { font-weight: normal; margin-top: 3px; }
 table.hx th.test .crosscheck .lkn { margin-left: 4px; }

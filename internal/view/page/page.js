@@ -1036,9 +1036,16 @@
     // The variants whose rows show, by input, those only the base has
     // among them.
     const shownInputs = new Set(drows.map(x => x.kind === 'variant' ? x.input.variants[x.v].input : x.kind === 'gone' ? x.gone.input : null));
+    // An input's row and the rows open under it are one group. depth is
+    // how far a row is under its input, as its header's indent has it: a
+    // variant's row, or a path's under the input, 1, and a path's under a
+    // variant, 2. inner reports whether the line under a row is inside a
+    // group: the row below it is under the same input.
+    const depth = r => r.aligned || !['variant', 'gone', 'vfold', 'path'].includes(r.kind) ? 0 : r.kind === 'path' && r.v !== null ? 2 : 1;
+    const inner = i => i + 1 < drows.length && depth(drows[i + 1]) > 0;
     drows.forEach((r, i) => {
       if (r.kind === 'group') { html += groupRow(r, dtests, tgroups); return; }
-      html += `<tr class="r-${r.kind}${grid[i].some(c => c.subRow) ? ' total' : ''}">${rowHeader(r)}`;
+      html += `<tr class="r-${r.kind}${grid[i].some(c => c.subRow) ? ' total' : ''}${inner(i) ? ' within' : ''}">${rowHeader(r)}`;
       dtests.forEach((dtest, j) => {
         const sp = span[i][j];
         if (!sp) return;
@@ -1057,7 +1064,10 @@
         // its rows, whatever stands beside it.
         const lk = crossCheckMarks(sp);
         if (lk.rel.length) layout.rel.set(`${i},${j}`, lk.rel);
-        html += `<td class="c ${cls}${sub}${sel}${acts ? ' act' : ''}"${sp.rs > 1 ? ` rowspan="${sp.rs}"` : ''}${sp.cs > 1 ? ` colspan="${sp.cs}"` : ''} data-rc="${i},${j}"${lk.rel.length ? ` data-lk="${lk.rel.map(x => x.ci).join(' ')}"` : ''}${acts ? ' tabindex="0"' : ''} title="${esc(title)}">${body}${lk.html}</td>`;
+        // An entry is indented as its row's header is, and the line under
+        // it is the one under the last row it covers.
+        const grp = `${depth(r) ? ` child${depth(r)}` : ''}${inner(i + sp.rs - 1) ? ' within' : ''}`;
+        html += `<td class="c ${cls}${sub}${sel}${acts ? ' act' : ''}${grp}"${sp.rs > 1 ? ` rowspan="${sp.rs}"` : ''}${sp.cs > 1 ? ` colspan="${sp.cs}"` : ''} data-rc="${i},${j}"${lk.rel.length ? ` data-lk="${lk.rel.map(x => x.ci).join(' ')}"` : ''}${acts ? ' tabindex="0"' : ''} title="${esc(title)}">${body}${lk.html}</td>`;
       });
       html += '</tr>';
     });

@@ -1774,6 +1774,89 @@ func TestEntryOpensRow(t *testing.T) {
 	}
 }
 
+// groups is what the matrix draws of its groups of rows: an input's row
+// and the rows open under it.
+type groups struct {
+	// Bad lists each header and entry whose indent or whose line below is
+	// not the one its place in a group asks for.
+	Bad []string `json:"bad"`
+	// Dotted is how many entries have a dotted line below, Indented how
+	// many are indented, Wide how many of the indented ones stand under
+	// more than one test, and Tall how many entries cover an input's row
+	// and rows under it.
+	Dotted   int `json:"dotted"`
+	Indented int `json:"indented"`
+	Wide     int `json:"wide"`
+	Tall     int `json:"tall"`
+	// Pad is the left padding of an entry in an input's row.
+	Pad string `json:"pad"`
+}
+
+// groupsJS reads the groups against the row headers' own levels, which
+// the page had before it drew groups: a row is under an input where its
+// header is of level 1 or 2.
+const groupsJS = `(() => {
+  const trs = [...document.querySelectorAll('#matrix tbody tr')];
+  const head = tr => tr.querySelector('th.rh');
+  const lvl = tr => { const th = head(tr); return th && th.classList.contains('lvl2') ? 2 : th && th.classList.contains('lvl1') ? 1 : 0; };
+  const inner = n => n + 1 < trs.length && lvl(trs[n + 1]) > 0;
+  const css = (e, p) => getComputedStyle(e)[p];
+  const out = { bad: [], dotted: 0, indented: 0, wide: 0, tall: 0, pad: '' };
+  const top = trs.find(tr => lvl(tr) === 0 && tr.querySelector('td.c'));
+  out.pad = css(top.querySelector('td.c'), 'paddingLeft');
+  trs.forEach((tr, i) => {
+    const th = head(tr);
+    if (th && css(th, 'borderBottomStyle') !== (inner(i) ? 'dotted' : 'solid')) out.bad.push('row ' + i + ' header: the line below is ' + css(th, 'borderBottomStyle'));
+    for (const td of tr.querySelectorAll('td.c')) {
+      const line = inner(i + td.rowSpan - 1) ? 'dotted' : 'solid', pad = lvl(tr) ? css(th, 'paddingLeft') : out.pad;
+      const at = 'row ' + i + ' entry ' + td.dataset.rc + ' over ' + td.rowSpan + ' rows';
+      if (css(td, 'borderBottomStyle') !== line) out.bad.push(at + ': the line below is ' + css(td, 'borderBottomStyle') + ', want ' + line);
+      if (css(td, 'paddingLeft') !== pad) out.bad.push(at + ': the indent is ' + css(td, 'paddingLeft') + ', want ' + pad);
+      if (css(td, 'borderBottomStyle') === 'dotted') out.dotted++;
+      if (css(td, 'paddingLeft') !== out.pad) { out.indented++; if (td.colSpan > 1) out.wide++; }
+      if (lvl(tr) === 0 && td.rowSpan > 1 && lvl(trs[i + 1]) > 0) out.tall++;
+    }
+  });
+  return out;
+})()`
+
+// TestRowGroups: an input's row and the rows open under it show as one
+// group. An entry in a variant's row is indented as far as that row's
+// header is, an entry under several tests as one included, and an entry in
+// an input's row is not. The line below a header or an entry is dotted
+// where the row below it is under the same input, and solid elsewhere: so
+// the group's last row ends in a solid line, and an entry that covers the
+// rows of several inputs, as the entry of a test that reaches none of them
+// does, takes the line of the last row it covers. With no input open, no
+// line is dotted and no entry indented. An entry a click acts on has no
+// mark in it.
+func TestRowGroups(t *testing.T) {
+	t.Parallel()
+	page, m := serve(t, toy(t), "")
+	ctx := tab(t)
+	do(t, ctx, load(page))
+	if got := eval[groups](t, ctx, groupsJS); len(got.Bad) > 0 || got.Dotted != 0 || got.Indented != 0 {
+		t.Errorf("with no input open, %d entries have a dotted line below and %d are indented, want none: %q", got.Dotted, got.Indented, got.Bad)
+	}
+	// stray has a variant whose entry stands under three tests as one, and
+	// twice is the last input of its row group, which import's one entry
+	// covers every row of.
+	for _, input := range []string{"sheet/stray", "sheet/twice"} {
+		k, _ := json.Marshal(rowOf(t, m, input).Archive)
+		do(t, ctx, chromedp.Click(chromedp.CSS(`#matrix button[data-act="vo"][data-k='`+string(k)+`']`)))
+	}
+	got := eval[groups](t, ctx, groupsJS)
+	if len(got.Bad) > 0 {
+		t.Errorf("with stray and twice open, %d headers and entries are not drawn as their group asks:\n%s", len(got.Bad), strings.Join(got.Bad, "\n"))
+	}
+	if got.Dotted == 0 || got.Indented == 0 || got.Wide == 0 || got.Tall == 0 {
+		t.Errorf("with stray and twice open, %d entries have a dotted line below, %d are indented, %d of those under several tests, and %d cover an input's row and rows under it; the test needs one of each at least", got.Dotted, got.Indented, got.Wide, got.Tall)
+	}
+	if mark := eval[string](t, ctx, `getComputedStyle(document.querySelector('#matrix td.act'), '::after').content`); mark != "none" {
+		t.Errorf("an entry a click acts on has a mark in it, of the content %s, want none", mark)
+	}
+}
+
 // TestCrossCheckSigns: a cross-check moves no test of the matrix. Each test a cross-check
 // names has the cross-check under its name, with how many inputs have each
 // standing, and a test two cross-checks name has both. In an input's row, the
