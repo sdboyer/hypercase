@@ -299,6 +299,44 @@ func TestMisplacedSharedGapsOrder(t *testing.T) {
 	}
 }
 
+// TestMisplacedGapsLineOrder: the problems of an archive's misplaced gaps
+// lines come in the text order of where each line is, so line 10 comes
+// before line 2. That is wrong: they should come by line number, which
+// waits on #181. The test records today's order.
+func TestMisplacedGapsLineOrder(t *testing.T) {
+	sheet := []string{"sheet"}
+	reg := &registry.Registry{
+		Format: registry.Format,
+		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "a.Sheet"}},
+		Lifts:  []registry.Lift{{Name: "parse", Description: "Parses.", Input: "a.Sheet", Product: "a.Parsed", Owned: true, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet"}}}},
+	}
+	x := "A sheet.\n-- in/sheet/A1 --\n1\n"
+	gaps, outs := "", ""
+	for i := 1; i <= 10; i++ {
+		name := fmt.Sprintf("format%d", i)
+		reg.Suites = append(reg.Suites, registry.Suite{Name: name, Description: "Formats.", Consumes: "a.Parsed", Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet", Lifts: []string{"parse"}}}, Probe: new(true)})
+		gaps += name + " " + name + " should run where parse fails\n"
+		outs += "-- out/" + name + "/outcome --\nstopped parse\n"
+	}
+	x += "-- gaps --\n" + gaps + outs
+	regs := []found{{path: "testdata/hypercase.json", reg: reg}}
+	s, err := load(viewCommand, false, Rev{Name: "a"}, fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte(x)}}, ".", regs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, p := range misplacedGaps(s) {
+		got = append(got, p.Where)
+	}
+	var want []string
+	for _, n := range []int{1, 10, 2, 3, 4, 5, 6, 7, 8, 9} {
+		want = append(want, fmt.Sprintf("testdata/sheet/x.txtar, gaps, line %d", n))
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("the problems are at\n\t%q\nwant\n\t%q", got, want)
+	}
+}
+
 // TestViewCrossChecks: the model has each cross-check a registry lists, with its
 // tests in the order declared, by name or by pattern, the files it
 // compares, and the groups of tests it pairs: one, for a cross-check that
