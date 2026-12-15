@@ -163,14 +163,15 @@ func (s Step) Fails(t *testing.T, run, update string, change []Edit) {
 // logged matches the first line of a message a test logged, as go test
 // prints it: indented under its test, after the file and line that logged
 // it.
-var logged = regexp.MustCompile(`^( *)[a-z_]+\.go:[0-9]+: (.*)$`)
+var logged = regexp.MustCompile(`^( *)[^ :]+\.go:[0-9]+: (.*)$`)
 
 // notes returns the messages the tests of a go test run logged, from what
 // the run printed: each message's first line, without its indent and the
 // file and line that logged it, then its further lines, which go test
-// indents four spaces under the first, indented four spaces. It leaves out
-// the rest: each test's result line, which has its duration, and the
-// package's.
+// indents four spaces under the first, indented four spaces, but for an
+// empty one, which go test prints as the indent alone and notes as an
+// empty line. It leaves out the rest: each test's result line, which has
+// its duration, and the package's.
 func notes(out []byte) []byte {
 	var b bytes.Buffer
 	under := -1 // the indent of a message's further lines, or -1 outside a message
@@ -181,7 +182,11 @@ func notes(out []byte) []byte {
 			b.WriteString(m[2] + "\n")
 			continue
 		}
-		if under >= 0 && len(line) > under && strings.TrimSpace(line[:under]) == "" {
+		switch {
+		case under >= 0 && len(line) == under && strings.TrimSpace(line) == "":
+			b.WriteString("\n")
+			continue
+		case under >= 0 && len(line) > under && strings.TrimSpace(line[:under]) == "":
 			b.WriteString("    " + line[under:] + "\n")
 			continue
 		}

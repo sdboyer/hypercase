@@ -251,10 +251,10 @@ func TestScratchRepo(t *testing.T) {
 	}
 }
 
-// TestNotes: notes returns each message a test logged, its first line
-// without its indent and the file and line that logged it, its further
-// lines indented four spaces, whatever the depth of the test that logged
-// it; and none of the result lines, of a test or of the package, nor a line
+// TestNotes: notes returns each message a test logged, from a file of any
+// name, its first line without its indent and the file and line that
+// logged it, its further lines indented four spaces, and an empty further
+// line empty, whatever the depth of the test that logged it; and none of the result lines, of a test or of the package, nor a line
 // that follows a message at its test's indent or less.
 func TestNotes(t *testing.T) {
 	const out = "--- FAIL: TestCorpus (0.02s)\n" +
@@ -268,6 +268,9 @@ func TestNotes(t *testing.T) {
 		"                evaluate: Evaluates.\n" +
 		"                - A1 -> A1: cycle\n" +
 		"            run.go:1290: a second message\n" +
+		"            step6_test.go:7: a message with an empty line\n" +
+		"                \n" +
+		"                after it\n" +
 		"            not a message's line\n" +
 		"FAIL\n" +
 		"FAIL\texample.com/sheets/step\t0.024s\n" +
@@ -279,7 +282,10 @@ func TestNotes(t *testing.T) {
 		"sheet/loop: A loop.\n" +
 		"    evaluate: Evaluates.\n" +
 		"    - A1 -> A1: cycle\n" +
-		"a second message\n"
+		"a second message\n" +
+		"a message with an empty line\n" +
+		"\n" +
+		"    after it\n"
 	if got := string(notes([]byte(out))); got != want {
 		t.Errorf("the notes:\n%s\nwant:\n%s", got, want)
 	}
