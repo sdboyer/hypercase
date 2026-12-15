@@ -1650,6 +1650,130 @@ func TestMatrixLayout(t *testing.T) {
 	}
 }
 
+// rowState is what the matrix shows of one input's row, and what the
+// page's hash keeps of its open axes.
+type rowState struct {
+	// Variants is how many rows of variants follow the input's row.
+	Variants int `json:"variants"`
+	// Spans is how many rows the row's entry under each test covers, and
+	// Totals whether that entry is a total over the rows below it, each in
+	// the matrix's order of tests, leaving out its first.
+	Spans  []int  `json:"spans"`
+	Totals []bool `json:"totals"`
+	// Handle is whether the row's handle for its variants shows them open.
+	Handle bool `json:"handle"`
+	// Vo is the inputs whose variants the hash says are open, and Keys the
+	// keys of the hash's matrix state.
+	Vo   []string `json:"vo"`
+	Keys []string `json:"keys"`
+	// HTML is the whole matrix.
+	HTML string `json:"html"`
+}
+
+// TestEntryOpensRow: a click on a hypercase's entry opens its input's
+// variants for every test, as the handle beside the input's name does: the
+// input's row then has a row for each variant below it, each test's entry
+// in it is a total over those rows and covers its own row alone, the handle
+// shows the variants open, and the hash names the input among those whose
+// variants are open and keeps nothing for the one hypercase. The matrix is
+// then the one a click on the handle makes. A click on any test's total in
+// the open row closes it again, whichever of the two opened it.
+func TestEntryOpensRow(t *testing.T) {
+	t.Parallel()
+	page, m := serve(t, toy(t), "")
+	archive := rowOf(t, m, "sheet/prices").Archive
+	// nv is how many variants the input has, its base among them.
+	nv := 0
+	for _, c := range m.Corpora {
+		for _, r := range c.Rows {
+			if r.Archive == archive {
+				nv++
+			}
+		}
+	}
+	if nv < 2 {
+		t.Fatalf("sheet/prices has %d variants, and the test needs two at least", nv)
+	}
+	// The matrix's first test, import, reaches no input of the row's group,
+	// so its entry stands for every row of the group and is in none of
+	// these.
+	tests := m.Matrix.Tests[1:]
+	pop, _ := json.Marshal([]string{"input", archive})
+	row := `document.querySelector(` + jsString(`#matrix tr:has(th.rh button.name[data-pop='`+string(pop)+`'])`) + `)`
+	const under = `((tr, j) => [...tr.querySelectorAll('td.c')].find(td => { const c = Number(td.dataset.rc.split(',')[1]); return c <= j && j < c + td.colSpan; }))`
+	ctx := tab(t)
+	state := func() rowState {
+		t.Helper()
+		return eval[rowState](t, ctx, `(() => {
+			const tr = `+row+`, tds = Array.from({ length: `+strconv.Itoa(len(tests))+` }, (_, j) => `+under+`(tr, j + 1));
+			let variants = 0;
+			for (let n = tr.nextElementSibling; n && n.classList.contains('r-variant'); n = n.nextElementSibling) variants++;
+			const st = JSON.parse(new URLSearchParams(location.hash.slice(1)).get('m') || '{}');
+			return {
+				variants, spans: tds.map(td => td ? td.rowSpan : 0), totals: tds.map(td => !!td && td.classList.contains('sub')),
+				handle: tr.querySelector('button[data-act="vo"]').classList.contains('open'),
+				vo: st.vo || [], keys: Object.keys(st).sort(), html: document.getElementById('matrix').innerHTML,
+			};
+		})()`)
+	}
+	click := func(test string) {
+		t.Helper()
+		eval[bool](t, ctx, `(`+under+`(`+row+`, `+strconv.Itoa(slices.Index(m.Matrix.Tests, test))+`).click(), true)`)
+	}
+	handle := func() {
+		t.Helper()
+		k, _ := json.Marshal(archive)
+		do(t, ctx, chromedp.Click(chromedp.CSS(`#matrix button[data-act="vo"][data-k='`+string(k)+`']`)))
+	}
+	ones, all, none := make([]int, len(tests)), make([]bool, len(tests)), make([]bool, len(tests))
+	for i := range tests {
+		ones[i], all[i] = 1, true
+	}
+	check := func(what string, got rowState, open bool) {
+		t.Helper()
+		variants, totals, vo := 0, none, []string{}
+		if open {
+			variants, totals, vo = nv, all, []string{archive}
+		}
+		if got.Variants != variants || !slices.Equal(got.Spans, ones) || !slices.Equal(got.Totals, totals) || got.Handle != open {
+			t.Errorf("%s, the input's row has %d rows of variants below it, its entries under %q cover %v rows and are totals over the rows below: %v, and its handle shows the variants open: %v; want %d rows, each entry over 1 row, totals: %v, and the handle open: %v",
+				what, got.Variants, tests, got.Spans, got.Totals, got.Handle, variants, totals, open)
+		}
+		if !slices.Equal(got.Vo, vo) || slices.Contains(got.Keys, "ho") {
+			t.Errorf("%s, the hash says the variants of %q are open, in a state with the keys %q; want %q, and no key for one hypercase", what, got.Vo, got.Keys, vo)
+		}
+	}
+
+	do(t, ctx, load(page))
+	shut := state()
+	check("as the page opens", shut, false)
+	handle()
+	byHandle := state()
+	check("after a click on the row's handle", byHandle, true)
+	if byHandle.HTML == shut.HTML {
+		t.Fatal("the row's handle changes nothing of the matrix, and the test needs it to")
+	}
+
+	do(t, ctx, load(page))
+	click("evaluate")
+	byEntry := state()
+	check("after a click on the row's entry under evaluate", byEntry, true)
+	if byEntry.HTML != byHandle.HTML {
+		t.Errorf("after a click on the row's entry under evaluate, the matrix isn't the one a click on the row's handle makes: %d bytes, want the handle's %d", len(byEntry.HTML), len(byHandle.HTML))
+	}
+	click("calc")
+	if got := state(); got.HTML != shut.HTML {
+		check("after a click on the open row's total under calc", got, false)
+		t.Errorf("after a click on the open row's total under calc, the matrix isn't the one the page opened with: %d bytes, want %d", len(got.HTML), len(shut.HTML))
+	}
+	handle()
+	click("evaluate")
+	if got := state(); got.HTML != shut.HTML {
+		check("after a click on the total under evaluate of a row its handle opened", got, false)
+		t.Errorf("after a click on the total under evaluate of a row its handle opened, the matrix isn't the one the page opened with: %d bytes, want %d", len(got.HTML), len(shut.HTML))
+	}
+}
+
 // TestCrossCheckSigns: a cross-check moves no test of the matrix. Each test a cross-check
 // names has the cross-check under its name, with how many inputs have each
 // standing, and a test two cross-checks name has both. In an input's row, the

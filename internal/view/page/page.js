@@ -310,7 +310,7 @@
   // view is the view the page shows, todo or matrix; tp are the to-do
   // items whose prose shows, by key, and tw the to-do lists whose
   // explanation does.
-  const S = { view: 'matrix', mode: 'expand', click: 'expand', vo: new Set(), po: new Set(), to: new Set(), ho: new Map(), align: '', sel: null, l: null, r: null, dm: '', pop: null, ui: false, ut: false, uv: new Set(), tp: new Set(), tw: new Set() };
+  const S = { view: 'matrix', mode: 'expand', click: 'expand', vo: new Set(), po: new Set(), to: new Set(), align: '', sel: null, l: null, r: null, dm: '', pop: null, ui: false, ut: false, uv: new Set(), tp: new Set(), tw: new Set() };
   let act = null; // a click the hash asks the page to make once, as it loads
   // The hash is a query: view, matrix where the page shows the matrix;
   // case, the modal's case by its address, l and r its handles' stages, dm
@@ -329,13 +329,6 @@
       // An axis is kept open only where it opens: for an input or a test
       // the revision has, whose axis has more than one member.
       for (const [k, axis] of [['vo', 'v'], ['po', 'p'], ['to', 't']]) if (Array.isArray(h[k])) S[k] = new Set(h[k].filter(x => expandable(axis, x)));
-      // A hypercase's clicks are kept only for an input and a test the
-      // revision has, each axis once, and only of the axes it expands, so
-      // the rows and the handles agree.
-      if (Array.isArray(h.ho)) for (const x of h.ho) {
-        const o = Array.isArray(x) && x.length === 3 && inputs.has(x[0]) && testAt.has(x[1]) ? [...new Set(String(x[2]))].filter(a => expands.get(hkey(x[0], x[1])).has(a)).join('') : '';
-        if (o) S.ho.set(hkey(x[0], x[1]), o);
-      }
       if (typeof h.align === 'string') S.align = h.align;
       if (Array.isArray(h.pop)) S.pop = h.pop;
       if (h.act && Array.isArray(h.act.hypercase)) act = h.act;
@@ -359,7 +352,7 @@
   }
   if (!isShown(S.sel)) S.sel = null;
   const remember = () => {
-    const h = { mode: S.mode, click: S.click, vo: [...S.vo], po: [...S.po], to: [...S.to], ho: [...S.ho].map(([k, o]) => [...k.split('\u0000'), o]), align: S.align, pop: S.pop };
+    const h = { mode: S.mode, click: S.click, vo: [...S.vo], po: [...S.po], to: [...S.to], align: S.align, pop: S.pop };
     if (C) Object.assign(h, { ui: S.ui, ut: S.ut, uv: [...S.uv] });
     const q = [];
     if (S.view === 'todo') q.push('view=todo');
@@ -448,7 +441,7 @@
         `<option value="${esc(o.k)}"${o.k === S.align ? ' selected' : ''}>${esc(o.v.kind === 'base' ? 'base' : `${KIND[o.v.kind]} ${o.v.name}`)} (${o.made}${o.declined || o.missing || o.unrecorded ? `, ${noVariantN(o.declined, o.missing, o.unrecorded)}` : ''}${o.gone ? `, ${o.gone} only before` : ''})</option>`).join('') + '</select></label>';
     } else {
       html += `<span class="ctl">${fw('a click on a hypercase')} ${seg('click', S.click, [
-        ['expand', 'expand', 'Expands the hypercase’s axes that have more than one member, for it alone.'],
+        ['expand', 'expand', 'Opens or closes the input’s variants and paths, for every test, and the test’s variants, for every input.'],
         ['drill', 'cases', 'As a pivot table does: headers expand, and a click on a hypercase lists its cases.'],
       ])}</span>`;
       // A level control is there for each axis that opens somewhere.
@@ -460,37 +453,19 @@
 
   // ---- the layout: the rows and the display tests the matrix shows ----
   // openAxes returns the axes open for one hypercase: of those it
-  // expands, those its input's or its test's header opens, and those a
-  // click on the hypercase opened for it alone. What another hypercase
-  // opens is never among them, so what a hypercase shows depends on its
-  // own clicks and the headers. An axis of one member is never open, even
-  // under a header that opens it for others: an input can have two paths
-  // to one test's group and one to another's.
+  // expands, those open for its input, its variants and its paths, and for
+  // its test, its variants. An input's axis is open or closed for every
+  // hypercase of the input at once, and a test's for every hypercase of the
+  // test: the header's handle, the level control and a click on any one of
+  // their entries all open and close the same thing. An axis of one member
+  // is never open, even where it is open for others: an input can have two
+  // paths to one test's group and one to another's.
   function openAxes(archive, test) {
-    const o = S.ho.get(hkey(archive, test)) || '', ex = expands.get(hkey(archive, test));
-    return { v: ex.has('v') && (S.vo.has(archive) || o.includes('v')), p: ex.has('p') && (S.po.has(archive) || o.includes('p')), t: ex.has('t') && (S.to.has(test) || o.includes('t')) };
-  }
-  // ofAxis reports whether a hypercase's key is of an input's axis, its
-  // variants or paths, or of a test's, its variants.
-  const ofAxis = (hk, axis, k) => axis === 't' ? hk.endsWith('\u0000' + k) : hk.startsWith(k + '\u0000');
-  // axisShown reports whether some hypercase opens an axis of an input or
-  // a test, so its rows or its display tests show.
-  function axisShown(axis, k) {
-    if ({ v: S.vo, p: S.po, t: S.to }[axis].has(k)) return true;
-    for (const [hk, o] of S.ho) if (o.includes(axis) && ofAxis(hk, axis, k) && testShown(hk.slice(hk.indexOf('\u0000') + 1))) return true;
-    return false;
-  }
-  // closeAxis closes an axis of an input or a test where clicks opened it
-  // for one hypercase, or, with no k, every one's.
-  function closeAxis(axis, k) {
-    for (const [hk, o] of [...S.ho]) {
-      if (!o.includes(axis) || (k !== undefined && !ofAxis(hk, axis, k))) continue;
-      const n = o.replace(axis, '');
-      if (n) S.ho.set(hk, n); else S.ho.delete(hk);
-    }
+    const ex = expands.get(hkey(archive, test));
+    return { v: ex.has('v') && S.vo.has(archive), p: ex.has('p') && S.po.has(archive), t: ex.has('t') && S.to.has(test) };
   }
   // A display test is what the matrix shows across: a test, or, where a
-  // hypercase opens its variant axis, its total and each of its variants.
+  // test's variants are open, its total and each of its variants.
   // Each is in a group, tg, of groups,
   // the groups of tests the matrix shows: the model's, or, given a base,
   // those with a test the page shows, as the model orders them, each with
@@ -499,13 +474,12 @@
   // test only the base has shows on its own, gone.
   // testShown reports whether the matrix shows a test's display test: given a
   // base, one that changed or only one revision has, or, where ut shows
-  // them, any. A click that opened a hypercase of a test the fold hides
-  // opens nothing until the fold opens.
+  // them, any.
   const testShown = name => { if (!C) return true; const to = testOrder.get(name); return !!to && !!(to.mark || to.gone || to.new || S.ut); };
   function displayTests() {
     const out = [], groups = [];
     const push = (tg, gi, t) => {
-      if (axisShown('t', t.name)) {
+      if (S.to.has(t.name)) {
         out.push({ tg, g: gi, test: t.name, tv: null, total: true });
         t.variants.forEach((v, vi) => out.push({ tg, g: gi, test: t.name, tv: vi }));
       } else out.push({ tg, g: gi, test: t.name, tv: null });
@@ -554,7 +528,7 @@
           // the base's.
           const gin = goneInputs.get(io.archive);
           const input = { archive: gin.archive, corpus: gin.corpus, name: gin.name, variants: gin.variants };
-          const vOpen = expandable('v', io.archive) && axisShown('v', io.archive);
+          const vOpen = expandable('v', io.archive) && S.vo.has(io.archive);
           if (S.mode === 'align') {
             const gv = gin.variants.find(x => alignKey(x) === S.align);
             if (gv) out.push({ kind: 'gone', g: gi, input, gi: gin, gone: gv, aligned: true });
@@ -1027,7 +1001,7 @@
       }
       const t = tests.find(x => x.t.name === dtest.test).t;
       const c = decls.get(t.name) || {};
-      const open = axisShown('t', t.name), shown = open;
+      const open = S.to.has(t.name), shown = open;
       const tag = c.kind === 'lift' ? ' ' + fw('converter') : '';
       // A test's variants have a handle where they have more than one
       // member.
@@ -1051,7 +1025,7 @@
     if (anyTV) {
       html += '<tr>';
       for (const dtest of shownTests) {
-        if (dtest.gone || !axisShown('t', dtest.test)) continue;
+        if (dtest.gone || !S.to.has(dtest.test)) continue;
         const t = tests.find(x => x.t.name === dtest.test).t;
         const j = dtests.findIndex(c => c.test === t.name && c.total);
         html += `<th class="tv${subtotals(j) ? ' total' : ''}" title="every variant of ${esc(t.name)}">${fw('total')}</th>` + t.variants.map(v => `<th class="tv">${v === t.name ? fw('base') : nm(v)}</th>`).join('');
@@ -1157,7 +1131,7 @@
     if (r.kind === 'input') {
       const nv = input.variants.length, nd = input.variants.filter(v => v.declined).length, nmiss = input.variants.filter(v => v.missing).length, nu = input.variants.filter(v => v.unrecorded).length;
       const np = pathExtent(r.g);
-      const vo = axisShown('v', input.archive), po = axisShown('p', input.archive);
+      const vo = S.vo.has(input.archive), po = S.po.has(input.archive);
       // Each of the input's axes has a handle where it has more than one
       // member.
       const ng = C ? (gone.get(input.archive) || []).length : 0;
@@ -2083,7 +2057,7 @@
     const names = [...new Set(dtests.map(x => x.test))];
     // only is the hypercase's one member whose case the panel shows, where
     // it has one.
-    const open = c.h.members.filter(opens).length;
+    const cases = c.h.members.filter(opens).length;
     const only = c.h.members.findIndex(opens);
     const openOnly = () => openCase([archive, r.input.variants[only].input, dtest.test]);
     if (S.click === 'drill') {
@@ -2091,32 +2065,28 @@
       // variant the probe skipped, every other variant stopped or making
       // none, opens it; one that changed lists its members, to show the
       // changes.
-      const lone = open === 1 && ['case', 'na'].includes(c.h.members[only].standing) &&
+      const lone = cases === 1 && ['case', 'na'].includes(c.h.members[only].standing) &&
         c.h.members.every(m => opens(m) || ['stopped', 'declined', 'missing', 'unrecorded'].includes(m.standing));
       if (lone && !c.change) return openOnly;
       return () => openPop(['drill', archive, ...names], entryElement(r, dtest));
     }
-    // A click opens or closes the axes of the entry's hypercases alone, of
-    // each the axes it expands, those with more than one member; an axis a
-    // header opens for every hypercase is none a click toggles.
-    const byHeader = (a, test) => a === 't' ? S.to.has(test) : (a === 'v' ? S.vo : S.po).has(archive);
-    const hs = names.map(test => ({ test, want: [...expands.get(hkey(archive, test))].filter(a => !byHeader(a, test)) }));
+    // A click opens or closes the axes the entry's hypercases expand,
+    // those with more than one member, as the handles in the headers do:
+    // the input's variants and paths, for every test, and each test's
+    // variants, for every input.
+    const open = (a, test) => a === 't' ? S.to.has(test) : (a === 'v' ? S.vo : S.po).has(archive);
+    const axes = names.flatMap(test => [...expands.get(hkey(archive, test))].map(a => ({ a, test })));
     // With no axis to expand, a hypercase that changed lists its members,
     // as the other switch does, to show the changes, and one that didn't
     // opens its one member's case, where the panel shows it.
-    if (!hs.some(x => x.want.length) && c.change) return () => openPop(['drill', archive, ...names], entryElement(r, dtest));
-    if (!hs.some(x => x.want.length)) return open === 1 ? openOnly : null;
+    if (!axes.length && c.change) return () => openPop(['drill', archive, ...names], entryElement(r, dtest));
+    if (!axes.length) return cases === 1 ? openOnly : null;
     return () => {
-      // It toggles the clicks of the hypercases it picks axes of alone: it
-      // opens those axes, or, where they are all open, closes every axis a
-      // click opened for them. One it picks no axis of keeps its clicks.
-      const picked = hs.filter(x => x.want.length);
-      const shut = picked.every(x => x.want.every(a => (S.ho.get(hkey(archive, x.test)) || '').includes(a)));
-      for (const x of picked) {
-        const k = hkey(archive, x.test);
-        let o = S.ho.get(k) || '';
-        for (const a of x.want) if (!o.includes(a)) o += a;
-        if (shut) S.ho.delete(k); else S.ho.set(k, o);
+      // It opens those axes, or, where they are all open, closes them.
+      const shut = axes.every(x => open(x.a, x.test));
+      for (const { a, test } of axes) {
+        const set = { v: S.vo, p: S.po, t: S.to }[a], k = a === 't' ? test : archive;
+        if (shut) set.delete(k); else set.add(k);
       }
       render();
     };
@@ -2194,7 +2164,6 @@
     if (lv) {
       const set = S[lv.dataset.level], axis = { vo: 'v', po: 'p', to: 't' }[lv.dataset.level];
       set.clear();
-      if (lv.dataset.v !== '1') closeAxis(axis);
       // It opens the axis of each input or test where it has more than
       // one member.
       if (lv.dataset.v === '1') for (const k of axis === 't' ? X.tests : [...X.rows.flatMap(g => g.inputs.map(i => i.archive)), ...goneInputs.keys()]) if (expandable(axis, k)) set.add(k);
@@ -2203,10 +2172,8 @@
     }
     const a = t.closest('[data-act]');
     if (a) {
-      const k = JSON.parse(a.dataset.k), axis = { vo: 'v', po: 'p', to: 't' }[a.dataset.act];
-      // A handle shows its axis open wherever some hypercase opens it, and
-      // closes it there too.
-      if (axisShown(axis, k)) { S[a.dataset.act].delete(k); closeAxis(axis, k); } else S[a.dataset.act].add(k);
+      const k = JSON.parse(a.dataset.k), set = S[a.dataset.act];
+      if (set.has(k)) set.delete(k); else set.add(k);
       render();
       return;
     }
