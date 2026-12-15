@@ -1,11 +1,11 @@
-$ FIXTURE_UPDATE_GOLDEN=1 go test  # claims
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # cross-checks
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    the claim same-values fails: echo and shout don't give the same files for 2 of the 3 inputs they have cases of.
+    the cross-check same-values fails: echo and shout don't give the same files for 2 of the 3 inputs they have cases of.
         script/differs: values.txt differs (-echo +shout):
         - A1 6
         + A1 7
         script/lacks: echo has values.txt, and shout has none.
-        Fix the code so that the tests agree, or change the claim.
+        Fix the code so that the tests agree, or change the cross-check.
         An update writes no findings.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
@@ -30,13 +30,13 @@ $ cat testdata/checks/same-files.txt
 script/agrees
 script/differs
 script/lacks
-$ go test  # claims
-    the claim same-values fails: echo and shout don't give the same files for 2 of the 3 inputs they have cases of.
+$ go test  # cross-checks
+    the cross-check same-values fails: echo and shout don't give the same files for 2 of the 3 inputs they have cases of.
         script/differs: values.txt differs (-echo +shout):
         - A1 6
         + A1 7
         script/lacks: echo has values.txt, and shout has none.
-        Fix the code so that the tests agree, or change the claim.
+        Fix the code so that the tests agree, or change the cross-check.
         An update writes no findings.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
@@ -58,9 +58,9 @@ $ go test  # claims
 FAIL
 [exit 1]
 # a normal run gives the same note, and writes nothing
-$ FIXTURE_UPDATE_GOLDEN=1 go test  # claim-every-file
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # cross-check-every-file
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    the claim same-values fails: echo and shout don't give the same files for 3 of the 3 inputs they have cases of.
+    the cross-check same-values fails: echo and shout don't give the same files for 3 of the 3 inputs they have cases of.
         script/agrees: inputs differs (-echo +shout):
           values.txt
         -   in/do/out/values.txt
@@ -79,7 +79,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # claim-every-file
         + b.txt
         +   in/shout/out/b.txt
         script/lacks: echo has values.txt, and shout has none.
-        Fix the code so that the tests agree, or change the claim.
+        Fix the code so that the tests agree, or change the cross-check.
         An update writes no findings.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
@@ -102,7 +102,7 @@ FAIL
 [exit 1]
 $ edit testdata/script/differs.txtar  # shout now prints 6 for A1
 $ edit testdata/script/lacks.txtar  # shout now prints a value for A1
-$ FIXTURE_UPDATE_GOLDEN=1 go test  # claims
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # cross-checks
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script
@@ -126,7 +126,7 @@ $ cat testdata/checks/same-values.txt
 script/agrees
 script/differs
 script/lacks
-$ go test  # claims
+$ go test  # cross-checks
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/agrees
@@ -146,7 +146,7 @@ $ go test  # claims
         --- PASS: TestCorpus/checks/same-values
 PASS
 $ edit testdata/script/agrees.txtar  # shout's case of the input is not committed
-$ go test  # claims
+$ go test  # cross-checks
     script/agrees: echo and shout print the same value for A1.
         shout: Does what the input's shout/ tree says.
         out/shout/inputs has no golden.
@@ -155,9 +155,9 @@ $ go test  # claims
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
         out/shout/values.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-    the claim same-values fails: echo and shout don't give the same files for 1 of the 3 inputs they have cases of.
+    the cross-check same-values fails: echo and shout don't give the same files for 1 of the 3 inputs they have cases of.
         script/agrees: echo has a case, and shout has none.
-        Fix the code so that the tests agree, or change the claim.
+        Fix the code so that the tests agree, or change the cross-check.
         An update writes no findings.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -178,7 +178,7 @@ $ go test  # claims
         --- FAIL: TestCorpus/checks/same-values
 FAIL
 [exit 1]
-$ FIXTURE_UPDATE_GOLDEN=1 go test  # claims
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # cross-checks
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script
@@ -198,7 +198,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # claims
         --- PASS: TestCorpus/checks/same-files
         --- PASS: TestCorpus/checks/same-values
 PASS
-$ go test  # claims
+$ go test  # cross-checks
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/agrees
@@ -217,9 +217,9 @@ $ go test  # claims
         --- PASS: TestCorpus/checks/same-files
         --- PASS: TestCorpus/checks/same-values
 PASS
-$ FIXTURE_UPDATE_GOLDEN=1 go test  # claim-unknown-test
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # cross-check-unknown-test
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    the claim same-values fails: it names the test nosuch, and no test of that name has a case of an input under the corpus root.
+    the cross-check same-values fails: it names the test nosuch, and no test of that name has a case of an input under the corpus root.
         Name a test that a package under the corpus root registers.
         An update writes no findings.
 --- FAIL: TestCorpus

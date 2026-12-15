@@ -201,7 +201,7 @@
       "name": "cases",
       "description": "Lists every case, with its outcome, its test's entry, its input's flaws and its files.",
       "hypothesis": null,
-      "claim": null
+      "crossCheck": null
     }
   ]
 }

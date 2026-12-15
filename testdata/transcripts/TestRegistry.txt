@@ -227,13 +227,13 @@ $ go test  # echo-shout-checks
         +       "name": "cases",
         +       "description": "Lists every case, with its outcome, its test's entry, its input's flaws and its files.",
         +       "hypothesis": null,
-        +       "claim": null
+        +       "crossCheck": null
         +     },
         +     {
         +       "name": "none",
         +       "description": "Gives the findings it was declared with.",
         +       "hypothesis": null,
-        +       "claim": null
+        +       "crossCheck": null
         +     }
         +   ]
           }
@@ -406,13 +406,13 @@ $ cat testdata/hypercase.json
       "name": "cases",
       "description": "Lists every case, with its outcome, its test's entry, its input's flaws and its files.",
       "hypothesis": null,
-      "claim": null
+      "crossCheck": null
     },
     {
       "name": "none",
       "description": "Gives the findings it was declared with.",
       "hypothesis": null,
-      "claim": null
+      "crossCheck": null
     }
   ]
 }

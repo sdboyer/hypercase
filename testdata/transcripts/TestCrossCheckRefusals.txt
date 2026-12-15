@@ -1,0 +1,66 @@
+$ go test  # cross-check-bad-name
+panic: hypercase: the cross-check name "Same" breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Rename the cross-check.
+[stack]
+[exit 2]
+$ go test  # cross-check-one-test
+panic: hypercase: the cross-check same-values names fewer than two tests, so it has nothing to compare. Give it the name of each test whose cases commit the same files.
+[stack]
+[exit 2]
+$ go test  # cross-check-bad-test
+panic: hypercase: the cross-check same-values names the test "Shout", which is no test's name, which is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Name the test.
+[stack]
+[exit 2]
+$ go test  # cross-check-test-twice
+panic: hypercase: the cross-check same-values names the test echo twice. Name each test once.
+[stack]
+[exit 2]
+$ go test  # cross-check-empty-file
+panic: hypercase: the cross-check same-values lists a file with no name. Give each file it compares by its path under out/<test>/.
+[stack]
+[exit 2]
+$ go test  # cross-check-file-twice
+panic: hypercase: the cross-check same-values lists the file values.txt twice. List each file it compares once.
+[stack]
+[exit 2]
+$ go test  # cross-check-twice
+panic: hypercase: two cross-checks are named same-files. Cross-check names are unique per package; rename one.
+[stack]
+[exit 2]
+$ go test  # cross-check-and-check
+panic: hypercase: a corpus check and a cross-check are named same-values. Their findings share testdata/checks/, so a name is unique among a package's corpus checks, hypotheses and cross-checks; rename one.
+[stack]
+[exit 2]
+$ go test  # check-and-cross-check
+panic: hypercase: a corpus check and a cross-check are named same-values. Their findings share testdata/checks/, so a name is unique among a package's corpus checks, hypotheses and cross-checks; rename one.
+[stack]
+[exit 2]
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # cross-check-no-description
+    the cross-check same-values has no description.
+        Add one: it says what the cross-check's tests have in common, in prose.
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    the cross-check same-values fails: echo and shout don't give the same files for 2 of the 3 inputs they have cases of.
+        script/differs: values.txt differs (-echo +shout):
+        - A1 6
+        + A1 7
+        script/lacks: echo has values.txt, and shout has none.
+        Fix the code so that the tests agree, or change the cross-check.
+        An update writes no findings.
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/agrees
+            --- PASS: TestCorpus/script/agrees/again
+            --- PASS: TestCorpus/script/agrees/echo
+            --- PASS: TestCorpus/script/agrees/shout
+        --- PASS: TestCorpus/script/differs
+            --- PASS: TestCorpus/script/differs/again
+            --- PASS: TestCorpus/script/differs/echo
+            --- PASS: TestCorpus/script/differs/shout
+        --- PASS: TestCorpus/script/lacks
+            --- PASS: TestCorpus/script/lacks/again
+            --- PASS: TestCorpus/script/lacks/echo
+            --- PASS: TestCorpus/script/lacks/shout
+    --- FAIL: TestCorpus/checks
+        --- PASS: TestCorpus/checks/same-files
+        --- FAIL: TestCorpus/checks/same-values
+FAIL
+[exit 1]

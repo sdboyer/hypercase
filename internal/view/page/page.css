@@ -163,16 +163,16 @@ table.hx td.c { min-width: 76px; font-variant-numeric: tabular-nums; vertical-al
 table.hx td.act { cursor: pointer; position: relative; }
 table.hx td.act::after { content: ""; position: absolute; top: 0; right: 0; border-style: solid; border-width: 0 6px 6px 0; border-color: transparent var(--act) transparent transparent; }
 table.hx td.act:hover { box-shadow: inset 0 0 0 1px var(--act); }
-/* A claim: each of its tests names it under the test's name, and each of their entries carries its sign at the entry's right, in the standing's color. */
-table.hx th.test .clm { font-weight: normal; margin-top: 3px; }
-table.hx th.test .clm .lkn { margin-left: 4px; }
+/* A cross-check: each of its tests names it under the test's name, and each of their entries carries its sign at the entry's right, in the standing's color. */
+table.hx th.test .crosscheck { font-weight: normal; margin-top: 3px; }
+table.hx th.test .crosscheck .lkn { margin-left: 4px; }
 .lk { font: 700 16px/1 var(--mono); font-style: normal; }
 table.hx td .lks { float: right; margin-left: 8px; }
 table.hx td .lks .lk + .lk { margin-left: 4px; }
 .lk-agrees { color: var(--ok); }
 .lk-differs { color: var(--bad); }
 .lk-unpaired { color: var(--gap); }
-/* The relations of the entry or the test under the pointer are outlined: an entry in the color of its relation's standing, and, where the entry or test under the pointer is of several claims, the first claim's with a solid line, the second's dashed and the third's dotted. The selection and the keyboard's focus, below, draw over it. */
+/* The relations of the entry or the test under the pointer are outlined: an entry in the color of its relation's standing, and, where the entry or test under the pointer is of several cross-checks, the first cross-check's with a solid line, the second's dashed and the third's dotted. The selection and the keyboard's focus, below, draw over it. */
 table.hx td.lk-on, table.hx th.lk-on { outline: 2px solid var(--fg); outline-offset: -2px; }
 table.hx td.lk-n1, table.hx th.lk-n1 { outline-style: dashed; }
 table.hx td.lk-n2, table.hx th.lk-n2 { outline-style: dotted; }
@@ -328,7 +328,7 @@ code.dl-add, code.dl-del, code.dl-chg { padding: 0 3px; border-radius: 3px; }
 #case .dims { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 5px 12px; align-items: baseline; }
 #case .dim { display: contents; }
 #case .dim .lab { justify-self: end; }
-/* A case's claims are one section, a line for each. */
+/* A case's cross-checks are one section, a line for each. */
 #case .dim .val .cl { display: block; }
 #case .dim .val .cl + .cl { margin-top: 4px; }
 #case .dim.d-input .val code { font-size: 15px; font-weight: 600; }

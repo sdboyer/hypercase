@@ -80,7 +80,7 @@ func init() {
 		register, ok = hypothesisRegistrations[name]
 	}
 	if !ok {
-		register, ok = claimRegistrations[name]
+		register, ok = crossCheckRegistrations[name]
 	}
 	if !ok {
 		panic("selftest: no registration named " + name)

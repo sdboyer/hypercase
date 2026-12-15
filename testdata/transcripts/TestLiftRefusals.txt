@@ -63,7 +63,7 @@ panic: hypercase: hypercase.Use was given the suite calc. It takes lifts only: a
 [stack]
 [exit 2]
 $ go test  # own-other
-panic: hypercase: hypercase.Own was given a decl.Flaw. It takes the tests the package owns, hypercase.Suite, hypercase.Lift and hypercase.FileLift values, the perturbations it owns, decl.Perturbation values, and the corpus checks, hypotheses and claims it owns, hypercase.Check, hypercase.Hypothesis and hypercase.Claim values.
+panic: hypercase: hypercase.Own was given a decl.Flaw. It takes the tests the package owns, hypercase.Suite, hypercase.Lift and hypercase.FileLift values, the perturbations it owns, decl.Perturbation values, and the corpus checks, hypotheses and cross-checks it owns, hypercase.Check, hypercase.Hypothesis and hypercase.CrossCheck values.
 [stack]
 [exit 2]
 $ go test  # lift-txt

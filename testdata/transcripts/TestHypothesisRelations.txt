@@ -53,7 +53,7 @@ $ go test  # hyp-no-descriptions
         -           }
         -         ]
         -       },
-        -       "claim": null
+        -       "crossCheck": null
         -     },
         -     {
         -       "name": "circular-stated",

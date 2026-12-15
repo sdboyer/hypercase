@@ -297,7 +297,7 @@
       "name": "products",
       "description": "Lists each file of import's committed product.",
       "hypothesis": null,
-      "claim": null
+      "crossCheck": null
     }
   ]
 }

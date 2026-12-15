@@ -179,7 +179,7 @@
           }
         ]
       },
-      "claim": null
+      "crossCheck": null
     },
     {
       "name": "circular-stated",
@@ -202,7 +202,7 @@
           }
         ]
       },
-      "claim": null
+      "crossCheck": null
     }
   ]
 }

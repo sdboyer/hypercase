@@ -259,15 +259,15 @@ func TestViewMisplacedGaps(t *testing.T) {
 	}
 }
 
-// TestViewClaims: the model has each claim a registry lists, with its
+// TestViewCrossChecks: the model has each cross-check a registry lists, with its
 // tests in the order declared and the files it compares, and the standing
-// of each input that some test of the claim has a case of, from the
+// of each input that some test of the cross-check has a case of, from the
 // committed files: agrees where the cases commit the same files, the
 // outcome and the inputs file among them; differs, with the files that
-// differ; and unpaired, with the tests that have no case. A claim that
-// lists files compares those alone. An input no test of the claim has a
-// case of is none of the claim's.
-func TestViewClaims(t *testing.T) {
+// differ; and unpaired, with the tests that have no case. A cross-check that
+// lists files compares those alone. An input no test of the cross-check has a
+// case of is none of the cross-check's.
+func TestViewCrossChecks(t *testing.T) {
 	sheet := []string{"sheet"}
 	suite := func(name string) registry.Suite {
 		return registry.Suite{Name: name, Description: "Runs.", Consumes: "a.Sheet", Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}
@@ -277,8 +277,8 @@ func TestViewClaims(t *testing.T) {
 		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "a.Sheet"}},
 		Suites: []registry.Suite{suite("evaluate"), suite("evaluate-iterative"), suite("format")},
 		Checks: []registry.Check{
-			{Name: "same-values", Description: "The evaluators print the same values.", Claim: &registry.Claim{Tests: []string{"evaluate", "evaluate-iterative"}, Files: []string{"values.txt"}}},
-			{Name: "same-files", Description: "The evaluators commit the same files.", Claim: &registry.Claim{Tests: []string{"evaluate-iterative", "evaluate"}, Files: []string{}}},
+			{Name: "same-values", Description: "The evaluators print the same values.", CrossCheck: &registry.CrossCheck{Tests: []string{"evaluate", "evaluate-iterative"}, Files: []string{"values.txt"}}},
+			{Name: "same-files", Description: "The evaluators commit the same files.", CrossCheck: &registry.CrossCheck{Tests: []string{"evaluate-iterative", "evaluate"}, Files: []string{}}},
 			{Name: "failed", Description: "Lists the failed cases."},
 		},
 	}
@@ -298,7 +298,7 @@ func TestViewClaims(t *testing.T) {
 			kase("", "evaluate", "passed", "A1 1") + kase("", "evaluate-iterative", "passed\ncodes S1", "A1 1"))},
 		// Only evaluate has a case.
 		"testdata/sheet/c.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" + kase("", "evaluate", "passed", "A1 1"))},
-		// Only format has a case, which is no test of a claim.
+		// Only format has a case, which is no test of a cross-check.
 		"testdata/sheet/d.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" + kase("", "format", "passed", "A1 1"))},
 	}
 	s, err := load(viewCommand, false, Rev{Name: "a"}, files, ".", regs)
@@ -306,38 +306,38 @@ func TestViewClaims(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := newModel(s, regs, s.linker())
-	want := []view.Claim{
-		{Name: "same-files", Description: view.Text{{Text: "The evaluators commit the same files."}}, Package: ".", Tests: []string{"evaluate-iterative", "evaluate"}, Files: []string{}, Inputs: []view.ClaimInput{
+	want := []view.CrossCheck{
+		{Name: "same-files", Description: view.Text{{Text: "The evaluators commit the same files."}}, Package: ".", Tests: []string{"evaluate-iterative", "evaluate"}, Files: []string{}, Inputs: []view.CrossCheckInput{
 			{Input: "sheet/a", Standing: "agrees", Detail: []string{}},
 			{Input: "sheet/a/variant/two", Standing: "differs", Detail: []string{"values.txt"}},
 			{Input: "sheet/b", Standing: "differs", Detail: []string{"outcome"}},
 			{Input: "sheet/c", Standing: "unpaired", Detail: []string{"evaluate-iterative"}},
 		}},
-		{Name: "same-values", Description: view.Text{{Text: "The evaluators print the same values."}}, Package: ".", Tests: []string{"evaluate", "evaluate-iterative"}, Files: []string{"values.txt"}, Inputs: []view.ClaimInput{
+		{Name: "same-values", Description: view.Text{{Text: "The evaluators print the same values."}}, Package: ".", Tests: []string{"evaluate", "evaluate-iterative"}, Files: []string{"values.txt"}, Inputs: []view.CrossCheckInput{
 			{Input: "sheet/a", Standing: "agrees", Detail: []string{}},
 			{Input: "sheet/a/variant/two", Standing: "differs", Detail: []string{"values.txt"}},
 			{Input: "sheet/b", Standing: "agrees", Detail: []string{}},
 			{Input: "sheet/c", Standing: "unpaired", Detail: []string{"evaluate-iterative"}},
 		}},
 	}
-	if !reflect.DeepEqual(m.Claims, want) {
-		t.Errorf("the model's claims\n got %+v\nwant %+v", m.Claims, want)
+	if !reflect.DeepEqual(m.CrossChecks, want) {
+		t.Errorf("the model's cross-checks\n got %+v\nwant %+v", m.CrossChecks, want)
 	}
-	// Each input a claim names is a row of the model, by the same name.
+	// Each input a cross-check names is a row of the model, by the same name.
 	rows := map[string]bool{}
 	for _, c := range m.Corpora {
 		for _, r := range c.Rows {
 			rows[r.Input] = true
 		}
 	}
-	for _, in := range m.Claims[0].Inputs {
+	for _, in := range m.CrossChecks[0].Inputs {
 		if !rows[in.Input] {
-			t.Errorf("the claim's input %s is no row of the model", in.Input)
+			t.Errorf("the cross-check's input %s is no row of the model", in.Input)
 		}
 	}
-	// A claim moves no test of the matrix: its tests stand where they
-	// would with no claim, by their names here, which is not the order
-	// the first claim names them in.
+	// A cross-check moves no test of the matrix: its tests stand where they
+	// would with no cross-check, by their names here, which is not the order
+	// the first cross-check names them in.
 	if got, want := m.Matrix.Tests, []string{"evaluate", "evaluate-iterative", "format"}; !slices.Equal(got, want) {
 		t.Errorf("the matrix's tests are %q, want %q", got, want)
 	}

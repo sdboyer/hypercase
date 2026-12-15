@@ -13,7 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/sdboyer/hypercase/archive"
-	"github.com/sdboyer/hypercase/internal/claims"
+	"github.com/sdboyer/hypercase/internal/crosscheck"
 	"github.com/sdboyer/hypercase/internal/gitfs"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/revmap"
@@ -177,7 +177,7 @@ func newModel(s *snapshot, regs []found, links *linker) *view.Model {
 		m.Problems = append(m.Problems, view.Problem{Where: p.Where, Msg: p.Msg})
 	}
 	m.Packages = viewPackages(s, regs, text)
-	m.Claims = viewClaims(s, regs, text)
+	m.CrossChecks = viewCrossChecks(s, regs, text)
 	m.Flaws = viewFlaws(s, regs, text)
 	tests, codes := viewTests(s, regs, text)
 	types := viewTypes(s, regs, tests, text)
@@ -279,18 +279,18 @@ func viewPackages(s *snapshot, regs []found, text func(string) view.Text) []view
 	return out
 }
 
-// viewClaims returns each claim the registries list, by package, then by
-// name, with the standing of each input that some test of the claim has a
+// viewCrossChecks returns each cross-check the registries list, by package, then by
+// name, with the standing of each input that some test of the cross-check has a
 // case of. A case's files are those it commits under out/<test>/, its
 // outcome and its inputs file among them, as the run compares them.
-func viewClaims(s *snapshot, regs []found, text func(string) view.Text) []view.Claim {
-	out := []view.Claim{}
+func viewCrossChecks(s *snapshot, regs []found, text func(string) view.Text) []view.CrossCheck {
+	out := []view.CrossCheck{}
 	for _, f := range regs {
 		for _, c := range f.reg.Checks {
-			if c.Claim == nil {
+			if c.CrossCheck == nil {
 				continue
 			}
-			cl := view.Claim{Name: c.Name, Description: text(c.Description), Package: pkgOf(f), Tests: list(slices.Clone(c.Claim.Tests)), Files: list(slices.Clone(c.Claim.Files)), Inputs: []view.ClaimInput{}}
+			cl := view.CrossCheck{Name: c.Name, Description: text(c.Description), Package: pkgOf(f), Tests: list(slices.Clone(c.CrossCheck.Tests)), Files: list(slices.Clone(c.CrossCheck.Files)), Inputs: []view.CrossCheckInput{}}
 			byInput := map[inputKey]map[string]map[string][]byte{}
 			for k, kase := range s.cases {
 				if !slices.Contains(cl.Tests, k.test) {
@@ -310,13 +310,13 @@ func viewClaims(s *snapshot, regs []found, text func(string) view.Text) []view.C
 				byInput[k.c][k.test] = files
 			}
 			for _, in := range slices.SortedFunc(maps.Keys(byInput), inputKey.compare) {
-				standing, detail := claims.Compare(cl.Tests, byInput[in], cl.Files)
-				cl.Inputs = append(cl.Inputs, view.ClaimInput{Input: in.String(), Standing: standing, Detail: list(detail)})
+				standing, detail := crosscheck.Compare(cl.Tests, byInput[in], cl.Files)
+				cl.Inputs = append(cl.Inputs, view.CrossCheckInput{Input: in.String(), Standing: standing, Detail: list(detail)})
 			}
 			out = append(out, cl)
 		}
 	}
-	slices.SortFunc(out, func(a, b view.Claim) int {
+	slices.SortFunc(out, func(a, b view.CrossCheck) int {
 		return cmp.Or(cmp.Compare(a.Package, b.Package), cmp.Compare(a.Name, b.Name))
 	})
 	return out

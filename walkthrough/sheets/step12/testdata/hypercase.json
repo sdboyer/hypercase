@@ -279,13 +279,13 @@
           }
         ]
       },
-      "claim": null
+      "crossCheck": null
     },
     {
       "name": "codes",
       "description": "Every code the formula evaluator and the CSV importer define is the code of some case's error.",
       "hypothesis": null,
-      "claim": null
+      "crossCheck": null
     }
   ]
 }

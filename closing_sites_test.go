@@ -670,7 +670,7 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "the suite %s's classifier %s has no description. Add one: it says what the classifier's details mean, in prose.", "a classifier with no description"},
 		{"Errorf", "the corpus check %s has no description. Add one: it says what the check asserts, in prose.", "a corpus check with no description"},
 		{"Errorf", "the hypothesis %s has no description. Add one: it says what the hypothesis claims, in prose.", "a hypothesis with no description"},
-		{"Errorf", "the claim %s has no description. Add one: it says what the claim's tests have in common, in prose.", "a claim with no description"},
+		{"Errorf", "the cross-check %s has no description. Add one: it says what the cross-check's tests have in common, in prose.", "a cross-check with no description"},
 		{"Errorf", "the hypothesis %s's predicate has no description. Add one: it says how the predicate classifies an input, in prose.", "a predicate with no description"},
 	},
 	"runner.checkRegistry": {
@@ -762,7 +762,7 @@ var messageSites = map[string][]messageSite{
 	"runner.judgeCheck": {
 		{"Errorf", "%s panicked: %v Fix the check. An update writes no findings.", "a corpus check, or a hypothesis's evaluation, that panicked"},
 		{"Errorf", "%s fails: %v. An update writes no findings.", "a hypothesis that can't be evaluated"},
-		{"Errorf", "%s fails: %v An update writes no findings.", "a claim whose tests don't agree, or that names a test with no case"},
+		{"Errorf", "%s fails: %v An update writes no findings.", "a cross-check whose tests don't agree, or that names a test with no case"},
 		{"Errorf", "the corpus check %s fails: %v The cases violate what the check requires. Fix the code or the corpus, or the check. An update writes no findings.", "a corpus check that failed"},
 		{"Errorf", "%s gave an empty finding. Fix the check: a finding says something, on one line. An update writes no findings.", "a corpus check's empty finding"},
 		{"Errorf", "%s gave a finding that holds a newline: %q. Fix the check: a finding is one line. An update writes no findings.", "a corpus check's finding with a newline"},

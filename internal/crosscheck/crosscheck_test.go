@@ -1,4 +1,4 @@
-package claims
+package crosscheck
 
 import (
 	"slices"
@@ -9,7 +9,7 @@ import (
 // commit the same files; it differs when a file's bytes differ or only
 // some cases have the file, and the detail lists those files, sorted; it is
 // unpaired when a test has no case, and the detail lists those tests in the
-// claim's order. With a list of files to compare, a difference in any other
+// cross-check's order. With a list of files to compare, a difference in any other
 // file doesn't count, and a listed file that no case has is the same in all
 // of them.
 func TestCompare(t *testing.T) {

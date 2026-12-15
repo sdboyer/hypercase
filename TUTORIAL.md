@@ -845,32 +845,33 @@ reads circular
 The two tests are independent. Nothing tells hypercase that their outputs
 should match.
 
-## 11. Claims
+## 11. Cross-checks
 
 > [!NOTE]
 > New names to remember:
 >
-> - `evaluators-agree`, a claim
+> - `evaluators-agree`, a cross-check
 
 Two implementations of the same behavior should give the same outputs. A
-**claim** (`hypercase.Claim`) lets you say so. It names two or more tests,
-and hypercase checks that those tests commit the same files for every input.
+**cross-check** (`hypercase.CrossCheck`) lets you say so. It names two or more
+tests, and hypercase checks that those tests commit the same files for every
+input.
 
-In `evaluate_test.go`, we add the claim `evaluators-agree`, and `init`
+In `evaluate_test.go`, we add the cross-check `evaluators-agree`, and `init`
 registers it.
 
-<!-- source: walkthrough/sheets/tutorial/step11/evaluate_test.go#claim -->
+<!-- source: walkthrough/sheets/tutorial/step11/evaluate_test.go#cross-check -->
 ```go
-var evaluatorsAgree = hypercase.Claim{
+var evaluatorsAgree = hypercase.CrossCheck{
 	Name:        "evaluators-agree",
 	Description: "evaluate and evaluate-iterative commit the same files for every input.",
 	Tests:       []string{"evaluate", "evaluate-iterative"},
 }
 ```
 
-hypercase checks a claim after the cases have run. For each input, it
-compares the files that the claim's tests committed. It records the inputs
-where the tests agree in `testdata/checks/evaluators-agree.txt`.
+hypercase checks a cross-check after the cases have run. For each input, it
+compares the files that the cross-check's tests committed. It records the
+inputs where the tests agree in `testdata/checks/evaluators-agree.txt`.
 
 <!-- source: walkthrough/sheets/tutorial/step11/testdata/checks/evaluators-agree.txt -->
 ```
@@ -885,16 +886,16 @@ sheet/twice/perturbation/looped
 sheet/twice/variant/cycle
 ```
 
-In the matrix, `evaluate` and `evaluate-iterative` each show the claim's name
-under their own name. Where the two tests committed the same files for an
+In the matrix, `evaluate` and `evaluate-iterative` each show the cross-check's
+name under their own name. Where the two tests committed the same files for an
 input, each test's result for that input ends with an `=`.
 
 ## 12. When the implementations disagree
 
-A claim fails when its tests commit different files for some input. To show
-this, `differs_test.go` copies the toy into a temporary directory and adds a
-bug to the second evaluator: for a sheet with a cycle, it reports every cell
-it could not evaluate, instead of only the cells on the cycle.
+A cross-check fails when its tests commit different files for some input. To
+show this, `differs_test.go` copies the toy into a temporary directory and
+adds a bug to the second evaluator: for a sheet with a cycle, it reports every
+cell it could not evaluate, instead of only the cells on the cycle.
 
 A normal run in the copy fails two `evaluate-iterative` cases, because the
 error each one gets no longer matches its committed `error.txt`.
@@ -915,26 +916,26 @@ sheet/prices/perturbation/looped: The first cell, in cell order, replaced by a r
     If the change is intended, run SHEETS_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
 ```
 
-An update rewrites those two files to match the buggy evaluator. The claim
-then fails the update, and its message shows each file that differs between
-the two tests. (The first line is a note that hypercase prints during every
-update.)
+An update rewrites those two files to match the buggy evaluator. The
+cross-check then fails the update, and its message shows each file that
+differs between the two tests. (The first line is a note that hypercase prints
+during every update.)
 
 <!-- source: walkthrough/sheets/tutorial/step12/testdata/differs-update.txt -->
 ```
 The root-package check for the corpus root tutorial/step12 runs in normal runs, so it runs after the update: go test ./...
-the claim evaluators-agree fails: evaluate and evaluate-iterative don't give the same files for 2 of the 9 inputs they have cases of.
+the cross-check evaluators-agree fails: evaluate and evaluate-iterative don't give the same files for 2 of the 9 inputs they have cases of.
     sheet/loop/perturbation/looped: error.txt differs (-evaluate +evaluate-iterative):
     - A1 -> A1: cycle
     + A1 -> B1 -> A1: cycle
     sheet/prices/perturbation/looped: error.txt differs (-evaluate +evaluate-iterative):
     - A1 -> A1: cycle
     + A1 -> A2 -> A1: cycle
-    Fix the code so that the tests agree, or change the claim.
+    Fix the code so that the tests agree, or change the cross-check.
     An update writes no findings.
 ```
 
-Each test's committed outputs catch a change in that test's own behavior.
-The claim catches an update that would commit different outputs for the two
+Each test's committed outputs catch a change in that test's own behavior. The
+cross-check catches an update that would commit different outputs for the two
 tests. In the matrix, where the two tests differ for an input, each test's
 result for that input ends with a `≠`.

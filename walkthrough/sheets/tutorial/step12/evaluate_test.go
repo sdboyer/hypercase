@@ -69,13 +69,13 @@ func evaluateWith(eval func(fs.FS) ([]byte, error)) func(t *hypercase.T, in Cell
 
 // doc:end suites
 
-// doc:begin claim
-var evaluatorsAgree = hypercase.Claim{
+// doc:begin cross-check
+var evaluatorsAgree = hypercase.CrossCheck{
 	Name:        "evaluators-agree",
 	Description: "evaluate and evaluate-iterative commit the same files for every input.",
 	Tests:       []string{"evaluate", "evaluate-iterative"},
 }
 
-// doc:end claim
+// doc:end cross-check
 
 func TestCorpus(t *testing.T) { hypercase.Test(t) }

@@ -112,7 +112,7 @@
       "name": "located",
       "description": "Every case's error starts with the cell it is about, but a known gap's.",
       "hypothesis": null,
-      "claim": null
+      "crossCheck": null
     }
   ]
 }

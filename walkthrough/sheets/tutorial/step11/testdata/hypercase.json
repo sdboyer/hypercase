@@ -148,7 +148,7 @@
       "name": "evaluators-agree",
       "description": "evaluate and evaluate-iterative commit the same files for every input.",
       "hypothesis": null,
-      "claim": {
+      "crossCheck": {
         "tests": [
           "evaluate",
           "evaluate-iterative"

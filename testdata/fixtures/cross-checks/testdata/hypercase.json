@@ -183,7 +183,7 @@
       "name": "same-files",
       "description": "echo and again commit the same files.",
       "hypothesis": null,
-      "claim": {
+      "crossCheck": {
         "tests": [
           "echo",
           "again"
@@ -195,7 +195,7 @@
       "name": "same-values",
       "description": "echo and shout print the same values.",
       "hypothesis": null,
-      "claim": {
+      "crossCheck": {
         "tests": [
           "echo",
           "shout"

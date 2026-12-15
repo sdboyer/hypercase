@@ -16,7 +16,7 @@ import (
 
 // Register registers what a package declares to hypercase: its project,
 // its flaws, its properties, its corpus types, its suites, its corpus
-// checks, hypotheses and claims, and its options, among them the tests it owns
+// checks, hypotheses and cross-checks, and its options, among them the tests it owns
 // and the lifts it uses. A suite given to
 // Register is one the package owns, as one given to [Own] is. It is called
 // when the package is initialized, from an init function, before any test
@@ -45,8 +45,8 @@ func Register(items ...any) {
 			reg.addProperty(v)
 		case Hypothesis:
 			reg.addHypothesis(v)
-		case Claim:
-			reg.addClaim(v)
+		case CrossCheck:
+			reg.addCrossCheck(v)
 		case Option:
 			v.apply(&reg)
 		case testDecl:
@@ -63,7 +63,7 @@ func Register(items ...any) {
 			case *erase.Perturbation:
 				refuse(fmt.Sprintf("Register was given the perturbation %s. List it in its corpus type's Perturbations, and pass it to hypercase.Own in the package that owns it.", e.Name))
 			default:
-				refuse(fmt.Sprintf("Register was given a %T, which is nothing hypercase registers. Pass a decl.Project, a decl.Flaw, a decl.Property, a decl.Type, a hypercase.Suite, a hypercase.Check, a hypercase.Hypothesis, a hypercase.Claim or an option, such as hypercase.Own or hypercase.Root.", item))
+				refuse(fmt.Sprintf("Register was given a %T, which is nothing hypercase registers. Pass a decl.Project, a decl.Flaw, a decl.Property, a decl.Type, a hypercase.Suite, a hypercase.Check, a hypercase.Hypothesis, a hypercase.CrossCheck or an option, such as hypercase.Own or hypercase.Root.", item))
 			}
 		}
 	}
@@ -80,8 +80,8 @@ type Option struct {
 // lifts, [Lift] and [FileLift] values. The package runs their cases, and
 // writes and judges their sections. One package owns each test.
 //
-// Own also takes the corpus checks, hypotheses and claims the package
-// owns, [Check], [Hypothesis] and [Claim] values, as Register does: it
+// Own also takes the corpus checks, hypotheses and cross-checks the package
+// owns, [Check], [Hypothesis] and [CrossCheck] values, as Register does: it
 // runs them, and writes and judges their findings.
 //
 // Own also takes the perturbations the package owns, [decl.Perturbation]
@@ -112,8 +112,8 @@ func Own(tests ...any) Option {
 				r.addHypothesis(h)
 				continue
 			}
-			if c, ok := item.(Claim); ok {
-				r.addClaim(c)
+			if c, ok := item.(CrossCheck); ok {
+				r.addCrossCheck(c)
 				continue
 			}
 			if l, ok := item.(liftDecl); ok {
@@ -126,7 +126,7 @@ func Own(tests ...any) Option {
 					continue
 				}
 			}
-			refuse(fmt.Sprintf("hypercase.Own was given a %T. It takes the tests the package owns, hypercase.Suite, hypercase.Lift and hypercase.FileLift values, the perturbations it owns, decl.Perturbation values, and the corpus checks, hypotheses and claims it owns, hypercase.Check, hypercase.Hypothesis and hypercase.Claim values.", item))
+			refuse(fmt.Sprintf("hypercase.Own was given a %T. It takes the tests the package owns, hypercase.Suite, hypercase.Lift and hypercase.FileLift values, the perturbations it owns, decl.Perturbation values, and the corpus checks, hypotheses and cross-checks it owns, hypercase.Check, hypercase.Hypothesis and hypercase.CrossCheck values.", item))
 		}
 	}}
 }

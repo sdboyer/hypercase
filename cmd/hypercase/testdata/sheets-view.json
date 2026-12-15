@@ -54,7 +54,7 @@
       "checks": []
     }
   ],
-  "claims": [],
+  "crossChecks": [],
   "flaws": [
     {
       "name": "circular",

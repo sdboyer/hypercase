@@ -23,7 +23,7 @@ var step = reporttest.Step{
 //   - a normal run, where two evaluate-iterative cases fail because their
 //     error.txt no longer matches the committed one
 //     (testdata/differs-run.txt);
-//   - an update, which rewrites those files and then fails on the claim
+//   - an update, which rewrites those files and then fails on the cross-check
 //     evaluators-agree (testdata/differs-update.txt).
 func TestDiffers(t *testing.T) {
 	step.Fails(t, "testdata/differs-run.txt", "testdata/differs-update.txt", []reporttest.Edit{{

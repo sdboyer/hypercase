@@ -338,7 +338,7 @@ $ go test  # hyp-predicate-panics
         -           }
         -         ]
         -       },
-        -       "claim": null
+        -       "crossCheck": null
         -     },
         -     {
         -       "name": "circular-stated",
@@ -1850,7 +1850,7 @@ $ go test  # hyp
         +           }
         +         ]
         +       },
-        +       "claim": null
+        +       "crossCheck": null
         +     },
         +     {
         +       "name": "circular-stated",

@@ -191,28 +191,28 @@ type Path struct {
 	Lifts []string `json:"lifts"`
 }
 
-// A Check is a corpus check, a hypothesis or a claim the package
+// A Check is a corpus check, a hypothesis or a cross-check the package
 // registers. Their findings share testdata/checks/, so their names are one
 // name space.
 type Check struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	// Hypothesis is the hypothesis the check evaluates, or nil for a
-	// corpus check or a claim.
+	// corpus check or a cross-check.
 	Hypothesis *Hypothesis `json:"hypothesis"`
-	// Claim is the claim the check evaluates, or nil for a corpus check
+	// CrossCheck is the cross-check the check evaluates, or nil for a corpus check
 	// or a hypothesis. A registry of a format before 15 records none.
-	Claim *Claim `json:"claim"`
+	CrossCheck *CrossCheck `json:"crossCheck"`
 }
 
-// A Claim is what a registered claim declares: that its tests' cases
+// A CrossCheck is what a registered cross-check declares: that its tests' cases
 // commit the same files for every input.
-type Claim struct {
-	// Tests names the tests the claim relates, two or more, in the order
-	// the claim gives them.
+type CrossCheck struct {
+	// Tests names the tests the cross-check relates, two or more, in the order
+	// the cross-check gives them.
 	Tests []string `json:"tests"`
-	// Files lists the files the claim compares, by path under
-	// out/<test>/, sorted. When it is empty, the claim compares every
+	// Files lists the files the cross-check compares, by path under
+	// out/<test>/, sorted. When it is empty, the cross-check compares every
 	// file.
 	Files []string `json:"files"`
 }
@@ -368,8 +368,8 @@ func (r Registry) Marshal() []byte {
 			}
 			checks[i].Hypothesis = &hc
 		}
-		if cl := c.Claim; cl != nil {
-			checks[i].Claim = &Claim{
+		if cl := c.CrossCheck; cl != nil {
+			checks[i].CrossCheck = &CrossCheck{
 				Tests: append(make([]string, 0, len(cl.Tests)), cl.Tests...),
 				Files: sorted(cl.Files, func(n string) string { return n }),
 			}
@@ -461,7 +461,7 @@ var parseChecks = []func(*Registry) error{
 	(*Registry).checkSuiteProbes,
 	(*Registry).checkPropertyNames,
 	(*Registry).checkHypotheses,
-	(*Registry).checkClaims,
+	(*Registry).checkCrossChecks,
 }
 
 // check reports the first of parseChecks that refuses the registry.
@@ -767,36 +767,36 @@ func decode(data []byte) (*Registry, error) {
 	return &r, nil
 }
 
-// checkClaims reports the first claim the update couldn't have written:
+// checkCrossChecks reports the first cross-check the update couldn't have written:
 // one that is also a hypothesis, one that names fewer than two tests, an
 // empty test name or a test twice, and one that lists an empty file name or
 // a file twice.
-func (r *Registry) checkClaims() error {
+func (r *Registry) checkCrossChecks() error {
 	for _, c := range r.Checks {
-		cl := c.Claim
+		cl := c.CrossCheck
 		if cl == nil {
 			continue
 		}
 		if c.Hypothesis != nil {
-			return fmt.Errorf("the check %s is both a hypothesis and a claim, where a check is one or the other, or neither", c.Name)
+			return fmt.Errorf("the check %s is both a hypothesis and a cross-check, where a check is one or the other, or neither", c.Name)
 		}
 		if len(cl.Tests) < 2 {
-			return fmt.Errorf("the claim %s names fewer than two tests, where a claim relates two tests or more", c.Name)
+			return fmt.Errorf("the cross-check %s names fewer than two tests, where a cross-check relates two tests or more", c.Name)
 		}
 		for i, t := range cl.Tests {
 			switch {
 			case t == "":
-				return fmt.Errorf("the claim %s names a test with no name, where each of a claim's tests has a name", c.Name)
+				return fmt.Errorf("the cross-check %s names a test with no name, where each of a cross-check's tests has a name", c.Name)
 			case slices.Contains(cl.Tests[:i], t):
-				return fmt.Errorf("the claim %s names the test %s twice, where a claim names each of its tests once", c.Name, t)
+				return fmt.Errorf("the cross-check %s names the test %s twice, where a cross-check names each of its tests once", c.Name, t)
 			}
 		}
 		for i, f := range cl.Files {
 			switch {
 			case f == "":
-				return fmt.Errorf("the claim %s lists a file with no name, where each file a claim compares has a path", c.Name)
+				return fmt.Errorf("the cross-check %s lists a file with no name, where each file a cross-check compares has a path", c.Name)
 			case slices.Contains(cl.Files[:i], f):
-				return fmt.Errorf("the claim %s lists the file %s twice, where a claim lists each file it compares once", c.Name, f)
+				return fmt.Errorf("the cross-check %s lists the file %s twice, where a cross-check lists each file it compares once", c.Name, f)
 			}
 		}
 	}
@@ -815,8 +815,8 @@ var added = []struct {
 	key    string
 	holds  func(presence) bool
 }{
-	{15, "checks[].claim", func(p presence) bool {
-		return slices.ContainsFunc(p.Checks, func(c checkPresence) bool { return c.Claim != nil })
+	{15, "checks[].crossCheck", func(p presence) bool {
+		return slices.ContainsFunc(p.Checks, func(c checkPresence) bool { return c.CrossCheck != nil })
 	}},
 }
 
@@ -827,7 +827,7 @@ type presence struct {
 }
 
 type checkPresence struct {
-	Claim json.RawMessage `json:"claim"`
+	CrossCheck json.RawMessage `json:"crossCheck"`
 }
 
 // ParseAny parses a registry of any format version from [Oldest] to

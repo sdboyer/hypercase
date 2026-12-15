@@ -356,8 +356,8 @@ func (r *runner) checkDescriptions(t *testing.T) {
 		case strings.TrimSpace(c.Description) != "":
 		case c.hypothesis != nil:
 			t.Errorf("the hypothesis %s has no description.\nAdd one: it says what the hypothesis claims, in prose.", c.Name)
-		case c.claim != nil:
-			t.Errorf("the claim %s has no description.\nAdd one: it says what the claim's tests have in common, in prose.", c.Name)
+		case c.crossCheck != nil:
+			t.Errorf("the cross-check %s has no description.\nAdd one: it says what the cross-check's tests have in common, in prose.", c.Name)
 		default:
 			t.Errorf("the corpus check %s has no description.\nAdd one: it says what the check asserts, in prose.", c.Name)
 		}

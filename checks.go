@@ -42,25 +42,25 @@ type Check struct {
 	// hypothesis is the hypothesis a check of the framework's evaluates,
 	// whose findings it computes in place of Run.
 	hypothesis *hypothesis
-	// claim is the claim a check of the framework's evaluates, whose
+	// crossCheck is the cross-check a check of the framework's evaluates, whose
 	// findings it computes in place of Run.
-	claim *claim
+	crossCheck *crossCheck
 }
 
 // kind says what the check is, in a message: a corpus check, a hypothesis
-// or a claim.
+// or a cross-check.
 func (c Check) kind() string {
 	switch {
 	case c.hypothesis != nil:
 		return "hypothesis"
-	case c.claim != nil:
-		return "claim"
+	case c.crossCheck != nil:
+		return "cross-check"
 	}
 	return "corpus check"
 }
 
 // what names the check in a message: the corpus check, the hypothesis or
-// the claim, and its name.
+// the cross-check, and its name.
 func (c Check) what() string {
 	return "the " + c.kind() + " " + c.Name
 }
@@ -146,7 +146,7 @@ func (r *registrations) addCheck(c Check) {
 	r.checks = append(r.checks, c)
 }
 
-// checkCheckName refuses a second corpus check, hypothesis or claim of
+// checkCheckName refuses a second corpus check, hypothesis or cross-check of
 // one name in the package, whose findings share testdata/checks/: kind
 // says which the new one is, as Check.kind does.
 func (r *registrations) checkCheckName(name, kind string) {
@@ -161,15 +161,15 @@ func (r *registrations) checkCheckName(name, kind string) {
 		case was == kind && kind == "hypothesis":
 			refuse(fmt.Sprintf("two hypotheses are named %s. Hypothesis names are unique per package; rename one.", name))
 		case was == kind:
-			refuse(fmt.Sprintf("two claims are named %s. Claim names are unique per package; rename one.", name))
-		case was != "claim" && kind != "claim":
+			refuse(fmt.Sprintf("two cross-checks are named %s. Cross-check names are unique per package; rename one.", name))
+		case was != "cross-check" && kind != "cross-check":
 			refuse(fmt.Sprintf("a corpus check and a hypothesis are named %s. Their findings share testdata/checks/, so a name is unique among a package's checks and hypotheses; rename one.", name))
 		default:
 			other := was
-			if was == "claim" {
+			if was == "cross-check" {
 				other = kind
 			}
-			refuse(fmt.Sprintf("a %s and a claim are named %s. Their findings share testdata/checks/, so a name is unique among a package's corpus checks, hypotheses and claims; rename one.", other, name))
+			refuse(fmt.Sprintf("a %s and a cross-check are named %s. Their findings share testdata/checks/, so a name is unique among a package's corpus checks, hypotheses and cross-checks; rename one.", other, name))
 		}
 	}
 }
@@ -222,10 +222,10 @@ func (r *runner) runChecks(t *testing.T, found []registry.Found) {
 					r.judgeCheck(t, c, p, findings, err)
 					return
 				}
-				if cl := c.claim; cl != nil {
+				if cl := c.crossCheck; cl != nil {
 					var findings []string
 					var err error
-					p := call(func(*called) { findings, err = evaluateClaim(cl, cases) })
+					p := call(func(*called) { findings, err = evaluateCrossCheck(cl, cases) })
 					r.judgeCheck(t, c, p, findings, err)
 					return
 				}
@@ -240,7 +240,7 @@ func (r *runner) runChecks(t *testing.T, found []registry.Found) {
 }
 
 // judgeCheck judges what one check gave, a corpus check's run or a
-// hypothesis's or a claim's evaluation, as call recovered it: it fails on a panic or an
+// hypothesis's or a cross-check's evaluation, as call recovered it: it fails on a panic or an
 // error, and otherwise compares the findings with their golden, or writes
 // them in an update.
 func (r *runner) judgeCheck(t *testing.T, c Check, p *called, findings []string, err error) {
@@ -251,7 +251,7 @@ func (r *runner) judgeCheck(t *testing.T, c Check, p *called, findings []string,
 	case err != nil && c.hypothesis != nil:
 		t.Errorf("%s fails: %v.\nAn update writes no findings.", c.what(), err)
 		return
-	case err != nil && c.claim != nil:
+	case err != nil && c.crossCheck != nil:
 		t.Errorf("%s fails: %v\nAn update writes no findings.", c.what(), err)
 		return
 	case err != nil:

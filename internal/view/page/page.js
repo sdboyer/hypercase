@@ -114,29 +114,29 @@
   const sections = new Map(M.archives.map(a => [a.path, new Map(a.sections.map(s => [s.name, s]))]));
   const caseOf = (c, test) => { const r = rows.get(c); return r ? r.cases.find(x => x.test === test) : undefined; };
   const hkey = (archive, test) => archive + '\u0000' + test;
-  // ---- claims ----
-  // A claim says its tests' cases of each input commit the same files.
+  // ---- cross-checks ----
+  // A cross-check says its tests' cases of each input commit the same files.
   // So it states one relation for each input it covers, between the
-  // hypercases of its tests, with a standing. claimAt is the list of
-  // those relations, each claim's by the input, and claimsOf the claims
+  // hypercases of its tests, with a standing. crossCheckAt is the list of
+  // those relations, each cross-check's by the input, and crossChecksOf the cross-checks
   // that name a test, by the test.
-  const claimAt = M.claims.map(cl => new Map(cl.inputs.map(x => [x.input, x])));
-  const claimsOf = new Map();
-  M.claims.forEach((cl, ci) => cl.tests.forEach(t => claimsOf.set(t, [...(claimsOf.get(t) || []), ci])));
-  // LINK is the sign of a claim's standing. The matrix draws it in the
-  // entry of each of the claim's tests, wherever the test stands.
+  const crossCheckAt = M.crossChecks.map(cl => new Map(cl.inputs.map(x => [x.input, x])));
+  const crossChecksOf = new Map();
+  M.crossChecks.forEach((cl, ci) => cl.tests.forEach(t => crossChecksOf.set(t, [...(crossChecksOf.get(t) || []), ci])));
+  // LINK is the sign of a cross-check's standing. The matrix draws it in the
+  // entry of each of the cross-check's tests, wherever the test stands.
   const LINK = { agrees: '=', differs: '≠', unpaired: '?' };
   const LINK_WORDS = { agrees: 'the tests commit the same files', differs: 'some file differs', unpaired: 'only some of the tests have a case' };
   const linkMark = (standing, title, ci) => `<span class="lk lk-${standing}"${ci === undefined ? '' : ` data-ci="${ci}"`}${title ? ` title="${esc(title)}"` : ''}>${LINK[standing]}</span>`;
   const andList = xs => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];
-  // claimStanding is a claim's standing over rows: a variant's row gives
+  // crossCheckStanding is a cross-check's standing over rows: a variant's row gives
   // its variant, and an input's row every variant of the input. Over one
   // variant, it is the variant's own. Over more, it is theirs together,
   // which differs where one differs, is unpaired where one is and none
-  // differs, and otherwise agrees. It is null where the claim covers
+  // differs, and otherwise agrees. It is null where the cross-check covers
   // none of them.
-  function claimStanding(rs, ci) {
-    const at = claimAt[ci], cl = M.claims[ci];
+  function crossCheckStanding(rs, ci) {
+    const at = crossCheckAt[ci], cl = M.crossChecks[ci];
     const ins = new Set(rs.flatMap(r => r.kind === 'variant' ? [r.input.variants[r.v].input] : r.kind === 'input' ? r.input.variants.map(v => v.input) : []));
     const got = [...ins].map(i => at.get(i)).filter(Boolean);
     if (!got.length) return null;
@@ -147,15 +147,15 @@
     else if (standing === 'agrees') title = `${andList(cl.tests)} commit the same files for ${got[0].input}`;
     else if (standing === 'differs') title = `${andList(cl.tests)} differ for ${got[0].input}: ${got[0].detail.join(', ')}`;
     else title = `${andList(got[0].detail)} ${got[0].detail.length === 1 ? 'has' : 'have'} no case of ${got[0].input}`;
-    return { standing, title: `claim ${cl.name}: ${title}` };
+    return { standing, title: `cross-check ${cl.name}: ${title}` };
   }
-  // claimMarks is the relations an entry is in, and their signs: for each
-  // claim that names a test the entry is under, the test itself and not a
-  // variant of it, the claim's standing over the entry's rows. rel is
-  // those relations, each a claim and its standing.
-  function claimMarks(sp) {
-    const cis = [...new Set(sp.dtests.filter(d => d.tv === null && !d.fold && !d.gone).flatMap(d => claimsOf.get(d.test) || []))].sort((a, b) => a - b);
-    const marks = cis.map(ci => ({ ci, st: claimStanding(sp.rows, ci) })).filter(x => x.st);
+  // crossCheckMarks is the relations an entry is in, and their signs: for each
+  // cross-check that names a test the entry is under, the test itself and not a
+  // variant of it, the cross-check's standing over the entry's rows. rel is
+  // those relations, each a cross-check and its standing.
+  function crossCheckMarks(sp) {
+    const cis = [...new Set(sp.dtests.filter(d => d.tv === null && !d.fold && !d.gone).flatMap(d => crossChecksOf.get(d.test) || []))].sort((a, b) => a - b);
+    const marks = cis.map(ci => ({ ci, st: crossCheckStanding(sp.rows, ci) })).filter(x => x.st);
     return { rel: marks.map(x => ({ ci: x.ci, standing: x.st.standing })), html: marks.length ? `<span class="lks">${marks.map(x => linkMark(x.st.standing, x.st.title, x.ci)).join('')}</span>` : '' };
   }
   const changes = new Map();
@@ -1033,19 +1033,19 @@
       // member.
       const toggle = expandable('t', t.name) ? `<div><button class="ax${open ? ' open' : ''}" data-act="to" ${data('k', t.name)} title="the test’s variants">${open ? '▾' : '▸'} ${plural(t.variants.length, 'variant')}</button></div>` : '';
       const added = to && to.new ? only('after') : { cls: '', title: '' };
-      // Each claim that names the test is under its name, with how many
-      // inputs have each standing. The claim's name opens the claim.
-      const cis = claimsOf.get(t.name) || [];
-      const claimed = cis.map(ci => {
-        const cl = M.claims[ci];
+      // Each cross-check that names the test is under its name, with how many
+      // inputs have each standing. The cross-check's name opens the cross-check.
+      const cis = crossChecksOf.get(t.name) || [];
+      const lines = cis.map(ci => {
+        const cl = M.crossChecks[ci];
         const n = st => cl.inputs.filter(x => x.standing === st).length;
         const counts = ['agrees', 'differs', 'unpaired'].filter(st => n(st)).map(st => `${linkMark(st, LINK_WORDS[st])} ${n(st)}`).join(' ');
-        return `<div class="clm" data-ci="${ci}" title="${esc(`claim ${cl.name}: ${andList(cl.tests)} commit the same files for each input`)}">${fw('claim')} <button class="name" ${data('pop', ['claim', ci])}>${esc(cl.name)}</button> <span class="lkn">${counts}</span></div>`;
+        return `<div class="crosscheck" data-ci="${ci}" title="${esc(`cross-check ${cl.name}: ${andList(cl.tests)} commit the same files for each input`)}">${fw('cross-check')} <button class="name" ${data('pop', ['crosscheck', ci])}>${esc(cl.name)}</button> <span class="lkn">${counts}</span></div>`;
       }).join('');
       const lk = cis.length ? ` data-lk="${cis.join(' ')}"` : '';
       html += shown
-        ? `<th class="test${added.cls}"${added.title}${lk} colspan="${1 + t.variants.length}">${dot}<button class="name" ${data('pop', ['test', t.name])}>${esc(t.name)}</button>${tag}${toggle}${claimed}</th>`
-        : `<th class="test${added.cls}"${added.title}${lk} rowspan="${anyTV ? 2 : 1}">${dot}<button class="name" ${data('pop', ['test', t.name])}>${esc(t.name)}</button>${tag}${toggle}${claimed}</th>`;
+        ? `<th class="test${added.cls}"${added.title}${lk} colspan="${1 + t.variants.length}">${dot}<button class="name" ${data('pop', ['test', t.name])}>${esc(t.name)}</button>${tag}${toggle}${lines}</th>`
+        : `<th class="test${added.cls}"${added.title}${lk} rowspan="${anyTV ? 2 : 1}">${dot}<button class="name" ${data('pop', ['test', t.name])}>${esc(t.name)}</button>${tag}${toggle}${lines}</th>`;
     }
     html += '</tr>';
     if (anyTV) {
@@ -1079,9 +1079,9 @@
         const acts = !!clickAction(r, dtest, c, sp.dtests);
         // A total's tint gives way to an unreached or absent entry's look.
         const sub = c.sub && !/^(u|abs)\b/.test(cls) ? ' sub' : '';
-        // An entry under a test of a claim carries the claim's sign for
+        // An entry under a test of a cross-check carries the cross-check's sign for
         // its rows, whatever stands beside it.
-        const lk = claimMarks(sp);
+        const lk = crossCheckMarks(sp);
         if (lk.rel.length) layout.rel.set(`${i},${j}`, lk.rel);
         html += `<td class="c ${cls}${sub}${sel}${acts ? ' act' : ''}"${sp.rs > 1 ? ` rowspan="${sp.rs}"` : ''}${sp.cs > 1 ? ` colspan="${sp.cs}"` : ''} data-rc="${i},${j}"${lk.rel.length ? ` data-lk="${lk.rel.map(x => x.ci).join(' ')}"` : ''}${acts ? ' tabindex="0"' : ''} title="${esc(title)}">${body}${lk.html}</td>`;
       });
@@ -1204,10 +1204,10 @@
       item('<b class="sub-key">n</b>', 'total', 'the total of the entries below it or beside it'),
       ...(C ? [item('<span class="cb">n</span>', 'unchanged', 'nothing changed')] : []),
     ]);
-    // The signs of a claim show where the revision has one.
-    const links = M.claims.length ? group('in the entries of a claim’s tests', [
+    // The signs of a cross-check show where the revision has one.
+    const links = M.crossChecks.length ? group('in the entries of a cross-check’s tests', [
       ...['agrees', 'differs', 'unpaired'].map(st => item(linkMark(st), st, LINK_WORDS[st] + ' for the input')),
-      item('<span class="lk-key"></span>', 'outlined', 'with the pointer on an entry, the entries the claim relates to it, in the sign’s color'),
+      item('<span class="lk-key"></span>', 'outlined', 'with the pointer on an entry, the entries the cross-check relates to it, in the sign’s color'),
     ]) : '';
     document.getElementById('legend').innerHTML = marks + deltas.join('') + shows + links;
   }
@@ -1470,17 +1470,17 @@
     return `<h3>${nm(name)} × ${nm(test)}</h3><p>${totalChange(h)} ${esc(totalWords(h))}</p><ul class="drill">` +
       [...h.members].sort((a, b) => order.indexOf(a.input) - order.indexOf(b.input)).map(m => `<li>${markDot(m.mark)}${glyphs(m.kinds)} ${vlabel(m, data('open', [archive, m.input, test]))} ${fromHTML(m)}<div class="since">${changeHTML(m)}</div></li>`).join('') + '</ul>';
   }
-  // claimPop says what a claim relates and compares, how many inputs
+  // crossCheckPop says what a cross-check relates and compares, how many inputs
   // have each standing, and which inputs differ or are unpaired, each
   // with the files that differ or the tests that have no case. A test's
   // name beside an input that differs opens its case.
-  function claimPop(i) {
-    const cl = M.claims[i];
+  function crossCheckPop(i) {
+    const cl = M.crossChecks[i];
     if (!cl) return '';
     const of = st => cl.inputs.filter(x => x.standing === st);
     const counts = ['agrees', 'differs', 'unpaired'].map(st => `${linkMark(st)} ${of(st).length} ${fw(st, '', LINK_WORDS[st])}`).join(' · ');
     const cases = x => { const r = rows.get(x.input); return r ? cl.tests.map(t => `<button class="link" ${data('open', [r.archive, x.input, t])}>${esc(t)}</button>`).join(' ') : ''; };
-    return `<h3>${nm(cl.name)} ${fw('claim', '', 'tests whose cases of each input commit the same files')}</h3>` +
+    return `<h3>${nm(cl.name)} ${fw('cross-check', '', 'tests whose cases of each input commit the same files')}</h3>` +
       (plain(cl.description) ? `<p>${prose(text(cl.description))}</p>` : '') +
       dl([
         ['owner', nm(cl.package)],
@@ -1512,7 +1512,7 @@
   }
   const POPS = {
     input: k => inputPop(k[0]), test: k => testPop(k[0]), drill: k => drillPop(k[0], k.slice(1)), problems: k => problemsPop(k[0]),
-    findings: () => C ? findingsPop() : '', unplaced: () => C ? unplacedPop() : '', claim: k => claimPop(k[0]),
+    findings: () => C ? findingsPop() : '', unplaced: () => C ? unplacedPop() : '', crosscheck: k => crossCheckPop(k[0]),
   };
   function openPop(key, anchor) {
     const pop = document.getElementById('pop');
@@ -1782,7 +1782,7 @@
       inputLine(inputLabel(f.input), v),
       ['test', nm(test)],
       ['outcome', outcomeWords(kase, ran, test)],
-      claimLines(archive, row.input, test),
+      crossCheckLines(archive, row.input, test),
       kase.gap && (kase.misplaced
         ? ['misplaced gaps line', `${prose(text(kase.gap))} <span class="what">The case ran nothing, so no gaps line belongs on it, and the run refuses this one: ${problem}.</span>`, 'd-problem']
         : [kase.closed ? 'closed gap' : 'known gap', prose(text(kase.gap)) + (kase.shared ? ' <span class="what">the base’s variant/* line, which marks each hand-written variant’s case whose failure is the base’s</span>' : '')]),
@@ -1791,14 +1791,14 @@
       mc && [{ html: `${fw('since')} ${side('before')}` }, changeWords(mc, true, true)],
     ]);
   }
-  // claimLines is the section of a case's claims, one section whether
-  // it has one claim or several: a line for each claim that names the
-  // case's test and covers its input, with the claim's standing for the
-  // input and the claim's other tests. Each of those that has a case of
-  // the input opens it. It is null for a case of no claim.
-  function claimLines(archive, input, test) {
-    const lines = (claimsOf.get(test) || []).map(ci => {
-      const cl = M.claims[ci], x = claimAt[ci].get(input);
+  // crossCheckLines is the section of a case's cross-checks, one section whether
+  // it has one cross-check or several: a line for each cross-check that names the
+  // case's test and covers its input, with the cross-check's standing for the
+  // input and the cross-check's other tests. Each of those that has a case of
+  // the input opens it. It is null for a case of no cross-check.
+  function crossCheckLines(archive, input, test) {
+    const lines = (crossChecksOf.get(test) || []).map(ci => {
+      const cl = M.crossChecks[ci], x = crossCheckAt[ci].get(input);
       if (!x) return '';
       const link = t => caseOf(input, t) ? `<button class="link" ${data('open', [archive, input, t])}>${esc(t)}</button>` : nm(t);
       const others = cl.tests.filter(t => t !== test);
@@ -1806,9 +1806,9 @@
       const says = x.standing === 'agrees' ? `${fw('the same files as')} ${others.map(link).join(', ')}`
         : x.standing === 'differs' ? `${x.detail.map(nm).join(', ')} ${fw(others.length === 1 ? 'differs from' : 'differs among this test and')} ${others.map(link).join(', ')}`
         : `${fw('no case under')} ${x.detail.map(nm).join(', ')}` + (has.length ? ` ${fw('a case under')} ${has.map(link).join(', ')}` : '');
-      return `<span class="cl">${linkMark(x.standing, LINK_WORDS[x.standing], ci)} <button class="name" ${data('pop', ['claim', ci])}>${esc(cl.name)}</button> ${says}</span>`;
+      return `<span class="cl">${linkMark(x.standing, LINK_WORDS[x.standing], ci)} <button class="name" ${data('pop', ['crosscheck', ci])}>${esc(cl.name)}</button> ${says}</span>`;
     }).filter(Boolean);
-    return lines.length ? ['claims', lines.join('')] : null;
+    return lines.length ? ['cross-checks', lines.join('')] : null;
   }
   // compassHTML is the four nearest cases the view opens, each a button,
   // which the arrow keys press too.
@@ -2333,12 +2333,12 @@
   document.addEventListener('focusin', e => { if (dlg.contains(e.target)) point(e.target); });
   // relate outlines the relations of the matrix's entry or test under
   // the pointer, or with the keyboard's focus. From an entry, that is the
-  // entries of its claims' tests in the entry's rows, and those tests'
-  // headers; from a test's header, the claim's tests and every entry in
-  // a relation of the claim. A sign, or a claim's line in a header,
-  // gives its own claim alone, and anything else in the entry or header
-  // every claim of it. An entry is outlined in the color of its
-  // relation's standing, as its sign is. The line tells the claims of
+  // entries of its cross-checks' tests in the entry's rows, and those tests'
+  // headers; from a test's header, the cross-check's tests and every entry in
+  // a relation of the cross-check. A sign, or a cross-check's line in a header,
+  // gives its own cross-check alone, and anything else in the entry or header
+  // every cross-check of it. An entry is outlined in the color of its
+  // relation's standing, as its sign is. The line tells the cross-checks of
   // the entry or header apart: solid for the first, dashed for the
   // second, dotted for the third, and so on around.
   const RELATED = ['lk-on', 'lk-on-agrees', 'lk-on-differs', 'lk-on-unpaired', 'lk-n1', 'lk-n2'];

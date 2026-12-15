@@ -32,10 +32,10 @@ type Model struct {
 	// Packages are the packages whose registries record the corpus root,
 	// by directory.
 	Packages []Package `json:"packages"`
-	// Claims are the claims the registries list, by package, then by
+	// CrossChecks are the cross-checks the registries list, by package, then by
 	// name, each with what the committed cases say of it.
-	Claims []Claim `json:"claims"`
-	Flaws  []Flaw  `json:"flaws"` // by name
+	CrossChecks []CrossCheck `json:"crossChecks"`
+	Flaws       []Flaw       `json:"flaws"` // by name
 	// Types are the nodes of the type graph, by depth, then ID.
 	Types []Type `json:"types"`
 	// Tests are every suite and lift the registries list, and every
@@ -117,11 +117,11 @@ type Check struct {
 	Read        bool     `json:"read"`
 }
 
-// A Claim is a claim a registry lists: two or more tests whose cases of
+// A CrossCheck is a cross-check a registry lists: two or more tests whose cases of
 // each input commit the same files. Its inputs' standings are computed
 // from the committed files, as the run computes them, and not read from
-// the claim's findings.
-type Claim struct {
+// the cross-check's findings.
+type CrossCheck struct {
 	Name        string `json:"name"`
 	Description Text   `json:"description"`
 	// Package is the directory of the package that owns it.
@@ -131,16 +131,16 @@ type Claim struct {
 	// Files are the files it compares, by path under out/<test>/, sorted.
 	// It compares every file of a case where it lists none.
 	Files []string `json:"files"`
-	// Inputs are the inputs that some test of the claim has a case of, in
+	// Inputs are the inputs that some test of the cross-check has a case of, in
 	// the order of the corpora's rows, each with its standing.
-	Inputs []ClaimInput `json:"inputs"`
+	Inputs []CrossCheckInput `json:"inputs"`
 }
 
-// A ClaimInput is one input's standing under a claim.
-type ClaimInput struct {
+// A CrossCheckInput is one input's standing under a cross-check.
+type CrossCheckInput struct {
 	// Input is the input's name, as Row.Input gives it.
 	Input string `json:"input"`
-	// Standing is "agrees", where every test of the claim has a case of
+	// Standing is "agrees", where every test of the cross-check has a case of
 	// the input and the cases commit the same files; "differs", where
 	// every test has a case and some file is not the same in all of them;
 	// or "unpaired", where some tests have a case and others have none.
