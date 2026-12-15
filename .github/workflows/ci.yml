@@ -98,6 +98,29 @@ jobs:
         working-directory: internal/view/browsertest
         run: go test ./...
 
+  rust:
+    name: rust
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # The runner's image has rustup.
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+
+      - name: Test
+        working-directory: rust
+        run: cargo test --workspace --locked
+
+      # The toy is a workspace of its own, which --workspace doesn't reach
+      # from rust/.
+      - name: Test the sheets toy
+        working-directory: rust/crates/hypercase/walkthrough/sheets
+        run: cargo test --locked
+
+      - name: Tests change no tracked file
+        run: git diff --exit-code && test -z "$(git status --porcelain)"
+
   report:
     name: report
     if: github.event_name == 'pull_request'
